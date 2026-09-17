@@ -6,63 +6,79 @@ TBD - created by archiving change m18-toolbox-tools. Update Purpose after archiv
 ### Requirement: Tool registry and active tool
 
 The system SHALL define a fixed set of tools identified by a stable `ToolId`
-(Move, Marquee, Lasso, Quick Selection, Crop, Eyedropper, Brush, Pencil, Hand,
-Zoom), SHALL track exactly one active tool, and SHALL select a tool from a
-single-character keyboard shortcut. The Brush and Pencil SHALL share the `B`
-shortcut, with a modified press cycling between them.
+and SHALL track exactly one active tool. The implemented set SHALL remain the
+ten tools (Move, Marquee, Lasso, Quick Selection, Crop, Eyedropper, Brush,
+Pencil, Hand, Zoom). The system SHALL refuse to activate a tool that has no
+engine. Selecting a tool SHALL be possible from a single-letter keyboard
+shortcut, and every tool in one flyout group SHALL share that group's slot
+letter. The system SHALL honour the `Use Shift Key For Tool Switch` preference:
+when it is on (the default), pressing the letter alone SHALL activate the slot's
+current member and `Shift`+letter SHALL cycle to the next implemented member of
+the group; when it is off, the letter alone SHALL cycle. Cycling SHALL wrap
+deterministically and SHALL skip members that are not implemented. A group with
+no implemented member SHALL react to no letter.
 
-#### Scenario: Activating a tool by shortcut
+#### Scenario: Activating a tool by shortcut [m40_shift]
 
-- **WHEN** the user presses a tool's letter shortcut
-- **THEN** that tool becomes active and the Tools panel shows it as selected
+- **WHEN** the user presses a tool slot's letter
+- **THEN** the slot's current member becomes active and no other tool remains active
 
-#### Scenario: One active tool
+#### Scenario: Cycling the paint tool slot [m40_shift]
 
-- **WHEN** a tool is activated
-- **THEN** no other tool remains active
-
-#### Scenario: Cycling the paint tool slot
-
-- **WHEN** the `B` shortcut is pressed while Brush is active
+- **WHEN** `Shift+B` is pressed while Brush is active and `Use Shift Key For Tool Switch` is on
 - **THEN** Pencil becomes active
+
+#### Scenario: The preference controls whether Shift is required [m40_shift]
+
+- **WHEN** the same letter is pressed with the preference off
+- **THEN** the letter alone advances to the next implemented member of the group
+
+#### Scenario: A group with no implemented member does nothing [m40_shift]
+
+- **WHEN** the letter of a group whose members are all unimplemented is pressed
+- **THEN** the active tool does not change
 
 ### Requirement: Tools panel
 
-The system SHALL present the tools in a dockable Tools panel as a single-column
-list of flyout slots in CS6 order, showing the active tool distinctly, and SHALL
-expose the panel through the `Window` menu. A slot with hidden tools SHALL show a
-corner triangle and reveal its members on hold; an unimplemented tool SHALL be
-shown disabled with the tooltip `<label> — not implemented yet`. The panel SHALL
-include a foreground/background colour control and a screen-mode control,
-matching the CS6 toolbox. The implemented tool set and the active-tool contract
-SHALL be unchanged.
+The system SHALL present the tools in a dockable Tools panel as a list of flyout
+slots in CS6 order, showing the active tool distinctly, and SHALL expose the
+panel through the `Window` menu. The panel SHALL default to a single column and
+SHALL be reflowable to two columns and back to one. A slot whose group has more
+than one member SHALL show a filled triangle at the slot's lower-right corner,
+whether or not those members are implemented, while keeping the slot icon
+centred, and SHALL reveal the group's members when the pointer press is held past
+the hold delay or the slot is right-clicked. An unimplemented tool SHALL be shown
+disabled with the tooltip `<label> — not implemented yet`. The panel SHALL keep
+the foreground/background colour control and the screen-mode control pinned below
+the slots. The implemented tool set and the active-tool contract SHALL be
+unchanged.
 
-#### Scenario: Tools panel reflects the active tool
+#### Scenario: Tools panel reflects the active tool [m23_toolbox]
 
 - **WHEN** a tool becomes active by shortcut or by clicking its button
 - **THEN** the Tools panel marks that tool's slot as active
 
-#### Scenario: Tools are laid out as a single column of slots
+#### Scenario: Tools default to a single column of slots [m40_columns]
 
-- **WHEN** the Tools panel is shown
-- **THEN** the tool buttons are arranged in a single column of flyout slots rather than a two-column grid
+- **WHEN** the Tools panel is shown with no saved column choice
+- **THEN** the tool buttons are arranged in a single column of flyout slots
 
-#### Scenario: A group with hidden tools
+#### Scenario: A group with hidden tools [m40_flyout]
 
 - **WHEN** the user holds the mouse on a slot whose group has more than one member
-- **THEN** the slot shows a corner triangle and its flyout lists every member of the group
+- **THEN** the slot shows a lower-right triangle and its flyout lists every member of the group
 
-#### Scenario: An unimplemented tool is disabled
+#### Scenario: An unimplemented tool is disabled [m38_tools]
 
 - **WHEN** the flyout or slot for a tool with no engine is shown
 - **THEN** that tool is disabled and its tooltip is `<label> — not implemented yet`
 
-#### Scenario: Foreground and background control
+#### Scenario: Foreground and background control [m23_toolbox]
 
 - **WHEN** the foreground/background control shows the current colours and the user clicks a swatch
 - **THEN** that swatch becomes the active colour target and colour edits apply to it
 
-#### Scenario: Screen-mode control
+#### Scenario: Screen-mode control [m23_toolbox]
 
 - **WHEN** the screen-mode control is clicked
 - **THEN** the frame advances to the next screen mode
@@ -105,4 +121,120 @@ a tool-appropriate cursor while the tool is active.
 #### Scenario: Status hint reflects the tool
 - **WHEN** a tool becomes active
 - **THEN** the status bar hint names the active tool
+
+### Requirement: Tools panel column layout
+
+The system SHALL default the Tools panel to a single column of slots and SHALL
+provide a custom title bar carrying a `Tools` label and a double-arrow control.
+The control SHALL reflow the slots to two columns and back to one, showing the
+icon of the layout it switches to, using the bundled `panel.columnsTwo` and
+`panel.columnsOne` icons respectively. In two columns the slots SHALL be laid out
+left-to-right and top-to-bottom. The chosen column count SHALL persist in the
+session store at schema version 4 and SHALL load as one column when the store is
+missing, older, or the value is out of range. The foreground/background control
+and the screen-mode control SHALL remain below the slots in both layouts. A
+missing column icon SHALL fall back to a text arrow rather than fail.
+
+#### Scenario: The double-arrow toggles to two columns and back [m40_columns]
+
+- **WHEN** the user clicks the title-bar double arrow while in one column
+- **THEN** the 23 slots reflow into two columns and the button shows the
+  one-column icon, and a second click restores one column
+
+#### Scenario: Column count persists [m40_session]
+
+- **WHEN** the user selects two columns and the session is saved and reloaded
+- **THEN** the panel opens in two columns
+
+#### Scenario: The bottom controls stay pinned [m40_columns]
+
+- **WHEN** the panel is switched between one and two columns
+- **THEN** the foreground/background control and the screen-mode control remain
+  below the slots
+
+### Requirement: Tool flyout indicator and opening
+
+The system SHALL mark every slot whose group has more than one member with a
+filled triangle at the lower-right corner, including a group whose members are
+all unimplemented, and SHALL NOT mark a single-member slot. Holding the pointer
+press on a slot past the hold delay SHALL open the slot's flyout menu positioned
+below the button; a right-click SHALL open it immediately; releasing the press
+before the delay SHALL activate the slot's current tool and SHALL NOT open the
+menu. A single-member slot SHALL NOT open a flyout. The system SHALL expose a
+deterministic hook that opens a slot's flyout for the self-test.
+
+#### Scenario: A multi-member slot shows the triangle [m40_flyout]
+
+- **WHEN** a slot's group has two or more members
+- **THEN** the slot paints a filled triangle at its lower-right corner
+
+#### Scenario: A single-member slot shows no triangle [m40_flyout]
+
+- **WHEN** a slot's group has exactly one member
+- **THEN** the slot paints no triangle and opens no flyout
+
+#### Scenario: Holding opens the flyout below the button [m40_flyout]
+
+- **WHEN** the pointer press is held on a multi-member slot past the hold delay
+- **THEN** the slot's flyout opens with its top edge at the button's bottom edge
+
+#### Scenario: A right-click opens the flyout immediately [m40_flyout]
+
+- **WHEN** the user right-clicks a multi-member slot
+- **THEN** the flyout opens without waiting for the hold delay
+
+#### Scenario: A quick release selects the current tool [m40_flyout]
+
+- **WHEN** the user presses and releases a slot before the hold delay
+- **THEN** the slot's current implemented tool becomes active and no flyout opens
+
+### Requirement: Tool flyout shortcut keys
+
+The system SHALL show every flyout item's slot key right-aligned in the item,
+including a disabled item, and SHALL keep every unimplemented item disabled with
+the tooltip `<label> — not implemented yet`. The system SHALL display the key
+through `QAction::setShortcut` with `QAction::setShortcutVisibleInContextMenu`
+enabled, scoped to the flyout with `Qt::WidgetWithChildrenShortcut`, and SHALL
+NOT register a window-global shortcut for a flyout item, so a key shared by a
+group's members — including a disabled member — cannot steal the slot letter from
+the toolbox's keyboard handler.
+
+#### Scenario: Every item shows its shared key [m40_keys]
+
+- **WHEN** a group's flyout is opened
+- **THEN** every item shows the group's letter right-aligned
+
+#### Scenario: A disabled item stays disabled with its tooltip [m40_keys]
+
+- **WHEN** the flyout contains a tool with no engine
+- **THEN** that item is disabled and its tooltip is `<label> — not implemented yet`
+
+#### Scenario: A disabled item's shared key does not steal the letter [m40_keys]
+
+- **WHEN** a group's flyout has been opened and closed and the group's letter is pressed
+- **THEN** the toolbox's keyboard handler runs and the disabled item's shortcut does not consume the key
+
+### Requirement: Shift-key tool switching preference
+
+The system SHALL store a `Use Shift Key For Tool Switch` preference that defaults
+to on and SHALL gate the `Shift` requirement for cycling a tool group on it. The
+preference SHALL persist in the session store at schema version 4, and a store
+that is missing the field or older than version 4 SHALL load the default. Adding
+the preference SHALL NOT change the load and save round-trip of the other session
+fields.
+
+#### Scenario: The preference defaults to on [m40_session]
+
+- **WHEN** the session preference is read with no saved value
+- **THEN** `Use Shift Key For Tool Switch` is on
+
+#### Scenario: The preference round-trips [m40_session]
+
+- **WHEN** the preference is changed, the session is saved, and the store is reloaded
+- **THEN** the changed value is restored alongside the other session fields
+
+#### Scenario: An older store loads the default [m40_session]
+
+- **WHEN** a schema-3 store with neither new field is loaded
+- **THEN** the column count is 1 and the preference is on
 
