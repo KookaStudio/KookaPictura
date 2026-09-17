@@ -56,8 +56,9 @@ besides the two swatches and the default-colour (X) reset, a swap control (a
 double-headed arrow) that exchanges the foreground and background colours, the
 `X` key SHALL swap them when no tool shortcut claims it, and the `D` key SHALL
 reset them to the default colours (black foreground, white background) when no
-tool shortcut claims it. The panel SHALL be dockable on every side of the
-workspace and the widget panels — left, right, top, and bottom — without
+tool shortcut claims it. The panel SHALL be dockable only on the left and right
+sides of the workspace — not on the top or bottom — and SHALL also be placeable
+beside any widget panel or column, wherever the columns are docked, without
 breaking the fixed content size or the no-tabification contract. The implemented
 tool set and the active-tool contract SHALL be unchanged.
 
@@ -112,11 +113,16 @@ tool set and the active-tool contract SHALL be unchanged.
 - **WHEN** the screen-mode control is clicked
 - **THEN** the frame advances to the next screen mode
 
-#### Scenario: The panel docks on every side [m44_docksides]
+#### Scenario: The panel docks only left or right [m45_tools_sides]
 
-- **WHEN** the Tools panel is moved toward the top, bottom, left, or right of the
-  workspace or the widget panels
-- **THEN** it can be docked there without being tabified and without losing its
+- **WHEN** the Tools panel is moved toward the top or bottom of the workspace
+- **THEN** it is refused there, and it can be docked only on the left or right
+
+#### Scenario: The panel docks beside a widget column [m45_tools_beside_column]
+
+- **WHEN** the Tools panel is moved beside a widget panel or column, wherever
+  the columns are docked
+- **THEN** it can be placed there without being tabified and without losing its
   fixed content size
 
 ### Requirement: Options bar
@@ -173,13 +179,17 @@ width plus only the body layout's margins, so the dock carries no extra
 horizontal space in either mode. Each width SHALL be fixed: the dock's minimum
 and maximum width SHALL both equal its content width for the active column count,
 recomputed when the column count changes and while the dock is floating, and
-dragging the dock separator SHALL NOT resize it. While floating, the dock's
-height SHALL also be fixed to the minimum its content needs and SHALL NOT be
-drag-resizable. The chosen column count SHALL persist in the session store at
-schema version 4 and SHALL load as one column when the store is missing, older,
-or the value is out of range. The foreground/background control and the
-screen-mode control SHALL remain below the slots in both layouts. A missing
-column icon SHALL fall back to a text arrow rather than fail.
+dragging the dock separator SHALL NOT resize it. Both the content width and the
+content height SHALL be derived from one content formula and SHALL be recomputed
+on every column-count change and on every dock/float change, releasing the stale
+fixed axis before re-fixing it, so neither the one- nor the two-column layout is
+cut off or left over-tall. While floating, the dock's height SHALL also be fixed
+to the minimum its content needs and SHALL NOT be drag-resizable. The chosen
+column count SHALL persist in the session store at schema version 4 and SHALL
+load as one column when the store is missing, older, or the value is out of
+range. The foreground/background control and the screen-mode control SHALL remain
+below the slots in both layouts. A missing column icon SHALL fall back to a text
+arrow rather than fail.
 
 #### Scenario: The double-arrow toggles to two columns and back [m41_tools]
 
@@ -191,6 +201,14 @@ column icon SHALL fall back to a text arrow rather than fail.
 
 - **WHEN** the Tools panel's title bar is inspected
 - **THEN** it carries the double-arrow control and no `Tools` text label
+
+#### Scenario: Each mode sizes exactly to its content [m45_tools_sizing]
+
+- **WHEN** the Tools panel is shown in one column and then switched to two
+  columns, floating and docked
+- **THEN** in each mode the width equals that mode's content width and the
+  height equals that mode's content height, with no stale lock, no cut-off, and
+  no leftover extra height
 
 #### Scenario: The width fits the content [m41_tools]
 
