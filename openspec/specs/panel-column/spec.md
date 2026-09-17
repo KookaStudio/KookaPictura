@@ -18,7 +18,10 @@ tabs, and zero or more on the right. A `PanelColumn` SHALL be creatable
 dynamically as the result of a drop and SHALL be removed when it holds no groups;
 the document tabs SHALL keep the splitter stretch. A column's side SHALL be
 determined by its order in the layout relative to the document tabs, not by its
-on-screen geometry.
+on-screen geometry. A whole widget column SHALL be dockable to any side of the
+Tools toolbar, of another widget panel or column, and of the workspace, not only
+to the far right, and SHALL use the existing drop grammar and insertion
+indicator rather than a second drag system.
 
 #### Scenario: The column hosts panel groups [m41_tabs]
 
@@ -54,6 +57,13 @@ on-screen geometry.
 - **WHEN** the last group leaves a dynamically created column
 - **THEN** the column is removed from the workspace and the document tabs keep
   the stretch
+
+#### Scenario: A whole widget column docks to any side [m44_docksides]
+
+- **WHEN** a whole widget column is dragged to a side of the Tools toolbar, of
+  another widget panel or column, or of the workspace
+- **THEN** a target on that side is resolved through the existing drop grammar
+  and the column is placed there
 
 ### Requirement: Panel groups and top tabs
 
@@ -163,11 +173,21 @@ right of the strip when the column is on the left. The icon whose flyout is open
 SHALL render in the active/pressed state. The flyout SHALL be styled as a panel
 group: a header naming the panel followed by the panel content, with a close
 icon button (a double right chevron) at the right end of the header. The flyout
-SHALL close on click-away and SHALL NOT steal focus permanently. The strip width
-SHALL be a stored value and SHALL be user-resizable. The strip icon button and
-pixmap sizes SHALL be larger than the M42 sizes. The flyout placement SHALL be
-derived from the actual button geometry and SHALL clamp only the inner-side
-coordinate, so the flyout can never cross to the outer side of the column.
+SHALL present the same tab bar, background, and borders as the docked widget, so
+a panel has the same style whether it is docked, shown in a compact flyout, or
+floating. The flyout SHALL close on click-away and SHALL NOT steal focus
+permanently. The strip width SHALL be a stored value and SHALL be user-resizable.
+The strip icon button and pixmap sizes SHALL be larger than the M42 sizes. The
+flyout placement SHALL be derived from the actual button geometry and SHALL clamp
+only the inner-side coordinate, so the flyout can never cross to the outer side
+of the column. The compact strip SHALL show each group's icon buttons as one
+visual unit, and SHALL expose a small drag-handle affordance above each group
+that drags the whole group. The divider between compact groups SHALL be dark
+grey, not white. Strip labels SHALL elide and appear as soon as any room exists,
+rather than only once the full label width is available. A drop onto or very
+close above/below a compact group SHALL insert into that group at that place,
+and a drop between groups, above the top group, or below the bottom group SHALL
+create a new group at that boundary.
 
 #### Scenario: Iconic mode collapses to a strip [m41_iconic]
 
@@ -217,6 +237,39 @@ coordinate, so the flyout can never cross to the outer side of the column.
 
 - **WHEN** a popup flyout is open and the user clicks outside it
 - **THEN** the flyout closes
+
+#### Scenario: The compact flyout matches the docked widget [m44_popupstyle]
+
+- **WHEN** a panel is shown in a compact flyout and the same panel is docked
+- **THEN** both present the same tab bar, background, and border styling
+
+#### Scenario: The compact divider is dark grey [m44_compactdivider]
+
+- **WHEN** the compact strip is built with more than one group
+- **THEN** the divider between groups is dark grey and not white
+
+#### Scenario: Strip labels elide as soon as there is room [m44_elide]
+
+- **WHEN** the compact strip is made slightly wider than the icon button alone
+- **THEN** the labels appear and elide to the available width rather than
+  staying hidden until the full label width is available
+
+#### Scenario: A compact drop onto a group inserts into it [m44_compactdrop]
+
+- **WHEN** a dragged icon is dropped onto a compact group, or just above or
+  below it
+- **THEN** the panel is inserted into that group at that place
+
+#### Scenario: A compact drop between or beyond groups creates a group [m44_compactdrop]
+
+- **WHEN** a dragged icon is dropped between two compact groups, above the top
+  group, or below the bottom group
+- **THEN** a new group is created at that boundary containing the panel
+
+#### Scenario: A group drag handle drags the whole group [m44_draghandle]
+
+- **WHEN** the compact drag-handle above a group's icons is dragged
+- **THEN** the whole group is dragged, not a single icon
 
 ### Requirement: Panel tab context menu
 
@@ -280,7 +333,12 @@ or group off into an in-window floating overlay rather than an operating-system
 window. A single-panel drag SHALL float a one-panel float, and a group drag SHALL
 float the group. The same tab-versus-header distinction SHALL hold for a floating
 group. A floating overlay SHALL be re-dockable into a column, into another group,
-or as a new column by dropping it on the target.
+or as a new column by dropping it on the target. When a tab is dragged outward to
+float, the drag SHALL continue until the mouse button is released: the float
+SHALL keep following the cursor, exactly like a group or column drag, and SHALL
+only be committed or re-docked on release. A whole widget column SHALL be
+draggable to any side of the Tools toolbar, of another widget panel or column,
+and of the workspace.
 
 #### Scenario: A tab reorders within its group [m41_drag]
 
@@ -322,6 +380,13 @@ or as a new column by dropping it on the target.
 - **THEN** only that panel moves, and when its empty header is dragged the whole
   group moves
 
+#### Scenario: A floated tab keeps following until release [m44_floatdrag]
+
+- **WHEN** a tab is dragged outward until a float is created and the mouse keeps
+  moving before the button is released
+- **THEN** the float keeps following the cursor, and it is committed or re-docked
+  only on release
+
 ### Requirement: Drop insertion indicator
 
 During any panel drag the target column or group SHALL draw a thick blue
@@ -329,7 +394,9 @@ insertion line at the candidate drop position: a boundary between groups for a
 column/group drop, the target tab index for a tab/regroup drop, or a full-height
 line at the workspace edge for a new-column drop. The indicator SHALL be drawn
 by the drop target under the pointer and SHALL disappear when the drag leaves or
-is cancelled. The M41/M42 indicator look SHALL be kept.
+is cancelled. The M41/M42 indicator look SHALL be kept. The same single
+indicator SHALL mark any-side docking targets beside the Tools toolbar, beside
+another widget panel or column, and beside the workspace.
 
 #### Scenario: The blue line marks the target boundary [m41_drop]
 
@@ -345,6 +412,12 @@ is cancelled. The M41/M42 indicator look SHALL be kept.
 
 - **WHEN** a drag hovers beyond the workspace edge on a side
 - **THEN** the blue indicator marks the new-column position on that side
+
+#### Scenario: The indicator marks an any-side dock target [m44_docksides]
+
+- **WHEN** a whole widget column is dragged near a side of the Tools toolbar,
+  another widget panel or column, or the workspace
+- **THEN** the single blue indicator marks the target position on that side
 
 ### Requirement: Panel column session state
 
@@ -507,12 +580,17 @@ existing Panel Options behaviour.
 The drop resolver SHALL be extended, not duplicated, to resolve drops against
 the ordered column set: a drop left or right of an existing column, of a group
 at the workspace edge, or of the Tools toolbar SHALL resolve to a new column on
-that side; a drop inside an existing widget group SHALL resolve to a tab insert
+that side; a whole widget column SHALL resolve to a new-column or boundary target
+on any side of the Tools toolbar, another widget panel or column, and the
+workspace; a drop inside an existing widget group SHALL resolve to a tab insert
 into that group, including in compact mode; and a drop above or below an
-existing group SHALL resolve to a boundary insert, including in compact mode.
-The resolver SHALL cover both normal and iconic modes and both floating and
-non-floating drags, and SHALL use one insertion indicator rather than a second
-indicator system.
+existing group SHALL resolve to a boundary insert, including in compact mode. In
+compact mode a drop onto a group or within a small band just above or below it
+SHALL resolve to an insert into that group, and a drop between groups or beyond
+the top/bottom group SHALL resolve to a new group at that boundary. The resolver
+SHALL cover both normal and iconic modes and both floating and non-floating
+drags, and SHALL use one insertion indicator rather than a second indicator
+system.
 
 #### Scenario: Dropping left of a column creates a left column [m43_newcolumn]
 
@@ -551,13 +629,30 @@ indicator system.
   or below an existing group
 - **THEN** a new group is inserted at that boundary containing the dragged item
 
+#### Scenario: A whole widget column resolves to any-side targets [m44_docksides]
+
+- **WHEN** a whole widget column is dragged to a side of the Tools toolbar,
+  another widget panel or column, or the workspace
+- **THEN** the resolver returns a target on that side and the column is docked
+  there through the existing commit path
+
+#### Scenario: A compact group-relative drop is resolved [m44_compactdrop]
+
+- **WHEN** the workspace is in compact mode and an icon is dropped onto a group
+  or just above/below it, or between/beyond groups
+- **THEN** the resolver returns an into-group target for the former and a new
+  boundary group for the latter
+
 ### Requirement: Panel tab bar active colour
 
 The panel-group tab bar SHALL carry an `objectName` (`panelTabBar`) and SHALL be
 styled by a selector scoped to that name. The active tab's background SHALL match
 the panel/widget background (the `QTabWidget::pane` `${base}` colour), and an
 inactive tab's background SHALL NOT match it (using `${window}` with `${hover}`
-on hover). The document tab bar SHALL be unaffected unless its styling is
+on hover). The direction of this mapping is a correctness requirement: the
+previous implementation painted the active tab with the inactive `${window}`
+colour and vice versa, and that inversion SHALL be corrected rather than
+reintroduced. The document tab bar SHALL be unaffected unless its styling is
 deliberately changed.
 
 #### Scenario: The active tab matches the pane background [m43_tabcolors]
@@ -575,6 +670,12 @@ deliberately changed.
 
 - **WHEN** the panel tab styling is applied
 - **THEN** the document tab bar keeps its existing styling
+
+#### Scenario: The active and inactive colours are not swapped [m44_tabswap]
+
+- **WHEN** a panel group's active tab and an inactive tab are compared
+- **THEN** the active tab's background matches the pane background and the
+  inactive tab's does not, with neither using the other's colour
 
 ### Requirement: Corner action button visibility
 
@@ -595,4 +696,59 @@ outside the group header at the minimum width.
 
 - **WHEN** the group's available tab-bar width is less than the tab text needs
 - **THEN** the tab text elides and the corner button remains visible
+
+### Requirement: Panel widget theme and borders
+
+Panels and columns SHALL draw a darker grey border from the shared theme: the
+Tools toolbar, and both the normal and the compact widget panels. The divider
+between two widget groups SHALL be thicker and darker grey than the default
+splitter handle. The column collapse toggle's double-chevron icon SHALL match the
+action it performs: the collapse-to-icons icon in `normal` mode and the expand
+icon in `iconic` mode, with the two icons not inverted. Border and divider
+dimensions SHALL be single named constants rather than per-site literals.
+
+#### Scenario: Panels draw the darker grey border [m44_panelborder]
+
+- **WHEN** the Tools toolbar and a normal-mode widget panel are shown
+- **THEN** each draws a darker grey border from the shared theme
+
+#### Scenario: The group divider is thicker and darker [m44_divider]
+
+- **WHEN** two widget groups are stacked in a column
+- **THEN** the handle between them is thicker and darker grey than the platform
+  default
+
+#### Scenario: The collapse toggle icon matches its action [m44_chevrons]
+
+- **WHEN** the column collapse toggle is inspected in `normal` and in `iconic`
+  mode
+- **THEN** each mode shows the icon for the action it performs and the two icons
+  are not inverted
+
+### Requirement: Widget presentation parity
+
+A widget SHALL use the same colour scheme and style whether it is docked, shown
+in a compact flyout, or floating. The three presentations SHALL share the same
+scoped stylesheet selectors and the same container chrome (tab bar, background,
+borders) rather than per-presentation colour literals.
+
+#### Scenario: The flyout and float match the docked widget [m44_popupstyle]
+
+- **WHEN** the same panel is presented docked, in a compact flyout, and in a
+  float
+- **THEN** all three use the same background, borders, and tab-bar styling
+
+### Requirement: Default active panel is first
+
+On a fresh session the first panel SHALL be the active one, not the last, in
+whichever artefact carries the default active state — the default active tab of
+a group, the default current panel of a column, or the default current page. The
+first tab of each default group SHALL be current, and the column's current panel
+SHALL be the first visible panel.
+
+#### Scenario: The first panel is active by default [m44_defaultactive]
+
+- **WHEN** the frame starts with a fresh session
+- **THEN** the first tab of each default group is current and the first visible
+  panel is the column's current panel
 
