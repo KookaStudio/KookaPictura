@@ -5,23 +5,30 @@ TBD - created by archiving change layers-filtering-search. Update Purpose after 
 ## Requirements
 ### Requirement: Filter row and controls
 
-The Layers panel SHALL provide a filter/search row above the blend/opacity
-header, containing a dimension popup, a criteria control, and an on/off switch.
-The dimension popup SHALL offer Name, Kind, Effect, Mode, Attribute, and Color,
-defaulting to Kind. Selecting a dimension SHALL swap the criteria control to
-that dimension's editor: Name is a free-text field, Kind is a set of toggle
+The Layers panel SHALL provide a filter/search row at the top of the header,
+containing a dimension popup, a criteria control, and an on/off lightswitch
+toggle. The dimension popup SHALL offer Name, Kind, Effect, Mode, Attribute, and
+Color, defaulting to Kind. Selecting a dimension SHALL swap the criteria control
+to that dimension's editor: Name is a free-text field, Kind is a set of toggle
 buttons (multi-select), and Effect, Mode, Attribute, and Color are value menus.
 The Effect dimension SHALL be present but disabled, with a "not implemented
 yet" tooltip, until layer effects exist; the other five dimensions SHALL work
-against the data the row projection already exposes. The on/off switch SHALL
-enable or disable the predicate without discarding the chosen dimension or
-criteria.
+against the data the row projection already exposes. The toggle SHALL be shown
+as a lightswitch icon, SHALL default to on, and SHALL enable or disable the
+predicate without discarding the chosen dimension or criteria. With no criterion
+chosen the enabled toggle SHALL leave every row visible.
 
-#### Scenario: The row defaults to the Kind dimension [lfs_row]
+#### Scenario: The row defaults to the Kind dimension with the toggle on [lfs_row]
 
 - **WHEN** the Layers panel is shown
 - **THEN** the filter/search row is present, its dimension popup reads Kind, and
-  the on/off switch is off
+  the lightswitch toggle is on
+
+#### Scenario: The toggle is a lightswitch icon [lfs_row]
+
+- **WHEN** the filter/search row is shown
+- **THEN** the on/off control is an icon button (a lightswitch) rather than a
+  text button, and its icon reflects the on/off state
 
 #### Scenario: Choosing a dimension swaps the criteria control [lfs_row]
 
@@ -34,6 +41,11 @@ criteria.
 - **WHEN** the user opens the dimension popup before layer effects exist
 - **THEN** the Effect entry is disabled and selecting it leaves the filter
   inactive
+
+#### Scenario: An on-by-default toggle with no criterion shows every row [lfs_row]
+
+- **WHEN** the panel is shown with the lightswitch on and no criterion chosen
+- **THEN** every layer row is visible
 
 ### Requirement: Filter predicate
 
@@ -109,7 +121,8 @@ filtered view SHALL re-evaluate when the document changes — a rename, a
 visibility, blend-mode, lock, or color-label change, or a structural change
 SHALL add or remove rows from the filtered view as the predicate dictates.
 Toggling the filter off SHALL restore the full tree, and switching documents
-SHALL reset the filter to its default (Kind, off) without losing document state.
+SHALL reset the filter to its default (Kind, on) without losing document state;
+with no criterion active the reset shows the full tree.
 
 #### Scenario: Filtering adds no history [lfs_toggle]
 
@@ -130,6 +143,6 @@ SHALL reset the filter to its default (Kind, off) without losing document state.
 #### Scenario: Switching documents resets the filter [lfs_reset]
 
 - **WHEN** the active document changes while a filter is active
-- **THEN** the filter returns to Kind/off and the new document's full tree is
-  shown
+- **THEN** the filter returns to Kind/on with no criterion and the new
+  document's full tree is shown
 
