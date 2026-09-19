@@ -11,8 +11,9 @@ matching `pictura_adjust::Adjustment` variant: `expA` to
 `Adjustment::Vibrance(VibranceParams)`, `blwh` to
 `Adjustment::BlackWhite(BlackWhiteParams)`, `phfl` to
 `Adjustment::PhotoFilter(PhotoFilterParams)`, `grdm` to
-`Adjustment::GradientMap(GradientMapParams)`, and `SoCo` to
-`Adjustment::SolidFill([u8; 4])`. The fixed structs `expA` and
+`Adjustment::GradientMap(GradientMapParams)`, `SoCo` to
+`Adjustment::SolidFill([u8; 4])`, and `GdFl` to
+`Adjustment::GradientFill(GradientFillParams)`. The fixed structs `expA` and
 `phfl` SHALL be read as a `u16` version followed by fixed-width fields. The
 descriptor payloads `vibA` and `blwh` SHALL be read as a 4-byte descriptor
 version equal to 16 followed by a descriptor object whose keys carry the slider
@@ -31,7 +32,18 @@ tuple, or a version-16 descriptor whose `Clr ` object carries `Rd  `, `Grn `,
 and `Bl  ` `doub` values on the `0..=255` scale. The descriptor form SHALL
 decode to `Adjustment::SolidFill([r, g, b, 255])`, rounding and clamping each
 component to `0..=255` and forcing alpha to 255; the 4-byte form SHALL keep its
-four stored components.
+four stored components. A `GdFl` payload SHALL be read as a version-16
+descriptor whose `Angl` `doub` is the angle in degrees, whose `Type` enum (typeID
+`GrdT`) is the gradient kind (`Lnr ` Linear, `Rdl ` Radial, `Angl` Angle, `Rflc`
+Reflected, `Dmnd` Diamond), and whose `Grad` object (class `Grdn`) carries the
+gradient stops. The `Grad` object's `GrdF` enum (typeID `GrdF`) SHALL be the
+custom-stops form (`CstS`); a colour-noise form (`ClNs`) SHALL NOT decode. Each
+stop in the `Clrs` list SHALL be an object whose `Clr ` `RGBC` object carries
+`Rd  `, `Grn `, and `Bl  ` finite `doub` values on the `0..=255` scale and whose
+`Lctn` value is a `doub` or `long` in `0..=4096`. Stops SHALL be kept in stored
+order. When present, the top-level `Rvrs` `bool` SHALL be the reverse flag and
+the `Scl ` `doub` SHALL be the scale percent; absent, they SHALL default to false
+and 100.
 
 #### Scenario: Exposure payload decodes to ExposureParams
 
@@ -67,6 +79,21 @@ four stored components.
 
 - **WHEN** a `SoCo` payload is a 4-byte RGBA tuple, or a version-16 descriptor whose `Clr ` object carries `Rd  `/`Grn `/`Bl  ` doubles on the `0..=255` scale
 - **THEN** `decode_adjustment` returns `Adjustment::SolidFill` with those components; the descriptor form forces alpha to 255
+
+#### Scenario: Gradient fill payload decodes to GradientFill
+
+- **WHEN** a `GdFl` descriptor has a finite `Angl`, a `Type` kind, and a `Grad` `Grdn` object whose `GrdF` is `CstS` and whose `Clrs` list holds two `RGBC` stops with strictly increasing `Lctn` in `0..=4096`
+- **THEN** `decode_adjustment` returns `Adjustment::GradientFill` whose `kind` is the decoded kind, whose `angle_deg` is the `Angl` value, whose `reverse` is false and `scale` is 100 when absent, and whose `stops` carry those locations and colours
+
+#### Scenario: Every gradient fill kind decodes
+
+- **WHEN** the `Type` enum is `Lnr `, `Rdl `, `Angl`, `Rflc`, or `Dmnd`
+- **THEN** the decoded `GradientKind` is Linear, Radial, Angle, Reflected, or Diamond respectively
+
+#### Scenario: Malformed gradient fill descriptor is a no-op
+
+- **WHEN** a `GdFl` payload does not parse as a descriptor object, carries a colour-noise `GrdF` (`ClNs`), lacks `Angl`/`Type`/`Grad`/`Clrs`, has fewer than two stops, has non-increasing or out-of-range stop locations, or carries a non-finite angle or colour component
+- **THEN** `decode_adjustment` returns `None` and does not panic
 
 #### Scenario: Malformed exposure payload is a no-op
 
@@ -300,4 +327,77 @@ carries no alpha, an authored fill layer SHALL be opaque.
 
 - **WHEN** a layer carries a 4-byte `SoCo` payload
 - **THEN** `decode_adjustment` returns `Adjustment::SolidFill` with its four stored components
+
+### Requirement: Gradient fill layers render generatively
+
+The renderer SHALL composite a layer whose adjustment decodes to
+`Adjustment::GradientFill` by generating an opaque colour for every pixel inside
+the layer's rectangle (clamped to the canvas) and blending it through the normal
+layer path, so the layer's mask, opacity, fill, and blend mode apply and pixels
+outside the rectangle are untouched. Generation SHALL follow the psd-tools
+`draw_gradient_fill` geometry for all five kinds — Linear, Radial, Angle,
+Reflected, and Diamond — using the params' `angle_deg`, `scale`, and `reverse`
+and linearly interpolating the `stops` (clamped outside the stop range). The
+generated output alpha SHALL be 255.
+
+#### Scenario: A gradient fill layer changes the composite
+
+- **WHEN** a black-to-white Linear gradient fill layer is composited over a backdrop
+- **THEN** the result differs from the backdrop-only composite and the in-rect pixels follow the black-to-white ramp
+
+#### Scenario: Every geometry kind renders
+
+- **WHEN** a gradient fill layer of kind Linear, Radial, Angle, Reflected, or Diamond is composited
+- **THEN** each produces its own non-empty in-rect gradient rather than a no-op
+
+#### Scenario: Reverse flips the ramp
+
+- **WHEN** the same black-to-white gradient fill is composited with `reverse` true
+- **THEN** the direction of the ramp is inverted relative to the forward case
+
+#### Scenario: Masked-out layer stays a no-op
+
+- **WHEN** a gradient fill layer's mask hides the whole canvas
+- **THEN** the composite equals the backdrop-only composite
+
+### Requirement: Gradient fill payloads encode and round-trip
+
+`pictura-render` SHALL expose `encode_gradient_fill(kind: GradientKind, stops:
+&[GradientStop], angle_deg: f32) -> AdjustmentData` that builds the standard
+Photoshop `GdFl` block: a version-16 `DescriptorBlock` whose `Angl` is the angle,
+whose `Type` enum (typeID `GrdT`) is the kind, and whose `Grad` object (class
+`Grdn`) carries `GrdF` custom stops (`CstS`), an `Intr` interpolation, and a
+`Clrs` list of `RGBC` stops with `Lctn` on the `0..=4096` scale. The encoder
+SHALL write only custom-stop gradients and SHALL NOT write `Rvrs`/`Scl `.
+`decode_adjustment` on the encoder's output SHALL equal
+`Adjustment::GradientFill` with the input kind, stops, and angle (reverse false,
+scale 100).
+
+#### Scenario: Encoded gradient fill decodes back
+
+- **WHEN** `encode_gradient_fill(GradientKind::Linear, &[black@0, white@4096], 0.0)` is passed to `decode_adjustment`
+- **THEN** it returns `Adjustment::GradientFill` with those stops, kind Linear, `angle_deg` 0.0, `reverse` false, and `scale` 100
+
+#### Scenario: The encoded block is a version-16 descriptor
+
+- **WHEN** the output of `encode_gradient_fill` is parsed by `pictura_codec::read_descriptor`
+- **THEN** it is an object whose `Type` enum is the kind and whose `Grad` object carries a `Clrs` list of `RGBC` stops
+
+### Requirement: The app can create a gradient fill layer
+
+The app SHALL create a gradient fill layer for the default kind `gradient-fill`
+(black-to-white Linear at angle 0) through a document-sized `GdFl` layer, and
+`Layer > New Fill Layer > Gradient…` and the Layers-panel fill menu SHALL both
+offer an enabled `Gradient…` entry that creates one. Compositing such a layer
+over a backdrop SHALL change the result.
+
+#### Scenario: The gradient-fill kind becomes a fill layer
+
+- **WHEN** the app adds a gradient fill layer
+- **THEN** the new layer carries a `GdFl` block, is a fill-content layer, and composites to a black-to-white ramp
+
+#### Scenario: The menus offer Gradient
+
+- **WHEN** the Layer menu and the Layers-panel fill menu are built
+- **THEN** each offers an enabled `Gradient…` entry that creates a gradient fill layer
 
