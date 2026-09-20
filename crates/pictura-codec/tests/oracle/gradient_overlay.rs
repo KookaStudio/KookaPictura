@@ -81,7 +81,7 @@ print(1 if effect.aligned else 0)
             "1",
             "1",
             "80.0",
-            "mul",
+            "Mltp",
             "Lnr",
             "45.0",
             "1",
