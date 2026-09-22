@@ -4,19 +4,27 @@
 TBD - created by archiving change psd-opaque-preservation. Update Purpose after archive.
 ## Requirements
 ### Requirement: Opaque PSD blocks survive an open-save round trip
+
 Reading a PSD SHALL retain, byte-for-byte, every section and block the engine
 does not interpret, and writing a document SHALL re-emit those bytes so that an
 open→save round trip loses nothing. The preserved data SHALL include the
-color-mode-data section, the image-resource section, the global layer mask, the
-trailing global additional-layer information, each layer's original blend key
-when it is not a recognized mode, each layer's blending-ranges bytes, each
-layer's unknown additional-layer-info tagged blocks, each layer's unmodeled
-channels (for example the `-3` real user mask), and each layer mask's trailing
-parameter bytes.
+color-mode-data section, the image-resource section (except that a document
+normalized from a non-sRGB ICC profile drops only the embedded profile resource,
+see `psd-icc-conversion`), the global layer mask, the trailing global
+additional-layer information, each layer's original blend key when it is not a
+recognized mode, each layer's blending-ranges bytes, each layer's unknown
+additional-layer-info tagged blocks, each layer's unmodeled channels (for
+example the `-3` real user mask), and each layer mask's trailing parameter bytes.
 
 #### Scenario: Image resources and color-mode data round-trip
-- **WHEN** a document read from a file carries a non-empty image-resource or color-mode-data section and is written back
+
+- **WHEN** a document read from a file carries a non-empty image-resource or color-mode-data section, was not ICC-normalized, and is written back
 - **THEN** reading the output yields the same resource and color-mode-data bytes
+
+#### Scenario: An ICC-normalized document preserves every other resource
+
+- **WHEN** a document normalized from a non-sRGB ICC profile is written and re-read
+- **THEN** every image resource except the profile resource is byte-identical and the profile resource is absent
 
 #### Scenario: Unknown tagged blocks round-trip
 - **WHEN** a layer carries additional-layer-info blocks the engine does not model

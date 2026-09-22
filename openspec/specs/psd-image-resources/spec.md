@@ -9,19 +9,20 @@ TBD - created by archiving change psd-image-resources. Update Purpose after arch
 Vec<ImageResource>` that parses the document's preserved image-resource section
 into typed records in stored order. Each record SHALL carry the resource `id`
 (`u16`), its `name` (the Pascal string with the length byte removed and a
-trailing NUL stripped, decoded lossily as text), and its `data` bytes verbatim.
-A block SHALL be read as a 4-byte signature, a `u16` id, a Pascal name padded to
-an even length, a `u32` data length, and that many data bytes padded to an even
-length. The signatures `8BIM`, `8B64`, `MeSa`, `AgHg`, `PHUT`, and `DCSR` SHALL
-be accepted; any other signature, a truncated block, or trailing bytes too short
-to frame a block SHALL end parsing and the records decoded so far SHALL be
-returned. The parser SHALL NOT panic and SHALL NOT allocate without bound on a
-malformed section.
+trailing NUL stripped, decoded lossily as text), its `data` bytes verbatim, and
+the `raw` bytes of the whole block so it can be re-emitted. A block SHALL be
+read as a 4-byte signature, a `u16` id, a Pascal name padded to an even length, a
+`u32` data length, and that many data bytes padded to an even length. The
+signatures `8BIM`, `8B64`, `MeSa`, `AgHg`, `PHUT`, and `DCSR` SHALL be accepted;
+any other signature, a truncated block, or trailing bytes too short to frame a
+block SHALL end parsing and the records decoded so far SHALL be returned. The
+parser SHALL NOT panic and SHALL NOT allocate without bound on a malformed
+section.
 
 #### Scenario: A resource section decodes to typed records
 
 - **WHEN** the document carries an image-resource section holding an EXIF resource and an XMP packet
-- **THEN** `decode_image_resources` returns records carrying those ids, names, and exact data bytes in stored order
+- **THEN** `decode_image_resources` returns records carrying those ids, names, exact data bytes, and raw block bytes in stored order
 
 #### Scenario: The ICC profile is exposed by id
 
@@ -33,9 +34,9 @@ malformed section.
 - **WHEN** the section ends with a truncated block or an unrecognized signature
 - **THEN** `decode_image_resources` returns the records decoded before it and does not panic
 
-#### Scenario: Byte preservation is unchanged
+#### Scenario: Byte preservation is unchanged for unnormalized documents
 
-- **WHEN** a document read from a file with a non-empty image-resource section is written back
+- **WHEN** a document read from a file with a non-empty image-resource section that was not ICC-normalized is written back
 - **THEN** the output's image-resource bytes are identical to the input's, because the raw section is still re-emitted verbatim
 
 ### Requirement: Image-resource data is parsed with the shared codec reader
@@ -49,4 +50,17 @@ second byte cursor.
 
 - **WHEN** a resource block's declared data length exceeds the remaining bytes
 - **THEN** parsing stops, the prior records are returned, and no panic occurs
+
+### Requirement: Image resources are re-encoded from typed records
+
+`pictura-codec` SHALL expose `encode_image_resources(resources: &[ImageResource])
+-> Vec<u8>` that concatenates each record's raw block bytes in order, so that
+`encode_image_resources(&decode_image_resources(doc))` reproduces the document's
+image-resource section byte-for-byte. `ImageResource` SHALL carry the raw block
+bytes it was decoded from.
+
+#### Scenario: Decode then encode is byte-identical
+
+- **WHEN** any committed fixture's image-resource section is decoded and re-encoded
+- **THEN** the output equals the original section bytes
 
