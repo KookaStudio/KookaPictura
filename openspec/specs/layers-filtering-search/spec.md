@@ -12,7 +12,7 @@ Color, defaulting to Kind. Selecting a dimension SHALL swap the criteria control
 to that dimension's editor: Name is a free-text field, Kind is a set of toggle
 buttons (multi-select), and Effect, Mode, Attribute, and Color are value menus.
 Each Kind toggle button SHALL carry an icon for its kind — pixel, adjustment,
-group, or background — with the kind name as its tooltip. The Effect dimension
+group, background, or type — with the kind name as its tooltip. The Effect dimension
 SHALL be present but disabled, with a "not implemented yet" tooltip, until layer
 effects exist; the other five dimensions SHALL work against the data the row
 projection already exposes. The toggle SHALL be shown as a lightswitch icon,
@@ -61,7 +61,7 @@ The system SHALL match a layer against the active filter as follows. Name SHALL
 match as a case-insensitive substring of the layer or group name. Kind SHALL
 match when the layer's kind is one of the selected kinds, where the selectable
 kinds are exactly those the model exposes (pixel, adjustment, group,
-background). Mode SHALL match the layer's blend-mode key exactly. Color SHALL
+background, type). Mode SHALL match the layer's blend-mode key exactly. Color SHALL
 match the layer's color label index exactly. Attribute SHALL match one of
 Visible, Hidden, Locked, Has Mask, or Clipped against the row's state. Multiple
 active criteria SHALL be combined with AND, and the selected Kind values with
@@ -79,6 +79,12 @@ that matches no layer SHALL show an empty list without changing the document.
 - **WHEN** the Kind filter has pixel and adjustment selected
 - **THEN** pixel and adjustment layers are shown and group and background layers
   are hidden
+
+#### Scenario: Type kind is selectable [lfs_kind]
+
+- **WHEN** the Kind filter has only type selected
+- **THEN** type layers are shown and pixel, adjustment, group, and background
+  layers are hidden
 
 #### Scenario: Mode matches the blend key [lfs_mode]
 
