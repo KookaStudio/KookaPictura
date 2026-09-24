@@ -6,14 +6,18 @@ TBD - created by archiving change color-mode-read. Update Purpose after archive.
 ### Requirement: Non-RGB color modes open by normalizing to the working mode
 
 `read_psd` SHALL accept header color modes Bitmap (0), Grayscale (1), Indexed
-(2), RGB (3), CMYK (4), and Lab (9). It SHALL convert a non-RGB mode's color
+(2), RGB (3), CMYK (4), Multichannel (7), Duotone (8), and Lab (9). It SHALL convert a non-RGB mode's color
 planes into the engine's working mode (RGB for Bitmap/Indexed/CMYK/Lab,
 Grayscale unchanged) and SHALL set the returned document's `mode` to `Rgb` or
-`Grayscale` and its `depth` to `Eight`. A header color mode of Multichannel (7)
-or Duotone (8), any other mode code, and any bit depth other than 8 (other than
-depth 1 for Bitmap, and depths 16/32 for the Grayscale/RGB/CMYK/Lab modes read
-per `psd-bit-depth`) SHALL return `PsdError::Unsupported`. A header channel
-count below the mode's color-channel count SHALL return `PsdError::Invalid`.
+`Grayscale` and its `depth` to `Eight`. A header color mode of Duotone (8) or
+Multichannel (7) with header channel count 1 or 3 at depth 8 SHALL open by
+normalizing to the working mode (Duotone and 1-channel Multichannel as
+grayscale; 3-channel Multichannel as profile-free CMY→RGB). Multichannel with
+any other channel count, any other mode code, and any bit depth other than 8
+(other than depth 1 for Bitmap, and depths 16/32 for the Grayscale/RGB/CMYK/Lab
+modes read per `psd-bit-depth`) SHALL return `PsdError::Unsupported`. A header
+channel count below the mode's color-channel count SHALL return
+`PsdError::Invalid`.
 
 #### Scenario: An Indexed document opens as RGB with palette colors
 
@@ -40,9 +44,30 @@ count below the mode's color-channel count SHALL return `PsdError::Invalid`.
 - **WHEN** an 8-bit Grayscale or RGB PSD is read
 - **THEN** `read_psd` returns a document whose mode is `Grayscale` or `Rgb` respectively, exactly as before this change
 
-#### Scenario: Multichannel and Duotone remain unsupported
+#### Scenario: Duotone opens as grayscale-normalized RGB
 
-- **WHEN** the header color mode is Multichannel (7) or Duotone (8)
+- **WHEN** the header color mode is Duotone (8) at depth 8 with one channel
+- **THEN** `read_psd` succeeds, `mode` is `Rgb`, `source_mode` is `Some(Duotone)`,
+  and `color_mode_data` is preserved
+
+#### Scenario: One-channel Multichannel opens as grayscale-normalized RGB
+
+- **WHEN** the header color mode is Multichannel (7) at depth 8 with header channel count 1
+- **THEN** `read_psd` succeeds and normalizes like grayscale with `source_mode` `Some(Multichannel)`
+
+#### Scenario: Three-channel Multichannel opens as CMY-normalized RGB
+
+- **WHEN** the header color mode is Multichannel (7) at depth 8 with header channel count 3
+- **THEN** `read_psd` succeeds and the composite is the profile-free CMY→RGB map of the three plates with `source_mode` `Some(Multichannel)`
+
+#### Scenario: Other Multichannel channel counts stay unsupported
+
+- **WHEN** the header color mode is Multichannel (7) with channel count not in {1, 3}
+- **THEN** `read_psd` returns `PsdError::Unsupported` and does not panic
+
+#### Scenario: Unknown mode codes stay unsupported
+
+- **WHEN** the header color mode is any code other than 0,1,2,3,4,7,8,9
 - **THEN** `read_psd` returns `PsdError::Unsupported` and does not panic
 
 #### Scenario: Depth 16 and 32 are normalized with the mode
@@ -256,6 +281,15 @@ carries layers or extra channels, SHALL write the working mode; no RGB-to-1-bit
 threshold SHALL be invented, and layered or extra-channel Bitmap write-back is
 out of scope.
 
+`write_psd` SHALL write an 8-bit Duotone document back with header color mode
+8 when its `source_mode` is `Duotone`, it is flat and unedited, and the retained
+plane still converts to the working RGB; it SHALL re-emit `color_mode_data`
+unchanged. `write_psd` SHALL write an 8-bit Multichannel document back with
+header color mode 7 when its `source_mode` is `Multichannel`, its header channel
+count was 1 or 3, it is flat and unedited, and the retained plates still convert
+to the working RGB. An edited or layered Duotone/Multichannel document SHALL
+write the working mode; no plate layout or duotone curve SHALL be invented.
+
 It SHALL re-emit the preserved color-mode-data and image-resource sections. For
 a document with no source mode it SHALL continue to write the working mode.
 
@@ -353,4 +387,29 @@ a document with no source mode it SHALL continue to write the working mode.
 
 - **WHEN** an 8-bit Indexed document with no merged composite and an unchanged pixel layer is written
 - **THEN** the output's header color mode is Indexed with one index channel, its palette is byte-identical to the input's, its layer index channel is byte-identical, and no image-data section is written
+
+#### Scenario: An unchanged Duotone document saves as Duotone
+
+- **WHEN** a flat Duotone document is opened and written without edits
+- **THEN** the header color mode is 8, `color_mode_data` matches the input, and the plane bytes match the retained source
+
+#### Scenario: An edited Duotone document saves as RGB
+
+- **WHEN** a Duotone document's composite is edited before save
+- **THEN** the header color mode is RGB
+
+#### Scenario: An unchanged one-channel Multichannel document saves as Multichannel
+
+- **WHEN** a flat 1-channel Multichannel document is opened and written without edits
+- **THEN** the header color mode is 7 and the plate bytes match the retained source
+
+#### Scenario: An unchanged three-channel Multichannel document saves as Multichannel
+
+- **WHEN** a flat 3-channel Multichannel document is opened and written without edits
+- **THEN** the header color mode is 7 and the three plate bytes match the retained source
+
+#### Scenario: An edited Multichannel document saves as RGB
+
+- **WHEN** a Multichannel document's composite is edited before save
+- **THEN** the header color mode is RGB
 
