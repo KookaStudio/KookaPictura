@@ -8,15 +8,23 @@ TBD - created by archiving change text-shaping-rustybuzz. Update Purpose after a
 `pictura-render`'s bundled text backend SHALL shape each line with a
 HarfBuzz-compatible shaping algorithm implemented in pure Rust, so the glyph
 sequence and the device-pixel advances reflect the font's default `kern`/GPOS
-and GSUB substitutions. The `ShapedGlyph { id, advance }` contract SHALL be
-preserved: `id` is the shaper's glyph id and `advance` is the horizontal advance
-scaled to the requested pixel size. A line with no renderable characters SHALL
-yield no glyphs. The backend SHALL introduce no C dependency.
+and GSUB substitutions. `pictura_core::ShapedGlyph` SHALL carry the shaper's
+glyph id, horizontal advance, and x/y offsets, each scaled to the requested pixel
+size; `layout_lines` SHALL place a glyph at `pen + x_offset` and
+`baseline - y_offset` and SHALL advance the pen by the glyph's advance alone, so
+the marked glyph positions are honoured without changing line width. A line with
+no renderable characters SHALL yield no glyphs. The backend SHALL introduce no C
+dependency.
 
 #### Scenario: A kerned pair advances less than the glyphs separately
 
 - **WHEN** a pair the bundled face kerns is shaped
 - **THEN** its total advance is strictly less than the sum of the two glyphs shaped alone, while an unkerned control pair is not reduced
+
+#### Scenario: An offset shifts a glyph without moving the pen
+
+- **WHEN** a shaped glyph carries a non-zero x-offset or y-offset
+- **THEN** the glyph is placed at `pen + x_offset` and `baseline - y_offset`, and the following glyph's pen is unchanged
 
 #### Scenario: Simple text still shapes one glyph per character
 
