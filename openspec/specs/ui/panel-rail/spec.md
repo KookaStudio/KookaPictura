@@ -2,20 +2,24 @@
 
 ## Purpose
 The panel set and the right icon rail that shares panel toggles with the Window menu.
+
 ## Requirements
+
 ### Requirement: Panel set
 
 The system SHALL provide panels for Gradients, Patterns, Properties,
-Adjustments, Libraries, Channels, Paths, and Actions, each with a stable
-`objectName` and a CS6-appropriate empty state, in addition to the existing
-Layers, History, Navigator, Color, Swatches, Info, and Histogram panels. The
-panels SHALL be plain `QWidget` content widgets hosted by the `PanelColumn`
-rather than `QDockWidget`s. The default CS6 Essentials set SHALL add a `Styles`
-panel in the former Gradients/Patterns slot and SHALL fold the Properties
-content into `Adjustments`; the Gradients, Patterns, Properties, and Libraries
-panels SHALL remain registered and reachable from `Window > Panels` but SHALL NOT
-be in a default visible group. The placeholder panels SHALL show an explicit
-empty state rather than fabricated content.
+Adjustments, Channels, Paths, and Actions, each with a stable `objectName` and a
+CS6-appropriate empty state, in addition to the existing Layers, History,
+Navigator, Color, Swatches, Info, and Histogram panels. (The `Libraries` panel
+named by the previous revision is not provided by this application; this change
+records its absence rather than requiring it.) The panels SHALL be plain
+`QWidget` content widgets hosted by the `PanelColumn` rather than
+`QDockWidget`s. The default CS6 Essentials set SHALL place `Styles` as a tab of
+the `Adjustments` group and SHALL show `Properties` as a standalone panel in the
+secondary iconic column; the Gradients, Patterns, and Libraries panels SHALL
+remain registered and reachable from `Window > Panels` but SHALL NOT be in a
+default visible group. The placeholder panels SHALL show an explicit empty state
+rather than fabricated content.
 
 #### Scenario: Every panel exists as a content widget
 
@@ -30,7 +34,7 @@ empty state rather than fabricated content.
 #### Scenario: Styles takes the former placeholder slot
 
 - **WHEN** the frame starts with a fresh session
-- **THEN** the Color/Swatches group's third tab is `Styles`
+- **THEN** `Styles` is a default-visible tab of the `Adjustments` group, not the third tab of the Color/Swatches group
 
 ### Requirement: Rail and Window menu share panel toggles
 
@@ -48,4 +52,3 @@ made from the column. The former rail buttons SHALL no longer exist.
 
 - **WHEN** `Window > Panels > Gradients` (or Patterns, Properties, Adjustments, Libraries, Channels, Paths, Actions) is invoked
 - **THEN** that panel is shown or hidden
-
