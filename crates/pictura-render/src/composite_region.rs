@@ -234,6 +234,18 @@ fn composite_banded_with_plan(
             a.fill(255);
             return;
         }
+        if !alone
+            && crate::composite_columns::composite_bare_columns(
+                plan,
+                doc,
+                region,
+                clip,
+                start,
+                [&mut *r, &mut *g, &mut *b, &mut *a],
+            )
+        {
+            return;
+        }
         let mut canvas = Canvas::new_region(x0 as i32, top, w, r.len() / w);
         canvas.clip = clip;
         canvas.effect_region = None;
@@ -407,7 +419,7 @@ fn copy_band(layer: &Layer, doc: &Document, region: PsdRect, out: [&mut [u8]; 3]
 
 /// A pixel layer drawn by the plain per-pixel blend alone: no effects, no
 /// clipping, no group or other source.
-fn plain(node: &PlanNode<'_>) -> bool {
+pub(crate) fn plain(node: &PlanNode<'_>) -> bool {
     matches!(node.body, Body::Pixels)
         && node.passes.as_ref().is_none_or(|passes| {
             passes.below.is_empty() && passes.fold.is_empty() && passes.above.is_empty()
@@ -418,7 +430,7 @@ fn plain(node: &PlanNode<'_>) -> bool {
 
 /// Whether `node` is a plain layer whose every sample in `region` blends at
 /// alpha exactly 1.
-fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
+pub(crate) fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
     let layer = node.layer;
     let rect = layer.rect;
     if !plain(node)

@@ -8,7 +8,7 @@ use super::{ms, pixel_layer, LayerTarget, PictureViewRust};
 use crate::history::Restored;
 use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerMask, LayerStack, PsdRect};
 use pictura_render::TileSource;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const WIDTH: u32 = 16507;
 const HEIGHT: u32 = 16196;
@@ -288,6 +288,7 @@ fn jump_back_across_strokes_profile() {
     }
     ms(&format!("jump back {BACK} display"), t.elapsed());
     present_fit("jump back", &view, TileSource::Composite);
+    tile_job_phases(&view);
 }
 
 /// A `side`² RGB document built as New Document and New Layer build it: a
@@ -346,4 +347,64 @@ pub(super) fn new_layer_view(side: u32) -> (PictureViewRust, usize, String) {
     view.apply_edit("New Layer", edit);
 
     (view, created as usize, path)
+}
+
+/// The fit view's tile job split into its phases (#1610): the level-0
+/// composite of each chunk, its premultiplication, and the halvings (the
+/// remainder of a whole `region_level` pass), over the chunks the job reads.
+fn tile_job_phases(view: &PictureViewRust) {
+    let doc = view.session.doc.as_ref().expect("document");
+    let (level, fit) = view.fit_view(VIEWPORT.0, VIEWPORT.1);
+    let level = level as usize;
+    let size = (doc.width, doc.height);
+    let tile = pictura_render::TILE_SIDE as i32;
+    let (mut composite, mut premultiply, mut total) =
+        (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+    let mut top = fit.top;
+    while top < fit.bottom {
+        let strip = PsdRect {
+            top,
+            bottom: (top + tile).min(fit.bottom),
+            ..fit
+        };
+        let t = Instant::now();
+        drop(pictura_render::region_level(
+            &|r| pictura_render::composite_region(doc, r),
+            size,
+            strip,
+            level,
+        ));
+        total += t.elapsed();
+        let footprint = PsdRect {
+            top: strip.top << level,
+            left: 0,
+            bottom: (strip.bottom << level).min(size.1 as i32),
+            right: size.0 as i32,
+        };
+        let step = 1u64 << level;
+        let rows = ((8u64 << 20) / u64::from(size.0) / step * step).max(step) as i32;
+        let mut y = footprint.top;
+        while y < footprint.bottom {
+            let chunk = PsdRect {
+                top: y,
+                bottom: (y + rows).min(footprint.bottom),
+                ..footprint
+            };
+            let t = Instant::now();
+            let buffer = pictura_render::composite_region(doc, chunk);
+            composite += t.elapsed();
+            let t = Instant::now();
+            drop(pictura_render::premultiply_planar(&buffer));
+            premultiply += t.elapsed();
+            y = chunk.bottom;
+        }
+        top = strip.bottom;
+    }
+    ms("phase: level-0 composite", composite);
+    ms("phase: premultiply", premultiply);
+    ms(
+        "phase: halvings and paste (remainder)",
+        total.saturating_sub(composite + premultiply),
+    );
+    ms("phase: whole region_level passes", total);
 }
