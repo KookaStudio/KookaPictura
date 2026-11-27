@@ -12,8 +12,8 @@
 // type's start and end markers drag along the path; dragging one across the
 // path flips the type (#1684).
 //
-// ponytail: no segment drags or arrow
-// nudges, path operations, alignment, or Constrain Path Dragging; the
+// ponytail: no segment drags, arrow nudges, alignment, or Constrain
+// Path Dragging; the
 // selection lives in the tool and is dropped on a tool switch.
 
 #include "tool_handler.h"
@@ -105,7 +105,7 @@ public:
     {
         PictureView* v = ctx.view();
         if (v && v->has_document()) {
-            path_set_layer_target(*v, true);
+            path_set_layer_target(*v, paths_active(*v) == -2);
         }
         bool stale = v && selectionView_ && (selectionView_ != v || selectionKey_ != path_selection_target_key(*v));
         if (v && selectionView_ == v && !pressView_
@@ -150,7 +150,7 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        path_set_layer_target(*v, true);
+        path_set_layer_target(*v, paths_active(*v) == -2);
         if (selectionView_ && (selectionView_ != v || selectionKey_ != path_selection_target_key(*v))) {
             clearSelection();
         }
@@ -314,6 +314,17 @@ public:
         }
         reset();
         refreshOverlay(ctx);
+    }
+
+    bool onMergeShapeComponents() override
+    {
+        PictureView* v = ctx_ ? ctx_->view() : nullptr;
+        if (!v || gesture_ != Gesture::None || pressView_ || !path_merge_shape_components(*v)) {
+            return false;
+        }
+        clearSelection();
+        refreshOverlay(*ctx_);
+        return true;
     }
 
     // Delete / Backspace removes a component selected whole.
@@ -545,7 +556,7 @@ private:
             canvas->setPathOverlay({});
             return;
         }
-        path_set_layer_target(*v, true);
+        path_set_layer_target(*v, paths_active(*v) == -2);
         // A shape layer's outline always shows its anchors, as CC draws it.
         const bool multi = !selectedAnchors_.isEmpty() || !selectedComponents_.isEmpty();
         bool spansComponents = selectedComponents_.size() > 1;
@@ -620,6 +631,16 @@ private:
 };
 
 } // namespace
+
+bool ToolController::mergeShapeComponents()
+{
+    if (active_ == ToolId::PathSelection && !transformSessionActive() && !sliceEditingBlocked()) {
+        if (ToolHandler* handler = registry_.forTool(active_)) {
+            return handler->onMergeShapeComponents();
+        }
+    }
+    return false;
+}
 
 std::unique_ptr<ToolHandler> makePathSelectionToolHandler(ToolId id,
                                                           std::shared_ptr<PenGroup> pen)
