@@ -111,6 +111,23 @@ pub mod ffi {
             relative: &QString,
             timestamp: &[u8],
         ) -> bool;
+        fn inspect_linked_source(
+            view: &PictureView, id: &QString, recorded: &QString, generation: u64,
+        ) -> u8;
+        fn refresh_linked_source(
+            view: Pin<&mut PictureView>, id: &QString, recorded: &QString,
+            generation: u64,
+        ) -> bool;
+        fn can_convert_linked_source(view: &PictureView, path: &QString) -> bool;
+        fn can_inspect_linked_source(view: &PictureView, path: &QString) -> bool;
+        fn convert_linked_source(
+            view: Pin<&mut PictureView>, path: &QString, destination: &QString,
+            full_path: &QString, relative_path: &QString,
+        ) -> bool;
+        fn linked_source_fixture_for_test(
+            path: &QString, recorded: &QString, embedded: bool, version: u32, missing_preview: bool,
+        ) -> bool;
+        fn linked_source_access_count_for_test() -> u64;
         fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bool;
 
         /// `pdf` or `eps` from the file's leading bytes; empty for anything else.

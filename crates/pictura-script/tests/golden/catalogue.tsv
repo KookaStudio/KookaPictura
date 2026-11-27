@@ -253,6 +253,8 @@ layer.smartObject.convertTo	Layer/Smart Objects/Convert to Smart Object	Convert 
 layer.smartObject.newViaCopy	Layer/Smart Objects/New Smart Object via Copy	New Smart Object via Copy		1	0
 layer.smartObject.editContents	Layer/Smart Objects/Edit Contents	Edit Contents		1	0
 layer.smartObject.exportContents	Layer/Smart Objects/Export Contents…	Export Contents…		1	0
+layer.smartObject.convertToLinked	Layer/Smart Objects/Convert to Linked…	Convert to Linked…		1	0
+layer.smartObject.inspectLink	Layer/Smart Objects/Inspect Linked Source…	Inspect Linked Source…		1	0
 layer.smartObject.replaceContents	Layer/Smart Objects/Replace Contents…	Replace Contents…		1	0
 layer.smartObject.resetTransform	Layer/Smart Objects/Reset Transform	Reset Transform		1	0
 layer.smartObject.convertToLayers	Layer/Smart Objects/Convert to Layers	Convert to Layers		1	0

@@ -216,8 +216,9 @@ pub use puppet_warp_filter::{
 };
 pub use read::read_psd_layer_structure;
 pub use smart_object::{
-    can_bake_smart_filter_blending, external_link_location, read_placed_source,
-    repair_external_link, repairable_external_link, ExternalLinkReplacement, PlacedSource,
+    can_bake_smart_filter_blending, can_convert_embedded_link, convert_embedded_link, external_link_location,
+    external_link_revision, read_placed_source,
+    refresh_external_link, repair_external_link, repairable_external_link, ExternalLinkReplacement, PlacedSource,
 };
 pub use smart_writer::new_vector_source_id;
 // Re-exported so the app's profile commands can name a `Profile` without adding

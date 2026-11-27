@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use super::{arr4, descriptor, is_psb_big_key, read_pascal_string, read_unicode_string, Reader};
-use crate::descriptor::LinkedPath;
+use crate::descriptor::{DescValue, LinkedPath};
 
 /// Metadata supplied with the bytes read from the user-selected replacement.
 pub struct ExternalLinkReplacement<'a> {
@@ -103,7 +103,7 @@ impl<'a> ExternalRecord<'a> {
         })
     }
 
-    fn repair(self, replacement: &ExternalLinkReplacement<'_>) -> Option<Vec<u8>> {
+    fn repair(self, replacement: &ExternalLinkReplacement<'_>, preserve_paths: bool) -> Option<Vec<u8>> {
         let mut edited = Vec::new();
         let mut previous = 0;
         let mut replace = |range: Range<usize>, bytes: &[u8]| {
@@ -119,7 +119,7 @@ impl<'a> ExternalRecord<'a> {
             replacement.bytes
         };
         replace(self.cache_size, &(cache.len() as u64).to_be_bytes());
-        for (kind, range) in self.paths {
+        for (kind, range) in self.paths.into_iter().filter(|_| !preserve_paths) {
             let path = match kind {
                 LinkedPath::Relative => replacement.relative_path,
                 LinkedPath::Full | LinkedPath::Original => replacement.full_path,
@@ -167,7 +167,7 @@ pub(crate) fn validate_external_link_records(data: &[u8]) -> Option<()> {
 /// The location stored in a recognized external record. This is display
 /// metadata and is never opened by the codec.
 pub fn external_link_location(extra: &[u8], uuid: &str, psb: bool) -> Option<String> {
-    let record = find_external_link(extra, uuid, psb)?.record;
+    let record = ExternalRecord::read(find_external_link(extra, uuid, psb)?.record)?;
     let (_, range) = record
         .paths
         .iter()
@@ -184,19 +184,142 @@ pub fn repair_external_link(
     psb: bool,
     replacement: &ExternalLinkReplacement<'_>,
 ) -> Option<Vec<u8>> {
+    update_external_link(extra, uuid, psb, replacement, false)
+}
+
+/// Update saved source metadata while retaining the descriptor's exact paths.
+pub fn refresh_external_link(
+    extra: &[u8],
+    uuid: &str,
+    psb: bool,
+    replacement: &ExternalLinkReplacement<'_>,
+) -> Option<Vec<u8>> {
+    update_external_link(extra, uuid, psb, replacement, true)
+}
+
+fn update_external_link(
+    extra: &[u8],
+    uuid: &str,
+    psb: bool,
+    replacement: &ExternalLinkReplacement<'_>,
+    preserve_paths: bool,
+) -> Option<Vec<u8>> {
     let location = find_external_link(extra, uuid, psb)?;
-    let record = location.record.repair(replacement)?;
+    let record = ExternalRecord::read(location.record)?.repair(replacement, preserve_paths)?;
+    Some(replace_record(extra, &location, &record, psb))
+}
+
+fn replace_record(extra: &[u8], location: &RecordLocation<'_>, record: &[u8], psb: bool) -> Vec<u8> {
     let mut contents = Vec::with_capacity(location.data.len());
     contents.extend_from_slice(&location.data[..location.frame.start]);
     contents.extend_from_slice(&(record.len() as u64).to_be_bytes());
-    contents.extend_from_slice(&record);
+    contents.extend_from_slice(record);
     contents.resize(contents.len() + (4 - record.len() % 4) % 4, 0);
     contents.extend_from_slice(&location.data[location.frame.end..]);
     let mut out = Vec::with_capacity(extra.len());
     out.extend_from_slice(&extra[..location.tag.start]);
     crate::write::write_tag_document(&mut out, &location.key, &contents, psb);
     out.extend_from_slice(&extra[location.tag.end..]);
-    Some(out)
+    out
+}
+
+/// Read the saved external source revision without touching its recorded path.
+pub fn external_link_revision(extra: &[u8], uuid: &str, psb: bool) -> Option<(u64, [u8; 16])> {
+    let record = ExternalRecord::read(find_external_link(extra, uuid, psb)?.record)?;
+    let size = u64::from_be_bytes(record.data[record.file_size].try_into().ok()?);
+    let time = record.data[record.timestamp?].try_into().ok()?;
+    Some((size, time))
+}
+
+/// Check that a conversion can replace exactly one recognized embedded record.
+pub fn can_convert_embedded_link(extra: &[u8], uuid: &str, psb: bool, payload: &[u8]) -> bool {
+    convertible_record(extra, uuid, psb, payload).is_some()
+}
+
+fn convertible_record<'a>(
+    extra: &'a [u8], uuid: &str, psb: bool, payload: &[u8],
+) -> Option<(RecordLocation<'a>, [u8; 4])> {
+    let location = find_link(extra, uuid, psb, true)?;
+    if location.key == *b"lnkE" {
+        return None;
+    }
+    let creator = embedded_creator(location.record, payload)?;
+    Some((location, creator))
+}
+
+/// Replace one local, supported embedded record without repacking unrelated tags.
+pub fn convert_embedded_link(
+    extra: &[u8],
+    uuid: &str,
+    psb: bool,
+    replacement: &ExternalLinkReplacement<'_>,
+) -> Option<Vec<u8>> {
+    if !replacement.full_path.starts_with("file:///") {
+        return None;
+    }
+    let (location, creator) = convertible_record(extra, uuid, psb, replacement.bytes)?;
+    let mut reader = Reader::new(location.record);
+    reader.skip(8).ok()?;
+    let id_len = usize::from(reader.u8().ok()?);
+    let id = reader.take(id_len).ok()?;
+    let timestamp = replacement.timestamp?;
+    let mut record = b"liFE".to_vec();
+    record.extend_from_slice(&4u32.to_be_bytes());
+    record.push(id_len as u8);
+    record.extend_from_slice(id);
+    record.extend_from_slice(&unicode(replacement.filename));
+    record.extend_from_slice(&replacement.filetype);
+    record.extend_from_slice(&creator);
+    record.extend_from_slice(&0u64.to_be_bytes());
+    record.push(0);
+    let mut items = vec![(
+        b"fullPath".to_vec(),
+        DescValue::Text(replacement.full_path.to_owned()),
+    )];
+    if !replacement.relative_path.is_empty() {
+        items.push((
+            b"relPath".to_vec(),
+            DescValue::Text(replacement.relative_path.to_owned()),
+        ));
+    }
+    record.extend_from_slice(&descriptor::write_descriptor(&DescValue::Object {
+        name: String::new(),
+        class_id: b"null".to_vec(),
+        items,
+    }));
+    record.extend_from_slice(&timestamp);
+    record.extend_from_slice(&(replacement.bytes.len() as u64).to_be_bytes());
+    ExternalRecord::read(&record)?;
+    Some(replace_record(extra, &location, &record, psb))
+}
+
+fn embedded_creator(data: &[u8], expected_payload: &[u8]) -> Option<[u8; 4]> {
+    let mut r = Reader::new(data);
+    if r.take(4).ok()? != b"liFD" {
+        return None;
+    }
+    let version = r.u32().ok()?;
+    if !(2..=7).contains(&version) {
+        return None;
+    }
+    read_pascal_string(&mut r).ok()?;
+    read_unicode_string(&mut r).ok()?;
+    r.skip(4).ok()?;
+    let creator = arr4(r.take(4).ok()?);
+    let count = usize::try_from(r.u64().ok()?).ok()?;
+    if count == 0 || r.u8().ok()? != 0 || r.take(count).ok()? != expected_payload {
+        return None;
+    }
+    if version >= 5 && !read_unicode_string(&mut r).ok()?.trim_matches('\0').is_empty() {
+        return None;
+    }
+    if version >= 6 && f64::from_bits(r.u64().ok()?) != 0.0 {
+        return None;
+    }
+    if version >= 7 && r.u8().ok()? != 0 {
+        return None;
+    }
+    (r.remaining() == 0).then_some(creator)
 }
 
 struct RecordLocation<'a> {
@@ -204,10 +327,16 @@ struct RecordLocation<'a> {
     tag: Range<usize>,
     data: &'a [u8],
     frame: Range<usize>,
-    record: ExternalRecord<'a>,
+    record: &'a [u8],
 }
 
 fn find_external_link<'a>(extra: &'a [u8], uuid: &str, psb: bool) -> Option<RecordLocation<'a>> {
+    let location = find_link(extra, uuid, psb, false)?;
+    ExternalRecord::read(location.record)?;
+    Some(location)
+}
+
+fn find_link<'a>(extra: &'a [u8], uuid: &str, psb: bool, strict: bool) -> Option<RecordLocation<'a>> {
     let mut reader = Reader::new(extra);
     let mut found = None;
     while reader.remaining() >= 12 {
@@ -242,11 +371,17 @@ fn find_external_link<'a>(extra: &'a [u8], uuid: &str, psb: bool) -> Option<Reco
                         tag: from..reader.pos,
                         data,
                         frame: record_start..records.pos,
-                        record: ExternalRecord::read(record)?,
+                        record,
                     });
                 }
             }
+            if strict && records.remaining() != 0 {
+                return None;
+            }
         }
+    }
+    if strict && (uuid.is_empty() || reader.remaining() != 0) {
+        return None;
     }
     found
 }
@@ -289,6 +424,19 @@ mod tests {
         if version >= 5 {
             out.extend_from_slice(&unicode("unrecognized child id"));
         }
+        out
+    }
+
+    fn embedded(uuid: &str, filename: &str, payload: &[u8]) -> Vec<u8> {
+        let mut out = b"liFD".to_vec();
+        out.extend_from_slice(&2u32.to_be_bytes());
+        out.push(uuid.len() as u8);
+        out.extend_from_slice(uuid.as_bytes());
+        out.extend_from_slice(&unicode(filename));
+        out.extend_from_slice(b"8BPS8BIM");
+        out.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+        out.push(0);
+        out.extend_from_slice(payload);
         out
     }
 
@@ -370,7 +518,7 @@ mod tests {
                 assert_eq!(layer.extra_block(b"SoLd"), original.extra_block(b"SoLd"));
             }
             let after = find_external_link(&opened.layer_section_extra, "shared", psb).unwrap();
-            let record = after.record;
+            let record = ExternalRecord::read(after.record).unwrap();
             let mut name = Reader::new(&record.data[record.filename]);
             assert_eq!(
                 read_unicode_string(&mut name)
@@ -404,8 +552,62 @@ mod tests {
             );
             let untouched =
                 find_external_link(&opened.layer_section_extra, "unrelated", psb).unwrap();
-            assert_eq!(untouched.record.data, other.as_slice());
+            assert_eq!(untouched.record, other.as_slice());
             assert!(opened.layer_section_extra.ends_with(b"TEST"));
+        }
+    }
+
+    #[test]
+    fn converted_external_record_roundtrips() {
+        let address = "file:///assets/caf%C3%A9%20%23.psd";
+        let timestamp = [4; 16];
+        let unrelated = embedded("other", "other.psd", b"payload");
+        for psb in [false, true] {
+            let embedded = embedded("shared", "source.psd", b"source");
+            let original = extra(psb, &[embedded.clone(), unrelated.clone()]);
+            let mut doc = host(psb, original.clone(), &["shared", "shared", "other"]);
+            for (index, layer) in doc.layers.iter_mut().enumerate() {
+                crate::edit_layer(layer, |parts| {
+                    parts.rect = pictura_core::PsdRect { left: 0, top: 0, right: 2, bottom: 2 };
+                    parts.channels = [0, 1, 2, -1].into_iter().map(|id| pictura_core::Channel {
+                        id,
+                        data: vec![if id == -1 { 255 } else { (7 + index) as u8 }; 4].into(),
+                    }).collect();
+                });
+            }
+            let replacement = ExternalLinkReplacement {
+                full_path: address,
+                relative_path: "café #.psd",
+                filename: "café #.psd",
+                filetype: *b"8BPS",
+                bytes: b"source",
+                timestamp: Some(timestamp),
+            };
+            doc.layer_section_extra =
+                convert_embedded_link(&original, "shared", psb, &replacement).unwrap().into();
+            let reopened = crate::read_psd(&save(&doc)).unwrap();
+            for (layer, before) in reopened.layers.iter().zip(doc.layers.iter()).take(2) {
+                assert_eq!(layer.rect, before.rect);
+                assert_eq!(layer.channels(), before.channels());
+                let object = layer.smart_object().unwrap();
+                assert_eq!(object.uuid, "shared");
+                assert_eq!(object.kind, SmartObjectKind::External);
+                assert_eq!(object.payload(), None);
+            }
+            assert_eq!(reopened.layers[2].smart_object().unwrap().payload(), Some(b"payload".as_slice()));
+            let record = ExternalRecord::read(
+                find_external_link(&reopened.layer_section_extra, "shared", psb).unwrap().record,
+            ).unwrap();
+            assert!(record.cache.is_empty());
+            assert_eq!(&record.data[record.timestamp.unwrap()], &timestamp);
+            assert_eq!(&record.data[record.file_size], &6u64.to_be_bytes());
+            assert_eq!(
+                external_link_location(&reopened.layer_section_extra, "shared", psb).as_deref(),
+                Some(address)
+            );
+            assert!(reopened.layer_section_extra.ends_with(b"TEST"));
+            assert!(convert_embedded_link(&extra(psb, &[embedded.clone(), embedded]), "shared", psb, &replacement).is_none());
+            assert!(convert_embedded_link(&[], "shared", psb, &replacement).is_none());
         }
     }
 

@@ -298,6 +298,31 @@ mod tests {
     }
 
     #[test]
+    fn new_export_cleans_up_failed_streams_and_protects_existing_destinations() {
+        let dir = scratch("new-export");
+        let target = dir.join("new.psd");
+        let result = write_new_atomically_with(&target, |out| {
+            out.write_all(b"partial")?;
+            Err(std::io::Error::other("injected stream failure"))
+        });
+        assert!(result.is_err());
+        assert!(!target.exists());
+        assert!(leftovers(&dir).is_empty());
+
+        let existing = dir.join("existing.psd");
+        std::fs::write(&existing, b"original").unwrap();
+        let alias = dir.join("alias.psd");
+        std::fs::hard_link(&existing, &alias).unwrap();
+        for path in [&existing, &alias] {
+            assert!(write_new_atomically_with(path, |out| out.write_all(b"replacement")).is_err());
+        }
+        assert_eq!(std::fs::read(&existing).unwrap(), b"original");
+        assert_eq!(std::fs::read(&alias).unwrap(), b"original");
+        assert!(leftovers(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn temp_names_are_unpredictable() {
         let a: [u8; 8] = pictura_codec::os_random();
         let b: [u8; 8] = pictura_codec::os_random();

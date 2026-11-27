@@ -10,7 +10,7 @@ use pictura_core::{Document, Layer, SmartObject, SmartObjectKind};
 use std::path::Path;
 
 mod fixture;
-pub use fixture::relink_fixture_for_test;
+pub use fixture::{linked_source_fixture_for_test, relink_fixture_for_test};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Family {
@@ -73,6 +73,10 @@ fn supported_source(doc: &Document, id: &str) -> Option<(Family, PlacedSource)> 
     Some((family, source))
 }
 
+pub(super) fn supports_source(doc: &Document, id: &str) -> bool {
+    supported_source(doc, id).is_some()
+}
+
 pub fn relink_source_id(view: &PictureView, path: &QString) -> QString {
     let id = (|| {
         let doc = view.rust().session.doc.as_ref()?;
@@ -109,7 +113,7 @@ pub fn start_relink_source(
         let bytes = safe_io::read_capped(&file, safe_io::import_file_limit())?;
         let filename = Path::new(&file).file_name()?.to_str()?;
         let full_path = format!("file://{file}");
-        apply_relink(doc, &id, &full_path, &relative, filename, timestamp, &bytes)
+        apply_relink(doc, &id, &full_path, &relative, filename, timestamp, &bytes, false)
     })
 }
 
@@ -144,7 +148,7 @@ fn raster_replacement(bytes: &[u8], family: Family) -> Option<([u8; 4], Raster)>
     ))
 }
 
-fn apply_relink(
+pub(super) fn apply_relink(
     doc: &mut Document,
     id: &str,
     full_path: &str,
@@ -152,6 +156,7 @@ fn apply_relink(
     filename: &str,
     timestamp: Option<[u8; 16]>,
     bytes: &[u8],
+    refresh: bool,
 ) -> Option<Outcome> {
     let (family, expected) = supported_source(doc, id)?;
     let (filetype, raster, mut pdf) = if matches!(family, Family::Pdf | Family::Illustrator) {
@@ -168,7 +173,12 @@ fn apply_relink(
         }
         (filetype, Some(raster), None)
     };
-    let extra = pictura_codec::repair_external_link(
+    let update = if refresh {
+        pictura_codec::refresh_external_link
+    } else {
+        pictura_codec::repair_external_link
+    };
+    let extra = update(
         &doc.layer_section_extra,
         id,
         doc.is_psb,

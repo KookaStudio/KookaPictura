@@ -24,11 +24,25 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QPointer>
+#include <QtCore/QUrl>
+#include <QtWidgets/QPushButton>
 
 namespace pictura {
 
 void MenuRegistrar::wireAdvancedSmartObjectActions()
 {
+    commands_->setHandler(command_ids::LayerSmartObjectConvertToLinked,
+                          [this] { convertSmartObjectToLinked(layerAnchor()); });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectConvertToLinked, [this] {
+        const auto* view = activeView();
+        return view && can_convert_linked_source(*view, layerAnchor());
+    });
+    commands_->setHandler(command_ids::LayerSmartObjectInspectLink,
+                          [this] { inspectSmartObjectLink(layerAnchor()); });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectInspectLink, [this] {
+        const auto* view = activeView();
+        return view && can_inspect_linked_source(*view, layerAnchor());
+    });
     // Reset Transform / Convert to Layers need an embedded PSD/PSB source.
     const auto currentResettableSmartPath = [this]() -> QString {
         PictureView* view = activeView();
@@ -202,7 +216,7 @@ bool MenuRegistrar::exportSmartObjectContents(const QString& layerPath)
 bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
 {
     const QPointer<PictureView> view(activeView());
-    if (!view || view->transform_session_active()) {
+    if (!view || view->transform_session_active() || !can_inspect_linked_source(*view, layerPath)) {
         return false;
     }
     const QString id = relink_source_id(*view, layerPath);
@@ -256,6 +270,99 @@ bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
                                 "the original format, dimensions, and page settings."));
     }
     return repaired;
+}
+
+bool MenuRegistrar::convertSmartObjectToLinked(const QString& layerPath)
+{
+    const QPointer<PictureView> view(activeView());
+    if (!view || !can_convert_linked_source(*view, layerPath)) {
+        return false;
+    }
+    const auto generation = view->document_generation();
+    const auto history = view->history_index();
+    QString destination = getSaveFileName(dialogParent(), tr("Export Source and Link"),
+        documentDirectory(activeFilePath()), {tr("Photoshop Source (*.psd *.psb)")},
+        nullptr, false);
+    if (destination.isEmpty() || !view || view.data() != activeView()
+        || view->document_generation() != generation || view->history_index() != history) {
+        return false;
+    }
+    if (QFileInfo(destination).suffix().isEmpty()) {
+        destination += QStringLiteral(".psd");
+    }
+    const QString absolute = QFileInfo(destination).absoluteFilePath();
+    const QString directory = documentDirectory(activeFilePath());
+    const QString relative = directory.isEmpty() ? QString()
+        : QDir(directory).relativeFilePath(absolute);
+    const QUrl url = QUrl::fromLocalFile(absolute);
+    if (url.toLocalFile() != absolute
+        || !convert_linked_source(*view, layerPath, absolute,
+                                  QString::fromUtf8(url.toEncoded()), relative)) {
+        QMessageBox::warning(dialogParent(), tr("Convert to Linked"),
+            tr("Could not export a linked source. Choose a new path with the source format's extension."));
+        return false;
+    }
+    refresh();
+    return true;
+}
+
+bool MenuRegistrar::inspectSmartObjectLink(const QString& layerPath)
+{
+    const QPointer<PictureView> view(activeView());
+    if (!view || view->transform_session_active()) {
+        return false;
+    }
+    const QString id = relink_source_id(*view, layerPath);
+    const QString recorded = relink_source_location(*view, id);
+    if (id.isEmpty() || recorded.isEmpty()) {
+        return false;
+    }
+    const auto generation = view->document_generation();
+    const auto history = view->history_index();
+    const auto current = [&] {
+        return view && view.data() == activeView()
+            && view->document_generation() == generation && view->history_index() == history
+            && relink_source_id(*view, layerPath) == id
+            && relink_source_location(*view, id) == recorded;
+    };
+    const auto confirm = [&](const QString& text, const QString& applyText) {
+        QMessageBox box(QMessageBox::Question, tr("Linked Source"), text,
+                        QMessageBox::NoButton, dialogParent());
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText(recorded);
+        auto* apply = box.addButton(applyText, QMessageBox::AcceptRole);
+        auto* cancel = box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(cancel);
+        box.exec();
+        return box.clickedButton() == apply;
+    };
+    if (!confirm(tr("Status unknown. Allow Pictura to inspect this source for this open document?"),
+                 tr("Inspect Source")) || !current()) {
+        return false;
+    }
+    const auto status = inspect_linked_source(*view, id, recorded, generation);
+    if (status >= 2) {
+        QMessageBox::warning(dialogParent(), tr("Linked Source"), status == 2
+            ? tr("The source is missing. The saved preview is still available.")
+            : tr("The source could not be read. The saved preview is still available."));
+        return false;
+    }
+    const QString description = status == 1
+        ? tr("The saved source revision has changed. Update the linked previews?")
+        : tr("The source revision is unknown. Update the linked previews anyway?");
+    if (!confirm(description, tr("Update Source")) || !current()) {
+        return false;
+    }
+    if (!runSourceCommand(dialogParent(), *view, tr("Update Linked Source"),
+                          [&](PictureView& target) {
+                              return refresh_linked_source(target, id, recorded, generation);
+                          })) {
+        QMessageBox::warning(dialogParent(), tr("Linked Source"),
+                             tr("The source could not be updated. The saved preview is still available."));
+        return false;
+    }
+    refresh();
+    return true;
 }
 
 void MenuRegistrar::wireSmartObjectRowMenu()

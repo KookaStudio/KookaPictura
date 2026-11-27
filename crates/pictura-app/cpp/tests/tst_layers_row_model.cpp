@@ -228,7 +228,7 @@ void LayersRowModelTest::unimplementedRowsAreDisabled()
     smart.smartObject = true;
     model.setRows({smart});
     actions = model.actionsFor(QStringLiteral("1"), {});
-    for (const char* id : {"relinkToFile", "convertToLinked"}) {
+    for (const char* id : {"relinkToFile"}) {
         const ResolvedRowAction* action = findAction(actions, id);
         QVERIFY2(action != nullptr, id);
         QVERIFY(action->commandId.isEmpty());

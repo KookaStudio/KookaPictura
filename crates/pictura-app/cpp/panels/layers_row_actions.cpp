@@ -97,7 +97,10 @@ const RowAction kRowActions[] = {
     {"exportContents", "Export Contents…", SmartObject, 4,
      command_ids::LayerSmartObjectExportContents, RowDynamic::None},
     {"relinkToFile", "Relink to File…", SmartObject, 4, nullptr, RowDynamic::Relink},
-    {"convertToLinked", "Convert to Linked…", SmartObject, 4, nullptr, RowDynamic::None},
+    {"convertToLinked", "Convert to Linked…", SmartObject, 4,
+     command_ids::LayerSmartObjectConvertToLinked, RowDynamic::None},
+    {"inspectLinkedSource", "Inspect Linked Source…", SmartObject, 4,
+     command_ids::LayerSmartObjectInspectLink, RowDynamic::None},
     // 5. Rasterize.
     {"rasterizeType", "Rasterize Type", Type, 5, command_ids::LayerRasterizeType,
      RowDynamic::None},

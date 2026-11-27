@@ -258,6 +258,8 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "layer.smartObject.newViaCopy", path: &["Layer", "Smart Objects", "New Smart Object via Copy"], label: "New Smart Object via Copy", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.smartObject.editContents", path: &["Layer", "Smart Objects", "Edit Contents"], label: "Edit Contents", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.smartObject.exportContents", path: &["Layer", "Smart Objects", "Export Contents…"], label: "Export Contents…", shortcut: "", implemented: true, checkable: false },
+    CommandSpec { id: "layer.smartObject.convertToLinked", path: &["Layer", "Smart Objects", "Convert to Linked…"], label: "Convert to Linked…", shortcut: "", implemented: true, checkable: false },
+    CommandSpec { id: "layer.smartObject.inspectLink", path: &["Layer", "Smart Objects", "Inspect Linked Source…"], label: "Inspect Linked Source…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.smartObject.replaceContents", path: &["Layer", "Smart Objects", "Replace Contents…"], label: "Replace Contents…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.smartObject.resetTransform", path: &["Layer", "Smart Objects", "Reset Transform"], label: "Reset Transform", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "layer.smartObject.convertToLayers", path: &["Layer", "Smart Objects", "Convert to Layers"], label: "Convert to Layers", shortcut: "", implemented: true, checkable: false },

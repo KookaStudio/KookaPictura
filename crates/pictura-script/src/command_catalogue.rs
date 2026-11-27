@@ -212,6 +212,8 @@ pub fn modal_ids() -> &'static [&'static str] {
         "layer.new.adjustment.layer.light",
         "layer.smartObject.replaceContents",
         "layer.smartObject.exportContents",
+        "layer.smartObject.convertToLinked",
+        "layer.smartObject.inspectLink",
         "layer.layer.style.blending.options",
         "layer.layer.style.drop.shadow",
         "layer.layer.style.inner.shadow",
@@ -301,6 +303,12 @@ mod tests {
         for id in modal_ids() {
             assert!(find(id).is_some(), "modal id is not in the catalogue: {id}");
         }
+    }
+
+    #[test]
+    fn linked_source_commands_are_modal() {
+        assert!(modal_ids().contains(&"layer.smartObject.convertToLinked"));
+        assert!(modal_ids().contains(&"layer.smartObject.inspectLink"));
     }
 
     #[test]

@@ -26,29 +26,77 @@ fn unicode(out: &mut Vec<u8>, value: &str) {
     }
 }
 
-fn linked_record(data: &mut Vec<u8>, id: &str, vector: bool) {
-    let name = if vector { "missing.pdf" } else { "missing.png" };
-    let mut record = b"liFE".to_vec();
-    record.extend_from_slice(&3u32.to_be_bytes());
+fn link_record(
+    data: &mut Vec<u8>, id: &str, vector: bool, version: u32,
+    recorded: Option<&str>, embedded: Option<&[u8]>,
+) {
+    let (name, filetype) = if embedded.is_some() || recorded.is_some_and(|url| url.ends_with(".psd")) {
+        ("source.psd", b"8BPS")
+    } else if vector {
+        ("missing.pdf", b"PDF ")
+    } else {
+        ("missing.png", b"PNG ")
+    };
+    let mut record = if embedded.is_some() { b"liFD" } else { b"liFE" }.to_vec();
+    record.extend_from_slice(&version.to_be_bytes());
     record.push(id.len() as u8);
     record.extend_from_slice(id.as_bytes());
     unicode(&mut record, name);
-    record.extend_from_slice(if vector { b"PDF " } else { b"PNG " });
+    record.extend_from_slice(filetype);
     record.extend_from_slice(b"8BIM");
-    record.extend_from_slice(&0u64.to_be_bytes());
+    record.extend_from_slice(&(embedded.map_or(0, <[u8]>::len) as u64).to_be_bytes());
     record.push(0);
-    let path = format!("file:///missing/{name}");
-    record.extend_from_slice(&write_descriptor(&dict([
-        (b"fullPath".as_slice(), DescValue::Text(path)),
-        (b"relPath".as_slice(), DescValue::Text(name.to_owned())),
-    ])));
-    record.extend_from_slice(&0u64.to_be_bytes());
+    if let Some(payload) = embedded {
+        record.extend_from_slice(payload);
+    } else {
+        let default = format!("file:///missing/{name}");
+        let path = recorded.unwrap_or(&default).to_owned();
+        record.extend_from_slice(&write_descriptor(&dict([
+            (b"fullPath".as_slice(), DescValue::Text(path)),
+            (b"relPath".as_slice(), DescValue::Text(name.to_owned())),
+        ])));
+        if version > 3 {
+            record.extend_from_slice(&2000u32.to_be_bytes());
+            record.extend_from_slice(&[1, 1, 0, 0]);
+            record.extend_from_slice(&0f64.to_be_bytes());
+        }
+        record.extend_from_slice(&0u64.to_be_bytes());
+    }
     data.extend_from_slice(&(record.len() as u64).to_be_bytes());
     data.extend_from_slice(&record);
     data.resize(data.len() + (4 - record.len() % 4) % 4, 0);
 }
 
+pub fn linked_source_fixture_for_test(
+    path: &QString, recorded: &QString, embedded: bool, version: u32, missing_preview: bool,
+) -> bool {
+    if !matches!(version, 2..=4) {
+        return false;
+    }
+    let source = if embedded {
+        let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+        if doc.composite.edit_data(|data| data[32..48].fill(255)).is_err() {
+            return false;
+        }
+        let Ok(bytes) = pictura_codec::write_psd(&doc) else {
+            return false;
+        };
+        Some(bytes)
+    } else {
+        None
+    };
+    let recorded = recorded.to_string();
+    fixture(path, false, false, version, Some(&recorded), source.as_deref(), missing_preview)
+}
+
 pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bool {
+    fixture(path, vector, filter, 3, None, None, false)
+}
+
+fn fixture(
+    path: &QString, vector: bool, filter: bool, version: u32,
+    recorded: Option<&str>, embedded: Option<&[u8]>, missing_preview: bool,
+) -> bool {
     const SHARED: &str = "11111111-1111-4111-8111-111111111111";
     const SINGLE: &str = "22222222-2222-4222-8222-222222222222";
     let mut doc = Document::new(12, 4, ColorMode::Rgb, BitDepth::Eight);
@@ -56,8 +104,8 @@ pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bo
     let psb = path.ends_with(".psb");
     doc.is_psb = psb;
     let mut links = Vec::new();
-    linked_record(&mut links, SHARED, vector);
-    linked_record(&mut links, SINGLE, vector);
+    link_record(&mut links, SHARED, vector, version, recorded, embedded);
+    link_record(&mut links, SINGLE, vector, 3, None, None);
     let mut extra = b"8BIMlnk2".to_vec();
     if psb {
         extra.extend_from_slice(&(links.len() as u64).to_be_bytes());
@@ -105,7 +153,7 @@ pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bo
                     rect,
                     name: format!("Link {}", index + 1),
                     visible: true,
-                    channels,
+                    channels: if missing_preview && index == 1 { Vec::new() } else { channels },
                     extra_blocks: vec![LayerBlock {
                         key: *b"SoLd",
                         data: config.into(),

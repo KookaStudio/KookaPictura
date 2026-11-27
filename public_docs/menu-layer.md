@@ -163,6 +163,8 @@ mode.
 | New Smart Object via Copy | `—` | Makes a new smart object from a copy of the layer. | [Guide](layers.md) |
 | Edit Contents | `—` | Opens the smart object's source for editing. | [Guide](layers.md) |
 | Export Contents… | `—` | Writes the smart object's source to a file. | [Guide](layers.md) |
+| Convert to Linked… | `—` | Exports a supported embedded PSD or PSB to a new file and links its shared instances. | [Guide](layers.md) |
+| Inspect Linked Source… | `—` | Asks before checking the recorded local path and offers to update the saved previews. | [Guide](layers.md) |
 | Replace Contents… | `—` | Replaces the smart object's source. | [Guide](layers.md) |
 | Reset Transform | `—` | Resets the smart object's transform. | [Guide](layers.md) |
 | Convert to Layers | `—` | Converts the smart object back to ordinary layers. | [Guide](layers.md) |
@@ -387,6 +389,8 @@ layer.smartObject.convertTo
 layer.smartObject.newViaCopy
 layer.smartObject.editContents
 layer.smartObject.exportContents
+layer.smartObject.convertToLinked
+layer.smartObject.inspectLink
 layer.smartObject.replaceContents
 layer.smartObject.resetTransform
 layer.smartObject.convertToLayers

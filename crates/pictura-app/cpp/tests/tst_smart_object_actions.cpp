@@ -184,7 +184,7 @@ void SmartObjectActionsTest::rowMenuOffersSmartObjectContents()
     QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Relink to File…")),
              "Relink to File requires an eligible external source");
     QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Linked…")),
-             "Convert to Linked is not implemented");
+             "this object does not yet have a preserved source record");
 
     // The contents rows carry the row's path to the frame through the signal,
     // and the frame acts on it: Edit Contents opens a new untitled editor tab

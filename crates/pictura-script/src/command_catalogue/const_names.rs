@@ -201,6 +201,8 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("LayerSmartObjectReplaceContents", "layer.smartObject.replaceContents"),
     ("LayerSmartObjectEditContents", "layer.smartObject.editContents"),
     ("LayerSmartObjectExportContents", "layer.smartObject.exportContents"),
+    ("LayerSmartObjectConvertToLinked", "layer.smartObject.convertToLinked"),
+    ("LayerSmartObjectInspectLink", "layer.smartObject.inspectLink"),
     ("LayerSmartObjectResetTransform", "layer.smartObject.resetTransform"),
     ("LayerSmartObjectConvertToLayers", "layer.smartObject.convertToLayers"),
     ("LayerSmartObjectNewViaCopy", "layer.smartObject.newViaCopy"),
