@@ -1,7 +1,7 @@
 # Feature parity tracker
 
 Assessed: 2026-11-28
-Pictura commit: f4c72683f
+Pictura commit: 857320a2f
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 218 | 81 | 48 | 4 | 351 | 62.1% | 8 |
-| CS6 Standard, in scope | 218 | 81 | 42 | 2 | 343 | 63.6% | 8 |
-| CS6 Extended | 219 | 81 | 64 | 4 | 368 | 59.5% | 23 |
-| CS6 Extended, in scope | 219 | 81 | 43 | 2 | 345 | 63.5% | 23 |
-| CC 28.0 | 220 | 83 | 69 | 4 | 376 | 58.5% | 20 |
-| CC 28.0, in scope | 220 | 83 | 51 | 2 | 356 | 61.8% | 20 |
+| CS6 Standard | 218 | 82 | 48 | 4 | 352 | 61.9% | 8 |
+| CS6 Standard, in scope | 218 | 82 | 42 | 2 | 344 | 63.4% | 8 |
+| CS6 Extended | 219 | 82 | 64 | 4 | 369 | 59.3% | 23 |
+| CS6 Extended, in scope | 219 | 82 | 43 | 2 | 346 | 63.3% | 23 |
+| CC 28.0 | 220 | 84 | 69 | 4 | 377 | 58.4% | 20 |
+| CC 28.0, in scope | 220 | 84 | 51 | 2 | 357 | 61.6% | 20 |
 
 ## Baselines
 
@@ -42,7 +42,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 |---|---|---|---|
 | Files & interchange | 28/40 (70.0%) | 28/42 (66.7%) | 29/46 (63.0%) |
 | Layers & compositing | 31/38 (81.6%) | 31/39 (79.5%) | 31/39 (79.5%) |
-| Tools & painting | 43/71 (60.6%) | 44/82 (53.7%) | 44/72 (61.1%) |
+| Tools & painting | 43/72 (59.7%) | 44/83 (53.0%) | 44/73 (60.3%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 32/64 (50.0%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 17/19 (89.5%) |
@@ -241,6 +241,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-80 | Airbrush held dabs | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | 20 dabs/s approximation | #1120 |
 | P-TOOL-81 | Measurement scale, presets, and exporters | N/A | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | edition:Extended-only; shipped #635 | — |
 | P-TOOL-82 | Content-Aware Scale | Y | Y | Y | Partial | in-scope | crates/pictura-render/src/document_ops/layer_ops/content_aware/; crates/pictura-app/src/cxxqt_object/impl_transform/content_aware.rs | none | Unverified forward-energy approximation with Amount and alpha-channel Protect; bounded work, no skin-tone protection; attached masks, selected pixels above 8-bit, and converted-mode layers without retained source channels are refused | #528 |
+| P-TOOL-83 | Puppet Warp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/puppet_warp_dialog.cpp; crates/pictura-ops/src/puppet_warp.rs | automated:tst_puppet_warp::applyCancelUndo | Approximate CPU mesh for bounded 8-bit RGB/Gray pixels and raster user masks. Vector masks, Smart Objects, higher depths and Action replay remain | #527 |
 
 ### Selections & masking
 
@@ -530,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-28 | 857320a2f | 218/352 (61.9%) | 219/369 (59.3%) | 28.0 | 220/377 (58.4%) |
 | 2026-11-28 | f4c72683f | 218/351 (62.1%) | 219/368 (59.5%) | 28.0 | 220/376 (58.5%) |
 | 2026-11-28 | 4dc8def5f | 218/350 (62.3%) | 219/367 (59.7%) | 28.0 | 220/375 (58.7%) |
 | 2026-11-28 | ec3346bcd | 218/350 (62.3%) | 219/367 (59.7%) | 28.0 | 220/375 (58.7%) |
