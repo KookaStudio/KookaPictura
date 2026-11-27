@@ -43,7 +43,7 @@ void refuseHeal(ToolServices& ctx, PictureView* v)
     } else if (v->active_layer_path().isEmpty()) {
         ctx.refused(QObject::tr("Could not heal: select a single layer first."));
     } else {
-        ctx.refused(QObject::tr("Could not heal: select a single pixel layer first."));
+        ctx.refused(QObject::tr("Could not heal: select a supported pixel layer and document mode."));
     }
 }
 
@@ -179,6 +179,7 @@ public:
         const HealingOptions options = healing_->get();
         if (options.source == 0 && mods.testFlag(Qt::AltModifier)) {
             sourceView_ = v;
+            sourceGeneration_ = v->document_generation();
             CloneSource slot = clone_->active();
             slot.source = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
             slot.hasSource = true;
@@ -189,7 +190,8 @@ public:
         }
         CloneSource slot = clone_->active();
         if (options.source == 0) {
-            if (!slot.hasSource || !slot.healingSourceValid || !sourceView_) {
+            if (!slot.hasSource || !slot.healingSourceValid || !sourceView_
+                || sourceView_->document_generation() != sourceGeneration_) {
                 ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
                 return true;
             }
@@ -218,7 +220,7 @@ public:
         }
         if (!sourceReady) {
             healing_cancel(*v);
-            ctx.refused(QObject::tr("The selected healing source is unavailable for this document or exceeds 4,194,304 pixels."));
+            ctx.refused(QObject::tr("The selected healing source is unavailable for this document, has unsupported depth, or exceeds 4,194,304 pixels."));
             return true;
         }
         strokePattern_ = options.source == 1;
@@ -305,6 +307,7 @@ public:
 private:
     CloneSource strokeSource_;
     QPointer<PictureView> sourceView_;
+    quint64 sourceGeneration_ = 0;
     bool strokePattern_ = false;
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;

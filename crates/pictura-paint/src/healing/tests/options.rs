@@ -171,9 +171,42 @@ fn spot_blend_mode_applies_to_rebuilt_margin() {
     let x = 3;
     let y = 5;
     let weight = work.weight[(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize];
-    assert!(weight > 0.0 && weight < 1.0);
+    assert_eq!(weight, 1.0);
     super::super::stroke::blend_result(&mut healed, &original, area, &coverage,
         area.grow(margin), HealBlendMode::Multiply, Some((HealMode::ProximityMatch, &coverage)));
     let expected = 200.0 + weight * (200.0 * 100.0 / 255.0 - 200.0);
     assert!((f32::from(healed.get(x, y)[0]) - expected).abs() <= 1.0);
+}
+
+#[test]
+fn spot_blend_mode_applies_inside_rectangular_margin() {
+    let area = PsdRect { left: 4, top: 4, right: 8, bottom: 8 };
+    let original = RgbaImage { width: 12, height: 12, data: vec![[200, 200, 200, 255]; 144] };
+    let mut healed = RgbaImage { width: 12, height: 12, data: vec![[100, 100, 100, 255]; 144] };
+    let coverage = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0,
+                        0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let margin = proximity::margin(area, &coverage);
+    super::super::stroke::blend_result(&mut healed, &original, area, &coverage,
+        area.grow(margin), HealBlendMode::Multiply, Some((HealMode::ProximityMatch, &coverage)));
+    assert!((i16::from(healed.get(4, 4)[0]) - 78).abs() <= 1);
+}
+
+#[test]
+fn healing_refuses_normalized_native_and_retained_native_layers() {
+    for mode in [ColorMode::Cmyk, ColorMode::Lab, ColorMode::Indexed] {
+        let mut doc = layer_doc(32, 32, BASE);
+        let palette = (mode == ColorMode::Indexed).then_some([0; 768]);
+        doc.source.set_encoding(Some(mode), palette).unwrap();
+        let before = doc.layers[0].channels().clone();
+        assert!(HealStroke::begin(&doc, "0", 8, 100).is_err());
+        assert_eq!(*doc.layers[0].channels(), before);
+    }
+    let mut doc = layer_doc(32, 32, BASE);
+    doc.mode = ColorMode::Lab;
+    let rect = doc.layers[0].rect;
+    doc.layers[0].source_channels = Some(pictura_core::SourceChannels::new(
+        BitDepth::Eight, rect, vec![(0, pictura_core::Samples::U8(vec![12; 32 * 32].into()))]));
+    let before = doc.layers[0].source_channels.clone();
+    assert!(HealStroke::begin(&doc, "0", 8, 100).is_err());
+    assert_eq!(doc.layers[0].source_channels, before);
 }

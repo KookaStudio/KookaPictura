@@ -281,8 +281,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       and Shift-click sampler placement (#536)
 - [x] Ruler-origin snapping to guides, grid and slices (#305)
 - [x] Clone Source overlay controls (#537)
-- [ ] Healing Brush native CMYK/Lab/multichannel composite sampling, patterns,
-      non-Normal modes and cross-document sampling; grayscale cross-document
+- [ ] Healing Brush retained native-channel layer editing, CMYK/Lab/multichannel
+      composite sampling, patterns, non-Normal modes and cross-document sampling;
+      grayscale cross-document
       mapping, bounded sampling beyond 4,194,304 source pixels, and exhaustive
       mode inventory (#538)
 - [ ] Merged and composite History Brush sources, and Edit ▸ Fill ▸ History

@@ -21,6 +21,8 @@ The mode list follows the Healing Brush list in [Adobe Photoshop CS Help](https:
 
 Whole-surface composite and cross-document sampling is temporarily limited to 4,194,304 source pixels and visibly refused above that ceiling; bounded sampling remains a parity gap.
 
+Normalized native documents and layers with retained native color stores are refused until native editing and working-preview synchronization are supported. Higher-depth sampled sources are refused.
+
 ## Risks / Trade-offs
 
 - [Shared files change in #537/#536] → integrate their source first and review the combined press and source paths.

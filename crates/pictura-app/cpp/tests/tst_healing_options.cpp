@@ -20,6 +20,8 @@ private slots:
     void cloneSourcePrecedence();
     void sourceLifetime();
     void sourceCompatibility();
+    void replacedSourceRefuses();
+    void deeperSourceRefuses();
     void unsupportedNativeOptions();
     void spotSampleAll();
     void sampleScopes();
@@ -438,6 +440,55 @@ void HealingOptionsTest::sourceLimit()
     f.drag({QPointF(20, 20)});
     QCOMPARE(f.view->history_index(), before);
     QCOMPARE(f.view->sample_argb(20, 20), pixel);
+    QVERIFY(!refused.isEmpty());
+}
+
+void HealingOptionsTest::replacedSourceRefuses()
+{
+    QVERIFY(stateHome_.isValid());
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QImage image(64, 64, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    paint_fixture::Fixture source(*frame, image, QStringLiteral("healing_replaced_source"));
+    QVERIFY(source.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    source.drag({QPointF(12, 12)}, Qt::AltModifier);
+    QVERIFY(pictura::create_document(*source.view, 64, 64, QStringLiteral("rgb"), 8,
+                                     0xffffffu, false, 72.0, false));
+    paint_fixture::Fixture target(*frame, image, QStringLiteral("healing_replaced_target"));
+    QVERIFY(target.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    const int before = target.view->history_index();
+    const QRgb pixel = target.view->sample_argb(40, 40);
+    QSignalSpy refused(target.tools, &pictura::ToolController::pixelEditRefused);
+    target.drag({QPointF(40, 40)});
+    QCOMPARE(target.view->history_index(), before);
+    QCOMPARE(target.view->sample_argb(40, 40), pixel);
+    QVERIFY(!refused.isEmpty());
+}
+
+void HealingOptionsTest::deeperSourceRefuses()
+{
+    QVERIFY(stateHome_.isValid());
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QImage image(64, 64, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    paint_fixture::Fixture source(*frame, image, QStringLiteral("healing_deeper_source"));
+    QVERIFY(source.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    source.drag({QPointF(12, 12)}, Qt::AltModifier);
+    QVERIFY(pictura::convert_image_depth(*source.view, 16));
+    paint_fixture::Fixture target(*frame, image, QStringLiteral("healing_deeper_target"));
+    QVERIFY(target.ok());
+    frame->setActiveTool(pictura::ToolId::HealingBrush);
+    const int before = target.view->history_index();
+    const QRgb pixel = target.view->sample_argb(40, 40);
+    QSignalSpy refused(target.tools, &pictura::ToolController::pixelEditRefused);
+    target.drag({QPointF(40, 40)});
+    QCOMPARE(target.view->history_index(), before);
+    QCOMPARE(target.view->sample_argb(40, 40), pixel);
     QVERIFY(!refused.isEmpty());
 }
 

@@ -64,7 +64,7 @@ pub(super) fn healing_set_blend(mut view: Pin<&mut PictureView>, mode: i32) -> b
     let Some(mode) = HealBlendMode::from_i32(mode) else { return false };
     let mut rust = view.as_mut().rust_mut();
     let Some(doc) = rust.session.doc.as_ref() else { return false };
-    if !matches!(doc.mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale)
+    if !matches!(doc.document_color_mode(), pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale)
         && mode != HealBlendMode::Normal { return false; }
     let Some(stroke) = rust.session.live.heal_stroke_mut() else { return false };
     stroke.set_blend_mode(mode);
@@ -85,8 +85,8 @@ pub(super) fn healing_set_pattern(mut view: Pin<&mut PictureView>, pattern: i32,
     let mut data = rgba.as_chunks::<4>().0.to_vec();
     let mut rust = view.as_mut().rust_mut();
     let Some(doc) = rust.session.doc.as_ref() else { return false };
-    if !matches!(doc.mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale) { return false; }
-    if doc.mode == pictura_core::ColorMode::Grayscale {
+    if !matches!(doc.document_color_mode(), pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale) { return false; }
+    if doc.document_color_mode() == pictura_core::ColorMode::Grayscale {
         for pixel in &mut data {
             let gray = pictura_core::rec601_luma(pixel[0], pixel[1], pixel[2]);
             pixel[0] = gray; pixel[1] = gray; pixel[2] = gray;
@@ -105,12 +105,17 @@ fn healing_source_size_supported(width: u32, height: u32) -> bool {
     u64::from(width) * u64::from(height) <= HEALING_SOURCE_PIXEL_LIMIT
 }
 
+fn healing_source_depth_supported(doc: &pictura_core::Document) -> bool {
+    pictura_render::document_bit_depth(doc) == pictura_core::BitDepth::Eight
+}
+
 fn healing_source(view: &PictureView, sampling: i32, ignore_adjustments: bool) -> Option<pictura_paint::healing::RgbaImage> {
     use pictura_paint::stamp::{layer_surface, sample_scope, surface_from_composite, CloneSampling};
     let rust = view.rust();
     let doc = rust.session.doc.as_ref()?;
-    if !healing_source_size_supported(doc.width, doc.height) { return None; }
-    if !matches!(doc.mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale) {
+    if !healing_source_size_supported(doc.width, doc.height)
+        || !healing_source_depth_supported(doc) { return None; }
+    if !matches!(doc.document_color_mode(), pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale) {
         return None;
     }
     let path = rust.layer_target.single()?;
@@ -119,7 +124,7 @@ fn healing_source(view: &PictureView, sampling: i32, ignore_adjustments: bool) -
         Some(scope) => surface_from_composite(&pictura_render::composite_rgba(&scope)),
         None => layer_surface(doc, path)?,
     };
-    if doc.mode == pictura_core::ColorMode::Grayscale && sampling == CloneSampling::CurrentLayer {
+    if doc.document_color_mode() == pictura_core::ColorMode::Grayscale && sampling == CloneSampling::CurrentLayer {
         for px in &mut image.data { px[1] = px[0]; px[2] = px[0]; }
     }
     Some(image)
@@ -134,8 +139,8 @@ pub(super) fn healing_set_source_current(mut view: Pin<&mut PictureView>, sampli
 }
 
 pub(super) fn healing_set_source(mut view: Pin<&mut PictureView>, source: &PictureView, sampling: i32, ignore_adjustments: bool) -> bool {
-    let target_mode = view.as_ref().get_ref().rust().session.doc.as_ref().map(|doc| doc.mode);
-    let source_mode = source.rust().session.doc.as_ref().map(|doc| doc.mode);
+    let target_mode = view.as_ref().get_ref().rust().session.doc.as_ref().map(|doc| doc.document_color_mode());
+    let source_mode = source.rust().session.doc.as_ref().map(|doc| doc.document_color_mode());
     if target_mode.is_none() || target_mode != source_mode { return false; }
     let Some(image) = healing_source(source, sampling, ignore_adjustments) else { return false };
     let mut rust = view.as_mut().rust_mut();
@@ -378,6 +383,15 @@ pub(super) fn red_eye(
 
 #[cfg(test)]
 mod source_size_tests {
+    #[test]
+    fn healing_source_depth() {
+        use pictura_core::{BitDepth, ColorMode, Document};
+        assert!(super::healing_source_depth_supported(&Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight)));
+        for depth in [BitDepth::Sixteen, BitDepth::ThirtyTwo] {
+            assert!(!super::healing_source_depth_supported(&Document::new(2, 2, ColorMode::Rgb, depth)));
+        }
+    }
+
     #[test]
     fn healing_source_limit() {
         assert!(super::healing_source_size_supported(2048, 2048));

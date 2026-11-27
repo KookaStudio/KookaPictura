@@ -10,6 +10,8 @@ pub enum HealError {
     NoRasterLayer,
     /// The layer's pixels are locked.
     Locked,
+    /// The document's native format is not safe to edit through this path.
+    UnsupportedFormat,
 }
 
 /// The document rectangle of the pixel layer at `path`, when it is one.

@@ -65,6 +65,17 @@ impl HealStroke {
     ) -> Result<Self, HealError> {
         let indices = parse_layer_path(path).ok_or(HealError::NoRasterLayer)?;
         let target = layer_at(doc, &indices).ok_or(HealError::NoRasterLayer)?;
+        let mode = doc.document_color_mode();
+        if doc.document_bit_depth() != pictura_core::BitDepth::Eight
+            || !matches!(mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale
+                | pictura_core::ColorMode::Cmyk | pictura_core::ColorMode::Lab
+                | pictura_core::ColorMode::Multichannel)
+            || mode != doc.mode
+            || (!matches!(mode, pictura_core::ColorMode::Rgb | pictura_core::ColorMode::Grayscale)
+                && target.source_channels.is_some())
+        {
+            return Err(HealError::UnsupportedFormat);
+        }
         if target.is_group() || target.has_adjustment_content() {
             return Err(HealError::NoRasterLayer);
         }
@@ -480,24 +491,30 @@ pub(super) fn blend_result(
         HealBlendMode::Luminosity => BlendMode::Luminosity,
     };
     let width = region.width().max(0) as usize;
-    let margin_work = spot.and_then(|(kind, solve_coverage)| {
+    let margin_work = spot.and_then(|(kind, _)| {
         let margin = match kind {
             HealMode::ContentAware => 0,
-            HealMode::ProximityMatch | HealMode::CreateTexture => proximity::margin(region, solve_coverage),
+            HealMode::ProximityMatch | HealMode::CreateTexture => proximity::margin(region, coverage),
         };
-        super::Work::new(image.rect(), region, solve_coverage, margin)
+        super::Work::new(image.rect(), region, coverage, margin)
     });
     for y in dirty.top..dirty.bottom {
         for x in dirty.left..dirty.right {
             let inside = x >= region.left && x < region.right && y >= region.top && y < region.bottom;
-            let weight = if inside {
+            let weight = if let Some(work) = margin_work.as_ref() {
+                if x < work.rect.left || x >= work.rect.right || y < work.rect.top || y >= work.rect.bottom {
+                    0.0
+                } else {
+                    work.weight[(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize]
+                }
+            } else if inside {
                 let i = (y - region.top) as usize * width + (x - region.left) as usize;
                 coverage.get(i).copied().unwrap_or(0.0)
-            } else if let Some(work) = margin_work.as_ref() {
-                if x < work.rect.left || x >= work.rect.right || y < work.rect.top || y >= work.rect.bottom { continue; }
-                work.weight[(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize]
             } else { 0.0 };
-            if weight <= 0.0 { continue; }
+            if weight <= 0.0 {
+                image.set(x, y, original.get(x, y));
+                continue;
+            }
             let base = original.get(x, y);
             let healed = image.get(x, y);
             let mut result = healed;
