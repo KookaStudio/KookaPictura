@@ -1,7 +1,7 @@
 # Feature parity tracker
 
 Assessed: 2026-11-28
-Pictura commit: ec3346bcd + #528 (source assessment)
+Pictura commit: f4c72683f
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
@@ -530,7 +530,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
-| 2026-11-28 | ec3346bcd + #528 | 218/351 (62.1%) | 219/368 (59.5%) | 28.0 | 220/376 (58.5%) |
+| 2026-11-28 | f4c72683f | 218/351 (62.1%) | 219/368 (59.5%) | 28.0 | 220/376 (58.5%) |
 | 2026-11-28 | 4dc8def5f | 218/350 (62.3%) | 219/367 (59.7%) | 28.0 | 220/375 (58.7%) |
 | 2026-11-28 | ec3346bcd | 218/350 (62.3%) | 219/367 (59.7%) | 28.0 | 220/375 (58.7%) |
 | 2026-11-27 | 73f469e1 | 216/350 (61.7%) | 217/367 (59.1%) | 28.0 | 218/375 (58.1%) |
