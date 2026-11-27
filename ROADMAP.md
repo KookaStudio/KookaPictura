@@ -220,8 +220,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
       Windows, Resize Windows To Fit, and the Zoom Resizes Windows preference
       (#500)
-- [ ] Hand and Zoom options: Scrubby and animated zoom (#533), plus Bird's Eye
-      View and Flick Panning (#534)
+- [x] Zoom options: Scrubby and animated zoom (#533)
+- [ ] Hand options: Bird's Eye View and Flick Panning (#534)
 - [x] Ruler protractor, Straighten and ruler-origin drag (#535)
 - [ ] Eyedropper modifiers and Shift-click sampler (#536)
 - [ ] Ruler-origin snapping to guides, grid and slices (#305)
