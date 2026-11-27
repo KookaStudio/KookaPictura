@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-11-29
-Pictura commit: 85bc8a5d5
+Pictura commit: d04fc0c61
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, and #520 Navigator proxy colour, zoom area, and zoom controls.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, and the #264 Blend If editor for supported layers.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 221 | 79 | 48 | 4 | 352 | 62.8% | 8 |
-| CS6 Standard, in scope | 221 | 79 | 42 | 2 | 344 | 64.2% | 8 |
-| CS6 Extended | 222 | 79 | 64 | 4 | 369 | 60.2% | 23 |
-| CS6 Extended, in scope | 222 | 79 | 43 | 2 | 346 | 64.2% | 23 |
-| CC 28.0 | 223 | 81 | 69 | 4 | 377 | 59.2% | 20 |
-| CC 28.0, in scope | 223 | 81 | 51 | 2 | 357 | 62.5% | 20 |
+| CS6 Standard | 221 | 80 | 47 | 4 | 352 | 62.8% | 8 |
+| CS6 Standard, in scope | 221 | 80 | 41 | 2 | 344 | 64.2% | 8 |
+| CS6 Extended | 222 | 80 | 63 | 4 | 369 | 60.2% | 23 |
+| CS6 Extended, in scope | 222 | 80 | 42 | 2 | 346 | 64.2% | 23 |
+| CC 28.0 | 223 | 82 | 68 | 4 | 377 | 59.2% | 20 |
+| CC 28.0, in scope | 223 | 82 | 50 | 2 | 357 | 62.5% | 20 |
 
 ## Baselines
 
@@ -141,7 +141,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-27 | Smart-object stack modes | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #591 |
 | P-LAY-28 | Pattern fill layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #262 |
 | P-LAY-29 | Linked smart-object relink and convert | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels/layers_row_actions.cpp | none | Relink to File repairs supported external links; broader relink and convert-to-linked remain | #113 |
-| P-LAY-30 | Blend-If editor | Y | Y | Y | Missing | in-scope | — | none | No Blend-If UI | #264 |
+| P-LAY-30 | Blend-If editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/blend_if_slider.cpp | none | RGB and grayscale ranges supported; pass-through groups and other color modes remain | #264 |
 | P-LAY-31 | Export Layers To Files | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Shared Save As options and Targa remain | LAY-9 |
 | P-LAY-32 | Layer-style Global Light, Create Layers, Rasterize | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #580 |
 | P-LAY-33 | Bevel contour, style gradient editor, channel include | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #581 |
@@ -531,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-29 | d04fc0c61 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-29 | 85bc8a5d5 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-28 | be11985f2 | 219/352 (62.2%) | 220/369 (59.6%) | 28.0 | 221/377 (58.6%) |
 | 2026-11-28 | ff3aedf84 | 218/352 (61.9%) | 219/369 (59.3%) | 28.0 | 220/377 (58.4%) |
