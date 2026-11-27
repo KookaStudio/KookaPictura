@@ -144,3 +144,71 @@ pub fn heal_layer(
         right: dirty.right + window.left,
     }))
 }
+
+/// Run a brush solve on each native color plane without converting the document.
+pub(super) fn heal_layer_channels(
+    doc: &mut Document,
+    path: &str,
+    region: PsdRect,
+    coverage: &[f32],
+    window: Option<PsdRect>,
+    mut op: impl FnMut(&mut RgbaImage, PsdRect, &[f32]) -> Option<PsdRect>,
+) -> Result<Option<PsdRect>, HealError> {
+    use pictura_core::ColorMode;
+
+    if doc.mode == ColorMode::Rgb {
+        return heal_layer(doc, path, region, coverage, window, op);
+    }
+    let indices = parse_layer_path(path).ok_or(HealError::NoRasterLayer)?;
+    let layer = layer_at_mut(doc, &indices).ok_or(HealError::NoRasterLayer)?;
+    if layer.is_group() || layer.has_adjustment_content() {
+        return Err(HealError::NoRasterLayer);
+    }
+    if layer_pixel_locked(layer) {
+        return Err(HealError::Locked);
+    }
+    let ids: Vec<i16> = layer.channels().iter().filter(|c| c.id >= 0).map(|c| c.id).collect();
+    if ids.is_empty() {
+        return Err(HealError::NoRasterLayer);
+    }
+    let mut output = doc.clone();
+    let mut dirty = None;
+    let mut alpha_written = false;
+    for id in ids {
+        let mut one = doc.clone();
+        let layer = layer_at_mut(&mut one, &indices).ok_or(HealError::NoRasterLayer)?;
+        let plane = layer.channels().iter().find(|c| c.id == id)
+            .ok_or(HealError::NoRasterLayer)?.data.clone();
+        let alpha = layer.channels().iter().find(|c| c.id == -1).cloned();
+        let channels = layer.channels_mut();
+        channels.clear();
+        for channel_id in 0..3 {
+            channels.push(pictura_core::Channel { id: channel_id, data: plane.clone() });
+        }
+        if let Some(alpha) = alpha {
+            channels.push(alpha);
+        }
+        let changed = heal_layer(&mut one, path, region, coverage, window,
+                                 |image, rect, mask| op(image, rect, mask))?;
+        if changed.is_some() {
+            dirty = changed;
+            let result = layer_at_mut(&mut one, &indices).ok_or(HealError::NoRasterLayer)?;
+            let data = result.channels().iter().find(|c| c.id == 0)
+                .ok_or(HealError::NoRasterLayer)?.data.clone();
+            let alpha = result.channels().iter().find(|c| c.id == -1).map(|c| c.data.clone());
+            let dest = layer_at_mut(&mut output, &indices).ok_or(HealError::NoRasterLayer)?;
+            dest.channels_mut().iter_mut().find(|c| c.id == id)
+                .ok_or(HealError::NoRasterLayer)?.data = data;
+            if !alpha_written {
+                if let (Some(alpha), Some(dest_alpha)) = (alpha, dest.channels_mut().iter_mut().find(|c| c.id == -1)) {
+                    dest_alpha.data = alpha;
+                }
+                alpha_written = true;
+            }
+        }
+    }
+    if dirty.is_some() {
+        *doc = output;
+    }
+    Ok(dirty)
+}

@@ -42,7 +42,7 @@ pub use content_move::{move_layer, MoveOptions};
 pub use layer::{heal_layer, HealError};
 pub use patch::{patch_layer, PatchOptions};
 pub use red_eye::{red_eye_layer, RED_EYE_DEFAULT_DARKEN, RED_EYE_DEFAULT_PUPIL};
-pub use stroke::HealStroke;
+pub use stroke::{HealBlendMode, HealStroke};
 
 use pictura_core::PsdRect;
 use rayon::prelude::*;
@@ -310,11 +310,22 @@ fn heal_region_adapted(
     mode: HealMode,
     adaptation: Adaptation,
 ) -> Option<PsdRect> {
+    heal_region_with_write_strength(img, region, coverage, mode, adaptation, false)
+}
+
+fn heal_region_with_write_strength(
+    img: &mut RgbaImage,
+    region: PsdRect,
+    coverage: &[f32],
+    mode: HealMode,
+    adaptation: Adaptation,
+    full_strength: bool,
+) -> Option<PsdRect> {
     let margin = match mode {
         HealMode::ContentAware => 0,
         HealMode::ProximityMatch | HealMode::CreateTexture => proximity::margin(region, coverage),
     };
-    let work = Work::new(img.rect(), region, coverage, margin)?;
+    let mut work = Work::new(img.rect(), region, coverage, margin)?;
     let rgba = work.read(img, (0, 0));
     let filled = match mode {
         HealMode::ProximityMatch => {
@@ -336,6 +347,11 @@ fn heal_region_adapted(
             synthesis::content_aware_fill(&rgba, &work.hole, work.w, work.h, adaptation)
         }
     };
+    if full_strength {
+        for weight in &mut work.weight {
+            if *weight > 0.0 { *weight = 1.0; }
+        }
+    }
     work.write_back(img, &rgba, &filled);
     region.grow(margin).intersect(img.rect())
 }
@@ -387,6 +403,37 @@ pub(crate) fn clone_region_transformed(
             src.push(pixel.unwrap_or_else(|| img.get(x, y)).map(f32::from));
         }
     }
+    let mut out = poisson_fill(&dest, &src, &work.hole, work.w, work.h);
+    if transfer == Transfer::TextureOnly {
+        keep_destination_colour(&mut out, &dest, &work.hole);
+    }
+    work.write_back(img, &dest, &out);
+    region.intersect(img.rect())
+}
+
+fn clone_region_from(
+    img: &mut RgbaImage,
+    source_img: &RgbaImage,
+    region: PsdRect,
+    coverage: &[f32],
+    source_offset: (i32, i32),
+    transfer: Transfer,
+    repeat: bool,
+) -> Option<PsdRect> {
+    if source_img.width <= 0 || source_img.height <= 0 { return None; }
+    let work = Work::new(img.rect(), region, coverage, 0)?;
+    let dest = work.read(img, (0, 0));
+    let src = if repeat {
+        let mut src = Vec::with_capacity(work.w * work.h);
+        for y in work.rect.top..work.rect.bottom {
+            for x in work.rect.left..work.rect.right {
+                let sx = (x + source_offset.0).rem_euclid(source_img.width);
+                let sy = (y + source_offset.1).rem_euclid(source_img.height);
+                src.push(source_img.get(sx, sy).map(f32::from));
+            }
+        }
+        src
+    } else { work.read(source_img, source_offset) };
     let mut out = poisson_fill(&dest, &src, &work.hole, work.w, work.h);
     if transfer == Transfer::TextureOnly {
         keep_destination_colour(&mut out, &dest, &work.hole);

@@ -1,0 +1,179 @@
+use super::*;
+
+#[test]
+fn healing_native_channels() {
+    for (mode, count) in [
+        (ColorMode::Rgb, 3),
+        (ColorMode::Grayscale, 1),
+        (ColorMode::Cmyk, 4),
+        (ColorMode::Lab, 3),
+        (ColorMode::Multichannel, 5),
+    ] {
+        let mut doc = layer_doc(32, 32, BASE);
+        doc.mode = mode;
+        let mut channels: Vec<Channel> = (0..count)
+            .map(|id| Channel { id, data: vec![80 + id as u8 * 20; 32 * 32].into() })
+            .collect();
+        for c in &mut channels {
+            for y in 14..18 {
+                for x in 14..18 {
+                    c.data[y * 32 + x] = 240;
+                }
+            }
+        }
+        channels.push(Channel { id: -1, data: vec![255; 32 * 32].into() });
+        *doc.layers[0].channels_mut() = channels;
+        let mut stroke = HealStroke::begin(&doc, "0", 8, 100).unwrap();
+        stroke.dab(16.0, 16.0);
+        stroke.commit(&mut doc, HealMode::ProximityMatch, None, Transfer::Full)
+            .unwrap().expect("a populated gesture commits");
+        for id in 0..count {
+            let actual = channel(&doc, 0, id, 16, 16);
+            let expected = 80 + id as u8 * 20;
+            assert!((i16::from(actual) - i16::from(expected)).abs() <= 6,
+                    "{mode:?} channel {id}: {actual} instead of {expected}");
+        }
+        assert_eq!(doc.layers[0].channels().len(), count as usize + 1);
+        assert_eq!(channel(&doc, 0, -1, 16, 16), 255);
+    }
+}
+
+#[test]
+fn healing_selection_boundary() {
+    let mut doc = layer_doc(48, 48, [180, 180, 180, 255]);
+    for y in 0..48 {
+        for x in 24..48 {
+            for c in &mut doc.layers[0].channels_mut()[..3] {
+                c.data[y * 48 + x] = 10;
+            }
+        }
+    }
+    for y in 21..27 {
+        for x in 18..23 {
+            for c in &mut doc.layers[0].channels_mut()[..3] {
+                c.data[y * 48 + x] = 20;
+            }
+        }
+    }
+    let mask: Vec<u8> = (0..48 * 48).map(|i| if i % 48 < 24 { 255 } else { 0 }).collect();
+    let selection = pictura_core::Coverage::for_canvas(&mask.into(), 48, 48).unwrap();
+    let mut stroke = HealStroke::begin(&doc, "0", 10, 100).unwrap();
+    stroke.set_selection(selection);
+    stroke.dab(21.0, 24.0);
+    stroke.commit(&mut doc, HealMode::ProximityMatch, None, Transfer::Full)
+        .unwrap().expect("a populated gesture commits");
+    assert!(channel(&doc, 0, 0, 21, 24) >= 165, "outside black contaminated the repair");
+    assert_eq!(channel(&doc, 0, 0, 25, 24), 10, "outside selection changed");
+}
+
+#[test]
+fn healing_blend_modes() {
+    fn repair(mode: HealBlendMode) -> Vec<u8> {
+        let mut doc = layer_doc(48, 32, [160, 100, 60, 255]);
+        for y in 0..32 {
+            for x in 0..20 {
+                let value = if (x + y) % 2 == 0 { 35 } else { 220 };
+                for c in &mut doc.layers[0].channels_mut()[..3] {
+                    c.data[y * 48 + x] = value;
+                }
+            }
+        }
+        let mut stroke = HealStroke::begin(&doc, "0", 10, 30).unwrap();
+        stroke.set_blend_mode(mode);
+        stroke.dab(32.0, 16.0);
+        stroke.commit(&mut doc, HealMode::ProximityMatch, Some((-20, 0)), Transfer::Full)
+            .unwrap().expect("a populated gesture commits");
+        (11..21).flat_map(|y| (27..37).map(move |x| (x, y)))
+            .map(|(x, y)| channel(&doc, 0, 0, x, y)).collect()
+    }
+    let normal = repair(HealBlendMode::Normal);
+    let replace = repair(HealBlendMode::Replace);
+    assert_ne!(normal, replace, "Replace must retain a different soft-edge texture");
+    for mode in [HealBlendMode::Multiply, HealBlendMode::Screen, HealBlendMode::Darken,
+                 HealBlendMode::Lighten, HealBlendMode::Color, HealBlendMode::Luminosity] {
+        assert_ne!(normal, repair(mode), "{mode:?} was ignored");
+    }
+}
+
+#[test]
+fn healing_selection_and_alpha() {
+    let mut doc = layer_doc(32, 32, [150, 150, 150, 80]);
+    doc.layers[0].lock = doc.layers[0].lock.with(LockFlags::TRANSPARENCY, true);
+    for y in 12..20 {
+        for x in 12..20 {
+            for c in &mut doc.layers[0].channels_mut()[..3] {
+                c.data[y * 32 + x] = 10;
+            }
+        }
+    }
+    let mask: Vec<u8> = (0..32 * 32).map(|i| if i % 32 < 16 { 255 } else { 0 }).collect();
+    let selection = pictura_core::Coverage::for_canvas(&mask.into(), 32, 32).unwrap();
+    let mut stroke = HealStroke::begin(&doc, "0", 10, 100).unwrap();
+    stroke.set_selection(selection);
+    stroke.dab(16.0, 16.0);
+    stroke.commit(&mut doc, HealMode::ProximityMatch, None, Transfer::Full)
+        .unwrap().expect("selected part commits");
+    for y in 0..32 {
+        for x in 0..32 {
+            assert_eq!(channel(&doc, 0, -1, x, y), 80);
+            if x >= 16 && (12..20).contains(&y) && x < 20 {
+                assert_eq!(channel(&doc, 0, 0, x, y), 10);
+            }
+        }
+    }
+}
+
+#[test]
+fn healing_growth_preserves_off_canvas_layer() {
+    let layer = PsdRect { left: -16, top: -8, right: 16, bottom: 24 };
+    let region = PsdRect { left: 30, top: 10, right: 34, bottom: 14 };
+    let canvas = PsdRect { left: 0, top: 0, right: 64, bottom: 64 };
+    let grown = super::super::stroke::healing_growth_rect(layer, region, canvas).unwrap();
+    assert_eq!(grown.left, layer.left);
+    assert_eq!(grown.top, layer.top);
+    assert!(grown.right >= region.right && grown.bottom >= region.bottom);
+    assert_eq!(grown.union(layer), grown);
+}
+
+#[test]
+fn composite_sampling_writes_flat_pixels_to_transparent_target() {
+    for sampled in [false, true] {
+        let mut doc = layer_doc(32, 32, [0, 0, 0, 0]);
+        let surface = RgbaImage { width: 32, height: 32, data: vec![[120, 120, 120, 255]; 32 * 32] };
+        let mut stroke = HealStroke::begin(&doc, "0", 8, 100).unwrap();
+        stroke.set_source_surface(surface);
+        stroke.dab(16.0, 16.0);
+        stroke.commit(&mut doc, HealMode::ProximityMatch,
+                      if sampled { Some((4, 0)) } else { None }, Transfer::Full)
+            .unwrap().expect("repair commits");
+        assert_eq!(channel(&doc, 0, -1, 16, 16), 255, "sampled={sampled}");
+        assert_eq!(channel(&doc, 0, 0, 16, 16), 120, "sampled={sampled}");
+    }
+}
+
+#[test]
+fn blend_mode_applies_soft_coverage_once() {
+    let original = RgbaImage { width: 1, height: 1, data: vec![[200, 200, 200, 255]] };
+    let mut healed = RgbaImage { width: 1, height: 1, data: vec![[100, 100, 100, 255]] };
+    let area = PsdRect { left: 0, top: 0, right: 1, bottom: 1 };
+    super::super::stroke::blend_result(&mut healed, &original, area, &[0.5], area, HealBlendMode::Multiply, None);
+    assert!((i16::from(healed.data[0][0]) - 139).abs() <= 1);
+}
+
+#[test]
+fn spot_blend_mode_applies_to_rebuilt_margin() {
+    let area = PsdRect { left: 4, top: 4, right: 8, bottom: 8 };
+    let original = RgbaImage { width: 12, height: 12, data: vec![[200, 200, 200, 255]; 144] };
+    let mut healed = RgbaImage { width: 12, height: 12, data: vec![[100, 100, 100, 255]; 144] };
+    let coverage = vec![1.0; 16];
+    let margin = proximity::margin(area, &coverage);
+    let work = super::super::Work::new(original.rect(), area, &coverage, margin).unwrap();
+    let x = 3;
+    let y = 5;
+    let weight = work.weight[(y - work.rect.top) as usize * work.w + (x - work.rect.left) as usize];
+    assert!(weight > 0.0 && weight < 1.0);
+    super::super::stroke::blend_result(&mut healed, &original, area, &coverage,
+        area.grow(margin), HealBlendMode::Multiply, Some((HealMode::ProximityMatch, &coverage)));
+    let expected = 200.0 + weight * (200.0 * 100.0 / 255.0 - 200.0);
+    assert!((f32::from(healed.get(x, y)[0]) - expected).abs() <= 1.0);
+}

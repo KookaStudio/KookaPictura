@@ -30,6 +30,11 @@ pub mod ffi {
         /// pixels are locked.
         fn healing_begin(view: Pin<&mut PictureView>, diameter: i32, hardness: i32) -> bool;
 
+        fn healing_set_blend(view: Pin<&mut PictureView>, mode: i32) -> bool;
+        fn healing_set_pattern(view: Pin<&mut PictureView>, pattern: i32, preset: &[u8]) -> bool;
+        fn healing_set_source_current(view: Pin<&mut PictureView>, sampling: i32, ignore_adjustments: bool) -> bool;
+        fn healing_set_source(view: Pin<&mut PictureView>, source: &PictureView, sampling: i32, ignore_adjustments: bool) -> bool;
+
         /// Add a dab at document-space `(x, y)`. False while no gesture is
         /// active.
         fn healing_dab(view: Pin<&mut PictureView>, x: f64, y: f64) -> bool;

@@ -343,6 +343,14 @@ struct MoveOptions {
 // strokes).
 struct HealingOptions {
     int spotType = 0;
+    int spotMode = 0;
+    bool spotSampleAll = false;
+    int mode = 0;
+    int source = 0;
+    int pattern = 0;
+    QByteArray patternPreset;
+    int sample = 0;
+    bool ignoreAdjustments = false;
     bool aligned = true;
 };
 
@@ -467,6 +475,11 @@ inline RedEyeOptions clampOptions(RedEyeOptions options)
 inline HealingOptions clampOptions(HealingOptions options)
 {
     options.spotType = std::clamp(options.spotType, 0, 2);
+    options.spotMode = std::clamp(options.spotMode, 0, 7);
+    options.mode = std::clamp(options.mode, 0, 7);
+    options.source = std::clamp(options.source, 0, 1);
+    options.pattern = std::max(options.pattern, -1);
+    options.sample = std::clamp(options.sample, 0, 2);
     return options;
 }
 

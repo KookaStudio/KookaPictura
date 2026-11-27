@@ -173,6 +173,13 @@ template <typename F> void fields(CropSettings& o, F&& f)
 template <typename F> void fields(HealingOptions& o, F&& f)
 {
     f("spotType", o.spotType);
+    f("spotMode", o.spotMode);
+    f("spotSampleAll", o.spotSampleAll);
+    f("mode", o.mode);
+    f("source", o.source);
+    f("pattern", o.pattern);
+    f("sample", o.sample);
+    f("ignoreAdjustments", o.ignoreAdjustments);
     f("aligned", o.aligned);
 }
 

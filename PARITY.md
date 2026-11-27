@@ -154,8 +154,8 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-15 | Ruler | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Protractor, Straighten and the origin drag ship; the origin snaps while View > Snap is on (#305) | TOOL-11 |
 | P-TOOL-16 | Note | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-17 | Count (Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-18 | Spot Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Healing Mode, Source, Sample All Layers, and depth/mode handling remain | TOOL-14 |
-| P-TOOL-19 | Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Healing Mode, Source, Sample All Layers, and depth/mode handling remain | TOOL-14 |
+| P-TOOL-18 | Spot Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | RGB/gray options and 8-bit native active-layer healing; native composite/mode, cross-mode and large-source sampling remain (#538) | TOOL-14 |
+| P-TOOL-19 | Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | RGB/gray options and 8-bit native active-layer healing; native composite/mode, cross-mode and large-source sampling remain (#538) | TOOL-14 |
 | P-TOOL-20 | Patch | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-21 | Content-Aware Move | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-22 | Red Eye | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |

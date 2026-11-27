@@ -15,6 +15,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QPoint>
+#include <QtCore/QPointer>
 #include <QtGui/QPolygonF>
 
 #include <memory>
@@ -65,9 +66,24 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
+        if (v->document_depth_bits() != 8) {
+            ctx.refused(QObject::tr("Healing brushes are unavailable at this bit depth."));
+            return true;
+        }
         points_.clear();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
+            return true;
+        }
+        const HealingOptions options = healing_->get();
+        if (options.spotSampleAll && !healing_set_source_current(*v, 2, false)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("Sample All Layers is unavailable for this document mode or for sources exceeding 4,194,304 pixels."));
+            return true;
+        }
+        if (!healing_set_blend(*v, options.spotMode)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("This healing blend mode is unavailable for the document mode."));
             return true;
         }
         ctx.setDragging(true);
@@ -156,7 +172,13 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        if (mods.testFlag(Qt::AltModifier)) {
+        if (v->document_depth_bits() != 8) {
+            ctx.refused(QObject::tr("Healing brushes are unavailable at this bit depth."));
+            return true;
+        }
+        const HealingOptions options = healing_->get();
+        if (options.source == 0 && mods.testFlag(Qt::AltModifier)) {
+            sourceView_ = v;
             CloneSource slot = clone_->active();
             slot.source = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
             slot.hasSource = true;
@@ -166,20 +188,43 @@ public:
             return true;
         }
         CloneSource slot = clone_->active();
-        if (!slot.hasSource || !slot.healingSourceValid) {
-            ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
-            return true;
-        }
-        if (!healing_->get().aligned || !slot.hasOffset) {
-            slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
-            slot.offset = slot.source - slot.anchor;
-            slot.hasOffset = true;
-            clone_->setActive(slot);
+        if (options.source == 0) {
+            if (!slot.hasSource || !slot.healingSourceValid || !sourceView_) {
+                ctx.refused(QObject::tr("Healing Brush: Alt-click to set a sample point first."));
+                return true;
+            }
+            if (!options.aligned || !slot.hasOffset) {
+                slot.anchor = QPoint(qRound(imagePos.x()), qRound(imagePos.y()));
+                slot.offset = slot.source - slot.anchor;
+                slot.hasOffset = true;
+                clone_->setActive(slot);
+            }
         }
         strokeSource_ = slot;
         points_.clear();
         if (!healing_begin(*v, paint_->size(), paint_->hardness())) {
             refuseHeal(ctx, v);
+            return true;
+        }
+        bool sourceReady = true;
+        if (options.source == 1) {
+            sourceReady = healing_set_pattern(*v, options.pattern,
+                {reinterpret_cast<const std::uint8_t*>(options.patternPreset.constData()),
+                 size_t(options.patternPreset.size())});
+        } else if (sourceView_ != v) {
+            sourceReady = healing_set_source(*v, *sourceView_, options.sample, options.ignoreAdjustments);
+        } else if (options.sample != 0) {
+            sourceReady = healing_set_source_current(*v, options.sample, options.ignoreAdjustments);
+        }
+        if (!sourceReady) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("The selected healing source is unavailable for this document or exceeds 4,194,304 pixels."));
+            return true;
+        }
+        strokePattern_ = options.source == 1;
+        if (!healing_set_blend(*v, options.mode)) {
+            healing_cancel(*v);
+            ctx.refused(QObject::tr("This healing blend mode is unavailable for the document mode."));
             return true;
         }
         ctx.setDragging(true);
@@ -210,13 +255,18 @@ public:
         if (!v) {
             return;
         }
-        // ponytail: Sampled source only; Pattern is not wired yet.
-        const CloneSource& slot = strokeSource_;
-        const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
-        const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
-        if (!healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
-                                        slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
-                                        sx, sy, slot.angle)) {
+        bool committed = false;
+        if (strokePattern_) {
+            committed = healing_commit(*v, 0, true, 0, 0, false);
+        } else {
+            const CloneSource& slot = strokeSource_;
+            const double sx = slot.width / 100.0 * (slot.flipH ? -1.0 : 1.0);
+            const double sy = slot.height / 100.0 * (slot.flipV ? -1.0 : 1.0);
+            committed = healing_commit_transformed(*v, slot.offset.x(), slot.offset.y(),
+                                                   slot.anchor.x() + 0.5, slot.anchor.y() + 0.5,
+                                                   sx, sy, slot.angle);
+        }
+        if (!committed) {
             healing_cancel(*v);
         } else {
             QJsonObject params;
@@ -254,6 +304,8 @@ public:
 
 private:
     CloneSource strokeSource_;
+    QPointer<PictureView> sourceView_;
+    bool strokePattern_ = false;
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
     std::shared_ptr<CloneSourceOptions> clone_;
