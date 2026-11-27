@@ -264,7 +264,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       as a Kooka extension; no Photoshop version mirrors a path while drawing.
       `crates/pictura-core/src/path/mirror.rs`,
       `crates/pictura-app/cpp/path_mirror.cpp`.
-- [ ] Merge Shape Components — path boolean operations (#532)
+- [x] Merge Shape Components normalizes overlapping contours in the active path (#532)
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
       Windows, Resize Windows To Fit, and the Zoom Resizes Windows preference
       (#500)
