@@ -573,6 +573,16 @@ bool ToolController::applyBrushShortcut(int key, quint32 nativeScanCode, bool sh
         selection_->setMagneticWidth(selection_->magneticWidth() + (step > 0 ? 1 : -1));
         return true;
     }
+    if (active_ == ToolId::FreeformPen && pen_->get().magnetic) {
+        const int step = v->brush_shortcut_delta(key, nativeScanCode, false, true);
+        if (step == 0) {
+            return false;
+        }
+        PenOptions options = pen_->get();
+        options.magneticWidth = std::clamp(options.magneticWidth + (step > 0 ? 1 : -1), 1, 256);
+        pen_->set(options);
+        return true;
+    }
     const bool paint = isBrushTool(active_);
     const int delta = v->brush_shortcut_delta(key, nativeScanCode, shift, paint);
     if (delta == 0) {

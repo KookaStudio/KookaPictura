@@ -62,7 +62,11 @@ void ToolController::bindCanvas(ImageView* canvas)
             *handled = h->onDoubleClick(*this, pos, Qt::KeyboardModifiers(mods));
         }
     });
+    tabletPressureAvailable_ = false;
+    pressure_ = 1.0;
     connect(canvas_, &ImageView::pointerPressure, this, &ToolController::setPressure);
+    connect(canvas_, &ImageView::pointerTabletPressureAvailable, this,
+            &ToolController::setTabletPressureAvailable);
     connect(canvas_, &ImageView::pointerPose, this, &ToolController::setPointerPose);
     connect(canvas_, &ImageView::mouseMoved, this, &ToolController::handleMoved);
     connect(canvas_, &ImageView::modifierKeyChanged, this, &ToolController::handleModifiers);
