@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-11-28
-Pictura commit: ff3aedf84
+Pictura commit: be11985f2
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, and #536 Eyedropper gestures and individual sampler readouts.
+Coverage includes #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, and #520 Navigator proxy colour, zoom area, and zoom controls.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 218 | 82 | 48 | 4 | 352 | 61.9% | 8 |
-| CS6 Standard, in scope | 218 | 82 | 42 | 2 | 344 | 63.4% | 8 |
-| CS6 Extended | 219 | 82 | 64 | 4 | 369 | 59.3% | 23 |
-| CS6 Extended, in scope | 219 | 82 | 43 | 2 | 346 | 63.3% | 23 |
-| CC 28.0 | 220 | 84 | 69 | 4 | 377 | 58.4% | 20 |
-| CC 28.0, in scope | 220 | 84 | 51 | 2 | 357 | 61.6% | 20 |
+| CS6 Standard | 219 | 81 | 48 | 4 | 352 | 62.2% | 8 |
+| CS6 Standard, in scope | 219 | 81 | 42 | 2 | 344 | 63.7% | 8 |
+| CS6 Extended | 220 | 81 | 64 | 4 | 369 | 59.6% | 23 |
+| CS6 Extended, in scope | 220 | 81 | 43 | 2 | 346 | 63.6% | 23 |
+| CC 28.0 | 221 | 83 | 69 | 4 | 377 | 58.6% | 20 |
+| CC 28.0, in scope | 221 | 83 | 51 | 2 | 357 | 61.9% | 20 |
 
 ## Baselines
 
@@ -48,7 +48,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 17/19 (89.5%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
-| Shell, panels & preferences | 30/60 (50.0%) | 30/63 (47.6%) | 30/62 (48.4%) |
+| Shell, panels & preferences | 31/60 (51.7%) | 31/63 (49.2%) | 31/62 (50.0%) |
 
 ## Feature rows
 
@@ -449,7 +449,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-06 | Swatches panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Swatch libraries, rename, and display modes remain | #605 |
 | P-PAN-07 | Info panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Individual sampler cells have independent readout menus; sampler persistence, sample size, marquee/transform readouts, before/after, and gamut warning remain | #516 |
 | P-PAN-08 | Histogram panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | View modes, statistics, source menu, cache/refresh, and 16/32-bit bins remain | #515 |
-| P-PAN-09 | Navigator panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Proxy colour, Ctrl-drag positioning, zoom buttons, and typed zoom remain | #520 |
+| P-PAN-09 | Navigator panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/navigator_panel.cpp | none | Proxy colour, Ctrl-drag zoom area, grab-offset proxy drag, zoom buttons, and typed zoom (#520) | — |
 | P-PAN-10 | Notes panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Author/colour options and annotation round-trip remain | #522 |
 | P-PAN-11 | Properties panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Mode/depth gating, fill-layer presets (#1521), and icon artwork remain | #1521 |
@@ -531,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-28 | be11985f2 | 219/352 (62.2%) | 220/369 (59.6%) | 28.0 | 221/377 (58.6%) |
 | 2026-11-28 | ff3aedf84 | 218/352 (61.9%) | 219/369 (59.3%) | 28.0 | 220/377 (58.4%) |
 | 2026-11-28 | f4c72683f | 218/351 (62.1%) | 219/368 (59.5%) | 28.0 | 220/376 (58.5%) |
 | 2026-11-28 | 4dc8def5f | 218/350 (62.3%) | 219/367 (59.7%) | 28.0 | 220/375 (58.7%) |

@@ -1,4 +1,5 @@
 #include "preferences_dialog.h"
+#include "guide_colors.h"
 #include "localization.h"
 
 #include <QtCore/QCoreApplication>
@@ -12,7 +13,6 @@
 #include "theme.h"
 
 #include <QtCore/QSignalBlocker>
-#include <QtGui/QPixmap>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QDoubleSpinBox>
@@ -59,42 +59,6 @@ const char* const kPaneNames[] = {
     QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Type"),
     QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "3D"),
 };
-
-struct NamedColor {
-    const char* name;
-    QColor color;
-};
-
-// CS6's guide colour presets. Cyan and Magenta were sampled from a CS6
-// Preferences screenshot (#294) and Light Blue from its slice swatch.
-// ponytail: the other presets are approximated in the same 74/255 family.
-const NamedColor kGuideColors[] = {
-    {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Light Blue"), QColor(74, 113, 255)}, {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Light Red"), QColor(255, 74, 74)},
-    {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Green"), QColor(74, 255, 74)},       {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Medium Blue"), QColor(74, 74, 255)},
-    {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Yellow"), QColor(255, 255, 74)},     {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Magenta"), QColor(255, 74, 255)},
-    {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Cyan"), QColor(74, 255, 255)},       {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Light Gray"), QColor(192, 192, 192)},
-    {QT_TRANSLATE_NOOP("pictura::PreferencesDialog", "Black"), QColor(0, 0, 0)},
-};
-
-QIcon swatchIcon(const QColor& color)
-{
-    QPixmap pixmap(12, 12);
-    pixmap.fill(color);
-    return QIcon(pixmap);
-}
-
-QComboBox* colorCombo(const QString& objectName, QWidget* parent)
-{
-    auto* combo = new QComboBox(parent);
-    combo->setObjectName(objectName);
-    for (const NamedColor& preset : kGuideColors) {
-        combo->addItem(swatchIcon(preset.color),
-                       QCoreApplication::translate("pictura::PreferencesDialog", preset.name),
-                       preset.color);
-    }
-    combo->addItem(QCoreApplication::translate("pictura::PreferencesDialog", "Custom…"));
-    return combo;
-}
 
 ColorSwatchWidget* swatch(const QColor& color, QWidget* parent)
 {
@@ -832,7 +796,7 @@ QWidget* PreferencesDialog::buildGuidesPage()
 
     auto* guides = new QGroupBox(tr("Guides"), page);
     auto* guidesGrid = new QGridLayout(guides);
-    guideColor_ = colorCombo(QStringLiteral("preferencesGuideColor"), guides);
+    guideColor_ = guideColorCombo(QStringLiteral("preferencesGuideColor"), guides);
     guideStyle_ = new QComboBox(guides);
     guideStyle_->setObjectName(QStringLiteral("preferencesGuideStyle"));
     guideStyle_->addItems({tr("Lines"), tr("Dashed Lines")});
@@ -847,7 +811,7 @@ QWidget* PreferencesDialog::buildGuidesPage()
 
     auto* smart = new QGroupBox(tr("Smart Guides"), page);
     auto* smartGrid = new QGridLayout(smart);
-    auto* smartColor = colorCombo(QStringLiteral("preferencesSmartGuideColor"), smart);
+    auto* smartColor = guideColorCombo(QStringLiteral("preferencesSmartGuideColor"), smart);
     smartColor->setCurrentIndex(smartColor->findData(QColor(255, 74, 255)));
     smartGrid->addWidget(new QLabel(tr("Color:"), smart), 0, 0, Qt::AlignRight);
     smartGrid->addWidget(smartColor, 0, 1);
@@ -858,7 +822,7 @@ QWidget* PreferencesDialog::buildGuidesPage()
 
     auto* grid = new QGroupBox(tr("Grid"), page);
     auto* gridGrid = new QGridLayout(grid);
-    gridColor_ = colorCombo(QStringLiteral("preferencesGridColor"), grid);
+    gridColor_ = guideColorCombo(QStringLiteral("preferencesGridColor"), grid);
     gridColor_->setCurrentIndex(7); // Light Gray
     gridColorValue_ = gridColor_->itemData(7).value<QColor>();
     gridStyle_ = new QComboBox(grid);
@@ -921,7 +885,7 @@ QWidget* PreferencesDialog::buildGuidesPage()
 
     auto* slices = new QGroupBox(tr("Slices"), page);
     auto* slicesRow = new QHBoxLayout(slices);
-    auto* sliceColor = colorCombo(QStringLiteral("preferencesSliceColor"), slices);
+    auto* sliceColor = guideColorCombo(QStringLiteral("preferencesSliceColor"), slices);
     auto* sliceNumbers = new QCheckBox(tr("Show Slice Numbers"), slices);
     sliceNumbers->setChecked(true);
     slicesRow->addWidget(new QLabel(tr("Line Color:"), slices));
