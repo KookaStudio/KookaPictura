@@ -1,16 +1,10 @@
 #pragma once
 
-// CS6's Layer Style dialog: the effect list down the left (Blending Options,
-// then the ten effects in the order they apply, each with its checkbox), one
-// settings page per row, and OK / Cancel. Every control writes straight into
-// the layer's style as it moves, so the canvas is the preview; OK records the
-// visit as one history state and Cancel (or Escape, or the close box) drops
-// every edit. Ported from photorust's LayerStyleDialog.
-// ponytail: no texture, New Style or Make / Reset to Default; the
-// stroke is a colour fill, and the Pattern Overlay picks from the eight
-// built-in patterns.
+// Pictura's Layer Style editor. The canvas can show live edits or the
+// opening appearance. OK records one edit and Cancel discards the visit.
 
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtWidgets/QDialog>
@@ -18,6 +12,8 @@
 class QCheckBox;
 class QComboBox;
 class QListWidget;
+class QListWidgetItem;
+class QMenu;
 class QPushButton;
 class QStackedWidget;
 
@@ -36,6 +32,7 @@ public:
     // is what picking its menu entry asks for.
     LayerStyleDialog(PictureView* view, const QString& path, const QString& effect,
                      QWidget* parent = nullptr);
+    ~LayerStyleDialog() override;
 
     // The ten effect keys in CS6 list order, and an effect key's plain title
     // (e.g. "bevel" -> "Bevel & Emboss"); the panel's effects rows and the
@@ -71,18 +68,25 @@ protected:
 
 private:
     void rebuildPages();
-    void addFixedPage(const QString& title, QWidget* page);
+    void addFixedPage(const QString& title, QWidget* page, const QString& key = {});
     void addEffect(const QString& key, const QString& title, QWidget* page);
-    void onListChanged();
+    void onListChanged(QListWidgetItem* item);
+    void refreshFooter();
+    void populateVisibility(QMenu* menu);
+    void editInstances(const QString& action);
+    void saveStyle();
+    QWidget* buildStylesPage();
+    QWidget* buildContourPage();
+    QWidget* buildTexturePage();
 
     QWidget* buildBlendingOptionsPage();
     QWidget* buildBevelPage();
-    QWidget* buildStrokePage();
+    QWidget* buildStrokePage(const QString& key);
     QWidget* buildShadowPage(const QString& key, bool inner);
     QWidget* buildGlowPage(const QString& key, bool inner);
     QWidget* buildSatinPage();
-    QWidget* buildColorOverlayPage();
-    QWidget* buildGradientOverlayPage();
+    QWidget* buildColorOverlayPage(const QString& key);
+    QWidget* buildGradientOverlayPage(const QString& key);
     QWidget* buildPatternOverlayPage();
 
     // Controls bind by key: each reads its start value and writes back to the
@@ -118,13 +122,18 @@ private:
     double value(const QString& key) const;
     void setValue(const QString& key, double value);
 
-    PictureView* view_ = nullptr;
+    QPointer<PictureView> view_;
     QString path_;
     QStringList keys_;
     QListWidget* list_ = nullptr;
     // Groups expose Blending Options only until group effects render.
     bool blendingOnly_ = false;
     QStackedWidget* pages_ = nullptr;
+    QPushButton* add_ = nullptr;
+    QPushButton* earlier_ = nullptr;
+    QPushButton* later_ = nullptr;
+    QPushButton* remove_ = nullptr;
+    bool previewSession_ = false;
     bool dirty_ = false;
     // A canvas drag in progress: the press point and the shadow's offset then.
     bool dragging_ = false;

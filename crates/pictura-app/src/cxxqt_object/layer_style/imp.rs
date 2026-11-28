@@ -5,7 +5,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
 use pictura_codec::action_descriptor::{ActionDescriptor, ActionKey, ActionValue};
-use pictura_codec::preset_library::{self, Format, Kind, Payload, Preset};
+use pictura_codec::preset_library::{self, Format, Kind, Library, Payload, Preset};
+use pictura_core::Document;
 use std::sync::Mutex;
 
 /// The app-wide copied style (Copy Layer Style / Paste Layer Style).
@@ -16,8 +17,7 @@ pub(super) fn with_layer<T>(
     path: &QString,
     f: impl FnOnce(&pictura_core::Layer) -> T,
 ) -> Option<T> {
-    let doc = view.rust().session.doc.as_ref()?;
-    pictura_render::resolve_path(doc, &path.to_string()).map(f)
+    pictura_render::resolve_path(style_document(view)?, &path.to_string()).map(f)
 }
 
 pub(super) fn layer_style_can_edit(view: &PictureView, path: &QString) -> bool {
@@ -155,26 +155,15 @@ pub(super) fn layer_style_value(view: &PictureView, path: &QString, key: &QStrin
 }
 
 pub(super) fn layer_style_set(
-    mut view: Pin<&mut PictureView>,
+    view: Pin<&mut PictureView>,
     path: &QString,
     key: &QString,
     value: f64,
 ) -> bool {
-    let (path, key) = (path.to_string(), key.to_string());
-    let before = paint_bounds(view.as_ref().get_ref(), &path);
-    let changed = view
-        .as_mut()
-        .rust_mut()
-        .session
-        .doc
-        .as_mut()
-        .is_some_and(|doc| pictura_render::set_document_layer_style_value(doc, &path, &key, value));
-    if changed {
-        refresh_paint_bounds(view.as_mut(), &path, before);
-        let mut rust = view.as_mut().rust_mut();
-        rust.session.content_revision = rust.session.content_revision.wrapping_add(1);
-    }
-    changed
+    let key = key.to_string();
+    apply_document_style_edit(view, path, |doc, path| {
+        pictura_render::set_document_layer_style_value(doc, path, &key, value)
+    })
 }
 
 /// Run one structured style edit with the scalar setter's bounds refresh and
@@ -195,6 +184,12 @@ fn apply_document_style_edit(
     edit: impl FnOnce(&mut pictura_core::Document, &str) -> bool,
 ) -> bool {
     let path = path.to_string();
+    {
+        let mut rust = view.as_mut().rust_mut();
+        if let Some(staged) = rust.session.style_preview.as_mut().and_then(|session| session.staged.as_mut()) {
+            return edit(staged, &path);
+        }
+    }
     let before = paint_bounds(view.as_ref().get_ref(), &path);
     let changed = view
         .as_mut()
@@ -462,14 +457,12 @@ pub(super) fn refresh_paint_bounds(
 }
 
 pub(super) fn layer_style_set_blend_if(
-    mut view: Pin<&mut PictureView>,
+    view: Pin<&mut PictureView>,
     path: &QString,
     source_black: i32,
     source_white: i32,
 ) -> bool {
     const FULL: (u16, u16) = (0, 65535);
-    let path = path.to_string();
-    let before = paint_bounds(view.as_ref().get_ref(), &path);
     let range = pictura_core::BlendIf {
         composite_source: (
             source_black.clamp(0, 65535) as u16,
@@ -479,29 +472,14 @@ pub(super) fn layer_style_set_blend_if(
         channel_ranges: Vec::new(),
     };
     let next = (!range.is_default()).then_some(range);
-    let changed = view
-        .as_mut()
-        .rust_mut()
-        .session
-        .doc
-        .as_mut()
-        .is_some_and(|doc| {
-            let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
-                return false;
-            };
-            if layer.blend_if == next {
-                return false;
-            }
-            layer.blend_if = next;
-            layer.blending_ranges.clear();
-            true
-        });
-    if changed {
-        refresh_paint_bounds(view.as_mut(), &path, before);
-        let mut rust = view.as_mut().rust_mut();
-        rust.session.content_revision = rust.session.content_revision.wrapping_add(1);
-    }
-    changed
+    apply_style_edit(view, path, |layer| {
+        if layer.blend_if == next {
+            return false;
+        }
+        layer.blend_if = next;
+        layer.blending_ranges.clear();
+        true
+    })
 }
 
 fn default_blend_if() -> pictura_core::BlendIf {
@@ -638,6 +616,135 @@ pub(super) fn layer_style_pattern_names() -> QStringList {
         names.append(QString::from(name));
     }
     names
+}
+
+pub(in crate::cxxqt_object) struct StylePreview {
+    opening: Document,
+    staged: Option<Document>,
+}
+
+fn style_document(view: &PictureView) -> Option<&Document> {
+    let session = &view.rust().session;
+    session.style_preview.as_ref().and_then(|preview| preview.staged.as_ref())
+        .or_else(|| session.doc.as_ref())
+}
+
+pub(super) fn layer_style_begin_preview(mut view: Pin<&mut PictureView>) -> bool {
+    let mut rust = view.as_mut().rust_mut();
+    if rust.session.style_preview.is_some() {
+        return false;
+    }
+    let Some(opening) = rust.session.doc.snapshot() else {
+        return false;
+    };
+    rust.session.style_preview = Some(StylePreview { opening, staged: None });
+    true
+}
+
+pub(super) fn layer_style_show_preview(mut view: Pin<&mut PictureView>, show: bool) {
+    {
+        let mut rust = view.as_mut().rust_mut();
+        let session = &mut rust.session;
+        let Some(preview) = session.style_preview.as_mut() else {
+            return;
+        };
+        match (show, preview.staged.is_some()) {
+            (true, true) => session.doc.set(preview.staged.take()),
+            (false, false) => preview.staged = session.doc.replace(preview.opening.clone()),
+            _ => return,
+        }
+        session.content_revision = session.content_revision.wrapping_add(1);
+    }
+    view.as_mut().recomposite();
+}
+
+pub(super) fn layer_style_end_preview(
+    mut view: Pin<&mut PictureView>,
+    commit: bool,
+    dirty: bool,
+    label: &QString,
+) {
+    let redraw = {
+        let mut rust = view.as_mut().rust_mut();
+        let session = &mut rust.session;
+        let Some(preview) = session.style_preview.take() else {
+            return;
+        };
+        let next = match (commit, dirty, preview.staged) {
+            (true, true, staged) => staged,
+            (false, true, None) => Some(preview.opening),
+            _ => None,
+        };
+        if let Some(doc) = next {
+            session.doc.set(Some(doc));
+            session.content_revision = session.content_revision.wrapping_add(1);
+            true
+        } else {
+            false
+        }
+    };
+    if redraw {
+        view.as_mut().recomposite();
+    }
+    if commit && dirty {
+        layer_style_commit(view, label);
+    }
+}
+
+pub(super) fn layer_style_instance_count(view: &PictureView, path: &QString, kind: &QString) -> i32 {
+    let kind = kind.to_string();
+    with_layer(view, path, |layer| pictura_render::layer_style_instance_count(layer, &kind))
+        .unwrap_or(-1)
+}
+
+pub(super) fn layer_style_edit_instances(
+    view: Pin<&mut PictureView>,
+    path: &QString,
+    kind: &QString,
+    index: i32,
+    action: &QString,
+) -> bool {
+    let Ok(index) = usize::try_from(index) else {
+        return false;
+    };
+    let (kind, action) = (kind.to_string(), action.to_string());
+    apply_style_edit(view, path, |layer| {
+        pictura_render::edit_layer_style_instances(layer, &kind, index, &action)
+    })
+}
+
+pub(super) fn layer_style_make_preset(view: &PictureView, path: &QString, name: &QString) -> Vec<u8> {
+    author_preset(view, path, name).unwrap_or_default()
+}
+
+fn author_preset(view: &PictureView, path: &QString, name: &QString) -> Option<Vec<u8>> {
+    let doc = style_document(view)?;
+    let layer = pictura_render::resolve_path(doc, &path.to_string())?;
+    if layer.extra_block(b"lmfx").is_some() {
+        return None;
+    }
+    let block = layer.extra_block(b"lfx2")?;
+    let mut style = pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false).ok()?;
+    let mut opaque = Vec::new();
+    for pattern in pictura_codec::decode_patterns(doc) {
+        let id = &pattern.pattern_id;
+        if !rewrite_pattern_reference(&mut style, id, None) {
+            continue;
+        }
+        let record = pictura_codec::encode_rgba_pattern(id, id, pattern.width, pattern.height, &pattern.rgba)?;
+        opaque.extend_from_slice(&u32::try_from(record.len()).ok()?.to_be_bytes());
+        opaque.extend_from_slice(&record);
+        opaque.resize(opaque.len().next_multiple_of(4), 0);
+    }
+    let name = name.to_string();
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    preset_library::encode_native(&Library {
+        kind: Kind::Styles,
+        entries: vec![Preset { name: name.into(), payload: Payload::Style(style), opaque }],
+    }).ok()
 }
 
 pub(super) fn layer_style_commit(mut view: Pin<&mut PictureView>, label: &QString) {

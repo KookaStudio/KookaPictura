@@ -451,7 +451,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The out-of-gamut triangle and CMYK to working space (#604)
 - [ ] The 16/32-bit picker fields (#604)
 - [ ] `.aco` and `.ase` swatch libraries, rename, and display modes (#605)
-- [ ] Pattern Overlay Snap To Origin and the Bevel Texture controls (#606)
+- [x] Repeatable Layer Styles, named style presets, and Bevel Texture (#695)
+- [ ] Pattern Overlay Snap To Origin (#606)
 - [x] Bristle brushes (#607)
 - [ ] `.abr` libraries, the Brush Presets panel, and ABR v10 reading (#608)
 - [ ] Brush Texture and Dual Brush; the Control model, Shape Dynamics,

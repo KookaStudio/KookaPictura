@@ -123,6 +123,7 @@ pub(super) use layer_style::scale_layer_style;
 pub use layer_style::{
     any_effects_visible, builtin_pattern, builtin_pattern_by_id, builtin_pattern_id,
     can_create_style_layers, clear_layer_style, copy_layer_style, create_style_layers,
+    edit_layer_style_instances, layer_style_instance_count,
     create_style_layers_with_base, has_layer_style, layer_style_contour, layer_style_effect_names,
     layer_style_gradient, layer_style_pattern_names, layer_style_value, paste_layer_style,
     scale_layer_effects, set_all_effects_visible, set_document_global_light,

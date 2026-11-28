@@ -71,6 +71,10 @@ pub fn decode_drop_shadow(layer: &Layer) -> Option<DropShadow> {
     let body = data.get(4..)?;
     let obj = pictura_codec::read_descriptor(body).ok()?;
     let drsh = desc_item(&obj, b"DrSh")?;
+    decode_drop_shadow_object(drsh)
+}
+
+pub(super) fn decode_drop_shadow_object(drsh: &DescValue) -> Option<DropShadow> {
     let DescValue::Object { class_id, .. } = drsh else {
         return None;
     };
@@ -113,6 +117,10 @@ pub fn decode_inner_shadow(layer: &Layer) -> Option<InnerShadow> {
     let body = data.get(4..)?;
     let obj = pictura_codec::read_descriptor(body).ok()?;
     let irsh = desc_item(&obj, b"IrSh")?;
+    decode_inner_shadow_object(irsh)
+}
+
+pub(super) fn decode_inner_shadow_object(irsh: &DescValue) -> Option<InnerShadow> {
     let DescValue::Object { class_id, .. } = irsh else {
         return None;
     };

@@ -38,6 +38,8 @@ pub(in crate::cxxqt_object) struct DocumentSession {
     pub(in crate::cxxqt_object) quick_mask: crate::cxxqt_object::quick_mask::QuickMaskState,
     /// The live document, `None` without one.
     pub(in crate::cxxqt_object) doc: SessionDocument,
+    pub(in crate::cxxqt_object) style_preview:
+        Option<crate::cxxqt_object::layer_style::StylePreview>,
     pub(in crate::cxxqt_object) compatibility:
         crate::cxxqt_object::open_jobs::compatibility::NativeCompatibility,
     pub(in crate::cxxqt_object) history_compatibility: Vec<(
@@ -277,6 +279,7 @@ impl DocumentSession {
     ) {
         self.set_compatibility(Default::default());
         self.doc.set(doc);
+        self.style_preview = None;
         self.history = history;
         self.history_log = Default::default();
         self.history_log_detail = None;
@@ -302,6 +305,7 @@ impl DocumentSession {
         self.link_remap = None;
         self.solo_snapshot = None;
         self.pending_previews = PendingPreviews::default();
+        self.style_preview = None;
     }
 
     /// Restore a named snapshot: replace the document, selection, and Quick

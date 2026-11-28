@@ -55,6 +55,7 @@ pub use layer_ops::{
     layer_comp_anchor, layer_comp_changes, layer_comp_missing_ids, layer_comp_warning,
     layer_content_bounds, layer_from_background, layer_live_shape, layer_mask_disabled,
     layer_mask_linked, layer_mask_refinement, layer_shape_paths, layer_style_contour,
+    edit_layer_style_instances, layer_style_instance_count,
     layer_style_effect_names, layer_style_gradient, layer_style_pattern_names, layer_style_value,
     layer_via_copy, layer_via_cut, lift_selection, lock_group_layers, mask_document,
     mask_document_coverage, merge_lifted, merge_scope, move_mask_selection_content, move_path,

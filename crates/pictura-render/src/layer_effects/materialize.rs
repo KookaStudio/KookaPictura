@@ -51,9 +51,7 @@ pub(crate) fn style_passes(
             });
         }
     };
-    if let Some(shadow) = effects
-        .drop_shadow
-        .as_ref()
+    for shadow in effects.drop_shadows()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -84,9 +82,7 @@ pub(crate) fn style_passes(
             super::overlays::build_pattern_overlay(layer, doc, overlay, build, None),
         );
     }
-    if let Some(overlay) = effects
-        .gradient_overlay
-        .as_ref()
+    for overlay in effects.gradient_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -95,9 +91,7 @@ pub(crate) fn style_passes(
             super::overlays::build_gradient_overlay(layer, doc, overlay, build, None),
         );
     }
-    if let Some(overlay) = effects
-        .color_overlay
-        .as_ref()
+    for overlay in effects.color_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -128,9 +122,7 @@ pub(crate) fn style_passes(
             super::glows::build_inner_glow(layer, doc, glow, build, None),
         );
     }
-    if let Some(shadow) = effects
-        .inner_shadow
-        .as_ref()
+    for shadow in effects.inner_shadows()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -139,9 +131,7 @@ pub(crate) fn style_passes(
             super::shadows::build_inner_shadow(layer, doc, shadow, build, None),
         );
     }
-    if let Some(stroke) = effects
-        .stroke
-        .as_ref()
+    for stroke in effects.strokes()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(

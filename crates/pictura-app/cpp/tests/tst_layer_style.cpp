@@ -28,6 +28,10 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 
@@ -70,6 +74,10 @@ private slots:
     void channelRowFollowsTheDocumentMode();
     void gradientEditorPresetStaysOpaque();
     void copyEnabledForChannelOnlyStyle();
+    void repeatedEffectsAndOrdering();
+    void previewStagesStyleEdits();
+    void stylePresetKeepsInstances();
+    void bevelSubpages();
 
 private:
     // A 10x10 white square at (10, 10) lifted onto layer "1" over a white
@@ -678,6 +686,7 @@ void LayerStyleTest::contourCheckboxGatesTheSubControls()
                                      QStringLiteral("bevel.edgeContourOn"), 1.0));
     pictura::layer_style_commit(*view_, QStringLiteral("Edge"));
     pictura::LayerStyleDialog dialog(view_, QStringLiteral("1"), QStringLiteral("bevel"));
+    dialog.effectList()->setCurrentRow(dialog.rowKeys().indexOf(QStringLiteral("@contour")));
     auto* on = dialog.findChild<QCheckBox*>(QStringLiteral("bevel.edgeContourOn"));
     auto* swatch =
         dialog.findChild<pictura::ContourSwatch*>(QStringLiteral("bevel.edgeContour"));
@@ -1021,6 +1030,149 @@ void LayerStyleTest::advancedBlendingRoundTrip()
         dialog.reject();
         window_->closeDocument(window_->activeDocumentIndex(), false);
     }
+}
+
+void LayerStyleTest::repeatedEffectsAndOrdering()
+{
+    using namespace pictura;
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    const QString overlay = QStringLiteral("colorOverlay");
+    LayerStyleDialog dialog(view_, path, overlay);
+    auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
+    auto* up = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleMoveUp"));
+    auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleRemoveEffect"));
+    QVERIFY(add && up && remove);
+    QVERIFY(add->isEnabled());
+    QVERIFY(!up->isEnabled());
+    add->click();
+    QCOMPARE(dialog.rowKeys().at(dialog.currentPage()), QStringLiteral("colorOverlay#1"));
+    QVERIFY(layer_style_set(*view_, path, QStringLiteral("colorOverlay#1.color"), 0x0000ff));
+    QCOMPARE(at(15, 15), QRgb(0x0000ff));
+    QVERIFY(up->isEnabled());
+    up->click();
+    QCOMPARE(dialog.rowKeys().at(dialog.currentPage()), overlay);
+    QVERIFY(!up->isEnabled());
+    QCOMPARE(at(15, 15), QRgb(0xff0000));
+
+    auto* effects = dialog.findChild<QToolButton*>(QStringLiteral("layerStyleEffects"));
+    QVERIFY(effects && effects->menu());
+    QVERIFY(QMetaObject::invokeMethod(effects->menu(), "aboutToShow"));
+    QAction* lastOverlay = nullptr;
+    for (auto* action : effects->menu()->actions()) {
+        if (action->text().endsWith(QStringLiteral("Overlay 2"))) lastOverlay = action;
+    }
+    QVERIFY(lastOverlay);
+    lastOverlay->trigger();
+    QCOMPARE(at(15, 15), QRgb(0x0000ff));
+    lastOverlay->trigger();
+    QCOMPARE(at(15, 15), QRgb(0xff0000));
+    remove->click();
+    QCOMPARE(layer_style_instance_count(*view_, path, overlay), 1);
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("colorOverlay.color")), 16711680.0);
+    remove->click();
+    QCOMPARE(layer_style_instance_count(*view_, path, overlay), 0);
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+    dialog.reject();
+}
+
+void LayerStyleTest::previewStagesStyleEdits()
+{
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    const int states = view_->history_count();
+    pictura::LayerStyleDialog dialog(view_, path, QString());
+    auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("layerStylePreview"));
+    QVERIFY(preview && preview->isChecked());
+    preview->setChecked(false);
+    const int row = dialog.rowKeys().indexOf(QStringLiteral("colorOverlay"));
+    dialog.effectList()->item(row)->setCheckState(Qt::Checked);
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+    QCOMPARE(pictura::layer_style_value(*view_, path, QStringLiteral("colorOverlay.on")), 1.0);
+    preview->setChecked(true);
+    QCOMPARE(at(15, 15), QRgb(0xff0000));
+    preview->setChecked(false);
+    dialog.accept();
+    QCOMPARE(at(15, 15), QRgb(0xff0000));
+    QCOMPARE(view_->history_count(), states + 1);
+    QVERIFY(view_->undo());
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+
+    pictura::LayerStyleDialog cancelled(view_, path, QString());
+    auto* compare = cancelled.findChild<QCheckBox*>(QStringLiteral("layerStylePreview"));
+    QVERIFY(compare);
+    compare->setChecked(false);
+    cancelled.effectList()->item(row)->setCheckState(Qt::Checked);
+    cancelled.reject();
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+    QCOMPARE(pictura::layer_style_value(*view_, path, QStringLiteral("colorOverlay.on")), 0.0);
+}
+
+void LayerStyleTest::stylePresetKeepsInstances()
+{
+    using namespace pictura;
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    const QString name = QStringLiteral("Workbenched Overlay");
+    {
+        LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
+        auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
+        auto* save = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleNewPreset"));
+        QVERIFY(add && save);
+        auto* preview = dialog.findChild<QCheckBox*>(QStringLiteral("layerStylePreview"));
+        QVERIFY(preview);
+        preview->setChecked(false);
+        add->click();
+        QVERIFY(layer_style_set(*view_, path, QStringLiteral("colorOverlay#1.color"), 0x112233));
+        const auto native = layer_style_make_preset(*view_, path, name);
+        QVERIFY(!native.empty());
+        QTimer::singleShot(0, &dialog, [name] {
+            auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            prompt->setTextValue(name);
+            prompt->accept();
+        });
+        save->click();
+        dialog.reject();
+    }
+
+    LayerStyleDialog choose(view_, path, QString());
+    choose.effectList()->setCurrentRow(choose.rowKeys().indexOf(QStringLiteral("@styles")));
+    auto* picker = choose.findChild<QComboBox*>(QStringLiteral("layerStylePreset"));
+    QVERIFY(picker);
+    const int item = picker->findText(name);
+    QVERIFY(item >= 0);
+    QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, item)));
+    QTRY_VERIFY(choose.rowKeys().contains(QStringLiteral("colorOverlay#1")));
+    QCOMPARE(layer_style_value(*view_, path, QStringLiteral("colorOverlay#1.color")), 1122867.0);
+    QCOMPARE(at(15, 15), QRgb(0x112233));
+    choose.reject();
+}
+
+void LayerStyleTest::bevelSubpages()
+{
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("bevel"));
+    const auto rows = dialog.rowKeys();
+    const int bevel = rows.indexOf(QStringLiteral("bevel"));
+    QCOMPARE(rows.value(bevel + 1), QStringLiteral("@contour"));
+    QCOMPARE(rows.value(bevel + 2), QStringLiteral("@texture"));
+    dialog.effectList()->setCurrentRow(bevel + 1);
+    auto* contour = dialog.findChild<pictura::ContourSwatch*>(QStringLiteral("bevel.edgeContour"));
+    QVERIFY(contour && !contour->isEnabled());
+    dialog.effectList()->item(bevel + 1)->setCheckState(Qt::Checked);
+    QVERIFY(contour->isEnabled());
+    dialog.effectList()->setCurrentRow(bevel + 2);
+    auto* texture = dialog.findChild<QCheckBox*>(QStringLiteral("bevel.textureOn"));
+    auto* depth = dialog.findChild<QSpinBox*>(QStringLiteral("bevel.textureDepth"));
+    QVERIFY(texture && depth && !depth->isEnabled());
+    texture->setChecked(true);
+    QVERIFY(depth->isEnabled());
+    depth->setValue(140);
+    QCOMPARE(pictura::layer_style_value(*view_, path, QStringLiteral("bevel.textureDepth")), 140.0);
+    dialog.reject();
+    QCOMPARE(pictura::layer_style_value(*view_, path, QStringLiteral("bevel.textureOn")), 0.0);
 }
 
 PICTURA_QT_TEST_MAIN(LayerStyleTest)

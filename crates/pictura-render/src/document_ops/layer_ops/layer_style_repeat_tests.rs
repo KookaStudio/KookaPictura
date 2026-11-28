@@ -1,0 +1,128 @@
+use super::*;
+
+fn document() -> Document {
+    let mut doc = Document::new(40, 40, pictura_core::ColorMode::Rgb, pictura_core::BitDepth::Eight);
+    let mut channels = Vec::new();
+    for id in [0, 1, 2, -1] {
+        channels.push(Channel { id, data: vec![255; 16 * 16].into() });
+    }
+    doc.layers = pictura_core::LayerStack::from_layers(vec![pictura_codec::layer_from_parts(
+        pictura_core::LayerParts {
+            rect: pictura_core::PsdRect { top: 12, left: 12, bottom: 28, right: 28 },
+            channels,
+            ..Default::default()
+        },
+    )]);
+    doc
+}
+
+#[test]
+fn repeated_effects_survive_psd_and_psb() {
+    for (kind, field, first, second) in [
+        ("stroke", "size", 1.0, 9.0),
+        ("innerShadow", "distance", 1.0, 4.0),
+        ("colorOverlay", "color", 0x123456 as f64, 0x345678 as f64),
+        ("gradientOverlay", "angle", 35.0, 90.0),
+        ("dropShadow", "distance", 1.0, 9.0),
+    ] {
+        let mut doc = document();
+        let layer = &mut doc.layers[0];
+        assert!(set_layer_style_value(layer, &format!("{kind}.on"), 1.0));
+        assert!(set_layer_style_value(layer, &format!("{kind}.{field}"), first));
+        let before = crate::composite_rgba(&doc).data;
+        let layer = &mut doc.layers[0];
+        assert!(edit_layer_style_instances(layer, kind, 0, "add"));
+        assert!(set_layer_style_value(layer, &format!("{kind}#1.{field}"), second));
+        let rendered = crate::composite_rgba(&doc);
+        assert_ne!(before, rendered.data, "{kind} repeat should render");
+        doc.composite.replace(rendered.clone()).unwrap();
+        doc.composite.set_merged_output(true);
+        doc.composite.set_signed_merged_alpha(true);
+        for bytes in [
+            pictura_codec::write_psd(&doc).unwrap(),
+            pictura_codec::write_psb(&doc).unwrap(),
+        ] {
+            let reopened = pictura_codec::read_psd(&bytes).unwrap();
+            let layer = &reopened.layers[0];
+            assert_eq!(layer_style_instance_count(layer, kind), 2);
+            assert_eq!(layer_style_value(layer, &format!("{kind}.{field}")), Some(first));
+            assert_eq!(layer_style_value(layer, &format!("{kind}#1.{field}")), Some(second));
+            assert_eq!(reopened.composite.buffer().data, rendered.data, "{kind} merged image");
+            assert_eq!(crate::composite_rgba(&reopened), rendered, "{kind}");
+        }
+    }
+}
+
+#[test]
+fn repeat_refuses_opaque_and_legacy_styles() {
+    for key in [*b"lmfx", *b"lrFX", *b"lfx2"] {
+        let mut doc = document();
+        let layer = &mut doc.layers[0];
+        pictura_codec::edit_layer(layer, |parts| parts.extra_blocks.push(LayerBlock {
+            key,
+            data: vec![1, 2, 3].into(),
+        }));
+        assert!(!edit_layer_style_instances(layer, "dropShadow", 0, "add"));
+        assert_eq!(layer.extra_block(&key).unwrap().data.as_ref(), [1, 2, 3]);
+    }
+}
+
+#[test]
+fn repeated_effects_participate_in_render_paths() {
+    let mut doc = document();
+    let layer = &mut doc.layers[0];
+    assert!(set_layer_style_value(layer, "dropShadow.on", 1.0));
+    assert!(set_layer_style_value(layer, "dropShadow.distance", 1.0));
+    let before = crate::layer_effects::effects_pad(layer);
+    assert!(edit_layer_style_instances(layer, "dropShadow", 0, "add"));
+    assert!(set_layer_style_value(layer, "dropShadow#1.distance", 16.0));
+    assert!(crate::layer_effects::effects_pad(layer) > before);
+    assert!(scale_layer_style(layer, 0.5, false));
+    assert_eq!(layer_style_value(layer, "dropShadow#1.distance"), Some(8.0));
+    assert!(set_layer_style_value(layer, "dropShadow.on", 0.0));
+    let first = crate::composite_rgba(&doc).data;
+    assert!(set_document_global_light(&mut doc, 90, 30));
+    let rendered = crate::composite_rgba(&doc);
+    assert_ne!(rendered.data, first);
+    assert_eq!(crate::composite_rgba(&doc), rendered);
+    let layer = &doc.layers[0];
+    let effects = crate::layer_effects::decode_layer_effects(layer);
+    assert_eq!(crate::layer_effects::style_passes(layer, &doc, &effects).len(), 1);
+    let mut exploded = doc.clone();
+    assert_eq!(create_style_layers(&mut exploded, "0").len(), 1);
+    let mut baked = doc.clone();
+    assert!(crate::rasterize_layer_style(&mut baked, "0"));
+    assert_eq!(crate::composite_rgba(&baked), rendered);
+}
+
+#[test]
+fn bevel_texture_round_trips_and_renders() {
+    let mut doc = document();
+    let layer = &mut doc.layers[0];
+    assert!(set_layer_style_value(layer, "bevel.on", 1.0));
+    let before = crate::composite_rgba(&doc).data;
+    let layer = &mut doc.layers[0];
+    assert!(set_layer_style_value(layer, "bevel.textureOn", 1.0));
+    assert!(set_layer_style_value(layer, "bevel.textureDepth", 60.0));
+    let after = crate::composite_rgba(&doc).data;
+    assert_ne!(before, after);
+    let reopened = pictura_codec::read_psd(&pictura_codec::write_psd(&doc).unwrap()).unwrap();
+    assert_eq!(layer_style_value(&reopened.layers[0], "bevel.textureDepth"), Some(60.0));
+    assert_eq!(crate::composite_rgba(&reopened).data, after);
+}
+
+#[test]
+fn repeated_gradient_edits_its_own_stops() {
+    let mut doc = document();
+    let layer = &mut doc.layers[0];
+    assert!(set_layer_style_value(layer, "gradientOverlay.on", 1.0));
+    let opening = layer_style_gradient(layer, "gradientOverlay.gradient");
+    assert!(edit_layer_style_instances(layer, "gradientOverlay", 0, "add"));
+    let replacement = "0:102030 4096:405060";
+    assert!(set_layer_style_gradient(layer, "gradientOverlay#1.gradient", replacement));
+    assert_eq!(layer_style_gradient(layer, "gradientOverlay.gradient"), opening);
+    assert_eq!(
+        layer_style_gradient(layer, "gradientOverlay#1.gradient").as_deref(),
+        Some(replacement)
+    );
+}

@@ -169,7 +169,7 @@ pub use layer_effects::{
     decode_bevel_emboss, decode_color_overlay, decode_drop_shadow, decode_gradient_overlay,
     decode_inner_glow, decode_inner_shadow, decode_outer_glow, decode_pattern_overlay,
     decode_satin, decode_stroke, paint_reach, BevelDirection, BevelEmboss, BevelHighlight,
-    BevelShadow, BevelStyle, BevelTechnique, ColorOverlay, DashPattern, DropShadow, GlowSource,
+    BevelShadow, BevelStyle, BevelTechnique, BevelTexture, ColorOverlay, DashPattern, DropShadow, GlowSource,
     GlowTechnique, GradientOverlay, InnerGlow, InnerShadow, OuterGlow, PatternOverlay, Satin,
     Stroke, StrokeFill, StrokeLine, StrokePosition,
 };
@@ -257,6 +257,7 @@ pub use document_ops::{
     is_background, is_fill_content_layer, is_shape_layer, is_visible_in_panel, layer_comp_anchor,
     layer_comp_changes, layer_comp_missing_ids, layer_comp_warning, layer_content_bounds,
     layer_from_background, layer_live_shape, layer_mask_disabled, layer_mask_linked,
+    edit_layer_style_instances, layer_style_instance_count,
     layer_mask_refinement, layer_shape_paths, layer_style_contour, layer_style_effect_names,
     layer_style_gradient, layer_style_pattern_names, layer_style_value, layer_via_copy,
     layer_via_cut, lens_correction_slots, lift_selection, lock_group_layers, mask_document,

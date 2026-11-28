@@ -14,16 +14,12 @@ use super::LayerEffects;
 pub(crate) fn effective(effects: &LayerEffects, doc: &Document) -> LayerEffects {
     let mut out = effects.clone();
     let light = doc.global_light;
-    if let Some(shadow) = out
-        .drop_shadow
-        .as_mut()
+    for shadow in out.drop_shadow.iter_mut().chain(&mut out.drop_shadow_extra)
         .filter(|effect| effect.use_global_angle)
     {
         shadow.angle_deg = light.angle as f32;
     }
-    if let Some(shadow) = out
-        .inner_shadow
-        .as_mut()
+    for shadow in out.inner_shadow.iter_mut().chain(&mut out.inner_shadow_extra)
         .filter(|effect| effect.use_global_angle)
     {
         shadow.angle_deg = light.angle as f32;

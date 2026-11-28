@@ -24,6 +24,12 @@ use pictura_core::{BlendMode, Channel, Document, Knockout, Layer, LayerBlock};
 use super::paths::{flatten_rows, is_background, resolve_path, resolve_path_mut};
 use crate::composite::desc_item;
 
+#[path = "layer_style_instances.rs"]
+mod instances;
+
+pub use instances::{edit_layer_style_instances, layer_style_instance_count};
+use instances::{effect_instance, effect_slot, replace_instance};
+
 #[path = "layer_style_fields.rs"]
 mod fields;
 
@@ -399,9 +405,13 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
             }
         }
         _ => {
-            let effect = effect_named(group)?;
+            let (kind, index) = effect_slot(group)?;
+            let effect = effect_named(kind)?;
             let top = read_lfx2(layer);
-            let obj = top.as_ref().and_then(|t| desc_item(t, effect.key));
+            let obj = top.as_ref().and_then(|t| effect_instance(t, effect.key, index));
+            if index > 0 && obj.is_none() {
+                return None;
+            }
             if name == "exists" {
                 return flag(obj.is_some());
             }
@@ -457,13 +467,19 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
         write_lfx2(layer, items);
         return true;
     }
-    let Some(effect) = effect_named(group) else {
+    let Some((kind, index)) = effect_slot(group) else {
         return false;
     };
-    let existing = items
-        .iter()
-        .find(|(k, _)| k.as_slice() == effect.key)
-        .map(|(_, v)| v.clone());
+    let Some(effect) = effect_named(kind) else {
+        return false;
+    };
+    let existing = read_lfx2(layer)
+        .as_ref()
+        .and_then(|top| effect_instance(top, effect.key, index))
+        .cloned();
+    if index > 0 && existing.is_none() {
+        return false;
+    }
     // A Pattern Overlay needs a pattern in the document first, which takes the
     // document: see `set_document_layer_style_value`.
     if existing.is_none() && effect.key == b"patternFill" {
@@ -512,7 +528,9 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
             set_item(fields, f.key, v);
         }
     }
-    set_item(&mut items, effect.key, obj);
+    if !replace_instance(&mut items, effect.key, index, obj) {
+        return false;
+    }
     write_lfx2(layer, items);
     true
 }
@@ -929,24 +947,32 @@ pub(crate) fn scale_layer_style(layer: &mut Layer, factor: f64, include_disabled
     let mut changed = false;
     let flag = if include_disabled { "exists" } else { "on" };
     for effect in EFFECTS {
-        if layer_style_value(layer, &format!("{}.{flag}", effect.name)) != Some(1.0) {
-            continue;
-        }
-        for f in effect.fields {
-            // Spread and Choke are percentages stored in pixel units.
-            let scaled = match f.kind {
-                Kind::Unit(b"#Pxl", ..) => !matches!(f.name, "spread" | "choke"),
-                Kind::Unit(b"#Prc", ..) => f.name == "scale",
-                _ => false,
+        let count = layer_style_instance_count(layer, effect.name).max(1);
+        for index in 0..count {
+            let group = if index == 0 {
+                effect.name.to_string()
+            } else {
+                format!("{}#{index}", effect.name)
             };
-            let key = format!("{}.{}", effect.name, f.name);
-            if let (true, Some(v)) = (scaled, layer_style_value(layer, &key)) {
-                let next = if f.name == "size" && effect.name == "stroke" {
-                    (v * factor).round()
-                } else {
-                    v * factor
+            if layer_style_value(layer, &format!("{group}.{flag}")) != Some(1.0) {
+                continue;
+            }
+            for f in effect.fields {
+                // Spread and Choke are percentages stored in pixel units.
+                let scaled = match f.kind {
+                    Kind::Unit(b"#Pxl", ..) => !matches!(f.name, "spread" | "choke"),
+                    Kind::Unit(b"#Prc", ..) => f.name == "scale",
+                    _ => false,
                 };
-                changed |= set_layer_style_value(layer, &key, next);
+                let key = format!("{group}.{}", f.name);
+                if let (true, Some(v)) = (scaled, layer_style_value(layer, &key)) {
+                    let next = if f.name == "size" && effect.name == "stroke" {
+                        (v * factor).round()
+                    } else {
+                        v * factor
+                    };
+                    changed |= set_layer_style_value(layer, &key, next);
+                }
             }
         }
     }
@@ -999,3 +1025,7 @@ mod tests;
 #[cfg(test)]
 #[path = "layer_style_flag_tests.rs"]
 mod flag_tests;
+
+#[cfg(test)]
+#[path = "layer_style_repeat_tests.rs"]
+mod repeat_tests;
