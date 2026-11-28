@@ -10,5 +10,5 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run focused Rust and Qt checks in the assigned Docker lane.
+- [x] 3.1 Run focused Rust and Qt checks in the assigned Docker lane.
 - [ ] 3.2 Complete the manual desktop gesture smoke.
