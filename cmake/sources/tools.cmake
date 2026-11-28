@@ -39,6 +39,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tool_shape.cpp
     crates/pictura-app/cpp/tool_slice.cpp
     crates/pictura-app/cpp/tool_stamps.cpp
+    crates/pictura-app/cpp/tool_puppet_warp.cpp
     crates/pictura-app/cpp/tool_transform.cpp
     crates/pictura-app/cpp/transform_commit.cpp
     crates/pictura-app/cpp/transform_commit.h

@@ -52,7 +52,7 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
         return canvas_->setCursor(canvas_->isPanning() ? Qt::ClosedHandCursor
                                                        : Qt::OpenHandCursor);
     }
-    if (canvasBrush_) {
+    if (puppetWarpActive() || canvasBrush_) {
         return canvas_->setCursor(Qt::CrossCursor);
     }
     if (canvasSampler_) {
@@ -220,7 +220,7 @@ void ToolController::updateBrushOutline(const QPointF& imagePos)
     if (!canvas_) {
         return;
     }
-    if (transformSessionActive() || !isBrushTool(active_)
+    if (transformSessionActive() || puppetWarpActive() || !isBrushTool(active_)
         || temporaryEyedropperOwnsPointer(outlineModifiers_)) {
         canvas_->clearBrushOutline();
         return;

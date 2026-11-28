@@ -14,6 +14,9 @@ use imp::*;
 #[cxx_qt::bridge]
 pub mod ffi {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qrect.h");
+        type QRect = cxx_qt_lib::QRect;
+
         include!("cxx-qt-lib/qimage.h");
         type QImage = cxx_qt_lib::QImage;
 
@@ -232,6 +235,11 @@ pub mod ffi {
         fn puppet_warp_available(view: &PictureView) -> bool;
         fn puppet_warp_begin(view: Pin<&mut PictureView>) -> Box<PuppetWarpSession>;
         fn puppet_warp_size(session: &PuppetWarpSession) -> Vec<i32>;
+        fn puppet_warp_frame(session: &PuppetWarpSession) -> Vec<i32>;
+        fn puppet_warp_current(view: &PictureView, session: &PuppetWarpSession) -> bool;
+        fn puppet_warp_workspace_damage(view: &PictureView, session: &mut PuppetWarpSession) -> Vec<i32>;
+        fn puppet_warp_workspace_preview(view: &PictureView, session: &mut PuppetWarpSession, area: &QRect, level: u32) -> QImage;
+        fn puppet_warp_workspace_mask_overlay(view: &PictureView, session: &PuppetWarpSession, max_side: i32) -> QImage;
         // Pins are back to front: rest xy, target xy, angle (NaN for Auto), ordinal.
         fn puppet_warp_configure(
             session: &mut PuppetWarpSession,

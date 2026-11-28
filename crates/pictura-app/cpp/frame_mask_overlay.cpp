@@ -110,7 +110,7 @@ void PicturaMainWindow::syncMaskOverlay(PictureView* view, ImageView* canvas)
                 }
             }
             canvas->setMaskOverlay(
-                overlay, QRect(0, 0, view->document_width(), view->document_height()));
+                overlay, QRect(0, 0, view->document_width(), view->document_height()), true);
             return;
         }
     }

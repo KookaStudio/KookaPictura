@@ -49,11 +49,17 @@ selection.
 ## Puppet Warp
 
 Select an editable 8-bit RGB or Grayscale raster layer or its user-mask
-thumbnail, then choose **Edit ▸ Puppet Warp**. Click the preview to place
-pins. Leave one pin in place to anchor the mesh and drag another to move
-that part of the image. Use **Show Mesh** to hide the triangles, or hold
-`H` to hide the pins temporarily. Use **Apply** to commit the deformation
-as one undo step, or `Esc` to discard it.
+thumbnail, then choose **Edit ▸ Puppet Warp**. Click the image on the canvas
+to place pins. Leave one in place to anchor the mesh and drag another to move
+that part of the image. Pan and zoom the workspace as usual.
+
+Use the options bar to set mesh mode, density, and expansion. **Show Mesh**
+toggles the triangles, and holding `H` temporarily hides the pins.
+Shift-click to select several pins. Change their stacking order with the
+pin depth buttons. Use **Fixed** and the angle field for precise rotation,
+or Alt-drag the rotation ring with one pin selected. **Reset** clears the pins
+and restores the starting options. **Apply** or `Enter` creates one undo step.
+**Cancel** or `Esc` discards the warp.
 
 ## Transform
 

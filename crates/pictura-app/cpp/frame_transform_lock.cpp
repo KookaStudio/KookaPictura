@@ -78,6 +78,22 @@ void PicturaMainWindow::installTransformLock()
                 return true;
             }
         }
+        if (tools_ && tools_->puppetWarpActive()) {
+            return spec.path.value(0) == QLatin1String("Select")
+                || (spec.path.value(0) == QLatin1String("Edit")
+                    && spec.path.value(1) == QLatin1String("Transform"))
+                || spec.id == QLatin1String(command_ids::FilePlace)
+                || spec.id == QLatin1String("edit.content.aware.scale")
+                || spec.id == QLatin1String(command_ids::EditFreeTransform)
+                || spec.id == QLatin1String(command_ids::EditUndo)
+                || spec.id == QLatin1String(command_ids::EditRedo)
+                || spec.id == QLatin1String(command_ids::EditStepBackward)
+                || spec.id == QLatin1String(command_ids::EditStepForward)
+                || spec.id == QLatin1String(command_ids::EditFade)
+                || spec.id == QLatin1String(command_ids::EditPurgeUndo)
+                || spec.id == QLatin1String(command_ids::EditPurgeHistories)
+                || spec.id == QLatin1String(command_ids::EditPurgeAll);
+        }
         // A pending selection-border transform owns the mask: nothing in the
         // Select menu may rewrite it under the session.
         return tools_ && tools_->transformSelectionTarget() && !spec.path.isEmpty()

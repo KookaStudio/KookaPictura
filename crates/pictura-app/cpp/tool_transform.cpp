@@ -226,7 +226,7 @@ bool ToolController::repeatTransform()
 bool ToolController::beginTransformImpl(const QString& path, const QString& mode, bool controls)
 {
     PictureView* v = view();
-    if (!v) {
+    if (!v || puppetWarpActive()) {
         return false;
     }
     const bool contentAware = mode == QStringLiteral("content-aware");
@@ -388,12 +388,20 @@ bool ToolController::resolvePendingTransform()
     if (!transformPending()) {
         return true;
     }
+    const bool puppet = puppetWarpActive();
     switch (transformPrompt_ ? transformPrompt_() : TransformDecision::DontApply) {
     case TransformDecision::Apply:
+        if (puppet) {
+            return commitPuppetWarp();
+        }
         commitFreeTransform();
         return !transformPending();
     case TransformDecision::DontApply:
-        cancelFreeTransform();
+        if (puppet) {
+            cancelPuppetWarp();
+        } else {
+            cancelFreeTransform();
+        }
         return true;
     case TransformDecision::Cancel:
         return false;
@@ -608,6 +616,9 @@ void ToolController::resetTransformUi(bool keepPreview)
 // layer; rebuilt when the target layer, its rect, or the history step changed.
 void ToolController::syncTransformControls()
 {
+    if (puppetWarpActive()) {
+        return;
+    }
     PictureView* v = view();
     if (!v) {
         clearControlsBox();

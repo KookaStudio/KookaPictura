@@ -15,7 +15,6 @@
 #include "tools.h"
 
 #include "transform_commit.h"
-#include "puppet_warp_dialog.h"
 
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
@@ -96,14 +95,14 @@ void MenuRegistrar::wireTransformMenu()
             && content_aware_can_begin(*view, path);
     });
 
-    const auto puppetTargetable = [this, modalSession]() {
+    const auto puppetTargetable = [this]() {
         PictureView* view = activeView();
-        return view && !modalSession() && puppet_warp_available(*view);
+        return tools_ && tools_->canvas() && view && !tools_->transformPending()
+            && puppet_warp_available(*view);
     };
     commands_->setEnabledProvider(command_ids::EditPuppetWarp, puppetTargetable);
     commands_->setHandler(command_ids::EditPuppetWarp, [this, puppetTargetable]() {
-        PictureView* view = activeView();
-        if (view && puppetTargetable() && runPuppetWarpDialog(dialogParent(), *view)) {
+        if (puppetTargetable() && tools_->beginPuppetWarp()) {
             refresh();
         }
     });

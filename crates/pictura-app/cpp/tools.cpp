@@ -4,6 +4,7 @@
 #include "api/transform_api.h"
 #include "icons.h"
 #include "image_view.h"
+#include "puppet_warp_editor.h"
 
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
@@ -463,6 +464,7 @@ void ToolController::notifyToolSessionChanged()
 
 void ToolController::onSessionCancelled()
 {
+    discardPuppetWarp();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
     resetTransformUi();
@@ -675,6 +677,7 @@ void ToolController::unbindCanvas()
     if (!canvas_) {
         return;
     }
+    const bool discardedWarp = discardPuppetWarp();
     cancelSingleLineMarquee();
     disconnect(canvas_, nullptr, this, nullptr);
     // A floating or tiled canvas stays visible once it is no longer active; it
@@ -716,12 +719,19 @@ void ToolController::unbindCanvas()
     dragCommitted_ = false;
     cancelSelectionMove();
     cursorOverSelection_ = false;
+    if (discardedWarp) {
+        emit transformChanged();
+    }
 }
 
 void ToolController::forgetView(PictureView* view)
 {
     if (boundView_ == view) {
+        const bool discardedWarp = discardPuppetWarp();
         boundView_ = nullptr;
+        if (discardedWarp) {
+            emit transformChanged();
+        }
     }
 }
 
@@ -732,6 +742,9 @@ void ToolController::setCanvasActivationHandler(std::function<void(ImageView*)> 
 
 ToolHandler* ToolController::canvasMenuHandler(ImageView* canvas)
 {
+    if (puppetWarpActive()) {
+        return nullptr;
+    }
     ToolHandler* h = registry_.forTool(active_);
     // A menu-less tool's right-click has no effect (not even document switch).
     if (!h || !h->hasCanvasContextMenu()) {
@@ -779,7 +792,7 @@ void ToolController::applyToolPolicy()
     if (!canvas_) {
         return;
     }
-    const bool session = transformSessionActive();
+    const bool session = transformSessionActive() || puppetWarpActive();
     canvas_->setPanEnabled(!session && active_ == ToolId::Hand && !canvasBrush_);
     if (!isBrushTool(active_) && !canvasBrush_) {
         canvas_->clearBrushOutline();
@@ -820,6 +833,10 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
     if (canvas_) {
         outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
         outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
+    if (puppetWarpActive()) {
+        puppetWarp_->press(imagePos, Qt::KeyboardModifiers(modifiers));
+        return;
     }
     if (canvasBrush_) {
         canvasBrushDragging_ = true;
@@ -902,6 +919,10 @@ void ToolController::handleMoved(const QPointF& imagePos)
     if (canvas_) {
         outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
         outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
+    if (puppetWarpActive()) {
+        puppetWarp_->move(imagePos);
+        return;
     }
     if (canvasBrush_) {
         canvasBrush_(canvasBrushDragging_ ? CanvasBrushPhase::Drag : CanvasBrushPhase::Hover,

@@ -1,25 +1,34 @@
 use super::super::{
     edit::Edit,
     helpers::layer_has_effects,
-    helpers_composite::{buffer_to_image, layer_buffer},
+    helpers_composite::{buffer_to_image, layer_buffer, level_display_image, rgba_image},
+    impl_core::mask_region_plane,
+    impl_layers::overlay_rgba,
     qobject::PictureView,
     state::PictureViewRust,
 };
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QImage;
+use cxx_qt_lib::{QImage, QRect};
 use pictura_core::memory::{governor, Reservation};
 use pictura_core::{
-    BitDepth, Channel, ColorMode, Layer, LayerKind, LockFlags, PixelBuffer, PsdRect,
+    BitDepth, Channel, ColorMode, Document, Layer, LayerKind, LockFlags, PixelBuffer, PsdRect,
 };
 use pictura_ops::puppet_warp::{Mesh, Pin as MeshPin, MAX_PIXELS};
 
 const PREVIEW_PIXELS: u64 = 1024 * 1024;
+const PREVIEW_WORK_PIXELS: u64 = 8 * 1024 * 1024;
 const PIN_FIELDS: usize = 6;
 
 pub struct PuppetWarpSession {
     snapshot: Option<Snapshot>,
     mesh: Option<Mesh>,
+    preview: Option<Preview>,
+}
+
+struct Preview {
+    doc: Document,
+    _memory: Reservation<'static>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -263,12 +272,27 @@ pub fn puppet_warp_begin(mut view: Pin<&mut PictureView>) -> Box<PuppetWarpSessi
     Box::new(PuppetWarpSession {
         snapshot: snapshot(&view),
         mesh: None,
+        preview: None,
     })
 }
 
 pub fn puppet_warp_size(session: &PuppetWarpSession) -> Vec<i32> {
     session.snapshot.as_ref().map_or_else(Vec::new, |snap| {
         vec![snap.pixels.width as i32, snap.pixels.height as i32]
+    })
+}
+
+pub fn puppet_warp_frame(session: &PuppetWarpSession) -> Vec<i32> {
+    session.snapshot.as_ref().map_or_else(Vec::new, |snap| {
+        let rect = snap.binding.rect;
+        vec![rect.left, rect.top, rect.width(), rect.height()]
+    })
+}
+
+pub fn puppet_warp_current(view: &PictureView, session: &PuppetWarpSession) -> bool {
+    session.snapshot.as_ref().is_some_and(|snap| {
+        std::ptr::from_ref(view).addr() == snap.owner
+            && target(view.rust()).is_some_and(|(binding, _)| binding == snap.binding)
     })
 }
 
@@ -322,6 +346,7 @@ pub fn puppet_warp_configure(
     density: i32,
     expansion: i32,
 ) -> i32 {
+    session.preview = None;
     session.mesh = solved(session, pins, mode, density, expansion);
     session
         .mesh
@@ -449,6 +474,160 @@ fn replace(layer: &mut Layer, rect: PsdRect, pixels: PixelBuffer, mask: bool) {
     });
 }
 
+fn raster_replacement(snap: &Snapshot, mesh: &Mesh) -> Option<(PsdRect, PixelBuffer, Option<PixelBuffer>, Reservation<'static>)> {
+    let bounds = mesh.bounds();
+    let (w, h) = dimensions(bounds)?;
+    let rect = offset(bounds, snap.binding.rect)?;
+    let held = governor().reserve(u64::from(w) * u64::from(h) * 16, "Puppet Warp replacement").ok()?;
+    let origin = [f64::from(bounds.left), f64::from(bounds.top)];
+    let result = mesh.raster(&snap.pixels, snap.binding.mask_default, origin, 1.0, w, h)?;
+    let linked_result = if let Some(mask) = &snap.linked_mask {
+        Some(mesh.raster(mask, snap.binding.linked_mask_default, origin, 1.0, w, h)?)
+    } else {
+        None
+    };
+    Some((rect, result, linked_result, held))
+}
+
+fn preview_rect(area: &QRect, level: u32) -> Option<(PsdRect, u64)> {
+    if level > 20 {
+        return None;
+    }
+    let scale = 1_i32.checked_shl(level)?;
+    let (x, y, w, h) = (area.x(), area.y(), area.width(), area.height());
+    if w <= 0 || h <= 0 || x % scale != 0 || y % scale != 0 || w % scale != 0 || h % scale != 0 {
+        return None;
+    }
+    let work = u64::try_from(w).ok()?.checked_mul(u64::try_from(h).ok()?)?;
+    if work > PREVIEW_WORK_PIXELS {
+        return None;
+    }
+    let (w, h) = (w / scale, h / scale);
+    let pixels = u64::try_from(w).ok()?.checked_mul(u64::try_from(h).ok()?)?;
+    if pixels > PREVIEW_PIXELS {
+        return None;
+    }
+    let rect = PsdRect {
+        left: x / scale,
+        top: y / scale,
+        right: (x / scale).checked_add(w)?,
+        bottom: (y / scale).checked_add(h)?,
+    };
+    Some((rect, pixels))
+}
+
+fn preview_level(
+    doc: &Document,
+    solo_path: Option<&str>,
+    rect: PsdRect,
+    level: usize,
+) -> Option<pictura_render::PyramidLevel> {
+    if let Some(path) = solo_path {
+        let mask = pictura_render::resolve_path(doc, path)?.mask.as_ref()?;
+        let source = |region| mask_region_plane(mask, region);
+        Some(pictura_render::region_level(&source, (doc.width, doc.height), rect, level))
+    } else {
+        Some(pictura_render::composite_region_level(doc, rect, level, &|chunk| {
+            pictura_codec::buffer_to_srgb(doc, &chunk).into_owned()
+        }))
+    }
+}
+
+fn prepare_workspace_preview(view: &PictureView, session: &mut PuppetWarpSession) -> Option<()> {
+    if !puppet_warp_current(view, session) {
+        return None;
+    }
+    if session.preview.is_none() {
+        let snap = session.snapshot.as_ref()?;
+        let mesh = session.mesh.as_ref()?;
+        if mesh.is_identity() {
+            return None;
+        }
+        let (rect, result, linked_result, held) = raster_replacement(snap, mesh)?;
+        let mut doc = view.rust().session.doc.as_ref()?.clone();
+        let layer = pictura_render::resolve_path_mut(&mut doc, &snap.binding.path)?;
+        replace(layer, rect, result, snap.binding.mask_default.is_some());
+        if let Some(mask) = linked_result {
+            replace(layer, rect, mask, true);
+        }
+        session.preview = Some(Preview { doc, _memory: held });
+    }
+    Some(())
+}
+
+// [0] means the visible viewport is required, [] means refusal, and
+// [1, left, top, right, bottom, ...] contains old and new influence bounds.
+pub fn puppet_warp_workspace_damage(view: &PictureView, session: &mut PuppetWarpSession) -> Vec<i32> {
+    if prepare_workspace_preview(view, session).is_none() {
+        return Vec::new();
+    }
+    let Some(snap) = session.snapshot.as_ref() else { return Vec::new(); };
+    let Some(before) = view.rust().session.doc.as_ref() else { return Vec::new(); };
+    let Some(after) = session.preview.as_ref().map(|preview| &preview.doc) else { return Vec::new(); };
+    let path = &snap.binding.path;
+    if view.rust().mask_solo_active() {
+        return vec![0];
+    }
+    let Some([old, new]) = workspace_damage_bounds(before, after, path) else {
+        return vec![0];
+    };
+    vec![1, old.left, old.top, old.right, old.bottom,
+         new.left, new.top, new.right, new.bottom]
+}
+
+fn workspace_damage_bounds(before: &Document, after: &Document, path: &str) -> Option<[PsdRect; 2]> {
+    // Nested groups, adjustments, and other styled layers may propagate changes
+    // beyond a leaf's local reach; keep those cases on the viewport fallback.
+    if path.contains('/') || before.layers.iter().enumerate().any(|(index, layer)| {
+        index.to_string() != path
+            && (layer.is_group() || layer.has_adjustment_content() || layer_has_effects(layer))
+    }) {
+        return None;
+    }
+    Some([pictura_render::damage::influence(before, path)?,
+          pictura_render::damage::influence(after, path)?])
+}
+
+pub fn puppet_warp_workspace_preview(
+    view: &PictureView,
+    session: &mut PuppetWarpSession,
+    area: &QRect,
+    level: u32,
+) -> QImage {
+    let mut render = || -> Option<QImage> {
+        let (rect, pixels) = preview_rect(area, level)?;
+        let _output = governor().reserve(pixels.checked_mul(8)?, "Puppet Warp viewport").ok()?;
+        prepare_workspace_preview(view, session)?;
+        let doc = &session.preview.as_ref()?.doc;
+        let solo_path = if view.rust().mask_solo_active() {
+            view.rust().mask_solo.as_deref()
+        } else {
+            None
+        };
+        let frame = preview_level(doc, solo_path, rect, level as usize)?;
+        Some(level_display_image(&frame))
+    };
+    render().unwrap_or_default()
+}
+
+pub fn puppet_warp_workspace_mask_overlay(
+    view: &PictureView,
+    session: &PuppetWarpSession,
+    max_side: i32,
+) -> QImage {
+    let make = || {
+        if !puppet_warp_current(view, session) {
+            return None;
+        }
+        let rust = view.rust();
+        let path = rust.mask_overlay.as_deref()?;
+        let doc = &session.preview.as_ref()?.doc;
+        let (width, height, rgba) = overlay_rgba(doc, path, rust.mask_display, max_side.max(1) as u32)?;
+        Some(rgba_image(rgba, width as i32, height as i32))
+    };
+    make().unwrap_or_default()
+}
+
 pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpSession) -> bool {
     let (Some(snap), Some(mesh)) = (&session.snapshot, &session.mesh) else {
         return false;
@@ -462,30 +641,8 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
     if mesh.is_identity() {
         return true;
     }
-    let bounds = mesh.bounds();
-    let Some((w, h)) = dimensions(bounds) else {
+    let Some((rect, result, linked_result, _held)) = raster_replacement(snap, mesh) else {
         return false;
-    };
-    let Some(rect) = offset(bounds, snap.binding.rect) else {
-        return false;
-    };
-    let Ok(_held) = governor().reserve(u64::from(w) * u64::from(h) * 16, "Puppet Warp apply")
-    else {
-        return false;
-    };
-    let origin = [f64::from(bounds.left), f64::from(bounds.top)];
-    let Some(result) = mesh.raster(&snap.pixels, snap.binding.mask_default, origin, 1.0, w, h)
-    else {
-        return false;
-    };
-    let linked_result = if let Some(mask) = &snap.linked_mask {
-        let Some(result) = mesh.raster(mask, snap.binding.linked_mask_default, origin, 1.0, w, h)
-        else {
-            return false;
-        };
-        Some(result)
-    } else {
-        None
     };
     if rect == snap.binding.rect
         && result.data == snap.pixels.data
@@ -532,6 +689,74 @@ mod tests {
     use crate::cxxqt_object::{document_session::DocumentSession, tests::pixel_layer};
     use crate::layer_target::LayerTarget;
     use pictura_core::{Document, LayerMask, LayerStack, Samples, SourceChannels};
+
+    #[test]
+    fn scratch_rubylith_uses_replaced_mask() {
+        let mut doc = Document::new(2, 1, ColorMode::Rgb, BitDepth::Eight);
+        let mut layer = pixel_layer("px", 2, 1, (40, 120, 200));
+        layer.mask = Some(LayerMask {
+            rect: layer.rect,
+            default_color: 255,
+            data: Some(vec![255, 255].into()),
+            ..Default::default()
+        });
+        doc.layers = LayerStack::from_layers(vec![layer]);
+        let mut scratch = doc.clone();
+        let layer = pictura_render::resolve_path_mut(&mut scratch, "0").unwrap();
+        let rect = layer.rect;
+        let mut pixels = PixelBuffer::new(2, 1, 1);
+        pixels.data.copy_from_slice(&[0, 255]);
+        replace(layer, rect, pixels, true);
+        let (_, _, original) = overlay_rgba(&doc, "0", (0xffff0000, 100), 2).unwrap();
+        let (_, _, preview) = overlay_rgba(&scratch, "0", (0xffff0000, 100), 2).unwrap();
+        assert_eq!((original[3], preview[3], preview[7]), (0, 255, 0));
+    }
+
+    #[test]
+    fn solo_preview_reads_scratch_mask_at_each_level() {
+        let mut doc = Document::new(4, 2, ColorMode::Rgb, BitDepth::Eight);
+        let mut layer = pixel_layer("px", 4, 2, (40, 120, 200));
+        layer.mask = Some(LayerMask {
+            rect: PsdRect { left: 1, top: 0, right: 3, bottom: 2 },
+            default_color: 255,
+            data: Some(vec![0, 128, 0, 128].into()),
+            disabled: true,
+            density: 0,
+            ..Default::default()
+        });
+        doc.layers = LayerStack::from_layers(vec![layer]);
+        let whole = PsdRect { left: 0, top: 0, right: 4, bottom: 2 };
+        let frame = preview_level(&doc, Some("0"), whole, 0).unwrap();
+        assert_eq!(&frame.data()[..16], &[255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255]);
+        let reduced = PsdRect { left: 0, top: 0, right: 2, bottom: 1 };
+        let frame = preview_level(&doc, Some("0"), reduced, 1).unwrap();
+        assert_eq!(&frame.data()[..], &[128, 128, 128, 255, 192, 192, 192, 255]);
+    }
+
+    #[test]
+    fn workspace_damage_bounds_track_old_and_new_layers() {
+        let mut before = Document::new(32, 16, ColorMode::Rgb, BitDepth::Eight);
+        let layer = pixel_layer("px", 4, 4, (40, 120, 200));
+        before.layers = LayerStack::from_layers(vec![layer]);
+        let mut after = before.clone();
+        let moved = &mut after.layers[0];
+        moved.rect = PsdRect { left: 20, top: 0, right: 24, bottom: 4 };
+        let [old, new] = workspace_damage_bounds(&before, &after, "0").unwrap();
+        assert_eq!((old.left, old.right, new.left, new.right), (0, 4, 20, 24));
+        assert!(workspace_damage_bounds(&before, &after, "0/0").is_none());
+    }
+
+    #[test]
+    fn viewport_rect_requires_alignment_and_bounded_output() {
+        let (rect, pixels) = preview_rect(&QRect::new(-16, 8, 32, 16), 2).unwrap();
+        assert_eq!((rect.left, rect.top, rect.right, rect.bottom), (-4, 2, 4, 6));
+        assert_eq!(pixels, 32);
+        assert!(preview_rect(&QRect::new(-15, 8, 32, 16), 2).is_none());
+        assert!(preview_rect(&QRect::new(0, 0, 2048, 1024), 0).is_none());
+        assert!(preview_rect(&QRect::new(0, 0, 4, 4), 21).is_none());
+        assert!(preview_rect(&QRect::new(0, 0, 8192, 8192), 4).is_none());
+        assert!(preview_rect(&QRect::new(0, 0, 2048, 2048), 2).is_some());
+    }
 
     #[test]
     fn linked_mask_union_pads_each_surface() {

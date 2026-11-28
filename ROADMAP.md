@@ -208,7 +208,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Hand, rotate view and zoom
 - [x] Single Row and Single Column marquee tools (#525)
 - [x] Puppet Warp for bounded 8-bit RGB and Grayscale raster layers and user
-  masks, with a live mesh and undo (#527)
+  masks, with an on-canvas mesh, options bar, and undo (#527)
 - [ ] Puppet Warp on native-depth, vector-mask and Smart Object targets (#527)
 - [x] Content-Aware Scale (#528): bounded seam-carving approximation with Amount
       and alpha-channel Protect. Skin-tone protection, attached masks, selected

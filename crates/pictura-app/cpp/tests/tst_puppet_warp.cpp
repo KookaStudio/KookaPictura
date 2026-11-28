@@ -20,26 +20,17 @@
 #include <limits>
 #include "commands.h"
 #include "frame.h"
+#include "image_view.h"
+#include "tools.h"
+#include "dialogs.h"
 #include "qt_test_support.h"
 
 namespace {
 constexpr auto kCommand = "edit.puppet.warp";
 
-QDialog* dialog()
+QPoint point(pictura::ImageView* canvas, double x, double y)
 {
-    for (QWidget* widget : QApplication::topLevelWidgets()) {
-        if (widget->objectName() == QStringLiteral("puppetWarpDialog") && widget->isVisible())
-            return qobject_cast<QDialog*>(widget);
-    }
-    return nullptr;
-}
-
-QPoint point(QWidget* canvas, double x, double y)
-{
-    const double scale = qMin((canvas->width() - 96.0) / 160.0,
-                              (canvas->height() - 96.0) / 120.0);
-    return QPoint(qRound(canvas->width() / 2.0 + (x - 80.0) * scale),
-                  qRound(canvas->height() / 2.0 + (y - 60.0) * scale));
+    return canvas->imageToWidget(QPointF(x, y)).toPoint();
 }
 
 void drag(QWidget* canvas, QPoint from, QPoint to, Qt::KeyboardModifiers mods = Qt::NoModifier)
@@ -49,7 +40,7 @@ void drag(QWidget* canvas, QPoint from, QPoint to, Qt::KeyboardModifiers mods = 
     QTest::mouseRelease(canvas, Qt::LeftButton, mods, to);
 }
 
-void deform(QWidget* canvas)
+void deform(pictura::ImageView* canvas)
 {
     QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
     QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 110, 60));
@@ -64,7 +55,15 @@ private slots:
     void init();
     void cleanup();
     void targetEligibility();
+    void workspaceEntry();
     void meshControls();
+    void workspaceReset();
+    void viewportMapping();
+    void nearLimitDefaults();
+    void previewFootprintCleared();
+    void refusedPinRecovery();
+    void maskAndEffectPreview();
+    void workspaceLeave();
     void applyCancelUndo();
     void refusedOrIdentityAddsNoHistory();
     void staleTargetRefused();
@@ -83,6 +82,8 @@ void PuppetWarpTest::initTestCase()
     QVERIFY(stateHome_.isValid());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_);
+    window_->show();
+    QCoreApplication::processEvents();
 }
 
 void PuppetWarpTest::init()
@@ -132,68 +133,310 @@ void PuppetWarpTest::targetEligibility()
     QVERIFY(action->isEnabled());
 }
 
+void PuppetWarpTest::workspaceEntry()
+{
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* page = window_->findChild<QWidget*>(QStringLiteral("puppetWarpOptions"));
+    QVERIFY(page && page->isVisible());
+    for (const char* name : {"puppetWarpMode", "puppetWarpDensity", "puppetWarpExpansion",
+                             "puppetWarpShowMesh", "puppetWarpRotateMode", "puppetWarpAngle",
+                             "puppetWarpForward", "puppetWarpBackward", "puppetWarpApply",
+                             "puppetWarpCancel", "puppetWarpReset"})
+        QVERIFY(page->findChild<QWidget*>(QString::fromLatin1(name)));
+    for (QWidget* widget : QApplication::topLevelWidgets())
+        QVERIFY(widget->objectName() != QStringLiteral("puppetWarpDialog") || !widget->isVisible());
+    QTest::keyClick(window_->imageView(), Qt::Key_Escape);
+}
+
 void PuppetWarpTest::meshControls()
 {
     auto* view = window_->activeView();
     const QImage before = view->image();
     const int history = view->history_count();
-    bool opened = false;
-    QTimer::singleShot(0, [&] {
-        auto* d = dialog();
-        QVERIFY(d);
-        const auto close = qScopeGuard([d] { if (d->isVisible()) d->reject(); });
-        opened = true;
-        auto* canvas = d->findChild<QWidget*>(QStringLiteral("puppetWarpCanvas"));
-        auto* mode = d->findChild<QComboBox*>(QStringLiteral("puppetWarpMode"));
-        auto* density = d->findChild<QComboBox*>(QStringLiteral("puppetWarpDensity"));
-        auto* mesh = d->findChild<QCheckBox*>(QStringLiteral("puppetWarpShowMesh"));
-        auto* forward = d->findChild<QAbstractButton*>(QStringLiteral("puppetWarpForward"));
-        auto* backward = d->findChild<QAbstractButton*>(QStringLiteral("puppetWarpBackward"));
-        QVERIFY(canvas && mode && density && mesh && forward && backward);
-        for (const char* name : {"puppetWarpExpansion", "puppetWarpRotateMode",
-                                 "puppetWarpAngle", "puppetWarpStatus"}) {
-            QVERIFY(d->findChild<QWidget*>(QString::fromLatin1(name)));
-        }
-        QCOMPARE(mode->currentIndex(), 1);
-        QCOMPARE(density->currentIndex(), 1);
-        mode->setCurrentIndex(0);
-        density->setCurrentIndex(2);
-        QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
-        QTest::mouseClick(canvas, Qt::LeftButton, Qt::ShiftModifier, point(canvas, 110, 60));
-        const QImage pins = canvas->grab().toImage();
-        QTest::keyPress(canvas, Qt::Key_H);
-        const QImage hidden = canvas->grab().toImage();
-        QVERIFY(hidden != pins);
-        QTest::keyRelease(canvas, Qt::Key_H);
-        QCOMPARE(canvas->grab().toImage(), pins);
-        mode->setFocus();
-        QTest::keyPress(mode, Qt::Key_H);
-        QVERIFY(canvas->grab().toImage() != pins);
-        QTest::keyRelease(mode, Qt::Key_H);
-        QCOMPARE(canvas->grab().toImage(), pins);
-        canvas->setFocus();
-        mesh->setChecked(!mesh->isChecked());
-        QVERIFY(canvas->grab().toImage() != pins);
-        const QImage beforeMove = canvas->grab().toImage();
-        drag(canvas, point(canvas, 110, 60), point(canvas, 120, 70), Qt::ShiftModifier);
-        QVERIFY(canvas->grab().toImage() != beforeMove);
-        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
-        QCOMPARE(canvas->grab().toImage(), beforeMove);
-        forward->click();
-        backward->click();
-        const QPoint ring = point(canvas, 110, 60) + QPoint(20, 0);
-        drag(canvas, ring, ring + QPoint(-5, 15), Qt::AltModifier);
-        QTest::keyClick(canvas, Qt::Key_A, Qt::ControlModifier);
-        QTest::keyClick(canvas, Qt::Key_D, Qt::ControlModifier);
-        QTest::mouseClick(canvas, Qt::LeftButton, Qt::AltModifier, point(canvas, 40, 60));
-        QCOMPARE(view->image(), before);
-        QCOMPARE(view->history_count(), history);
-        d->reject();
-    });
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
-    QVERIFY(opened);
+    auto* canvas = window_->imageView();
+    auto* mode = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpMode"));
+    auto* density = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpDensity"));
+    auto* mesh = window_->findChild<QCheckBox*>(QStringLiteral("puppetWarpShowMesh"));
+    auto* forward = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpForward"));
+    auto* backward = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpBackward"));
+    QVERIFY(canvas && mode && density && mesh && forward && backward);
+    QCOMPARE(mode->currentIndex(), 1);
+    QCOMPARE(density->currentIndex(), 1);
+    mode->setCurrentIndex(0);
+    density->setCurrentIndex(2);
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::ShiftModifier, point(canvas, 110, 60));
+    const QImage pins = canvas->grab().toImage();
+    QTest::keyPress(canvas, Qt::Key_H);
+    QVERIFY(canvas->grab().toImage() != pins);
+    QTest::keyRelease(canvas, Qt::Key_H);
+    QCOMPARE(canvas->grab().toImage(), pins);
+    mode->setFocus();
+    QTest::keyPress(mode, Qt::Key_H);
+    QVERIFY(canvas->grab().toImage() != pins);
+    QTest::keyRelease(mode, Qt::Key_H);
+    QCOMPARE(canvas->grab().toImage(), pins);
+    mesh->setChecked(!mesh->isChecked());
+    QVERIFY(canvas->grab().toImage() != pins);
+    const QImage beforeMove = canvas->grab().toImage();
+    drag(canvas, point(canvas, 110, 60), point(canvas, 120, 70), Qt::ShiftModifier);
+    QVERIFY(canvas->grab().toImage() != beforeMove);
+    QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(canvas->grab().toImage(), beforeMove);
+    forward->click();
+    backward->click();
+    const QPoint ring = point(canvas, 110, 60) + QPoint(20, 0);
+    drag(canvas, ring, ring + QPoint(-5, 15), Qt::AltModifier);
+    QTest::keyClick(canvas, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(canvas, Qt::Key_D, Qt::ControlModifier);
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::AltModifier, point(canvas, 40, 60));
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_count(), history);
+    QTest::keyClick(canvas, Qt::Key_Escape);
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_count(), history);
+}
+
+void PuppetWarpTest::workspaceReset()
+{
+    auto* view = window_->activeView();
+    const QImage before = view->image();
+    const int history = view->history_count();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    auto* mode = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpMode"));
+    auto* density = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpDensity"));
+    auto* expansion = window_->findChild<QSpinBox*>(QStringLiteral("puppetWarpExpansion"));
+    auto* mesh = window_->findChild<QCheckBox*>(QStringLiteral("puppetWarpShowMesh"));
+    auto* reset = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpReset"));
+    QVERIFY(canvas && mode && density && expansion && mesh && reset);
+    const QImage initial = canvas->grab().toImage();
+    mode->setCurrentIndex(0);
+    density->setCurrentIndex(2);
+    expansion->setValue(7);
+    mesh->setChecked(false);
+    deform(canvas);
+    reset->click();
+    QCOMPARE(mode->currentIndex(), 1);
+    QCOMPARE(density->currentIndex(), 1);
+    QCOMPARE(expansion->value(), 2);
+    QVERIFY(mesh->isChecked());
+    QTRY_COMPARE(canvas->grab().toImage(), initial);
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_count(), history);
+    QTest::keyClick(canvas, Qt::Key_Escape);
+}
+
+void PuppetWarpTest::viewportMapping()
+{
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QVERIFY(window_->newDocument(QStringLiteral("Transparent"), 160, 120,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("transparent")));
+    auto* view = window_->activeView();
+    const int layer = view->add_layer(0);
+    QVERIFY(layer > 0);
+    const QString path = QString::number(layer);
+    window_->selectLayerPath(path);
+    for (int x = 0; x < 160; x += 20) {
+        QVERIFY(view->select_rect(x, 0, 10, 120, QStringLiteral("new"), 0.0));
+        QVERIFY(pictura::edit_fill(*view, qRgba(30, 80, 220, 180), -1,
+                                   QStringLiteral("normal"), 100, false));
+    }
+    QVERIFY(view->select_rect(20, 20, 110, 80, QStringLiteral("new"), 0.0));
+    QVERIFY(pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-selection")));
+    view->deselect();
+    window_->selectLayerPath(path);
+    QVERIFY(pictura::mask_edit_target_set(*view, QString()));
+    const QImage before = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 110, 60));
+    canvas->setZoom(1.25, canvas->rect().center());
+    canvas->panBy(QPointF(8, -6));
+    canvas->setRotation(25);
+    drag(canvas, point(canvas, 110, 60), point(canvas, 125, 75));
+    QTRY_VERIFY(!canvas->puppetWarpPreviewForTest().isNull());
+    const QImage preview = canvas->puppetWarpPreviewForTest();
+    const QRect area = canvas->puppetWarpPreviewAreaForTest();
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply);
+    apply->click();
+    QVERIFY(view->image() != before);
+    QCOMPARE(preview.convertToFormat(QImage::Format_ARGB32_Premultiplied),
+             view->image().copy(area).convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), before);
+    canvas->setRotation(0);
+}
+
+void PuppetWarpTest::nearLimitDefaults()
+{
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QVERIFY(window_->newDocument(QStringLiteral("Limit"), 2048, 2048,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window_->activeView();
+    const int layer = view->add_layer(0);
+    QVERIFY(layer > 0);
+    window_->selectLayerPath(QString::number(layer));
+    QVERIFY(view->select_rect(0, 0, 2048, 2048, QStringLiteral("new"), 0.0));
+    QVERIFY(pictura::edit_fill(*view, qRgba(30, 80, 220, 255), -1,
+                               QStringLiteral("normal"), 100, false));
+    view->deselect();
+    const int history = view->history_count();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* expansion = window_->findChild<QSpinBox*>(QStringLiteral("puppetWarpExpansion"));
+    auto* mode = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpMode"));
+    auto* reset = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpReset"));
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(expansion && mode && reset && apply);
+    QCOMPARE(expansion->value(), 0);
+    expansion->setValue(1);
+    QTRY_VERIFY(!apply->isEnabled());
+    reset->click();
+    QCOMPARE(expansion->value(), 0);
+    mode->setCurrentIndex(0);
+    reset->click();
+    QCOMPARE(expansion->value(), 0);
+    QCOMPARE(mode->currentIndex(), 1);
+    QCOMPARE(view->history_count(), history);
+    QTest::keyClick(window_->imageView(), Qt::Key_Escape);
+}
+
+void PuppetWarpTest::previewFootprintCleared()
+{
+    auto* view = window_->activeView();
+    const QImage before = view->image();
+    const int history = view->history_count();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    canvas->setZoom(1.0, canvas->rect().center());
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
+    drag(canvas, point(canvas, 40, 60), point(canvas, 55, 60));
+    QTRY_VERIFY(!canvas->puppetWarpPreviewForTest().isNull());
+    const QImage first = canvas->puppetWarpPreviewForTest();
+    const QRect firstArea = canvas->puppetWarpPreviewAreaForTest();
+    drag(canvas, point(canvas, 55, 60), point(canvas, 75, 60));
+    QTRY_VERIFY(canvas->puppetWarpPreviewForTest() != first);
+    const QImage second = canvas->puppetWarpPreviewForTest();
+    const QRect secondArea = canvas->puppetWarpPreviewAreaForTest();
+    const QRect common = firstArea.intersected(secondArea).intersected(before.rect());
+    bool restoredOldPixel = false;
+    for (int y = common.top(); y <= common.bottom() && !restoredOldPixel; ++y) {
+        for (int x = common.left(); x <= common.right(); ++x) {
+            const QPoint document(x, y);
+            if (first.pixel(document - firstArea.topLeft()) != before.pixel(document)
+                && second.pixel(document - secondArea.topLeft()) == before.pixel(document)) {
+                restoredOldPixel = true;
+                break;
+            }
+        }
+    }
+    QVERIFY(restoredOldPixel);
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(second.convertToFormat(QImage::Format_ARGB32_Premultiplied),
+             view->image().copy(secondArea).convertToFormat(QImage::Format_ARGB32_Premultiplied));
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_count(), history + 1);
+}
+
+void PuppetWarpTest::refusedPinRecovery()
+{
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(canvas && apply);
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 110, 60));
+    canvas->setZoom(0.02, canvas->rect().center());
+    const QPoint start = point(canvas, 110, 60);
+    const QPoint refused = start + QPoint(150, 150);
+    drag(canvas, start, refused);
+    QTRY_VERIFY(!apply->isEnabled());
+    QCOMPARE(canvas->puppetWarpPinCountForTest(), qsizetype(2));
+    drag(canvas, refused, start);
+    QTRY_VERIFY(apply->isEnabled());
+    QCOMPARE(canvas->puppetWarpPinCountForTest(), qsizetype(2));
+    QTest::keyClick(canvas, Qt::Key_Escape);
+}
+
+void PuppetWarpTest::maskAndEffectPreview()
+{
+    auto* view = window_->activeView();
+    const QString layer = QStringLiteral("1");
+    QVERIFY(view->select_rect(20, 20, 70, 70, QStringLiteral("new"), 0.0));
+    QVERIFY(pictura::layer_mask_add_path(*view, layer, QStringLiteral("reveal-selection")));
+    view->deselect();
+    QVERIFY(pictura::mask_edit_target_set(*view, layer));
+    QVERIFY(pictura::layer_mask_set_feather(*view, 5.0, true));
+    QVERIFY(pictura::layer_style_set(*view, layer, QStringLiteral("dropShadow.on"), 1.0));
+    QVERIFY(pictura::layer_style_set(*view, layer, QStringLiteral("dropShadow.size"), 8.0));
+    pictura::layer_style_commit(*view, QStringLiteral("Layer Style"));
+    for (bool maskOnly : {true, false}) {
+        window_->selectLayerPath(layer);
+        QVERIFY(pictura::mask_edit_target_set(*view, maskOnly ? layer : QString()));
+        const QImage before = view->image();
+        QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+        auto* canvas = window_->imageView();
+        canvas->setZoom(1.0, canvas->rect().center());
+        deform(canvas);
+        QTRY_VERIFY(!canvas->puppetWarpPreviewForTest().isNull());
+        const QImage preview = canvas->puppetWarpPreviewForTest();
+        const QRect area = canvas->puppetWarpPreviewAreaForTest();
+        auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+        QVERIFY(apply && apply->isEnabled());
+        apply->click();
+        QVERIFY(view->image() != before);
+        QCOMPARE(preview.convertToFormat(QImage::Format_ARGB32_Premultiplied),
+                 view->image().copy(area).convertToFormat(QImage::Format_ARGB32_Premultiplied));
+        QVERIFY(view->undo());
+        QCOMPARE(view->image(), before);
+    }
+}
+
+void PuppetWarpTest::workspaceLeave()
+{
+    auto* view = window_->activeView();
+    const QImage before = view->image();
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    const auto restorePrompt = qScopeGuard([this, tools] {
+        tools->setTransformDecisionPrompt([this]() { return pictura::askApplyTransform(window_.get()); });
+    });
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    deform(window_->imageView());
+    int asked = 0;
+    tools->setTransformDecisionPrompt([&asked]() {
+        ++asked;
+        return pictura::TransformDecision::Cancel;
+    });
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QCOMPARE(asked, 1);
+    QVERIFY(tools->puppetWarpActive());
+    auto* page = window_->findChild<QWidget*>(QStringLiteral("puppetWarpOptions"));
+    QVERIFY(page && page->isVisible());
+    tools->setTransformDecisionPrompt([&asked]() {
+        ++asked;
+        return pictura::TransformDecision::DontApply;
+    });
+    window_->setActiveTool(pictura::ToolId::Brush);
+    QCOMPARE(asked, 2);
+    QVERIFY(!tools->puppetWarpActive());
+    QCOMPARE(view->image(), before);
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    deform(window_->imageView());
+    QVERIFY(window_->newDocument(QStringLiteral("Other"), 160, 120,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* other = window_->activeView();
+    QVERIFY(other && other != view);
+    const QImage otherBefore = other->image();
+    QTest::keyClick(window_->imageView(), Qt::Key_Return);
+    QCOMPARE(other->image(), otherBefore);
 }
 
 void PuppetWarpTest::applyCancelUndo()
@@ -201,36 +444,16 @@ void PuppetWarpTest::applyCancelUndo()
     auto* view = window_->activeView();
     const QImage before = view->image();
     const int history = view->history_count();
-    bool opened = false;
-    QTimer::singleShot(0, [&] {
-        auto* d = dialog();
-        QVERIFY(d);
-        const auto close = qScopeGuard([d] { if (d->isVisible()) d->reject(); });
-        opened = true;
-        auto* canvas = d->findChild<QWidget*>(QStringLiteral("puppetWarpCanvas"));
-        QVERIFY(canvas);
-        deform(canvas);
-        QCOMPARE(view->image(), before);
-        QCOMPARE(view->history_count(), history);
-        d->reject();
-    });
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
-    QVERIFY(opened);
+    deform(window_->imageView());
     QCOMPARE(view->image(), before);
     QCOMPARE(view->history_count(), history);
-    opened = false;
-    QTimer::singleShot(0, [&] {
-        auto* d = dialog();
-        QVERIFY(d);
-        const auto close = qScopeGuard([d] { if (d->isVisible()) d->reject(); });
-        opened = true;
-        auto* canvas = d->findChild<QWidget*>(QStringLiteral("puppetWarpCanvas"));
-        QVERIFY(canvas);
-        deform(canvas);
-        QTest::keyClick(d, Qt::Key_Return);
-    });
+    QTest::keyClick(window_->imageView(), Qt::Key_Escape);
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_count(), history);
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
-    QVERIFY(opened);
+    deform(window_->imageView());
+    QTest::keyClick(window_->imageView(), Qt::Key_Return);
     QCOMPARE(view->history_count(), history + 1);
     QVERIFY(view->image() != before);
     QVERIFY(view->undo());
@@ -242,16 +465,8 @@ void PuppetWarpTest::refusedOrIdentityAddsNoHistory()
     auto* view = window_->activeView();
     const QImage before = view->image();
     const int history = view->history_count();
-    bool opened = false;
-    QTimer::singleShot(0, [&] {
-        auto* d = dialog();
-        QVERIFY(d);
-        const auto close = qScopeGuard([d] { if (d->isVisible()) d->reject(); });
-        opened = true;
-        QTest::keyClick(d, Qt::Key_Return);
-    });
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
-    QVERIFY(opened);
+    QTest::keyClick(window_->imageView(), Qt::Key_Return);
     QCOMPARE(view->history_count(), history);
     QCOMPARE(view->image(), before);
     auto session = pictura::puppet_warp_begin(*view);
@@ -346,24 +561,16 @@ void PuppetWarpTest::linkedMaskApplyUndo()
 
 void PuppetWarpTest::autoRotationGesture()
 {
-    bool opened = false;
-    QTimer::singleShot(0, [&] {
-        auto* d = dialog();
-        QVERIFY(d);
-        const auto close = qScopeGuard([d] { if (d->isVisible()) d->reject(); });
-        opened = true;
-        auto* canvas = d->findChild<QWidget*>(QStringLiteral("puppetWarpCanvas"));
-        auto* angle = d->findChild<QDoubleSpinBox*>(QStringLiteral("puppetWarpAngle"));
-        QVERIFY(canvas && angle);
-        deform(canvas);
-        const QPoint ring = point(canvas, 125, 75) + QPoint(21, 0);
-        drag(canvas, ring, ring + QPoint(0, 1), Qt::AltModifier);
-        QVERIFY(angle->isEnabled());
-        QVERIFY(qAbs(angle->value()) > 5.0);
-        d->reject();
-    });
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
-    QVERIFY(opened);
+    auto* canvas = window_->imageView();
+    auto* angle = window_->findChild<QDoubleSpinBox*>(QStringLiteral("puppetWarpAngle"));
+    QVERIFY(canvas && angle);
+    deform(canvas);
+    const QPoint ring = point(canvas, 125, 75) + QPoint(21, 0);
+    drag(canvas, ring, ring + QPoint(0, 1), Qt::AltModifier);
+    QVERIFY(angle->isEnabled());
+    QVERIFY(qAbs(angle->value()) > 5.0);
+    QTest::keyClick(canvas, Qt::Key_Escape);
 }
 
 void PuppetWarpTest::foldPreviewCommit()
