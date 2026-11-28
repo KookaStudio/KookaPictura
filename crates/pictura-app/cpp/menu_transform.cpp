@@ -417,10 +417,9 @@ void MenuRegistrar::buildTransformContextMenu()
                                 tr("Split Warp Crosswise"), tr("Remove Warp Split")}) {
         auto* row = new QAction(text, menu);
         row->setEnabled(false);
-        menu->insertAction(firstExact, row);
         splits.append(row);
     }
-    const auto update = [this, menu, splits]() {
+    const auto update = [this, menu, firstExact, splits]() {
         using PathContext = ToolController::PathTransformContext;
         const auto context = tools_ ? tools_->pathTransformContext() : PathContext::None;
         switch (context) {
@@ -428,8 +427,13 @@ void MenuRegistrar::buildTransformContextMenu()
         case PathContext::Points: menu->setTitle(tr("Transform Points")); break;
         case PathContext::None: menu->setTitle(commandDisplayText(QStringLiteral("Transform"))); break;
         }
-        for (QAction* row : splits) {
-            row->setVisible(context == PathContext::Components);
+        const bool hasSplitRows = menu->actions().contains(splits.front());
+        if (context == PathContext::Components && !hasSplitRows) {
+            menu->insertActions(firstExact, splits);
+        } else if (context != PathContext::Components && hasSplitRows) {
+            for (QAction* row : splits) {
+                menu->removeAction(row);
+            }
         }
     };
     connect(free, &QAction::changed, menu, update);

@@ -727,9 +727,17 @@ void PathComponentTransformTest::lockedBackgroundSavedPathShortcut()
     QVERIFY(!work.empty());
     QVERIFY(pictura::paths_set_active(*f.view, saved));
     f.frame.setActiveTool(pictura::ToolId::Pen);
+    QCOMPARE(f.frame.activeTool(), pictura::ToolId::Pen);
+    QCOMPARE(pictura::paths_active(*f.view), saved);
+    QVERIFY(!pictura::path_target_is_layer(*f.view));
+    QCOMPARE(f.tools->pathTransformContext(), pictura::ToolController::PathTransformContext::Components);
+    QVERIFY(f.tools->canPathTransform(false));
+    QVERIFY(editAction(f, "edit.freeTransform")->isEnabled());
     const QPointF original = anchor(f, 0, 0);
     const QImage raster = rasterSnapshot(f);
     const int before = f.view->history_index();
+    f.frame.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&f.frame));
     f.canvas->setFocus();
     QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
     QVERIFY(pictura::path_transform_active(*f.view));
@@ -890,9 +898,11 @@ void PathComponentTransformTest::componentSubsetAndPointsContext()
     auto selectPoints = [&f]() {
         f.frame.setActiveTool(pictura::ToolId::DirectSelection);
         click(f, anchor(f, 0, 0));
-        click(f, anchor(f, 0, 1), Qt::ShiftModifier);
+        click(f, anchor(f, 0, 2), Qt::ShiftModifier);
     };
     selectPoints();
+    QCOMPARE(f.frame.activeTool(), pictura::ToolId::DirectSelection);
+    QCOMPARE(f.tools->pathTransformContext(), pictura::ToolController::PathTransformContext::Points);
     QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform Points"));
     auto* again = editAction(f, "edit.transform.again");
     QVERIFY(again && !again->isEnabled());
@@ -915,6 +925,8 @@ void PathComponentTransformTest::componentSubsetAndPointsContext()
     QCOMPARE(anchor(f, 1, 0), other);
 
     selectPoints();
+    QCOMPARE(f.frame.activeTool(), pictura::ToolId::DirectSelection);
+    QCOMPARE(f.tools->pathTransformContext(), pictura::ToolController::PathTransformContext::Points);
     QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform Points"));
     QVERIFY(again->isEnabled());
     const QPointF before = anchor(f, 0, 0);
