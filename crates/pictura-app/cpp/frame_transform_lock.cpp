@@ -61,6 +61,11 @@ void PicturaMainWindow::installTransformLock()
         return;
     }
     commandRegistry()->setBlockedProvider([this](const CommandSpec& spec) {
+        if ((spec.id == QLatin1String("edit.puppet.warp")
+             || spec.id == QLatin1String("edit.content.aware.scale"))
+            && tools_ && tools_->pathTransformContext() != ToolController::PathTransformContext::None) {
+            return true;
+        }
         if (!transformLocked_) {
             return false;
         }

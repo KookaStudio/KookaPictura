@@ -548,6 +548,12 @@ public:
     bool setTransformInterpolation(const QString& id);
     // Begin a Transform Selection session on the live selection border.
     bool beginTransformSelection();
+    enum class PathTransformContext { None, Components, Points };
+    PathTransformContext pathTransformContext() const;
+    bool canPathTransform(bool points, bool repeat = false) const;
+    bool beginPathTransform(const QString& mode, bool points = false, bool repeat = false);
+    bool repeatPathTransform(bool points);
+    bool pathTransformCommitInProgress() const { return pathTransformCommitInProgress_; }
     // Whether the live transform targets the selection border (the Select
     // menu locks while one is pending).
     bool transformSelectionTarget() const;
@@ -621,6 +627,7 @@ signals:
     void viewRotationChanged(double degrees);
     // A modal tool session (e.g. Crop) recorded, walked, or discarded a step.
     void toolSessionChanged();
+    void pathTransformContextChanged();
     // A crop option (mode, grid overlay, ratio, delete pixels) changed; the
     // frame persists the session.
     void cropOptionsChanged();
@@ -662,6 +669,7 @@ private:
     void handleMoved(const QPointF& imagePos);
     void handleModifiers(int modifiers);
     void handleReleased(const QPointF& imagePos);
+    QList<int> pathTransformSelection(bool points) const;
     void updateBrushOutline(const QPointF& imagePos);
     // Re-apply the brush outline at the live pointer, for the changes that
     // leave it stale: the Eraser's Mode, the canvas zoom, the brush size.
@@ -757,6 +765,7 @@ private:
     // A Distort corner's press point and start corner, for guide snapping.
     QPointF transformPressPos_;
     QPointF transformStartCorner_;
+    bool pathTransformCommitInProgress_ = false;
     bool transformGuideSnap_ = false;
     // The box is up with no session (`controlsIdle_`): on `controlsPath_`,
     // last built for `controlsKey_` (path, rect, history step).

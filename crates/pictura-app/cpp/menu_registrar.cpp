@@ -968,6 +968,7 @@ void MenuRegistrar::buildMenus(QMenuBar* menuBar)
     }
     windowDocumentActions_.clear();
     commands_->buildMenuBar(menuBar);
+    buildTransformContextMenu();
     buildMeasurementScaleMenu();
     buildUiSizeMenu();
     // The open-document list is the Window menu's last section (#923). It is

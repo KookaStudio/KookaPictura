@@ -19,10 +19,52 @@
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
 
+#include <QtWidgets/QMenu>
+
 namespace pictura {
+
+void MenuRegistrar::setTools(ToolController* tools)
+{
+    disconnect(toolChangedConnection_);
+    disconnect(pathContextChangedConnection_);
+    tools_ = tools;
+    if (tools_) {
+        toolChangedConnection_ = connect(tools_, &ToolController::activeToolChanged,
+                                         commands_, &CommandRegistry::refresh);
+        pathContextChangedConnection_ = connect(tools_, &ToolController::pathTransformContextChanged,
+                                                commands_, &CommandRegistry::refresh);
+    }
+    commands_->refresh();
+}
 
 void MenuRegistrar::wireTransformMenu()
 {
+    using PathContext = ToolController::PathTransformContext;
+    const auto pathContext = [this]() {
+        return tools_ ? tools_->pathTransformContext() : PathContext::None;
+    };
+    const auto beginPathMode = [this, pathContext](const QString& mode) {
+        if (pathContext() != PathContext::Components) {
+            return false;
+        }
+        PictureView* view = activeView();
+        if (view && path_transform_active(*view)) {
+            return mode == QLatin1String("warp") ? tools_->enterTransformWarp()
+                                                 : tools_->setTransformMode(mode);
+        }
+        return tools_->beginPathTransform(mode);
+    };
+    const auto canPathMode = [this, pathContext](const QString& mode) {
+        if (pathContext() != PathContext::Components) {
+            return false;
+        }
+        PictureView* view = activeView();
+        if (view && path_transform_active(*view)) {
+            return mode == QLatin1String("warp") ? !transform_warp_active(*view)
+                                                 : transform_can_set_mode(*view, mode);
+        }
+        return tools_->canPathTransform(false);
+    };
     const auto transformTarget = [this]() {
         return selectedLayerPaths().size() == 1 ? layerAnchor() : QString();
     };
@@ -53,7 +95,58 @@ void MenuRegistrar::wireTransformMenu()
             && content_aware_can_begin(*view, path);
     });
 
-    commands_->setHandler(command_ids::EditFreeTransform, [this, transformTarget]() {
+    const struct {
+        const char* id;
+        const char* mode;
+    } pathModes[] = {
+        {"edit.transform.path.scale", "scale"},
+        {"edit.transform.path.rotate", "rotate"},
+        {"edit.transform.path.skew", "skew"},
+        {"edit.transform.path.distort", "distort"},
+        {"edit.transform.path.perspective", "perspective"},
+        {"edit.transform.path.warp", "warp"},
+    };
+    for (const auto& entry : pathModes) {
+        const QString id = QString::fromLatin1(entry.id);
+        const QString mode = QString::fromLatin1(entry.mode);
+        commands_->setHandler(id, [this, mode]() {
+            if (tools_ && tools_->beginPathTransform(mode)) {
+                refresh();
+            }
+        });
+        commands_->setEnabledProvider(id, [this]() {
+            return tools_ && tools_->canPathTransform(false);
+        });
+    }
+    const auto registerPathAgain = [this](const QString& id, bool points) {
+        commands_->setHandler(id, [this, points]() {
+            if (tools_ && tools_->repeatPathTransform(points)) {
+                refresh();
+            }
+        });
+        commands_->setEnabledProvider(id, [this, points]() {
+            PictureView* view = activeView();
+            return view && path_transform_has_repeat(*view) && tools_ && tools_->canPathTransform(points, true);
+        });
+    };
+    registerPathAgain(QStringLiteral("edit.transform.path.again"), false);
+    registerPathAgain(QStringLiteral("edit.transform.points.again"), true);
+
+    commands_->setLabelProvider(command_ids::EditFreeTransform, [pathContext]() {
+        switch (pathContext()) {
+        case PathContext::Components: return tr("Free Transform Path");
+        case PathContext::Points: return tr("Free Transform Points");
+        case PathContext::None: return commandDisplayText(QStringLiteral("Free Transform"));
+        }
+        return QString();
+    });
+    commands_->setHandler(command_ids::EditFreeTransform, [this, transformTarget, pathContext]() {
+        if (pathContext() != PathContext::None) {
+            if (pathContext() == PathContext::Components && tools_->beginPathTransform(QStringLiteral("free"))) {
+                refresh();
+            }
+            return;
+        }
         // A pending border transform is not silently replaced: Apply / Don't
         // Apply / Cancel decides, and Cancel keeps the session.
         if (tools_ && tools_->transformPending() && tools_->transformSelectionTarget()
@@ -64,7 +157,11 @@ void MenuRegistrar::wireTransformMenu()
             refresh();
         }
     });
-    commands_->setEnabledProvider(command_ids::EditFreeTransform, transformTargetable);
+    commands_->setEnabledProvider(command_ids::EditFreeTransform, [this, pathContext, transformTargetable]() {
+        const auto context = pathContext();
+        return context == PathContext::None ? transformTargetable()
+                                            : context == PathContext::Components && tools_->canPathTransform(false);
+    });
 
     const struct {
         const char* id;
@@ -79,7 +176,13 @@ void MenuRegistrar::wireTransformMenu()
         const QString mode = QString::fromLatin1(entry.mode);
         // An open session switches mode and keeps its pending transform, as
         // CS6 does (#1297), instead of starting over.
-        commands_->setHandler(id, [this, mode, transformTarget]() {
+        commands_->setHandler(id, [this, mode, transformTarget, pathContext, beginPathMode]() {
+            if (pathContext() != PathContext::None) {
+                if (beginPathMode(mode)) {
+                    refresh();
+                }
+                return;
+            }
             if (tools_ && tools_->transformSessionActive() && !tools_->transformControlsSession()) {
                 if (tools_->setTransformMode(mode)) {
                     refresh();
@@ -90,7 +193,10 @@ void MenuRegistrar::wireTransformMenu()
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, [this, mode, transformTarget, modalSession]() {
+        commands_->setEnabledProvider(id, [this, mode, transformTarget, modalSession, pathContext, canPathMode]() {
+            if (pathContext() != PathContext::None) {
+                return canPathMode(mode);
+            }
             PictureView* view = activeView();
             if (view && modalSession()) {
                 return transform_can_set_mode(*view, mode);
@@ -101,14 +207,23 @@ void MenuRegistrar::wireTransformMenu()
         });
     }
 
-    commands_->setHandler(command_ids::EditTransformWarp, [this, transformTarget]() {
+    commands_->setHandler(command_ids::EditTransformWarp, [this, transformTarget, pathContext, beginPathMode]() {
+        if (pathContext() != PathContext::None) {
+            if (beginPathMode(QStringLiteral("warp"))) {
+                refresh();
+            }
+            return;
+        }
         if (tools_ && (!activeView() || !content_aware_active(*activeView())) && tools_->beginWarp(transformTarget())) {
             refresh();
         }
     });
     commands_->setEnabledProvider(
         command_ids::EditTransformWarp,
-        [transformTargetable, modalSession]() {
+        [transformTargetable, modalSession, pathContext, canPathMode]() {
+            if (pathContext() != PathContext::None) {
+                return canPathMode(QStringLiteral("warp"));
+            }
             // An open session keeps its own target and enters Warp in place.
             return modalSession() || transformTargetable();
         });
@@ -123,7 +238,13 @@ void MenuRegistrar::wireTransformMenu()
     for (const auto& entry : kConstrainedModes) {
         const QString id = QString::fromLatin1(entry.id);
         const QString mode = QString::fromLatin1(entry.mode);
-        commands_->setHandler(id, [this, mode, transformTarget]() {
+        commands_->setHandler(id, [this, mode, transformTarget, pathContext, beginPathMode]() {
+            if (pathContext() != PathContext::None) {
+                if (beginPathMode(mode)) {
+                    refresh();
+                }
+                return;
+            }
             PictureView* view = activeView();
             if (!view) {
                 return;
@@ -138,7 +259,10 @@ void MenuRegistrar::wireTransformMenu()
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, [this, mode, transformTargetable, modalSession]() {
+        commands_->setEnabledProvider(id, [this, mode, transformTargetable, modalSession, pathContext, canPathMode]() {
+            if (pathContext() != PathContext::None) {
+                return canPathMode(mode);
+            }
             PictureView* view = activeView();
             if (view && modalSession()) {
                 return transform_can_set_mode(*view, mode);
@@ -162,7 +286,10 @@ void MenuRegistrar::wireTransformMenu()
         const QString id = QString::fromLatin1(entry.id);
         const QString op = QString::fromLatin1(entry.op);
         const QString label = QString::fromUtf8(entry.label);
-        commands_->setHandler(id, [this, id, op, label, transformTarget]() {
+        commands_->setHandler(id, [this, id, op, label, transformTarget, pathContext]() {
+            if (pathContext() != PathContext::None) {
+                return;
+            }
             PictureView* view = activeView();
             if (!view) {
                 return;
@@ -196,7 +323,9 @@ void MenuRegistrar::wireTransformMenu()
             }
         });
         commands_->setEnabledProvider(
-            id, [transformTargetable, modalSession]() { return modalSession() || transformTargetable(); });
+            id, [transformTargetable, modalSession, pathContext]() {
+                return pathContext() == PathContext::None && (modalSession() || transformTargetable());
+            });
         commands_->setExecutor(id, [this, op, label, transformTarget](const CommandParams&) {
             PictureView* view = activeView();
             const QString path = transformTarget();
@@ -232,7 +361,14 @@ void MenuRegistrar::wireTransformMenu()
         });
     }
 
-    commands_->setHandler(command_ids::EditTransformAgain, [this, transformTarget]() {
+    commands_->setHandler(command_ids::EditTransformAgain, [this, transformTarget, pathContext]() {
+        const auto context = pathContext();
+        if (context != PathContext::None) {
+            if (tools_->repeatPathTransform(context == PathContext::Points)) {
+                refresh();
+            }
+            return;
+        }
         PictureView* view = activeView();
         if (!view || !transform_has_repeat(*view)) {
             return;
@@ -255,8 +391,13 @@ void MenuRegistrar::wireTransformMenu()
     });
     commands_->setEnabledProvider(
         command_ids::EditTransformAgain,
-        [this, transformTargetable, modalSession]() {
+        [this, transformTargetable, modalSession, pathContext]() {
             PictureView* view = activeView();
+            const auto context = pathContext();
+            if (context != PathContext::None) {
+                return view && path_transform_has_repeat(*view)
+                    && tools_->canPathTransform(context == PathContext::Points, true);
+            }
             if (!view || modalSession() || !transform_has_repeat(*view)) {
                 return false;
             }
@@ -265,6 +406,51 @@ void MenuRegistrar::wireTransformMenu()
             }
             return transformTargetable();
         });
+}
+
+void MenuRegistrar::buildTransformContextMenu()
+{
+    auto* menu = commands_->menu({QStringLiteral("Edit"), QStringLiteral("Transform")});
+    auto* free = commands_->action(command_ids::EditFreeTransform);
+    if (!menu || !free) {
+        return;
+    }
+
+    for (const QString& name : {QStringLiteral("Transform Path"), QStringLiteral("Transform Points")}) {
+        if (auto* legacy = commands_->menu({QStringLiteral("Edit"), name})) {
+            legacy->menuAction()->setVisible(false);
+        }
+    }
+    auto* firstExact = commands_->action(command_ids::EditTransformRotate180);
+    QList<QAction*> splits;
+    for (const QString& text : {tr("Split Warp Horizontally"), tr("Split Warp Vertically"),
+                                tr("Split Warp Crosswise"), tr("Remove Warp Split")}) {
+        auto* row = new QAction(text, menu);
+        row->setEnabled(false);
+        splits.append(row);
+    }
+    const auto update = [this, menu, firstExact, splits]() {
+        using PathContext = ToolController::PathTransformContext;
+        const auto context = tools_ ? tools_->pathTransformContext() : PathContext::None;
+        switch (context) {
+        case PathContext::Components: menu->setTitle(tr("Transform Path")); break;
+        case PathContext::Points: menu->setTitle(tr("Transform Points")); break;
+        case PathContext::None: menu->setTitle(commandDisplayText(QStringLiteral("Transform"))); break;
+        }
+        const bool hasSplitRows = menu->actions().contains(splits.front());
+        if (context == PathContext::Components && !hasSplitRows) {
+            menu->insertActions(firstExact, splits);
+        } else if (context != PathContext::Components && hasSplitRows) {
+            for (QAction* row : splits) {
+                menu->removeAction(row);
+            }
+        }
+    };
+    connect(free, &QAction::changed, menu, update);
+    if (auto* edit = commands_->menu({QStringLiteral("Edit")})) {
+        connect(edit, &QMenu::aboutToShow, menu, update);
+    }
+    update();
 }
 
 } // namespace pictura

@@ -74,7 +74,7 @@ public:
 
     void setCollaborators(DocumentRegistry* documents, PanelHost* panels,
                           ImportSaveCoordinator* importSave);
-    void setTools(ToolController* tools) { tools_ = tools; }
+    void setTools(ToolController* tools);
 
     CommandRegistry* commands() const { return commands_; }
     DocumentRegistry* documents() const { return documents_; }
@@ -178,6 +178,7 @@ private:
     void revealInFileManager(const DocWindow* window);
     void refreshRecentMenu(QMenu* menu);
     void buildUiSizeMenu();
+    void buildTransformContextMenu();
     void refreshWindowDocumentList(QMenu* menu);
     std::function<void(CommandRegistry&)> registerFrameCommands_;
     Runtime runtime_;
@@ -186,6 +187,8 @@ private:
     PanelHost* panels_ = nullptr;
     ImportSaveCoordinator* importSave_ = nullptr;
     ToolController* tools_ = nullptr;
+    QMetaObject::Connection toolChangedConnection_;
+    QMetaObject::Connection pathContextChangedConnection_;
     QMenuBar* menuBar_ = nullptr;
     QPointer<QMenu> documentMenu_;
     QPointer<QMenu> windowMenu_;
