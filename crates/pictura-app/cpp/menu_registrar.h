@@ -178,6 +178,7 @@ private:
     void revealInFileManager(const DocWindow* window);
     void refreshRecentMenu(QMenu* menu);
     void buildUiSizeMenu();
+    void buildTransformContextMenu();
     void refreshWindowDocumentList(QMenu* menu);
     std::function<void(CommandRegistry&)> registerFrameCommands_;
     Runtime runtime_;

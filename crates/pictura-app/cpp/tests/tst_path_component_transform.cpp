@@ -2,6 +2,9 @@
 #include <QtCore/QLineF>
 #include <QtGui/QAction>
 #include <QtGui/QTransform>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMenuBar>
 
 #include "commands.h"
 #include "api/transform_api.h"
@@ -11,6 +14,7 @@
 #include "api/transform_bridge.h"
 #include "qt_test_support.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -52,6 +56,49 @@ QPointF anchor(const Fixture& fixture, int component, int point)
     return p.size() == 9 ? QPointF(p[0], p[1]) : QPointF(-1, -1);
 }
 
+bool lockedBackground(Fixture& fixture)
+{
+    fixture.frame.selectLayerPath(QStringLiteral("0"));
+    return fixture.view->layer_kind(0) == QStringLiteral("background")
+        && !fixture.view->layer_can_free_transform(QStringLiteral("0"));
+}
+
+QImage rasterSnapshot(const Fixture& fixture)
+{
+    QImage image(seed().size(), QImage::Format_ARGB32);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            image.setPixel(x, y, fixture.view->composite_argb(x, y));
+        }
+    }
+    return image;
+}
+
+QAction* editAction(const Fixture& fixture, const char* id)
+{
+    return fixture.frame.registry()->action(QString::fromLatin1(id));
+}
+
+QMenu* transformMenu(const Fixture& fixture)
+{
+    return fixture.frame.registry()->menu({QStringLiteral("Edit"), QStringLiteral("Transform")});
+}
+
+bool activateMenuAction(QMenu* menu, QAction* action)
+{
+    if (!menu || !action || !menu->actions().contains(action) || !action->isEnabled()) {
+        return false;
+    }
+    menu->popup(QPoint(20, 20));
+    if (!QTest::qWaitForWindowExposed(menu)) {
+        menu->hide();
+        return false;
+    }
+    menu->setActiveAction(action);
+    QTest::keyClick(menu, Qt::Key_Return);
+    return true;
+}
+
 bool dispatch(Fixture& fixture, const char* id)
 {
     fixture.frame.registry()->refresh();
@@ -76,6 +123,13 @@ private slots:
     void targetChangeCancels();
     void repeatDocuments();
     void targetsAndMetadata();
+    void lockedBackgroundWorkPathMenu();
+    void lockedBackgroundSavedPathShortcut();
+    void editTransformContextSwitch();
+    void shortcutRefreshOnTargetChanges();
+    void shortcutRefreshOnPathRowChanges();
+    void penWholePathContext();
+    void componentSubsetAndPointsContext();
 private:
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -595,6 +649,278 @@ void PathComponentTransformTest::targetsAndMetadata()
     QCOMPARE(f.view->sample_argb(50, 50), 0xffffffffu);
     QCOMPARE(f.view->sample_argb(5, 5), 0xff2244aau);
     QVERIFY(!pictura::vector_mask_linked(*f.view));
+}
+
+void PathComponentTransformTest::lockedBackgroundWorkPathMenu()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_work_menu"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    drawPaths(f);
+    const QPointF original = anchor(f, 0, 0);
+    const QPointF other = anchor(f, 1, 0);
+    const QImage raster = rasterSnapshot(f);
+    const int before = f.view->history_index();
+
+    auto* edit = f.frame.registry()->menu({QStringLiteral("Edit")});
+    auto* transform = transformMenu(f);
+    QVERIFY(edit && transform);
+    edit->popup(f.frame.menuBar()->mapToGlobal(QPoint(0, 0)));
+    QTRY_VERIFY(edit->isVisible());
+    QCOMPARE(editAction(f, "edit.freeTransform")->text(), QStringLiteral("Free Transform Path"));
+    QCOMPARE(transform->title(), QStringLiteral("Transform Path"));
+    QVERIFY(edit->actions().contains(transform->menuAction()));
+    QVERIFY(transform->menuAction()->isVisible());
+    QVERIFY(!f.frame.registry()->menu({QStringLiteral("Edit"), QStringLiteral("Transform Path")})
+                 ->menuAction()->isVisible());
+    QVERIFY(!f.frame.registry()->menu({QStringLiteral("Edit"), QStringLiteral("Transform Points")})
+                 ->menuAction()->isVisible());
+    for (const char* id : {"edit.transform.scale", "edit.transform.rotate", "edit.transform.skew",
+                           "edit.transform.distort", "edit.transform.perspective", "edit.transform.warp"}) {
+        QAction* action = editAction(f, id);
+        QVERIFY(action && transform->actions().contains(action));
+        QVERIFY2(action->isEnabled(), id);
+    }
+    for (const char* id : {"edit.content.aware.scale", "edit.puppet.warp", "edit.transform.again",
+                           "edit.transform.rotate180", "edit.transform.rotate90cw", "edit.transform.rotate90ccw",
+                           "edit.transform.flipHorizontal", "edit.transform.flipVertical"}) {
+        QVERIFY2(!editAction(f, id)->isEnabled(), id);
+    }
+    for (const QString& label : {QStringLiteral("Split Warp Horizontally"),
+                                 QStringLiteral("Split Warp Vertically"),
+                                 QStringLiteral("Split Warp Crosswise"),
+                                 QStringLiteral("Remove Warp Split")}) {
+        const auto actions = transform->actions();
+        const auto row = std::find_if(actions.begin(), actions.end(),
+            [&label](const QAction* action) { return action->text() == label; });
+        QVERIFY(row != actions.end());
+        QVERIFY((*row)->isVisible());
+        QVERIFY(!(*row)->isEnabled());
+    }
+    edit->hide();
+    QVERIFY(activateMenuAction(transform, editAction(f, "edit.transform.scale")));
+    QVERIFY(pictura::path_transform_active(*f.view));
+    QCOMPARE(pictura::transform_session_mode(*f.view), QStringLiteral("scale"));
+    QVERIFY(f.tools->setTransformWidth(150.0, false));
+    QTest::keyClick(f.canvas, Qt::Key_Return);
+    QVERIFY(!f.view->transform_session_active());
+    QVERIFY(anchor(f, 0, 0) != original);
+    QCOMPARE(anchor(f, 1, 0), other);
+    QCOMPARE(f.view->history_index(), before + 1);
+    QCOMPARE(rasterSnapshot(f), raster);
+    QVERIFY(f.view->undo());
+    QCOMPARE(anchor(f, 0, 0), original);
+    QCOMPARE(rasterSnapshot(f), raster);
+}
+
+void PathComponentTransformTest::lockedBackgroundSavedPathShortcut()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_saved_shortcut"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    drawPaths(f);
+    const int saved = pictura::paths_save_work(*f.view, QStringLiteral("Saved outline"));
+    QVERIFY(saved >= 0);
+    QVERIFY(pictura::paths_set_active(*f.view, -2));
+    drawPaths(f);
+    const auto work = pictura::paths_outline(*f.view, -1);
+    QVERIFY(!work.empty());
+    QVERIFY(pictura::paths_set_active(*f.view, saved));
+    f.frame.setActiveTool(pictura::ToolId::Pen);
+    const QPointF original = anchor(f, 0, 0);
+    const QImage raster = rasterSnapshot(f);
+    const int before = f.view->history_index();
+    f.canvas->setFocus();
+    QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+    QVERIFY(pictura::path_transform_active(*f.view));
+    QCOMPARE(pictura::transform_session_mode(*f.view), QStringLiteral("free"));
+    QVERIFY(f.tools->setTransformWidth(150.0, false));
+    QTest::keyClick(f.canvas, Qt::Key_Return);
+    QVERIFY(anchor(f, 0, 0) != original);
+    QCOMPARE(f.view->history_index(), before + 1);
+    QVERIFY(f.view->undo());
+    QCOMPARE(anchor(f, 0, 0), original);
+    QCOMPARE(rasterSnapshot(f), raster);
+    const auto workAfter = pictura::paths_outline(*f.view, -1);
+    QVERIFY(std::equal(work.begin(), work.end(), workAfter.begin(), workAfter.end()));
+}
+
+void PathComponentTransformTest::editTransformContextSwitch()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_layer_lock"));
+    QVERIFY(f.ok());
+    pictura::ShapeSpec spec{};
+    spec.boxed = true;
+    spec.x0 = 12; spec.y0 = 12; spec.x1 = 49; spec.y1 = 48;
+    const QString shape = pictura::shape_add_layer(*f.view, spec, 0xffaa2244u);
+    QVERIFY(!shape.isEmpty());
+    f.frame.selectLayerPath(shape);
+    f.frame.setActiveTool(pictura::ToolId::PathSelection);
+    click(f, {30, 30});
+    QVERIFY(pictura::path_target_is_layer(*f.view));
+    QVERIFY(f.view->set_layer_lock(shape.toInt(), QStringLiteral("position"), true));
+    const QPointF original = anchor(f, 0, 0);
+    const QImage pixels = rasterSnapshot(f);
+    const int states = f.view->history_count();
+    auto* free = editAction(f, "edit.freeTransform");
+    QVERIFY(free);
+    QCOMPARE(free->text(), QStringLiteral("Free Transform Path"));
+    QVERIFY(!free->isEnabled());
+    QVERIFY(!editAction(f, "edit.transform.scale")->isEnabled());
+    free->trigger();
+    QVERIFY(f.frame.registry()->dispatch(QStringLiteral("edit.freeTransform")));
+    QVERIFY(f.frame.registry()->dispatch(QStringLiteral("edit.transform.scale")));
+    f.canvas->setFocus();
+    QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+    QVERIFY(!f.view->transform_session_active());
+    QCOMPARE(anchor(f, 0, 0), original);
+    QCOMPARE(rasterSnapshot(f), pixels);
+    QCOMPARE(f.view->history_count(), states);
+}
+
+void PathComponentTransformTest::shortcutRefreshOnTargetChanges()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_context_shortcut"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    f.frame.setActiveTool(pictura::ToolId::Move);
+    auto* free = editAction(f, "edit.freeTransform");
+    QVERIFY(free && !free->isEnabled());
+    drawPaths(f);
+    f.canvas->setFocus();
+    QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+    QVERIFY(pictura::path_transform_active(*f.view));
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    QVERIFY(!f.view->transform_session_active());
+
+    QVERIFY(pictura::paths_set_active(*f.view, -2));
+    f.frame.setActiveTool(pictura::ToolId::Move);
+    QVERIFY(f.view->layer_from_background(QStringLiteral("0")));
+    f.canvas->setFocus();
+    QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+    QVERIFY(f.view->transform_session_active());
+    QVERIFY(!pictura::path_transform_active(*f.view));
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    QCOMPARE(free->text(), QStringLiteral("Free Transform"));
+    QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform"));
+    QVERIFY(editAction(f, "edit.transform.rotate180")->isEnabled());
+}
+
+void PathComponentTransformTest::shortcutRefreshOnPathRowChanges()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_row_shortcut"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    drawPaths(f);
+    const int saved = pictura::paths_save_work(*f.view, QStringLiteral("Saved outline"));
+    QVERIFY(saved >= 0);
+    const int empty = pictura::paths_new(*f.view, QStringLiteral("Empty"));
+    QVERIFY(empty >= 0);
+    QVERIFY(pictura::paths_set_active(*f.view, -2));
+    f.frame.setActiveTool(pictura::ToolId::Pen);
+    click(f, {10, 10});
+    click(f, {40, 10});
+    click(f, {40, 40});
+    click(f, {10, 10});
+
+    auto* panel = f.frame.findChild<pictura::PathsPanel*>(QStringLiteral("pathsPanel"));
+    QVERIFY(panel);
+    panel->refresh();
+    auto* list = panel->listForTest();
+    QVERIFY(list);
+    auto selectRow = [list](int target) {
+        for (int row = 0; row < list->count(); ++row) {
+            if (list->item(row)->data(Qt::UserRole).toInt() == target) {
+                list->setCurrentRow(row);
+                return true;
+            }
+        }
+        return false;
+    };
+    auto* free = editAction(f, "edit.freeTransform");
+    QVERIFY(free);
+    for (int target : {empty, saved, -1, empty}) {
+        QVERIFY(selectRow(target));
+        QCOMPARE(pictura::paths_active(*f.view), target);
+        QCOMPARE(free->isEnabled(), target != empty);
+        f.canvas->setFocus();
+        QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+        QCOMPARE(pictura::path_transform_active(*f.view), target != empty);
+        if (target != empty) {
+            QTest::keyClick(f.canvas, Qt::Key_Escape);
+            QVERIFY(!f.view->transform_session_active());
+        } else {
+            QVERIFY(!f.view->transform_session_active());
+        }
+    }
+}
+
+void PathComponentTransformTest::penWholePathContext()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_pen_context"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    drawPaths(f);
+    for (auto tool : {pictura::ToolId::Pen, pictura::ToolId::FreeformPen}) {
+        const QPointF first = anchor(f, 0, 0);
+        const QPointF second = anchor(f, 1, 0);
+        f.frame.setActiveTool(tool);
+        QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform Path"));
+        f.canvas->setFocus();
+        QTest::keyClick(f.canvas, Qt::Key_T, Qt::ControlModifier);
+        QVERIFY(pictura::path_transform_active(*f.view));
+        QVERIFY(f.tools->setTransformWidth(150.0, false));
+        QTest::keyClick(f.canvas, Qt::Key_Return);
+        QVERIFY(anchor(f, 0, 0) != first);
+        QVERIFY(anchor(f, 1, 0) != second);
+        QVERIFY(f.view->undo());
+    }
+    QVERIFY(pictura::paths_new(*f.view, QStringLiteral("Empty")) >= 0);
+    QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform"));
+    QVERIFY(!editAction(f, "edit.freeTransform")->isEnabled());
+}
+
+void PathComponentTransformTest::componentSubsetAndPointsContext()
+{
+    Fixture f(*window_, seed(), QStringLiteral("path_edit_points_context"));
+    QVERIFY(f.ok());
+    QVERIFY(lockedBackground(f));
+    drawPaths(f);
+    const QPointF other = anchor(f, 1, 0);
+    auto selectPoints = [&f]() {
+        f.frame.setActiveTool(pictura::ToolId::DirectSelection);
+        click(f, anchor(f, 0, 0));
+        click(f, anchor(f, 0, 1), Qt::ShiftModifier);
+    };
+    selectPoints();
+    QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform Points"));
+    auto* again = editAction(f, "edit.transform.again");
+    QVERIFY(again && !again->isEnabled());
+
+    f.frame.setActiveTool(pictura::ToolId::PathSelection);
+    click(f, {25, 25});
+    QVERIFY(activateMenuAction(transformMenu(f), editAction(f, "edit.transform.scale")));
+    QVERIFY(f.tools->setTransformWidth(150.0, false));
+    QTest::keyClick(f.canvas, Qt::Key_Return);
+    QCOMPARE(anchor(f, 1, 0), other);
+    const QPointF once = anchor(f, 0, 0);
+    const int beforeAgain = f.view->history_index();
+    QVERIFY(again->isEnabled());
+    QVERIFY(activateMenuAction(transformMenu(f), again));
+    QVERIFY(anchor(f, 0, 0) != once);
+    QCOMPARE(anchor(f, 1, 0), other);
+    QCOMPARE(f.view->history_index(), beforeAgain + 1);
+    QVERIFY(f.view->undo());
+    QCOMPARE(anchor(f, 0, 0), once);
+    QCOMPARE(anchor(f, 1, 0), other);
+
+    selectPoints();
+    QCOMPARE(transformMenu(f)->title(), QStringLiteral("Transform Points"));
+    QVERIFY(again->isEnabled());
+    const QPointF before = anchor(f, 0, 0);
+    QVERIFY(activateMenuAction(transformMenu(f), again));
+    QVERIFY(anchor(f, 0, 0) != before);
+    QCOMPARE(anchor(f, 1, 0), other);
 }
 
 PICTURA_QT_TEST_MAIN(PathComponentTransformTest)

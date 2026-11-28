@@ -54,31 +54,71 @@ bool ToolController::beginTransformMode(const QString& path, const QString& mode
     return beginTransformImpl(path, mode);
 }
 
+ToolController::PathTransformContext ToolController::pathTransformContext() const
+{
+    PictureView* v = view();
+    if (!v || !v->has_document()) {
+        return PathTransformContext::None;
+    }
+    if (path_transform_active(*v)) {
+        return PathTransformContext::Components;
+    }
+    if (auto* selection = dynamic_cast<PathSelectionSession*>(registry_.forTool(active_))) {
+        if (!selection->selectedComponents().isEmpty()) {
+            return PathTransformContext::Components;
+        }
+        if (!selection->selectedAnchors().isEmpty()) {
+            return PathTransformContext::Points;
+        }
+    }
+    if ((active_ == ToolId::Pen || active_ == ToolId::FreeformPen)
+        && paths_active(*v) != -2 && path_subpath_count(*v) > 0) {
+        return PathTransformContext::Components;
+    }
+    return PathTransformContext::None;
+}
+
+QList<int> ToolController::pathTransformSelection(bool points) const
+{
+    if (auto* selection = dynamic_cast<PathSelectionSession*>(registry_.forTool(active_))) {
+        return points ? selection->selectedAnchors() : selection->selectedComponents();
+    }
+    QList<int> components;
+    if (!points && pathTransformContext() == PathTransformContext::Components) {
+        const int count = path_subpath_count(*view());
+        components.reserve(count);
+        for (int component = 0; component < count; ++component) {
+            components.append(component);
+        }
+    }
+    return components;
+}
+
 bool ToolController::canPathTransform(bool points, bool repeat) const
 {
     PictureView* v = view();
-    auto* selection = dynamic_cast<PathSelectionSession*>(registry_.forTool(active_));
-    if (!v || !selection || transformPending()) {
+    const auto expected = points ? PathTransformContext::Points : PathTransformContext::Components;
+    if (!v || transformPending() || pathTransformContext() != expected) {
         return false;
     }
-    const QList<int> components = points ? QList<int>() : selection->selectedComponents();
-    const QList<int> anchors = points ? selection->selectedAnchors() : QList<int>();
-    return path_transform_can_begin(*v, ::rust::Slice<const std::int32_t>(components.constData(), components.size()),
-                                    ::rust::Slice<const std::int32_t>(anchors.constData(), anchors.size()), repeat);
+    const QList<int> selection = pathTransformSelection(points);
+    const ::rust::Slice<const std::int32_t> indices(selection.constData(), selection.size());
+    return path_transform_can_begin(*v, points ? ::rust::Slice<const std::int32_t>{} : indices,
+                                    points ? indices : ::rust::Slice<const std::int32_t>{}, repeat);
 }
 
 bool ToolController::beginPathTransform(const QString& mode, bool points, bool repeat)
 {
     PictureView* v = view();
-    auto* selection = dynamic_cast<PathSelectionSession*>(registry_.forTool(active_));
-    if (!v || !selection || !canPathTransform(points, repeat)) {
+    if (!v || !canPathTransform(points, repeat)) {
         return false;
     }
-    const QList<int> components = points ? QList<int>() : selection->selectedComponents();
-    const QList<int> anchors = points ? selection->selectedAnchors() : QList<int>();
+    const QList<int> selection = pathTransformSelection(points);
+    const ::rust::Slice<const std::int32_t> indices(selection.constData(), selection.size());
+    const ::rust::Slice<const std::int32_t> components = points ? decltype(indices){} : indices;
+    const ::rust::Slice<const std::int32_t> anchors = points ? indices : decltype(indices){};
     const QString initial = mode == QLatin1String("warp") ? QStringLiteral("free") : mode;
-    if (!path_transform_begin(*v, ::rust::Slice<const std::int32_t>(components.constData(), components.size()),
-                              ::rust::Slice<const std::int32_t>(anchors.constData(), anchors.size()), initial, repeat)) {
+    if (!path_transform_begin(*v, components, anchors, initial, repeat)) {
         return false;
     }
     if (mode == QLatin1String("warp") && !transform_enter_warp(*v)) {
