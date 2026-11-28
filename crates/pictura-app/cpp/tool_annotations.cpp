@@ -97,6 +97,7 @@ public:
             return;
         }
         move_marker(*v, kind_, index, end.x(), end.y(), true);
+        ctx.refreshAnnotations();
     }
 
     bool clearAnnotations() override

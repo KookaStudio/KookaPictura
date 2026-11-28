@@ -378,6 +378,10 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
         panels_->toolPresetsPanel()->setController(tools_);
     }
 
+    connect(tools_, &ToolController::annotationsChanged, this, [this] {
+        if (panels_->infoPanel()) panels_->infoPanel()->refreshSamplers();
+    });
+
     // The Info panel follows the Ruler tool: its A/L block and W/H readout come
     // from the ruler, and a new measuring line re-reads them.
     connect(tools_, &ToolController::rulerChanged, this, [this]() {

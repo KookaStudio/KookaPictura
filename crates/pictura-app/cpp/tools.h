@@ -359,6 +359,7 @@ public:
     // ToolServices: the shared services a handler receives.
     PictureView* view() const override;
     void sampledForeground(const QColor& color) override;
+    void sampledBackground(const QColor& color) override;
     bool dragging() const override { return dragging_; }
     void setDragging(bool dragging) override { dragging_ = dragging; }
     bool dragCommitted() const override { return dragCommitted_; }
@@ -565,6 +566,7 @@ signals:
     void brushSizeChanged(int size);
     void magneticWidthChanged(int width);
     void foregroundSampled(const QColor& color);
+    void annotationsChanged();
     // The canvas's held modifier keys changed (the Move bar shows Ctrl's
     // Auto-Select flip).
     void modifiersChanged(int modifiers);
@@ -715,6 +717,12 @@ private:
     // True while a press with an armed `canvasSampler_` has the left button
     // down, so `handleMoved` samples on every move and `handleReleased` ends it.
     bool canvasSampling_ = false;
+    bool temporarySampling_ = false;
+    bool outlinePointerInside_ = false;
+    QPointF outlinePointerWidgetPos_;
+    Qt::KeyboardModifiers outlineModifiers_ = Qt::NoModifier;
+    bool temporaryEyedropperTool() const;
+    bool temporaryEyedropperOwnsPointer(Qt::KeyboardModifiers mods) const;
     CanvasBrushHandler canvasBrush_;
     // True while an armed `canvasBrush_` has the left button down.
     bool canvasBrushDragging_ = false;

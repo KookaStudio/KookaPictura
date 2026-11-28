@@ -1007,6 +1007,7 @@ void ImageView::mouseMoveEvent(QMouseEvent* event)
             pressTrace_.firstMoveNs = pressTrace_.clock.nsecsElapsed();
             pressTrace_.firstMoveHwMs = event->timestamp();
         }
+        emit pointerModifiersChanged(int(event->modifiers()));
         emit mouseMoved(widgetToImage(event->position()));
     }
     if (!transformWarp_.points.isEmpty()) {
