@@ -350,7 +350,11 @@ fn tiled_bands(w: usize, h: usize, band_into: &BandInto<'_>) -> pictura_core::Pl
 /// over that backdrop and over a transparent one alike, bit for bit, so the
 /// layers under it can be skipped. Over the transparent canvas the bottom
 /// yields `cs` in any mode.
-fn first_shown_root(plan: &CompositePlan<'_>, doc: &Document, region: PsdRect) -> (usize, bool) {
+pub(crate) fn first_shown_root(
+    plan: &CompositePlan<'_>,
+    doc: &Document,
+    region: PsdRect,
+) -> (usize, bool) {
     if doc.depth != pictura_core::BitDepth::Eight || doc.layers.iter().any(has_knockout) {
         return (0, false);
     }
@@ -457,6 +461,13 @@ pub(crate) fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
     // a byte.
     if to > lw {
         return false;
+    }
+    let lh = rect.height() as usize;
+    let rows = (region.top - rect.top) as usize..(region.bottom - rect.top) as usize;
+    if alpha.geometry() == Some((lw, lh, 1)) {
+        if let Some(value) = alpha.uniform_over(from..to, rows) {
+            return value == 255;
+        }
     }
     let mut span = vec![0u8; to - from];
     (region.top..region.bottom).all(|y| {

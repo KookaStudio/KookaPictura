@@ -28,7 +28,7 @@ fn fill(cache: &mut TilePyramid, doc: &Document, levels: usize) {
         let (lw, lh) = cache.level_size(level);
         for key in cache.keys_in(TileSource::Composite, level, whole(lw, lh)) {
             let rect = cache.tile_rect(key);
-            let data = build_tile(None, key, rect, (W, H), &src);
+            let data = build_tile(None, key, rect, (W, H), &src, None);
             cache.insert(key, data);
         }
     }
@@ -114,7 +114,7 @@ fn a_stale_tile_is_not_installed() {
     };
     let rect = cache.tile_rect(key);
     let ticket = cache.ticket();
-    let data = build_tile(None, key, rect, (W, H), &source(&doc));
+    let data = build_tile(None, key, rect, (W, H), &source(&doc), None);
     cache.damage(
         TileSource::Composite,
         PsdRect {
@@ -133,7 +133,7 @@ fn a_stale_tile_is_not_installed() {
         ty: 2,
         ..key
     };
-    let far_data = build_tile(None, far, cache.tile_rect(far), (W, H), &source(&doc));
+    let far_data = build_tile(None, far, cache.tile_rect(far), (W, H), &source(&doc), None);
     assert!(
         cache.install(far, ticket, far_data),
         "damage elsewhere does not refuse a tile"
@@ -235,7 +235,7 @@ fn hits_and_misses_are_counted() {
     let first = cache.stats();
     assert_eq!(first.misses as usize, missing.len());
     for key in missing {
-        let data = build_tile(None, key, cache.tile_rect(key), (W, H), &source(&doc));
+        let data = build_tile(None, key, cache.tile_rect(key), (W, H), &source(&doc), None);
         cache.insert(key, data);
     }
     let (crop, missing) = cache.crop(TileSource::Composite, 0, view);
@@ -262,8 +262,8 @@ fn a_parent_from_cached_children_equals_a_composite() {
         ty: 0,
     };
     let rect = cache.tile_rect(key);
-    let from_children = build_tile(Some(&cache), key, rect, (W, H), &source(&doc));
-    let direct = build_tile(None, key, rect, (W, H), &source(&doc));
+    let from_children = build_tile(Some(&cache), key, rect, (W, H), &source(&doc), None);
+    let direct = build_tile(None, key, rect, (W, H), &source(&doc), None);
     assert_eq!(from_children, direct);
 }
 
@@ -277,7 +277,14 @@ fn a_missing_tile_stands_in_from_a_coarser_one() {
         tx: 0,
         ty: 0,
     };
-    let data = build_tile(None, coarse, cache.tile_rect(coarse), (W, H), &source(&doc));
+    let data = build_tile(
+        None,
+        coarse,
+        cache.tile_rect(coarse),
+        (W, H),
+        &source(&doc),
+        None,
+    );
     cache.insert(coarse, Arc::clone(&data));
     let view = PsdRect {
         top: 0,
@@ -414,7 +421,7 @@ fn a_repair_with_only_coarse_tiles_cached_matches_a_rebuild() {
             let (lw, lh) = cache.level_size(level);
             for key in cache.keys_in(TileSource::Composite, level, whole(lw, lh)) {
                 let rect = cache.tile_rect(key);
-                cache.insert(key, build_tile(None, key, rect, (W, H), &src));
+                cache.insert(key, build_tile(None, key, rect, (W, H), &src, None));
             }
         }
     }

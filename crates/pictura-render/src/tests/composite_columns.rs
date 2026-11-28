@@ -201,7 +201,8 @@ fn a_dense_or_open_stack_leaves_the_band_to_the_canvas() {
     });
     dense
         .layers
-        .push(layer(whole, BlendMode::Screen, 255, over));
+        .push(layer(whole, BlendMode::Screen, 255, over))
+        .unwrap();
     let mut open = strokes();
     open.layers[0] = sparse(whole, Some(rect(0, 0, 10, 10)), BlendMode::Normal, 255);
     for doc in [dense, open] {
@@ -222,4 +223,104 @@ fn a_dense_or_open_stack_leaves_the_band_to_the_canvas() {
         assert!(out.iter().all(|&v| v == 0), "nothing is written");
         assert_matches_short_bands(&doc, 0, W);
     }
+}
+
+/// [`strokes`] over a Background of one colour, held in uniform tiles.
+fn solid_strokes() -> Document {
+    let mut doc = strokes();
+    let channels = [200u8, 120, 40]
+        .into_iter()
+        .zip(0i16..)
+        .map(|(v, id)| Channel {
+            id,
+            data: Plane::filled(W as usize, H as usize, 1, v),
+        })
+        .collect();
+    doc.layers[0] = layer(
+        rect(0, 0, W as i32, H as i32),
+        BlendMode::Normal,
+        255,
+        channels,
+    );
+    doc
+}
+
+#[test]
+fn a_solid_block_is_the_base_colour_under_transparent_layers() {
+    let doc = solid_strokes();
+    let probe = CompositeSolid::new(&doc).expect("an 8-bit RGB stack");
+    let bare = rect(512, 0, 700, 128);
+    assert_eq!(probe.solid(bare), Some([200, 120, 40, 255]));
+    let short = composite_rgba_region(&doc, 512, 0, 188, 128);
+    let n = 188 * 128;
+    for (c, v) in [200u8, 120, 40, 255].into_iter().enumerate() {
+        assert!(short.data.as_slice()[c * n..(c + 1) * n]
+            .iter()
+            .all(|&s| s == v));
+    }
+    assert_eq!(probe.solid(rect(256, 0, 512, 128)), None, "a stroke tile");
+    let dense = strokes();
+    let probe = CompositeSolid::new(&dense).expect("an 8-bit RGB stack");
+    assert_eq!(probe.solid(bare), None, "a dense Background");
+    let mut grey = solid_strokes();
+    grey.mode = ColorMode::Grayscale;
+    assert!(CompositeSolid::new(&grey).is_none());
+}
+
+#[test]
+fn a_level_with_solid_blocks_equals_the_reduced_composite() {
+    use crate::region_level::{region_level, region_level_solid};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    for doc in [solid_strokes(), strokes()] {
+        let probe = CompositeSolid::new(&doc).expect("an 8-bit RGB stack");
+        let answered = AtomicUsize::new(0);
+        let solid = |r: PsdRect| {
+            let px = probe.solid(r);
+            if px.is_some() {
+                answered.fetch_add(1, Ordering::Relaxed);
+            }
+            px
+        };
+        let source = |r: PsdRect| crate::region_level::composite_region(&doc, r);
+        for level in 1..=4 {
+            let (lw, lh) = crate::level_size(W, H, level);
+            for at in [
+                rect(0, 0, lw as i32, lh as i32),
+                rect(3, 1, lw as i32 - 2, lh as i32 - 1),
+                rect(-4, -2, lw as i32 + 5, lh as i32 + 3),
+            ] {
+                assert_eq!(
+                    region_level_solid(&source, Some(&solid), (W, H), at, level),
+                    region_level(&source, (W, H), at, level),
+                    "level {level}, {at:?}"
+                );
+            }
+        }
+        let solid_base = doc.layers[0].channels()[0]
+            .data
+            .uniform_over(0..1, 0..1)
+            .is_some();
+        assert_eq!(answered.load(Ordering::Relaxed) > 0, solid_base);
+    }
+}
+
+#[test]
+fn a_document_without_layers_leaves_the_band_to_the_canvas() {
+    let whole = rect(0, 0, W as i32, H as i32);
+    let mut doc = strokes();
+    doc.layers = LayerStack::default();
+    let plan = CompositePlan::build_banded(&doc, whole);
+    let n = (W * BAND) as usize;
+    let mut out = vec![0u8; 4 * n];
+    let (r, rest) = out.split_at_mut(n);
+    let (g, rest) = rest.split_at_mut(n);
+    let (b, a) = rest.split_at_mut(n);
+    assert!(!composite_bare_columns(
+        &plan,
+        &doc,
+        band(1),
+        whole,
+        0,
+        [r, g, b, a]
+    ));
 }

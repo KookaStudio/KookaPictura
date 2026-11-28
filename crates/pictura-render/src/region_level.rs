@@ -178,6 +178,10 @@ pub fn band_rows(width: usize) -> u32 {
 /// document: a composite, a converted composite, or a mask's display plane.
 pub type Level0Source<'a> = &'a (dyn Fn(PsdRect) -> PixelBuffer + Sync);
 
+/// The one straight RGBA value a [`Level0Source`] would give every pixel of a
+/// level-0 rectangle, when it can tell without reading them; `None` otherwise.
+pub type Level0Solid<'a> = &'a (dyn Fn(PsdRect) -> Option<[u8; 4]> + Sync);
+
 /// `rect` of `level` (in that level's pixels) as premultiplied interleaved
 /// RGBA, byte-identical to the same crop of a the independent whole-rebuild reference rebuilt
 /// from the whole composite after `convert`. Level 0 is the premultiplied
@@ -204,10 +208,34 @@ pub fn region_level(
     region_level_chunked(source, size, rect, level, CHUNK_PIXELS)
 }
 
+/// As [`region_level`], asking `solid` first for each block of whole tile
+/// columns of a chunk: a block it answers is filled at once, never read from
+/// `source` (#1610).
+pub(crate) fn region_level_solid(
+    source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
+    size: (u32, u32),
+    rect: PsdRect,
+    level: usize,
+) -> PyramidLevel {
+    reduce(source, solid, size, rect, level, CHUNK_PIXELS)
+}
+
 /// [`region_level`] compositing at most `chunk_pixels` level-0 pixels per
 /// chunk, for a reader that bounds its working memory below the default.
 pub fn region_level_chunked(
     source: Level0Source<'_>,
+    size: (u32, u32),
+    rect: PsdRect,
+    level: usize,
+    chunk_pixels: u64,
+) -> PyramidLevel {
+    reduce(source, None, size, rect, level, chunk_pixels)
+}
+
+fn reduce(
+    source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
     size: (u32, u32),
     rect: PsdRect,
     level: usize,
@@ -230,20 +258,103 @@ pub fn region_level_chunked(
     let mut top = footprint.top;
     while top < footprint.bottom {
         let bottom = (top + rows).min(footprint.bottom);
-        let chunk = source(PsdRect {
+        let rows = PsdRect {
             top,
             bottom,
             ..footprint
-        });
-        let mut region = Region::premultiplied(&chunk, footprint.left, top);
-        for step in 0..level {
-            let (sw, sh) = level_size(size.0, size.1, step);
-            region = region.halved(sw, sh);
+        };
+        match solid {
+            Some(solid) if level > 0 => {
+                for (part, value) in solid_runs(solid, rows, level) {
+                    match value {
+                        Some(px) => fill_solid(&mut out, rect, part, level, px),
+                        None => reduce_part(source, size, part, level, &mut out, rect),
+                    }
+                }
+            }
+            _ => reduce_part(source, size, rows, level, &mut out, rect),
         }
-        region.paste_into(&mut out, rect);
         top = bottom;
     }
     out
+}
+
+/// Read `part` (level-0 pixels, its left a multiple of `2^level` and its
+/// right one too or the document's edge), premultiply and halve it `level`
+/// times, and paste what lies in `rect` into `out`.
+fn reduce_part(
+    source: Level0Source<'_>,
+    size: (u32, u32),
+    part: PsdRect,
+    level: usize,
+    out: &mut PyramidLevel,
+    rect: PsdRect,
+) {
+    let chunk = source(part);
+    let mut region = Region::premultiplied(&chunk, part.left, part.top);
+    for step in 0..level {
+        let (sw, sh) = level_size(size.0, size.1, step);
+        region = region.halved(sw, sh);
+    }
+    region.paste_into(out, rect);
+}
+
+/// `rows` cut at blocks of whole tile columns (at least `2^level` wide, so
+/// every cut is a multiple of it) into runs, each with the straight RGBA
+/// `solid` answers for every pixel of it, or `None`; adjacent runs alike
+/// merge.
+fn solid_runs(
+    solid: Level0Solid<'_>,
+    rows: PsdRect,
+    level: usize,
+) -> Vec<(PsdRect, Option<[u8; 4]>)> {
+    let block = (TILE as i32).max(1 << level.min(30));
+    let mut runs: Vec<(PsdRect, Option<[u8; 4]>)> = Vec::new();
+    let mut left = rows.left;
+    while left < rows.right {
+        let right = ((left.div_euclid(block) + 1) * block).min(rows.right);
+        let part = PsdRect {
+            left,
+            right,
+            ..rows
+        };
+        let value = solid(part);
+        match runs.last_mut() {
+            Some(last) if last.1 == value => last.0.right = right,
+            _ => runs.push((part, value)),
+        }
+        left = right;
+    }
+    runs
+}
+
+/// Fill the level-`level` pixels over `part` that lie in `rect` with `px`
+/// premultiplied. Every one of them averages level-0 pixels of `part` alone
+/// (its left and top are multiples of `2^level`, its right and bottom too or
+/// the document's edges), and the rounded mean of equal values is that
+/// value, so this is the halving's result.
+fn fill_solid(out: &mut PyramidLevel, rect: PsdRect, part: PsdRect, level: usize, px: [u8; 4]) {
+    let step = 1i32 << level;
+    let a = px[3];
+    let value = [premul(px[0], a), premul(px[1], a), premul(px[2], a), a];
+    let top = (part.top / step).max(rect.top);
+    let left = (part.left / step).max(rect.left);
+    let bottom = ((part.bottom + step - 1) / step).min(rect.bottom);
+    let right = ((part.right + step - 1) / step).min(rect.right);
+    if right <= left || bottom <= top {
+        return;
+    }
+    let ow = out.width() as usize;
+    let dst = out.data_mut();
+    for y in top..bottom {
+        let d = ((y - rect.top) as usize * ow + (left - rect.left) as usize) * 4;
+        for px in dst[d..d + (right - left) as usize * 4]
+            .as_chunks_mut::<4>()
+            .0
+        {
+            *px = value;
+        }
+    }
 }
 
 /// Halve a premultiplied level-`level` region of a `width`×`height` document

@@ -5,7 +5,7 @@
 //! (`region_level.rs`), every 2×2 block a fold sees is the block a whole
 //! rebuild sees.
 
-use crate::region_level::{halve_level, region_level, Level0Source};
+use crate::region_level::{halve_level, region_level_solid, Level0Solid, Level0Source};
 use crate::tile_pyramid::{premultiply_interleaved, TileKey, TilePyramid};
 use pictura_core::PsdRect;
 use std::sync::Arc;
@@ -18,6 +18,7 @@ pub(crate) fn build_tile(
     rect: PsdRect,
     size: (u32, u32),
     source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
 ) -> Arc<[u8]> {
     let level = key.level as usize;
     if level == 0 {
@@ -26,7 +27,9 @@ pub(crate) fn build_tile(
     if let Some(data) = cache.and_then(|cache| from_children(cache, key, rect, size)) {
         return data.into();
     }
-    region_level(source, size, rect, level).data().into()
+    region_level_solid(source, solid, size, rect, level)
+        .data()
+        .into()
 }
 
 /// Build `keys` of one source, finer levels first, so a coarser key folds
@@ -40,6 +43,17 @@ pub fn build_keys(
     keys: &[TileKey],
     source: Level0Source<'_>,
 ) -> Vec<(TileKey, Arc<[u8]>)> {
+    build_keys_solid(local, keys, source, None)
+}
+
+/// As [`build_keys`], a reduced tile filling the blocks `solid` answers
+/// without reading them from `source` (#1610).
+pub fn build_keys_solid(
+    local: &mut TilePyramid,
+    keys: &[TileKey],
+    source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
+) -> Vec<(TileKey, Arc<[u8]>)> {
     let mut keys = keys.to_vec();
     keys.sort_by_key(|key| (key.level, key.ty, key.tx));
     keys.dedup();
@@ -50,21 +64,21 @@ pub fn build_keys(
             continue;
         }
         if key.level > 0 && local.any_finer_under(key) {
-            build_strip(local, &run, source, &mut built);
+            build_strip(local, &run, source, solid, &mut built);
             run.clear();
-            build_folded(local, key, source, &mut built);
+            build_folded(local, key, source, solid, &mut built);
             continue;
         }
         let joins = run.last().is_some_and(|last| {
             last.level == key.level && last.ty == key.ty && last.tx + 1 == key.tx
         });
         if !joins {
-            build_strip(local, &run, source, &mut built);
+            build_strip(local, &run, source, solid, &mut built);
             run.clear();
         }
         run.push(key);
     }
-    build_strip(local, &run, source, &mut built);
+    build_strip(local, &run, source, solid, &mut built);
     built
 }
 
@@ -74,6 +88,7 @@ fn build_strip(
     local: &mut TilePyramid,
     run: &[TileKey],
     source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
     built: &mut Vec<(TileKey, Arc<[u8]>)>,
 ) {
     let (Some(&first), Some(&last)) = (run.first(), run.last()) else {
@@ -89,7 +104,7 @@ fn build_strip(
         straight = crate::tile_pyramid::interleave(&source(strip));
         &straight
     } else {
-        reduced = region_level(source, local.size(), strip, level);
+        reduced = region_level_solid(source, solid, local.size(), strip, level);
         reduced.data()
     };
     let sw = strip.width() as usize * 4;
@@ -115,6 +130,7 @@ pub(crate) fn build_folded(
     local: &mut TilePyramid,
     key: TileKey,
     source: Level0Source<'_>,
+    solid: Option<Level0Solid<'_>>,
     built: &mut Vec<(TileKey, Arc<[u8]>)>,
 ) -> Arc<[u8]> {
     if let Some(data) = local.current(key) {
@@ -123,7 +139,7 @@ pub(crate) fn build_folded(
     let rect = local.tile_rect(key);
     let size = local.size();
     let data = if key.level == 0 || !local.any_finer_under(key) {
-        build_tile(None, key, rect, size, source)
+        build_tile(None, key, rect, size, source, solid)
     } else {
         let child_level = key.level as usize - 1;
         let children = local.keys_in(
@@ -132,7 +148,7 @@ pub(crate) fn build_folded(
             child_rect(local, rect, child_level),
         );
         for child in children {
-            build_folded(local, child, source, built);
+            build_folded(local, child, source, solid, built);
         }
         from_children(local, key, rect, size)
             .expect("every child is current")

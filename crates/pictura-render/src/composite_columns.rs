@@ -15,7 +15,7 @@ use pictura_core::{BitDepth, ColorMode, Document, Layer, PsdRect, TILE};
 use crate::composite::{channel_plane, to_u8, Canvas};
 use crate::composite_knockout::{composite_layers_range, has_knockout};
 use crate::composite_plan::{Body, CompositePlan, PlanNode};
-use crate::composite_region::{opaque_over, plain};
+use crate::composite_region::{first_shown_root, opaque_over, plain};
 
 /// Composite the band `region` from root `start` into `out` (red, green,
 /// blue, alpha rows of `region`'s width), copying `start`'s colour in the
@@ -37,7 +37,10 @@ pub(crate) fn composite_bare_columns(
         return false;
     }
     let shown = |node: &&PlanNode<'_>| !matches!(node.body, Body::Hidden);
-    let above: Vec<&PlanNode<'_>> = plan.roots[start + 1..].iter().filter(shown).collect();
+    let Some(rest) = plan.roots.get(start + 1..) else {
+        return false;
+    };
+    let above: Vec<&PlanNode<'_>> = rest.iter().filter(shown).collect();
     if above
         .iter()
         .any(|node| !plain(node) || node.sources.as_ref().is_none_or(|s| s.any_native()))
@@ -90,6 +93,72 @@ pub(crate) fn composite_bare_columns(
         }
     }
     true
+}
+
+/// Answers, from tile states alone, the composite of a rectangle every pixel
+/// of which is one value (#1610): a reduced display level fills such a block
+/// without compositing, premultiplying or halving it.
+pub struct CompositeSolid<'a> {
+    doc: &'a Document,
+    plan: CompositePlan<'a>,
+}
+
+impl<'a> CompositeSolid<'a> {
+    /// `None` for a document whose composite this never answers: not 8-bit
+    /// RGB layers, or a knockout.
+    pub fn new(doc: &'a Document) -> Option<Self> {
+        if doc.depth != BitDepth::Eight
+            || doc.mode != ColorMode::Rgb
+            || doc.layers.is_empty()
+            || doc.layers.iter().any(has_knockout)
+        {
+            return None;
+        }
+        let whole = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: doc.height as i32,
+            right: doc.width as i32,
+        };
+        Some(Self {
+            doc,
+            plan: CompositePlan::build_banded(doc, whole),
+        })
+    }
+
+    /// The straight RGBA every pixel of `region` (inside the document)
+    /// composites to, when the first root a band of it composites is a plain
+    /// opaque layer of one colour there and every shown root above it is
+    /// transparent there: the base composited alone, its colour at alpha 255
+    /// (see `copy_band`).
+    pub fn solid(&self, region: PsdRect) -> Option<[u8; 4]> {
+        let (start, _) = first_shown_root(&self.plan, self.doc, region);
+        let shown = |node: &&PlanNode<'_>| !matches!(node.body, Body::Hidden);
+        let base = self.plan.roots.get(start)?;
+        let bare = self.plan.roots[start + 1..]
+            .iter()
+            .filter(shown)
+            .all(|node| {
+                plain(node)
+                    && node.sources.as_ref().is_some_and(|s| !s.any_native())
+                    && transparent_over(node.layer, region)
+            });
+        if !bare || !opaque_over(base, region) {
+            return None;
+        }
+        let rect = base.layer.rect;
+        let (lw, lh) = (rect.width() as usize, rect.height() as usize);
+        let xs = (region.left - rect.left) as usize..(region.right - rect.left) as usize;
+        let ys = (region.top - rect.top) as usize..(region.bottom - rect.top) as usize;
+        let mut px = [255u8; 4];
+        for (value, plane) in px.iter_mut().zip(base_planes(base.layer, region)?) {
+            if plane.geometry() != Some((lw, lh, 1)) {
+                return None;
+            }
+            *value = plane.uniform_over(xs.clone(), ys.clone())?;
+        }
+        Some(px)
+    }
 }
 
 /// `region` cut at the document's tile columns into runs, each with whether
