@@ -1,0 +1,14 @@
+# Puppet Warp workspace test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `puppet-workspace` | Dispatch Edit > Puppet Warp and inspect the workspace and options bar. | Controls appear on the current canvas without a dialog. | `tst_puppet_warp::workspaceEntry` |
+| `puppet-viewport` | Place pins, zoom, pan and rotate the view; hit and move a known pin. Compare the canvas preview against commit on a transparent layer stack with a linked mask. | Pin lands at the intended document position and the rotated overlay and composite match the committed result. | `tst_puppet_warp::viewportMapping` |
+| `puppet-near-limit` | Open a source that fits unexpanded but exceeds the mesh-area cap with two-pixel Expansion; change an option and Reset. | Session starts with zero visibly selected, Reset restores zero, and history is unchanged. | `tst_puppet_warp::nearLimitDefaults` |
+| `puppet-preview-clear` | Translate a pin through two positions and compare the old-only pixels and resulting preview to commit; force an oversized move and drag its visible pin back. | The old footprint is restored, refusal shows the original with visible pins, and the user recovers without Reset. | `tst_puppet_warp::previewFootprintCleared`, `tst_puppet_warp::refusedPinRecovery` |
+| `puppet-preview-budget` | Request a level-zero footprint above the budget, then a smaller one. | The oversized footprint is refused and the bounded footprint is admitted. | `pictura-app::viewport_rect_requires_alignment_and_bounded_output`, `pictura-app::workspace_damage_bounds_track_old_and_new_layers` |
+| `puppet-composite-reach` | Compare workspace preview and commit for a targeted mask and a linked mask, including feather and layer-effect spill beyond target bounds. | The displayed viewport composite agrees with commit, including affected pixels outside the mesh bounds. | `tst_puppet_warp::maskAndEffectPreview` |
+| `puppet-reset` | Use the migrated workspace option, pin and rotation controls, perform local undo, then Reset. | The preview and session respond, starting values and empty pins are restored, and history is untouched. | `tst_puppet_warp::meshControls`, `tst_puppet_warp::workspaceReset` |
+| `puppet-workspace-transaction` | Cancel a mesh via Escape and apply a second via the bar or Enter. Undo. | Cancel preserves the document, Apply records one state, Undo restores pixels and the bar returns to the active tool. | `tst_puppet_warp::applyCancelUndo` |
+| `puppet-leave` | Request another tool and cancel the leave, then resolve it. Open a session and switch documents. | Decision handling and teardown isolate the original document. | `tst_puppet_warp::workspaceLeave` |
+| Desktop gestures | Use Space pan, wheel zoom and Alt-drag on a real desktop, and move between the options bar and canvas. | The desktop delivers the gestures and the overlay tracks the viewport. | manual: offscreen Qt cannot detect shortcuts intercepted by the window manager. |

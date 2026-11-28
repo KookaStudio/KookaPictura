@@ -4,6 +4,7 @@
 #include "api/transform_api.h"
 #include "api/transform_bridge.h"
 #include "image_view.h"
+#include "puppet_warp_editor.h"
 #include "tool_handler.h"
 
 #include <QtGui/QGuiApplication>
@@ -37,7 +38,11 @@ void ToolController::bindCanvas(ImageView* canvas)
         setActiveTool(ToolId::Move);
     }
     if (canvas_ == canvas) {
+        refreshPuppetWarpBinding();
         boundView_ = view();
+        if (puppetWarpActive()) {
+            return;
+        }
         // The canvas pointer is unchanged, but the active layer's visibility or
         // identity may have changed under it; re-assert the cursor without
         // waiting for the next mouse move.
@@ -63,6 +68,10 @@ void ToolController::bindCanvas(ImageView* canvas)
     }
     connect(canvas_, &ImageView::mousePressed, this, &ToolController::handlePressed);
     connect(canvas_, &ImageView::mouseDoubleClicked, this, [this](const QPointF& pos, int mods, bool* handled) {
+        if (puppetWarpActive()) {
+            *handled = true;
+            return;
+        }
         if (ToolHandler* h = registry_.forTool(active_); h && !sliceEditingBlocked()) {
             *handled = h->onDoubleClick(*this, pos, Qt::KeyboardModifiers(mods));
         }
@@ -96,6 +105,11 @@ void ToolController::bindCanvas(ImageView* canvas)
         refreshCursor(outlineModifiers_);
     });
     connect(canvas_, &ImageView::mouseLeft, this, [this] { outlinePointerInside_ = false; });
+    connect(canvas_, &ImageView::pointerGestureFocusLost, this, [this]() {
+        if (puppetWarpActive()) {
+            puppetWarp_->focusLost();
+        }
+    });
     connect(canvas_, &ImageView::transformCommitRequested, this,
             &ToolController::commitFreeTransform);
     connect(canvas_, &ImageView::transformCancelRequested, this,
@@ -153,6 +167,10 @@ void ToolController::handleModifiers(int modifiers)
 {
     emit modifiersChanged(modifiers);
     outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    if (puppetWarpActive()) {
+        puppetWarp_->modifiers(outlineModifiers_);
+        return;
+    }
     refreshCursor(outlineModifiers_);
     if (outlinePointerInside_ && canvas_) updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
     if (canvasBrush_ || canvasSampler_ || transformSessionActive() || movingSelection_) {
@@ -165,6 +183,12 @@ void ToolController::handleModifiers(int modifiers)
 
 void ToolController::handleReleased(const QPointF& imagePos)
 {
+    if (puppetWarpActive()) {
+        if (canvas_ && !canvas_->nonLeftReleaseWhileLeftHeld()) {
+            puppetWarp_->release(imagePos);
+        }
+        return;
+    }
     if (ignoreRelease_ || ignoreSingleLineRelease()) {
         return;
     }

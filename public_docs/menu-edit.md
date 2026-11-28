@@ -25,6 +25,7 @@ colour and preference dialogs.
 | Fill… | `Shift+F5` | Fills the selection or layer with a colour, pattern or history state. |  |
 | Stroke… | `—` | Draws a line around the selection or layer. |  |
 | Content-Aware Scale | `Alt+Shift+Ctrl+C` | Resizes raster content while trying to preserve important details. Use Amount to blend with ordinary scaling and Protect to select an alpha channel. |  |
+| Puppet Warp | `—` | Moves and anchors parts of a raster layer or mask with pins. |  |
 | Free Transform | `Ctrl+T` | Starts the full transform box on the selection or layer. |  |
 | Auto-Align Layers… | `—` | Lines up several layers that show the same scene. |  |
 | Auto-Blend Layers… | `—` | Blends several aligned layers, keeping the sharp parts of each. |  |
@@ -44,6 +45,21 @@ selection.
 | Paste in Place | `—` | Pastes at the same position the copy came from. |  |
 | Paste Into | `Shift+Ctrl+V` | Pastes into the current selection as a mask. |  |
 | Paste Outside | `—` | Pastes outside the current selection. |  |
+
+## Puppet Warp
+
+Select an editable 8-bit RGB or Grayscale raster layer or its user-mask
+thumbnail, then choose **Edit ▸ Puppet Warp**. Click the image on the canvas
+to place pins. Leave one in place to anchor the mesh and drag another to move
+that part of the image. Pan and zoom the workspace as usual.
+
+Use the options bar to set mesh mode, density, and expansion. **Show Mesh**
+toggles the triangles, and holding `H` temporarily hides the pins.
+Shift-click to select several pins. Change their stacking order with the
+pin depth buttons. Use **Fixed** and the angle field for precise rotation,
+or Alt-drag the rotation ring with one pin selected. **Reset** clears the pins
+and restores the starting options. **Apply** or `Enter` creates one undo step.
+**Cancel** or `Esc` discards the warp.
 
 ## Transform
 
@@ -107,7 +123,6 @@ at [Performance settings](performance.md).
 These commands appear in the menu but are greyed out for now. They are listed here so the menu is not a surprise.
 
 - **Edit ▸ Check Spelling…**
-- **Edit ▸ Puppet Warp**
 - **Edit ▸ Transform Path ▸ Again**
 - **Edit ▸ Transform Path ▸ Scale**
 - **Edit ▸ Transform Path ▸ Rotate**

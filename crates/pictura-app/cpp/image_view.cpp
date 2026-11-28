@@ -692,6 +692,7 @@ void ImageView::paintEvent(QPaintEvent* event)
         painter.restore();
     }
     paintFilterPreview(painter);
+    paintPuppetWarpPreview(painter, docDevice.topLeft(), transparencyTile());
     paintMaskOverlay(painter);
     paintRefinePreview(painter);
     // Hidden channels (two still shown): zero them with one multiply.
@@ -704,6 +705,7 @@ void ImageView::paintEvent(QPaintEvent* event)
     painter.restore();
 
     paintBrushOutline(painter);
+    paintPuppetWarpOverlay(painter);
 
     painter.save();
     // One device pixel of slack lets a cosmetic stroke centred on the document

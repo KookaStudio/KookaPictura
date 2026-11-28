@@ -40,6 +40,7 @@ public:
     // Show the Free Transform page (appended after the per-tool pages); the
     // frame's `transformChanged` handler switches between the two.
     void showTransform();
+    void showPuppetWarp();
     void refreshRulerReadout();
     // Enable the Move tool's Align and Distribute buttons (the frame decides
     // from the selected layers and the selection).
@@ -222,6 +223,7 @@ private:
     BrushPresetPicker* brushPicker_ = nullptr;
     // The Free Transform page, appended after the per-tool pages.
     QWidget* transformPage_ = nullptr;
+    QWidget* puppetWarpPage_ = nullptr;
     // Transform page state: relative X/Y display and the W/H aspect link.
     bool transformRelative_ = false;
     bool transformLink_ = true;

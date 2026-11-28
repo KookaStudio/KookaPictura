@@ -1,4 +1,5 @@
 #include "options_bar.h"
+#include "puppet_warp_editor.h"
 #include <QtCore/QCoreApplication>
 #include "localization.h"
 
@@ -121,6 +122,10 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
         stack_->addWidget(buildPage(id));
     }
     stack_->addWidget(buildTransformPage());
+    if (controller_) {
+        puppetWarpPage_ = controller_->puppetWarpEditor()->buildOptions(stack_);
+        stack_->addWidget(puppetWarpPage_);
+    }
     addWidget(stack_);
 
     // The workspace switcher is a directly-positioned child pinned to the right
@@ -144,7 +149,9 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
         // session, so the same switch shows the transform page. The page's
         // fields re-read the session on every change.
         connect(controller_, &ToolController::transformChanged, this, [this]() {
-            if (controller_->transformSessionActive()
+            if (controller_->puppetWarpActive()) {
+                showPuppetWarp();
+            } else if (controller_->transformSessionActive()
                 && !controller_->transformControlsSession()) {
                 showTransform();
             } else {
@@ -1090,6 +1097,14 @@ void OptionsBar::showTool(ToolId id)
     // The Perspective Crop Apply/Cancel buttons follow the staged quad.
     if (id == ToolId::PerspectiveCrop) {
         syncPerspectiveButtons();
+    }
+}
+
+void OptionsBar::showPuppetWarp()
+{
+    if (stack_ && puppetWarpPage_) {
+        stack_->setCurrentWidget(puppetWarpPage_);
+        updateStackPolicies();
     }
 }
 
