@@ -787,7 +787,7 @@ mod tests {
             bottom: 1,
         };
         let frame = preview_level(&doc, Some("0"), reduced, 1).unwrap();
-        assert_eq!(&frame.data()[..], &[128, 128, 128, 255, 192, 192, 192, 255]);
+        assert_eq!(frame.data(), &[128, 128, 128, 255, 192, 192, 192, 255]);
     }
 
     #[test]
