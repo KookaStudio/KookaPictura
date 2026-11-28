@@ -10,6 +10,7 @@
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLayout>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
@@ -626,23 +627,32 @@ void InfoPanelTest::openSamplerBands()
 void InfoPanelTest::samplerCellsLayout()
 {
     openSamplerBands();
-    panel_->resize(500, 700); panel_->show();
+    // Let the panel reach widths the main window's dock can otherwise clamp.
+    pictura::InfoPanel panel;
+    panel.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+    panel.setView(view_);
+    panel.resize(500, 700);
+    panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&panel));
     for (int i = 0; i < 4; ++i) {
         QVERIFY(pictura::add_marker(*view_, 0, i + 1, 2) >= 0);
-        panel_->refresh();
-        QCOMPARE(panel_->samplerCountForTest(), i + 1);
-        QVERIFY(panel_->samplerCellTextForTest(i).contains(QStringLiteral("#%1").arg(i + 1)));
+        panel.refresh();
+        QCOMPARE(panel.samplerCountForTest(), i + 1);
+        QVERIFY(panel.samplerCellTextForTest(i).contains(QStringLiteral("#%1").arg(i + 1)));
     }
-    QCOMPARE(panel_->samplerColumnsForTest(), 2);
+    QCOMPARE(panel.samplerColumnsForTest(), 2);
     QWidget* cell = nullptr;
-    for (auto* candidate : panel_->findChildren<QWidget*>(QStringLiteral("infoBlock"))) {
+    for (auto* candidate : panel.findChildren<QWidget*>(QStringLiteral("infoBlock"))) {
         if (candidate->property("samplerNumber").toInt() == 1) cell = candidate;
     }
     QVERIFY(cell);
-    panel_->resize(100, 700);
+    const int narrowWidth = cell->sizeHint().width() + panel.layout()->contentsMargins().left()
+        + panel.layout()->contentsMargins().right();
+    panel.resize(narrowWidth, 700);
     QCoreApplication::processEvents();
-    QCOMPARE(panel_->samplerColumnsForTest(), 1);
-    for (int i = 0; i < 4; ++i) QVERIFY(panel_->samplerCellFitsForTest(i));
+    QCOMPARE(panel.width(), narrowWidth);
+    QCOMPARE(panel.samplerColumnsForTest(), 1);
+    for (int i = 0; i < 4; ++i) QVERIFY(panel.samplerCellFitsForTest(i));
 }
 
 void InfoPanelTest::samplerCellsStable()
