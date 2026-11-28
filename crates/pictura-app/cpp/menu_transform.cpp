@@ -23,6 +23,20 @@
 
 namespace pictura {
 
+void MenuRegistrar::setTools(ToolController* tools)
+{
+    disconnect(toolChangedConnection_);
+    disconnect(pathContextChangedConnection_);
+    tools_ = tools;
+    if (tools_) {
+        toolChangedConnection_ = connect(tools_, &ToolController::activeToolChanged,
+                                         commands_, &CommandRegistry::refresh);
+        pathContextChangedConnection_ = connect(tools_, &ToolController::pathTransformContextChanged,
+                                                commands_, &CommandRegistry::refresh);
+    }
+    commands_->refresh();
+}
+
 void MenuRegistrar::wireTransformMenu()
 {
     using PathContext = ToolController::PathTransformContext;
@@ -392,10 +406,6 @@ void MenuRegistrar::wireTransformMenu()
             }
             return transformTargetable();
         });
-    if (tools_) {
-        connect(tools_, &ToolController::activeToolChanged, commands_, &CommandRegistry::refresh);
-        connect(tools_, &ToolController::pathTransformContextChanged, commands_, &CommandRegistry::refresh);
-    }
 }
 
 void MenuRegistrar::buildTransformContextMenu()
