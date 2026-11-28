@@ -211,17 +211,17 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
         }
     });
     connect(view, &PictureView::sessionCancelled, this, [this, view]() {
-        if (tools_) {
-            tools_->onSessionCancelled();
-        }
         if (view == activeView()) {
+            if (tools_) {
+                tools_->onSessionCancelled();
+            }
             refresh();
             panels_->stopPanelRefreshTimer();
             panels_->refreshPanels();
         }
     });
-    connect(view, &PictureView::historyRestored, this, [this]() {
-        if (tools_) {
+    connect(view, &PictureView::historyRestored, this, [this, view]() {
+        if (tools_ && view == activeView()) {
             tools_->onSessionCancelled();
         }
     });

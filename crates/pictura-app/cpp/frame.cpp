@@ -1033,7 +1033,9 @@ void PicturaMainWindow::updateStatus()
     if (actionLabel_) {
         QString action;
         PictureView* view = activeView();
-        if (hasDoc && view && tools_ && tools_->transformSessionActive()) {
+        if (hasDoc && tools_ && tools_->puppetWarpActive()) {
+            action = QStringLiteral("Puppet Warp in progress");
+        } else if (hasDoc && view && tools_ && tools_->transformSessionActive()) {
             const QString mode = transform_session_mode(*view);
             if (mode == QStringLiteral("scale")) {
                 action = QStringLiteral("Scale in progress");

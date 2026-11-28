@@ -307,7 +307,8 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
         const bool isCanvas = now && (now == canvas || canvas->isAncestorOf(now));
         if (now == nullptr || (wasCanvas && !isCanvas)) {
             canvas->setSpacePan(false);
-            canvas->setPanEnabled(tools_ && tools_->activeTool() == ToolId::Hand);
+            canvas->setPanEnabled(tools_ && !tools_->puppetWarpActive()
+                                  && tools_->activeTool() == ToolId::Hand);
             if (tools_) {
                 tools_->refreshCursor();
             }
@@ -396,7 +397,11 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
             panel->clearOpacityShortcut();
         }
         if (optionsBar_) {
-            optionsBar_->showTool(id);
+            if (tools_->puppetWarpActive()) {
+                optionsBar_->showPuppetWarp();
+            } else {
+                optionsBar_->showTool(id);
+            }
         }
         if (panels_->infoPanel()) {
             panels_->infoPanel()->setRulerMode(id == ToolId::Ruler);

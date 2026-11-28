@@ -90,10 +90,11 @@ void ImageView::paintFilterPreview(QPainter& painter)
     painter.restore();
 }
 
-void ImageView::setMaskOverlay(const QImage& overlay, const QRect& area)
+void ImageView::setMaskOverlay(const QImage& overlay, const QRect& area, bool alphaChannels)
 {
     maskOverlay_ = overlay;
     maskOverlayArea_ = area;
+    maskOverlayFromAlphaChannels_ = alphaChannels;
     update();
 }
 
@@ -104,18 +105,22 @@ void ImageView::clearMaskOverlay()
     }
     maskOverlay_ = QImage();
     maskOverlayArea_ = QRect();
+    maskOverlayFromAlphaChannels_ = false;
     update();
 }
 
 // Drawn like the filter preview: document space, under the document clip.
 void ImageView::paintMaskOverlay(QPainter& painter)
 {
-    if (maskOverlay_.isNull() || maskOverlayArea_.isEmpty()) {
+    const bool warpOverlay = !maskOverlayFromAlphaChannels_ && !puppetWarpMaskOverlay_.isNull();
+    const QImage& image = warpOverlay ? puppetWarpMaskOverlay_ : maskOverlay_;
+    const QRect area = warpOverlay ? QRect(QPoint(), docSize_) : maskOverlayArea_;
+    if (image.isNull() || area.isEmpty()) {
         return;
     }
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter.drawImage(QRectF(maskOverlayArea_), maskOverlay_);
+    painter.drawImage(QRectF(area), image);
     painter.restore();
 }
 

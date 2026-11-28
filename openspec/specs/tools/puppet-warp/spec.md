@@ -1,0 +1,113 @@
+# tools/puppet-warp Specification
+
+## Purpose
+Deform raster content with a triangulated mesh and interactive pins while keeping the document intact until the user applies the result.
+
+## Requirements
+
+### Requirement: Target a supported raster surface
+Edit > Puppet Warp SHALL open for one unlocked, visible supported 8-bit RGB or Grayscale raster layer or its targeted user mask. It SHALL reject Background, unsupported targets, active pixel selections, and surfaces outside the workspace limits.
+
+#### Scenario: Warp an imported 8-bit raster or its mask [puppet-native]
+- **WHEN** an eligible 8-bit RGB or Grayscale layer has retained native samples
+- **THEN** the layer or its mask is editable, and applying preserves authoritative color and mask data without stale retained samples
+
+#### Scenario: Warp a layer with a linked raster mask [puppet-linked]
+- **WHEN** a supported layer with a linked raster mask is warped
+- **THEN** its color and mask deform with the same mesh and one undo restores both, including when their bounds differ
+
+#### Scenario: Enable the command for the selected raster [puppet-target]
+- **WHEN** the user selects a supported raster, then a locked or unsupported surface
+- **THEN** the menu enables the raster operation and disables it for the unsupported surface
+
+### Requirement: Deform a triangulated mesh with pins
+The Puppet Warp editor SHALL let the user place, select, drag, and remove pins. Pin positions SHALL be hard constraints on the deformation. Density SHALL change mesh resolution, Expansion SHALL pad the mesh, and Mode SHALL change how nearby pins influence unpinned vertices. Show Mesh SHALL control mesh display independently of pins; holding H SHALL hide pins until release. The active pin SHALL support moving forward and backward in depth, Auto and manual rotation, and deletion by Delete or Alt-click on the pin. Alt-drag on its nearby rotation ring SHALL rotate it manually. Shift-click SHALL select multiple pins and Shift-drag SHALL move the selected pins together; Ctrl+A SHALL select all pins, Ctrl+D SHALL deselect them, and Ctrl+Z SHALL undo the last pin adjustment inside the editor.
+
+#### Scenario: Drag one pin while another anchors the mesh [puppet-anchor]
+- **WHEN** one pin is dragged while a second stays fixed
+- **THEN** the moved and fixed vertices reach their exact requested positions and the rest of the mesh deforms
+
+#### Scenario: Preserve the area around a stationary anchor [puppet-anchor-area]
+- **WHEN** two pins are 100 pixels apart, both use manual zero rotation, and one moves 10 pixels while the other stays fixed in Normal mode
+- **THEN** points within one pixel of the fixed pin move less than one pixel
+
+#### Scenario: Change the visible mesh and pin options [puppet-controls]
+- **WHEN** the user changes the mesh options, selects or rotates a pin with its Alt-drag ring, changes its depth, holds and releases H, selects and moves multiple pins, undoes a pin adjustment, and Alt-clicks a pin
+- **THEN** the editor updates the preview without changing the document, H hides only pins until release, selection and local undo work, and Alt-click removes the pin
+
+#### Scenario: Continue from automatic rotation [puppet-auto-gesture]
+- **WHEN** the user Alt-drags the rotation ring of a pin with a nonzero Auto angle
+- **THEN** manual rotation begins at the solved angle without a jump
+
+#### Scenario: Solve automatic and manual rotation [puppet-rotation]
+- **WHEN** pins move with Auto rotation or a pin is set to a manual angle
+- **THEN** the pin-local rotations follow the documented solve and pin positions remain exact
+
+#### Scenario: Render a folded mesh [puppet-fold]
+- **WHEN** folded triangles overlap and the user changes their owners' pin depth
+- **THEN** the front triangle wins with deterministic ties and preview and commit use the same ordering
+
+#### Scenario: Sample a warped raster and mask [puppet-sampling]
+- **WHEN** a mesh maps pixel centers across a translucent raster edge or outside a mask
+- **THEN** the result uses premultiplied bilinear raster sampling, the mask's default exterior, and the transformed bounds consistently in preview and commit
+
+### Requirement: Publish a single raster edit
+The editor SHALL leave source pixels and history untouched until Apply. A changed result SHALL become one undoable edit of the targeted surface. Cancel, stale targets, identity, and refused output SHALL leave history and pixels untouched.
+
+#### Scenario: Cancel, apply, and undo a mesh edit [puppet-transaction]
+- **WHEN** the user cancels a preview, applies a changed mesh, and undoes the operation
+- **THEN** cancel leaves the original intact, apply commits one history entry, and undo restores the original
+
+#### Scenario: Warp a raster mask without modifying layer color [puppet-mask]
+- **WHEN** the user applies a deformation to a targeted ordinary raster user mask
+- **THEN** the mask alone changes and undo restores its original geometry and samples
+
+#### Scenario: Refuse oversized or identity output [puppet-bound]
+- **WHEN** the source or output exceeds the workspace limits, or the user applies an identity mesh
+- **THEN** no partial edit or history entry is created
+
+#### Scenario: Refuse a stale target [puppet-stale]
+- **WHEN** the source document, target binding, revision, or eligibility changes before Apply
+- **THEN** Apply leaves pixels, geometry, and history untouched
+
+### Requirement: Edit Puppet Warp in the workspace
+Edit > Puppet Warp SHALL enter a pending session on the current document canvas. It SHALL render a live composite preview in document coordinates with the active layer's stacking, transparency, and raster-mask behavior. The preview and overlay SHALL follow the current viewport on pan, zoom, and view rotation. The options bar SHALL offer Mode, Density, Expansion, Show Mesh, Pin Depth, Rotate, angle, Reset, Cancel, and Apply while the session is active. Reset SHALL clear pins and restore the starting settings without committing. The initial Expansion SHALL be 2 pixels when its padded mesh fits the area limit and otherwise 0, shown in the options bar; Reset SHALL restore the value chosen at entry. Preview replacement and teardown SHALL remove stale prior preview pixels. Feather and effects outside target bounds SHALL be included in the displayed composite.
+
+#### Scenario: Start a workspace session [puppet-workspace]
+- **WHEN** the user invokes Edit > Puppet Warp on an eligible raster
+- **THEN** the active document canvas hosts the mesh and the options bar offers Puppet Warp controls without opening an editing dialog
+
+#### Scenario: Navigate and draw over the document preview [puppet-viewport]
+- **WHEN** the user zooms, pans, and rotates the view with a pending mesh and drags a pin
+- **THEN** the pin remains registered to the document and the preview shows the deformation in the layer stack, including transparent areas and raster masks
+
+#### Scenario: Start and reset at the mesh area limit [puppet-near-limit]
+- **WHEN** an eligible source fits the mesh limit at zero Expansion but not at two pixels, and the user starts and resets the session
+- **THEN** the session starts with zero Expansion visibly selected and Reset restores zero without editing the document
+
+#### Scenario: Replace successive preview footprints [puppet-preview-clear]
+- **WHEN** successive deformations move the preview into disjoint regions, followed by Reset, a refused solve, or Cancel
+- **THEN** no stale preview pixels remain outside the current complete presentation and refusal shows either the complete last valid presentation or the original
+
+#### Scenario: Recover from a preview work limit [puppet-preview-budget]
+- **WHEN** a visible preview would exceed the bounded level-zero recomposition budget
+- **THEN** the original is shown with pin handles available, Apply is disabled, and zooming in permits a bounded retry
+
+#### Scenario: Composite mask and effect reach [puppet-composite-reach]
+- **WHEN** a targeted raster mask or linked mask has feather or the layer has an effect extending outside the target bounds
+- **THEN** the visible preview includes the affected composite pixels and agrees with the committed document in the displayed viewport
+
+#### Scenario: Reset and undo local edits [puppet-reset]
+- **WHEN** the user changes an option, places pins, undoes a pin gesture, and invokes Reset
+- **THEN** canvas input edits the pending mesh, Reset restores starting settings, and document history remains unchanged
+
+### Requirement: Own and release workspace input
+The pending Puppet Warp session SHALL own canvas pin gestures and its scoped shortcuts until applied, canceled, resolved by the normal pending transform decision, or invalidated. A pending layer or tool change SHALL use the normal transform decision. Different document content or an unbound canvas SHALL never receive a stale commit. Input and the options bar SHALL return to the active tool after teardown. Text input SHALL retain its ordinary editing keys.
+
+#### Scenario: Commit or cancel using workspace controls [puppet-workspace-transaction]
+- **WHEN** the user cancels a pending transformation and then applies a changed one using workspace controls or shortcuts
+- **THEN** cancellation leaves the original intact, Apply records one edit, and the tool options and mouse handling return to their normal state
+
+#### Scenario: Leave a pending session [puppet-leave]
+- **WHEN** the user requests another tool or layer or leaves the document with a pending Puppet Warp
+- **THEN** the pending decision or document teardown handles the original session and subsequent input cannot change a different document

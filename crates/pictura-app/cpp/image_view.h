@@ -18,6 +18,7 @@
 
 #include "api/transform_api.h"
 #include "canvas_frame_metrics.h"
+#include "puppet_warp_overlay.h"
 #include "smart_guides.h"
 #include "theme.h"
 
@@ -106,10 +107,23 @@ public:
     bool filterPreviewShownForTest() const { return !filterPreview_.isNull(); }
     const QImage& filterPreviewImageForTest() const { return filterPreview_; }
 
+    void setPuppetWarpPreview(QList<QPair<QRect, QImage>> patches, QImage maskOverlay = {});
+    void setPuppetWarpOverlay(PuppetWarpOverlay overlay);
+    void clearPuppetWarpPresentation();
+    QImage puppetWarpPreviewForTest() const
+    {
+        return puppetWarpPreview_.isEmpty() ? QImage() : puppetWarpPreview_.first().second;
+    }
+    QRect puppetWarpPreviewAreaForTest() const
+    {
+        return puppetWarpPreview_.isEmpty() ? QRect() : puppetWarpPreview_.first().first;
+    }
+    qsizetype puppetWarpPinCountForTest() const { return puppetWarpOverlay_.pins.size(); }
+
     // The rubylith overlay of a layer mask: `overlay`, a reduced image of the
     // document rect `area`, drawn over the document until cleared. Display
     // only; the document is untouched.
-    void setMaskOverlay(const QImage& overlay, const QRect& area);
+    void setMaskOverlay(const QImage& overlay, const QRect& area, bool alphaChannels = false);
     void clearMaskOverlay();
     QImage maskOverlayForTest() const { return maskOverlay_; }
 
@@ -855,12 +869,19 @@ private:
     bool measureTraditional_ = false;
     std::function<double()> measurePpi_;
     void paintFilterPreview(QPainter& painter);
+    void paintPuppetWarpPreview(QPainter& painter, const QPoint& checkerOrigin,
+                                const QPixmap& checkerTile);
+    void paintPuppetWarpOverlay(QPainter& painter);
+    QList<QPair<QRect, QImage>> puppetWarpPreview_;
+    PuppetWarpOverlay puppetWarpOverlay_;
+    QImage puppetWarpMaskOverlay_;
     QImage filterPreview_;
     QRect filterPreviewArea_;
     bool filterPreviewReplacesComposite_ = false;
     void paintMaskOverlay(QPainter& painter);
     QImage maskOverlay_;
     QRect maskOverlayArea_;
+    bool maskOverlayFromAlphaChannels_ = false;
     void paintRefinePreview(QPainter& painter);
     QImage refinePreview_;
     QRect refinePreviewArea_;

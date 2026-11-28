@@ -32,6 +32,7 @@ class QMenu;
 namespace pictura {
 
 class ImageView;
+class PuppetWarpEditor;
 class PictureView;
 
 // The CS6 catalogue in frozen table order; the enum order matches the
@@ -475,6 +476,11 @@ public:
     // and shows its overlay; commit/cancel end it. While a session is active
     // normal tool input is suspended and routed to the session.
     bool beginFreeTransform(const QString& path);
+    PuppetWarpEditor* puppetWarpEditor();
+    bool beginPuppetWarp();
+    bool commitPuppetWarp();
+    void cancelPuppetWarp();
+    bool puppetWarpActive() const;
     // Begin a session on `path`: an empty `mode` is Free Transform, "scale" or
     // "rotate" is a constrained session, and the rest are Skew / Distort /
     // Perspective. All show the same overlay.
@@ -515,7 +521,10 @@ public:
     {
         cropPrompt_ = std::move(prompt);
     }
-    bool transformPending() const { return transformSessionActive() && !transformControlsSession(); }
+    bool transformPending() const
+    {
+        return puppetWarpActive() || (transformSessionActive() && !transformControlsSession());
+    }
     // Asked when a tool switch would leave a pending transform; unset (or
     // headless) behaves as Don't Apply.
     void setTransformDecisionPrompt(std::function<TransformDecision()> prompt)
@@ -695,6 +704,10 @@ private:
     // document so the menu acts on it; null when the tool offers no menu.
     ToolHandler* canvasMenuHandler(ImageView* canvas);
 
+    bool discardPuppetWarp();
+    void refreshPuppetWarpBinding();
+    PuppetWarpEditor* puppetWarp_ = nullptr;
+    bool puppetWarpCommitting_ = false;
     ToolRegistry registry_;
     ImageView* canvas_ = nullptr;
     // The view that owns `canvas_`. A tab switch makes `view()` the incoming

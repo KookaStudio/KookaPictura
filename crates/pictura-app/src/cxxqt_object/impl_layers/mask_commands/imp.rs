@@ -29,7 +29,7 @@ pub(in crate::cxxqt_object) fn coverage_at(mask: &LayerMask, x: i32, y: i32) -> 
 /// The straight-alpha RGBA overlay of the mask of the layer at `path`, at most
 /// `max_side` px on its long side, nearest-sampled: the rubylith colour at
 /// `opacity × (255 − coverage) / 255`. `None` without a mask.
-pub(super) fn overlay_rgba(
+pub(in crate::cxxqt_object) fn overlay_rgba(
     doc: &Document,
     path: &str,
     (argb, opacity): (u32, u8),

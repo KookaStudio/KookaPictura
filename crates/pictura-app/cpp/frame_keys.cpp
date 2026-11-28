@@ -76,6 +76,20 @@ void PicturaMainWindow::keyPressEvent(QKeyEvent* event)
     if (const auto modifier = cursorModifier(event->key()); tools_ && modifier != Qt::NoModifier) {
         tools_->refreshCursor(event->modifiers() | modifier);
     }
+    if (tools_ && tools_->puppetWarpActive()) {
+        // Puppet Warp's canvas and options own their editing keys. Keep
+        // viewport command shortcuts available to the workspace.
+        if (dispatchCommandKey(event)) {
+            return;
+        }
+        if (event->key() == Qt::Key_Escape && !isTextInput(QApplication::focusWidget())
+            && tools_->handleEscape()) {
+            event->accept();
+            return;
+        }
+        QMainWindow::keyPressEvent(event);
+        return;
+    }
     // A focused value input owns Enter: it commits and deactivates itself, so
     // the key must not also apply the active tool.
     const bool editingValue = isTextInput(QApplication::focusWidget());
@@ -152,7 +166,8 @@ void PicturaMainWindow::keyReleaseEvent(QKeyEvent* event)
     if (!event->isAutoRepeat() && event->key() == Qt::Key_Space) {
         if (ImageView* canvas = imageView(); canvas && canvas->spacePanForTest()) {
             canvas->setSpacePan(false);
-            canvas->setPanEnabled(tools_ && tools_->activeTool() == ToolId::Hand);
+            canvas->setPanEnabled(tools_ && !tools_->puppetWarpActive()
+                                  && tools_->activeTool() == ToolId::Hand);
             if (tools_) {
                 tools_->refreshCursor();
             }

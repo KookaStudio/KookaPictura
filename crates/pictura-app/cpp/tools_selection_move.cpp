@@ -53,6 +53,10 @@ bool ToolController::cancelSingleLineMarquee()
 
 bool ToolController::handleEscape()
 {
+    if (puppetWarpActive()) {
+        cancelPuppetWarp();
+        return true;
+    }
     if (temporarySampling_) {
         temporarySampling_ = false;
         registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);

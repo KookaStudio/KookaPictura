@@ -95,6 +95,18 @@ void MenuRegistrar::wireTransformMenu()
             && content_aware_can_begin(*view, path);
     });
 
+    const auto puppetTargetable = [this]() {
+        PictureView* view = activeView();
+        return tools_ && tools_->canvas() && view && !tools_->transformPending()
+            && puppet_warp_available(*view);
+    };
+    commands_->setEnabledProvider(command_ids::EditPuppetWarp, puppetTargetable);
+    commands_->setHandler(command_ids::EditPuppetWarp, [this, puppetTargetable]() {
+        if (puppetTargetable() && tools_->beginPuppetWarp()) {
+            refresh();
+        }
+    });
+
     const struct {
         const char* id;
         const char* mode;

@@ -19,6 +19,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/image_view_overlays.cpp
     crates/pictura-app/cpp/image_view_paths.cpp
     crates/pictura-app/cpp/image_view_present.cpp
+    crates/pictura-app/cpp/image_view_puppet_warp.cpp
+    crates/pictura-app/cpp/puppet_warp_overlay.h
     crates/pictura-app/cpp/image_view_smart_guides.cpp
     crates/pictura-app/cpp/image_view_transform_warp.cpp
     crates/pictura-app/cpp/image_view_type.cpp

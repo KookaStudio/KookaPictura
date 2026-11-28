@@ -17,7 +17,7 @@ mod fill_content;
 pub(super) use fill_content::ensure_payload_pattern;
 mod layer_masks;
 mod mask_commands;
-pub(in crate::cxxqt_object) use mask_commands::coverage_at;
+pub(in crate::cxxqt_object) use mask_commands::{coverage_at, overlay_rgba};
 mod layers_surface;
 mod mask_refine;
 mod matting;
