@@ -11,6 +11,18 @@ Snapshot for resuming after a context break. Update after each milestone.
   and Escape cancels. The edge field is an approximation. Output follows
   the active Pen mode or path target and commits one undo step. The Pen
   and pointer-pressure Qt suites passed in the Mac x86-64 Docker build.
+- **Fit-zoom tile rebuild, #1610** (OpenSpec change `fit-zoom-tile-rebuild`;
+  capability `compositing/uniform-tile-shortcuts` added). A band whose stack
+  is an opaque plain base under plain 8-bit RGB layers copies the base in the
+  tile columns where every layer above has uniformly-0 alpha tiles
+  (`composite_columns.rs`). A reduced tile asks a `Level0Solid` probe per
+  block of whole tile columns; a block the display source shows as one value
+  (stored composite's uniform tiles, or `CompositeSolid`: uniform base under
+  transparent layers) is filled premultiplied, never composited or halved
+  (`region_level_solid`, `build_keys_solid`, app `DisplaySolid`). Merged
+  preview, mask and HDR sources pass no probe. Byte-identical. 21000² jump
+  profile, fit-zoom tile job on the aarch64 laptop: 2615 ms (issue) →
+  676–793 ms (bare columns) → 203–238 ms (solid blocks).
 - **Tool Presets panel, #511** (OpenSpec change `tool-presets-panel`;
   capabilities `ui/tool-presets-panel` added, `ui/preset-manager` and
   `codec/preset-libraries` modified). `Window > Panels > Tool Presets` opens a

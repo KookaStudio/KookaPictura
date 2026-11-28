@@ -21,7 +21,7 @@ fn counted<'a>(
 
 fn direct(doc: &Document, cache: &TilePyramid, key: TileKey) -> Arc<[u8]> {
     let source = |r: PsdRect| composite_region(doc, r);
-    build_tile(None, key, cache.tile_rect(key), (W, H), &source)
+    build_tile(None, key, cache.tile_rect(key), (W, H), &source, None)
 }
 
 fn level_keys(cache: &TilePyramid, level: usize) -> Vec<TileKey> {
@@ -54,7 +54,7 @@ fn the_coarsest_level_folds_from_a_cached_finer_level() {
     let source = counted(&doc, &asked);
     let mut built = Vec::new();
     for key in level_keys(&local, 3) {
-        let data = build_folded(&mut local, key, &source, &mut built);
+        let data = build_folded(&mut local, key, &source, None, &mut built);
         assert_eq!(data, direct(&doc, &local, key), "{key:?}");
     }
     assert!(
@@ -92,7 +92,7 @@ fn only_uncovered_parts_read_level_zero() {
     };
     let asked = Mutex::new(Vec::new());
     let mut built = Vec::new();
-    let data = build_folded(&mut local, key, &counted(&doc, &asked), &mut built);
+    let data = build_folded(&mut local, key, &counted(&doc, &asked), None, &mut built);
     assert_eq!(data, direct(&doc, &local, key));
     let asked = asked.into_inner().expect("unpoisoned");
     assert!(!asked.is_empty(), "the uncovered half is composited");
@@ -163,7 +163,7 @@ fn stale_tiles_are_not_folded_from() {
     };
     let asked = Mutex::new(Vec::new());
     let mut built = Vec::new();
-    let data = build_folded(&mut local, key, &counted(&doc, &asked), &mut built);
+    let data = build_folded(&mut local, key, &counted(&doc, &asked), None, &mut built);
     assert!(!asked.into_inner().expect("unpoisoned").is_empty());
     assert_eq!(
         data,
