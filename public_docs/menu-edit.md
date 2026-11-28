@@ -24,6 +24,7 @@ colour and preference dialogs.
 | Find And Replace Text… | `—` | Finds and replaces text in type layers. | [Guide](text-and-typography.md) |
 | Fill… | `Shift+F5` | Fills the selection or layer with a colour, pattern or history state. |  |
 | Stroke… | `—` | Draws a line around the selection or layer. |  |
+| Content-Aware Scale | `Alt+Shift+Ctrl+C` | Resizes raster content while trying to preserve important details. Use Amount to blend with ordinary scaling and Protect to select an alpha channel. |  |
 | Free Transform | `Ctrl+T` | Starts the full transform box on the selection or layer. |  |
 | Auto-Align Layers… | `—` | Lines up several layers that show the same scene. |  |
 | Auto-Blend Layers… | `—` | Blends several aligned layers, keeping the sharp parts of each. |  |
@@ -106,7 +107,6 @@ at [Performance settings](performance.md).
 These commands appear in the menu but are greyed out for now. They are listed here so the menu is not a surprise.
 
 - **Edit ▸ Check Spelling…**
-- **Edit ▸ Seam-Aware Scale**
 - **Edit ▸ Puppet Warp**
 - **Edit ▸ Transform Path ▸ Again**
 - **Edit ▸ Transform Path ▸ Scale**
@@ -148,7 +148,7 @@ edit.check.spelling
 edit.find.and.replace.text
 edit.fill
 edit.stroke
-edit.seam.aware.scale
+edit.content.aware.scale
 edit.puppet.warp
 edit.freeTransform
 edit.transform.again
