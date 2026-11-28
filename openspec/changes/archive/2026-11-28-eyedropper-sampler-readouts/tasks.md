@@ -16,4 +16,4 @@
 ## 4. Integration
 
 - [x] 4.1 Review and update ROADMAP.md and PARITY.md as appropriate for feature coverage.
-- [ ] 4.2 Execute the planned Qt cases and appropriate project gates; leave this unchecked until execution is authorized and performed.
+- [x] 4.2 Execute the planned Qt cases and appropriate project gates in Arch x86-64 Docker.
