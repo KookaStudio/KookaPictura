@@ -37,6 +37,8 @@ mod composite;
 mod composite_blend;
 mod composite_channels;
 mod composite_clipping;
+mod composite_columns;
+pub use composite_columns::CompositeSolid;
 mod composite_knockout;
 mod composite_plan;
 mod composite_region;
@@ -62,10 +64,10 @@ pub use layer_source::smart_object_document_pixels;
 pub use region_level::{
     band_rows, composite_channels, composite_region, composite_region_level, composite_tiled,
     composite_tiled_channels, keep_channels_tiled, level_size, premultiply_planar, region_level,
-    region_level_chunked, stream_composite, ChunkConvert, Level0Source,
+    region_level_chunked, stream_composite, ChunkConvert, Level0Solid, Level0Source,
 };
 mod tile_build;
-pub use tile_build::build_keys;
+pub use tile_build::{build_keys, build_keys_solid};
 mod frame_samples;
 pub use frame_samples::{FrameTileSample, FrameTileSamples};
 mod tile_pyramid;

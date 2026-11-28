@@ -234,6 +234,18 @@ fn composite_banded_with_plan(
             a.fill(255);
             return;
         }
+        if !alone
+            && crate::composite_columns::composite_bare_columns(
+                plan,
+                doc,
+                region,
+                clip,
+                start,
+                [&mut *r, &mut *g, &mut *b, &mut *a],
+            )
+        {
+            return;
+        }
         let mut canvas = Canvas::new_region(x0 as i32, top, w, r.len() / w);
         canvas.clip = clip;
         canvas.effect_region = None;
@@ -338,7 +350,11 @@ fn tiled_bands(w: usize, h: usize, band_into: &BandInto<'_>) -> pictura_core::Pl
 /// over that backdrop and over a transparent one alike, bit for bit, so the
 /// layers under it can be skipped. Over the transparent canvas the bottom
 /// yields `cs` in any mode.
-fn first_shown_root(plan: &CompositePlan<'_>, doc: &Document, region: PsdRect) -> (usize, bool) {
+pub(crate) fn first_shown_root(
+    plan: &CompositePlan<'_>,
+    doc: &Document,
+    region: PsdRect,
+) -> (usize, bool) {
     if doc.depth != pictura_core::BitDepth::Eight || doc.layers.iter().any(has_knockout) {
         return (0, false);
     }
@@ -407,7 +423,7 @@ fn copy_band(layer: &Layer, doc: &Document, region: PsdRect, out: [&mut [u8]; 3]
 
 /// A pixel layer drawn by the plain per-pixel blend alone: no effects, no
 /// clipping, no group or other source.
-fn plain(node: &PlanNode<'_>) -> bool {
+pub(crate) fn plain(node: &PlanNode<'_>) -> bool {
     matches!(node.body, Body::Pixels)
         && node.passes.as_ref().is_none_or(|passes| {
             passes.below.is_empty() && passes.fold.is_empty() && passes.above.is_empty()
@@ -418,7 +434,7 @@ fn plain(node: &PlanNode<'_>) -> bool {
 
 /// Whether `node` is a plain layer whose every sample in `region` blends at
 /// alpha exactly 1.
-fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
+pub(crate) fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
     let layer = node.layer;
     let rect = layer.rect;
     if !plain(node)
@@ -445,6 +461,13 @@ fn opaque_over(node: &PlanNode<'_>, region: PsdRect) -> bool {
     // a byte.
     if to > lw {
         return false;
+    }
+    let lh = rect.height() as usize;
+    let rows = (region.top - rect.top) as usize..(region.bottom - rect.top) as usize;
+    if alpha.geometry() == Some((lw, lh, 1)) {
+        if let Some(value) = alpha.uniform_over(from..to, rows) {
+            return value == 255;
+        }
     }
     let mut span = vec![0u8; to - from];
     (region.top..region.bottom).all(|y| {
