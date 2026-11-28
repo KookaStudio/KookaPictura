@@ -70,6 +70,7 @@ private slots:
     void temporaryOutlineFocus();
     void temporaryOutlineLeave();
     void temporaryOutlineLifecycle();
+    void temporaryOutlineWindowTeardown();
     void temporaryOutlineReserved();
     void temporaryOutlinePointerEvents();
 
@@ -611,6 +612,26 @@ void EyedropperTest::temporaryOutlineLifecycle()
     QVERIFY(window_->newDocument(QStringLiteral("other"), 20, 20, QStringLiteral("rgb"), 8, QStringLiteral("white")));
     QVERIFY(!window_->imageView()->hasBrushOutline());
     window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineWindowTeardown()
+{
+    auto closing = pictura::test::makeMainWindow();
+    QVERIFY(closing);
+    QVERIFY(closing->newDocument(QStringLiteral("Focused"), 20, 20, QStringLiteral("rgb"),
+                                 8, QStringLiteral("white")));
+    closing->setActiveTool(pictura::ToolId::Brush);
+    closing->show();
+    QVERIFY(QTest::qWaitForWindowActive(closing.get()));
+    auto* canvas = closing->imageView();
+    QVERIFY(canvas);
+    canvas->setFocus();
+    QTRY_VERIFY(canvas->hasFocus());
+    canvas->mouseMoved(QPointF(3, 10));
+    QVERIFY(canvas->hasBrushOutline());
+    canvas->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    QVERIFY(!canvas->hasBrushOutline());
+    closing.reset();
 }
 
 void EyedropperTest::temporaryOutlineReserved()
