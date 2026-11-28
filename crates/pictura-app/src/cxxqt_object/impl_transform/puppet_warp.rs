@@ -474,11 +474,21 @@ fn replace(layer: &mut Layer, rect: PsdRect, pixels: PixelBuffer, mask: bool) {
     });
 }
 
-fn raster_replacement(snap: &Snapshot, mesh: &Mesh) -> Option<(PsdRect, PixelBuffer, Option<PixelBuffer>, Reservation<'static>)> {
+fn raster_replacement(
+    snap: &Snapshot,
+    mesh: &Mesh,
+) -> Option<(
+    PsdRect,
+    PixelBuffer,
+    Option<PixelBuffer>,
+    Reservation<'static>,
+)> {
     let bounds = mesh.bounds();
     let (w, h) = dimensions(bounds)?;
     let rect = offset(bounds, snap.binding.rect)?;
-    let held = governor().reserve(u64::from(w) * u64::from(h) * 16, "Puppet Warp replacement").ok()?;
+    let held = governor()
+        .reserve(u64::from(w) * u64::from(h) * 16, "Puppet Warp replacement")
+        .ok()?;
     let origin = [f64::from(bounds.left), f64::from(bounds.top)];
     let result = mesh.raster(&snap.pixels, snap.binding.mask_default, origin, 1.0, w, h)?;
     let linked_result = if let Some(mask) = &snap.linked_mask {
@@ -525,11 +535,19 @@ fn preview_level(
     if let Some(path) = solo_path {
         let mask = pictura_render::resolve_path(doc, path)?.mask.as_ref()?;
         let source = |region| mask_region_plane(mask, region);
-        Some(pictura_render::region_level(&source, (doc.width, doc.height), rect, level))
+        Some(pictura_render::region_level(
+            &source,
+            (doc.width, doc.height),
+            rect,
+            level,
+        ))
     } else {
-        Some(pictura_render::composite_region_level(doc, rect, level, &|chunk| {
-            pictura_codec::buffer_to_srgb(doc, &chunk).into_owned()
-        }))
+        Some(pictura_render::composite_region_level(
+            doc,
+            rect,
+            level,
+            &|chunk| pictura_codec::buffer_to_srgb(doc, &chunk).into_owned(),
+        ))
     }
 }
 
@@ -557,13 +575,22 @@ fn prepare_workspace_preview(view: &PictureView, session: &mut PuppetWarpSession
 
 // [0] means the visible viewport is required, [] means refusal, and
 // [1, left, top, right, bottom, ...] contains old and new influence bounds.
-pub fn puppet_warp_workspace_damage(view: &PictureView, session: &mut PuppetWarpSession) -> Vec<i32> {
+pub fn puppet_warp_workspace_damage(
+    view: &PictureView,
+    session: &mut PuppetWarpSession,
+) -> Vec<i32> {
     if prepare_workspace_preview(view, session).is_none() {
         return Vec::new();
     }
-    let Some(snap) = session.snapshot.as_ref() else { return Vec::new(); };
-    let Some(before) = view.rust().session.doc.as_ref() else { return Vec::new(); };
-    let Some(after) = session.preview.as_ref().map(|preview| &preview.doc) else { return Vec::new(); };
+    let Some(snap) = session.snapshot.as_ref() else {
+        return Vec::new();
+    };
+    let Some(before) = view.rust().session.doc.as_ref() else {
+        return Vec::new();
+    };
+    let Some(after) = session.preview.as_ref().map(|preview| &preview.doc) else {
+        return Vec::new();
+    };
     let path = &snap.binding.path;
     if view.rust().mask_solo_active() {
         return vec![0];
@@ -571,21 +598,30 @@ pub fn puppet_warp_workspace_damage(view: &PictureView, session: &mut PuppetWarp
     let Some([old, new]) = workspace_damage_bounds(before, after, path) else {
         return vec![0];
     };
-    vec![1, old.left, old.top, old.right, old.bottom,
-         new.left, new.top, new.right, new.bottom]
+    vec![
+        1, old.left, old.top, old.right, old.bottom, new.left, new.top, new.right, new.bottom,
+    ]
 }
 
-fn workspace_damage_bounds(before: &Document, after: &Document, path: &str) -> Option<[PsdRect; 2]> {
+fn workspace_damage_bounds(
+    before: &Document,
+    after: &Document,
+    path: &str,
+) -> Option<[PsdRect; 2]> {
     // Nested groups, adjustments, and other styled layers may propagate changes
     // beyond a leaf's local reach; keep those cases on the viewport fallback.
-    if path.contains('/') || before.layers.iter().enumerate().any(|(index, layer)| {
-        index.to_string() != path
-            && (layer.is_group() || layer.has_adjustment_content() || layer_has_effects(layer))
-    }) {
+    if path.contains('/')
+        || before.layers.iter().enumerate().any(|(index, layer)| {
+            index.to_string() != path
+                && (layer.is_group() || layer.has_adjustment_content() || layer_has_effects(layer))
+        })
+    {
         return None;
     }
-    Some([pictura_render::damage::influence(before, path)?,
-          pictura_render::damage::influence(after, path)?])
+    Some([
+        pictura_render::damage::influence(before, path)?,
+        pictura_render::damage::influence(after, path)?,
+    ])
 }
 
 pub fn puppet_warp_workspace_preview(
@@ -596,7 +632,9 @@ pub fn puppet_warp_workspace_preview(
 ) -> QImage {
     let mut render = || -> Option<QImage> {
         let (rect, pixels) = preview_rect(area, level)?;
-        let _output = governor().reserve(pixels.checked_mul(8)?, "Puppet Warp viewport").ok()?;
+        let _output = governor()
+            .reserve(pixels.checked_mul(8)?, "Puppet Warp viewport")
+            .ok()?;
         prepare_workspace_preview(view, session)?;
         let doc = &session.preview.as_ref()?.doc;
         let solo_path = if view.rust().mask_solo_active() {
@@ -622,7 +660,8 @@ pub fn puppet_warp_workspace_mask_overlay(
         let rust = view.rust();
         let path = rust.mask_overlay.as_deref()?;
         let doc = &session.preview.as_ref()?.doc;
-        let (width, height, rgba) = overlay_rgba(doc, path, rust.mask_display, max_side.max(1) as u32)?;
+        let (width, height, rgba) =
+            overlay_rgba(doc, path, rust.mask_display, max_side.max(1) as u32)?;
         Some(rgba_image(rgba, width as i32, height as i32))
     };
     make().unwrap_or_default()
@@ -717,7 +756,12 @@ mod tests {
         let mut doc = Document::new(4, 2, ColorMode::Rgb, BitDepth::Eight);
         let mut layer = pixel_layer("px", 4, 2, (40, 120, 200));
         layer.mask = Some(LayerMask {
-            rect: PsdRect { left: 1, top: 0, right: 3, bottom: 2 },
+            rect: PsdRect {
+                left: 1,
+                top: 0,
+                right: 3,
+                bottom: 2,
+            },
             default_color: 255,
             data: Some(vec![0, 128, 0, 128].into()),
             disabled: true,
@@ -725,10 +769,23 @@ mod tests {
             ..Default::default()
         });
         doc.layers = LayerStack::from_layers(vec![layer]);
-        let whole = PsdRect { left: 0, top: 0, right: 4, bottom: 2 };
+        let whole = PsdRect {
+            left: 0,
+            top: 0,
+            right: 4,
+            bottom: 2,
+        };
         let frame = preview_level(&doc, Some("0"), whole, 0).unwrap();
-        assert_eq!(&frame.data()[..16], &[255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255]);
-        let reduced = PsdRect { left: 0, top: 0, right: 2, bottom: 1 };
+        assert_eq!(
+            &frame.data()[..16],
+            &[255, 255, 255, 255, 0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255]
+        );
+        let reduced = PsdRect {
+            left: 0,
+            top: 0,
+            right: 2,
+            bottom: 1,
+        };
         let frame = preview_level(&doc, Some("0"), reduced, 1).unwrap();
         assert_eq!(&frame.data()[..], &[128, 128, 128, 255, 192, 192, 192, 255]);
     }
@@ -740,7 +797,12 @@ mod tests {
         before.layers = LayerStack::from_layers(vec![layer]);
         let mut after = before.clone();
         let moved = &mut after.layers[0];
-        moved.rect = PsdRect { left: 20, top: 0, right: 24, bottom: 4 };
+        moved.rect = PsdRect {
+            left: 20,
+            top: 0,
+            right: 24,
+            bottom: 4,
+        };
         let [old, new] = workspace_damage_bounds(&before, &after, "0").unwrap();
         assert_eq!((old.left, old.right, new.left, new.right), (0, 4, 20, 24));
         assert!(workspace_damage_bounds(&before, &after, "0/0").is_none());
@@ -749,7 +811,10 @@ mod tests {
     #[test]
     fn viewport_rect_requires_alignment_and_bounded_output() {
         let (rect, pixels) = preview_rect(&QRect::new(-16, 8, 32, 16), 2).unwrap();
-        assert_eq!((rect.left, rect.top, rect.right, rect.bottom), (-4, 2, 4, 6));
+        assert_eq!(
+            (rect.left, rect.top, rect.right, rect.bottom),
+            (-4, 2, 4, 6)
+        );
         assert_eq!(pixels, 32);
         assert!(preview_rect(&QRect::new(-15, 8, 32, 16), 2).is_none());
         assert!(preview_rect(&QRect::new(0, 0, 2048, 1024), 0).is_none());

@@ -237,9 +237,21 @@ pub mod ffi {
         fn puppet_warp_size(session: &PuppetWarpSession) -> Vec<i32>;
         fn puppet_warp_frame(session: &PuppetWarpSession) -> Vec<i32>;
         fn puppet_warp_current(view: &PictureView, session: &PuppetWarpSession) -> bool;
-        fn puppet_warp_workspace_damage(view: &PictureView, session: &mut PuppetWarpSession) -> Vec<i32>;
-        fn puppet_warp_workspace_preview(view: &PictureView, session: &mut PuppetWarpSession, area: &QRect, level: u32) -> QImage;
-        fn puppet_warp_workspace_mask_overlay(view: &PictureView, session: &PuppetWarpSession, max_side: i32) -> QImage;
+        fn puppet_warp_workspace_damage(
+            view: &PictureView,
+            session: &mut PuppetWarpSession,
+        ) -> Vec<i32>;
+        fn puppet_warp_workspace_preview(
+            view: &PictureView,
+            session: &mut PuppetWarpSession,
+            area: &QRect,
+            level: u32,
+        ) -> QImage;
+        fn puppet_warp_workspace_mask_overlay(
+            view: &PictureView,
+            session: &PuppetWarpSession,
+            max_side: i32,
+        ) -> QImage;
         // Pins are back to front: rest xy, target xy, angle (NaN for Auto), ordinal.
         fn puppet_warp_configure(
             session: &mut PuppetWarpSession,

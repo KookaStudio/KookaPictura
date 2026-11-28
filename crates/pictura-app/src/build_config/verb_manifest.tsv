@@ -1197,11 +1197,16 @@ free	puppet_warp_begin	puppet_warp_begin	api/transform_bridge.h	pictura_app/src/
 free	puppet_warp_bounds	puppet_warp_bounds	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_commit	puppet_warp_commit	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_configure	puppet_warp_configure	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_current	puppet_warp_current	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_frame	puppet_warp_frame	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_hit	puppet_warp_hit	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_pin_angle	puppet_warp_pin_angle	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_render	puppet_warp_render	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_size	puppet_warp_size	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_triangles	puppet_warp_triangles	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_workspace_damage	puppet_warp_workspace_damage	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_workspace_mask_overlay	puppet_warp_workspace_mask_overlay	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_workspace_preview	puppet_warp_workspace_preview	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	remove_user_slice	remove_user_slice	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	resolved_slice_fields	resolved_slice_fields	api/transform_bridge.h	pictura_app/src/cxxqt_object/crop_group.cxxqt.h
 free	set_transform_preview_pixels_for_test	set_transform_preview_pixels_for_test	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
