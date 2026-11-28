@@ -5,7 +5,7 @@ Pictura commit: f4c72683f
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, and #536 Eyedropper modifier gestures.
+Coverage includes #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, and #536 Eyedropper gestures and individual sampler readouts.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -171,8 +171,8 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-10 | Perspective Crop | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-11 | Slice | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Slice style and modifiers, Divide/Combine/Duplicate, and the Slice Options dialog remain | TOOL-19 |
 | P-TOOL-12 | Slice Select | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Slice style and modifiers, Divide/Combine/Duplicate, and the Slice Options dialog remain | TOOL-19 |
-| P-TOOL-13 | Eyedropper | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tools.cpp | none | Background and temporary sampling and Shift-click sampler implemented; screen-wide sampling remains | TOOL-12 |
-| P-TOOL-14 | Color Sampler | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tool_annotations.cpp | none | Shift-click placement implemented; sampler persistence and readout sample size remain | #516 |
+| P-TOOL-13 | Eyedropper | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tools.cpp | none | Background sampling, temporary sampling without a paint outline, and Shift-click placement are available; screen-wide sampling remains | TOOL-12 |
+| P-TOOL-14 | Color Sampler | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tool_annotations.cpp | none | Shift-click placement and individual Info cells are available; sampler persistence and readout sample size remain | #516 |
 | P-TOOL-15 | Ruler | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Protractor, Straighten and unsnapped origin drag are available; origin snapping remains (#305) | TOOL-11 |
 | P-TOOL-16 | Note | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-17 | Count (Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -446,7 +446,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-04 | Paths panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Make Work Path, clipping-path designation, and thumbnail size remain | #521 |
 | P-PAN-05 | Colour panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-06 | Swatches panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Swatch libraries, rename, and display modes remain | #605 |
-| P-PAN-07 | Info panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Sampler persistence, sample size, marquee/transform readouts, before/after, and gamut warning remain | #516 |
+| P-PAN-07 | Info panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Individual sampler cells have independent readout menus; sampler persistence, sample size, marquee/transform readouts, before/after, and gamut warning remain | #516 |
 | P-PAN-08 | Histogram panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | View modes, statistics, source menu, cache/refresh, and 16/32-bit bins remain | #515 |
 | P-PAN-09 | Navigator panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Proxy colour, Ctrl-drag positioning, zoom buttons, and typed zoom remain | #520 |
 | P-PAN-10 | Notes panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Author/colour options and annotation round-trip remain | #522 |

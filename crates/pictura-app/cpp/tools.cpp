@@ -467,7 +467,8 @@ void ToolController::onSessionCancelled()
     temporarySampling_ = false;
     resetTransformUi();
     registry_.forEach([this](ToolHandler& handler) { handler.onSessionCancelled(*this); });
-    refreshCursor();
+    refreshCursor(outlineModifiers_);
+    refreshBrushOutline();
 }
 
 void ToolController::applyCropOptions(bool classic, bool deletePixels, double ratio, int grid)
@@ -626,6 +627,7 @@ void ToolController::refreshAnnotations()
         setCurrentNote(-1);
     }
     canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_);
+    emit annotationsChanged();
 
     // Count marks, flattened from the visible groups.
     QList<ImageView::CountOverlayMark> counts;
@@ -669,6 +671,7 @@ bool ToolController::clearAnnotations()
 
 void ToolController::unbindCanvas()
 {
+    outlinePointerInside_ = false;
     if (!canvas_) {
         return;
     }
@@ -794,6 +797,7 @@ void ToolController::applyToolPolicy()
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onActivate(*this);
     }
+    refreshBrushOutline();
 }
 
 void ToolController::setCanvasSampler(
@@ -812,6 +816,11 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
         return;
     }
     ignoreRelease_ = false;
+    outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    if (canvas_) {
+        outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+        outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
     if (canvasBrush_) {
         canvasBrushDragging_ = true;
         canvasBrush_(CanvasBrushPhase::Press, imagePos, Qt::KeyboardModifiers(modifiers));
@@ -855,9 +864,9 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
         canvas_->beginPan(canvas_->imageToWidget(imagePos));
         return;
     }
-    if (temporaryEyedropperTool() && mods.testFlag(Qt::AltModifier)
-        && !dragging_ && !sliceEditingBlocked()) {
+    if (temporaryEyedropperOwnsPointer(mods)) {
         temporarySampling_ = true;
+        if (canvas_) canvas_->clearBrushOutline();
         registry_.forTool(ToolId::Eyedropper)->onPress(*this, imagePos, Qt::NoModifier);
         refreshCursor(mods);
         return;
@@ -890,6 +899,10 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
 
 void ToolController::handleMoved(const QPointF& imagePos)
 {
+    if (canvas_) {
+        outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+        outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
     if (canvasBrush_) {
         canvasBrush_(canvasBrushDragging_ ? CanvasBrushPhase::Drag : CanvasBrushPhase::Hover,
                      imagePos, QGuiApplication::queryKeyboardModifiers());

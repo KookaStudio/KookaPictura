@@ -223,7 +223,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Hand and Zoom options: Scrubby and animated zoom (#533), plus Bird's Eye
       View and Flick Panning (#534)
 - [x] Ruler protractor, Straighten and ruler-origin drag (#535)
-- [x] Eyedropper background and temporary sampling and Shift-click sampler (#536)
+- [x] Eyedropper background sampling, temporary sampling without a paint outline,
+      and Shift-click sampler placement (#536)
 - [ ] Ruler-origin snapping to guides, grid and slices (#305)
 - [ ] Clone Source overlay controls (#537)
 - [ ] Healing Mode, Source and Sample, Sample All Layers, and depth and mode
@@ -643,6 +644,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       (#514)
 - [ ] Histogram view modes, statistics, the source menu, cache and refresh, and
       the 16/32-bit bins (#515)
+- [x] Individual Info readout cells and colour menus for Color Samplers (#536)
 - [ ] Info panel sampler persistence, the sample-size readout, marquee and
       transform readouts, before/after, and the gamut exclamation (#516)
 - [x] Character panel font style, language, tsume, underline, fractional widths,

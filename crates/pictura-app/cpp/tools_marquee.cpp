@@ -29,6 +29,13 @@ bool activePixelLocked(PictureView* view)
     return (layer_lock_path(*view, view->active_layer_path()) & 0x02) != 0;
 }
 
+bool ToolController::temporaryEyedropperOwnsPointer(Qt::KeyboardModifiers mods) const
+{
+    return temporarySampling_ || (canvas_ && temporaryEyedropperTool()
+        && mods.testFlag(Qt::AltModifier) && !dragging_ && !canvasBrush_ && !canvasSampler_
+        && !canvas_->spacePanForTest() && !transformSessionActive() && !sliceEditingBlocked());
+}
+
 void ToolController::refreshCursor()
 {
     refreshCursor(QGuiApplication::queryKeyboardModifiers());
@@ -88,7 +95,7 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
         if (mods.testFlag(Qt::AltModifier) && active_ == ToolId::CloneStamp) {
             return canvas_->setCursor(Qt::CrossCursor);
         }
-        if (temporarySampling_ || (mods.testFlag(Qt::AltModifier) && active_ != ToolId::Eraser)) {
+        if (temporaryEyedropperOwnsPointer(mods)) {
             const ToolInfo& info = toolInfo(ToolId::Eyedropper);
             const QCursor c =
                 cursor(toolCursorId(ToolId::Eyedropper, mods), info.hotspotX, info.hotspotY);
@@ -213,7 +220,8 @@ void ToolController::updateBrushOutline(const QPointF& imagePos)
     if (!canvas_) {
         return;
     }
-    if (transformSessionActive() || !isBrushTool(active_)) {
+    if (transformSessionActive() || !isBrushTool(active_)
+        || temporaryEyedropperOwnsPointer(outlineModifiers_)) {
         canvas_->clearBrushOutline();
         return;
     }
@@ -230,16 +238,11 @@ void ToolController::refreshBrushOutline()
     if (!canvas_ || !isBrushTool(active_)) {
         return;
     }
-    const QPoint local = canvas_->mapFromGlobal(QCursor::pos());
-    if (canvas_->rect().contains(local)) {
-        updateBrushOutline(canvas_->widgetToImage(QPointF(local)));
+    if (outlinePointerInside_) {
+        updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
         return;
     }
-    // The pointer is not over the canvas, so the outline is either gone or
-    // left where it was: re-apply it there, or leave the canvas alone.
-    if (canvas_->hasBrushOutline()) {
-        updateBrushOutline(canvas_->brushOutlineImagePos());
-    }
+    canvas_->clearBrushOutline();
 }
 
 bool ToolController::eraserBlockMode() const

@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QFile>
+#include <QtCore/QDataStream>
 #include <QtCore/QPointF>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QRegularExpression>
@@ -18,11 +19,54 @@
 #include "color_models.h"
 #include "color_picker_dialog.h"
 #include "frame.h"
+#include "image_view.h"
+#include "tools.h"
+#include "api/layers_bridge.h"
+#include "api/engine_bridge.h"
 #include "panels/info_panel.h"
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 
 #include "qt_test_support.h"
+
+static bool writeSamplerHdrFixture(const QString& path, float mergedRed = 4.0f)
+{
+    const auto writeSamples = [mergedRed](QDataStream& stream) {
+        for (const float sample : {mergedRed, 0.5f, 0.25f, 0.5f}) {
+            stream << sample;
+        }
+    };
+    QByteArray layers;
+    QDataStream layer(&layers, QIODevice::WriteOnly);
+    layer.setFloatingPointPrecision(QDataStream::SinglePrecision);
+    layer << qint16(-1) << qint32(0) << qint32(0) << qint32(1) << qint32(1) << quint16(4);
+    for (const auto id : {0, 1, 2, -1}) {
+        layer << qint16(id) << quint32(6);
+    }
+    layer.writeRawData("8BIMnorm", 8);
+    layer << quint8(255) << quint8(0) << quint8(0) << quint8(0);
+    layer << quint32(12) << quint32(0) << quint32(0);
+    layer.writeRawData("\001H\000\000", 4);
+    for (const float sample : {4.0f, 0.5f, 0.25f, 0.5f}) {
+        layer << quint16(0) << sample;
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    QDataStream out(&file);
+    out.setFloatingPointPrecision(QDataStream::SinglePrecision);
+    out.writeRawData("8BPS", 4);
+    out << quint16(1) << quint32(0) << quint16(0) << quint16(4);
+    out << quint32(1) << quint32(1) << quint16(32) << quint16(3);
+    out << quint32(0) << quint32(0);
+    out << quint32(layers.size() + 8) << quint32(layers.size());
+    out.writeRawData(layers.constData(), layers.size());
+    out << quint32(0) << quint16(0);
+    writeSamples(out);
+    return out.status() == QDataStream::Ok && file.flush();
+}
 
 class InfoPanelTest : public QObject {
     Q_OBJECT
@@ -30,6 +74,13 @@ class InfoPanelTest : public QObject {
 private slots:
     void initTestCase();
     void cleanup();
+    void samplerCellsLayout();
+    void samplerCellsStable();
+    void samplerCellsUpdate();
+    void samplerCellOutside();
+    void samplerCellsModes();
+    void samplerCellsDepth();
+    void samplerCellsSettings();
     void defaultColorModeIsActualColor();
     void colorBlockReadsRgbAndSwitchesModes();
     void colorMenuModes();
@@ -58,6 +109,7 @@ private slots:
 
 private:
     void openDocument(const QString& name);
+    void openSamplerBands();
     // Fill the open document with `rgb` and hover it.
     void hoverColor(QRgb rgb);
 
@@ -552,6 +604,193 @@ void InfoPanelTest::customScaleUsesNumericLocale()
     QVERIFY(label);
     QCOMPARE(label->text(), QStringLiteral("50 px = 1,5 µm"));
     QCOMPARE(pictura::measurement_scale_values(*view)[1], 1.5);
+}
+
+
+void InfoPanelTest::openSamplerBands()
+{
+    QTemporaryDir dir;
+    QImage image(16, 16, QImage::Format_RGB32);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+            image.setPixel(x, y, x < 8 ? qRgb(255, 0, 0) : qRgb(0, 255, 0));
+    const QString path = dir.filePath(QStringLiteral("bands.png"));
+    QVERIFY(image.save(path));
+    QVERIFY(window_->openDocumentAtPath(path));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::InfoPanel*>(QStringLiteral("infoPanel"));
+    QVERIFY(view_ && panel_);
+    panel_->setView(view_);
+}
+
+void InfoPanelTest::samplerCellsLayout()
+{
+    openSamplerBands();
+    panel_->resize(500, 700); panel_->show();
+    for (int i = 0; i < 4; ++i) {
+        QVERIFY(pictura::add_marker(*view_, 0, i + 1, 2) >= 0);
+        panel_->refresh();
+        QCOMPARE(panel_->samplerCountForTest(), i + 1);
+        QVERIFY(panel_->samplerCellTextForTest(i).contains(QStringLiteral("#%1").arg(i + 1)));
+    }
+    QCOMPARE(panel_->samplerColumnsForTest(), 2);
+    QWidget* cell = nullptr;
+    for (auto* candidate : panel_->findChildren<QWidget*>(QStringLiteral("infoBlock"))) {
+        if (candidate->property("samplerNumber").toInt() == 1) cell = candidate;
+    }
+    QVERIFY(cell);
+    panel_->resize(100, 700);
+    QCoreApplication::processEvents();
+    QCOMPARE(panel_->samplerColumnsForTest(), 1);
+    for (int i = 0; i < 4; ++i) QVERIFY(panel_->samplerCellFitsForTest(i));
+}
+
+void InfoPanelTest::samplerCellsStable()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    QVERIFY(pictura::add_marker(*view_, 0, 12, 2) >= 0);
+    panel_->refresh();
+    const QString a = panel_->samplerCellTextForTest(0);
+    const QString b = panel_->samplerCellTextForTest(1);
+    QVERIFY(a.contains(QStringLiteral("R : 255")));
+    QVERIFY(b.contains(QStringLiteral("G : 255")));
+    panel_->setCursorPosition(QPointF(12, 2));
+    QVERIFY(panel_->colorBlockTextForTest(0).contains(QStringLiteral("G : 255")));
+    panel_->setCursorPosition(QPointF(-1, -1));
+    QCOMPARE(panel_->samplerCellTextForTest(0), a);
+    QCOMPARE(panel_->samplerCellTextForTest(1), b);
+}
+
+void InfoPanelTest::samplerCellsUpdate()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    auto* canvas = window_->imageView();
+    tools->setActiveTool(pictura::ToolId::ColorSampler);
+    canvas->mousePressed(QPointF(2, 2), Qt::LeftButton, 0);
+    canvas->mouseMoved(QPointF(12, 2));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("G : 255")));
+    canvas->mouseReleased(QPointF(12, 2));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("12, 2")));
+    QVERIFY(!view_->add_solid_fill(0xff0000ffu).isEmpty());
+    QCoreApplication::processEvents();
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("B : 255")));
+    QVERIFY(pictura::add_marker(*view_, 0, 3, 3) >= 0);
+    QVERIFY(pictura::remove_marker(*view_, 0, 0));
+    panel_->refresh();
+    QCOMPARE(panel_->samplerCountForTest(), 1);
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("3, 3")));
+    openDocument(QStringLiteral("other"));
+    QCOMPARE(panel_->samplerCountForTest(), 0);
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    panel_->setView(window_->activeView());
+    QCOMPARE(panel_->samplerCountForTest(), 1);
+}
+
+void InfoPanelTest::samplerCellOutside()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 40, 30) >= 0);
+    panel_->refresh();
+    const QString text = panel_->samplerCellTextForTest(0);
+    QVERIFY(text.contains(QStringLiteral("40, 30")));
+    QVERIFY(!text.contains(QStringLiteral("R : 0")));
+}
+
+void InfoPanelTest::samplerCellsModes()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    QVERIFY(pictura::add_marker(*view_, 0, 12, 2) >= 0);
+    panel_->refresh();
+    const QStringList modes = {QStringLiteral("Actual Color"), QStringLiteral("RGB"),
+        QStringLiteral("Grayscale"), QStringLiteral("HSB"), QStringLiteral("CMYK"),
+        QStringLiteral("Lab"), QStringLiteral("Total Ink")};
+    const QStringList menu = panel_->samplerMenuForTest(0);
+    for (const auto& mode : modes) QVERIFY(menu.contains(mode));
+    QVERIFY(!menu.contains(QStringLiteral("Proof Color")));
+    QVERIFY(!menu.contains(QStringLiteral("Opacity")));
+    const auto cmyk = pictura::rgbToCmyk(QColor(Qt::red));
+    double l = 0, a = 0, b = 0;
+    pictura::rgbToLab(QColor(Qt::red), &l, &a, &b);
+    const QStringList expected = {
+        QStringLiteral("R : 255  G : 0  B : 0"), QStringLiteral("R : 255  G : 0  B : 0"),
+        QStringLiteral("K : %1").arg(qGray(qRgb(255, 0, 0))), QStringLiteral("H : 0  S : 100  B : 100"),
+        QStringLiteral("C : %1  M : %2  Y : %3  K : %4").arg(qRound(cmyk.c)).arg(qRound(cmyk.m)).arg(qRound(cmyk.y)).arg(qRound(cmyk.k)),
+        QStringLiteral("L : %1  a : %2  b : %3").arg(qRound(l)).arg(qRound(a)).arg(qRound(b)),
+        QStringLiteral("Ink : %1").arg(qRound(cmyk.c) + qRound(cmyk.m) + qRound(cmyk.y) + qRound(cmyk.k))};
+    const auto greenCmyk = pictura::rgbToCmyk(QColor(Qt::green));
+    double gl = 0, ga = 0, gb = 0;
+    pictura::rgbToLab(QColor(Qt::green), &gl, &ga, &gb);
+    const QStringList greenExpected = {
+        QStringLiteral("R : 0  G : 255  B : 0"), QStringLiteral("R : 0  G : 255  B : 0"),
+        QStringLiteral("K : %1").arg(qGray(qRgb(0, 255, 0))), QStringLiteral("H : 120  S : 100  B : 100"),
+        QStringLiteral("C : %1  M : %2  Y : %3  K : %4").arg(qRound(greenCmyk.c)).arg(qRound(greenCmyk.m)).arg(qRound(greenCmyk.y)).arg(qRound(greenCmyk.k)),
+        QStringLiteral("L : %1  a : %2  b : %3").arg(qRound(gl)).arg(qRound(ga)).arg(qRound(gb)),
+        QStringLiteral("Ink : %1").arg(qRound(greenCmyk.c) + qRound(greenCmyk.m) + qRound(greenCmyk.y) + qRound(greenCmyk.k))};
+    const QString cursorBefore = panel_->colorBlockTextForTest(0);
+    for (int i = 0; i < modes.size(); ++i) {
+        panel_->setSamplerModeForTest(0, modes[i]);
+        panel_->setSamplerModeForTest(1, modes[(i + 1) % modes.size()]);
+        QVERIFY2(panel_->samplerCellTextForTest(0).contains(expected[i]), qPrintable(modes[i]));
+        QVERIFY2(panel_->samplerCellTextForTest(1).contains(greenExpected[(i + 1) % modes.size()]), qPrintable(modes[(i + 1) % modes.size()]));
+        QCOMPARE(panel_->colorBlockTextForTest(0), cursorBefore);
+    }
+}
+
+void InfoPanelTest::samplerCellsDepth()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    panel_->refresh();
+    panel_->setSamplerModeForTest(0, QStringLiteral("RGB"));
+    panel_->setSamplerDepthForTest(0, 16);
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("R : 65535")));
+    QVERIFY(panel_->samplerFooterForTest(0).contains(QStringLiteral("scaled")));
+    panel_->setSamplerDepthForTest(0, 32);
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("R : 1.000")));
+    QVERIFY(panel_->samplerFooterForTest(0).contains(QStringLiteral("scaled")));
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("native.psd"));
+    QVERIFY(writeSamplerHdrFixture(path));
+    QVERIFY(window_->openPath(path));
+    view_ = window_->activeView();
+    panel_->setView(view_);
+    QVERIFY(pictura::add_marker(*view_, 0, 0, 0) >= 0);
+    panel_->refresh();
+    for (const QString& mode : {QStringLiteral("Actual Color"), QStringLiteral("RGB")}) {
+        panel_->setSamplerModeForTest(0, mode);
+        panel_->setSamplerDepthForTest(0, 32);
+        const QString text = panel_->samplerCellTextForTest(0);
+        QVERIFY(text.contains(QStringLiteral("R : 4")));
+        QVERIFY(text.contains(QStringLiteral("G : 0.5")));
+        QVERIFY(text.contains(QStringLiteral("B : 0.25")));
+        QVERIFY(panel_->samplerFooterForTest(0).contains(QStringLiteral("scene")));
+    }
+    panel_->setSamplerModeForTest(0, QStringLiteral("Grayscale"));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K : 1.22605")));
+}
+
+void InfoPanelTest::samplerCellsSettings()
+{
+    openSamplerBands();
+    QVERIFY(pictura::add_marker(*view_, 0, 2, 2) >= 0);
+    QVERIFY(pictura::add_marker(*view_, 0, 12, 2) >= 0);
+    panel_->refresh();
+    panel_->setSamplerModeForTest(0, QStringLiteral("Grayscale"));
+    panel_->setSamplerDepthForTest(0, 16);
+    panel_->refresh();
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K :")));
+    QVERIFY(pictura::remove_marker(*view_, 0, 0));
+    panel_->refresh();
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K :")));
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("12, 2")));
+    openDocument(QStringLiteral("switched"));
+    QVERIFY(pictura::add_marker(*view_, 0, 1, 1) >= 0);
+    panel_->refresh();
+    QVERIFY(panel_->samplerCellTextForTest(0).contains(QStringLiteral("K : 65535")));
 }
 
 PICTURA_QT_TEST_MAIN(InfoPanelTest)

@@ -73,17 +73,36 @@ void ToolController::bindCanvas(ImageView* canvas)
     connect(canvas_, &ImageView::pointerTabletPressureAvailable, this,
             &ToolController::setTabletPressureAvailable);
     connect(canvas_, &ImageView::pointerPose, this, &ToolController::setPointerPose);
+    connect(canvas_, &ImageView::pointerModifiersChanged, this, [this](int modifiers) {
+        const auto mods = Qt::KeyboardModifiers(modifiers);
+        if (outlineModifiers_ != mods) {
+            outlineModifiers_ = mods;
+            refreshCursor(mods);
+        }
+    });
     connect(canvas_, &ImageView::mouseMoved, this, &ToolController::handleMoved);
     connect(canvas_, &ImageView::modifierKeyChanged, this, &ToolController::handleModifiers);
     connect(canvas_, &ImageView::mouseReleased, this, &ToolController::handleReleased);
     connect(canvas_, &ImageView::pointerGestureFocusLost, this, &ToolController::cancelSingleLineMarquee);
+    connect(canvas_, &ImageView::pointerGestureFocusLost, this, [this] {
+        if (temporarySampling_) {
+            temporarySampling_ = false;
+            registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
+            ignoreReleaseUntilPress();
+        }
+        outlinePointerInside_ = false;
+        outlineModifiers_ = Qt::NoModifier;
+        if (canvas_) canvas_->clearBrushOutline();
+        refreshCursor(outlineModifiers_);
+    });
+    connect(canvas_, &ImageView::mouseLeft, this, [this] { outlinePointerInside_ = false; });
     connect(canvas_, &ImageView::transformCommitRequested, this,
             &ToolController::commitFreeTransform);
     connect(canvas_, &ImageView::transformCancelRequested, this,
             &ToolController::cancelFreeTransform);
     // The Eraser's Block cursor is sized in document pixels, so a zoom change
     // resizes it.
-    connect(canvas_, &ImageView::zoomChanged, this, [this](double) { refreshBrushOutline(); });
+    connect(canvas_, &ImageView::viewChanged, this, [this] { refreshBrushOutline(); });
     applyToolPolicy();
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onDocumentRefreshed(*this);
@@ -133,6 +152,9 @@ bool ToolController::applyBrushShortcut(int key, quint32 nativeScanCode, bool sh
 void ToolController::handleModifiers(int modifiers)
 {
     emit modifiersChanged(modifiers);
+    outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    refreshCursor(outlineModifiers_);
+    if (outlinePointerInside_ && canvas_) updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
     if (canvasBrush_ || canvasSampler_ || transformSessionActive() || movingSelection_) {
         return;
     }
@@ -147,9 +169,18 @@ void ToolController::handleReleased(const QPointF& imagePos)
         return;
     }
     if (temporarySampling_) {
+        if (canvas_ && canvas_->nonLeftReleaseWhileLeftHeld()) {
+            refreshCursor(outlineModifiers_);
+            return;
+        }
+        if (canvas_) {
+            outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+            outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+        }
         temporarySampling_ = false;
         registry_.forTool(ToolId::Eyedropper)->onRelease(*this, imagePos, Qt::NoModifier);
-        refreshCursor();
+        refreshCursor(outlineModifiers_);
+        refreshBrushOutline();
         return;
     }
     if (canvasBrush_) {

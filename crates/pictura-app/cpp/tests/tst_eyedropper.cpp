@@ -18,6 +18,7 @@
 
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
+#include <QtCore/QLineF>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
@@ -64,6 +65,13 @@ private slots:
     void shiftSamplerLimit();
     void shiftAltPlacesSampler();
     void shiftOutsideImageDoesNotPlaceSampler();
+    void temporaryOutlineHover();
+    void temporaryOutlineHeld();
+    void temporaryOutlineFocus();
+    void temporaryOutlineLeave();
+    void temporaryOutlineLifecycle();
+    void temporaryOutlineReserved();
+    void temporaryOutlinePointerEvents();
 
 
 private:
@@ -501,6 +509,166 @@ void EyedropperTest::shiftOutsideImageDoesNotPlaceSampler()
     }
     QCOMPARE(pictura::marker_count(*view_, 0), 0);
     QCOMPARE(view_->history_count(), history);
+}
+
+
+void EyedropperTest::temporaryOutlineHover()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show();
+    for (auto id : {pictura::ToolId::Brush, pictura::ToolId::Pencil,
+                    pictura::ToolId::ColorReplacement, pictura::ToolId::PatternStamp,
+                    pictura::ToolId::HistoryBrush, pictura::ToolId::ArtHistoryBrush}) {
+        t->setActiveTool(id);
+        c->mouseMoved(QPointF(3, 10));
+        QVERIFY(c->hasBrushOutline());
+        c->modifierKeyChanged(int(Qt::AltModifier));
+        QVERIFY(!c->hasBrushOutline());
+        c->modifierKeyChanged(int(Qt::NoModifier));
+        QVERIFY(c->hasBrushOutline());
+    }
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineHeld()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show(); t->setActiveTool(pictura::ToolId::Brush);
+    c->mouseMoved(QPointF(3, 10));
+    c->modifierKeyChanged(int(Qt::AltModifier));
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    c->modifierKeyChanged(0);
+    QVERIFY(!c->hasBrushOutline());
+    const QPointF at = c->imageToWidget(QPointF(10, 10));
+    QMouseEvent other(QEvent::MouseButtonRelease, at, c->mapToGlobal(at), Qt::RightButton,
+                      Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(c, &other);
+    c->mouseMoved(QPointF(10, 10));
+    QCOMPARE(t->foreground(), QColor(Qt::green));
+    QVERIFY(!c->hasBrushOutline());
+    c->mouseReleased(QPointF(10, 10));
+    QVERIFY(c->hasBrushOutline());
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    c->modifierKeyChanged(0);
+    t->onSessionCancelled();
+    QVERIFY(c->hasBrushOutline());
+    QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineFocus()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show(); t->setActiveTool(pictura::ToolId::Brush);
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    QFocusEvent lost(QEvent::FocusOut); QApplication::sendEvent(c, &lost);
+    QVERIFY(!c->hasBrushOutline());
+    QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+    const QColor sampled = t->foreground();
+    c->mouseMoved(QPointF(10, 10));
+    QCOMPARE(t->foreground(), sampled);
+    const int history = view_->history_count();
+    c->mousePressed(QPointF(10, 10), Qt::LeftButton, 0);
+    c->mouseReleased(QPointF(10, 10));
+    QVERIFY(view_->history_count() > history);
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineLeave()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show(); t->setActiveTool(pictura::ToolId::Brush);
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    QEvent leave(QEvent::Leave); QApplication::sendEvent(c, &leave);
+    QVERIFY(!c->hasBrushOutline());
+    c->mouseMoved(QPointF(10, 10));
+    QCOMPARE(t->foreground(), QColor(Qt::green));
+    QVERIFY(!c->hasBrushOutline());
+    c->mouseReleased(QPointF(10, 10));
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineLifecycle()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show(); t->setActiveTool(pictura::ToolId::Brush);
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    t->onSessionCancelled();
+    QVERIFY(!c->hasBrushOutline());
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
+    t->setActiveTool(pictura::ToolId::Move);
+    QVERIFY(!c->hasBrushOutline());
+    QVERIFY(window_->newDocument(QStringLiteral("other"), 20, 20, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    QVERIFY(!window_->imageView()->hasBrushOutline());
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlineReserved()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->show();
+    for (auto id : {pictura::ToolId::CloneStamp, pictura::ToolId::Eraser, pictura::ToolId::MixerBrush}) {
+        t->setActiveTool(id);
+        c->mouseMoved(QPointF(3, 10));
+        c->modifierKeyChanged(int(Qt::AltModifier));
+        QVERIFY(c->hasBrushOutline());
+    }
+    t->setActiveTool(pictura::ToolId::Brush);
+    c->mousePressed(QPointF(3, 10), Qt::LeftButton, 0);
+    c->modifierKeyChanged(int(Qt::AltModifier));
+    c->mouseMoved(QPointF(10, 10));
+    QVERIFY(c->hasBrushOutline());
+    c->mouseReleased(QPointF(10, 10));
+    window_->hide();
+}
+
+void EyedropperTest::temporaryOutlinePointerEvents()
+{
+    QVERIFY(openBandedImage());
+    auto* t = window_->findChild<pictura::ToolController*>();
+    auto* c = window_->imageView();
+    window_->resize(900, 700);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    t->setActiveTool(pictura::ToolId::Brush);
+    const QPointF at = c->imageToWidget(QPointF(3, 10));
+    const auto move = [&](Qt::KeyboardModifiers mods) {
+        QMouseEvent event(QEvent::MouseMove, at, c->mapToGlobal(at), Qt::NoButton,
+                          Qt::NoButton, mods);
+        QApplication::sendEvent(c, &event);
+    };
+    move(Qt::NoModifier);
+    QVERIFY(c->hasBrushOutline());
+    QTest::keyPress(c, Qt::Key_Alt);
+    QVERIFY(!c->hasBrushOutline());
+    QVERIFY(c->cursor().shape() != Qt::BlankCursor);
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(c, &leave);
+    QTest::keyRelease(window_.get(), Qt::Key_Alt);
+    move(Qt::NoModifier);
+    QVERIFY(c->hasBrushOutline());
+    QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+
+    c->setZoom(c->zoom() * 1.5, QPointF(0, 0));
+    QVERIFY(c->hasBrushOutline());
+    QVERIFY(QLineF(c->brushOutlineImagePos(), c->widgetToImage(at)).length() < 0.01);
+    t->setActiveTool(pictura::ToolId::MixerBrush);
+    move(Qt::AltModifier);
+    QVERIFY(c->hasBrushOutline());
+    QCOMPARE(c->cursor().shape(), Qt::BlankCursor);
+    window_->hide();
 }
 
 PICTURA_QT_TEST_MAIN(EyedropperTest)

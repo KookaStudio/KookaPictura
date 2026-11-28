@@ -742,6 +742,7 @@ signals:
     // A modifier key (Alt/Shift/Ctrl/Meta) was pressed or released, so a tool
     // observes the edge even without pointer movement.
     void modifierKeyChanged(int modifiers);
+    void pointerModifiersChanged(int modifiers);
     // A right-click on the canvas; the frame shows the active tool's context
     // menu at the global position (the Zoom tool's preset menu).
     void contextMenuRequested(const QPoint& globalPos);
