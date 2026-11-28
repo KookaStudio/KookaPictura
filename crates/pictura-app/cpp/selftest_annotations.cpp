@@ -64,7 +64,7 @@ int pictura::runAnnotationChecks(pictura::PicturaMainWindow& frame)
     info->refresh();
     const bool placed = added(base, "Color Sampler") && pictura::marker_count(*view, 0) == 1
         && canvas->samplerOverlayCountForTest() == 1
-        && info->samplerTextForTest() == QStringLiteral("#1  15, 15  R 0  G 0  B 0");
+        && info->samplerTextForTest() == QStringLiteral("#1  15, 15  R : 0  G : 0  B : 0");
     press(QPointF(2, 2));
     press(QPointF(38, 2));
     press(QPointF(2, 38));

@@ -460,6 +460,11 @@ PicturaMainWindow::~PicturaMainWindow()
     // a child's clearFocus() emits focusChanged while documents_->tabs() is already gone.
     QObject::disconnect(spacePanFocusConn_);
     QObject::disconnect(deleteShortcutsFocusConn_);
+    // Canvas FocusOut can also refresh the tool cursor through activeView().
+    // The registry dies before QWidget tears down the focused child.
+    if (auto* canvas = tools_ ? tools_->canvas() : nullptr) {
+        QObject::disconnect(canvas, nullptr, tools_, nullptr);
+    }
 }
 
 QStringList PicturaMainWindow::topLevelMenuTitles() const

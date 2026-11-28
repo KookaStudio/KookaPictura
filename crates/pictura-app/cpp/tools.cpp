@@ -357,6 +357,8 @@ void ToolController::setActiveTool(ToolId id)
         return;
     }
     cancelSingleLineMarquee();
+    temporarySampling_ = false;
+    registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
     // Drop the outgoing handler's per-tool state (in-progress polygon, warm
     // preview) before the switch, while the old tool is still active.
     if (ToolHandler* old = registry_.forTool(active_)) {
@@ -462,8 +464,11 @@ void ToolController::notifyToolSessionChanged()
 void ToolController::onSessionCancelled()
 {
     cancelSingleLineMarquee();
+    temporarySampling_ = false;
     resetTransformUi();
     registry_.forEach([this](ToolHandler& handler) { handler.onSessionCancelled(*this); });
+    refreshCursor(outlineModifiers_);
+    refreshBrushOutline();
 }
 
 void ToolController::applyCropOptions(bool classic, bool deletePixels, double ratio, int grid)
@@ -573,6 +578,18 @@ void ToolController::sampledForeground(const QColor& color)
     emit foregroundSampled(color);
 }
 
+void ToolController::sampledBackground(const QColor& color)
+{
+    setBackground(color);
+}
+
+bool ToolController::temporaryEyedropperTool() const
+{
+    return active_ == ToolId::Brush || active_ == ToolId::Pencil
+        || active_ == ToolId::ColorReplacement || active_ == ToolId::PatternStamp
+        || active_ == ToolId::HistoryBrush || active_ == ToolId::ArtHistoryBrush;
+}
+
 SelectionMode ToolController::resolveSelectionMode(Qt::KeyboardModifiers mods,
                                                    bool hasExistingSelection) const
 {
@@ -610,6 +627,7 @@ void ToolController::refreshAnnotations()
         setCurrentNote(-1);
     }
     canvas_->setAnnotationOverlay(lists[0], lists[1], currentNote_);
+    emit annotationsChanged();
 
     // Count marks, flattened from the visible groups.
     QList<ImageView::CountOverlayMark> counts;
@@ -653,6 +671,7 @@ bool ToolController::clearAnnotations()
 
 void ToolController::unbindCanvas()
 {
+    outlinePointerInside_ = false;
     if (!canvas_) {
         return;
     }
@@ -680,6 +699,8 @@ void ToolController::unbindCanvas()
         boundView_->cancel_transform();
     }
     boundView_ = nullptr;
+    temporarySampling_ = false;
+    registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
     guideDrag_ = -1;
     guideHover_ = false;
     canvas_->clearOverlay();
@@ -776,6 +797,7 @@ void ToolController::applyToolPolicy()
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onActivate(*this);
     }
+    refreshBrushOutline();
 }
 
 void ToolController::setCanvasSampler(
@@ -794,6 +816,11 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
         return;
     }
     ignoreRelease_ = false;
+    outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    if (canvas_) {
+        outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+        outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
     if (canvasBrush_) {
         canvasBrushDragging_ = true;
         canvasBrush_(CanvasBrushPhase::Press, imagePos, Qt::KeyboardModifiers(modifiers));
@@ -808,7 +835,8 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
     const Qt::KeyboardModifiers mods = Qt::KeyboardModifiers(modifiers);
     if(v && quick_mask_active(*v)) {
         if(active_==ToolId::Move || (isSelectionTool(active_) && mods.testFlag(Qt::ControlModifier))) return;
-        if(isBrushTool(active_) && active_!=ToolId::Brush && active_!=ToolId::Pencil && active_!=ToolId::Eraser) return;
+        if(isBrushTool(active_) && active_!=ToolId::Brush && active_!=ToolId::Pencil && active_!=ToolId::Eraser
+           && !(temporaryEyedropperTool() && mods.testFlag(Qt::AltModifier))) return;
     }
     // The idle controls box: a handle starts its session for this gesture;
     // anywhere else is an ordinary Move drag, the box hidden until release.
@@ -834,6 +862,13 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
     }
     if (active_ == ToolId::Hand && canvas_ && canvas_->panEnabled()) {
         canvas_->beginPan(canvas_->imageToWidget(imagePos));
+        return;
+    }
+    if (temporaryEyedropperOwnsPointer(mods)) {
+        temporarySampling_ = true;
+        if (canvas_) canvas_->clearBrushOutline();
+        registry_.forTool(ToolId::Eyedropper)->onPress(*this, imagePos, Qt::NoModifier);
+        refreshCursor(mods);
         return;
     }
     ToolHandler* handler = registry_.forTool(active_);
@@ -864,6 +899,10 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
 
 void ToolController::handleMoved(const QPointF& imagePos)
 {
+    if (canvas_) {
+        outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+        outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+    }
     if (canvasBrush_) {
         canvasBrush_(canvasBrushDragging_ ? CanvasBrushPhase::Drag : CanvasBrushPhase::Hover,
                      imagePos, QGuiApplication::queryKeyboardModifiers());
@@ -876,6 +915,10 @@ void ToolController::handleMoved(const QPointF& imagePos)
             canvasSampler_(imagePos, QGuiApplication::queryKeyboardModifiers());
         }
         refreshCursor();
+        return;
+    }
+    if (temporarySampling_) {
+        registry_.forTool(ToolId::Eyedropper)->onMove(*this, imagePos, Qt::NoModifier);
         return;
     }
     if (transformSessionActive()) {
@@ -951,77 +994,6 @@ void ToolController::handleMoved(const QPointF& imagePos)
             refreshCursor();
         }
     }
-}
-
-void ToolController::handleModifiers(int modifiers)
-{
-    emit modifiersChanged(modifiers);
-    if (canvasBrush_ || canvasSampler_ || transformSessionActive() || movingSelection_) {
-        return;
-    }
-    if (ToolHandler* h = registry_.forTool(active_)) {
-        h->onModifiers(*this, Qt::KeyboardModifiers(modifiers));
-    }
-}
-
-void ToolController::handleReleased(const QPointF& imagePos)
-{
-    if (ignoreRelease_ || ignoreSingleLineRelease()) {
-        return;
-    }
-    if (canvasBrush_) {
-        canvasBrushDragging_ = false;
-        canvasBrush_(CanvasBrushPhase::Release, imagePos,
-                     QGuiApplication::queryKeyboardModifiers());
-        return;
-    }
-    if (canvasSampler_) {
-        canvasSampling_ = false;
-        return;
-    }
-    if (transformSessionActive()) {
-        PictureView* v = view();
-        if (v && v->transform_drag_handle() >= 0) {
-            transformGuideSnap_ = false;
-            v->transform_release();
-            if (canvas_) {
-                canvas_->clearSmartGuides();
-                canvas_->clearDragSizeHint();
-                // The released anchor's handles go back to near-pointer.
-                if (transform_warp_active(*v)) {
-                    canvas_->setTransformWarp(transform_api::warpOverlay(*v));
-                }
-            }
-            if (transformControlsSession()) {
-                if (transform_is_identity(*v)) {
-                    // A press/release (or a drag that returned to the start)
-                    // changed nothing: drop the session and restore the box.
-                    cancelFreeTransform();
-                } else {
-                    promoteControlsTransform(*v);
-                }
-            }
-        }
-        return;
-    }
-    if (guideDrag_ >= 0) {
-        releaseGuide(imagePos);
-        return;
-    }
-    if (movingSelection_) {
-        dragging_ = false;
-        releaseSelectionMove(imagePos);
-        return;
-    }
-    if (ToolHandler* h = registry_.forTool(active_); h && !sliceEditingBlocked()) {
-        h->onRelease(*this, imagePos, QGuiApplication::queryKeyboardModifiers());
-        if (h->pointerCursor() || h->cursorVariant() != cursorVariant_) {
-            refreshCursor();
-        }
-    }
-    // A suspended controls box (an inside/outside Move drag) returns here, even
-    // when the drag changed nothing.
-    syncTransformControls();
 }
 
 bool ToolController::handleFinishPath()

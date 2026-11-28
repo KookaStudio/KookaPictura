@@ -1,8 +1,12 @@
 #include "tools.h"
 
 #include "api/paint_bridge.h"
+#include "api/transform_api.h"
+#include "api/transform_bridge.h"
 #include "image_view.h"
 #include "tool_handler.h"
+
+#include <QtGui/QGuiApplication>
 
 #include <algorithm>
 #include <cmath>
@@ -69,17 +73,36 @@ void ToolController::bindCanvas(ImageView* canvas)
     connect(canvas_, &ImageView::pointerTabletPressureAvailable, this,
             &ToolController::setTabletPressureAvailable);
     connect(canvas_, &ImageView::pointerPose, this, &ToolController::setPointerPose);
+    connect(canvas_, &ImageView::pointerModifiersChanged, this, [this](int modifiers) {
+        const auto mods = Qt::KeyboardModifiers(modifiers);
+        if (outlineModifiers_ != mods) {
+            outlineModifiers_ = mods;
+            refreshCursor(mods);
+        }
+    });
     connect(canvas_, &ImageView::mouseMoved, this, &ToolController::handleMoved);
     connect(canvas_, &ImageView::modifierKeyChanged, this, &ToolController::handleModifiers);
     connect(canvas_, &ImageView::mouseReleased, this, &ToolController::handleReleased);
     connect(canvas_, &ImageView::pointerGestureFocusLost, this, &ToolController::cancelSingleLineMarquee);
+    connect(canvas_, &ImageView::pointerGestureFocusLost, this, [this] {
+        if (temporarySampling_) {
+            temporarySampling_ = false;
+            registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
+            ignoreReleaseUntilPress();
+        }
+        outlinePointerInside_ = false;
+        outlineModifiers_ = Qt::NoModifier;
+        if (canvas_) canvas_->clearBrushOutline();
+        refreshCursor(outlineModifiers_);
+    });
+    connect(canvas_, &ImageView::mouseLeft, this, [this] { outlinePointerInside_ = false; });
     connect(canvas_, &ImageView::transformCommitRequested, this,
             &ToolController::commitFreeTransform);
     connect(canvas_, &ImageView::transformCancelRequested, this,
             &ToolController::cancelFreeTransform);
     // The Eraser's Block cursor is sized in document pixels, so a zoom change
     // resizes it.
-    connect(canvas_, &ImageView::zoomChanged, this, [this](double) { refreshBrushOutline(); });
+    connect(canvas_, &ImageView::viewChanged, this, [this] { refreshBrushOutline(); });
     applyToolPolicy();
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onDocumentRefreshed(*this);
@@ -124,6 +147,95 @@ bool ToolController::applyBrushShortcut(int key, quint32 nativeScanCode, bool sh
         adjustBrushSize(delta);
     }
     return true;
+}
+
+void ToolController::handleModifiers(int modifiers)
+{
+    emit modifiersChanged(modifiers);
+    outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
+    refreshCursor(outlineModifiers_);
+    if (outlinePointerInside_ && canvas_) updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
+    if (canvasBrush_ || canvasSampler_ || transformSessionActive() || movingSelection_) {
+        return;
+    }
+    if (ToolHandler* h = registry_.forTool(active_)) {
+        h->onModifiers(*this, Qt::KeyboardModifiers(modifiers));
+    }
+}
+
+void ToolController::handleReleased(const QPointF& imagePos)
+{
+    if (ignoreRelease_ || ignoreSingleLineRelease()) {
+        return;
+    }
+    if (temporarySampling_) {
+        if (canvas_ && canvas_->nonLeftReleaseWhileLeftHeld()) {
+            refreshCursor(outlineModifiers_);
+            return;
+        }
+        if (canvas_) {
+            outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
+            outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+        }
+        temporarySampling_ = false;
+        registry_.forTool(ToolId::Eyedropper)->onRelease(*this, imagePos, Qt::NoModifier);
+        refreshCursor(outlineModifiers_);
+        refreshBrushOutline();
+        return;
+    }
+    if (canvasBrush_) {
+        canvasBrushDragging_ = false;
+        canvasBrush_(CanvasBrushPhase::Release, imagePos,
+                     QGuiApplication::queryKeyboardModifiers());
+        return;
+    }
+    if (canvasSampler_) {
+        canvasSampling_ = false;
+        return;
+    }
+    if (transformSessionActive()) {
+        PictureView* v = view();
+        if (v && v->transform_drag_handle() >= 0) {
+            transformGuideSnap_ = false;
+            v->transform_release();
+            if (canvas_) {
+                canvas_->clearSmartGuides();
+                canvas_->clearDragSizeHint();
+                // The released anchor's handles go back to near-pointer.
+                if (transform_warp_active(*v)) {
+                    canvas_->setTransformWarp(transform_api::warpOverlay(*v));
+                }
+            }
+            if (transformControlsSession()) {
+                if (transform_is_identity(*v)) {
+                    // A press/release (or a drag that returned to the start)
+                    // changed nothing: drop the session and restore the box.
+                    cancelFreeTransform();
+                } else {
+                    promoteControlsTransform(*v);
+                }
+            }
+        }
+        return;
+    }
+    if (guideDrag_ >= 0) {
+        releaseGuide(imagePos);
+        return;
+    }
+    if (movingSelection_) {
+        dragging_ = false;
+        releaseSelectionMove(imagePos);
+        return;
+    }
+    if (ToolHandler* h = registry_.forTool(active_); h && !sliceEditingBlocked()) {
+        h->onRelease(*this, imagePos, QGuiApplication::queryKeyboardModifiers());
+        if (h->pointerCursor() || h->cursorVariant() != cursorVariant_) {
+            refreshCursor();
+        }
+    }
+    // A suspended controls box (an inside/outside Move drag) returns here, even
+    // when the drag changed nothing.
+    syncTransformControls();
 }
 
 } // namespace pictura

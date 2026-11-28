@@ -53,6 +53,13 @@ bool ToolController::cancelSingleLineMarquee()
 
 bool ToolController::handleEscape()
 {
+    if (temporarySampling_) {
+        temporarySampling_ = false;
+        registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
+        refreshCursor(outlineModifiers_);
+        refreshBrushOutline();
+        return true;
+    }
     if (isSingleLineMarquee(active_)) {
         return cancelSingleLineMarquee();
     }

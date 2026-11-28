@@ -17,6 +17,7 @@
 #include <QtGui/QColor>
 #include <QtGui/QFont>
 #include <QtGui/QScreen>
+#include <QtGui/QResizeEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QLabel>
@@ -112,10 +113,22 @@ InfoPanel::InfoPanel(QWidget* parent)
         outer->addWidget(scaleLabel_);
     }
 
-    samplersLabel_ = new QLabel(this);
-    samplersLabel_->setObjectName(QStringLiteral("infoSamplers"));
-    samplersLabel_->setWordWrap(true);
-    outer->addWidget(samplersLabel_);
+    samplerGrid_ = new QGridLayout;
+    samplerGrid_->setContentsMargins(0, 0, 0, 0);
+    samplerGrid_->setSpacing(0);
+    samplerGrid_->setColumnStretch(0, 1);
+    samplerGrid_->setColumnStretch(1, 1);
+    outer->addLayout(samplerGrid_);
+    for (int i = 0; i < 4; ++i) {
+        samplers_[i] = addReadout(samplerGrid_, i / 2, i % 2,
+                                  {QStringLiteral("R"), QStringLiteral("G"), QStringLiteral("B")},
+                                  QStringLiteral("tool.eyedropper"), QStringLiteral("8-bit"),
+                                  MenuKind::Sampler);
+        samplers_[i]->colorMode = ColorReadout::Rgb;
+        samplers_[i]->widget->setProperty("samplerNumber", i + 1);
+        samplers_[i]->widget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        samplers_[i]->widget->hide();
+    }
 
     toolLabel_ = new QLabel(this);
     toolLabel_->setTextFormat(Qt::PlainText);
@@ -136,6 +149,15 @@ InfoPanel::InfoPanel(QWidget* parent)
     outer->addStretch(1);
 
     refresh();
+}
+
+InfoPanel::~InfoPanel()
+{
+    delete topLeft_;
+    delete topRight_;
+    delete position_;
+    delete size_;
+    for (auto* sampler : samplers_) delete sampler;
 }
 
 InfoPanel::Readout* InfoPanel::addReadout(QGridLayout* grid, int row, int column,
@@ -187,12 +209,17 @@ InfoPanel::Readout* InfoPanel::addReadout(QGridLayout* grid, int row, int column
         layout->setRowStretch(1, 1);
     }
 
+    if (menu == MenuKind::Sampler) {
+        readout->position = new QLabel(block);
+        readout->position->setObjectName(QStringLiteral("infoSamplerPosition"));
+        layout->addWidget(readout->position, 2, 0, 1, 3);
+    }
     rebuildRows(readout, keys);
 
     if (menu != MenuKind::None) {
         auto* m = new QMenu(readout->button);
         m->installEventFilter(this);
-        if (menu == MenuKind::Color) {
+        if (menu == MenuKind::Color || menu == MenuKind::Sampler) {
             const QList<QPair<QString, ColorReadout>> options = {
                 {QStringLiteral("Actual Color"), ColorReadout::ActualColor},
                 {QStringLiteral("Proof Color"), ColorReadout::ProofColor},
@@ -212,6 +239,8 @@ InfoPanel::Readout* InfoPanel::addReadout(QGridLayout* grid, int row, int column
                     ++nextSeparator;
                 }
                 const auto& option = options.at(i);
+                if (menu == MenuKind::Sampler
+                    && (option.second == ColorReadout::ProofColor || option.second == ColorReadout::Opacity)) continue;
                 QAction* action = m->addAction(option.first);
                 action->setCheckable(true);
                 action->setData(int(option.second));
@@ -641,8 +670,8 @@ void InfoPanel::refresh(bool full)
             scaleLabel_->clear();
             scaleLabel_->hide();
         }
-        samplersLabel_->clear();
-        samplersLabel_->setVisible(false);
+        samplerCount_ = 0;
+        for (auto* sampler : samplers_) sampler->widget->hide();
         return;
     }
 
@@ -744,32 +773,105 @@ void InfoPanel::refreshDocumentRows(int width, int height)
         docLabel_->clear();
     }
 
-    // CS6 lists the colour samplers below the readouts, numbered as on the
-    // canvas; each reads the composite at its pixel.
-    QStringList samplers;
-    const auto locale = uiNumericLocale();
-    const int count = marker_count(*view_, 0);
-    for (int i = 0; i < count; ++i) {
-        const ::rust::Vec<std::int32_t> p = marker_at(*view_, 0, i);
-        if (p.size() != 2) {
-            continue;
-        }
-        const bool pixelInside = p[0] >= 0 && p[1] >= 0 && p[0] < width && p[1] < height;
-        const QColor c =
-            QColor::fromRgba(QRgb(pixelInside ? view_->composite_argb(p[0], p[1]) : 0));
-        samplers << (pixelInside ? QStringLiteral("#%1  %2, %3  R %4  G %5  B %6")
-                                       .arg(locale.toString(i + 1))
-                                       .arg(locale.toString(p[0]))
-                                       .arg(locale.toString(p[1]))
-                                       .arg(locale.toString(c.red()))
-                                       .arg(locale.toString(c.green()))
-                                       .arg(locale.toString(c.blue()))
-                                 : QStringLiteral("#%1  %2, %3  —").arg(locale.toString(i + 1)).arg(locale.toString(p[0])).arg(locale.toString(p[1])));
-    }
-    samplersLabel_->setText(samplers.join(QLatin1Char('\n')));
-    samplersLabel_->setVisible(!samplers.isEmpty());
+    refreshSamplers();
 }
-QString InfoPanel::samplerTextForTest() const { return samplersLabel_->text(); }
+
+void InfoPanel::refreshSamplers()
+{
+    samplerCount_ = view_ && view_->has_document() ? qMin(4, marker_count(*view_, 0)) : 0;
+    for (int i = 0; i < 4; ++i) {
+        Readout* r = samplers_[i];
+        r->widget->setVisible(i < samplerCount_);
+        if (i >= samplerCount_) continue;
+        const auto pos = marker_at(*view_, 0, i);
+        if (pos.size() != 2) { r->position->clear(); setValues(r, {}); continue; }
+        const int x = pos[0], y = pos[1];
+        const auto locale = uiNumericLocale();
+        r->position->setText(QStringLiteral("#%1  %2, %3")
+                                 .arg(locale.toString(i + 1), locale.toString(x), locale.toString(y)));
+        if (x < 0 || y < 0 || x >= view_->document_width() || y >= view_->document_height()) {
+            setValues(r, {}); continue;
+        }
+        const bool native = r->bits == 32 && (r->colorMode == ColorReadout::ActualColor
+            || r->colorMode == ColorReadout::Rgb || r->colorMode == ColorReadout::Grayscale);
+        const auto scene = native ? hdr_scene_pixel(*view_, x, y) : ::rust::Vec<double>{};
+        const bool nativeScene = native && scene.size() == 4;
+        if (r->bits == 8) {
+            r->footer->setText(tr("8-bit"));
+        } else if (nativeScene) {
+            r->footer->setText(tr("32-bit scene"));
+        } else {
+            r->footer->setText(tr("%1-bit scaled").arg(r->bits));
+        }
+        r->footer->setToolTip(r->bits != 8 && !nativeScene
+                                  ? tr("Scaled from an 8-bit composite sample") : QString());
+        if (nativeScene) {
+            const auto format = [](double v) { return uiNumericLocale().toString(v, 'g', 7); };
+            if (r->colorMode == ColorReadout::Grayscale)
+                setValues(r, {format(0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2])});
+            else setValues(r, {format(scene[0]), format(scene[1]), format(scene[2])});
+        } else {
+            refreshColorBlock(r, QColor::fromRgba(QRgb(view_->composite_argb(x, y))));
+        }
+    }
+    layoutSamplers();
+}
+
+void InfoPanel::layoutSamplers()
+{
+    int minimum = 0;
+    for (int i = 0; i < samplerCount_; ++i) minimum = qMax(minimum, samplers_[i]->widget->sizeHint().width());
+    const int columns = contentsRect().width() >= 2 * minimum + 8 ? 2 : 1;
+    if (columns == samplerColumns_) return;
+    samplerColumns_ = columns;
+    for (int i = 0; i < 4; ++i) {
+        samplerGrid_->removeWidget(samplers_[i]->widget);
+        samplerGrid_->addWidget(samplers_[i]->widget, i / samplerColumns_, i % samplerColumns_);
+    }
+    samplerGrid_->setColumnStretch(0, 1);
+    samplerGrid_->setColumnStretch(1, samplerColumns_ == 2 ? 1 : 0);
+}
+
+void InfoPanel::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    layoutSamplers();
+}
+
+int InfoPanel::samplerCountForTest() const { return samplerCount_; }
+int InfoPanel::samplerColumnsForTest() const { return samplerColumns_; }
+bool InfoPanel::samplerCellFitsForTest(int i) const
+{
+    return i >= 0 && i < samplerCount_ && samplers_[i]->widget->width() >= samplers_[i]->widget->minimumSizeHint().width();
+}
+QString InfoPanel::samplerCellTextForTest(int i) const
+{
+    return i >= 0 && i < samplerCount_ ? samplers_[i]->position->text() + QStringLiteral("  ") + blockText(samplers_[i]) : QString();
+}
+QString InfoPanel::samplerFooterForTest(int i) const
+{
+    return i >= 0 && i < samplerCount_ ? samplers_[i]->footer->text() : QString();
+}
+QStringList InfoPanel::samplerMenuForTest(int i) const
+{
+    QStringList result;
+    if (i >= 0 && i < 4) for (QAction* a : samplers_[i]->button->menu()->actions()) if (!a->isSeparator()) result << a->text();
+    return result;
+}
+void InfoPanel::setSamplerModeForTest(int i, const QString& mode)
+{
+    if (i >= 0 && i < 4) for (QAction* a : samplers_[i]->button->menu()->actions()) if (a->text() == mode) { a->trigger(); break; }
+}
+void InfoPanel::setSamplerDepthForTest(int i, int bits)
+{
+    if (i >= 0 && i < 4) setBitDepth(samplers_[i], bits);
+}
+QString InfoPanel::samplerTextForTest() const
+{
+    QStringList text;
+    for (int i = 0; i < samplerCount_; ++i) text << samplerCellTextForTest(i);
+    return text.join(QLatin1Char('\n'));
+}
 
 QString InfoPanel::colorBlockTextForTest(int index) const
 {

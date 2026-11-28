@@ -9,6 +9,7 @@ class QEvent;
 class QGridLayout;
 class QLabel;
 class QMenu;
+class QResizeEvent;
 class QToolButton;
 class QVBoxLayout;
 
@@ -21,6 +22,7 @@ class InfoPanel : public QWidget {
 
 public:
     explicit InfoPanel(QWidget* parent = nullptr);
+    ~InfoPanel() override;
 
     void setView(PictureView* view);
     void setCursorPosition(const QPointF& imagePos);
@@ -34,6 +36,15 @@ public:
     void updatePanelMenu(QMenu* menu);
 
     QString samplerTextForTest() const;
+    int samplerCountForTest() const;
+    int samplerColumnsForTest() const;
+    bool samplerCellFitsForTest(int index) const;
+    QString samplerCellTextForTest(int index) const;
+    QString samplerFooterForTest(int index) const;
+    QStringList samplerMenuForTest(int index) const;
+    void setSamplerModeForTest(int index, const QString& mode);
+    void setSamplerDepthForTest(int index, int bits);
+    void refreshSamplers();
     QString colorBlockTextForTest(int index = 0) const;
     QString colorFooterForTest(int index = 0) const;
     QString colorModeForTest(int index = 0) const;
@@ -61,7 +72,7 @@ private:
         Opacity
     };
     enum class MeasureUnit { Pixels, Inches, Centimeters, Millimeters, Points, Picas, Percent };
-    enum class MenuKind { None, Color, Unit };
+    enum class MenuKind { None, Color, Sampler, Unit };
 
     struct Readout {
         QWidget* widget = nullptr;
@@ -71,6 +82,7 @@ private:
         QStringList keyNames;
         QList<QLabel*> values;
         QLabel* footer = nullptr;
+        QLabel* position = nullptr;
         ColorReadout colorMode = ColorReadout::ActualColor;
         MeasureUnit unit = MeasureUnit::Pixels;
         int bits = 8;
@@ -79,6 +91,8 @@ private:
     Readout* addReadout(QGridLayout* grid, int row, int column, const QStringList& keys,
                         const QString& iconId, const QString& footer, MenuKind menu);
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    void layoutSamplers();
     void rebuildRows(Readout* readout, const QStringList& keys);
     void setValues(Readout* readout, const QStringList& values);
     void applyColorMode(Readout* readout, ColorReadout mode);
@@ -107,7 +121,10 @@ private:
     QLabel* docLabel_ = nullptr;
     QLabel* scaleLabel_ = nullptr;
     bool showScale_ = false;
-    QLabel* samplersLabel_ = nullptr;
+    QGridLayout* samplerGrid_ = nullptr;
+    Readout* samplers_[4] = {};
+    int samplerCount_ = 0;
+    int samplerColumns_ = 2;
     QLabel* toolLabel_ = nullptr;
     QString toolName_;
     QStringList toolHints_;

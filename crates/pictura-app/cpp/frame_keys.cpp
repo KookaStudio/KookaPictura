@@ -14,6 +14,16 @@ namespace pictura {
 
 namespace {
 
+Qt::KeyboardModifier cursorModifier(int key)
+{
+    switch (key) {
+    case Qt::Key_Shift: return Qt::ShiftModifier;
+    case Qt::Key_Alt: return Qt::AltModifier;
+    case Qt::Key_Control: return Qt::ControlModifier;
+    default: return Qt::NoModifier;
+    }
+}
+
 // Keycap label for a key event, matching the labels in `toolHintEntries`; empty
 // for a key that no hint shows.
 QString hintKeyLabel(const QKeyEvent* event)
@@ -63,10 +73,8 @@ void PicturaMainWindow::keyPressEvent(QKeyEvent* event)
             return;
         }
     }
-    if (tools_
-        && (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Alt
-            || event->key() == Qt::Key_Control)) {
-        tools_->refreshCursor();
+    if (const auto modifier = cursorModifier(event->key()); tools_ && modifier != Qt::NoModifier) {
+        tools_->refreshCursor(event->modifiers() | modifier);
     }
     // A focused value input owns Enter: it commits and deactivates itself, so
     // the key must not also apply the active tool.
@@ -150,10 +158,8 @@ void PicturaMainWindow::keyReleaseEvent(QKeyEvent* event)
             }
         }
     }
-    if (tools_
-        && (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Alt
-            || event->key() == Qt::Key_Control)) {
-        tools_->refreshCursor();
+    if (const auto modifier = cursorModifier(event->key()); tools_ && modifier != Qt::NoModifier) {
+        tools_->refreshCursor(event->modifiers() & ~Qt::KeyboardModifiers(modifier));
     }
     QMainWindow::keyReleaseEvent(event);
 }
