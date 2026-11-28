@@ -229,6 +229,9 @@ void ToolController::handleReleased(const QPointF& imagePos)
     }
     if (ToolHandler* h = registry_.forTool(active_); h && !sliceEditingBlocked()) {
         h->onRelease(*this, imagePos, QGuiApplication::queryKeyboardModifiers());
+        if (active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection) {
+            emit pathTransformContextChanged();
+        }
         if (h->pointerCursor() || h->cursorVariant() != cursorVariant_) {
             refreshCursor();
         }
