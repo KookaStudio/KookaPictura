@@ -159,7 +159,12 @@ pub mod ffi {
 
         fn layer_style_begin_preview(view: Pin<&mut PictureView>) -> bool;
         fn layer_style_show_preview(view: Pin<&mut PictureView>, show: bool);
-        fn layer_style_end_preview(view: Pin<&mut PictureView>, commit: bool, dirty: bool, label: &QString);
+        fn layer_style_end_preview(
+            view: Pin<&mut PictureView>,
+            commit: bool,
+            dirty: bool,
+            label: &QString,
+        );
         fn layer_style_make_preset(view: &PictureView, path: &QString, name: &QString) -> Vec<u8>;
 
         /// Record the live edits as one state named `label`.

@@ -9,8 +9,8 @@ use crate::layer_effects::contour::Contour;
 
 use super::Effect;
 use super::{
-    default_effect, effect_named, lfx2_items, object, read_lfx2, rgbc, set_item, styleable,
-    write_lfx2, effect_instance, effect_slot, replace_instance,
+    default_effect, effect_instance, effect_named, effect_slot, lfx2_items, object, read_lfx2,
+    replace_instance, rgbc, set_item, styleable, write_lfx2,
 };
 
 /// The bevel field a contour key maps onto.

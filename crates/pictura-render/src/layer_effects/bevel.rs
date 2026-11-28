@@ -114,9 +114,15 @@ impl BevelTexture {
             let x = x.rem_euclid(i64::from(pattern.width)) as usize;
             let y = y.rem_euclid(i64::from(pattern.height)) as usize;
             let i = (y * pattern.width as usize + x) * 4;
-            let [r, g, b, a] = [pattern.rgba[i], pattern.rgba[i + 1], pattern.rgba[i + 2], pattern.rgba[i + 3]];
+            let [r, g, b, a] = [
+                pattern.rgba[i],
+                pattern.rgba[i + 1],
+                pattern.rgba[i + 2],
+                pattern.rgba[i + 3],
+            ];
             (f64::from(r) * 0.2126 + f64::from(g) * 0.7152 + f64::from(b) * 0.0722 - 127.5)
-                * f64::from(a) / (255.0 * 255.0)
+                * f64::from(a)
+                / (255.0 * 255.0)
         };
         let x = f64::from(x) * scale;
         let y = f64::from(y) * scale;
@@ -379,7 +385,8 @@ pub(super) fn build_bevel_emboss(
     );
     let texture = bevel.texture.and_then(|texture| {
         let pattern = crate::builtin_pattern(texture.pattern)?;
-        (pattern.width > 0 && pattern.height > 0 && texture.depth != 0.0).then_some((texture, pattern))
+        (pattern.width > 0 && pattern.height > 0 && texture.depth != 0.0)
+            .then_some((texture, pattern))
     });
     let at = |x: i32, y: i32| -> f64 {
         let sx = (x - px0).clamp(0, pw as i32 - 1) as usize;
@@ -390,7 +397,11 @@ pub(super) fn build_bevel_emboss(
             } else {
                 (0, 0)
             };
-            texture.height(pattern, x.saturating_sub(origin_x), y.saturating_sub(origin_y))
+            texture.height(
+                pattern,
+                x.saturating_sub(origin_x),
+                y.saturating_sub(origin_y),
+            )
         });
         height[sy * pw + sx] as f64 + relief
     };

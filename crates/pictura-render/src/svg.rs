@@ -413,12 +413,19 @@ fn effects_plan(layer: &Layer) -> EffectsPlan {
             .as_ref()
             .is_some_and(|e| on(e.enabled, e.present))
         || effects.color_overlays().any(|e| on(e.enabled, e.present))
-        || effects.gradient_overlays().any(|e| on(e.enabled, e.present))
+        || effects
+            .gradient_overlays()
+            .any(|e| on(e.enabled, e.present))
         || effects
             .pattern_overlay
             .as_ref()
             .is_some_and(|e| on(e.enabled, e.present));
-    if other_active || effects.stroke_extra.iter().any(|e| on(e.enabled, e.present)) {
+    if other_active
+        || effects
+            .stroke_extra
+            .iter()
+            .any(|e| on(e.enabled, e.present))
+    {
         return EffectsPlan::Raster;
     }
     let Some(stroke) = effects.stroke else {

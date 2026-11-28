@@ -1,5 +1,5 @@
-use super::*;
 use super::legacy::{decode_legacy_effects, LegacyEffects};
+use super::*;
 use crate::composite::desc_item;
 
 pub(crate) const MAX_STYLE_INSTANCES: usize = 10;
@@ -20,10 +20,16 @@ fn extras<T>(
     family: &[u8],
     decode: impl FnMut(&DescValue) -> Option<T>,
 ) -> Vec<T> {
-    let Some(DescValue::List(items)) = top.and_then(|t| repeat_list_key(family).and_then(|key| desc_item(t, key))) else {
+    let Some(DescValue::List(items)) =
+        top.and_then(|t| repeat_list_key(family).and_then(|key| desc_item(t, key)))
+    else {
         return Vec::new();
     };
-    items.iter().take(MAX_STYLE_INSTANCES - 1).filter_map(decode).collect()
+    items
+        .iter()
+        .take(MAX_STYLE_INSTANCES - 1)
+        .filter_map(decode)
+        .collect()
 }
 
 /// The effect families for one layer, in authored order within each repeatable family.
@@ -96,8 +102,15 @@ impl LayerEffects {
 /// (Hide All Effects) draws nothing.
 pub(crate) fn decode_layer_effects(layer: &Layer) -> LayerEffects {
     if let Some(block) = layer.extra_block(b"lfx2") {
-        let top = block.data.get(4..).and_then(|body| pictura_codec::read_descriptor(body).ok());
-        if matches!(top.as_ref().and_then(|object| desc_item(object, b"masterFXSwitch")), Some(DescValue::Bool(false))) {
+        let top = block
+            .data
+            .get(4..)
+            .and_then(|body| pictura_codec::read_descriptor(body).ok());
+        if matches!(
+            top.as_ref()
+                .and_then(|object| desc_item(object, b"masterFXSwitch")),
+            Some(DescValue::Bool(false))
+        ) {
             return LayerEffects::default();
         }
         LayerEffects::from_lfx2(layer, top.as_ref())
@@ -126,7 +139,8 @@ impl LayerEffects {
     }
 
     pub(crate) fn gradient_overlays(&self) -> impl Iterator<Item = &GradientOverlay> {
-        self.gradient_overlay.iter().chain(&self.gradient_overlay_extra)
+        self.gradient_overlay
+            .iter()
+            .chain(&self.gradient_overlay_extra)
     }
-
 }

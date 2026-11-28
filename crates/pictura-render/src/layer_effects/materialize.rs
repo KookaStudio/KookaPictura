@@ -51,7 +51,8 @@ pub(crate) fn style_passes(
             });
         }
     };
-    for shadow in effects.drop_shadows()
+    for shadow in effects
+        .drop_shadows()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -82,7 +83,8 @@ pub(crate) fn style_passes(
             super::overlays::build_pattern_overlay(layer, doc, overlay, build, None),
         );
     }
-    for overlay in effects.gradient_overlays()
+    for overlay in effects
+        .gradient_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -91,7 +93,8 @@ pub(crate) fn style_passes(
             super::overlays::build_gradient_overlay(layer, doc, overlay, build, None),
         );
     }
-    for overlay in effects.color_overlays()
+    for overlay in effects
+        .color_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -122,7 +125,8 @@ pub(crate) fn style_passes(
             super::glows::build_inner_glow(layer, doc, glow, build, None),
         );
     }
-    for shadow in effects.inner_shadows()
+    for shadow in effects
+        .inner_shadows()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(
@@ -131,7 +135,8 @@ pub(crate) fn style_passes(
             super::shadows::build_inner_shadow(layer, doc, shadow, build, None),
         );
     }
-    for stroke in effects.strokes()
+    for stroke in effects
+        .strokes()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         push(

@@ -86,14 +86,30 @@ pub fn layer_style_instance_count(layer: &Layer, kind: &str) -> i32 {
     instances(layer, kind).map_or(-1, |values| values.len() as i32)
 }
 
-pub fn edit_layer_style_instances(layer: &mut Layer, kind: &str, index: usize, action: &str) -> bool {
-    let Some(effect) = effect_named(kind) else { return false };
-    let Some(list) = repeat_list_key(effect.key) else { return false };
-    let Some(mut values) = instances(layer, kind) else { return false };
+pub fn edit_layer_style_instances(
+    layer: &mut Layer,
+    kind: &str,
+    index: usize,
+    action: &str,
+) -> bool {
+    let Some(effect) = effect_named(kind) else {
+        return false;
+    };
+    let Some(list) = repeat_list_key(effect.key) else {
+        return false;
+    };
+    let Some(mut values) = instances(layer, kind) else {
+        return false;
+    };
     match action {
         "add" if values.len() < MAX_STYLE_INSTANCES => {
-            let mut instance = values.get(index).cloned().unwrap_or_else(|| default_effect(effect));
-            let DescValue::Object { items, .. } = &mut instance else { return false };
+            let mut instance = values
+                .get(index)
+                .cloned()
+                .unwrap_or_else(|| default_effect(effect));
+            let DescValue::Object { items, .. } = &mut instance else {
+                return false;
+            };
             set_item(items, b"enab", DescValue::Bool(true));
             set_item(items, b"present", DescValue::Bool(true));
             values.push(instance);

@@ -408,7 +408,9 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
             let (kind, index) = effect_slot(group)?;
             let effect = effect_named(kind)?;
             let top = read_lfx2(layer);
-            let obj = top.as_ref().and_then(|t| effect_instance(t, effect.key, index));
+            let obj = top
+                .as_ref()
+                .and_then(|t| effect_instance(t, effect.key, index));
             if index > 0 && obj.is_none() {
                 return None;
             }

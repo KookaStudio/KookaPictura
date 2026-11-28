@@ -147,9 +147,24 @@ const BEVEL: &[Field] = &[
     field("edgeRange", b"Inpr", Kind::Unit(b"#Prc", 1.0, 100.0), 50.0),
     field("edgeAntiAlias", b"AntA", Kind::Bool, 0.0),
     field("textureOn", b"picturaTextureOn", Kind::Bool, 0.0),
-    field("texturePattern", b"picturaTexturePattern", Kind::Unit(b"#Nne", 0.0, 255.0), 0.0),
-    field("textureScale", b"picturaTextureScale", Kind::Unit(b"#Prc", 1.0, 1000.0), 100.0),
-    field("textureDepth", b"picturaTextureDepth", Kind::Unit(b"#Prc", -1000.0, 1000.0), 100.0),
+    field(
+        "texturePattern",
+        b"picturaTexturePattern",
+        Kind::Unit(b"#Nne", 0.0, 255.0),
+        0.0,
+    ),
+    field(
+        "textureScale",
+        b"picturaTextureScale",
+        Kind::Unit(b"#Prc", 1.0, 1000.0),
+        100.0,
+    ),
+    field(
+        "textureDepth",
+        b"picturaTextureDepth",
+        Kind::Unit(b"#Prc", -1000.0, 1000.0),
+        100.0,
+    ),
     field("textureInvert", b"picturaTextureInvert", Kind::Bool, 0.0),
     field("textureLink", b"picturaTextureLink", Kind::Bool, 1.0),
 ];

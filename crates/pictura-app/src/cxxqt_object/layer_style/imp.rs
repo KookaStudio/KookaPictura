@@ -186,7 +186,12 @@ fn apply_document_style_edit(
     let path = path.to_string();
     {
         let mut rust = view.as_mut().rust_mut();
-        if let Some(staged) = rust.session.style_preview.as_mut().and_then(|session| session.staged.as_mut()) {
+        if let Some(staged) = rust
+            .session
+            .style_preview
+            .as_mut()
+            .and_then(|session| session.staged.as_mut())
+        {
             return edit(staged, &path);
         }
     }
@@ -625,7 +630,10 @@ pub(in crate::cxxqt_object) struct StylePreview {
 
 fn style_document(view: &PictureView) -> Option<&Document> {
     let session = &view.rust().session;
-    session.style_preview.as_ref().and_then(|preview| preview.staged.as_ref())
+    session
+        .style_preview
+        .as_ref()
+        .and_then(|preview| preview.staged.as_ref())
         .or_else(|| session.doc.as_ref())
 }
 
@@ -637,7 +645,10 @@ pub(super) fn layer_style_begin_preview(mut view: Pin<&mut PictureView>) -> bool
     let Some(opening) = rust.session.doc.snapshot() else {
         return false;
     };
-    rust.session.style_preview = Some(StylePreview { opening, staged: None });
+    rust.session.style_preview = Some(StylePreview {
+        opening,
+        staged: None,
+    });
     true
 }
 
@@ -691,10 +702,16 @@ pub(super) fn layer_style_end_preview(
     }
 }
 
-pub(super) fn layer_style_instance_count(view: &PictureView, path: &QString, kind: &QString) -> i32 {
+pub(super) fn layer_style_instance_count(
+    view: &PictureView,
+    path: &QString,
+    kind: &QString,
+) -> i32 {
     let kind = kind.to_string();
-    with_layer(view, path, |layer| pictura_render::layer_style_instance_count(layer, &kind))
-        .unwrap_or(-1)
+    with_layer(view, path, |layer| {
+        pictura_render::layer_style_instance_count(layer, &kind)
+    })
+    .unwrap_or(-1)
 }
 
 pub(super) fn layer_style_edit_instances(
@@ -713,7 +730,11 @@ pub(super) fn layer_style_edit_instances(
     })
 }
 
-pub(super) fn layer_style_make_preset(view: &PictureView, path: &QString, name: &QString) -> Vec<u8> {
+pub(super) fn layer_style_make_preset(
+    view: &PictureView,
+    path: &QString,
+    name: &QString,
+) -> Vec<u8> {
     author_preset(view, path, name).unwrap_or_default()
 }
 
@@ -724,14 +745,22 @@ fn author_preset(view: &PictureView, path: &QString, name: &QString) -> Option<V
         return None;
     }
     let block = layer.extra_block(b"lfx2")?;
-    let mut style = pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false).ok()?;
+    let mut style =
+        pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false)
+            .ok()?;
     let mut opaque = Vec::new();
     for pattern in pictura_codec::decode_patterns(doc) {
         let id = &pattern.pattern_id;
         if !rewrite_pattern_reference(&mut style, id, None) {
             continue;
         }
-        let record = pictura_codec::encode_rgba_pattern(id, id, pattern.width, pattern.height, &pattern.rgba)?;
+        let record = pictura_codec::encode_rgba_pattern(
+            id,
+            id,
+            pattern.width,
+            pattern.height,
+            &pattern.rgba,
+        )?;
         opaque.extend_from_slice(&u32::try_from(record.len()).ok()?.to_be_bytes());
         opaque.extend_from_slice(&record);
         opaque.resize(opaque.len().next_multiple_of(4), 0);
@@ -743,8 +772,13 @@ fn author_preset(view: &PictureView, path: &QString, name: &QString) -> Option<V
     }
     preset_library::encode_native(&Library {
         kind: Kind::Styles,
-        entries: vec![Preset { name: name.into(), payload: Payload::Style(style), opaque }],
-    }).ok()
+        entries: vec![Preset {
+            name: name.into(),
+            payload: Payload::Style(style),
+            opaque,
+        }],
+    })
+    .ok()
 }
 
 pub(super) fn layer_style_commit(mut view: Pin<&mut PictureView>, label: &QString) {

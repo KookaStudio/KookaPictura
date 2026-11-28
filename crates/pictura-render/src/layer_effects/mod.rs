@@ -104,8 +104,8 @@ pub(crate) mod legacy;
 mod light;
 mod materialize;
 mod overlays;
-mod resolved;
 mod planes;
+mod resolved;
 pub(crate) use planes::content_matte;
 mod satin;
 mod shadows;
@@ -289,7 +289,9 @@ pub(crate) fn effect_blend_mode(value: &[u8], default: BlendMode) -> BlendMode {
     }
 }
 
-pub(crate) use resolved::{decode_layer_effects, repeat_list_key, LayerEffects, MAX_STYLE_INSTANCES};
+pub(crate) use resolved::{
+    decode_layer_effects, repeat_list_key, LayerEffects, MAX_STYLE_INSTANCES,
+};
 
 pub(crate) use materialize::{style_passes, MaterializedPass};
 
@@ -644,9 +646,7 @@ fn angle_offset(distance: f32, angle_deg: f32) -> (i32, i32) {
 fn effect_change_reach(effects: &LayerEffects) -> i32 {
     let on = |enabled: bool, present: bool| enabled && present;
     let mut reach = 0i32;
-    for s in effects.drop_shadows()
-        .filter(|e| on(e.enabled, e.present))
-    {
+    for s in effects.drop_shadows().filter(|e| on(e.enabled, e.present)) {
         let (ox, oy) = if s.use_global_angle {
             global_offset_pad(s.distance)
         } else {
@@ -669,9 +669,7 @@ fn effect_change_reach(effects: &LayerEffects) -> i32 {
     if let Some(b) = effects.bevel.as_ref().filter(|e| on(e.enabled, e.present)) {
         reach = reach.max(bevel::reach(b).ceil() as i32);
     }
-    for s in effects.inner_shadows()
-        .filter(|e| on(e.enabled, e.present))
-    {
+    for s in effects.inner_shadows().filter(|e| on(e.enabled, e.present)) {
         let (ox, oy) = if s.use_global_angle {
             global_offset_pad(s.distance)
         } else {
@@ -739,7 +737,8 @@ pub(crate) fn build_layer_passes(
         mask_clip: build_mask_clip(region, effects, doc),
     };
     let mut out = crate::layer_source::LayerPasses::default();
-    for shadow in effects.drop_shadows()
+    for shadow in effects
+        .drop_shadows()
         .filter(|effect| layer.transparency_shapes && effect.enabled && effect.present)
     {
         out.below
@@ -764,14 +763,16 @@ pub(crate) fn build_layer_passes(
             layer, doc, overlay, build, fill,
         ));
     }
-    for overlay in effects.gradient_overlays()
+    for overlay in effects
+        .gradient_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         out.fold.extend(overlays::build_gradient_overlay(
             layer, doc, overlay, build, fill,
         ));
     }
-    for overlay in effects.color_overlays()
+    for overlay in effects
+        .color_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         out.fold.extend(overlays::build_color_overlay(
@@ -794,13 +795,15 @@ pub(crate) fn build_layer_passes(
         out.fold
             .extend(glows::build_inner_glow(layer, doc, glow, build, fill));
     }
-    for shadow in effects.inner_shadows()
+    for shadow in effects
+        .inner_shadows()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
         out.above
             .extend(shadows::build_inner_shadow(layer, doc, shadow, build, fill));
     }
-    for stroke in effects.strokes()
+    for stroke in effects
+        .strokes()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
         out.above
@@ -824,12 +827,16 @@ pub(crate) fn no_passes(layer: &Layer, effects: &LayerEffects, destructive: bool
         return true;
     }
     let on = |enabled: bool, present: bool| enabled && present;
-    let shadow = effects.drop_shadows().any(|effect| on(effect.enabled, effect.present));
+    let shadow = effects
+        .drop_shadows()
+        .any(|effect| on(effect.enabled, effect.present));
     let outer = effects
         .outer_glow
         .as_ref()
         .is_some_and(|effect| on(effect.enabled, effect.present));
-    let inner_shadow = effects.inner_shadows().any(|effect| on(effect.enabled, effect.present));
+    let inner_shadow = effects
+        .inner_shadows()
+        .any(|effect| on(effect.enabled, effect.present));
     let inner_glow = effects
         .inner_glow
         .as_ref()
@@ -842,9 +849,15 @@ pub(crate) fn no_passes(layer: &Layer, effects: &LayerEffects, destructive: bool
         .satin
         .as_ref()
         .is_some_and(|effect| on(effect.enabled, effect.present));
-    let stroke = effects.strokes().any(|effect| on(effect.enabled, effect.present));
-    let color = effects.color_overlays().any(|effect| on(effect.enabled, effect.present));
-    let gradient = effects.gradient_overlays().any(|effect| on(effect.enabled, effect.present));
+    let stroke = effects
+        .strokes()
+        .any(|effect| on(effect.enabled, effect.present));
+    let color = effects
+        .color_overlays()
+        .any(|effect| on(effect.enabled, effect.present));
+    let gradient = effects
+        .gradient_overlays()
+        .any(|effect| on(effect.enabled, effect.present));
     let pattern = effects
         .pattern_overlay
         .as_ref()
