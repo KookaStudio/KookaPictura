@@ -1,11 +1,11 @@
 # Feature parity tracker
 
-Assessed: 2026-11-28
-Pictura commit: be11985f2
+Assessed: 2026-11-29
+Pictura commit: 85bc8a5d5
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, and #520 Navigator proxy colour, zoom area, and zoom controls.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, and #520 Navigator proxy colour, zoom area, and zoom controls.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 219 | 81 | 48 | 4 | 352 | 62.2% | 8 |
-| CS6 Standard, in scope | 219 | 81 | 42 | 2 | 344 | 63.7% | 8 |
-| CS6 Extended | 220 | 81 | 64 | 4 | 369 | 59.6% | 23 |
-| CS6 Extended, in scope | 220 | 81 | 43 | 2 | 346 | 63.6% | 23 |
-| CC 28.0 | 221 | 83 | 69 | 4 | 377 | 58.6% | 20 |
-| CC 28.0, in scope | 221 | 83 | 51 | 2 | 357 | 61.9% | 20 |
+| CS6 Standard | 221 | 79 | 48 | 4 | 352 | 62.8% | 8 |
+| CS6 Standard, in scope | 221 | 79 | 42 | 2 | 344 | 64.2% | 8 |
+| CS6 Extended | 222 | 79 | 64 | 4 | 369 | 60.2% | 23 |
+| CS6 Extended, in scope | 222 | 79 | 43 | 2 | 346 | 64.2% | 23 |
+| CC 28.0 | 223 | 81 | 69 | 4 | 377 | 59.2% | 20 |
+| CC 28.0, in scope | 223 | 81 | 51 | 2 | 357 | 62.5% | 20 |
 
 ## Baselines
 
@@ -42,7 +42,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 |---|---|---|---|
 | Files & interchange | 28/40 (70.0%) | 28/42 (66.7%) | 29/46 (63.0%) |
 | Layers & compositing | 31/38 (81.6%) | 31/39 (79.5%) | 31/39 (79.5%) |
-| Tools & painting | 43/72 (59.7%) | 44/83 (53.0%) | 44/73 (60.3%) |
+| Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 32/64 (50.0%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 17/19 (89.5%) |
@@ -227,9 +227,9 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-66 | Camera Pan (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-TOOL-67 | Camera Walk (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-TOOL-68 | Camera Zoom (Extended) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
-| P-TOOL-69 | Hand | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Bird's Eye View and Flick Panning remain | #534 |
+| P-TOOL-69 | Hand | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/image_view_hand.cpp | none | Flick decay is approximate and requires Pictura's GPU backend | — |
 | P-TOOL-70 | Rotate View | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-71 | Zoom | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Bird's Eye View and Flick Panning remain; timed raster zoom approximates Adobe OpenGL behavior | #534 |
+| P-TOOL-71 | Zoom | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Timed raster zoom approximates Adobe OpenGL behavior | — |
 | P-TOOL-72 | Single Row Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-73 | Single Column Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-74 | Brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | — | — |
@@ -531,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-29 | 85bc8a5d5 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-28 | be11985f2 | 219/352 (62.2%) | 220/369 (59.6%) | 28.0 | 221/377 (58.6%) |
 | 2026-11-28 | ff3aedf84 | 218/352 (61.9%) | 219/369 (59.3%) | 28.0 | 220/377 (58.4%) |
 | 2026-11-28 | f4c72683f | 218/351 (62.1%) | 219/368 (59.5%) | 28.0 | 220/376 (58.5%) |

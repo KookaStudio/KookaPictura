@@ -23,6 +23,7 @@ constexpr double kMaxZoom = 32.0;
 
 void ImageView::replaceImage(const QImage& image)
 {
+    cancelHandNavigation();
     image_ = image;
     docSize_ = image.size();
     ++frameKey_;
@@ -272,6 +273,7 @@ void ImageView::damageRegion(const QRect& damaged)
 
 void ImageView::setImage(const QImage& image)
 {
+    cancelHandNavigation();
     image_ = image;
     docSize_ = image.size();
     ++frameKey_;
@@ -359,8 +361,41 @@ QRectF ImageView::viewRect() const
     return viewRotation().inverted().mapRect(QRectF(rect()));
 }
 
+void ImageView::setCompassVisible(bool visible)
+{
+    if (compassVisible_ != visible) {
+        compassVisible_ = visible;
+        update();
+    }
+}
+
+// The compass in widget space: a ring at the canvas centre whose red needle
+// points to the document's top edge however the canvas is turned.
+void ImageView::paintCompass(QPainter& painter)
+{
+    painter.save();
+    painter.resetTransform();
+    painter.setClipping(false);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QPointF centre(width() / 2.0, height() / 2.0);
+    const double radius = std::min(60.0, std::min(width(), height()) / 4.0);
+    painter.setPen(QPen(QColor(255, 255, 255, 200), 2));
+    painter.setBrush(QColor(0, 0, 0, 90));
+    painter.drawEllipse(centre, radius, radius);
+    const QTransform turn = QTransform().rotate(rotation_);
+    const QPointF north = turn.map(QPointF(0.0, -radius * 0.85));
+    const QPointF side = turn.map(QPointF(radius * 0.12, 0.0));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(0xe0, 0x20, 0x20));
+    painter.drawPolygon(QPolygonF({centre + north, centre + side, centre - side}));
+    painter.setBrush(QColor(255, 255, 255, 220));
+    painter.drawPolygon(QPolygonF({centre - north, centre + side, centre - side}));
+    painter.restore();
+}
+
 void ImageView::setRotation(double degrees)
 {
+    cancelHandNavigation();
     FrameViewportTiming timing(*this);
     double normalised = std::fmod(degrees, 360.0);
     if (normalised <= -180.0) {
@@ -389,6 +424,12 @@ void ImageView::zoomAt(const QPointF& cursor, int angleDelta)
 
 void ImageView::panBy(const QPointF& delta)
 {
+    cancelHandNavigation();
+    applyPanDelta(delta);
+}
+
+void ImageView::applyPanDelta(const QPointF& delta)
+{
     FrameViewportTiming timing(*this);
     timing.changed();
     userAdjusted_ = true;
@@ -401,6 +442,7 @@ void ImageView::panBy(const QPointF& delta)
 
 void ImageView::setOffset(const QPointF& offset)
 {
+    cancelHandNavigation();
     FrameViewportTiming timing(*this);
     timing.changed();
     userAdjusted_ = true;
@@ -423,6 +465,7 @@ void ImageView::zoomOut()
 
 void ImageView::setZoom(double zoom, const QPointF& anchor)
 {
+    cancelHandNavigation();
     FrameViewportTiming timing(*this);
     timing.changed();
     userAdjusted_ = true;
@@ -447,6 +490,7 @@ void ImageView::printSize(double ppi)
 
 void ImageView::fitOnScreen()
 {
+    cancelHandNavigation();
     FrameViewportTiming timing(*this);
     userAdjusted_ = false;
     if (docSize_.isEmpty()) {
@@ -467,6 +511,7 @@ void ImageView::fitOnScreen()
 
 void ImageView::actualPixels()
 {
+    cancelHandNavigation();
     FrameViewportTiming timing(*this);
     timing.changed();
     // 100% is an explicit user choice: keep it when the workspace scrollbars
