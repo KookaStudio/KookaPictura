@@ -11,6 +11,9 @@
 
 class QCheckBox;
 class QComboBox;
+class QGridLayout;
+class QResizeEvent;
+class QEvent;
 class QToolButton;
 
 namespace pictura {
@@ -33,7 +36,12 @@ public:
     // Re-read the active slot into the controls.
     void refresh();
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
+
 private:
+    void reflowGroups();
     void editSlot(const std::function<void(CloneSource&)>& edit);
 
     ToolController* controller_ = nullptr;
@@ -51,6 +59,11 @@ private:
     QCheckBox* overlayAutoHide_ = nullptr;
     QCheckBox* overlayClipped_ = nullptr;
     QCheckBox* overlayInvert_ = nullptr;
+    QGridLayout* frameLayout_ = nullptr;
+    QGridLayout* overlayLayout_ = nullptr;
+    NumericField* frameOffset_ = nullptr;
+    QCheckBox* lockFrame_ = nullptr;
+    bool groupsCompact_ = false;
     NumericField* overlayOpacity_ = nullptr;
     QComboBox* overlayMode_ = nullptr;
 };

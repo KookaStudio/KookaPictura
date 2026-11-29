@@ -4,8 +4,11 @@
 
 #include "icons.h"
 #include "tools.h"
+#include "theme.h"
 
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QEvent>
+#include <QtGui/QResizeEvent>
 #include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -15,6 +18,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QVBoxLayout>
 
 
@@ -49,8 +53,10 @@ QToolButton* toggle(QWidget* parent, const QString& text, const QString& tip, co
     button->setObjectName(name);
     button->setText(text);
     button->setToolTip(tip);
+    button->setAccessibleName(tip);
     button->setCheckable(true);
     button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::StrongFocus);
     return button;
 }
 
@@ -64,12 +70,17 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("cloneSourceScroll"));
+    scroll->viewport()->setObjectName(QStringLiteral("cloneSourceViewport"));
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto* content = new QWidget(scroll);
+    content->setObjectName(QStringLiteral("cloneSourceContent"));
     scroll->setWidget(content);
     outer->addWidget(scroll);
     auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(Theme::scaled(8), Theme::scaled(8), Theme::scaled(8), Theme::scaled(8));
+    layout->setSpacing(Theme::scaled(4));
 
     auto* slotRow = new QHBoxLayout();
     auto* group = new QButtonGroup(this);
@@ -79,29 +90,32 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
         auto* button = toggle(this, QString::number(i + 1), tr("Clone Source %1").arg(i + 1),
                               QStringLiteral("cloneSourceSlot%1").arg(i + 1));
         button->setIcon(pictura::icon(QStringLiteral("tool.clonestamp")));
-        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setIconSize(QSize(Theme::scaled(14), Theme::scaled(14)));
         group->addButton(button, i);
         slotRow->addWidget(button);
         slots_[i] = button;
     }
     slotRow->addStretch(1);
+    slots_[0]->setChecked(true);
     layout->addLayout(slotRow);
     layout->addWidget(separator(this));
 
     auto* grid = new QGridLayout();
-    grid->addWidget(new QLabel(tr("Offset:"), this), 0, 0, 1, 2);
+    layout->addWidget(new QLabel(tr("Offset"), this));
     offsetX_ = new NumericField(tr("X:"), field(-30000, 30000, 0, tr(" px"),
                                                 QStringLiteral("cloneSourceOffsetX")),
                                 this);
     offsetY_ = new NumericField(tr("Y:"), field(-30000, 30000, 0, tr(" px"),
                                                 QStringLiteral("cloneSourceOffsetY")),
                                 this);
-    grid->addWidget(offsetX_, 1, 0, 1, 2);
-    grid->addWidget(offsetY_, 2, 0, 1, 2);
+    layout->addWidget(offsetX_);
+    layout->addWidget(offsetY_);
+    layout->addWidget(new QLabel(tr("Transform"), this));
 
-    flipH_ = toggle(this, QStringLiteral("⇋"), tr("Flip Horizontal"),
+    flipH_ = toggle(this, QString(), tr("Flip Horizontal"),
                     QStringLiteral("cloneSourceFlipH"));
-    flipV_ = toggle(this, QStringLiteral("⇵"), tr("Flip Vertical"),
+    flipV_ = toggle(this, QString(), tr("Flip Vertical"),
                     QStringLiteral("cloneSourceFlipV"));
     width_ = new NumericField(tr("W:"), field(1, 1000, 1, QStringLiteral("%"),
                                               QStringLiteral("cloneSourceWidth")),
@@ -109,67 +123,76 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
     height_ = new NumericField(tr("H:"), field(1, 1000, 1, QStringLiteral("%"),
                                                QStringLiteral("cloneSourceHeight")),
                                this);
-    link_ = toggle(this, QStringLiteral("⛓"), tr("Maintain Aspect Ratio"),
+    link_ = toggle(this, QString(), tr("Maintain Aspect Ratio"),
                    QStringLiteral("cloneSourceLink"));
+    flipH_->setIcon(icon(QStringLiteral("image.flipHorizontal")));
+    flipV_->setIcon(icon(QStringLiteral("image.flipVertical")));
+    link_->setIcon(icon(QStringLiteral("layers.link2")));
     link_->setChecked(true);
     angle_ = new NumericField(tr("∠"), field(-360, 360, 1, QStringLiteral("°"),
                                             QStringLiteral("cloneSourceAngle")),
                               this);
     auto* reset = new QToolButton(this);
     reset->setObjectName(QStringLiteral("cloneSourceReset"));
-    reset->setText(QStringLiteral("↺"));
+    reset->setIcon(icon(QStringLiteral("layers.reset")));
+    reset->setAccessibleName(tr("Reset Transform"));
     reset->setToolTip(tr("Reset Transform"));
     reset->setAutoRaise(true);
-    grid->addWidget(flipH_, 0, 2);
-    grid->addWidget(width_, 0, 3);
-    grid->addWidget(flipV_, 1, 2);
-    grid->addWidget(height_, 1, 3);
-    grid->addWidget(link_, 0, 4, 2, 1);
-    grid->addWidget(angle_, 2, 3);
-    grid->addWidget(reset, 2, 4);
+    reset->setFocusPolicy(Qt::StrongFocus);
+    grid->addWidget(width_, 0, 0);
+    grid->addWidget(flipH_, 0, 1);
+    grid->addWidget(link_, 0, 2);
+    grid->addWidget(height_, 1, 0);
+    grid->addWidget(flipV_, 1, 1);
+    grid->addWidget(angle_, 2, 0);
+    grid->addWidget(reset, 2, 1);
     layout->addLayout(grid);
     layout->addWidget(separator(this));
 
-    auto* frameRow = new QHBoxLayout();
-    auto* frameOffset = new NumericField(
+    frameLayout_ = new QGridLayout();
+    frameOffset_ = new NumericField(
         tr("Frame Offset:"), field(-9999, 9999, 0, QString(), QStringLiteral("cloneSourceFrame")),
         this);
-    frameOffset->setEnabled(false);
-    auto* lockFrame = new QCheckBox(tr("Lock Frame"), this);
-    lockFrame->setEnabled(false);
-    frameOffset->setToolTip(tr("Frame Offset (Extended): not implemented yet"));
-    lockFrame->setToolTip(tr("Lock Frame (Extended): not implemented yet"));
-    frameRow->addWidget(frameOffset);
-    frameRow->addWidget(lockFrame);
-    layout->addLayout(frameRow);
+    frameOffset_->setEnabled(false);
+    lockFrame_ = new QCheckBox(tr("Lock Frame"), this);
+    lockFrame_->setObjectName(QStringLiteral("cloneSourceLockFrame"));
+    lockFrame_->setEnabled(false);
+    frameOffset_->setToolTip(tr("Frame Offset (Extended): not implemented yet"));
+    lockFrame_->setToolTip(tr("Lock Frame (Extended): not implemented yet"));
+    frameLayout_->addWidget(frameOffset_, 0, 0);
+    frameLayout_->addWidget(lockFrame_, 1, 0);
+    layout->addLayout(frameLayout_);
     layout->addWidget(separator(this));
 
-    auto* overlay = new QGridLayout();
+    layout->addWidget(new QLabel(tr("Overlay"), this));
+    overlayLayout_ = new QGridLayout();
     auto overlayCheck = [&](const QString& text, const QString& name, int row, int col) {
         auto* check = new QCheckBox(text, this);
         check->setObjectName(name);
-        overlay->addWidget(check, row, col);
+        overlayLayout_->addWidget(check, row, col);
         return check;
     };
     overlayShow_ = overlayCheck(tr("Show Overlay"), QStringLiteral("cloneSourceShowOverlay"), 0, 0);
-    overlayClipped_ = overlayCheck(tr("Clipped"), QStringLiteral("cloneSourceClipped"), 0, 1);
+    overlayClipped_ = overlayCheck(tr("Clipped"), QStringLiteral("cloneSourceClipped"), 1, 0);
     overlayOpacity_ = new NumericField(tr("Opacity:"), field(0, 100, 0, QStringLiteral("%"),
                                      QStringLiteral("cloneSourceOverlayOpacity")), this);
-    overlay->addWidget(overlayOpacity_, 1, 0);
-    overlayAutoHide_ = overlayCheck(tr("Auto Hide"), QStringLiteral("cloneSourceAutoHide"), 1, 1);
+    overlayLayout_->addWidget(overlayOpacity_, 2, 0);
+    overlayAutoHide_ = overlayCheck(tr("Auto Hide"), QStringLiteral("cloneSourceAutoHide"), 3, 0);
     overlayMode_ = new QComboBox(this);
     overlayMode_->setObjectName(QStringLiteral("cloneSourceOverlayMode"));
     overlayMode_->addItems({tr("Normal"), tr("Darken"), tr("Lighten"), tr("Difference")});
-    overlay->addWidget(overlayMode_, 2, 0);
-    overlayInvert_ = overlayCheck(tr("Invert"), QStringLiteral("cloneSourceInvert"), 2, 1);
+    overlayLayout_->addWidget(overlayMode_, 4, 0);
+    overlayInvert_ = overlayCheck(tr("Invert"), QStringLiteral("cloneSourceInvert"), 5, 0);
     connect(overlayShow_, &QCheckBox::toggled, this, [this](bool v) { editSlot([v](CloneSource& s) { s.overlayShow = v; }); });
     connect(overlayAutoHide_, &QCheckBox::toggled, this, [this](bool v) { editSlot([v](CloneSource& s) { s.overlayAutoHide = v; }); });
     connect(overlayClipped_, &QCheckBox::toggled, this, [this](bool v) { editSlot([v](CloneSource& s) { s.overlayClipped = v; }); });
     connect(overlayInvert_, &QCheckBox::toggled, this, [this](bool v) { editSlot([v](CloneSource& s) { s.overlayInvert = v; }); });
     connect(overlayOpacity_, &NumericField::valueChanged, this, [this](double v) { editSlot([v](CloneSource& s) { s.overlayOpacity = qRound(v); }); });
     connect(overlayMode_, &QComboBox::currentIndexChanged, this, [this](int v) { editSlot([v](CloneSource& s) { s.overlayMode = v; }); });
-    layout->addLayout(overlay);
+    layout->addLayout(overlayLayout_);
     layout->addStretch(1);
+
+    reflowGroups();
 
     connect(group, &QButtonGroup::idClicked, this, [this](int id) {
         if (clone_) {
@@ -221,6 +244,53 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
             s.flipV = false;
         });
     });
+}
+
+void CloneSourcePanel::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    reflowGroups();
+}
+
+void CloneSourcePanel::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+        reflowGroups();
+}
+
+void CloneSourcePanel::reflowGroups()
+{
+    if (!frameLayout_ || !overlayLayout_ || !overlayMode_ || !lockFrame_)
+        return;
+    const int spacing = qMax(frameLayout_->horizontalSpacing(), overlayLayout_->horizontalSpacing());
+    const int frameWidth = frameOffset_->sizeHint().width() + lockFrame_->sizeHint().width() + spacing;
+    const int overlayLeft = qMax(overlayShow_->sizeHint().width(),
+                                 qMax(overlayOpacity_->sizeHint().width(), overlayMode_->sizeHint().width()));
+    const int overlayRight = qMax(overlayClipped_->sizeHint().width(),
+                                  qMax(overlayAutoHide_->sizeHint().width(), overlayInvert_->sizeHint().width()));
+    const int overlayWidth = overlayLeft + overlayRight + spacing;
+    const int available = width() - Theme::scaled(16) - style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    const bool compact = available >= qMax(frameWidth, overlayWidth);
+    if (compact == groupsCompact_)
+        return;
+    groupsCompact_ = compact;
+    frameLayout_->removeWidget(frameOffset_);
+    frameLayout_->removeWidget(lockFrame_);
+    overlayLayout_->removeWidget(overlayShow_);
+    overlayLayout_->removeWidget(overlayClipped_);
+    overlayLayout_->removeWidget(overlayOpacity_);
+    overlayLayout_->removeWidget(overlayAutoHide_);
+    overlayLayout_->removeWidget(overlayMode_);
+    overlayLayout_->removeWidget(overlayInvert_);
+    frameLayout_->addWidget(frameOffset_, 0, 0);
+    frameLayout_->addWidget(lockFrame_, compact ? 0 : 1, compact ? 1 : 0);
+    overlayLayout_->addWidget(overlayShow_, 0, 0);
+    overlayLayout_->addWidget(overlayClipped_, compact ? 0 : 1, compact ? 1 : 0);
+    overlayLayout_->addWidget(overlayOpacity_, compact ? 1 : 2, 0);
+    overlayLayout_->addWidget(overlayAutoHide_, compact ? 1 : 3, compact ? 1 : 0);
+    overlayLayout_->addWidget(overlayMode_, compact ? 2 : 4, 0);
+    overlayLayout_->addWidget(overlayInvert_, compact ? 2 : 5, compact ? 1 : 0);
 }
 
 void CloneSourcePanel::setController(ToolController* controller)

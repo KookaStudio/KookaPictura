@@ -2,22 +2,32 @@
 
 #include "panels/clone_source_panel.h"
 #include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
+#include "theme.h"
 #include "selftest_paint_fixture.h"
 #include "qt_test_support.h"
 #include "api/paint_bridge.h"
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QSet>
 #include <QtCore/QTimer>
 
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <QtGui/QPainter>
 #include <utility>
 
 class CloneSourceOverlayTest : public QObject {
     Q_OBJECT
 private slots:
+    void themedDockSurface();
+    void accessibleIconControls();
+    void narrowPanelLayout();
+    void styledControlWiring();
     void slotsKeepSources();
     void flipAndOffset();
     void controlsAndSlots();
@@ -199,6 +209,271 @@ struct OverlayFixture {
         return f.canvas->grab().toImage().pixelColor(where);
     }
 };
+}
+
+namespace {
+struct ThemeRestore {
+    pictura::Theme::ThemeFamily family = pictura::Theme::currentFamily();
+    int level = pictura::Theme::currentLevel();
+    ~ThemeRestore() { pictura::Theme::apply(family, level); }
+};
+
+QColor iconPixel(const QIcon& icon)
+{
+    const QImage image = icon.pixmap(32, 32).toImage();
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x)
+            if (image.pixelColor(x, y).alpha() > 180)
+                return image.pixelColor(x, y);
+    return {};
+}
+}
+
+void CloneSourceOverlayTest::themedDockSurface()
+{
+    ThemeRestore restore;
+    pictura::CloneSourcePanel panel;
+    panel.resize(340, 700);
+    panel.show();
+    auto* scroll = panel.findChild<QScrollArea*>(QStringLiteral("cloneSourceScroll"));
+    QVERIFY(scroll);
+    auto* host = scroll->widget();
+    QVERIFY(host);
+    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light}) {
+        for (int level = 0; level < pictura::Theme::kLevelCount; ++level) {
+            pictura::Theme::apply(family, level);
+            QApplication::processEvents();
+            const QColor surface = pictura::Theme::panelColor();
+            QCOMPARE(scroll->grab().toImage().pixelColor(0, 0), surface);
+            QCOMPARE(scroll->viewport()->grab().toImage().pixelColor(0, 0), surface);
+            QCOMPARE(host->grab().toImage().pixelColor(0, 0), surface);
+        }
+    }
+}
+
+void CloneSourceOverlayTest::accessibleIconControls()
+{
+    ThemeRestore restore;
+    pictura::CloneSourcePanel panel;
+    panel.resize(340, 700);
+    panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&panel));
+    QList<QToolButton*> buttons;
+    for (int i = 1; i <= 5; ++i) {
+        auto* button = panel.findChild<QToolButton*>(QStringLiteral("cloneSourceSlot%1").arg(i));
+        QVERIFY(button);
+        QCOMPARE(button->text(), QString::number(i));
+        QVERIFY(button->accessibleName().contains(QString::number(i)));
+        QVERIFY(!button->toolTip().isEmpty());
+        QVERIFY(!button->icon().isNull());
+        buttons.append(button);
+    }
+    for (const auto& name : {"cloneSourceFlipH", "cloneSourceFlipV", "cloneSourceLink", "cloneSourceReset"}) {
+        auto* button = panel.findChild<QToolButton*>(QString::fromLatin1(name));
+        QVERIFY(button);
+        QVERIFY(!button->accessibleName().isEmpty() && !button->toolTip().isEmpty());
+        QVERIFY(!button->icon().isNull());
+        buttons.append(button);
+    }
+    buttons[0]->setFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(buttons[0]->hasFocus());
+    const QImage focused = buttons[0]->grab().toImage();
+    buttons[0]->clearFocus();
+    QApplication::processEvents();
+    QVERIFY(focused != buttons[0]->grab().toImage());
+    buttons[0]->setFocus(Qt::TabFocusReason);
+    QTest::keyClick(buttons[0], Qt::Key_Right);
+    QVERIFY(buttons[1]->hasFocus());
+    QVERIFY(buttons[1]->isChecked());
+    for (auto family : {pictura::Theme::ThemeFamily::Dark, pictura::Theme::ThemeFamily::Light}) {
+        for (int level = 0; level < pictura::Theme::kLevelCount; ++level) {
+            pictura::Theme::apply(family, level);
+            QApplication::processEvents();
+            const QColor expected = pictura::Theme::tokenColor(QStringLiteral("icon"));
+            for (auto* button : buttons) {
+                const QColor pixel = iconPixel(button->icon());
+                QVERIFY(pixel.isValid());
+                QVERIFY(qAbs(pixel.red() - expected.red()) <= 2);
+                QVERIFY(qAbs(pixel.green() - expected.green()) <= 2);
+                QVERIFY(qAbs(pixel.blue() - expected.blue()) <= 2);
+            }
+            buttons[8]->setFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(buttons[8]->hasFocus());
+            const QImage focusInTheme = buttons[8]->grab().toImage();
+            buttons[8]->clearFocus();
+            QApplication::processEvents();
+            QVERIFY(focusInTheme != buttons[8]->grab().toImage());
+            QVERIFY(buttons[1]->isChecked());
+            const QImage selected = buttons[1]->grab().toImage();
+            buttons[0]->click();
+            QApplication::processEvents();
+            QVERIFY(selected != buttons[1]->grab().toImage());
+            buttons[1]->click();
+        }
+    }
+}
+
+void CloneSourceOverlayTest::narrowPanelLayout()
+{
+    pictura::ToolController controller;
+    pictura::PanelColumn column;
+    auto* group = new pictura::PanelGroup(&column);
+    auto* panel = new pictura::CloneSourcePanel;
+    auto* sources = controller.optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp);
+    QVERIFY(sources);
+    auto source = sources->active();
+    source.hasSource = true;
+    sources->setActive(source);
+    panel->setController(&controller);
+    group->addPanel(panel, QStringLiteral("Clone Source"), QIcon());
+    column.addGroup(group);
+    const int width = pictura::PanelColumn::minNormalWidth();
+    column.resize(width, 240);
+    column.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&column));
+    auto* scroll = panel->findChild<QScrollArea*>(QStringLiteral("cloneSourceScroll"));
+    QVERIFY(scroll);
+    auto field = [&](const char* name) { return panel->findChild<pictura::NumericField*>(QString::fromLatin1(name)); };
+    auto named = [&](const char* name) { return panel->findChild<QWidget*>(QString::fromLatin1(name)); };
+    auto* frame = field("cloneSourceFrame");
+    auto* lock = named("cloneSourceLockFrame");
+    auto* show = named("cloneSourceShowOverlay");
+    auto* clipped = named("cloneSourceClipped");
+    auto* opacity = field("cloneSourceOverlayOpacity");
+    auto* hide = named("cloneSourceAutoHide");
+    auto* mode = named("cloneSourceOverlayMode");
+    auto* invert = named("cloneSourceInvert");
+    QVERIFY(frame && lock && show && clipped && opacity && hide && mode && invert);
+    const auto sameRow = [panel](QWidget* a, QWidget* b) {
+        const QRect ar(a->mapTo(panel, QPoint()), a->size());
+        const QRect br(b->mapTo(panel, QPoint()), b->size());
+        return ar.top() <= br.bottom() && br.top() <= ar.bottom();
+    };
+    QVERIFY(sameRow(frame, lock));
+    QVERIFY(sameRow(show, clipped));
+    QVERIFY(sameRow(opacity, hide));
+    QVERIFY(sameRow(mode, invert));
+
+    QFont larger = column.font();
+    if (larger.pixelSize() > 0)
+        larger.setPixelSize(qRound(larger.pixelSize() * 1.3));
+    else
+        larger.setPointSizeF(larger.pointSizeF() * 1.3);
+    column.setFont(larger);
+    QApplication::processEvents();
+    QCOMPARE(column.width(), width);
+    QVERIFY(scroll->viewport()->width() <= column.width());
+    const auto controls = panel->findChildren<QWidget*>();
+    for (auto* control : controls) {
+        if (!qobject_cast<QToolButton*>(control) && !qobject_cast<QLineEdit*>(control)
+            && !qobject_cast<QCheckBox*>(control) && !qobject_cast<QComboBox*>(control))
+            continue;
+        if (!control->isVisibleTo(panel)) continue;
+        scroll->ensureWidgetVisible(control);
+        QApplication::processEvents();
+        const QRect rect(control->mapTo(scroll->viewport(), QPoint()), control->size());
+        QVERIFY2(scroll->viewport()->rect().contains(rect), qPrintable(control->objectName()));
+        QVERIFY2(control->width() >= control->minimumSizeHint().width(), qPrintable(control->objectName()));
+        for (auto* sibling : controls) {
+            if (sibling == control || sibling->parentWidget() != control->parentWidget()
+                || sibling->isHidden() || sibling->geometry().isEmpty()) continue;
+            if (qobject_cast<QToolButton*>(sibling) || qobject_cast<QLineEdit*>(sibling)
+                || qobject_cast<QCheckBox*>(sibling) || qobject_cast<QComboBox*>(sibling))
+                QVERIFY2(!control->geometry().intersects(sibling->geometry()), qPrintable(control->objectName()));
+        }
+    }
+    QVERIFY(!frame->isEnabled() && !lock->isEnabled());
+
+    QSet<QWidget*> targets;
+    for (const char* name : {"cloneSourceSlot1", "cloneSourceFlipH", "cloneSourceFlipV",
+                             "cloneSourceLink", "cloneSourceReset", "cloneSourceShowOverlay",
+                             "cloneSourceClipped", "cloneSourceAutoHide", "cloneSourceOverlayMode",
+                             "cloneSourceInvert"}) {
+        auto* control = named(name);
+        QVERIFY(control && control->isEnabled());
+        targets.insert(control);
+    }
+    for (const char* name : {"cloneSourceOffsetX", "cloneSourceOffsetY", "cloneSourceWidth",
+                             "cloneSourceHeight", "cloneSourceAngle", "cloneSourceOverlayOpacity"}) {
+        auto* numeric = field(name);
+        QVERIFY(numeric);
+        auto* edit = numeric->findChild<QLineEdit*>();
+        QVERIFY(edit && edit->isEnabled());
+        targets.insert(edit);
+    }
+    auto* first = named("cloneSourceSlot1");
+    QVERIFY(first);
+    column.activateWindow();
+    first->setFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(first->hasFocus());
+    for (bool backwards : {false, true}) {
+        QSet<QWidget*> visited;
+        visited.insert(first);
+        for (int i = 0; i < 128 && visited.size() < targets.size(); ++i) {
+            auto* focus = QApplication::focusWidget();
+            QVERIFY(focus);
+            QTest::keyClick(focus, backwards ? Qt::Key_Backtab : Qt::Key_Tab,
+                            backwards ? Qt::ShiftModifier : Qt::NoModifier);
+            QApplication::processEvents();
+            focus = QApplication::focusWidget();
+            if (targets.contains(focus)) {
+                visited.insert(focus);
+                const QRect rect(focus->mapTo(scroll->viewport(), QPoint()), focus->size());
+                QVERIFY2(scroll->viewport()->rect().contains(rect), qPrintable(focus->objectName()));
+            }
+        }
+        for (auto* target : targets)
+            QVERIFY2(visited.contains(target), qPrintable(target->objectName()));
+        first->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(first->hasFocus());
+    }
+}
+
+void CloneSourceOverlayTest::styledControlWiring()
+{
+    OverlayFixture t;
+    QVERIFY(t.ready());
+    t.arm(pictura::ToolId::CloneStamp);
+    auto field = [&](const char* name) { return t.panel->findChild<pictura::NumericField*>(QString::fromLatin1(name)); };
+    auto button = [&](const char* name) { return t.panel->findChild<QToolButton*>(QString::fromLatin1(name)); };
+    auto* x = field("cloneSourceOffsetX");
+    auto* y = field("cloneSourceOffsetY");
+    auto* w = field("cloneSourceWidth");
+    auto* h = field("cloneSourceHeight");
+    auto* angle = field("cloneSourceAngle");
+    auto* link = button("cloneSourceLink");
+    auto* flipH = button("cloneSourceFlipH");
+    auto* flipV = button("cloneSourceFlipV");
+    auto* reset = button("cloneSourceReset");
+    auto* slot2 = button("cloneSourceSlot2");
+    auto* slot1 = button("cloneSourceSlot1");
+    QVERIFY(x && y && w && h && angle && link && flipH && flipV && reset && slot1 && slot2);
+    editOpacity(x, 12); editOpacity(y, 17);
+    editOpacity(w, 150);
+    QCOMPARE(t.sourceSlots->active().height, 150.0);
+    link->click();
+    editOpacity(h, 80); editOpacity(angle, 25);
+    flipH->click(); flipV->click();
+    QCOMPARE(t.sourceSlots->active().offset, QPoint(-12, -17));
+    QCOMPARE(t.sourceSlots->active().width, 150.0);
+    QCOMPARE(t.sourceSlots->active().height, 80.0);
+    QCOMPARE(t.sourceSlots->active().angle, 25.0);
+    QVERIFY(t.sourceSlots->active().flipH && t.sourceSlots->active().flipV);
+    t.hide->setChecked(true); t.clip->setChecked(true); t.invert->setChecked(true);
+    editOpacity(t.opacity, 37); t.mode->setCurrentIndex(3);
+    slot2->click();
+    QVERIFY(!t.show->isChecked());
+    slot1->click();
+    QVERIFY(t.show->isChecked() && t.hide->isChecked() && t.clip->isChecked() && t.invert->isChecked());
+    QCOMPARE(t.opacity->value(), 37.0);
+    QCOMPARE(t.mode->currentIndex(), 3);
+    reset->click();
+    const auto state = t.sourceSlots->active();
+    QCOMPARE(state.width, 100.0); QCOMPARE(state.height, 100.0); QCOMPARE(state.angle, 0.0);
+    QVERIFY(!state.flipH && !state.flipV);
+    auto* frame = field("cloneSourceFrame");
+    auto* lock = t.panel->findChild<QCheckBox*>(QStringLiteral("cloneSourceLockFrame"));
+    QVERIFY(frame && lock && !frame->isEnabled() && !lock->isEnabled());
 }
 
 void CloneSourceOverlayTest::previewMapping()

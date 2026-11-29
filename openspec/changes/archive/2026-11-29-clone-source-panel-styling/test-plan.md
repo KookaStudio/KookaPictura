@@ -1,0 +1,8 @@
+# Test plan
+
+| Scenario | Steps | Expected result | Coverage |
+|---|---|---|---|
+| Shared themed surface | Show panel under each supported theme; render and sample unobstructed scroll, viewport and host surface areas. | Samples match the shared dock surface in every theme. | `tst_clone_source_overlay::themedDockSurface` |
+| Accessible source and transform icons | Inspect the five source buttons and icon actions; navigate using keyboard, select a slot, then switch through supported themes with the panel open and inspect identities, names, tooltips, icon tint and focus/checked rendering. | Each source has a distinct visible slot identity; names and tooltips identify actions; icons, focus and selected slot remain visible and appropriately tinted in each theme; all five slots are reachable. | `tst_clone_source_overlay::accessibleIconControls` |
+| Grouped controls at narrow size | Show at the scaled normal dock minimum (`PanelColumn::minNormalWidth()`) and short height, including enlarged font metrics or UI scale; assert the dock width and resulting viewport width, scroll through the content and inspect geometry and labels. | The dock remains at the requested width and its viewport fits within it; each group and control remains readable and keyboard-reachable; no overlaps or clipped controls. | `tst_clone_source_overlay::narrowPanelLayout` |
+| Styled controls retain behavior | Set a source, edit both offsets, linked and independent W/H, flips and angle; switch slots, return, reset, and exercise every overlay control; inspect frame controls. | Controller state and per-slot values match edits, reset restores transform, overlay values remain slot-specific, and frame controls stay disabled. | `tst_clone_source_overlay::styledControlWiring` |
