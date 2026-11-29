@@ -1,0 +1,13 @@
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| style-slider-seek | Press and drag the Color Overlay opacity track with Preview on, release, move again, then Cancel. | Value, spinbox and canvas update on press and held move, remain steady after release, and revert on Cancel without history. | `tst_layer_style::opacityTrackSeeksAndPreviews` |
+| style-slider-distance | Press the Inner Shadow Distance track, drag to the endpoint, release and change the spinbox. | The extended existing test sends real press/drag/release events, verifies endpoint clamping, and checks the exponential mapping in both directions after spinbox input. | `tst_layer_style::distanceSliderIsExponential` |
+| style-slider-native | Press off-center on the handle, drag with the same offset, then exercise vertical and reversed track presses. | Native handle offset is unchanged and seeking follows Qt direction. | `tst_shared_widgets::grooveSeekingPreservesNativeHandleDrag`, `tst_shared_widgets::grooveSeekingFollowsStyleDirection` |
+| layers-repeat-instance | Apply two distinct Color Overlays and a Drop Shadow, click the second overlay eye, and double-click that row. | Row order and numbering match the dialog. The second overlay alone toggles and opens, its history label uses its numbered title, and the group eye keeps its existing behavior. | `tst_layers_effects::repeatedRowsAddressTheirInstances`, `tst_layers_effects::effectsEyeTogglesMaster` |
+| layers-repeat-refresh | Apply a swap, reopen a saved PSD, and apply deletion. | Enabled state and order survive the swap and reopen, and deletion leaves the original singleton title. | `tst_layers_effects::repeatedRowsFollowAppliedChanges` |
+| layers-repeat-filter | Filter by Color Overlay on a layer with repeats and a disabled first instance, alongside an unstyled layer. | The styled layer remains visible by family and the unstyled layer is hidden. | `tst_layers_effects::repeatedRowsAddressTheirInstances` |
+| lpr_fx_rows | Show a layer carrying Drop Shadow. | Effects and Drop Shadow rows appear at the correct depths. | `tst_layers_effects::nestedEffectRows` |
+| lpr_fx_group_eye | Click the Effects group eye. | The master switch and composite turn off. | `tst_layers_effects::effectsEyeTogglesMaster` |
+| lpr_fx_effect_eye | Click the Drop Shadow eye. | Its enablement and composite change, and the row remains. | `tst_layers_effects::effectEyeTogglesOne` |
+| lpr_fx_expand_new | Add a style while Expand New Effects is enabled. | The new effect list starts expanded. | `tst_layers_effects::newStyleStartsExpanded` |
+| lpr_fx_no_group | Show a layer with no style. | It has no Effects group. | `tst_layers_effects::unstyledLayerHasNoGroup` |

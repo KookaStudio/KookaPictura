@@ -124,6 +124,16 @@ fn common(obj: &DescValue) -> Option<(bool, bool, BlendMode, f32)> {
 pub fn decode_color_overlay(layer: &Layer) -> Option<ColorOverlay> {
     let top = read_effect(layer)?;
     let obj = effect_object(&top, b"SoFi", b"SoFi")?;
+    decode_color_overlay_object(obj)
+}
+
+pub(super) fn decode_color_overlay_object(obj: &DescValue) -> Option<ColorOverlay> {
+    let DescValue::Object { class_id, .. } = obj else {
+        return None;
+    };
+    if class_id.as_slice() != b"SoFi" {
+        return None;
+    }
     let (enabled, present, blend_mode, opacity) = common(obj)?;
     let color = match desc_item(obj, b"Clr ") {
         None => [255, 0, 0],
@@ -147,6 +157,16 @@ pub fn decode_color_overlay(layer: &Layer) -> Option<ColorOverlay> {
 pub fn decode_gradient_overlay(layer: &Layer) -> Option<GradientOverlay> {
     let top = read_effect(layer)?;
     let obj = effect_object(&top, b"GrFl", b"GrFl")?;
+    decode_gradient_overlay_object(obj)
+}
+
+pub(super) fn decode_gradient_overlay_object(obj: &DescValue) -> Option<GradientOverlay> {
+    let DescValue::Object { class_id, .. } = obj else {
+        return None;
+    };
+    if class_id.as_slice() != b"GrFl" {
+        return None;
+    }
     let (enabled, present, blend_mode, opacity) = common(obj)?;
     let params = crate::fill::gradient_params_from_desc(&super::with_gradient_defaults(obj))?;
     Some(GradientOverlay {

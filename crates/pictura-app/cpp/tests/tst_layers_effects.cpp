@@ -13,9 +13,13 @@
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QStringList>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QColor>
 #include <QtGui/QMouseEvent>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTreeView>
 
 #include <functional>
@@ -59,6 +63,8 @@ private slots:
     void rowMenuListsLayerStyleCommands();
     void disableLayerEffectsIsOneState();
     void effectOrderingMatchesTheDialog();
+    void repeatedRowsAddressTheirInstances();
+    void repeatedRowsFollowAppliedChanges();
     void adjustmentRowsShowNoFxBadge();
     void effectsListToggleSitsOnTheLayerRow();
     void closingTheListHidesTheGroup();
@@ -177,6 +183,134 @@ void LayersEffectsTest::effectEyeTogglesOne()
     // The effect stays listed so it can be switched back on.
     QVERIFY(panel_->rowExistsForTest(QStringLiteral("1/@fx/dropShadow")));
     QVERIFY(!panel_->rowVisibleForTest(QStringLiteral("1/@fx/dropShadow")));
+}
+
+void LayersEffectsTest::repeatedRowsAddressTheirInstances()
+{
+    setupSquare();
+    addDropShadow();
+    const QString path = QStringLiteral("1");
+    const QString primary = QStringLiteral("1/@fx/colorOverlay");
+    const QString repeat = QStringLiteral("1/@fx/colorOverlay#1");
+    {
+        pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
+        auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
+        QVERIFY(add && add->isEnabled());
+        add->click();
+        auto* opacity = dialog.findChild<QSpinBox*>(QStringLiteral("colorOverlay#1.opacity"));
+        QVERIFY(opacity);
+        opacity->setValue(63);
+        dialog.accept();
+    }
+    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
+
+    auto* tree = panel_->findChild<QTreeView*>();
+    QVERIFY(tree);
+    auto* model = tree->model();
+    const QModelIndex group = indexForPath(model, QStringLiteral("1/@fx"));
+    QVERIFY(group.isValid());
+    QCOMPARE(model->rowCount(group), 3);
+    QCOMPARE(model->index(0, 0, group).data(pictura::PathRole).toString(), primary);
+    QCOMPARE(model->index(1, 0, group).data(pictura::PathRole).toString(), repeat);
+    QCOMPARE(model->index(2, 0, group).data(pictura::PathRole).toString(),
+             QStringLiteral("1/@fx/dropShadow"));
+    QCOMPARE(panel_->rowNameForTest(primary), QStringLiteral("Color Overlay 1"));
+    QCOMPARE(panel_->rowNameForTest(repeat), QStringLiteral("Color Overlay 2"));
+
+    const int states = view_->history_count();
+    QVERIFY(panel_->clickRowEyeForTest(repeat));
+    QCOMPARE(styleValue("colorOverlay.on"), 1.0);
+    QCOMPARE(styleValue("colorOverlay#1.on"), 0.0);
+    QCOMPARE(styleValue("dropShadow.on"), 1.0);
+    QCOMPARE(view_->history_count(), states + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Hide Color Overlay 2"));
+    QVERIFY(!panel_->rowVisibleForTest(repeat));
+
+    QString opened;
+    int openedOpacity = -1;
+    panel_->setDialogDriverForTest([&](QDialog& dialog) {
+        if (auto* style = qobject_cast<pictura::LayerStyleDialog*>(&dialog)) {
+            opened = style->rowKeys().value(style->currentPage());
+            if (auto* spin = style->findChild<QSpinBox*>(opened + QStringLiteral(".opacity"))) {
+                openedOpacity = spin->value();
+            }
+        }
+        return false;
+    });
+    const bool openedRepeat = panel_->doubleClickRowCenterForTest(repeat);
+    panel_->setDialogDriverForTest(nullptr);
+    QVERIFY(openedRepeat);
+    QCOMPARE(opened, QStringLiteral("colorOverlay#1"));
+    QCOMPARE(openedOpacity, 63);
+    QCOMPARE(styleValue("colorOverlay#1.on"), 0.0);
+
+    QVERIFY(panel_->clickRowEyeForTest(repeat));
+    QVERIFY(panel_->clickRowEyeForTest(primary));
+    QCOMPARE(styleValue("colorOverlay.on"), 0.0);
+    QCOMPARE(styleValue("colorOverlay#1.on"), 1.0);
+    panel_->setFilterEffectForTest(QStringLiteral("colorOverlay"), true);
+    const bool admitted = indexForPath(model, path).isValid();
+    const bool excluded = !indexForPath(model, QStringLiteral("0")).isValid();
+    panel_->setFilterEffectForTest(QString(), false);
+    QVERIFY(admitted && excluded);
+}
+
+void LayersEffectsTest::repeatedRowsFollowAppliedChanges()
+{
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    const QString primary = QStringLiteral("1/@fx/colorOverlay");
+    const QString repeat = QStringLiteral("1/@fx/colorOverlay#1");
+    {
+        pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
+        auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
+        QVERIFY(add && add->isEnabled());
+        add->click();
+        auto* opacity = dialog.findChild<QSpinBox*>(QStringLiteral("colorOverlay#1.opacity"));
+        QVERIFY(opacity);
+        opacity->setValue(63);
+        dialog.accept();
+    }
+    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
+    QVERIFY(panel_->clickRowEyeForTest(repeat));
+    {
+        pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
+        dialog.effectList()->setCurrentRow(dialog.rowKeys().indexOf(QStringLiteral("colorOverlay#1")));
+        auto* up = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleMoveUp"));
+        QVERIFY(up && up->isEnabled());
+        up->click();
+        dialog.accept();
+    }
+    QTRY_VERIFY(panel_->rowVisibleForTest(repeat));
+    QVERIFY(!panel_->rowVisibleForTest(primary));
+    QCOMPARE(styleValue("colorOverlay.opacity"), 63.0);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("effects.psd"));
+    QVERIFY(view_->save(file));
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QVERIFY(window_->openDocumentAtPath(file));
+    view_ = window_->activeView();
+    QVERIFY(view_);
+    if (!panel_->rowExistsForTest(repeat)) {
+        QVERIFY(panel_->clickListToggleForTest(path));
+    }
+    QTRY_VERIFY(panel_->rowExistsForTest(repeat));
+    QVERIFY(!panel_->rowVisibleForTest(primary));
+    QVERIFY(panel_->rowVisibleForTest(repeat));
+    QCOMPARE(styleValue("colorOverlay.opacity"), 63.0);
+
+    {
+        pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay#1"));
+        auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleRemoveEffect"));
+        QVERIFY(remove && remove->isEnabled());
+        remove->click();
+        dialog.accept();
+    }
+    QTRY_VERIFY(!panel_->rowExistsForTest(repeat));
+    QCOMPARE(panel_->rowNameForTest(primary), QStringLiteral("Color Overlay"));
+    QVERIFY(!panel_->rowVisibleForTest(primary));
 }
 
 void LayersEffectsTest::newStyleStartsExpanded()

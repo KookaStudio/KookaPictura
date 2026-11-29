@@ -9,8 +9,8 @@ use crate::layer_effects::contour::Contour;
 
 use super::Effect;
 use super::{
-    default_effect, effect_named, lfx2_items, object, read_lfx2, rgbc, set_item, styleable,
-    write_lfx2,
+    default_effect, effect_instance, effect_named, effect_slot, lfx2_items, object, read_lfx2,
+    replace_instance, rgbc, set_item, styleable, write_lfx2,
 };
 
 /// The bevel field a contour key maps onto.
@@ -156,19 +156,19 @@ fn apply_contour_points(existing: &mut DescValue, contour: &Contour) {
 }
 
 /// The Gradient Overlay field a gradient key maps onto.
-fn gradient_target(key: &str) -> Option<&'static Effect> {
-    (key == "gradientOverlay.gradient")
-        .then(|| effect_named("gradientOverlay"))
-        .flatten()
+fn gradient_target(key: &str) -> Option<(&'static Effect, usize)> {
+    let (group, field) = key.split_once('.')?;
+    let (kind, index) = effect_slot(group)?;
+    (kind == "gradientOverlay" && field == "gradient").then_some((effect_named(kind)?, index))
 }
 
 /// The Gradient Overlay's colour stops as `"loc:rrggbb …"`.
 pub fn layer_style_gradient(layer: &Layer, key: &str) -> Option<String> {
-    let effect = gradient_target(key)?;
+    let (effect, index) = gradient_target(key)?;
     let top = read_lfx2(layer);
     let stops = top
         .as_ref()
-        .and_then(|top| desc_item(top, effect.key))
+        .and_then(|top| effect_instance(top, effect.key, index))
         .and_then(|obj| desc_item(obj, b"Grad"))
         .and_then(gradient_stops)
         .unwrap_or_else(default_stops);
@@ -178,7 +178,7 @@ pub fn layer_style_gradient(layer: &Layer, key: &str) -> Option<String> {
 /// Write `key`'s colour stops from `"loc:rrggbb …"`, preserving `Trns`, `GrdF`,
 /// `Intr` and the midpoint of every stop whose location is unchanged.
 pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> bool {
-    let Some(effect) = gradient_target(key) else {
+    let Some((effect, index)) = gradient_target(key) else {
         return false;
     };
     if !styleable(layer) {
@@ -190,7 +190,7 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
     let next_text = format_stops(&stops);
     let stored = read_lfx2(layer)
         .as_ref()
-        .and_then(|top| desc_item(top, effect.key))
+        .and_then(|top| effect_instance(top, effect.key, index))
         .and_then(|obj| desc_item(obj, b"Grad"))
         .and_then(gradient_stops);
     if stored
@@ -200,11 +200,14 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
         return false;
     }
     let mut items = lfx2_items(layer);
-    let mut obj = items
-        .iter()
-        .find(|(k, _)| k.as_slice() == effect.key)
-        .map(|(_, v)| v.clone())
-        .unwrap_or_else(|| default_effect(effect));
+    let existing = read_lfx2(layer)
+        .as_ref()
+        .and_then(|top| effect_instance(top, effect.key, index))
+        .cloned();
+    if index > 0 && existing.is_none() {
+        return false;
+    }
+    let mut obj = existing.unwrap_or_else(|| default_effect(effect));
     let DescValue::Object { items: fields, .. } = &mut obj else {
         return false;
     };
@@ -221,7 +224,9 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
         _ => gradient_descriptor(&stops),
     };
     set_item(fields, b"Grad", grad);
-    set_item(&mut items, effect.key, obj);
+    if !replace_instance(&mut items, effect.key, index, obj) {
+        return false;
+    }
     write_lfx2(layer, items);
     true
 }

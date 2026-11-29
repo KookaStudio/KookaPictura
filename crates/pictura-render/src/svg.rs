@@ -394,18 +394,12 @@ fn effects_plan(layer: &Layer) -> EffectsPlan {
 
     let effects = decode_layer_effects(layer);
     let on = |enabled: bool, present: bool| enabled && present;
-    let other_active = effects
-        .drop_shadow
-        .as_ref()
-        .is_some_and(|e| on(e.enabled, e.present))
+    let other_active = effects.drop_shadows().any(|e| on(e.enabled, e.present))
         || effects
             .outer_glow
             .as_ref()
             .is_some_and(|e| on(e.enabled, e.present))
-        || effects
-            .inner_shadow
-            .as_ref()
-            .is_some_and(|e| on(e.enabled, e.present))
+        || effects.inner_shadows().any(|e| on(e.enabled, e.present))
         || effects
             .inner_glow
             .as_ref()
@@ -418,19 +412,20 @@ fn effects_plan(layer: &Layer) -> EffectsPlan {
             .satin
             .as_ref()
             .is_some_and(|e| on(e.enabled, e.present))
+        || effects.color_overlays().any(|e| on(e.enabled, e.present))
         || effects
-            .color_overlay
-            .as_ref()
-            .is_some_and(|e| on(e.enabled, e.present))
-        || effects
-            .gradient_overlay
-            .as_ref()
-            .is_some_and(|e| on(e.enabled, e.present))
+            .gradient_overlays()
+            .any(|e| on(e.enabled, e.present))
         || effects
             .pattern_overlay
             .as_ref()
             .is_some_and(|e| on(e.enabled, e.present));
-    if other_active {
+    if other_active
+        || effects
+            .stroke_extra
+            .iter()
+            .any(|e| on(e.enabled, e.present))
+    {
         return EffectsPlan::Raster;
     }
     let Some(stroke) = effects.stroke else {

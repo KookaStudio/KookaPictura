@@ -347,6 +347,7 @@ fn decode_bevel_record(r: &mut Reader) -> Option<BevelEmboss> {
         edge_contour_on: false,
         edge_range: 50.0,
         edge_anti_alias: false,
+        texture: None,
         highlight: BevelHighlight {
             mode: layer_blend(highlight_key, BlendMode::Screen),
             color: highlight_color,

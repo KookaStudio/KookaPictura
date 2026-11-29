@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-11-29
-Pictura commit: d04fc0c61
+Pictura commit: ff18184a1
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, and the #264 Blend If editor for supported layers.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, and #695 Advanced Blending toggles.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 221 | 80 | 47 | 4 | 352 | 62.8% | 8 |
-| CS6 Standard, in scope | 221 | 80 | 41 | 2 | 344 | 64.2% | 8 |
-| CS6 Extended | 222 | 80 | 63 | 4 | 369 | 60.2% | 23 |
-| CS6 Extended, in scope | 222 | 80 | 42 | 2 | 346 | 64.2% | 23 |
-| CC 28.0 | 223 | 82 | 68 | 4 | 377 | 59.2% | 20 |
-| CC 28.0, in scope | 223 | 82 | 50 | 2 | 357 | 62.5% | 20 |
+| CS6 Standard | 222 | 80 | 46 | 4 | 352 | 63.1% | 8 |
+| CS6 Standard, in scope | 222 | 80 | 40 | 2 | 344 | 64.5% | 8 |
+| CS6 Extended | 223 | 80 | 62 | 4 | 369 | 60.4% | 23 |
+| CS6 Extended, in scope | 223 | 80 | 41 | 2 | 346 | 64.5% | 23 |
+| CC 28.0 | 224 | 82 | 67 | 4 | 377 | 59.4% | 20 |
+| CC 28.0, in scope | 224 | 82 | 49 | 2 | 357 | 62.7% | 20 |
 
 ## Baselines
 
@@ -41,7 +41,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Category | CS6 Standard | CS6 Extended | CC 28.0 |
 |---|---|---|---|
 | Files & interchange | 28/40 (70.0%) | 28/42 (66.7%) | 29/46 (63.0%) |
-| Layers & compositing | 31/38 (81.6%) | 31/39 (79.5%) | 31/39 (79.5%) |
+| Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
 | Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 32/64 (50.0%) |
@@ -119,9 +119,9 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-05 | Vector-mask path authoring | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_layer_ops.cpp | none | Current Path creates the vector mask from the selected path; the Paths panel row and mask thumbnail ship | #261 |
 | P-LAY-06 | Clipping masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-07 | Blend modes and Pass Through | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | members:27/27 | — |
-| P-LAY-08 | Layer styles | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | members:10/10; Bevel Contour and gradient editor ship, Bevel Texture remains | #606 |
+| P-LAY-08 | Layer styles | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | members:10/10; Pictura repeatable styles and patterned bevel relief ship; Snap To Origin (Pattern Overlay and Bevel Texture) and the Satin and Glow Texture sub-options remain | #606 |
 | P-LAY-09 | Advanced Blending engine | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
-| P-LAY-10 | Advanced Blending dialog controls | Y | Y | Y | Missing | in-scope | — | none | Engine ships; dialog controls are absent | #695 |
+| P-LAY-10 | Advanced Blending dialog controls | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/layer_style_pages.cpp | automated:tst_layer_style::advancedBlendingFlags | Blend If tracked separately | #695 |
 | P-LAY-11 | Adjustment layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-12 | Fill layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-13 | Shape layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
@@ -531,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-29 | ff18184a1 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 224/377 (59.4%) |
 | 2026-11-29 | d04fc0c61 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-29 | 85bc8a5d5 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-28 | be11985f2 | 219/352 (62.2%) | 220/369 (59.6%) | 28.0 | 221/377 (58.6%) |
