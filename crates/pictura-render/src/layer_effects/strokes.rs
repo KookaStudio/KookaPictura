@@ -154,12 +154,7 @@ fn decode_dash(frfx: &DescValue) -> Option<Option<DashPattern>> {
 }
 
 pub fn decode_stroke(layer: &Layer) -> Option<Stroke> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    if data.len() < 8 {
-        return None;
-    }
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let frfx = desc_item(&obj, b"FrFX")?;
     decode_stroke_object(frfx)
 }

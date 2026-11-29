@@ -315,6 +315,17 @@ pub(super) fn layer_style_apply_preset(
         let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
             return false;
         };
+        // A style with repeated effects carries Photoshop CC's `*Multi`
+        // lists, which only `lmfx` holds.
+        let key = if style
+            .items
+            .iter()
+            .any(|(key, _)| matches!(key, ActionKey::String(name) if name.ends_with(b"Multi")))
+        {
+            *b"lmfx"
+        } else {
+            *b"lfx2"
+        };
         let mut bytes = vec![0, 0, 0, 0, 0, 0, 0, 16];
         bytes.extend(pictura_codec::action_descriptor::write_action_descriptor(
             &style, true,
@@ -324,7 +335,7 @@ pub(super) fn layer_style_apply_preset(
                 .extra_blocks
                 .retain(|block| !matches!(&block.key, b"lfx2" | b"lrFX" | b"lmfx"));
             parts.extra_blocks.push(pictura_core::LayerBlock {
-                key: *b"lfx2",
+                key,
                 data: bytes.into(),
             });
         });
@@ -741,10 +752,9 @@ pub(super) fn layer_style_make_preset(
 fn author_preset(view: &PictureView, path: &QString, name: &QString) -> Option<Vec<u8>> {
     let doc = style_document(view)?;
     let layer = pictura_render::resolve_path(doc, &path.to_string())?;
-    if layer.extra_block(b"lmfx").is_some() {
-        return None;
-    }
-    let block = layer.extra_block(b"lfx2")?;
+    let block = layer
+        .extra_block(b"lmfx")
+        .or_else(|| layer.extra_block(b"lfx2"))?;
     let mut style =
         pictura_codec::action_descriptor::read_action_descriptor(block.data.get(8..)?, false)
             .ok()?;

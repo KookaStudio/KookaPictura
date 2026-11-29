@@ -9,8 +9,8 @@ use crate::layer_effects::contour::Contour;
 
 use super::Effect;
 use super::{
-    default_effect, effect_instance, effect_named, effect_slot, lfx2_items, object, read_lfx2,
-    replace_instance, rgbc, set_item, styleable, write_lfx2,
+    default_effect, effect_instance, effect_named, effect_slot, object, read_style,
+    replace_instance, rgbc, set_item, style_items, styleable, write_style,
 };
 
 /// The bevel field a contour key maps onto.
@@ -26,7 +26,7 @@ fn contour_target(key: &str) -> Option<(&'static Effect, &'static [u8])> {
 /// The contour at `key` as `"x,y x,y …"`, or the linear list when absent.
 pub fn layer_style_contour(layer: &Layer, key: &str) -> Option<String> {
     let (effect, contour_key) = contour_target(key)?;
-    let top = read_lfx2(layer);
+    let top = read_style(layer);
     let contour = top
         .as_ref()
         .and_then(|top| desc_item(top, effect.key))
@@ -49,7 +49,7 @@ pub fn set_layer_style_contour(layer: &mut Layer, key: &str, text: &str) -> bool
         return false;
     };
     let next_text = format_contour(&contour);
-    let stored = read_lfx2(layer)
+    let stored = read_style(layer)
         .as_ref()
         .and_then(|top| desc_item(top, effect.key))
         .and_then(|obj| desc_item(obj, contour_key))
@@ -60,7 +60,7 @@ pub fn set_layer_style_contour(layer: &mut Layer, key: &str, text: &str) -> bool
     {
         return false;
     }
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     let mut obj = items
         .iter()
         .find(|(k, _)| k.as_slice() == effect.key)
@@ -83,7 +83,7 @@ pub fn set_layer_style_contour(layer: &mut Layer, key: &str, text: &str) -> bool
     };
     set_item(fields, contour_key, next);
     set_item(&mut items, effect.key, obj);
-    write_lfx2(layer, items);
+    write_style(layer, items);
     true
 }
 
@@ -165,7 +165,7 @@ fn gradient_target(key: &str) -> Option<(&'static Effect, usize)> {
 /// The Gradient Overlay's colour stops as `"loc:rrggbb …"`.
 pub fn layer_style_gradient(layer: &Layer, key: &str) -> Option<String> {
     let (effect, index) = gradient_target(key)?;
-    let top = read_lfx2(layer);
+    let top = read_style(layer);
     let stops = top
         .as_ref()
         .and_then(|top| effect_instance(top, effect.key, index))
@@ -188,7 +188,7 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
         return false;
     };
     let next_text = format_stops(&stops);
-    let stored = read_lfx2(layer)
+    let stored = read_style(layer)
         .as_ref()
         .and_then(|top| effect_instance(top, effect.key, index))
         .and_then(|obj| desc_item(obj, b"Grad"))
@@ -199,8 +199,8 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
     {
         return false;
     }
-    let mut items = lfx2_items(layer);
-    let existing = read_lfx2(layer)
+    let mut items = style_items(layer);
+    let existing = read_style(layer)
         .as_ref()
         .and_then(|top| effect_instance(top, effect.key, index))
         .cloned();
@@ -227,7 +227,7 @@ pub fn set_layer_style_gradient(layer: &mut Layer, key: &str, text: &str) -> boo
     if !replace_instance(&mut items, effect.key, index, obj) {
         return false;
     }
-    write_lfx2(layer, items);
+    write_style(layer, items);
     true
 }
 

@@ -96,6 +96,7 @@ use crate::composite::Canvas;
 use crate::composite_rows::serial;
 
 mod bevel;
+pub(crate) mod block;
 #[cfg(test)]
 pub(crate) use bevel::blur_reference;
 pub mod contour;
@@ -385,7 +386,7 @@ pub(crate) fn paint_bounds(layer: &Layer, doc: &Document) -> Option<PsdRect> {
             .reduce(PsdRect::union);
     }
     if !layer.transparency_shapes
-        && (layer.extra_block(b"lfx2").is_some() || layer.extra_block(b"lrFX").is_some())
+        && (block::effects_block(layer).is_some() || layer.extra_block(b"lrFX").is_some())
     {
         return Some(canvas_rect(doc));
     }

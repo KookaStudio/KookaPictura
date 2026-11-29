@@ -50,12 +50,7 @@ pub struct Satin {
 /// version, a wrong-typed or non-finite value, a wrong `Md  ` typeID, a
 /// non-`RGBC` `Clr `, or a parse error is `None`. Never panics.
 pub fn decode_satin(layer: &Layer) -> Option<Satin> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    if data.len() < 8 {
-        return None;
-    }
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let chfx = desc_item(&obj, b"ChFX")?;
     let DescValue::Object { class_id, .. } = chfx else {
         return None;
