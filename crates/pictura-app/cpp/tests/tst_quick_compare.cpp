@@ -1,7 +1,7 @@
 #include "api/document_bridge.h"
 #include "api/history_api.h"
 #include "api/paint_bridge.h"
-#include "api/view_bridge.h"
+#include "api/engine_bridge.h"
 #include "commands.h"
 #include "frame.h"
 #include "image_view.h"

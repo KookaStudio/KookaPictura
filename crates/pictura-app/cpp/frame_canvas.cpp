@@ -2,6 +2,7 @@
 // document-wide pushes to every window of a document, the view-pyramid level
 // provider, and the canvas background colour.
 
+#include "frame_quick_compare.h"
 #include "frame_canvas.h"
 
 #include "frame_includes.h"
@@ -125,7 +126,9 @@ void PicturaMainWindow::applyFlickPanning()
 // the connections end with the window.
 void PicturaMainWindow::wireCanvas(DocWindow& window)
 {
-    wireQuickCompareCanvas(window);
+    if (quickCompareUi_) {
+        quickCompareUi_->wireCanvas(window.canvas, window.doc ? window.doc->view : nullptr);
+    }
     connect(window.canvas, &ImageView::zoomChanged, this,
             &PicturaMainWindow::onCanvasZoomChanged);
     connect(window.canvas, &ImageView::rulerOriginChanged, this, [this, canvas = window.canvas]() {

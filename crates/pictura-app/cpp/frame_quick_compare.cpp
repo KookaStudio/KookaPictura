@@ -1,114 +1,125 @@
-#include "frame_includes.h"
+#include "frame_quick_compare.h"
 
-#include "api/view_bridge.h"
+#include "api/engine_bridge.h"
+#include "command_ids.h"
+#include "commands.h"
+#include "frame.h"
+#include "image_view.h"
 #include "image_view_compare.h"
+#include "options_bar.h"
 #include "quick_compare_bar.h"
+#include "toolbox.h"
+#include "tools.h"
 
-#include <QtCore/QPointer>
-#include <QtWidgets/QComboBox>
+#include <QtGui/QAction>
 
 namespace pictura {
 namespace {
     const QString compareCommand = QString::fromLatin1(command_ids::ViewQuickCompare);
 } // namespace
 
-void PicturaMainWindow::wireQuickCompare()
+QuickCompareUi::QuickCompareUi(PicturaMainWindow* frame, CommandRegistry* commands,
+                               Toolbox* toolbox, OptionsBar* optionsBar, ToolController* tools)
+    : QObject(frame)
+    , frame_(frame)
+    , commands_(commands)
+    , toolbox_(toolbox)
+    , optionsBar_(optionsBar)
 {
-    commandRegistry()->setHandler(compareCommand, [this] {
-        if (ImageView* canvas = imageView()) {
-            setQuickCompareActive(canvas, !canvas->quickCompare()->active());
+    commands_->setHandler(compareCommand, [this] {
+        if (ImageView* canvas = frame_->imageView()) {
+            setActive(canvas, !canvas->quickCompare()->active());
         }
     });
-    commandRegistry()->setEnabledProvider(compareCommand, [this] {
-        return activeView() && activeView()->has_document() && imageView();
+    commands_->setEnabledProvider(compareCommand, [this] {
+        return frame_->activeView() && frame_->activeView()->has_document() && frame_->imageView();
     });
-    commandRegistry()->setCheckedProvider(compareCommand, [this] {
-        return imageView() && imageView()->quickCompare()->active();
+    commands_->setCheckedProvider(compareCommand, [this] {
+        return frame_->imageView() && frame_->imageView()->quickCompare()->active();
     });
-    connect(toolbox_, &Toolbox::quickCompareToggled, this, [this](bool) {
-        commandRegistry()->dispatch(compareCommand);
-    });
+    connect(toolbox_, &Toolbox::quickCompareToggled, this,
+            [this](bool) { commands_->dispatch(compareCommand); });
     // Picking any tool ends the comparison (CC 28.0).
-    connect(tools_, &ToolController::activeToolChanged, this, [this]() {
-        if (ImageView* canvas = imageView(); canvas && canvas->quickCompare()->active()) {
-            setQuickCompareActive(canvas, false);
+    connect(tools, &ToolController::activeToolChanged, this, [this]() {
+        if (ImageView* canvas = frame_->imageView(); canvas && canvas->quickCompare()->active()) {
+            setActive(canvas, false);
         }
     });
 
-    quickComparePage_ = new QuickCompareOptionsPage(optionsBar_);
-    quickComparePage_->hide();
-    connect(quickComparePage_, &QuickCompareOptionsPage::modeChosen, this, [this](int mode) {
-        if (ImageView* canvas = imageView()) {
-            canvas->quickCompare()->setMode(QuickCompare::Mode(mode));
+    page_ = new QuickCompareOptionsPage(optionsBar_);
+    page_->hide();
+    const auto onCanvas = [this](auto apply) {
+        if (ImageView* canvas = frame_->imageView()) {
+            apply(canvas->quickCompare());
+        }
+    };
+    connect(page_, &QuickCompareOptionsPage::modeChosen, this, [onCanvas](int mode) {
+        onCanvas([mode](QuickCompare* compare) { compare->setMode(QuickCompare::Mode(mode)); });
+    });
+    connect(page_, &QuickCompareOptionsPage::zoomNavigationChosen, this, [onCanvas](bool zoom) {
+        onCanvas([zoom](QuickCompare* compare) { compare->setZoomNavigation(zoom); });
+    });
+    connect(page_, &QuickCompareOptionsPage::doneRequested, this, [this] {
+        if (ImageView* canvas = frame_->imageView()) {
+            setActive(canvas, false);
         }
     });
-    connect(quickComparePage_, &QuickCompareOptionsPage::zoomNavigationChosen, this,
-            [this](bool zoom) {
-                if (ImageView* canvas = imageView()) {
-                    canvas->quickCompare()->setZoomNavigation(zoom);
-                }
-            });
-    connect(quickComparePage_, &QuickCompareOptionsPage::doneRequested, this, [this] {
-        if (ImageView* canvas = imageView()) {
-            setQuickCompareActive(canvas, false);
-        }
-    });
-    syncQuickCompare();
+    sync();
 }
 
-void PicturaMainWindow::wireQuickCompareCanvas(DocWindow& window)
+void QuickCompareUi::wireCanvas(ImageView* canvas, PictureView* view)
 {
-    ImageView* canvas = window.canvas;
-    QPointer<PictureView> view = window.doc ? window.doc->view : nullptr;
-    canvas->quickCompare()->setCrop([view](int level, int x, int y, int w, int h) {
-        return view ? quick_compare_crop(*view, level, x, y, w, h) : QImage();
+    if (!canvas) {
+        return;
+    }
+    QPointer<PictureView> source = view;
+    views_.insert(canvas, source);
+    connect(canvas, &QObject::destroyed, this, [this, canvas] { views_.remove(canvas); });
+    canvas->quickCompare()->setCrop([source](int level, int x, int y, int w, int h) {
+        return source ? quick_compare_crop(*source, level, x, y, w, h) : QImage();
     });
     connect(canvas->quickCompare(), &QuickCompare::changed, this, [this, canvas] {
-        if (canvas == imageView()) {
-            syncQuickCompare();
+        if (canvas == frame_->imageView()) {
+            sync();
         }
     });
     connect(canvas->quickCompare(), &QuickCompare::exitRequested, this,
-            [this, canvas] { setQuickCompareActive(canvas, false); });
+            [this, canvas] { setActive(canvas, false); });
 }
 
-void PicturaMainWindow::setQuickCompareActive(ImageView* canvas, bool active)
+void QuickCompareUi::setActive(ImageView* canvas, bool active)
 {
     if (!canvas) {
         return;
     }
     if (active) {
-        const DocWindow* window = documents_->windowOfCanvas(canvas);
-        PictureView* view = window && window->doc ? window->doc->view : nullptr;
+        PictureView* view = views_.value(canvas);
         if (!view || !view->has_document() || !quick_compare_available(*view)) {
-            syncQuickCompare();
+            sync();
             return;
         }
         canvas->setFocus(Qt::OtherFocusReason);
     }
     canvas->quickCompare()->setActive(active);
-    syncQuickCompare();
+    sync();
 }
 
-void PicturaMainWindow::syncQuickCompare()
+void QuickCompareUi::sync()
 {
-    if (!toolbox_ || !optionsBar_ || !quickComparePage_) {
-        return;
-    }
-    ImageView* canvas = imageView();
-    const bool enabled = canvas && activeView() && activeView()->has_document();
+    ImageView* canvas = frame_->imageView();
+    const bool enabled = canvas && frame_->activeView() && frame_->activeView()->has_document();
     QuickCompare* compare = canvas ? canvas->quickCompare() : nullptr;
     const bool active = enabled && compare->active();
     toolbox_->setQuickCompareState(enabled, active);
-    if (QAction* action = commandRegistry()->action(compareCommand)) {
-        commandRegistry()->applyState(action);
+    if (QAction* action = commands_->action(compareCommand)) {
+        commands_->applyState(action);
     }
     if (active) {
-        quickComparePage_->sync(int(compare->mode()), compare->zoomNavigation());
-        optionsBar_->showPage(quickComparePage_);
-        quickComparePageShown_ = true;
-    } else if (quickComparePageShown_) {
-        quickComparePageShown_ = false;
+        page_->sync(int(compare->mode()), compare->zoomNavigation());
+        optionsBar_->showPage(page_);
+        pageShown_ = true;
+    } else if (pageShown_) {
+        pageShown_ = false;
         optionsBar_->showActivePage();
     }
 }

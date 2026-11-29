@@ -38,8 +38,11 @@ compare frame of a huge document can stall while the visible tiles build. The
 ceiling is the visible area at the presented level; an async worker is a
 follow-up if profiling asks for it.
 
-Bridge (`tiles/quick_compare.rs`, a new cxx-qt bridge so the capped
-`cxxqt_object.rs` is untouched):
+`tiles/quick_compare.rs` is a plain module that holds the implementation.
+The four functions are declared in the existing `color_management` bridge,
+next to `hdr_canvas_image`, the canvas's own display crop. A bridge file holds
+only declarations, and the bridge-file count has a budget, so there is no new
+bridge file:
 
 - `quick_compare_available(view) -> bool`
 - `quick_compare_width(view)` / `quick_compare_height(view) -> i32`
@@ -83,13 +86,14 @@ lines that hook the helper in.
   bar's page stack through `OptionsBar::showPage(QWidget*)`, the same mechanism
   the Puppet Warp page uses. It holds an icon label, a mode combo, Zoom and Hand
   checkable buttons in an exclusive group, and ✓.
-- `frame_quick_compare.cpp` (`PicturaMainWindow::wireQuickCompare`) registers
-  the command handler and the enabled and checked providers. It wires the
-  toolbox button and the tool-change exit (`ToolController::activeToolChanged`
-  ends the active canvas's comparison). On activation changes it calls
-  `syncQuickCompare()` to project the active canvas's state onto the button,
-  the command and the options bar. The canvas's crop source comes from the
-  bridge functions above, set when the canvas is wired.
+- `QuickCompareUi` (`frame_quick_compare.{h,cpp}`) is a small controller
+  that the frame owns. It keeps `frame.h` within its shell-seam cap, where the
+  frame adds only one member. It registers the command handler and the enabled
+  and checked providers. It wires the toolbox button and the tool-change exit
+  (`ToolController::activeToolChanged` ends the active canvas's comparison).
+  On every frame refresh, its `sync()` projects the active canvas's state onto
+  the button, the command and the options bar. `wireCanvas` gives each canvas
+  its crop source from the bridge functions above.
 
 ## Toolbox footer
 

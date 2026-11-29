@@ -510,12 +510,6 @@ private:
     void wireQuickMask();
     void syncQuickMask();
     void showQuickMaskOptions();
-    // frame_quick_compare.cpp: Quick Compare's command, toolbox button,
-    // options page and per-canvas wiring (#1515).
-    void wireQuickCompare();
-    void wireQuickCompareCanvas(DocWindow& window);
-    void setQuickCompareActive(ImageView* canvas, bool active);
-    void syncQuickCompare();
     void syncMaskOverlay(PictureView* view, ImageView* canvas);
     // PanelHost forwarders used by the remaining chrome translation units.
     void layoutWorkspaceFrame();
@@ -593,8 +587,7 @@ private:
     DebugToolsetPanel* debugToolset_ = nullptr;
     ToolController* tools_ = nullptr;
     QuickMaskUiState quickMaskUi_;
-    QuickCompareOptionsPage* quickComparePage_ = nullptr;
-    bool quickComparePageShown_ = false;
+    QuickCompareUi* quickCompareUi_ = nullptr;
 
     OptionsBar* optionsBar_ = nullptr;
     Toolbox* toolbox_ = nullptr;

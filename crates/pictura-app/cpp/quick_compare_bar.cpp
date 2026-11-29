@@ -82,6 +82,8 @@ QuickCompareBar::QuickCompareBar(QWidget* canvas)
     more_->setText(QStringLiteral("…"));
     more_->setAutoRaise(true);
     more_->setPopupMode(QToolButton::InstantPopup);
+    // "…" already says "more"; Qt's drop-down arrow would only crowd it.
+    more_->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; }"));
     auto* menu = new QMenu(more_);
     showToggle_ = menu->addAction(tr("Show After"));
     showToggle_->setObjectName(QStringLiteral("quickCompareShowToggle"));

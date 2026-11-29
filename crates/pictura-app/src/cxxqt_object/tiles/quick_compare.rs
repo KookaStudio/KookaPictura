@@ -3,7 +3,8 @@
 //!
 //! The baseline is a clone taken in `replace_document`. Layer planes share
 //! their tiles copy-on-write, so the clone costs only what is edited after it.
-//! Free functions over a [`PictureView`] (their own bridge).
+//! Free functions over a [`PictureView`], declared in the `color_management`
+//! bridge beside the canvas's own display crop.
 
 use super::super::helpers_composite::level_display_image;
 use super::super::qobject::PictureView;
@@ -14,38 +15,6 @@ use cxx_qt_lib::QImage;
 use pictura_core::{Document, PsdRect};
 use pictura_render::{PyramidLevel, TilePyramid, TileSource};
 use std::cell::RefCell;
-
-#[cxx_qt::bridge]
-pub mod ffi {
-    unsafe extern "C++" {
-        include!("cxx-qt-lib/qimage.h");
-        type QImage = cxx_qt_lib::QImage;
-
-        include!("pictura_app/src/cxxqt_object.cxxqt.h");
-        #[namespace = "pictura"]
-        type PictureView = super::PictureView;
-    }
-
-    #[namespace = "pictura"]
-    extern "Rust" {
-        /// Whether the view holds a baseline to compare against.
-        fn quick_compare_available(view: &PictureView) -> bool;
-        /// The baseline's width in pixels; 0 without one.
-        fn quick_compare_width(view: &PictureView) -> i32;
-        /// The baseline's height in pixels; 0 without one.
-        fn quick_compare_height(view: &PictureView) -> i32;
-        /// A premultiplied crop of the baseline's display at pyramid `level`
-        /// and level-space rect `(x, y, w, h)`; null when it misses the level.
-        fn quick_compare_crop(
-            view: &PictureView,
-            level: i32,
-            x: i32,
-            y: i32,
-            w: i32,
-            h: i32,
-        ) -> QImage;
-    }
-}
 
 /// The opened document and the display tiles built from it.
 pub(in crate::cxxqt_object) struct Baseline {
@@ -108,19 +77,26 @@ fn baseline(view: &PictureView) -> Option<&Baseline> {
     view.rust().compare_baseline.as_ref()
 }
 
-fn quick_compare_available(view: &PictureView) -> bool {
+pub(in crate::cxxqt_object) fn quick_compare_available(view: &PictureView) -> bool {
     baseline(view).is_some()
 }
 
-fn quick_compare_width(view: &PictureView) -> i32 {
+pub(in crate::cxxqt_object) fn quick_compare_width(view: &PictureView) -> i32 {
     baseline(view).map_or(0, |b| b.doc.width as i32)
 }
 
-fn quick_compare_height(view: &PictureView) -> i32 {
+pub(in crate::cxxqt_object) fn quick_compare_height(view: &PictureView) -> i32 {
     baseline(view).map_or(0, |b| b.doc.height as i32)
 }
 
-fn quick_compare_crop(view: &PictureView, level: i32, x: i32, y: i32, w: i32, h: i32) -> QImage {
+pub(in crate::cxxqt_object) fn quick_compare_crop(
+    view: &PictureView,
+    level: i32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+) -> QImage {
     baseline_crop(view.rust(), level, x, y, w, h)
 }
 

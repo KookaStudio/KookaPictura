@@ -55,9 +55,10 @@ None.
 
 ## Impact
 
-- **Rust app bridge:** a new bridge, `tiles/quick_compare.rs`. It holds the
-  baseline document clone, which shares tiles copy-on-write, and a tile pyramid
-  built with the existing display tile builder.
+- **Rust app:** a module, `tiles/quick_compare.rs`, declared through the
+  existing `color_management` bridge. It holds the baseline document clone,
+  which shares tiles copy-on-write, and a tile pyramid built with the existing
+  display tile builder.
 - **C++ shell:** the canvas, toolbox footer, options-bar page stack, frame
   wiring, a new floating bar widget, and a new `tst_quick_compare` Qt suite.
 - **Command catalogue:** one command, plus one row in each golden TSV.
