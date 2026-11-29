@@ -357,10 +357,18 @@ void CloneSourceOverlayTest::narrowPanelLayout()
             .arg(br.x()).arg(br.y()).arg(br.width()).arg(br.height())
             .arg(b->minimumSizeHint().width()).arg(b->sizeHint().width());
     };
+    QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
+    const int wide = pictura::PanelColumn::maxNormalWidth();
+    panel->resize(wide, 240);
+    QCOMPARE(panel->width(), wide);
     QTRY_VERIFY2(sameRow(frame, lock), qPrintable(rowDetails(frame, lock)));
     QTRY_VERIFY2(sameRow(show, clipped), qPrintable(rowDetails(show, clipped)));
     QTRY_VERIFY2(sameRow(opacity, hide), qPrintable(rowDetails(opacity, hide)));
     QTRY_VERIFY2(sameRow(mode, invert), qPrintable(rowDetails(mode, invert)));
+    QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
+    panel->resize(width, 240);
+    QCOMPARE(panel->width(), width);
+    QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
 
     QFont larger = panel->font();
     if (larger.pixelSize() > 0)
@@ -371,6 +379,7 @@ void CloneSourceOverlayTest::narrowPanelLayout()
     QApplication::processEvents();
     QCOMPARE(panel->width(), width);
     QVERIFY(scroll->viewport()->width() <= panel->width());
+    QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
     const auto controls = panel->findChildren<QWidget*>();
     for (auto* control : controls) {
         if (!qobject_cast<QToolButton*>(control) && !qobject_cast<QLineEdit*>(control)

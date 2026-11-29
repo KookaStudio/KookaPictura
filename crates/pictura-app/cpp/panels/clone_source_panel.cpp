@@ -17,6 +17,7 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QStyle>
@@ -83,10 +84,9 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
     layout->setContentsMargins(Theme::scaled(8), Theme::scaled(8), Theme::scaled(8), Theme::scaled(8));
     layout->setSpacing(Theme::scaled(4));
 
-    auto* slotRow = new QHBoxLayout();
+    slotLayout_ = new QGridLayout();
     auto* group = new QButtonGroup(this);
     group->setExclusive(true);
-    slotRow->addStretch(1);
     for (int i = 0; i < int(slots_.size()); ++i) {
         auto* button = toggle(this, QString::number(i + 1), tr("Clone Source %1").arg(i + 1),
                               QStringLiteral("cloneSourceSlot%1").arg(i + 1));
@@ -94,12 +94,12 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setIconSize(QSize(Theme::scaled(14), Theme::scaled(14)));
         group->addButton(button, i);
-        slotRow->addWidget(button);
+        slotLayout_->addWidget(button, 0, i);
         slots_[i] = button;
     }
-    slotRow->addStretch(1);
     slots_[0]->setChecked(true);
-    layout->addLayout(slotRow);
+    slotColumns_ = int(slots_.size());
+    layout->addLayout(slotLayout_);
     layout->addWidget(separator(this));
 
     auto* grid = new QGridLayout();
@@ -150,12 +150,17 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
     layout->addLayout(grid);
     layout->addWidget(separator(this));
 
+    layout->addWidget(new QLabel(tr("Frame"), this));
     frameLayout_ = new QGridLayout();
     frameOffset_ = new NumericField(
-        tr("Frame Offset:"), field(-9999, 9999, 0, QString(), QStringLiteral("cloneSourceFrame")),
+        tr("Offset:"), field(-9999, 9999, 0, QString(), QStringLiteral("cloneSourceFrame")),
         this);
     frameOffset_->setEnabled(false);
-    lockFrame_ = new QCheckBox(tr("Lock Frame"), this);
+    frameOffset_->setAccessibleName(tr("Frame Offset"));
+    if (auto* editor = frameOffset_->findChild<QLineEdit*>())
+        editor->setAccessibleName(tr("Frame Offset"));
+    lockFrame_ = new QCheckBox(tr("Lock"), this);
+    lockFrame_->setAccessibleName(tr("Lock Frame"));
     lockFrame_->setObjectName(QStringLiteral("cloneSourceLockFrame"));
     lockFrame_->setEnabled(false);
     frameOffset_->setToolTip(tr("Frame Offset (Extended): not implemented yet"));
@@ -265,7 +270,7 @@ void CloneSourcePanel::changeEvent(QEvent* event)
 
 void CloneSourcePanel::reflowGroups()
 {
-    if (!frameLayout_ || !overlayLayout_ || !overlayMode_ || !lockFrame_)
+    if (!slotLayout_ || !frameLayout_ || !overlayLayout_ || !overlayMode_ || !lockFrame_)
         return;
     const int frameSpacing = qMax(0, frameLayout_->horizontalSpacing());
     const int overlaySpacing = qMax(0, overlayLayout_->horizontalSpacing());
@@ -279,6 +284,19 @@ void CloneSourcePanel::reflowGroups()
                                        overlayInvert_->minimumSizeHint().width()));
     const int overlayWidth = overlayLeft + overlayRight + overlaySpacing;
     const int available = width() - Theme::scaled(16) - style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    int slotWidth = 0;
+    for (const auto* button : slots_)
+        slotWidth = qMax(slotWidth, button->minimumSizeHint().width());
+    const int slotSpacing = qMax(0, slotLayout_->horizontalSpacing());
+    const int columns = qBound(1, (available + slotSpacing) / qMax(1, slotWidth + slotSpacing),
+                               int(slots_.size()));
+    if (columns != slotColumns_) {
+        slotColumns_ = columns;
+        for (auto* button : slots_)
+            slotLayout_->removeWidget(button);
+        for (int i = 0; i < int(slots_.size()); ++i)
+            slotLayout_->addWidget(slots_[i], i / columns, i % columns);
+    }
     const bool compactFrame = available >= frameWidth;
     const bool compactOverlay = available >= overlayWidth;
     if (compactFrame != frameCompact_) {

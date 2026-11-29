@@ -59,6 +59,8 @@ private:
     QCheckBox* overlayAutoHide_ = nullptr;
     QCheckBox* overlayClipped_ = nullptr;
     QCheckBox* overlayInvert_ = nullptr;
+    QGridLayout* slotLayout_ = nullptr;
+    int slotColumns_ = 0;
     QGridLayout* frameLayout_ = nullptr;
     QGridLayout* overlayLayout_ = nullptr;
     NumericField* frameOffset_ = nullptr;
