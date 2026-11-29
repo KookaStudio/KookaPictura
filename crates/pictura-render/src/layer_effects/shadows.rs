@@ -65,11 +65,7 @@ pub struct InnerShadow {
 /// A missing `lfx2`, a missing or wrongly-typed `DrSh`, an unknown data version,
 /// a wrong-typed or non-finite value, or a parse error is `None`. Never panics.
 pub fn decode_drop_shadow(layer: &Layer) -> Option<DropShadow> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    // `DescriptorBlock2`: a `u32` version, then the version-16 descriptor block
-    // whose own leading `u32` `read_descriptor` consumes.
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let drsh = desc_item(&obj, b"DrSh")?;
     decode_drop_shadow_object(drsh)
 }
@@ -113,9 +109,7 @@ pub(super) fn decode_drop_shadow_object(drsh: &DescValue) -> Option<DropShadow> 
 /// A missing `lfx2`, a missing or wrongly-typed `IrSh`, an unknown data version,
 /// a wrong-typed or non-finite value, or a parse error is `None`. Never panics.
 pub fn decode_inner_shadow(layer: &Layer) -> Option<InnerShadow> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let irsh = desc_item(&obj, b"IrSh")?;
     decode_inner_shadow_object(irsh)
 }

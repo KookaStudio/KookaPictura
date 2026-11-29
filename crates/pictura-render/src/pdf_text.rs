@@ -186,7 +186,7 @@ fn neutral_group(group: &Layer) -> bool {
         && !group.clipping
         && group.mask.is_none()
         && group.vector_mask.is_none()
-        && group.extra_block(b"lfx2").is_none()
+        && crate::layer_effects::block::effects_block(group).is_none()
         && group.extra_block(b"lrFX").is_none()
 }
 

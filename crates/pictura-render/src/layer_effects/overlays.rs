@@ -74,17 +74,9 @@ pub struct PatternOverlay {
     pub origin: (i32, i32),
 }
 
-/// Read a layer's `lfx2` block into its top-level descriptor object. A missing
-/// block, a too-short payload, a malformed descriptor or a non-object top level
-/// is `None`.
+/// Read a layer's effects block into its top-level descriptor object.
 fn read_effect(layer: &Layer) -> Option<DescValue> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    if data.len() < 8 {
-        return None;
-    }
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
-    matches!(obj, DescValue::Object { .. }).then_some(obj)
+    super::block::read_effects_object(layer)
 }
 
 /// The effect object under `key` whose class id is `class_id`; a missing or

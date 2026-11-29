@@ -45,7 +45,7 @@ private slots:
     void typeRows();
     void fillRows();
     void groupBlendingOptions();
-    void repeatAuthoringRefusesOpaqueStyles();
+    void repeatAuthoringOnImportedStyles();
     void pixelAndSmartRowsOfferExport();
     void unimplementedDisabled();
 
@@ -592,7 +592,7 @@ void LayersRowMenuTest::groupBlendingOptions()
     }
 }
 
-void LayersRowMenuTest::repeatAuthoringRefusesOpaqueStyles()
+void LayersRowMenuTest::repeatAuthoringOnImportedStyles()
 {
     QVERIFY(newDoc(QStringLiteral("Opaque styles")));
     const QString layer = makeLayer(QStringLiteral("Styled"));
@@ -630,8 +630,12 @@ void LayersRowMenuTest::repeatAuthoringRefusesOpaqueStyles()
             dialog.effectList()->setCurrentRow(row);
             auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
             QVERIFY(add);
-            QVERIFY(!add->isEnabled());
-            QVERIFY(!add->toolTip().isEmpty());
+            // Photoshop CC's `lmfx` is read and authored; legacy `lrFX` is not.
+            const bool editable = key == "lmfx";
+            QCOMPARE(add->isEnabled(), editable);
+            if (!editable) {
+                QVERIFY(!add->toolTip().isEmpty());
+            }
             dialog.reject();
         }
         const QString savedPath = dir.filePath(QString::fromLatin1(key) + QStringLiteral("-saved.psd"));

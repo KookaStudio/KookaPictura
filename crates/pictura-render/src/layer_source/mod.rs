@@ -592,7 +592,9 @@ pub(crate) fn text_raster(layer: &Layer) -> Option<Arc<PixelBuffer>> {
 /// The decoded effects descriptor for `layer`, eagerly caching a successful
 /// decode by the authoritative block bytes.
 pub(crate) fn decoded_effects(layer: &Layer) -> Arc<LayerEffects> {
-    if layer.extra_block(b"lfx2").is_none() && layer.extra_block(b"lrFX").is_none() {
+    if crate::layer_effects::block::effects_block(layer).is_none()
+        && layer.extra_block(b"lrFX").is_none()
+    {
         return Arc::new(LayerEffects::default());
     }
     let hash = key::effect_digest(layer);

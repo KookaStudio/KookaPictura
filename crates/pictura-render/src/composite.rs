@@ -46,7 +46,7 @@ pub(crate) fn composite_whole(doc: &Document) -> PixelBuffer {
 /// and SVG exporters use this to decide that a layer's appearance is not just
 /// its pixels.
 pub(crate) fn has_effect_block(layer: &Layer) -> bool {
-    layer.extra_block(b"lfx2").is_some()
+    crate::layer_effects::block::effects_block(layer).is_some()
         || layer.extra_block(b"lrFX").is_some()
         || layer.children().iter().any(has_effect_block)
 }

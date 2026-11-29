@@ -66,9 +66,7 @@ pub struct InnerGlow {
 /// A missing `lfx2`, a missing or wrongly-typed `OrGl`, an unknown data version,
 /// a wrong-typed or non-finite value, or a parse error is `None`. Never panics.
 pub fn decode_outer_glow(layer: &Layer) -> Option<OuterGlow> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let orgl = desc_item(&obj, b"OrGl")?;
     let DescValue::Object { class_id, .. } = orgl else {
         return None;
@@ -118,9 +116,7 @@ pub fn decode_outer_glow(layer: &Layer) -> Option<OuterGlow> {
 /// a wrong-typed or non-finite value, a wrong `GlwT`/`glwS` typeID, or a parse
 /// error is `None`. Never panics.
 pub fn decode_inner_glow(layer: &Layer) -> Option<InnerGlow> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let irgl = desc_item(&obj, b"IrGl")?;
     let DescValue::Object { class_id, .. } = irgl else {
         return None;

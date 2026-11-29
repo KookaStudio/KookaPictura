@@ -96,7 +96,7 @@ pub fn rasterize_layer_style(doc: &mut Document, path: &str) -> bool {
     pictura_codec::edit_layer(layer, |parts| {
         parts
             .extra_blocks
-            .retain(|block| !matches!(&block.key, b"lfx2" | b"lrFX"));
+            .retain(|block| !matches!(&block.key, b"lfx2" | b"lmfx" | b"lrFX"));
     });
     layer.pixel_data_irrelevant = false;
     true
@@ -211,6 +211,7 @@ pub fn rasterize_shape(doc: &mut Document, path: &str) -> bool {
                 && key != b"vstk"
                 && key != b"vogk"
                 && key != b"lfx2"
+                && key != b"lmfx"
                 && key != b"lrFX"
         })
     });

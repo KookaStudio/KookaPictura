@@ -23,6 +23,7 @@ use pictura_core::{BlendMode, Channel, Document, Knockout, Layer, LayerBlock};
 
 use super::paths::{flatten_rows, is_background, resolve_path, resolve_path_mut};
 use crate::composite::desc_item;
+use crate::layer_effects::block::effects_block;
 
 #[path = "layer_style_instances.rs"]
 mod instances;
@@ -321,42 +322,19 @@ fn default_effect(effect: &Effect) -> DescValue {
     object(effect.key, items)
 }
 
-/// The layer's `lfx2` top-level object, or `None` when it has none (or it does
-/// not parse).
-fn read_lfx2(layer: &Layer) -> Option<DescValue> {
-    let data = layer.extra_block(b"lfx2")?.data.get(4..)?;
-    pictura_codec::read_descriptor(data)
-        .ok()
-        .filter(|d| matches!(d, DescValue::Object { .. }))
+/// The layer's effects object (see [`block`](crate::layer_effects::block)).
+fn read_style(layer: &Layer) -> Option<DescValue> {
+    crate::layer_effects::block::read_effects_object(layer)
 }
 
-/// Replace the layer's `lfx2` with `items` (dropping it when no effect is
-/// left), keeping the block's place among the others.
-fn write_lfx2(layer: &mut Layer, items: Vec<(Vec<u8>, DescValue)>) {
-    let has_effects = items
-        .iter()
-        .any(|(k, _)| !matches!(k.as_slice(), b"Scl " | b"masterFXSwitch"));
-    let at = layer.extra_blocks().iter().position(|b| &b.key == b"lfx2");
-    pictura_codec::edit_layer(layer, |parts| {
-        parts.extra_blocks.retain(|b| &b.key != b"lfx2")
-    });
-    if !has_effects {
-        return;
-    }
-    let mut data = 0u32.to_be_bytes().to_vec();
-    data.extend_from_slice(&pictura_codec::write_descriptor(&object(b"null", items)));
-    let block = LayerBlock {
-        key: *b"lfx2",
-        data: data.into(),
-    };
-    pictura_codec::edit_layer(layer, |parts| match at {
-        Some(i) => parts.extra_blocks.insert(i, block),
-        None => parts.extra_blocks.push(block),
-    });
+/// Replace the layer's effects block with `items` (dropping it when no effect
+/// is left), keeping the block's place among the others.
+fn write_style(layer: &mut Layer, items: Vec<(Vec<u8>, DescValue)>) {
+    crate::layer_effects::block::write_effects_object(layer, items);
 }
 
-fn lfx2_items(layer: &Layer) -> Vec<(Vec<u8>, DescValue)> {
-    match read_lfx2(layer) {
+fn style_items(layer: &Layer) -> Vec<(Vec<u8>, DescValue)> {
+    match read_style(layer) {
         Some(DescValue::Object { items, .. }) => items,
         _ => vec![
             (
@@ -398,7 +376,7 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
     match group {
         "blending" => blending_value(layer, name),
         "fx" if name == "visible" => {
-            let top = read_lfx2(layer);
+            let top = read_style(layer);
             match top.as_ref().and_then(|t| desc_item(t, b"masterFXSwitch")) {
                 Some(DescValue::Bool(b)) => flag(*b),
                 _ => flag(true),
@@ -407,7 +385,7 @@ pub fn layer_style_value(layer: &Layer, key: &str) -> Option<f64> {
         _ => {
             let (kind, index) = effect_slot(group)?;
             let effect = effect_named(kind)?;
-            let top = read_lfx2(layer);
+            let top = read_style(layer);
             let obj = top
                 .as_ref()
                 .and_then(|t| effect_instance(t, effect.key, index));
@@ -460,13 +438,13 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
     if layer_style_value(layer, key).is_some_and(|v| (v - value).abs() < 1e-9) {
         return false;
     }
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     if group == "fx" {
-        if name != "visible" || layer.extra_block(b"lfx2").is_none() {
+        if name != "visible" || effects_block(layer).is_none() {
             return false;
         }
         set_item(&mut items, b"masterFXSwitch", DescValue::Bool(value >= 0.5));
-        write_lfx2(layer, items);
+        write_style(layer, items);
         return true;
     }
     let Some((kind, index)) = effect_slot(group) else {
@@ -475,7 +453,7 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
     let Some(effect) = effect_named(kind) else {
         return false;
     };
-    let existing = read_lfx2(layer)
+    let existing = read_style(layer)
         .as_ref()
         .and_then(|top| effect_instance(top, effect.key, index))
         .cloned();
@@ -533,7 +511,7 @@ pub fn set_layer_style_value(layer: &mut Layer, key: &str, value: f64) -> bool {
     if !replace_instance(&mut items, effect.key, index, obj) {
         return false;
     }
-    write_lfx2(layer, items);
+    write_style(layer, items);
     true
 }
 
@@ -723,7 +701,7 @@ pub fn set_document_layer_style_value(
 /// Point the layer's Pattern Overlay at pattern `id`, adding the overlay (off,
 /// at its defaults) when absent.
 pub fn set_layer_style_pattern(layer: &mut Layer, id: &str, name: &str) {
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     let Some(effect) = effect_named("patternOverlay") else {
         return;
     };
@@ -746,7 +724,7 @@ pub fn set_layer_style_pattern(layer: &mut Layer, id: &str, name: &str) {
         );
     }
     set_item(&mut items, effect.key, obj);
-    write_lfx2(layer, items);
+    write_style(layer, items);
 }
 
 /// Whether the layer at `path` can be exploded into style layers: a styled
@@ -860,7 +838,7 @@ pub fn create_style_layers_with_base(doc: &mut Document, path: &str) -> (Vec<Str
         pictura_codec::edit_layer(layer, |parts| {
             parts
                 .extra_blocks
-                .retain(|block| !matches!(&block.key, b"lfx2" | b"lrFX"));
+                .retain(|block| !matches!(&block.key, b"lfx2" | b"lmfx" | b"lrFX"));
         });
     }
     let mut created = Vec::with_capacity(inserted_below + inserted_above);
@@ -916,10 +894,10 @@ fn pass_layer(
     )
 }
 
-/// Whether the layer carries any effect, on or off (an `lfx2` or legacy
-/// `lrFX` block).
+/// Whether the layer carries any effect, on or off (an `lmfx`, `lfx2` or
+/// legacy `lrFX` block).
 pub fn has_layer_style(layer: &Layer) -> bool {
-    layer.extra_block(b"lfx2").is_some() || layer.extra_block(b"lrFX").is_some()
+    effects_block(layer).is_some() || layer.extra_block(b"lrFX").is_some()
 }
 
 #[path = "layer_style_commands.rs"]
@@ -942,7 +920,7 @@ pub(crate) fn scale_layer_style(layer: &mut Layer, factor: f64, include_disabled
     if !styleable(layer) {
         return false;
     }
-    if layer.extra_block(b"lfx2").is_none() {
+    if effects_block(layer).is_none() {
         return include_disabled
             && crate::layer_effects::legacy::scale_legacy_effects(layer, factor);
     }
@@ -987,7 +965,7 @@ pub fn set_all_effects_visible(doc: &mut Document, visible: bool) -> usize {
     let paths: Vec<String> = flatten_rows(doc).into_iter().map(|(p, _)| p).collect();
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     edit_styles(doc, &refs, |layer| {
-        layer.extra_block(b"lfx2").is_some()
+        effects_block(layer).is_some()
             && set_layer_style_value(layer, "fx.visible", f64::from(u8::from(visible)))
     })
 }
@@ -997,7 +975,7 @@ pub fn set_all_effects_visible(doc: &mut Document, visible: bool) -> usize {
 pub fn any_effects_visible(doc: &Document, visible: bool) -> bool {
     flatten_rows(doc).into_iter().any(|(path, _)| {
         super::paths::resolve_path(doc, &path).is_some_and(|layer| {
-            layer.extra_block(b"lfx2").is_some()
+            effects_block(layer).is_some()
                 && layer_style_value(layer, "fx.visible") == Some(f64::from(u8::from(visible)))
         })
     })
@@ -1031,3 +1009,7 @@ mod flag_tests;
 #[cfg(test)]
 #[path = "layer_style_repeat_tests.rs"]
 mod repeat_tests;
+
+#[cfg(test)]
+#[path = "layer_style_lmfx_tests.rs"]
+mod lmfx_tests;
