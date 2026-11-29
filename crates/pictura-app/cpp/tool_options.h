@@ -368,6 +368,9 @@ inline PenOptions clampOptions(PenOptions options)
 {
     options.curveFit = std::clamp(options.curveFit, 0.5, 10.0);
     options.pathLineWidth = std::clamp(options.pathLineWidth, 0.5, 3.0);
+    if (!options.pathLineColor.isValid()) {
+        options.pathLineColor = PenOptions{}.pathLineColor;
+    }
     options.magneticWidth = std::clamp(options.magneticWidth, 1, 256);
     options.magneticContrast = std::clamp(options.magneticContrast, 1, 100);
     options.magneticFrequency = std::clamp(options.magneticFrequency, 0, 100);
