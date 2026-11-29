@@ -218,7 +218,17 @@ void ToolbarShapeTest::gripDragFloatsOutsideTheWindow()
                             .arg(floatWindow->height())
                             .arg(tools->toolsRequiredHeight())));
     const QRect floatRect(floatWindow->mapToGlobal(QPoint(0, 0)), floatWindow->size());
-    QVERIFY(!window->frameGeometry().contains(floatRect.center()));
+    // The toolbar floats where it was dropped (kept on screen), not inside the
+    // window. A centre test is not used: a tall one-column toolbar clamped to
+    // a short screen can reach back over a window it was dropped below.
+    QVERIFY2(floatRect.contains(outside) && !window->frameGeometry().contains(floatRect),
+             qPrintable(QStringLiteral("float=%1,%2,%3,%4 frame=%5,%6,%7,%8 available=%9,%10")
+                            .arg(floatRect.x()).arg(floatRect.y())
+                            .arg(floatRect.width()).arg(floatRect.height())
+                            .arg(window->frameGeometry().x()).arg(window->frameGeometry().y())
+                            .arg(window->frameGeometry().width())
+                            .arg(window->frameGeometry().height())
+                            .arg(available.width()).arg(available.height())));
 
     QVERIFY(tools->dropColumnHeaderForTest(outside));
     pump();
