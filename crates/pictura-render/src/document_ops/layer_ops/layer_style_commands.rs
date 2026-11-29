@@ -26,7 +26,7 @@ pub fn copy_layer_style(layer: &Layer) -> Option<LayerStyle> {
         blocks: layer
             .extra_blocks()
             .iter()
-            .filter(|b| matches!(&b.key, b"lfx2" | b"lrFX"))
+            .filter(|b| matches!(&b.key, b"lfx2" | b"lmfx" | b"lrFX"))
             .cloned()
             .collect(),
         blend: layer.blend,
@@ -50,7 +50,7 @@ pub fn paste_layer_style(doc: &mut Document, paths: &[&str], style: &LayerStyle)
         pictura_codec::edit_layer(layer, |parts| {
             parts
                 .extra_blocks
-                .retain(|b| !matches!(&b.key, b"lfx2" | b"lrFX"));
+                .retain(|b| !matches!(&b.key, b"lfx2" | b"lmfx" | b"lrFX"));
         });
         pictura_codec::edit_layer(layer, |parts| {
             parts.extra_blocks.extend(style.blocks.iter().cloned());
@@ -79,7 +79,7 @@ pub fn clear_layer_style(doc: &mut Document, paths: &[&str]) -> usize {
         pictura_codec::edit_layer(layer, |parts| {
             parts
                 .extra_blocks
-                .retain(|b| !matches!(&b.key, b"lfx2" | b"lrFX"));
+                .retain(|b| !matches!(&b.key, b"lfx2" | b"lmfx" | b"lrFX"));
         });
         layer.extra_blocks().len() != before
     })

@@ -288,9 +288,7 @@ pub fn set_shape_stroke(layer: &mut Layer, stroke: Option<&ShapeStroke>) -> bool
     if !is_shape_layer(layer) || shape_stroke(layer).as_ref() == stroke {
         return false;
     }
-    let existing = layer
-        .extra_block(b"lfx2")
-        .and_then(|b| pictura_codec::read_descriptor(b.data.get(4..)?).ok());
+    let existing = crate::layer_effects::block::read_effects_object(layer);
     let mut items = match existing {
         Some(DescValue::Object { items, .. }) => items,
         _ => vec![
@@ -298,32 +296,40 @@ pub fn set_shape_stroke(layer: &mut Layer, stroke: Option<&ShapeStroke>) -> bool
             (b"masterFXSwitch".to_vec(), DescValue::Bool(true)),
         ],
     };
-    items.retain(|(k, _)| k.as_slice() != b"FrFX");
-    if let Some(stroke) = stroke {
-        let Some(stroke) = frfx(stroke) else {
-            return false;
-        };
-        items.push((b"FrFX".to_vec(), stroke));
+    // The shape stroke is the first Stroke instance; later ones stay, and
+    // removing it promotes the next.
+    let first = items.iter().position(|(k, _)| k.as_slice() == b"FrFX");
+    match (stroke, first) {
+        (Some(stroke), at) => {
+            let Some(stroke) = frfx(stroke) else {
+                return false;
+            };
+            match at {
+                Some(i) => items[i].1 = stroke,
+                None => items.push((b"FrFX".to_vec(), stroke)),
+            }
+        }
+        (None, Some(i)) => {
+            let extras = crate::layer_effects::repeat_list_key(b"FrFX").unwrap_or_default();
+            let next = items.iter_mut().find_map(|(k, v)| match v {
+                DescValue::List(list) if k.as_slice() == extras && !list.is_empty() => {
+                    Some(list.remove(0))
+                }
+                _ => None,
+            });
+            match next {
+                Some(next) => items[i].1 = next,
+                None => {
+                    items.remove(i);
+                }
+            }
+            items.retain(|(k, v)| {
+                k.as_slice() != extras || matches!(v, DescValue::List(l) if !l.is_empty())
+            });
+        }
+        (None, None) => {}
     }
-    let has_effects = items
-        .iter()
-        .any(|(k, _)| !matches!(k.as_slice(), b"Scl " | b"masterFXSwitch"));
-    pictura_codec::edit_layer(layer, |parts| {
-        parts.extra_blocks.retain(|b| &b.key != b"lfx2")
-    });
-    if has_effects {
-        let mut data = 0u32.to_be_bytes().to_vec();
-        data.extend_from_slice(&pictura_codec::write_descriptor(&object(
-            b"null",
-            items.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        )));
-        pictura_codec::edit_layer(layer, |parts| {
-            parts.extra_blocks.push(pictura_core::LayerBlock {
-                key: *b"lfx2",
-                data: data.into(),
-            })
-        });
-    }
+    crate::layer_effects::block::write_effects_object(layer, items);
     true
 }
 
@@ -440,6 +446,33 @@ mod tests {
             link_with_layer: true,
             origin: (0, 0),
         }
+    }
+
+    #[test]
+    fn removing_the_shape_stroke_promotes_a_repeated_stroke() {
+        use crate::document_ops::layer_ops::{
+            edit_layer_style_instances, layer_style_instance_count, layer_style_value,
+            set_layer_style_value,
+        };
+        let (mut doc, path) = doc_with_square();
+        let layer = resolve_path_mut(&mut doc, &path).unwrap();
+        let stroke = ShapeStroke::solid([0, 255, 0], 2, StrokePosition::Inside);
+        assert!(set_shape_stroke(layer, Some(&stroke)));
+        assert!(edit_layer_style_instances(layer, "stroke", 0, "add"));
+        assert!(set_layer_style_value(layer, "stroke#1.size", 5.0));
+        assert!(layer.extra_block(b"lmfx").is_some());
+
+        let wider = ShapeStroke::solid([0, 0, 255], 3, StrokePosition::Inside);
+        assert!(set_shape_stroke(layer, Some(&wider)));
+        assert_eq!(layer_style_instance_count(layer, "stroke"), 2);
+        assert_eq!(layer_style_value(layer, "stroke.size"), Some(3.0));
+        assert_eq!(layer_style_value(layer, "stroke#1.size"), Some(5.0));
+
+        assert!(set_shape_stroke(layer, None));
+        assert_eq!(layer_style_instance_count(layer, "stroke"), 1);
+        assert_eq!(layer_style_value(layer, "stroke.size"), Some(5.0));
+        assert!(layer.extra_block(b"lmfx").is_none());
+        assert!(layer.extra_block(b"lfx2").is_some());
     }
 
     #[test]

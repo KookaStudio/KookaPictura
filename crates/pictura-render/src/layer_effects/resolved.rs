@@ -96,16 +96,13 @@ impl LayerEffects {
     }
 }
 
-/// Resolve a layer's effects once. A present `lfx2` block is authoritative and
-/// ignores the legacy block entirely; otherwise the mapped legacy `lrFX` set is
-/// used. Both are never combined. An `lfx2` whose `masterFXSwitch` is off
-/// (Hide All Effects) draws nothing.
+/// Resolve a layer's effects once. A present `lmfx` or `lfx2` block is
+/// authoritative and ignores the legacy block entirely; otherwise the mapped
+/// legacy `lrFX` set is used. Both are never combined. An effects block whose
+/// `masterFXSwitch` is off (Hide All Effects) draws nothing.
 pub(crate) fn decode_layer_effects(layer: &Layer) -> LayerEffects {
-    if let Some(block) = layer.extra_block(b"lfx2") {
-        let top = block
-            .data
-            .get(4..)
-            .and_then(|body| pictura_codec::read_descriptor(body).ok());
+    if super::block::effects_block(layer).is_some() {
+        let top = super::block::read_effects_object(layer);
         if matches!(
             top.as_ref()
                 .and_then(|object| desc_item(object, b"masterFXSwitch")),

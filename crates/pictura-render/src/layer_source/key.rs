@@ -104,8 +104,9 @@ pub(super) fn effect_digest(layer: &Layer) -> u64 {
     layer.transparency_shapes.hash(&mut hasher);
     layer.layer_mask_hides_effects.hash(&mut hasher);
     layer.vector_mask_hides_effects.hash(&mut hasher);
-    if let Some(block) = layer.extra_block(b"lfx2") {
+    if let Some(block) = crate::layer_effects::block::effects_block(layer) {
         2u8.hash(&mut hasher);
+        block.key.hash(&mut hasher);
         block.data.ident().hash(&mut hasher);
     } else if let Some(block) = layer.extra_block(b"lrFX") {
         1u8.hash(&mut hasher);

@@ -85,7 +85,7 @@ fn repeated_effects_survive_psd_and_psb() {
 }
 
 #[test]
-fn repeat_refuses_opaque_and_legacy_styles() {
+fn repeat_refuses_unreadable_and_legacy_styles() {
     for key in [*b"lmfx", *b"lrFX", *b"lfx2"] {
         let mut doc = document();
         let layer = &mut doc.layers[0];

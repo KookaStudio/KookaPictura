@@ -1,5 +1,8 @@
-use super::{default_effect, effect_named, lfx2_items, read_lfx2, set_item, styleable, write_lfx2};
+use super::{
+    default_effect, effect_named, read_style, set_item, style_items, styleable, write_style,
+};
 use crate::composite::desc_item;
+use crate::layer_effects::block::effects_block;
 use crate::layer_effects::{repeat_list_key, MAX_STYLE_INSTANCES};
 use pictura_codec::DescValue;
 use pictura_core::Layer;
@@ -57,11 +60,11 @@ pub(super) fn replace_instance(
 fn instances(layer: &Layer, kind: &str) -> Option<Vec<DescValue>> {
     let effect = effect_named(kind)?;
     let list = repeat_list_key(effect.key)?;
-    if !styleable(layer) || layer.extra_block(b"lmfx").is_some() {
+    if !styleable(layer) {
         return None;
     }
-    let Some(top) = read_lfx2(layer) else {
-        return (layer.extra_block(b"lrFX").is_none() && layer.extra_block(b"lfx2").is_none())
+    let Some(top) = read_style(layer) else {
+        return (layer.extra_block(b"lrFX").is_none() && effects_block(layer).is_none())
             .then(Vec::new);
     };
     let mut values = Vec::new();
@@ -121,16 +124,19 @@ pub fn edit_layer_style_instances(
         }
         _ => return false,
     }
-    let mut top = lfx2_items(layer);
+    let mut top = style_items(layer);
+    // The type keeps its place among the other effects.
+    let at = top.iter().position(|(key, _)| key.as_slice() == effect.key);
     top.retain(|(key, _)| key.as_slice() != effect.key && key.as_slice() != list);
     let mut values = values.into_iter();
     if let Some(first) = values.next() {
-        set_item(&mut top, effect.key, first);
+        let at = at.unwrap_or(top.len()).min(top.len());
+        top.insert(at, (effect.key.to_vec(), first));
         let extra: Vec<_> = values.collect();
         if !extra.is_empty() {
-            set_item(&mut top, list, DescValue::List(extra));
+            top.insert(at + 1, (list.to_vec(), DescValue::List(extra)));
         }
     }
-    write_lfx2(layer, top);
+    write_style(layer, top);
     true
 }

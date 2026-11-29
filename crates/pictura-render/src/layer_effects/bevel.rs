@@ -186,12 +186,7 @@ fn enum_bytes(obj: &DescValue, key: &[u8], kind: &[u8], default: &[u8]) -> Optio
 /// version, a wrong-typed or non-finite value, a wrong enum typeID, a
 /// non-`RGBC` colour, or a parse error is `None`. Never panics.
 pub fn decode_bevel_emboss(layer: &Layer) -> Option<BevelEmboss> {
-    let data = &layer.extra_block(b"lfx2")?.data;
-    if data.len() < 8 {
-        return None;
-    }
-    let body = data.get(4..)?;
-    let obj = pictura_codec::read_descriptor(body).ok()?;
+    let obj = super::block::read_effects_object(layer)?;
     let ebbl = desc_item(&obj, b"ebbl")?;
     let DescValue::Object { class_id, .. } = ebbl else {
         return None;

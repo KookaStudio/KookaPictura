@@ -416,9 +416,7 @@ pub(super) fn active_layer_visible(doc: &Document, active: Option<&str>) -> bool
 /// own conservative check (`pictura_render::composite`): a disabled effect still
 /// counts.
 pub(super) fn layer_has_effects(layer: &Layer) -> bool {
-    layer.extra_block(b"lfx2").is_some()
-        || layer.extra_block(b"lrFX").is_some()
-        || layer.children().iter().any(layer_has_effects)
+    pictura_render::has_layer_style(layer) || layer.children().iter().any(layer_has_effects)
 }
 
 /// The paint-change reach of the layer at `path`, or 0 when it does not resolve.

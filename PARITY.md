@@ -5,7 +5,7 @@ Pictura commit: ff18184a1
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, and #695 Advanced Blending toggles.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, and #693 Photoshop CC `lmfx` repeated layer effects.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -119,7 +119,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-05 | Vector-mask path authoring | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_layer_ops.cpp | none | Current Path creates the vector mask from the selected path; the Paths panel row and mask thumbnail ship | #261 |
 | P-LAY-06 | Clipping masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-07 | Blend modes and Pass Through | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | members:27/27 | — |
-| P-LAY-08 | Layer styles | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | members:10/10; Pictura repeatable styles and patterned bevel relief ship; Snap To Origin (Pattern Overlay and Bevel Texture) and the Satin and Glow Texture sub-options remain | #606 |
+| P-LAY-08 | Layer styles | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | members:10/10; repeatable styles (read and written as Photoshop CC `lmfx`) and patterned bevel relief ship; Snap To Origin (Pattern Overlay and Bevel Texture) and the Satin and Glow Texture sub-options remain | #606 |
 | P-LAY-09 | Advanced Blending engine | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-10 | Advanced Blending dialog controls | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/layer_style_pages.cpp | automated:tst_layer_style::advancedBlendingFlags | Blend If tracked separately | #695 |
 | P-LAY-11 | Adjustment layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |

@@ -904,7 +904,7 @@ fn contour_edit_preserves_point_items() {
         "bevel.glossContour",
         "0,0 128,128 255,255"
     ));
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     let ebbl = items
         .iter_mut()
         .find(|(key, _)| key.as_slice() == b"ebbl")
@@ -936,14 +936,14 @@ fn contour_edit_preserves_point_items() {
         panic!("point");
     };
     point.push((b"Smoo".to_vec(), DescValue::Bool(true)));
-    write_lfx2(layer, items);
+    write_style(layer, items);
 
     assert!(set_layer_style_contour(
         layer,
         "bevel.glossContour",
         "0,0 128,200 255,255"
     ));
-    let items = lfx2_items(layer);
+    let items = style_items(layer);
     let ebbl = items
         .iter()
         .find(|(key, _)| key.as_slice() == b"ebbl")
@@ -1010,7 +1010,7 @@ fn bevel_gloss_antialias_defaults_on() {
         "0,0 255,255"
     ));
     assert_eq!(layer_style_value(layer, "bevel.antiAlias"), Some(1.0));
-    let items = lfx2_items(layer);
+    let items = style_items(layer);
     let ebbl = items
         .iter()
         .find(|(key, _)| key.as_slice() == b"ebbl")
@@ -1077,7 +1077,7 @@ fn gradient_edit_preserves_opacity_stops() {
             ],
         };
         let custom = vec![opacity(0, 40.0), opacity(4096, 90.0)];
-        let mut items = lfx2_items(layer);
+        let mut items = style_items(layer);
         let grfl = items
             .iter_mut()
             .find(|(key, _)| key.as_slice() == b"GrFl")
@@ -1115,7 +1115,7 @@ fn gradient_edit_preserves_opacity_stops() {
             panic!("stop");
         };
         set_item(middle, b"Mdpn", DescValue::Long(25));
-        write_lfx2(layer, items);
+        write_style(layer, items);
         custom
     };
 
@@ -1126,7 +1126,7 @@ fn gradient_edit_preserves_opacity_stops() {
         "gradientOverlay.gradient",
         "0:ff0000 2048:00ff00 4096:0000ff"
     ));
-    let items = lfx2_items(layer);
+    let items = style_items(layer);
     let grfl = items
         .iter()
         .find(|(key, _)| key.as_slice() == b"GrFl")
@@ -1329,7 +1329,7 @@ fn malformed_stored_contour_and_gradient_are_replaced() {
         "bevel.glossContour",
         "0,0 128,128 255,255"
     ));
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     let ebbl = items
         .iter_mut()
         .find(|(key, _)| key.as_slice() == b"ebbl")
@@ -1344,7 +1344,7 @@ fn malformed_stored_contour_and_gradient_are_replaced() {
         .map(|(_, value)| value)
         .expect("TrnS");
     *trns = DescValue::Bool(true);
-    write_lfx2(layer, items);
+    write_style(layer, items);
     assert!(set_layer_style_contour(
         layer,
         "bevel.glossContour",
@@ -1360,7 +1360,7 @@ fn malformed_stored_contour_and_gradient_are_replaced() {
         "gradientOverlay.gradient",
         "0:000000 2048:000000 4096:ffffff"
     ));
-    let mut items = lfx2_items(layer);
+    let mut items = style_items(layer);
     let grfl = items
         .iter_mut()
         .find(|(key, _)| key.as_slice() == b"GrFl")
@@ -1375,7 +1375,7 @@ fn malformed_stored_contour_and_gradient_are_replaced() {
         .map(|(_, value)| value)
         .expect("Grad");
     *grad = DescValue::Bool(true);
-    write_lfx2(layer, items);
+    write_style(layer, items);
     assert!(set_layer_style_gradient(
         layer,
         "gradientOverlay.gradient",

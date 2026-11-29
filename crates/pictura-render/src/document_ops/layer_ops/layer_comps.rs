@@ -41,7 +41,7 @@ fn captured_state(doc: &Document, layer: &Layer, record: CompRecord) -> Captured
     let position = record.position.then(|| anchor_for(doc, layer));
     let blend = record.appearance.then(|| BlendKey::from_layer(layer));
     let style_visible = record.appearance
-        && layer.extra_block(b"lfx2").is_some()
+        && crate::layer_effects::block::effects_block(layer).is_some()
         && layer_style_value(layer, "fx.visible").is_some();
     let style_visible = style_visible.then(|| layer_style_value(layer, "fx.visible") != Some(0.0));
     CapturedState {

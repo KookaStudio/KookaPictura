@@ -4,6 +4,20 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Photoshop CC `lmfx` for repeated effects, #693** (OpenSpec change
+  `layer-effect-lmfx-interchange`; `ui/layer-style-dialog` modified). Builds on
+  #695's repeatable effects: `layer_effects/block.rs` is now the only reader
+  and writer of the effects descriptor. In memory nothing changed (plain key =
+  instance 0, `pictura*Instances` list = the rest); on disk a style with a
+  repeated type is written as `lmfx` with `*Multi` lists, otherwise `lfx2`
+  byte-for-byte as before, never both. Imported `lmfx` reads, renders and is
+  editable (it wins over a stale `lfx2`); #695's lists in `lfx2` still read.
+  Presence checks, the cache key, style commands, rasterize, the shape stroke
+  (first Stroke instance; removal promotes the next) and Styles presets all
+  handle `lmfx`. Instance edits now keep the type's place in the descriptor.
+  ponytail: `numModifyingFX` is not written; Photoshop CC acceptance is an
+  open reviewer check.
+
 - **Navigator proxy controls, #520** (OpenSpec change
   `navigator-proxy-controls`; `ui/navigator-panel` modified). The zoom row
   follows CS6: a typed zoom box (shared `NumericField`, 1–3200%), Zoom Out,
