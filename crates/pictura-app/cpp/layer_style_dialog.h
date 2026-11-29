@@ -39,6 +39,7 @@ public:
     // layer-style menu name effects from these.
     static QStringList effectKeys();
     static QString effectTitle(const QString& key);
+    static QString effectInstanceTitle(const QString& key, bool numbered);
 
     // The dialog keys of the effect rows, row order; Blending Options is "".
     QStringList rowKeys() const { return keys_; }

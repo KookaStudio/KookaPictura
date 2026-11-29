@@ -34,6 +34,7 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QStyleOptionSlider>
 
 #include "qt_test_support.h"
 
@@ -48,6 +49,7 @@ private slots:
     void menuCommands();
     void groupBlendingOptions();
     void patternOverlayPicksABuiltInPattern();
+    void opacityTrackSeeksAndPreviews();
     void distanceSliderIsExponential();
     void canvasDragMovesTheShadow();
     void zoomKeysReachTheCanvasBehindADialog();
@@ -286,6 +288,78 @@ void LayerStyleTest::patternOverlayPicksABuiltInPattern()
     QVERIFY(pictura::layer_style_has(*view_, QStringLiteral("1")));
 }
 
+namespace {
+struct HorizontalTrack {
+    int start;
+    int span;
+    int y;
+
+    QPoint pointAt(int offset) const { return {start + offset, y}; }
+};
+
+HorizontalTrack horizontalTrack(const QSlider& slider)
+{
+    QStyleOptionSlider option;
+    option.initFrom(&slider);
+    option.orientation = slider.orientation();
+    option.minimum = slider.minimum();
+    option.maximum = slider.maximum();
+    option.sliderPosition = slider.sliderPosition();
+    option.sliderValue = slider.value();
+    option.subControls = QStyle::SC_SliderGroove | QStyle::SC_SliderHandle;
+    const QRect groove = slider.style()->subControlRect(
+        QStyle::CC_Slider, &option, QStyle::SC_SliderGroove, &slider);
+    const QRect handle = slider.style()->subControlRect(
+        QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, &slider);
+    return {groove.left() + (handle.width() - 1) / 2, groove.width() - handle.width(),
+            groove.center().y()};
+}
+} // namespace
+
+void LayerStyleTest::opacityTrackSeeksAndPreviews()
+{
+    setupSquare();
+    const QString path = QStringLiteral("1");
+    const int states = view_->history_count();
+    pictura::LayerStyleDialog dialog(view_, path, QStringLiteral("colorOverlay"));
+    dialog.show();
+    QCoreApplication::processEvents();
+
+    auto* slider = dialog.findChild<QSlider*>(QStringLiteral("colorOverlay.opacity.slider"));
+    auto* spin = dialog.findChild<QSpinBox*>(QStringLiteral("colorOverlay.opacity"));
+    QVERIFY(slider && spin);
+    slider->setMouseTracking(true);
+    QCOMPARE(slider->value(), 100);
+    QCOMPARE(at(15, 15), QRgb(0xff0000));
+
+    const auto track = horizontalTrack(*slider);
+    QVERIFY(track.span > 0);
+    const int pressOffset = track.span / 2;
+    const int pressed = QStyle::sliderValueFromPosition(0, 100, pressOffset, track.span);
+    QTest::mousePress(slider, Qt::LeftButton, Qt::NoModifier, track.pointAt(pressOffset));
+    QCOMPARE(slider->value(), pressed);
+    QCOMPARE(spin->value(), pressed);
+    QCOMPARE(pictura::layer_style_value(*view_, path, QStringLiteral("colorOverlay.opacity")),
+             double(pressed));
+    const QRgb preview = at(15, 15);
+    QVERIFY(preview != QRgb(0xff0000) && preview != QRgb(0xffffff));
+
+    const auto minimum = track.pointAt(0);
+    QTest::mouseMove(slider, minimum);
+    QCOMPARE(slider->value(), 0);
+    QCOMPARE(spin->value(), 0);
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+    QTest::mouseRelease(slider, Qt::LeftButton, Qt::NoModifier, minimum);
+    QVERIFY(!slider->isSliderDown());
+    QTest::mouseMove(slider, track.pointAt(track.span));
+    QCOMPARE(slider->value(), 0);
+    QCOMPARE(view_->history_count(), states);
+    dialog.reject();
+    QVERIFY(!pictura::layer_style_has(*view_, path));
+    QCOMPARE(at(15, 15), QRgb(0xffffff));
+    QCOMPARE(view_->history_count(), states);
+}
+
 void LayerStyleTest::distanceSliderIsExponential()
 {
     using pictura::LayerStyleDialog;
@@ -304,11 +378,31 @@ void LayerStyleTest::distanceSliderIsExponential()
     auto* spin = dialog.findChild<QSpinBox*>(QStringLiteral("innerShadow.distance"));
     QVERIFY(slider && spin);
     QCOMPARE(spin->maximum(), 30000);
-    slider->setValue(500);
-    QCOMPARE(spin->value(), 61);
+    dialog.show();
+    QCoreApplication::processEvents();
+    const auto track = horizontalTrack(*slider);
+    QVERIFY(track.span > 0);
+    const int midpoint = track.span / 2;
+    const int position = QStyle::sliderValueFromPosition(0, 1000, midpoint, track.span);
+    const int pixels = qRound(LayerStyleDialog::sliderToDistance(position));
+    QTest::mousePress(slider, Qt::LeftButton, Qt::NoModifier, track.pointAt(midpoint));
+    QCOMPARE(slider->value(), position);
+    QCOMPARE(spin->value(), pixels);
     QCOMPARE(pictura::layer_style_value(*view_, QStringLiteral("1"),
                                         QStringLiteral("innerShadow.distance")),
-             61.0);
+             double(pixels));
+
+    QTest::mouseMove(slider, track.pointAt(track.span));
+    QCOMPARE(slider->value(), 1000);
+    QCOMPARE(spin->value(), 30000);
+    const auto minimum = track.pointAt(0);
+    QTest::mouseMove(slider, minimum);
+    QCOMPARE(slider->value(), 0);
+    QCOMPARE(spin->value(), 0);
+    QTest::mouseRelease(slider, Qt::LeftButton, Qt::NoModifier, minimum);
+    QTest::keyClick(spin, Qt::Key_Up);
+    QCOMPARE(spin->value(), 1);
+    QCOMPARE(slider->value(), LayerStyleDialog::distanceToSlider(1));
     dialog.reject();
 }
 

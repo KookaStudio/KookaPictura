@@ -7,6 +7,7 @@
 #include "image_view.h"
 #include "panels/angle_dial.h"
 #include "panels/color_swatch_widget.h"
+#include "panels/jump_slider.h"
 #include "preset_store.h"
 
 #include <QtCore/QSignalBlocker>
@@ -146,6 +147,13 @@ QString LayerStyleDialog::effectTitle(const QString& key)
     return key;
 }
 
+QString LayerStyleDialog::effectInstanceTitle(const QString& key, bool numbered)
+{
+    const QString title = effectTitle(effectKind(key));
+    const int index = effectIndex(key);
+    return numbered || index > 0 ? tr("%1 %2").arg(title).arg(index + 1) : title;
+}
+
 LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const QString& effect,
                                    QWidget* parent)
     : QDialog(parent), view_(view), path_(path)
@@ -265,9 +273,7 @@ void LayerStyleDialog::rebuildPages()
         const int count = view_ ? layer_style_instance_count(*view_, path_, kind) : 0;
         for (int index = 0; index < qMax(1, count); ++index) {
             const QString key = instanceKey(kind, index);
-            const QString label = count > 1 ? tr("%1 %2").arg(effectTitle(kind)).arg(index + 1)
-                                            : effectTitle(kind);
-            addEffect(key, label, build(key));
+            addEffect(key, effectInstanceTitle(key, count > 1), build(key));
         }
     };
     repeat(QStringLiteral("stroke"), [this](const QString& key) { return buildStrokePage(key); });
@@ -746,7 +752,7 @@ QWidget* LayerStyleDialog::sliderRow(const QString& key, int min, int max, const
     auto* row = new QWidget;
     auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal);
+    auto* slider = new JumpSlider(Qt::Horizontal, JumpSlider::PressMode::GrooveOnly);
     slider->setObjectName(key + QStringLiteral(".slider"));
     slider->setRange(min, max);
     auto* spin = new QSpinBox;
@@ -779,7 +785,7 @@ QWidget* LayerStyleDialog::distanceRow(const QString& key)
     auto* row = new QWidget;
     auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal);
+    auto* slider = new JumpSlider(Qt::Horizontal, JumpSlider::PressMode::GrooveOnly);
     slider->setObjectName(key + QStringLiteral(".slider"));
     slider->setProperty("exponential", true);
     slider->setRange(0, kDistanceSteps);

@@ -468,7 +468,7 @@ impl qobject::PictureView {
     }
 
     /// One crossing for the whole layer tree: every row's typed fields, its
-    /// present effect names and enabled subset (each `\n`-joined) plus the
+    /// present effect instance keys and enabled subset (each `\n`-joined) plus the
     /// master effect switch, and thumbnails at `thumb_size` (0 skips them).
     /// `entire_document` places
     /// pixel thumbnails at their document extent; shape rows always use the
@@ -497,23 +497,31 @@ impl qobject::PictureView {
                 |(path, depth)| match pictura_render::resolve_path(doc, &path) {
                     Some(layer) => {
                         let shape = pictura_render::is_shape_layer(layer);
-                        let mut style_present: Vec<&str> = Vec::new();
-                        let mut style_on: Vec<&str> = Vec::new();
+                        let mut style_present = Vec::new();
+                        let mut style_on = Vec::new();
                         if pictura_render::has_layer_style(layer) {
                             for name in effects.iter().copied() {
-                                if pictura_render::layer_style_value(
-                                    layer,
-                                    &format!("{name}.exists"),
-                                ) == Some(1.0)
-                                {
-                                    style_present.push(name);
+                                let count =
+                                    pictura_render::layer_style_instance_count(layer, name).max(1);
+                                for index in 0..count {
+                                    let key = if index == 0 {
+                                        name.to_owned()
+                                    } else {
+                                        format!("{name}#{index}")
+                                    };
                                     if pictura_render::layer_style_value(
                                         layer,
-                                        &format!("{name}.on"),
-                                    ) == Some(1.0)
+                                        &format!("{key}.exists"),
+                                    ) != Some(1.0)
                                     {
-                                        style_on.push(name);
+                                        continue;
                                     }
+                                    if pictura_render::layer_style_value(layer, &format!("{key}.on"))
+                                        == Some(1.0)
+                                    {
+                                        style_on.push(key.clone());
+                                    }
+                                    style_present.push(key);
                                 }
                             }
                         }

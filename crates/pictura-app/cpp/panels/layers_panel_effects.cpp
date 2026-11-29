@@ -1,5 +1,5 @@
 // The Layers panel's synthetic layer-effects rows (#960): an "Effects" group
-// and one row per effect under each styled layer.
+// and one row per effect instance under each styled layer.
 
 #include "layers_panel.h"
 
@@ -46,7 +46,8 @@ QVector<LayerRowNode> LayersPanel::appendEffectRows(const layers_api::Snapshot& 
             child.path = source.path + QStringLiteral("/@fx/") + key;
             child.depth = source.depth + 2;
             child.kind = QStringLiteral("layer-effect");
-            child.name = LayerStyleDialog::effectTitle(key);
+            const bool numbered = source.styleEffects.contains(key + QStringLiteral("#1"));
+            child.name = LayerStyleDialog::effectInstanceTitle(key, numbered);
             child.visible = source.styleEffectsOn.contains(key);
             child.synthetic = true;
             synthetic.push_back(std::move(child));
