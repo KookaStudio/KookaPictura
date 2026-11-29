@@ -232,20 +232,27 @@ public:
             && path_target_is_live_shape(*v)) {
             // The prompt is modal: when it closes, the button may be up and
             // the release long gone, so the drag only goes on while held.
+            const QString target = path_selection_target_key(*v);
             bool asked = false;
-            if (!confirmLiveShapeToPath(ctx.canvas(), &asked)) {
-                path_gesture_abort(*v);
-                reset();
-                refreshOverlay(ctx);
+            const bool accepted = confirmLiveShapeToPath(ctx.canvas(), &asked);
+            // A layer or document change can cancel this gesture while the modal prompt is open.
+            if (ctx.view() != v || pressView_ != v || gesture_ == Gesture::None
+                || path_selection_target_key(*v) != target) {
                 return;
             }
-            if (asked && !QGuiApplication::mouseButtons().testFlag(Qt::LeftButton)) {
+            if (!accepted) {
                 path_gesture_abort(*v);
                 reset();
                 refreshOverlay(ctx);
                 return;
             }
             path_convert_live_shape(*v);
+            if (asked && !QGuiApplication::mouseButtons().testFlag(Qt::LeftButton)) {
+                path_gesture_end(*v);
+                reset();
+                refreshOverlay(ctx);
+                return;
+            }
         }
         switch (gesture_) {
         case Gesture::Component:
