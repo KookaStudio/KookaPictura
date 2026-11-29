@@ -4,21 +4,37 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
 
-pub(super) fn set_layer_target(
-    mut view: Pin<&mut PictureView>,
-    paths: &QStringList,
-    anchor: &QString,
-) {
-    let owned: Vec<String> = paths.iter().map(ToString::to_string).collect();
+pub(super) fn set_layer_target(view: Pin<&mut PictureView>, paths: &QStringList, anchor: &QString) {
+    let owned = paths.iter().map(ToString::to_string).collect();
     let anchor = (!anchor.is_empty()).then(|| anchor.to_string());
+    update_layer_selection(view, owned, anchor);
+}
+
+pub(in crate::cxxqt_object) fn update_layer_selection(
+    mut view: Pin<&mut PictureView>,
+    paths: Vec<String>,
+    anchor: Option<String>,
+) -> bool {
+    let mut target = view.rust().layer_target.clone();
+    target.select(paths, anchor, view.rust().session.doc.as_ref());
+    if target == view.rust().layer_target {
+        return false;
+    }
+    let changes_anchor = view.rust().layer_target.anchor() != target.anchor();
+    if changes_anchor {
+        let live = &view.rust().session.live;
+        if live.path().is_some() || live.transform().is_some_and(|s| s.path_transform.is_some()) {
+            view.as_mut().cancel_active_session();
+        }
+    }
     let rust = &mut *view.as_mut().rust_mut();
-    let mut target = rust.layer_target.clone();
-    target.select(owned, anchor, rust.session.doc.as_ref());
-    if target == rust.layer_target {
-        return;
+    if changes_anchor {
+        rust.active_path = crate::cxxqt_object::paths::ActivePath::None;
+        rust.layer_path_editing = None;
     }
     rust.set_layer_target(target.clone());
     rust.session.history.set_current_target(&target);
+    true
 }
 
 pub(super) fn selected_layer_paths(view: &PictureView) -> QStringList {
@@ -40,29 +56,12 @@ pub(super) fn layer_selection_anchor(view: &PictureView) -> QString {
 
 pub(super) fn select_layer_path(mut view: Pin<&mut PictureView>, path: &QString) {
     let path = path.to_string();
-    {
-        let rust = &mut *view.as_mut().rust_mut();
-        let doc = rust.session.doc.as_ref();
-        rust.layer_target
-            .select(std::iter::once(path.clone()), Some(path), doc);
-        let anchor = rust.layer_target.anchor().map(str::to_string);
-        if rust.mask_edit_target.as_deref() != anchor.as_deref() {
-            rust.mask_edit_target = None;
-        }
-        let target = rust.layer_target.clone();
-        rust.session.history.set_current_target(&target);
-    }
+    update_layer_selection(view.as_mut(), vec![path.clone()], Some(path));
     view.as_mut().changed();
 }
 
 pub(super) fn clear_layer_target(mut view: Pin<&mut PictureView>) {
-    {
-        let rust = &mut *view.as_mut().rust_mut();
-        rust.layer_target.clear();
-        rust.mask_edit_target = None;
-        let target = rust.layer_target.clone();
-        rust.session.history.set_current_target(&target);
-    }
+    update_layer_selection(view.as_mut(), Vec::new(), None);
     view.as_mut().changed();
 }
 

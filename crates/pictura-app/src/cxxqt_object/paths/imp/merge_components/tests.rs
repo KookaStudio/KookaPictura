@@ -138,6 +138,8 @@ fn assert_refused_on_redo_branch(mut rust: PictureViewRust, key: &str) {
 #[test]
 fn declines_unsafe_imported_mask_merge() {
     let (mut rust, key) = fixture(&[square(4.0, 4.0), square(12.0, 12.0)]);
+    let layer = pictura_render::resolve_path(rust.session.doc.as_ref().unwrap(), &key).unwrap();
+    assert!(mask_rewrite_safe(layer, 64, 64));
     let layer = pictura_render::resolve_path_mut(rust.session.doc.as_mut().unwrap(), &key).unwrap();
     pictura_codec::edit_layer(layer, |parts| {
         let block = parts
@@ -152,6 +154,7 @@ fn declines_unsafe_imported_mask_merge() {
     });
     layer.vector_mask =
         pictura_codec::decode_vector_mask(&layer.extra_block(b"vmsk").unwrap().data, 64, 64);
+    assert!(!mask_rewrite_safe(layer, 64, 64));
     assert_refused_on_redo_branch(rust, &key);
 }
 

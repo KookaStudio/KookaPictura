@@ -3,6 +3,7 @@
 #include "layers_panel_model.h"
 
 #include "api/layers_bridge.h"
+#include "api/transform_bridge.h"
 
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QSet>
@@ -47,9 +48,10 @@ void LayersPanel::setPendingTransformResolver(std::function<bool()> resolver)
     pendingTransformResolver_ = std::move(resolver);
 }
 
-bool LayersPanel::resolvePendingTransform()
+bool LayersPanel::resolvePendingTransform(bool retargeting)
 {
-    if (!pendingTransformResolver_) {
+    // The path-target transaction cancels a contextual transform before rebinding.
+    if ((retargeting && view_ && path_transform_active(*view_)) || !pendingTransformResolver_) {
         return true;
     }
     return pendingTransformResolver_();
@@ -66,7 +68,7 @@ void LayersPanel::writeTarget()
     }
     QStringList paths = selectedPaths();
     if (paths.isEmpty()) {
-        if (!targetPaths().isEmpty() && !resolvePendingTransform()) {
+        if (!targetPaths().isEmpty() && !resolvePendingTransform(true)) {
             applyTargetSelection();
             return;
         }
@@ -85,7 +87,7 @@ void LayersPanel::writeTarget()
     const QString anchor = paths.contains(current) ? current : layer_selection_anchor(*view_);
     const bool moved = !samePathSet(paths, targetPaths())
         || anchor != layer_selection_anchor(*view_);
-    if (moved && !resolvePendingTransform()) {
+    if (moved && !resolvePendingTransform(true)) {
         applyTargetSelection();
         return;
     }
@@ -98,7 +100,7 @@ void LayersPanel::makeRowAnchor(const QString& path)
     if (!view_ || path.isEmpty() || isSyntheticRowPath(path)) {
         return;
     }
-    if (!resolvePendingTransform()) {
+    if (!resolvePendingTransform(true)) {
         return;
     }
     QStringList paths = selected_layer_paths(*view_);
@@ -133,7 +135,7 @@ void LayersPanel::writeCurrentAnchor()
     if (!target.contains(current)) {
         return;
     }
-    if (current != layer_selection_anchor(*view_) && !resolvePendingTransform()) {
+    if (current != layer_selection_anchor(*view_) && !resolvePendingTransform(true)) {
         applyTargetSelection();
         return;
     }
