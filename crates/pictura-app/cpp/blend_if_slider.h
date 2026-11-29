@@ -29,7 +29,7 @@ private:
     int original_[4] = {0, 0, 255, 255};
     int active_ = -1;
     int pressValue_ = 0;
-    bool split_ = false;
+    bool moveHalf_ = false;
 };
 
 } // namespace pictura

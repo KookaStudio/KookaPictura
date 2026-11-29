@@ -23,6 +23,8 @@ private slots:
     void ranges();
     void preview();
     void split();
+    void refineSplit();
+    void overlappingSplitHits();
     void history();
     void unsupportedModes();
     void save();
@@ -223,6 +225,140 @@ void BlendIfTest::split()
     QCOMPARE(slider.blackWord(), 0);
     QCOMPARE(changed.last().at(0).toInt(), 0);
     QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(8, 24));
+}
+
+void BlendIfTest::refineSplit()
+{
+    pictura::BlendIfSlider slider;
+    slider.resize(271, 36);
+    slider.show();
+    const auto drag = [&slider](QPoint from, QPoint to, Qt::KeyboardModifiers modifiers) {
+        QTest::mousePress(&slider, Qt::LeftButton, modifiers, from);
+        QTest::mouseMove(&slider, to);
+        QTest::mouseRelease(&slider, Qt::LeftButton, modifiers, to);
+    };
+    const auto word = [](int low, int high) { return (low << 8) | high; };
+
+    for (const bool white : {false, true}) {
+        int low = white ? 168 : 48;
+        int high = low + 36;
+        slider.setRange(white ? 0 : word(low, high), white ? word(low, high) : 0xffff);
+        const auto selected = [&slider, white] {
+            return white ? slider.whiteWord() : slider.blackWord();
+        };
+        const QPoint lowHit(low + 5, 24);
+        drag(lowHit, lowHit + QPoint(8, 0), Qt::NoModifier);
+        low += 8;
+        QCOMPARE(selected(), word(low, high));
+
+        const QPoint highHit(high + 11, 24);
+        const QPoint closeHit(low + 3 + 11, 24);
+        QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, highHit);
+        QTest::mouseMove(&slider, closeHit - QPoint(10, 0));
+        QCOMPARE(selected(), word(low, low));
+        QTest::mouseMove(&slider, closeHit);
+        QCOMPARE(selected(), word(low, low + 3));
+        QTest::mouseMove(&slider, highHit);
+        QCOMPARE(selected(), word(low, high));
+        QTest::mouseMove(&slider, closeHit);
+        QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, closeHit);
+
+        drag(closeHit, closeHit + QPoint(10, 0), Qt::NoModifier);
+        low += 10;
+        high = low + 3;
+        QCOMPARE(selected(), word(low, high));
+        const QPoint unitedHighHit(high + 11, 24);
+        drag(unitedHighHit, unitedHighHit + QPoint(14, 0), Qt::AltModifier);
+        QCOMPARE(selected(), word(low, high + 14));
+        QCOMPARE(white ? slider.blackWord() : slider.whiteWord(), white ? 0 : 0xffff);
+    }
+
+    // At minimum width these endpoint pairs are 3 and 4 logical pixels apart.
+    slider.resize(180, 36);
+    QCOMPARE(slider.width(), 180);
+    slider.setRange(word(64, 69), 0xffff);
+    drag(QPoint(46, 24), QPoint(38, 24), Qt::NoModifier);
+    QCOMPARE(slider.blackWord(), word(52, 57));
+    slider.setRange(word(64, 70), 0xffff);
+    drag(QPoint(46, 24), QPoint(38, 24), Qt::NoModifier);
+    QCOMPARE(slider.blackWord(), word(52, 70));
+
+    // Coordinates are the painted anchor plus the selected half's hit offset.
+    const auto anchor = [&slider](int value) {
+        return 8 + qRound(value * (slider.width() - 16) / 255.0);
+    };
+    for (const bool white : {false, true}) {
+        for (const bool highHalf : {false, true}) {
+            const int low = white ? 160 : 64;
+            const int high = low + 32;
+            const auto selected = [&slider, white] {
+                return white ? slider.whiteWord() : slider.blackWord();
+            };
+            slider.setRange(white ? 0 : word(low, high), white ? word(low, high) : 0xffff);
+            const int hit = anchor(highHalf ? high : low) + (highHalf ? 3 : -3);
+            const QPoint start(hit, 24);
+            const QPoint moved = start + QPoint(highHalf ? 8 : -8, 0);
+            QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, start);
+            QTest::mouseMove(&slider, moved);
+            const int changed = selected();
+            if (highHalf) {
+                QCOMPARE(changed >> 8, low);
+                QVERIFY((changed & 255) > high);
+            } else {
+                QVERIFY((changed >> 8) < low);
+                QCOMPARE(changed & 255, high);
+            }
+            QTest::mouseMove(&slider, start);
+            QCOMPARE(selected(), word(low, high));
+            QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, start);
+
+            // Alt separates either half of a united pointer at the same width.
+            slider.setRange(white ? 0 : word(low, low), white ? word(low, low) : 0xffff);
+            const QPoint united(anchor(low) + (highHalf ? 3 : -3), 24);
+            drag(united, united + QPoint(highHalf ? 8 : -8, 0), Qt::AltModifier);
+            const int split = selected();
+            if (highHalf) {
+                QCOMPARE(split >> 8, low);
+                QVERIFY((split & 255) > low);
+            } else {
+                QVERIFY((split >> 8) < low);
+                QCOMPARE(split & 255, low);
+            }
+        }
+    }
+}
+
+void BlendIfTest::overlappingSplitHits()
+{
+    pictura::BlendIfSlider slider;
+    slider.resize(271, 36);
+    slider.show();
+    const auto drag = [&slider](QPoint from, QPoint to, Qt::KeyboardModifiers modifiers) {
+        QTest::mousePress(&slider, Qt::LeftButton, modifiers, from);
+        QTest::mouseMove(&slider, to);
+        QTest::mouseRelease(&slider, Qt::LeftButton, modifiers, to);
+    };
+    const auto word = [](int low, int high) { return (low << 8) | high; };
+
+    // Black inner and white inner have the same offset hit center at x=111.
+    slider.setRange(word(64, 100), word(106, 145));
+    drag(QPoint(110, 24), QPoint(100, 24), Qt::NoModifier);
+    QCOMPARE(slider.blackWord(), word(64, 90));
+    QCOMPARE(slider.whiteWord(), word(106, 145));
+    slider.setRange(word(64, 100), word(106, 145));
+    drag(QPoint(112, 24), QPoint(122, 24), Qt::NoModifier);
+    QCOMPARE(slider.blackWord(), word(64, 100));
+    QCOMPARE(slider.whiteWord(), word(116, 145));
+
+    // When centers and anchors coincide, the upper/lower hit selects the group.
+    slider.setRange(word(100, 100), word(100, 145));
+    drag(QPoint(105, 19), QPoint(93, 19), Qt::AltModifier);
+    QCOMPARE(slider.blackWord(), word(88, 100));
+    QCOMPARE(slider.whiteWord(), word(100, 145));
+    slider.setRange(word(100, 100), word(100, 145));
+    drag(QPoint(105, 28), QPoint(117, 28), Qt::AltModifier);
+    QCOMPARE(slider.blackWord(), word(100, 100));
+    QCOMPARE(slider.whiteWord(), word(112, 145));
 }
 
 void BlendIfTest::history()

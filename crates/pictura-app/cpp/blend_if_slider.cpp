@@ -8,11 +8,19 @@
 
 namespace pictura {
 
+namespace {
+
+constexpr int kUnitedGap = 3;
+constexpr int kHitRadius = 12;
+constexpr int kHandleMidline = 24;
+
+} // namespace
+
 BlendIfSlider::BlendIfSlider(QWidget* parent) : QWidget(parent)
 {
     setMinimumWidth(180);
     setFixedHeight(36);
-    setToolTip(tr("Drag a handle; hold Alt to move one half."));
+    setToolTip(tr("Drag either half of a split pointer. Hold Alt to split a pointer."));
 }
 
 QSize BlendIfSlider::sizeHint() const { return {260, 36}; }
@@ -58,17 +66,35 @@ void BlendIfSlider::paintEvent(QPaintEvent*)
 void BlendIfSlider::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() != Qt::LeftButton) return;
-    const int x = event->position().toPoint().x();
-    int best = 100000;
+    const QPoint press = event->position().toPoint();
+    const bool preferWhite = press.y() >= kHandleMidline;
+    int bestHit = kHitRadius + 1;
+    int bestAnchor = 0;
+    active_ = -1;
     for (int i = 0; i < 4; ++i) {
         const int offset = i % 2 == 0 ? -3 : 3;
-        const int distance = std::abs(position(values_[i]) + offset - x);
-        if (distance < best) { best = distance; active_ = i; }
+        const int anchor = position(values_[i]);
+        const int hitDistance = std::abs(anchor + offset - press.x());
+        const int anchorDistance = std::abs(anchor - press.x());
+        const bool white = i >= 2;
+        // Offset centers can coincide across the black and white pairs.
+        const bool crossPairTie = active_ >= 0 && hitDistance == bestHit
+            && white != (active_ >= 2)
+            && (anchorDistance < bestAnchor
+                || (anchorDistance == bestAnchor && white == preferWhite));
+        if (hitDistance < bestHit || crossPairTie) {
+            bestHit = hitDistance;
+            bestAnchor = anchorDistance;
+            active_ = i;
+        }
     }
-    if (best > 12) { active_ = -1; return; }
+    if (active_ < 0) return;
     std::copy(std::begin(values_), std::end(values_), std::begin(original_));
-    pressValue_ = valueAt(x);
-    split_ = event->modifiers().testFlag(Qt::AltModifier);
+    pressValue_ = valueAt(press.x());
+    const int first = active_ < 2 ? 0 : 2;
+    const int gap = std::abs(position(values_[first + 1]) - position(values_[first]));
+    // Keep the mode for this drag even if the gap changes before release.
+    moveHalf_ = event->modifiers().testFlag(Qt::AltModifier) || gap > kUnitedGap;
     event->accept();
 }
 
@@ -88,7 +114,7 @@ void BlendIfSlider::mouseMoveEvent(QMouseEvent* event)
         return;
     }
     std::copy(std::begin(ordered), std::end(ordered), std::begin(values_));
-    if (split_) {
+    if (moveHalf_) {
         const int lo = active_ == 0 ? 0 : values_[active_ - 1];
         const int hi = active_ == 3 ? 255 : values_[active_ + 1];
         values_[active_] = std::clamp(ordered[active_] + delta, lo, hi);
