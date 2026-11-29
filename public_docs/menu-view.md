@@ -27,6 +27,7 @@ described in detail below.
 |---|---|---|---|
 | Proof Colors | `Ctrl+Y` | Shows the picture through the proof setup. |  |
 | Quick Mask Mode | `Q` | Edits the selection as a mask. | [Guide](selections-and-masking.md) |
+| Quick Compare | `—` | Compares the picture with how it looked when you opened it, split side by side or one at a time. The comparison only changes the view. You can assign a shortcut in Keyboard Shortcuts. |  |
 | Zoom In | `Ctrl++` | Zooms in. |  |
 | Zoom Out | `Ctrl+-` | Zooms out. |  |
 | Fit On Screen | `Ctrl+0` | Fits the whole picture in the window. |  |
@@ -168,6 +169,7 @@ view.proof.setup.color.blindness.deuteranopia.type
 view.proof.colors
 view.gamut.warning
 view.quickMask
+view.quickCompare
 view.zoomIn
 view.zoomOut
 view.fitOnScreen

@@ -1347,6 +1347,10 @@ free	type_warp_cancel	type_warp_cancel	api/type_api.h	pictura_app/src/cxxqt_obje
 free	type_warp_commit	type_warp_commit	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h
 free	type_warp_preview	type_warp_preview	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h
 free	type_warp_refusal	type_warp_refusal	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h
+free	quick_compare_available	quick_compare_available	api/view_bridge.h	pictura_app/src/cxxqt_object/tiles/quick_compare.cxxqt.h
+free	quick_compare_crop	quick_compare_crop	api/view_bridge.h	pictura_app/src/cxxqt_object/tiles/quick_compare.cxxqt.h
+free	quick_compare_height	quick_compare_height	api/view_bridge.h	pictura_app/src/cxxqt_object/tiles/quick_compare.cxxqt.h
+free	quick_compare_width	quick_compare_width	api/view_bridge.h	pictura_app/src/cxxqt_object/tiles/quick_compare.cxxqt.h
 qinvokable	active_backend	active_backend	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	active_layer_path	active_layer_path	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	active_layer_visible	active_layer_visible	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h

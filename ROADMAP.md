@@ -425,7 +425,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       spread-spectrum carrier (not Digimarc-compatible), with the copyright
       title indicator on detection
 - [x] Edit ▸ Fade, the post-filter opacity and blend mode (#491)
-- [ ] Quick Compare (#1515)
+- [x] Quick Compare (#1515): split and Single views against the opened state
 - [ ] A Clarity and Dehaze adjustment layer (#1516)
 - [ ] A Light adjustment layer (#1517)
 

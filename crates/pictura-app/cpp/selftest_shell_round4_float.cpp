@@ -228,11 +228,14 @@ int pictura::runShellRound4FloatCheck(pictura::PicturaMainWindow& frame)
                 const int afterHeight = floatWindow->height();
                 grew = toolbox->columns() == 2 && afterWidth > beforeWidth;
                 matches = afterWidth == tools->minimumWidth();
-                // A short screen caps the overlay height in both modes, so
-                // check that the grid itself got shorter and the overlay fits
-                // the column's current hint.
+                // The grid itself got shorter, and the overlay re-fit to the
+                // flipped arrangement's tool requirement (the height
+                // PanelFloat::syncToContent pins), not the previous mode's. The
+                // column's own size hint is its scroll host's, which a
+                // two-column grid may exceed (#1515 adds a footer row).
                 fitsHeight = toolbox->sizeHint().height() < beforeToolboxHeight
-                             && afterHeight <= tools->sizeHint().height() + 8;
+                             && afterHeight < beforeHeight
+                             && afterHeight <= tools->toolsRequiredHeight() + 8;
                 if (toggle) {
                     toggle->click();
                     pumpFloat(6);

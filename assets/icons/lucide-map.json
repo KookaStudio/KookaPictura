@@ -1138,6 +1138,12 @@
       "slug": "sliders-horizontal",
       "match": "good"
     },
+    "view.quickCompare": {
+      "kind": "custom",
+      "match": "custom",
+      "note": "rounded square split by a vertical line, left half tinted",
+      "base": "square-split-horizontal"
+    },
     "view.screenMode.full": {
       "kind": "custom",
       "match": "custom",

@@ -125,6 +125,7 @@ void PicturaMainWindow::applyFlickPanning()
 // the connections end with the window.
 void PicturaMainWindow::wireCanvas(DocWindow& window)
 {
+    wireQuickCompareCanvas(window);
     connect(window.canvas, &ImageView::zoomChanged, this,
             &PicturaMainWindow::onCanvasZoomChanged);
     connect(window.canvas, &ImageView::rulerOriginChanged, this, [this, canvas = window.canvas]() {

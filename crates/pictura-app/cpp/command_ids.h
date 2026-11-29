@@ -212,6 +212,7 @@ inline constexpr char LayerSmartObjectsStackModeSummation[] = "layer.smart.objec
 inline constexpr char LayerSmartObjectsStackModeVariance[] = "layer.smart.objects.stack.mode.variance";
 inline constexpr char LayerSmartFiltersClear[] = "layer.smartFilters.clear";
 inline constexpr char ViewQuickMask[] = "view.quickMask";
+inline constexpr char ViewQuickCompare[] = "view.quickCompare";
 inline constexpr char ViewZoomIn[] = "view.zoomIn";
 inline constexpr char ViewZoomOut[] = "view.zoomOut";
 inline constexpr char ViewFitOnScreen[] = "view.fitOnScreen";

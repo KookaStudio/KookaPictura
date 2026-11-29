@@ -241,6 +241,7 @@
     <file>icons/view.screenMode.full.svg</file>
     <file>icons/view.screenMode.fullWithMenuBar.svg</file>
     <file>icons/view.screenMode.standard.svg</file>
+    <file>icons/view.quickCompare.svg</file>
     <file>icons/view.zoomIn.svg</file>
     <file>icons/view.zoomOut.svg</file>
     <file>icons/window.panels.actions.svg</file>

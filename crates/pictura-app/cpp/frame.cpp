@@ -893,6 +893,7 @@ void PicturaMainWindow::refresh()
     }
 
     syncQuickMask();
+    syncQuickCompare();
     presentWindows();
     if (tools_) {
         tools_->bindCanvas(canvas);

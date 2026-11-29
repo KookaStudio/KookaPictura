@@ -80,6 +80,7 @@ class Toolbox : public QWidget {
 public:
     explicit Toolbox(ToolController* controller, ColorState* colors, QWidget* parent = nullptr);
     void setQuickMaskState(bool enabled, bool active, bool selectedAreas);
+    void setQuickCompareState(bool enabled, bool active);
     ~Toolbox() override;
 
     // The group slot buttons in catalogue order (self-test accessor).
@@ -142,6 +143,7 @@ signals:
     void paintMaskToggled(bool checked);
     void quickMaskOptionsRequested();
     void quickMaskPolarityRequested();
+    void quickCompareToggled(bool checked);
     void columnsChanged(int columns);
 
 private:
@@ -181,10 +183,12 @@ private:
     QWidget* gridWidget_ = nullptr;
     QVBoxLayout* bodyLayout_ = nullptr;
     QHBoxLayout* footerRow_ = nullptr;
+    QGridLayout* footerGrid_ = nullptr;
     ForegroundBackgroundWidget* fgbg_ = nullptr;
     QToolButton* screenMode_ = nullptr;
     QList<QAction*> screenModeActions_;
     QToolButton* paintMask_ = nullptr;
+    QToolButton* quickCompare_ = nullptr;
     QTimer* paintMaskClick_ = nullptr;
     QMenu* openSlotMenu_ = nullptr;
     QToolButton* openSlotButton_ = nullptr;

@@ -525,6 +525,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "view.hdr.preview", path: &["View", "32-Bit Preview Options…"], label: "32-Bit Preview Options…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "view.gamut.warning", path: &["View", "Gamut Warning"], label: "Gamut Warning", shortcut: "Shift+Ctrl+Y", implemented: false, checkable: false },
     CommandSpec { id: "view.quickMask", path: &["View", "Quick Mask Mode"], label: "Quick Mask Mode", shortcut: "Q", implemented: true, checkable: true },
+    CommandSpec { id: "view.quickCompare", path: &["View", "Quick Compare"], label: "Quick Compare", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "view.zoomIn", path: &["View", "Zoom In"], label: "Zoom In", shortcut: "Ctrl++", implemented: true, checkable: false },
     CommandSpec { id: "view.zoomOut", path: &["View", "Zoom Out"], label: "Zoom Out", shortcut: "Ctrl+-", implemented: true, checkable: false },
     CommandSpec { id: "view.fitOnScreen", path: &["View", "Fit On Screen"], label: "Fit On Screen", shortcut: "Ctrl+0", implemented: true, checkable: false },

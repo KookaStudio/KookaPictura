@@ -71,6 +71,7 @@ struct SearchEntry;
 class SystemInfoDialog;
 class SwatchesPanel;
 class Toolbox;
+class QuickCompareOptionsPage;
 class ToolHintBar;
 struct FilterCommandSpec;
 struct SessionState;

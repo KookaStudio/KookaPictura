@@ -484,6 +484,7 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
     if (panels_->infoPanel()) {
         panels_->infoPanel()->setRulerMode(tools_->activeTool() == ToolId::Ruler);
     }
+    wireQuickCompare();
 }
 
 void PicturaMainWindow::buildStatusBar()

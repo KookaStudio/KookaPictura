@@ -497,15 +497,32 @@ Toolbox::Toolbox(ToolController* controller, ColorState* colors, QWidget* parent
     }
     screenMode_->setToolTip(tr("Screen Mode"));
 
-    // The Quick Mask toggle sits immediately left of the screen-mode control.
-    // Both are compact icon buttons (not full slots); `contentWidth` measures
-    // this row so the tools panel is only as wide as the grid or the footer.
+    quickCompare_ = new QToolButton(this);
+    quickCompare_->setObjectName(QStringLiteral("quickCompareButton"));
+    quickCompare_->setCheckable(true);
+    quickCompare_->setAutoRaise(true);
+    quickCompare_->setEnabled(false);
+    const QIcon quickCompareIcon = icon(QStringLiteral("view.quickCompare"));
+    if (!quickCompareIcon.isNull()) {
+        quickCompare_->setIcon(quickCompareIcon);
+    } else {
+        quickCompare_->setText(QCoreApplication::translate("PicturaUi", "Compare"));
+    }
+    quickCompare_->setToolTip(tr("Quick Compare"));
+    connect(quickCompare_, &QToolButton::toggled, this,
+        [this](bool checked) { emit quickCompareToggled(checked); });
+
+    // The Quick Mask toggle sits immediately left of the screen-mode control,
+    // with Quick Compare under the pair (#1515). All are compact icon buttons
+    // (not full slots); `contentWidth` measures this row so the tools panel is
+    // only as wide as the grid or the footer. `layoutFooter` places them.
     footerRow_ = new QHBoxLayout();
     footerRow_->setContentsMargins(0, 0, 0, 0);
-    footerRow_->setSpacing(2);
+    footerRow_->setSpacing(0);
+    footerGrid_ = new QGridLayout();
+    footerGrid_->setContentsMargins(0, 0, 0, 0);
     footerRow_->addStretch(1);
-    footerRow_->addWidget(paintMask_);
-    footerRow_->addWidget(screenMode_);
+    footerRow_->addLayout(footerGrid_);
     footerRow_->addStretch(1);
     layout->addLayout(footerRow_);
 
@@ -597,13 +614,30 @@ void Toolbox::applyMetrics()
 
 void Toolbox::layoutFooter()
 {
-    if (footerRow_) {
-        // A single column of tools stacks the Quick Mask / Screen Mode pair
-        // vertically; two columns keep the compact horizontal row. The 2-column
-        // gutter matches the grid spacing so the pair fits the grid width.
-        footerRow_->setDirection(columns_ == 1 ? QBoxLayout::TopToBottom
-                                               : QBoxLayout::LeftToRight);
-        footerRow_->setSpacing(columns_ == 1 ? 2 : (grid_ ? grid_->spacing() : 1));
+    if (footerGrid_) {
+        // A single column of tools stacks Quick Mask, Quick Compare and Screen
+        // Mode; two columns keep the Quick Mask / Screen Mode row with Quick
+        // Compare below it. The 2-column gutter matches the grid spacing so
+        // the footer fits the grid width.
+        const int gutter = columns_ == 1 ? 2 : (grid_ ? grid_->spacing() : 1);
+        footerGrid_->setHorizontalSpacing(gutter);
+        footerGrid_->setVerticalSpacing(gutter);
+        for (QToolButton* button : {paintMask_, quickCompare_, screenMode_}) {
+            footerGrid_->removeWidget(button);
+        }
+        if (columns_ == 1) {
+            footerGrid_->addWidget(paintMask_, 0, 0);
+            footerGrid_->addWidget(quickCompare_, 1, 0);
+            footerGrid_->addWidget(screenMode_, 2, 0);
+        } else {
+            footerGrid_->addWidget(paintMask_, 0, 0);
+            footerGrid_->addWidget(screenMode_, 0, 1);
+            footerGrid_->addWidget(quickCompare_, 1, 0);
+        }
+        // Re-measure now: `updateContentMetrics` reads the footer's minimum
+        // size right after this, before the next layout pass.
+        footerGrid_->invalidate();
+        footerRow_->invalidate();
     }
     // Both controls track a tool slot's size in either column mode, so the
     // footer never renders a shrunken button beside full-size slots.
@@ -614,6 +648,10 @@ void Toolbox::layoutFooter()
     if (screenMode_) {
         screenMode_->setFixedSize(slotSize_);
         screenMode_->setIconSize(iconSize_);
+    }
+    if (quickCompare_) {
+        quickCompare_->setFixedSize(slotSize_);
+        quickCompare_->setIconSize(iconSize_);
     }
 }
 
@@ -860,6 +898,13 @@ void Toolbox::setQuickMaskState(bool enabled, bool active, bool selectedAreas)
     painter.drawEllipse(QRect(5, 3, 10, 10));
     painter.end();
     paintMask_->setIcon(QIcon(glyph));
+}
+
+void Toolbox::setQuickCompareState(bool enabled, bool active)
+{
+    QSignalBlocker blocker(quickCompare_);
+    quickCompare_->setEnabled(enabled);
+    quickCompare_->setChecked(active);
 }
 
 // While a slot flyout is open the popup owns the mouse, so a press on another
