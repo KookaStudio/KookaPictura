@@ -52,6 +52,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/picture_frame_dialog.h
     crates/pictura-app/cpp/preferences_agent_page.cpp
     crates/pictura-app/cpp/preferences_agent_page.h
+    crates/pictura-app/cpp/guide_colors.cpp
+    crates/pictura-app/cpp/guide_colors.h
     crates/pictura-app/cpp/preferences_dialog.cpp
     crates/pictura-app/cpp/preferences_history_log.cpp
     crates/pictura-app/cpp/preferences_performance.cpp
