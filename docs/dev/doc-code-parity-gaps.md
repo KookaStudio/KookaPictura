@@ -183,9 +183,9 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 
 | ID | Spec | Gap | Status | Evidence | Issue |
 |---|---|---|---|---|---|
-| LAY-1 | `blend-modes.md` | Advanced Blending toggles (Blend Clipped, Transparency Shapes, mask hides effects, channel Include; Blend Interior) | PARTIAL | engine: `crates/pictura-render/src/composite_channels.rs`, `composite_clipping.rs`, `composite.rs`, `layer_effects/*`; dialog controls pending #695/#581 | #579, #695 |
+| LAY-1 | `blend-modes.md` | Advanced Blending toggles (Blend Clipped, Transparency Shapes, mask hides effects, channel Include; Blend Interior). Channel Include applies in RGB and Grayscale; other modes keep the list for round-trip only | SHIPPED | engine: `crates/pictura-render/src/composite_channels.rs`, `composite_clipping.rs`, `composite_knockout.rs`, `composite.rs`, `layer_effects/*`; dialog: `crates/pictura-app/cpp/layer_style_pages.cpp`; `tst_layer_style` | #579, #581, #695 |
 | LAY-2 | `layer-styles.md` | Global Light dialog, Create Layers, Rasterize Layer Style | SHIPPED | `crates/pictura-app/cpp/menu_layer_style.cpp`; `crates/pictura-render/src/document_ops/layer_ops/layer_style.rs` | #580 |
-| LAY-3 | `layer-styles.md` | Bevel Contour and the style dialog's gradient editor; Bevel Texture remains | PARTIAL | `crates/pictura-render/src/layer_effects/contour.rs`; `crates/pictura-app/cpp/layer_style_contour.cpp`; `tst_layer_style` | #581, #606 |
+| LAY-3 | `layer-styles.md` | Bevel Contour, the style dialog's gradient editor, and Bevel Texture relief | SHIPPED | `crates/pictura-render/src/layer_effects/contour.rs`, `bevel.rs`; `crates/pictura-app/cpp/layer_style_contour.cpp`, `layer_style_pages.cpp`; `tst_layer_style` | #581, #606 |
 | LAY-4 | `align-and-distribute.md` | Auto-Align Layers | SHIPPED | `crates/pictura-render/src/document_ops/layer_ops/auto_align/`; `crates/pictura-app/cpp/auto_align_dialog.cpp`; `tst_auto_align`. Behavioral parity only: the matcher and projection tolerances are our own | #582 |
 | LAY-6 | `blend-modes.md` | `Fill With (Mode)-Neutral Color` for new layers | SHIPPED | `crates/pictura-app/cpp/layer_new_dialog.cpp:49`; `crates/pictura-render/src/document_ops/layer_ops/create.rs:317` | #584 |
 | LAY-8 | `layer-management-ui.md` | Panel Options thumbnail size (Entire Document/Bounds) | SHIPPED | `crates/pictura-app/cpp/panels/layers_panel.cpp:1053` | #586 |
@@ -225,7 +225,7 @@ Embed/Read Watermark (`#350`/`#351`) shipped as an in-tree approximation
 | CLR-5 | `color-picker.md` | HDR colour picker (32-bpc) | MISSING | `color_picker_dialog.cpp` 8-bit only | #602 |
 | CLR-7 | `color-models.md` | Out-of-gamut triangle, 16/32-bit picker fields (CMYK now goes through the working profile in `pictura_color::model`) | PARTIAL | `color_picker_dialog.cpp:714` | #604 |
 | CLR-8 | `swatches-and-libraries.md` | `.aco`/`.ase` libraries, rename, display modes | MISSING | `swatches_panel.h:74` | #605 |
-| CLR-9 | `pattern-presets.md` | Pattern Overlay Snap To Origin + style Texture sub-options | PARTIAL | `layer_style_pages.cpp:297-315` | #606 |
+| CLR-9 | `pattern-presets.md` | Snap To Origin on Pattern Overlay and Bevel Texture, plus the Satin and Glow Texture sub-options; Bevel Texture relief itself ships | PARTIAL | `crates/pictura-app/cpp/layer_style_pages.cpp:321-345`, `:528-576`; no Snap To Origin control | #606 |
 | CLR-10 | `bristle-brushes.md` | Bristle tip engine, tracks, rasterizer, per-bristle Mixer reservoir, Brush panel controls, and presets ship; OpenGL rotatable preview, `.abr` bristle keys, and tilt-driven projection remain | PARTIAL | `crates/pictura-paint/src/bristle.rs`; `panels/brush_panel.cpp` | #607, #1520 |
 | CLR-11 | `brush-presets.md` | `.abr` libraries, Brush Presets panel, ABR v10 read | MISSING | `brush_panel.cpp:137-139` | #608 |
 

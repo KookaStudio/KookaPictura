@@ -397,7 +397,7 @@ void LayersPanel::toggleEffectVisibility(const QModelIndex& index, const QString
         const QString effect = path.mid(at + 5);
         if (layer_style_set(*view_, base, effect + QStringLiteral(".on"), on ? 1.0 : 0.0)) {
             layer_style_commit(*view_, (on ? tr("Show %1") : tr("Hide %1"))
-                                            .arg(LayerStyleDialog::effectTitle(effect)));
+                                            .arg(index.data(Qt::DisplayRole).toString()));
         }
     }
     refresh();

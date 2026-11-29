@@ -105,19 +105,21 @@ mod light;
 mod materialize;
 mod overlays;
 mod planes;
+mod resolved;
 pub(crate) use planes::content_matte;
 mod satin;
 mod shadows;
 mod strokes;
 
-pub(crate) use legacy::{decode_legacy_effects, LegacyEffects};
+#[cfg(test)]
+pub(crate) use legacy::decode_legacy_effects;
 #[cfg(any(feature = "gpu", test))]
 pub(crate) use planes::EffectColor;
 pub(crate) use planes::EffectPass;
 
 pub use bevel::{
     decode_bevel_emboss, BevelDirection, BevelEmboss, BevelHighlight, BevelShadow, BevelStyle,
-    BevelTechnique,
+    BevelTechnique, BevelTexture,
 };
 pub use contour::Contour;
 pub use glows::{decode_inner_glow, decode_outer_glow, GlowSource, InnerGlow, OuterGlow};
@@ -287,86 +289,9 @@ pub(crate) fn effect_blend_mode(value: &[u8], default: BlendMode) -> BlendMode {
     }
 }
 
-/// The ten typed effects resolved for one layer, from whichever encoding the
-/// layer carries.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub(crate) struct LayerEffects {
-    pub drop_shadow: Option<DropShadow>,
-    pub outer_glow: Option<OuterGlow>,
-    pub inner_shadow: Option<InnerShadow>,
-    pub inner_glow: Option<InnerGlow>,
-    pub bevel: Option<BevelEmboss>,
-    pub satin: Option<Satin>,
-    pub stroke: Option<Stroke>,
-    pub color_overlay: Option<ColorOverlay>,
-    pub gradient_overlay: Option<GradientOverlay>,
-    pub pattern_overlay: Option<PatternOverlay>,
-}
-
-impl LayerEffects {
-    /// The shipped `lfx2` decoders, one per effect.
-    fn from_lfx2(layer: &Layer) -> Self {
-        Self {
-            drop_shadow: decode_drop_shadow(layer),
-            outer_glow: decode_outer_glow(layer),
-            inner_shadow: decode_inner_shadow(layer),
-            inner_glow: decode_inner_glow(layer),
-            bevel: decode_bevel_emboss(layer),
-            satin: decode_satin(layer),
-            stroke: decode_stroke(layer),
-            color_overlay: decode_color_overlay(layer),
-            gradient_overlay: decode_gradient_overlay(layer),
-            pattern_overlay: decode_pattern_overlay(layer),
-        }
-    }
-
-    /// The legacy `lrFX` mapping; the effects with no legacy record stay absent.
-    fn from_legacy(legacy: LegacyEffects) -> Self {
-        Self {
-            drop_shadow: legacy.drop_shadow,
-            outer_glow: legacy.outer_glow,
-            inner_shadow: legacy.inner_shadow,
-            inner_glow: legacy.inner_glow,
-            bevel: legacy.bevel,
-            satin: None,
-            stroke: None,
-            color_overlay: legacy.color_overlay,
-            gradient_overlay: None,
-            pattern_overlay: None,
-        }
-    }
-}
-
-/// Resolve a layer's effects once. A present `lfx2` block is authoritative and
-/// ignores the legacy block entirely; otherwise the mapped legacy `lrFX` set is
-/// used. Both are never combined. An `lfx2` whose `masterFXSwitch` is off
-/// (Hide All Effects) draws nothing.
-pub(crate) fn decode_layer_effects(layer: &Layer) -> LayerEffects {
-    if let Some(block) = layer.extra_block(b"lfx2") {
-        if !master_switch_on(&block.data) {
-            return LayerEffects::default();
-        }
-        LayerEffects::from_lfx2(layer)
-    } else {
-        decode_legacy_effects(layer)
-            .map(LayerEffects::from_legacy)
-            .unwrap_or_default()
-    }
-}
-
-/// The `lfx2` master switch; absent or unreadable counts as on.
-fn master_switch_on(data: &[u8]) -> bool {
-    let Some(obj) = data
-        .get(4..)
-        .and_then(|body| pictura_codec::read_descriptor(body).ok())
-    else {
-        return true;
-    };
-    !matches!(
-        crate::composite::desc_item(&obj, b"masterFXSwitch"),
-        Some(DescValue::Bool(false))
-    )
-}
+pub(crate) use resolved::{
+    decode_layer_effects, repeat_list_key, LayerEffects, MAX_STYLE_INSTANCES,
+};
 
 pub(crate) use materialize::{style_passes, MaterializedPass};
 
@@ -417,7 +342,7 @@ pub(crate) fn effects_reach(layer: &Layer) -> PsdRect {
 pub(crate) fn effects_pad(layer: &Layer) -> i32 {
     let effects = crate::layer_source::decoded_effects(layer);
     let mut reach = 0.0f32;
-    if let Some(shadow) = effects.drop_shadow.as_ref() {
+    for shadow in effects.drop_shadows() {
         reach = reach.max(
             shadow.distance.abs() + spread_pad(shadow.spread as f64, shadow.size as f64) as f32,
         );
@@ -425,7 +350,7 @@ pub(crate) fn effects_pad(layer: &Layer) -> i32 {
     if let Some(glow) = effects.outer_glow.as_ref() {
         reach = reach.max(spread_pad(glow.spread as f64, glow.size as f64) as f32);
     }
-    if let Some(stroke) = effects.stroke.as_ref() {
+    for stroke in effects.strokes() {
         reach = reach.max(stroke.size as f32);
     }
     if let Some(bevel) = effects.bevel.as_ref() {
@@ -721,11 +646,7 @@ fn angle_offset(distance: f32, angle_deg: f32) -> (i32, i32) {
 fn effect_change_reach(effects: &LayerEffects) -> i32 {
     let on = |enabled: bool, present: bool| enabled && present;
     let mut reach = 0i32;
-    if let Some(s) = effects
-        .drop_shadow
-        .as_ref()
-        .filter(|e| on(e.enabled, e.present))
-    {
+    for s in effects.drop_shadows().filter(|e| on(e.enabled, e.present)) {
         let (ox, oy) = if s.use_global_angle {
             global_offset_pad(s.distance)
         } else {
@@ -742,17 +663,13 @@ fn effect_change_reach(effects: &LayerEffects) -> i32 {
     {
         reach = reach.max(spread_pad(g.spread as f64, g.size as f64) as i32);
     }
-    if let Some(s) = effects.stroke.as_ref().filter(|e| on(e.enabled, e.present)) {
+    for s in effects.strokes().filter(|e| on(e.enabled, e.present)) {
         reach = reach.max(s.size as i32);
     }
     if let Some(b) = effects.bevel.as_ref().filter(|e| on(e.enabled, e.present)) {
         reach = reach.max(bevel::reach(b).ceil() as i32);
     }
-    if let Some(s) = effects
-        .inner_shadow
-        .as_ref()
-        .filter(|e| on(e.enabled, e.present))
-    {
+    for s in effects.inner_shadows().filter(|e| on(e.enabled, e.present)) {
         let (ox, oy) = if s.use_global_angle {
             global_offset_pad(s.distance)
         } else {
@@ -820,9 +737,8 @@ pub(crate) fn build_layer_passes(
         mask_clip: build_mask_clip(region, effects, doc),
     };
     let mut out = crate::layer_source::LayerPasses::default();
-    if let Some(shadow) = effects
-        .drop_shadow
-        .as_ref()
+    for shadow in effects
+        .drop_shadows()
         .filter(|effect| layer.transparency_shapes && effect.enabled && effect.present)
     {
         out.below
@@ -847,18 +763,16 @@ pub(crate) fn build_layer_passes(
             layer, doc, overlay, build, fill,
         ));
     }
-    if let Some(overlay) = effects
-        .gradient_overlay
-        .as_ref()
+    for overlay in effects
+        .gradient_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         out.fold.extend(overlays::build_gradient_overlay(
             layer, doc, overlay, build, fill,
         ));
     }
-    if let Some(overlay) = effects
-        .color_overlay
-        .as_ref()
+    for overlay in effects
+        .color_overlays()
         .filter(|effect| on(effect.enabled, effect.present))
     {
         out.fold.extend(overlays::build_color_overlay(
@@ -881,17 +795,15 @@ pub(crate) fn build_layer_passes(
         out.fold
             .extend(glows::build_inner_glow(layer, doc, glow, build, fill));
     }
-    if let Some(shadow) = effects
-        .inner_shadow
-        .as_ref()
+    for shadow in effects
+        .inner_shadows()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
         out.above
             .extend(shadows::build_inner_shadow(layer, doc, shadow, build, fill));
     }
-    if let Some(stroke) = effects
-        .stroke
-        .as_ref()
+    for stroke in effects
+        .strokes()
         .filter(|effect| edge(effect.enabled, effect.present))
     {
         out.above
@@ -916,17 +828,15 @@ pub(crate) fn no_passes(layer: &Layer, effects: &LayerEffects, destructive: bool
     }
     let on = |enabled: bool, present: bool| enabled && present;
     let shadow = effects
-        .drop_shadow
-        .as_ref()
-        .is_some_and(|effect| on(effect.enabled, effect.present));
+        .drop_shadows()
+        .any(|effect| on(effect.enabled, effect.present));
     let outer = effects
         .outer_glow
         .as_ref()
         .is_some_and(|effect| on(effect.enabled, effect.present));
     let inner_shadow = effects
-        .inner_shadow
-        .as_ref()
-        .is_some_and(|effect| on(effect.enabled, effect.present));
+        .inner_shadows()
+        .any(|effect| on(effect.enabled, effect.present));
     let inner_glow = effects
         .inner_glow
         .as_ref()
@@ -940,17 +850,14 @@ pub(crate) fn no_passes(layer: &Layer, effects: &LayerEffects, destructive: bool
         .as_ref()
         .is_some_and(|effect| on(effect.enabled, effect.present));
     let stroke = effects
-        .stroke
-        .as_ref()
-        .is_some_and(|effect| on(effect.enabled, effect.present));
+        .strokes()
+        .any(|effect| on(effect.enabled, effect.present));
     let color = effects
-        .color_overlay
-        .as_ref()
-        .is_some_and(|effect| on(effect.enabled, effect.present));
+        .color_overlays()
+        .any(|effect| on(effect.enabled, effect.present));
     let gradient = effects
-        .gradient_overlay
-        .as_ref()
-        .is_some_and(|effect| on(effect.enabled, effect.present));
+        .gradient_overlays()
+        .any(|effect| on(effect.enabled, effect.present));
     let pattern = effects
         .pattern_overlay
         .as_ref()
@@ -981,7 +888,7 @@ pub(crate) fn reads_pattern(layer: &Layer, effects: &LayerEffects) -> bool {
     {
         return true;
     }
-    effects.stroke.as_ref().is_some_and(|stroke| {
+    effects.strokes().any(|stroke| {
         on(stroke.enabled, stroke.present)
             && matches!(&stroke.fill, strokes::StrokeFill::Pattern { .. })
     })

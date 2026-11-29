@@ -7,14 +7,22 @@
 #include "image_view.h"
 #include "panels/angle_dial.h"
 #include "panels/color_swatch_widget.h"
+#include "panels/jump_slider.h"
 #include "preset_store.h"
 
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QVariant>
+#include <QtGui/QAction>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QListWidget>
@@ -34,6 +42,29 @@
 namespace pictura {
 
 namespace {
+
+QString effectKind(const QString& key)
+{
+    return key.section(QLatin1Char('#'), 0, 0);
+}
+
+int effectIndex(const QString& key)
+{
+    return key.section(QLatin1Char('#'), 1, 1).toInt();
+}
+
+QString instanceKey(const QString& kind, int index)
+{
+    return index == 0 ? kind : kind + QLatin1Char('#') + QString::number(index);
+}
+
+QString enabledKey(const QString& row)
+{
+    if (row == QLatin1String("@contour")) return QStringLiteral("bevel.edgeContourOn");
+    if (row == QLatin1String("@texture")) return QStringLiteral("bevel.textureOn");
+    return row.isEmpty() || row.startsWith(QLatin1Char('@')) ? QString()
+                                                           : row + QStringLiteral(".on");
+}
 
 QColor unpack(double packed)
 {
@@ -116,17 +147,27 @@ QString LayerStyleDialog::effectTitle(const QString& key)
     return key;
 }
 
+QString LayerStyleDialog::effectInstanceTitle(const QString& key, bool numbered)
+{
+    const QString title = effectTitle(effectKind(key));
+    const int index = effectIndex(key);
+    return numbered || index > 0 ? tr("%1 %2").arg(title).arg(index + 1) : title;
+}
+
 LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const QString& effect,
                                    QWidget* parent)
     : QDialog(parent), view_(view), path_(path)
 {
     setObjectName(QStringLiteral("layerStyleDialog"));
+    previewSession_ = view_ && layer_style_begin_preview(*view_);
     blendingOnly_ = view_ && pictura::layers_api::rowForPath(*view_, path_).kind
                                     == QLatin1String("group");
     setWindowTitle(tr("Layer Style"));
     resize(720, 520);
 
-    auto* outer = new QHBoxLayout(this);
+    auto* shell = new QVBoxLayout(this);
+    auto* outer = new QHBoxLayout;
+    shell->addLayout(outer, 1);
     list_ = new QListWidget;
     list_->setObjectName(QStringLiteral("layerStyleList"));
     list_->setFixedWidth(190);
@@ -143,40 +184,55 @@ LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const
     cancel->setObjectName(QStringLiteral("layerStyleCancel"));
     buttons->addWidget(ok);
     buttons->addWidget(cancel);
+    auto* preview = new QCheckBox(tr("Preview"), this);
+    preview->setObjectName(QStringLiteral("layerStylePreview"));
+    preview->setChecked(true);
+    preview->setEnabled(previewSession_);
+    connect(preview, &QCheckBox::toggled, this, [this](bool on) {
+        if (view_ && previewSession_) layer_style_show_preview(*view_, on);
+    });
+    buttons->addWidget(preview);
     if (!blendingOnly_) {
-        auto* presets = new QComboBox;
-        presets->setObjectName(QStringLiteral("layerStylePreset"));
-        presets->setPlaceholderText(tr("Style Preset"));
-        auto& store = PresetStore::current();
-        const auto refresh = [presets, &store] {
-            presets->clear();
-            for (const auto& entry : store.rows(PresetType::Styles)) {
-                presets->addItem(entry.name, entry.native);
-            }
-            presets->setCurrentIndex(-1);
-            presets->setEnabled(presets->count() > 0);
-        };
-        refresh();
-        connect(&store, &PresetStore::changed, this, [refresh](int type) {
-            if (type == int(PresetType::Styles)) refresh();
-        });
-        connect(presets, &QComboBox::activated, this, [this, presets](int index) {
-            const auto data = presets->itemData(index).toByteArray();
-            presets->setCurrentIndex(-1);
-            if (view_ && layer_style_apply_preset(*view_, path_,
-                    {reinterpret_cast<const std::uint8_t*>(data.constData()), size_t(data.size())})) {
-                dirty_ = true;
-                rebuildPages();
-            }
-        });
-        buttons->addWidget(presets);
+        auto* newStyle = new QPushButton(tr("New Style…"), this);
+        newStyle->setObjectName(QStringLiteral("layerStyleNewPreset"));
+        connect(newStyle, &QPushButton::clicked, this, &LayerStyleDialog::saveStyle);
+        buttons->addWidget(newStyle);
     }
     buttons->addStretch();
     outer->addLayout(buttons);
 
+    if (!blendingOnly_) {
+        auto* footer = new QHBoxLayout;
+        shell->addLayout(footer);
+        auto* visible = new QToolButton(this);
+        visible->setObjectName(QStringLiteral("layerStyleEffects"));
+        visible->setText(tr("Effects"));
+        visible->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(visible);
+        visible->setMenu(menu);
+        connect(menu, &QMenu::aboutToShow, this, [this, menu] { populateVisibility(menu); });
+        footer->addWidget(visible);
+        footer->addStretch();
+        const auto action = [this, footer](const QString& label, const char* name, const char* command) {
+            auto* button = new QPushButton(label, this);
+            button->setAutoDefault(false);
+            button->setObjectName(QLatin1String(name));
+            footer->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [this, command] {
+                editInstances(QLatin1String(command));
+            });
+            return button;
+        };
+        add_ = action(tr("+ Add effect"), "layerStyleAddEffect", "add");
+        earlier_ = action(tr("Move up"), "layerStyleMoveUp", "up");
+        later_ = action(tr("Move down"), "layerStyleMoveDown", "down");
+        remove_ = action(tr("Remove"), "layerStyleRemoveEffect", "delete");
+    }
+
     rebuildPages();
     connect(list_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
-    connect(list_, &QListWidget::itemChanged, this, [this] { onListChanged(); });
+    connect(list_, &QListWidget::itemChanged, this, &LayerStyleDialog::onListChanged);
+    connect(list_, &QListWidget::currentRowChanged, this, [this] { refreshFooter(); });
     connect(ok, &QPushButton::clicked, this, &QDialog::accept);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 
@@ -187,36 +243,167 @@ LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const
         && (list_->item(row)->flags() & Qt::ItemIsUserCheckable)) {
         list_->item(row)->setCheckState(Qt::Checked);
     }
+    refreshFooter();
+}
+
+LayerStyleDialog::~LayerStyleDialog()
+{
+    if (previewSession_ && view_) {
+        layer_style_end_preview(*view_, false, dirty_, QString());
+    }
 }
 
 void LayerStyleDialog::rebuildPages()
 {
-    const int row = qMax(0, list_->currentRow());
+    const QString selected = keys_.value(list_->currentRow());
     const QSignalBlocker block(list_);
     list_->clear();
     keys_.clear();
     while (pages_->count()) delete pages_->widget(0);
-    // CS6's order down the list, which is the order the effects apply.
     addFixedPage(tr("Blending Options"), buildBlendingOptionsPage());
-    addEffect(QStringLiteral("bevel"), tr("Bevel && Emboss"), buildBevelPage());
-    addEffect(QStringLiteral("stroke"), tr("Stroke"), buildStrokePage());
-    addEffect(QStringLiteral("innerShadow"), tr("Inner Shadow"),
-              buildShadowPage(QStringLiteral("innerShadow"), true));
-    addEffect(QStringLiteral("innerGlow"), tr("Inner Glow"),
-              buildGlowPage(QStringLiteral("innerGlow"), true));
+    if (!blendingOnly_) {
+        addFixedPage(tr("Styles"), buildStylesPage(), QStringLiteral("@styles"));
+    }
+    addEffect(QStringLiteral("bevel"), tr("Bevel & Emboss"), buildBevelPage());
+    if (!blendingOnly_) {
+        addEffect(QStringLiteral("@contour"), tr("    Contour"), buildContourPage());
+        addEffect(QStringLiteral("@texture"), tr("    Texture"), buildTexturePage());
+    }
+    const auto repeat = [this](const QString& kind, auto build) {
+        const int count = view_ ? layer_style_instance_count(*view_, path_, kind) : 0;
+        for (int index = 0; index < qMax(1, count); ++index) {
+            const QString key = instanceKey(kind, index);
+            addEffect(key, effectInstanceTitle(key, count > 1), build(key));
+        }
+    };
+    repeat(QStringLiteral("stroke"), [this](const QString& key) { return buildStrokePage(key); });
+    repeat(QStringLiteral("innerShadow"), [this](const QString& key) { return buildShadowPage(key, true); });
+    addEffect(QStringLiteral("innerGlow"), tr("Inner Glow"), buildGlowPage(QStringLiteral("innerGlow"), true));
     addEffect(QStringLiteral("satin"), tr("Satin"), buildSatinPage());
-    addEffect(QStringLiteral("colorOverlay"), tr("Color Overlay"), buildColorOverlayPage());
-    addEffect(QStringLiteral("gradientOverlay"), tr("Gradient Overlay"),
-              buildGradientOverlayPage());
-    addEffect(QStringLiteral("patternOverlay"), tr("Pattern Overlay"),
-              buildPatternOverlayPage());
-    addEffect(QStringLiteral("outerGlow"), tr("Outer Glow"),
-              buildGlowPage(QStringLiteral("outerGlow"), false));
-    addEffect(QStringLiteral("dropShadow"), tr("Drop Shadow"),
-              buildShadowPage(QStringLiteral("dropShadow"), false));
+    repeat(QStringLiteral("colorOverlay"), [this](const QString& key) { return buildColorOverlayPage(key); });
+    repeat(QStringLiteral("gradientOverlay"), [this](const QString& key) { return buildGradientOverlayPage(key); });
+    addEffect(QStringLiteral("patternOverlay"), tr("Pattern Overlay"), buildPatternOverlayPage());
+    addEffect(QStringLiteral("outerGlow"), tr("Outer Glow"), buildGlowPage(QStringLiteral("outerGlow"), false));
+    repeat(QStringLiteral("dropShadow"), [this](const QString& key) { return buildShadowPage(key, false); });
 
+    const int row = qMax(0, keys_.indexOf(selected));
     list_->setCurrentRow(row);
     pages_->setCurrentIndex(row);
+    refreshFooter();
+}
+
+QWidget* LayerStyleDialog::buildStylesPage()
+{
+    auto* page = new QWidget;
+    auto* layout = new QVBoxLayout(page);
+    auto* label = new QLabel(tr("Apply a preset from the Styles library"), page);
+    label->setWordWrap(true);
+    auto* presets = new QComboBox(page);
+    presets->setObjectName(QStringLiteral("layerStylePreset"));
+    presets->setPlaceholderText(tr("Choose a style"));
+    layout->addWidget(label);
+    layout->addWidget(presets);
+    layout->addStretch();
+    auto& store = PresetStore::current();
+    const auto refresh = [presets, &store] {
+        const QSignalBlocker block(presets);
+        presets->clear();
+        for (const auto& entry : store.rows(PresetType::Styles)) {
+            presets->addItem(entry.name, entry.native);
+        }
+        presets->setCurrentIndex(-1);
+        presets->setEnabled(presets->count() > 0);
+    };
+    refresh();
+    connect(&store, &PresetStore::changed, presets, [refresh](int type) {
+        if (type == int(PresetType::Styles)) refresh();
+    });
+    connect(presets, &QComboBox::activated, this, [this, presets](int index) {
+        const auto data = presets->itemData(index).toByteArray();
+        presets->setCurrentIndex(-1);
+        if (view_ && layer_style_apply_preset(*view_, path_,
+                {reinterpret_cast<const std::uint8_t*>(data.constData()), size_t(data.size())})) {
+            dirty_ = true;
+            QMetaObject::invokeMethod(this, [this] { rebuildPages(); }, Qt::QueuedConnection);
+        }
+    });
+    return page;
+}
+
+void LayerStyleDialog::saveStyle()
+{
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, tr("New Style"), tr("Name"), QLineEdit::Normal,
+                                               QString(), &ok).trimmed();
+    if (!ok || name.isEmpty() || !view_) return;
+    const auto bytes = layer_style_make_preset(*view_, path_, name);
+    if (bytes.empty()) {
+        QMessageBox::warning(this, tr("New Style"), tr("This layer has no supported effects to save."));
+        return;
+    }
+    PresetRow row;
+    row.name = name;
+    row.native = QByteArray(reinterpret_cast<const char*>(bytes.data()), qsizetype(bytes.size()));
+    QString error;
+    if (!PresetStore::current().append(PresetType::Styles, {row}, &error)) {
+        QMessageBox::warning(this, tr("New Style"), error);
+    }
+}
+
+void LayerStyleDialog::refreshFooter()
+{
+    if (!add_) return;
+    const QString key = keys_.value(list_->currentRow());
+    const QString kind = effectKind(key);
+    const int index = effectIndex(key);
+    const bool repeat = kind == QLatin1String("stroke") || kind == QLatin1String("innerShadow")
+        || kind == QLatin1String("colorOverlay") || kind == QLatin1String("gradientOverlay")
+        || kind == QLatin1String("dropShadow");
+    const int count = repeat && view_ ? layer_style_instance_count(*view_, path_, kind) : -1;
+    add_->setEnabled(count >= 0 && count < 10);
+    add_->setToolTip(repeat && count < 0 ? tr("This layer has unsupported effect data") : QString());
+    earlier_->setEnabled(index > 0 && index < count);
+    later_->setEnabled(index + 1 < count);
+    remove_->setEnabled(index < count);
+}
+
+void LayerStyleDialog::editInstances(const QString& action)
+{
+    const QString key = keys_.value(list_->currentRow());
+    const QString kind = effectKind(key);
+    const int index = effectIndex(key);
+    if (!view_ || !layer_style_edit_instances(*view_, path_, kind, index, action)) return;
+    dirty_ = true;
+    const int count = layer_style_instance_count(*view_, path_, kind);
+    int next = index;
+    if (action == QLatin1String("add")) next = count - 1;
+    if (action == QLatin1String("up")) --next;
+    if (action == QLatin1String("down")) ++next;
+    next = qBound(0, next, qMax(0, count - 1));
+    rebuildPages();
+    list_->setCurrentRow(keys_.indexOf(instanceKey(kind, next)));
+}
+
+void LayerStyleDialog::populateVisibility(QMenu* menu)
+{
+    menu->clear();
+    auto* master = menu->addAction(tr("Show Effects"));
+    master->setCheckable(true);
+    master->setChecked(value(QStringLiteral("fx.visible")) >= 0.5);
+    master->setEnabled(view_ && layer_style_has(*view_, path_));
+    connect(master, &QAction::triggered, this, [this](bool visible) {
+        setValue(QStringLiteral("fx.visible"), visible ? 1.0 : 0.0);
+    });
+    menu->addSeparator();
+    for (int row = 0; row < keys_.size(); ++row) {
+        if (enabledKey(keys_.at(row)).isEmpty()) continue;
+        auto* action = menu->addAction(list_->item(row)->text().trimmed());
+        action->setCheckable(true);
+        action->setChecked(list_->item(row)->checkState() == Qt::Checked);
+        connect(action, &QAction::triggered, this, [this, row](bool visible) {
+            list_->item(row)->setCheckState(visible ? Qt::Checked : Qt::Unchecked);
+        });
+    }
 }
 
 int LayerStyleDialog::currentPage() const
@@ -239,8 +426,9 @@ double LayerStyleDialog::sliderToDistance(int position)
 QString LayerStyleDialog::shadowKey() const
 {
     const QString key = keys_.value(currentPage());
-    return key == QLatin1String("dropShadow") || key == QLatin1String("innerShadow") ? key
-                                                                                      : QString();
+    const QString kind = effectKind(key);
+    return kind == QLatin1String("dropShadow") || kind == QLatin1String("innerShadow")
+        ? key : QString();
 }
 
 bool LayerStyleDialog::setShadowOffset(const QPointF& offset)
@@ -338,13 +526,13 @@ bool LayerStyleDialog::eventFilter(QObject* watched, QEvent* event)
     return true;
 }
 
-void LayerStyleDialog::addFixedPage(const QString& title, QWidget* page)
+void LayerStyleDialog::addFixedPage(const QString& title, QWidget* page, const QString& key)
 {
     // Blending Options is not an effect: always there, nothing to switch on.
     auto* item = new QListWidgetItem(title, list_);
     item->setFlags(item->flags() & ~Qt::ItemIsUserCheckable);
     pages_->addWidget(page);
-    keys_.append(QString());
+    keys_.append(key);
 }
 
 void LayerStyleDialog::addEffect(const QString& key, const QString& title, QWidget* page)
@@ -358,28 +546,32 @@ void LayerStyleDialog::addEffect(const QString& key, const QString& title, QWidg
     } else {
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         const QSignalBlocker block(list_);
-        item->setCheckState(value(key + QStringLiteral(".on")) >= 0.5 ? Qt::Checked
+        item->setCheckState(value(enabledKey(key)) >= 0.5 ? Qt::Checked
                                                                      : Qt::Unchecked);
     }
     pages_->addWidget(page);
     keys_.append(key);
 }
 
-void LayerStyleDialog::onListChanged()
+void LayerStyleDialog::onListChanged(QListWidgetItem* item)
 {
-    for (int row = 0; row < list_->count(); ++row) {
-        const QString& key = keys_.at(row);
-        if (!key.isEmpty()) {
-            const bool on = list_->item(row)->checkState() == Qt::Checked;
-            setValue(key + QStringLiteral(".on"), on ? 1.0 : 0.0);
+    const QString key = enabledKey(keys_.value(list_->row(item)));
+    if (!key.isEmpty() && (item->flags() & Qt::ItemIsUserCheckable)) {
+        const bool on = item->checkState() == Qt::Checked;
+        setValue(key, on ? 1.0 : 0.0);
+        if (key == QLatin1String("bevel.edgeContourOn") || key == QLatin1String("bevel.textureOn")) {
+            if (auto* box = pages_->findChild<QCheckBox*>(key)) box->setChecked(on);
         }
     }
+    refreshFooter();
 }
 
 void LayerStyleDialog::accept()
 {
-    // One state for the whole visit, however many controls moved.
-    if (dirty_ && view_) {
+    if (previewSession_ && view_) {
+        previewSession_ = false;
+        layer_style_end_preview(*view_, true, dirty_, tr("Layer Style"));
+    } else if (dirty_ && view_) {
         layer_style_commit(*view_, tr("Layer Style"));
     }
     QDialog::accept();
@@ -387,7 +579,10 @@ void LayerStyleDialog::accept()
 
 void LayerStyleDialog::reject()
 {
-    if (dirty_ && view_) {
+    if (previewSession_ && view_) {
+        previewSession_ = false;
+        layer_style_end_preview(*view_, false, dirty_, QString());
+    } else if (dirty_ && view_) {
         layer_style_cancel(*view_);
     }
     dirty_ = false;
@@ -403,6 +598,23 @@ void LayerStyleDialog::setValue(const QString& key, double v)
 {
     if (view_ && layer_style_set(*view_, path_, key, v)) {
         dirty_ = true;
+        const bool contour = key == QLatin1String("bevel.edgeContourOn");
+        const bool texture = key == QLatin1String("bevel.textureOn");
+        QString rowKey;
+        if (contour || texture) {
+            rowKey = contour ? QStringLiteral("@contour") : QStringLiteral("@texture");
+            if (v >= 0.5) setValue(QStringLiteral("bevel.on"), 1.0);
+        } else if (key.endsWith(QLatin1String(".on"))) {
+            rowKey = key.chopped(3);
+        }
+        if (!rowKey.isEmpty()) {
+            const int row = keys_.indexOf(rowKey);
+            if (row >= 0) {
+                const QSignalBlocker block(list_);
+                list_->item(row)->setCheckState(v >= 0.5 ? Qt::Checked : Qt::Unchecked);
+            }
+        }
+        refreshFooter();
     }
 }
 
@@ -540,7 +752,7 @@ QWidget* LayerStyleDialog::sliderRow(const QString& key, int min, int max, const
     auto* row = new QWidget;
     auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal);
+    auto* slider = new JumpSlider(Qt::Horizontal, JumpSlider::PressMode::GrooveOnly);
     slider->setObjectName(key + QStringLiteral(".slider"));
     slider->setRange(min, max);
     auto* spin = new QSpinBox;
@@ -573,7 +785,7 @@ QWidget* LayerStyleDialog::distanceRow(const QString& key)
     auto* row = new QWidget;
     auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto* slider = new QSlider(Qt::Horizontal);
+    auto* slider = new JumpSlider(Qt::Horizontal, JumpSlider::PressMode::GrooveOnly);
     slider->setObjectName(key + QStringLiteral(".slider"));
     slider->setProperty("exponential", true);
     slider->setRange(0, kDistanceSteps);

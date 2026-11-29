@@ -162,6 +162,18 @@ QWidget* LayerStyleDialog::buildBlendingOptionsPage()
         check(QStringLiteral("blending.blendClipped"), tr("Blend Clipped Layers as Group"));
     bindCheck(clipped, QStringLiteral("blending.blendClipped"));
     advanced->addRow(QString(), clipped);
+    auto* transparency = check(QStringLiteral("blending.transparencyShapes"),
+                               tr("Transparency Shapes Layer"));
+    bindCheck(transparency, QStringLiteral("blending.transparencyShapes"));
+    advanced->addRow(QString(), transparency);
+    auto* layerMask = check(QStringLiteral("blending.layerMaskHidesEffects"),
+                            tr("Layer Mask Hides Effects"));
+    bindCheck(layerMask, QStringLiteral("blending.layerMaskHidesEffects"));
+    advanced->addRow(QString(), layerMask);
+    auto* vectorMask = check(QStringLiteral("blending.vectorMaskHidesEffects"),
+                             tr("Vector Mask Hides Effects"));
+    bindCheck(vectorMask, QStringLiteral("blending.vectorMaskHidesEffects"));
+    advanced->addRow(QString(), vectorMask);
     QFormLayout* blendIf = page.group(tr("Blend If"));
     auto* channel = combo(QStringLiteral("blendIf.channel"), {tr("Gray")});
     if (image_mode(*view_) == QStringLiteral("rgb")) {
@@ -278,7 +290,13 @@ QWidget* LayerStyleDialog::buildBevelPage()
         shading->addRow(tr("Opacity:"),
                         sliderRow(prefix + QStringLiteral("Opacity"), 0, 100, QStringLiteral("%")));
     }
-    QFormLayout* contour = page.group(tr("Contour"));
+    return page.done();
+}
+
+QWidget* LayerStyleDialog::buildContourPage()
+{
+    Page page;
+    QFormLayout* contour = page.group(tr("Edge Contour"));
     auto* edgeOn = check(QStringLiteral("bevel.edgeContourOn"), tr("Contour"));
     bindCheck(edgeOn, QStringLiteral("bevel.edgeContourOn"));
     contour->addRow(QString(), edgeOn);
@@ -300,22 +318,55 @@ QWidget* LayerStyleDialog::buildBevelPage()
     return page.done();
 }
 
-QWidget* LayerStyleDialog::buildStrokePage()
+QWidget* LayerStyleDialog::buildTexturePage()
 {
     Page page;
+    QFormLayout* texture = page.group(tr("Relief Pattern"));
+    auto* enabled = check(QStringLiteral("bevel.textureOn"), tr("Apply texture"));
+    bindCheck(enabled, QStringLiteral("bevel.textureOn"));
+    texture->addRow(enabled);
+    auto* patterns = combo(QStringLiteral("bevel.texturePattern"), layer_style_pattern_names());
+    bindChoice(patterns, QStringLiteral("bevel.texturePattern"));
+    auto* scale = sliderRow(QStringLiteral("bevel.textureScale"), 1, 1000, QStringLiteral("%"));
+    auto* depth = sliderRow(QStringLiteral("bevel.textureDepth"), -1000, 1000, QStringLiteral("%"));
+    auto* invert = check(QStringLiteral("bevel.textureInvert"), tr("Invert"));
+    bindCheck(invert, QStringLiteral("bevel.textureInvert"));
+    auto* linked = check(QStringLiteral("bevel.textureLink"), tr("Link with Layer"));
+    bindCheck(linked, QStringLiteral("bevel.textureLink"));
+    texture->addRow(tr("Pattern:"), patterns);
+    texture->addRow(tr("Scale:"), scale);
+    texture->addRow(tr("Depth:"), depth);
+    texture->addRow(invert);
+    texture->addRow(linked);
+    const auto gate = [patterns, scale, depth, invert, linked](bool on) {
+        patterns->setEnabled(on);
+        scale->setEnabled(on);
+        depth->setEnabled(on);
+        invert->setEnabled(on);
+        linked->setEnabled(on);
+    };
+    gate(enabled->isChecked());
+    connect(enabled, &QCheckBox::toggled, this, gate);
+    return page.done();
+}
+
+QWidget* LayerStyleDialog::buildStrokePage(const QString& key)
+{
+    const auto k = [&key](const char* field) { return key + QLatin1Char('.') + QLatin1String(field); };
+    Page page;
     QFormLayout* structure = page.group(tr("Structure"));
-    structure->addRow(tr("Size:"), sliderRow(QStringLiteral("stroke.size"), 1, 250, tr(" px")));
-    QComboBox* position = combo(QStringLiteral("stroke.position"),
+    structure->addRow(tr("Size:"), sliderRow(k("size"), 1, 250, tr(" px")));
+    QComboBox* position = combo(k("position"),
                                 {tr("Outside"), tr("Inside"), tr("Center")});
-    bindChoice(position, QStringLiteral("stroke.position"));
+    bindChoice(position, k("position"));
     structure->addRow(tr("Position:"), position);
-    QComboBox* mode = combo(QStringLiteral("stroke.mode"));
-    bindBlendMode(mode, QStringLiteral("stroke.mode"));
+    QComboBox* mode = combo(k("mode"));
+    bindBlendMode(mode, k("mode"));
     structure->addRow(tr("Blend Mode:"), mode);
     structure->addRow(tr("Opacity:"),
-                      sliderRow(QStringLiteral("stroke.opacity"), 0, 100, QStringLiteral("%")));
+                      sliderRow(k("opacity"), 0, 100, QStringLiteral("%")));
     QFormLayout* fill = page.group(tr("Fill Type: Color"));
-    fill->addRow(tr("Color:"), colorButton(QStringLiteral("stroke.color")));
+    fill->addRow(tr("Color:"), colorButton(k("color")));
     return page.done();
 }
 
@@ -403,39 +454,40 @@ QWidget* LayerStyleDialog::buildSatinPage()
     return page.done();
 }
 
-QWidget* LayerStyleDialog::buildColorOverlayPage()
+QWidget* LayerStyleDialog::buildColorOverlayPage(const QString& key)
 {
+    const auto k = [&key](const char* field) { return key + QLatin1Char('.') + QLatin1String(field); };
     Page page;
     QFormLayout* color = page.group(tr("Color"));
-    QComboBox* mode = combo(QStringLiteral("colorOverlay.mode"));
-    bindBlendMode(mode, QStringLiteral("colorOverlay.mode"));
-    color->addRow(tr("Blend Mode:"), pair(mode, colorButton(QStringLiteral("colorOverlay.color"))));
+    QComboBox* mode = combo(k("mode"));
+    bindBlendMode(mode, k("mode"));
+    color->addRow(tr("Blend Mode:"), pair(mode, colorButton(k("color"))));
     color->addRow(tr("Opacity:"),
-                  sliderRow(QStringLiteral("colorOverlay.opacity"), 0, 100, QStringLiteral("%")));
+                  sliderRow(k("opacity"), 0, 100, QStringLiteral("%")));
     return page.done();
 }
 
-QWidget* LayerStyleDialog::buildGradientOverlayPage()
+QWidget* LayerStyleDialog::buildGradientOverlayPage(const QString& key)
 {
+    const auto k = [&key](const char* field) { return key + QLatin1Char('.') + QLatin1String(field); };
     Page page;
     QFormLayout* gradient = page.group(tr("Gradient"));
-    QComboBox* mode = combo(QStringLiteral("gradientOverlay.mode"));
-    bindBlendMode(mode, QStringLiteral("gradientOverlay.mode"));
+    QComboBox* mode = combo(k("mode"));
+    bindBlendMode(mode, k("mode"));
     gradient->addRow(tr("Blend Mode:"), mode);
-    gradient->addRow(tr("Opacity:"), sliderRow(QStringLiteral("gradientOverlay.opacity"), 0, 100,
+    gradient->addRow(tr("Opacity:"), sliderRow(k("opacity"), 0, 100,
                                                QStringLiteral("%")));
     auto* gradientSwatch = new GradientSwatch;
-    gradientSwatch->setObjectName(QStringLiteral("gradientOverlay.gradient"));
+    gradientSwatch->setObjectName(k("gradient"));
     gradientSwatch->setStops(
-        parseGradientStops(gradientText(QStringLiteral("gradientOverlay.gradient"))));
-    QCheckBox* reverse = check(QStringLiteral("gradientOverlay.reverse"), tr("Reverse"));
-    bindCheck(reverse, QStringLiteral("gradientOverlay.reverse"));
+        parseGradientStops(gradientText(k("gradient"))));
+    QCheckBox* reverse = check(k("reverse"), tr("Reverse"));
+    bindCheck(reverse, k("reverse"));
     auto* stops = new QHBoxLayout;
     stops->addWidget(gradientSwatch, 1);
     stops->addWidget(reverse);
     gradient->addRow(tr("Gradient:"), stops);
-    connect(gradientSwatch, &GradientSwatch::clicked, this, [this, gradientSwatch] {
-        const QString key = QStringLiteral("gradientOverlay.gradient");
+    connect(gradientSwatch, &GradientSwatch::clicked, this, [this, gradientSwatch, key = k("gradient")] {
         GradientSpec spec;
         spec.name = tr("Custom");
         spec.type = GradientSpec::Solid;
@@ -457,18 +509,18 @@ QWidget* LayerStyleDialog::buildGradientOverlayPage()
             }
         }
     });
-    QComboBox* style = combo(QStringLiteral("gradientOverlay.style"),
+    QComboBox* style = combo(k("style"),
                              {tr("Linear"), tr("Radial"), tr("Angle"), tr("Reflected"),
                               tr("Diamond")});
-    bindChoice(style, QStringLiteral("gradientOverlay.style"));
-    QCheckBox* align = check(QStringLiteral("gradientOverlay.align"), tr("Align with Layer"));
-    bindCheck(align, QStringLiteral("gradientOverlay.align"));
+    bindChoice(style, k("style"));
+    QCheckBox* align = check(k("align"), tr("Align with Layer"));
+    bindCheck(align, k("align"));
     gradient->addRow(tr("Style:"), pair(style, align));
-    gradient->addRow(tr("Angle:"), angleRow(QStringLiteral("gradientOverlay.angle")));
-    gradient->addRow(tr("Scale:"), sliderRow(QStringLiteral("gradientOverlay.scale"), 10, 150,
+    gradient->addRow(tr("Angle:"), angleRow(k("angle")));
+    gradient->addRow(tr("Scale:"), sliderRow(k("scale"), 10, 150,
                                              QStringLiteral("%")));
-    QCheckBox* dither = check(QStringLiteral("gradientOverlay.dither"), tr("Dither"));
-    bindCheck(dither, QStringLiteral("gradientOverlay.dither"));
+    QCheckBox* dither = check(k("dither"), tr("Dither"));
+    bindCheck(dither, k("dither"));
     gradient->addRow(QString(), dither);
     return page.done();
 }

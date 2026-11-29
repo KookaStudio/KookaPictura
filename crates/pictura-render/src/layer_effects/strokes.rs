@@ -161,6 +161,10 @@ pub fn decode_stroke(layer: &Layer) -> Option<Stroke> {
     let body = data.get(4..)?;
     let obj = pictura_codec::read_descriptor(body).ok()?;
     let frfx = desc_item(&obj, b"FrFX")?;
+    decode_stroke_object(frfx)
+}
+
+pub(super) fn decode_stroke_object(frfx: &DescValue) -> Option<Stroke> {
     let DescValue::Object { class_id, .. } = frfx else {
         return None;
     };

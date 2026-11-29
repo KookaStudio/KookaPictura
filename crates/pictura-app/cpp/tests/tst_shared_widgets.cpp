@@ -5,6 +5,7 @@
 #include <QtCore/QVector>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
+#include <QtGui/QWheelEvent>
 
 #include "panels/angle_dial.h"
 #include "panels/curve_widget.h"
@@ -26,6 +27,8 @@ private slots:
     void curvesEndpointAndDisplay();
     void curvesPencilSmooth();
     void jumpSliderJumpsToClickAndTracks();
+    void grooveSeekingPreservesNativeHandleDrag();
+    void grooveSeekingFollowsStyleDirection();
 };
 
 void SharedWidgetsTest::angleDialWrapsAndEmits()
@@ -176,6 +179,84 @@ void SharedWidgetsTest::jumpSliderJumpsToClickAndTracks()
     QTest::mouseMove(&slider, QPoint(15, 12));
     QVERIFY2(slider.value() < pressed, "a held drag tracks the cursor");
     QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(15, 12));
+}
+
+namespace {
+class TestSeekSlider : public pictura::JumpSlider {
+public:
+    explicit TestSeekSlider(Qt::Orientation orientation)
+        : JumpSlider(orientation, PressMode::GrooveOnly)
+    {
+    }
+
+    QRect controlRect(QStyle::SubControl control) const
+    {
+        QStyleOptionSlider option;
+        initStyleOption(&option);
+        return style()->subControlRect(QStyle::CC_Slider, &option, control, this);
+    }
+};
+} // namespace
+
+void SharedWidgetsTest::grooveSeekingPreservesNativeHandleDrag()
+{
+    TestSeekSlider slider(Qt::Horizontal);
+    slider.resize(210, 24);
+    slider.setRange(0, 100);
+    slider.setValue(50);
+
+    const QRect handle = slider.controlRect(QStyle::SC_SliderHandle);
+    const QRect groove = slider.controlRect(QStyle::SC_SliderGroove);
+    QVERIFY(handle.width() > 2 && groove.width() > handle.width());
+    const QPoint press(handle.left() + 1, handle.center().y());
+    const QPoint moved = press + QPoint(25, 0);
+    QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, press);
+    QVERIFY(slider.isSliderDown());
+    QCOMPARE(slider.value(), 50);
+    QTest::mouseMove(&slider, moved);
+    const int expected = QStyle::sliderValueFromPosition(
+        0, 100, handle.left() + 25 - groove.left(), groove.width() - handle.width());
+    QCOMPARE(slider.value(), expected);
+    QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, moved);
+    QVERIFY(!slider.isSliderDown());
+
+    QTest::keyClick(&slider, Qt::Key_Left);
+    QCOMPARE(slider.value(), expected - slider.singleStep());
+    QWheelEvent wheel(QPointF(moved), QPointF(slider.mapToGlobal(moved)), QPoint(),
+                      QPoint(0, 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(&slider, &wheel);
+    QVERIFY(slider.value() > expected - slider.singleStep());
+}
+
+void SharedWidgetsTest::grooveSeekingFollowsStyleDirection()
+{
+    for (const auto orientation : {Qt::Horizontal, Qt::Vertical}) {
+        for (const bool inverted : {false, true}) {
+            TestSeekSlider slider(orientation);
+            slider.setRange(-20, 80);
+            slider.setValue(30);
+            slider.setLayoutDirection(Qt::RightToLeft);
+            slider.setInvertedAppearance(inverted);
+            const bool horizontal = orientation == Qt::Horizontal;
+            slider.resize(horizontal ? QSize(210, 24) : QSize(24, 210));
+
+            const QRect handle = slider.controlRect(QStyle::SC_SliderHandle);
+            const QRect groove = slider.controlRect(QStyle::SC_SliderGroove);
+            const int span = horizontal ? groove.width() - handle.width()
+                                        : groove.height() - handle.height();
+            QVERIFY(span > 0);
+            const QPoint start = horizontal
+                ? QPoint(groove.left() + (handle.width() - 1) / 2, groove.center().y())
+                : QPoint(groove.center().x(), groove.top() + (handle.height() - 1) / 2);
+            const QPoint end = start + (horizontal ? QPoint(span, 0) : QPoint(0, span));
+            QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, start);
+            QCOMPARE(slider.value(), inverted ? slider.minimum() : slider.maximum());
+            QTest::mouseMove(&slider, end);
+            QCOMPARE(slider.value(), inverted ? slider.maximum() : slider.minimum());
+            QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, end);
+            QVERIFY(!slider.isSliderDown());
+        }
+    }
 }
 
 #include "qt_test_support.h"

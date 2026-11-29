@@ -84,6 +84,58 @@ pub struct BevelShadow {
     pub opacity: f32,
 }
 
+/// Pictura's optional generated-pattern relief.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BevelTexture {
+    pub pattern: usize,
+    pub scale: f32,
+    pub depth: f32,
+    pub invert: bool,
+    pub linked: bool,
+}
+
+impl BevelTexture {
+    fn decode(obj: &DescValue) -> Option<Self> {
+        if !bool_or(obj, b"picturaTextureOn", false)? {
+            return None;
+        }
+        Some(Self {
+            pattern: num_clamped(obj, b"picturaTexturePattern", 0.0, 0.0, 255.0)? as usize,
+            scale: num_clamped(obj, b"picturaTextureScale", 100.0, 1.0, 1000.0)?,
+            depth: num_clamped(obj, b"picturaTextureDepth", 100.0, -1000.0, 1000.0)?,
+            invert: bool_or(obj, b"picturaTextureInvert", false)?,
+            linked: bool_or(obj, b"picturaTextureLink", true)?,
+        })
+    }
+
+    fn height(self, pattern: &pictura_codec::PatternPixels, x: i32, y: i32) -> f64 {
+        let scale = 100.0 / f64::from(self.scale);
+        let sample = |x: i64, y: i64| {
+            let x = x.rem_euclid(i64::from(pattern.width)) as usize;
+            let y = y.rem_euclid(i64::from(pattern.height)) as usize;
+            let i = (y * pattern.width as usize + x) * 4;
+            let [r, g, b, a] = [
+                pattern.rgba[i],
+                pattern.rgba[i + 1],
+                pattern.rgba[i + 2],
+                pattern.rgba[i + 3],
+            ];
+            (f64::from(r) * 0.2126 + f64::from(g) * 0.7152 + f64::from(b) * 0.0722 - 127.5)
+                * f64::from(a)
+                / (255.0 * 255.0)
+        };
+        let x = f64::from(x) * scale;
+        let y = f64::from(y) * scale;
+        let (left, top) = (x.floor(), y.floor());
+        let (u, v) = (x - left, y - top);
+        let (left, top) = (left as i64, top as i64);
+        let a = sample(left, top) * (1.0 - u) + sample(left + 1, top) * u;
+        let b = sample(left, top + 1) * (1.0 - u) + sample(left + 1, top + 1) * u;
+        let direction = if self.invert { -1.0 } else { 1.0 };
+        (a * (1.0 - v) + b * v) * direction * f64::from(self.depth) * 0.0025
+    }
+}
+
 /// The typed bevel & emboss decoded from a layer's `lfx2` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BevelEmboss {
@@ -113,6 +165,7 @@ pub struct BevelEmboss {
     pub edge_range: f32,
     /// The edge-contour anti-alias flag (`AntA`), carried but inert.
     pub edge_anti_alias: bool,
+    pub texture: Option<BevelTexture>,
     pub highlight: BevelHighlight,
     pub shadow: BevelShadow,
 }
@@ -200,6 +253,7 @@ pub fn decode_bevel_emboss(layer: &Layer) -> Option<BevelEmboss> {
         edge_contour_on,
         edge_range,
         edge_anti_alias,
+        texture: BevelTexture::decode(ebbl),
         highlight: BevelHighlight {
             mode: blend(b"hglM", BlendMode::Screen)?,
             color: color(b"hglC", [255, 255, 255])?,
@@ -329,10 +383,27 @@ pub(super) fn build_bevel_emboss(
         Some(layer),
         crate::tests::effect_preparation::probe::Event::Stage("bevel_blur"),
     );
+    let texture = bevel.texture.and_then(|texture| {
+        let pattern = crate::builtin_pattern(texture.pattern)?;
+        (pattern.width > 0 && pattern.height > 0 && texture.depth != 0.0)
+            .then_some((texture, pattern))
+    });
     let at = |x: i32, y: i32| -> f64 {
         let sx = (x - px0).clamp(0, pw as i32 - 1) as usize;
         let sy = (y - py0).clamp(0, ph as i32 - 1) as usize;
-        height[sy * pw + sx] as f64
+        let relief = texture.as_ref().map_or(0.0, |(texture, pattern)| {
+            let (origin_x, origin_y) = if texture.linked {
+                (layer.rect.left, layer.rect.top)
+            } else {
+                (0, 0)
+            };
+            texture.height(
+                pattern,
+                x.saturating_sub(origin_x),
+                y.saturating_sub(origin_y),
+            )
+        });
+        height[sy * pw + sx] as f64 + relief
     };
     let theta = angle.to_radians();
     let phi = altitude.to_radians();

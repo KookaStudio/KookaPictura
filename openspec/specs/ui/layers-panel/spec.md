@@ -2939,17 +2939,24 @@ when the asset is unavailable.
 
 The Layers panel SHALL list a styled layer's effects nested under its row: one
 synthetic **Effects** group row at the layer's depth plus one, and one synthetic
-child row per effect the layer currently carries at the layer's depth plus two,
-named with the effect's CS6 title in the layer-style list order (Bevel & Emboss
-through Drop Shadow). The layer row SHALL expose the group through its single
+child row per supported effect instance the layer currently carries at the layer's
+depth plus two, in the Layer Style dialog's family and instance order (Bevel &
+Emboss through Drop Shadow). A singleton SHALL use the effect's CS6 title;
+instances in a repeated family SHALL use that title followed by their one-based
+position, matching the dialog. Unsupported data SHALL retain the existing fallback. The layer row SHALL expose the group through its single
 right-edge list toggle beside its `fx` badge: the toggle points down when the
 combined list is closed and up when it is open, closing it SHALL hide every
 synthetic group on the layer, and clicking the `fx` badge SHALL also toggle the
 combined list. The **Effects** group row SHALL carry an eye that toggles the
 layer's master effect switch (`fx.visible`) and SHALL NOT carry its own
 disclosure; each effect row SHALL carry an eye that toggles that effect's
-enabled state (`<effect>.on`), while the effect stays listed so it can be
-switched back on. The synthetic rows SHALL draw no `fx` thumbnail; each row's
+enabled state (`<effect>.on`, or the matching numbered instance key), while the
+effect stays listed so it can be switched back on. Double-clicking an effect row
+SHALL open that instance's editor. A repeated instance eye toggle SHALL use the
+row's human-readable numbered title in its undo history label. Applied additions,
+reordering and removals and saved-document reopening SHALL update the rows and
+their enabled states. The Effect filter SHALL continue to match a layer by effect
+family even when it carries repeated instances. The synthetic rows SHALL draw no `fx` thumbnail; each row's
 group header's eye SHALL align with the owning layer's image-thumbnail right
 edge and each child row SHALL sit one indent step deeper, and a hidden row SHALL
 paint the eye-off glyph at 50% opacity
@@ -2989,6 +2996,21 @@ dragged, dropped on, or made the document's layer target.
 
 - **WHEN** a layer that carries no layer style is shown
 - **THEN** no `Effects` row follows it
+
+#### Scenario: Repeated rows address the matching instance [layers-repeat-instance]
+
+- **WHEN** a layer has two Color Overlays with distinct values and an ordinary Drop Shadow, and the user clicks the second overlay eye or double-clicks its row
+- **THEN** both overlays are listed ahead of the Drop Shadow, only the second overlay changes enabled state, its undo history label uses its numbered title, and double-click opens the second overlay's editor
+
+#### Scenario: Applied changes and reopening refresh the rows [layers-repeat-refresh]
+
+- **WHEN** the user reorders repeated effects, saves and reopens the styled document, and removes an instance
+- **THEN** the rows and eyes reflect the applied and reopened order, and the remaining singleton uses its usual title
+
+#### Scenario: Effect filter matches a repeated family [layers-repeat-filter]
+
+- **WHEN** the Effect filter selects Color Overlay for a layer with repeated overlays, including a disabled first instance
+- **THEN** the layer remains visible under that family filter and a layer without that effect is hidden
 
 ### Requirement: Layer effects row interactions
 

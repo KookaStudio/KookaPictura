@@ -3,6 +3,10 @@
 
 #include <QtTest/QtTest>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QPushButton>
+#include <QtCore/QFile>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QtEndian>
 
 #include "api/layers_api.h"
 #include "api/type_api.h"
@@ -41,6 +45,7 @@ private slots:
     void typeRows();
     void fillRows();
     void groupBlendingOptions();
+    void repeatAuthoringRefusesOpaqueStyles();
     void pixelAndSmartRowsOfferExport();
     void unimplementedDisabled();
 
@@ -584,6 +589,60 @@ void LayersRowMenuTest::groupBlendingOptions()
     for (int row = 1; row < dialog.effectList()->count(); ++row) {
         QVERIFY2(!(dialog.effectList()->item(row)->flags() & Qt::ItemIsEnabled),
                  "group effect rows are disabled until group effects render");
+    }
+}
+
+void LayersRowMenuTest::repeatAuthoringRefusesOpaqueStyles()
+{
+    QVERIFY(newDoc(QStringLiteral("Opaque styles")));
+    const QString layer = makeLayer(QStringLiteral("Styled"));
+    QVERIFY(!layer.isEmpty());
+    QVERIFY(pictura::layer_style_set(*view_, layer, QStringLiteral("dropShadow.on"), 1.0));
+    pictura::layer_style_commit(*view_, QStringLiteral("Setup"));
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString seedPath = dir.filePath(QStringLiteral("seed.psd"));
+    QVERIFY(view_->save(seedPath));
+    QFile seed(seedPath);
+    QVERIFY(seed.open(QIODevice::ReadOnly));
+    const QByteArray original = seed.readAll();
+    const qsizetype offset = original.indexOf("8BIMlfx2");
+    QVERIFY(offset >= 0 && offset + 12 <= original.size());
+    const auto* lengthBytes = reinterpret_cast<const uchar*>(original.constData() + offset + 8);
+    const quint32 length = qFromBigEndian<quint32>(lengthBytes);
+    QVERIFY(quint64(length) <= quint64(original.size() - offset - 12));
+
+    for (const QByteArray& key : {QByteArray("lrFX"), QByteArray("lmfx")}) {
+        QByteArray fixture = original;
+        fixture.replace(offset + 4, 4, key);
+        const QString fixturePath = dir.filePath(QString::fromLatin1(key) + QStringLiteral(".psd"));
+        QFile file(fixturePath);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(fixture), qint64(fixture.size()));
+        file.close();
+        QVERIFY(window_->openDocumentAtPath(fixturePath));
+        auto* opened = window_->activeView();
+        QVERIFY(opened);
+        {
+            pictura::LayerStyleDialog dialog(opened, layer, QString());
+            const int row = dialog.rowKeys().indexOf(QStringLiteral("dropShadow"));
+            QVERIFY(row >= 0);
+            dialog.effectList()->setCurrentRow(row);
+            auto* add = dialog.findChild<QPushButton*>(QStringLiteral("layerStyleAddEffect"));
+            QVERIFY(add);
+            QVERIFY(!add->isEnabled());
+            QVERIFY(!add->toolTip().isEmpty());
+            dialog.reject();
+        }
+        const QString savedPath = dir.filePath(QString::fromLatin1(key) + QStringLiteral("-saved.psd"));
+        QVERIFY(opened->save(savedPath));
+        QFile saved(savedPath);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        const QByteArray bytes = saved.readAll();
+        const qsizetype found = bytes.indexOf(QByteArray("8BIM") + key);
+        QVERIFY(found >= 0);
+        QCOMPARE(bytes.mid(found, 12 + qsizetype(length)), fixture.mid(offset, 12 + qsizetype(length)));
+        window_->closeDocument(window_->activeDocumentIndex(), false);
     }
 }
 
