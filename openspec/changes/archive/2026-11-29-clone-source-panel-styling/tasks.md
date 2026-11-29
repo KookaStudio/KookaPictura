@@ -9,11 +9,11 @@
 
 ## 2. Presentation
 
-- [ ] 2.1 Apply the shared theme surface to the scroll area, viewport and content; verify with `themedDockSurface`.
-- [ ] 2.2 Replace oversized numbered/glyph controls with compact accessible theme-tinted icons and visible slot identities, retaining object names and state; register and document any original assets and verify with `accessibleIconControls`.
-- [ ] 2.3 Arrange functional groups responsively while preserving existing bindings and disabled frame controls; verify with `narrowPanelLayout` and `styledControlWiring`.
+- [x] 2.1 Apply the shared theme surface to the scroll area, viewport and content; verify with `themedDockSurface`.
+- [x] 2.2 Replace oversized numbered/glyph controls with compact accessible theme-tinted icons and visible slot identities, retaining object names and state; register and document any original assets and verify with `accessibleIconControls`.
+- [x] 2.3 Arrange functional groups responsively while preserving existing bindings and disabled frame controls; verify with `narrowPanelLayout` and `styledControlWiring`.
 
 ## 3. Integration
 
-- [ ] 3.1 After implementation is complete, build once within the repository CPU budget and run the focused Qt suite; fix and rebuild only if code changes.
-- [ ] 3.2 Review ROADMAP.md and PARITY.md for coverage changes, validate OpenSpec and the test plan, and archive the change when ready to ship.
+- [x] 3.1 After implementation is complete, build once within the repository CPU budget and run the focused Qt suite; fix and rebuild only if code changes.
+- [x] 3.2 Review ROADMAP.md and PARITY.md for coverage changes, validate OpenSpec and the test plan, and archive the change when ready to ship.
