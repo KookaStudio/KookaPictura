@@ -4,6 +4,23 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Quick Compare, #1515** (OpenSpec change `quick-compare`, capability
+  `ui/quick-compare`). The CC 28.0 before/after view: View > Quick Compare
+  (no default shortcut) and a toolbox button under Quick Mask. The "before"
+  is the document as its view received it: `replace_document` clones it into
+  `compare_baseline` (tiles shared copy-on-write), and
+  `tiles/quick_compare.rs` shows it through its own `TilePyramid` built with
+  `build_keys`. Its functions are declared in the `color_management` bridge,
+  and `QuickCompareUi` (`frame_quick_compare.h`) holds the frame wiring. The
+  public guide page is `public_docs/quick-compare.md`. `QuickCompare` (`image_view_compare.cpp`, a friend of
+  `ImageView`) paints Left/Right, Top/Bottom or Single View, owns the divider
+  and intercepts canvas input so no tool sees it. `QuickCompareBar` floats on
+  the canvas; the options bar shows `QuickCompareOptionsPage` through
+  `OptionsBar::showPage`, and `showActivePage` restores the page afterwards.
+  Picking a tool, Done, ✓, Enter or Escape ends it. After a crop or size
+  change the before image keeps its own size at the origin. ponytail:
+  baseline tiles build synchronously. `tst_quick_compare`.
+
 - **Photoshop CC `lmfx` for repeated effects, #693** (OpenSpec change
   `layer-effect-lmfx-interchange`; `ui/layer-style-dialog` modified). Builds on
   #695's repeatable effects: `layer_effects/block.rs` is now the only reader

@@ -1,4 +1,5 @@
 #include "image_view.h"
+#include "image_view_compare.h"
 
 #include "canvas_range.h"
 #include "preferences.h"
@@ -247,7 +248,8 @@ void ImageView::stopFlick()
 
 void ImageView::contextMenuEvent(QContextMenuEvent* event)
 {
-    if (!birdPointerCaptured_) emit contextMenuRequested(event->globalPos());
+    if (!birdPointerCaptured_ && !quickCompare_->active())
+        emit contextMenuRequested(event->globalPos());
     event->accept();
 }
 

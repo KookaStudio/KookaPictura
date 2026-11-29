@@ -41,6 +41,11 @@ public:
     // frame's `transformChanged` handler switches between the two.
     void showTransform();
     void showPuppetWarp();
+    // The page the controller's state calls for: Puppet Warp, Free Transform,
+    // or the active tool's.
+    void showActivePage();
+    // Show a page the frame owns (Quick Compare), adding it to the stack once.
+    void showPage(QWidget* page);
     void refreshRulerReadout();
     // Enable the Move tool's Align and Distribute buttons (the frame decides
     // from the selected layers and the selection).

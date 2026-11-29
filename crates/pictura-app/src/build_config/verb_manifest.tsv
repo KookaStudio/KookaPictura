@@ -256,6 +256,10 @@ free	place_prepared_pdf	place_prepared_pdf	api/engine_bridge.h	pictura_app/src/c
 free	prepare_vector_pdf	prepare_vector_pdf	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	preview_convert_profile	preview_convert_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	probe_file_profile	probe_file_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	quick_compare_available	quick_compare_available	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	quick_compare_crop	quick_compare_crop	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	quick_compare_height	quick_compare_height	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	quick_compare_width	quick_compare_width	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	raster_preview_bytes	raster_preview_bytes	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	relink_fixture_for_test	relink_fixture_for_test	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	relink_source_id	relink_source_id	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h

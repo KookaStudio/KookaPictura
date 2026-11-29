@@ -587,6 +587,7 @@ private:
     DebugToolsetPanel* debugToolset_ = nullptr;
     ToolController* tools_ = nullptr;
     QuickMaskUiState quickMaskUi_;
+    QuickCompareUi* quickCompareUi_ = nullptr;
 
     OptionsBar* optionsBar_ = nullptr;
     Toolbox* toolbox_ = nullptr;

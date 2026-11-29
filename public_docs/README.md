@@ -12,6 +12,7 @@ Photoshop background.
 - [Resizing an image](image-size.md)
 - [Showing and hiding panels](panels-menu.md)
 - [Search](search.md)
+- [Quick Compare: before and after](quick-compare.md)
 
 ## Settings
 

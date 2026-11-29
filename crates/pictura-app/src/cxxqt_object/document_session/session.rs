@@ -732,6 +732,9 @@ impl PictureViewRust {
     ) {
         self.cancel_active_sessions_report_only();
         self.clear_document_scoped_state();
+        self.compare_baseline = doc
+            .clone()
+            .map(crate::cxxqt_object::tiles::quick_compare::Baseline::new);
         self.session.install(doc, history, pdf_password);
         self.hdr_merged_current = false;
         self.hdr_merged_history_ids.clear();

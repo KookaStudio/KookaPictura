@@ -1,3 +1,4 @@
+#include "frame_quick_compare.h"
 #include "frame_includes.h"
 #include <QtWidgets/QProgressBar>
 #include "file_info_dialog.h"
@@ -893,6 +894,9 @@ void PicturaMainWindow::refresh()
     }
 
     syncQuickMask();
+    if (quickCompareUi_) {
+        quickCompareUi_->sync();
+    }
     presentWindows();
     if (tools_) {
         tools_->bindCanvas(canvas);

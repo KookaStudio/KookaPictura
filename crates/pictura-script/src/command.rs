@@ -255,6 +255,7 @@ static NON_RECORDABLE: &[&str] = &[
     "edit.preferences.agentControl",
     "type.panels.character", "type.panels.paragraph", "type.panels.paragraphStyles",
     "view.zoomIn", "view.zoomOut", "view.fitOnScreen", "view.actualPixels", "view.freePan",
+    "view.quickCompare",
     "view.snapCanvasToWorkspace", "view.screenMode.standard", "view.screenMode.fullWithMenuBar",
     "view.screenMode.full", "view.rulers", "view.lockGuides", "view.clearGuides", "view.newGuide",
     "view.show.selectionEdges", "view.show.guides", "view.show.smartGuides", "view.toolHints",

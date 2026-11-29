@@ -2120,6 +2120,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Pikamaskitila</translation>
     </message>
     <message>
+        <source>Quick Compare</source>
+        <translation>Pikavertailu</translation>
+    </message>
+    <message>
         <source>RGB Color</source>
         <translation>RGB-väri</translation>
     </message>
@@ -12140,6 +12144,10 @@ ID:%3</translation>
     <message>
         <source>Quick Mask Mode</source>
         <translation>Pikamaskitila</translation>
+    </message>
+    <message>
+        <source>Quick Compare</source>
+        <translation>Pikavertailu</translation>
     </message>
     <message>
         <source>Show/Hide Panels</source>

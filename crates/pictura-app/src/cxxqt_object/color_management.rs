@@ -9,6 +9,9 @@ use super::hdr_preview::{
     set_hdr_preview_options,
 };
 use super::qobject::PictureView;
+use super::tiles::quick_compare::{
+    quick_compare_available, quick_compare_crop, quick_compare_height, quick_compare_width,
+};
 pub use imp::*;
 
 #[cxx_qt::bridge]
@@ -47,6 +50,22 @@ pub mod ffi {
             offset: i32,
         ) -> QImage;
         fn hdr_swatch_argb(method: i32, exposure: f64, gamma: f64, r: f64, g: f64, b: f64) -> u32;
+
+        /// Quick Compare (#1515): whether the view holds a baseline to compare
+        /// against, and its size in pixels (0 without one).
+        fn quick_compare_available(view: &PictureView) -> bool;
+        fn quick_compare_width(view: &PictureView) -> i32;
+        fn quick_compare_height(view: &PictureView) -> i32;
+        /// A premultiplied crop of the baseline's display at pyramid `level`
+        /// and level-space rect `(x, y, w, h)`; null when it misses the level.
+        fn quick_compare_crop(
+            view: &PictureView,
+            level: i32,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+        ) -> QImage;
 
         /// Store the Color Settings values on the view. Codes follow the
         /// session schema: policy 0/1/2, intent 0/1/2/3, working CMYK 0.
