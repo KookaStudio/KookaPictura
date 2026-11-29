@@ -181,11 +181,28 @@ pub mod ffi {
 
         fn path_selection_hit(view: &PictureView, x: f64, y: f64, radius: f64) -> i32;
         fn path_selection_target_editable(view: &PictureView) -> bool;
-        fn path_pick_shape_layer(view: &PictureView, x: f64, y: f64, radius: f64, all: bool) -> QString;
+        fn path_pick_shape_layer(
+            view: &PictureView,
+            x: f64,
+            y: f64,
+            radius: f64,
+            all: bool,
+        ) -> QString;
         fn path_focus_shape_layer(view: Pin<&mut PictureView>, layer: &QString, extend: bool);
-        fn path_arrange_components(view: Pin<&mut PictureView>, components: &[i32], mode: i32) -> bool;
+        fn path_arrange_components(
+            view: Pin<&mut PictureView>,
+            components: &[i32],
+            mode: i32,
+        ) -> bool;
         fn path_align_edges(view: Pin<&mut PictureView>, components: &[i32]) -> bool;
-        fn path_drag_segment(view: Pin<&mut PictureView>, sp: i32, segment: i32, dx: f64, dy: f64, constrained: bool) -> bool;
+        fn path_drag_segment(
+            view: Pin<&mut PictureView>,
+            sp: i32,
+            segment: i32,
+            dx: f64,
+            dy: f64,
+            constrained: bool,
+        ) -> bool;
 
         /// Subpath `sp`'s curve bounds as `[left, top, right, bottom]`; empty when out of range or empty.
         fn path_subpath_bounds(view: &PictureView, sp: i32) -> Vec<f64>;

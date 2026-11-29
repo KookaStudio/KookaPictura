@@ -8,8 +8,8 @@ mod imp;
 
 use super::qobject::PictureView;
 use digest::layer_pixel_digest;
-use imp::*;
 pub(super) use imp::update_layer_selection;
+use imp::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {

@@ -2,11 +2,11 @@ use super::*;
 
 mod picking;
 mod selection_ops;
-pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
 pub(super) use picking::{
     path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
     path_selection_target_editable,
 };
+pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
 
 mod merge_components;
 pub(super) use merge_components::path_merge_shape_components;
@@ -536,9 +536,12 @@ impl PictureViewRust {
                 return;
             }
             let backup = self.session.doc.as_ref().and_then(|doc| {
-                pictura_render::resolve_path(doc, &target).cloned().map(|layer| {
-                    super::super::document_session::PathRestore::Layer { target, layer }
-                })
+                pictura_render::resolve_path(doc, &target)
+                    .cloned()
+                    .map(|layer| super::super::document_session::PathRestore::Layer {
+                        target,
+                        layer,
+                    })
             });
             match backup {
                 Some(backup) => self.session.live.set_path(backup),
