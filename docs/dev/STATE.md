@@ -10,7 +10,9 @@ Snapshot for resuming after a context break. Update after each milestone.
   is the document as its view received it: `replace_document` clones it into
   `compare_baseline` (tiles shared copy-on-write), and
   `tiles/quick_compare.rs` shows it through its own `TilePyramid` built with
-  `build_keys`. `QuickCompare` (`image_view_compare.cpp`, a friend of
+  `build_keys`. Its functions are declared in the `color_management` bridge,
+  and `QuickCompareUi` (`frame_quick_compare.h`) holds the frame wiring. The
+  public guide page is `public_docs/quick-compare.md`. `QuickCompare` (`image_view_compare.cpp`, a friend of
   `ImageView`) paints Left/Right, Top/Bottom or Single View, owns the divider
   and intercepts canvas input so no tool sees it. `QuickCompareBar` floats on
   the canvas; the options bar shows `QuickCompareOptionsPage` through
