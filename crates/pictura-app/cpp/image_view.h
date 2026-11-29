@@ -18,6 +18,7 @@
 
 #include "api/transform_api.h"
 #include "canvas_frame_metrics.h"
+#include "image_view_clone_overlay.h"
 #include "puppet_warp_overlay.h"
 #include "smart_guides.h"
 #include "theme.h"
@@ -197,23 +198,7 @@ public:
     // when no image). Used by dialogs that preview the current canvas section.
     QRectF visibleDocumentRect() const;
 
-    struct CloneOverlay {
-        QImage source;
-        QPoint origin;
-        int sourceStep = 1;
-        QPointF sourceAnchor;
-        QPointF destinationAnchor;
-        QPointF pointer;
-        double scaleX = 1.0;
-        double scaleY = 1.0;
-        double angle = 0.0;
-        double brushSize = 1.0;
-        double brushRoundness = 1.0;
-        double brushAngle = 0.0;
-        int opacity = 100;
-        int mode = 0;
-        bool clipped = false;
-    };
+    using CloneOverlay = pictura::CloneOverlay;
     void setCloneOverlay(const CloneOverlay& overlay);
     void clearCloneOverlay();
 
