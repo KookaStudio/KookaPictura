@@ -52,25 +52,12 @@ fn merged_layer(layer: &Layer, width: u32, height: u32) -> Option<Layer> {
     if pictura_core::layer_pixel_locked(layer) {
         return None;
     }
+    if !mask_rewrite_safe(layer, width, height) {
+        return None;
+    }
     let mask = layer.vector_mask.as_ref()?;
     let rule = mask.subpaths.first()?.fill_rule;
-    if mask
-        .subpaths
-        .iter()
-        .any(|subpath| subpath.operation != 1 || subpath.fill_rule != rule)
-    {
-        return None;
-    }
     let original = pictura_render::vector_mask_paths(layer, width, height)?;
-    let block = layer
-        .extra_block(b"vmsk")
-        .or_else(|| layer.extra_block(b"vsms"))?;
-    let canonical = pictura_codec::encode_vector_mask_with_rule(&original, width, height, rule);
-    // The existing writer preserves header flags. Other records it cannot
-    // reproduce could affect appearance in another PSD reader.
-    if block.data.get(8..) != canonical.get(8..) {
-        return None;
-    }
     let result = pictura_select::merge_shape_components(&original, rule, Some(&mask.subpaths))?;
     let mut candidate = layer.clone();
     pictura_render::set_layer_shape_paths(&mut candidate, &result, width, height);
@@ -82,6 +69,20 @@ fn merged_layer(layer: &Layer, width: u32, height: u32) -> Option<Layer> {
     }
     pictura_render::set_layer_live_shape(&mut candidate, None);
     Some(candidate)
+}
+
+/// The generic editor rewrites path records; refuse masks it cannot reproduce.
+pub(super) fn mask_rewrite_safe(layer: &Layer, width: u32, height: u32) -> bool {
+    let Some(mask) = layer.vector_mask.as_ref() else { return false };
+    let Some(first) = mask.subpaths.first() else { return false };
+    let rule = first.fill_rule;
+    if mask.subpaths.iter().any(|path| path.operation != 1 || path.fill_rule != rule) {
+        return false;
+    }
+    let Some(original) = pictura_render::vector_mask_paths(layer, width, height) else { return false };
+    let Some(block) = layer.extra_block(b"vmsk").or_else(|| layer.extra_block(b"vsms")) else { return false };
+    let canonical = pictura_codec::encode_vector_mask_with_rule(&original, width, height, rule);
+    block.data.get(8..) == canonical.get(8..)
 }
 
 fn mask_round_trip_matches(

@@ -1,5 +1,6 @@
 #include "tools.h"
 
+#include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/transform_api.h"
 #include "api/transform_bridge.h"
@@ -36,6 +37,9 @@ void ToolController::bindCanvas(ImageView* canvas)
     // unavailable; Move is always allowed.
     if (!toolAllowedForDocument(active_, view())) {
         setActiveTool(ToolId::Move);
+    }
+    if (PictureView* v = view()) {
+        path_set_selection_focus(*v, active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection);
     }
     if (canvas_ == canvas) {
         if (boundView_ != view()) {

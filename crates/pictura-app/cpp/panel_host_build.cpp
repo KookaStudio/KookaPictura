@@ -677,6 +677,9 @@ void PanelHost::wireStaticPanels()
         if (histogramPanel_) {
             histogramPanel_->activeLayerChanged();
         }
+        if (pathsPanel_) {
+            pathsPanel_->refresh();
+        }
         emit layerSelectionChanged();
     });
 }

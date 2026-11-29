@@ -11,6 +11,7 @@ use super::qobject::PictureView;
 use details::{layer_channel_names, layer_pixel_at};
 use digest::layer_pixel_digest;
 use imp::*;
+pub(super) use imp::update_layer_selection;
 
 #[cxx_qt::bridge]
 pub mod ffi {
