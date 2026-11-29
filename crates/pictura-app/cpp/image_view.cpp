@@ -666,6 +666,7 @@ void ImageView::paintEvent(QPaintEvent* event)
             moveAbove_);
         painter.restore();
     }
+    paintCloneOverlay(painter);
     paintFilterPreview(painter);
     paintPuppetWarpPreview(painter, docDevice.topLeft(), transparencyTile());
     paintMaskOverlay(painter);
