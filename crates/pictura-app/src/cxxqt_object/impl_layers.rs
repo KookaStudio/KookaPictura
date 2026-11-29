@@ -516,8 +516,10 @@ impl qobject::PictureView {
                                     {
                                         continue;
                                     }
-                                    if pictura_render::layer_style_value(layer, &format!("{key}.on"))
-                                        == Some(1.0)
+                                    if pictura_render::layer_style_value(
+                                        layer,
+                                        &format!("{key}.on"),
+                                    ) == Some(1.0)
                                     {
                                         style_on.push(key.clone());
                                     }
