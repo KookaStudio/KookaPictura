@@ -53,7 +53,7 @@ void ImageView::paintPathOverlay(QPainter& painter)
         return;
     }
     const QTransform toWidget = imageToUnrotated();
-    const QColor blue(0x2c, 0x6f, 0xd6);
+    const QColor blue = o.lineColor;
     painter.save();
     painter.setTransform(viewRotation());
     painter.setClipping(false);
@@ -62,9 +62,9 @@ void ImageView::paintPathOverlay(QPainter& painter)
 
     // White under blue reads over light and dark pixels alike.
     const QPainterPath curve = toWidget.map(o.curve);
-    painter.setPen(QPen(Qt::white, 2.6));
+    painter.setPen(QPen(Qt::white, o.lineWidth + 1.5));
     painter.drawPath(curve);
-    painter.setPen(QPen(blue, 1.1));
+    painter.setPen(QPen(blue, o.lineWidth));
     painter.drawPath(curve);
     painter.setPen(QPen(blue, 1.0, Qt::DashLine));
     painter.drawPath(toWidget.map(o.preview));

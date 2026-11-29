@@ -160,7 +160,9 @@ private:
     // options_bar_eyedropper.cpp: the Eyedropper's Sample Size / Sample / ring.
     QWidget* buildEyedropperPage(ToolId id);
     void buildShapeAppearance(QWidget* page, QHBoxLayout* layout, const ShapeUpdate& update,
-                              ShapeSyncs& syncs);
+                              ShapeSyncs& syncs,
+                              const std::function<ShapeOptions()>& read = {});
+    void buildPathShapeControls(QWidget* page, QHBoxLayout* layout);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);

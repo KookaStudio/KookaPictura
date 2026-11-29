@@ -9,7 +9,7 @@ use super::selection::{SelectionGesture, SelectionMoveState};
 use super::stroke::StrokeSession;
 use super::transform::TransformSession;
 use crate::cxxqt_object::helpers::TileSet;
-use pictura_core::path::{Subpath, VectorPath};
+use pictura_core::path::VectorPath;
 use pictura_core::{Document, PsdRect};
 use pictura_paint::{HealStroke, Stroke};
 use pictura_render::gpu::GpuStroke;
@@ -58,7 +58,7 @@ pub(in crate::cxxqt_object) enum PathRestore {
     /// A shape layer's outline, which lives in the layer.
     Layer {
         target: String,
-        subpaths: Vec<Subpath>,
+        layer: pictura_core::Layer,
     },
     /// A path-type layer as the gesture found it: re-setting its path re-sets
     /// its text and pixels too.

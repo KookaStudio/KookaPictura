@@ -461,7 +461,7 @@ private:
     // Resolve a pending transform before a panel change: true when it is safe to
     // proceed (none pending, or the user applied/cancelled it), false when the
     // user cancelled the prompt and the change must not happen.
-    bool resolvePendingTransform();
+    bool resolvePendingTransform(bool retargeting = false);
     // Whether `pos` hits a row control (the eye, a thumbnail, a link glyph, the
     // lock badge, or the fx badge) rather than the plain row body.
     bool rowControlAt(const QModelIndex& index, const QPoint& pos) const;

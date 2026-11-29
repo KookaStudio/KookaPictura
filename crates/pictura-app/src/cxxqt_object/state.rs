@@ -76,6 +76,7 @@ pub struct PictureViewRust {
     /// The path calls edit the active shape layer's outline, not the Work
     /// Path (`paths.rs`).
     pub(super) path_on_layer: bool,
+    pub(super) path_selection_focus: bool,
     /// The composite a live path drag on a shape layer has put off until its
     /// release: `Some(Some(rect))` to refresh, `Some(None)` to recomposite.
     pub(super) path_drag_damage: Option<Option<PsdRect>>,
@@ -299,6 +300,7 @@ impl Default for PictureViewRust {
             path: None,
             layer_target: LayerTarget::default(),
             path_on_layer: false,
+            path_selection_focus: false,
             path_drag_damage: None,
             active_path: super::paths::ActivePath::Work,
             layer_path_editing: None,

@@ -509,13 +509,20 @@ fn a_shape_path_abort_requests_a_rebuild() {
     let mut view = view();
     // A gesture on a shape layer's outline edits the layer, whose pixels
     // change: the abort restores the outline and asks for a rebuild.
+    let doc = view.session.doc.as_mut().expect("document");
+    let (width, height) = (doc.width, doc.height);
+    let layer = &mut doc.layers[0];
+    pictura_render::set_layer_shape_paths(layer, &[], width, height);
+    let backup = layer.clone();
     view.session
         .live
         .set_path(crate::cxxqt_object::document_session::PathRestore::Layer {
             target: "0".into(),
-            subpaths: Vec::new(),
+            layer: backup,
         });
     assert!(view.has_active_session(), "the gesture is live");
+    let original_name = view.session.doc.as_ref().unwrap().layers[0].name.clone();
+    view.session.doc.as_mut().unwrap().layers[0].name = "changed during gesture".into();
 
     let change = view.cancel_active_sessions();
     assert_eq!(
@@ -527,6 +534,7 @@ fn a_shape_path_abort_requests_a_rebuild() {
     assert!(!view.has_active_session(), "the gesture is gone");
     let layer = &view.session.doc.as_ref().expect("document").layers[0];
     assert!(layer.vector_mask.is_some(), "the layer's outline is back");
+    assert_eq!(layer.name, original_name);
 }
 
 #[test]

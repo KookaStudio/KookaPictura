@@ -567,6 +567,8 @@ public:
         QList<QLineF> handles;
         QPainterPath preview;
         QRectF bounds;
+        QColor lineColor{0x2c, 0x6f, 0xd6};
+        double lineWidth = 1.1;
     };
     void setPathOverlay(const PathOverlay& overlay);
     void clearPathOverlay();
@@ -629,6 +631,8 @@ public:
         }
         return selected;
     }
+    QColor pathOverlayColorForTest() const { return pathOverlay_.lineColor; }
+    double pathOverlayWidthForTest() const { return pathOverlay_.lineWidth; }
     int pathOverlayActiveAnchorForTest() const { return pathOverlay_.activeAnchor; }
     QRectF pathOverlayBoundsForTest() const { return pathOverlay_.bounds; }
     QRectF pathOverlayCurveBoundsForTest() const { return pathOverlay_.curve.boundingRect(); }

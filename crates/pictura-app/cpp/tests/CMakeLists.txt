@@ -172,6 +172,7 @@ set(PICTURA_QT_TEST_DRIVER_paint
     tst_pen_tools
     tst_pointer_pressure
     tst_path_selection_tools
+    tst_path_selection_options
     tst_path_component_transform
     tst_merge_shape_components
     tst_shape_tools

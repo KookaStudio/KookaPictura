@@ -1,5 +1,13 @@
 use super::*;
 
+mod picking;
+mod selection_ops;
+pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
+pub(super) use picking::{
+    path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
+    path_selection_target_editable,
+};
+
 mod merge_components;
 pub(super) use merge_components::path_merge_shape_components;
 
@@ -69,7 +77,11 @@ pub(in crate::cxxqt_object) fn begin_drawing(mut view: Pin<&mut PictureView>) {
 /// target is on (Path Selection, Direct Selection, the shape tools). `None`
 /// edits the active Paths row.
 pub(in crate::cxxqt_object) fn layer_target(rust: &PictureViewRust) -> Option<String> {
-    let path = rust.layer_target.single()?;
+    let path = if rust.path_on_layer && rust.path_selection_focus {
+        rust.layer_target.anchor()?
+    } else {
+        rust.layer_target.single()?
+    };
     let layer = pictura_render::resolve_path(rust.session.doc.as_ref()?, path)?;
     let shape = pictura_render::is_shape_layer(layer) || layer_type_path(layer).is_some();
     let target = if shape {
@@ -227,6 +239,10 @@ pub(super) fn path_selection_target_key(view: &PictureView) -> QString {
         rust.active_path,
         layer_target(rust)
     ))
+}
+
+pub(super) fn path_set_selection_focus(mut view: Pin<&mut PictureView>, on: bool) {
+    view.as_mut().rust_mut().path_selection_focus = on;
 }
 
 pub(super) fn path_set_layer_target(mut view: Pin<&mut PictureView>, on: bool) {
@@ -520,15 +536,9 @@ impl PictureViewRust {
                 return;
             }
             let backup = self.session.doc.as_ref().and_then(|doc| {
-                let (width, height) = (doc.width, doc.height);
-                pictura_render::resolve_path(doc, &target)
-                    .and_then(|layer| pictura_render::vector_mask_paths(layer, width, height))
-                    .map(
-                        |subpaths| super::super::document_session::PathRestore::Layer {
-                            target,
-                            subpaths,
-                        },
-                    )
+                pictura_render::resolve_path(doc, &target).cloned().map(|layer| {
+                    super::super::document_session::PathRestore::Layer { target, layer }
+                })
             });
             match backup {
                 Some(backup) => self.session.live.set_path(backup),

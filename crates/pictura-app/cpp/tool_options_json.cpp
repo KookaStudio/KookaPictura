@@ -91,6 +91,10 @@ template <typename F> void fields(PenOptions& o, F&& f)
     f("rubberBand", o.rubberBand);
     f("curveFit", o.curveFit);
     f("showBoundingBox", o.showBoundingBox);
+    f("pathAllLayers", o.pathAllLayers);
+    f("constrainPathDragging", o.constrainPathDragging);
+    f("pathLineColor", o.pathLineColor);
+    f("pathLineWidth", o.pathLineWidth);
     f("mode", o.mode);
     f("magnetic", o.magnetic);
     f("magneticWidth", o.magneticWidth);
