@@ -18,6 +18,7 @@
 
 #include "api/transform_api.h"
 #include "canvas_frame_metrics.h"
+#include "image_view_clone_overlay.h"
 #include "puppet_warp_overlay.h"
 #include "smart_guides.h"
 #include "theme.h"
@@ -196,6 +197,10 @@ public:
     // The document-space rectangle currently visible in the viewport (empty
     // when no image). Used by dialogs that preview the current canvas section.
     QRectF visibleDocumentRect() const;
+
+    using CloneOverlay = pictura::CloneOverlay;
+    void setCloneOverlay(const CloneOverlay& overlay);
+    void clearCloneOverlay();
 
     // Brush-size ring drawn in image space under the pan/zoom transform. The
     // diameter is in image pixels, so a zoomed canvas scales the ring for free.
@@ -1068,6 +1073,8 @@ private:
     // While the settle is pending every resize re-fits; the first visible
     // paint ends it, and any explicit user view change ends it early.
     bool pendingSettle_ = false;
+    CloneOverlay cloneOverlay_;
+    void paintCloneOverlay(QPainter& painter);
     QPolygonF overlayPolygon_;
 
     QList<QPolygonF> selectionContours_;

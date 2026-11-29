@@ -53,6 +53,7 @@ void ToolController::bindCanvas(ImageView* canvas)
             h->onDocumentRefreshed(*this);
         }
         refreshAnnotations();
+        refreshCloneOverlay();
         // Every refresh reaches here: keep the Move tool's controls box on the
         // active layer (or rebuild it after a content change).
         syncTransformControls();
@@ -110,6 +111,19 @@ void ToolController::bindCanvas(ImageView* canvas)
             puppetWarp_->focusLost();
         }
     });
+    connect(canvas_, &ImageView::mouseMoved, this, [this](const QPointF& p) {
+        clonePointer_ = p; clonePointerValid_ = true; refreshCloneOverlay();
+    });
+    connect(canvas_, &ImageView::mousePressed, this, [this](const QPointF& p, int, int) {
+        clonePointer_ = p; clonePointerValid_ = true; refreshCloneOverlay();
+    });
+    connect(canvas_, &ImageView::mouseReleased, this, [this](const QPointF& p) {
+        clonePointer_ = p; clonePointerValid_ = true; refreshCloneOverlay();
+    });
+    connect(canvas_, &ImageView::mouseLeft, this, [this] {
+        clonePointerValid_ = false; refreshCloneOverlay();
+    });
+    connect(canvas_, &ImageView::viewChanged, this, [this] { refreshCloneOverlay(); });
     connect(canvas_, &ImageView::transformCommitRequested, this,
             &ToolController::commitFreeTransform);
     connect(canvas_, &ImageView::transformCancelRequested, this,

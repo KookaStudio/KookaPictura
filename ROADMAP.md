@@ -228,7 +228,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Eyedropper background sampling, temporary sampling without a paint outline,
       and Shift-click sampler placement (#536)
 - [ ] Ruler-origin snapping to guides, grid and slices (#305)
-- [ ] Clone Source overlay controls (#537)
+- [x] Clone Source overlay controls (#537)
 - [ ] Healing Mode, Source and Sample, Sample All Layers, and depth and mode
       handling (#538)
 - [ ] Merged and composite History Brush sources, and Edit ▸ Fill ▸ History
