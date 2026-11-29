@@ -8,14 +8,23 @@ fn hit_subpaths(
     y: f64,
     radius: f64,
 ) -> Option<usize> {
-    paths.iter().rposition(|path| {
-        if path.points.len() == 1 {
-            let (ax, ay) = path.points[0].anchor;
-            (x - ax).hypot(y - ay) <= radius
-        } else {
-            path.flattened(0.25).nearest(x, y).is_some_and(|(_, d)| d <= radius)
-        }
-    }).or_else(|| paths.iter().rposition(|path| path.flattened(0.25).contains(x, y)))
+    paths
+        .iter()
+        .rposition(|path| {
+            if path.points.len() == 1 {
+                let (ax, ay) = path.points[0].anchor;
+                (x - ax).hypot(y - ay) <= radius
+            } else {
+                path.flattened(0.25)
+                    .nearest(x, y)
+                    .is_some_and(|(_, d)| d <= radius)
+            }
+        })
+        .or_else(|| {
+            paths
+                .iter()
+                .rposition(|path| path.flattened(0.25).contains(x, y))
+        })
 }
 
 pub(in crate::cxxqt_object::paths) fn path_selection_hit(
@@ -44,9 +53,10 @@ pub(in crate::cxxqt_object::paths) fn path_selection_target_editable(view: &Pict
         return false;
     };
     layer_target(rust).is_none_or(|target| {
-        pictura_render::resolve_path(doc, &target)
-            .is_some_and(|layer| eligible(doc, &target, layer)
-                && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height))
+        pictura_render::resolve_path(doc, &target).is_some_and(|layer| {
+            eligible(doc, &target, layer)
+                && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
+        })
     })
 }
 
@@ -95,7 +105,9 @@ pub(in crate::cxxqt_object::paths) fn path_focus_shape_layer(
         vec![layer.clone()]
     };
     if super::super::super::layer_target_bridge::update_layer_selection(
-        view.as_mut(), selected, Some(layer),
+        view.as_mut(),
+        selected,
+        Some(layer),
     ) {
         view.as_mut().changed();
     }
@@ -107,13 +119,23 @@ mod tests {
 
     #[test]
     fn nearby_open_component_precedes_an_enclosing_interior() {
-        let point = |x, y| PathPoint { anchor: (x, y), in_handle: None, out_handle: None, smooth: false };
+        let point = |x, y| PathPoint {
+            anchor: (x, y),
+            in_handle: None,
+            out_handle: None,
+            smooth: false,
+        };
         let line = pictura_core::path::Subpath {
             points: vec![point(2.0, 5.0), point(8.0, 5.0)],
             closed: false,
         };
         let square = pictura_core::path::Subpath {
-            points: vec![point(0.0, 0.0), point(10.0, 0.0), point(10.0, 10.0), point(0.0, 10.0)],
+            points: vec![
+                point(0.0, 0.0),
+                point(10.0, 0.0),
+                point(10.0, 10.0),
+                point(0.0, 10.0),
+            ],
             closed: true,
         };
         assert_eq!(hit_subpaths(&[line, square], 5.0, 5.0, 0.5), Some(0));
