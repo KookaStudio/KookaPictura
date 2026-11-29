@@ -23,6 +23,15 @@
 namespace {
 using paint_fixture::Fixture;
 
+// Two 8.24 mask encodes can round each coordinate by half a grid step.
+constexpr double kMaskTolerance = 100.0 / double(1u << 24);
+
+bool maskPointNear(QPointF actual, QPointF expected)
+{
+    return std::abs(actual.x() - expected.x()) <= kMaskTolerance
+        && std::abs(actual.y() - expected.y()) <= kMaskTolerance;
+}
+
 QImage seed()
 {
     QImage image(100, 100, QImage::Format_RGB32);
@@ -84,6 +93,7 @@ private slots:
     void arrangementAndDisplay();
     void layerEligibility();
     void targetChangeCancelsGestureAndTransform();
+    void liveShapeRetarget();
     void edgeSnapAndConstrainedDrag();
     void curvedEdgeSnap();
 private:
@@ -218,7 +228,9 @@ void PathSelectionOptionsTest::focusedLayerCommands()
     QVERIFY(window);
     window->show();
     QVERIFY(QTest::qWaitForWindowExposed(window.get()));
-    Fixture f(*window, seed(), QStringLiteral("path_options_focused"));
+    QImage exactSeed(64, 64, QImage::Format_RGB32);
+    exactSeed.fill(Qt::white);
+    Fixture f(*window, exactSeed, QStringLiteral("path_options_focused"));
     QVERIFY(f.ok());
     const QString lower = addShape(f, 5, 5, 45, 45);
     window->selectLayerPath(lower);
@@ -239,19 +251,29 @@ void PathSelectionOptionsTest::focusedLayerCommands()
     click(f, {10, 10}, Qt::ShiftModifier);
     QCOMPARE(window->layerAnchor(), upper);
     QVERIFY(window->selectedLayerPaths().contains(lower));
+    const QRgb upperOnly = f.view->sample_argb(10, 10);
+    const QRgb overlap = f.view->sample_argb(25, 25);
+    const QRgb otherPart = f.view->sample_argb(40, 40);
+    QCOMPARE(pictura::path_point_count(*f.view, 0), 4);
     const int before = f.view->history_index();
     auto* merge = pathAction(f, "optionsPathOperations", "optionsMergeShapeComponents");
     QVERIFY(merge && merge->isEnabled());
     merge->trigger();
-    QCOMPARE(pictura::path_subpath_count(*f.view), 1);
     QCOMPARE(f.view->history_index(), before + 1);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    QVERIFY(pictura::path_point_count(*f.view, 0) > 4);
+    QCOMPARE(f.view->sample_argb(10, 10), upperOnly);
+    QCOMPARE(f.view->sample_argb(25, 25), overlap);
+    QCOMPARE(f.view->sample_argb(40, 40), otherPart);
     window->selectLayerPath(lower);
     QCOMPARE(pictura::path_subpath_count(*f.view), 2);
     window->selectLayerPath(upper);
     QVERIFY(f.view->undo());
     QCOMPARE(pictura::path_subpath_count(*f.view), 2);
     QVERIFY(f.view->redo());
-    QCOMPARE(pictura::path_subpath_count(*f.view), 1);
+    QCOMPARE(window->layerAnchor(), upper);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    QVERIFY(pictura::path_point_count(*f.view, 0) > 4);
     click(f, {10, 10});
     const QPointF original = anchor(f, 0, 0);
     const int transformBefore = f.view->history_index();
@@ -263,7 +285,7 @@ void PathSelectionOptionsTest::focusedLayerCommands()
     QCOMPARE(f.view->history_index(), transformBefore + 1);
     window->selectLayerPath(lower);
     QCOMPARE(pictura::path_subpath_count(*f.view), 2);
-    QCOMPARE(anchor(f, 0, 0), QPointF(5, 5));
+    QVERIFY(maskPointNear(anchor(f, 0, 0), QPointF(5, 5)));
     window->selectLayerPath(upper);
     QVERIFY(f.view->undo());
     QCOMPARE(anchor(f, 0, 0), original);
@@ -293,10 +315,10 @@ void PathSelectionOptionsTest::arrangementAndDisplay()
     auto* distribute = pathAction(f, "optionsPathArrangement", "optionsPathArrange6");
     QVERIFY(distribute && distribute->isEnabled());
     distribute->trigger();
-    QCOMPARE(anchor(f, 1, 0), QPointF(40, 30));
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(40, 30)));
     QCOMPARE(f.view->history_index(), before + 1);
     QVERIFY(f.view->undo());
-    QCOMPARE(anchor(f, 1, 0), QPointF(30, 30));
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(30, 30)));
     QVERIFY(f.view->redo());
     click(f, {10, 15});
     click(f, {45, 35}, Qt::ShiftModifier);
@@ -305,11 +327,11 @@ void PathSelectionOptionsTest::arrangementAndDisplay()
     auto* align = pathAction(f, "optionsPathArrangement", "optionsPathArrange3");
     QVERIFY(align && align->isEnabled());
     align->trigger();
-    QCOMPARE(anchor(f, 1, 0), QPointF(40, 10));
-    QCOMPARE(anchor(f, 2, 0), QPointF(75, 10));
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(40, 10)));
+    QVERIFY(maskPointNear(anchor(f, 2, 0), QPointF(75, 10)));
     QCOMPARE(f.view->history_index(), before + 1);
     QVERIFY(f.view->undo());
-    QCOMPARE(anchor(f, 1, 0), QPointF(40, 30));
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(40, 30)));
     auto* box = pathAction(f, "optionsPathDisplay", "optionsPathShowBoundingBox");
     QVERIFY(box && box->isCheckable());
     before = f.view->history_index();
@@ -394,7 +416,7 @@ void PathSelectionOptionsTest::layerEligibility()
     QTest::mouseMove(f.canvas, f.canvas->imageToWidget(maskAnchor + QPointF(10, 10)).toPoint());
     QTest::mouseRelease(f.canvas, Qt::LeftButton, Qt::NoModifier,
                         f.canvas->imageToWidget(maskAnchor + QPointF(10, 10)).toPoint());
-    QCOMPARE(anchor(f, 0, 0), maskAnchor + QPointF(10, 10));
+    QVERIFY(maskPointNear(anchor(f, 0, 0), maskAnchor + QPointF(10, 10)));
     QCOMPARE(f.view->history_index(), maskHistory + 1);
     QVERIFY(f.view->undo());
     QCOMPARE(anchor(f, 0, 0), maskAnchor);
@@ -494,6 +516,7 @@ void PathSelectionOptionsTest::targetChangeCancelsGestureAndTransform()
     QVERIFY(!first.isEmpty() && !second.isEmpty());
     window->selectLayerPath(first);
     window->setActiveTool(pictura::ToolId::PathSelection);
+    QVERIFY2(pictura::path_target_is_live_shape(*f.view), "initial rectangle must be live");
     click(f, {25, 25});
     const QPointF before = anchor(f, 0, 0);
     const int history = f.view->history_index();
@@ -506,6 +529,7 @@ void PathSelectionOptionsTest::targetChangeCancelsGestureAndTransform()
     QCOMPARE(f.view->history_index(), history);
     window->selectLayerPath(first);
     QCOMPARE(anchor(f, 0, 0), before);
+    QVERIFY2(pictura::path_target_is_live_shape(*f.view), "gesture cancellation lost live metadata");
 
     click(f, {25, 25});
     QVERIFY(window->registry()->dispatch(QStringLiteral("edit.transform.path.scale")));
@@ -516,9 +540,25 @@ void PathSelectionOptionsTest::targetChangeCancelsGestureAndTransform()
     QCOMPARE(f.view->history_index(), history);
     window->selectLayerPath(first);
     QCOMPARE(anchor(f, 0, 0), before);
+    QVERIFY2(pictura::path_target_is_live_shape(*f.view), "transform cancellation lost live metadata");
+}
 
+void PathSelectionOptionsTest::liveShapeRetarget()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("path_options_live_retarget"));
+    QVERIFY(f.ok());
+    const QString first = addShape(f, 10, 10, 40, 40);
+    const QString second = addShape(f, 60, 60, 90, 90);
+    QVERIFY(!first.isEmpty() && !second.isEmpty());
+    window->selectLayerPath(first);
     window->setActiveTool(pictura::ToolId::DirectSelection);
-    QVERIFY(pictura::path_target_is_live_shape(*f.view));
+    QVERIFY2(pictura::path_target_is_live_shape(*f.view), "fresh rectangle must be live");
+    const QPointF before = anchor(f, 0, 0);
+    const int history = f.view->history_index();
     int prompts = 0;
     QTimer timer;
     timer.setInterval(5);
@@ -580,10 +620,10 @@ void PathSelectionOptionsTest::curvedEdgeSnap()
         const auto& after = pair == &first ? snappedFirst : snappedSecond;
         const double dx = after[0] - (*pair)[0];
         const double dy = after[1] - (*pair)[1];
-        QVERIFY(std::abs(dy + 0.4) < 1e-8);
+        QVERIFY(std::abs(dy + 0.4) <= kMaskTolerance);
         for (int handle : {3, 6}) {
-            QVERIFY(std::abs((after[handle] - (*pair)[handle]) - dx) < 1e-8);
-            QVERIFY(std::abs((after[handle + 1] - (*pair)[handle + 1]) - dy) < 1e-8);
+            QVERIFY(std::abs((after[handle] - (*pair)[handle]) - dx) <= kMaskTolerance);
+            QVERIFY(std::abs((after[handle + 1] - (*pair)[handle + 1]) - dy) <= kMaskTolerance);
         }
     }
     snap->trigger();
@@ -615,7 +655,7 @@ void PathSelectionOptionsTest::edgeSnapAndConstrainedDrag()
     auto* snap = pathAction(f, "optionsPathArrangement", "optionsPathAlignEdges");
     QVERIFY(snap && snap->isEnabled());
     snap->trigger();
-    QCOMPARE(anchor(f, 0, 0), QPointF(10, 10));
+    QVERIFY(maskPointNear(anchor(f, 0, 0), QPointF(10, 10)));
     QCOMPARE(f.view->history_index(), snapBefore + 1);
     snap->trigger();
     QCOMPARE(f.view->history_index(), snapBefore + 1);
@@ -673,7 +713,7 @@ void PathSelectionOptionsTest::edgeSnapAndConstrainedDrag()
                         f.canvas->imageToWidget({30, 16}).toPoint());
     const QPointF delta = anchor(f, 0, 0) - left;
     QVERIFY(!delta.isNull());
-    QCOMPARE(anchor(f, 0, 1) - right, delta);
+    QVERIFY(maskPointNear(anchor(f, 0, 1) - right, delta));
     QCOMPARE(anchor(f, 0, 2), otherA);
     QCOMPARE(anchor(f, 0, 3), otherB);
     QCOMPARE(f.view->history_index(), before + 1);
