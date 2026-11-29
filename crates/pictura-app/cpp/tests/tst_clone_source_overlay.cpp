@@ -347,10 +347,20 @@ void CloneSourceOverlayTest::narrowPanelLayout()
         const QRect br(b->mapTo(panel, QPoint()), b->size());
         return ar.top() <= br.bottom() && br.top() <= ar.bottom();
     };
-    QVERIFY(sameRow(frame, lock));
-    QVERIFY(sameRow(show, clipped));
-    QVERIFY(sameRow(opacity, hide));
-    QVERIFY(sameRow(mode, invert));
+    const auto rowDetails = [panel, scroll](QWidget* a, QWidget* b) {
+        const QRect ar(a->mapTo(panel, QPoint()), a->size());
+        const QRect br(b->mapTo(panel, QPoint()), b->size());
+        return QStringLiteral("panel=%1 viewport=%2 first=%3,%4 %5x%6 min=%7 hint=%8 second=%9,%10 %11x%12 min=%13 hint=%14")
+            .arg(panel->width()).arg(scroll->viewport()->width())
+            .arg(ar.x()).arg(ar.y()).arg(ar.width()).arg(ar.height())
+            .arg(a->minimumSizeHint().width()).arg(a->sizeHint().width())
+            .arg(br.x()).arg(br.y()).arg(br.width()).arg(br.height())
+            .arg(b->minimumSizeHint().width()).arg(b->sizeHint().width());
+    };
+    QTRY_VERIFY2(sameRow(frame, lock), qPrintable(rowDetails(frame, lock)));
+    QTRY_VERIFY2(sameRow(show, clipped), qPrintable(rowDetails(show, clipped)));
+    QTRY_VERIFY2(sameRow(opacity, hide), qPrintable(rowDetails(opacity, hide)));
+    QTRY_VERIFY2(sameRow(mode, invert), qPrintable(rowDetails(mode, invert)));
 
     QFont larger = panel->font();
     if (larger.pixelSize() > 0)

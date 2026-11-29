@@ -8,6 +8,7 @@
 
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QEvent>
+#include <QtCore/QTimer>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
@@ -193,6 +194,7 @@ CloneSourcePanel::CloneSourcePanel(QWidget* parent)
     layout->addStretch(1);
 
     reflowGroups();
+    QTimer::singleShot(0, this, [this] { reflowGroups(); });
 
     connect(group, &QButtonGroup::idClicked, this, [this](int id) {
         if (clone_) {
@@ -255,42 +257,52 @@ void CloneSourcePanel::resizeEvent(QResizeEvent* event)
 void CloneSourcePanel::changeEvent(QEvent* event)
 {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange) {
         reflowGroups();
+        QTimer::singleShot(0, this, [this] { reflowGroups(); });
+    }
 }
 
 void CloneSourcePanel::reflowGroups()
 {
     if (!frameLayout_ || !overlayLayout_ || !overlayMode_ || !lockFrame_)
         return;
-    const int spacing = qMax(frameLayout_->horizontalSpacing(), overlayLayout_->horizontalSpacing());
-    const int frameWidth = frameOffset_->sizeHint().width() + lockFrame_->sizeHint().width() + spacing;
-    const int overlayLeft = qMax(overlayShow_->sizeHint().width(),
-                                 qMax(overlayOpacity_->sizeHint().width(), overlayMode_->sizeHint().width()));
-    const int overlayRight = qMax(overlayClipped_->sizeHint().width(),
-                                  qMax(overlayAutoHide_->sizeHint().width(), overlayInvert_->sizeHint().width()));
-    const int overlayWidth = overlayLeft + overlayRight + spacing;
+    const int frameSpacing = qMax(0, frameLayout_->horizontalSpacing());
+    const int overlaySpacing = qMax(0, overlayLayout_->horizontalSpacing());
+    const int frameWidth = frameOffset_->minimumSizeHint().width()
+                           + lockFrame_->minimumSizeHint().width() + frameSpacing;
+    const int overlayLeft = qMax(overlayShow_->minimumSizeHint().width(),
+                                 qMax(overlayOpacity_->minimumSizeHint().width(),
+                                      overlayMode_->minimumSizeHint().width()));
+    const int overlayRight = qMax(overlayClipped_->minimumSizeHint().width(),
+                                  qMax(overlayAutoHide_->minimumSizeHint().width(),
+                                       overlayInvert_->minimumSizeHint().width()));
+    const int overlayWidth = overlayLeft + overlayRight + overlaySpacing;
     const int available = width() - Theme::scaled(16) - style()->pixelMetric(QStyle::PM_ScrollBarExtent);
-    const bool compact = available >= qMax(frameWidth, overlayWidth);
-    if (compact == groupsCompact_)
-        return;
-    groupsCompact_ = compact;
-    frameLayout_->removeWidget(frameOffset_);
-    frameLayout_->removeWidget(lockFrame_);
-    overlayLayout_->removeWidget(overlayShow_);
-    overlayLayout_->removeWidget(overlayClipped_);
-    overlayLayout_->removeWidget(overlayOpacity_);
-    overlayLayout_->removeWidget(overlayAutoHide_);
-    overlayLayout_->removeWidget(overlayMode_);
-    overlayLayout_->removeWidget(overlayInvert_);
-    frameLayout_->addWidget(frameOffset_, 0, 0);
-    frameLayout_->addWidget(lockFrame_, compact ? 0 : 1, compact ? 1 : 0);
-    overlayLayout_->addWidget(overlayShow_, 0, 0);
-    overlayLayout_->addWidget(overlayClipped_, compact ? 0 : 1, compact ? 1 : 0);
-    overlayLayout_->addWidget(overlayOpacity_, compact ? 1 : 2, 0);
-    overlayLayout_->addWidget(overlayAutoHide_, compact ? 1 : 3, compact ? 1 : 0);
-    overlayLayout_->addWidget(overlayMode_, compact ? 2 : 4, 0);
-    overlayLayout_->addWidget(overlayInvert_, compact ? 2 : 5, compact ? 1 : 0);
+    const bool compactFrame = available >= frameWidth;
+    const bool compactOverlay = available >= overlayWidth;
+    if (compactFrame != frameCompact_) {
+        frameCompact_ = compactFrame;
+        frameLayout_->removeWidget(frameOffset_);
+        frameLayout_->removeWidget(lockFrame_);
+        frameLayout_->addWidget(frameOffset_, 0, 0);
+        frameLayout_->addWidget(lockFrame_, compactFrame ? 0 : 1, compactFrame ? 1 : 0);
+    }
+    if (compactOverlay != overlayCompact_) {
+        overlayCompact_ = compactOverlay;
+        overlayLayout_->removeWidget(overlayShow_);
+        overlayLayout_->removeWidget(overlayClipped_);
+        overlayLayout_->removeWidget(overlayOpacity_);
+        overlayLayout_->removeWidget(overlayAutoHide_);
+        overlayLayout_->removeWidget(overlayMode_);
+        overlayLayout_->removeWidget(overlayInvert_);
+        overlayLayout_->addWidget(overlayShow_, 0, 0);
+        overlayLayout_->addWidget(overlayClipped_, compactOverlay ? 0 : 1, compactOverlay ? 1 : 0);
+        overlayLayout_->addWidget(overlayOpacity_, compactOverlay ? 1 : 2, 0);
+        overlayLayout_->addWidget(overlayAutoHide_, compactOverlay ? 1 : 3, compactOverlay ? 1 : 0);
+        overlayLayout_->addWidget(overlayMode_, compactOverlay ? 2 : 4, 0);
+        overlayLayout_->addWidget(overlayInvert_, compactOverlay ? 2 : 5, compactOverlay ? 1 : 0);
+    }
 }
 
 void CloneSourcePanel::setController(ToolController* controller)

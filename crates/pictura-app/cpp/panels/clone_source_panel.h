@@ -63,7 +63,8 @@ private:
     QGridLayout* overlayLayout_ = nullptr;
     NumericField* frameOffset_ = nullptr;
     QCheckBox* lockFrame_ = nullptr;
-    bool groupsCompact_ = false;
+    bool frameCompact_ = false;
+    bool overlayCompact_ = false;
     NumericField* overlayOpacity_ = nullptr;
     QComboBox* overlayMode_ = nullptr;
 };
