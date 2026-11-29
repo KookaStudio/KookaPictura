@@ -212,6 +212,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("LayerSmartObjectsStackModeVariance", "layer.smart.objects.stack.mode.variance"),
     ("LayerSmartFiltersClear", "layer.smartFilters.clear"),
     ("ViewQuickMask", "view.quickMask"),
+    ("ViewQuickCompare", "view.quickCompare"),
     ("ViewZoomIn", "view.zoomIn"),
     ("ViewZoomOut", "view.zoomOut"),
     ("ViewFitOnScreen", "view.fitOnScreen"),

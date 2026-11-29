@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-11-29
-Pictura commit: ff18184a1
+Pictura commit: e6eeebb31
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, and #693 Photoshop CC `lmfx` repeated layer effects.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, and #1515 Quick Compare.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -17,8 +17,8 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 | CS6 Standard, in scope | 222 | 80 | 40 | 2 | 344 | 64.5% | 8 |
 | CS6 Extended | 223 | 80 | 62 | 4 | 369 | 60.4% | 23 |
 | CS6 Extended, in scope | 223 | 80 | 41 | 2 | 346 | 64.5% | 23 |
-| CC 28.0 | 224 | 82 | 67 | 4 | 377 | 59.4% | 20 |
-| CC 28.0, in scope | 224 | 82 | 49 | 2 | 357 | 62.7% | 20 |
+| CC 28.0 | 225 | 82 | 66 | 4 | 377 | 59.7% | 20 |
+| CC 28.0, in scope | 225 | 82 | 48 | 2 | 357 | 63.0% | 20 |
 
 ## Baselines
 
@@ -44,7 +44,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
 | Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
-| Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 32/64 (50.0%) |
+| Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 33/64 (51.6%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 17/19 (89.5%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
@@ -338,7 +338,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-35 | Generate Image and Prompt to Edit | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-36 | Neural Filters and Sky Replacement | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-37 | Generative Upscale, Relight, and Generative Restyle | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
-| P-FLT-38 | Quick Compare | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4; no local equivalent | #1515 |
+| P-FLT-38 | Quick Compare | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/image_view_compare.cpp | none | post-CS6:src:4; split and Single views against the opened state, toolbox and View entry points, compare bars (#1515) | — |
 | P-FLT-39 | Enhance Edge and AI Assisted Editor | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-40 | Clarity and Dehaze adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1516 |
 | P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1517 |
@@ -531,6 +531,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-29 | e6eeebb31 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 225/377 (59.7%) |
 | 2026-11-29 | ff18184a1 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 224/377 (59.4%) |
 | 2026-11-29 | d04fc0c61 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |
 | 2026-11-29 | 85bc8a5d5 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |

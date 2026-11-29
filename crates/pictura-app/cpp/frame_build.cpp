@@ -1,3 +1,4 @@
+#include "frame_quick_compare.h"
 #include "frame_includes.h"
 #include "panels/brush_panel.h"
 #include "panels/character_panel.h"
@@ -484,6 +485,7 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
     if (panels_->infoPanel()) {
         panels_->infoPanel()->setRulerMode(tools_->activeTool() == ToolId::Ruler);
     }
+    quickCompareUi_ = new QuickCompareUi(this, commandRegistry(), toolbox_, optionsBar_, tools_);
 }
 
 void PicturaMainWindow::buildStatusBar()

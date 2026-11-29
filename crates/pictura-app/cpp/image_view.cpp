@@ -1,4 +1,5 @@
 #include "image_view.h"
+#include "image_view_compare.h"
 
 #include "api/selection_api.h"
 #include "icons.h"
@@ -79,6 +80,7 @@ ImageView::ImageView(QWidget* parent)
     laidOutSize_ = size();
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    quickCompare_ = new QuickCompare(this);
     // The workspace default pointer: the bare arrow the tool cursors are built
     // on. Panels, menus, and dialogs keep the system cursor.
     setCursor(pictura::cursor(QStringLiteral("cursor.workspace"), 2, 2));
@@ -671,6 +673,7 @@ void ImageView::paintEvent(QPaintEvent* event)
     paintPuppetWarpPreview(painter, docDevice.topLeft(), transparencyTile());
     paintMaskOverlay(painter);
     paintRefinePreview(painter);
+    if (!overview) quickCompare_->paintBefore(painter, docDevice, transparencyTile());
     // Hidden channels (two still shown): zero them with one multiply.
     if (channelMask_ != 0x7 && singleChannel() < 0) {
         painter.setCompositionMode(QPainter::CompositionMode_Multiply);
@@ -783,6 +786,7 @@ void ImageView::paintEvent(QPaintEvent* event)
     paintLayerEdges(painter);
     paintTypeOverlay(painter);
     paintMoveOutline(painter);
+    if (!overview) quickCompare_->paintChrome(painter);
     if (overview) {
         paintBirdsEye(painter, *overview, originalZoom);
         return;
@@ -872,7 +876,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         event->accept();
         return;
     }
-    if (birdPointerCaptured_) {
+    if (birdPointerCaptured_ || quickCompare_->mousePress(event)) {
         event->accept();
         return;
     }
@@ -929,7 +933,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
 
 void ImageView::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (event->button() == Qt::LeftButton) {
+    if (event->button() == Qt::LeftButton && !quickCompare_->active()) {
         bool handled = false;
         emit mouseDoubleClicked(widgetToImage(event->position()), int(event->modifiers()), &handled);
         if (handled) {
@@ -988,6 +992,10 @@ void ImageView::mouseMoveEvent(QMouseEvent* event)
         birdPointerCaptured_ = false;
         cancelHandNavigation();
     }
+    if (quickCompare_->mouseMove(event)) {
+        event->accept();
+        return;
+    }
     if (panning_ && (buttons & (Qt::MiddleButton | Qt::LeftButton))) {
         // A screen-space drag moves the turned canvas along with the pointer.
         const QTransform unturn = QTransform().rotate(-rotation_);
@@ -1023,7 +1031,7 @@ void ImageView::mouseReleaseEvent(QMouseEvent* event)
         event->accept();
         return;
     }
-    if (birdPointerCaptured_) {
+    if (birdPointerCaptured_ || quickCompare_->mouseRelease(event)) {
         event->accept();
         return;
     }
@@ -1058,6 +1066,7 @@ void ImageView::mouseReleaseEvent(QMouseEvent* event)
 void ImageView::resizeEvent(QResizeEvent* event)
 {
     cancelHandNavigation();
+    quickCompare_->viewResized();
     // A fresh document set before layout runs its automatic fit against a
     // stale viewport, so while the settle is pending every resize re-fits;
     // the show pass ends it. A load/fit also leaves userAdjusted_ false until
@@ -1097,6 +1106,10 @@ void ImageView::showEvent(QShowEvent* event)
 
 void ImageView::keyPressEvent(QKeyEvent* event)
 {
+    if (!birdsEye_ && quickCompare_->keyPress(event)) {
+        event->accept();
+        return;
+    }
     if (event->key() == Qt::Key_Escape && birdsEye_) {
         cancelHandNavigation();
         event->accept();

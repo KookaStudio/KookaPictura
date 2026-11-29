@@ -149,16 +149,23 @@ OptionsBar::OptionsBar(ToolController* controller, QWidget* parent)
         // session, so the same switch shows the transform page. The page's
         // fields re-read the session on every change.
         connect(controller_, &ToolController::transformChanged, this, [this]() {
-            if (controller_->puppetWarpActive()) {
-                showPuppetWarp();
-            } else if (controller_->transformSessionActive()
-                && !controller_->transformControlsSession()) {
-                showTransform();
-            } else {
-                showTool(controller_->activeTool());
-            }
+            showActivePage();
             refreshTransformPage();
         });
+    }
+}
+
+void OptionsBar::showActivePage()
+{
+    if (!controller_) {
+        return;
+    }
+    if (controller_->puppetWarpActive()) {
+        showPuppetWarp();
+    } else if (controller_->transformSessionActive() && !controller_->transformControlsSession()) {
+        showTransform();
+    } else {
+        showTool(controller_->activeTool());
     }
 }
 
@@ -1106,6 +1113,18 @@ void OptionsBar::showPuppetWarp()
         stack_->setCurrentWidget(puppetWarpPage_);
         updateStackPolicies();
     }
+}
+
+void OptionsBar::showPage(QWidget* page)
+{
+    if (!stack_ || !page) {
+        return;
+    }
+    if (stack_->indexOf(page) < 0) {
+        stack_->addWidget(page);
+    }
+    stack_->setCurrentWidget(page);
+    updateStackPolicies();
 }
 
 void OptionsBar::showTransform()

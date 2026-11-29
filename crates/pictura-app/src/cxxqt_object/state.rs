@@ -202,6 +202,8 @@ pub struct PictureViewRust {
     /// The canvas display as a tile pyramid: the composite's tiles and, while
     /// a mask is soloed, the mask's (#1216). No full-resolution frame is kept.
     pub(super) tiles: super::tiles::DisplayTiles,
+    /// Quick Compare's before image: the document as this view received it.
+    pub(super) compare_baseline: Option<super::tiles::quick_compare::Baseline>,
     /// The Move commit's composite waiting for its worker (#1157).
     pub(super) deferred_composite: Option<DeferredComposite>,
     /// The job the QObject spawns after the transaction returns.
@@ -361,6 +363,7 @@ impl Default for PictureViewRust {
             non_preview_revision: 0,
             type_outline_cache: RefCell::new(None),
             tiles: Default::default(),
+            compare_baseline: None,
             deferred_composite: None,
             pending_move_job: None,
             composite_generation: 0,

@@ -31,7 +31,9 @@ From top to bottom:
 - **Shape** tools
 - **Hand**, **Rotate View** and **Zoom**
 
-At the bottom are the **foreground and background colours**, and a button for **Quick Mask** mode.
+At the bottom are the **foreground and background colours**, a button for **Quick Mask** mode, and the
+**Quick Compare** button, which shows your edits beside the picture as you opened it. See
+[Quick Compare](quick-compare.md).
 
 ## Shortcuts
 

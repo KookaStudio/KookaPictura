@@ -2120,6 +2120,10 @@ GPU-Treiber: %5</translation>
         <translation>Maskierungsmodus</translation>
     </message>
     <message>
+        <source>Quick Compare</source>
+        <translation>Schnellvergleich</translation>
+    </message>
+    <message>
         <source>RGB Color</source>
         <translation>RGB-Farbe</translation>
     </message>
@@ -12140,6 +12144,10 @@ ID: %3</translation>
     <message>
         <source>Quick Mask Mode</source>
         <translation>Maskierungsmodus</translation>
+    </message>
+    <message>
+        <source>Quick Compare</source>
+        <translation>Schnellvergleich</translation>
     </message>
     <message>
         <source>Show/Hide Panels</source>

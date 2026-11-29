@@ -22,6 +22,7 @@
 #include "puppet_warp_overlay.h"
 #include "smart_guides.h"
 #include "theme.h"
+#include "warped_transform_preview.h"
 
 #include <algorithm>
 #include <array>
@@ -52,27 +53,18 @@ struct SelectionContour;
 
 namespace pictura {
 
+class QuickCompare;
 class RenderingIndicator;
 enum class FlickPanningMode;
-
-/// A CPU-warped live projective preview: the warped image, its local
-/// destination origin (relative to the moving layer's document origin), and
-/// its pixels per document pixel; it covers `image.size() / scale`.
-struct WarpedTransformPreview {
-    QImage image;
-    QPointF origin;
-    double scale = 1.0;
-    // The target quad crosses itself: an empty image means nothing is visible,
-    // not a reason to fall back to Qt's projective draw (which fills outside).
-    bool crossed = false;
-};
 
 // The central document canvas: paints a QImage under a pan/zoom transform over
 // a plain canvas colour. GPU compositing is out of scope (CPU image for now).
 class ImageView : public QWidget {
     Q_OBJECT
+    friend class QuickCompare;
 
 public:
+    QuickCompare* quickCompare() const { return quickCompare_; }
     explicit ImageView(QWidget* parent = nullptr);
 
     // Replace the image and reset the view: fit-and-centre when the image is
@@ -814,6 +806,7 @@ private:
     int hdrExposure_ = 0;
     friend class FramePaintTiming;
     RenderingIndicator* rendering_ = nullptr;
+    QuickCompare* quickCompare_ = nullptr;
     friend class FrameViewportTiming;
 
     struct FrameTimingState {

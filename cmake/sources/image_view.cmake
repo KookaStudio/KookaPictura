@@ -14,6 +14,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/image_view.h
     crates/pictura-app/cpp/image_view_annotations.cpp
     crates/pictura-app/cpp/image_view_channels.cpp
+    crates/pictura-app/cpp/image_view_compare.cpp
+    crates/pictura-app/cpp/image_view_compare.h
     crates/pictura-app/cpp/image_view_document.cpp
     crates/pictura-app/cpp/image_view_grid.cpp
     crates/pictura-app/cpp/image_view_guides.cpp
@@ -24,6 +26,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/image_view_present.cpp
     crates/pictura-app/cpp/image_view_puppet_warp.cpp
     crates/pictura-app/cpp/puppet_warp_overlay.h
+    crates/pictura-app/cpp/quick_compare_bar.cpp
+    crates/pictura-app/cpp/quick_compare_bar.h
     crates/pictura-app/cpp/image_view_smart_guides.cpp
     crates/pictura-app/cpp/image_view_transform_warp.cpp
     crates/pictura-app/cpp/image_view_type.cpp
@@ -35,4 +39,5 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/vp_canvas.h
     crates/pictura-app/cpp/vp_options.cpp
     crates/pictura-app/cpp/vp_options.h
+    crates/pictura-app/cpp/warped_transform_preview.h
 )
