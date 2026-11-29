@@ -1,5 +1,6 @@
 use super::*;
 
+use crate::cxxqt_object::document_session::SessionKind;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QString, QStringList};
@@ -23,7 +24,9 @@ pub(in crate::cxxqt_object) fn update_layer_selection(
     let changes_anchor = view.rust().layer_target.anchor() != target.anchor();
     if changes_anchor {
         let live = &view.rust().session.live;
-        if live.path().is_some() || live.transform().is_some_and(|s| s.path_transform.is_some()) {
+        let path_gesture = live.kind() == Some(SessionKind::Path);
+        let path_transform = live.transform().is_some_and(|s| s.path_transform.is_some());
+        if path_gesture || path_transform {
             view.as_mut().cancel_active_session();
         }
     }
