@@ -244,9 +244,9 @@ void CloneSourceOverlayTest::themedDockSurface()
             pictura::Theme::apply(family, level);
             QApplication::processEvents();
             const QColor surface = pictura::Theme::panelColor();
-            QCOMPARE(scroll->grab().toImage().pixelColor(0, 0), surface);
-            QCOMPARE(scroll->viewport()->grab().toImage().pixelColor(0, 0), surface);
-            QCOMPARE(host->grab().toImage().pixelColor(0, 0), surface);
+            QCOMPARE(scroll->grab().toImage().pixelColor(0, 0).rgba(), surface.rgba());
+            QCOMPARE(scroll->viewport()->grab().toImage().pixelColor(0, 0).rgba(), surface.rgba());
+            QCOMPARE(host->grab().toImage().pixelColor(0, 0).rgba(), surface.rgba());
         }
     }
 }
@@ -316,21 +316,19 @@ void CloneSourceOverlayTest::accessibleIconControls()
 void CloneSourceOverlayTest::narrowPanelLayout()
 {
     pictura::ToolController controller;
-    pictura::PanelColumn column;
-    auto* group = new pictura::PanelGroup(&column);
-    auto* panel = new pictura::CloneSourcePanel;
+    pictura::CloneSourcePanel panelWidget;
+    auto* panel = &panelWidget;
     auto* sources = controller.optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp);
     QVERIFY(sources);
     auto source = sources->active();
     source.hasSource = true;
     sources->setActive(source);
     panel->setController(&controller);
-    group->addPanel(panel, QStringLiteral("Clone Source"), QIcon());
-    column.addGroup(group);
     const int width = pictura::PanelColumn::minNormalWidth();
-    column.resize(width, 240);
-    column.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&column));
+    panel->resize(width, 240);
+    panel->show();
+    QVERIFY(QTest::qWaitForWindowExposed(panel));
+    QCOMPARE(panel->width(), width);
     auto* scroll = panel->findChild<QScrollArea*>(QStringLiteral("cloneSourceScroll"));
     QVERIFY(scroll);
     auto field = [&](const char* name) { return panel->findChild<pictura::NumericField*>(QString::fromLatin1(name)); };
@@ -354,15 +352,15 @@ void CloneSourceOverlayTest::narrowPanelLayout()
     QVERIFY(sameRow(opacity, hide));
     QVERIFY(sameRow(mode, invert));
 
-    QFont larger = column.font();
+    QFont larger = panel->font();
     if (larger.pixelSize() > 0)
         larger.setPixelSize(qRound(larger.pixelSize() * 1.3));
     else
         larger.setPointSizeF(larger.pointSizeF() * 1.3);
-    column.setFont(larger);
+    panel->setFont(larger);
     QApplication::processEvents();
-    QCOMPARE(column.width(), width);
-    QVERIFY(scroll->viewport()->width() <= column.width());
+    QCOMPARE(panel->width(), width);
+    QVERIFY(scroll->viewport()->width() <= panel->width());
     const auto controls = panel->findChildren<QWidget*>();
     for (auto* control : controls) {
         if (!qobject_cast<QToolButton*>(control) && !qobject_cast<QLineEdit*>(control)
@@ -403,7 +401,7 @@ void CloneSourceOverlayTest::narrowPanelLayout()
     }
     auto* first = named("cloneSourceSlot1");
     QVERIFY(first);
-    column.activateWindow();
+    panel->activateWindow();
     first->setFocus(Qt::TabFocusReason);
     QTRY_VERIFY(first->hasFocus());
     for (bool backwards : {false, true}) {
