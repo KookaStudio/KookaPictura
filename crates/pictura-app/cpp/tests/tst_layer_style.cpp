@@ -301,7 +301,14 @@ HorizontalTrack horizontalTrack(const QSlider& slider)
 {
     QStyleOptionSlider option;
     option.initFrom(&slider);
-    option.orientation = slider.orientation();
+    option.orientation = Qt::Horizontal;
+    option.state |= QStyle::State_Horizontal;
+    option.upsideDown = slider.invertedAppearance() != (slider.layoutDirection() == Qt::RightToLeft);
+    option.direction = Qt::LeftToRight;
+    option.tickPosition = slider.tickPosition();
+    option.tickInterval = slider.tickInterval();
+    option.singleStep = slider.singleStep();
+    option.pageStep = slider.pageStep();
     option.minimum = slider.minimum();
     option.maximum = slider.maximum();
     option.sliderPosition = slider.sliderPosition();
