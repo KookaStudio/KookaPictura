@@ -653,7 +653,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       faux bold, and italic (#517)
 - [x] The Paragraph Justification dialog and RTL direction (#518)
 - [x] The Character Styles panel (#519)
-- [ ] Navigator proxy colour, Ctrl-drag proxy positioning, zoom buttons, and
+- [x] Navigator proxy colour, Ctrl-drag proxy positioning, zoom buttons, and
       typed zoom (#520)
 - [ ] Make Work Path, clipping-path designation, and the panel-options
       thumbnail size (#521)

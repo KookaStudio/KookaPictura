@@ -27,6 +27,8 @@ struct SessionState {
     bool historyAllowNonLinear = false;
     bool historyShowSnapshotDialog = false;
     bool historyVisibilityUndoable = false;
+    // Navigator Panel Options: the proxy box colour (CS6 Light Red preset).
+    QString navigatorProxyColor = QStringLiteral("#ff4a4a");
     int toolsColumns = 1;            // 1 or 2; out-of-range loads the default
     bool rulersVisible = false;
     bool guidesVisible = true;

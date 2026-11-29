@@ -4,6 +4,16 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Navigator proxy controls, #520** (OpenSpec change
+  `navigator-proxy-controls`; `ui/navigator-panel` modified). The zoom row
+  follows CS6: a typed zoom box (shared `NumericField`, 1–3200%), Zoom Out,
+  the slider, Zoom In (View-menu ×1.2 steps, disabled at the bounds); Fit and
+  100% are gone. A drag inside the proxy keeps the grab offset, a click
+  outside recentres, and Ctrl/Cmd-drag zooms to a drawn area on release.
+  Panel Options… (enabled by the panel-menu hook) sets the proxy colour from
+  the guide presets or a custom colour, default Light Red, persisted as
+  `navigatorProxyColor` in the session store. The guide colour combo moved
+  to `guide_colors.cpp`, shared with Preferences. `tst_navigator_panel`.
 - **Magnetic Pen, #531** (OpenSpec change `magnetic-pen`, capability
   `tools/magnetic-pen`). Freeform Pen gains Magnetic, Width, Contrast,
   Frequency and Pen Pressure controls. Clicks and automatic fastening

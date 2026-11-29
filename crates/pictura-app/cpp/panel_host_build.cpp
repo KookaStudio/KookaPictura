@@ -63,6 +63,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     navigatorPanel_ = new NavigatorPanel(shell_);
     navigatorPanel_->setObjectName(QStringLiteral("navigatorPanel"));
+    setPanelMenuHook(QStringLiteral("navigatorPanel"),
+                     [this](QMenu* menu) { navigatorPanel_->updatePanelMenu(menu); });
 
     colorPanel_ = new ColorPanel(colorState_, shell_);
     colorPanel_->setObjectName(QStringLiteral("colorPanel"));

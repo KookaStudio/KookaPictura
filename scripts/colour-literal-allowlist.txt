@@ -59,7 +59,8 @@ crates/pictura-app/cpp/panels/brush_preset_picker.cpp  QColor(0x80, 0x80, 0x80) 
 crates/pictura-app/cpp/panels/brush_preset_picker.cpp  QColor(0xc0, 0xc0, 0xc0)  # data
 crates/pictura-app/cpp/panels/histogram_panel.cpp  QColor(220, 220, 220)  # data
 crates/pictura-app/cpp/picture_frame_dialog.cpp  QColor(255, 255, 255)  # data (white ground for frame thumbnails)
-crates/pictura-app/cpp/preferences_dialog.cpp  QColor(0, 0, 0)  # data
+crates/pictura-app/cpp/guide_colors.cpp  QColor(0, 0, 0)  # data
+crates/pictura-app/cpp/guide_colors.cpp  QColor(192, 192, 192)  # data
 crates/pictura-app/cpp/preferences_dialog.cpp  QColor(128, 128, 128)  # data
 crates/pictura-app/cpp/preferences_dialog.cpp  QColor(192, 192, 192)  # data
 crates/pictura-app/cpp/print_dialog.cpp  QColor(0x50, 0x50, 0x50)  # data
