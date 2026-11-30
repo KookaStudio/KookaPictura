@@ -58,7 +58,7 @@ public:
     void setWarpTextEnabled(bool enabled);
     // The type tools' Dynamic Text menu buttons: enabled for a type layer, On
     // Path only for on-path type, `shape` (0 None … 4 On Path) checked.
-    void setDynamicTextState(bool enabled, bool onPath, int shape);
+    void setDynamicTextState(bool enabled, bool onPath, bool horizontal, int shape);
     // The right-aligned workspace switcher: shows the active workspace and opens
     // the `Window > Workspace` menu.
     void setWorkspaceMenu(QMenu* menu);

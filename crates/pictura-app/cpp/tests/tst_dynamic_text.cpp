@@ -1,6 +1,7 @@
-// CC Dynamic Text on shapes and paths (#1519): the options-bar shape menu, the
-// Properties section, auto-fitted size through edits and transforms, None, and
-// a Type click on the selected shape layer's path.
+// CC Dynamic Text on shapes and paths (#1519) and Block (#1683): the
+// options-bar shape menu, the Properties section, auto-fitted size through
+// edits and transforms, None, and a Type click on the selected shape layer's
+// path.
 
 #include <QtTest/QtTest>
 
@@ -14,6 +15,7 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
 
 #include <memory>
@@ -121,6 +123,12 @@ QRectF layerRect(const Fixture& f, const QString& path)
                          : QRectF();
 }
 
+double boxWidth(const Fixture& f, const QString& path)
+{
+    const pictura::TypeSetting s = layer(f, path).spec.setting;
+    return s.box_right - s.box_left;
+}
+
 } // namespace
 
 class DynamicTextTest : public QObject {
@@ -136,6 +144,10 @@ private slots:
     void transformRefits();
     void noneKeepsPath();
     void shapeLayerClickStartsPathType();
+    void optionsMenuAppliesBlock();
+    void blockTypingRefits();
+    void blockPropertiesGaps();
+    void blockTransformRefits();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -349,6 +361,115 @@ void DynamicTextTest::shapeLayerClickStartsPathType()
     QCOMPARE(s.path_kind, 1);
     QVERIFY(s.path_closed);
     QCOMPARE(f.view->layer_thumbnail(shape.toInt(), 128), shapeBefore);
+}
+
+void DynamicTextTest::optionsMenuAppliesBlock()
+{
+    Fixture f(*window_, seed(), QStringLiteral("pictura_dynamic_block"));
+    QVERIFY2(f.ok(), "dynamic fixture");
+    const QString path = addType(f, QStringLiteral("Stack these words"));
+    const int base = f.view->history_index();
+    QVERIFY2(chooseShape(f, DynamicShape::Block), "Block is offered for horizontal type");
+    QVERIFY2(f.committedOnce(base, "Dynamic Text"), "one Dynamic Text state");
+    const pictura::TypeSetting s = layer(f, path).spec.setting;
+    QVERIFY(s.boxed);
+    QCOMPARE(s.path_kind, 0);
+    QCOMPARE(s.dynamic_shape, int(DynamicShape::Block));
+    QCOMPARE(s.block_word_gap, 25.0);
+    QVERIFY2(shapeAction(*window_, DynamicShape::Block)->isChecked(), "the menu shows Block");
+    auto* panel = window_->findChild<pictura::CharacterPanel*>();
+    QVERIFY(panel);
+    panel->refresh();
+    QVERIFY2(!panel->sizeFieldForTest()->isEnabled(), "a Block layer's size is computed");
+    QVERIFY(f.view->undo());
+    QVERIFY(!layer(f, path).spec.setting.boxed);
+    QCOMPARE(layer(f, path).spec.setting.dynamic_shape, 0);
+}
+
+void DynamicTextTest::blockTypingRefits()
+{
+    Fixture f(*window_, seed(), QStringLiteral("pictura_dynamic_block_typing"));
+    QVERIFY2(f.ok(), "dynamic fixture");
+    const QString path = addType(f, QStringLiteral("Big"));
+    QVERIFY(chooseShape(f, DynamicShape::Block));
+    const double before = size(f, path);
+
+    window_->setActiveTool(pictura::ToolId::HorizontalType);
+    const QRectF rect = layerRect(f, path);
+    QVERIFY(rect.isValid());
+    f.drag({rect.center()});
+    QVERIFY2(f.tools->textSession() && f.tools->textSession()->textActive(),
+             "a click on the Block type reopens it");
+    QTest::keyClick(f.canvas, Qt::Key_End);
+    QTest::keyClicks(f.canvas, QStringLiteral(" words keep coming"));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    window_->setActiveTool(pictura::ToolId::Move);
+    const pictura::type_api::LayerType after = layer(f, path);
+    QCOMPARE(after.spec.text, QStringLiteral("Big words keep coming"));
+    QCOMPARE(after.spec.setting.dynamic_shape, int(DynamicShape::Block));
+    QVERIFY2(after.spec.character.size < before, "more words fit at a smaller size");
+}
+
+void DynamicTextTest::blockPropertiesGaps()
+{
+    Fixture f(*window_, seed(), QStringLiteral("pictura_dynamic_block_properties"));
+    QVERIFY2(f.ok(), "dynamic fixture");
+    auto* panel
+        = window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    QVERIFY(panel);
+    const QString path = addType(f, QStringLiteral("Gaps between words"));
+    panel->refresh();
+    pictura::DynamicTextSection* section = panel->dynamicTextForTest();
+    QVERIFY(section);
+    QVERIFY2(!section->wordGapForTest()->isEnabled(), "Word Gap waits for Block");
+
+    int base = f.view->history_index();
+    section->shapeForTest()->setCurrentIndex(int(DynamicShape::Block));
+    emit section->shapeForTest()->activated(int(DynamicShape::Block));
+    QVERIFY(f.committedOnce(base, "Dynamic Text"));
+    QVERIFY(section->wordGapForTest()->isEnabled());
+    QVERIFY(section->lineGapForTest()->isEnabled());
+    QVERIFY2(!section->positionForTest()->isEnabled(), "Position is for path shapes");
+    QVERIFY2(!section->reverseForTest()->isEnabled(), "Reverse is for path shapes");
+
+    base = f.view->history_index();
+    section->wordGapForTest()->setValue(60);
+    emit section->wordGapForTest()->editingFinished();
+    QVERIFY(f.committedOnce(base, "Dynamic Text"));
+
+    base = f.view->history_index();
+    section->lineGapForTest()->setValue(10);
+    emit section->lineGapForTest()->editingFinished();
+    QVERIFY(f.committedOnce(base, "Dynamic Text"));
+
+    const DynamicSetting dynamic = pictura::type_api::layerDynamic(*f.view, path);
+    QCOMPARE(dynamic.shape, DynamicShape::Block);
+    QCOMPARE(dynamic.wordGap, 60.0);
+    QCOMPARE(dynamic.lineGap, 10.0);
+}
+
+void DynamicTextTest::blockTransformRefits()
+{
+    Fixture f(*window_, seed(), QStringLiteral("pictura_dynamic_block_transform"));
+    QVERIFY2(f.ok(), "dynamic fixture");
+    const QString path = addType(f, QStringLiteral("Grow"));
+    QVERIFY(chooseShape(f, DynamicShape::Block));
+    window_->setActiveTool(pictura::ToolId::Move);
+    const double sizeBefore = size(f, path);
+    const double widthBefore = boxWidth(f, path);
+    const QRectF rect = layerRect(f, path);
+    QVERIFY(rect.isValid());
+    QVERIFY(f.view->begin_free_transform(path));
+    QVERIFY(f.view->transform_press(rect.right(), rect.bottom(), 1.0, false, false) >= 0);
+    f.view->transform_move(rect.right() + rect.width() / 2.0,
+                           rect.bottom() + rect.height() / 2.0, 1.0, false, false);
+    f.view->transform_release();
+    QVERIFY(f.view->commit_transform());
+    const pictura::type_api::LayerType after = layer(f, path);
+    QVERIFY(after.isType);
+    QCOMPARE(after.spec.setting.dynamic_shape, int(DynamicShape::Block));
+    QVERIFY2(boxWidth(f, path) > widthBefore * 1.2, "the box grows");
+    QVERIFY2(after.spec.character.size > sizeBefore, "the lines refit the larger box");
 }
 
 PICTURA_QT_TEST_MAIN(DynamicTextTest)

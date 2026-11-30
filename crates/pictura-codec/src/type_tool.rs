@@ -9,7 +9,8 @@
 
 use pictura_core::warp::{TextWarp, WarpStyle};
 use pictura_core::{
-    AntiAlias, DynamicPosition, DynamicShape, DynamicText, LayerStack, TextStyle, TypeTool,
+    AntiAlias, DynamicBlock, DynamicPosition, DynamicShape, DynamicText, LayerStack, TextStyle,
+    TypeTool,
 };
 
 use crate::common::Reader;
@@ -82,19 +83,25 @@ pub(crate) fn decode_type_tool(data: &[u8]) -> Option<TypeTool> {
     })
 }
 
-/// Pictura's Dynamic Text settings from a `TySh` text descriptor's private
-/// `picturaDynamicText` object; `None` without one or with an unknown shape.
-pub fn decode_dynamic_text(text_desc: &[u8]) -> Option<DynamicText> {
+/// The items of a `TySh` text descriptor's private `picturaDynamicText`
+/// object.
+fn dynamic_items(text_desc: &[u8]) -> Option<Vec<(Vec<u8>, DescValue)>> {
     let Ok(DescValue::Object { items, .. }) =
         descriptor::read_descriptor(&mut Reader::new(text_desc))
     else {
         return None;
     };
-    let Some(DescValue::Object { items, .. }) =
-        get_object_item(&items, crate::type_write::DYNAMIC_TEXT_KEY.as_bytes())
-    else {
-        return None;
-    };
+    match get_object_item(&items, crate::type_write::DYNAMIC_TEXT_KEY.as_bytes()) {
+        Some(DescValue::Object { items, .. }) => Some(items.clone()),
+        _ => None,
+    }
+}
+
+/// Pictura's Dynamic Text settings from a `TySh` text descriptor's private
+/// `picturaDynamicText` object; `None` without one or with an unknown shape
+/// (Block included: see [`decode_dynamic_block`]).
+pub fn decode_dynamic_text(text_desc: &[u8]) -> Option<DynamicText> {
+    let items = &dynamic_items(text_desc)?;
     let long = |name: &[u8]| match get_object_item(items, name) {
         Some(DescValue::Long(v)) => *v,
         _ => 0,
@@ -107,6 +114,27 @@ pub fn decode_dynamic_text(text_desc: &[u8]) -> Option<DynamicText> {
             Some(DescValue::Bool(true))
         ),
     })
+}
+
+/// Pictura's Dynamic Text Block gaps from the private `picturaDynamicText`
+/// object; `None` without one or for another shape.
+pub fn decode_dynamic_block(text_desc: &[u8]) -> Option<DynamicBlock> {
+    let items = &dynamic_items(text_desc)?;
+    if !matches!(
+        get_object_item(items, b"shape"),
+        Some(DescValue::Long(DynamicBlock::ID))
+    ) {
+        return None;
+    }
+    let double = |name: &[u8], default: f64| match get_object_item(items, name) {
+        Some(DescValue::Double(v)) => *v,
+        _ => default,
+    };
+    let defaults = DynamicBlock::default();
+    Some(DynamicBlock::new(
+        double(b"wordGap", defaults.word_gap),
+        double(b"lineGap", defaults.line_gap),
+    ))
 }
 
 /// `Type > Warp Text`'s settings from a `TySh` warp descriptor. A style type

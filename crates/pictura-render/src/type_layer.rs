@@ -136,7 +136,7 @@ pub fn type_placement(spec: &TypeSpec) -> Option<TypePlacement> {
     if spec.path.is_some() {
         return crate::type_path::placement(spec);
     }
-    if crate::type_warp::is_warped(spec) {
+    if crate::type_warp::is_warped(spec) && !crate::type_block::is_block(spec) {
         return crate::type_warp::placement(spec);
     }
     let (left, top, width, height) = text_box(spec)?;
@@ -202,6 +202,8 @@ pub fn render_type(spec: &TypeSpec) -> Option<(PsdRect, PixelBuffer)> {
             pictura_core::TextPathKind::OnPath => crate::type_path::render_path(spec, rect)?,
             pictura_core::TextPathKind::Area => crate::type_path::render_area(spec, rect)?,
         }
+    } else if crate::type_block::is_block(spec) {
+        crate::type_block::render(spec, rect)?
     } else if crate::type_warp::is_warped(spec) {
         crate::type_warp::render(spec, rect)?
     } else if spec.matrix == TypeSpec::IDENTITY {
@@ -561,6 +563,7 @@ pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
         applied_paragraph_style: layer.applied_paragraph_style.clone(),
         overrides: layer.type_overrides.clone(),
         warp: pictura_codec::decode_type_warp(&tool.warp_desc),
+        block: crate::type_block::tool_block(tool),
     };
     if let Some(placed) = type_placement(&spec) {
         let dx = f64::from(layer.rect.left - placed.rect.left);
@@ -719,63 +722,8 @@ pub fn apply_type_style(doc: &mut Document, path: &str, name: &str, paragraph: b
     true
 }
 
-/// Free Transform / Skew of a type layer as type: fold the document-space
-/// affine `a` (`xx, xy, yx, yy, tx, ty`, the `TySh` order) into its matrix and
-/// origin and re-set it, so the text stays sharp and editable. `None` when the
-/// layer is not type this can re-set (no style, a layer mask, or not 8-bit RGB),
-/// leaving the caller to resample its pixels; `Some(false)` for a
-/// position-locked layer.
-///
-/// ponytail: a type layer with a layer mask is resampled as pixels.
-pub fn transform_type_layer(doc: &mut Document, path: &str, a: [f64; 6]) -> Option<bool> {
-    let layer = crate::resolve_path(doc, path)?;
-    if layer.mask.is_some() || !rgb8(doc) {
-        return None;
-    }
-    if layer.lock.contains(LockFlags::POSITION) {
-        return Some(false);
-    }
-    let mut spec = type_layer_spec(layer)?;
-    let (ox, oy) = spec.origin;
-    spec.origin = (a[0] * ox + a[2] * oy + a[4], a[1] * ox + a[3] * oy + a[5]);
-    if let Some(text_path) = spec.path.as_mut() {
-        // Path text transforms its path geometry; the tangent layout follows
-        // the transformed curve. Uniform scale also scales the type size and
-        // the arc-length start, so the text keeps its place on the path.
-        let scale = (a[0] * a[3] - a[1] * a[2]).abs().sqrt();
-        text_path.subpath.transform(a);
-        text_path.start *= scale;
-        spec.character.size *= if text_path.dynamic.is_some() {
-            1.0
-        } else {
-            scale
-        };
-        spec.box_bounds = if text_path.kind == pictura_core::TextPathKind::Area {
-            let points = text_path.subpath.flattened(0.25).points;
-            let first = *points.first()?;
-            let (mut left, mut top, mut right, mut bottom) = (first.0, first.1, first.0, first.1);
-            for &(x, y) in &points {
-                left = left.min(x);
-                top = top.min(y);
-                right = right.max(x);
-                bottom = bottom.max(y);
-            }
-            spec.origin = (left, top);
-            Some([0.0, 0.0, right - left, bottom - top])
-        } else {
-            None
-        };
-    } else {
-        let [xx, xy, yx, yy] = spec.matrix;
-        spec.matrix = [
-            a[0] * xx + a[2] * xy,
-            a[1] * xx + a[3] * xy,
-            a[0] * yx + a[2] * yy,
-            a[1] * yx + a[3] * yy,
-        ];
-    }
-    Some(replace_type_layer(doc, path, &spec))
-}
+mod transform;
+pub use transform::transform_type_layer;
 
 mod materialize;
 pub use materialize::materialize_type_layer;

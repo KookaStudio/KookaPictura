@@ -203,6 +203,7 @@ void MenuRegistrar::updateAlignControls()
     const bool type = view && !layer.isEmpty() && type_api::readLayer(*view, layer).isType;
     bar->setWarpTextEnabled(type);
     bar->setDynamicTextState(type, type && type_api::layerIsOnPath(*view, layer),
+                             type && type_api::layerIsHorizontal(*view, layer),
                              type ? int(type_api::layerDynamic(*view, layer).shape) : 0);
 }
 

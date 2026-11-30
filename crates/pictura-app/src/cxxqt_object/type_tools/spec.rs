@@ -5,7 +5,9 @@ use super::attrs::{character_attrs, paragraph_attrs};
 use super::ffi::{CharacterSetting, ParagraphSetting, TypeSetting};
 use cxx_qt_lib::QString;
 use pictura_core::path::PathPoint;
-use pictura_core::{DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind, TypeSpec};
+use pictura_core::{
+    DynamicBlock, DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind, TypeSpec,
+};
 
 pub(super) fn spec(
     text: &QString,
@@ -51,7 +53,14 @@ pub(super) fn spec(
     spec.character.font_family = font.to_string();
     spec.paragraph = paragraph_attrs(paragraph);
     spec.warp = super::warp::text_warp(placement);
+    spec.block = block_from(placement);
     spec
+}
+
+/// The Block gaps a [`TypeSetting`] carries; `None` unless its shape is Block.
+pub(super) fn block_from(setting: &TypeSetting) -> Option<DynamicBlock> {
+    (setting.dynamic_shape == DynamicBlock::ID)
+        .then(|| DynamicBlock::new(setting.block_word_gap, setting.block_line_gap))
 }
 
 pub(super) fn path_from_setting(setting: &TypeSetting) -> Option<TextPath> {
@@ -182,8 +191,14 @@ pub(super) fn placement_setting(spec: &TypeSpec) -> TypeSetting {
         warp_h: spec.warp.h_distort,
         warp_v: spec.warp.v_distort,
         warp_vertical: spec.warp.vertical,
-        dynamic_shape: dynamic.map_or(0, |d| d.shape.id()),
+        dynamic_shape: match (dynamic, spec.block) {
+            (Some(d), _) => d.shape.id(),
+            (None, Some(_)) => DynamicBlock::ID,
+            (None, None) => 0,
+        },
         dynamic_position: dynamic.map_or(0, |d| d.position.id()),
         dynamic_reverse: dynamic.is_some_and(|d| d.reverse),
+        block_word_gap: spec.block.map_or(0.0, |b| b.word_gap),
+        block_line_gap: spec.block.map_or(0.0, |b| b.line_gap),
     }
 }
