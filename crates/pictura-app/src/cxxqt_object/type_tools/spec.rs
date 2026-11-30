@@ -126,6 +126,8 @@ pub(super) fn path_from_setting(setting: &TypeSetting) -> Option<TextPath> {
             closed: setting.path_closed,
         },
         start: setting.path_start,
+        end: setting.path_has_end.then_some(setting.path_end),
+        flip: setting.path_flip,
         dynamic: (kind == TextPathKind::OnPath)
             .then(|| dynamic_from(setting))
             .flatten(),
@@ -178,6 +180,9 @@ pub(super) fn placement_setting(spec: &TypeSpec) -> TypeSetting {
         }),
         path_closed: spec.path.as_ref().is_some_and(|path| path.subpath.closed),
         path_start: spec.path.as_ref().map_or(0.0, |path| path.start),
+        path_has_end: spec.path.as_ref().is_some_and(|path| path.end.is_some()),
+        path_end: spec.path.as_ref().and_then(|path| path.end).unwrap_or(0.0),
+        path_flip: spec.path.as_ref().is_some_and(|path| path.flip),
         path_points: spec
             .path
             .as_ref()

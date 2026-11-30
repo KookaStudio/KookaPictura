@@ -136,6 +136,8 @@ fn type_outline_paths_on_path() {
         kind: TextPathKind::OnPath,
         subpath: line(),
         start: 0.0,
+        end: None,
+        flip: false,
         dynamic: None,
     });
     assert_bounds_match(&on_path);
@@ -148,6 +150,8 @@ fn type_outline_paths_area() {
         kind: TextPathKind::Area,
         subpath: square(),
         start: 0.0,
+        end: None,
+        flip: false,
         dynamic: None,
     });
     area.box_bounds = Some([0.0, 0.0, 300.0, 200.0]);

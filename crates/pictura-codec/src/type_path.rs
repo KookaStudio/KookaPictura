@@ -162,13 +162,13 @@ fn entry(tool: &TypeTool) -> EngineValue {
         TextPathKind::OnPath => (
             2,
             vec![
-                EngineValue::Double(start_fraction(path)),
-                EngineValue::Double(1.0),
+                EngineValue::Double(fraction(path, path.start)),
+                EngineValue::Double(path.end.map_or(1.0, |end| fraction(path, end))),
             ],
             vec![
                 ("3".to_string(), EngineValue::Int(0)),
                 ("5".to_string(), EngineValue::Int(0)),
-                ("7".to_string(), EngineValue::Bool(false)),
+                ("7".to_string(), EngineValue::Bool(path.flip)),
             ],
         ),
         TextPathKind::Area => (
@@ -190,10 +190,11 @@ fn entry(tool: &TypeTool) -> EngineValue {
     EngineValue::Dict(vec![("0".to_string(), text_path)])
 }
 
-fn start_fraction(path: &TextPath) -> f64 {
+/// A marker's arc length as a fraction of the path length.
+fn fraction(path: &TextPath, arc: f64) -> f64 {
     let total = path.subpath.flattened(0.25).total;
     if total > 0.0 {
-        (path.start / total).clamp(0.0, 1.0)
+        (arc / total).clamp(0.0, 1.0)
     } else {
         0.0
     }
@@ -261,25 +262,36 @@ fn entry_path(entry: &EngineValue) -> Option<TextPath> {
         _ => return None,
     };
     let subpath = subpath_from_segments(&segments, closed);
-    // ponytail: `FrameMatrix` and the second `TextRange` value are not applied;
-    // Pictura authors its path points in document coordinates and reads back
-    // the start fraction it wrote.
-    let start = match kind {
+    // ponytail: `FrameMatrix` is not applied; Pictura authors its path points
+    // in document coordinates and reads back the marker fractions it wrote.
+    let (start, end, flip) = match kind {
         TextPathKind::OnPath => {
-            let fraction = get(data, "6")
+            let range: Vec<f64> = get(data, "6")
                 .map(as_list)
-                .and_then(|values| values.first())
-                .and_then(as_f64)
-                .unwrap_or(0.0);
+                .unwrap_or_default()
+                .iter()
+                .filter_map(as_f64)
+                .collect();
             let total = subpath.flattened(0.25).total;
-            (fraction * total).max(0.0)
+            let start = range.first().map_or(0.0, |f| (f * total).max(0.0));
+            // An end fraction of 1 (or none) is the path end.
+            let end = range
+                .get(1)
+                .filter(|f| **f < 1.0 - 1e-6 && **f >= 0.0)
+                .map(|f| f * total);
+            let flip = get(data, "11")
+                .and_then(|path_data| get(path_data, "7"))
+                .is_some_and(|value| matches!(value, EngineValue::Bool(true)));
+            (start, end, flip)
         }
-        TextPathKind::Area => 0.0,
+        TextPathKind::Area => (0.0, None, false),
     };
     Some(TextPath {
         kind,
         subpath,
         start,
+        end,
+        flip,
         dynamic: None,
     })
 }
@@ -504,12 +516,16 @@ mod tests {
             kind: TextPathKind::OnPath,
             subpath: rect_subpath(200.0, 0.0, false),
             start: 50.0,
+            end: None,
+            flip: false,
             dynamic: None,
         };
         let area = TextPath {
             kind: TextPathKind::Area,
             subpath: rect_subpath(100.0, 80.0, true),
             start: 0.0,
+            end: None,
+            flip: false,
             dynamic: None,
         };
         let layers = doc_with(vec![
@@ -549,6 +565,8 @@ mod tests {
             kind: TextPathKind::OnPath,
             subpath: rect_subpath(120.0, 60.0, true),
             start: 30.0,
+            end: None,
+            flip: false,
             dynamic: None,
         };
         let layers = doc_with(vec![crate::layer_from_parts(pictura_core::LayerParts {
@@ -572,6 +590,53 @@ mod tests {
     }
 
     #[test]
+    fn type_path_end_and_flip_round_trip() {
+        let marked = TextPath {
+            kind: TextPathKind::OnPath,
+            subpath: rect_subpath(200.0, 30.0, false),
+            start: 20.0,
+            end: Some(120.0),
+            flip: true,
+            dynamic: None,
+        };
+        let plain = TextPath {
+            end: None,
+            flip: false,
+            ..marked.clone()
+        };
+        let layers = doc_with(
+            [marked, plain]
+                .into_iter()
+                .map(|path| {
+                    crate::layer_from_parts(pictura_core::LayerParts {
+                        type_tool: Some(tool(Some(path))),
+                        ..Default::default()
+                    })
+                })
+                .collect(),
+        );
+        let extra = encode_text_paths(&layers, &[], false);
+        let mut read = doc_with(
+            (0..2)
+                .map(|_| {
+                    crate::layer_from_parts(pictura_core::LayerParts {
+                        type_tool: Some(tool(None)),
+                        ..Default::default()
+                    })
+                })
+                .collect(),
+        );
+        resolve_text_paths(&mut read, &extra, false);
+        let first = read[0].type_tool().unwrap().path.clone().unwrap();
+        assert!((first.start - 20.0).abs() < 0.5);
+        assert!((first.end.expect("an end marker") - 120.0).abs() < 0.5);
+        assert!(first.flip);
+        let second = read[1].type_tool().unwrap().path.clone().unwrap();
+        assert_eq!(second.end, None);
+        assert!(!second.flip);
+    }
+
+    #[test]
     fn text_path_survives_psd() {
         use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerBlock, PsdRect, TypeSpec};
 
@@ -579,6 +644,8 @@ mod tests {
             kind: TextPathKind::OnPath,
             subpath: rect_subpath(200.0, 30.0, false),
             start: 40.0,
+            end: None,
+            flip: false,
             dynamic: None,
         };
         let mut spec = TypeSpec::new("Hi", "Liberation Sans", 20.0);
@@ -661,6 +728,8 @@ mod tests {
                 kind: TextPathKind::OnPath,
                 subpath: rect_subpath(200.0, 0.0, false),
                 start,
+                end: None,
+                flip: false,
                 dynamic: None,
             })
             .collect();

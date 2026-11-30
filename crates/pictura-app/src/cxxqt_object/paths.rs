@@ -6,7 +6,7 @@
 //! The calls edit the Paths panel's active path (the Work Path or a saved
 //! path, see [`ActivePath`]), or the active shape layer's outline while
 //! [`path_set_layer_target`] is on: a change there rewrites the layer's `vmsk`
-//! and recomposites, and every edit but a whole-component move turns a live
+//! (or re-sets a path-type layer on its edited Type Path) and recomposites, and every edit but a whole-component move turns a live
 //! shape into a regular path. With no active path the calls see an empty path,
 //! and drawing starts a new Work Path in place of the old one.
 //!
@@ -20,10 +20,12 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod type_target;
 
 use super::layer_path::{layer_kind_path, layer_lock_path};
 use super::qobject::PictureView;
 pub(super) use imp::*;
+pub(super) use type_target::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -50,6 +52,21 @@ pub mod ffi {
 
         /// The targeted layer's name; empty while the calls edit a Paths panel path.
         fn path_target_name(view: &PictureView) -> String;
+
+        /// Whether the path calls edit a path-type layer's Type Path (on-path or area type).
+        fn path_target_is_type(view: &PictureView) -> bool;
+
+        /// The targeted on-path type's start and end markers, `[x, y, up_x, up_y]` each (`up` points to the type's ascent side); empty for any other target.
+        fn type_path_marker_points(view: &PictureView) -> Vec<f64>;
+
+        /// Live: slide marker `marker` (0 start, 1 end) of the targeted on-path type to the path point nearest `(x, y)`, flipping the type when the point is more than `flip_distance` past the path on the far side. Returns the marker now under the pointer (a flip swaps the roles), or -1. No history until `path_commit_drag`.
+        fn type_path_marker_drag(
+            view: Pin<&mut PictureView>,
+            marker: i32,
+            x: f64,
+            y: f64,
+            flip_distance: f64,
+        ) -> i32;
 
         /// Whether the targeted shape layer is still a live shape (it carries its parametric origin).
         fn path_target_is_live_shape(view: &PictureView) -> bool;

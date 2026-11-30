@@ -95,12 +95,9 @@ pub(crate) fn fit_dynamic(spec: &TypeSpec) -> Cow<'_, TypeSpec> {
     if path.kind != TextPathKind::OnPath || path.dynamic.is_none() {
         return Cow::Borrowed(spec);
     }
-    let flattened = path.subpath.flattened(0.25);
-    let available = if flattened.closed {
-        flattened.total
-    } else {
-        flattened.total - path.start.clamp(0.0, flattened.total)
-    };
+    let flattened = crate::type_path::travel(path).flattened(0.25);
+    let (start, limit) = crate::type_path::run(path, &flattened);
+    let available = limit - start;
     let Some(advance) = crate::type_path::natural_advance(spec) else {
         return Cow::Borrowed(spec);
     };
@@ -119,11 +116,13 @@ pub(crate) fn fit_dynamic(spec: &TypeSpec) -> Cow<'_, TypeSpec> {
 }
 
 /// The type layer's path with its Dynamic Text settings (kept in the text
-/// descriptor) restored; settings on area type are dropped.
+/// descriptor) restored; settings on area type are dropped. The file's flip is
+/// the whole reversal, so Reverse Direction is taken back out of it.
 pub(crate) fn tool_path(tool: &pictura_core::TypeTool) -> Option<TextPath> {
     let mut path = tool.path.clone()?;
     if path.kind == TextPathKind::OnPath {
         path.dynamic = pictura_codec::decode_dynamic_text(&tool.text_desc);
+        path.flip ^= path.dynamic.is_some_and(|d| d.reverse);
     }
     Some(path)
 }
@@ -143,12 +142,20 @@ pub fn apply_dynamic(spec: &TypeSpec, dynamic: Option<DynamicText>) -> Option<Ty
         .as_ref()
         .filter(|path| path.kind == TextPathKind::OnPath)
         .and_then(|path| path.dynamic);
-    let Some(dynamic) = dynamic else {
+    // The flip and Reverse Direction are one reversal: each hand-over keeps
+    // the text where it was, so the Reverse Direction box tells the truth.
+    let Some(mut dynamic) = dynamic else {
         if let Some(path) = out.path.as_mut() {
+            path.flip = path.reversed();
             path.dynamic = None;
         }
         return Some(out);
     };
+    // A new preset path starts unflipped; On Path keeps the layer's path.
+    let keeps_path = current.is_none() && dynamic.shape == DynamicShape::Path;
+    if let Some(path) = out.path.as_mut().filter(|_| keeps_path) {
+        dynamic.reverse ^= std::mem::take(&mut path.flip);
+    }
     let on_path = out
         .path
         .as_ref()
@@ -179,6 +186,8 @@ pub fn apply_dynamic(spec: &TypeSpec, dynamic: Option<DynamicText>) -> Option<Ty
             kind: TextPathKind::OnPath,
             subpath,
             start: 0.0,
+            end: None,
+            flip: false,
             dynamic: None,
         });
         out.box_bounds = None;

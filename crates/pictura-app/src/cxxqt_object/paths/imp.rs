@@ -60,15 +60,15 @@ pub(in crate::cxxqt_object) fn begin_drawing(mut view: Pin<&mut PictureView>) {
     }
 }
 
-/// The layer whose vector-mask outline the tools edit: the selected layer's
-/// vector mask while its Paths row is active (every path tool, the Pen
-/// included), or the active shape layer's outline while the layer target is on
-/// (Path Selection, Direct Selection, the shape tools). `None` edits the active
-/// Paths row.
+/// The layer whose outline the tools edit: the selected layer's vector mask
+/// while its Paths row is active (every path tool, the Pen included), or the
+/// active shape layer's outline or path-type layer's Type Path while the layer
+/// target is on (Path Selection, Direct Selection, the shape tools). `None`
+/// edits the active Paths row.
 pub(in crate::cxxqt_object) fn layer_target(rust: &PictureViewRust) -> Option<String> {
     let path = rust.layer_target.single()?;
     let layer = pictura_render::resolve_path(rust.session.doc.as_ref()?, path)?;
-    let shape = pictura_render::is_shape_layer(layer);
+    let shape = pictura_render::is_shape_layer(layer) || layer_type_path(layer).is_some();
     let target = if shape {
         rust.path_on_layer
     } else {
@@ -98,6 +98,10 @@ pub(in crate::cxxqt_object) fn path(view: &PictureView) -> Option<VectorPath> {
     };
     let layer = pictura_render::resolve_path(doc, &target)?;
     let mut path = VectorPath::default();
+    if let Some(subpath) = layer_type_path(layer) {
+        path.add_subpath(subpath.clone());
+        return Some(path);
+    }
     for subpath in pictura_render::vector_mask_paths(layer, doc.width, doc.height)? {
         path.add_subpath(subpath);
     }
@@ -133,7 +137,7 @@ pub(super) fn edit_target<T>(
 /// [`edit_target`] for one step of a live drag: a shape layer's composite is
 /// put off until [`flush_path_drag`] (the release), while the overlay shows
 /// the moving outline, so a step costs no composite of the shape (#1185).
-fn drag_target<T>(
+pub(super) fn drag_target<T>(
     view: Pin<&mut PictureView>,
     moved_by: Option<(f64, f64)>,
     edit: impl FnOnce(&mut VectorPath) -> T,
@@ -174,7 +178,14 @@ fn edit_target_with<T>(
     let out = edit(&mut after);
     view.as_mut().rust_mut().layer_path_editing =
         after.editing_subpath().map(|sp| (target.clone(), sp));
-    if after != before {
+    if after != before && is_type_target(view.rust(), &target) {
+        if !set_type_path(view.as_mut(), &target, &after.subpaths) {
+            return None;
+        }
+        if !defer {
+            flush_path_drag(view.as_mut());
+        }
+    } else if after != before {
         // The outline moves in place, so only the layer's reach before and
         // after the edit is recomposited; a drag no longer composites the
         // whole document on every pointer move (#1185).
@@ -319,6 +330,10 @@ pub(super) fn path_replace_target_outline(mut view: Pin<&mut PictureView>, coord
     let Some(subpaths) = super::super::shape_coords::decode(coords) else {
         return false;
     };
+    // ponytail: path operations on a Type Path wait for #542.
+    if layer_target(view.rust()).is_some_and(|target| is_type_target(view.rust(), &target)) {
+        return false;
+    }
     begin_drawing(view.as_mut());
     let Some(before) = path(&view) else {
         return false;
@@ -483,6 +498,24 @@ impl PictureViewRust {
             return;
         }
         if let Some(target) = layer_target(self) {
+            if is_type_target(self, &target) {
+                let backup = self
+                    .session
+                    .doc
+                    .as_ref()
+                    .and_then(|doc| pictura_render::resolve_path(doc, &target))
+                    .map(
+                        |layer| super::super::document_session::PathRestore::TypeLayer {
+                            target,
+                            layer: Box::new(layer.clone()),
+                        },
+                    );
+                match backup {
+                    Some(backup) => self.session.live.set_path(backup),
+                    None => self.session.live.clear_path(),
+                }
+                return;
+            }
             let backup = self.session.doc.as_ref().and_then(|doc| {
                 let (width, height) = (doc.width, doc.height);
                 pictura_render::resolve_path(doc, &target)

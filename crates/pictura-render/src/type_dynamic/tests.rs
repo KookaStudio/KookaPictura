@@ -43,6 +43,8 @@ fn on_line(text: &str, position: DynamicPosition, reverse: bool) -> TypeSpec {
             closed: false,
         },
         start: 0.0,
+        end: None,
+        flip: false,
         dynamic: Some(dynamic(DynamicShape::Path, position, reverse)),
     });
     spec
@@ -200,4 +202,25 @@ fn dynamic_switching_keeps_the_frame() {
             width(&spec)
         );
     }
+}
+
+#[test]
+fn dynamic_fit_spans_markers() {
+    let mut whole = on_line("Between the markers", DynamicPosition::Above, false);
+    whole.path.as_mut().unwrap().subpath.points[1].anchor = (300.0, 100.0);
+    let mut marked = whole.clone();
+    let path = marked.path.as_mut().unwrap();
+    path.start = 50.0;
+    path.end = Some(150.0);
+    let whole = fit_dynamic(&whole).into_owned();
+    let marked = fit_dynamic(&marked).into_owned();
+    let layout = layout_path(&marked).expect("lays out");
+    assert!(
+        (layout.advance - 100.0).abs() < 1.0,
+        "advance {}",
+        layout.advance
+    );
+    assert!(!layout.overflow);
+    let ratio = marked.character.size / whole.character.size;
+    assert!((ratio - 1.0 / 3.0).abs() < 0.02, "size ratio {ratio}");
 }

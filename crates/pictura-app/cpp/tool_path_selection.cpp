@@ -8,6 +8,9 @@
 // photorust's CanvasView::pathSelectPress / pathSelectMove / pathSelectRelease.
 // Dragging an anchor or handle of a live shape first asks to turn it into a
 // regular path (Photoshop CC's prompt); moving the whole shape keeps it live.
+// With a path-type layer selected the tools edit its Type Path, and on-path
+// type's start and end markers drag along the path; dragging one across the
+// path flips the type (#1684).
 //
 // ponytail: no segment drags or arrow
 // nudges, path operations, alignment, or Constrain Path Dragging; the
@@ -157,6 +160,10 @@ public:
         pressView_ = v;
         press_ = last_ = imagePos;
         const bool alt = mods.testFlag(Qt::AltModifier);
+        if (!alt && pressMarker(ctx, *v, imagePos)) {
+            refreshOverlay(ctx);
+            return true;
+        }
         if (id_ == ToolId::DirectSelection && !alt) {
             pressDirect(ctx, *v, imagePos, mods);
         } else {
@@ -262,6 +269,15 @@ public:
                                       imagePos.y(), mods.testFlag(Qt::AltModifier))
                 || moved_;
             break;
+        case Gesture::Marker: {
+            const int now = type_path_marker_drag(*v, marker_, imagePos.x(), imagePos.y(),
+                                                  kFlipDistance / zoom(ctx));
+            if (now >= 0) {
+                marker_ = now;
+                moved_ = true;
+            }
+            break;
+        }
         case Gesture::Marquee:
         case Gesture::None:
             break;
@@ -318,7 +334,69 @@ public:
     }
 
 private:
-    enum class Gesture { None, Component, Anchor, Handle, Marquee };
+    enum class Gesture { None, Component, Anchor, Handle, Marquee, Marker };
+
+    // How far past the path, in screen pixels, a marker drag flips the type.
+    static constexpr double kFlipDistance = 6.0;
+
+    // The on-path type marker under `pos` (0 start, 1 end), or -1. With
+    // Direct Selection an anchor or a handle of the selected component wins.
+    int markerAt(ToolServices& ctx, PictureView& v, const QPointF& pos)
+    {
+        const ::rust::Vec<double> markers = type_path_marker_points(v);
+        if (markers.size() != 8) {
+            return -1;
+        }
+        const double radius = hitRadius(ctx);
+        if (id_ == ToolId::DirectSelection) {
+            const ::rust::Vec<std::int32_t> handle = path_hit_handle(v, pos.x(), pos.y(), radius);
+            if ((handle.size() == 3 && handle[0] == selected_)
+                || path_hit_anchor(v, pos.x(), pos.y(), radius).size() == 2) {
+                return -1;
+            }
+        }
+        int best = -1;
+        double nearest = radius;
+        for (int i = 0; i < 2; ++i) {
+            const double d = QLineF(pos, QPointF(markers[4 * i], markers[4 * i + 1])).length();
+            if (d <= nearest) {
+                nearest = d;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    bool pressMarker(ToolServices& ctx, PictureView& v, const QPointF& pos)
+    {
+        const int marker = markerAt(ctx, v, pos);
+        if (marker < 0) {
+            return false;
+        }
+        marker_ = marker;
+        gesture_ = Gesture::Marker;
+        return true;
+    }
+
+    // Each marker as a tick across the path towards the type, the end's
+    // closed off with a small circle, sized in screen pixels.
+    static void addMarkers(ImageView::PathOverlay& overlay, const PictureView& v, double zoom)
+    {
+        const ::rust::Vec<double> m = type_path_marker_points(v);
+        if (m.size() != 8) {
+            return;
+        }
+        const double length = 12.0 / zoom;
+        for (int i = 0; i < 2; ++i) {
+            const QPointF at(m[4 * i], m[4 * i + 1]);
+            const QPointF up(m[4 * i + 2], m[4 * i + 3]);
+            overlay.curve.moveTo(at - up * (length / 3.0));
+            overlay.curve.lineTo(at + up * length);
+            if (i == 1) {
+                overlay.curve.addEllipse(at + up * length, 2.5 / zoom, 2.5 / zoom);
+            }
+        }
+    }
 
     // A handle on the selected component wins over an anchor (the smaller
     // target); an anchor picks its component and itself; a segment picks
@@ -383,6 +461,9 @@ private:
             break;
         case Gesture::Handle:
             path_commit_drag(v, "Drag Direction Point");
+            break;
+        case Gesture::Marker:
+            path_commit_drag(v, "Edit Type Layer");
             break;
         case Gesture::Marquee:
         case Gesture::None:
@@ -510,6 +591,7 @@ private:
                 }
             }
         }
+        addMarkers(overlay, *v, zoom(ctx));
         canvas->setPathOverlay(overlay);
     }
 
@@ -533,6 +615,7 @@ private:
     bool whole_ = false;
     int handlePoint_ = -1;
     int handleSide_ = 0;
+    int marker_ = -1;
     std::shared_ptr<PenGroup> pen_;
 };
 

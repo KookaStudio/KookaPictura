@@ -28,6 +28,9 @@ void TypeFrame::load(const TypeSetting& s)
     pathKind = s.path_kind;
     pathClosed = s.path_closed;
     pathStart = s.path_start;
+    pathHasEnd = s.path_has_end;
+    pathEnd = s.path_end;
+    pathFlip = s.path_flip;
     pathPoints = s.path_points;
     pathPolygon = typePathPolygon(s.path_points);
     if (pathKind == 2) {
@@ -62,6 +65,9 @@ void TypeFrame::store(TypeSetting& s) const
     s.path_kind = pathKind;
     s.path_closed = pathClosed;
     s.path_start = pathStart;
+    s.path_has_end = pathHasEnd;
+    s.path_end = pathEnd;
+    s.path_flip = pathFlip;
     s.path_points = pathPoints;
     s.warp_style = warpStyle;
     s.warp_bend = warpValues[0];

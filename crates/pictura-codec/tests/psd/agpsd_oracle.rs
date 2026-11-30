@@ -479,6 +479,8 @@ fn ag_psd_reads_authored_text_path() {
             closed: false,
         },
         start: 20.0,
+        end: None,
+        flip: false,
         dynamic: None,
     };
     let mut spec = TypeSpec::new("Path", "Liberation Sans", 20.0);

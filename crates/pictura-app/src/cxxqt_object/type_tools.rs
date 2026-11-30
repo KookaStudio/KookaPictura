@@ -51,6 +51,10 @@ pub mod ffi {
         path_kind: i32,
         path_closed: bool,
         path_start: f64,
+        /// The end marker's arc length when `path_has_end`, else the path end.
+        path_has_end: bool,
+        path_end: f64,
+        path_flip: bool,
         path_points: QString,
         warp_style: QString,
         warp_bend: f64,

@@ -836,6 +836,7 @@ free	path_subpath_closed	path_subpath_closed	api/layers_bridge.h	pictura_app/src
 free	path_subpath_count	path_subpath_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_target_is_layer	path_target_is_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_target_is_live_shape	path_target_is_live_shape	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_target_is_type	path_target_is_type	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_target_name	path_target_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_target_outline	path_target_outline	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_update_last_handle	path_update_last_handle	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
@@ -928,6 +929,8 @@ free	solo_restore	solo_restore	api/layers_bridge.h	pictura_app/src/cxxqt_object/
 free	solo_set	solo_set	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_target_bridge.cxxqt.h
 free	stamp_selected_run	stamp_selected_run	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
 free	stamp_visible_run	stamp_visible_run	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_arrange.cxxqt.h
+free	type_path_marker_drag	type_path_marker_drag	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	type_path_marker_points	type_path_marker_points	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	vector_mask_add	vector_mask_add	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_add_path	vector_mask_add_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h
 free	vector_mask_current_path_available	vector_mask_current_path_available	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/vector_masks.cxxqt.h

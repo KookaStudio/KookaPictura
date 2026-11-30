@@ -66,6 +66,8 @@ impl PathHit {
             kind: self.kind,
             subpath: self.subpath.clone(),
             start: self.start,
+            end: None,
+            flip: false,
             dynamic: None,
         }
     }
@@ -97,13 +99,32 @@ fn path_text(spec: &TypeSpec) -> String {
     type_lines(&spec.text).join(" ")
 }
 
-/// The subpath in the order text travels it: reversed for Dynamic Text's
-/// Reverse Direction.
-fn travel(path: &TextPath) -> std::borrow::Cow<'_, Subpath> {
-    if path.dynamic.is_some_and(|d| d.reverse) {
+/// The subpath in the order text travels it: reversed for a flip or Dynamic
+/// Text's Reverse Direction.
+pub(crate) fn travel(path: &TextPath) -> std::borrow::Cow<'_, Subpath> {
+    if path.reversed() {
         std::borrow::Cow::Owned(path.subpath.reversed())
     } else {
         std::borrow::Cow::Borrowed(&path.subpath)
+    }
+}
+
+/// Where the text starts and where it overflows along the travelled path: the
+/// start marker wrapped (closed) or clamped (open), and the end marker at or
+/// after it, the path end (one loop on a closed path) when unset.
+pub(crate) fn run(path: &TextPath, flattened: &FlattenedSubpath) -> (f64, f64) {
+    let total = flattened.total;
+    if flattened.closed {
+        let start = path.start.rem_euclid(total.max(1e-9));
+        let span = path
+            .end
+            .map(|end| (end - start).rem_euclid(total.max(1e-9)))
+            .filter(|span| *span > 1e-9)
+            .unwrap_or(total);
+        (start, start + span)
+    } else {
+        let start = path.start.clamp(0.0, total);
+        (start, path.end.map_or(total, |end| end.clamp(start, total)))
     }
 }
 
@@ -150,10 +171,12 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
     if flattened.points.len() < 2 || flattened.total <= 0.0 {
         return None;
     }
-    let start = if flattened.closed {
-        path_spec.start.rem_euclid(flattened.total)
+    let (start, limit) = run(path_spec, &flattened);
+    // Without an end marker a closed path keeps wrapping glyphs past one loop.
+    let stop = if flattened.closed && path_spec.end.is_none() {
+        f64::INFINITY
     } else {
-        path_spec.start.clamp(0.0, flattened.total)
+        limit
     };
     let text = path_text(spec);
     let shaped = shape_styled(bundled, &text, &spec.character);
@@ -169,7 +192,7 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
     for glyph in shaped {
         let advance = f64::from(glyph.advance) + track;
         let arc = start + pen;
-        if !flattened.closed && arc >= flattened.total {
+        if arc >= stop {
             break;
         }
         let Some((position, tangent)) = point_at(&flattened, arc) else {
@@ -192,11 +215,6 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
         });
         pen += advance;
     }
-    let limit = if flattened.closed {
-        start + flattened.total
-    } else {
-        flattened.total
-    };
     let overflow = start + pen > limit + 1e-6;
     let end = point_at(&flattened, limit).map_or((0.0, 0.0), |(p, _)| p);
     Some(PathLayout {
@@ -291,6 +309,13 @@ pub(crate) fn area_layout_spec(spec: &TypeSpec) -> Option<TypeSpec> {
         matrix: TypeSpec::IDENTITY,
         ..spec.clone()
     })
+}
+
+/// Area type's frame for `subpath`: its bounding box's top-left as the origin
+/// and the box relative to it.
+pub(crate) fn area_frame(subpath: &Subpath) -> Option<((f64, f64), [f64; 4])> {
+    let (left, top, right, bottom) = bounds(&subpath.flattened(FLATTEN).points)?;
+    Some(((left, top), [0.0, 0.0, right - left, bottom - top]))
 }
 
 fn area_box(spec: &TypeSpec) -> Option<((f64, f64), [f64; 4])> {
@@ -406,11 +431,7 @@ pub(crate) fn caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
         return Vec::new();
     }
     let flattened = travel(path_spec).flattened(FLATTEN);
-    let start = if flattened.closed {
-        path_spec.start.rem_euclid(flattened.total.max(1e-9))
-    } else {
-        path_spec.start.clamp(0.0, flattened.total)
-    };
+    let (start, limit) = run(path_spec, &flattened);
     let chars: Vec<char> = path_text(spec).chars().collect();
     let ascent = f64::from(bundled.ascent(size));
     let descent = f64::from(bundled.descent(size));
@@ -428,10 +449,10 @@ pub(crate) fn caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
                 &spec.paragraph,
             ))
         };
-        let arc = if flattened.closed {
+        let arc = if flattened.closed && path_spec.end.is_none() {
             start + advance
         } else {
-            (start + advance).min(flattened.total)
+            (start + advance).min(limit)
         };
         let Some((position, tangent)) = point_at(&flattened, arc) else {
             continue;
@@ -464,16 +485,8 @@ pub(crate) fn baselines(spec: &TypeSpec) -> Vec<[f64; 4]> {
     if flattened.total <= 0.0 {
         return Vec::new();
     }
-    let start = if flattened.closed {
-        path_spec.start.rem_euclid(flattened.total)
-    } else {
-        path_spec.start.clamp(0.0, flattened.total)
-    };
-    let length = if flattened.closed {
-        flattened.total
-    } else {
-        flattened.total - start
-    };
+    let (start, limit) = run(path_spec, &flattened);
+    let length = limit - start;
     let steps = ((length / 8.0).ceil() as usize).max(1);
     let mut out = Vec::with_capacity(steps);
     let mut previous = point_at(&flattened, start).map(|(p, _)| p);
@@ -632,6 +645,8 @@ mod tests {
             kind,
             subpath: path,
             start,
+            end: None,
+            flip: false,
             dynamic: None,
         });
         spec

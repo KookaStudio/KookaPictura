@@ -4,6 +4,25 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Type path editing, #1684** (OpenSpec change `type-path-editing`,
+  capability `tools/type-path-editing`; `tools/dynamic-text` modified).
+  `TextPath` gains `end` (the end marker; `None` is the path end) and `flip`;
+  `start` and `end` are arc lengths in the travel direction, and travel
+  reverses when exactly one of `flip` and Dynamic Text's Reverse Direction is
+  set (`TextPath::reversed`). `type_path::run` gives the start and limit for
+  layout, caret, guide, and `fit_dynamic`. `pictura-render/src/type_path_edit.rs`:
+  `edit_type_path` (one subpath, ≥2 anchors, area stays closed; a preset
+  becomes On Path), `type_path_markers`, `flip_type_path` (markers swap roles;
+  dynamic toggles Reverse), `move_type_path_marker`. Bridge: `layer_target`
+  takes a path-type layer like a shape layer, so Path and Direct Selection and
+  the Paths panel (`<layer> Type Path`) edit it through `paths/type_target.rs`;
+  a gesture backs up the whole layer (`PathRestore::TypeLayer`); path ops and
+  Free Transform Path refuse it (#542). `TypeSetting` carries `path_has_end`,
+  `path_end`, `path_flip`. Marker drags record "Edit Type Layer". PSD: the end
+  is `TextRange[1]`, the flip path-data key `7` (written as the whole
+  reversal). ponytail: marker hit area, flip threshold, and the label are
+  approximations. `tst_type_path_edit`.
+
 - **Dynamic Text Block, #1683** (OpenSpec change `dynamic-text-block`,
   capability `tools/dynamic-text-block`; `tools/dynamic-text` modified). CC
   26.8's Block: `TypeSpec::block` (`DynamicBlock`: Word Gap and Line Gap in

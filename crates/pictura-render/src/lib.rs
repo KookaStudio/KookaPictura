@@ -334,6 +334,7 @@ pub use named_style::{edit_named_style, NamedStyleEdit};
 mod type_layer;
 mod type_outline;
 mod type_path;
+mod type_path_edit;
 mod type_warp;
 mod variable_pixels;
 pub use type_block::apply_block;
@@ -348,6 +349,10 @@ pub use type_outline::{
     outline_paths as type_outline_paths, outline_refusal as type_outline_refusal, OutlineRefusal,
 };
 pub use type_path::{overflow_point as type_path_overflow_point, path_hit_at, PathHit};
+pub use type_path_edit::{
+    edit_type_path, flip_type_path, move_type_path_marker, type_path_markers, MarkerPlace,
+    TypePathMarker,
+};
 pub use type_warp::{type_warp_refusal, WarpRefusal};
 pub use variable_pixels::{place_pixels, replace_variable_pixels};
 

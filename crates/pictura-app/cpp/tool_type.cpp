@@ -698,6 +698,8 @@ private:
         frame_.pathKind = int(hit.at(0));
         frame_.pathClosed = hit.at(1) != 0.0;
         frame_.pathStart = hit.at(2);
+        frame_.pathHasEnd = false;
+        frame_.pathFlip = false;
         frame_.pathPoints = typePathPointString(hit);
         frame_.pathPolygon = typePathPolygon(frame_.pathPoints);
         if (frame_.pathKind == 2) {

@@ -30,23 +30,18 @@ pub fn transform_type_layer(doc: &mut Document, path: &str, a: [f64; 6]) -> Opti
         let scale = (a[0] * a[3] - a[1] * a[2]).abs().sqrt();
         text_path.subpath.transform(a);
         text_path.start *= scale;
+        if let Some(end) = text_path.end.as_mut() {
+            *end *= scale;
+        }
         spec.character.size *= if text_path.dynamic.is_some() {
             1.0
         } else {
             scale
         };
         spec.box_bounds = if text_path.kind == pictura_core::TextPathKind::Area {
-            let points = text_path.subpath.flattened(0.25).points;
-            let first = *points.first()?;
-            let (mut left, mut top, mut right, mut bottom) = (first.0, first.1, first.0, first.1);
-            for &(x, y) in &points {
-                left = left.min(x);
-                top = top.min(y);
-                right = right.max(x);
-                bottom = bottom.max(y);
-            }
-            spec.origin = (left, top);
-            Some([0.0, 0.0, right - left, bottom - top])
+            let (origin, box_bounds) = crate::type_path::area_frame(&text_path.subpath)?;
+            spec.origin = origin;
+            Some(box_bounds)
         } else {
             None
         };
