@@ -93,10 +93,11 @@ pub use tiled_plane::{
     TileState, TILE,
 };
 pub use type_tool::{
-    AntiAlias, CharacterAttrs, CharacterOverrides, CharacterStyle, Composer, Justify, KerningMode,
-    Leading, NamedStyleAttrs, ParagraphAttrs, ParagraphOverrides, ParagraphStyle, ResolvedStyle,
-    StyleError, StyleOverrides, TextDirection, TextPath, TextPathKind, TextStyle, TextStyleSheet,
-    TypeSpec, TypeTool, BASIC_PARAGRAPH, DEFAULT_LANGUAGE,
+    AntiAlias, CharacterAttrs, CharacterOverrides, CharacterStyle, Composer, DynamicPosition,
+    DynamicShape, DynamicText, Justify, KerningMode, Leading, NamedStyleAttrs, ParagraphAttrs,
+    ParagraphOverrides, ParagraphStyle, ResolvedStyle, StyleError, StyleOverrides, TextDirection,
+    TextPath, TextPathKind, TextStyle, TextStyleSheet, TypeSpec, TypeTool, BASIC_PARAGRAPH,
+    DEFAULT_LANGUAGE,
 };
 pub use vector::{VectorCoverage, VectorFillRule, VectorMask, VectorSubpath};
 

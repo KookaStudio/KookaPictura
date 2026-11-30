@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-11-29
-Pictura commit: e6eeebb31
+Pictura commit: 17056c479
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, and #1515 Quick Compare.
+Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, and #1519 Dynamic Text on shapes and paths.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -17,8 +17,8 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 | CS6 Standard, in scope | 222 | 80 | 40 | 2 | 344 | 64.5% | 8 |
 | CS6 Extended | 223 | 80 | 62 | 4 | 369 | 60.4% | 23 |
 | CS6 Extended, in scope | 223 | 80 | 41 | 2 | 346 | 64.5% | 23 |
-| CC 28.0 | 225 | 82 | 66 | 4 | 377 | 59.7% | 20 |
-| CC 28.0, in scope | 225 | 82 | 48 | 2 | 357 | 63.0% | 20 |
+| CC 28.0 | 226 | 82 | 66 | 4 | 378 | 59.8% | 20 |
+| CC 28.0, in scope | 226 | 82 | 48 | 2 | 358 | 63.1% | 20 |
 
 ## Baselines
 
@@ -45,7 +45,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 33/64 (51.6%) |
-| Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 17/19 (89.5%) |
+| Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 18/20 (90.0%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
 | Shell, panels & preferences | 31/60 (51.7%) | 31/63 (49.2%) | 31/62 (50.0%) |
@@ -364,10 +364,11 @@ Source list: Type menu and Character/Paragraph capabilities plus type on path, w
 | P-TYP-13 | Faux bold, italic, underline, fractional widths, and tsume | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
 | P-TYP-14 | Variable fonts | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1518 |
 | P-TYP-15 | OpenType feature UI | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/character_panel.cpp; crates/pictura-app/cpp/menu_type.cpp; crates/pictura-render/src/type_style.rs | none | The Character panel exposes eight shared toggles with per-font gating; the Type menu adds Oldstyle and Ornaments and gates on the editable target. The engine shapes all ten. | — |
-| P-TYP-16 | Dynamic text on shapes and paths | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1519 |
+| P-TYP-16 | Dynamic text on shapes and paths | N/A | N/A | Y | Complete | in-scope | crates/pictura-render/src/type_dynamic.rs; crates/pictura-app/cpp/panels/properties_dynamic_text.cpp | none | post-CS6:src:4; Circle, Arch, Bow and On Path with an auto-fitted size, Position and Reverse Direction; preset geometry and fit are approximated; saved as plain type on a path plus a private key | — |
 | P-TYP-17 | Type masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-TYP-18 | Font family picker | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TYP-19 | Type rasterisation | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
+| P-TYP-20 | Dynamic Text block auto-fit | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1683 |
 
 ### Color & bit depth
 
@@ -531,6 +532,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-11-29 | 17056c479 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 226/378 (59.8%) |
 | 2026-11-29 | e6eeebb31 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 225/377 (59.7%) |
 | 2026-11-29 | ff18184a1 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 224/377 (59.4%) |
 | 2026-11-29 | d04fc0c61 | 221/352 (62.8%) | 222/369 (60.2%) | 28.0 | 223/377 (59.2%) |

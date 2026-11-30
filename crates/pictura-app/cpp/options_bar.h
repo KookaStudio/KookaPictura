@@ -56,6 +56,9 @@ public:
     // Enable the type tools' Warp Text buttons (the frame decides: the current
     // layer is a type layer).
     void setWarpTextEnabled(bool enabled);
+    // The type tools' Dynamic Text menu buttons: enabled for a type layer, On
+    // Path only for on-path type, `shape` (0 None … 4 On Path) checked.
+    void setDynamicTextState(bool enabled, bool onPath, int shape);
     // The right-aligned workspace switcher: shows the active workspace and opens
     // the `Window > Workspace` menu.
     void setWorkspaceMenu(QMenu* menu);
@@ -73,6 +76,9 @@ signals:
     void refineEdgeRequested();
     // A type tool's Warp Text button (opens Type > Warp Text…).
     void warpTextRequested();
+    // A type tool's Dynamic Text menu entry (0 None, 1 Circle, 2 Arch, 3 Bow,
+    // 4 On Path).
+    void dynamicTextRequested(int shape);
     void rulerStraightenRequested();
 
 public:
@@ -240,6 +246,8 @@ private:
     std::vector<QToolButton*> refineEdgeButtons_;
     // The type tools' Warp Text buttons, enabled together.
     std::vector<QToolButton*> warpTextButtons_;
+    // The type tools' Dynamic Text menu buttons, updated together.
+    std::vector<QToolButton*> dynamicTextButtons_;
     // The Crop tool's user aspect-ratio presets (label, width:height pair).
     std::vector<std::pair<QString, QPointF>> cropPresets_;
     NumericField* cropWidthField_ = nullptr;

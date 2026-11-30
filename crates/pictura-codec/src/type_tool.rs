@@ -8,7 +8,9 @@
 //! malformed block leaves the view unset rather than failing the document.
 
 use pictura_core::warp::{TextWarp, WarpStyle};
-use pictura_core::{AntiAlias, LayerStack, TextStyle, TypeTool};
+use pictura_core::{
+    AntiAlias, DynamicPosition, DynamicShape, DynamicText, LayerStack, TextStyle, TypeTool,
+};
 
 use crate::common::Reader;
 use crate::descriptor::{self, get_object_item, DescValue};
@@ -77,6 +79,33 @@ pub(crate) fn decode_type_tool(data: &[u8]) -> Option<TypeTool> {
         vertical: is_vertical(&text_value),
         box_bounds,
         path: None,
+    })
+}
+
+/// Pictura's Dynamic Text settings from a `TySh` text descriptor's private
+/// `picturaDynamicText` object; `None` without one or with an unknown shape.
+pub fn decode_dynamic_text(text_desc: &[u8]) -> Option<DynamicText> {
+    let Ok(DescValue::Object { items, .. }) =
+        descriptor::read_descriptor(&mut Reader::new(text_desc))
+    else {
+        return None;
+    };
+    let Some(DescValue::Object { items, .. }) =
+        get_object_item(&items, crate::type_write::DYNAMIC_TEXT_KEY.as_bytes())
+    else {
+        return None;
+    };
+    let long = |name: &[u8]| match get_object_item(items, name) {
+        Some(DescValue::Long(v)) => *v,
+        _ => 0,
+    };
+    Some(DynamicText {
+        shape: DynamicShape::from_id(long(b"shape"))?,
+        position: DynamicPosition::from_id(long(b"position")),
+        reverse: matches!(
+            get_object_item(items, b"reverse"),
+            Some(DescValue::Bool(true))
+        ),
     })
 }
 

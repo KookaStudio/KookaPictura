@@ -237,6 +237,7 @@
     <file>icons/options.pressureOpacity.svg</file>
     <file>icons/options.pressureSize.svg</file>
     <file>icons/options.warp.svg</file>
+    <file>icons/options.dynamicText.svg</file>
     <file>icons/options.warpText.svg</file>
     <file>icons/view.screenMode.full.svg</file>
     <file>icons/view.screenMode.fullWithMenuBar.svg</file>

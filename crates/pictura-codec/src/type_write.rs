@@ -18,7 +18,7 @@
 //! below). With no parseable block, the from-scratch skeleton is emitted.
 
 use pictura_core::warp::{TextWarp, WarpStyle};
-use pictura_core::{Composer, KerningMode, Leading, TypeSpec, TypeTool};
+use pictura_core::{Composer, DynamicText, KerningMode, Leading, TypeSpec, TypeTool};
 
 use crate::descriptor::{get_object_item, write_descriptor, DescValue};
 use crate::encode_engine_data;
@@ -119,33 +119,50 @@ fn text_descriptor(
     let mut raw = b"tdta".to_vec();
     raw.extend_from_slice(&(engine.len() as u32).to_be_bytes());
     raw.extend_from_slice(&engine);
-    write_descriptor(&object(
-        "TxLr",
+    let mut items = vec![
+        (
+            key("Txt "),
+            DescValue::Text(format!("{}\0", engine_text(&spec.text))),
+        ),
+        (key("textGridding"), enumerated("textGridding", "None")),
+        (
+            key("Ornt"),
+            enumerated("Ornt", if spec.vertical { "Vrtc" } else { "Hrzn" }),
+        ),
+        // ponytail: the Crisp/Strong/Smooth `AntA` spellings are inferred;
+        // validated against a CS6-authored PSD in the type-style-model
+        // follow-up.
+        (
+            key("AntA"),
+            enumerated("Annt", ant_alias_spelling(spec.character.anti_alias)),
+        ),
+        // Unwarped type occupies exactly its own box: the text's for
+        // point type, the paragraph box for paragraph type.
+        (key("bounds"), bounds_object("bounds", bounds)),
+        (key("boundingBox"), bounds_object("boundingBox", bounds)),
+        (key("TextIndex"), DescValue::Long(0)),
+        (key("EngineData"), DescValue::Raw(raw)),
+    ];
+    if let Some(dynamic) = spec.path.as_ref().and_then(|path| path.dynamic) {
+        items.push((key(DYNAMIC_TEXT_KEY), dynamic_object(dynamic)));
+    }
+    write_descriptor(&object("TxLr", items))
+}
+
+/// Pictura's private Dynamic Text settings in the text descriptor. Photoshop's
+/// own encoding is undocumented; other readers ignore this key and see plain
+/// type on a path.
+pub(crate) const DYNAMIC_TEXT_KEY: &str = "picturaDynamicText";
+
+fn dynamic_object(dynamic: DynamicText) -> DescValue {
+    object(
+        DYNAMIC_TEXT_KEY,
         vec![
-            (
-                key("Txt "),
-                DescValue::Text(format!("{}\0", engine_text(&spec.text))),
-            ),
-            (key("textGridding"), enumerated("textGridding", "None")),
-            (
-                key("Ornt"),
-                enumerated("Ornt", if spec.vertical { "Vrtc" } else { "Hrzn" }),
-            ),
-            // ponytail: the Crisp/Strong/Smooth `AntA` spellings are inferred;
-            // validated against a CS6-authored PSD in the type-style-model
-            // follow-up.
-            (
-                key("AntA"),
-                enumerated("Annt", ant_alias_spelling(spec.character.anti_alias)),
-            ),
-            // Unwarped type occupies exactly its own box: the text's for
-            // point type, the paragraph box for paragraph type.
-            (key("bounds"), bounds_object("bounds", bounds)),
-            (key("boundingBox"), bounds_object("boundingBox", bounds)),
-            (key("TextIndex"), DescValue::Long(0)),
-            (key("EngineData"), DescValue::Raw(raw)),
+            (key("shape"), DescValue::Long(dynamic.shape.id())),
+            (key("position"), DescValue::Long(dynamic.position.id())),
+            (key("reverse"), DescValue::Bool(dynamic.reverse)),
         ],
-    ))
+    )
 }
 
 /// `Type > Warp Text`'s descriptor. A style type cannot carry (custom) is

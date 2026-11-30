@@ -627,6 +627,11 @@
       "match": "custom",
       "note": "Type tools' Warp Text button; a T standing on an arc, drawn on the 24x24 Lucide grid"
     },
+    "options.dynamicText": {
+      "kind": "custom",
+      "match": "custom",
+      "note": "Type tools' Dynamic Text menu button; a T beside a lightning bolt, drawn on the 24x24 Lucide grid"
+    },
     "options.airbrush": {
       "kind": "lucide",
       "slug": "spray-can",

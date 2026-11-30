@@ -8,9 +8,11 @@
 #include "commands.h"
 #include "font_combo.h"
 #include "icons.h"
+#include "panels/properties_dynamic_text.h"
 
 #include <QtCore/QLocale>
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QActionGroup>
 #include <QtGui/QDoubleValidator>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
@@ -21,6 +23,7 @@
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
 
@@ -45,9 +48,15 @@ ToolId otherOrientation(ToolId id)
     }
 }
 
+// One decimal, as the field accepts; Dynamic Text's fitted sizes would
+// otherwise overflow it.
 QString sizeText(double size)
 {
-    return QString::number(size, 'g', 6);
+    QString text = QString::number(size, 'f', 1);
+    if (text.endsWith(QLatin1String(".0"))) {
+        text.chop(2);
+    }
+    return text;
 }
 
 } // namespace
@@ -192,6 +201,28 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     connect(warp, &QToolButton::clicked, this, &OptionsBar::warpTextRequested);
     warpTextButtons_.push_back(warp);
 
+    // CC Dynamic Text: the shape menu for the current type layer.
+    auto* dynamicText = new QToolButton(page);
+    dynamicText->setObjectName(QStringLiteral("optionsDynamicText"));
+    dynamicText->setIcon(icon(QStringLiteral("options.dynamicText")));
+    dynamicText->setToolTip(QCoreApplication::translate("PicturaUi", "Dynamic Text"));
+    dynamicText->setAutoRaise(true);
+    dynamicText->setPopupMode(QToolButton::InstantPopup);
+    dynamicText->setEnabled(false);
+    auto* shapes = new QMenu(dynamicText);
+    auto* shapeGroup = new QActionGroup(shapes);
+    for (const QString& label : dynamicTextShapeLabels()) {
+        QAction* action = shapes->addAction(label);
+        action->setCheckable(true);
+        action->setData(int(shapes->actions().size()) - 1);
+        shapeGroup->addAction(action);
+    }
+    dynamicText->setMenu(shapes);
+    connect(shapes, &QMenu::triggered, this,
+            [this](QAction* action) { emit dynamicTextRequested(action->data().toInt()); });
+    layout->addWidget(dynamicText);
+    dynamicTextButtons_.push_back(dynamicText);
+
     // CS6's Toggle the Character and Paragraph panels.
     auto* panels = new QToolButton(page);
     panels->setObjectName(QStringLiteral("optionsToggleCharacterPanel"));
@@ -313,6 +344,19 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
         }
     });
     return page;
+}
+
+void OptionsBar::setDynamicTextState(bool enabled, bool onPath, int shape)
+{
+    for (QToolButton* button : dynamicTextButtons_) {
+        button->setEnabled(enabled);
+        const QList<QAction*> actions = button->menu()->actions();
+        for (QAction* action : actions) {
+            const int id = action->data().toInt();
+            action->setEnabled(id != 4 || onPath);
+            action->setChecked(id == shape);
+        }
+    }
 }
 
 } // namespace pictura

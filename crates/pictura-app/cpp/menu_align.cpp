@@ -200,7 +200,10 @@ void MenuRegistrar::updateAlignControls()
     // command's enablement, so a click is never a silent no-op.
     bar->setRefineEdgeEnabled(view && refine_edge_available(*view));
     const QString layer = layerAnchor();
-    bar->setWarpTextEnabled(view && !layer.isEmpty() && type_api::readLayer(*view, layer).isType);
+    const bool type = view && !layer.isEmpty() && type_api::readLayer(*view, layer).isType;
+    bar->setWarpTextEnabled(type);
+    bar->setDynamicTextState(type, type && type_api::layerIsOnPath(*view, layer),
+                             type ? int(type_api::layerDynamic(*view, layer).shape) : 0);
 }
 
 } // namespace pictura
