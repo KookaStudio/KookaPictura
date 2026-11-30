@@ -15,7 +15,7 @@
 //! spaces; underline/strikethrough along a path are not painted.
 
 use pictura_core::path::{FlattenedSubpath, Subpath};
-use pictura_core::{TextPath, TextPathKind, TypeSpec};
+use pictura_core::{DynamicPosition, TextPath, TextPathKind, TypeSpec};
 
 use crate::fonts::face_for;
 use crate::text_render::{blit_glyph, glyph_matrix};
@@ -66,6 +66,7 @@ impl PathHit {
             kind: self.kind,
             subpath: self.subpath.clone(),
             start: self.start,
+            dynamic: None,
         }
     }
 
@@ -96,9 +97,46 @@ fn path_text(spec: &TypeSpec) -> String {
     type_lines(&spec.text).join(" ")
 }
 
+/// The subpath in the order text travels it: reversed for Dynamic Text's
+/// Reverse Direction.
+fn travel(path: &TextPath) -> std::borrow::Cow<'_, Subpath> {
+    if path.dynamic.is_some_and(|d| d.reverse) {
+        std::borrow::Cow::Owned(path.subpath.reversed())
+    } else {
+        std::borrow::Cow::Borrowed(&path.subpath)
+    }
+}
+
+/// How far Dynamic Text's position moves the baseline along the path normal:
+/// none Above, half the type's height Center, its ascent Below.
+fn position_offset(path: &TextPath, ascent: f64, descent: f64) -> f64 {
+    match path.dynamic.map(|d| d.position) {
+        Some(DynamicPosition::Center) => (ascent - descent) / 2.0,
+        Some(DynamicPosition::Below) => ascent,
+        _ => 0.0,
+    }
+}
+
+/// The text's advance along a path of unlimited length, tracking included.
+pub(crate) fn natural_advance(spec: &TypeSpec) -> Option<f64> {
+    let bundled = face_for(&spec.character.font_family, &spec.character.font_style)?;
+    let size = spec.character.size as f32;
+    if size.is_nan() || size <= 0.0 {
+        return None;
+    }
+    let track = f64::from(tracking_step(&spec.character, size));
+    Some(
+        shape_styled(bundled, &path_text(spec), &spec.character)
+            .iter()
+            .map(|glyph| f64::from(glyph.advance) + track)
+            .sum(),
+    )
+}
+
 /// Lay `spec`'s text along its path. `None` without a path, a face, or a
 /// positive size.
 pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
+    let spec = &*crate::type_dynamic::fit_dynamic(spec);
     let path_spec = spec.path.as_ref()?;
     if path_spec.kind != TextPathKind::OnPath {
         return None;
@@ -108,7 +146,7 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
     if size.is_nan() || size <= 0.0 {
         return None;
     }
-    let flattened = path_spec.subpath.flattened(FLATTEN);
+    let flattened = travel(path_spec).flattened(FLATTEN);
     if flattened.points.len() < 2 || flattened.total <= 0.0 {
         return None;
     }
@@ -119,7 +157,12 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
     };
     let text = path_text(spec);
     let shaped = shape_styled(bundled, &text, &spec.character);
-    let rise = f64::from(RunStyle::of(bundled, &spec.character).rise);
+    let rise = f64::from(RunStyle::of(bundled, &spec.character).rise)
+        - position_offset(
+            path_spec,
+            f64::from(bundled.ascent(size)),
+            f64::from(bundled.descent(size)),
+        );
     let track = f64::from(tracking_step(&spec.character, size));
     let mut pen = 0.0;
     let mut glyphs = Vec::with_capacity(shaped.len());
@@ -170,6 +213,7 @@ pub(crate) fn layout_path(spec: &TypeSpec) -> Option<PathLayout> {
 /// The layer rect and TySh bounds of path type. Area type uses the path's
 /// bounding box; on-path type unions the rotated glyph boxes.
 pub(crate) fn placement(spec: &TypeSpec) -> Option<TypePlacement> {
+    let spec = &*crate::type_dynamic::fit_dynamic(spec);
     let path = spec.path.as_ref()?;
     if path.kind == TextPathKind::Area {
         let (origin, box_bounds) = area_box(spec)?;
@@ -263,6 +307,7 @@ pub(crate) fn render_path(
     spec: &TypeSpec,
     rect: pictura_core::PsdRect,
 ) -> Option<pictura_core::PixelBuffer> {
+    let spec = &*crate::type_dynamic::fit_dynamic(spec);
     let layout = layout_path(spec)?;
     let bundled = face_for(&spec.character.font_family, &spec.character.font_style)?;
     let run = RunStyle::of(bundled, &spec.character);
@@ -346,6 +391,7 @@ pub(crate) fn render_area(
 
 /// The caret at every UTF-16 boundary, perpendicular to the path tangent.
 pub(crate) fn caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
+    let spec = &*crate::type_dynamic::fit_dynamic(spec);
     let Some(path_spec) = spec.path.as_ref() else {
         return Vec::new();
     };
@@ -359,7 +405,7 @@ pub(crate) fn caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
     if size.is_nan() || size <= 0.0 {
         return Vec::new();
     }
-    let flattened = path_spec.subpath.flattened(FLATTEN);
+    let flattened = travel(path_spec).flattened(FLATTEN);
     let start = if flattened.closed {
         path_spec.start.rem_euclid(flattened.total.max(1e-9))
     } else {
@@ -368,7 +414,8 @@ pub(crate) fn caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
     let chars: Vec<char> = path_text(spec).chars().collect();
     let ascent = f64::from(bundled.ascent(size));
     let descent = f64::from(bundled.descent(size));
-    let rise = f64::from(RunStyle::of(bundled, &spec.character).rise);
+    let rise = f64::from(RunStyle::of(bundled, &spec.character).rise)
+        - position_offset(path_spec, ascent, descent);
     let mut stops = Vec::new();
     for k in 0..=chars.len() {
         let advance = if k == 0 {
@@ -413,7 +460,7 @@ pub(crate) fn baselines(spec: &TypeSpec) -> Vec<[f64; 4]> {
     if path_spec.kind != TextPathKind::OnPath {
         return Vec::new();
     }
-    let flattened = path_spec.subpath.flattened(FLATTEN);
+    let flattened = travel(path_spec).flattened(FLATTEN);
     if flattened.total <= 0.0 {
         return Vec::new();
     }
@@ -450,9 +497,11 @@ pub fn overflow_point(spec: &TypeSpec) -> Option<(f64, f64)> {
 }
 
 /// The path hit under `(x, y)`: the nearest edge within `tolerance`, else a
-/// closed path containing the point.
+/// closed path containing the point. `extra` adds paths outside the document's
+/// path list: the selected shape layer's.
 pub fn path_hit_at(
     doc: &pictura_core::Document,
+    extra: &[Subpath],
     x: f64,
     y: f64,
     tolerance: f64,
@@ -488,6 +537,9 @@ pub fn path_hit_at(
         for subpath in &saved.path.subpaths {
             consider(subpath);
         }
+    }
+    for subpath in extra {
+        consider(subpath);
     }
     edge.map(|(_, hit)| hit).or(area)
 }
@@ -580,6 +632,7 @@ mod tests {
             kind,
             subpath: path,
             start,
+            dynamic: None,
         });
         spec
     }
@@ -670,10 +723,10 @@ mod tests {
             pictura_core::BitDepth::Eight,
         );
         doc.work_path.add_subpath(closed_rect(100.0, 100.0));
-        let edge = path_hit_at(&doc, 50.0, 1.0, 4.0).expect("edge");
+        let edge = path_hit_at(&doc, &[], 50.0, 1.0, 4.0).expect("edge");
         assert_eq!(edge.kind, TextPathKind::OnPath);
         assert!((edge.start - 50.0).abs() < 2.0);
-        let inside = path_hit_at(&doc, 50.0, 50.0, 4.0).expect("inside");
+        let inside = path_hit_at(&doc, &[], 50.0, 50.0, 4.0).expect("inside");
         assert_eq!(inside.kind, TextPathKind::Area);
     }
 

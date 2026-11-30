@@ -396,6 +396,7 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     vectorLayout->addWidget(vectorMaskFeather_);
     vectorMaskSection_->hide();
     layerPageLayout->addWidget(vectorMaskSection_);
+    dynamicText_ = new DynamicTextSection(layerPageLayout, [this]() { refresh(); });
 
     stack_->addWidget(layerPage_);
 
@@ -873,6 +874,7 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
                              layerPage_));
     maskSection_->setVisible(row.hasMask);
     vectorMaskSection_->setVisible(row.hasVectorMask);
+    dynamicText_->showFor(view_, kind == QLatin1String("type") ? path_ : QString());
     if (maskApply_) {
         // Apply bakes the mask into the layer's own pixels, so it needs a
         // pixel layer: not a smart object, group, or adjustment/fill.

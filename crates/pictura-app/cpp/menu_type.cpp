@@ -587,6 +587,20 @@ void MenuRegistrar::wireWarpText()
     });
 }
 
+void MenuRegistrar::applyDynamicText(int shape)
+{
+    PictureView* view = activeView();
+    const QString path = layerAnchor();
+    if (!view || path.isEmpty() || !view->layer_is_type(path)) {
+        return;
+    }
+    type_api::DynamicSetting dynamic = type_api::layerDynamic(*view, path);
+    dynamic.shape = type_api::DynamicShape(shape);
+    if (type_api::commitDynamic(*view, path, dynamic)) {
+        refresh();
+    }
+}
+
 // CS6 substitutes its default font; ours is the Type tool's default, which the
 // engine bundles. One "Replace All Missing Fonts" state.
 void MenuRegistrar::wireReplaceMissingFonts()

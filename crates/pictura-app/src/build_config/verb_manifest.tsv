@@ -1317,6 +1317,7 @@ free	type_default_character_setting	type_default_character_setting	api/type_api.
 free	type_default_paragraph_setting	type_default_paragraph_setting	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_delete_character_style	type_delete_character_style	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_delete_paragraph_style	type_delete_paragraph_style	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
+free	type_dynamic_commit	type_dynamic_commit	api/type_api.h	pictura_app/src/cxxqt_object/type_tools/warp.cxxqt.h
 free	type_edit_begin	type_edit_begin	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_edit_cancel	type_edit_cancel	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h
 free	type_edit_character_style	type_edit_character_style	api/type_api.h	pictura_app/src/cxxqt_object/type_tools.cxxqt.h

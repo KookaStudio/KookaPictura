@@ -513,3 +513,51 @@ fn existing_direction_survives_unrelated_reauthor() {
     );
     assert_eq!(read_style(&merged).paragraph.direction, TextDirection::Rtl);
 }
+
+#[test]
+fn dynamic_text_descriptor_round_trips() {
+    use pictura_core::path::{PathPoint, Subpath};
+    use pictura_core::{DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind};
+
+    let line = Subpath {
+        points: [(0.0, 50.0), (200.0, 50.0)]
+            .into_iter()
+            .map(|anchor| PathPoint {
+                anchor,
+                in_handle: None,
+                out_handle: None,
+                smooth: false,
+            })
+            .collect(),
+        closed: false,
+    };
+    let bow = DynamicText {
+        shape: DynamicShape::Bow,
+        position: DynamicPosition::Center,
+        reverse: true,
+    };
+    let mut dynamic = spec("Hi", false);
+    dynamic.path = Some(TextPath {
+        kind: TextPathKind::OnPath,
+        subpath: line.clone(),
+        start: 0.0,
+        dynamic: Some(bow),
+    });
+    let mut plain = dynamic.clone();
+    plain.path.as_mut().unwrap().dynamic = None;
+
+    let bounds = [0.0, -36.0, 200.0, 10.0];
+    let dynamic_tool = author_type_tool(&dynamic, bounds, None, None);
+    let plain_tool = author_type_tool(&plain, bounds, None, None);
+    assert_eq!(
+        crate::decode_dynamic_text(&dynamic_tool.text_desc),
+        Some(bow)
+    );
+    assert_eq!(crate::decode_dynamic_text(&plain_tool.text_desc), None);
+    let Ok(DescValue::Object { items, .. }) =
+        read_descriptor(&mut crate::common::Reader::new(&plain_tool.text_desc))
+    else {
+        panic!("plain text descriptor decodes");
+    };
+    assert!(get_object_item(&items, DYNAMIC_TEXT_KEY.as_bytes()).is_none());
+}

@@ -391,6 +391,24 @@ void EditSession::cancel()
     }
 }
 
+DynamicSetting layerDynamic(const PictureView& view, const QString& path)
+{
+    const TypeSetting s = ::pictura::type_layer_setting(view, path);
+    return {DynamicShape(s.dynamic_shape), DynamicPosition(s.dynamic_position),
+            s.dynamic_reverse};
+}
+
+bool layerIsOnPath(const PictureView& view, const QString& path)
+{
+    return ::pictura::type_layer_setting(view, path).path_kind == 1;
+}
+
+bool commitDynamic(PictureView& view, const QString& path, const DynamicSetting& dynamic)
+{
+    return ::pictura::type_dynamic_commit(view, path, int(dynamic.shape), int(dynamic.position),
+                                          dynamic.reverse);
+}
+
 WarpSetting layerWarp(const PictureView& view, const QString& path)
 {
     const TypeSetting s = ::pictura::type_layer_setting(view, path);

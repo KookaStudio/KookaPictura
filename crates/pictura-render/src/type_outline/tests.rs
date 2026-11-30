@@ -136,6 +136,7 @@ fn type_outline_paths_on_path() {
         kind: TextPathKind::OnPath,
         subpath: line(),
         start: 0.0,
+        dynamic: None,
     });
     assert_bounds_match(&on_path);
 }
@@ -147,6 +148,7 @@ fn type_outline_paths_area() {
         kind: TextPathKind::Area,
         subpath: square(),
         start: 0.0,
+        dynamic: None,
     });
     area.box_bounds = Some([0.0, 0.0, 300.0, 200.0]);
     let paths = outline_paths(&area).expect("outlines");

@@ -114,6 +114,29 @@ impl Subpath {
         }
     }
 
+    /// The same curve traversed the other way. A closed subpath keeps its
+    /// first anchor first, so its start point does not move.
+    pub fn reversed(&self) -> Subpath {
+        let mut points: Vec<PathPoint> = self
+            .points
+            .iter()
+            .map(|p| PathPoint {
+                in_handle: p.out_handle,
+                out_handle: p.in_handle,
+                ..*p
+            })
+            .collect();
+        if self.closed && !points.is_empty() {
+            points[1..].reverse();
+        } else {
+            points.reverse();
+        }
+        Subpath {
+            points,
+            closed: self.closed,
+        }
+    }
+
     /// The polyline with its cumulative arc lengths, for type-on-path layout
     /// and picking.
     pub fn flattened(&self, tolerance: f64) -> FlattenedSubpath {

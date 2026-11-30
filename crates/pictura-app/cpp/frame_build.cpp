@@ -370,6 +370,9 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
         commandRegistry()->dispatch(
             QString::fromLatin1(command_ids::TypeWarpText));
     });
+    connect(optionsBar_, &OptionsBar::dynamicTextRequested, this, [this](int shape) {
+        if (menu_) menu_->applyDynamicText(shape);
+    });
     connect(optionsBar_, &OptionsBar::rulerStraightenRequested, this, [this]() {
         if (menu_) menu_->straightenRuler();
     });

@@ -799,11 +799,82 @@ pub enum TextPathKind {
 
 /// A type layer's path in document pixels. `start` is the arc length from the
 /// subpath's first anchor where on-path text begins; area type ignores it.
+/// `dynamic` is CC Dynamic Text, meaningful for on-path type only.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextPath {
     pub kind: TextPathKind,
     pub subpath: crate::path::Subpath,
     pub start: f64,
+    pub dynamic: Option<DynamicText>,
+}
+
+/// The shape Dynamic Text gives on-path type: a generated preset, or the
+/// layer's own path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DynamicShape {
+    Circle,
+    Arch,
+    Bow,
+    Path,
+}
+
+impl DynamicShape {
+    /// The bridge and PSD id: 1 Circle, 2 Arch, 3 Bow, 4 Path.
+    pub fn id(self) -> i32 {
+        match self {
+            Self::Circle => 1,
+            Self::Arch => 2,
+            Self::Bow => 3,
+            Self::Path => 4,
+        }
+    }
+
+    pub fn from_id(id: i32) -> Option<Self> {
+        match id {
+            1 => Some(Self::Circle),
+            2 => Some(Self::Arch),
+            3 => Some(Self::Bow),
+            4 => Some(Self::Path),
+            _ => None,
+        }
+    }
+}
+
+/// Where Dynamic Text sits against its path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DynamicPosition {
+    #[default]
+    Above,
+    Center,
+    Below,
+}
+
+impl DynamicPosition {
+    /// The bridge and PSD id: 0 Above, 1 Center, 2 Below.
+    pub fn id(self) -> i32 {
+        match self {
+            Self::Above => 0,
+            Self::Center => 1,
+            Self::Below => 2,
+        }
+    }
+
+    pub fn from_id(id: i32) -> Self {
+        match id {
+            1 => Self::Center,
+            2 => Self::Below,
+            _ => Self::Above,
+        }
+    }
+}
+
+/// CC Dynamic Text: the type is sized to fill its path, set against it by
+/// `position`, and run the other way when `reverse`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DynamicText {
+    pub shape: DynamicShape,
+    pub position: DynamicPosition,
+    pub reverse: bool,
 }
 
 /// Decoded type-tool framing. `transform` is `xx, xy, yx, yy, tx, ty`;

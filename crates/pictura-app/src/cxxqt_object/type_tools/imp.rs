@@ -247,10 +247,17 @@ pub(super) fn type_layer_text(view: &PictureView, path: &QString) -> QString {
 }
 
 pub(super) fn type_path_at(view: &PictureView, x: f64, y: f64, tolerance: f64) -> Vec<f64> {
-    let Some(doc) = view.rust().session.doc.as_ref() else {
+    let rust = view.rust();
+    let Some(doc) = rust.session.doc.as_ref() else {
         return Vec::new();
     };
-    let Some(hit) = pictura_render::path_hit_at(doc, x, y, tolerance) else {
+    let shape = rust
+        .layer_target
+        .single()
+        .and_then(|path| pictura_render::resolve_path(doc, path))
+        .and_then(|layer| pictura_render::vector_mask_paths(layer, doc.width, doc.height))
+        .unwrap_or_default();
+    let Some(hit) = pictura_render::path_hit_at(doc, &shape, x, y, tolerance) else {
         return Vec::new();
     };
     let points = hit.control_points();
@@ -308,6 +315,9 @@ pub(super) fn type_layer_setting(view: &PictureView, path: &QString) -> TypeSett
             warp_h: 0.0,
             warp_v: 0.0,
             warp_vertical: false,
+            dynamic_shape: 0,
+            dynamic_position: 0,
+            dynamic_reverse: false,
         },
         |spec| placement_setting(&spec),
     )

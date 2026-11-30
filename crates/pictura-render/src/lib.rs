@@ -307,6 +307,7 @@ pub use document_ops::{content_aware_scale, ContentAwareOptions};
 
 mod text_render;
 mod type_decor;
+mod type_dynamic;
 mod type_style;
 pub use text_render::{materialize_text_rgba, render_text_layer, BundledRasterizer, BundledText};
 mod fonts;
@@ -335,6 +336,7 @@ mod type_path;
 mod type_warp;
 mod variable_pixels;
 pub use type_box::TypePlacement;
+pub use type_dynamic::{apply_dynamic, preset_subpath as dynamic_preset_subpath};
 pub use type_layer::{
     add_type_layer, apply_type_style, has_type_layers, materialize_type_layer,
     re_render_type_layers, render_type, replace_type_layer, replace_variable_text, type_layer_at,

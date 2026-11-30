@@ -875,6 +875,8 @@ void CharacterPanel::refresh()
                                            antiAlias_, colorButton_}) {
         widget->setEnabled(type);
     }
+    // Dynamic Text computes the size to fill its shape.
+    size_.combo->setEnabled(type && layer.spec.setting.dynamic_shape == 0);
 }
 
 void CharacterPanel::apply(bool preview)

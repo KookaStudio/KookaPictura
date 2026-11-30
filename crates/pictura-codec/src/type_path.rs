@@ -248,9 +248,16 @@ fn entry_path(entry: &EngineValue) -> Option<TextPath> {
             ]
         })
         .collect();
+    // On-path curves carry no closed flag: a closed one is written with its
+    // closing segment, so it ends where it starts.
+    let ends_at_start = segments.len() >= 2
+        && segments
+            .first()
+            .zip(segments.last())
+            .is_some_and(|(a, b)| (a[0].0 - b[3].0).abs() < 1e-6 && (a[0].1 - b[3].1).abs() < 1e-6);
     let (kind, closed) = match kind {
         1 => (TextPathKind::Area, true),
-        2 => (TextPathKind::OnPath, false),
+        2 => (TextPathKind::OnPath, ends_at_start),
         _ => return None,
     };
     let subpath = subpath_from_segments(&segments, closed);
@@ -273,6 +280,7 @@ fn entry_path(entry: &EngineValue) -> Option<TextPath> {
         kind,
         subpath,
         start,
+        dynamic: None,
     })
 }
 
@@ -496,11 +504,13 @@ mod tests {
             kind: TextPathKind::OnPath,
             subpath: rect_subpath(200.0, 0.0, false),
             start: 50.0,
+            dynamic: None,
         };
         let area = TextPath {
             kind: TextPathKind::Area,
             subpath: rect_subpath(100.0, 80.0, true),
             start: 0.0,
+            dynamic: None,
         };
         let layers = doc_with(vec![
             crate::layer_from_parts(pictura_core::LayerParts {
@@ -534,13 +544,42 @@ mod tests {
     }
 
     #[test]
+    fn closed_on_path_frame_reopens_closed() {
+        let ring = TextPath {
+            kind: TextPathKind::OnPath,
+            subpath: rect_subpath(120.0, 60.0, true),
+            start: 30.0,
+            dynamic: None,
+        };
+        let layers = doc_with(vec![crate::layer_from_parts(pictura_core::LayerParts {
+            type_tool: Some(tool(Some(ring.clone()))),
+            ..Default::default()
+        })]);
+        let extra = encode_text_paths(&layers, &[], false);
+        let mut read = doc_with(vec![crate::layer_from_parts(pictura_core::LayerParts {
+            type_tool: Some(tool(None)),
+            ..Default::default()
+        })]);
+        resolve_text_paths(&mut read, &extra, false);
+        let path = read[0].type_tool().unwrap().path.clone().unwrap();
+        assert_eq!(path.kind, TextPathKind::OnPath);
+        assert!(path.subpath.closed);
+        assert_eq!(path.subpath.points.len(), 4);
+        for (got, want) in path.subpath.points.iter().zip(&ring.subpath.points) {
+            assert_eq!(got.anchor, want.anchor);
+        }
+        assert!((path.start - 30.0).abs() < 0.5);
+    }
+
+    #[test]
     fn text_path_survives_psd() {
         use pictura_core::{BitDepth, Channel, ColorMode, Document, LayerBlock, PsdRect, TypeSpec};
 
         let path = TextPath {
             kind: TextPathKind::OnPath,
-            subpath: rect_subpath(200.0, 0.0, false),
+            subpath: rect_subpath(200.0, 30.0, false),
             start: 40.0,
+            dynamic: None,
         };
         let mut spec = TypeSpec::new("Hi", "Liberation Sans", 20.0);
         spec.path = Some(path.clone());
@@ -622,6 +661,7 @@ mod tests {
                 kind: TextPathKind::OnPath,
                 subpath: rect_subpath(200.0, 0.0, false),
                 start,
+                dynamic: None,
             })
             .collect();
         let tools: Vec<_> = paths
