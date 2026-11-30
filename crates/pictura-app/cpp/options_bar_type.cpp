@@ -346,14 +346,14 @@ QWidget* OptionsBar::buildTypePage(ToolId id)
     return page;
 }
 
-void OptionsBar::setDynamicTextState(bool enabled, bool onPath, int shape)
+void OptionsBar::setDynamicTextState(bool enabled, bool onPath, bool horizontal, int shape)
 {
     for (QToolButton* button : dynamicTextButtons_) {
         button->setEnabled(enabled);
         const QList<QAction*> actions = button->menu()->actions();
         for (QAction* action : actions) {
             const int id = action->data().toInt();
-            action->setEnabled(id != 4 || onPath);
+            action->setEnabled((id != 4 || onPath) && (id != 5 || horizontal));
             action->setChecked(id == shape);
         }
     }

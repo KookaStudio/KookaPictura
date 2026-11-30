@@ -168,6 +168,10 @@ pub fn type_caret_stops(spec: &TypeSpec) -> Vec<[f64; 4]> {
     {
         return crate::type_path::caret_stops(spec);
     }
+    let block = crate::type_block::caret_stops(spec);
+    if !block.is_empty() {
+        return block;
+    }
     let Some((lines, _)) = caret_lines(spec) else {
         return Vec::new();
     };
@@ -198,6 +202,9 @@ pub fn type_baselines(spec: &TypeSpec) -> Vec<[f64; 4]> {
         .is_some_and(|path| path.kind == pictura_core::TextPathKind::OnPath)
     {
         return crate::type_path::baselines(spec);
+    }
+    if crate::type_block::is_block(spec) {
+        return crate::type_block::baselines(spec);
     }
     let Some((lines, t)) = caret_lines(spec) else {
         return Vec::new();

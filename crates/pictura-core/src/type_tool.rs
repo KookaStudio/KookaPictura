@@ -877,6 +877,42 @@ pub struct DynamicText {
     pub reverse: bool,
 }
 
+/// CC Dynamic Text's Block: paragraph type whose lines are each sized to span
+/// the box, the stack fitted to it. The gaps are percent of each line's size
+/// and replace the word space and the leading.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DynamicBlock {
+    pub word_gap: f64,
+    pub line_gap: f64,
+}
+
+impl DynamicBlock {
+    /// The bridge and PSD shape id beside [`DynamicShape::id`].
+    pub const ID: i32 = 5;
+    pub const MAX_GAP: f64 = 100.0;
+
+    /// Both gaps clamped to 0–100%.
+    pub fn new(word_gap: f64, line_gap: f64) -> Self {
+        let clamp = |v: f64| {
+            if v.is_finite() {
+                v.clamp(0.0, Self::MAX_GAP)
+            } else {
+                0.0
+            }
+        };
+        Self {
+            word_gap: clamp(word_gap),
+            line_gap: clamp(line_gap),
+        }
+    }
+}
+
+impl Default for DynamicBlock {
+    fn default() -> Self {
+        Self::new(25.0, 0.0)
+    }
+}
+
 /// Decoded type-tool framing. `transform` is `xx, xy, yx, yy, tx, ty`;
 /// `bounds` is `left, top, right, bottom`. `vertical` is the text
 /// descriptor's `Ornt` (`Vrtc`): the Vertical Type tool's columns.
@@ -952,6 +988,8 @@ pub struct TypeSpec {
     pub overrides: StyleOverrides,
     /// `Type > Warp Text`, over the untransformed text box.
     pub warp: crate::warp::TextWarp,
+    /// Dynamic Text Block, meaningful for horizontal paragraph type only.
+    pub block: Option<DynamicBlock>,
 }
 
 impl TypeSpec {
@@ -978,6 +1016,7 @@ impl TypeSpec {
             applied_paragraph_style: None,
             overrides: StyleOverrides::default(),
             warp: crate::warp::TextWarp::default(),
+            block: None,
         }
     }
 

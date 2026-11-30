@@ -561,3 +561,22 @@ fn dynamic_text_descriptor_round_trips() {
     };
     assert!(get_object_item(&items, DYNAMIC_TEXT_KEY.as_bytes()).is_none());
 }
+
+#[test]
+fn dynamic_block_descriptor_round_trips() {
+    use pictura_core::DynamicBlock;
+
+    let mut block = spec("Big words", false);
+    block.box_bounds = Some([0.0, 0.0, 200.0, 120.0]);
+    block.block = Some(DynamicBlock::new(40.0, 15.0));
+    let tool = author_type_tool(&block, [0.0, 0.0, 200.0, 120.0], None, None);
+    assert_eq!(
+        crate::decode_dynamic_block(&tool.text_desc),
+        Some(DynamicBlock::new(40.0, 15.0))
+    );
+    assert_eq!(crate::decode_dynamic_text(&tool.text_desc), None);
+
+    block.block = None;
+    let plain = author_type_tool(&block, [0.0, 0.0, 200.0, 120.0], None, None);
+    assert_eq!(crate::decode_dynamic_block(&plain.text_desc), None);
+}

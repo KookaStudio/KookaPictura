@@ -11,14 +11,15 @@ saves and reopens.
 ### Requirement: The options-bar Dynamic Text menu sets a type layer's shape
 
 The four type tools' options bars SHALL carry a Dynamic Text menu button
-listing None, Circle, Arch, Bow, and On Path, enabled exactly when the current
-layer is a type layer. Choosing Circle, Arch, or Bow SHALL turn the layer into
-on-path type on a generated path of that shape, centred on the layer and as
-wide as it (centred on and as wide as the current path when the layer is
+listing None, Circle, Arch, Bow, On Path, and Block, enabled exactly when the
+current layer is a type layer. Choosing Circle, Arch, or Bow SHALL turn the
+layer into on-path type on a generated path of that shape, centred on the layer
+and as wide as it (centred on and as wide as the current path when the layer is
 already path type, so switching shapes never grows the frame). On
-Path SHALL be enabled only for on-path type and SHALL keep its path. Each
-change SHALL record one "Dynamic Text" history state and keep the text
-editable; undo SHALL restore the previous layer.
+Path SHALL be enabled only for on-path type and SHALL keep its path. Block
+SHALL be enabled only for horizontal type and is specified by
+`tools/dynamic-text-block`. Each change SHALL record one "Dynamic Text" history
+state and keep the text editable; undo SHALL restore the previous layer.
 
 #### Scenario: Circle turns point type into dynamic circle type [dt_apply_circle]
 
@@ -102,10 +103,11 @@ along the path in the opposite direction, flipping it to the other side.
 ### Requirement: The Properties panel edits Dynamic Text
 
 The Properties panel SHALL show a Dynamic Text section for a type layer, and
-hide it for other layers, with Shape (None, Circle, Arch, Bow, On Path),
-Position (Above Path, Center, Below Path), and Reverse Direction reflecting the
-layer. Position and Reverse Direction SHALL be disabled while Shape is None.
-Each edit SHALL record one "Dynamic Text" state.
+hide it for other layers, with Shape (None, Circle, Arch, Bow, On Path,
+Block), Position (Above Path, Center, Below Path), and Reverse Direction
+reflecting the layer. Position and Reverse Direction SHALL be enabled only for
+Circle, Arch, Bow, and On Path. Each edit SHALL record one "Dynamic Text"
+state.
 
 #### Scenario: The section edits shape, position, and direction [dt_properties]
 

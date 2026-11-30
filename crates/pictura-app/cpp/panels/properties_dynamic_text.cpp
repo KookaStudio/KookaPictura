@@ -10,6 +10,7 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFormLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QSpinBox>
 
 namespace pictura {
 
@@ -19,7 +20,8 @@ QStringList dynamicTextShapeLabels()
             QCoreApplication::translate("PicturaUi", "Circle"),
             QCoreApplication::translate("PicturaUi", "Arch"),
             QCoreApplication::translate("PicturaUi", "Bow"),
-            QCoreApplication::translate("PicturaUi", "On Path")};
+            QCoreApplication::translate("PicturaUi", "On Path"),
+            QCoreApplication::translate("PicturaUi", "Block")};
 }
 
 DynamicTextSection::DynamicTextSection(QBoxLayout* host, std::function<void()> onEdited)
@@ -48,6 +50,19 @@ DynamicTextSection::DynamicTextSection(QBoxLayout* host, std::function<void()> o
     form->addRow(QCoreApplication::translate("PicturaUi", "Shape:"), shape_);
     form->addRow(QCoreApplication::translate("PicturaUi", "Position:"), position_);
     form->addRow(QString(), reverse_);
+    const auto gap = [this](const char* name) {
+        auto* box = new QSpinBox(this);
+        box->setObjectName(QLatin1String(name));
+        box->setRange(0, 100);
+        box->setSuffix(QStringLiteral(" %"));
+        box->setKeyboardTracking(false);
+        connect(box, &QSpinBox::editingFinished, this, &DynamicTextSection::commit);
+        return box;
+    };
+    wordGap_ = gap("propertiesDynamicWordGap");
+    lineGap_ = gap("propertiesDynamicLineGap");
+    form->addRow(QCoreApplication::translate("PicturaUi", "Word Gap:"), wordGap_);
+    form->addRow(QCoreApplication::translate("PicturaUi", "Line Gap:"), lineGap_);
     layout->addLayout(form);
     connect(shape_, &QComboBox::activated, this, &DynamicTextSection::commit);
     connect(position_, &QComboBox::activated, this, &DynamicTextSection::commit);
@@ -69,15 +84,25 @@ void DynamicTextSection::showFor(PictureView* view, const QString& path)
     const QSignalBlocker blockShape(shape_);
     const QSignalBlocker blockPosition(position_);
     const QSignalBlocker blockReverse(reverse_);
+    const QSignalBlocker blockWordGap(wordGap_);
+    const QSignalBlocker blockLineGap(lineGap_);
     shape_->setCurrentIndex(int(dynamic.shape));
     position_->setCurrentIndex(int(dynamic.position));
     reverse_->setChecked(dynamic.reverse);
-    const bool on = dynamic.shape != type_api::DynamicShape::None;
-    position_->setEnabled(on);
-    reverse_->setEnabled(on);
+    wordGap_->setValue(qRound(dynamic.wordGap));
+    lineGap_->setValue(qRound(dynamic.lineGap));
+    const bool block = dynamic.shape == type_api::DynamicShape::Block;
+    const bool onShape = dynamic.shape != type_api::DynamicShape::None && !block;
+    position_->setEnabled(onShape);
+    reverse_->setEnabled(onShape);
+    wordGap_->setEnabled(block);
+    lineGap_->setEnabled(block);
     if (auto* model = qobject_cast<QStandardItemModel*>(shape_->model())) {
         if (QStandardItem* item = model->item(int(type_api::DynamicShape::OnPath))) {
             item->setEnabled(onPath);
+        }
+        if (QStandardItem* item = model->item(int(type_api::DynamicShape::Block))) {
+            item->setEnabled(type_api::layerIsHorizontal(*view, path_));
         }
     }
 }
@@ -87,9 +112,15 @@ void DynamicTextSection::commit()
     if (!view_ || path_.isEmpty()) {
         return;
     }
-    const type_api::DynamicSetting dynamic{type_api::DynamicShape(shape_->currentIndex()),
-                                           type_api::DynamicPosition(position_->currentIndex()),
-                                           reverse_->isChecked()};
+    type_api::DynamicSetting dynamic{type_api::DynamicShape(shape_->currentIndex()),
+                                     type_api::DynamicPosition(position_->currentIndex()),
+                                     reverse_->isChecked()};
+    // Choosing Block from another shape starts at the default gaps.
+    if (dynamic.shape == type_api::DynamicShape::Block
+        && type_api::layerDynamic(*view_, path_).shape == type_api::DynamicShape::Block) {
+        dynamic.wordGap = wordGap_->value();
+        dynamic.lineGap = lineGap_->value();
+    }
     type_api::commitDynamic(*view_, path_, dynamic);
     if (onEdited_) {
         onEdited_();

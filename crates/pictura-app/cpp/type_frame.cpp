@@ -42,6 +42,8 @@ void TypeFrame::load(const TypeSetting& s)
     dynamicShape = s.dynamic_shape;
     dynamicPosition = s.dynamic_position;
     dynamicReverse = s.dynamic_reverse;
+    blockWordGap = s.block_word_gap;
+    blockLineGap = s.block_line_gap;
 }
 
 void TypeFrame::store(TypeSetting& s) const
@@ -69,6 +71,8 @@ void TypeFrame::store(TypeSetting& s) const
     s.dynamic_shape = dynamicShape;
     s.dynamic_position = dynamicPosition;
     s.dynamic_reverse = dynamicReverse;
+    s.block_word_gap = blockWordGap;
+    s.block_line_gap = blockLineGap;
 }
 
 QString typePathPointString(const QVector<double>& hit)

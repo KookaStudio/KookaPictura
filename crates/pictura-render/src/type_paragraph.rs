@@ -434,6 +434,9 @@ pub fn type_overflows(spec: &TypeSpec) -> bool {
     {
         return crate::type_path::layout_path(spec).is_some_and(|layout| layout.overflow);
     }
+    if crate::type_block::is_block(spec) {
+        return false;
+    }
     let Some(bundled) = face_for(&spec.character.font_family, &spec.character.font_style) else {
         return false;
     };

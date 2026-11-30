@@ -242,7 +242,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Missing Glyph Protection (#887)
 - [ ] Variable-font axis controls (#1518)
 - [x] Dynamic text on shapes and paths: Circle, Arch, Bow and On Path (#1519)
-- [ ] Dynamic Text block auto-fit (#1683)
+- [x] Dynamic Text block auto-fit (#1683)
 - [ ] Edit a type layer's path with Direct and Path Selection (#1684)
 - [ ] Path operations, align and arrange, constrained path dragging, the Target
       Path toggle, and segment and marquee multi-select (#542)

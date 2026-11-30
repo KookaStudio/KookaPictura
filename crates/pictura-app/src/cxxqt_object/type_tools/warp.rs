@@ -45,13 +45,15 @@ pub mod ffi {
         /// Put back the layer the dialog's first preview stashed, recording no state. False when nothing was previewed.
         fn type_warp_cancel(view: Pin<&mut PictureView>) -> bool;
 
-        /// Re-set the type layer at `path` with CC Dynamic Text (`shape` 0 off, 1 Circle, 2 Arch, 3 Bow, 4 On Path; `position` 0 Above, 1 Center, 2 Below) and record one "Dynamic Text" state. False (no state) for a missing layer, On Path without on-path type, or no change.
+        /// Re-set the type layer at `path` with CC Dynamic Text (`shape` 0 off, 1 Circle, 2 Arch, 3 Bow, 4 On Path, 5 Block; `position` 0 Above, 1 Center, 2 Below; Block's gaps in percent) and record one "Dynamic Text" state. False (no state) for a missing layer, On Path without on-path type, Block on vertical type, or no change.
         fn type_dynamic_commit(
             view: Pin<&mut PictureView>,
             path: &QString,
             shape: i32,
             position: i32,
             reverse: bool,
+            word_gap: f64,
+            line_gap: f64,
         ) -> bool;
 
         /// Re-set the type layer at `path` with the warp and record one "Warp Text" state. False (no state) for a missing or refused layer.

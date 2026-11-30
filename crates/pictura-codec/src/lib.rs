@@ -232,7 +232,9 @@ pub use svg::{
     SvgNode, SvgOptions, SvgPaint, SvgPattern, SvgStroke, SvgStrokePosition,
 };
 pub use type_plain::type_is_plain;
-pub use type_tool::{decode_dynamic_text, decode_type_warp, encode_type_tool};
+pub use type_tool::{
+    decode_dynamic_block, decode_dynamic_text, decode_type_warp, encode_type_tool,
+};
 pub use type_write::{author_type_tool, type_tool_has_uniform_runs};
 pub use vector_mask::{
     decode_vector_mask, decode_vector_mask_paths, encode_vector_mask, encode_vector_mask_view,

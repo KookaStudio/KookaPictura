@@ -318,6 +318,8 @@ pub(super) fn type_layer_setting(view: &PictureView, path: &QString) -> TypeSett
             dynamic_shape: 0,
             dynamic_position: 0,
             dynamic_reverse: false,
+            block_word_gap: 0.0,
+            block_line_gap: 0.0,
         },
         |spec| placement_setting(&spec),
     )

@@ -306,6 +306,7 @@ pub use document_ops::{apply_smart_filter, replace_smart_filter_at, smart_filter
 pub use document_ops::{content_aware_scale, ContentAwareOptions};
 
 mod text_render;
+mod type_block;
 mod type_decor;
 mod type_dynamic;
 mod type_style;
@@ -335,6 +336,7 @@ mod type_outline;
 mod type_path;
 mod type_warp;
 mod variable_pixels;
+pub use type_block::apply_block;
 pub use type_box::TypePlacement;
 pub use type_dynamic::{apply_dynamic, preset_subpath as dynamic_preset_subpath};
 pub use type_layer::{

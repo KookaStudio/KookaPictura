@@ -18,7 +18,7 @@
 //! below). With no parseable block, the from-scratch skeleton is emitted.
 
 use pictura_core::warp::{TextWarp, WarpStyle};
-use pictura_core::{Composer, DynamicText, KerningMode, Leading, TypeSpec, TypeTool};
+use pictura_core::{Composer, DynamicBlock, DynamicText, KerningMode, Leading, TypeSpec, TypeTool};
 
 use crate::descriptor::{get_object_item, write_descriptor, DescValue};
 use crate::encode_engine_data;
@@ -145,6 +145,11 @@ fn text_descriptor(
     ];
     if let Some(dynamic) = spec.path.as_ref().and_then(|path| path.dynamic) {
         items.push((key(DYNAMIC_TEXT_KEY), dynamic_object(dynamic)));
+    } else if let Some(block) = spec
+        .block
+        .filter(|_| spec.box_bounds.is_some() && spec.path.is_none())
+    {
+        items.push((key(DYNAMIC_TEXT_KEY), block_object(block)));
     }
     write_descriptor(&object("TxLr", items))
 }
@@ -161,6 +166,17 @@ fn dynamic_object(dynamic: DynamicText) -> DescValue {
             (key("shape"), DescValue::Long(dynamic.shape.id())),
             (key("position"), DescValue::Long(dynamic.position.id())),
             (key("reverse"), DescValue::Bool(dynamic.reverse)),
+        ],
+    )
+}
+
+fn block_object(block: DynamicBlock) -> DescValue {
+    object(
+        DYNAMIC_TEXT_KEY,
+        vec![
+            (key("shape"), DescValue::Long(DynamicBlock::ID)),
+            (key("wordGap"), DescValue::Double(block.word_gap)),
+            (key("lineGap"), DescValue::Double(block.line_gap)),
         ],
     )
 }

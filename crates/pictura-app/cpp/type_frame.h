@@ -52,6 +52,8 @@ public:
     int dynamicShape = 0;
     int dynamicPosition = 0;
     bool dynamicReverse = false;
+    double blockWordGap = 0.0;
+    double blockLineGap = 0.0;
 
     // Take the placement a layer reopens with (area type's box is its path's
     // bounds); write the frame back into a setting. Orientation is not part
