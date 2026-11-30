@@ -30,7 +30,12 @@ fn selection(
     let layer = paths::layer_target(rust);
     if let Some(target) = &layer {
         let layer = pictura_render::resolve_path(doc, target)?;
-        if !layer.visible || layer.lock.contains(LockFlags::POSITION) {
+        // ponytail: Free Transform Path on a Type Path waits for #542; the type
+        // layer's own Free Transform transforms it.
+        if !layer.visible
+            || layer.lock.contains(LockFlags::POSITION)
+            || paths::layer_type_path(layer).is_some()
+        {
             return None;
         }
     }

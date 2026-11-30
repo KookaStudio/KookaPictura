@@ -176,8 +176,10 @@ void PathsPanel::refresh()
         // An active vector-mask row is a layer target too; it gets its own row.
         if (maskName.isEmpty() && path_target_is_layer(v)) {
             const QString name = QString::fromStdString(std::string(path_target_name(v)));
-            auto* item = new QListWidgetItem(QIcon(thumbnail(v, targetPath(v))),
-                                             tr("%1 Shape Path").arg(name), list_);
+            // A path-type layer's row is CS6's Type Path; it edits like the shape row.
+            const QString label = path_target_is_type(v) ? tr("%1 Type Path") : tr("%1 Shape Path");
+            auto* item = new QListWidgetItem(QIcon(thumbnail(v, targetPath(v))), label.arg(name),
+                                             list_);
             item->setData(Qt::UserRole, kShapeRow);
         }
         path_set_layer_target(v, layerTarget);

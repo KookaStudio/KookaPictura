@@ -248,6 +248,7 @@ set(PICTURA_QT_TEST_DRIVER_type
     tst_type_preferences
     tst_warp_text
     tst_dynamic_text
+    tst_type_path_edit
     tst_type_menu
     tst_find_replace
     tst_type_placeholder

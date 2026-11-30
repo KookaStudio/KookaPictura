@@ -37,6 +37,10 @@ public:
     int pathKind = 0;
     bool pathClosed = false;
     double pathStart = 0.0;
+    // The end marker's arc length (when set; else the path end) and the flip.
+    bool pathHasEnd = false;
+    double pathEnd = 0.0;
+    bool pathFlip = false;
     QString pathPoints;
     QPolygonF pathPolygon;
     std::array<double, 4> box{0.0, 0.0, 0.0, 0.0};

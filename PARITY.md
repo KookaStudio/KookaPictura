@@ -5,7 +5,7 @@ Pictura commit: 9b11465b8
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -351,7 +351,7 @@ Source list: Type menu and Character/Paragraph capabilities plus type on path, w
 |---|---|---|---|---|---|---|---|---|---|---|
 | P-TYP-01 | Point type | Y | Y | Y | Complete | in-scope | crates/pictura-render/src/type_layer.rs | none | — | — |
 | P-TYP-02 | Area type | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #683 |
-| P-TYP-03 | Type on path | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #683 |
+| P-TYP-03 | Type on path | Y | Y | Y | Complete | in-scope | crates/pictura-render/src; crates/pictura-render/src/type_path_edit.rs | none | The Type Path is edited with Path and Direct Selection (anchors, handles, whole path), with start and end markers and flip-by-drag; marker hit area and the marker drag's history label are approximated | #683, #1684 |
 | P-TYP-04 | Warp text | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #684 |
 | P-TYP-05 | Character panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
 | P-TYP-06 | Paragraph panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #518 |

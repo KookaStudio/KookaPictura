@@ -541,6 +541,8 @@ fn dynamic_text_descriptor_round_trips() {
         kind: TextPathKind::OnPath,
         subpath: line.clone(),
         start: 0.0,
+        end: None,
+        flip: false,
         dynamic: Some(bow),
     });
     let mut plain = dynamic.clone();
