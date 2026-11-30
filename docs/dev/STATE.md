@@ -4,6 +4,23 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Dynamic Text Block, #1683** (OpenSpec change `dynamic-text-block`,
+  capability `tools/dynamic-text-block`; `tools/dynamic-text` modified). CC
+  26.8's Block: `TypeSpec::block` (`DynamicBlock`: Word Gap and Line Gap in
+  percent of each line's size, defaults 25/0) on horizontal paragraph type.
+  `pictura-render/src/type_block.rs` measures the words at a 100 px reference,
+  tries a greedy break per target line count, sizes each line to span the box,
+  shrinks the stack to the box height, and keeps the break that covers the
+  most area. It renders, outlines and places carets from that layout;
+  `fit_dynamic` stores the smallest line size. `apply_block` boxes point and
+  path type on their layer rect; Free Transform without rotation resizes the
+  box (`type_layer/transform.rs`, moved out of `type_layer.rs`). Bridge:
+  `dynamic_shape` 5 plus `block_word_gap`/`block_line_gap`;
+  `type_dynamic_commit` takes the gaps. UI: Block in the shape menu, Word Gap
+  and Line Gap in `DynamicTextSection`. PSD: plain paragraph type plus
+  `picturaDynamicText` shape 5. ponytail: break and fit are approximations;
+  vertical type is refused. `tst_dynamic_text` Block cases.
+
 - **Dynamic Text on shapes and paths, #1519** (OpenSpec change
   `dynamic-text-shapes`, capability `tools/dynamic-text`). CC's Circle, Arch,
   Bow and On Path: `TextPath::dynamic` (shape, position, reverse) on on-path

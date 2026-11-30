@@ -10,17 +10,20 @@
 class QBoxLayout;
 class QCheckBox;
 class QComboBox;
+class QSpinBox;
 
 namespace pictura {
 
 class PictureView;
 
-// CC Dynamic Text's shape menu, in id order: None, Circle, Arch, Bow, On Path.
+// CC Dynamic Text's shape menu, in id order: None, Circle, Arch, Bow, On Path,
+// Block.
 // Shared by the type options bar and the Properties section.
 QStringList dynamicTextShapeLabels();
 
 // The Properties panel's Dynamic Text section for a type layer: Shape,
-// Position, and Reverse Direction. Each edit re-sets the layer through
+// Position, and Reverse Direction for the path shapes, Word Gap and Line Gap
+// for Block. Each edit re-sets the layer through
 // `type_api::commitDynamic` (one "Dynamic Text" state) and then calls
 // `onEdited`. It adds itself to `host`.
 class DynamicTextSection : public QWidget {
@@ -35,6 +38,8 @@ public:
     QComboBox* shapeForTest() const { return shape_; }
     QComboBox* positionForTest() const { return position_; }
     QCheckBox* reverseForTest() const { return reverse_; }
+    QSpinBox* wordGapForTest() const { return wordGap_; }
+    QSpinBox* lineGapForTest() const { return lineGap_; }
 
 private:
     void commit();
@@ -45,6 +50,8 @@ private:
     QComboBox* shape_ = nullptr;
     QComboBox* position_ = nullptr;
     QCheckBox* reverse_ = nullptr;
+    QSpinBox* wordGap_ = nullptr;
+    QSpinBox* lineGap_ = nullptr;
 };
 
 } // namespace pictura

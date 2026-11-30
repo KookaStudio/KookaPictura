@@ -59,6 +59,7 @@ pub fn outline_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
     match spec.path.as_ref() {
         Some(path) if path.kind == TextPathKind::OnPath => on_path_paths(spec),
         Some(_) => flat_paths(spec),
+        None if crate::type_block::is_block(spec) => block_paths(spec),
         None if crate::type_warp::is_warped(spec) => warped_paths(spec),
         None => flat_paths(spec),
     }
@@ -153,6 +154,41 @@ fn on_path_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
         };
         if run.embolden > 0.0 {
             outline.embolden(run.embolden, run.embolden);
+        }
+        let mut contours = contour_subpaths(outline.points(), outline.verbs(), place);
+        normalize_winding(&mut contours);
+        out.extend(contours);
+    }
+    Some(out)
+}
+
+/// Block type: each glyph at its line's size, mapped by the spec's matrix.
+fn block_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
+    let layout = crate::type_block::layout(spec)?;
+    let faces = crate::fonts::faces_in_order(layout.bundled);
+    let mut context = ScaleContext::new();
+    let mut out = Vec::new();
+    for glyph in &layout.glyphs {
+        let face = faces
+            .get(glyph.glyph.face as usize)
+            .copied()
+            .unwrap_or(layout.bundled);
+        let m = crate::type_block::outline_matrix(spec, &layout.run, glyph).map(f64::from);
+        let (pen_x, pen_y) = crate::type_block::pen(spec, glyph);
+        let place = |p: Point| {
+            let (x, y) = (f64::from(p.x), -f64::from(p.y));
+            (pen_x + m[0] * x + m[2] * y, pen_y + m[1] * x + m[3] * y)
+        };
+        let mut scaler = context
+            .builder(face.swash())
+            .size(layout.run.size)
+            .hint(false)
+            .build();
+        let Some(mut outline) = scaler.scale_outline(glyph.glyph.id) else {
+            continue;
+        };
+        if layout.run.embolden > 0.0 {
+            outline.embolden(layout.run.embolden, layout.run.embolden);
         }
         let mut contours = contour_subpaths(outline.points(), outline.verbs(), place);
         normalize_winding(&mut contours);

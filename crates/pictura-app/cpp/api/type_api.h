@@ -229,17 +229,23 @@ private:
 };
 
 /// CC Dynamic Text on a type layer, as `TypeSetting` carries it.
-enum class DynamicShape { None = 0, Circle = 1, Arch = 2, Bow = 3, OnPath = 4 };
+enum class DynamicShape { None = 0, Circle = 1, Arch = 2, Bow = 3, OnPath = 4, Block = 5 };
 enum class DynamicPosition { Above = 0, Center = 1, Below = 2 };
+/// Block's gaps are percent of each line's size (0–100); a layer that is not
+/// Block reports the defaults, which choosing Block applies.
 struct DynamicSetting {
     DynamicShape shape = DynamicShape::None;
     DynamicPosition position = DynamicPosition::Above;
     bool reverse = false;
+    double wordGap = 25.0;
+    double lineGap = 0.0;
 };
 
 DynamicSetting layerDynamic(const PictureView& view, const QString& path);
 /// Whether On Path is available: the layer is on-path type.
 bool layerIsOnPath(const PictureView& view, const QString& path);
+/// Whether Block is available: the layer is horizontal type.
+bool layerIsHorizontal(const PictureView& view, const QString& path);
 /// Re-set the layer with `dynamic` and record one "Dynamic Text" state; false
 /// (no state) when refused or unchanged.
 bool commitDynamic(PictureView& view, const QString& path, const DynamicSetting& dynamic);

@@ -57,12 +57,14 @@ pub mod ffi {
         warp_h: f64,
         warp_v: f64,
         warp_vertical: bool,
-        /// Dynamic Text on on-path type: `dynamic_shape` 0 off, 1 Circle, 2
-        /// Arch, 3 Bow, 4 On Path; `dynamic_position` 0 Above, 1 Center, 2
-        /// Below.
+        /// Dynamic Text: `dynamic_shape` 0 off, 1 Circle, 2 Arch, 3 Bow, 4 On
+        /// Path (on-path type), 5 Block (paragraph type); `dynamic_position`
+        /// 0 Above, 1 Center, 2 Below; Block's gaps in percent of size.
         dynamic_shape: i32,
         dynamic_position: i32,
         dynamic_reverse: bool,
+        block_word_gap: f64,
+        block_line_gap: f64,
     }
 
     /// The character attribute set as the bridge carries it: enums as `i32`

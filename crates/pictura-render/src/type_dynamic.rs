@@ -77,9 +77,18 @@ fn arc_subpath(
     Subpath { points, closed }
 }
 
-/// `spec` with its size fitted to its path when it is dynamic on-path type;
-/// borrowed unchanged otherwise.
+/// `spec` with its size fitted to its path when it is dynamic on-path type,
+/// or set to its smallest line size when it is Block; borrowed unchanged
+/// otherwise.
 pub(crate) fn fit_dynamic(spec: &TypeSpec) -> Cow<'_, TypeSpec> {
+    if let Some(smallest) = crate::type_block::layout(spec).and_then(|l| l.smallest()) {
+        if (smallest - spec.character.size).abs() <= smallest * 1e-9 {
+            return Cow::Borrowed(spec);
+        }
+        let mut fitted = spec.clone();
+        fitted.character.size = smallest;
+        return Cow::Owned(fitted);
+    }
     let Some(path) = spec.path.as_ref() else {
         return Cow::Borrowed(spec);
     };
@@ -122,11 +131,13 @@ pub(crate) fn tool_path(tool: &pictura_core::TypeTool) -> Option<TextPath> {
 /// `spec` re-set with `dynamic` (None turns it off), sized to fit. `None` when
 /// refused: On Path without on-path type, or a preset with nothing to measure.
 ///
-/// Turning it off keeps the path and the last fitted size. A preset different
+/// Turning it off keeps the path (or Block's box) and the last fitted size,
+/// and any shape turns Block off. A preset different
 /// from the current shape is generated in the current path's box for on-path
 /// type, else in the layer's rect; it resets the start, box, and matrix.
 pub fn apply_dynamic(spec: &TypeSpec, dynamic: Option<DynamicText>) -> Option<TypeSpec> {
     let mut out = fit_dynamic(spec).into_owned();
+    out.block = None;
     let current = out
         .path
         .as_ref()
