@@ -5,7 +5,7 @@ use super::attrs::{character_attrs, paragraph_attrs};
 use super::ffi::{CharacterSetting, ParagraphSetting, TypeSetting};
 use cxx_qt_lib::QString;
 use pictura_core::path::PathPoint;
-use pictura_core::{TextPath, TextPathKind, TypeSpec};
+use pictura_core::{DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind, TypeSpec};
 
 pub(super) fn spec(
     text: &QString,
@@ -117,6 +117,18 @@ pub(super) fn path_from_setting(setting: &TypeSetting) -> Option<TextPath> {
             closed: setting.path_closed,
         },
         start: setting.path_start,
+        dynamic: (kind == TextPathKind::OnPath)
+            .then(|| dynamic_from(setting))
+            .flatten(),
+    })
+}
+
+/// The Dynamic Text settings a [`TypeSetting`] carries; `None` when off.
+pub(super) fn dynamic_from(setting: &TypeSetting) -> Option<DynamicText> {
+    Some(DynamicText {
+        shape: DynamicShape::from_id(setting.dynamic_shape)?,
+        position: DynamicPosition::from_id(setting.dynamic_position),
+        reverse: setting.dynamic_reverse,
     })
 }
 
@@ -137,6 +149,7 @@ pub(super) fn path_points(path: &TextPath) -> QString {
 
 pub(super) fn placement_setting(spec: &TypeSpec) -> TypeSetting {
     let b = spec.box_bounds.unwrap_or_default();
+    let dynamic = spec.path.as_ref().and_then(|path| path.dynamic);
     TypeSetting {
         vertical: spec.vertical,
         x: spec.origin.0,
@@ -169,5 +182,8 @@ pub(super) fn placement_setting(spec: &TypeSpec) -> TypeSetting {
         warp_h: spec.warp.h_distort,
         warp_v: spec.warp.v_distort,
         warp_vertical: spec.warp.vertical,
+        dynamic_shape: dynamic.map_or(0, |d| d.shape.id()),
+        dynamic_position: dynamic.map_or(0, |d| d.position.id()),
+        dynamic_reverse: dynamic.is_some_and(|d| d.reverse),
     }
 }

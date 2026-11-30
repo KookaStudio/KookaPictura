@@ -7,6 +7,7 @@
 #include <QtWidgets/QWidget>
 
 #include "api/layers_api.h"
+#include "panels/properties_dynamic_text.h"
 
 #include <functional>
 #include <utility>
@@ -85,6 +86,7 @@ public:
     bool maskSectionVisibleForTest() const;
     // Whether the layer page's Vector Mask section is currently shown.
     bool vectorMaskSectionVisibleForTest() const;
+    DynamicTextSection* dynamicTextForTest() const { return dynamicText_; }
     // The Preset menu, for the Qt Test.
     PresetCombo* presetComboForTest() const { return preset_; }
     bool canSavePresetForTest() const;
@@ -201,6 +203,8 @@ private:
     QToolButton* vectorMaskRasterize_ = nullptr;
     NumericField* vectorMaskDensity_ = nullptr;
     NumericField* vectorMaskFeather_ = nullptr;
+    // Dynamic Text section, shown only for a type layer.
+    DynamicTextSection* dynamicText_ = nullptr;
 
     // Canvas section.
     QWidget* canvas_ = nullptr;

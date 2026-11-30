@@ -47,6 +47,11 @@ public:
     QString warpStyle;
     std::array<double, 3> warpValues{0.0, 0.0, 0.0};
     bool warpVertical = false;
+    // Dynamic Text, as `TypeSetting` carries it; kept through a reopened
+    // layer's edits.
+    int dynamicShape = 0;
+    int dynamicPosition = 0;
+    bool dynamicReverse = false;
 
     // Take the placement a layer reopens with (area type's box is its path's
     // bounds); write the frame back into a setting. Orientation is not part

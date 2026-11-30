@@ -240,6 +240,7 @@ fn refusals() {
             kind,
             subpath: line.clone(),
             start: 0.0,
+            dynamic: None,
         });
         assert_eq!(type_warp_refusal(&on_path), Some(WarpRefusal::OnPath));
     }

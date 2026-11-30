@@ -39,6 +39,9 @@ void TypeFrame::load(const TypeSetting& s)
     warpStyle = s.warp_style;
     warpValues = {s.warp_bend, s.warp_h, s.warp_v};
     warpVertical = s.warp_vertical;
+    dynamicShape = s.dynamic_shape;
+    dynamicPosition = s.dynamic_position;
+    dynamicReverse = s.dynamic_reverse;
 }
 
 void TypeFrame::store(TypeSetting& s) const
@@ -63,6 +66,9 @@ void TypeFrame::store(TypeSetting& s) const
     s.warp_h = warpValues[1];
     s.warp_v = warpValues[2];
     s.warp_vertical = warpVertical;
+    s.dynamic_shape = dynamicShape;
+    s.dynamic_position = dynamicPosition;
+    s.dynamic_reverse = dynamicReverse;
 }
 
 QString typePathPointString(const QVector<double>& hit)

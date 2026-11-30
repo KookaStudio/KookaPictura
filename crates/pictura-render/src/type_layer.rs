@@ -381,6 +381,7 @@ fn type_content(
     existing: Option<&[u8]>,
     font_name: Option<&str>,
 ) -> Option<(PsdRect, Vec<Channel>, TypeTool)> {
+    let spec = &*crate::type_dynamic::fit_dynamic(spec);
     let placement = type_placement(spec)?;
     let (rect, buffer) = render_type(spec)?;
     let tool = pictura_codec::author_type_tool(spec, placement.bounds, existing, font_name);
@@ -553,7 +554,7 @@ pub fn type_layer_spec(layer: &pictura_core::Layer) -> Option<TypeSpec> {
             tool.transform[3],
         ],
         box_bounds: tool.box_bounds,
-        path: tool.path.clone(),
+        path: crate::type_dynamic::tool_path(tool),
         character,
         paragraph: style.paragraph.clone(),
         applied_character_style: layer.applied_character_style.clone(),
@@ -744,7 +745,11 @@ pub fn transform_type_layer(doc: &mut Document, path: &str, a: [f64; 6]) -> Opti
         let scale = (a[0] * a[3] - a[1] * a[2]).abs().sqrt();
         text_path.subpath.transform(a);
         text_path.start *= scale;
-        spec.character.size *= scale;
+        spec.character.size *= if text_path.dynamic.is_some() {
+            1.0
+        } else {
+            scale
+        };
         spec.box_bounds = if text_path.kind == pictura_core::TextPathKind::Area {
             let points = text_path.subpath.flattened(0.25).points;
             let first = *points.first()?;

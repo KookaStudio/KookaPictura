@@ -106,6 +106,9 @@ public:
     void distributeSelectedLayers(int edge);
     void updateAlignControls();
     void straightenRuler();
+    // The options-bar Dynamic Text menu: set the current type layer's shape
+    // (0 None … 4 On Path), keeping its position and direction.
+    void applyDynamicText(int shape);
     void refreshMeasurementScaleChecks();
     void updateUiSizeMenu();
 

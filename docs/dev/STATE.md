@@ -4,6 +4,23 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Dynamic Text on shapes and paths, #1519** (OpenSpec change
+  `dynamic-text-shapes`, capability `tools/dynamic-text`). CC's Circle, Arch,
+  Bow and On Path: `TextPath::dynamic` (shape, position, reverse) on on-path
+  type. `pictura-render/src/type_dynamic.rs` generates the preset paths and
+  fits the size so the text fills the path (`fit_dynamic`, applied in
+  `type_path.rs` layout and in `type_content` before authoring). Reverse
+  traverses `Subpath::reversed`; Above/Center/Below offset along the normal.
+  Free Transform refits instead of scaling the size. UI: the type options
+  bar's `optionsDynamicText` menu, `DynamicTextSection` in the Properties
+  layer page, the Character panel's size disabled; one "Dynamic Text" state
+  per change (`type_tools/dynamic.rs`). A Type click on the selected shape
+  layer's vector path starts path type. PSD: plain `Txt2` path type at the
+  fitted size plus a private `picturaDynamicText` text-descriptor object;
+  closed on-path frames now reopen closed. ponytail: preset geometry and fit
+  are approximations. Follow-ups: Block (#1683), Type Path editing (#1684).
+  `tst_dynamic_text`.
+
 - **Quick Compare, #1515** (OpenSpec change `quick-compare`, capability
   `ui/quick-compare`). The CC 28.0 before/after view: View > Quick Compare
   (no default shortcut) and a toolbox button under Quick Mask. The "before"
