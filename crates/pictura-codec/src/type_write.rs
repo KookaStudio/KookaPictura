@@ -57,7 +57,12 @@ pub fn author_type_tool(
         style: None,
         vertical: spec.vertical,
         box_bounds: spec.box_bounds,
-        path: spec.path.clone(),
+        // The tool's flip is the file's: the whole reversal, Dynamic Text's
+        // Reverse Direction included (`picturaDynamicText` keeps that apart).
+        path: spec.path.clone().map(|mut path| {
+            path.flip = path.reversed();
+            path
+        }),
     };
     if let Some(decoded) = decode_type_tool(&crate::encode_type_tool(&tool)) {
         tool.fonts = decoded.fonts;

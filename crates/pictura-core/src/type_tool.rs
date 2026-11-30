@@ -797,15 +797,30 @@ pub enum TextPathKind {
     Area,
 }
 
-/// A type layer's path in document pixels. `start` is the arc length from the
-/// subpath's first anchor where on-path text begins; area type ignores it.
-/// `dynamic` is CC Dynamic Text, meaningful for on-path type only.
+/// A type layer's path in document pixels. `start` and `end` are the start and
+/// end markers: arc lengths along the subpath in the direction the text
+/// travels (from its first anchor, or its last when the travel is reversed)
+/// where on-path text begins and where it overflows. `end` `None` is the path
+/// end (one loop after `start` on a closed path). `flip` puts the type on the
+/// other side of the path, reading the other way. Area type ignores all
+/// three. `dynamic` is CC Dynamic Text, meaningful for on-path type only; its
+/// Reverse Direction is a flip of its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextPath {
     pub kind: TextPathKind,
     pub subpath: crate::path::Subpath,
     pub start: f64,
+    pub end: Option<f64>,
+    pub flip: bool,
     pub dynamic: Option<DynamicText>,
+}
+
+impl TextPath {
+    /// Whether the text travels the subpath from its last anchor: exactly one
+    /// of the flip and Dynamic Text's Reverse Direction is set.
+    pub fn reversed(&self) -> bool {
+        self.flip != self.dynamic.is_some_and(|d| d.reverse)
+    }
 }
 
 /// The shape Dynamic Text gives on-path type: a generated preset, or the

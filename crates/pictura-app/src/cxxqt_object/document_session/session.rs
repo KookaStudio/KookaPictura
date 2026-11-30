@@ -877,6 +877,12 @@ impl PictureViewRust {
                     }
                     Presentation::rebuild(Rebuild::Sync)
                 }
+                PathRestore::TypeLayer { target, layer } => {
+                    if let Some(slot) = pictura_render::resolve_path_mut(doc, &target) {
+                        *slot = *layer;
+                    }
+                    Presentation::rebuild(Rebuild::Sync)
+                }
             }
         };
         if presentation.rebuild == Rebuild::Sync && refresh_display {

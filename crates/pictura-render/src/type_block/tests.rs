@@ -124,6 +124,8 @@ fn block_apply_takes_the_layer_rect() {
             closed: false,
         },
         start: 0.0,
+        end: None,
+        flip: false,
         dynamic: None,
     });
     let applied = apply_block(&on_path, DynamicBlock::default()).expect("applies");

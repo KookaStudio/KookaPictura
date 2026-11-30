@@ -60,6 +60,12 @@ pub(in crate::cxxqt_object) enum PathRestore {
         target: String,
         subpaths: Vec<Subpath>,
     },
+    /// A path-type layer as the gesture found it: re-setting its path re-sets
+    /// its text and pixels too.
+    TypeLayer {
+        target: String,
+        layer: Box<pictura_core::Layer>,
+    },
 }
 
 /// The document's one live edit session.
