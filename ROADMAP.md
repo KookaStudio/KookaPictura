@@ -749,7 +749,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       added by owner decision.
       `crates/pictura-app/cpp/debug_toolset_panel.cpp`.
 - [ ] Status bar readouts and the status-bar options popup (#497)
-- [ ] The active layer name in the title bar (#498)
+- [x] The active layer name in the title bar (#498)
 - [x] `Ctrl+Tab` and `Shift+Ctrl+Tab` document cycling (#499)
 - [x] Window ▸ Arrange: Float, Tile, Cascade, Match and New Window (#500)
 - [x] Document tab tear-out into floating windows, docking a floating window

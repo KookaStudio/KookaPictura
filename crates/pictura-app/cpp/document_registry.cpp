@@ -537,10 +537,10 @@ void DocumentRegistry::updateTabTitle(int index)
             label += tr(" (Read-only)");
         }
         if (window->floating) {
-            window->floating->setLabel(label, dirty);
+            window->floating->setLabel(label + activeLayerTitle(*doc), dirty);
         }
         if (window->tile) {
-            window->tile->setLabel(label, dirty);
+            window->tile->setLabel(label + activeLayerTitle(*doc), dirty);
         }
         const int tab = tabOf(window);
         if (tab >= 0) {

@@ -3,6 +3,7 @@
 #include "image_view.h"
 
 #include "api/document_bridge.h"
+#include "api/layers_bridge.h"
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QHash>
@@ -44,6 +45,16 @@ QString documentDisplayName(const DocEntry& doc)
         return QFileInfo(doc.path).fileName();
     }
     return QStringLiteral("Untitled-%1").arg(doc.untitledNumber);
+}
+
+QString activeLayerTitle(const DocEntry& doc)
+{
+    if (!doc.view || doc.loading) {
+        return {};
+    }
+    const QString path = layer_selection_anchor(*doc.view);
+    const QString name = path.isEmpty() ? QString() : layer_name_for_path(*doc.view, path);
+    return name.isEmpty() ? QString() : QStringLiteral(" — %1").arg(name);
 }
 
 QString fullLabel(const DocWindow* window)

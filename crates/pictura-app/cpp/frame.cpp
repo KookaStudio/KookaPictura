@@ -242,6 +242,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         otherBackground_ = background;
     });
     connect(panels_.get(), &PanelHost::layerSelectionChanged, this, [this]() {
+        updateTabTitle(activeDocumentIndex());
+        updateWindowTitle();
         syncQuickMask();
         if (menu_) {
             menu_->updateAlignControls();
@@ -985,7 +987,9 @@ void PicturaMainWindow::updateWindowTitle()
     const QString name = index >= 0 ? documentName(index) : QStringLiteral("Untitled");
     const QString proof =
         proofColors_ ? tr(" [Proof: %1]").arg(proofSetupName()) : QString();
-    setWindowTitle(QStringLiteral("%1%2 — Kooka Pictura").arg(name, proof));
+    const DocEntry* doc = documents_ ? documents_->docAt(index) : nullptr;
+    const QString layer = doc ? activeLayerTitle(*doc) : QString();
+    setWindowTitle(QStringLiteral("%1%2%3 — Kooka Pictura").arg(name, layer, proof));
 }
 
 void PicturaMainWindow::closeEvent(QCloseEvent* event)

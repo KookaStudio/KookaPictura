@@ -107,6 +107,7 @@ QString documentDisplayName(const DocEntry& doc);
 // The window's unelided label: name, `:N` ordinal, zoom, and mode/bits. A
 // loading document's label is its name alone.
 QString fullLabel(const DocWindow* window);
+QString activeLayerTitle(const DocEntry& doc);
 
 // `label` elided to the document tab's text width, with the modified marker.
 QString documentTabText(const QString& label, bool dirty, const QFontMetrics& metrics);
