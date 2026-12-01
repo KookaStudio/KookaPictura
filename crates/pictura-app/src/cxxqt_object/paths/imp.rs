@@ -125,6 +125,13 @@ pub(in crate::cxxqt_object) fn path(view: &PictureView) -> Option<VectorPath> {
         path.add_subpath(subpath.clone());
         return Some(path);
     }
+    if let Some(mask) = &layer.vector_mask {
+        path.fill_rule = if mask.subpaths.iter().any(|sp| sp.fill_rule == pictura_core::VectorFillRule::NonZero) {
+            pictura_core::VectorFillRule::NonZero
+        } else {
+            pictura_core::VectorFillRule::EvenOdd
+        };
+    }
     for subpath in pictura_render::vector_mask_paths(layer, doc.width, doc.height)? {
         path.add_subpath(subpath);
     }

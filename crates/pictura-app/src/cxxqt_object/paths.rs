@@ -20,12 +20,14 @@
 //!
 //! [`PictureView`]: super::qobject::PictureView
 
+pub(in crate::cxxqt_object) mod custom_shape;
 mod imp;
 mod mirror;
 mod type_target;
 
 use super::layer_path::{layer_kind_path, layer_lock_path};
 use super::qobject::PictureView;
+pub(super) use custom_shape::*;
 pub(super) use imp::*;
 use mirror::{path_finish_live, path_mirror_owed, path_set_mirror};
 pub(super) use type_target::*;
@@ -43,6 +45,12 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        /// Whether there is a path selected for Define Custom Shape.
+        fn custom_shape_can_define(view: &PictureView) -> bool;
+
+        /// Snapshot a supported selected path as a native custom shape, or return empty.
+        fn custom_shape_preset(view: &PictureView, name: &QString) -> Vec<u8>;
+
         /// Point the path calls at the active shape layer's outline (`on`, while the active layer is a shape layer) or always at the Work Path. Off by default; the Pen tools leave it off.
         fn path_set_layer_target(view: Pin<&mut PictureView>, on: bool);
         fn path_set_selection_focus(view: Pin<&mut PictureView>, on: bool);

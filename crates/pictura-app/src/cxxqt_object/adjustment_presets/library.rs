@@ -232,7 +232,7 @@ pub(super) fn preset_row_preview(set: &ReadPresetSet, index: i32) -> QImage {
         }
         let rgba = pictura_core::shape::paths_coverage(&paths, EDGE, EDGE)
             .into_iter()
-            .flat_map(|alpha| [110, 110, 110, alpha])
+            .flat_map(|alpha| [0, 0, 0, alpha])
             .collect();
         return super::super::helpers_composite::rgba_image(rgba, EDGE as i32, EDGE as i32);
     }

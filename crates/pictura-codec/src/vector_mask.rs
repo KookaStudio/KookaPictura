@@ -79,6 +79,33 @@ pub fn decode_vector_mask_paths(data: &[u8], width: u32, height: u32) -> Option<
     decode_path_records(data.get(8..)?, width, height)
 }
 
+/// Read initial-fill state without interpreting it as a winding rule.
+pub fn vector_mask_initial_fill(data: &[u8]) -> Option<bool> {
+    if u32::from_be_bytes(data.get(..4)?.try_into().ok()?) != 3 { return None; }
+    let mut records = data.get(8..)?.chunks_exact(RECORD);
+    if !records.remainder().is_empty() { return None; }
+    let mut initial = false;
+    while let Some(record) = records.next() {
+        match u16::from_be_bytes([record[0], record[1]]) {
+            0 | 3 => {
+                let count = u16::from_be_bytes([record[2], record[3]]) as usize;
+                for _ in 0..count {
+                    let knot = records.next()?;
+                    if !matches!(u16::from_be_bytes([knot[0], knot[1]]), 1 | 2 | 4 | 5) { return None; }
+                }
+            }
+            6 | 7 => {}
+            8 => match u16::from_be_bytes([record[2], record[3]]) {
+                0 => initial = false,
+                1 => initial = true,
+                _ => return None,
+            },
+            _ => return None,
+        }
+    }
+    Some(initial)
+}
+
 /// Decode bare path records (a `vmsk` body, or a path image resource's data)
 /// as editable subpaths in document pixels; `None` when malformed.
 pub(crate) fn decode_path_records(data: &[u8], width: u32, height: u32) -> Option<Vec<Subpath>> {
@@ -193,6 +220,22 @@ pub(crate) fn encode_path_records(
                 out.extend_from_slice(&fixed(x, width).to_be_bytes());
             }
         }
+    }
+}
+
+/// Encode standard image-resource path records, whose length-record padding is reserved.
+pub(crate) fn encode_standard_path_records(
+    subpaths: &[Subpath],
+    width: u32,
+    height: u32,
+    out: &mut Vec<u8>,
+) {
+    let start = out.len();
+    encode_path_records(subpaths, width, height, VectorFillRule::EvenOdd, out);
+    let mut offset = start + RECORD;
+    for subpath in subpaths {
+        out[offset + 4..offset + RECORD].fill(0);
+        offset += RECORD * (1 + subpath.points.len());
     }
 }
 
@@ -363,6 +406,20 @@ fn cubic(p0: [i32; 2], p1: [i32; 2], p2: [i32; 2], p3: [i32; 2], t: f64) -> [i32
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn vector_mask_initial_fill_is_separate_from_rule() {
+        let mut bytes = vec![0, 0, 0, 3, 0, 0, 0, 0];
+        bytes.extend_from_slice(&[0, 6]);
+        bytes.extend_from_slice(&[0; 24]);
+        bytes.extend_from_slice(&[0, 8, 0, 1]);
+        bytes.extend_from_slice(&[0; 22]);
+        assert_eq!(super::vector_mask_initial_fill(&bytes), Some(true));
+        bytes[37] = 0;
+        assert_eq!(super::vector_mask_initial_fill(&bytes), Some(false));
+        bytes[37] = 2;
+        assert_eq!(super::vector_mask_initial_fill(&bytes), None);
+    }
+
     use super::*;
     use pictura_core::{Document, Layer, LayerBlock, LayerMask, PsdRect, RawChannel};
 

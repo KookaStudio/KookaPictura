@@ -5,6 +5,7 @@ mod asl;
 mod brush;
 pub mod csf;
 mod native;
+mod shape;
 mod style;
 mod swatches;
 
@@ -15,6 +16,7 @@ use crate::{PatternPixels, PsdError};
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use asl::encode_asl;
 pub use native::encode_native;
+pub use shape::ShapeMetadata;
 pub use style::{Style, StyleBlendOptions};
 pub use swatches::{encode_grouped_ase, encode_swatches, AseLayoutItem};
 

@@ -47,5 +47,7 @@ private:
 
 void openPresetManager(QWidget* parent, PresetType type = PresetType::Brushes,
                        const QString& action = {});
+void pickCustomShapeLibrary(QWidget* parent, bool replace);
+void saveCustomShapeLibrary(QWidget* parent);
 
 } // namespace pictura

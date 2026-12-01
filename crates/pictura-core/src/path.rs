@@ -247,10 +247,21 @@ impl FlattenedSubpath {
 
 /// A path of one or more subpaths. `editing` is the subpath the Pen extends
 /// next; `None` between drawing sessions, so the next anchor starts a new one.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct VectorPath {
     pub subpaths: Vec<Subpath>,
+    /// The interior rule associated with the source path or vector mask.
+    pub fill_rule: crate::VectorFillRule,
+    /// Whether the path's fill begins with the entire canvas filled.
+    pub initial_fill: Option<bool>,
     editing: Option<usize>,
+}
+
+impl Default for VectorPath {
+    fn default() -> Self {
+        Self { subpaths: Vec::new(), fill_rule: crate::VectorFillRule::NonZero,
+               initial_fill: None, editing: None }
+    }
 }
 
 /// A saved path in the Paths panel: a [`VectorPath`] kept under a name, as
@@ -281,7 +292,7 @@ const BOUNDS_TOLERANCE: f64 = 0.25;
 
 impl VectorPath {
     pub fn is_empty(&self) -> bool {
-        self.subpaths.iter().all(|s| s.points.is_empty())
+        self.initial_fill != Some(true) && self.subpaths.iter().all(|s| s.points.is_empty())
     }
 
     // -- drawing with the Pen ------------------------------------------------

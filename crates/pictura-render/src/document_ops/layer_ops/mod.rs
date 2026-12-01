@@ -176,8 +176,8 @@ pub use selection_transform::{
 pub(crate) use shape_layer::map_shape_layer;
 pub use shape_layer::{
     add_shape_layer, has_forced_locks, is_shape_layer, layer_live_shape, layer_shape_paths,
-    set_layer_empty_shape_paths, set_layer_live_shape, set_layer_shape_paths, shape_coverage,
-    shape_fill_color, shape_layer_rect,
+    set_layer_empty_shape_paths, set_layer_live_shape, set_layer_shape_paths,
+    set_layer_shape_paths_with_rule, shape_coverage, shape_fill_color, shape_layer_rect,
 };
 pub use shape_style::{
     copy_shape_attributes, paste_shape_attributes, resize_shape, set_shape_fill,

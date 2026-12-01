@@ -91,7 +91,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "edit.auto.blend.layers", path: &["Edit", "Auto-Blend Layers…"], label: "Auto-Blend Layers…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.define.brush.preset", path: &["Edit", "Define Brush Preset…"], label: "Define Brush Preset…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.define.pattern", path: &["Edit", "Define Pattern…"], label: "Define Pattern…", shortcut: "", implemented: true, checkable: false },
-    CommandSpec { id: "edit.define.custom.shape", path: &["Edit", "Define Custom Shape…"], label: "Define Custom Shape…", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "edit.define.custom.shape", path: &["Edit", "Define Custom Shape…"], label: "Define Custom Shape…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.purge.undo", path: &["Edit", "Purge", "Undo"], label: "Undo", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.purge.histories", path: &["Edit", "Purge", "Histories"], label: "Histories", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.purge.clipboard", path: &["Edit", "Purge", "Clipboard"], label: "Clipboard", shortcut: "", implemented: true, checkable: false },

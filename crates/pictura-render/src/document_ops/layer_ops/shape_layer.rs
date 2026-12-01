@@ -75,6 +75,17 @@ pub fn set_layer_shape_paths(layer: &mut Layer, subpaths: &[Subpath], width: u32
     } else {
         VectorFillRule::EvenOdd
     };
+    set_layer_shape_paths_with_rule(layer, subpaths, width, height, rule);
+}
+
+/// Replace the outline with an explicitly chosen uniform fill rule.
+pub fn set_layer_shape_paths_with_rule(
+    layer: &mut Layer,
+    subpaths: &[Subpath],
+    width: u32,
+    height: u32,
+    rule: VectorFillRule,
+) {
     let data = pictura_codec::encode_vector_mask_with_rule(subpaths, width, height, rule);
     set_shape_outline_mask(layer, data, width, height);
 }
@@ -213,6 +224,22 @@ fn set_block(layer: &mut Layer, key: &[u8; 4], data: Option<Vec<u8>>) {
 mod tests {
     use super::*;
     use pictura_core::shape::{outline_in_box, ShapeKind, ShapeOptions};
+
+    #[test]
+    fn shape_layer_respects_authored_fill_rule() {
+        let mut doc = Document::from_rgba("Background", 16, 16, &[255; 16 * 16 * 4]);
+        let options = ShapeOptions::new(ShapeKind::Rectangle, 0.0, 3);
+        let outer = outline_in_box(options, (1.0, 1.0, 12.0, 12.0)).unwrap();
+        let inner = outline_in_box(options, (4.0, 4.0, 4.0, 4.0)).unwrap();
+        let name = add_shape_layer(&mut doc, "", [0, 0, 0, 255], "Shape", &outer, None);
+        let layer = super::super::paths::resolve_path_mut(&mut doc, &name).unwrap();
+        let clip = PsdRect { top: 0, left: 0, bottom: 16, right: 16 };
+        for (rule, center) in [(VectorFillRule::EvenOdd, 0), (VectorFillRule::NonZero, 255)] {
+            set_layer_shape_paths_with_rule(layer, &[outer.clone(), inner.clone()], 16, 16, rule);
+            assert_eq!(shape_coverage(layer, clip, 5, 5), center);
+            assert_eq!(shape_coverage(layer, clip, 2, 2), 255);
+        }
+    }
 
     #[test]
     fn a_live_shape_layer_edits_its_path_and_goes_regular() {

@@ -1,0 +1,77 @@
+use super::ffi::ShapeSpec;
+use pictura_codec::preset_library::{decode, Format, Kind, Payload, Shape, ShapeMetadata};
+use pictura_core::path::Subpath;
+use pictura_core::shape::{self, ShapeKind};
+use pictura_core::VectorFillRule;
+
+fn parsed_custom(bytes: &[u8]) -> Option<(Shape, VectorFillRule, Option<ShapeMetadata>)> {
+    let row = decode(Kind::CustomShapes, Format::Native, bytes).ok()?.library.entries.into_iter().next()?;
+    let Payload::Shape(shape) = row.payload else { return None };
+    shape.fill_rule()?;
+    let metadata = ShapeMetadata::decode(&row.opaque);
+    if row.opaque.starts_with(b"KPSH") && metadata.is_none() { return None; }
+    let rule = metadata.map_or(VectorFillRule::EvenOdd, |value| value.rule);
+    Some((shape, rule, metadata))
+}
+
+pub(super) fn shape_custom_size(preset: &[u8]) -> Vec<f64> {
+    parsed_custom(preset).and_then(|(_, _, metadata)| metadata)
+        .map_or_else(Vec::new, |meta| vec![meta.width, meta.height])
+}
+
+pub(super) fn shape_custom_rule(spec: &ShapeSpec) -> i32 {
+    if spec.kind != 5 { return 0; }
+    if spec.custom_preset.is_empty() { return if spec.custom < 0 { -1 } else { 0 }; }
+    match parsed_custom(&spec.custom_preset) {
+        Some((_, VectorFillRule::EvenOdd, _)) => 0,
+        Some((_, VectorFillRule::NonZero, _)) => 1,
+        None => -1,
+    }
+}
+
+pub(super) fn drawn_outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath>, VectorFillRule)> {
+    if spec.kind != 5 || spec.custom_preset.is_empty() {
+        if spec.kind == 5 && spec.custom < 0 { return None; }
+        return super::imp::outline(spec).map(|(kind, path)| (kind, vec![path], VectorFillRule::EvenOdd));
+    }
+    let (preset, rule, metadata) = parsed_custom(&spec.custom_preset)?;
+    let [top, left, bottom, right] = preset.bounds;
+    let width = f64::from(right.checked_sub(left)?);
+    let height = f64::from(bottom.checked_sub(top)?);
+    let mut paths = preset.paths()?;
+    let (x, y, w, h) = if spec.boxed {
+        (
+            spec.x0.min(spec.x1),
+            spec.y0.min(spec.y1),
+            (spec.x1 - spec.x0).abs(),
+            (spec.y1 - spec.y0).abs(),
+        )
+    } else {
+        shape::drag_rect(
+            (spec.x0, spec.y0),
+            (spec.x1, spec.y1),
+            if spec.shift {
+                Some(metadata.map_or(width / height, |meta| meta.width / meta.height))
+            } else {
+                (spec.proportion > 0.0).then_some(spec.proportion)
+            },
+            spec.alt,
+        )
+    };
+    if w <= 0.0 || h <= 0.0 || paths.is_empty() {
+        return None;
+    }
+    let map = |(u, v)| (x + u * w / width, y + v * h / height);
+    for path in &mut paths {
+        for point in &mut path.points {
+            point.anchor = map(point.anchor);
+            point.in_handle = point.in_handle.map(map);
+            point.out_handle = point.out_handle.map(map);
+        }
+        if spec.align_edges {
+            *path = shape::align_edges(path);
+        }
+    }
+    Some((ShapeKind::CustomShape, paths, rule))
+}
+

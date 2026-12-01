@@ -672,6 +672,69 @@ void PresetManager::runLibraryAction(const QString& action)
     }
 }
 
+void pickCustomShapeLibrary(QWidget* parent, bool replace)
+{
+    const auto kind = PresetType::CustomShapes;
+    const QString path = QFileDialog::getOpenFileName(parent, QObject::tr("Open Preset Library"),
+        presetLibraryFolder(kind), presetFileFilter(kind, false));
+    if (path.isEmpty()) return;
+    QPointer<QWidget> owner(parent);
+    QPointer<PresetStore> store(&PresetStore::current());
+    const quint64 request = store->beginImport(kind);
+    QThreadPool::globalInstance()->start([owner, store, kind, request, path, replace] {
+        auto report = readPresetFile(path, kind);
+        QMetaObject::invokeMethod(QCoreApplication::instance(),
+            [owner, store, kind, request, replace, report = std::move(report)]() mutable {
+                if (!owner || !store || !store->isCurrentImport(kind, request)) return;
+                if (!report.ok || (report.rows.isEmpty() && !report.explicitEmpty)) {
+                    failure(owner, report.diagnostics);
+                    return;
+                }
+                if (!report.diagnostics.isEmpty()
+                    && QMessageBox::question(owner, QObject::tr("Partial Preset Library"),
+                        QObject::tr("Import the usable presets?\n\n%1").arg(report.diagnostics)) != QMessageBox::Yes) return;
+                if (!owner || !store || !store->isCurrentImport(kind, request)) return;
+                if (!replace && report.rows.isEmpty()) return;
+                auto rows = replace ? PresetRows{} : store->rows(kind);
+                for (auto row : report.rows) {
+                    row.id = 0;
+                    rows.push_back(std::move(row));
+                }
+                QThreadPool::globalInstance()->start([owner, store, kind, request, rows = std::move(rows)]() mutable {
+                    QString error;
+                    auto staged = stagePresetImport(kind, rows, &error);
+                    QMetaObject::invokeMethod(QCoreApplication::instance(),
+                        [owner, store, kind, request, rows = std::move(rows), staged = std::move(staged), error]() mutable {
+                            if (!owner || !store || !store->isCurrentImport(kind, request)) return;
+                            QString reason = error;
+                            if (!staged || !store->commitStagedImport(kind, std::move(rows), staged, &reason)) {
+                                failure(owner, reason);
+                            }
+                        }, Qt::QueuedConnection);
+                });
+            }, Qt::QueuedConnection);
+    });
+}
+
+void saveCustomShapeLibrary(QWidget* parent)
+{
+    const auto kind = PresetType::CustomShapes;
+    QString path = QFileDialog::getSaveFileName(parent, QObject::tr("Save Preset Set"),
+        presetLibraryFolder(kind), presetFileFilter(kind, true));
+    if (path.isEmpty()) return;
+    if (QFileInfo(path).suffix().isEmpty()) path += QStringLiteral(".kpset");
+    const auto rows = PresetStore::current().rows(kind);
+    QPointer<QWidget> owner(parent);
+    QThreadPool::globalInstance()->start([owner, kind, path, rows] {
+        QString error;
+        if (!savePresetFile(path, kind, rows, &error)) {
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [owner, error] {
+                if (owner) failure(owner, error);
+            }, Qt::QueuedConnection);
+        }
+    });
+}
+
 void openPresetManager(QWidget* parent, PresetType type, const QString& action)
 {
     PresetManager dialog(PresetStore::current(), type, parent);

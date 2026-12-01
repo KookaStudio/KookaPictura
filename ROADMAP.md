@@ -303,8 +303,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       dialog, and slices from guides (#543)
 - [x] Crop resampling by W×H×resolution, non-destructive crop and Reveal All,
       and the crop shield settings (#544)
-- [ ] `.CSH` libraries, Define Custom Shape, geometry modes, and gradient and
-      pattern fill and stroke (#545)
+- [x] Define Custom Shape, proportional geometry, native shape sets, and
+      best-effort `.CSH` import (#545)
+- [ ] Bundled CS6 shape categories and original sizes for shapes without
+      verified dimensions (#545)
 - [ ] Shape gradient and pattern fill and stroke, dashed stroke, path
       operations, fill-pixels options, snap-to-pixels, and proportional
       geometry (#546)

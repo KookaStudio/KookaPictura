@@ -1,0 +1,759 @@
+#include <QtTest/QtTest>
+#include <QtTest/QSignalSpy>
+
+#include "commands.h"
+#include "preset_manager.h"
+#include "preset_store.h"
+#include "selftest_paint_fixture.h"
+#include "session.h"
+#include "api/layers_bridge.h"
+#include "qt_test_support.h"
+
+#include <QtCore/QAbstractItemModel>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QLockFile>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
+#include <QtCore/QtEndian>
+#include <QtGui/QAction>
+#include <QtGui/QImage>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QListView>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QRadioButton>
+#include <QtWidgets/QToolButton>
+
+#include <cmath>
+#include <functional>
+#include <memory>
+
+namespace {
+using paint_fixture::Fixture;
+
+template <typename T>
+T* visibleChild(pictura::PicturaMainWindow& frame, const QString& name)
+{
+    for (T* child : frame.findChildren<T*>(name)) {
+        if (child->isVisible()) return child;
+    }
+    return nullptr;
+}
+
+struct State {
+    pictura::ToolController* tools;
+    QColor foreground;
+    pictura::ShapeOptions shape;
+    explicit State(pictura::ToolController* t)
+        : tools(t), foreground(t->foreground()),
+          shape(t->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get())
+    {
+        tools->setForeground(Qt::red);
+        tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->set({});
+    }
+    ~State()
+    {
+        tools->setForeground(foreground);
+        tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->set(shape);
+    }
+};
+
+std::unique_ptr<QTimer> answerNextModal(std::function<void(QWidget*)> answer, int* seen)
+{
+    auto timer = std::make_unique<QTimer>();
+    timer->setInterval(5);
+    QTimer* raw = timer.get();
+    QObject::connect(raw, &QTimer::timeout, [raw, answer, seen] {
+        if (QWidget* modal = QApplication::activeModalWidget()) {
+            raw->stop();
+            ++*seen;
+            answer(modal);
+        }
+    });
+    timer->start();
+    return timer;
+}
+
+QRectF subpathBounds(const Fixture& f, int sp)
+{
+    const ::rust::Vec<double> b = pictura::path_subpath_bounds(*f.view, sp);
+    return b.size() == 4 ? QRectF(QPointF(b[0], b[1]), QPointF(b[2], b[3])) : QRectF();
+}
+QByteArray withInitialFill(QByteArray bytes, bool initial)
+{
+    const auto read32 = [&](int pos) {
+        return qFromBigEndian<quint32>(reinterpret_cast<const uchar*>(bytes.constData() + pos));
+    };
+    if (bytes.size() < 34) return {};
+    const int section = 30 + int(read32(26));
+    if (section < 30 || section + 4 > bytes.size()) return {};
+    const quint32 sectionSize = read32(section);
+    int cursor = section + 4;
+    const int end = cursor + int(sectionSize);
+    if (end > bytes.size()) return {};
+    while (cursor + 12 <= end) {
+        const auto* raw = reinterpret_cast<const uchar*>(bytes.constData());
+        const quint16 id = qFromBigEndian<quint16>(raw + cursor + 4);
+        const int nameBytes = int(raw[cursor + 6]);
+        const int nameLength = (nameBytes + 2) & ~1;
+        const int lengthPos = cursor + 6 + nameLength;
+        if (lengthPos + 4 > end) return {};
+        const quint32 length = read32(lengthPos);
+        const int dataPos = lengthPos + 4;
+        if (dataPos + int(length) > end) return {};
+        if (id == 1025 && length >= 26) {
+            QByteArray record(26, '\0');
+            record[1] = 8;
+            record[3] = char(initial);
+            bytes.insert(dataPos + 26, record);
+            qToBigEndian<quint32>(length + 26, reinterpret_cast<uchar*>(bytes.data() + lengthPos));
+            qToBigEndian<quint32>(sectionSize + 26, reinterpret_cast<uchar*>(bytes.data() + section));
+            return bytes;
+        }
+        cursor = dataPos + int(length) + int(length % 2);
+    }
+    return {};
+}
+} // namespace
+
+class CustomShapeLibrariesTest : public QObject {
+    Q_OBJECT
+private slots:
+    void initTestCase();
+    void customShapeLibraries();
+    void defineCustomShape();
+    void customShapeGeometry();
+    void authoredProportions();
+    void nonzeroShapeModes();
+    void standardPathFillReopen();
+    void initialFillPathUi();
+    void customShapeAppearance();
+private:
+    pictura::test::ScopedStateHome stateHome_;
+    std::unique_ptr<pictura::PicturaMainWindow> window_;
+};
+
+void CustomShapeLibrariesTest::initTestCase()
+{
+    QVERIFY(stateHome_.isValid());
+    window_ = pictura::test::makeMainWindow();
+    QVERIFY(window_ != nullptr);
+}
+
+void CustomShapeLibrariesTest::customShapeLibraries()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(40, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_library"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* picker = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeCustom"));
+    QVERIFY(picker && picker->menu());
+    auto* gear = picker->menu()->findChild<QToolButton*>(QStringLiteral("optionsShapeCustomGear"));
+    QVERIFY(gear && gear->menu());
+    for (const QString& name : {QStringLiteral("optionsShapeCustomLoad"),
+                                QStringLiteral("optionsShapeCustomSave"),
+                                QStringLiteral("optionsShapeCustomReplace")}) {
+        const auto* action = gear->menu()->findChild<QAction*>(name);
+        QVERIFY(action && action->isEnabled());
+    }
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    auto& store = pictura::PresetStore::current();
+    const auto before = store.rows(pictura::PresetType::CustomShapes);
+    const auto restore = qScopeGuard([&] { store.replace(pictura::PresetType::CustomShapes, before); });
+    const QString path = files.filePath(QStringLiteral("shapes.kpset"));
+    QString error;
+    QVERIFY(pictura::savePresetFile(path, pictura::PresetType::CustomShapes, before, &error));
+    const auto loaded = pictura::readPresetFile(path, pictura::PresetType::CustomShapes);
+    QVERIFY(loaded.ok);
+    QCOMPARE(loaded.rows.size(), before.size());
+    for (qsizetype i = 0; i < before.size(); ++i) {
+        QCOMPARE(loaded.rows.at(i).name, before.at(i).name);
+        QCOMPARE(loaded.rows.at(i).native, before.at(i).native);
+    }
+    const auto invalid = pictura::readPresetFile(files.filePath(QStringLiteral("missing.csh")),
+                                                  pictura::PresetType::CustomShapes);
+    QVERIFY(!invalid.ok);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    QVERIFY(store.replace(pictura::PresetType::CustomShapes, {}));
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().custom, -1);
+    QVERIFY(picker->icon().isNull());
+    pictura::ShapeSpec empty{};
+    empty.kind = 5;
+    empty.custom = -1;
+    empty.x1 = 20;
+    empty.y1 = 20;
+    QVERIFY(pictura::shape_outline(empty).empty());
+    {
+        auto reopened = pictura::test::makeMainWindow();
+        QVERIFY(reopened);
+        auto* tools = reopened->findChild<pictura::ToolController*>();
+        QVERIFY(tools);
+        QCOMPARE(tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().custom, -1);
+    }
+    auto runPicker = [&](const QString& name, const QString& file) {
+        auto* action = gear->menu()->findChild<QAction*>(name);
+        QVERIFY(action);
+        int seen = 0;
+        auto timer = answerNextModal([&](QWidget* modal) {
+            auto* dialog = qobject_cast<QFileDialog*>(modal);
+            QVERIFY(dialog);
+            dialog->selectFile(file);
+            static_cast<QDialog*>(dialog)->accept();
+        }, &seen);
+        action->trigger();
+        QCOMPARE(seen, 1);
+    };
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().custom, 0);
+    QVERIFY(!picker->icon().isNull());
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() * 2);
+    runPicker(QStringLiteral("optionsShapeCustomReplace"), path);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    const QString saved = files.filePath(QStringLiteral("picker.kpset"));
+    runPicker(QStringLiteral("optionsShapeCustomSave"), saved);
+    QTRY_VERIFY(pictura::readPresetFile(saved, pictura::PresetType::CustomShapes).ok);
+    const auto restored = pictura::readPresetFile(saved, pictura::PresetType::CustomShapes);
+    QCOMPARE(restored.rows.size(), before.size());
+    pictura::PresetManager manager(store, pictura::PresetType::CustomShapes);
+    auto* managerList = manager.findChild<QListView*>(QStringLiteral("presetList"));
+    QVERIFY(managerList);
+    QCOMPARE(managerList->model()->rowCount(), before.size());
+    int cancelled = 0;
+    auto cancel = answerNextModal([](QWidget* modal) {
+        auto* dialog = qobject_cast<QFileDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->reject();
+    }, &cancelled);
+    gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomLoad"))->trigger();
+    QCOMPARE(cancelled, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    const QString bad = files.filePath(QStringLiteral("bad.csh"));
+    QFile corrupt(bad);
+    QVERIFY(corrupt.open(QIODevice::WriteOnly));
+    QCOMPARE(corrupt.write("invalid"), qint64(7));
+    corrupt.close();
+    int errors = 0;
+    QTimer answer;
+    answer.setInterval(5);
+    connect(&answer, &QTimer::timeout, &frame, [&] {
+        if (auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget())) {
+            dialog->selectFile(bad);
+            static_cast<QDialog*>(dialog)->accept();
+        } else if (auto* message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            ++errors;
+            message->accept();
+            answer.stop();
+        }
+    });
+    answer.start();
+    gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReplace"))->trigger();
+    QTRY_COMPARE(errors, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() * 2);
+    QTRY_COMPARE(managerList->model()->rowCount(), before.size() * 2);
+    int resetSeen = 0;
+    auto reset = answerNextModal([](QWidget* modal) {
+        auto* message = qobject_cast<QMessageBox*>(modal);
+        QVERIFY(message);
+        message->button(QMessageBox::Yes)->click();
+    }, &resetSeen);
+    gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReset"))->trigger();
+    QCOMPARE(resetSeen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    QCOMPARE(managerList->model()->rowCount(), before.size());
+    const auto word = [](quint16 value) { return QByteArray(1, char(value >> 8)) + char(value); };
+    const auto number = [&](quint32 value) { return word(quint16(value >> 16)) + word(quint16(value)); };
+    QByteArray body = QByteArray("\4test", 5);
+    for (quint32 value : {0u, 0u, 20u, 40u}) body += number(value);
+    body += word(0) + word(4) + QByteArray(22, '\0');
+    for (const auto& point : QList<QPair<quint32, quint32>>{{0, 0}, {0x1000000u, 0},
+             {0x1000000u, 0x1000000u}, {0, 0x1000000u}}) {
+        body += word(2);
+        for (int i = 0; i < 3; ++i) body += number(point.second) + number(point.first);
+    }
+    while (body.size() % 4) body += char(0);
+    QByteArray csh("cush\0\0\0\2", 8);
+    csh += number(1) + number(5);
+    for (const auto c : QStringLiteral("Knot")) csh += word(c.unicode());
+    csh += word(0) + word(0) + number(1) + number(body.size()) + body;
+    const QString cshPath = files.filePath(QStringLiteral("sample.csh"));
+    QFile cshFile(cshPath);
+    QVERIFY(cshFile.open(QIODevice::WriteOnly));
+    QCOMPARE(cshFile.write(csh), qint64(csh.size()));
+    cshFile.close();
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), cshPath);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).last().name, QStringLiteral("Knot"));
+    pictura::ShapeSpec imported{};
+    imported.kind = 5; imported.boxed = true; imported.x1 = 40; imported.y1 = 20;
+    for (const unsigned char byte : store.rows(pictura::PresetType::CustomShapes).last().native) {
+        imported.custom_preset.push_back(byte);
+    }
+    QCOMPARE(pictura::shape_custom_rule(imported), 0);
+    QVERIFY(!pictura::shape_outline(imported).empty());
+    runPicker(QStringLiteral("optionsShapeCustomReplace"), path);
+    QTRY_COMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    QLockFile lock(QFileInfo(pictura::sessionFilePath()).absolutePath()
+                   + QStringLiteral("/preset-current/active.lock"));
+    QVERIFY(lock.tryLock());
+    int importWarning = 0;
+    runPicker(QStringLiteral("optionsShapeCustomLoad"), path);
+    auto warnImport = answerNextModal([](QWidget* modal) {
+        auto* warning = qobject_cast<QMessageBox*>(modal);
+        QVERIFY(warning);
+        warning->accept();
+    }, &importWarning);
+    QTRY_COMPARE(importWarning, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    int resetWarning = 0;
+    int resetPrompt = 0;
+    auto warnReset = answerNextModal([&](QWidget* modal) {
+        auto* question = qobject_cast<QMessageBox*>(modal);
+        QVERIFY(question);
+        QTimer::singleShot(0, [&] {
+            if (auto* warning = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                ++resetWarning;
+                warning->accept();
+            }
+        });
+        question->button(QMessageBox::Yes)->click();
+    }, &resetPrompt);
+    gear->menu()->findChild<QAction*>(QStringLiteral("optionsShapeCustomReset"))->trigger();
+    QCOMPARE(resetPrompt, 1);
+    QCOMPARE(resetWarning, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size());
+    lock.unlock();
+}
+
+void CustomShapeLibrariesTest::defineCustomShape()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("define_custom_shape"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    auto& store = pictura::PresetStore::current();
+    const auto before = store.rows(pictura::PresetType::CustomShapes);
+    const auto restore = qScopeGuard([&] { store.replace(pictura::PresetType::CustomShapes, before); });
+    auto* registry = frame.registry();
+    QVERIFY(registry);
+    auto* action = registry->action(QStringLiteral("edit.define.custom.shape"));
+    QVERIFY(action);
+    registry->refresh();
+    QVERIFY(!action->isEnabled());
+    QVERIFY(pictura::path_append_corner(*f.view, 10, 10, false));
+    QVERIFY(pictura::path_append_corner(*f.view, 40, 10, false));
+    QVERIFY(pictura::path_append_corner(*f.view, 25, 30, false));
+    QVERIFY(pictura::path_close(*f.view));
+    registry->refresh();
+    QVERIFY(action->isEnabled());
+    int seen = 0;
+    auto answer = answerNextModal([](QWidget* modal) {
+        auto* dialog = qobject_cast<QInputDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->setTextValue(QStringLiteral("Triangle"));
+        dialog->accept();
+    }, &seen);
+    action->trigger();
+    QCOMPARE(seen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).last().name, QStringLiteral("Triangle"));
+    seen = 0;
+    auto cancel = answerNextModal([](QWidget* modal) {
+        auto* dialog = qobject_cast<QInputDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->reject();
+    }, &seen);
+    action->trigger();
+    QCOMPARE(seen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
+    QLockFile lock(QFileInfo(pictura::sessionFilePath()).absolutePath()
+                   + QStringLiteral("/preset-current/active.lock"));
+    QVERIFY(lock.tryLock());
+    int warningSeen = 0;
+    seen = 0;
+    auto failSave = answerNextModal([&](QWidget* modal) {
+        auto* dialog = qobject_cast<QInputDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->setTextValue(QStringLiteral("Cannot save"));
+        QTimer::singleShot(0, [&] {
+            if (auto* warning = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                ++warningSeen;
+                warning->accept();
+            }
+        });
+        dialog->accept();
+    }, &seen);
+    action->trigger();
+    QCOMPARE(seen, 1);
+    QCOMPARE(warningSeen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 1);
+    lock.unlock();
+    QCOMPARE(pictura::paths_save_work(*f.view, QStringLiteral("Saved")), 0);
+    registry->refresh();
+    seen = 0;
+    auto saved = answerNextModal([](QWidget* modal) {
+        auto* dialog = qobject_cast<QInputDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->setTextValue(QStringLiteral("Saved path"));
+        dialog->accept();
+    }, &seen);
+    action->trigger();
+    QCOMPARE(seen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 2);
+    const QString layer = f.view->add_solid_fill(0xff2244aau);
+    QVERIFY(!layer.isEmpty());
+    pictura::layer_mask_delete_path(*f.view, layer);
+    QVERIFY(f.view->rasterize_fill_content(layer));
+    frame.selectLayerPath(layer);
+    QVERIFY(pictura::vector_mask_add(*f.view, QStringLiteral("reveal-all")));
+    QVERIFY(pictura::paths_set_active(*f.view, -4));
+    registry->refresh();
+    seen = 0;
+    auto mask = answerNextModal([](QWidget* modal) {
+        auto* dialog = qobject_cast<QInputDialog*>(modal);
+        QVERIFY(dialog);
+        dialog->setTextValue(QStringLiteral("Mask"));
+        dialog->accept();
+    }, &seen);
+    action->trigger();
+    QCOMPARE(seen, 1);
+    QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), before.size() + 3);
+}
+
+void CustomShapeLibrariesTest::customShapeGeometry()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_geometry"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* gear = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeGeometry"));
+    QVERIFY(gear && gear->menu());
+    auto* proportional = gear->menu()->findChild<QRadioButton*>(QStringLiteral("optionsShapeGeometry3"));
+    auto* definedSize = gear->menu()->findChild<QRadioButton*>(QStringLiteral("optionsShapeGeometry4"));
+    QVERIFY(proportional);
+    QVERIFY(definedSize);
+    QVERIFY(!definedSize->isEnabled());
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 1;
+    options.custom = 1;
+    options.geometry = 3;
+    options.proportionWidth = 2;
+    options.proportionHeight = 1;
+    group->set(options);
+    f.drag({QPointF(10, 10), QPointF(30, 30), QPointF(50, 50)});
+    const QRectF box = subpathBounds(f, 0);
+    QVERIFY(qAbs(box.width() / box.height() - 2.0) < 1e-6);
+    const auto encoded = pictura::custom_shape_preset(*f.view, QStringLiteral("Defined size"));
+    QVERIFY(!encoded.empty());
+    options = group->get();
+    options.customPreset = QByteArray(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+    options.geometry = 4;
+    options.fromCenter = true;
+    group->set(options);
+    QVERIFY(definedSize->isEnabled());
+    f.drag({QPointF(50, 50), QPointF(50, 50)});
+    const QRectF defined = subpathBounds(f, 1);
+    QVERIFY(qAbs(defined.width() - box.width()) < 1e-3);
+    QVERIFY(qAbs(defined.height() - box.height()) < 1e-3);
+    QVERIFY(qAbs(defined.center().x() - 50.0) < 1e-3);
+    QVERIFY(qAbs(defined.center().y() - 50.0) < 1e-3);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* rectangleGear = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeGeometry"));
+    QVERIFY(rectangleGear && rectangleGear->menu());
+    auto* unconstrained = rectangleGear->menu()->findChild<QRadioButton*>(QStringLiteral("optionsShapeGeometry0"));
+    QVERIFY(unconstrained && unconstrained->isChecked());
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    options = group->get();
+    options.geometry = 4;
+    options.customPreset.clear();
+    group->set(options);
+    const int count = pictura::path_subpath_count(*f.view);
+    f.drag({QPointF(5, 5), QPointF(20, 20)});
+    QCOMPARE(pictura::path_subpath_count(*f.view), count);
+}
+
+void CustomShapeLibrariesTest::authoredProportions()
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("authored_shape_proportions"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    auto* v = f.view;
+    QVERIFY(pictura::path_append_corner(*v, 10.25, 10.5, false));
+    QVERIFY(pictura::path_append_corner(*v, 41.75, 10.5, false));
+    QVERIFY(pictura::path_append_corner(*v, 41.75, 30.75, false));
+    QVERIFY(pictura::path_append_corner(*v, 10.25, 30.75, false));
+    QVERIFY(pictura::path_close(*v));
+    const auto encoded = pictura::custom_shape_preset(*v, QStringLiteral("Fractional"));
+    QVERIFY(!encoded.empty());
+    QVERIFY(pictura::paths_set_active(*v, -2));
+    window_->setActiveTool(pictura::ToolId::CustomShape);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 1; options.geometry = 1; options.alignEdges = false;
+    options.customPreset = QByteArray(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+    group->set(options);
+    f.drag({QPointF(5, 5), QPointF(25, 20), QPointF(45, 35)});
+    const QRectF proportional = subpathBounds(f, 0);
+    QVERIFY(qAbs(proportional.width() / proportional.height() - 31.5 / 20.25) < 1e-4);
+    pictura::ShapeSpec shifted{};
+    shifted.kind = 5; shifted.shift = true;
+    shifted.x0 = 5; shifted.y0 = 50; shifted.x1 = 40; shifted.y1 = 70;
+    for (const auto byte : encoded) shifted.custom_preset.push_back(byte);
+    QVERIFY(pictura::shape_add_path(*v, shifted));
+    const QRectF shiftBox = subpathBounds(f, 1);
+    QVERIFY(qAbs(shiftBox.width() / shiftBox.height() - 31.5 / 20.25) < 1e-4);
+}
+
+void CustomShapeLibrariesTest::nonzeroShapeModes()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("custom_shape_nonzero"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    auto* v = f.view;
+    const auto rectangle = [&](double l, double t, double r, double b) {
+        return pictura::path_append_corner(*v, l, t, false)
+            && pictura::path_append_corner(*v, r, t, false)
+            && pictura::path_append_corner(*v, r, b, false)
+            && pictura::path_append_corner(*v, l, b, false)
+            && pictura::path_close(*v);
+    };
+    QVERIFY(rectangle(10, 10, 70, 50));
+    QVERIFY(rectangle(25, 20, 55, 40));
+    const auto encoded = pictura::custom_shape_preset(*v, QStringLiteral("Compound"));
+    QVERIFY(!encoded.empty());
+    pictura::ShapeSpec spec{};
+    spec.kind = 5;
+    spec.boxed = true;
+    spec.x0 = 10; spec.y0 = 10; spec.x1 = 90; spec.y1 = 90;
+    spec.fill_opacity = 100;
+    spec.fill_antialias = true;
+    for (const auto byte : encoded) spec.custom_preset.push_back(byte);
+    QCOMPARE(pictura::shape_custom_rule(spec), 1);
+    QVERIFY(pictura::paths_set_active(*v, -2));
+    QVERIFY(pictura::shape_add_path(*v, spec));
+    QCOMPARE(pictura::path_subpath_count(*v), 2);
+    QVERIFY(pictura::shape_add_path(*v, spec));
+    QCOMPARE(pictura::path_subpath_count(*v), 4);
+    QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+    QCOMPARE(v->selection_coverage(50, 50), 255);
+    v->deselect();
+    pictura::ShapeSpec incompatible{};
+    incompatible.kind = 5;
+    incompatible.custom = 0;
+    incompatible.boxed = true;
+    incompatible.x1 = 10; incompatible.y1 = 10;
+    const int count = pictura::path_subpath_count(*v);
+    QVERIFY(!pictura::shape_add_path(*v, incompatible));
+    QCOMPARE(pictura::path_subpath_count(*v), count);
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 1; options.custom = 0; options.customPreset.clear();
+    options.geometry = 0; options.pathOperation = 0;
+    group->set(options);
+    QSignalSpy refusal(f.tools, &pictura::ToolController::pixelEditRefused);
+    f.drag({QPointF(10, 10), QPointF(50, 50), QPointF(90, 90)});
+    QCOMPARE(refusal.size(), 1);
+    QVERIFY(refusal.at(0).at(0).toString().contains(QStringLiteral("incompatible")));
+    QCOMPARE(pictura::path_subpath_count(*v), count);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString file = files.filePath(QStringLiteral("paths.psd"));
+    QVERIFY(v->save(file));
+    QVERIFY(v->open_image(file));
+    QVERIFY(pictura::paths_set_active(*v, -1));
+    QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+    QCOMPARE(v->selection_coverage(50, 50), 255);
+    v->deselect();
+    QVERIFY(!pictura::shape_add_layer(*v, spec, 0xffff0000u).isEmpty());
+    QCOMPARE(v->composite_argb(50, 50), 0xffff0000u);
+    v->set_active_layer(QStringLiteral("0"));
+    QVERIFY(v->select_rect(0, 0, 100, 100, QStringLiteral("new"), 0.0));
+    const QString pixelLayer = v->layer_via_copy(QStringLiteral("0"));
+    QVERIFY(!pixelLayer.isEmpty());
+    v->deselect();
+    v->set_active_layer(pixelLayer);
+    frame.setActiveTool(pictura::ToolId::CustomShape);
+    options = group->get();
+    options.mode = 2;
+    options.customPreset = QByteArray(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+    options.pathOperation = 1;
+    options.paintOpacity = 100;
+    group->set(options);
+    f.drag({QPointF(10, 10), QPointF(50, 50), QPointF(90, 90)});
+    QCOMPARE(v->sample_argb(50, 50), 0xffff0000u);
+}
+
+void CustomShapeLibrariesTest::standardPathFillReopen()
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("standard_path_reopen"));
+    QVERIFY(f.ok());
+    auto* v = f.view;
+    pictura::ShapeSpec outer{};
+    outer.kind = 0; outer.boxed = true;
+    outer.x0 = 10; outer.y0 = 10; outer.x1 = 90; outer.y1 = 90;
+    QVERIFY(pictura::shape_add_path(*v, outer));
+    auto inner = outer;
+    inner.x0 = 30; inner.y0 = 30; inner.x1 = 70; inner.y1 = 70;
+    QVERIFY(pictura::shape_add_path(*v, inner));
+    QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+    QCOMPARE(v->selection_coverage(50, 50), 0);
+    QCOMPARE(v->selection_coverage(20, 20), 255);
+    v->deselect();
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString file = files.filePath(QStringLiteral("evenodd.psd"));
+    QVERIFY(v->save(file));
+    QVERIFY(v->open_image(file));
+    QVERIFY(pictura::paths_set_active(*v, -1));
+    QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+    QCOMPARE(v->selection_coverage(50, 50), 0);
+    QCOMPARE(v->selection_coverage(20, 20), 255);
+    v->deselect();
+    QVERIFY(v->select_rect(0, 0, 100, 100, QStringLiteral("new"), 0.0));
+    const QString layer = v->layer_via_copy(QStringLiteral("0"));
+    QVERIFY(!layer.isEmpty());
+    v->deselect();
+    v->set_active_layer(layer);
+    QVERIFY(pictura::paths_fill(*v, 0xffff0000u));
+    QCOMPARE(v->sample_argb(20, 20), 0xffff0000u);
+    QCOMPARE(v->sample_argb(50, 50), 0xffffffffu);
+}
+
+void CustomShapeLibrariesTest::initialFillPathUi()
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("initial_fill_path"));
+    QVERIFY(f.ok());
+    auto* v = f.view;
+    pictura::ShapeSpec rect{};
+    rect.kind = 0; rect.boxed = true;
+    rect.x0 = 20; rect.y0 = 20; rect.x1 = 80; rect.y1 = 80;
+    QVERIFY(pictura::shape_add_path(*v, rect));
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString baseline = files.filePath(QStringLiteral("baseline.psd"));
+    QVERIFY(v->save(baseline));
+    QFile original(baseline);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const QByteArray source = original.readAll();
+    original.close();
+    for (bool initial : {false, true}) {
+        const QByteArray modified = withInitialFill(source, initial);
+        QVERIFY(!modified.isEmpty());
+        const QString file = files.filePath(initial ? QStringLiteral("one.psd") : QStringLiteral("zero.psd"));
+        QFile output(file);
+        QVERIFY(output.open(QIODevice::WriteOnly));
+        QCOMPARE(output.write(modified), qint64(modified.size()));
+        output.close();
+        QVERIFY(v->open_image(file));
+        QVERIFY(pictura::paths_set_active(*v, -1));
+        if (initial) {
+            auto& store = pictura::PresetStore::current();
+            const auto count = store.rows(pictura::PresetType::CustomShapes).size();
+            window_->registry()->refresh();
+            auto* define = window_->registry()->action(QStringLiteral("edit.define.custom.shape"));
+            QVERIFY(define && define->isEnabled());
+            int warned = 0;
+            auto answer = answerNextModal([](QWidget* modal) {
+                auto* warning = qobject_cast<QMessageBox*>(modal);
+                QVERIFY(warning && warning->text().contains(QStringLiteral("unsupported")));
+                warning->accept();
+            }, &warned);
+            define->trigger();
+            QCOMPARE(warned, 1);
+            QCOMPARE(store.rows(pictura::PresetType::CustomShapes).size(), count);
+        }
+        QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+        QCOMPARE(v->selection_coverage(5, 5), initial ? 255 : 0);
+        QCOMPARE(v->selection_coverage(50, 50), initial ? 0 : 255);
+        v->deselect();
+        QVERIFY(v->select_rect(0, 0, 100, 100, QStringLiteral("new"), 0.0));
+        const QString layer = v->layer_via_copy(QStringLiteral("0"));
+        QVERIFY(!layer.isEmpty());
+        v->deselect();
+        v->set_active_layer(layer);
+        QVERIFY(pictura::paths_fill(*v, 0xffff0000u));
+        QCOMPARE(v->sample_argb(5, 5), initial ? 0xffff0000u : 0xffffffffu);
+        QCOMPARE(v->sample_argb(50, 50), initial ? 0xffffffffu : 0xffff0000u);
+        QVERIFY(pictura::path_append_corner(*v, 95, 95, false));
+        pictura::path_commit_anchor(*v);
+        pictura::path_finish(*v);
+        const QString edited = files.filePath(initial ? QStringLiteral("edited-one.psd") : QStringLiteral("edited-zero.psd"));
+        QVERIFY(v->save(edited));
+        QVERIFY(v->open_image(edited));
+        QVERIFY(pictura::paths_set_active(*v, -1));
+        QVERIFY(pictura::paths_make_selection(*v, 0.0, QStringLiteral("new")));
+        QCOMPARE(v->selection_coverage(5, 5), initial ? 255 : 0);
+        QCOMPARE(v->selection_coverage(50, 50), initial ? 0 : 255);
+    }
+}
+
+void CustomShapeLibrariesTest::customShapeAppearance()
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("custom_shape_appearance"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    window_->setActiveTool(pictura::ToolId::CustomShape);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 0; options.custom = 3; options.customPreset.clear();
+    options.fillEnabled = true; options.fillKind = 2;
+    options.fillGradient = QStringLiteral("linear|0|100|0|0:ff0000,4096:0000ff");
+    options.strokeEnabled = true; options.strokeKind = 3;
+    options.strokePattern = QStringLiteral("pictura-shape|100|1|0|0");
+    options.strokeWidth = 4;
+    group->set(options);
+    f.drag({QPointF(10, 10), QPointF(50, 50), QPointF(90, 90)});
+    const auto before = pictura::shape_active_outline(*f.view);
+    QVERIFY(!before.empty());
+    const auto style = QJsonDocument::fromJson(pictura::shape_active_style(*f.view).toUtf8()).object();
+    QCOMPARE(style.value(QStringLiteral("fill")).toObject().value(QStringLiteral("kind")).toInt(), 2);
+    QCOMPARE(style.value(QStringLiteral("stroke")).toObject().value(QStringLiteral("kind")).toInt(), 3);
+    const auto prior = f.view->composite_argb(50, 50);
+    const ::rust::Str empty("", 0);
+    QVERIFY(pictura::shape_set_active_fill_style(*f.view, 1, 0xff00ff00u, empty, empty));
+    QCOMPARE(f.view->composite_argb(50, 50), 0xff00ff00u);
+    QVERIFY(prior != f.view->composite_argb(50, 50));
+    const auto oldStroke = f.view->composite_argb(50, 10);
+    QVERIFY(pictura::shape_set_active_stroke_style(*f.view, 1, 0xff0000ffu, empty, empty, 8.0, 1, 0));
+    QCOMPARE(f.view->composite_argb(50, 10), 0xff0000ffu);
+    QVERIFY(oldStroke != f.view->composite_argb(50, 10));
+    const auto after = pictura::shape_active_outline(*f.view);
+    QCOMPARE(after.size(), before.size());
+    for (size_t i = 0; i < before.size(); ++i) {
+        QVERIFY((std::isnan(before[i]) && std::isnan(after[i])) || before[i] == after[i]);
+    }
+}
+
+PICTURA_QT_TEST_MAIN(CustomShapeLibrariesTest)
+#include "tst_custom_shape_libraries.moc"

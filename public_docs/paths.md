@@ -43,6 +43,19 @@ The shape tools (rectangle, rounded rectangle, ellipse, polygon, line and custom
 shape) draw ready-made paths. A shape becomes a shape layer with a fill and an
 outline you can change.
 
+To make a custom shape, select a Work Path, saved path, or vector-mask path and
+choose **Edit ▸ Define Custom Shape…**. Name it, then choose it in the Custom
+Shape tool's picker. The picker can load supported Photoshop `.csh` files and
+save sets in Pictura's `.kpset` format. A shape defined here keeps its original
+size; imported and built-in shapes without verified size information do not
+offer Defined Size. Paths with unsupported mask operations or an initial full
+fill are refused instead of being silently changed.
+
+New paths can use nonzero winding. Pictura saves their rule in path-specific
+metadata alongside standard PSD path records. Other editors that ignore this
+metadata use the standard even-odd rule, which can change overlapping or nested
+contours. Paths imported without a matching Pictura marker use even-odd filling.
+
 ## Text on a path
 
 With the Type tool, click on a path to make text follow it.

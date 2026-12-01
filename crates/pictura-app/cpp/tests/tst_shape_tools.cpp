@@ -5,24 +5,33 @@
 #include <QtTest/QtTest>
 
 #include "panels/layers_panel.h"
+#include "commands.h"
 #include "path_overlay.h"
 #include "panels/numeric_field.h"
 #include "preset_store.h"
 #include "selftest_paint_fixture.h"
 #include "session.h"
 #include "preferences.h"
+#include "preset_store.h"
+#include "preset_manager.h"
 
 #include "api/layers_bridge.h"
 
 #include <QtCore/QJsonDocument>
+#include <QtCore/QFile>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTimer>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QListView>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QToolButton>
@@ -556,6 +565,8 @@ void ShapeToolsTest::lineAndCustomShape()
     auto* grid = picker->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeCustomGrid"));
     QVERIFY(grid != nullptr);
     QCOMPARE(grid->count(), 6);
+    const QImage builtinPreview = grid->item(0)->icon().pixmap(32, 32).toImage();
+    QCOMPARE(builtinPreview.pixelColor(16, 16), QColor(Qt::black));
     QCOMPARE(grid->item(1)->toolTip(), QStringLiteral("Heart"));
     QVERIFY(!grid->item(1)->icon().isNull());
     grid->setCurrentRow(1);

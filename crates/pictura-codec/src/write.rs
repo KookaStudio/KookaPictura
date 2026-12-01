@@ -815,6 +815,7 @@ fn write_container_to(
     if doc.depth != BitDepth::Eight {
         return Err(PsdError::Unsupported("write supports 8-bit only".into()));
     }
+    crate::path_resources::validate_for_write(doc)?;
     // The working model stays 8-bit; the output depth is the recorded source
     // depth (8 when the read retained no samples, including a converted mode),
     // so an open→save of a 16/32-bit file is not a silent downgrade. A flat,
