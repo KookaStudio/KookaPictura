@@ -162,7 +162,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-23 | Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-24 | Pencil | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-25 | Color Replacement | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_colorreplacement.cpp; crates/pictura-app/cpp/tool_catalog.cpp | none | The full CS6 mode list, 32-bit subset, and Bitmap/Indexed/Multichannel availability gates ship | #547 |
-| P-TOOL-26 | Mixer Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Load Solid Colors Only and keyboard shortcuts remain | TOOL-16 |
+| P-TOOL-26 | Mixer Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_mixerbrush.cpp; crates/pictura-app/cpp/options_bar_paint.cpp | none | Sampled loads and shortcuts; pigment sampling is an approximation | #540 |
 | P-TOOL-27 | Clone Stamp | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-28 | Pattern Stamp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Cross-document colour-mode rule and Impressionist remain | TOOL-28 |
 | P-TOOL-29 | History Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Merged/composite source and Edit > Fill > History remain | TOOL-15 |
@@ -214,7 +214,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-75 | Brush dynamics | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | Texture modes, the Dual Brush operator and Flip, Noise, and Smoothing are approximate; the Dual Brush secondary is a round or a library sampled tip (#1752) | — |
 | P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/media_tip.rs; crates/pictura-app/cpp/panels/brush_panel_media.cpp | automated: tst_extended_brush_tips::erodiblePreviewFollowsWearAndSharpen | Authored sampled presets, erodible wear, and pressure-sensitive spray; natural-media coverage is approximate | #493 |
 | P-TOOL-77 | Bristle brushes | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Engine and presets ship; OpenGL preview, .abr bristle keys, and tilt-driven projection remain | #1520 |
-| P-TOOL-78 | Mixer brush engine | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Load Solid Colors Only and shortcuts remain | #540 |
+| P-TOOL-78 | Mixer brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/mixer.rs | none | Sampled load and mixing math are approximations | #540 |
 | P-TOOL-79 | Brush presets and .abr libraries | Y | Y | Y | Missing | in-scope | — | none | No Brush Presets panel, .abr libraries, or ABR v10 reading | CLR-11 |
 | P-TOOL-80 | Airbrush held dabs | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | 20 dabs/s approximation | #1120 |
 | P-TOOL-81 | Measurement scale, presets, and exporters | N/A | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | edition:Extended-only; shipped #635 | — |
@@ -528,6 +528,7 @@ the current checkout, use the generated report above.
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | aaec417ce | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
 | 2026-12-02 | 87f2fd7e5 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | f15897903 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | b8a82d877 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |

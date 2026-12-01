@@ -41,10 +41,31 @@ public:
             return true;
         }
         if (mods.testFlag(Qt::AltModifier)) {
-            // ponytail: loads one solid colour; CS6's sampled-variation load
-            // (and Load Solid Colors Only) is not modelled.
-            setReservoir(QColor::fromRgba(
-                v->sample_argb(qRound(imagePos.x()), qRound(imagePos.y()))));
+            const int size = std::max(1, paint_->size());
+            const QImage load = sample_mixer_load(*v, qRound(imagePos.x()),
+                                                  qRound(imagePos.y()), size)
+                                    .convertToFormat(QImage::Format_ARGB32);
+            quint64 alpha = 0, red = 0, green = 0, blue = 0;
+            for (int y = 0; y < load.height(); ++y) {
+                for (int x = 0; x < load.width(); ++x) {
+                    const QColor c = load.pixelColor(x, y);
+                    alpha += c.alpha();
+                    red += c.red() * c.alpha();
+                    green += c.green() * c.alpha();
+                    blue += c.blue() * c.alpha();
+                }
+            }
+            if (alpha != 0) {
+                MixerOptions options = mixer_->get();
+                options.reservoir = QColor(int(red / alpha), int(green / alpha), int(blue / alpha),
+                                           int(alpha / (quint64(size) * size)));
+                // ponytail: the carried pigment is a 64-pixel approximation;
+                // bound repeated wet-dab work for large brush tips.
+                options.sampledLoad = options.solidLoad ? QImage()
+                    : load.scaled(std::min(size, 64), std::min(size, 64),
+                                  Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                mixer_->set(options);
+            }
             return true;
         }
         const MixerOptions o = mixer_->get();
@@ -53,7 +74,7 @@ public:
         {
             pictura::ScopedTimer beginTimer("cxx_begin_mixer_brush (call)");
             stroke_.emplace(*v, [&] {
-                return begin_mixer_brush(*v, mixer_->get().reservoir.rgba(), paintTip(*paint_),
+                return begin_mixer_brush(*v, o.reservoir.rgba(), o.sampledLoad, paintTip(*paint_),
                                          o.wet, o.load, o.mix, o.flow, o.sampleAllLayers, 100,
                                          QStringLiteral("normal"));
             });
@@ -98,6 +119,7 @@ public:
             return;
         }
         const QColor carried = QColor::fromRgba(mixer_reservoir(*v));
+        const QImage carriedLoad = mixer_sampled_load(*v);
         {
             pictura::ScopedTimer t("cxx_end_paint (call)");
             stroke_->finish();
@@ -111,7 +133,10 @@ public:
         } else if (o.loadAfterStroke) {
             setReservoir(ctx.foreground());
         } else {
-            setReservoir(carried);
+            MixerOptions options = mixer_->get();
+            options.reservoir = carried;
+            options.sampledLoad = carriedLoad;
+            mixer_->set(options);
         }
     }
 
@@ -120,6 +145,7 @@ private:
     {
         MixerOptions options = mixer_->get();
         options.reservoir = color;
+        options.sampledLoad = QImage();
         mixer_->set(options);
     }
 
