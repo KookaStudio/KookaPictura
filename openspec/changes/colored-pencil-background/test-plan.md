@@ -1,0 +1,15 @@
+# Test plan
+
+| Scenario | Steps | Expected result | Coverage |
+| --- | --- | --- | --- |
+| Dialogs open on their defaults | Open the named Artistic dialogs. | Existing listed defaults, including Colored Pencil's four controls, are unchanged. | tst_filter_menu::artisticDialogDefaults |
+| Underpainting stays in one column | Open Underpainting and inspect control positions. | Controls occupy one column. | tst_filter_menu::underpaintingStaysInOneColumn |
+| Direct preview and commit use the captured color | Set a nonwhite background, open Colored Pencil, preview asynchronously, change background and commit on a fixed source. | Both results match and use the original RGB. | tst_filter_menu::coloredPencilPreviewCommit |
+| Gallery uses the captured color | Apply Colored Pencil through gallery and direct dialog with identical source, settings and nonwhite background. | Gallery preview and commit match each other and direct output. | tst_filter_gallery::coloredPencilBackground |
+| Saved Smart Filter retains its paper color | Save and reopen a Smart Filter, change background and re-render. | Stored RGB and rendered pixels remain unchanged. | tst_smart_filter_apply::coloredPencilBackgroundRoundTrip |
+| Repeat and action replay retain the paper color | Apply and record, change background, then repeat and replay on equal input. | Both use the captured RGB and reproduce output. | tst_filter_menu::coloredPencilRepeatAndAction |
+| Legacy parameters retain white paper | Resolve empty and four-slot parameters under a nonwhite background, including replay; check extended RGB and reject partial, non-finite and out-of-range RGB. | White and original settings are preserved; valid RGB survives and malformed RGB is rejected. | pictura_app::colored_pencil_legacy_parameters |
+| Background swatch is the color source | Set the application background swatch and document Background layer to distinct colors; apply Colored Pencil. | Paper uses the swatch color. | tst_filter_menu::coloredPencilUsesBackgroundSwatch |
+| Fresh gallery session captures a new swatch | Commit a gallery stack with Colored Pencil, change the swatch, reopen the gallery, add another Colored Pencil effect and preview and commit. | Both restored and added effects use the new captured swatch. | tst_filter_gallery::coloredPencilFreshSession |
+| Smart Filter editing retains paper color | Edit direct and gallery Smart Filters after changing the swatch; change a slider and accept, including a legacy entry. | Stored RGB and rendered paper stay unchanged; legacy paper remains white. | tst_smart_filter_apply::coloredPencilEditRetainsColor |
+| Mixed gallery stacks preserve entry boundaries | Resolve and scale stacks with legacy and extended Colored Pencil entries before and after other effects; save, reopen, replay and edit a Smart Filter stack; exercise malformed stacks. | Each effect retains its settings and color; legacy is white, scaled preview uses the same boundaries, and malformed stacks are rejected. | pictura_app::colored_pencil_mixed_gallery_stack; tst_smart_filter_apply::coloredPencilMixedGalleryRoundTrip |

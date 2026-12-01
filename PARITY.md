@@ -1,11 +1,11 @@
 # Feature parity tracker
 
-Assessed: 2026-11-30
-Pictura commit: 9b11465b8
+Assessed: 2026-12-01
+Pictura commit: 95a08d6c5 + #597
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 222 | 80 | 46 | 4 | 352 | 63.1% | 8 |
-| CS6 Standard, in scope | 222 | 80 | 40 | 2 | 344 | 64.5% | 8 |
-| CS6 Extended | 223 | 80 | 62 | 4 | 369 | 60.4% | 23 |
-| CS6 Extended, in scope | 223 | 80 | 41 | 2 | 346 | 64.5% | 23 |
-| CC 28.0 | 227 | 82 | 65 | 4 | 378 | 60.1% | 20 |
-| CC 28.0, in scope | 227 | 82 | 47 | 2 | 358 | 63.4% | 20 |
+| CS6 Standard | 223 | 79 | 46 | 4 | 352 | 63.4% | 8 |
+| CS6 Standard, in scope | 223 | 79 | 40 | 2 | 344 | 64.8% | 8 |
+| CS6 Extended | 224 | 79 | 62 | 4 | 369 | 60.7% | 23 |
+| CS6 Extended, in scope | 224 | 79 | 41 | 2 | 346 | 64.7% | 23 |
+| CC 28.0 | 228 | 81 | 65 | 4 | 378 | 60.3% | 20 |
+| CC 28.0, in scope | 228 | 81 | 47 | 2 | 358 | 63.7% | 20 |
 
 ## Baselines
 
@@ -44,7 +44,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
 | Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
-| Adjustments & filters | 32/55 (58.2%) | 32/55 (58.2%) | 33/64 (51.6%) |
+| Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 34/64 (53.1%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
@@ -314,7 +314,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-11 | Texture family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:6/6 | — |
 | P-FLT-12 | Video family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:2/2 | #344 |
 | P-FLT-13 | Other family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:5/5 | #364 |
-| P-FLT-14 | Artistic family | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | members:15/15; Colored Pencil document-background paper remains | FILT-6 |
+| P-FLT-14 | Artistic family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src; crates/pictura-app/cpp | none | members:15/15; kernels are approximations | #597 |
 | P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Canvas and Shear previews over an existing Smart Filter chain remain | FILT-11 |
 | P-FLT-16 | Liquify | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-17 | Oil Paint | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
@@ -532,6 +532,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-12-01 | 95a08d6c5 + #597 | 223/352 (63.4%) | 224/369 (60.7%) | 28.0 | 228/378 (60.3%) |
 | 2026-11-30 | 9b11465b8 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 227/378 (60.1%) |
 | 2026-11-29 | 17056c479 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 226/378 (59.8%) |
 | 2026-11-29 | e6eeebb31 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 225/377 (59.7%) |

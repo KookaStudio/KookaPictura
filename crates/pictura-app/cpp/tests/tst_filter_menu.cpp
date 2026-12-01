@@ -22,6 +22,7 @@
 #include "image_view.h"
 #include "frame.h"
 #include "panels/color_swatch_widget.h"
+#include "panels/color_panel.h"
 #include "api/filters_bridge.h"
 
 #include "qt_test_support.h"
@@ -90,6 +91,9 @@ private slots:
     void rowsComeFromTheRustDescriptor();
     void everyRowOpensOnItsDefaults();
     void eachKindOpensTheDialogItsDescriptorNames();
+    void coloredPencilPreviewCommit();
+    void coloredPencilRepeatAndAction();
+    void coloredPencilUsesBackgroundSwatch();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -1094,6 +1098,103 @@ void FilterMenuTest::eachKindOpensTheDialogItsDescriptorNames()
     QVERIFY(window_->registry()->dispatch(
         filterId(QStringLiteral("Blur"), QStringLiteral("Gaussian Blur"))));
     QVERIFY(opened);
+}
+
+void FilterMenuTest::coloredPencilPreviewCommit()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("PencilPreview"), 64, 64, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window_->activeView();
+    auto* colors = window_->findChild<pictura::ColorState*>();
+    QVERIFY(colors);
+    colors->setBackground(QColor(12, 34, 56));
+    const QImage before = view->image();
+    QImage preview;
+    bool previewed = false;
+    bool workerStarted = false;
+    QImage workerPreview;
+    QImage whitePreview;
+    QList<double> captured;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeFilterDialog();
+        QVERIFY(dialog);
+        captured = dialog->values();
+        previewed = QTest::qWaitFor([&] { return view->image() != before; }, 5000);
+        preview = view->image();
+        whitePreview = filter_section_image(*view, QStringLiteral("colored-pencil"),
+                                            {4, 8, 25, 1}, 0, 0, 64, 64);
+        filter_exact_preview_set_delay(*view, 100);
+        workerStarted = filter_exact_preview_start(*view, QStringLiteral("colored-pencil"),
+                                                   captured, 0, 0, 64, 64, 1.0);
+        colors->setBackground(QColor(100, 110, 120));
+        if (workerStarted) {
+            QTest::qWaitFor([&] {
+                workerPreview = filter_exact_preview_poll(*view);
+                return !workerPreview.isNull();
+            }, 20000);
+        }
+        filter_exact_preview_set_delay(*view, 0);
+        dialog->accept();
+    });
+    QVERIFY(window_->registry()->dispatch(filterId(QStringLiteral("Artistic"), QStringLiteral("Colored Pencil"))));
+    QCOMPARE(captured, (QList<double>{4, 8, 25, 1, 12, 34, 56}));
+    QCOMPARE(filter_last_params(*view), captured);
+    QVERIFY(previewed);
+    QVERIFY(workerStarted);
+    QVERIFY(!workerPreview.isNull());
+    QVERIFY(!whitePreview.isNull());
+    QVERIFY(workerPreview != whitePreview);
+    QVERIFY(!preview.isNull());
+    QCOMPARE(workerPreview, preview);
+    QCOMPARE(view->image(), preview);
+}
+
+void FilterMenuTest::coloredPencilRepeatAndAction()
+{
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame);
+    QVERIFY(frame->newDocument(QStringLiteral("Replay"), 64, 64, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = frame->activeView();
+    auto* colors = frame->findChild<pictura::ColorState*>();
+    QVERIFY(colors);
+    colors->setBackground(QColor(12, 34, 56));
+    QString recordedId;
+    pictura::CommandParams recorded;
+    frame->registry()->setRecordingSink([&](const QString& id, const pictura::CommandParams& params) {
+        recordedId = id;
+        recorded = params;
+    });
+    QTimer::singleShot(0, [] { if (auto* dialog = activeFilterDialog()) dialog->accept(); });
+    const QString id = filterId(QStringLiteral("Artistic"), QStringLiteral("Colored Pencil"));
+    QVERIFY(frame->registry()->dispatch(id));
+    QCOMPARE(recordedId, id);
+    frame->registry()->setRecordingSink({});
+    const QList<double> captured{4, 8, 25, 1, 12, 34, 56};
+    QCOMPARE(filter_last_params(*view), captured);
+    const QImage original = view->image();
+    colors->setBackground(QColor(99, 88, 77));
+    QVERIFY(view->undo());
+    QVERIFY(frame->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FilterLastFilter)));
+    QCOMPARE(view->image(), original);
+    QVERIFY(view->undo());
+    QVERIFY(frame->registry()->executeRecorded(recordedId, recorded));
+    QCOMPARE(view->image(), original);
+}
+
+void FilterMenuTest::coloredPencilUsesBackgroundSwatch()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Swatch"), 16, 16, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* colors = window_->findChild<pictura::ColorState*>();
+    QVERIFY(colors);
+    colors->setBackground(QColor(9, 40, 180));
+    QList<double> captured;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeFilterDialog();
+        QVERIFY(dialog);
+        captured = dialog->values();
+        dialog->accept();
+    });
+    QVERIFY(window_->registry()->dispatch(filterId(QStringLiteral("Artistic"), QStringLiteral("Colored Pencil"))));
+    QCOMPARE(captured.mid(4), (QList<double>{9, 40, 180}));
 }
 
 PICTURA_QT_TEST_MAIN(FilterMenuTest)

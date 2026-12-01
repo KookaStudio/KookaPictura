@@ -7,6 +7,7 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QListWidget>
 #include <QtWidgets/QTreeView>
 
 #include <functional>
@@ -14,6 +15,10 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
+#include "filter_gallery_dialog.h"
+#include "panels/color_panel.h"
+#include <QtCore/QTemporaryDir>
+#include <QtWidgets/QDoubleSpinBox>
 #include "frame.h"
 #include "panels/layers_panel.h"
 #include "session.h"
@@ -43,6 +48,9 @@ private slots:
     void filterRowsShowNewestFirst();
     void doubleClickReopensTheFilterDialog();
     void dragReordersSmartFilters();
+    void coloredPencilBackgroundRoundTrip();
+    void coloredPencilMixedGalleryRoundTrip();
+    void coloredPencilEditRetainsColor();
 
 private:
     // A new document whose active layer is an embedded Smart Object; returns
@@ -339,6 +347,175 @@ void SmartFilterApplyTest::dragReordersSmartFilters()
     QCoreApplication::processEvents();
     QVERIFY(!panel->dropAtForTest(bottom, QStringLiteral("0"), true));
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Gaussian Blur"));
+}
+
+void SmartFilterApplyTest::coloredPencilBackgroundRoundTrip()
+{
+    const QString path = smartObject(QStringLiteral("Pencil"));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QList<double> slots{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), slots));
+    const QImage rendered = view->image();
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("pencil.psd"));
+    QVERIFY(view->save(file));
+    auto* colors = window_->findChild<pictura::ColorState*>();
+    QVERIFY(colors);
+    colors->setBackground(QColor(200, 190, 180));
+    QVERIFY(window_->openDocumentAtPath(file));
+    view = window_->activeView();
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    QCOMPARE(view->image(), rendered);
+}
+
+void SmartFilterApplyTest::coloredPencilMixedGalleryRoundTrip()
+{
+    const QString path = smartObject(QStringLiteral("Mixed"));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QStringList kinds{QStringLiteral("colored-pencil"), QStringLiteral("cutout"), QStringLiteral("colored-pencil-rgb")};
+    const QList<double> slots{4, 8, 25, 1, 4, 4, 2, 6, 3, 12, 7, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_stack(*view, kinds, slots));
+    const QImage rendered = view->image();
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("mixed.psd"));
+    QVERIFY(view->save(file));
+    QVERIFY(window_->openDocumentAtPath(file));
+    view = window_->activeView();
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0), kinds);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    QCOMPARE(view->image(), rendered);
+    auto* panel = panelOn(view, path);
+    QVERIFY(panel);
+    bool opened = false;
+    QTimer poll;
+    poll.setInterval(20);
+    connect(&poll, &QTimer::timeout, [&] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<pictura::FilterGalleryDialog*>(widget);
+            if (!dialog || !dialog->isVisible()) continue;
+            opened = true;
+            dialog->accept();
+        }
+    });
+    poll.start();
+    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
+    poll.stop();
+    QVERIFY(opened);
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0), kinds);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    pictura::CommandParams command;
+    QJsonArray encodedKinds;
+    QJsonArray encodedSlots;
+    for (const QString& kind : kinds) encodedKinds.append(kind);
+    for (double slot : slots) encodedSlots.append(slot);
+    command.values.insert(QStringLiteral("kinds"), encodedKinds);
+    command.values.insert(QStringLiteral("params"), encodedSlots);
+    QVERIFY(window_->registry()->executeRecorded(pictura::commandIdForPath(
+        {QStringLiteral("Filter"), QStringLiteral("Filter Gallery…")}), command));
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 1), kinds);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 1), slots);
+}
+
+void SmartFilterApplyTest::coloredPencilEditRetainsColor()
+{
+    const QString path = smartObject(QStringLiteral("EditPencil"));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QList<double> slots{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), slots));
+    auto* colors = window_->findChild<pictura::ColorState*>();
+    QVERIFY(colors);
+    colors->setBackground(QColor(200, 190, 180));
+    auto* panel = panelOn(view, path);
+    QVERIFY(panel);
+    bool opened = false;
+    QTimer poll;
+    poll.setInterval(20);
+    connect(&poll, &QTimer::timeout, [&] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<pictura::FilterPreviewDialog*>(widget);
+            if (!dialog || !dialog->isVisible()) continue;
+            opened = true;
+            const auto boxes = dialog->findChildren<QDoubleSpinBox*>();
+            if (!boxes.isEmpty()) boxes.first()->setValue(6);
+            dialog->accept();
+        }
+    });
+    poll.start();
+    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0")));
+    poll.stop();
+    QVERIFY(opened);
+    const auto directEdited = pictura::layer_smart_filter_params(*view, path, 0);
+    QCOMPARE(directEdited.at(0), 6.0);
+    QCOMPARE(directEdited.mid(4), slots.mid(4));
+    const QImage directImage = view->image();
+
+    const QStringList kinds{QStringLiteral("colored-pencil"), QStringLiteral("colored-pencil-rgb")};
+    const QList<double> mixed{4, 8, 25, 1, 4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_stack(*view, kinds, mixed));
+    panel = panelOn(view, path);
+    QVERIFY(panel);
+    bool galleryOpened = false;
+    QTimer galleryPoll;
+    galleryPoll.setInterval(20);
+    connect(&galleryPoll, &QTimer::timeout, [&] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<pictura::FilterGalleryDialog*>(widget);
+            if (!dialog || !dialog->isVisible()) continue;
+            galleryOpened = true;
+            auto* list = dialog->findChild<QListWidget*>(QStringLiteral("galleryEffects"));
+            if (list) {
+                list->setCurrentRow(1);
+                auto boxes = dialog->findChildren<QDoubleSpinBox*>();
+                if (!boxes.isEmpty()) boxes.first()->setValue(5);
+                list->setCurrentRow(0);
+                boxes = dialog->findChildren<QDoubleSpinBox*>();
+                if (!boxes.isEmpty()) boxes.first()->setValue(6);
+            }
+            dialog->accept();
+        }
+    });
+    galleryPoll.start();
+    QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/1")));
+    galleryPoll.stop();
+    QVERIFY(galleryOpened);
+    const auto edited = pictura::layer_smart_filter_params(*view, path, 1);
+    QCOMPARE(edited.mid(0, 4), (QList<double>{5, 8, 25, 1}));
+    QCOMPARE(edited.at(4), 6.0);
+    QCOMPARE(edited.mid(8), mixed.mid(8));
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 1), kinds);
+    const QImage galleryImage = view->image();
+
+    QVERIFY(!smartObject(QStringLiteral("EditReference")).isEmpty());
+    auto* reference = window_->activeView();
+    QVERIFY(pictura::apply_filter_params(*reference, QStringLiteral("colored-pencil"), directEdited));
+    QCOMPARE(reference->image(), directImage);
+    QVERIFY(pictura::apply_filter_stack(*reference, kinds, edited));
+    QCOMPARE(reference->image(), galleryImage);
+
+    QVERIFY(!smartObject(QStringLiteral("DirectOtherPaper")).isEmpty());
+    auto* otherDirect = window_->activeView();
+    QList<double> otherDirectParams = directEdited;
+    otherDirectParams[4] = 200;
+    otherDirectParams[5] = 190;
+    otherDirectParams[6] = 180;
+    QVERIFY(pictura::apply_filter_params(*otherDirect, QStringLiteral("colored-pencil"), otherDirectParams));
+    QVERIFY(otherDirect->image() != directImage);
+
+    QVERIFY(!smartObject(QStringLiteral("LegacyOtherPaper")).isEmpty());
+    auto* otherGallery = window_->activeView();
+    QVERIFY(pictura::apply_filter_params(*otherGallery, QStringLiteral("colored-pencil"), directEdited));
+    const QStringList recoloredKinds{QStringLiteral("colored-pencil-rgb"),
+                                     QStringLiteral("colored-pencil-rgb")};
+    QList<double> recolored = edited.mid(0, 4);
+    recolored.append(QList<double>{200, 190, 180});
+    recolored.append(edited.mid(4));
+    QVERIFY(pictura::apply_filter_stack(*otherGallery, recoloredKinds, recolored));
+    QVERIFY(otherGallery->image() != galleryImage);
 }
 
 PICTURA_QT_TEST_MAIN(SmartFilterApplyTest)

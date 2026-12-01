@@ -236,3 +236,40 @@ fn vanishing_point_backdrop_streams() {
     assert!(doc.layers[1].visible, "hiding must be undone");
     assert!(got == want);
 }
+
+#[test]
+fn colored_pencil_mixed_gallery_stack() {
+    let mut kinds = QStringList::default();
+    for kind in ["colored-pencil", "cutout", "colored-pencil-rgb"] { kinds.append(QString::from(kind)); }
+    let slots = [4.0, 8.0, 25.0, 1.0, 4.0, 4.0, 2.0, 6.0, 3.0, 12.0, 7.0, 12.0, 34.0, 56.0];
+    let stack = resolve_stack(&kinds, &slots).expect("mixed stack");
+    assert!(matches!(stack[0], pictura_filters::Filter::ColoredPencil { background: [255, 255, 255], .. }));
+    assert!(matches!(stack[2], pictura_filters::Filter::ColoredPencil { background: [12, 34, 56], .. }));
+    let mut params = QList::<f64>::default();
+    for value in slots { params.append(value); }
+    let scaled = super::super::canvas_proxy::scaled_stack_params(&kinds, &params, 0.5);
+    let filtered = resolve_stack(&kinds, &scaled).expect("scaled stack");
+    assert!(matches!(filtered[2], pictura_filters::Filter::ColoredPencil { background: [12, 34, 56], .. }));
+    assert!(resolve_stack(&kinds, &slots[..slots.len() - 1]).is_none());
+    let mut invalid = slots;
+    invalid[11] = f64::INFINITY;
+    assert!(resolve_stack(&kinds, &invalid).is_none());
+    let mut reversed = QStringList::default();
+    for kind in ["colored-pencil-rgb", "cutout", "colored-pencil"] { reversed.append(QString::from(kind)); }
+    let reverse_slots = [6.0, 3.0, 12.0, 7.0, 12.0, 34.0, 56.0, 4.0, 4.0, 2.0, 4.0, 8.0, 25.0, 1.0];
+    let reverse = resolve_stack(&reversed, &reverse_slots).expect("reverse mixed stack");
+    assert!(matches!(reverse[0], pictura_filters::Filter::ColoredPencil { background: [12, 34, 56], .. }));
+    assert!(matches!(reverse[2], pictura_filters::Filter::ColoredPencil { background: [255, 255, 255], .. }));
+}
+
+#[test]
+fn colored_pencil_legacy_parameters() {
+    use pictura_filters::Filter;
+    let decode = |values: &[f64]| filter_from_kind_params("colored-pencil", values);
+    assert_eq!(decode(&[]), Some(Filter::ColoredPencil { pencil_width: 4, stroke_pressure: 8, paper_brightness: 25, seed: 1, background: [255, 255, 255] }));
+    assert_eq!(decode(&[6.0, 3.0, 12.0, 7.0]), Some(Filter::ColoredPencil { pencil_width: 6, stroke_pressure: 3, paper_brightness: 12, seed: 7, background: [255, 255, 255] }));
+    assert_eq!(decode(&[6.0, 3.0, 12.0, 7.0, 12.0, 34.0, 56.0]), Some(Filter::ColoredPencil { pencil_width: 6, stroke_pressure: 3, paper_brightness: 12, seed: 7, background: [12, 34, 56] }));
+    for bad in [&[4.0, 8.0, 25.0, 1.0, 3.0][..], &[4.0, 8.0, 25.0, 1.0, 3.0, 4.0][..], &[4.0, 8.0, 25.0, 1.0, -1.0, 4.0, 5.0][..], &[4.0, 8.0, 25.0, 1.0, 256.0, 4.0, 5.0][..], &[4.0, 8.0, 25.0, 1.0, f64::NAN, 4.0, 5.0][..]] {
+        assert!(decode(bad).is_none());
+    }
+}
