@@ -12,13 +12,13 @@
 
 ## 2. Capture and persistence
 
-- [ ] 2.1 Extend Colored Pencil mapping to carry captured RGB while preserving existing slots and white fallback; verify with `pictura_app::colored_pencil_legacy_parameters`.
-- [ ] 2.2 Capture the application background swatch for new direct and gallery sessions, including restored gallery stacks, and propagate it through preview, asynchronous jobs and commit; verify the preview, gallery, fresh-session and swatch-source cases.
-- [ ] 2.3 Preserve captured RGB in Smart Filters, saved documents, repeat and actions, including editing existing filters and visible-control changes; verify the round-trip, edit and replay cases.
-- [ ] 2.5 Review ROADMAP.md and PARITY.md and update both if feature coverage moves; verify their totals and issue links agree.
-- [ ] 2.4 Implement and consume the tagged seven-slot gallery representation alongside legacy four-slot entries in all stack parsing, scaling, recording, replay, serialization and Smart Filter edit paths; verify mixed stacks and malformed data.
+- [x] 2.1 Extend Colored Pencil mapping to carry captured RGB while preserving existing slots and white fallback; verify with `pictura_app::colored_pencil_legacy_parameters`.
+- [x] 2.2 Capture the application background swatch for new direct and gallery sessions, including restored gallery stacks, and propagate it through preview, asynchronous jobs and commit; verify the preview, gallery, fresh-session and swatch-source cases.
+- [x] 2.3 Preserve captured RGB in Smart Filters, saved documents, repeat and actions, including editing existing filters and visible-control changes; verify the round-trip, edit and replay cases.
+- [x] 2.5 Review ROADMAP.md and PARITY.md and update both if feature coverage moves; verify their totals and issue links agree.
+- [x] 2.4 Implement and consume the tagged seven-slot gallery representation alongside legacy four-slot entries in all stack parsing, scaling, recording, replay, serialization and Smart Filter edit paths; verify mixed stacks and malformed data.
 
 ## 3. Integration
 
-- [ ] 3.1 Once all code and tests are written, build under the documented CPU budget and run the planned tests and required gates; resolve failures and re-run as needed.
-- [ ] 3.2 Review the delta and archive this change as part of the shipping PR, listing any manual plan rows in its body.
+- [x] 3.1 Once all code and tests are written, build under the documented CPU budget and run the planned tests and required gates; resolve failures and re-run as needed.
+- [x] 3.2 Review the delta and archive this change as part of the shipping PR, listing any manual plan rows in its body.
