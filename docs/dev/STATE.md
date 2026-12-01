@@ -4,6 +4,13 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Quick fill, #524** (OpenSpec change `quick-fill`, capability
+  `ui/quick-fill`). Alt+Backspace fills with the foreground swatch and
+  Ctrl+Backspace fills with the background swatch. Shift preserves
+  transparency. The shortcuts share Edit > Fill's selection, mask, undo,
+  job and recording behavior, and respect text and tool input.
+  `tst_quick_fill` and `tst_keyboard_shortcuts` cover the keyboard routes.
+
 - **Blending Options on every row, #1679** (OpenSpec change
   `blending-options-all-rows`; `ui/layers-panel` "Layer style panel
   integration" replaced by "Layer style integration on every row"). The row
