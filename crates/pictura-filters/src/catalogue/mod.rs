@@ -460,10 +460,18 @@ pub fn all() -> impl Iterator<Item = &'static FilterSpec> {
 }
 
 pub fn descriptor(id: &str) -> Option<&'static FilterSpec> {
+    let id = if id == "colored-pencil-rgb" {
+        "colored-pencil"
+    } else {
+        id
+    };
     all().find(|spec| spec.id == id)
 }
 
 pub fn arity(id: &str) -> Option<usize> {
+    if id == "colored-pencil-rgb" {
+        return Some(7);
+    }
     descriptor(id).map(FilterSpec::slots)
 }
 
@@ -480,6 +488,9 @@ pub fn spec(kind: FilterKind) -> &'static FilterSpec {
 
 pub fn build(id: &str, params: &[f64], resources: &dyn FilterResources) -> Option<Filter> {
     let spec = descriptor(id)?;
+    if id == "colored-pencil-rgb" && params.len() != 7 {
+        return None;
+    }
     let defaults = spec.defaults();
     let ctx = BuildCtx {
         spec,

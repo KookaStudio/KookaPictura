@@ -263,7 +263,12 @@ void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
     QString kind;
     // The dialog previews on the canvas as controls change; OK commits one
     // state on a worker, Cancel discards the preview bit-identically.
-    if (runFilterDialog(view, spec, previewViewFor(activeDocumentCanvases()), QList<double>(),
+    QList<double> initial;
+    if (spec.kind == QStringLiteral("colored-pencil")) {
+        const QColor bg = tools_ ? tools_->background() : QColor(Qt::white);
+        initial = {4, 8, 25, 1, double(bg.red()), double(bg.green()), double(bg.blue())};
+    }
+    if (runFilterDialog(view, spec, previewViewFor(activeDocumentCanvases()), initial,
                         &values, &kind, activeDocumentName(), dialogParent())) {
         if (commitFilter(dialogParent(), view, activeDocumentCanvases(), kind, values)) {
             refresh();
@@ -302,7 +307,7 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
             effects.append({kind, params.mid(at, arity), true});
             at += arity;
         }
-        FilterGalleryDialog dialog(view, dialogParent());
+        FilterGalleryDialog dialog(view, dialogParent(), tools_ ? tools_->background() : QColor(Qt::white));
         dialog.setEffects(effects);
         if (runDialog(dialog, dialogParent()) == QDialog::Accepted
             && dialog.commit() == FilterGalleryDialog::CommitResult::Refused) {
@@ -367,7 +372,7 @@ void MenuRegistrar::wireFilterMenu()
         if (!view || !filter_target_ready(*view)) {
             return;
         }
-        FilterGalleryDialog dialog(view, dialogParent());
+        FilterGalleryDialog dialog(view, dialogParent(), tools_ ? tools_->background() : QColor(Qt::white));
         if (runDialog(dialog, dialogParent()) != QDialog::Accepted) {
             return;
         }

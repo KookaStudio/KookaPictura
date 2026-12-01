@@ -113,6 +113,7 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
+    QList<double> hiddenValues_;
     PictureView* view_ = nullptr;
     const FilterCommandSpec spec_;
     FilterParamControls* controls_ = nullptr;

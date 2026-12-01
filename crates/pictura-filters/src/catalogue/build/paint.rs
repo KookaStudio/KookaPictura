@@ -60,13 +60,26 @@ pub(crate) fn build_lens_correction(ctx: &BuildCtx) -> Option<Filter> {
 
 pub(crate) fn build_colored_pencil(ctx: &BuildCtx) -> Option<Filter> {
     Some({
-        ctx.arity()?;
+        if !matches!(ctx.params.len(), 0 | 4 | 7) {
+            return None;
+        }
+        if ctx.params.len() == 7
+            && ctx.params[4..]
+                .iter()
+                .any(|v| !v.is_finite() || !(0.0..=255.0).contains(v))
+        {
+            return None;
+        }
         Filter::ColoredPencil {
             pencil_width: ctx.u8v(0),
             stroke_pressure: ctx.u8v(1),
             paper_brightness: ctx.u8v(2),
 
-            background: [255, 255, 255],
+            background: if ctx.params.len() == 7 {
+                ctx.rgb(4)
+            } else {
+                [255, 255, 255]
+            },
             seed: ctx.u64v(3),
         }
     })

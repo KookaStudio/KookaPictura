@@ -294,6 +294,7 @@ FilterPreviewDialog::~FilterPreviewDialog()
 
 void FilterPreviewDialog::applyInitial(const QList<double>& initial)
 {
+    hiddenValues_ = spec_.kind == QStringLiteral("colored-pencil") ? initial.mid(4) : QList<double>();
     controls_->setValues(initial);
     updateWarning();
     updateThumbnail();
@@ -308,7 +309,9 @@ void FilterPreviewDialog::updateWarning()
 
 QList<double> FilterPreviewDialog::values() const
 {
-    return resolvedValues(controls_->values());
+    QList<double> current = controls_->values();
+    current.append(hiddenValues_);
+    return resolvedValues(current);
 }
 
 QList<double> FilterPreviewDialog::resolvedValues(QList<double> values) const

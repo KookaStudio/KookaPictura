@@ -94,7 +94,8 @@ const int kThumbnailSourceSide = 160;
 
 const FilterCommandSpec* specFor(const QString& kind)
 {
-    return filterCommandForKind(kind);
+    return filterCommandForKind(kind == QStringLiteral("colored-pencil-rgb")
+                                    ? QStringLiteral("colored-pencil") : kind);
 }
 
 // The session's last stack: CS6 reopens the gallery on it.
@@ -161,8 +162,8 @@ QList<FilterGalleryDialog::Category> FilterGalleryDialog::categories()
     return result;
 }
 
-FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent)
-    : QDialog(parent), view_(view)
+FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, const QColor& background)
+    : QDialog(parent), view_(view), paperColor_(background)
 {
     setObjectName(QStringLiteral("filterGallery"));
     setWindowTitle(QStringLiteral("Filter Gallery"));
@@ -292,6 +293,13 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent)
     body->addWidget(rightPane);
 
     effects_ = lastStack();
+    for (Effect& effect : effects_) {
+        if (effect.kind == QStringLiteral("colored-pencil") || effect.kind == QStringLiteral("colored-pencil-rgb")) {
+            effect.kind = QStringLiteral("colored-pencil-rgb");
+            effect.values = effect.values.mid(0, 4);
+            effect.values << paperColor_.red() << paperColor_.green() << paperColor_.blue();
+        }
+    }
     if (effects_.isEmpty() && filterCombo_->count() > 0) {
         const QList<Category> groups = categories();
         effects_.append({groups.first().second.first()->kind, {}, true});
@@ -440,7 +448,7 @@ void FilterGalleryDialog::selectFilter(const QString& kind)
         return;
     }
     Effect& effect = effects_[selected_];
-    if (effect.kind != kind) {
+    if (effect.kind != kind && !(effect.kind == QStringLiteral("colored-pencil-rgb") && kind == QStringLiteral("colored-pencil"))) {
         effect.kind = kind;
         effect.values.clear();
     }
@@ -542,10 +550,10 @@ void FilterGalleryDialog::selectEffect(int index)
     }
     {
         const QSignalBlocker block(filterCombo_);
-        filterCombo_->setCurrentIndex(filterCombo_->findData(effect.kind));
+        filterCombo_->setCurrentIndex(filterCombo_->findData(effect.kind == QStringLiteral("colored-pencil-rgb") ? QStringLiteral("colored-pencil") : effect.kind));
     }
     for (QToolButton* thumb : thumbnails_) {
-        thumb->setChecked(thumb->property("kind").toString() == effect.kind);
+        thumb->setChecked(thumb->property("kind").toString() == (effect.kind == QStringLiteral("colored-pencil-rgb") ? QStringLiteral("colored-pencil") : effect.kind));
     }
     if (controls_) {
         for (QWidget* row : controls_->rows()) {
@@ -559,12 +567,19 @@ void FilterGalleryDialog::selectEffect(int index)
     }
     if (effect.values.isEmpty()) {
         effect.values = controls_->values();
+        if (effect.kind == QStringLiteral("colored-pencil")) {
+            effect.kind = QStringLiteral("colored-pencil-rgb");
+            effect.values << paperColor_.red() << paperColor_.green() << paperColor_.blue();
+        }
     } else {
         controls_->setValues(effect.values);
     }
     connect(controls_, &FilterParamControls::changed, this, [this] {
         if (selected_ >= 0 && selected_ < effects_.size()) {
-            effects_[selected_].values = controls_->values();
+            Effect& selected = effects_[selected_];
+            const QList<double> hidden = selected.values.mid(4);
+            selected.values = controls_->values();
+            if (selected.kind == QStringLiteral("colored-pencil-rgb")) selected.values.append(hidden);
             schedulePreview();
         }
     });
@@ -861,9 +876,15 @@ void FilterGalleryDialog::renderNextThumbnail()
         return;
     }
     QToolButton* thumb = thumbnails_.at(nextThumbnail_++);
-    const QImage filtered =
-        filter_thumbnail(thumbnailRgba_, thumbnailSample_.width(), thumbnailSample_.height(),
-                         thumb->property("kind").toString(), QList<double>(), thumbnailScale_);
+    const QString kind = thumb->property("kind").toString();
+    QList<double> values;
+    if (kind == QStringLiteral("colored-pencil")) {
+        values = {4, 8, 25, 1, double(paperColor_.red()), double(paperColor_.green()),
+                  double(paperColor_.blue())};
+    }
+    const QImage filtered = filter_thumbnail(thumbnailRgba_, thumbnailSample_.width(),
+                                             thumbnailSample_.height(), kind, values,
+                                             thumbnailScale_);
     thumb->setIcon(QPixmap::fromImage(filtered.isNull() ? thumbnailSample_ : filtered));
     QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
 }
@@ -888,7 +909,7 @@ FilterGalleryDialog::CommitResult FilterGalleryDialog::commit()
     }
     QStringList names;
     for (const QString& kind : kinds) {
-        const FilterCommandSpec* spec = filterCommandForKind(kind);
+        const FilterCommandSpec* spec = specFor(kind);
         names.append(spec ? spec->label : kind);
     }
     const QString label =
