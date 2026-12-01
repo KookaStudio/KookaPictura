@@ -820,6 +820,7 @@ free	path_delete_anchor	path_delete_anchor	api/layers_bridge.h	pictura_app/src/c
 free	path_drag_new_handles	path_drag_new_handles	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_drag_segment	path_drag_segment	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_duplicate_subpath	path_duplicate_subpath	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_editable_shape_layer	path_editable_shape_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_editing_subpath	path_editing_subpath	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_finish	path_finish	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_finish_and_save	path_finish_and_save	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
@@ -851,6 +852,7 @@ free	path_selection_target_key	path_selection_target_key	api/layers_bridge.h	pic
 free	path_set_corner	path_set_corner	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_set_layer_target	path_set_layer_target	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_set_selection_focus	path_set_selection_focus	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_stage_freeform	path_stage_freeform	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_subpath_bounds	path_subpath_bounds	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_subpath_closed	path_subpath_closed	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_subpath_count	path_subpath_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h

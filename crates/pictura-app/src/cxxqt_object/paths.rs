@@ -181,6 +181,8 @@ pub mod ffi {
 
         fn path_selection_hit(view: &PictureView, x: f64, y: f64, radius: f64) -> i32;
         fn path_selection_target_editable(view: &PictureView) -> bool;
+        /// The single selected shape is visible, unlocked and safe to edit.
+        fn path_editable_shape_layer(view: &PictureView) -> bool;
         fn path_pick_shape_layer(
             view: &PictureView,
             x: f64,
@@ -225,6 +227,14 @@ pub mod ffi {
 
         /// Add a Freeform Pen drag (`[x0, y0, x1, y1, …]`) as a new subpath of corner anchors within `tolerance` px, closed when `close`; records one "Freeform Pen" state. False (no state) when fewer than two anchors survive.
         fn path_add_freeform(
+            view: Pin<&mut PictureView>,
+            points: &[f64],
+            tolerance: f64,
+            close: bool,
+        ) -> bool;
+
+        /// Stage a Freeform Pen contour for atomic Shape publication.
+        fn path_stage_freeform(
             view: Pin<&mut PictureView>,
             points: &[f64],
             tolerance: f64,

@@ -5,10 +5,12 @@
 
 #include "api/layers_bridge.h"
 #include "icons.h"
+#include "tool_handler.h"
 #include <QtCore/QCoreApplication>
 
 #include "panels/numeric_field.h"
 
+#include <QtCore/QPointer>
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
@@ -18,6 +20,10 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 namespace pictura {
 
@@ -58,6 +64,35 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             });
         }
     }
+    if (!selectionTool) {
+        buildPathShapeControls(id, page, layout);
+        buildPenComponentCommands(id, page, layout);
+        auto* edges = new QCheckBox(tr("Align Edges"), page);
+        edges->setObjectName(QStringLiteral("optionsPenAlignEdges"));
+        edges->setToolTip(tr("Snap straight edges when drawing a new shape"));
+        layout->addWidget(edges);
+        connect(edges, &QCheckBox::toggled, page, [this](bool on) {
+            if (controller_) {
+                ShapeOptions o = shape_->get();
+                o.alignEdges = on;
+                shape_->set(o);
+            }
+        });
+        const auto syncEdges = [this, edges]() {
+            const QSignalBlocker block(edges);
+            PictureView* view = controller_ ? controller_->view() : nullptr;
+            edges->setVisible(!controller_ || pen_->get().mode == 0);
+            edges->setEnabled(view && view->has_document() && paths_active(*view) == -2);
+            edges->setChecked(!controller_ || shape_->get().alignEdges);
+        };
+        syncEdges();
+        if (controller_) {
+            connect(controller_, &ToolController::penOptionsChanged, page, syncEdges);
+            connect(controller_, &ToolController::shapeOptionsChanged, page, syncEdges);
+            connect(controller_, &ToolController::pathTransformContextChanged, page, syncEdges);
+            connect(controller_, &ToolController::activeToolChanged, page, syncEdges);
+        }
+    }
     if (selectionTool) {
         auto* scope = new QComboBox(page);
         scope->setObjectName(QStringLiteral("optionsPathScope"));
@@ -73,7 +108,7 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             update([on](PenOptions& o) { o.constrainPathDragging = on; });
         });
         if (id == ToolId::PathSelection) {
-            buildPathShapeControls(page, layout);
+            buildPathShapeControls(id, page, layout);
             auto* operations = new QToolButton(page);
             operations->setObjectName(QStringLiteral("optionsPathOperations"));
             operations->setText(tr("Path Operations"));
@@ -185,7 +220,25 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
         auto* rubber = new QCheckBox(QCoreApplication::translate("PicturaUi", "Rubber Band"), page);
         rubber->setObjectName(QStringLiteral("optionsPenRubberBand"));
         rubber->setChecked(initial.rubberBand);
-        layout->addWidget(rubber);
+        auto* gear = new QToolButton(page);
+        gear->setIcon(icon(QStringLiteral("view.options")));
+        gear->setToolTip(tr("Pen Options"));
+        gear->setAccessibleName(tr("Pen Options"));
+        gear->setObjectName(QStringLiteral("optionsPenSettings"));
+        gear->setPopupMode(QToolButton::InstantPopup);
+        auto* settings = new QMenu(gear);
+        auto* rubberAction = new QWidgetAction(settings);
+        rubberAction->setDefaultWidget(rubber);
+        settings->addAction(rubberAction);
+        gear->setMenu(settings);
+        layout->addWidget(gear);
+        if (controller_) {
+            connect(controller_, &ToolController::penOptionsChanged, page, [this, rubber, autoAdd]() {
+                const QSignalBlocker a(rubber), b(autoAdd);
+                rubber->setChecked(pen_->get().rubberBand);
+                autoAdd->setChecked(pen_->get().autoAddDelete);
+            });
+        }
         connect(rubber, &QCheckBox::toggled, this,
                 [update](bool on) { update([on](PenOptions& o) { o.rubberBand = on; }); });
     } else {
@@ -251,6 +304,100 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
     }
     layout->addStretch(1);
     return page;
+}
+
+void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout)
+{
+    struct Target {
+        QPointer<PictureView> view;
+        int row = -2;
+        QString layer;
+        int components = 0;
+        quint64 generation = 0;
+        int history = -1;
+        std::vector<double> outline;
+    };
+    const auto target = [this, id]() -> Target {
+        PictureView* view = controller_ ? controller_->view() : nullptr;
+        const ToolHandler* handler = controller_ ? controller_->handlerFor(id) : nullptr;
+        if (!view || !view->has_document() || controller_->activeTool() != id
+            || pen_->get().mode == 2 || !handler || handler->canToolUndo()
+            || controller_->dragging() || controller_->transformSessionActive()
+            || path_editing_subpath(*view) >= 0) {
+            return {};
+        }
+        const int row = paths_active(*view);
+        if (row != -2) {
+            if (!path_selection_target_editable(*view)) {
+                return {};
+            }
+            const auto outline = path_target_outline(*view);
+            return {QPointer<PictureView>(view), row, row == -4 ? view->active_layer_path() : QString(),
+                    path_subpath_count(*view), view->document_generation(), view->history_index(),
+                    {outline.begin(), outline.end()}};
+        }
+        if (pen_->get().mode != 0 || !path_editable_shape_layer(*view)) {
+            return {};
+        }
+        const auto outline = shape_active_outline(*view);
+        const int count = int(std::count_if(outline.begin(), outline.end(),
+                                            [](double value) { return std::isnan(value); }));
+        return {QPointer<PictureView>(view), row, view->active_layer_path(), count, view->document_generation(),
+                view->history_index(), {outline.begin(), outline.end()}};
+    };
+    const auto handoff = [this, target](bool merge) {
+        const Target before = target();
+        if (before.components < (merge ? 2 : 1)) {
+            return;
+        }
+        controller_->setActiveTool(ToolId::PathSelection);
+        if (!before.view || controller_->activeTool() != ToolId::PathSelection
+            || controller_->view() != before.view.data()) {
+            return;
+        }
+        if (before.view->document_generation() != before.generation
+            || before.view->history_index() != before.history
+            || paths_active(*before.view) != before.row
+            || (!before.layer.isEmpty() && before.view->active_layer_path() != before.layer)
+            || !path_selection_target_editable(*before.view)) {
+            return;
+        }
+        const auto outline = path_target_outline(*before.view);
+        if (outline.size() != before.outline.size()
+            || !std::equal(outline.begin(), outline.end(), before.outline.begin(),
+                           [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); })) {
+            return;
+        }
+        if (merge) {
+            controller_->mergeShapeComponents();
+        }
+    };
+    const auto addMenu = [page, layout](const QString& name, const QString& label, int glyph) {
+        auto* button = new QToolButton(page);
+        button->setObjectName(name);
+        button->setIcon(shapePathMenuIcon(glyph));
+        button->setToolTip(label);
+        button->setAccessibleName(label);
+        button->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(button);
+        button->setMenu(menu);
+        layout->addWidget(button);
+        return menu;
+    };
+    auto* operations = addMenu(QStringLiteral("optionsPenPathOperations"), tr("Path Operations"), 0);
+    auto* merge = operations->addAction(tr("Merge Shape Components"));
+    merge->setObjectName(QStringLiteral("optionsPenMergeShapeComponents"));
+    merge->setToolTip(tr("Switch to Path Selection and merge overlapping components"));
+    connect(merge, &QAction::triggered, page, [handoff]() { handoff(true); });
+    connect(operations, &QMenu::aboutToShow, page,
+            [target, merge]() { merge->setEnabled(target().components >= 2); });
+
+    auto* arrangement = addMenu(QStringLiteral("optionsPenPathArrangement"), tr("Align and Distribute"), 1);
+    auto* select = arrangement->addAction(tr("Select Components to Align or Distribute"));
+    select->setObjectName(QStringLiteral("optionsPenSelectComponents"));
+    connect(select, &QAction::triggered, page, [handoff]() { handoff(false); });
+    connect(arrangement, &QMenu::aboutToShow, page,
+            [target, select]() { select->setEnabled(target().components > 0); });
 }
 
 } // namespace pictura

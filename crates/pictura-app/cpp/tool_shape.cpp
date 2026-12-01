@@ -283,19 +283,7 @@ private:
         spec.indent = o.indent;
         spec.smooth_corners = o.smoothCorners;
         spec.smooth_indents = o.smoothIndents;
-        spec.align_edges = o.alignEdges;
-        spec.no_fill = !o.fillEnabled;
-        spec.fill_kind = o.fillEnabled ? o.fillKind : 0;
-        spec.fill_gradient = bytesOf(o.fillGradient);
-        spec.fill_pattern = bytesOf(o.fillPattern);
-        spec.stroke = o.strokeEnabled;
-        spec.stroke_kind = o.strokeKind;
-        spec.stroke_color = o.strokeColor.rgba();
-        spec.stroke_gradient = bytesOf(o.strokeGradient);
-        spec.stroke_pattern = bytesOf(o.strokePattern);
-        spec.stroke_width = o.strokeWidth;
-        spec.stroke_align = o.strokeAlign;
-        spec.stroke_line = o.strokeLine;
+        setShapeSpecAppearance(spec, o);
         spec.path_operation = o.pathOperation;
         spec.snap_to_pixels = o.snapToPixels;
         spec.proportion = o.geometry == 3 && o.proportionHeight > 0.0
@@ -604,6 +592,23 @@ private:
 };
 
 } // namespace
+
+void setShapeSpecAppearance(ShapeSpec& spec, const ShapeOptions& o)
+{
+    spec.align_edges = o.alignEdges;
+    spec.no_fill = !o.fillEnabled;
+    spec.fill_kind = o.fillEnabled ? o.fillKind : 0;
+    spec.fill_gradient = bytesOf(o.fillGradient);
+    spec.fill_pattern = bytesOf(o.fillPattern);
+    spec.stroke = o.strokeEnabled;
+    spec.stroke_kind = o.strokeKind;
+    spec.stroke_color = o.strokeColor.rgba();
+    spec.stroke_gradient = bytesOf(o.strokeGradient);
+    spec.stroke_pattern = bytesOf(o.strokePattern);
+    spec.stroke_width = o.strokeWidth;
+    spec.stroke_align = o.strokeAlign;
+    spec.stroke_line = o.strokeLine;
+}
 
 std::unique_ptr<ToolHandler> makeShapeToolHandler(ToolId id, std::shared_ptr<ShapeGroup> shape)
 {

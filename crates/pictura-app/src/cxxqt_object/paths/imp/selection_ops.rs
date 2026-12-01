@@ -150,36 +150,7 @@ pub(in crate::cxxqt_object::paths) fn path_align_edges(
     }
     let mut changed = false;
     for i in indices {
-        let subpath = &mut candidate.subpaths[i];
-        let mut snap_x = vec![false; subpath.points.len()];
-        let mut snap_y = vec![false; subpath.points.len()];
-        for segment in 0..subpath.segment_count() {
-            let next = (segment + 1) % subpath.points.len();
-            let a = &subpath.points[segment];
-            let b = &subpath.points[next];
-            if a.out_handle.unwrap_or(a.anchor) != a.anchor
-                || b.in_handle.unwrap_or(b.anchor) != b.anchor
-            {
-                continue;
-            }
-            if a.anchor.0 == b.anchor.0 {
-                snap_x[segment] = true;
-                snap_x[next] = true;
-            }
-            if a.anchor.1 == b.anchor.1 {
-                snap_y[segment] = true;
-                snap_y[next] = true;
-            }
-        }
-        for (n, point) in subpath.points.iter_mut().enumerate() {
-            let (x, y) = point.anchor;
-            let dx = if snap_x[n] { x.round() - x } else { 0.0 };
-            let dy = if snap_y[n] { y.round() - y } else { 0.0 };
-            if dx != 0.0 || dy != 0.0 {
-                translate_point(point, dx, dy);
-                changed = true;
-            }
-        }
+        changed |= snap_subpath_edges(&mut candidate.subpaths[i]);
     }
     if !changed {
         return false;
@@ -187,6 +158,41 @@ pub(in crate::cxxqt_object::paths) fn path_align_edges(
     let changed = edit(view.as_mut(), |path| *path = candidate).is_some();
     if changed {
         commit(view, "Align Path Edges");
+    }
+    changed
+}
+
+/// Snap straight edges while translating both handles at each moved anchor.
+pub(in crate::cxxqt_object) fn snap_subpath_edges(subpath: &mut pictura_core::path::Subpath) -> bool {
+    let mut changed = false;
+    let mut snap_x = vec![false; subpath.points.len()];
+    let mut snap_y = vec![false; subpath.points.len()];
+    for segment in 0..subpath.segment_count() {
+        let next = (segment + 1) % subpath.points.len();
+        let a = &subpath.points[segment];
+        let b = &subpath.points[next];
+        if a.out_handle.unwrap_or(a.anchor) != a.anchor
+            || b.in_handle.unwrap_or(b.anchor) != b.anchor
+        {
+            continue;
+        }
+        if a.anchor.0 == b.anchor.0 {
+            snap_x[segment] = true;
+            snap_x[next] = true;
+        }
+        if a.anchor.1 == b.anchor.1 {
+            snap_y[segment] = true;
+            snap_y[next] = true;
+        }
+    }
+    for (n, point) in subpath.points.iter_mut().enumerate() {
+        let (x, y) = point.anchor;
+        let dx = if snap_x[n] { x.round() - x } else { 0.0 };
+        let dy = if snap_y[n] { y.round() - y } else { 0.0 };
+        if dx != 0.0 || dy != 0.0 {
+            translate_point(point, dx, dy);
+            changed = true;
+        }
     }
     changed
 }

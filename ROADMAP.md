@@ -205,6 +205,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Blur, sharpen and smudge
 - [x] Dodge, burn and sponge
 - [x] Pen, freeform pen, and the add/delete/convert anchor point tools
+- [x] Pen and Freeform Pen shape appearance, linked shape dimensions, edge snapping, and component command handoff (#532)
 - [x] Horizontal and vertical type, and type masks
 - [x] Path selection and direct selection
 - [x] Rectangle, rounded rectangle, ellipse, polygon, line and custom shape

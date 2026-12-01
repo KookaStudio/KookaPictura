@@ -20,6 +20,8 @@ class QToolButton;
 
 namespace pictura {
 
+QIcon shapePathMenuIcon(int glyph);
+
 class ToolController;
 class BrushPresetPicker;
 class NumericField;
@@ -161,8 +163,10 @@ private:
     QWidget* buildEyedropperPage(ToolId id);
     void buildShapeAppearance(QWidget* page, QHBoxLayout* layout, const ShapeUpdate& update,
                               ShapeSyncs& syncs,
-                              const std::function<ShapeOptions()>& read = {});
-    void buildPathShapeControls(QWidget* page, QHBoxLayout* layout);
+                              const std::function<ShapeOptions()>& read = {},
+                              const std::function<bool()>& canEdit = {});
+    void buildPathShapeControls(ToolId id, QWidget* page, QHBoxLayout* layout);
+    void buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);

@@ -674,7 +674,8 @@ private:
 
 void ToolController::refreshPathSelectionContext()
 {
-    if (active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection) {
+    if (active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection
+        || active_ == ToolId::Pen || active_ == ToolId::FreeformPen) {
         if (ToolHandler* handler = registry_.forTool(active_)) {
             handler->onDocumentRefreshed(*this);
         }
@@ -685,8 +686,7 @@ bool ToolController::pathSelectionCanEditShape() const
 {
     PictureView* v = view();
     return active_ == ToolId::PathSelection && v && path_target_is_layer(*v)
-        && !v->active_layer_path().isEmpty() && shape_is_shape(*v, v->active_layer_path())
-        && path_selection_target_editable(*v) && !transformSessionActive();
+        && path_editable_shape_layer(*v) && !transformSessionActive();
 }
 
 int ToolController::pathSelectedComponentCount() const

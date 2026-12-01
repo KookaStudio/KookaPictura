@@ -3,10 +3,11 @@ use super::*;
 mod picking;
 mod selection_ops;
 pub(super) use picking::{
-    path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
+    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
     path_selection_target_editable,
 };
 pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
+pub(in crate::cxxqt_object) use selection_ops::snap_subpath_edges;
 
 mod merge_components;
 pub(super) use merge_components::path_merge_shape_components;
@@ -684,7 +685,12 @@ pub(super) fn path_commit_convert(view: Pin<&mut PictureView>) {
     commit(view, "Convert Point");
 }
 
-fn add_freeform(view: Pin<&mut PictureView>, points: &[f64], tolerance: f64, close: bool) -> bool {
+pub(super) fn path_stage_freeform(
+    view: Pin<&mut PictureView>,
+    points: &[f64],
+    tolerance: f64,
+    close: bool,
+) -> bool {
     let points: Vec<(f64, f64)> = points
         .as_chunks::<2>()
         .0
@@ -704,7 +710,7 @@ pub(super) fn path_add_freeform(
     tolerance: f64,
     close: bool,
 ) -> bool {
-    let added = add_freeform(view.as_mut(), points, tolerance, close);
+    let added = path_stage_freeform(view.as_mut(), points, tolerance, close);
     if added {
         commit(view, "Freeform Pen");
     }
@@ -718,7 +724,7 @@ pub(super) fn path_add_freeform_and_save(
     close: bool,
     name: &QString,
 ) -> bool {
-    let added = add_freeform(view.as_mut(), points, tolerance, close);
+    let added = path_stage_freeform(view.as_mut(), points, tolerance, close);
     if !added {
         return false;
     }

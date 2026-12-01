@@ -208,6 +208,10 @@ QString transformMemoryRefusalMessage();
 // through the handler registry; the legacy switch covers the rest.
 // The answer to "Apply the transformation?" when a tool switch leaves a pending
 // transform: commit it, stay in it (no switch), or drop it.
+struct ShapeSpec;
+void setShapeSpecAppearance(ShapeSpec& spec, const ShapeOptions& options);
+ShapeOptions readShapeLayerOptions(const PictureView& view, ShapeOptions options);
+
 enum class TransformDecision { Apply, Cancel, DontApply };
 // The answer to "Crop the image?" when a tool switch leaves a pending crop.
 enum class CropDecision { Crop, Cancel, DontCrop };
