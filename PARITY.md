@@ -5,7 +5,7 @@ Pictura commit: 604f1bba8
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes quick fill (#524), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 223 | 80 | 45 | 4 | 352 | 63.4% | 8 |
-| CS6 Standard, in scope | 223 | 80 | 39 | 2 | 344 | 64.8% | 8 |
-| CS6 Extended | 224 | 80 | 61 | 4 | 369 | 60.7% | 23 |
-| CS6 Extended, in scope | 224 | 80 | 40 | 2 | 346 | 64.7% | 23 |
-| CC 28.0 | 228 | 82 | 64 | 4 | 378 | 60.3% | 20 |
-| CC 28.0, in scope | 228 | 82 | 46 | 2 | 358 | 63.7% | 20 |
+| CS6 Standard | 224 | 80 | 44 | 4 | 352 | 63.6% | 8 |
+| CS6 Standard, in scope | 224 | 80 | 38 | 2 | 344 | 65.1% | 8 |
+| CS6 Extended | 225 | 80 | 60 | 4 | 369 | 61.0% | 23 |
+| CS6 Extended, in scope | 225 | 80 | 39 | 2 | 346 | 65.0% | 23 |
+| CC 28.0 | 229 | 82 | 63 | 4 | 378 | 60.6% | 20 |
+| CC 28.0, in scope | 229 | 82 | 45 | 2 | 358 | 64.0% | 20 |
 
 ## Baselines
 
@@ -48,7 +48,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
-| Shell, panels & preferences | 31/60 (51.7%) | 31/63 (49.2%) | 31/62 (50.0%) |
+| Shell, panels & preferences | 32/60 (53.3%) | 32/63 (50.8%) | 32/62 (51.6%) |
 
 ## Feature rows
 
@@ -498,7 +498,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-15 | Dark UI and icon set | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-16 | Panel docking and remembered layout | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-17 | Toolbox and options bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Missing | in-scope | — | none | Not implemented | UI-13 |
+| P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_build.cpp | manual:tst_quick_fill | Shift preserves transparency; selection and mask targets use Fill | UI-13 |
 | P-SHELL-19 | Localization and RTL UI | Y | Y | Y | Missing | in-scope | — | none | QTranslator, .qm, RTL, and locale number formatting remain | XC-2 |
 | P-SHELL-20 | Screen modes | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-21 | Rulers and guides | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |

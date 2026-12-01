@@ -476,6 +476,8 @@ private:
     // Keys the menu shortcuts miss: Ctrl+= / Ctrl+Shift+= / keypad Ctrl++
     // zoom in, and Delete / Backspace clear a selection. True when handled.
     bool dispatchCommandKey(QKeyEvent* event);
+    void quickFill(bool foreground, bool preserve);
+    void rebuildQuickFillShortcuts();
     // The window-level Delete / Backspace action: clear a pixel selection or
     // delete the selected layer(s), unless a type session, an editable field,
     // or the active tool owns the key. True when handled. Routed from the

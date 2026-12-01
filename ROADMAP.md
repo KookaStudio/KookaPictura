@@ -806,7 +806,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       support (#507)
 - [ ] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)
-- [ ] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
+- [x] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
 
 ## Engine and performance
 
