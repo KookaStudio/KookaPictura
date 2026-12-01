@@ -5,6 +5,9 @@
 //! until OK filters it at full resolution.
 
 use super::super::state::{CanvasProxy, PictureViewRust};
+pub(super) use super::smart_proxy::smart_proxy_buffer;
+#[cfg(test)]
+pub(super) use super::smart_proxy::smart_proxy_with_budget;
 #[cfg(test)]
 use crate::layer_target::LayerTarget;
 use cxx_qt_lib::{QList, QString, QStringList};
@@ -94,6 +97,14 @@ pub(in crate::cxxqt_object) fn pane_buffer(
         return None;
     }
     let filter = crate::cxxqt_object::filter_map::filter_from_kind_params(kind, params);
+    if super::smart_apply::on_smart_object(rust) {
+        let doc = rust.session.doc.as_ref()?;
+        let region = PsdRect { top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32 };
+        let scale = f64::from(max_edge) / f64::from(doc.width.max(doc.height).max(1));
+        let steps = [super::smart_apply::step(kind, params)?];
+        let buffer = smart_proxy_buffer(rust, &steps, false, region, scale)?;
+        return Some(pictura_codec::buffer_to_srgb(doc, &buffer).into_owned());
+    }
     let (width, height) = {
         let doc = rust.session.doc.as_ref()?;
         (doc.width, doc.height)

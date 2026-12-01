@@ -36,6 +36,7 @@ pub(super) mod lens_correction;
 mod lens_profiles;
 pub(super) mod liquify;
 pub(super) mod smart_apply;
+mod smart_proxy;
 pub(super) mod vanishing_point;
 mod vanishing_point_file;
 mod vanishing_point_retouch;

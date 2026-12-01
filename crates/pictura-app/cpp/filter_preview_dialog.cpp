@@ -339,6 +339,30 @@ void FilterPreviewDialog::runPreview()
         return;
     }
     const QList<double> current = values();
+    if (spec_.previewBelow && filter_target_smart(*view_)) {
+        const QImage pane = filter_proxy_composite(*view_, spec_.kind, current, kProxySize);
+        clearProxy();
+        if (pane.isNull()) {
+            thumbnail_->clear();
+            thumbnail_->setText(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+            return;
+        }
+        const QSize target = thumbnail_->size().expandedTo(thumbnail_->minimumSize());
+        thumbnail_->setPixmap(QPixmap::fromImage(pane).scaled(
+            target, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        if (canvas_) {
+            proxyPicture_ = pane;
+            proxyArea_ = QRect(0, 0, view_->document_width(), view_->document_height());
+            proxyShown_ = true;
+            canvas_->setFilterPreview(pane, proxyArea_, true);
+            for (ImageView* mirror : std::as_const(mirrors_)) {
+                if (mirror) {
+                    mirror->setFilterPreview(pane, proxyArea_, true);
+                }
+            }
+        }
+        return;
+    }
     if (previewsOnProxy() && showProxy()) {
         // The canvas shows the copy as a draft at once; the pane shows its own
         // section exactly (a positional filter's pane crops the canvas picture).
@@ -574,6 +598,9 @@ void FilterPreviewDialog::updateThumbnail()
         if (!shown.isNull()) {
             thumbnail_->setPixmap(QPixmap::fromImage(shown).scaled(
                 target, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        } else {
+            thumbnail_->clear();
+            thumbnail_->setText(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
         }
         return;
     }

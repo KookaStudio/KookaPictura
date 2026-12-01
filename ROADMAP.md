@@ -415,7 +415,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Lens Blur and Displace as Smart Filters (#1001)
 - [ ] Smart Filter chain rendered off the UI thread (#1002)
 - [ ] Filter Gallery canvas and Shear below-input previews over an existing Smart
-      Filter chain (#1003)
+      Filter chain (#1003): bounded supported-chain previews are implemented;
+      cold decoded sources, oversized work, and visible effects can still show Preview unavailable
 - [x] Fade disabled on a Smart Object (#1004): Smart Filters create no Fade record
 - [x] Vanishing Point planes (#349): Create and Edit Plane, validity colours,
       Grid Size, related planes torn off at 90° with Angle, Render Grids
