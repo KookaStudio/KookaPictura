@@ -361,6 +361,12 @@ void LayersPanel::populateBackgroundMenu(QMenu& menu, const QString& path)
         });
         return action;
     };
+    // The Background is locked: its Blending Options stays inert rather than
+    // converting it or opening a style on it.
+    add(command_ids::LayerStyleBlendingOptions, tr("Blending Options…"), false)
+        ->setToolTip(tr("The Background is locked. Convert it to a layer to edit its "
+                        "blending options."));
+    menu.addSeparator();
     add(command_ids::LayerNewLayerFromBackground, tr("Layer from Background…"));
     add(command_ids::LayerDuplicateLayer, tr("Duplicate Layer…"));
     add(command_ids::LayerDeleteLayer, tr("Delete Layer"), false);

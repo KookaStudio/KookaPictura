@@ -241,6 +241,7 @@ void LayersRowMenuTest::kindTextLists()
                           QStringLiteral("Color Label")}));
     QCOMPARE(panel_->rowMenuTextsForTest(QStringLiteral("adjustment")),
              (QStringList{QStringLiteral("Rename"),
+                          QStringLiteral("Blending Options…"),
                           QStringLiteral("Edit Adjustment…"),
                           QStringLiteral("Copy CSS"),
                           QStringLiteral("Copy SVG"),
@@ -311,12 +312,15 @@ void LayersRowMenuTest::backgroundBriefMenu()
     QVERIFY(newDoc(QStringLiteral("Brief")));
     const QStringList texts = panel_->rowMenuTextsForTest(QStringLiteral("background"));
     QCOMPARE(texts,
-             (QStringList{QStringLiteral("Layer from Background…"),
+             (QStringList{QStringLiteral("Blending Options…"),
+                          QStringLiteral("Layer from Background…"),
                           QStringLiteral("Duplicate Layer…"), QStringLiteral("Delete Layer"),
                           QStringLiteral("Quick Export as PNG"), QStringLiteral("Export As…"),
                           QStringLiteral("Convert to Smart Object")}));
     QVERIFY(!texts.contains(QStringLiteral("Rename")));
-    QVERIFY(!texts.contains(QStringLiteral("Blending Options…")));
+    QVERIFY2(!panel_->rowMenuEnabledForTest(QStringLiteral("background"),
+                                            QStringLiteral("Blending Options…")),
+             "the locked Background's Blending Options stays disabled");
     QVERIFY(!texts.contains(QStringLiteral("Color Label")));
 
     // Every row is a registry command.
