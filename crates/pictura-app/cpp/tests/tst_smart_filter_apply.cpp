@@ -354,8 +354,8 @@ void SmartFilterApplyTest::coloredPencilBackgroundRoundTrip()
     const QString path = smartObject(QStringLiteral("Pencil"));
     QVERIFY(!path.isEmpty());
     auto* view = window_->activeView();
-    const QList<double> slots{4, 8, 25, 1, 12, 34, 56};
-    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), slots));
+    const QList<double> params{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), params));
     const QImage rendered = view->image();
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -366,7 +366,7 @@ void SmartFilterApplyTest::coloredPencilBackgroundRoundTrip()
     colors->setBackground(QColor(200, 190, 180));
     QVERIFY(window_->openDocumentAtPath(file));
     view = window_->activeView();
-    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), params);
     QCOMPARE(view->image(), rendered);
 }
 
@@ -376,8 +376,8 @@ void SmartFilterApplyTest::coloredPencilMixedGalleryRoundTrip()
     QVERIFY(!path.isEmpty());
     auto* view = window_->activeView();
     const QStringList kinds{QStringLiteral("colored-pencil"), QStringLiteral("cutout"), QStringLiteral("colored-pencil-rgb")};
-    const QList<double> slots{4, 8, 25, 1, 4, 4, 2, 6, 3, 12, 7, 12, 34, 56};
-    QVERIFY(pictura::apply_filter_stack(*view, kinds, slots));
+    const QList<double> params{4, 8, 25, 1, 4, 4, 2, 6, 3, 12, 7, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_stack(*view, kinds, params));
     const QImage rendered = view->image();
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -386,7 +386,7 @@ void SmartFilterApplyTest::coloredPencilMixedGalleryRoundTrip()
     QVERIFY(window_->openDocumentAtPath(file));
     view = window_->activeView();
     QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0), kinds);
-    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), params);
     QCOMPARE(view->image(), rendered);
     auto* panel = panelOn(view, path);
     QVERIFY(panel);
@@ -406,18 +406,18 @@ void SmartFilterApplyTest::coloredPencilMixedGalleryRoundTrip()
     poll.stop();
     QVERIFY(opened);
     QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0), kinds);
-    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), slots);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0), params);
     pictura::CommandParams command;
     QJsonArray encodedKinds;
     QJsonArray encodedSlots;
     for (const QString& kind : kinds) encodedKinds.append(kind);
-    for (double slot : slots) encodedSlots.append(slot);
+    for (double slot : params) encodedSlots.append(slot);
     command.values.insert(QStringLiteral("kinds"), encodedKinds);
     command.values.insert(QStringLiteral("params"), encodedSlots);
     QVERIFY(window_->registry()->executeRecorded(pictura::commandIdForPath(
         {QStringLiteral("Filter"), QStringLiteral("Filter Gallery…")}), command));
     QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 1), kinds);
-    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 1), slots);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 1), params);
 }
 
 void SmartFilterApplyTest::coloredPencilEditRetainsColor()
@@ -425,8 +425,8 @@ void SmartFilterApplyTest::coloredPencilEditRetainsColor()
     const QString path = smartObject(QStringLiteral("EditPencil"));
     QVERIFY(!path.isEmpty());
     auto* view = window_->activeView();
-    const QList<double> slots{4, 8, 25, 1, 12, 34, 56};
-    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), slots));
+    const QList<double> params{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("colored-pencil"), params));
     auto* colors = window_->findChild<pictura::ColorState*>();
     QVERIFY(colors);
     colors->setBackground(QColor(200, 190, 180));
@@ -451,7 +451,7 @@ void SmartFilterApplyTest::coloredPencilEditRetainsColor()
     QVERIFY(opened);
     const auto directEdited = pictura::layer_smart_filter_params(*view, path, 0);
     QCOMPARE(directEdited.at(0), 6.0);
-    QCOMPARE(directEdited.mid(4), slots.mid(4));
+    QCOMPARE(directEdited.mid(4), params.mid(4));
     const QImage directImage = view->image();
 
     const QStringList kinds{QStringLiteral("colored-pencil"), QStringLiteral("colored-pencil-rgb")};
