@@ -293,22 +293,15 @@ PanelColumn::DropTarget PanelColumn::resolveDrop(const QPoint& globalPos) const
             // drawn by the column actually on that side, not the drag source.
             const QList<PanelColumn*> columns = host->panelColumns();
             PanelColumn* edgeColumn = nullptr;
-            if (side == 0) {
-                for (PanelColumn* column : columns) {
-                    if (column && column->isVisible()
-                        && host->sideOf(column) == PanelSide::Left) {
-                        edgeColumn = column;
-                        break;
-                    }
+            for (PanelColumn* column : columns) {
+                if (!column || !column->isVisible()
+                    || host->sideOf(column) != (side == 0 ? PanelSide::Left : PanelSide::Right)) {
+                    continue;
                 }
-            } else {
-                for (int i = columns.size() - 1; i >= 0; --i) {
-                    PanelColumn* column = columns.at(i);
-                    if (column && column->isVisible()
-                        && host->sideOf(column) == PanelSide::Right) {
-                        edgeColumn = column;
-                        break;
-                    }
+                if (!edgeColumn || (side == 0
+                        ? column->mapToGlobal(QPoint()).x() < edgeColumn->mapToGlobal(QPoint()).x()
+                        : column->mapToGlobal(QPoint()).x() > edgeColumn->mapToGlobal(QPoint()).x())) {
+                    edgeColumn = column;
                 }
             }
             target.owner = edgeColumn ? edgeColumn : const_cast<PanelColumn*>(this);

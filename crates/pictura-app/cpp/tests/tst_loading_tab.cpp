@@ -8,6 +8,7 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -177,6 +178,7 @@ private slots:
     void nativeOpenReportsPerRequestErrorKinds();
     void nativeOpenHonorsFeedbackSuppression();
     void nativeOpenPanicCompletesAndAllowsRetry();
+    void rtlNativeOpenFailureKeepsRawAndDisplaySeparate();
     void nativeOpenCancelDiscardsLateFailure();
 
 private:
@@ -862,6 +864,26 @@ void LoadingTabTest::nativeOpenPanicCompletesAndAllowsRetry()
     QTRY_COMPARE_WITH_TIMEOUT(completions.size(), 2, 5000);
     QCOMPARE(completions[1][3].toUInt(), 0u);
     QCOMPARE(window_->documentCount(), 2);
+}
+
+void LoadingTabTest::rtlNativeOpenFailureKeepsRawAndDisplaySeparate()
+{
+    const auto old = qApp->layoutDirection();
+    const auto restore = qScopeGuard([&] { qApp->setLayoutDirection(old); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString name = QStringLiteral("abc-שלום.psd");
+    const auto path = makePsd(dir, name);
+    QVERIFY(!path.isEmpty());
+    QSignalSpy completions(window_.get(), &PicturaMainWindow::documentOpenFinished);
+    window_->setNextNativeOpenPanicForTest();
+    QVERIFY(window_->startOpenPath(path) != 0);
+    QTRY_COMPARE_WITH_TIMEOUT(completions.size(), 1, 5000);
+    const QString raw = completions.at(0).at(2).toString();
+    QVERIFY(raw.contains(name));
+    QVERIFY(!raw.contains(QChar(0x2068)));
+    QVERIFY(window_->statusBar()->currentMessage().contains(QChar(0x2068) + name + QChar(0x2069)));
 }
 
 void LoadingTabTest::nativeOpenCancelDiscardsLateFailure()

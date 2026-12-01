@@ -1,0 +1,335 @@
+#include <QtTest/QtTest>
+#include <QtCore/QFile>
+#include <QtCore/QDir>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
+#include <QtCore/QProcess>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QMenuBar>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSplitter>
+
+#include "blur_gallery_canvas.h"
+#include "canvas_scrollbars.h"
+#include "canvas_ruler.h"
+#include "frame.h"
+#include "export_layers_dialog.h"
+#include "image_view.h"
+#include "localization.h"
+#include "preferences.h"
+#include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "qt_test_support.h"
+
+using namespace pictura;
+
+class RtlInterfaceLayoutTest : public QObject {
+    Q_OBJECT
+private slots:
+    void importedRtl();
+    void fallbackDirection();
+    void selfTestDirection();
+    void chromeMirrors();
+    void canvasInvariant();
+    void mixedDirection();
+    void numericLocale();
+};
+
+void RtlInterfaceLayoutTest::importedRtl()
+{
+    test::ScopedStateHome state;
+    QTemporaryDir home;
+    QVERIFY(state.isValid() && home.isValid());
+    const auto old = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", home.path().toUtf8());
+    const auto restore = qScopeGuard([&] { if (old.isNull()) qunsetenv("XDG_DATA_HOME"); else qputenv("XDG_DATA_HOME", old); qApp->setLayoutDirection(Qt::LeftToRight); });
+    for (const auto& pair : {qMakePair(QStringLiteral("ar"), QStringLiteral("ملف")),
+                             qMakePair(QStringLiteral("he"), QStringLiteral("קובץ"))}) {
+        QFile source(home.filePath(pair.first + QStringLiteral(".ts")));
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        const QByteArray data = QStringLiteral(
+            "<?xml version=\"1.0\"?><TS version=\"2.1\" language=\"%1\">"
+            "<context><name>PicturaCommands</name><message><source>File</source>"
+            "<translation>%2</translation></message></context></TS>").arg(pair.first, pair.second).toUtf8();
+        QCOMPARE(source.write(data), qint64(data.size()));
+        source.close();
+        QString error;
+        const auto id = importUiTranslation(source.fileName(), &error);
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        const auto before = loadPreferences();
+        auto after = before;
+        after.uiLanguage = id;
+        QVERIFY(savePreferences(before, after));
+        auto translator = installStartupUiTranslation(loadPreferences().uiLanguage, false,
+                                                       {QStringLiteral("en")});
+        QVERIFY(translator);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        auto window = test::makeMainWindow();
+        QCOMPARE(window->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(QCoreApplication::translate("PicturaCommands", "File"), pair.second);
+        QCOMPARE(QCoreApplication::translate("PicturaCommands", "Edit"), QStringLiteral("Edit"));
+    }
+
+}
+
+void RtlInterfaceLayoutTest::fallbackDirection()
+{
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    const auto old = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", home.path().toUtf8());
+    const auto restoreHome = qScopeGuard([&] { if (old.isNull()) qunsetenv("XDG_DATA_HOME"); else qputenv("XDG_DATA_HOME", old); });
+    QVERIFY(QDir().mkpath(uiTranslationsDirectory()));
+    QFile invalid(QDir(uiTranslationsDirectory()).filePath(QStringLiteral("00000000-0000-0000-0000-000000000002.ts")));
+    QVERIFY(invalid.open(QIODevice::WriteOnly));
+    invalid.write("invalid");
+    invalid.close();
+    for (const auto& selection : {QStringLiteral("en"), QStringLiteral("de"), QStringLiteral("fi"), QStringLiteral("import:00000000-0000-0000-0000-000000000001"), QStringLiteral("import:00000000-0000-0000-0000-000000000002")}) {
+        qApp->setLayoutDirection(Qt::RightToLeft);
+        auto translator = installUiTranslation(selection, {QStringLiteral("en")});
+        QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+    }
+}
+
+void RtlInterfaceLayoutTest::selfTestDirection()
+{
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    auto translator = installStartupUiTranslation(QStringLiteral("en"), true, {QStringLiteral("ar")});
+    QVERIFY(!translator);
+    QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(QCoreApplication::translate("PicturaCommands", "File"), QStringLiteral("File"));
+    QTemporaryDir home;
+    QVERIFY(home.isValid());
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove(QStringLiteral("LC_ALL"));
+    env.insert(QStringLiteral("LC_MESSAGES"), QStringLiteral("ar_SA.UTF-8"));
+    env.insert(QStringLiteral("LANG"), QStringLiteral("ar_SA.UTF-8"));
+    env.insert(QStringLiteral("LANGUAGE"), QStringLiteral("ar"));
+    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+    for (const char* key : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"}) env.insert(QString::fromLatin1(key), home.path());
+    QProcess process;
+    process.setProcessEnvironment(env);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(QStringLiteral(PICTURA_TEST_APP), {QStringLiteral("--headless"), QStringLiteral("--self-test")});
+    QVERIFY(process.waitForStarted());
+    QVERIFY(process.waitForFinished(180000));
+    const auto output = process.readAll();
+    QVERIFY2(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0, output.constData());
+    QVERIFY(output.contains("pictura self-test: SUMMARY"));
+}
+
+void RtlInterfaceLayoutTest::chromeMirrors()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    qApp->setLayoutDirection(Qt::LeftToRight);
+    QJsonArray initial;
+    QRect ltrMenu;
+    QStringList menuTitles;
+    {
+        auto window = test::makeMainWindow();
+        window->resize(1400, 900);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        auto* tools = window->findChild<PanelColumn*>(QStringLiteral("toolsColumn"));
+        QVERIFY(tools && window->panelColumn());
+        QVERIFY(tools->mapToGlobal(QPoint()).x() < window->panelColumn()->mapToGlobal(QPoint()).x());
+        auto layout = window->workspaceLayoutForTest();
+        bool split = false;
+        for (int i = 0; i < layout.size(); ++i) {
+            auto entry = layout.at(i).toObject();
+            auto groups = entry.value(QStringLiteral("groups")).toArray();
+            if (entry.value(QStringLiteral("side")).toString() != QStringLiteral("right")
+                || entry.value(QStringLiteral("tools")).toBool() || groups.size() < 2) continue;
+            QJsonObject extra = entry;
+            const QJsonValue lastGroup = groups.last();
+            groups.removeLast();
+            extra.insert(QStringLiteral("groups"), QJsonArray{lastGroup});
+            extra.insert(QStringLiteral("order"), layout.size());
+            entry.insert(QStringLiteral("groups"), groups);
+            layout[i] = entry;
+            layout.append(extra);
+            split = true;
+            break;
+        }
+        QVERIFY(split);
+        window->applyWorkspaceLayoutForTest(layout);
+        initial = window->workspaceLayoutForTest();
+        QVERIFY(!window->menuBar()->actions().isEmpty());
+        ltrMenu = window->menuBar()->actionGeometry(window->menuBar()->actions().first());
+        menuTitles = window->topLevelMenuTitles();
+        window->saveSessionNow();
+    }
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    {
+        auto window = test::makeMainWindow();
+        window->resize(1400, 900);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        auto* tools = window->findChild<PanelColumn*>(QStringLiteral("toolsColumn"));
+        QVERIFY(tools && window->panelColumn());
+        QCOMPARE(window->menuBar()->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(window->topLevelMenuTitles(), menuTitles);
+        const QRect rtlMenu = window->menuBar()->actionGeometry(window->menuBar()->actions().first());
+        QVERIFY(rtlMenu.center().x() > ltrMenu.center().x());
+        QVERIFY(tools->mapToGlobal(QPoint()).x() > window->panelColumn()->mapToGlobal(QPoint()).x());
+        QCOMPARE(window->sideOf(window->panelColumn()), PanelSide::Left);
+        QCOMPARE(window->workspaceLayoutForTest(), initial);
+        auto* column = window->panelColumn();
+        auto* grip = column->findChild<QWidget*>(QStringLiteral("panelResizeGrip"));
+        QVERIFY(grip && grip->isVisible());
+        QVERIFY(grip->geometry().center().x() > column->width() / 2);
+        const int beforeWidth = column->width();
+        const int x = grip->mapToGlobal(grip->rect().center()).x();
+        window->beginWidgetColumnResize(column, x);
+        window->updateWidgetColumnResize(x + 24);
+        window->endWidgetColumnResize();
+        QVERIFY(column->width() > beforeWidth);
+        window->applyWorkspaceLayoutForTest(initial);
+        auto* extra = window->createPanelColumn(PanelSide::Right, nullptr);
+        QVERIFY(extra);
+        QCOMPARE(window->sideOf(extra), PanelSide::Right);
+        QVERIFY(window->movePanelColumn(extra, 0, window->panelColumn()));
+        window->removeColumnIfEmpty(extra);
+        window->saveSessionNow();
+    }
+    qApp->setLayoutDirection(Qt::LeftToRight);
+    {
+        auto window = test::makeMainWindow();
+        QCOMPARE(window->workspaceLayoutForTest(), initial);
+    }
+}
+
+void RtlInterfaceLayoutTest::canvasInvariant()
+{
+    QWidget ltrParent;
+    QWidget rtlParent;
+    ltrParent.setLayoutDirection(Qt::LeftToRight);
+    rtlParent.setLayoutDirection(Qt::RightToLeft);
+    ltrParent.resize(700, 600);
+    rtlParent.resize(700, 600);
+    ltrParent.show();
+    rtlParent.show();
+    CanvasScrollBars left(&ltrParent);
+    CanvasScrollBars right(&rtlParent);
+    auto* ltrView = new ImageView(&left);
+    auto* rtlView = new ImageView(&right);
+    left.setView(ltrView);
+    right.setView(rtlView);
+    left.setRulersVisible(true);
+    right.setRulersVisible(true);
+    left.resize(600, 500);
+    right.resize(600, 500);
+    QImage seed(1000, 800, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    ltrView->setImage(seed);
+    rtlView->setImage(seed);
+    left.show();
+    right.show();
+    QCoreApplication::processEvents();
+    ltrView->setZoom(1.0, QPointF(100, 100));
+    rtlView->setZoom(1.0, QPointF(100, 100));
+    ltrView->setRulerOrigin(QPointF(17, 29));
+    rtlView->setRulerOrigin(QPointF(17, 29));
+    QCOMPARE(right.layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(right.horizontalBarForTest()->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(right.horizontalRuler()->geometry(), left.horizontalRuler()->geometry());
+    QCOMPARE(right.verticalRuler()->geometry(), left.verticalRuler()->geometry());
+    auto* ltrBar = left.horizontalBarForTest();
+    auto* rtlBar = right.horizontalBarForTest();
+    QCOMPARE(rtlBar->maximum(), ltrBar->maximum());
+    QVERIFY(ltrBar->maximum() > ltrBar->minimum());
+    ltrBar->setValue(ltrBar->minimum());
+    rtlBar->setValue(rtlBar->minimum());
+    QCOMPARE(rtlView->widgetToImage(QPointF(100, 100)), ltrView->widgetToImage(QPointF(100, 100)));
+    QCOMPARE(rtlView->rulerOrigin(), ltrView->rulerOrigin());
+    const double firstOffset = rtlView->offset().x();
+    ltrBar->setValue(ltrBar->maximum());
+    rtlBar->setValue(rtlBar->maximum());
+    QVERIFY(rtlView->offset().x() < firstOffset);
+    QCOMPARE(rtlView->offset(), ltrView->offset());
+    QCoreApplication::processEvents();
+    QCOMPARE(right.horizontalRuler()->grab().toImage(), left.horizontalRuler()->grab().toImage());
+    QCOMPARE(right.verticalRuler()->grab().toImage(), left.verticalRuler()->grab().toImage());
+    QList<BlurGalleryPin> ltrPins;
+    QList<BlurGalleryPin> rtlPins;
+    BlurGalleryCanvas ltrGallery(&ltrPins, &ltrParent);
+    BlurGalleryCanvas rtlGallery(&rtlPins, &rtlParent);
+    for (auto* gallery : {&ltrGallery, &rtlGallery}) {
+        gallery->resize(600, 500);
+        gallery->setImage(seed);
+        gallery->setDocumentSize(seed.size());
+        gallery->setZoom(1.0);
+        gallery->show();
+    }
+    QCoreApplication::processEvents();
+    auto* ltrGalleryBar = ltrGallery.findChild<QScrollBar*>(QStringLiteral("blurGalleryHScroll"));
+    auto* rtlGalleryBar = rtlGallery.findChild<QScrollBar*>(QStringLiteral("blurGalleryHScroll"));
+    QVERIFY(ltrGalleryBar && rtlGalleryBar);
+    QCOMPARE(rtlGallery.layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(rtlGalleryBar->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(rtlGalleryBar->maximum(), ltrGalleryBar->maximum());
+    QVERIFY(rtlGalleryBar->maximum() > rtlGalleryBar->minimum());
+    ltrGalleryBar->setValue(ltrGalleryBar->minimum());
+    rtlGalleryBar->setValue(rtlGalleryBar->minimum());
+    const auto initialRect = rtlGallery.pictureRect();
+    ltrGalleryBar->setValue(ltrGalleryBar->maximum());
+    rtlGalleryBar->setValue(rtlGalleryBar->maximum());
+    QVERIFY(rtlGallery.pictureRect().left() < initialRect.left());
+    QCOMPARE(rtlGallery.pictureRect(), ltrGallery.pictureRect());
+    const QPoint click(250, 200);
+    QTest::mouseClick(&ltrGallery, Qt::LeftButton, Qt::NoModifier, click);
+    QTest::mouseClick(&rtlGallery, Qt::LeftButton, Qt::NoModifier, click);
+    QCOMPARE(ltrPins.size(), rtlPins.size());
+    QVERIFY(!ltrPins.isEmpty());
+    QCOMPARE(ltrPins.last().pos, rtlPins.last().pos);
+}
+
+void RtlInterfaceLayoutTest::mixedDirection()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    auto window = test::makeMainWindow();
+    QVERIFY(window->newDocument(QStringLiteral("Scratch"), 12, 12,
+                                QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    auto spec = layersExportBatchSpec(*view, window.get(), QStringLiteral("/tmp"),
+                                      QStringLiteral("test"), false, QStringLiteral("png"), false);
+    const ExportTarget target{QStringLiteral("abc-שלום"), QStringLiteral("/tmp/abc-שלום.psd")};
+    const auto message = spec.failureText(target);
+    QVERIFY(message.contains(QChar(0x2068) + target.key + QChar(0x2069)));
+    QVERIFY(message.contains(QChar(0x2068) + target.path + QChar(0x2069)));
+    QCOMPARE(target.path, QStringLiteral("/tmp/abc-שלום.psd"));
+}
+
+void RtlInterfaceLayoutTest::numericLocale()
+{
+    const QLocale previous;
+    QLocale::setDefault(QLocale(QLocale::German));
+    const auto restore = qScopeGuard([&] { QLocale::setDefault(previous); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    const auto resetDirection = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    NumericFieldConfig config;
+    config.allowFractional = true;
+    NumericField field(QString(), config);
+    auto* edit = field.findChild<QLineEdit*>();
+    QVERIFY(edit);
+    QSignalSpy commits(&field, &NumericField::valueCommitted);
+    edit->clear();
+    QTest::keyClicks(edit, QStringLiteral("1,5"));
+    QTest::keyClick(edit, Qt::Key_Return);
+    QCOMPARE(commits.count(), 1);
+    QCOMPARE(commits.constFirst().constFirst().toDouble(), 1.5);
+    QCOMPARE(edit->text(), QStringLiteral("1,5"));
+}
+
+PICTURA_QT_TEST_MAIN(RtlInterfaceLayoutTest)
+#include "tst_rtl_interface_layout.moc"

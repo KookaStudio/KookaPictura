@@ -1,6 +1,8 @@
 // Save, Save As, Revert, document close prompting, and smart-object edit
 // sessions. The frame forwards its entry points here.
 
+#include "localization.h"
+
 #include "import_save_coordinator.h"
 #include <QtCore/QCoreApplication>
 
@@ -152,7 +154,7 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
         const auto release = qScopeGuard([&] { synchronousDestinations_.remove(destination); });
         const QString name = QFileInfo(file).fileName();
         const bool saved = saveRunsOnWorker(file)
-            ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
+            ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
                          [view, file] { return document_api::saveStart(*view, file); },
                          [view] { return document_api::saveRunning(*view); },
                          [view] { return document_api::saveFinish(*view); })
@@ -353,7 +355,7 @@ bool ImportSaveCoordinator::resolvePendingSave(PictureView* view)
             saveTimer_->start();
         }
     });
-    return runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
+    return runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
                       [] { return true; },
                       [view] { return document_api::saveRunning(*view); },
                       [this, view] { return finishBackgroundSave(view); });
@@ -376,7 +378,7 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
     const QString name = QFileInfo(path).fileName();
     if (outcome == 2) {
         if (hooks_.showStatus) {
-            hooks_.showStatus(tr("Could not confirm publication of %1. Save the document again.").arg(name),
+            hooks_.showStatus(tr("Could not confirm publication of %1. Save the document again.").arg(isolateUiData(name)),
                               6000);
         }
         return false;
@@ -391,8 +393,8 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
             hooks_.showStatus(nativeAdmissionMessage(admission, action), 6000);
         } else if (!legacyRefusal && hooks_.showStatus) {
             const auto message = code == quint32(OperationStatus::Panic)
-                ? tr("Could not save %1. The operation stopped unexpectedly.").arg(name)
-                : tr("Could not save %1.").arg(name);
+                ? tr("Could not save %1. The operation stopped unexpectedly.").arg(isolateUiData(name))
+                : tr("Could not save %1.").arg(isolateUiData(name));
             hooks_.showStatus(message, 6000);
         }
         return false;
@@ -447,7 +449,7 @@ bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAll
     quint32 code = 0;
     int admission = 0;
     if (native) {
-        runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
+        runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
                    [view, path, includeMerged, formatId, &code, &admission] {
                        if (startNativeSave(*view, path, includeMerged, formatId)) {
                            return true;
@@ -664,7 +666,7 @@ bool ImportSaveCoordinator::saveCopyAs(const QString& path, std::optional<bool> 
                                        : saveFormatHasFlag(formatId, kSaveFormatNative);
     NativeSaveResult result{};
     const bool saved = native
-        ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
+        ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(isolateUiData(name)),
                      [view, path, includeMerged, formatId, &result] {
                          const bool started = includeMerged.has_value()
                              ? pictura::native_compatibility_save_start(
@@ -684,18 +686,18 @@ bool ImportSaveCoordinator::saveCopyAs(const QString& path, std::optional<bool> 
     if (!saved) {
         if (native && result.publication == 2) {
             if (hooks_.showStatus) {
-                hooks_.showStatus(tr("Could not confirm publication of the copy %1.").arg(name), 6000);
+                hooks_.showStatus(tr("Could not confirm publication of the copy %1.").arg(isolateUiData(name)), 6000);
             }
             return false;
         }
-        const QString action = tr("save a copy of %1").arg(name);
+        const QString action = tr("save a copy of %1").arg(isolateUiData(name));
         const bool legacyRefusal = !native && reportMemoryRefusal(dialogParent_, action);
         if (native && result.admission && hooks_.showStatus) {
             hooks_.showStatus(nativeAdmissionMessage(result.admission, action), 6000);
         } else if (!legacyRefusal && hooks_.showStatus) {
             const auto message = result.code == quint32(OperationStatus::Panic)
-                ? tr("Could not save a copy of %1. The operation stopped unexpectedly.").arg(name)
-                : tr("Could not save a copy of %1.").arg(name);
+                ? tr("Could not save a copy of %1. The operation stopped unexpectedly.").arg(isolateUiData(name))
+                : tr("Could not save a copy of %1.").arg(isolateUiData(name));
             hooks_.showStatus(message, 6000);
         }
         return false;

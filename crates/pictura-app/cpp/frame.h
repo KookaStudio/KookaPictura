@@ -83,9 +83,8 @@ public:
     void saveSessionNow() { saveSession(); }
     bool saveAllDocumentsForRestart();
     // M43 multi-column host. Columns live in the central splitter around the
-    // document tabs; a column's side is its splitter order relative to the
-    // tabs, never its geometry. M44 W5: `anchor` inserts the new column
-    // immediately before (side Left) or after (side Right) another column.
+    // document tabs; a column's side is physical and reverses with RTL splitter
+    // layout. `anchor` inserts the new column on its indicated physical side.
     PanelColumn* createPanelColumn(PanelSide side, PanelColumn* anchor = nullptr);
     void removeColumnIfEmpty(PanelColumn* column);
     PanelSide sideOf(const PanelColumn* column) const;
@@ -462,6 +461,8 @@ Q_SIGNALS:
     // GUI-thread completion with an OpenOutcome, status code, and failure detail.
     void documentOpenFinished(quint64 token, int outcome, const QString& error,
                               quint32 code, bool memoryRefused);
+    void documentOpenDisplayFinished(quint64 token, int outcome, const QString& error,
+                                     const QString& displayError);
 
 protected:
     void closeEvent(QCloseEvent* event) override;

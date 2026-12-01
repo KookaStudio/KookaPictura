@@ -368,7 +368,7 @@ void InfoPanel::setValues(Readout* readout, const QStringList& values)
         return;
     }
     for (int i = 0; i < readout->values.size(); ++i) {
-        readout->values.at(i)->setText(i < values.size() ? values.at(i) : QString());
+        readout->values.at(i)->setText(i < values.size() ? isolateUiNumber(values.at(i)) : QString());
     }
 }
 
@@ -763,12 +763,14 @@ void InfoPanel::refreshDocumentRows(int width, int height)
         const QString pixels = locale.toString(scale.size() == 2 ? int(scale[0]) : 1);
         const QString logical =
             locale.toString(scale.size() == 2 ? scale[1] : 1.0, 'g', QLocale::FloatingPointShortest);
-        scaleLabel_->setText(tr("%1 px = %2 %3").arg(pixels, logical, measurement_scale_units(*view_)));
+        scaleLabel_->setText(tr("%1 px = %2 %3").arg(isolateUiNumber(pixels), isolateUiNumber(logical),
+                                                   isolateUiData(measurement_scale_units(*view_))));
         scaleLabel_->setVisible(showScale_);
     }
     const ::rust::Vec<double> bytes = document_size_bytes(*view_);
     if (bytes.size() == 2) {
-        docLabel_->setText(tr("Doc: %1/%2").arg(formatBytes(bytes[0]), formatBytes(bytes[1])));
+        docLabel_->setText(tr("Doc: %1/%2").arg(isolateUiNumber(formatBytes(bytes[0])),
+                                                 isolateUiNumber(formatBytes(bytes[1]))));
     } else {
         docLabel_->clear();
     }
@@ -788,7 +790,9 @@ void InfoPanel::refreshSamplers()
         const int x = pos[0], y = pos[1];
         const auto locale = uiNumericLocale();
         r->position->setText(QStringLiteral("#%1  %2, %3")
-                                 .arg(locale.toString(i + 1), locale.toString(x), locale.toString(y)));
+                                 .arg(isolateUiNumber(locale.toString(i + 1)),
+                                      isolateUiNumber(locale.toString(x)),
+                                      isolateUiNumber(locale.toString(y))));
         if (x < 0 || y < 0 || x >= view_->document_width() || y >= view_->document_height()) {
             setValues(r, {}); continue;
         }

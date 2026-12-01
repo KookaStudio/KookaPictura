@@ -69,12 +69,12 @@ private:
 
     void next();
     void advance();
-    void onOpenFinished(quint64 token, int outcome, const QString& error);
-    void handleOpen(int outcome, const QString& error);
+    void onOpenFinished(quint64 token, int outcome, const QString& error, const QString& displayError);
+    void handleOpen(int outcome, const QString& error, const QString& displayError);
     void play();
     void onPlaybackFinished(bool ok, const QString& error);
-    QString applyDestination();
-    void failInput(const QString& message);
+    QString applyDestination(QString* displayError);
+    void failInput(const QString& message, const QString& displayMessage = {});
     void discardCurrent();
     void finish();
     int indexOfView(PictureView* view) const;
@@ -87,7 +87,8 @@ private:
     int index_ = 0;
     Phase phase_ = Phase::Idle;
     quint64 openToken_ = 0;
-    QHash<quint64, QPair<int, QString>> earlyOpens_;
+    struct OpenResult { int outcome; QString error; QString displayError; };
+    QHash<quint64, OpenResult> earlyOpens_;
     QPointer<PictureView> current_;
     bool batchOpened_ = false;
     bool redirectedSave_ = false;
@@ -97,6 +98,7 @@ private:
     int processed_ = 0;
     int errors_ = 0;
     QString stopError_;
+    QString stopDisplayError_;
     QString startError_;
     QDate date_;
     QFile log_;

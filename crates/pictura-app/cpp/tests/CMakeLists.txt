@@ -266,6 +266,7 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_design_system_dialog
     tst_ui_scale
     tst_ui_localization
+    tst_rtl_interface_layout
     tst_shared_widgets
     tst_value_input_enter
     tst_info_panel
@@ -561,7 +562,9 @@ set_source_files_properties(tst_ui_localization.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_APP=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_preferences_store.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
-set_tests_properties(tst_ui_localization PROPERTIES TIMEOUT 240)
+set_source_files_properties(tst_rtl_interface_layout.cpp PROPERTIES
+    COMPILE_DEFINITIONS "PICTURA_TEST_APP=\"$<TARGET_FILE:pictura>\"")
+set_tests_properties(tst_ui_localization tst_rtl_interface_layout PROPERTIES TIMEOUT 240)
 
 # The brush-outline suite maps logical canvas coordinates to QImage device
 # indices; pin the device pixel ratio so the two agree.

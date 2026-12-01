@@ -306,6 +306,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     menu_->setCollaborators(documents_.get(), panels_.get(), importSave_.get());
     connect(importSave_.get(), &ImportSaveCoordinator::documentOpenFinished, this,
             &PicturaMainWindow::documentOpenFinished);
+    connect(importSave_.get(), &ImportSaveCoordinator::documentOpenDisplayFinished, this,
+            &PicturaMainWindow::documentOpenDisplayFinished);
 
     const auto prefs = loadPreferences();
     preferencesBaseline_ = prefs;

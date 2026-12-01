@@ -477,7 +477,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-16 | Panel docking and remembered layout | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-17 | Toolbox and options bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_build.cpp | manual:tst_quick_fill | Shift preserves transparency; selection and mask targets use Fill | UI-13 |
-| P-SHELL-19 | Localization and RTL UI | Y | Y | Y | Missing | in-scope | — | none | QTranslator, .qm, RTL, and locale number formatting remain | XC-2 |
+| P-SHELL-19 | Localization and RTL UI | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/localization.cpp | none | Bundled Arabic and Hebrew coverage remains undecided | #1488 |
 | P-SHELL-20 | Screen modes | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-21 | Rulers and guides | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-22 | Smart guides | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
