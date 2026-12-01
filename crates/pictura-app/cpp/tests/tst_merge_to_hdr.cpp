@@ -7,6 +7,7 @@
 #include "frame.h"
 #include "hdr_conversion_dialog.h"
 #include "load_layers_dialog.h"
+#include "localization.h"
 #include "panels/curve_widget.h"
 #include "qt_test_support.h"
 
@@ -17,6 +18,7 @@
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QPixmap>
+#include <QtGui/QTextLayout>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -65,6 +67,7 @@ private slots:
     void rejectsTwoSources();
     void rejectsDeepSources();
     void estimatesMissingExposure();
+    void rtlExposureLabels();
     void addsCleanSavedDocuments();
     void rejectsInvalidCurve();
     void alignmentFailureIsAtomic();
@@ -282,6 +285,69 @@ void MergeToHdrTest::estimatesMissingExposure()
     QVERIFY(previewSeen);
     QVERIFY(!exposureSeen);
     QCOMPARE(frame_->documentCount(), 0);
+}
+
+void MergeToHdrTest::rtlExposureLabels()
+{
+    const auto oldDirection = qApp->layoutDirection();
+    const QLocale oldLocale;
+    const auto restore = qScopeGuard([&] {
+        qApp->setLayoutDirection(oldDirection);
+        QLocale::setDefault(oldLocale);
+    });
+    QLocale::setDefault(QLocale(QLocale::German));
+    QTemporaryDir translationHome;
+    QVERIFY(translationHome.isValid());
+    const auto oldData = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", translationHome.path().toUtf8());
+    const auto restoreData = qScopeGuard([&] {
+        if (oldData.isNull()) qunsetenv("XDG_DATA_HOME");
+        else qputenv("XDG_DATA_HOME", oldData);
+    });
+    QFile translation(translationHome.filePath(QStringLiteral("rtl.ts")));
+    QVERIFY(translation.open(QIODevice::WriteOnly));
+    translation.write(R"(<?xml version="1.0"?><TS version="2.1" language="ar"><context><name>MergeToHdrDialog</name><message><source>%1 (%2 EV100)</source><translation>تعريض %1 (%2 EV100)</translation></message></context></TS>)");
+    translation.close();
+    const QString id = pictura::importUiTranslation(translation.fileName(), nullptr);
+    QVERIFY(!id.isEmpty());
+    auto translator = pictura::installStartupUiTranslation(id, false, {QStringLiteral("en")});
+    QVERIFY(translator);
+    const QString renamed = fixtures_.filePath(QStringLiteral("abc-%2-שלום.png"));
+    QVERIFY(QFile::copy(paths_.first(), renamed));
+    paths_[0] = renamed;
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage == Stage::Preview) {
+            auto* base = control<QComboBox>(dialog, "hdrMergeBase");
+            QVERIFY(base);
+            const QString label = base->itemText(0);
+            QVERIFY(label.startsWith(QStringLiteral("تعريض")));
+            QVERIFY(label.contains(QChar(0x2068) + QStringLiteral("abc-%2-שלום.png") + QChar(0x2069)));
+            QVERIFY(label.contains(QLatin1Char(',')));
+            QString negativeLabel;
+            for (int i = 0; i < base->count(); ++i) {
+                if (base->itemText(i).contains(QChar(0x2066) + QStringLiteral("-"))) {
+                    negativeLabel = base->itemText(i);
+                    break;
+                }
+            }
+            QVERIFY(!negativeLabel.isEmpty());
+            const int sign = negativeLabel.indexOf(QChar(0x2066)) + 1;
+            QTextLayout textLayout(negativeLabel, base->font());
+            QTextOption option;
+            option.setTextDirection(Qt::RightToLeft);
+            textLayout.setTextOption(option);
+            textLayout.beginLayout();
+            QTextLine line = textLayout.createLine();
+            line.setLineWidth(1000);
+            textLayout.endLayout();
+            QVERIFY(line.cursorToX(sign) < line.cursorToX(sign + 1));
+            QCOMPARE(base->itemData(0, Qt::ToolTipRole).toString(), renamed);
+            seen = true;
+            dialog.reject();
+        }
+    }));
+    QVERIFY(seen);
 }
 
 void MergeToHdrTest::addsCleanSavedDocuments()

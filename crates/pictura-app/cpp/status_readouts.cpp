@@ -103,7 +103,7 @@ QString documentSizesText(PictureView* view)
         return uiNumericLocale().toString(value / 1024.0, 'f', 1) + QLatin1Char('K');
     };
     return QCoreApplication::translate("InfoPanel", "Doc: %1/%2")
-        .arg(format(bytes[0]), format(bytes[1]));
+        .arg(isolateUiNumber(format(bytes[0])), isolateUiNumber(format(bytes[1])));
 }
 
 } // namespace pictura

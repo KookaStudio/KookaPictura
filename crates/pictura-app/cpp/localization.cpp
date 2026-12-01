@@ -11,6 +11,7 @@
 #include <QtCore/QUuid>
 #include <QtCore/QXmlStreamReader>
 #include <QtGui/QTextDocument>
+#include <QtGui/QGuiApplication>
 
 #include <optional>
 #include <utility>
@@ -362,10 +363,13 @@ QString importUiTranslation(const QString& sourcePath, QString* error)
 std::unique_ptr<QTranslator> installUiTranslation(
     const QString& selection, const QStringList& systemLanguages)
 {
+    QGuiApplication::setLayoutDirection(Qt::LeftToRight);
     if (const auto path = importPath(selection); !path.isEmpty()) {
         if (auto catalog = parseCatalog(readCatalogFile(path))) {
+            const auto direction = catalog->language.textDirection();
             auto translator = std::make_unique<CommunityTranslator>(std::move(*catalog));
             if (QCoreApplication::installTranslator(translator.get())) {
+                QGuiApplication::setLayoutDirection(direction);
                 return translator;
             }
         }
@@ -390,12 +394,38 @@ std::unique_ptr<QTranslator> installUiTranslation(
     return {};
 }
 
+std::unique_ptr<QTranslator> installStartupUiTranslation(
+    const QString& selection, bool selfTest, const QStringList& systemLanguages)
+{
+    if (selfTest) {
+        QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+        return {};
+    }
+    return installUiTranslation(selection, systemLanguages);
+}
+
 QLocale uiNumericLocale()
 {
     QLocale locale;
     locale.setNumberOptions(locale.numberOptions() | QLocale::OmitGroupSeparator
                             | QLocale::RejectGroupSeparator);
     return locale;
+}
+
+QString isolateUiData(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2068) + text + QChar(0x2069);
+}
+
+QString isolateUiNumber(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2066) + text + QChar(0x2069);
 }
 
 QString plainUiTooltip(const QString& text)
