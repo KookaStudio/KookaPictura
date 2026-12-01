@@ -1154,14 +1154,14 @@ void ImageView::keyReleaseEvent(QKeyEvent* event)
     QWidget::keyReleaseEvent(event);
 }
 
-void ImageView::setBrushOutline(double diameter, const QPointF& imagePos)
+void ImageView::setBrushOutline(double diameter, const QPointF& imagePos, bool hotspot)
 {
-    setBrushOutlineShape(diameter, imagePos, false);
+    setBrushOutlineShape(diameter, imagePos, false, hotspot);
 }
 
 void ImageView::setBlockOutline(double side, const QPointF& imagePos)
 {
-    setBrushOutlineShape(side, imagePos, true);
+    setBrushOutlineShape(side, imagePos, true, false);
 }
 
 double ImageView::brushOutlineDeviceDiameter() const
@@ -1169,7 +1169,8 @@ double ImageView::brushOutlineDeviceDiameter() const
     return std::max(1.0, std::round(brushOutlineDiameter_ * zoom_));
 }
 
-void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, bool square)
+void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, bool square,
+                                     bool hotspot)
 {
     if (diameter <= 0.0) {
         clearBrushOutline();
@@ -1177,6 +1178,7 @@ void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, b
     }
     brushOutlineActive_ = true;
     brushOutlineSquare_ = square;
+    brushOutlineHotspot_ = hotspot;
     brushOutlineDiameter_ = diameter;
     brushOutlineImagePos_ = imagePos;
     update();

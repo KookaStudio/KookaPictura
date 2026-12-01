@@ -616,6 +616,7 @@ signals:
     // An Eyedropper option changed (the bar or the canvas context menu); the
     // options bar re-reads its Sample Size / Sample readouts.
     void eyedropperOptionsChanged();
+    void backgroundEraserOptionsChanged();
     // The active Clone Source slot or its contents changed.
     void cloneSourceChanged();
     // The foreground or background colour changed.

@@ -134,6 +134,8 @@ private slots:
     void subPixelBrushKeepsAOnePixelRing();
     void ringDrawsPastTheDocumentEdge();
     void noRingForOtherTools();
+    void backgroundEraserHotspotPosition();
+    void backgroundEraserHotspotScope();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -377,6 +379,75 @@ void BrushOutlineTest::noRingForOtherTools()
     QApplication::sendEvent(f.canvas, &leave);
     QCoreApplication::processEvents();
     QVERIFY2(!f.canvas->hasBrushOutline(), "leaving the canvas clears the ring");
+}
+
+void BrushOutlineTest::backgroundEraserHotspotPosition()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("background_eraser_hotspot"));
+    QVERIFY(f.ok());
+    QVERIFY(showWindow(*window_));
+    f.frame.setActiveTool(pictura::ToolId::BackgroundEraser);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    QVERIFY(paint);
+    paint->setSize(24);
+    const QPointF sample(24.25, 28.5);
+    for (double zoom : {1.0, 2.5}) {
+        setCentreZoom(f.canvas, zoom);
+        f.canvas->setRotation(zoom == 1.0 ? 0.0 : 28.0);
+        f.canvas->setOffset(f.canvas->offset() + QPointF(4, -3));
+        f.canvas->mouseMoved(sample);
+        QCOMPARE(f.canvas->brushOutlineImagePos(), sample);
+        const QPixmap shot = f.canvas->grab();
+        const QImage pixels = shot.toImage();
+        const QPoint center = (f.canvas->imageToWidget(sample) * shot.devicePixelRatio()).toPoint();
+        bool found = false;
+        for (int dy : {-1, 0, 1}) {
+            found |= scanRow(pixels, center.y() + dy, center.x() - 3, center.x() + 3).found();
+        }
+        QVERIFY(found);
+    }
+    paint->setSize(1);
+    setCentreZoom(f.canvas, 0.75);
+    f.canvas->mouseMoved(sample);
+    const QPixmap marked = f.canvas->grab();
+    const QPoint center = (f.canvas->imageToWidget(sample) * marked.devicePixelRatio()).toPoint();
+    const QRect crop(center - QPoint(2, 2), QSize(5, 5));
+    f.canvas->setBrushOutline(1, sample);
+    const QImage ring = f.canvas->grab().toImage().copy(crop);
+    QVERIFY(marked.toImage().copy(crop) != ring);
+}
+
+void BrushOutlineTest::backgroundEraserHotspotScope()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("background_eraser_hotspot_scope"));
+    QVERIFY(f.ok());
+    QVERIFY(showWindow(*window_));
+    setCentreZoom(f.canvas, 1.0);
+    const QPointF sample(30, 30);
+    f.frame.setActiveTool(pictura::ToolId::BackgroundEraser);
+    f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush)->setSize(24);
+    f.canvas->mouseMoved(sample);
+    QVERIFY(f.canvas->hasBrushOutline());
+    const auto hasDarkCenter = [&] {
+        const QPixmap shot = f.canvas->grab();
+        const QPoint center = (f.canvas->imageToWidget(sample) * shot.devicePixelRatio()).toPoint();
+        return scanRow(shot.toImage(), center.y(), center.x() - 2, center.x() + 2).found();
+    };
+    QVERIFY(hasDarkCenter());
+    f.canvas->setSpacePan(true);
+    QVERIFY(!hasDarkCenter());
+    f.canvas->setSpacePan(false);
+    f.canvas->mouseMoved(sample);
+    QVERIFY(hasDarkCenter());
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(f.canvas, &leave);
+    QVERIFY(!f.canvas->hasBrushOutline());
+    f.frame.setActiveTool(pictura::ToolId::Brush);
+    f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush)->setSize(24);
+    f.canvas->mouseMoved(sample);
+    const QPixmap shot = f.canvas->grab();
+    const QPoint center = (f.canvas->imageToWidget(sample) * shot.devicePixelRatio()).toPoint();
+    QVERIFY(!scanRow(shot.toImage(), center.y(), center.x() - 1, center.x() + 1).found());
 }
 
 PICTURA_QT_TEST_MAIN(BrushOutlineTest)

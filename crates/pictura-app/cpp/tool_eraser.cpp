@@ -141,6 +141,14 @@ public:
         addOptions(backgroundErase_.get());
     }
 
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        if (!ctx.dragging()) {
+            ctx.requestBrushPicker(globalPos);
+        }
+    }
+
 protected:
     void dab(ToolServices& ctx, paint_api::Stroke& stroke, const QPointF& point) override
     {

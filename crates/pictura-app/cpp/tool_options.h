@@ -352,6 +352,9 @@ template <typename T> T clampOptions(T value) { return value; }
 
 inline BackgroundEraseOptions clampOptions(BackgroundEraseOptions options)
 {
+    if (options.sampling < 0 || options.sampling > 2) {
+        options.sampling = BackgroundEraseOptions{}.sampling;
+    }
     options.sizeControl = std::clamp(options.sizeControl, 0, 2);
     options.toleranceControl = std::clamp(options.toleranceControl, 0, 2);
     return options;

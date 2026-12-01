@@ -85,6 +85,9 @@ private:
     QSpinBox* hardness_ = nullptr;
     QSlider* hardnessSlider_ = nullptr;
     QWidget* eraserControls_ = nullptr;
+    QSpinBox* eraserSpacing_ = nullptr;
+    QSpinBox* eraserAngle_ = nullptr;
+    QSpinBox* eraserRoundness_ = nullptr;
     QComboBox* eraserSizeControl_ = nullptr;
     QComboBox* eraserToleranceControl_ = nullptr;
     QLabel* current_ = nullptr;

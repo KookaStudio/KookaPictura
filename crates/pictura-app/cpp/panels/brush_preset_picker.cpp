@@ -250,6 +250,30 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     eraserControls_ = new QWidget(this);
     auto* controls = new QGridLayout(eraserControls_);
     controls->setContentsMargins(0, 0, 0, 0);
+    const auto tipField = [&](int row, const QString& text, const QString& name, int min,
+                              int max, const QString& suffix, void (PaintOptions::*setter)(int)) {
+        auto* label = new QLabel(text, eraserControls_);
+        auto* field = new QSpinBox(eraserControls_);
+        field->setObjectName(name);
+        field->setRange(min, max);
+        field->setSuffix(suffix);
+        label->setBuddy(field);
+        controls->addWidget(label, row, 0);
+        controls->addWidget(field, row, 1);
+        connect(field, &QSpinBox::valueChanged, this, [this, setter](int value) {
+            if (!updating_ && paint_) {
+                (paint_->*setter)(value);
+            }
+        });
+        return field;
+    };
+    eraserSpacing_ = tipField(0, tr("Spacing:"), QStringLiteral("brushPickerEraserSpacing"),
+                              1, 1000, QStringLiteral("%"), &PaintOptions::setSpacing);
+    eraserAngle_ = tipField(1, tr("Angle:"), QStringLiteral("brushPickerEraserAngle"),
+                            -180, 180, QStringLiteral("°"), &PaintOptions::setTipAngle);
+    eraserRoundness_ = tipField(2, tr("Roundness:"), QStringLiteral("brushPickerEraserRoundness"),
+                                0, 100, QStringLiteral("%"), &PaintOptions::setRoundness);
+
     const QStringList choices{tr("Off"), tr("Pen Pressure"), tr("Stylus Wheel")};
     eraserSizeControl_ = new QComboBox(eraserControls_);
     eraserSizeControl_->setObjectName(QStringLiteral("optionsBackgroundEraseSizeControl"));
@@ -257,10 +281,14 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     eraserToleranceControl_ = new QComboBox(eraserControls_);
     eraserToleranceControl_->setObjectName(QStringLiteral("optionsBackgroundEraseToleranceControl"));
     eraserToleranceControl_->addItems(choices);
-    controls->addWidget(new QLabel(tr("Size Control:"), eraserControls_), 0, 0);
-    controls->addWidget(eraserSizeControl_, 0, 1);
-    controls->addWidget(new QLabel(tr("Tolerance Control:"), eraserControls_), 1, 0);
-    controls->addWidget(eraserToleranceControl_, 1, 1);
+    auto* sizeControlLabel = new QLabel(tr("Size Control:"), eraserControls_);
+    auto* toleranceControlLabel = new QLabel(tr("Tolerance Control:"), eraserControls_);
+    sizeControlLabel->setBuddy(eraserSizeControl_);
+    toleranceControlLabel->setBuddy(eraserToleranceControl_);
+    controls->addWidget(sizeControlLabel, 3, 0);
+    controls->addWidget(eraserSizeControl_, 3, 1);
+    controls->addWidget(toleranceControlLabel, 4, 0);
+    controls->addWidget(eraserToleranceControl_, 4, 1);
     outer->addWidget(eraserControls_);
     connect(eraserSizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
         if (!updating_ && controller_) {
@@ -320,6 +348,9 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     if (controller_) {
         connect(controller_, &ToolController::brushSizeChanged, this, [this](int) { sync(); });
         connect(controller_, &ToolController::brushTipChanged, this, [this] { sync(); });
+        connect(controller_, &ToolController::backgroundEraserOptionsChanged, this,
+                [this] { sync(); });
+        connect(controller_, &ToolController::activeToolChanged, this, [this] { sync(); });
     }
     sync();
 }
@@ -505,7 +536,11 @@ void BrushPresetPicker::sync()
     updating_ = true;
     const bool eraser = controller_ && controller_->activeTool() == ToolId::BackgroundEraser;
     eraserControls_->setVisible(eraser);
+    grid_->setFixedHeight((eraser ? 3 : 8) * (kCell + 6) + 8);
     if (eraser) {
+        eraserSpacing_->setValue(paint_->spacing());
+        eraserAngle_->setValue(paint_->tipAngle());
+        eraserRoundness_->setValue(paint_->roundness());
         const auto options = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser)->get();
         eraserSizeControl_->setCurrentIndex(options.sizeControl);
         eraserToleranceControl_->setCurrentIndex(options.toleranceControl);
