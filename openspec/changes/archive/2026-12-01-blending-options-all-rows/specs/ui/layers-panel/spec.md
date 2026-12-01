@@ -87,7 +87,7 @@ their ancestors), and a row whose layer does not carry it SHALL be filtered out.
 #### Scenario: The Background's Blending Options is disabled [lpr_blend_background_menu]
 
 - **WHEN** the row menu is opened for the Background
-- **THEN** it offers Blending Options… disabled with a tooltip saying the Background is locked, and choosing it leaves the Background unconverted
+- **THEN** it offers Blending Options… disabled, hovering it shows a tooltip saying the Background is locked, and choosing it leaves the Background unconverted
 
 #### Scenario: The row menu clears a row's style
 

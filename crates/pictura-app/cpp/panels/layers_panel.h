@@ -331,6 +331,7 @@ public:
     int rowMenuSeparatorCountForPathForTest(const QString& path);
     bool rowMenuHasAdjacentSeparatorsForPathForTest(const QString& path);
     QString rowMenuToolTipForPathForTest(const QString& path, const QString& text);
+    bool rowMenuShowsToolTipsForPathForTest(const QString& path);
     bool doubleClickThumbnailForTest(const QString& path);
     bool doubleClickMaskForTest(const QString& path);
     bool rowMenuEnabledForPathForTest(const QString& path, const QString& text);

@@ -362,7 +362,8 @@ void LayersPanel::populateBackgroundMenu(QMenu& menu, const QString& path)
         return action;
     };
     // The Background is locked: its Blending Options stays inert rather than
-    // converting it or opening a style on it.
+    // converting it or opening a style on it, and says why on hover.
+    menu.setToolTipsVisible(true);
     add(command_ids::LayerStyleBlendingOptions, tr("Blending Options…"), false)
         ->setToolTip(tr("The Background is locked. Convert it to a layer to edit its "
                         "blending options."));

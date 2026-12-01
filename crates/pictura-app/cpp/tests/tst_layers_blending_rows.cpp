@@ -276,6 +276,8 @@ void LayersBlendingRowsTest::backgroundEntryDisabled()
     QVERIFY2(panel_->rowMenuToolTipForPathForTest(background, kBlending)
                  .contains(QStringLiteral("locked")),
              "the tooltip says the Background is locked");
+    QVERIFY2(panel_->rowMenuShowsToolTipsForPathForTest(background),
+             "the Background menu shows its tooltips on hover");
 
     QString page;
     recordStylePage(&page);
