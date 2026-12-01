@@ -1,5 +1,7 @@
 #include "batch_runner.h"
 
+#include "localization.h"
+
 #include "frame.h"
 #include "api/view_bridge.h"
 #include "panels/actions_panel.h"
@@ -65,7 +67,7 @@ bool BatchRunner::start()
         }
     }
     frame_.setSuppressProfileWarnings(options_.suppressProfile);
-    connections_ << connect(&frame_, &PicturaMainWindow::documentOpenFinished, this,
+    connections_ << connect(&frame_, &PicturaMainWindow::documentOpenDisplayFinished, this,
                             &BatchRunner::onOpenFinished);
     connections_ << connect(panel, &ActionsPanel::playbackFinished, this,
                             &BatchRunner::onPlaybackFinished);
@@ -154,7 +156,7 @@ void BatchRunner::next()
     if (earlyOpens_.contains(token)) {
         openToken_ = 0;
         const auto early = earlyOpens_.take(token);
-        handleOpen(early.first, early.second);
+        handleOpen(early.outcome, early.error, early.displayError);
     }
 }
 
@@ -164,24 +166,24 @@ void BatchRunner::advance()
     QTimer::singleShot(0, this, &BatchRunner::next);
 }
 
-void BatchRunner::onOpenFinished(quint64 token, int outcome, const QString& error)
+void BatchRunner::onOpenFinished(quint64 token, int outcome, const QString& error, const QString& displayError)
 {
     if (phase_ != Phase::Opening) {
         return;
     }
     if (openToken_ == 0) {
-        earlyOpens_.insert(token, qMakePair(outcome, error));
+        earlyOpens_.insert(token, OpenResult{outcome, error, displayError});
         return;
     }
     if (token == openToken_) {
         // Not inside the open's own signal: closing that document (on cancel
         // or error) while it is still emitting is unsafe.
         openToken_ = 0;
-        QTimer::singleShot(0, this, [this, outcome, error] { handleOpen(outcome, error); });
+        QTimer::singleShot(0, this, [this, outcome, error, displayError] { handleOpen(outcome, error, displayError); });
     }
 }
 
-void BatchRunner::handleOpen(int outcome, const QString& error)
+void BatchRunner::handleOpen(int outcome, const QString& error, const QString& displayError)
 {
     phase_ = Phase::Idle;
     openToken_ = 0;
@@ -197,7 +199,8 @@ void BatchRunner::handleOpen(int outcome, const QString& error)
     }
     if (!opened) {
         failInput(error.isEmpty() ? tr("Could not open the file.")
-                                  : tr("Could not open the file: %1").arg(error));
+                                  : tr("Could not open the file: %1").arg(error),
+                  displayError.isEmpty() ? QString() : tr("Could not open the file: %1").arg(displayError));
         return;
     }
     play();
@@ -230,16 +233,17 @@ void BatchRunner::onPlaybackFinished(bool ok, const QString& error)
         failInput(error.isEmpty() ? tr("The action failed.") : error);
         return;
     }
-    const QString destinationError = applyDestination();
+    QString destinationDisplayError;
+    const QString destinationError = applyDestination(&destinationDisplayError);
     if (!destinationError.isEmpty()) {
-        failInput(destinationError);
+        failInput(destinationError, destinationDisplayError);
         return;
     }
     ++processed_;
     advance();
 }
 
-QString BatchRunner::applyDestination()
+QString BatchRunner::applyDestination(QString* displayError)
 {
     if (options_.destination == BatchOptions::Destination::None) {
         return {};
@@ -268,7 +272,9 @@ QString BatchRunner::applyDestination()
                                                    date_));
         }
         if (!frame_.saveActiveAsWithRememberedOptions(target)) {
-            return tr("Could not save “%1”.").arg(QDir::toNativeSeparators(target));
+            const QString path = QDir::toNativeSeparators(target);
+            *displayError = tr("Could not save “%1”.").arg(isolateUiData(path));
+            return tr("Could not save “%1”.").arg(path);
         }
     }
     frame_.closeDocument(index, false);
@@ -280,7 +286,7 @@ QString BatchRunner::applyDestination()
     return {};
 }
 
-void BatchRunner::failInput(const QString& message)
+void BatchRunner::failInput(const QString& message, const QString& displayMessage)
 {
     ++errors_;
     if (logging_) {
@@ -290,7 +296,10 @@ void BatchRunner::failInput(const QString& message)
         advance();
         return;
     }
-    stopError_ = tr("%1: %2").arg(QDir::toNativeSeparators(inputLabel()), message);
+    const QString input = QDir::toNativeSeparators(inputLabel());
+    stopError_ = tr("%1: %2").arg(input, message);
+    stopDisplayError_ = tr("%1: %2").arg(isolateUiData(input),
+        displayMessage.isEmpty() ? isolateUiData(message) : displayMessage);
     finish();
 }
 
@@ -326,11 +335,11 @@ void BatchRunner::finish()
         log_.close();
     }
     if (!stopError_.isEmpty()) {
-        report(stopError_);
+        report(stopDisplayError_);
     } else if (logging_ && errors_ > 0) {
         const QString path = QDir::toNativeSeparators(options_.errorLog);
-        report(errors_ == 1 ? tr("1 error was logged to “%1”.").arg(path)
-                            : tr("%1 errors were logged to “%2”.").arg(errors_).arg(path));
+        report(errors_ == 1 ? tr("1 error was logged to “%1”.").arg(isolateUiData(path))
+                            : tr("%1 errors were logged to “%2”.").arg(errors_).arg(isolateUiData(path)));
     }
     emit finished();
 }

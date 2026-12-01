@@ -1076,6 +1076,16 @@ std::unique_ptr<QTranslator> installUiTranslation(const QString& selection,
     return std::move(prepared.translator);
 }
 
+std::unique_ptr<QTranslator> installStartupUiTranslation(
+    const QString& selection, bool selfTest, const QStringList& systemLanguages)
+{
+    if (selfTest) {
+        QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+        return {};
+    }
+    return installUiTranslation(selection, systemLanguages);
+}
+
 QLocale uiNumericLocale()
 {
     QLocale locale;
