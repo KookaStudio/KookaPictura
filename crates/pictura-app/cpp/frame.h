@@ -478,11 +478,9 @@ private:
     bool dispatchCommandKey(QKeyEvent* event);
     void quickFill(bool foreground, bool preserve);
     void rebuildQuickFillShortcuts();
-    // The window-level Delete / Backspace action: clear a pixel selection or
-    // delete the selected layer(s), unless a type session, an editable field,
-    // or the active tool owns the key. True when handled. Routed from the
-    // window shortcuts so the focus location is irrelevant, and from
-    // `dispatchCommandKey` so synthetic events reach the same path.
+    // Clear the selection or delete layers after input owners get the key.
+    // Window shortcuts handle any focus location. dispatchCommandKey also
+    // routes synthetic events here.
     bool handleDeleteKey();
     // The canvas right-click menu: the active tool's menu over the document,
     // or the pasteboard colour menu on the background. Non-modal, so it never

@@ -166,6 +166,7 @@ void QuickFillTest::layerMask()
     window_->selectLayerPath(path);
     QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
     QVERIFY(mask_edit_target_set(*view_, path));
+    window_->refresh();
     const QImage original = view_->image();
     colors_->setForeground(QColor(64, 64, 64));
     colors_->setBackground(QColor(192, 192, 192));
