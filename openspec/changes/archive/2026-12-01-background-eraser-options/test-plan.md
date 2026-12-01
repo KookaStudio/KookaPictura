@@ -12,6 +12,7 @@
 | bg_options_persist | Exercise exhaustive seeded options round-trip and restart. | Both dynamics keys exist and retain distinct values. | `tst_tool_options_persistence::roundTripTableIsComplete`, `tst_tool_options_persistence::everyToolOptionsKeySurvivesARestart` |
 | bg_hotspot_position | Move the brush at different zoom, pan, rotation and small size; compare rendered marker and sample position. | Marker remains visible at the sampled image coordinate. | `tst_brush_outline::backgroundEraserHotspotPosition` |
 | bg_hotspot_scope | Leave canvas, pan and switch tools with a visible outline. | Marker is removed whenever ownership changes; other cursors stay unchanged. | `tst_brush_outline::backgroundEraserHotspotScope` |
+| Native desktop and tablet | At fractional display scaling, use canvas right-click and check the popup, sample hotspot and three toolbar choices. Try Pen Pressure, Stylus Wheel where available, and Tolerance while alternating tablet and mouse. | Picker and marker stay aligned at native scaling. Size follows the selected input and Tolerance stays independent. | manual: native display scaling and physical tablet input |
 
 For later visual review, run the opt-in Qt screenshot capture from the exact-head build with `PICTURA_BG_ERASER_SCREENSHOT` naming the output PNG. Compare the actual picker, bar and hotspot with the separately supplied visual reference. No screenshot is produced from the older `build/run-pictura` binary.
 

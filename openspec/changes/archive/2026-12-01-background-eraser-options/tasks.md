@@ -16,4 +16,4 @@
 ## 3. Integration
 
 - [x] 3.1 Review ROADMAP.md and PARITY.md for the changed feature coverage; update if their assertions change.
-- [ ] 3.2 When authorized, build and run the planned Qt suites, test-plan and OpenSpec checks; capture the opt-in screenshot from the exact-head build and archive the change.
+- [x] 3.2 When authorized, build and run the planned Qt suites, test-plan and OpenSpec checks; capture the opt-in screenshot from the exact-head build and archive the change.
