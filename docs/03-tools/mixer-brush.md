@@ -59,7 +59,7 @@ previous stroke's canvas paint forward.
 | Preset pop-up | Pop-up | n/a | Wet/Load/Mix combinations. |
 | Brush Presets panel | Dock | `Window > Brush Presets` | Preset tips, including bristle tips. |
 | Brush panel | Dock | `Window > Brush` | Tip shape and dynamics for the mixer tip. |
-| Shortcuts | Keyboard | number keys = Wet; `Shift`+number = Mix; `00` = Wet and Mix to 0 | Per the CS6 shortcut table. |
+| Shortcuts | Keyboard | number keys = Wet; `Shift`+number = Flow; `Alt+Shift`+number = Mix; `00` = Wet and Mix to 0 | Per the CS6 shortcut table. |
 | Canvas | On-canvas | `Alt`/`Option`-click | Load paint from the canvas into the reservoir. |
 
 ## Parameters & ranges
