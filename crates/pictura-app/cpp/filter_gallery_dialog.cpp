@@ -115,13 +115,19 @@ public:
 
     QImage image;
     QRectF target;
+    bool unavailable = false;
 
 protected:
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawImage(target, image);
+        if (unavailable) {
+            painter.drawText(visibleRegion().boundingRect(), Qt::AlignCenter,
+                             QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+        } else {
+            painter.drawImage(target, image);
+        }
     }
 };
 
@@ -631,9 +637,13 @@ void FilterGalleryDialog::runPreview()
     const QImage image = filter_gallery_preview(*view_, kinds, params, region.x(), region.y(),
                                                 region.width(), region.height(), scale);
     if (image.isNull()) {
+        previewCanvas_->image = QImage();
+        previewCanvas_->unavailable = true;
+        previewCanvas_->update();
         return;
     }
     previewCanvas_->image = image;
+    previewCanvas_->unavailable = false;
     previewRegion_ = region;
     previewScale_ = scale;
     previewDirty_ = false;

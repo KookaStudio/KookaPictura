@@ -25,6 +25,8 @@ pub(crate) use stack::stack_frame_count;
 mod stack_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod preview_tests;
 
 /// The default resident-byte budget.
 const DEFAULT_BUDGET: usize = 256 * 1024 * 1024;
@@ -444,21 +446,7 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     #[cfg(test)]
     crate::composite_plan::counters::note_source_lookup(layer);
     let so = layer.smart_object()?;
-    let rect = layer.rect.clip_to(doc.width, doc.height)?;
-    let puppet = so
-        .smart_filters
-        .iter()
-        .any(|filter| filter.enabled && filter.filter_id == PUPPET_WARP_FILTER_ID);
-    let source_rect = if puppet { layer.rect } else { rect };
-    let mut hasher = DefaultHasher::new();
-    so.payload_digest().hash(&mut hasher);
-    rect_key(layer.rect).hash(&mut hasher);
-    doc.width.hash(&mut hasher);
-    doc.height.hash(&mut hasher);
-    doc.document_color_mode().hash(&mut hasher);
-    key::chain_hash(so).hash(&mut hasher);
-    key::text_state_hash().hash(&mut hasher);
-    let hash = hasher.finish();
+    let (rect, source_rect, hash) = filtered_source_key(layer, doc)?;
     let buffer = cached_buffer(Kind::Filtered, hash, || {
         let base = crate::smart_source::render_smart_source(so, layer.rect, source_rect)?;
         let filtered = crate::smart_filter::apply_smart_filter_chain_in_mode(
@@ -502,6 +490,52 @@ fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Opt
         }
     }
     Some(out)
+}
+
+fn filtered_source_key(layer: &Layer, doc: &Document) -> Option<(PsdRect, PsdRect, u64)> {
+    let so = layer.smart_object()?;
+    let rect = layer.rect.clip_to(doc.width, doc.height)?;
+    let puppet = so
+        .smart_filters
+        .iter()
+        .any(|filter| filter.enabled && filter.filter_id == PUPPET_WARP_FILTER_ID);
+    let source_rect = if puppet { layer.rect } else { rect };
+    let mut hasher = DefaultHasher::new();
+    so.payload_digest().hash(&mut hasher);
+    rect_key(layer.rect).hash(&mut hasher);
+    doc.width.hash(&mut hasher);
+    doc.height.hash(&mut hasher);
+    doc.document_color_mode().hash(&mut hasher);
+    key::chain_hash(so).hash(&mut hasher);
+    key::text_state_hash().hash(&mut hasher);
+    Some((rect, source_rect, hasher.finish()))
+}
+
+fn ready_buffer(key: Key) -> Option<Arc<PixelBuffer>> {
+    let cell = {
+        let cache = cache().lock().unwrap_or_else(|e| e.into_inner());
+        Arc::clone(&cache.entries.iter().find(|entry| entry.key == key)?.cell)
+    };
+    let state = cell.state.try_lock().ok()?;
+    let State::Ready(Artifact::Buffer(buffer)) = &*state else {
+        return None;
+    };
+    Some(Arc::clone(buffer))
+}
+
+/// A ready cached chain only. A miss or in-flight build never starts work.
+pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<CachedBuffer> {
+    let (rect, _, hash) = filtered_source_key(layer, doc)?;
+    let buffer = ready_buffer(Key::new(Kind::Filtered, hash))?;
+    Some(CachedBuffer { rect, buffer, content: hash, retain: true })
+}
+
+pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuffer>> {
+    ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so)))
+}
+
+pub(crate) fn source_budget() -> usize {
+    budget()
 }
 
 /// Which cached raster a GPU route needs.

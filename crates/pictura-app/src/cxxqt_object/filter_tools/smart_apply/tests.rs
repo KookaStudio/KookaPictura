@@ -137,6 +137,7 @@ fn two_filter_state() -> PictureViewRust {
     let mut rust = smart_state();
     assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[1.0]), Some(true));
     assert_eq!(commit_kind(&mut rust, "emboss", &[]), Some(true));
+    let _ = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
     rust
 }
 
@@ -198,4 +199,339 @@ fn set_selection_everywhere(rust: &mut PictureViewRust) {
         height: 16,
         data: vec![255; 256].into(),
     });
+}
+
+fn preview_rect() -> PsdRect {
+    PsdRect { top: 0, left: 0, bottom: 16, right: 16 }
+}
+
+fn preview_steps(kind: &str, params: &[f64]) -> Vec<FilterStep> {
+    vec![step(kind, params)]
+}
+
+fn chain_preview(rust: &PictureViewRust, steps: &[FilterStep], gallery: bool) -> pictura_core::PixelBuffer {
+    super::super::canvas_proxy::smart_proxy_buffer(rust, steps, gallery, preview_rect(), 1.0)
+        .expect("smart proxy")
+}
+
+fn live_reference(rust: &mut PictureViewRust, steps: &[FilterStep], gallery: bool) -> pictura_core::PixelBuffer {
+    smart_preview(rust, steps, gallery).expect("live preview");
+    let doc = rust.session.doc.as_ref().unwrap();
+    pictura_render::composite_rgba(doc)
+}
+
+#[test]
+fn gallery_smart_chain_preview() {
+    let rust = two_filter_state();
+    let before = filters(&rust);
+    let steps = preview_steps("gaussian-blur", &[3.0]);
+    let shown = chain_preview(&rust, &steps, true);
+    let mut reference = two_filter_state();
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, true).data);
+    assert_eq!(filters(&rust), before);
+    assert!(rust.session.live.filter_preview().is_none());
+}
+
+#[test]
+fn shear_smart_chain_preview() {
+    let rust = two_filter_state();
+    let mut slots = catalogue::descriptor("shear").unwrap().defaults();
+    slots[2] = 0.5;
+    let steps = preview_steps("shear", &slots);
+    let shown = chain_preview(&rust, &steps, false);
+    let mut reference = two_filter_state();
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, false).data);
+    assert_eq!(filters(&rust).len(), 2);
+}
+
+#[test]
+fn smart_chain_reedit_preview() {
+    let mut rust = two_filter_state();
+    let before = filters(&rust);
+    assert!(edit_begin(&mut rust, "0", 0));
+    let steps = preview_steps("gaussian-blur", &[4.0]);
+    let shown = chain_preview(&rust, &steps, true);
+    let mut reference = two_filter_state();
+    assert!(edit_begin(&mut reference, "0", 0));
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, true).data);
+    assert_eq!(filters(&rust), before);
+    edit_end(&mut rust);
+    assert_eq!(filters(&rust), before);
+}
+
+#[test]
+fn smart_chain_mask_preview() {
+    for editing in [false, true] {
+        let mut rust = two_filter_state();
+        let mut reference = two_filter_state();
+        for state in [&mut rust, &mut reference] {
+            let doc = state.session.doc.as_mut().unwrap();
+            let mut active = doc.layers[0].clone();
+            active.blend = pictura_core::BlendMode::Multiply;
+            if editing {
+                pictura_codec::edit_layer(&mut active, |parts| {
+                    let so = parts.smart_object.as_mut().unwrap();
+                    so.smart_filters[1].enabled = false;
+                    so.filter_mask = Some(FilterMask {
+                        rect: preview_rect(),
+                        data: (0..256).map(|i| if i % 16 < 8 { 96 } else { 255 }).collect::<Vec<_>>().into(),
+                    });
+                    so.filter_mask_enabled = true;
+                });
+            }
+            doc.layers = pictura_core::LayerStack::from_layers(vec![pixel_layer("below", 16, 16, (180, 90, 60)), active]);
+            state.layer_target = LayerTarget::only("1");
+            state.session.selection = Some(pictura_select::Selection {
+                width: 16,
+                height: 16,
+                data: (0..256).map(|i| if i / 16 < 8 { 128 } else { 0 }).collect::<Vec<_>>().into(),
+            });
+            if editing {
+                assert!(edit_begin(state, "1", 0));
+            }
+        }
+        let steps = preview_steps("gaussian-blur", &[4.0]);
+        let shown = chain_preview(&rust, &steps, false);
+        let reduced = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, false, preview_rect(), 0.5).expect("reduced masked preview");
+        let expected = live_reference(&mut reference, &steps, false);
+        assert_eq!(shown.data, expected.data);
+        let mut flat = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+        flat.composite.replace(expected).unwrap();
+        let reduced_reference = pictura_render::FilterProxy::new(&flat, None, preview_rect(), 0.5).unwrap().render("", &[], false).unwrap();
+        assert_eq!(reduced.data, reduced_reference.data);
+    }
+}
+
+#[test]
+fn smart_chain_crop_preview() {
+    let rust = two_filter_state();
+    let steps = preview_steps("gaussian-blur", &[3.0]);
+    let region = PsdRect { top: 4, left: 4, bottom: 12, right: 12 };
+    let shown = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, region, 1.0).expect("cropped preview");
+    let mut reference = two_filter_state();
+    let whole = live_reference(&mut reference, &steps, true);
+    for channel in 0..4 {
+        for y in 0..8 {
+            let start = channel * 256 + (y + 4) * 16 + 4;
+            let out = channel * 64 + y * 8;
+            assert_eq!(&shown.data[out..out + 8], &whole.data[start..start + 8]);
+        }
+    }
+}
+
+#[test]
+fn reduced_smart_chain_preview() {
+    let rust = two_filter_state();
+    let steps = preview_steps("gaussian-blur", &[4.0]);
+    let shown = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 0.5).expect("reduced preview");
+    assert_eq!((shown.width, shown.height), (8, 8));
+    let input = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+    let plane = input.pixel_count();
+    let channels = [0, 1, 2, -1].into_iter().enumerate().map(|(index, id)| pictura_core::Channel {
+        id,
+        data: input.data[index * plane..(index + 1) * plane].to_vec().into(),
+    }).collect();
+    let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        rect: preview_rect(), channels, ..Default::default()
+    });
+    let mut reference = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+    reference.layers = pictura_core::LayerStack::from_layers(vec![layer]);
+    let proxy = pictura_render::FilterProxy::new(&reference, None, preview_rect(), 0.5).unwrap();
+    let want = proxy.render("0", &[pictura_filters::Filter::GaussianBlur { radius: 2.0 }], false).unwrap();
+    assert_eq!(shown.data, want.data);
+    let identity = preview_steps("gaussian-blur", &[0.1]);
+    let other = super::super::canvas_proxy::smart_proxy_buffer(&rust, &identity, true, preview_rect(), 0.5).expect("reduced preview");
+    assert_ne!(shown.data, other.data, "the pending effect contributes");
+}
+
+#[test]
+fn pixel_layer_preview_unchanged() {
+    let mut doc = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers = pictura_core::LayerStack::from_layers(vec![pixel_layer("pixel", 16, 16, (40, 120, 200))]);
+    let mut rust = PictureViewRust {
+        session: crate::cxxqt_object::document_session::DocumentSession::with_document(doc),
+        layer_target: LayerTarget::only("0"),
+        gpu_compute: false,
+        ..Default::default()
+    };
+    let before = rust.session.doc.as_ref().unwrap().layers[0].channels().to_vec();
+    let result = super::super::canvas_proxy::pane_buffer(&mut rust, "shear", &catalogue::descriptor("shear").unwrap().defaults(), 16).expect("pane");
+    assert_eq!((result.width, result.height), (16, 16));
+    assert_eq!(rust.session.doc.as_ref().unwrap().layers[0].channels(), before);
+}
+
+#[test]
+fn smart_preview_unknown_record() {
+    let mut rust = two_filter_state();
+    pictura_codec::edit_layer(&mut rust.session.doc.as_mut().unwrap().layers[0], |parts| {
+        parts.smart_object.as_mut().unwrap().smart_filters.push(pictura_core::SmartFilter {
+            filter_id: -987,
+            name: "unknown".to_string(),
+            enabled: true,
+            options: Vec::new().into(),
+        });
+    });
+    let steps = preview_steps("gaussian-blur", &[2.0]);
+    assert!(super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 1.0).is_none());
+    pictura_codec::edit_layer(&mut rust.session.doc.as_mut().unwrap().layers[0], |parts| {
+        parts.smart_object.as_mut().unwrap().smart_filters.last_mut().unwrap().enabled = false;
+    });
+    assert!(super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 1.0).is_some());
+    pictura_codec::edit_layer(&mut rust.session.doc.as_mut().unwrap().layers[0], |parts| {
+        parts.smart_object.as_mut().unwrap().smart_filters.last_mut().unwrap().enabled = true;
+    });
+    assert!(edit_begin(&mut rust, "0", 0));
+    assert!(super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 1.0).is_some());
+    edit_end(&mut rust);
+}
+
+#[test]
+fn smart_preview_colored_pencil() {
+    let rust = two_filter_state();
+    let kinds = vec!["colored-pencil-rgb".to_string(), "cutout".to_string()];
+    let params = vec![4.0, 8.0, 25.0, 1.0, 40.0, 140.0, 220.0, 4.0, 4.0, 2.0];
+    let steps = stack_steps(&kinds, &params).expect("mixed stack");
+    let shown = chain_preview(&rust, &steps, true);
+    let mut reference = two_filter_state();
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, true).data);
+    assert_eq!(steps[0].slots[4..7], [40.0, 140.0, 220.0]);
+}
+
+#[test]
+fn smart_preview_budget_fallback() {
+    let rust = two_filter_state();
+    let steps = preview_steps("gaussian-blur", &[2.0]);
+    let enormous = PsdRect { top: 0, left: 0, bottom: i32::MAX, right: i32::MAX };
+    assert!(super::super::canvas_proxy::smart_proxy_with_budget(&rust, &steps, true, enormous, 1.0, 1024).is_none());
+    assert_eq!(filters(&rust).len(), 2);
+    assert!(rust.session.live.filter_preview().is_none());
+}
+
+#[test]
+fn smart_preview_colored_pencil_crop_uses_layer_origin() {
+    let mut rust = two_filter_state();
+    let doc = rust.session.doc.as_mut().unwrap();
+    doc.layers[0].rect.left += 2;
+    doc.layers[0].rect.right += 2;
+    let _ = pictura_render::composite_rgba(doc);
+    let kinds = vec!["colored-pencil-rgb".to_string(), "cutout".to_string()];
+    let params = vec![4.0, 8.0, 25.0, 1.0, 40.0, 140.0, 220.0, 4.0, 4.0, 2.0];
+    let steps = stack_steps(&kinds, &params).unwrap();
+    let region = PsdRect { top: 4, left: 4, bottom: 12, right: 12 };
+    let shown = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, region, 1.0).unwrap();
+    let whole = live_reference(&mut rust, &steps, true);
+    for c in 0..4 {
+        for y in 0..8 {
+            let from = c * 256 + (y + 4) * 16 + 4;
+            let to = c * 64 + y * 8;
+            assert_eq!(&shown.data[to..to + 8], &whole.data[from..from + 8]);
+        }
+    }
+}
+
+#[test]
+fn smart_shear_reduced_matches_reduced_cached_source() {
+    let rust = two_filter_state();
+    let mut slots = catalogue::descriptor("shear").unwrap().defaults();
+    slots[2] = 0.5;
+    let steps = preview_steps("shear", &slots);
+    let shown = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, false, preview_rect(), 0.5).expect("reduced Shear");
+    let input = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+    let plane = input.pixel_count();
+    let channels = [0, 1, 2, -1].into_iter().enumerate().map(|(index, id)| pictura_core::Channel {
+        id,
+        data: input.data[index * plane..(index + 1) * plane].to_vec().into(),
+    }).collect();
+    let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        rect: preview_rect(), channels, ..Default::default()
+    });
+    let mut reference = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+    reference.layers = pictura_core::LayerStack::from_layers(vec![layer]);
+    let shear = crate::cxxqt_object::filter_map::filter_from_kind_params("shear", &steps[0].slots).unwrap();
+    let want = pictura_render::FilterProxy::new(&reference, None, preview_rect(), 0.5).unwrap().render("0", &[shear], false).unwrap();
+    assert_eq!(shown.data, want.data);
+}
+
+#[test]
+fn smart_reduced_offset_mask_matches_staged_reference() {
+    fn offset_mask_state() -> PictureViewRust {
+        let mut rust = two_filter_state();
+        let doc = rust.session.doc.as_mut().unwrap();
+        doc.layers[0].rect.left += 2;
+        doc.layers[0].rect.right += 2;
+        pictura_codec::edit_layer(&mut doc.layers[0], |parts| {
+            let object = parts.smart_object.as_mut().unwrap();
+            object.filter_mask = Some(FilterMask {
+                rect: preview_rect(),
+                data: (0..256).map(|i| if i % 16 < 8 { 96 } else { 255 }).collect::<Vec<_>>().into(),
+            });
+            object.filter_mask_enabled = true;
+        });
+        let _ = pictura_render::composite_rgba(doc);
+        rust
+    }
+    let mut shear_slots = catalogue::descriptor("shear").unwrap().defaults();
+    shear_slots[2] = 0.5;
+    for (steps, gallery) in [
+        (preview_steps("gaussian-blur", &[4.0]), true),
+        (preview_steps("shear", &shear_slots), false),
+    ] {
+        for region in [preview_rect(), PsdRect { top: 4, left: 4, bottom: 12, right: 12 }] {
+            let rust = offset_mask_state();
+            let shown = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, gallery, region, 0.5).expect("reduced masked preview");
+            let mut reference = offset_mask_state();
+            let expected = live_reference(&mut reference, &steps, gallery);
+            let mut flat = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+            flat.composite.replace(expected).unwrap();
+            let reduced = pictura_render::FilterProxy::new(&flat, None, region, 0.5).unwrap().render("", &[], false).unwrap();
+            assert_eq!(shown.data, reduced.data);
+        }
+    }
+}
+
+#[test]
+fn smart_colored_pencil_reedit_and_reduced_width() {
+    let kinds = vec!["colored-pencil-rgb".to_string(), "cutout".to_string()];
+    let params = vec![4.0, 8.0, 25.0, 1.0, 40.0, 140.0, 220.0, 4.0, 4.0, 2.0];
+    let steps = stack_steps(&kinds, &params).unwrap();
+    let make = || {
+        let mut rust = two_filter_state();
+        assert!(smart_commit(&mut rust, &steps, true));
+        assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[1.0]), Some(true));
+        let _ = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+        assert!(edit_begin(&mut rust, "0", 2));
+        rust
+    };
+    let rust = make();
+    let shown = chain_preview(&rust, &steps, true);
+    let mut reference = make();
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, true).data);
+    let scaled = catalogue::scale_pixel_params(&steps[0].kind, &steps[0].slots, 0.5);
+    assert_eq!(scaled[0], 2.0);
+    assert_eq!(&scaled[3..], &steps[0].slots[3..]);
+    let reduced = super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 0.5).expect("reduced re-edit");
+    let mut flat = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
+    flat.composite.replace(live_reference(&mut make(), &steps, true)).unwrap();
+    let expected = pictura_render::FilterProxy::new(&flat, None, preview_rect(), 0.5).unwrap().render("", &[], false).unwrap();
+    assert_eq!(reduced.data, expected.data);
+}
+
+#[test]
+fn smart_shear_reedit_hides_later_filters() {
+    let mut slots = catalogue::descriptor("shear").unwrap().defaults();
+    slots[2] = 0.5;
+    let make = || {
+        let mut rust = two_filter_state();
+        assert_eq!(commit_kind(&mut rust, "shear", &slots), Some(true));
+        assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[2.0]), Some(true));
+        let _ = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+        assert!(edit_begin(&mut rust, "0", 2));
+        rust
+    };
+    let rust = make();
+    let steps = preview_steps("shear", &slots);
+    let shown = chain_preview(&rust, &steps, false);
+    let mut reference = make();
+    assert_eq!(shown.data, live_reference(&mut reference, &steps, false).data);
+    assert_eq!(filters(&rust).len(), 4);
 }
