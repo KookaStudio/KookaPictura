@@ -548,7 +548,8 @@ void DocumentArrangeTest::tileFourInGrid()
     const QList<DocumentTilePane*> panes = host->panes();
     for (int i = 0; i < 4; ++i) {
         QCOMPARE(panes.at(i), window_->tilePaneForTest(i));
-        QCOMPARE(panes.at(i)->headerText(), window_->documentWindowLabelForTest(i));
+        QCOMPARE(panes.at(i)->headerText(),
+                 window_->documentWindowLabelForTest(i) + QStringLiteral(" — Layer 0"));
     }
     QTRY_VERIFY(panes.at(1)->x() > panes.at(0)->x());
     QCOMPARE(panes.at(1)->y(), panes.at(0)->y());

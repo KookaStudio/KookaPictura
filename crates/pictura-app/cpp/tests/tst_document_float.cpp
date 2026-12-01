@@ -924,7 +924,8 @@ void DocumentFloatTest::floatHeaderShowsMarker()
     // Let the float's first layout settle the view's zoom, which the label shows.
     QCoreApplication::processEvents();
     window_->refresh();
-    QCOMPARE(floating->headerText(), window_->documentWindowLabelForTest(0));
+    QCOMPARE(floating->headerText(),
+             window_->documentWindowLabelForTest(0) + QStringLiteral(" — Layer 0"));
 
     window_->registry()->refresh();
     QAction* invert = invertAction(*window_);
@@ -932,7 +933,7 @@ void DocumentFloatTest::floatHeaderShowsMarker()
     invert->trigger();
     QVERIFY(window_->isDocumentDirty(0));
     QCOMPARE(floating->headerText(),
-             window_->documentWindowLabelForTest(0) + QStringLiteral(" *"));
+             window_->documentWindowLabelForTest(0) + QStringLiteral(" — Layer 0 *"));
 }
 
 void DocumentFloatTest::floatHostingFollowsPlatform()
