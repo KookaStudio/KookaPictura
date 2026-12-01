@@ -41,11 +41,11 @@ The repository SHALL provide a cargo-fuzz target for the PSD parser with bounded
 
 #### Scenario: Arbitrary PSD input [metrics_fuzz]
 - **WHEN** the fuzz target receives arbitrary bytes within its input limit
-- **THEN** it passes them to the parser without assuming that parsing succeeds
+- **THEN** it passes them to the parser without assuming success, except when the PSD dimension guard rejects them
 
 #### Scenario: Oversized compact PSD [metrics_fuzz_budget]
 - **WHEN** a compact PSD header claims dimensions beyond the fuzz budget
-- **THEN** the bounded parser rejects it without decoding the image
+- **THEN** the fuzz dimension guard rejects it before decoding
 
 ### Requirement: Benchmark entry points
 The repository SHALL provide Criterion benchmarks for representative blur, resampling, compositing and ICC operations using deterministic inputs. The benchmarks SHALL not impose an unmeasured regression threshold.

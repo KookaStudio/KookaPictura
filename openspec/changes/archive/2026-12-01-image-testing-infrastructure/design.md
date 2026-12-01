@@ -19,3 +19,8 @@ Use proptest for reproducible generation and shrinking, cargo-fuzz/libFuzzer for
 - Different DSSIM implementations use different scales and windows → specify the exact calculation and test known cases.
 - New dependencies require lockfile and license review → resolve and verify before delivery.
 - Fuzzing can allocate on malformed dimensions → bound input, inspect complete PSD header dimensions first while forwarding incomplete or non-PSD inputs, and call read_psd_within with explicit small limits for dimensions, individual allocations, document bytes and tiled bytes.
+
+## References
+
+- [Wang et al., Structural Similarity](https://ece.uwaterloo.ca/~z70wang/research/ssim/). The testkit uses the local SSIM formula with its own uniform, non-overlapping windows.
+- [Sharma, Wu and Dalal, CIEDE2000 reference pairs](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/).

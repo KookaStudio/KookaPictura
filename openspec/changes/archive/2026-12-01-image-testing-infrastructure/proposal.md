@@ -22,4 +22,4 @@ None.
 
 ## Impact
 
-Testkit, engine test and benchmark targets, and a standalone fuzz package. Development-only dependencies provide perceptual comparison, property generation, libFuzzer integration, and statistical benchmarking; they do not affect the application runtime. Baseline collection and performance gates require a measured build slot.
+Testkit, engine test and benchmark targets, and a standalone fuzz package. Development-only dependencies provide property generation, libFuzzer integration, and statistical benchmarking; they do not affect the application runtime. Baseline collection and performance gates require a measured build slot.

@@ -847,8 +847,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Flatpak portal confinement (#647)
 - [x] An aarch64 (ARM64) AppImage, built natively and self-updating (#1419)
 - [x] aarch64 `.deb` and `.rpm` packages (#1433)
-- [ ] DSSIM, PSNR and ΔE2000, property tests, fuzzing, and Criterion benches
-      (#648)
+- [x] PSNR, windowed grayscale DSSIM, CIEDE2000, seeded metric properties,
+      bounded PSD fuzzing, and four CPU Criterion workloads (#648)
 - [x] `--version` and About diagnostics for the build, Qt runtime, renderer,
       GPU adapter, and driver (#649). The stable update checker shipped in
       #1146.

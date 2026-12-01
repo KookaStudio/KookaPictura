@@ -23,7 +23,12 @@ fn metrics_dssim() {
 
 #[test]
 fn metrics_invalid() {
-    for (a, b) in [(&[][..], &[][..]), (&[0.0][..], &[][..]), (&[f64::NAN][..], &[0.0][..]), (&[1.1][..], &[0.0][..])] {
+    for (a, b) in [
+        (&[][..], &[][..]),
+        (&[0.0][..], &[][..]),
+        (&[f64::NAN][..], &[0.0][..]),
+        (&[1.1][..], &[0.0][..]),
+    ] {
         assert!(psnr(a, b).is_err());
         assert!(dssim(a, b, 1, 1).is_err());
     }
@@ -33,7 +38,9 @@ fn metrics_invalid() {
     assert!(delta_e2000([f64::NAN, 0.0, 0.0], [0.0; 3]).is_err());
     assert!(delta_e2000([10001.0, 0.0, 0.0], [0.0; 3]).is_err());
     assert!(delta_e2000([-10001.0, 0.0, 0.0], [0.0; 3]).is_err());
-    assert!(delta_e2000([10000.0; 3], [-10000.0; 3]).unwrap().is_finite());
+    assert!(delta_e2000([10000.0; 3], [-10000.0; 3])
+        .unwrap()
+        .is_finite());
 }
 
 #[test]

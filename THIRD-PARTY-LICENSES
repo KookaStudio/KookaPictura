@@ -10,39 +10,59 @@ under GPL-3.0 or a commercial license). Kooka Pictura dynamically links
 system Qt; the corresponding source is offered upstream at
 https://code.qt.io/ . Required license texts are under LICENSES/.
 
-Rust dependencies in the resolved graph: 235
+Rust dependencies in the resolved graph: 285
 
 | Crate | Version | License |
 |---|---|---|
 | `adler2` | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | `aes` | 0.8.4 | MIT OR Apache-2.0 |
+| `aho-corasick` | 1.1.5 | Unlicense OR MIT |
 | `allocator-api2` | 0.2.21 | MIT OR Apache-2.0 |
 | `android_system_properties` | 0.1.6 | MIT OR Apache-2.0 |
+| `anes` | 0.1.6 | MIT OR Apache-2.0 |
+| `anstyle` | 1.0.14 | MIT OR Apache-2.0 |
 | `anyhow` | 1.0.104 | MIT OR Apache-2.0 |
 | `arrayvec` | 0.7.8 | MIT OR Apache-2.0 |
 | `ash` | 0.38.0+1.3.281 | MIT OR Apache-2.0 |
 | `autocfg` | 1.5.1 | Apache-2.0 OR MIT |
 | `bit-set` | 0.10.0 | Apache-2.0 OR MIT |
+| `bit-set` | 0.11.1 | Apache-2.0 OR MIT |
+| `bit-vec` | 0.10.2 | Apache-2.0 OR MIT |
 | `bit-vec` | 0.9.1 | Apache-2.0 OR MIT |
 | `bitflags` | 1.3.2 | MIT/Apache-2.0 |
 | `bitflags` | 2.13.2 | MIT OR Apache-2.0 |
 | `block-buffer` | 0.10.4 | MIT OR Apache-2.0 |
+| `borsh` | 1.8.1 | MIT OR Apache-2.0 |
+| `borsh-derive` | 1.8.1 | Apache-2.0 |
 | `bumpalo` | 3.20.3 | MIT OR Apache-2.0 |
 | `bytemuck` | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | `bytemuck_derive` | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
 | `byteorder` | 1.5.0 | Unlicense OR MIT |
 | `byteorder-lite` | 0.1.0 | Unlicense OR MIT |
+| `bytes` | 1.12.2 | MIT |
+| `cast` | 0.3.0 | MIT OR Apache-2.0 |
 | `cc` | 1.4.6 | MIT OR Apache-2.0 |
 | `cfg-if` | 1.0.4 | MIT OR Apache-2.0 |
 | `cfg_aliases` | 0.2.2 | MIT |
+| `chacha20` | 0.10.2 | MIT OR Apache-2.0 |
+| `ciborium` | 0.2.2 | Apache-2.0 |
+| `ciborium-io` | 0.2.2 | Apache-2.0 |
+| `ciborium-ll` | 0.2.2 | Apache-2.0 |
 | `cipher` | 0.4.4 | MIT OR Apache-2.0 |
 | `clang-format` | 0.3.0 | MIT OR Apache-2.0 |
+| `clap` | 4.6.6 | MIT OR Apache-2.0 |
+| `clap_builder` | 4.6.6 | MIT OR Apache-2.0 |
+| `clap_lex` | 1.1.0 | MIT OR Apache-2.0 |
 | `codespan-reporting` | 0.11.1 | Apache-2.0 |
 | `codespan-reporting` | 0.13.1 | Apache-2.0 |
 | `convert_case` | 0.6.0 | MIT |
+| `core_detect` | 1.0.0 | MIT/Apache-2.0 |
 | `core_maths` | 0.1.1 | MIT |
 | `cpufeatures` | 0.2.17 | MIT OR Apache-2.0 |
+| `cpufeatures` | 0.3.1 | MIT OR Apache-2.0 |
 | `crc32fast` | 1.5.2 | MIT OR Apache-2.0 |
+| `criterion` | 0.5.1 | Apache-2.0 OR MIT |
+| `criterion-plot` | 0.5.0 | MIT/Apache-2.0 |
 | `crossbeam-deque` | 0.8.8 | MIT OR Apache-2.0 |
 | `crossbeam-epoch` | 0.9.21 | MIT OR Apache-2.0 |
 | `crossbeam-utils` | 0.8.23 | MIT OR Apache-2.0 |
@@ -64,9 +84,12 @@ Rust dependencies in the resolved graph: 235
 | `dunce` | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | `either` | 1.18.0 | MIT OR Apache-2.0 |
 | `equivalent` | 1.0.2 | Apache-2.0 OR MIT |
+| `errno` | 0.3.15 | MIT OR Apache-2.0 |
+| `fastrand` | 2.5.0 | Apache-2.0 OR MIT |
 | `fdeflate` | 0.3.7 | MIT OR Apache-2.0 |
 | `find-msvc-tools` | 0.1.12 | MIT OR Apache-2.0 |
 | `flate2` | 1.1.10 | MIT OR Apache-2.0 |
+| `fnv` | 1.0.7 | Apache-2.0 / MIT |
 | `foldhash` | 0.2.0 | Zlib |
 | `font-types` | 0.12.5 | MIT OR Apache-2.0 |
 | `foreign-types` | 0.5.0 | MIT/Apache-2.0 |
@@ -90,6 +113,7 @@ Rust dependencies in the resolved graph: 235
 | `half` | 2.7.1 | MIT OR Apache-2.0 |
 | `hashbrown` | 0.16.1 | MIT OR Apache-2.0 |
 | `hashbrown` | 0.17.1 | MIT OR Apache-2.0 |
+| `hermit-abi` | 0.5.3 | MIT OR Apache-2.0 |
 | `i_float` | 5.0.0 | MIT |
 | `i_key_sort` | 0.12.0 | MIT |
 | `i_overlay` | 9.2.0 | MIT OR Apache-2.0 |
@@ -100,6 +124,8 @@ Rust dependencies in the resolved graph: 235
 | `indexmap` | 2.14.2 | Apache-2.0 OR MIT |
 | `indoc` | 2.0.7 | MIT OR Apache-2.0 |
 | `inout` | 0.1.4 | MIT OR Apache-2.0 |
+| `is-terminal` | 0.4.17 | MIT |
+| `itertools` | 0.10.5 | MIT/Apache-2.0 |
 | `itoa` | 1.0.18 | MIT OR Apache-2.0 |
 | `jobserver` | 0.1.35 | MIT OR Apache-2.0 |
 | `jpeg2k` | 0.11.0 | MIT/Apache-2.0 |
@@ -111,6 +137,7 @@ Rust dependencies in the resolved graph: 235
 | `libloading` | 0.8.9 | ISC |
 | `libm` | 0.2.16 | MIT |
 | `link-cplusplus` | 1.0.12 | MIT OR Apache-2.0 |
+| `linux-raw-sys` | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `litrs` | 1.0.0 | MIT OR Apache-2.0 |
 | `lock_api` | 0.4.14 | MIT OR Apache-2.0 |
 | `log` | 0.4.34 | MIT OR Apache-2.0 |
@@ -130,6 +157,7 @@ Rust dependencies in the resolved graph: 235
 | `objc2-metal` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `objc2-quartz-core` | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | `once_cell` | 1.21.4 | MIT OR Apache-2.0 |
+| `oorandom` | 11.1.5 | MIT |
 | `openjp2` | 0.7.2 | BSD-2-Clause |
 | `openjp2-ctypes` | 0.7.2 | BSD-2-Clause |
 | `ordered-float` | 5.5.0 | MIT |
@@ -137,23 +165,32 @@ Rust dependencies in the resolved graph: 235
 | `parking_lot_core` | 0.9.12 | MIT OR Apache-2.0 |
 | `pin-project-lite` | 0.2.17 | Apache-2.0 OR MIT |
 | `pkg-config` | 0.3.34 | MIT OR Apache-2.0 |
+| `plotters` | 0.3.7 | MIT |
+| `plotters-backend` | 0.3.7 | MIT |
+| `plotters-svg` | 0.3.7 | MIT |
 | `png` | 0.18.1 | MIT OR Apache-2.0 |
 | `pollster` | 1.0.1 | Apache-2.0/MIT |
 | `portable-atomic` | 1.15.0 | Apache-2.0 OR MIT |
 | `portable-atomic-util` | 0.2.8 | Apache-2.0 OR MIT |
 | `ppv-lite86` | 0.2.21 | MIT OR Apache-2.0 |
 | `presser` | 0.3.1 | MIT OR Apache-2.0 |
+| `proc-macro-crate` | 3.5.0 | MIT OR Apache-2.0 |
 | `proc-macro2` | 1.0.107 | MIT OR Apache-2.0 |
 | `profiling` | 1.0.18 | MIT OR Apache-2.0 |
+| `proptest` | 1.12.0 | MIT OR Apache-2.0 |
 | `pxfm` | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
 | `qt-build-utils` | 0.10.0 | MIT OR Apache-2.0 |
+| `quick-error` | 1.2.3 | MIT/Apache-2.0 |
 | `quick-error` | 2.0.1 | MIT/Apache-2.0 |
 | `quick-xml` | 0.42.0 | MIT |
 | `quote` | 1.0.47 | MIT OR Apache-2.0 |
 | `r-efi` | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | `r-efi` | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
+| `rand` | 0.10.4 | MIT OR Apache-2.0 |
 | `rand_chacha` | 0.9.0 | MIT OR Apache-2.0 |
+| `rand_core` | 0.10.1 | MIT OR Apache-2.0 |
 | `rand_core` | 0.9.5 | MIT OR Apache-2.0 |
+| `rand_xorshift` | 0.5.0 | MIT OR Apache-2.0 |
 | `range-alloc` | 0.1.5 | MIT OR Apache-2.0 |
 | `raw-window-handle` | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
 | `raw-window-metal` | 1.1.0 | MIT OR Apache-2.0 |
@@ -161,10 +198,16 @@ Rust dependencies in the resolved graph: 235
 | `rayon-core` | 1.13.0 | MIT OR Apache-2.0 |
 | `read-fonts` | 0.41.0 | MIT OR Apache-2.0 |
 | `redox_syscall` | 0.5.18 | MIT |
+| `regex` | 1.13.2 | MIT OR Apache-2.0 |
+| `regex-automata` | 0.4.19 | MIT OR Apache-2.0 |
+| `regex-syntax` | 0.8.12 | MIT OR Apache-2.0 |
 | `renderdoc-sys` | 1.1.0 | MIT OR Apache-2.0 |
 | `rustc-hash` | 1.1.0 | Apache-2.0/MIT |
+| `rustix` | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `rustversion` | 1.0.23 | MIT OR Apache-2.0 |
+| `rusty-fork` | 0.3.1 | MIT/Apache-2.0 |
 | `rustybuzz` | 0.20.1 | MIT |
+| `same-file` | 1.0.6 | Unlicense/MIT |
 | `scopeguard` | 1.2.0 | MIT OR Apache-2.0 |
 | `scratch` | 1.0.9 | MIT OR Apache-2.0 |
 | `semver` | 1.0.28 | MIT OR Apache-2.0 |
@@ -182,17 +225,21 @@ Rust dependencies in the resolved graph: 235
 | `smallvec` | 1.16.1 | MIT OR Apache-2.0 |
 | `spirv` | 0.4.0+sdk-1.4.341.0 | Apache-2.0 |
 | `static_assertions` | 1.1.0 | MIT OR Apache-2.0 |
+| `strsim` | 0.11.1 | MIT |
 | `swash` | 0.2.10 | Apache-2.0 OR MIT |
 | `syn` | 2.0.119 | MIT OR Apache-2.0 |
 | `syn` | 3.0.5 | MIT OR Apache-2.0 |
+| `tempfile` | 3.27.0 | MIT OR Apache-2.0 |
 | `termcolor` | 1.4.1 | Unlicense OR MIT |
 | `thiserror` | 1.0.69 | MIT OR Apache-2.0 |
 | `thiserror` | 2.0.20 | MIT OR Apache-2.0 |
 | `thiserror-impl` | 1.0.69 | MIT OR Apache-2.0 |
 | `thiserror-impl` | 2.0.20 | MIT OR Apache-2.0 |
 | `thread_local` | 1.1.10 | MIT OR Apache-2.0 |
+| `tinytemplate` | 1.2.1 | Apache-2.0 OR MIT |
 | `toml` | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 |
 | `toml_datetime` | 1.1.1+spec-1.1.0 | MIT OR Apache-2.0 |
+| `toml_edit` | 0.25.15+spec-1.1.0 | MIT OR Apache-2.0 |
 | `toml_parser` | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | `toml_writer` | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 |
 | `tracing` | 0.1.44 | MIT |
@@ -201,6 +248,7 @@ Rust dependencies in the resolved graph: 235
 | `tracing-subscriber` | 0.3.23 | MIT |
 | `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 |
 | `typenum` | 1.20.1 | MIT OR Apache-2.0 |
+| `unarray` | 0.1.4 | MIT OR Apache-2.0 |
 | `unicode-bidi` | 0.3.18 | MIT OR Apache-2.0 |
 | `unicode-bidi-mirroring` | 0.4.0 | MIT/Apache-2.0 |
 | `unicode-ccc` | 0.4.0 | MIT/Apache-2.0 |
@@ -212,6 +260,8 @@ Rust dependencies in the resolved graph: 235
 | `unicode-width` | 0.2.2 | MIT OR Apache-2.0 |
 | `valuable` | 0.1.1 | MIT |
 | `version_check` | 0.9.5 | MIT/Apache-2.0 |
+| `wait-timeout` | 0.2.1 | MIT/Apache-2.0 |
+| `walkdir` | 2.5.1 | Unlicense/MIT |
 | `wasip2` | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `wasm-bindgen` | 0.2.128 | MIT OR Apache-2.0 |
 | `wasm-bindgen-futures` | 0.4.78 | MIT OR Apache-2.0 |
