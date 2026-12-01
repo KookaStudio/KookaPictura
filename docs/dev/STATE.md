@@ -4,6 +4,14 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Blending Options on every row, #1679** (OpenSpec change
+  `blending-options-all-rows`; `ui/layers-panel` "Layer style panel
+  integration" replaced by "Layer style integration on every row"). The row
+  table's Blending Options now includes `Adjustment` (fill rows report that
+  kind; shape and Smart Object rows resolve as pixel). The Background's brief
+  menu shows it first, disabled, with a "Background is locked" tooltip; its
+  padding double-click still opens Layer from Background. `tst_layers_blending_rows`.
+
 - **Type path editing, #1684** (OpenSpec change `type-path-editing`,
   capability `tools/type-path-editing`; `tools/dynamic-text` modified).
   `TextPath` gains `end` (the end marker; `None` is the path end) and `flip`;

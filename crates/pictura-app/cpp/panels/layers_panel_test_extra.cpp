@@ -192,6 +192,17 @@ QString LayersPanel::rowMenuToolTipForPathForTest(const QString& path, const QSt
     return QString();
 }
 
+bool LayersPanel::rowMenuShowsToolTipsForPathForTest(const QString& path)
+{
+    const LayerRowNode* row = menuRowForTest(path);
+    if (!row) {
+        return false;
+    }
+    QMenu menu;
+    populateRowMenu(menu, path, row->color, *row);
+    return menu.toolTipsVisible();
+}
+
 bool LayersPanel::doubleClickThumbnailForTest(const QString& path)
 {
     if (!delegate_ || !tree_) {
