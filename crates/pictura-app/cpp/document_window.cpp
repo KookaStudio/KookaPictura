@@ -7,16 +7,10 @@
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QHash>
-#include <QtGui/QFontMetrics>
 
 namespace pictura {
 
 namespace {
-
-// A document tab's title is elided to this text width so the close button (or
-// the loading spinner) always has room inside the tab. The full title stays in
-// the tab tooltip.
-constexpr int kDocumentTabMaxTextWidth = 200;
 
 // The label's mode name for an `image_mode()` key.
 QString modeLabel(const QString& mode)
@@ -47,14 +41,14 @@ QString documentDisplayName(const DocEntry& doc)
     return QStringLiteral("Untitled-%1").arg(doc.untitledNumber);
 }
 
-QString activeLayerTitle(const DocEntry& doc)
+QString activeLayerName(const DocEntry& doc)
 {
     if (!doc.view || doc.loading) {
         return {};
     }
     const QString path = layer_selection_anchor(*doc.view);
     const QString name = path.isEmpty() ? QString() : layer_name_for_path(*doc.view, path);
-    return name.isEmpty() ? QString() : QStringLiteral(" — %1").arg(name);
+    return name;
 }
 
 QString fullLabel(const DocWindow* window)
@@ -78,24 +72,15 @@ QString fullLabel(const DocWindow* window)
         const QString mode = modeLabel(image_mode(*doc.view));
         const int bits = image_depth_bits(*doc.view);
         if (!mode.isEmpty() && bits > 0) {
-            label += QStringLiteral(" (%1/%2)").arg(mode).arg(bits);
+            const QString layer = activeLayerName(doc);
+            const QString prefix = layer.isEmpty() ? QString() : layer + QStringLiteral(", ");
+            label += QStringLiteral(" (%1%2/%3)").arg(prefix, mode).arg(bits);
         }
     }
     if (doc.watermarkDetected) {
         label += QStringLiteral(" \u00A9");
     }
     return label;
-}
-
-QString documentTabText(const QString& label, bool dirty, const QFontMetrics& metrics)
-{
-    const int starWidth = dirty ? metrics.horizontalAdvance(QStringLiteral(" *")) : 0;
-    const int textWidth = qMax(0, kDocumentTabMaxTextWidth - starWidth);
-    QString text = metrics.elidedText(label, Qt::ElideRight, textWidth);
-    if (dirty) {
-        text += QStringLiteral(" *");
-    }
-    return text;
 }
 
 } // namespace pictura

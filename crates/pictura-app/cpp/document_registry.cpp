@@ -37,7 +37,7 @@ DocumentRegistry::DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent)
     : QObject(parent)
     , hooks_(std::move(hooks))
 {
-    tabs_ = new QTabWidget(shell);
+    tabs_ = new DocumentTabs(shell);
     tabs_->setObjectName(QStringLiteral("documentTabs"));
     tabs_->tabBar()->setObjectName(QStringLiteral("documentTabBar"));
     tabs_->setTabsClosable(false);
@@ -66,7 +66,7 @@ DocumentRegistry::DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent)
                     emit tabContextMenuRequested(window, pos);
                 }
             });
-    connect(tabs_, &QTabWidget::currentChanged, this,
+    connect(tabs_, &DocumentTabs::currentChanged, this,
             [this](int tab) { onTabCurrentChanged(tab); });
     connect(tabs_->tabBar(), &QTabBar::tabBarClicked, this,
             [this](int tab) { onTabBarClicked(tab); });
@@ -528,7 +528,6 @@ void DocumentRegistry::updateTabTitle(int index)
     if (!tabs_ || !doc) {
         return;
     }
-    const QFontMetrics metrics(tabs_->tabBar()->font());
     const bool dirty = !doc->loading && isDocumentDirty(index);
     for (const DocWindow* window : doc->windows) {
         QString label = fullLabel(window);
@@ -537,14 +536,15 @@ void DocumentRegistry::updateTabTitle(int index)
             label += tr(" (Read-only)");
         }
         if (window->floating) {
-            window->floating->setLabel(label + activeLayerTitle(*doc), dirty);
+            window->floating->setLabel(label, dirty);
         }
         if (window->tile) {
-            window->tile->setLabel(label + activeLayerTitle(*doc), dirty);
+            window->tile->setLabel(label, dirty);
         }
         const int tab = tabOf(window);
         if (tab >= 0) {
-            QString text = documentTabText(label, dirty, metrics);
+            QString text = label + (dirty ? QStringLiteral(" *") : QString());
+            tabs_->tabBar()->setTabData(tab, dirty);
             if (doc->saveProgress >= 0) {
                 text += QStringLiteral("  %1%").arg(doc->saveProgress);
             }
