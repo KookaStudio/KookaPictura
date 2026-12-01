@@ -8,6 +8,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtGui/QImage>
+#include <QtGui/QColor>
 #include <QtWidgets/QDialog>
 
 #include "filter_commands.h"
@@ -49,7 +50,8 @@ public:
 
     enum class CommitResult { Applied, NothingVisible, Refused };
 
-    explicit FilterGalleryDialog(PictureView* view, QWidget* parent = nullptr);
+    explicit FilterGalleryDialog(PictureView* view, QWidget* parent = nullptr,
+                                 const QColor& background = Qt::white);
 
     // The gallery's filters by category, in CS6 order. A gallery filter with no
     // engine kernel yet is left out.
@@ -123,6 +125,7 @@ private:
     void renderNextThumbnail();
 
     PictureView* view_ = nullptr;
+    QColor paperColor_;
     QList<Effect> effects_;
     int selected_ = 0;
     double zoom_ = 1.0;
