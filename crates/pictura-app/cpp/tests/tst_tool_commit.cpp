@@ -418,6 +418,7 @@ void ToolCommitTest::tabletWheelDab()
     seed.fill(Qt::white);
     Fixture f(*window_, seed, QStringLiteral("pictura_eraser_wheel"));
     QVERIFY(f.ok());
+    f.canvas->setTabletTracking(true);
     f.tools->setActiveTool(pictura::ToolId::BackgroundEraser);
     auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::BackgroundEraser);
     auto* group = f.tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);

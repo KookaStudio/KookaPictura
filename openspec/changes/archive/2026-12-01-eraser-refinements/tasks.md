@@ -8,11 +8,11 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Implement bounded, selection-aware background edge extraction; verify the planned extraction tests.
-- [ ] 2.2 Wire independent size and tolerance menus and pose values through the Qt options, bridge, stroke and dabs; verify planned pose and options tests.
-- [ ] 2.3 Preserve or repair atomic Magic Eraser conversion where the planned transaction tests demonstrate a gap.
+- [x] 2.1 Implement bounded, selection-aware background edge extraction; verify the planned extraction tests.
+- [x] 2.2 Wire independent size and tolerance menus and pose values through the Qt options, bridge, stroke and dabs; verify planned pose and options tests.
+- [x] 2.3 Preserve or repair atomic Magic Eraser conversion where the planned transaction tests demonstrate a gap.
 
 ## 3. Integration
 
-- [ ] 3.1 Review ROADMAP.md and PARITY.md and update coverage and issue links for shipped behavior.
-- [ ] 3.2 Complete the scenario checks and project gates when authorized; archive this change after review.
+- [x] 3.1 Review ROADMAP.md and PARITY.md and update coverage and issue links for shipped behavior.
+- [x] 3.2 Complete the scenario checks and project gates when authorized; archive this change after review.

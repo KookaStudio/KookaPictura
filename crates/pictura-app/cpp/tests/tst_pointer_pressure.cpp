@@ -52,6 +52,9 @@ void PointerPressureTest::tabletAndMouse()
 void PointerPressureTest::tabletWheelEvent()
 {
     pictura::ImageView canvas;
+    canvas.setTabletTracking(true);
+    canvas.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&canvas));
     pictura::ToolController tools;
     tools.bindCanvas(&canvas);
     const QPointF pos(10, 10);

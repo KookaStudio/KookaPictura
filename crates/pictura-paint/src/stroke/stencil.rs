@@ -107,23 +107,47 @@ pub(super) fn mask_dabs(
     spans.sort_unstable();
     let mut pending: Option<(i32, i32, i32)> = None;
     for (y, left, right) in spans {
-        if left >= right { continue; }
+        if left >= right {
+            continue;
+        }
         match pending {
             Some((row, first, last)) if row == y && left <= last => {
                 pending = Some((row, first, last.max(right)));
             }
             previous => {
                 if let Some((row, first, last)) = previous {
-                    mask_dab_output(clip, stroke_rect, layer, pixels,
-                        PsdRect { top: row, left: first, bottom: row + 1, right: last }, true);
+                    mask_dab_output(
+                        clip,
+                        stroke_rect,
+                        layer,
+                        pixels,
+                        PsdRect {
+                            top: row,
+                            left: first,
+                            bottom: row + 1,
+                            right: last,
+                        },
+                        true,
+                    );
                 }
                 pending = Some((y, left, right));
             }
         }
     }
     if let Some((row, first, last)) = pending {
-        mask_dab_output(clip, stroke_rect, layer, pixels,
-            PsdRect { top: row, left: first, bottom: row + 1, right: last }, true);
+        mask_dab_output(
+            clip,
+            stroke_rect,
+            layer,
+            pixels,
+            PsdRect {
+                top: row,
+                left: first,
+                bottom: row + 1,
+                right: last,
+            },
+            true,
+        );
     }
 }
 
@@ -163,7 +187,7 @@ pub(super) fn mask_dab_output(
                     for c in 0..3 {
                         let colour = u32::from(px[c]) * u32::from(px[3]) * t
                             + u32::from(before[c]) * u32::from(orig.3) * inv;
-                        px[c] = if alpha == 0 { 0 } else { ((colour + alpha / 2) / alpha) as u8 };
+                        px[c] = (colour + alpha / 2).checked_div(alpha).unwrap_or(0) as u8;
                     }
                     px[3] = ((alpha + 127) / 255) as u8;
                     continue;

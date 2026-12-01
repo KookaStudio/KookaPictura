@@ -707,8 +707,19 @@ fn background_edge_extracts_sampled_colour() {
         tolerance: 200,
         ..Default::default()
     };
-    let mut eraser = BackgroundEraser::new(options, Rgba { r: 0, g: 0, b: 255, a: 255 });
-    let cfg = StrokeConfig { diameter: 10, ..Default::default() };
+    let mut eraser = BackgroundEraser::new(
+        options,
+        Rgba {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        },
+    );
+    let cfg = StrokeConfig {
+        diameter: 10,
+        ..Default::default()
+    };
     eraser.dab(&mut image, &cfg, 0.5, 0.5, TEAL);
     let edge = image.get(1, 0);
     assert!(edge[3] > 0 && edge[3] < 255, "edge alpha: {edge:?}");
@@ -730,20 +741,52 @@ fn background_edge_respects_protection_and_bounds() {
         protect_foreground: true,
         ..Default::default()
     };
-    let mut eraser = BackgroundEraser::new(options, Rgba { r: 0, g: 0, b: 255, a: 255 });
-    let cfg = StrokeConfig { diameter: 4, ..Default::default() };
+    let mut eraser = BackgroundEraser::new(
+        options,
+        Rgba {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        },
+    );
+    let cfg = StrokeConfig {
+        diameter: 4,
+        ..Default::default()
+    };
     let before = image.data.clone();
-    eraser.dab(&mut image, &cfg, 2.0, 0.5, Rgba { r: 160, g: 0, b: 95, a: 255 });
+    eraser.dab(
+        &mut image,
+        &cfg,
+        2.0,
+        0.5,
+        Rgba {
+            r: 160,
+            g: 0,
+            b: 95,
+            a: 255,
+        },
+    );
     assert_eq!(image.data, before);
 }
 
 #[test]
 fn background_size_tracks_pose() {
     for control in [1, 2] {
-        let options = BackgroundEraseOptions { size_control: control, ..Default::default() };
+        let options = BackgroundEraseOptions {
+            size_control: control,
+            ..Default::default()
+        };
         let eraser = BackgroundEraser::new(options, TEAL);
-        let cfg = StrokeConfig { diameter: 40, ..Default::default() };
-        let input = crate::dynamics::DynamicsInput { pressure: 0.25, wheel: 0.5, ..Default::default() };
+        let cfg = StrokeConfig {
+            diameter: 40,
+            ..Default::default()
+        };
+        let input = crate::dynamics::DynamicsInput {
+            pressure: 0.25,
+            wheel: 0.5,
+            ..Default::default()
+        };
         let (actual, tolerance) = eraser.pose_values(cfg, input);
         assert_eq!(actual.diameter, if control == 1 { 10 } else { 20 });
         assert_eq!(tolerance, options.tolerance);
@@ -753,10 +796,21 @@ fn background_size_tracks_pose() {
 #[test]
 fn background_tolerance_tracks_pose() {
     for control in [1, 2] {
-        let options = BackgroundEraseOptions { tolerance: 200, tolerance_control: control, ..Default::default() };
+        let options = BackgroundEraseOptions {
+            tolerance: 200,
+            tolerance_control: control,
+            ..Default::default()
+        };
         let eraser = BackgroundEraser::new(options, TEAL);
-        let cfg = StrokeConfig { diameter: 40, ..Default::default() };
-        let input = crate::dynamics::DynamicsInput { pressure: 0.25, wheel: 0.5, ..Default::default() };
+        let cfg = StrokeConfig {
+            diameter: 40,
+            ..Default::default()
+        };
+        let input = crate::dynamics::DynamicsInput {
+            pressure: 0.25,
+            wheel: 0.5,
+            ..Default::default()
+        };
         let (actual, tolerance) = eraser.pose_values(cfg, input);
         assert_eq!(actual.diameter, 40);
         assert_eq!(tolerance, if control == 1 { 50 } else { 100 });
@@ -765,36 +819,106 @@ fn background_tolerance_tracks_pose() {
 
 #[test]
 fn background_pose_defaults() {
-    let cfg = StrokeConfig { diameter: 40, ..Default::default() };
+    let cfg = StrokeConfig {
+        diameter: 40,
+        ..Default::default()
+    };
     let off = BackgroundEraseOptions::default();
     let eraser = BackgroundEraser::new(off, TEAL);
-    let (actual, tolerance) = eraser.pose_values(cfg, crate::dynamics::DynamicsInput { pressure: 0.0, wheel: 0.0, ..Default::default() });
+    let (actual, tolerance) = eraser.pose_values(
+        cfg,
+        crate::dynamics::DynamicsInput {
+            pressure: 0.0,
+            wheel: 0.0,
+            ..Default::default()
+        },
+    );
     assert_eq!(actual.diameter, 40);
     assert_eq!(tolerance, off.tolerance);
-    let wheel = BackgroundEraser::new(BackgroundEraseOptions { size_control: 2, tolerance_control: 2, ..off }, TEAL);
-    let (actual, tolerance) = wheel.pose_values(cfg, crate::dynamics::DynamicsInput { wheel: 1.0, ..Default::default() });
+    let wheel = BackgroundEraser::new(
+        BackgroundEraseOptions {
+            size_control: 2,
+            tolerance_control: 2,
+            ..off
+        },
+        TEAL,
+    );
+    let (actual, tolerance) = wheel.pose_values(
+        cfg,
+        crate::dynamics::DynamicsInput {
+            wheel: 1.0,
+            ..Default::default()
+        },
+    );
     assert_eq!(actual.diameter, 40);
     assert_eq!(tolerance, off.tolerance);
 }
 
 #[test]
 fn background_controls_reach_stroke_dabs() {
-    fn dab(options: BackgroundEraseOptions, input: crate::dynamics::DynamicsInput, background: Rgba) -> Document {
+    fn dab(
+        options: BackgroundEraseOptions,
+        input: crate::dynamics::DynamicsInput,
+        background: Rgba,
+    ) -> Document {
         let mut out = doc(false);
-        let cfg = StrokeConfig { diameter: 16, hardness: 100, background, ..Default::default() };
-        let mut stroke = Stroke::begin_kind(&out, "0", cfg, crate::StrokeKind::BackgroundErase(options)).unwrap();
-        stroke.sample_with(&mut out, StrokeSample { x: 16.0, y: 10.0, pressure: input.pressure }, input);
+        let cfg = StrokeConfig {
+            diameter: 16,
+            hardness: 100,
+            background,
+            ..Default::default()
+        };
+        let mut stroke =
+            Stroke::begin_kind(&out, "0", cfg, crate::StrokeKind::BackgroundErase(options))
+                .unwrap();
+        stroke.sample_with(
+            &mut out,
+            StrokeSample {
+                x: 16.0,
+                y: 10.0,
+                pressure: input.pressure,
+            },
+            input,
+        );
         out
     }
-    let gray = Rgba { r: 90, g: 90, b: 90, a: 255 };
+    let gray = Rgba {
+        r: 90,
+        g: 90,
+        b: 90,
+        a: 255,
+    };
     for control in [1, 2] {
-        let options = BackgroundEraseOptions { sampling: Sampling::BackgroundSwatch, limits: Limits::Discontiguous, size_control: control, ..Default::default() };
-        let low = crate::dynamics::DynamicsInput { pressure: 0.25, wheel: 0.25, ..Default::default() };
-        let full = crate::dynamics::DynamicsInput { pressure: 1.0, wheel: 1.0, ..Default::default() };
+        let options = BackgroundEraseOptions {
+            sampling: Sampling::BackgroundSwatch,
+            limits: Limits::Discontiguous,
+            size_control: control,
+            ..Default::default()
+        };
+        let low = crate::dynamics::DynamicsInput {
+            pressure: 0.25,
+            wheel: 0.25,
+            ..Default::default()
+        };
+        let full = crate::dynamics::DynamicsInput {
+            pressure: 1.0,
+            wheel: 1.0,
+            ..Default::default()
+        };
         assert_eq!(pixel(&dab(options, low, gray), 21, 10)[3], 255);
         assert_eq!(pixel(&dab(options, full, gray), 21, 10)[3], 0);
-        let options = BackgroundEraseOptions { tolerance: 128, tolerance_control: control, size_control: 0, ..options };
-        let different = Rgba { r: 0, g: 90, b: 90, a: 255 };
+        let options = BackgroundEraseOptions {
+            tolerance: 128,
+            tolerance_control: control,
+            size_control: 0,
+            ..options
+        };
+        let different = Rgba {
+            r: 0,
+            g: 90,
+            b: 90,
+            a: 255,
+        };
         assert_eq!(pixel(&dab(options, low, different), 16, 10)[3], 255);
         assert!(pixel(&dab(options, full, different), 16, 10)[3] < 255);
     }

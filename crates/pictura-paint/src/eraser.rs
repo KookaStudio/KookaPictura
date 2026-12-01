@@ -200,18 +200,32 @@ impl BackgroundEraser {
         BackgroundEraser { options, reference }
     }
 
-    pub(crate) fn pose_values(&self, mut cfg: StrokeConfig, input: crate::dynamics::DynamicsInput) -> (StrokeConfig, u8) {
+    pub(crate) fn pose_values(
+        &self,
+        mut cfg: StrokeConfig,
+        input: crate::dynamics::DynamicsInput,
+    ) -> (StrokeConfig, u8) {
         let factor = |control| match control {
             1 => input.pressure.clamp(0.0, 1.0),
             2 => input.wheel.clamp(0.0, 1.0),
             _ => 1.0,
         };
-        cfg.diameter = ((cfg.diameter as f32 * factor(self.options.size_control)).round() as u32).max(1);
-        let tolerance = (self.options.tolerance as f32 * factor(self.options.tolerance_control)).round() as u8;
+        cfg.diameter =
+            ((cfg.diameter as f32 * factor(self.options.size_control)).round() as u32).max(1);
+        let tolerance =
+            (self.options.tolerance as f32 * factor(self.options.tolerance_control)).round() as u8;
         (cfg, tolerance)
     }
 
-    pub(crate) fn dab_with_input(&mut self, img: &mut RgbaImage, cfg: &StrokeConfig, cx: f32, cy: f32, foreground: Rgba, input: crate::dynamics::DynamicsInput) -> Option<PsdRect> {
+    pub(crate) fn dab_with_input(
+        &mut self,
+        img: &mut RgbaImage,
+        cfg: &StrokeConfig,
+        cx: f32,
+        cy: f32,
+        foreground: Rgba,
+        input: crate::dynamics::DynamicsInput,
+    ) -> Option<PsdRect> {
         let (cfg, tolerance) = self.pose_values(*cfg, input);
         let original = self.options.tolerance;
         self.options.tolerance = tolerance;
@@ -301,7 +315,10 @@ impl BackgroundEraser {
                     if alpha > 0 && weight < 1.0 {
                         // ponytail: bounded unmixing approximates Adobe's unpublished edge extraction.
                         for c in 0..3 {
-                            rgb[c] = ((pixel[c] as f32 - weight * reference[c] as f32) / (1.0 - weight)).round().clamp(0.0, 255.0) as u8;
+                            rgb[c] = ((pixel[c] as f32 - weight * reference[c] as f32)
+                                / (1.0 - weight))
+                                .round()
+                                .clamp(0.0, 255.0) as u8;
                         }
                     }
                     img.set(x, y, [rgb[0], rgb[1], rgb[2], alpha]);

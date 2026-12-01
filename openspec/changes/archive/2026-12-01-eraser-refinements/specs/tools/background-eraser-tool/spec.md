@@ -37,3 +37,7 @@ The Background Eraser brush options SHALL provide independent Size and Tolerance
 #### Scenario: Tablet wheel event reaches the dab [eraser_wheel_event]
 - **WHEN** tablet events report supported zero and nonzero tangential pressure, followed by an event without that capability
 - **THEN** successive dabs use the actual supported values and neutral fallback only for unavailable input
+
+#### Scenario: Physical tablet controls [eraser_tablet_hardware]
+- **WHEN** a pressure-capable stylus and a compatible airbrush wheel control Background Eraser size or tolerance during real strokes
+- **THEN** the selected controls respond to the physical input and mouse input retains its configured values
