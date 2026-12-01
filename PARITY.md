@@ -293,7 +293,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-12 | Video family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:2/2 | #344 |
 | P-FLT-13 | Other family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:5/5 | #364 |
 | P-FLT-14 | Artistic family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src; crates/pictura-app/cpp | none | members:15/15; kernels are approximations | #597 |
-| P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Canvas and Shear previews over an existing Smart Filter chain remain | FILT-11 |
+| P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Bounded supported-chain Gallery and Shear previews; cold decoded sources, oversized work, and visible effects can be unavailable | FILT-11 |
 | P-FLT-16 | Liquify | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-17 | Oil Paint | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-18 | Adaptive Wide Angle | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | Panorama correction remains (needs Photomerge) | #1698 |
