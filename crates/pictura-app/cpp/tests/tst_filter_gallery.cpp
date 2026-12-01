@@ -795,7 +795,7 @@ void FilterGalleryTest::coloredPencilBackground()
     QVERIFY(colors);
     colors->setBackground(QColor(12, 34, 56));
     pictura::FilterGalleryDialog dialog(window_->activeView(), window_.get(), colors->background());
-    while (dialog.effects().size() > 1) dialog.deleteEffect();
+    dialog.setEffects({{QStringLiteral("cutout"), {4, 4, 2}, true}});
     dialog.selectFilter(QStringLiteral("colored-pencil"));
     QCOMPARE(dialog.effects().last().values, (QList<double>{4, 8, 25, 1, 12, 34, 56}));
     dialog.show();
@@ -823,6 +823,7 @@ void FilterGalleryTest::coloredPencilFreshSession()
     colors->setBackground(QColor(12, 34, 56));
     {
         pictura::FilterGalleryDialog first(window_->activeView(), window_.get(), colors->background());
+        first.setEffects({{QStringLiteral("cutout"), {4, 4, 2}, true}});
         first.selectFilter(QStringLiteral("colored-pencil"));
         QVERIFY(first.commit() == pictura::FilterGalleryDialog::CommitResult::Applied);
     }
@@ -841,16 +842,21 @@ void FilterGalleryTest::coloredPencilThumbnailUsesBackground()
     auto* view = window_->activeView();
     QVERIFY(view);
     QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("clouds"), {}));
-    const QImage sample = pictura::FilterGalleryDialog::thumbnailSample(view->image());
+    const int width = view->document_width();
+    const int height = view->document_height();
+    const QImage unfiltered = pictura::filter_gallery_preview(*view, {}, {}, 0, 0, width, height, 1.0);
+    const QImage sample = pictura::FilterGalleryDialog::thumbnailSample(unfiltered);
+    QVERIFY(!sample.isNull());
     QByteArray rgba;
     for (int y = 0; y < sample.height(); ++y) {
         rgba.append(reinterpret_cast<const char*>(sample.constScanLine(y)), sample.width() * 4);
     }
+    const double scale = std::max(double(sample.width()) / width, double(sample.height()) / height);
     const QList<double> colored{4, 8, 25, 1, 12, 34, 56};
     const QImage expected = pictura::filter_thumbnail(
-        rgba, sample.width(), sample.height(), QStringLiteral("colored-pencil"), colored, 1.25);
+        rgba, sample.width(), sample.height(), QStringLiteral("colored-pencil"), colored, scale);
     const QImage white = pictura::filter_thumbnail(
-        rgba, sample.width(), sample.height(), QStringLiteral("colored-pencil"), {}, 1.25);
+        rgba, sample.width(), sample.height(), QStringLiteral("colored-pencil"), {}, scale);
     QVERIFY(!expected.isNull());
     QVERIFY(expected != white);
     pictura::FilterGalleryDialog dialog(view, window_.get(), QColor(12, 34, 56));
@@ -859,7 +865,9 @@ void FilterGalleryTest::coloredPencilThumbnailUsesBackground()
     QTRY_VERIFY_WITH_TIMEOUT(!thumb->icon().isNull(), 3000);
     const QImage shown = thumb->icon().pixmap(sample.size()).toImage()
                              .convertToFormat(QImage::Format_RGBA8888);
-    QCOMPARE(shown, expected.convertToFormat(QImage::Format_RGBA8888));
+    const QImage expectedIcon = QPixmap::fromImage(expected).toImage()
+                                    .convertToFormat(QImage::Format_RGBA8888);
+    QCOMPARE(shown, expectedIcon);
 }
 
 PICTURA_QT_TEST_MAIN(FilterGalleryTest)

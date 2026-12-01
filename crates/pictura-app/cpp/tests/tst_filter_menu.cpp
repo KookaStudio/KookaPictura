@@ -1111,6 +1111,7 @@ void FilterMenuTest::coloredPencilPreviewCommit()
     QImage preview;
     bool previewed = false;
     bool workerStarted = false;
+    bool workerCompleted = false;
     QImage workerPreview;
     QImage whitePreview;
     QList<double> captured;
@@ -1127,7 +1128,7 @@ void FilterMenuTest::coloredPencilPreviewCommit()
                                                    captured, 0, 0, 64, 64, 1.0);
         colors->setBackground(QColor(100, 110, 120));
         if (workerStarted) {
-            QTest::qWaitFor([&] {
+            workerCompleted = QTest::qWaitFor([&] {
                 workerPreview = filter_exact_preview_poll(*view);
                 return !workerPreview.isNull();
             }, 20000);
@@ -1140,6 +1141,7 @@ void FilterMenuTest::coloredPencilPreviewCommit()
     QCOMPARE(filter_last_params(*view), captured);
     QVERIFY(previewed);
     QVERIFY(workerStarted);
+    QVERIFY(workerCompleted);
     QVERIFY(!workerPreview.isNull());
     QVERIFY(!whitePreview.isNull());
     QVERIFY(workerPreview != whitePreview);
