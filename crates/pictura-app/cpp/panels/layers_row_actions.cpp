@@ -47,7 +47,7 @@ struct RowAction {
 // bespoke head/tail. The Background uses its own brief table.
 const RowAction kRowActions[] = {
     // 1. Blending / adjustment edit.
-    {"blendingOptions", "Blending Options…", Pixel | Group | Type, 1,
+    {"blendingOptions", "Blending Options…", Pixel | Group | Type | Adjustment, 1,
      command_ids::LayerStyleBlendingOptions, RowDynamic::None},
     {"editAdjustment", "Edit Adjustment…", Adjustment, 1,
      command_ids::PanelLayersEditAdjustment, RowDynamic::None},

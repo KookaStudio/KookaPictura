@@ -1225,9 +1225,9 @@ void LayersPanelTest::layerStylePanelIntegration()
              "Clear is disabled without a style");
     QVERIFY2(!panel_->rowMenuEnabledForPathForTest(layer, QStringLiteral("Paste Layer Style")),
              "Paste is disabled with an empty clipboard");
-    QVERIFY2(!panel_->rowMenuTextsForTest(QStringLiteral("adjustment"))
+    QVERIFY2(panel_->rowMenuTextsForTest(QStringLiteral("adjustment"))
                   .contains(QStringLiteral("Blending Options…")),
-             "adjustment rows omit the style commands");
+             "adjustment rows offer Blending Options (#1679)");
 
     // A color overlay makes the row project the style and enables Copy / Clear.
     QVERIFY(pictura::layer_style_set(*view_, layer, QStringLiteral("colorOverlay.on"), 1.0));
