@@ -209,6 +209,8 @@ template <typename F> void fields(BackgroundEraseOptions& o, F&& f)
     f("limits", o.limits);
     f("tolerance", o.tolerance);
     f("protectForeground", o.protectForeground);
+    f("sizeControl", o.sizeControl);
+    f("toleranceControl", o.toleranceControl);
 }
 
 template <typename F> void fields(MagicEraseOptions& o, F&& f)

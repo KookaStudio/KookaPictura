@@ -43,7 +43,6 @@ QCheckBox* addEraseToggle(QHBoxLayout* layout, QWidget* page, const QString& lab
 
 // CS6's Background Eraser bar: the brush tip, Sampling, Limits, Tolerance
 // (50 %), and Protect Foreground Color.
-// ponytail: no pen-pressure Size / Tolerance controls.
 QWidget* OptionsBar::buildBackgroundEraserPage(ToolId id)
 {
     auto* page = new QWidget(stack_);

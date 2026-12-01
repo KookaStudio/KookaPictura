@@ -84,6 +84,7 @@ pub(super) fn mask_dabs(
     layer_path: &[usize],
     pixels: &mut crate::healing::RgbaImage,
     rects: &[PsdRect],
+    premultiplied: bool,
 ) {
     let Some(clip) = clip else {
         return;
@@ -91,8 +92,38 @@ pub(super) fn mask_dabs(
     let Some(layer) = super::layer_at(doc, layer_path) else {
         return;
     };
-    for &rect in rects {
-        mask_dab_output(clip, stroke_rect, layer, pixels, rect);
+    if !premultiplied {
+        for &rect in rects {
+            mask_dab_output(clip, stroke_rect, layer, pixels, rect, false);
+        }
+        return;
+    }
+    let mut spans = Vec::new();
+    for rect in rects {
+        for y in rect.top.max(0)..rect.bottom.min(pixels.height) {
+            spans.push((y, rect.left.max(0), rect.right.min(pixels.width)));
+        }
+    }
+    spans.sort_unstable();
+    let mut pending: Option<(i32, i32, i32)> = None;
+    for (y, left, right) in spans {
+        if left >= right { continue; }
+        match pending {
+            Some((row, first, last)) if row == y && left <= last => {
+                pending = Some((row, first, last.max(right)));
+            }
+            previous => {
+                if let Some((row, first, last)) = previous {
+                    mask_dab_output(clip, stroke_rect, layer, pixels,
+                        PsdRect { top: row, left: first, bottom: row + 1, right: last }, true);
+                }
+                pending = Some((y, left, right));
+            }
+        }
+    }
+    if let Some((row, first, last)) = pending {
+        mask_dab_output(clip, stroke_rect, layer, pixels,
+            PsdRect { top: row, left: first, bottom: row + 1, right: last }, true);
     }
 }
 
@@ -105,6 +136,7 @@ pub(super) fn mask_dab_output(
     layer: &Layer,
     pixels: &mut crate::healing::RgbaImage,
     rect: PsdRect,
+    premultiplied: bool,
 ) {
     let w = stroke_rect.width().max(1) as usize;
     for y in rect.top.max(0)..rect.bottom {
@@ -125,6 +157,17 @@ pub(super) fn mask_dab_output(
             } else {
                 let t = u32::from(coverage);
                 let inv = 255 - t;
+                if premultiplied {
+                    let alpha = u32::from(px[3]) * t + u32::from(orig.3) * inv;
+                    let before = [orig.0, orig.1, orig.2];
+                    for c in 0..3 {
+                        let colour = u32::from(px[c]) * u32::from(px[3]) * t
+                            + u32::from(before[c]) * u32::from(orig.3) * inv;
+                        px[c] = if alpha == 0 { 0 } else { ((colour + alpha / 2) / alpha) as u8 };
+                    }
+                    px[3] = ((alpha + 127) / 255) as u8;
+                    continue;
+                }
                 *px = [
                     ((u32::from(px[0]) * t + u32::from(orig.0) * inv + 127) / 255) as u8,
                     ((u32::from(px[1]) * t + u32::from(orig.1) * inv + 127) / 255) as u8,

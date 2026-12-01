@@ -14,6 +14,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
@@ -246,6 +247,38 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     top->setColumnStretch(1, 1);
     outer->addLayout(top);
 
+    eraserControls_ = new QWidget(this);
+    auto* controls = new QGridLayout(eraserControls_);
+    controls->setContentsMargins(0, 0, 0, 0);
+    const QStringList choices{tr("Off"), tr("Pen Pressure"), tr("Stylus Wheel")};
+    eraserSizeControl_ = new QComboBox(eraserControls_);
+    eraserSizeControl_->setObjectName(QStringLiteral("optionsBackgroundEraseSizeControl"));
+    eraserSizeControl_->addItems(choices);
+    eraserToleranceControl_ = new QComboBox(eraserControls_);
+    eraserToleranceControl_->setObjectName(QStringLiteral("optionsBackgroundEraseToleranceControl"));
+    eraserToleranceControl_->addItems(choices);
+    controls->addWidget(new QLabel(tr("Size Control:"), eraserControls_), 0, 0);
+    controls->addWidget(eraserSizeControl_, 0, 1);
+    controls->addWidget(new QLabel(tr("Tolerance Control:"), eraserControls_), 1, 0);
+    controls->addWidget(eraserToleranceControl_, 1, 1);
+    outer->addWidget(eraserControls_);
+    connect(eraserSizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
+        if (!updating_ && controller_) {
+            auto* group = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser);
+            auto options = group->get();
+            options.sizeControl = value;
+            group->set(options);
+        }
+    });
+    connect(eraserToleranceControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
+        if (!updating_ && controller_) {
+            auto* group = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser);
+            auto options = group->get();
+            options.toleranceControl = value;
+            group->set(options);
+        }
+    });
+
     current_ = new QLabel(this);
     current_->setObjectName(QStringLiteral("brushPickerCurrent"));
     outer->addWidget(current_);
@@ -470,6 +503,13 @@ void BrushPresetPicker::sync()
         return;
     }
     updating_ = true;
+    const bool eraser = controller_ && controller_->activeTool() == ToolId::BackgroundEraser;
+    eraserControls_->setVisible(eraser);
+    if (eraser) {
+        const auto options = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser)->get();
+        eraserSizeControl_->setCurrentIndex(options.sizeControl);
+        eraserToleranceControl_->setCurrentIndex(options.toleranceControl);
+    }
     const int size = paint_->size();
     size_->setValue(size);
     // Several positions share a size in the lower half; keep the one dragged to.

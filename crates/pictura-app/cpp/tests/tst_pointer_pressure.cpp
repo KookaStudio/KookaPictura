@@ -12,6 +12,7 @@ class PointerPressureTest : public QObject {
 
 private slots:
     void tabletAndMouse();
+    void tabletWheelEvent();
 };
 
 void PointerPressureTest::tabletAndMouse()
@@ -46,6 +47,47 @@ void PointerPressureTest::tabletAndMouse()
     QApplication::sendEvent(&canvas, &mouse);
     QVERIFY(!tools.hasTabletPressure());
     QCOMPARE(tools.pressure(), 1.0);
+}
+
+void PointerPressureTest::tabletWheelEvent()
+{
+    pictura::ImageView canvas;
+    pictura::ToolController tools;
+    tools.bindCanvas(&canvas);
+    const QPointF pos(10, 10);
+    const auto caps = QInputDevice::Capability::Position | QInputDevice::Capability::Pressure;
+    QPointingDevice wheel(QStringLiteral("wheel"), 2, QInputDevice::DeviceType::Airbrush,
+                          QPointingDevice::PointerType::Pen,
+                          caps | QInputDevice::Capability::TangentialPressure, 1, 1);
+    QPointingDevice plain(QStringLiteral("plain"), 3, QInputDevice::DeviceType::Stylus,
+                          QPointingDevice::PointerType::Pen, caps, 1, 1);
+    for (double value : {0.0, 0.75}) {
+        QTabletEvent event(QEvent::TabletMove, &wheel, pos, pos, 0.5, 0, 0, value, 0, 0,
+                           Qt::NoModifier, Qt::NoButton, Qt::NoButton);
+        QApplication::sendEvent(&canvas, &event);
+        QCOMPARE(tools.backgroundEraserWheel(), value);
+        QCOMPARE(tools.stylusWheel(), 0.0);
+    }
+    QTabletEvent unsupported(QEvent::TabletMove, &plain, pos, pos, 0.5, 0, 0, 0, 0, 0,
+                             Qt::NoModifier, Qt::NoButton, Qt::NoButton);
+    QApplication::sendEvent(&canvas, &unsupported);
+    QCOMPARE(tools.backgroundEraserWheel(), 1.0);
+    QCOMPARE(tools.stylusWheel(), 0.0);
+    QPointingDevice wheelOnly(QStringLiteral("wheel only"), 7, QInputDevice::DeviceType::Airbrush,
+        QPointingDevice::PointerType::Pen, QInputDevice::Capability::Position | QInputDevice::Capability::TangentialPressure, 1, 1);
+    QTabletEvent noPressure(QEvent::TabletMove, &wheelOnly, pos, pos, 0.0, 0, 0, 0.5, 0, 0,
+                            Qt::NoModifier, Qt::NoButton, Qt::NoButton);
+    QApplication::sendEvent(&canvas, &noPressure);
+    QVERIFY(!tools.hasTabletPressure());
+    QCOMPARE(tools.pressure(), 1.0);
+    QCOMPARE(tools.backgroundEraserWheel(), 0.5);
+    QTabletEvent supported(QEvent::TabletMove, &wheel, pos, pos, 0.5, 0, 0, 0.8, 0, 0,
+                           Qt::NoModifier, Qt::NoButton, Qt::NoButton);
+    QApplication::sendEvent(&canvas, &supported);
+    QMouseEvent mouse(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(&canvas, &mouse);
+    QCOMPARE(tools.backgroundEraserWheel(), 1.0);
+    QCOMPARE(tools.stylusWheel(), 0.0);
 }
 
 PICTURA_QT_TEST_MAIN(PointerPressureTest)

@@ -774,6 +774,7 @@ signals:
     // A tablet event's tilt (degrees) and rotation (degrees); a mouse reports
     // zero.
     void pointerPose(double tiltX, double tiltY, double rotation, double wheel);
+    void pointerEraserWheel(double wheel);
     // A modifier key (Alt/Shift/Ctrl/Meta) was pressed or released, so a tool
     // observes the edge even without pointer movement.
     void modifierKeyChanged(int modifiers);

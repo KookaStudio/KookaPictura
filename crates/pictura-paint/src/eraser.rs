@@ -158,6 +158,8 @@ pub struct BackgroundEraseOptions {
     pub tolerance: u8,
     /// Never erase what matches the foreground colour.
     pub protect_foreground: bool,
+    pub size_control: u8,
+    pub tolerance_control: u8,
 }
 
 impl Default for BackgroundEraseOptions {
@@ -168,6 +170,8 @@ impl Default for BackgroundEraseOptions {
             limits: Limits::Contiguous,
             tolerance: 128,
             protect_foreground: false,
+            size_control: 0,
+            tolerance_control: 0,
         }
     }
 }
@@ -194,6 +198,26 @@ impl BackgroundEraser {
             background.a,
         ]);
         BackgroundEraser { options, reference }
+    }
+
+    pub(crate) fn pose_values(&self, mut cfg: StrokeConfig, input: crate::dynamics::DynamicsInput) -> (StrokeConfig, u8) {
+        let factor = |control| match control {
+            1 => input.pressure.clamp(0.0, 1.0),
+            2 => input.wheel.clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        cfg.diameter = ((cfg.diameter as f32 * factor(self.options.size_control)).round() as u32).max(1);
+        let tolerance = (self.options.tolerance as f32 * factor(self.options.tolerance_control)).round() as u8;
+        (cfg, tolerance)
+    }
+
+    pub(crate) fn dab_with_input(&mut self, img: &mut RgbaImage, cfg: &StrokeConfig, cx: f32, cy: f32, foreground: Rgba, input: crate::dynamics::DynamicsInput) -> Option<PsdRect> {
+        let (cfg, tolerance) = self.pose_values(*cfg, input);
+        let original = self.options.tolerance;
+        self.options.tolerance = tolerance;
+        let result = self.dab(img, &cfg, cx, cy, foreground);
+        self.options.tolerance = original;
+        result
     }
 
     /// Erase one dab centred at layer-local `(cx, cy)`; `foreground` is the
@@ -273,7 +297,14 @@ impl BackgroundEraser {
                 }
                 let alpha = (pixel[3] as f32 * (1.0 - weight)).round() as u8;
                 if alpha != pixel[3] {
-                    img.set(x, y, [pixel[0], pixel[1], pixel[2], alpha]);
+                    let mut rgb = [pixel[0], pixel[1], pixel[2]];
+                    if alpha > 0 && weight < 1.0 {
+                        // ponytail: bounded unmixing approximates Adobe's unpublished edge extraction.
+                        for c in 0..3 {
+                            rgb[c] = ((pixel[c] as f32 - weight * reference[c] as f32) / (1.0 - weight)).round().clamp(0.0, 255.0) as u8;
+                        }
+                    }
+                    img.set(x, y, [rgb[0], rgb[1], rgb[2], alpha]);
                     dirty = Some(grow(dirty, x, y));
                 }
             }

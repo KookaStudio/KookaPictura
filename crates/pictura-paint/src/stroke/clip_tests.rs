@@ -336,3 +336,53 @@ fn a_grown_layer_keeps_the_document_space_clip() {
         "the grown layer is transparent outside the selection"
     );
 }
+
+#[test]
+fn background_extraction_respects_selection() {
+    let mut doc = doc(layer(PsdRect { top: 0, left: 0, bottom: 8, right: 8 }, (160, 0, 95, 255)));
+    let cfg = StrokeConfig {
+        diameter: 8,
+        hardness: 100,
+        background: Rgba { r: 0, g: 0, b: 255, a: 255 },
+        ..StrokeConfig::default()
+    };
+    let options = crate::eraser::BackgroundEraseOptions {
+        sampling: crate::replace::Sampling::BackgroundSwatch,
+        limits: crate::replace::Limits::Discontiguous,
+        tolerance: 200,
+        ..Default::default()
+    };
+    let mut stroke = Stroke::begin_kind(&doc, "0", cfg, crate::StrokeKind::BackgroundErase(options)).unwrap();
+    stroke.set_coverage_clip(Some(selection(8, 8, |x, _| x < 4)));
+    assert!(stroke.sample(&mut doc, StrokeSample { x: 4.0, y: 4.0, pressure: 1.0 }));
+    assert_ne!(pixel(&doc, 3, 4), (160, 0, 95, 255));
+    assert_eq!(pixel(&doc, 4, 4), (160, 0, 95, 255));
+}
+
+#[test]
+fn background_extraction_feathered_selection_blends_premultiplied() {
+    let target = layer(PsdRect { top: 0, left: 0, bottom: 1, right: 1 }, (128, 0, 128, 255));
+    let clip = Coverage::for_canvas(&Plane::from(vec![128u8]), 1, 1).unwrap();
+    let mut image = crate::healing::RgbaImage { width: 1, height: 1, data: vec![[0, 0, 255, 128]] };
+    super::stencil::mask_dab_output(&clip, target.rect, &target, &mut image, target.rect, true);
+    let [r, g, b, a] = image.data[0];
+    assert!((84..=86).contains(&r), "red {r}");
+    assert_eq!(g, 0);
+    assert!((169..=171).contains(&b), "blue {b}");
+    assert!((191..=192).contains(&a), "alpha {a}");
+}
+
+#[test]
+fn background_feathered_selection_clips_overlapping_dabs_once() {
+    let rect = PsdRect { top: 0, left: 0, bottom: 1, right: 1 };
+    let document = doc(layer(rect, (128, 0, 128, 255)));
+    let mut mask = vec![0u8; 256];
+    mask[0] = 128;
+    let clip = Coverage::for_canvas(&Plane::from(mask), 16, 16).unwrap();
+    let mut image = crate::healing::RgbaImage { width: 1, height: 1, data: vec![[0, 0, 255, 128]] };
+    super::stencil::mask_dabs(Some(&clip), rect, &document, &[0], &mut image, &[rect, rect], true);
+    let [r, _, b, a] = image.data[0];
+    assert!((84..=86).contains(&r), "red {r}");
+    assert!((169..=171).contains(&b), "blue {b}");
+    assert!((191..=192).contains(&a), "alpha {a}");
+}

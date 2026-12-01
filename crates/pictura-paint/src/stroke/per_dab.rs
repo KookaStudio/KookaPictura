@@ -18,6 +18,7 @@ impl Stroke {
         };
         let clip = self.coverage_clip.as_ref();
         let native = matches!(per.engine, DabEngine::ToneNative(_));
+        let premultiplied = matches!(&per.engine, DabEngine::BackgroundErase(_));
         let mut changed = Vec::with_capacity(dabs.len());
         for &(x, y) in dabs {
             if let Some(lazy) = per.lazy.as_mut() {
@@ -52,7 +53,7 @@ impl Stroke {
                 DabEngine::Mixer(mixer) => mixer.dab_tangent(&mut per.pixels, &cfg, x, y, tangent),
                 DabEngine::ArtHistory(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::BackgroundErase(eraser) => {
-                    eraser.dab(&mut per.pixels, &cfg, x, y, cfg.color)
+                    eraser.dab_with_input(&mut per.pixels, &cfg, x, y, cfg.color, self.last_input)
                 }
                 DabEngine::Focus(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::Smudge(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
@@ -77,6 +78,7 @@ impl Stroke {
                 &self.layer_path,
                 &mut per.pixels,
                 &changed,
+                premultiplied,
             );
         }
         let ch = self.ch;

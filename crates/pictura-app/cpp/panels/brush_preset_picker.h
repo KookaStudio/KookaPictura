@@ -10,6 +10,7 @@
 #include "tool_options.h"
 
 class QLabel;
+class QComboBox;
 class QListWidget;
 class QSlider;
 class QSpinBox;
@@ -83,6 +84,9 @@ private:
     QSlider* sizeSlider_ = nullptr;
     QSpinBox* hardness_ = nullptr;
     QSlider* hardnessSlider_ = nullptr;
+    QWidget* eraserControls_ = nullptr;
+    QComboBox* eraserSizeControl_ = nullptr;
+    QComboBox* eraserToleranceControl_ = nullptr;
     QLabel* current_ = nullptr;
     QListWidget* grid_ = nullptr;
 };
