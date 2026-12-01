@@ -1,7 +1,7 @@
 # ui/active-layer-title Specification
 
 ## Purpose
-TBD - created by archiving change active-layer-title. Update Purpose after archive.
+Keep each document window's title synchronized with its active layer.
 
 ## Requirements
 
