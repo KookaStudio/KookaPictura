@@ -10,7 +10,7 @@ use crate::cxxqt_object::impl_core::{JobBar, Outcome};
 use crate::history::BrushSource;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QString;
+use cxx_qt_lib::{QImage, QString};
 use ffi::{PaintDynamics, PaintTip};
 use pictura_core::{BitDepth, Channel, ColorMode, Document, PsdRect};
 use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
@@ -90,6 +90,7 @@ pub(super) fn color_replacement_available(mode: &QString) -> bool {
 pub(super) fn begin_mixer_brush(
     view: Pin<&mut PictureView>,
     reservoir: u32,
+    sampled_load: &QImage,
     tip: &PaintTip,
     wet: i32,
     load: i32,
@@ -112,11 +113,45 @@ pub(super) fn begin_mixer_brush(
         mode: paint_mode_from(&mode.to_string()),
         ..tip_config(tip)
     };
+    let load_image = (sampled_load.width() > 0 && sampled_load.height() > 0).then(|| {
+        pictura_paint::healing::RgbaImage {
+            width: sampled_load.width(),
+            height: sampled_load.height(),
+            data: (0..sampled_load.height()).flat_map(|y| (0..sampled_load.width()).map(move |x| {
+                let c = sampled_load.pixel_color(x, y);
+                [c.red() as u8, c.green() as u8, c.blue() as u8, c.alpha() as u8]
+            })).collect(),
+        }
+    });
     begin(view, "Mixer Brush Tool", cfg, |doc, path, view| {
         let sampled = sample_all
             .then(|| sampled_surface(doc, path, view))
             .flatten();
-        Stroke::begin_mixer(doc, path, cfg, options, reservoir, sampled).ok()
+        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, sampled).ok()?;
+        if let Some(load) = load_image {
+            stroke.set_mixer_sampled_load(load, false);
+        }
+        Some(stroke)
+    })
+}
+
+pub(super) fn sample_mixer_load(mut view: Pin<&mut PictureView>, x: i32, y: i32, size: i32) -> QImage {
+    let size = size.clamp(1, 5000);
+    view.as_mut().settle_pending_composite();
+    let rust = view.rust();
+    let Some(doc) = rust.session.doc.as_ref() else { return QImage::default(); };
+    let left = x - size / 2;
+    let top = y - size / 2;
+    let rect = PsdRect { left, top, right: left + size, bottom: top + size };
+    let pixels = super::super::picture::picture_region(doc, rust, rect);
+    super::super::helpers_composite::buffer_to_image(&pixels)
+}
+
+pub(super) fn mixer_sampled_load(view: &PictureView) -> QImage {
+    let load = view.rust().session.live.stroke().and_then(Stroke::mixer_sampled_load);
+    load.map_or_else(QImage::default, |load| {
+        let bytes = load.data.into_iter().flatten().collect();
+        super::super::helpers_composite::rgba_image(bytes, load.width, load.height)
     })
 }
 

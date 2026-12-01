@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QList>
@@ -472,6 +473,9 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
+    QElapsedTimer mixerDigitTime_;
+    int mixerFirstDigit_ = -1;
+    Qt::KeyboardModifiers mixerDigitModifiers_ = Qt::NoModifier;
     // Keys the menu shortcuts miss: Ctrl+= / Ctrl+Shift+= / keypad Ctrl++
     // zoom in, and Delete / Backspace clear a selection. True when handled.
     bool dispatchCommandKey(QKeyEvent* event);

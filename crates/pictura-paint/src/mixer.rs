@@ -65,6 +65,10 @@ const REFERENCE_SPACING: f32 = 0.25;
 /// and Mix: this is what carries colour along a smear.
 const PICKUP_RATE: f32 = 0.5;
 
+// ponytail: carried pigment is bounded to 64 × 64 samples; fine texture is
+// reduced so a large wet bristle tip cannot multiply its area by track count.
+const MAX_LOAD_EDGE: i32 = 64;
+
 /// One Mixer Brush stroke's state.
 pub(crate) struct MixerBrush {
     options: MixerOptions,
@@ -80,6 +84,7 @@ pub(crate) struct MixerBrush {
     pub(crate) sampled: Option<RgbaImage>,
     /// One paint reservoir per bristle when the tip is a bristle tip.
     bristle_reservoirs: Vec<[u8; 4]>,
+    sampled_load: Option<RgbaImage>,
     /// The bristle tip the reservoirs were seeded for.
     bristle_tip: Option<BristleTip>,
     /// Stable seed input for a bristle dab's tracks.
@@ -95,8 +100,34 @@ impl MixerBrush {
             preserve_alpha,
             sampled: None,
             bristle_reservoirs: Vec::new(),
+            sampled_load: None,
             bristle_tip: None,
             bristle_dab_index: 0,
+        }
+    }
+
+    pub(crate) fn set_sampled_load(&mut self, load: RgbaImage, solid: bool) {
+        let Some(mean) = average_under(&load, load.rect(), |_, _| 1.0) else {
+            return;
+        };
+        self.reservoir = mean;
+        self.sampled_load = if solid { None } else { Some(bounded_load(load)) };
+        self.bristle_reservoirs.clear();
+    }
+
+    pub(crate) fn sampled_load(&self) -> Option<RgbaImage> {
+        self.sampled_load.clone()
+    }
+
+    fn load_at(&self, x: f32, y: f32, diameter: f32) -> [u8; 4] {
+        let Some(load) = &self.sampled_load else { return self.reservoir; };
+        let size = diameter.max(1.0);
+        let sx = ((x / size + 0.5) * load.width as f32).floor() as i32;
+        let sy = ((y / size + 0.5) * load.height as f32).floor() as i32;
+        if sx < 0 || sy < 0 || sx >= load.width || sy >= load.height {
+            [0, 0, 0, 0]
+        } else {
+            load.get(sx, sy)
         }
     }
 
@@ -167,23 +198,17 @@ impl MixerBrush {
         } else {
             mix + (1.0 - mix) * (1.0 - self.paint.min(1.0))
         };
-        let deposit = pickup.map_or(self.reservoir, |found| {
-            lerp(self.reservoir, found, canvas_share)
-        });
         // A wet canvas resists: even at Wet 100 a dab carries only so far,
         // which leaves the streaked, worked look.
         let deposit_alpha = flow * (1.0 - wet * 0.5);
 
         let mut dirty = None;
         let opacity = cfg.opacity as f32 / 100.0;
-        let source = Rgba {
-            r: deposit[0],
-            g: deposit[1],
-            b: deposit[2],
-            a: deposit[3],
-        };
         for y in region.top..region.bottom {
             for x in region.left..region.right {
+                let reservoir = self.load_at(x as f32 + 0.5 - cx, y as f32 + 0.5 - cy, cfg.diameter as f32);
+                let deposit = pickup.map_or(reservoir, |found| lerp(reservoir, found, canvas_share));
+                let source = Rgba { r: deposit[0], g: deposit[1], b: deposit[2], a: deposit[3] };
                 let weight = (tip(x, y) * deposit_alpha * opacity).clamp(0.0, 1.0);
                 let existing = img.get(x, y);
                 if weight <= 0.0 || (self.preserve_alpha && existing[3] == 0) {
@@ -222,6 +247,11 @@ impl MixerBrush {
         if wet > 0.0 {
             if let Some(found) = pickup {
                 self.reservoir = lerp(self.reservoir, found, wet * mix * PICKUP_RATE);
+                if let Some(load) = &mut self.sampled_load {
+                    for pixel in &mut load.data {
+                        *pixel = lerp(*pixel, found, wet * mix * PICKUP_RATE);
+                    }
+                }
             }
             let spacing = match cfg.spacing {
                 SpacingMode::Fixed(percent) => percent as f32 / 100.0,
@@ -261,8 +291,18 @@ impl MixerBrush {
             seed,
         );
         let count = dab.track_count();
+        if wet > 0.0 && self.sampled_load.is_none() {
+            let size = cfg.diameter.clamp(1, MAX_LOAD_EDGE as u32) as i32;
+            self.sampled_load = Some(RgbaImage {
+                width: size,
+                height: size,
+                data: vec![self.reservoir; (size * size) as usize],
+            });
+        }
         if self.bristle_tip != Some(tip) || self.bristle_reservoirs.len() != count {
-            self.bristle_reservoirs = vec![self.reservoir; count];
+            self.bristle_reservoirs = dab.tracks().iter()
+                .map(|track| self.load_at(track.root[0], track.root[1], cfg.diameter as f32))
+                .collect();
             self.bristle_tip = Some(tip);
         }
 
@@ -332,6 +372,18 @@ impl MixerBrush {
                         + 0.5 * unit_seed(seed ^ (i as u64).wrapping_mul(0x94D0_49BB_1331_11EB));
                     *reservoir = lerp(*reservoir, found, wet * mix * PICKUP_RATE * factor);
                 }
+                if let Some(load) = &mut self.sampled_load {
+                    for y in 0..load.height {
+                        for x in 0..load.width {
+                            let dx = ((x as f32 + 0.5) / load.width as f32 - 0.5) * cfg.diameter as f32;
+                            let dy = ((y as f32 + 0.5) / load.height as f32 - 0.5) * cfg.diameter as f32;
+                            let (coverage, index) = dab.best_track(dx, dy);
+                            if coverage > 0.0 {
+                                load.set(x, y, self.bristle_reservoirs[index]);
+                            }
+                        }
+                    }
+                }
             }
             let spacing = match cfg.spacing {
                 SpacingMode::Fixed(percent) => percent as f32 / 100.0,
@@ -343,6 +395,27 @@ impl MixerBrush {
         self.reservoir = mean_reservoir(&self.bristle_reservoirs);
         dirty
     }
+}
+
+fn bounded_load(load: RgbaImage) -> RgbaImage {
+    if load.width <= MAX_LOAD_EDGE && load.height <= MAX_LOAD_EDGE {
+        return load;
+    }
+    let width = load.width.min(MAX_LOAD_EDGE);
+    let height = load.height.min(MAX_LOAD_EDGE);
+    let mut data = Vec::with_capacity((width * height) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let rect = PsdRect {
+                left: (i64::from(x) * i64::from(load.width) / i64::from(width)) as i32,
+                right: (i64::from(x + 1) * i64::from(load.width) / i64::from(width)) as i32,
+                top: (i64::from(y) * i64::from(load.height) / i64::from(height)) as i32,
+                bottom: (i64::from(y + 1) * i64::from(load.height) / i64::from(height)) as i32,
+            };
+            data.push(average_under(&load, rect, |_, _| 1.0).unwrap_or([0, 0, 0, 0]));
+        }
+    }
+    RgbaImage { width, height, data }
 }
 
 /// The tip-weighted average colour under a dab, or `None` over nothing but
@@ -625,6 +698,82 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn sampled_solid_load() {
+        let load = image(10, 10, |x, _| if x < 5 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
+        m.set_sampled_load(load, true);
+        let mut img = image(32, 32, |_, _| WHITE);
+        m.dab(&mut img, &brush(), 16.0, 16.0);
+        assert_eq!(img.get(14, 16), img.get(18, 16));
+        assert_ne!(img.get(14, 16), WHITE);
+    }
+
+    #[test]
+    fn sampled_varying_load() {
+        let load = image(10, 10, |x, _| if x < 5 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
+        m.set_sampled_load(load, false);
+        let mut img = image(32, 32, |_, _| WHITE);
+        m.dab(&mut img, &brush(), 16.0, 16.0);
+        assert_ne!(img.get(14, 16), img.get(18, 16));
+    }
+
+    #[test]
+    fn bristle_sampled_load() {
+        let load = image(40, 40, |_, y| if y < 20 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
+        m.set_sampled_load(load.clone(), false);
+        let mut first = image(64, 64, |_, _| WHITE);
+        m.dab(&mut first, &bristle_cfg(), 32.0, 32.0);
+        let mut next = MixerBrush::new(opts(0.0, 1.0, 0.0), m.reservoir(), false);
+        next.set_sampled_load(m.sampled_load().expect("varying load carried"), false);
+        let mut second = image(64, 64, |_, _| WHITE);
+        next.dab(&mut second, &bristle_cfg(), 32.0, 32.0);
+        for (name, img) in [("first", &first), ("second", &second)] {
+            assert!(img.data.iter().any(|px| px[0] > px[2]), "missing red in {name} stroke");
+            assert!(img.data.iter().any(|px| px[2] > px[0]), "missing blue in {name} stroke");
+        }
+        let mut solid = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
+        solid.set_sampled_load(load, true);
+        solid.dab(&mut image(48, 48, |_, _| WHITE), &bristle_cfg(), 24.0, 24.0);
+        assert!(!solid.bristle_reservoirs.is_empty());
+        assert!(solid.bristle_reservoirs.iter().all(|r| *r == solid.bristle_reservoirs[0]));
+    }
+
+    #[test]
+    fn wet_uniform_bristle_load_carries_variation() {
+        let mut m = MixerBrush::new(opts(1.0, 1.0, 1.0), rgba([220, 20, 20, 255]), false);
+        let mut canvas = image(48, 48, |_, _| [20, 20, 220, 255]);
+        m.dab(&mut canvas, &bristle_cfg(), 24.0, 24.0);
+        let load = m.sampled_load().expect("wet bristle pigment must carry");
+        assert!(load.data.iter().any(|pixel| *pixel != load.data[0]));
+        let mut next = MixerBrush::new(opts(0.0, 1.0, 0.0), m.reservoir(), false);
+        next.set_sampled_load(load, false);
+        next.dab(&mut image(48, 48, |_, _| WHITE), &bristle_cfg(), 24.0, 24.0);
+        assert!(next.bristle_reservoirs.iter().any(|r| *r != next.bristle_reservoirs[0]));
+    }
+
+    #[test]
+    fn sampled_load_work_is_bounded() {
+        let load = image(400, 400, |x, _| if x < 200 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let mut mixer = MixerBrush::new(opts(1.0, 1.0, 1.0), rgba(WHITE), false);
+        mixer.set_sampled_load(load, false);
+        let carried = mixer.sampled_load().expect("sampled load");
+        assert_eq!((carried.width, carried.height), (MAX_LOAD_EDGE, MAX_LOAD_EDGE));
+        assert_ne!(carried.get(0, 0), carried.get(MAX_LOAD_EDGE - 1, 0));
+        let stripes = image(128, 128, |x, _| if x % 2 == 0 { [240, 20, 10, 255] } else { [0, 0, 0, 0] });
+        mixer.set_sampled_load(stripes, false);
+        let reduced = mixer.sampled_load().expect("reduced stripes");
+        assert_eq!(reduced.get(0, 0), [240, 20, 10, 128]);
+        let mut uniform = MixerBrush::new(opts(1.0, 1.0, 1.0), rgba(WHITE), false);
+        let mut cfg = bristle_cfg();
+        cfg.diameter = 5000;
+        uniform.dab(&mut image(8, 8, |_, _| [20, 20, 220, 255]), &cfg, 4.0, 4.0);
+        let carried = uniform.sampled_load().expect("wet bristle load");
+        assert_eq!((carried.width, carried.height), (MAX_LOAD_EDGE, MAX_LOAD_EDGE));
     }
 
     #[test]

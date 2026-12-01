@@ -43,6 +43,7 @@
 #include <QtCore/QTimer>
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
+#include <QtGui/private/qkeymapper_p.h>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QStackedWidget>
@@ -453,6 +454,7 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
     });
 
     connect(tools_, &ToolController::activeToolChanged, this, [this](ToolId id) {
+        mixerDigitTime_.invalidate();
         if (auto* panel = panels_->layersPanel()) {
             panel->clearOpacityShortcut();
         }
@@ -766,6 +768,59 @@ void PicturaMainWindow::installWorkspaceOpenGesture()
 
 bool PicturaMainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (auto* canvas = qobject_cast<ImageView*>(watched);
+        canvas && documents_ && tools_ && canvas == imageView()
+        && tools_->activeTool() == ToolId::MixerBrush) {
+        if (event->type() == QEvent::FocusOut || event->type() == QEvent::MouseButtonPress) {
+            mixerDigitTime_.invalidate();
+        } else if (canvas->hasFocus() && !QApplication::activePopupWidget()
+                   && !QApplication::activeModalWidget()
+                   && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+            auto* key = static_cast<QKeyEvent*>(event);
+            const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+            const bool validMods = mods == Qt::NoModifier || mods == Qt::ShiftModifier
+                || mods == (Qt::AltModifier | Qt::ShiftModifier);
+            int digit = key->key() >= Qt::Key_0 && key->key() <= Qt::Key_9
+                ? key->key() - Qt::Key_0 : -1;
+            if (digit < 0 && validMods) {
+                for (const auto candidate : QKeyMapper::possibleKeys(key)) {
+                    if ((candidate.keyboardModifiers() & ~Qt::KeypadModifier) == mods
+                        && candidate.key() >= Qt::Key_0 && candidate.key() <= Qt::Key_9) {
+                        digit = candidate.key() - Qt::Key_0;
+                        break;
+                    }
+                }
+            }
+            if (validMods && digit >= 0) {
+                key->accept();
+                if (event->type() == QEvent::ShortcutOverride || key->isAutoRepeat()) return true;
+                auto* group = tools_->optionsFor<MixerGroup>(ToolId::MixerBrush);
+                if (!group) return true;
+                MixerOptions options = group->get();
+                const bool pair = mixerDigitTime_.isValid() && !mixerDigitTime_.hasExpired(500)
+                    && mixerDigitModifiers_ == mods;
+                const int value = pair ? mixerFirstDigit_ * 10 + digit : (digit == 0 ? 100 : digit * 10);
+                if (mods == Qt::NoModifier) {
+                    options.wet = value;
+                    if (pair && mixerFirstDigit_ == 0 && digit == 0) options.mix = 0;
+                } else if (mods == Qt::ShiftModifier) {
+                    options.flow = value;
+                } else {
+                    options.mix = value;
+                }
+                group->set(options);
+                if (pair) mixerDigitTime_.invalidate();
+                else {
+                    mixerFirstDigit_ = digit;
+                    mixerDigitModifiers_ = mods;
+                    mixerDigitTime_.start();
+                }
+                return true;
+            }
+            if (event->type() == QEvent::KeyPress && key->key() != Qt::Key_Shift && key->key() != Qt::Key_Alt)
+                mixerDigitTime_.invalidate();
+        }
+    }
     if (auto* canvas = qobject_cast<ImageView*>(watched);
         canvas && documents_ && panels_ && tools_ && canvas == imageView()
         && tools_->activeTool() == ToolId::Move) {

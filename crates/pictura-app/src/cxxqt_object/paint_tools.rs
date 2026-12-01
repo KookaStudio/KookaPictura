@@ -189,6 +189,7 @@ pub mod ffi {
         fn begin_mixer_brush(
             view: Pin<&mut PictureView>,
             reservoir: u32,
+            sampled_load: &QImage,
             tip: &PaintTip,
             wet: i32,
             load: i32,
@@ -203,6 +204,8 @@ pub mod ffi {
         /// (`0xAARRGGBB`), or 0 without one. Read before `end_paint` to carry
         /// the brush into the next stroke.
         fn mixer_reservoir(view: &PictureView) -> u32;
+        fn mixer_sampled_load(view: &PictureView) -> QImage;
+        fn sample_mixer_load(view: Pin<&mut PictureView>, x: i32, y: i32, size: i32) -> QImage;
 
         /// Begin a Clone Stamp stroke painting what lies at `(offset_x,
         /// offset_y)` from each pixel, snapshotted now, through the Clone
