@@ -1,5 +1,6 @@
 #include <QtCore/QRect>
 #include "frame_includes.h"
+#include "shortcut_set_controller.h"
 #include "panels/layers_panel.h"
 #include "panels/panel_column.h"
 
@@ -321,8 +322,8 @@ void PicturaMainWindow::saveSession()
         }
         prefs.shortcuts.insert(it.key(), bindings);
     }
-    prefs.shortcutSet = shortcutSetName_;
-    prefs.legacyChannelShortcuts = legacyChannelShortcuts_;
+    prefs.shortcutSet = shortcutSets_->name();
+    prefs.legacyChannelShortcuts = shortcutSets_->legacyChannelShortcuts();
     prefs.toolShortcuts.clear();
     const QMap<ToolId, QChar> toolOverrides = toolShortcutOverrides();
     for (auto it = toolOverrides.cbegin(); it != toolOverrides.cend(); ++it) {

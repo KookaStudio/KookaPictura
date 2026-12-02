@@ -3,6 +3,7 @@
 // frame.cpp unchanged).
 
 #include "frame_includes.h"
+#include "shortcut_set_controller.h"
 #include "menu_registrar.h"
 #include "text_input.h"
 
@@ -238,7 +239,7 @@ bool PicturaMainWindow::dispatchCommandKey(QKeyEvent* event)
     if (!event->isAutoRepeat() && (mods & Qt::ControlModifier) && !(mods & Qt::AltModifier)) {
         QString label;
         const bool shifted = mods & Qt::ShiftModifier;
-        if (legacyChannelShortcuts_) {
+        if (shortcutSets_->legacyChannelShortcuts()) {
             if (event->key() == Qt::Key_AsciiTilde || (!shifted && event->key() == Qt::Key_QuoteLeft)) {
                 label = QStringLiteral("Ctrl+~");
             } else if (!shifted && event->key() >= Qt::Key_1 && event->key() <= Qt::Key_4) {

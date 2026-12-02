@@ -22,6 +22,7 @@
 #include <functional>
 #include <memory>
 
+#include "shortcut_set_controller.h"
 #include "commands.h"
 #include "dialogs.h"
 #include "frame.h"
@@ -431,12 +432,12 @@ void ShortcutSetsTest::activeSetSurvivesRelaunch()
             answerName(QStringLiteral("Retouch"));
             click(dialog, "shortcutsSaveSet");
         }));
-        QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Retouch"));
+        QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Retouch"));
     }
     QCOMPARE(pictura::loadPreferences().shortcutSet, QStringLiteral("Retouch"));
     pictura::resetToolShortcuts();
     auto relaunched = pictura::test::makeMainWindow();
-    QCOMPARE(relaunched->shortcutSetNameForTest(), QStringLiteral("Retouch"));
+    QCOMPARE(relaunched->shortcutSetsForTest().name(), QStringLiteral("Retouch"));
     QCOMPARE(relaunched->registry()->shortcuts(kNew), QList<QKeySequence>{key("Ctrl+Alt+N")});
     QVERIFY(runShortcutsDialog(*relaunched, [](KeyboardShortcutsDialog& dialog) {
         QCOMPARE(dialog.activeSet(), QStringLiteral("Retouch"));
@@ -457,7 +458,7 @@ void ShortcutSetsTest::missingActiveSetFallsBackToDefaults()
     QVERIFY(pictura::deleteShortcutSet(QStringLiteral("Retouch")));
     pictura::resetToolShortcuts();
     auto relaunched = pictura::test::makeMainWindow();
-    QVERIFY(relaunched->shortcutSetNameForTest().isEmpty());
+    QVERIFY(relaunched->shortcutSetsForTest().name().isEmpty());
     QVERIFY(runShortcutsDialog(*relaunched, [](KeyboardShortcutsDialog& dialog) {
         QVERIFY(dialog.activeSet().isEmpty());
         QVERIFY(dialog.setLabelForTest().endsWith(QStringLiteral("(modified)")));
@@ -546,7 +547,7 @@ void ShortcutSetsTest::legacyRelabelsChannelsAndMovesActualPixels()
         QCOMPARE(dialog.rowShortcutForTest(kActual), QStringLiteral("Ctrl+1"));
         legacy->setChecked(true);
     }));
-    QVERIFY(window->legacyChannelShortcutsForTest());
+    QVERIFY(window->shortcutSetsForTest().legacyChannelShortcuts());
     QCOMPARE(window->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     QVERIFY(window->registry()->shortcuts(kUiReset).isEmpty());
 
@@ -607,7 +608,7 @@ void ShortcutSetsTest::legacyChoiceSurvivesRelaunch()
     pictura::resetToolShortcuts();
     QTemporaryDir dir;
     auto relaunched = pictura::test::makeMainWindow();
-    QVERIFY(relaunched->legacyChannelShortcutsForTest());
+    QVERIFY(relaunched->shortcutSetsForTest().legacyChannelShortcuts());
     QCOMPARE(relaunched->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     QVERIFY(openPhoto(*relaunched, dir));
     pictura::ChannelsPanel* panel = channelsPanel(*relaunched);
@@ -682,7 +683,7 @@ void ShortcutSetsTest::workspaceCapturesActiveSet()
     QVERIFY(runShortcutsDialog(*window, [](KeyboardShortcutsDialog& dialog) {
         chooseSet(dialog, QStringLiteral("Retouch"));
     }));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Retouch"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Retouch"));
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Wide"), true));
     const pictura::WorkspaceRecord record = recordNamed(QStringLiteral("Wide"));
     QVERIFY(record.capturesShortcuts);
@@ -699,9 +700,9 @@ void ShortcutSetsTest::capturingModifiedShortcutsSavesWorkspaceSet()
     QVERIFY(runShortcutsDialog(*window, [](KeyboardShortcutsDialog& dialog) {
         rebind(dialog, kNew, Qt::Key_N, Qt::ControlModifier | Qt::AltModifier);
     }));
-    QVERIFY(window->shortcutSetNameForTest().isEmpty());
+    QVERIFY(window->shortcutSetsForTest().name().isEmpty());
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Macro"), true));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Macro"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Macro"));
     QCOMPARE(recordNamed(QStringLiteral("Macro")).shortcutSet, QStringLiteral("Macro"));
     pictura::ShortcutSet set;
     QVERIFY(pictura::loadShortcutSet(QStringLiteral("Macro"), &set));
@@ -725,7 +726,7 @@ void ShortcutSetsTest::switchingWorkspaceAppliesCapturedSet()
     QCOMPARE(window->registry()->shortcuts(kNew), QList<QKeySequence>{key("Ctrl+N")});
 
     window->switchWorkspaceForTest(QStringLiteral("Macro"));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Macro"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Macro"));
     QCOMPARE(window->registry()->shortcuts(kNew), QList<QKeySequence>{key("Ctrl+Alt+N")});
 }
 
@@ -739,7 +740,7 @@ void ShortcutSetsTest::missingCapturedSetFallsBack()
     window->switchWorkspaceForTest(QStringLiteral("Essentials"));
     QVERIFY(pictura::deleteShortcutSet(QStringLiteral("Macro")));
     window->switchWorkspaceForTest(QStringLiteral("Macro"));
-    QVERIFY(window->shortcutSetNameForTest().isEmpty());
+    QVERIFY(window->shortcutSetsForTest().name().isEmpty());
     QCOMPARE(window->registry()->shortcuts(kNew), QList<QKeySequence>{key("Ctrl+N")});
     const QString message = window->statusBar()->currentMessage();
     QVERIFY2(message.contains(QStringLiteral("\"Macro\"")), qPrintable(message));
@@ -793,7 +794,7 @@ void ShortcutSetsTest::captureAsksBeforeReplacingSet()
     // No keeps the unrelated set and saves under a fresh name.
     answerBox(QMessageBox::No);
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Macro"), true));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Macro shortcuts"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Macro shortcuts"));
     pictura::ShortcutSet kept;
     QVERIFY(pictura::loadShortcutSet(QStringLiteral("Macro"), &kept));
     QCOMPARE(kept.commands.value(kOpen), QStringList{QStringLiteral("Ctrl+Alt+O")});
@@ -811,7 +812,7 @@ void ShortcutSetsTest::captureAsksBeforeReplacingSet()
     rebindNew(*second);
     answerBox(QMessageBox::Yes);
     QVERIFY(second->createWorkspaceForTest(QStringLiteral("Other"), true));
-    QCOMPARE(second->shortcutSetNameForTest(), QStringLiteral("Other"));
+    QCOMPARE(second->shortcutSetsForTest().name(), QStringLiteral("Other"));
     pictura::ShortcutSet replaced;
     QVERIFY(pictura::loadShortcutSet(QStringLiteral("Other"), &replaced));
     QVERIFY(replaced.commands.contains(kNew));
@@ -828,7 +829,7 @@ void ShortcutSetsTest::captureKeepsGeneratedNamesWithinLimit()
     rebindNew(*window);
     answerBox(QMessageBox::No);
     QVERIFY(window->createWorkspaceForTest(base, true));
-    const QString name = window->shortcutSetNameForTest();
+    const QString name = window->shortcutSetsForTest().name();
     QCOMPARE(name, base.left(52) + QStringLiteral(" shortcuts 2"));
     QVERIFY(name.size() <= 64);
     QVERIFY(pictura::shortcutSetNameError(name).isEmpty());
@@ -841,7 +842,7 @@ void ShortcutSetsTest::captureKeepsGeneratedNamesWithinLimit()
     }));
     rebindNew(*other);
     QVERIFY(other->createWorkspaceForTest(QStringLiteral("Photoshop Defaults"), true));
-    QCOMPARE(other->shortcutSetNameForTest(), QStringLiteral("Photoshop Defaults shortcuts"));
+    QCOMPARE(other->shortcutSetsForTest().name(), QStringLiteral("Photoshop Defaults shortcuts"));
 }
 
 void ShortcutSetsTest::captureSaveFailureIsReported()
@@ -854,7 +855,7 @@ void ShortcutSetsTest::captureSaveFailureIsReported()
     QVERIFY(blocker.open(QIODevice::WriteOnly));
     blocker.close();
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Doomed"), true));
-    QVERIFY(window->shortcutSetNameForTest().isEmpty());
+    QVERIFY(window->shortcutSetsForTest().name().isEmpty());
     QVERIFY(recordNamed(QStringLiteral("Doomed")).shortcutSet.isEmpty());
     const QString message = window->statusBar()->currentMessage();
     QVERIFY2(message.contains(QStringLiteral("Doomed")), qPrintable(message));
@@ -897,7 +898,7 @@ void ShortcutSetsTest::applyingSetUnderLegacyKeepsActualPixelsMoved()
     QCOMPARE(window->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     // Switching to a workspace that captured the set re-derives the move.
     window->switchWorkspaceForTest(QStringLiteral("WS"));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Macro"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Macro"));
     QCOMPARE(window->registry()->shortcuts(kNew), QList<QKeySequence>{key("Ctrl+Alt+N")});
     QCOMPARE(window->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     QVERIFY(window->registry()->shortcuts(kUiReset).isEmpty());
@@ -925,7 +926,7 @@ void ShortcutSetsTest::loadingSetUnderLegacyIsNotModified()
         QCOMPARE(dialog.rowShortcutForTest(kActual), QStringLiteral("Ctrl+Alt+0"));
         QCOMPARE(dialog.setLabelForTest(), QStringLiteral("Macro"));
     }));
-    QCOMPARE(window->shortcutSetNameForTest(), QStringLiteral("Macro"));
+    QCOMPARE(window->shortcutSetsForTest().name(), QStringLiteral("Macro"));
     QCOMPARE(window->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     // Reopening with that set active and legacy on shows it unmodified.
     QVERIFY(runShortcutsDialog(*window, [](KeyboardShortcutsDialog& dialog) {
@@ -941,7 +942,7 @@ void ShortcutSetsTest::startupDerivesLegacyMove()
     QVERIFY(after.shortcuts.isEmpty());
     QVERIFY(pictura::savePreferences(before, after));
     auto window = pictura::test::makeMainWindow();
-    QVERIFY(window->legacyChannelShortcutsForTest());
+    QVERIFY(window->shortcutSetsForTest().legacyChannelShortcuts());
     QCOMPARE(window->registry()->shortcuts(kActual), QList<QKeySequence>{key("Ctrl+Alt+0")});
     QVERIFY(window->registry()->shortcuts(kUiReset).isEmpty());
     for (const QString& id : window->registry()->shortcutOverrides().keys()) {
