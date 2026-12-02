@@ -181,17 +181,15 @@ mod tests {
 
     #[test]
     fn selection_becomes_mask() {
+        use pictura_codec::LENS_CORRECTION_DEFAULT_SLOTS;
         use pictura_core::{CrsSettings, PicturaRawSettings};
-        use pictura_filters::LensCorrectionParams;
 
         let apply: [fn(&mut Document, Option<FilterMask>) -> bool; 3] = [
             |doc, mask| apply_smart_filter(doc, "0", blur(2.0), mask),
             |doc, mask| {
-                let params = LensCorrectionParams {
-                    vignette_amount: -100.0,
-                    ..Default::default()
-                };
-                crate::apply_lens_correction(doc, "0", &params.to_slots(), mask)
+                let mut slots = LENS_CORRECTION_DEFAULT_SLOTS;
+                slots[10] = -100.0; // Vignette amount.
+                crate::apply_lens_correction(doc, "0", &slots, mask)
             },
             |doc, mask| {
                 let settings = PicturaRawSettings {
