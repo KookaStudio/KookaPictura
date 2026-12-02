@@ -13,4 +13,3 @@
 
 - **WHEN** the gallery opens
 - **THEN** each thumbnail is rendered from the picture through its filter
-
