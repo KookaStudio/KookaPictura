@@ -3,8 +3,8 @@
 mod gpu_probe;
 mod logging;
 
-use crate::cxxqt_object::script_host::{script_document_state, script_publish};
 use crate::cxxqt_object::qobject::PictureView;
+use crate::cxxqt_object::script_host::{script_document_state, script_publish};
 use gpu_probe::*;
 use logging::*;
 
@@ -52,7 +52,12 @@ pub mod ffi {
 
         fn script_helper_child() -> i32;
         fn script_document_state(view: &PictureView) -> QString;
-        fn script_publish(view: Pin<&mut PictureView>, label: &QString, state: &QString, response: &QString) -> QString;
+        fn script_publish(
+            view: Pin<&mut PictureView>,
+            label: &QString,
+            state: &QString,
+            response: &QString,
+        ) -> QString;
 
         fn diagnostics_start(path: &QString, stall_for_test: bool);
         fn diagnostics_stop();

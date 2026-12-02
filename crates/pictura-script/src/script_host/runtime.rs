@@ -1,7 +1,7 @@
-use super::{Edit, MAX_REPLY_BYTES, MAX_SOURCE_BYTES, Reply, Request, VERSION, validate_edits};
+use super::{validate_edits, Edit, Reply, Request, MAX_REPLY_BYTES, MAX_SOURCE_BYTES, VERSION};
 use rquickjs::{CatchResultExt, Context, Function, Runtime, Value};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const BOOTSTRAP: &str = include_str!("bootstrap.js");
@@ -45,19 +45,16 @@ pub fn evaluate(request: &Request, limit: Duration) -> Reply {
 fn late_jsx_directive(source: &str) -> Option<&str> {
     source.lines().find_map(|line| {
         let directive = line.trim_start().strip_prefix('#')?;
-        let name = directive
-            .split(|c: char| !c.is_ascii_alphabetic())
-            .next()?;
-        matches!(name, "target" | "targetengine" | "include" | "includepath" | "script" | "strict")
-            .then_some(name)
+        let name = directive.split(|c: char| !c.is_ascii_alphabetic()).next()?;
+        matches!(
+            name,
+            "target" | "targetengine" | "include" | "includepath" | "script" | "strict"
+        )
+        .then_some(name)
     })
 }
 
-fn evaluate_source(
-    request: &Request,
-    source: &str,
-    limit: Duration,
-) -> Result<Vec<Edit>, String> {
+fn evaluate_source(request: &Request, source: &str, limit: Duration) -> Result<Vec<Edit>, String> {
     let started = Instant::now();
     let runtime = Runtime::new().map_err(|error| error.to_string())?;
     runtime.set_memory_limit(64 * 1024 * 1024);

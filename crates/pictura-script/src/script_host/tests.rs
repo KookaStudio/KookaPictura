@@ -22,7 +22,10 @@ fn request(source: &str) -> Request {
 fn quickjs_runtime_limits_and_denies_ambient_io() {
     for (source, diagnostic) in [
         ("while (true) {}", "timed out"),
-        ("function recurse() { return 1 + recurse(); } recurse();", "stack overflow"),
+        (
+            "function recurse() { return 1 + recurse(); } recurse();",
+            "stack overflow",
+        ),
         ("new ArrayBuffer(96 * 1024 * 1024)", "memory"),
         ("new File('/tmp/forbidden')", "File"),
         ("new Socket()", "Socket"),
@@ -86,9 +89,10 @@ fn quickjs_journals_changes_and_discards_failed_scripts() {
 
 #[test]
 fn quickjs_refuses_request_when_isolation_setup_fails() {
-    let reply = isolated_request(io::Result::Err(io::Error::other("refused")), || -> &'static [u8] {
-        panic!("request must not be read after failed isolation")
-    });
+    let reply = isolated_request(
+        io::Result::Err(io::Error::other("refused")),
+        || -> &'static [u8] { panic!("request must not be read after failed isolation") },
+    );
     assert!(matches!(reply, Reply::Error { message } if message.contains("isolation")));
 }
 
@@ -98,7 +102,10 @@ fn quickjs_rejects_oversized_input_and_unsettled_promises() {
     let reply = reply_to_input(bytes.as_slice());
     assert!(matches!(reply, Reply::Error { message } if message.contains("protocol limit")));
     let req = request("app.activeDocument.activeLayer.name = 'Staged'; new Promise(() => {});");
-    assert!(matches!(evaluate(&req, Duration::from_secs(2)), Reply::Error { .. }));
+    assert!(matches!(
+        evaluate(&req, Duration::from_secs(2)),
+        Reply::Error { .. }
+    ));
 }
 
 #[test]

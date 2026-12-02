@@ -86,7 +86,10 @@ pub(super) fn restrict() -> io::Result<()> {
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub(super) fn restrict() -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "unsupported sandbox architecture"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "unsupported sandbox architecture",
+    ))
 }
 
 pub(super) fn verify_io_denied() -> io::Result<()> {
