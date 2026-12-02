@@ -72,7 +72,7 @@ public:
     const QImage& previewImage() const { return view_; }
     bool previewPending() const { return previewPending_; }
     bool planesPendingForTest() const { return planesPending_; }
-    bool planeInputBlockedForTest() const { return planesInputBlocked_; }
+    bool planeInputBlockedForTest() const { return planeInputBlocked_; }
     int displayedPlaneCountForTest() const { return static_cast<int>(planes_.size()); }
     int displayedActiveForTest() const { return active_; }
     void pausePreviewTakeForTest(bool pause) { pausePreviewTake_ = pause; }
