@@ -436,7 +436,7 @@ fn pixel_layer_preview_unchanged() {
     assert_eq!((result.width, result.height), (16, 16));
     assert_eq!(
         rust.session.doc.as_ref().unwrap().layers[0].channels(),
-        before
+        &before
     );
 }
 
