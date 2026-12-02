@@ -79,7 +79,7 @@ mod tests {
             options.frame = index as u32 + 1;
             let mut reference = PixelBuffer::new(48, 48, 4);
             reference.data.as_mut_slice().fill(255);
-            pictura_filters::apply(&Filter::PictureFrame { options: options }, &mut reference)
+            pictura_filters::apply(&Filter::PictureFrame { options }, &mut reference)
                 .unwrap();
             let start = index * 48 * 48 * 4;
             assert_eq!(
