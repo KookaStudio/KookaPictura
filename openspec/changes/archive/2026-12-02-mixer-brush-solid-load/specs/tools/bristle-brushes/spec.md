@@ -23,4 +23,3 @@ crisply. The bristle reservoirs SHALL carry their spatial variation into the nex
 
 - **WHEN** a dry bristle Mixer stroke uses a varying sampled load over two consecutive strokes and then a solid sampled load
 - **THEN** both strokes retain sampled colour variation and the solid load deposits uniformly
-
