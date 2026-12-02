@@ -4,11 +4,14 @@
 //! pushes it onto every open view, and the canvas reads it while presenting.
 //! The bridge also exposes print settings and colour-managed output.
 
+mod gamut;
 mod imp;
 mod print;
 mod print_settings;
 
 use super::qobject::PictureView;
+use gamut::set_gamut_warning;
+pub(super) use gamut::GamutWarning;
 pub(super) use imp::*;
 use print::*;
 use print_settings::*;
@@ -51,6 +54,8 @@ pub mod ffi {
 
         /// Turn the proof display on or off; returns whether it changed.
         fn set_proof_colors(view: Pin<&mut PictureView>, on: bool) -> bool;
+
+        fn set_gamut_warning(view: Pin<&mut PictureView>, on: bool, rgb: u32, opacity: u8);
 
         /// The active proof setup's display name, e.g. `Working CMYK`.
         fn proof_setup_name(view: &PictureView) -> QString;

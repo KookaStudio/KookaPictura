@@ -40,6 +40,9 @@ pub mod ffi {
         /// Whether the document shows its resolution in pixels/cm.
         fn document_ppi_per_cm(view: &PictureView) -> bool;
 
+        fn pixel_aspect_ratio(view: &PictureView) -> f64;
+        fn assign_pixel_aspect_ratio(view: Pin<&mut PictureView>, ratio: f64) -> bool;
+
         /// Whether the document has a top-level Background for Canvas Size fill.
         fn canvas_size_has_background(view: &PictureView) -> bool;
 

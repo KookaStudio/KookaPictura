@@ -59,7 +59,7 @@ CanvasScrollBars::CanvasScrollBars(QWidget* parent)
             return;
         }
         const OffsetRange range = offsetRangeFor(
-            QSizeF(view_->documentSize()), view_->zoom(), QSizeF(view_->size()), view_->freePan(),
+            view_->displayDocumentSize(), view_->zoom(), QSizeF(view_->size()), view_->freePan(),
             kCanvasRevealMarginPx, view_->snapToWorkspace());
         view_->setOffset(QPointF(range.maxX - value, view_->offset().y()));
     });
@@ -68,7 +68,7 @@ CanvasScrollBars::CanvasScrollBars(QWidget* parent)
             return;
         }
         const OffsetRange range = offsetRangeFor(
-            QSizeF(view_->documentSize()), view_->zoom(), QSizeF(view_->size()), view_->freePan(),
+            view_->displayDocumentSize(), view_->zoom(), QSizeF(view_->size()), view_->freePan(),
             kCanvasRevealMarginPx, view_->snapToWorkspace());
         view_->setOffset(QPointF(view_->offset().x(), range.maxY - value));
     });
@@ -170,7 +170,7 @@ void CanvasScrollBars::syncFromView()
     vruler_->update();
 
     const double zoom = view_->zoom();
-    const QSizeF imageSize(view_->documentSize());
+    const QSizeF imageSize = view_->displayDocumentSize();
     // A workspace snap lock pins the canvas to the centre and offers no pan
     // range, so the bars and their corner hide; otherwise they stay visible even
     // when the document fits, since the canvas is pannable within the reveal

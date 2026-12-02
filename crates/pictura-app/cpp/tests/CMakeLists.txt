@@ -91,6 +91,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_settings_backup
     tst_rulers_guides
     tst_view_menu
+    tst_pixel_aspect_ratio
     tst_panels_parity
     tst_variables
     tst_screen_modes

@@ -32,8 +32,7 @@ void ImageView::paintPuppetWarpPreview(QPainter& painter, const QPoint& checkerO
     for (const auto& [area, image] : puppetWarpPreview_) {
         // Transparent pixels in the new composite reveal the same checker
         // tile as the real document, even under a rotated view.
-        const QRectF device(offset_ + QPointF(area.topLeft()) * zoom_,
-                            QSizeF(area.size()) * zoom_);
+        const QRectF device = imageToUnrotated().mapRect(area);
         painter.save();
         painter.setWorldTransform(viewRotation());
         painter.setBrushOrigin(checkerOrigin);
@@ -58,7 +57,7 @@ void ImageView::paintPuppetWarpOverlay(QPainter& painter)
     painter.setRenderHint(QPainter::Antialiasing);
     QTransform mapping = viewRotation();
     mapping.translate(offset_.x(), offset_.y());
-    mapping.scale(zoom_, zoom_);
+    mapping.scale(horizontalZoom(), zoom_);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(25, 25, 25, 155), 2.0));
     for (const QPolygonF& triangle : mesh) {

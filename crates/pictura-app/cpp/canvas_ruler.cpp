@@ -218,7 +218,7 @@ double CanvasRuler::toRuler(double position) const
 {
     const QPoint shift = view_->mapToGlobal(QPoint(0, 0)) - mapToGlobal(QPoint(0, 0));
     if (orientation_ == Qt::Horizontal) {
-        return position * view_->zoom() + view_->offset().x() + shift.x();
+        return position * view_->horizontalZoom() + view_->offset().x() + shift.x();
     }
     return position * view_->zoom() + view_->offset().y() + shift.y();
 }
@@ -241,7 +241,8 @@ void CanvasRuler::paintEvent(QPaintEvent*)
     }
 
     const double pxPerUnit = pixelsPerUnit();
-    const double screenPerUnit = pxPerUnit * view_->zoom();
+    const double axisZoom = horizontal ? view_->horizontalZoom() : view_->zoom();
+    const double screenPerUnit = pxPerUnit * axisZoom;
     const Scale scale = scaleFor(unit_, screenPerUnit);
     const double minor = scale.major / scale.subdivisions;
     const double originPx = horizontal ? view_->rulerOrigin().x() : view_->rulerOrigin().y();

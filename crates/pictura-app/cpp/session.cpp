@@ -174,6 +174,10 @@ SessionState loadSession()
     state.proofSimulatePaper = obj.value(QStringLiteral("proofSimulatePaper")).toBool(false);
     state.proofSimulateBlack = obj.value(QStringLiteral("proofSimulateBlack")).toBool(false);
     state.proofColors = obj.value(QStringLiteral("proofColors")).toBool(false);
+    state.gamutWarning = obj.value(QStringLiteral("gamutWarning")).toBool(false);
+    const QJsonValue aspectPresets = obj.value(QStringLiteral("pixelAspectPresets"));
+    state.pixelAspectPresetsSet = aspectPresets.isObject();
+    state.pixelAspectPresets = aspectPresets.toObject();
     state.pdfOptions = obj.value(QStringLiteral("pdfOptions")).toString();
     state.saveFormatOptions = obj.value(QStringLiteral("saveFormatOptions")).toObject();
     state.batchOptions = obj.value(QStringLiteral("batchOptions")).toObject();
@@ -319,6 +323,10 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("proofSimulatePaper"), state.proofSimulatePaper);
     obj.insert(QStringLiteral("proofSimulateBlack"), state.proofSimulateBlack);
     obj.insert(QStringLiteral("proofColors"), state.proofColors);
+    obj.insert(QStringLiteral("gamutWarning"), state.gamutWarning);
+    if (state.pixelAspectPresetsSet) {
+        obj.insert(QStringLiteral("pixelAspectPresets"), state.pixelAspectPresets);
+    }
     obj.insert(QStringLiteral("pdfOptions"), state.pdfOptions);
     obj.insert(QStringLiteral("saveFormatOptions"), state.saveFormatOptions);
     obj.insert(QStringLiteral("batchOptions"), state.batchOptions);
