@@ -1213,5 +1213,4 @@ pub(super) fn shape_rasterize(mut view: Pin<&mut PictureView>, path: &QString) -
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

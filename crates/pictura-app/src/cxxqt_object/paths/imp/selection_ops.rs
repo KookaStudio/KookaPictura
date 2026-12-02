@@ -138,9 +138,10 @@ pub(in crate::cxxqt_object::paths) fn path_align_edges(
     };
     indices.sort_unstable();
     indices.dedup();
-    let Some(mut candidate) = path(&view) else {
+    let Some(current) = path(&view) else {
         return false;
     };
+    let mut candidate = current.clone();
     if indices.is_empty()
         || indices
             .last()
@@ -153,6 +154,20 @@ pub(in crate::cxxqt_object::paths) fn path_align_edges(
         changed |= snap_subpath_edges(&mut candidate.subpaths[i]);
     }
     if !changed {
+        return false;
+    }
+    // The mask stores normalized fixed-point coordinates; snapping a decoded
+    // coordinate may round back to exactly the same stored geometry.
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return false;
+    };
+    let Some(mut encoded) = pictura_render::resolve_path(doc, &target).cloned() else {
+        return false;
+    };
+    pictura_render::set_layer_shape_paths(&mut encoded, &candidate.subpaths, doc.width, doc.height);
+    if pictura_render::vector_mask_paths(&encoded, doc.width, doc.height).as_ref()
+        == Some(&current.subpaths)
+    {
         return false;
     }
     let changed = edit(view.as_mut(), |path| *path = candidate).is_some();
