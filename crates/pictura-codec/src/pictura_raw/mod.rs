@@ -15,7 +15,7 @@
 //! `FXid`/`FEid`/`FMsk` render caches are not authored (the baked proxy carries
 //! the pixels).
 
-use pictura_core::{Layer, PicturaRawSettings, SmartFilter};
+use pictura_core::{FilterMask, Layer, PicturaRawSettings, SmartFilter};
 
 use crate::error::PsdError;
 
@@ -46,8 +46,9 @@ pub const CAMERA_RAW_FILTER_NAME: &str = "Camera Raw Filter";
 pub fn attach_pictura_raw_filter(
     layer: &mut Layer,
     settings: &PicturaRawSettings,
+    selection: Option<FilterMask>,
 ) -> Result<(), PsdError> {
-    crate::smart_filter::attach_smart_filter(layer, new_filter(settings))
+    crate::smart_filter::attach_smart_filter(layer, new_filter(settings), selection)
 }
 
 fn new_filter(settings: &PicturaRawSettings) -> SmartFilter {
