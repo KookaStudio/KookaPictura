@@ -145,7 +145,7 @@ public:
     }
 
 private:
-    rust::Box<MeasurementLog> log_;
+    ::rust::Box<MeasurementLog> log_;
     QSet<int> selected_;
 };
 
