@@ -1129,8 +1129,6 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
 
 mod halftone;
 pub use halftone::color_halftone;
-#[cfg(test)]
-use halftone::ink_at;
 
 #[cfg(test)]
 mod tests;

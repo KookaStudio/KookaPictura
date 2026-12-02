@@ -866,4 +866,58 @@ fn shared_preparation_and_ported_conversion_cancel_without_publishing() {
     }
 }
 
+fn active_fixture(filter: Filter) -> Filter {
+    use std::sync::Arc;
+    match filter {
+        Filter::Liquify { .. } => {
+            let mut mesh = crate::LiquifyMesh::new(256, 256);
+            let brush = crate::LiquifyBrush::new(crate::LiquifyTool::ForwardWarp, 50.0);
+            mesh.stroke_to(&brush, [100.0, 100.0, 1.0], [120.0, 100.0, 1.0])
+                .expect("non-identity liquify mesh");
+            Filter::Liquify {
+                mesh: Arc::new(mesh),
+            }
+        }
+        Filter::AdaptiveWideAngle { .. } => Filter::AdaptiveWideAngle {
+            params: crate::AwaParams {
+                scale: 1.2,
+                ..Default::default()
+            },
+        },
+        Filter::VanishingPoint { .. } => Filter::VanishingPoint {
+            edit: Arc::new(crate::VpEdit {
+                patch: Some(crate::VpPatch {
+                    x: 0,
+                    y: 0,
+                    width: 256,
+                    height: 256,
+                    rgba: Arc::new(vec![100; 256 * 256 * 4]),
+                }),
+                ..Default::default()
+            }),
+        },
+        Filter::Custom { .. } => {
+            let mut kernel = [[0.0; 5]; 5];
+            kernel[2][2] = 0.5;
+            kernel[2][3] = 0.5;
+            Filter::Custom {
+                kernel,
+                scale: 1.0,
+                offset: 0.0,
+            }
+        }
+        Filter::Displace { .. } => Filter::Displace {
+            map: Arc::new(
+                crate::DisplaceMap::new(256, 256, vec![192; 256 * 256], vec![64; 256 * 256])
+                    .unwrap(),
+            ),
+            horizontal_scale: 10.0,
+            vertical_scale: 10.0,
+            fit: crate::DisplaceFit::StretchToFit,
+            wrap: false,
+        },
+        other => other,
+    }
+}
+
 mod catalogue;

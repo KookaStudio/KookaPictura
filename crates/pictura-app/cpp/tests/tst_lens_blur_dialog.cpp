@@ -13,6 +13,7 @@
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
 #include "frame.h"
+#include "image_view.h"
 #include "api/filters_bridge.h"
 
 #include "qt_test_support.h"
@@ -181,11 +182,18 @@ void LensBlurDialogTest::rejectRestoresPixels()
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
     const QImage before = view->image();
-    pictura::FilterPreviewDialog dialog(view, lensBlurSpec());
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    pictura::FilterPreviewView presentation;
+    presentation.canvas = canvas;
+    pictura::FilterPreviewDialog dialog(view, lensBlurSpec(), nullptr, presentation);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    QTRY_VERIFY2(view->image() != before, "the canvas preview did not run");
+    QTRY_VERIFY2(canvas->filterPreviewShownForTest(), "the canvas preview did not run");
+    QVERIFY(canvas->filterPreviewImageForTest() != before);
+    QCOMPARE(view->image(), before);
     dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), before);
 }
 

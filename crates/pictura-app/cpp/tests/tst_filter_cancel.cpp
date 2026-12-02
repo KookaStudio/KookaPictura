@@ -589,10 +589,12 @@ void FilterCancelTest::specialized_dialog_pad_coalesces_and_cancels()
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window);
     const auto kind = QStringLiteral("lens-flare");
-    QVERIFY(window->newDocument(kind, 192, 128, QStringLiteral("rgb"), 8, QStringLiteral("black")));
+    QVERIFY(window->newDocument(kind, 192, 128, QStringLiteral("rgb"), 8, QStringLiteral("transparent")));
     auto* view = window->activeView();
     const auto* spec = pictura::filterCommandForKind(kind);
     QVERIFY(view && spec);
+    QVERIFY(pictura::edit_fill(*view, qRgba(0, 0, 0, 255), -1,
+                               QStringLiteral("normal"), 100, false));
     pictura::LensFlareDialog dialog(view, *spec);
     QVERIFY(waitUntil([&] { return !pictura::filter_gallery_thumbnail_busy(*view); }));
     pictura::filter_preview_hold_for_test(*view, true);

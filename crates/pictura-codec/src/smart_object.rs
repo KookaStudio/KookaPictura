@@ -1078,7 +1078,7 @@ crs:Exposure2012=\"+0.50\"/></rdf:RDF></x:xmpmeta>";
     fn malformed_record_degrades_without_panic() {
         assert!(parse_linked_layers(&[0, 0, 0, 0, 0, 0, 0, 5, 1, 2, 3]).is_err());
         let section = tagged(b"lnk2", &[0, 0, 0, 0, 0, 0, 0, 5, 1, 2, 3]);
-        assert!(collect_linked_records(&section, false).is_empty());
+        assert!(collect_linked_records(&section, false).unwrap().is_empty());
     }
 
     #[test]
@@ -1105,7 +1105,7 @@ crs:Exposure2012=\"+0.50\"/></rdf:RDF></x:xmpmeta>";
             !cleaned.windows(drop.len()).any(|w| w == drop.as_bytes()),
             "the removed uuid no longer appears"
         );
-        let records = collect_linked_records(&cleaned, false);
+        let records = collect_linked_records(&cleaned, false).unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].uuid, keep);
 

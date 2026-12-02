@@ -574,6 +574,8 @@ void FilterMenuTest::previewToggleShowsAndRevertsPixels()
                                  QStringLiteral("white")));
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     const QImage before = view->image();
     bool changedOnEdit = false;
     bool restoredOnUncheck = false;
@@ -592,12 +594,20 @@ void FilterMenuTest::previewToggleShowsAndRevertsPixels()
         // A change previews on the next event-loop turn, so changes queued
         // behind a slow preview coalesce.
         const auto previewed = [&] {
-            return QTest::qWaitFor([&] { return view->image() != before; }, 2000);
+            return QTest::qWaitFor([&] { return canvas->filterPreviewShownForTest(); }, 5000);
         };
+        if (!previewed()) {
+            dialog->reject();
+            return;
+        }
+        const QImage initial = canvas->filterPreviewImageForTest();
         amount->setValue(amount->value() + 50.0);
-        changedOnEdit = previewed();
+        changedOnEdit = QTest::qWaitFor([&] {
+            return canvas->filterPreviewShownForTest()
+                && canvas->filterPreviewImageForTest() != initial;
+        }, 5000);
         preview->setChecked(false);
-        restoredOnUncheck = view->image() == before;
+        restoredOnUncheck = !canvas->filterPreviewShownForTest() && view->image() == before;
         preview->setChecked(true);
         changedOnRecheck = previewed();
         dialog->reject();
@@ -616,6 +626,8 @@ void FilterMenuTest::previewShowsWhenDialogOpens()
                                  QStringLiteral("white")));
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     const QImage before = view->image();
     bool shownUntouched = false;
     QTimer::singleShot(0, [&] {
@@ -624,8 +636,9 @@ void FilterMenuTest::previewShowsWhenDialogOpens()
             return;
         }
         // No control is touched: opening alone must preview.
-        QTRY_VERIFY_WITH_TIMEOUT(view->image() != before, 2000);
-        shownUntouched = true;
+        shownUntouched = QTest::qWaitFor([&] {
+            return canvas->filterPreviewShownForTest();
+        }, 5000) && view->image() == before;
         dialog->reject();
     });
     QVERIFY(window_->registry()->dispatch(
@@ -715,6 +728,8 @@ void FilterMenuTest::sliderDragDefersPreviewUntilRelease()
                                  QStringLiteral("white")));
     pictura::PictureView* view = window_->activeView();
     QVERIFY(view != nullptr);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     const QImage before = view->image();
     bool held = false;
     bool released = false;
@@ -728,17 +743,26 @@ void FilterMenuTest::sliderDragDefersPreviewUntilRelease()
             dialog->reject();
             return;
         }
+        if (!QTest::qWaitFor([&] { return canvas->filterPreviewShownForTest(); }, 5000)) {
+            dialog->reject();
+            return;
+        }
+        const QImage initial = canvas->filterPreviewImageForTest();
         slider->setSliderDown(true);
         slider->setValue(qMin(slider->maximum(), slider->value() + 300));
-        held = view->image() == before;
+        held = canvas->filterPreviewImageForTest() == initial && view->image() == before;
         slider->setSliderDown(false);
-        released = QTest::qWaitFor([&] { return view->image() != before; }, 2000);
+        released = QTest::qWaitFor([&] {
+            return canvas->filterPreviewShownForTest()
+                && canvas->filterPreviewImageForTest() != initial;
+        }, 5000);
         dialog->reject();
     });
     QVERIFY(window_->registry()->dispatch(
         filterId(QStringLiteral("Noise"), QStringLiteral("Add Noise"))));
     QVERIFY(held);
     QVERIFY(released);
+    QCOMPARE(view->image(), before);
 }
 
 // Zoomed out over a large area the canvas previews a reduced copy (#152) and
@@ -775,9 +799,13 @@ void FilterMenuTest::zoomedOutPreviewDrawsAReducedCopy()
                 return;
             }
             amount->setValue(amount->value() + 50.0);
-            QTRY_VERIFY(canvas->filterPreviewShownForTest());
-            QTRY_VERIFY_WITH_TIMEOUT(!filter_exact_preview_busy(*view), 20000);
-            exactShown = canvas->filterPreviewShownForTest();
+            exactShown = QTest::qWaitFor([&] {
+                return canvas->filterPreviewShownForTest() && !filter_exact_preview_busy(*view);
+            }, 20000);
+            if (!exactShown) {
+                dialog->reject();
+                return;
+            }
             untouched = view->image() == before;
             values = dialog->values();
             if (accept) {
@@ -887,6 +915,8 @@ void FilterMenuTest::refusedPreviewRestoresCanvas()
     QVERIFY(view != nullptr);
     // A textured picture, so Wave changes the preview.
     QVERIFY(apply_filter_params(*view, QStringLiteral("clouds"), {}));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     const QImage before = view->image();
     bool refused = false;
     QTimer::singleShot(0, [&] {
@@ -894,7 +924,7 @@ void FilterMenuTest::refusedPreviewRestoresCanvas()
         if (!dialog) {
             return;
         }
-        if (!QTest::qWaitFor([&] { return view->image() != before; }, 3000)) {
+        if (!QTest::qWaitFor([&] { return canvas->filterPreviewShownForTest(); }, 3000)) {
             dialog->reject();
             return;
         }
@@ -905,7 +935,7 @@ void FilterMenuTest::refusedPreviewRestoresCanvas()
         }
         // Wavelength Max below Min+1 makes the Wave kernel refuse.
         spins[2]->setValue(spins[1]->value());
-        if (!QTest::qWaitFor([&] { return view->image() == before; }, 3000)) {
+        if (!QTest::qWaitFor([&] { return !canvas->filterPreviewShownForTest(); }, 3000)) {
             dialog->reject();
             return;
         }
@@ -1206,6 +1236,8 @@ void FilterMenuTest::coloredPencilPreviewCommit()
     auto* colors = window_->findChild<pictura::ColorState*>();
     QVERIFY(colors);
     colors->setBackground(QColor(12, 34, 56));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
     const QImage before = view->image();
     QImage preview;
     bool previewed = false;
@@ -1218,8 +1250,10 @@ void FilterMenuTest::coloredPencilPreviewCommit()
         auto* dialog = activeFilterDialog();
         QVERIFY(dialog);
         captured = dialog->values();
-        previewed = QTest::qWaitFor([&] { return view->image() != before; }, 5000);
-        preview = view->image();
+        previewed = QTest::qWaitFor([&] {
+            return canvas->filterPreviewShownForTest() && !filter_exact_preview_busy(*view);
+        }, 5000) && view->image() == before;
+        preview = canvas->filterPreviewImageForTest();
         whitePreview = filter_section_image(*view, QStringLiteral("colored-pencil"),
                                             {4, 8, 25, 1}, 0, 0, 64, 64);
         filter_exact_preview_set_delay(*view, 100);

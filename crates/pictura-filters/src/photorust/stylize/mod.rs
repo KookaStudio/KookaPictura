@@ -1042,8 +1042,6 @@ pub fn wind(pixmap: &mut Pixmap, method: WindMethod, from_right: bool) {
 
 mod glowing_edges;
 pub use glowing_edges::glowing_edges;
-#[cfg(test)]
-use glowing_edges::gradient;
 
 /// Perceived brightness, for the two modes that ask which of two colours is
 /// the darker.
