@@ -1256,6 +1256,7 @@ void FilterMenuTest::coloredPencilPreviewCommit()
         preview = canvas->filterPreviewImageForTest();
         whitePreview = filter_section_image(*view, QStringLiteral("colored-pencil"),
                                             {4, 8, 25, 1}, 0, 0, 64, 64);
+        filter_exact_preview_cancel(*view);
         filter_exact_preview_set_delay(*view, 100);
         workerStarted = filter_exact_preview_start(*view, QStringLiteral("colored-pencil"),
                                                    captured, 0, 0, 64, 64, 1.0);
