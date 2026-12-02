@@ -69,6 +69,7 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
         &[pictura_codec::FilterStep {
             kind: "gaussian-blur".to_string(),
             slots: vec![0.1],
+            resources: Vec::new(),
         }],
         false,
     )
