@@ -292,8 +292,14 @@ void ActiveLayerTitleTest::newDocumentName()
     elapsed.start();
     connect(&timer, &QTimer::timeout, &timer, [&] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (elapsed.elapsed() > 5000) {
+            timer.stop();
+            if (dialog) dialog->reject();
+            else QCoreApplication::exit(1);
+            return;
+        }
         if (!dialog) return;
-        if (dialog->objectName() != QStringLiteral("newDocumentDialog") || elapsed.elapsed() > 5000) {
+        if (dialog->objectName() != QStringLiteral("newDocumentDialog")) {
             timer.stop();
             dialog->reject();
             return;
