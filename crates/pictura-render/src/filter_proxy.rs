@@ -173,13 +173,14 @@ impl FilterProxy {
         doc: &mut Document,
         path: &str,
         budget: usize,
+        unfiltered_prefix: bool,
     ) -> Option<PixelBuffer> {
         if !Self::smart_stage_allowed(doc, path, budget) {
             return None;
         }
         let object = crate::resolve_path(doc, path)?.smart_object()?;
         let source = crate::layer_source::embedded_source_if_ready(object)?;
-        render_staged_with_source(doc, path, &source)
+        render_staged_with_source(doc, path, &source, unfiltered_prefix)
     }
 
     /// Filter a reduced copy of an already-rendered, unmasked Smart Filter
@@ -365,19 +366,36 @@ pub(crate) fn render_staged_with_source(
     doc: &mut Document,
     path: &str,
     source: &PixelBuffer,
+    unfiltered_prefix: bool,
 ) -> Option<PixelBuffer> {
     let layer = crate::resolve_path(doc, path)?;
-    if !matches!(content_route(layer), ContentRoute::SmartFiltered) {
-        return None;
-    }
     let object = layer.smart_object()?;
+    let route = content_route(layer);
+    let filter = matches!(route, ContentRoute::SmartFiltered);
+    if !filter {
+        if object.stack_mode.is_some() || object.smart_filters.iter().any(|entry| entry.enabled) {
+            return None;
+        }
+        if matches!(route, ContentRoute::Pixels) && !unfiltered_prefix {
+            return Some(crate::composite_rgba(doc));
+        }
+        if !matches!(route, ContentRoute::Pixels | ContentRoute::SmartSource) {
+            return None;
+        }
+    }
     let rect = layer.rect.clip_to(doc.width, doc.height)?;
     let base = crate::smart_source::scale_smart_source(source, layer.rect, rect)?;
-    let filtered =
-        crate::apply_smart_filter_chain(&base, &object.smart_filters, object.smart_filters_enabled);
-    let filtered =
-        crate::smart_filter::mix_filter_mask(&base, filtered, object, [rect.left, rect.top]);
-    let channels = crate::type_channels::type_channels(&filtered);
+    let pixels = if filter {
+        let filtered = crate::apply_smart_filter_chain(
+            &base,
+            &object.smart_filters,
+            object.smart_filters_enabled,
+        );
+        crate::smart_filter::mix_filter_mask(&base, filtered, object, [rect.left, rect.top])
+    } else {
+        base
+    };
+    let channels = crate::type_channels::type_channels(&pixels);
     let target = crate::resolve_path_mut(doc, path)?;
     pictura_codec::retire_layer_content(target);
     target.rect = rect;
