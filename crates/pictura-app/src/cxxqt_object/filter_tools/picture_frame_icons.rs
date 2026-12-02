@@ -26,9 +26,7 @@ fn render(size: i32, count: i32, job: &JobProgress) -> Option<Frame> {
         }
         options.frame = index as u32 + 1;
         let mut icon = base.clone();
-        let filter = Filter::PictureFrame {
-            options: options.clone(),
-        };
+        let filter = Filter::PictureFrame { options };
         pictura_filters::apply(&filter, &mut icon).ok()?;
         write_job_rgba_bytes(&icon, rgba)?;
         check_job("frame-picker-icon").ok()?;
@@ -81,13 +79,8 @@ mod tests {
             options.frame = index as u32 + 1;
             let mut reference = PixelBuffer::new(48, 48, 4);
             reference.data.as_mut_slice().fill(255);
-            pictura_filters::apply(
-                &Filter::PictureFrame {
-                    options: options.clone(),
-                },
-                &mut reference,
-            )
-            .unwrap();
+            pictura_filters::apply(&Filter::PictureFrame { options: options }, &mut reference)
+                .unwrap();
             let start = index * 48 * 48 * 4;
             assert_eq!(
                 &result.rgba[start..start + 48 * 48 * 4],

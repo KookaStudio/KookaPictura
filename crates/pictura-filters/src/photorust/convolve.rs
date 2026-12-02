@@ -316,10 +316,8 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
                         // way: the two added corners always outweigh the two
                         // subtracted ones, but `a - b - d` on its own need
                         // not, and these are unsigned.
-                        let plus = sat_ref[bottom + (x1 + 1) * 4 + c] as u64
-                            + sat_ref[top + x0 * 4 + c] as u64;
-                        let minus = sat_ref[bottom + x0 * 4 + c] as u64
-                            + sat_ref[top + (x1 + 1) * 4 + c] as u64;
+                        let plus = sat_ref[bottom + (x1 + 1) * 4 + c] + sat_ref[top + x0 * 4 + c];
+                        let minus = sat_ref[bottom + x0 * 4 + c] + sat_ref[top + (x1 + 1) * 4 + c];
                         total[c] += plus - minus;
                     }
                     count += (x1 - x0 + 1) as u64;

@@ -190,7 +190,7 @@ fn row_prefixes(plane: &[u8], w: usize) -> Option<Vec<u32>> {
     let len = plane.len() / w * (w + 1);
     let mut pre = Vec::with_capacity(len);
     while pre.len() < len {
-        if (pre.len() > 0
+        if (!pre.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "shape-allocate", pre.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {

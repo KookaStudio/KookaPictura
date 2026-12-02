@@ -103,7 +103,7 @@ pub(super) enum Task {
 pub(super) enum Output {
     Solved {
         generation: u64,
-        warp: AwaWarp,
+        warp: Arc<AwaWarp>,
         params: AwaParams,
     },
     Rendered {
@@ -545,7 +545,7 @@ fn run(task: Task, job: &Arc<JobProgress>) -> Option<Output> {
             } else {
                 Some(Output::Solved {
                     generation,
-                    warp,
+                    warp: Arc::new(warp),
                     params,
                 })
             }

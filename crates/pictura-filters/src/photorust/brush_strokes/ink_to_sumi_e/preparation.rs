@@ -137,7 +137,7 @@ pub(crate) fn sobel(field: &[f32], w: usize, h: usize) -> Option<Vec<f32>> {
     let len = w * h;
     let mut out = Vec::with_capacity(len);
     while out.len() < len {
-        if (out.len() > 0
+        if (!out.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "sobel-allocate", out.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {
@@ -204,7 +204,7 @@ pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Option<Vec<f32>> 
     }
     let mut visited = 0u64;
     while let Some(i) = queue.pop() {
-        if visited % 256 == 0
+        if visited.is_multiple_of(256)
             && (crate::cancel::cancelled(job.as_ref())
                 || (visited > 0 && crate::cancel::checkpoint(job.as_ref(), "brush-flood", visited)))
         {
@@ -339,7 +339,7 @@ pub(super) fn copy_field(field: &[f32]) -> Option<Vec<f32>> {
     let job = crate::cancel::current();
     let mut out = Vec::with_capacity(field.len());
     for chunk in field.chunks(1024) {
-        if (out.len() > 0
+        if (!out.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "widest-copy", out.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {

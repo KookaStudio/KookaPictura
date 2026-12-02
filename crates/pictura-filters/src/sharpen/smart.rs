@@ -234,7 +234,7 @@ fn smart_scratch(len: usize) -> Option<Vec<f32>> {
     let job = crate::cancel::current();
     let mut out = Vec::with_capacity(len);
     while out.len() < len {
-        if (out.len() > 0
+        if (!out.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "smart-sharpen-allocate", out.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {
@@ -437,7 +437,7 @@ fn disc_plane(src: &[f32], dst: &mut [f32], w: usize, h: usize, radius: f64) {
     let len = h * (w + 1);
     let mut prefix = Vec::with_capacity(len);
     while prefix.len() < len {
-        if (prefix.len() > 0
+        if (!prefix.is_empty()
             && crate::cancel::checkpoint(
                 job.as_ref(),
                 "smart-sharpen-disc-allocate",
@@ -624,7 +624,7 @@ fn blurred_luma(data: &[u8], width: u32, height: u32, radius: u32) -> Option<Vec
     let job = crate::cancel::current();
     let mut bytes = Vec::with_capacity(n);
     while bytes.len() < n {
-        if (bytes.len() > 0
+        if (!bytes.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "smart-sharpen-tonal", bytes.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {

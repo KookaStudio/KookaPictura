@@ -14,21 +14,18 @@ struct GalleryRequest {
     source_state: SourceState,
 }
 
+type GalleryWorker = (
+    JoinHandle<Option<PixelBuffer>>,
+    Arc<JobProgress>,
+    SourceState,
+    String,
+);
+
 #[derive(Default)]
 pub(super) struct GalleryJob {
-    running: Option<(
-        JoinHandle<Option<PixelBuffer>>,
-        Arc<JobProgress>,
-        SourceState,
-        String,
-    )>,
+    running: Option<GalleryWorker>,
     pending: Option<GalleryRequest>,
-    thumbnail: Option<(
-        JoinHandle<Option<PixelBuffer>>,
-        Arc<JobProgress>,
-        SourceState,
-        String,
-    )>,
+    thumbnail: Option<GalleryWorker>,
 }
 
 impl GalleryJob {
@@ -62,12 +59,7 @@ impl FilterJobs {
 fn launch(
     request: GalleryRequest,
     hold: Option<Arc<gui_test_support::Hold>>,
-) -> Option<(
-    JoinHandle<Option<PixelBuffer>>,
-    Arc<JobProgress>,
-    SourceState,
-    String,
-)> {
+) -> Option<GalleryWorker> {
     let token = JobProgress::new();
     let worker_token = token.clone();
     let closed = retirement::current();

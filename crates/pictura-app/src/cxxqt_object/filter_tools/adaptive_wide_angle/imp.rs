@@ -130,6 +130,8 @@ pub(super) struct AutoLens {
     distortion: [f64; 6],
 }
 
+type InputResult<T> = (u64, Result<Option<T>, ()>);
+
 pub(super) struct Session {
     w: f64,
     h: f64,
@@ -148,9 +150,9 @@ pub(super) struct Session {
     ready_view: Option<Frame>,
     ready_detail: Option<Frame>,
     wanted_hit: Option<u64>,
-    ready_hit: Option<(u64, Result<Option<[f64; 2]>, ()>)>,
+    ready_hit: Option<InputResult<[f64; 2]>>,
     wanted_selection: Option<u64>,
-    ready_selection: Option<(u64, Result<Option<(usize, i32)>, ()>)>,
+    ready_selection: Option<InputResult<(usize, i32)>>,
     displayed_mesh: Vec<f64>,
     displayed_geometry: Vec<f64>,
     scheduler: Scheduler,
@@ -240,7 +242,7 @@ impl Session {
                 warp,
                 params,
             }) if generation == self.generation => {
-                self.candidate = Some((generation, Arc::new(warp), params));
+                self.candidate = Some((generation, warp, params));
                 if let Some(spec) = self.wanted_view {
                     self.queue(spec);
                 }

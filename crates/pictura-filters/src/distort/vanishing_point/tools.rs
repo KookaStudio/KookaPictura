@@ -808,9 +808,7 @@ impl VpEditor {
     }
 
     /// Build a detached changed patch while observing the current job's token.
-    pub fn changed_patch_cancellable(
-        &self,
-    ) -> Option<Option<ChangedPatch>> {
+    pub fn changed_patch_cancellable(&self) -> Option<Option<ChangedPatch>> {
         let job = crate::cancel::current();
         if crate::cancel::cancelled(job.as_ref()) {
             return None;
@@ -823,8 +821,10 @@ impl VpEditor {
         for (i, (current, original)) in r
             .canvas
             .rgba
-            .chunks_exact(4)
-            .zip(r.original.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(r.original.as_chunks::<4>().0)
             .enumerate()
         {
             if (i > 0

@@ -737,7 +737,7 @@ fn filter_zeros(
     }
     let mut out = Vec::with_capacity(len);
     while out.len() < len {
-        if (out.len() > 0 && render_checkpoint(job, stage, out.len() as u64))
+        if (!out.is_empty() && render_checkpoint(job, stage, out.len() as u64))
             || job.is_some_and(|job| job.cancelled())
         {
             return Err(FilterError::Cancelled);

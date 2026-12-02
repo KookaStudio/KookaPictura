@@ -192,7 +192,7 @@ pub(crate) fn filled<T: Clone>(
     }
     let mut buffer = Vec::with_capacity(len);
     while buffer.len() < len {
-        if (buffer.len() > 0 && checkpoint(job, stage, buffer.len() as u64)) || cancelled(job) {
+        if (!buffer.is_empty() && checkpoint(job, stage, buffer.len() as u64)) || cancelled(job) {
             return None;
         }
         buffer.resize(buffer.len().saturating_add(4096).min(len), value.clone());

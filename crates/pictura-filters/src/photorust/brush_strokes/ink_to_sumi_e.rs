@@ -9,21 +9,20 @@ fn brush_field<T: Send>(length: usize, sample: impl Fn(usize) -> T + Sync) -> Op
 
 fn copy_stroke_colors(pixmap: &mut Pixmap, source: &Pixmap) {
     let job = crate::cancel::current();
-    let mut done = 0;
-    for (out, from) in pixmap
+    for (done, (out, from)) in pixmap
         .as_bytes_mut()
         .chunks_mut(1024)
         .zip(source.as_bytes().chunks(1024))
+        .enumerate()
     {
         if crate::cancel::cancelled(job.as_ref())
-            || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "brush-copyback", done))
+            || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "brush-copyback", done as u64))
         {
             return;
         }
         for (dst, src) in out.chunks_exact_mut(4).zip(from.chunks_exact(4)) {
             dst[..3].copy_from_slice(&src[..3]);
         }
-        done += 1;
     }
 }
 

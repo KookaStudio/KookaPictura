@@ -82,7 +82,7 @@ pub(super) fn delta_allocations(deltas: &[PlaneDelta]) -> Vec<(usize, usize)> {
     let mut count = 0usize;
     for delta in deltas {
         for tile in &delta.tiles {
-            if count % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+            if count.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
                 return out;
             }
             if let Some(allocation) = allocation(&tile.tile) {

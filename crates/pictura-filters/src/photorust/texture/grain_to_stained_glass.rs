@@ -151,7 +151,7 @@ pub fn grain(
             }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
                     return;
                 }
                 let i = y * width + x;

@@ -241,7 +241,7 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
         let base = c * n;
         let mut across = Vec::with_capacity(n);
         while across.len() < n {
-            if (across.len() > 0
+            if (!across.is_empty()
                 && crate::cancel::checkpoint(
                     job.as_ref(),
                     "gaussian-allocate",

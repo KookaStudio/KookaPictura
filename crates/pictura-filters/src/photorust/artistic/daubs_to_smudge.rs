@@ -956,7 +956,7 @@ pub(crate) fn streaked_noise(
     let steps = length.round().max(1.0) as i32;
     let mut streaks = Vec::with_capacity(width * height);
     while streaks.len() < width * height {
-        if (streaks.len() > 0
+        if (!streaks.is_empty()
             && crate::cancel::checkpoint(job.as_ref(), "streak-allocate", streaks.len() as u64))
             || crate::cancel::cancelled(job.as_ref())
         {

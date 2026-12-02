@@ -99,7 +99,7 @@ pub(super) fn solve(
                 let mut boundary = Vec::new();
                 for edge in edges {
                     for chunk in edge.chunks(256) {
-                        if (boundary.len() > 0
+                        if (!boundary.is_empty()
                             && crate::cancel::checkpoint(
                                 job,
                                 "awa-polygon-boundary",
