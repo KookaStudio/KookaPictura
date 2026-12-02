@@ -114,6 +114,8 @@ fields! {
     "unitsAndGuides" / "guideDashed": bool = false;
     "keyboard" / "shortcuts": BTreeMap<String, Vec<String>> = BTreeMap::new();
     "keyboard" / "toolShortcuts": BTreeMap<String, String> = BTreeMap::new();
+    "keyboard" / "shortcutSet": String = String::new();
+    "keyboard" / "legacyChannelShortcuts": bool = false;
 }
 
 pub(super) fn version(table: &Table) -> Result<i64, String> {

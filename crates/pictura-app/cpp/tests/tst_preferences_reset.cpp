@@ -11,6 +11,7 @@
 #include "profile_startup.h"
 #include "session.h"
 #include "settings_backup.h"
+#include "shortcut_sets.h"
 #include "workspace_store.h"
 #include "prefs_test_support.h"
 #include "qt_test_support.h"
@@ -73,6 +74,7 @@ private slots:
     void cleanup();
     void startupFlagCancelKeepsProfile();
     void startupFlagConfirmRestoresFactoryProfile();
+    void resetClearsShortcutSets();
     void resetRefusesBusyProfileOrWriteFailure();
     void interruptedResetRecoversBeforeLoad();
     void concurrentInterruptedResetRecoverySerializes();
@@ -143,6 +145,24 @@ void PreferencesResetTest::startupFlagConfirmRestoresFactoryProfile()
     profile.reset();
     QVERIFY(prepareProfile({}, false, &problem));
     QCOMPARE(loadPreferences().brightnessLevel, 1);
+}
+
+// [kss_reset]
+void PreferencesResetTest::resetClearsShortcutSets()
+{
+    QVERIFY(writeProfileFile(preferencesFilePath(), kDark));
+    ShortcutSet set;
+    set.name = QStringLiteral("Retouch");
+    set.commands.insert(QStringLiteral("file.new"), {QStringLiteral("Ctrl+Alt+N")});
+    QVERIFY(saveShortcutSet(set));
+    QVERIFY(shortcutSetExists(set.name));
+
+    answerReset(QMessageBox::Ok);
+    QString problem;
+    auto profile = prepareProfile({QStringLiteral("--reset-preferences")}, true, &problem);
+    QVERIFY2(profile, qPrintable(problem));
+    QVERIFY(shortcutSetNames().isEmpty());
+    QVERIFY(!QFileInfo::exists(shortcutSetDirectory()));
 }
 
 void PreferencesResetTest::resetRefusesBusyProfileOrWriteFailure()

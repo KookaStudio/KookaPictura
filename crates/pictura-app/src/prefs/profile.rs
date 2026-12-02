@@ -10,7 +10,7 @@ use super::{files, legacy_keys, Store};
 const MARKER: &str = ".profile-reset.json";
 const PRESENCE_LOCK: &str = ".profile-presence.lock";
 pub(crate) const MIGRATED: &str = "preferencesMigrated";
-const PREF_FILES: &[&str] = &["prefs.toml", "prefs.toml.bak"];
+const PREF_FILES: &[&str] = &["prefs.toml", "prefs.toml.bak", "shortcuts"];
 const STATE_FILES: &[&str] = &["state.json", "workspaces", "pending-settings.json"];
 const CLEARED_SESSION_KEYS: &[&str] = &[
     "layout",

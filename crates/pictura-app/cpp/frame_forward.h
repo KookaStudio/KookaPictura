@@ -53,6 +53,7 @@ class ImportSaveCoordinator;
 class InfoPanel;
 class LayersPanel;
 class MenuRegistrar;
+class ShortcutSetController;
 class NavigatorPanel;
 class NotesPanel;
 class NumericField;

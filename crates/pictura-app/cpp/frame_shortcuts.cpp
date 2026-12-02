@@ -1,48 +1,42 @@
 #include "frame_includes.h"
-
-#include "keyboard_shortcuts_dialog.h"
+#include "panels/actions_panel.h"
+#include "panels/channels_panel.h"
+#include "shortcut_set_controller.h"
 
 #include <QtGui/QShortcut>
 
 namespace pictura {
 
-void PicturaMainWindow::registerShortcutHandlers()
-{
-    commandRegistry()->setHandler(command_ids::EditKeyboardShortcuts, [this]() { showKeyboardShortcuts(); });
-    commandRegistry()->setHandler(command_ids::WindowWorkspaceKeyboardShortcuts,
-                          [this]() { showKeyboardShortcuts(); });
-}
-
 // Runs before the menus and the toolbox are built, so both pick the
-// overrides up as they are created. An id or tool this build no longer has
-// is dropped, losing only its override.
+// overrides up as they are created. The hooks only reach the panels when
+// called, so the controller can exist before they do.
 void PicturaMainWindow::applyShortcutOverrides(const Preferences& prefs)
 {
-    const QString legacyScale = QStringLiteral("edit.seam.aware.scale");
-    const QString contentAwareScale = QStringLiteral("edit.content.aware.scale");
-    for (auto it = prefs.shortcuts.cbegin(); it != prefs.shortcuts.cend(); ++it) {
-        const bool legacy = it.key() == legacyScale;
-        if (legacy && prefs.shortcuts.contains(contentAwareScale)) {
-            continue;
+    ShortcutSetController::Hooks shortcutHooks;
+    shortcutHooks.dialogParent = this;
+    shortcutHooks.shadowedCommandIds = [this]() {
+        return panels_ && panels_->actionsPanel() ? panels_->actionsPanel()->shadowedCommandIds()
+                                                  : QSet<QString>();
+    };
+    shortcutHooks.setChannelsLegacy = [this](bool on) {
+        if (panels_ && panels_->channelsPanel()) {
+            panels_->channelsPanel()->setLegacyChannelShortcuts(on);
         }
-        QList<QKeySequence> bindings;
-        for (const QString& binding : it.value()) {
-            const QKeySequence sequence(binding, QKeySequence::PortableText);
-            if (!sequence.isEmpty()) {
-                bindings << sequence;
-            }
+    };
+    shortcutHooks.refreshToolShortcuts = [this]() {
+        rebuildToolShortcuts();
+        rebuildQuickFillShortcuts();
+        if (toolbox_) {
+            toolbox_->refreshToolShortcuts();
         }
-        commandRegistry()->setShortcuts(legacy ? contentAwareScale : it.key(), bindings);
-    }
-    resetToolShortcuts();
-    for (auto it = prefs.toolShortcuts.cbegin(); it != prefs.toolShortcuts.cend(); ++it) {
-        for (ToolId id : allToolIds()) {
-            if (toolIdName(id) == it.key()) {
-                setToolShortcut(id, it.value().isEmpty() ? QChar() : it.value().at(0).toUpper());
-                break;
-            }
-        }
-    }
+    };
+    shortcutHooks.saveSession = [this]() { saveSession(); };
+    shortcutHooks.showMessage = [this](const QString& message, int ms) {
+        statusBar()->showMessage(message, ms);
+    };
+    shortcutSets_ = std::make_unique<ShortcutSetController>(commandRegistry(), std::move(shortcutHooks));
+
+    shortcutSets_->applyPreferences(prefs);
 }
 
 // One plain and one Shift shortcut per distinct slot letter; the toolbox
@@ -81,20 +75,6 @@ void PicturaMainWindow::rebuildToolShortcuts()
             toolKeyShortcuts_ << shortcut;
         }
     }
-}
-
-void PicturaMainWindow::showKeyboardShortcuts()
-{
-    KeyboardShortcutsDialog dialog(commandRegistry(), this);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    rebuildToolShortcuts();
-    rebuildQuickFillShortcuts();
-    if (toolbox_) {
-        toolbox_->refreshToolShortcuts();
-    }
-    saveSession();
 }
 
 } // namespace pictura

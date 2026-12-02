@@ -2,6 +2,7 @@
 #include <QtCore/QCoreApplication>
 
 #include "commands.h"
+#include "icons.h"
 #include "tools.h"
 
 #include <QtGui/QKeyEvent>
@@ -254,14 +255,30 @@ KeyboardShortcutsDialog::KeyboardShortcutsDialog(CommandRegistry* registry, QWid
     top->addWidget(scopeCombo_);
     top->addStretch(1);
     top->addWidget(new QLabel(tr("Set:"), page));
-    auto* set = new QComboBox(page);
-    set->addItem(tr("Photoshop Defaults"));
-    set->setEnabled(false);
-    top->addWidget(set);
+    setCombo_ = new QComboBox(page);
+    setCombo_->setObjectName(QStringLiteral("shortcutsSet"));
+    top->addWidget(setCombo_);
+    auto addSetButton = [page, top](const char* iconId, const QString& tip, const char* name) {
+        auto* button = new QPushButton(icon(QLatin1String(iconId)), QString(), page);
+        button->setObjectName(QLatin1String(name));
+        button->setToolTip(tip);
+        button->setAccessibleName(tip);
+        button->setFlat(true);
+        button->setAutoDefault(false);
+        button->setFocusPolicy(Qt::NoFocus);
+        top->addWidget(button);
+        return button;
+    };
+    saveSetButton_ = addSetButton("file.save", tr("Save all changes to the current set of shortcuts"),
+                                  "shortcutsSaveSet");
+    saveAsButton_ = addSetButton("file.saveAs", tr("Create a new set based on the current set of shortcuts"),
+                                 "shortcutsSaveSetAs");
+    deleteSetButton_ = addSetButton("layers.delete", tr("Delete the current set of shortcuts"),
+                                    "shortcutsDeleteSet");
     column->addLayout(top);
-    auto* legacy = new QCheckBox(tr("Use Legacy Channel Shortcuts"), page);
-    legacy->setEnabled(false);
-    column->addWidget(legacy);
+    legacyCheck_ = new QCheckBox(tr("Use Legacy Channel Shortcuts"), page);
+    legacyCheck_->setObjectName(QStringLiteral("shortcutsLegacyChannels"));
+    column->addWidget(legacyCheck_);
 
     auto* body = new QHBoxLayout;
     tree_ = new QTreeWidget(page);
@@ -292,7 +309,7 @@ KeyboardShortcutsDialog::KeyboardShortcutsDialog(CommandRegistry* registry, QWid
     addButton_ = addButton(tr("Add Shortcut"), "shortcutsAdd");
     deleteButton_ = addButton(tr("Delete Shortcut"), "shortcutsDelete");
     buttons->addSpacing(16);
-    addButton(tr("Summarize..."), "shortcutsSummarize")->setEnabled(false);
+    auto* summarizeButton = addButton(tr("Summarize..."), "shortcutsSummarize");
     buttons->addStretch(1);
     body->addLayout(buttons);
     column->addLayout(body, 1);
@@ -349,9 +366,18 @@ KeyboardShortcutsDialog::KeyboardShortcutsDialog(CommandRegistry* registry, QWid
     connect(addButton_, &QPushButton::clicked, this, &KeyboardShortcutsDialog::addShortcut);
     connect(deleteButton_, &QPushButton::clicked, this,
             &KeyboardShortcutsDialog::deleteShortcut);
+    connect(setCombo_, &QComboBox::currentIndexChanged, this,
+            &KeyboardShortcutsDialog::chooseSet);
+    connect(saveSetButton_, &QPushButton::clicked, this, [this]() { saveSet(); });
+    connect(saveAsButton_, &QPushButton::clicked, this, [this]() { saveSetAs(); });
+    connect(deleteSetButton_, &QPushButton::clicked, this, &KeyboardShortcutsDialog::deleteSet);
+    connect(summarizeButton, &QPushButton::clicked, this, &KeyboardShortcutsDialog::summarize);
+    connect(legacyCheck_, &QCheckBox::toggled, this, &KeyboardShortcutsDialog::toggleLegacy);
     connect(ok, &QPushButton::clicked, this, &KeyboardShortcutsDialog::applyAndAccept);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 
+    baseline_ = snapshotForSet(QString());
+    populateSetCombo();
     buildRows();
 }
 
@@ -379,20 +405,7 @@ void KeyboardShortcutsDialog::buildRows()
             // A panel-only command has no menu path; group it under its panel.
             QStringList displayPath = info.path;
             if (displayPath.isEmpty()) {
-                QString group;
-                if (info.id.startsWith(QLatin1String("panel."))) {
-                    const QStringList parts = info.id.split(QLatin1Char('.'));
-                    group = parts.size() >= 2 ? parts.at(1) : QString();
-                } else {
-                    group = info.id.section(QLatin1Char('.'), 0, 0);
-                }
-                if (group.isEmpty()) {
-                    group = QStringLiteral("Panel");
-                } else {
-                    group[0] = group.at(0).toUpper();
-                }
-                displayPath = {tr("Panel Commands"), group + QStringLiteral(" Panel"),
-                               info.label};
+                displayPath = {tr("Panel Commands"), panelGroupName(info), info.label};
             }
             QTreeWidgetItem* parent = nullptr;
             QString path;
@@ -427,6 +440,7 @@ void KeyboardShortcutsDialog::buildRows()
     }
     showInfo();
     refreshButtons();
+    refreshSetCombo();
 }
 
 QString KeyboardShortcutsDialog::rowKey(const QTreeWidgetItem* item) const
@@ -669,6 +683,7 @@ bool KeyboardShortcutsDialog::commitPending()
     if (QTreeWidgetItem* row = rowFor(pending_.key, pending_.binding)) {
         row->setText(1, pending_.value.toString(QKeySequence::NativeText));
     }
+    refreshSetCombo();
     return true;
 }
 
@@ -739,6 +754,10 @@ void KeyboardShortcutsDialog::undo()
     const QString key = pending_.key;
     const int binding = pending_.binding;
     working_ = undoStack_.takeLast();
+    {
+        const QSignalBlocker blocker(legacyCheck_);
+        legacyCheck_->setChecked(working_.legacy);
+    }
     reselect(key, binding);
 }
 

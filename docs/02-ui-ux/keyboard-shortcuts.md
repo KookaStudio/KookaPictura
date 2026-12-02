@@ -43,7 +43,10 @@ shortcuts, some of which aren't addressed in the default shortcut set."
 - **Workspaces:** "In Photoshop, you can assign keyboard shortcuts to each workspace to navigate
   among them quickly." (`Window > Workspace`).
 - **Legacy channel shortcuts:** `Edit > Keyboard Shortcuts` → **Use Legacy Channel Shortcuts**
-  switches channel keys between `Ctrl/Command+1` (new default) and `Alt/Option+1` (legacy).
+  switches the channel keys between the CS6 mapping (composite on `Ctrl/Command+2`, channels from
+  `Ctrl/Command+3`) and the CS3 mapping (composite on `Ctrl/Command+~`, channels from
+  `Ctrl/Command+1`). With the CS3 mapping `View > 100%` moves from `Ctrl/Command+1` to
+  `Ctrl/Alt/Option+0`.
 - **Menu customization:** the same dialog's **Menus** tab can set menu-item visibility and
   colors ("Keyboard Shortcuts & Menus").
 - `Preferences > General > Use Shift Key For Tool Switch` changes how grouped tool shortcuts

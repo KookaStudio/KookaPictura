@@ -140,6 +140,7 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     channelsPanel_ = new ChannelsPanel(shell_);
     channelsPanel_->setObjectName(QStringLiteral("channelsPanel"));
+    channelsPanel_->setLegacyChannelShortcuts(prefs.legacyChannelShortcuts);
     adjustmentsPanel_->setChannelsPanel(channelsPanel_);
     layersPanel_->setChannelsPanel(channelsPanel_);
     connect(channelsPanel_, &ChannelsPanel::compositeChannelChanged, this, [this]() {

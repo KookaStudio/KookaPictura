@@ -7,6 +7,7 @@
 #include "dialogs.h"
 #include "preset_store.h"
 #include "session.h"
+#include "shortcut_sets.h"
 #include "workspace_store.h"
 
 #include <QtCore/QCoreApplication>
@@ -238,6 +239,8 @@ QJsonObject collectPresets()
                    collectFileEntries(actionsPresetsDirectory(), QStringLiteral("*.atn")));
     presets.insert(QStringLiteral("pdf"),
                    collectFileEntries(pdfPresetsDirectory(), QStringLiteral("*.joboptions")));
+    presets.insert(QStringLiteral("shortcutSets"),
+                   collectFileEntries(shortcutSetDirectory(), QStringLiteral("*.shortcuts.json")));
 
     QJsonObject palette;
     QByteArray bytes;
@@ -433,7 +436,9 @@ bool sanitizePresets(QJsonObject* presets, QString* error)
         || !sanitizePresetCategory(presets, QStringLiteral("actions"),
                                    QStringLiteral(".atn"), error)
         || !sanitizePresetCategory(presets, QStringLiteral("pdf"),
-                                   QStringLiteral(".joboptions"), error)) {
+                                   QStringLiteral(".joboptions"), error)
+        || !sanitizePresetCategory(presets, QStringLiteral("shortcutSets"),
+                                   QStringLiteral(".shortcuts.json"), error)) {
         return false;
     }
     if (presets->contains(QStringLiteral("actionsPalette"))) {
@@ -611,7 +616,10 @@ bool applyPresets(const QJsonObject& presets, QString* error)
         || !replacePresetCategory(presets, QStringLiteral("actions"),
                                   actionsPresetsDirectory(), QStringLiteral("*.atn"), error)
         || !replacePresetCategory(presets, QStringLiteral("pdf"), pdfPresetsDirectory(),
-                                  QStringLiteral("*.joboptions"), error)) {
+                                  QStringLiteral("*.joboptions"), error)
+        || !replacePresetCategory(presets, QStringLiteral("shortcutSets"),
+                                  shortcutSetDirectory(), QStringLiteral("*.shortcuts.json"),
+                                  error)) {
         return false;
     }
     if (presets.contains(QStringLiteral("actionsPalette"))) {

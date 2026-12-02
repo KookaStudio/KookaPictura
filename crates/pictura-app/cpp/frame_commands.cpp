@@ -4,6 +4,7 @@
 
 #include <QtCore/QCoreApplication>
 #include "frame_includes.h"
+#include "shortcut_set_controller.h"
 #include "export_as_dialog.h"
 #include "export_layers_dialog.h"
 #include "layer_comps_export.h"
@@ -449,7 +450,7 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
 
     registerPreferenceHandlers();
     registerUpdateHandlers(*this);
-    registerShortcutHandlers();
+    shortcutSets_->registerHandlers(registry);
     registerGuideHandlers();
     registerViewHandlers();
     registerProofHandlers();

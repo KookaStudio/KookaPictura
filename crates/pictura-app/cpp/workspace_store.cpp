@@ -118,6 +118,8 @@ bool loadWorkspaceStore(WorkspaceStore* out)
         record.layout = file.value(QStringLiteral("layout")).toArray();
         record.factory = file.value(QStringLiteral("factory")).toArray();
         record.hasLayout = file.contains(QStringLiteral("layout"));
+        record.capturesShortcuts = file.contains(QStringLiteral("shortcutSet"));
+        record.shortcutSet = file.value(QStringLiteral("shortcutSet")).toString();
         out->workspaces.append(record);
     }
     return true;
@@ -171,6 +173,11 @@ bool saveWorkspaceStore(const WorkspaceStore& store)
             obj.insert(QStringLiteral("layout"), record.layout);
         } else {
             obj.remove(QStringLiteral("layout"));
+        }
+        if (record.capturesShortcuts) {
+            obj.insert(QStringLiteral("shortcutSet"), record.shortcutSet);
+        } else {
+            obj.remove(QStringLiteral("shortcutSet"));
         }
         ok = writeObject(workspaceFilePath(record.id), obj) && ok;
     }

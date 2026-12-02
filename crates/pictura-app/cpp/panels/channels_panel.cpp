@@ -288,7 +288,7 @@ void ChannelsPanel::rebuild(const QString& mode, const QStringList& alphaNames, 
     rows_.clear();
     maskRowIndex_ = -1;
     maskName_.clear();
-    const QList<ChannelRowDef> defs = channelsForMode(mode, storedPlates);
+    const QList<ChannelRowDef> defs = channelsForMode(mode, storedPlates, legacyShortcuts_);
     for (const ChannelRowDef& def : defs) {
         addRow(QLatin1String(def.name), QLatin1String(def.shortcut), -1);
     }
@@ -303,7 +303,7 @@ void ChannelsPanel::rebuild(const QString& mode, const QStringList& alphaNames, 
         }
     }
     // Alpha channels follow on the next Ctrl+number, as far as Ctrl+9 goes.
-    int key = defs.isEmpty() ? 1 : QString::fromLatin1(defs.last().shortcut).back().digitValue() + 1;
+    int key = defs.isEmpty() ? 1 : qMax(0, QString::fromLatin1(defs.last().shortcut).back().digitValue()) + 1;
     for (int i = 0; i < alphaNames.size(); ++i, ++key) {
         addRow(alphaNames.value(i, QStringLiteral("Alpha %1").arg(i + 1)),
                key <= 9 ? QStringLiteral("Ctrl+%1").arg(key) : QString(), i);
@@ -884,14 +884,26 @@ bool ChannelsPanel::channelEyeEnabledForTest(int index) const
 
 void ChannelsPanel::toggleChannelForTest(int index) { toggle(index); }
 
-bool ChannelsPanel::toggleChannelForShortcut(int digit)
+void ChannelsPanel::setLegacyChannelShortcuts(bool legacy)
+{
+    if (legacy == legacyShortcuts_) {
+        return;
+    }
+    legacyShortcuts_ = legacy;
+    // Forget the built rows so the next refresh relabels them.
+    mode_.clear();
+    alphaCount_ = -1;
+    refresh();
+}
+
+bool ChannelsPanel::toggleChannelForShortcut(const QString& label)
 {
     if (!view_ || !view_->has_document()) {
         return false;
     }
     for (int i = 0; i < rows_.size(); ++i) {
         const QString& shortcut = rows_.at(i).shortcut;
-        if (!shortcut.isEmpty() && shortcut.back().digitValue() == digit) {
+        if (!shortcut.isEmpty() && shortcut == label) {
             toggle(i);
             return true;
         }
