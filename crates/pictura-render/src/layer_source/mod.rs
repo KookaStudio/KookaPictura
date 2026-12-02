@@ -1075,7 +1075,8 @@ pub(crate) fn decoded_effects(layer: &Layer) -> Arc<LayerEffects> {
         Artifact::Effects(Arc::new(crate::layer_effects::decode_layer_effects(layer)))
     }) {
         Artifact::Effects(effects) => effects,
-        Artifact::Missing | Artifact::Buffer(_) | Artifact::Passes(_) => {
+        Artifact::Missing => Arc::new(LayerEffects::default()),
+        Artifact::Buffer(_) | Artifact::Passes(_) => {
             debug_assert!(false, "cache kind collision");
             Arc::new(LayerEffects::default())
         }

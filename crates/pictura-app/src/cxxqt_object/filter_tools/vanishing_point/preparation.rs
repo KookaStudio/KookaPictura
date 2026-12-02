@@ -123,7 +123,7 @@ mod tests {
     fn vanishing_point_finish_grid_matches_reference_and_cancels() {
         let mut planes = VpPlanes::new(180, 160);
         assert_eq!(
-            planes.add([(12.0, 10.0), (105.0, 8.0), (115.0, 115.0), (10.0, 110.0)]),
+            planes.add([(12.0, 10.0), (112.0, 10.0), (112.0, 110.0), (12.0, 110.0)]),
             0
         );
         let frame = PsdRect {

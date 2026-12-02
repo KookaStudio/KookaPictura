@@ -282,13 +282,6 @@ fn delayed_commit_preserves_a_new_named_snapshot() {
 
 fn cancel_commit_at(stage: &'static str) {
     let mut rust = striped();
-    if matches!(stage, "composite-retile" | "composite-retile-allocate") {
-        let doc = rust.session.doc.as_mut().unwrap();
-        doc.composite
-            .edit_data(|data| *data = data.to_vec().into())
-            .unwrap();
-        assert!(!doc.composite.data.is_tiled());
-    }
     if stage == "color-band" {
         rust.session
             .doc
@@ -348,12 +341,43 @@ fn cancel_filter_worker_stages() {
         "composite-allocate",
         "composite-band",
         "color-band",
-        "composite-retile-allocate",
-        "composite-retile",
         "composite-patch",
         "history",
     ] {
         cancel_commit_at(stage);
+    }
+}
+
+#[test]
+fn flat_composite_retile_cancels_after_allocation_and_copy() {
+    let width = (pictura_core::TILE * 400) as u32;
+    let mut doc = Document::with_uniform_composite(width, 2, ColorMode::Rgb, BitDepth::Eight, 83);
+    doc.composite
+        .edit_data(|data| *data = data.to_vec().into())
+        .unwrap();
+    assert!(doc.composite_is_authoritative());
+    assert!(!doc.composite.data.is_tiled());
+    for stage in ["composite-retile-allocate", "composite-retile"] {
+        let token = pictura_core::job::JobProgress::new();
+        let hold = super::test_support::pause_once(&token, stage);
+        let worker_token = token.clone();
+        let mut staged = doc.clone();
+        let worker = std::thread::spawn(move || {
+            let buffer = PixelBuffer::new(8, 2, 4);
+            let result = pictura_core::job::scope(&worker_token, || {
+                super::composite::patch(&mut staged, &buffer, 0, 0)
+            });
+            (result, staged)
+        });
+        let reached = hold.wait();
+        token.cancel();
+        hold.release();
+        let (result, staged) = worker.join().unwrap();
+        assert!(reached, "retile never reached {stage}");
+        assert!(!hold.did_work());
+        assert_eq!(result.unwrap_err().code(), ErrorCode::Cancelled);
+        assert!(!staged.composite.data.is_tiled());
+        assert_eq!(staged.composite.data, doc.composite.data);
     }
 }
 
