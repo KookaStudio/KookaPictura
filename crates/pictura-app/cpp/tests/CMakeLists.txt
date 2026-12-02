@@ -42,6 +42,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_selftest_report
     tst_dialog_chrome
     tst_keyboard_shortcuts
+    tst_shortcut_sets
     tst_search_bar
     tst_native_menu_bar
     tst_untrusted_input

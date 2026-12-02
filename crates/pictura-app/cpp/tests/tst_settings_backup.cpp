@@ -21,6 +21,7 @@
 #include <QtCore/QScopeGuard>
 #include "session.h"
 #include "settings_backup.h"
+#include "shortcut_sets.h"
 #include "preset_store.h"
 #include "workspace_store.h"
 
@@ -154,6 +155,7 @@ private slots:
     void absentSectionsAreLeftAlone();
     void corruptPendingIsQuarantined();
     void roundTripRestoresEveryStore();
+    void shortcutSetsRoundTrip();
     void frameStagesImportAndRequestsRestart();
     void currentPresetListsRoundTrip();
     void currentPresetListsAbsent();
@@ -579,6 +581,49 @@ void SettingsBackupTest::roundTripRestoresEveryStore()
     QCOMPARE(readBytes(pdfDir() + QStringLiteral("/round.joboptions")),
              QByteArrayLiteral("round"));
     QCOMPARE(readBytes(palettePath()), paletteBytes);
+}
+
+// [kss_backup]: shortcut sets travel in the backup; one without them still imports.
+void SettingsBackupTest::shortcutSetsRoundTrip()
+{
+    pictura::ShortcutSet set;
+    set.name = QStringLiteral("Retouch / one");
+    set.commands.insert(QStringLiteral("file.new"), {QStringLiteral("Ctrl+Alt+N")});
+    set.tools.insert(QStringLiteral("hand"), QString());
+    QVERIFY(pictura::saveShortcutSet(set));
+
+    const QJsonObject backup = pictura::collectSettingsBackup();
+    QVERIFY(pictura::writeSettingsBackup(backupPath(), backup, nullptr));
+    QVERIFY(pictura::deleteShortcutSet(set.name));
+    QVERIFY(pictura::shortcutSetNames().isEmpty());
+
+    QVERIFY(pictura::stageSettingsImport(backupPath(), nullptr));
+    QVERIFY(pictura::applyPendingSettingsImport(nullptr));
+    pictura::ShortcutSet restored;
+    QVERIFY(pictura::loadShortcutSet(set.name, &restored));
+    QCOMPARE(restored.commands, set.commands);
+    QCOMPARE(restored.tools, set.tools);
+
+    // A backup written before shortcut sets existed imports and keeps the sets.
+    QJsonObject legacy = backup;
+    QJsonObject presets = legacy.value(QStringLiteral("presets")).toObject();
+    presets.remove(QStringLiteral("shortcutSets"));
+    legacy.insert(QStringLiteral("presets"), presets);
+    QVERIFY(writeJson(backupPath(), legacy));
+    QString error;
+    QVERIFY2(pictura::stageSettingsImport(backupPath(), &error), qPrintable(error));
+    QVERIFY(pictura::applyPendingSettingsImport(nullptr));
+    QVERIFY(pictura::shortcutSetExists(set.name));
+
+    // An unsafe set file name is refused.
+    QJsonObject hostile = backup;
+    QJsonObject hostilePresets = hostile.value(QStringLiteral("presets")).toObject();
+    hostilePresets.insert(QStringLiteral("shortcutSets"),
+                          QJsonArray{QJsonObject{{QStringLiteral("file"), QStringLiteral("../x.shortcuts.json")},
+                                                 {QStringLiteral("text"), QStringLiteral("{}")}}});
+    hostile.insert(QStringLiteral("presets"), hostilePresets);
+    QVERIFY(writeJson(backupPath(), hostile));
+    QVERIFY(!pictura::stageSettingsImport(backupPath(), nullptr));
 }
 
 void SettingsBackupTest::currentPresetListsRoundTrip()

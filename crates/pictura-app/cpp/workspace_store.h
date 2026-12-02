@@ -15,6 +15,10 @@ struct WorkspaceRecord {
     QJsonArray layout;
     QJsonArray factory;
     bool hasLayout = false;
+    // A workspace that captured keyboard shortcuts names its set (empty is
+    // Photoshop Defaults); one that did not leaves the shortcuts alone.
+    bool capturesShortcuts = false;
+    QString shortcutSet;
 };
 
 // Versioned store of named workspaces and the active workspace, independent of
