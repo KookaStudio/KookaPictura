@@ -48,6 +48,12 @@ pub fn gradient_rgba(w: i32, h: i32, params: &GradientFillParams) -> Vec<[u8; 4]
     gradient_rgba_region(w, h, (0, 0, w.max(0), h.max(0)), params)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Test-only: gradient samples generated on this thread.
+    pub(crate) static GRADIENT_SAMPLES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// Generate the same gradient as [`gradient_rgba`] for only the local
 /// sub-rectangle `region`, in `w × h` coordinates. The full extent still sets
 /// the geometry, so every sample matches the full buffer's slice.
@@ -60,6 +66,8 @@ pub fn gradient_rgba_region(
     let (sx0, sy0, sx1, sy1) = region;
     let sw = (sx1 - sx0).max(0) as usize;
     let sh = (sy1 - sy0).max(0) as usize;
+    #[cfg(test)]
+    GRADIENT_SAMPLES.with(|n| n.set(n.get() + (sw * sh) as u64));
     let mut out = vec![[0u8, 0, 0, 255]; sw * sh];
     if w <= 0 || h <= 0 || sw == 0 || sh == 0 {
         return out;
@@ -200,25 +208,37 @@ pub(crate) fn composite_gradient_fill(
     ctx: &BlendCtx<'_>,
     over: Option<&BlendOverride>,
 ) {
-    let w = layer.rect.width();
-    let h = layer.rect.height();
+    let full = layer.rect;
+    let (w, h) = (full.width(), full.height());
     if w <= 0 || h <= 0 {
         return;
     }
-    let x0 = layer.rect.left.max(canvas.x0());
-    let y0 = layer.rect.top.max(canvas.y0());
-    let x1 = layer.rect.right.min(canvas.x1());
-    let y1 = layer.rect.bottom.min(canvas.y1());
+    // The same content box as a solid fill; the full rect still sets the
+    // gradient geometry. Only the band's or tile's samples are generated: one
+    // banded composite would otherwise build the whole gradient once per band.
+    let rect = if over.is_some_and(|over| over.no_mask) {
+        full
+    } else {
+        crate::layer_effects::fill_content_box(layer).unwrap_or(full)
+    };
+    let x0 = rect.left.max(canvas.x0());
+    let y0 = rect.top.max(canvas.y0());
+    let x1 = rect.right.min(canvas.x1());
+    let y1 = rect.bottom.min(canvas.y1());
     if x1 <= x0 || y1 <= y0 {
         return;
     }
-    let px = gradient_rgba(w, h, params);
-    let row = w as usize;
+    let px = gradient_rgba_region(
+        w,
+        h,
+        (x0 - full.left, y0 - full.top, x1 - full.left, y1 - full.top),
+        params,
+    );
+    let row = (x1 - x0) as usize;
     let clip = canvas.clip();
     for y in y0..y1 {
         for x in x0..x1 {
-            let li = (y - layer.rect.top) as usize * row + (x - layer.rect.left) as usize;
-            let c = px[li];
+            let c = px[(y - y0) as usize * row + (x - x0) as usize];
             blend_into_ctx(
                 canvas,
                 ctx,
