@@ -196,6 +196,7 @@ SessionState loadSession()
     state.cropRatio = obj.value(QStringLiteral("cropRatio")).toDouble(0.0);
     state.cropGridOverlay = obj.value(QStringLiteral("cropGridOverlay")).toInt(0);
     state.toolOptions = obj.value(QStringLiteral("toolOptions")).toObject();
+    state.swatchesDisplayMode = obj.value(QStringLiteral("swatchesDisplayMode")).toInt(1);
     if (obj.contains(QStringLiteral("swatches"))
         && obj.value(QStringLiteral("swatches")).isArray()) {
         state.swatches = obj.value(QStringLiteral("swatches")).toArray();
@@ -372,6 +373,7 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("actionsPlaybackMode"), state.actionsPlaybackMode);
     obj.insert(QStringLiteral("actionsPlaybackPause"), state.actionsPlaybackPause);
     obj.insert(QStringLiteral("actionsDefaultRevision"), state.actionsDefaultRevision);
+    obj.insert(QStringLiteral("swatchesDisplayMode"), state.swatchesDisplayMode);
     if (state.swatchesLoaded) {
         obj.insert(QStringLiteral("swatches"), state.swatches);
     }

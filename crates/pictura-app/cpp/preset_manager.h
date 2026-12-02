@@ -19,17 +19,19 @@ public:
     explicit PresetManager(PresetStore& store, PresetType type = PresetType::Brushes,
                            QWidget* parent = nullptr);
     void runLibraryAction(const QString& action);
-    void importFile(QString path, bool replace);
-    void exportFile(QString path);
+    void importFile(QString path, bool replace, bool offerSaveFirst = false);
+    void exportFile(QString path, bool selectionOnly = true);
 
 private:
     PresetType type() const;
     void changePage();
     void changeDisplay();
-    void pickImport(bool replace);
+    void pickImport(bool replace, bool offerSaveFirst = false);
     void reclaimFocus();
     void cancelImport();
     void saveSet(const QString& format = {});
+    QString pickFormattedSave(const QString& format);
+    bool confirmSwatchReplacement(quint64 request);
     void resetType();
     void buildLibraryMenu();
 

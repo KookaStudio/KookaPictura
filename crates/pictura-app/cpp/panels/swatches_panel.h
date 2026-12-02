@@ -9,6 +9,7 @@
 #include <QtWidgets/QWidget>
 
 class QToolButton;
+class QMenu;
 
 namespace pictura {
 
@@ -28,12 +29,18 @@ class SwatchGrid : public QWidget {
     Q_OBJECT
 
 public:
+    enum class DisplayMode { TextOnly, SmallThumbnail, LargeThumbnail, SmallList, LargeList };
+
     explicit SwatchGrid(QWidget* parent = nullptr);
+
+    void setDisplayMode(DisplayMode mode);
+    DisplayMode displayMode() const { return displayMode_; }
 
     const QList<Swatch>& swatches() const { return swatches_; }
     void setSwatches(QList<Swatch> swatches);
     void addSwatch(const Swatch& swatch);
     bool removeSwatch(int index);
+    void renameSwatch(int index, const QString& name);
     void setPresetIds(const QList<quint64>& ids);
 
     // The next unused "Swatch N" name, counting the names already in the grid.
@@ -53,21 +60,27 @@ signals:
     void foregroundPicked(const QColor& color);
     void backgroundPicked(const QColor& color);
     void newSwatchRequested();
+    void renameSwatchRequested(int index);
     void currentChanged(int index);
     void countChanged();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     bool event(QEvent* event) override;
 
 private:
     QRect cellRect(int index) const;
     int columns() const;
+    int cellSide() const;
+    int rowHeight() const;
+    bool gridLayout() const;
 
     QList<Swatch> swatches_;
     int current_ = -1;
+    DisplayMode displayMode_ = DisplayMode::SmallThumbnail;
 };
 
 // CS6's Swatches panel: the grid and its footer. Click a swatch for the
@@ -89,10 +102,13 @@ public:
     void resetSwatches();
     void attachPresetStore(PresetStore& store);
     void runPresetCommand(const QString& action);
+    void updatePanelMenu(QMenu* menu);
 
 private:
     void showContextMenu(const QPoint& at);
     void refreshPresetGrid();
+    void renameSwatch(int index);
+    void setDisplayMode(SwatchGrid::DisplayMode mode);
 
     ColorState* state_ = nullptr;
     SwatchGrid* grid_ = nullptr;
