@@ -11,6 +11,7 @@
 #include "tools.h"
 
 #include "api/document_bridge.h"
+#include "api/paint_bridge.h"
 #include "api/view_bridge.h"
 
 #include "qt_test_support.h"
@@ -682,7 +683,19 @@ void CropOptionsTest::overlayModesRenderDifferently()
                               QStringLiteral("white")));
     pictura::ImageView* canvas = frame.imageView();
     QVERIFY(canvas);
+    QVERIFY(pictura::edit_fill(*frame.activeView(), qRgba(0, 0, 0, 255), -1,
+                               QStringLiteral("normal"), 100, false));
     canvas->fitOnScreen();
+    const auto darkImagePresented = [canvas] {
+        const QImage image = canvas->grab().toImage();
+        const QPoint point = canvas->imageToWidget(QPointF(25.5, 35.5)).toPoint();
+        const qreal dpr = image.devicePixelRatio();
+        const QPoint pixel(qRound(point.x() * dpr), qRound(point.y() * dpr));
+        if (!image.rect().contains(pixel)) return false;
+        const QColor color = image.pixelColor(pixel);
+        return color.red() < 8 && color.green() < 8 && color.blue() < 8;
+    };
+    QTRY_VERIFY(darkImagePresented());
     canvas->setCropBox(QRectF(40, 40, 120, 120));
     canvas->setCropPreview(false);
     QCoreApplication::processEvents();
