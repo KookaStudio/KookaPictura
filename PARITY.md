@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 226 | 79 | 43 | 4 | 352 | 64.2% | 8 |
-| CS6 Standard, in scope | 226 | 79 | 37 | 2 | 344 | 65.7% | 8 |
-| CS6 Extended | 227 | 79 | 59 | 4 | 369 | 61.5% | 23 |
-| CS6 Extended, in scope | 227 | 79 | 38 | 2 | 346 | 65.6% | 23 |
-| CC 28.0 | 231 | 81 | 62 | 4 | 378 | 61.1% | 20 |
-| CC 28.0, in scope | 231 | 81 | 44 | 2 | 358 | 64.5% | 20 |
+| CS6 Standard | 227 | 79 | 42 | 4 | 352 | 64.5% | 8 |
+| CS6 Standard, in scope | 227 | 79 | 36 | 2 | 344 | 66.0% | 8 |
+| CS6 Extended | 228 | 79 | 58 | 4 | 369 | 61.8% | 23 |
+| CS6 Extended, in scope | 228 | 79 | 37 | 2 | 346 | 65.9% | 23 |
+| CC 28.0 | 232 | 81 | 61 | 4 | 378 | 61.4% | 20 |
+| CC 28.0, in scope | 232 | 81 | 43 | 2 | 358 | 64.8% | 20 |
 
 ## Baselines
 
@@ -40,7 +40,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 
 | Category | CS6 Standard | CS6 Extended | CC 28.0 |
 |---|---|---|---|
-| Files & interchange | 28/40 (70.0%) | 28/42 (66.7%) | 29/46 (63.0%) |
+| Files & interchange | 29/40 (72.5%) | 29/42 (69.0%) | 30/46 (65.2%) |
 | Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
 | Tools & painting | 46/72 (63.9%) | 47/83 (56.6%) | 47/73 (64.4%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
@@ -76,7 +76,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-16 | Photoshop Raw export | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | 8-bit ceiling | — |
 | P-FMT-17 | PICT read and write | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/pict/; crates/pictura-codec/src/save/pict.rs | manual:tst_image_import pictOpens; codec PICT tests and the magick oracle | Bitmap-only PICT v1/v2 read (Bits/PackBits/DirectBits and QuickTime JPEG); QuickDraw vector records are skipped and a vector-only picture is refused; write 16/32-bit PackBits or JPEG, with 8191 px (32-bit) and 16383 px (16-bit) width ceilings | — |
 | P-FMT-18 | IFF read and write | Y | Y | Y | Missing | in-scope | — | none | Legacy Adobe format | #1504 |
-| P-FMT-19 | PCX read and write | Y | Y | Y | Missing | in-scope | — | none | Legacy Adobe format | #1505 |
+| P-FMT-19 | PCX read and write | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/pcx/; crates/pictura-codec/src/save/pcx.rs | none | Indexed and grayscale data retained on Open; low-bit, VGA and RGB output; compatibility rules for historical palettes and planar variants are not verified Photoshop parity; ambiguous 8-bit fourth planes are refused | — |
 | P-FMT-20 | SGI read and write | Y | Y | Y | Missing | in-scope | — | none | Legacy Adobe format | #1506 |
 | P-FMT-21 | OpenEXR read and write | Y | Y | Y | Missing | in-scope | — | none | No EXR codec | #1507 |
 | P-FMT-22 | JPEG 2000 file read and write | Y | Y | Y | Missing | in-scope | — | none | JPEG 2000 exists only inside the PDF writer | #1508 |
@@ -532,7 +532,8 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
-| 2026-12-02 | c65598f57 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
+| 2026-12-02 | c65598f57 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
+| 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
