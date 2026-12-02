@@ -310,6 +310,10 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     fileHandlingLayout->addLayout(rawStoreRow);
     connect(rawSettingsStore_, &QComboBox::currentIndexChanged,
             this, &PreferencesDialog::rawSettingsStoreChanged);
+    auto* ignoreDngSidecar = makeCheckbox(QStringLiteral("rawIgnoreDngSidecar"),
+                                         tr("Ignore Sidecar \".XMP\" Files"), fileHandlingPage);
+    ignoreDngSidecar->setToolTip(tr("For DNG files, read embedded Camera Raw settings and skip the sidecar."));
+    connect(ignoreDngSidecar, &QCheckBox::toggled, this, &PreferencesDialog::rawIgnoreDngSidecarChanged);
     fileHandlingLayout->addStretch(1);
     stack_->addWidget(fileHandlingPage);
     setAutoSaveRecovery(true, 10);
@@ -651,6 +655,13 @@ void PreferencesDialog::setRawSettingsStore(int store)
 {
     const QSignalBlocker blocker(rawSettingsStore_);
     rawSettingsStore_->setCurrentIndex(store == 1 ? 1 : 0);
+}
+
+void PreferencesDialog::setRawIgnoreDngSidecar(bool on)
+{
+    auto* box = checkbox(QStringLiteral("rawIgnoreDngSidecar"));
+    const QSignalBlocker blocker(box);
+    box->setChecked(on);
 }
 
 void PreferencesDialog::setSaveInBackground(bool on)

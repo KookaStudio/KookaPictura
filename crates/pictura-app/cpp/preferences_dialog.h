@@ -94,6 +94,7 @@ public:
     void setNativeSaveCompatibility(int choice);
     // Save Camera Raw Settings In: 0 Camera Raw Database, 1 sidecar files.
     void setRawSettingsStore(int store);
+    void setRawIgnoreDngSidecar(bool on);
     // Guides, Grid, & Slices: the guide colour and Lines / Dashed Lines style.
     void setGuideAppearance(const QColor& color, bool dashed);
     // Guides, Grid, & Slices: the live Grid group.
@@ -144,6 +145,7 @@ signals:
     void autoSaveRecoveryChanged(bool on, int minutes);
     void nativeSaveCompatibilityChanged(int choice);
     void rawSettingsStoreChanged(int store);
+    void rawIgnoreDngSidecarChanged(bool on);
     void guideAppearanceChanged(const QColor& color, bool dashed);
     void gridSettingsChanged(const QColor& color, int style, int unit, double every,
                              int subdivisions);

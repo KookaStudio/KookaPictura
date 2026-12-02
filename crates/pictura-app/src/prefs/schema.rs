@@ -103,6 +103,7 @@ fields! {
     "fileHandling" / "autoSaveMinutes": i32 = 10;
     "fileHandling" / "nativeSaveCompatibility": i32 = 0;
     "fileHandling" / "rawSettingsStore": i32 = 0;
+    "fileHandling" / "rawIgnoreDngSidecar": bool = false;
     "agent" / "agentControlEnabled": bool = false;
     "agent" / "agentAllowEdit": bool = false;
     "agent" / "agentAllowSave": bool = false;

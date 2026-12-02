@@ -6,8 +6,7 @@
 //! `encode_items`: the two vocabularies share one value-type map.
 //!
 //! Writing patches an existing packet one property at a time and keeps every
-//! other byte. ponytail: only the literal `crs:` prefix is matched, and the
-//! `crs` description ends at the first `</rdf:Description>` after its start
+//! other byte. ponytail: the `crs` description ends at the first `</rdf:Description>` after its start
 //! tag, so a description nested inside it would misplace inserted curves.
 
 use pictura_core::{PicturaRawSettings, HSL_RANGES};
@@ -200,11 +199,17 @@ pub fn raw_settings_key(bytes: &[u8]) -> String {
 /// Every modelled control a `crs:` packet sets; a missing or unparsable
 /// property leaves its control unset.
 pub fn pictura_raw_from_xmp(packet: &[u8]) -> PicturaRawSettings {
+    let properties = std::str::from_utf8(packet).ok().and_then(camera_raw_properties);
     let items: Vec<(Vec<u8>, DescValue)> = all_keys()
         .into_iter()
         .filter_map(|(key, name, form)| {
-            let prop = find_prop(packet, &name)?;
-            Some((key, read_value(&packet[prop.inner.0..prop.inner.1], form)?))
+            if let Some(prop) = find_prop(packet, &name) {
+                return Some((key, read_value(&packet[prop.inner.0..prop.inner.1], form)?));
+            }
+            let property = properties.as_ref()?.iter().find(|p| p.name == name)?;
+            let fragment = format!(" {}", property.fragment);
+            let prop = find_prop(fragment.as_bytes(), &name)?;
+            Some((key, read_value(&fragment.as_bytes()[prop.inner.0..prop.inner.1], form)?))
         })
         .collect();
     decode_items(&items)
@@ -219,6 +224,13 @@ pub fn pictura_raw_to_xmp(
     settings: &PicturaRawSettings,
 ) -> Option<Vec<u8>> {
     let mut packet = existing.unwrap_or(FRESH_PACKET.as_bytes()).to_vec();
+    if let Some(properties) = existing.and_then(|packet| std::str::from_utf8(packet).ok())
+        .and_then(camera_raw_properties)
+    {
+        remove_properties(&mut packet, properties.into_iter().filter(|property| {
+            !property.canonical && known_camera_raw_property(&property.name)
+        }));
+    }
     if description_start(&packet).is_none() {
         let at = find_subslice(&packet, b"</rdf:RDF>")?;
         packet.splice(at..at, CRS_DESCRIPTION.bytes());
@@ -234,6 +246,132 @@ pub fn pictura_raw_to_xmp(
         Form::Bool,
         Some(&DescValue::Bool(true)),
     )
+}
+
+const CRS_NAMESPACE: &str = "http://ns.adobe.com/camera-raw-settings/1.0/";
+
+struct CameraRawProperty {
+    name: String,
+    fragment: String,
+    element: bool,
+    canonical: bool,
+    span: (usize, usize),
+}
+
+fn camera_raw_properties(packet: &str) -> Option<Vec<CameraRawProperty>> {
+    if !crate::xmp::is_well_formed(packet) {
+        return None;
+    }
+    let tree = crate::xmp::tree::read(packet, CRS_NAMESPACE);
+    if tree.malformed {
+        return None;
+    }
+    let namespaces: std::collections::BTreeMap<_, _> = tree.description_scope.into_iter().collect();
+    let mut properties = Vec::new();
+    for element in tree.elements.into_iter().filter(|element| element.path.len() == 1) {
+        let source = packet.get(element.start..element.end)?;
+        let name = &element.path[0];
+        let name_end = source[1..].find(|ch: char| ch.is_whitespace() || ch == '/' || ch == '>')? + 1;
+        let qname = &source[1..name_end];
+        let canonical = qname == format!("crs:{name}");
+        let mut fragment = format!("<crs:{name}");
+        let gt = tag_end(source.as_bytes(), name_end)?;
+        for (prefix, namespace) in &namespaces {
+            if !matches!(prefix.as_str(), "" | "xml" | "crs" | "rdf")
+                && source.contains(&format!("{prefix}:"))
+                && !source[..gt].contains(&format!("xmlns:{prefix}="))
+            {
+                fragment.push_str(&format!(" xmlns:{prefix}=\"{}\"", escape(namespace)));
+            }
+        }
+        if source.ends_with("/>") && source[gt + 1..].is_empty() {
+            fragment.push_str(&source[name_end..]);
+        } else {
+            let closing = source.rfind(&format!("</{qname}"))?;
+            fragment.push_str(&source[name_end..closing]);
+            fragment.push_str(&format!("</crs:{name}>"));
+        }
+        properties.push(CameraRawProperty {
+            name: name.clone(), fragment, element: true, canonical,
+            span: (element.start, element.end),
+        });
+    }
+    for leaf in tree.leaves.into_iter().filter(|leaf| leaf.path.len() == 1) {
+        let source = packet.get(leaf.span.0..leaf.span.1)?;
+        if source.starts_with('<') {
+            continue;
+        }
+        let name = &leaf.path[0];
+        let tail = source.find(':')? + 1 + name.len();
+        properties.push(CameraRawProperty {
+            name: name.clone(), fragment: format!("crs:{name}{}", source.get(tail..)?),
+            element: false, canonical: source.starts_with("crs:"), span: leaf.span,
+        });
+    }
+    Some(properties)
+}
+
+fn known_camera_raw_property(name: &str) -> bool {
+    name == "HasSettings" || all_keys().iter().any(|(_, property, _)| property == name)
+}
+
+fn remove_properties(packet: &mut Vec<u8>, properties: impl Iterator<Item = CameraRawProperty>) {
+    let mut spans: Vec<_> = properties.map(|property| property.span).collect();
+    spans.sort_unstable();
+    for (begin, end) in spans.into_iter().rev() {
+        let start = leading_ws(packet, begin);
+        packet.drain(start..end);
+    }
+}
+
+/// Whether a readable XMP packet carries Camera Raw settings, rather than
+/// only unrelated metadata.
+pub fn raw_xmp_has_settings(packet: &[u8]) -> bool {
+    std::str::from_utf8(packet)
+        .ok()
+        .and_then(camera_raw_properties)
+        .is_some_and(|properties| {
+            properties.iter().any(|property| match property.name.as_str() {
+                "HasSettings" => property.fragment.contains("True") || property.fragment.contains("true"),
+                "Version" | "RawFileName" | "AlreadyApplied" => false,
+                _ => true,
+            })
+        })
+}
+
+/// Transfer Camera Raw properties into `destination`, retaining its other
+/// namespaces and Camera Raw properties that the source does not name.
+/// Preserve unmodelled values and complete structured properties.
+pub fn merge_raw_xmp(source: &[u8], destination: Option<&[u8]>) -> Option<Vec<u8>> {
+    let properties = camera_raw_properties(std::str::from_utf8(source).ok()?)?;
+    let Some(destination) = destination else {
+        return Some(source.to_vec());
+    };
+    let existing = camera_raw_properties(std::str::from_utf8(destination).ok()?)?;
+    let mut packet = destination.to_vec();
+    remove_properties(&mut packet, existing.into_iter().filter(|property| {
+        properties.iter().any(|source| source.name == property.name)
+    }));
+    if !properties.is_empty() && description_start(&packet).is_none() {
+        let at = find_subslice(&packet, b"</rdf:RDF>")?;
+        packet.splice(at..at, CRS_DESCRIPTION.bytes());
+    }
+    for property in properties {
+        if property.element {
+            packet = insert_element(packet, &property.fragment)?;
+        } else {
+            let (start, gt) = description_start(&packet)?;
+            let mut at = gt;
+            while at > start && is_ws(packet[at - 1]) {
+                at -= 1;
+            }
+            if packet[at - 1] == b'/' {
+                at -= 1;
+            }
+            packet.splice(at..at, [b' '].into_iter().chain(property.fragment.bytes()));
+        }
+    }
+    crate::xmp::is_well_formed(std::str::from_utf8(&packet).ok()?).then_some(packet)
 }
 
 /// A property's whole extent (with its leading whitespace) and its value text.

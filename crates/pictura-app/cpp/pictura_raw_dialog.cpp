@@ -9,8 +9,11 @@
 #include "icons.h"
 #include "raw_save_options_dialog.h"
 
+#include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/view_bridge.h"
+
+#include <utility>
 
 #include <QtCore/QList>
 #include <QtCore/QMap>
@@ -25,6 +28,8 @@
 #include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 namespace pictura {
@@ -113,8 +118,31 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         saveStatus_ = new QLabel(this);
         saveStatus_->setObjectName(QStringLiteral("rawSaveStatus"));
         saveStatus_->setWordWrap(true);
+        auto* settingsMenu = new QToolButton(this);
+        settingsMenu->setObjectName(QStringLiteral("rawCameraSettingsMenu"));
+        settingsMenu->setText(tr("Camera Raw Settings"));
+        settingsMenu->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(settingsMenu);
+        auto* exportSetting = menu->addAction(tr("Export Settings To XMP"));
+        exportSetting->setObjectName(QStringLiteral("rawExportSettingsToXmp"));
+        auto* previews = menu->addAction(tr("Update DNG Previews"));
+        previews->setObjectName(QStringLiteral("rawUpdateDngPreviews"));
+        auto refreshAvailability = [this, exportSetting, previews] {
+            exportSetting->setEnabled(raw_can_export_settings(*view_));
+            previews->setEnabled(raw_source_is_dng(*view_));
+        };
+        refreshAvailability();
+        connect(menu, &QMenu::aboutToShow, this, refreshAvailability);
+        connect(exportSetting, &QAction::triggered, this, [this] {
+            updateSettingsFile(RawSettingsAction::Export);
+        });
+        connect(previews, &QAction::triggered, this, [this] {
+            updateSettingsFile(RawSettingsAction::UpdatePreviews);
+        });
+        settingsMenu->setMenu(menu);
         auto* saveRow = new QHBoxLayout;
         saveRow->addWidget(saveImage);
+        saveRow->addWidget(settingsMenu);
         saveRow->addWidget(saveStatus_, 1);
         right->addLayout(saveRow);
         auto* done = buttons->addButton(tr("Done"), QDialogButtonBox::ActionRole);
@@ -284,6 +312,36 @@ void PicturaRawDialog::saveImage()
     };
     const QString message = runRawSaveImage(this, view_, settings_.encode(), run);
     saveStatus_->setText(message);
+}
+
+bool PicturaRawDialog::takeSaveOnlyRequest()
+{
+    return std::exchange(saveOnly_, false);
+}
+
+bool PicturaRawDialog::embedSettings()
+{
+    return updateSettingsFile(RawSettingsAction::Embed);
+}
+
+bool PicturaRawDialog::updateSettingsFile(RawSettingsAction action)
+{
+    const QString status = runRawSettingsUpdate(this, view_, settings_.encode(), action);
+    if (status == QStringLiteral("ok")) {
+        switch (action) {
+        case RawSettingsAction::Embed: saveStatus_->setText(tr("Camera Raw settings saved.")); break;
+        case RawSettingsAction::Export: saveStatus_->setText(tr("Camera Raw settings exported.")); break;
+        case RawSettingsAction::UpdatePreviews: saveStatus_->setText(tr("DNG previews updated.")); break;
+        }
+        updatePhotoInfo();
+        return true;
+    }
+    if (status == QStringLiteral("cancelled")) {
+        saveStatus_->setText(tr("Camera Raw update cancelled."));
+    } else {
+        saveStatus_->setText(tr("Camera Raw update failed: %1").arg(status.mid(6)));
+    }
+    return false;
 }
 
 QString PicturaRawDialog::settingsText() const
