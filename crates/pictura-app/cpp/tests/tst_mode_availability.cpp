@@ -288,7 +288,7 @@ void ModeAvailabilityTest::toolRestrictions()
     const auto hdrHistory = view->history_index();
     const pictura::PaintTip tip {};
     QVERIFY(!pictura::begin_art_history_brush(*view, tip, 100, 0, 10, 0));
-    QVERIFY(!pictura::begin_background_eraser(*view, 0xff000000u, 0xffffffffu, tip, 0, 0, 10, false));
+    QVERIFY(!pictura::begin_background_eraser(*view, 0xff000000u, 0xffffffffu, tip, 0, 0, 10, false, 0, 0));
     QVERIFY(!pictura::begin_tone(*view, tip, 0, 50, 0, false, 0, false, false));
     QVERIFY(!pictura::magic_erase_at(*view, 0, 0, 10, false, true, false, 100, 0xffffffffu));
     QVERIFY(!pictura::begin_brush(*view, 0xff000000u, 0xffffffffu, tip, 100, 100,
