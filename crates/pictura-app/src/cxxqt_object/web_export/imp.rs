@@ -145,7 +145,13 @@ pub(super) fn web_quantize(rgba: &[u8], width: i32, height: i32, palette: &WebPa
             palette.matte as u8,
         ],
     };
-    let indexed = pictura_codec::quantize_with_web_snap(rgba, w, h, options, palette.web_snap.clamp(0, 100) as u8);
+    let indexed = pictura_codec::quantize_with_web_snap(
+        rgba,
+        w,
+        h,
+        options,
+        palette.web_snap.clamp(0, 100) as u8,
+    );
     let n = indexed.palette.len() as u16;
     let mut out = n.to_be_bytes().to_vec();
     out.extend(indexed.palette.iter().flatten());
@@ -202,7 +208,12 @@ pub(super) fn web_quantize_locked(
     };
     let locked: Vec<[u8; 3]> = locked.as_chunks::<3>().0.to_vec();
     let indexed = pictura_codec::quantize_locked_with_web_snap(
-        rgba, w, h, options_of(palette), &locked, palette.web_snap.clamp(0, 100) as u8,
+        rgba,
+        w,
+        h,
+        options_of(palette),
+        &locked,
+        palette.web_snap.clamp(0, 100) as u8,
     );
     pictura_codec::pack_indexed(&indexed)
 }
@@ -413,24 +424,27 @@ pub(super) fn web_resolved_slices(view: &PictureView) -> Vec<WebSliceCell> {
     let Some(doc) = view.rust().session.doc.as_ref() else {
         return Vec::new();
     };
-    pictura_render::resolve_export_slices(doc).into_iter().map(|slice| {
-        let metadata = slice.user_index.and_then(|index| doc.slices.get(index));
-        WebSliceCell {
-            name: metadata.map_or_else(String::new, |meta| meta.name.clone()),
-            x: slice.rect.left,
-            y: slice.rect.top,
-            width: slice.rect.width(),
-            height: slice.rect.height(),
-            number: slice.number as i32,
-            user_index: slice.user_index.map_or(-1, |index| index as i32),
-            url: metadata.map_or_else(String::new, |meta| meta.url.clone()),
-            target: metadata.map_or_else(String::new, |meta| meta.target.clone()),
-            message: metadata.map_or_else(String::new, |meta| meta.message.clone()),
-            alt: metadata.map_or_else(String::new, |meta| meta.alt.clone()),
-            cell_text: metadata.map_or_else(String::new, |meta| meta.cell_text.clone()),
-            no_image: metadata.is_some_and(|meta| meta.no_image),
-        }
-    }).collect()
+    pictura_render::resolve_export_slices(doc)
+        .into_iter()
+        .map(|slice| {
+            let metadata = slice.user_index.and_then(|index| doc.slices.get(index));
+            WebSliceCell {
+                name: metadata.map_or_else(String::new, |meta| meta.name.clone()),
+                x: slice.rect.left,
+                y: slice.rect.top,
+                width: slice.rect.width(),
+                height: slice.rect.height(),
+                number: slice.number as i32,
+                user_index: slice.user_index.map_or(-1, |index| index as i32),
+                url: metadata.map_or_else(String::new, |meta| meta.url.clone()),
+                target: metadata.map_or_else(String::new, |meta| meta.target.clone()),
+                message: metadata.map_or_else(String::new, |meta| meta.message.clone()),
+                alt: metadata.map_or_else(String::new, |meta| meta.alt.clone()),
+                cell_text: metadata.map_or_else(String::new, |meta| meta.cell_text.clone()),
+                no_image: metadata.is_some_and(|meta| meta.no_image),
+            }
+        })
+        .collect()
 }
 
 pub(super) fn web_slice_html(
@@ -443,28 +457,43 @@ pub(super) fn web_slice_html(
     raw: &WebMetadata,
 ) -> WebSliceMarkup {
     let mut metadata = std::collections::BTreeMap::new();
-    let cells: Vec<_> = cells.into_iter().map(|cell| {
-        metadata.insert(cell.name.clone(), pictura_codec::SliceHtmlMetadata {
-            url: cell.url,
-            target: cell.target,
-            message: cell.message,
-            alt: cell.alt,
-            cell_text: cell.cell_text,
-            no_image: cell.no_image,
-        });
-        pictura_codec::SliceCell {
-            name: cell.name,
-            x: cell.x.max(0) as u32,
-            y: cell.y.max(0) as u32,
-            width: cell.width.max(0) as u32,
-            height: cell.height.max(0) as u32,
-        }
-    }).collect();
+    let cells: Vec<_> = cells
+        .into_iter()
+        .map(|cell| {
+            metadata.insert(
+                cell.name.clone(),
+                pictura_codec::SliceHtmlMetadata {
+                    url: cell.url,
+                    target: cell.target,
+                    message: cell.message,
+                    alt: cell.alt,
+                    cell_text: cell.cell_text,
+                    no_image: cell.no_image,
+                },
+            );
+            pictura_codec::SliceCell {
+                name: cell.name,
+                x: cell.x.max(0) as u32,
+                y: cell.y.max(0) as u32,
+                width: cell.width.max(0) as u32,
+                height: cell.height.max(0) as u32,
+            }
+        })
+        .collect();
     let (width, height) = (canvas_width.max(0) as u32, canvas_height.max(0) as u32);
-    let title = pictura_codec::web_document_title(&raw.xmp, &raw.iptc).unwrap_or_else(|| title.to_string());
+    let title =
+        pictura_codec::web_document_title(&raw.xmp, &raw.iptc).unwrap_or_else(|| title.to_string());
     let image_dir = image_dir.to_string();
-    let layout = if settings.layout == 1 { pictura_codec::SliceLayout::Css } else { pictura_codec::SliceLayout::Table };
-    let config = pictura_codec::SliceHtmlOptions { title: &title, image_dir: &image_dir, layout };
+    let layout = if settings.layout == 1 {
+        pictura_codec::SliceLayout::Css
+    } else {
+        pictura_codec::SliceLayout::Table
+    };
+    let config = pictura_codec::SliceHtmlOptions {
+        title: &title,
+        image_dir: &image_dir,
+        layout,
+    };
     let settings = pictura_codec::HtmlOutputSettings {
         xhtml: settings.xhtml,
         tag_case: settings.tag_case,
@@ -488,7 +517,8 @@ pub(super) fn web_slice_html(
     };
     WebSliceMarkup {
         html: pictura_codec::slice_html_with_settings(width, height, &cells, &config, &settings),
-        needs_spacer: layout == pictura_codec::SliceLayout::Table && !settings.tile_background
+        needs_spacer: layout == pictura_codec::SliceLayout::Table
+            && !settings.tile_background
             && pictura_codec::slice_needs_spacer(width, height, &cells, &settings),
     }
 }
