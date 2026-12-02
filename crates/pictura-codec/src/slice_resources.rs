@@ -124,7 +124,10 @@ fn parse(data: &[u8]) -> Result<Parsed<'_>, PsdError> {
                     }
                 }
             }
-            let slices = records.iter().filter_map(|record| record.model.clone()).collect();
+            let slices = records
+                .iter()
+                .filter_map(|record| record.model.clone())
+                .collect();
             Ok(Parsed {
                 slices,
                 storage: Storage::Flat {
@@ -142,9 +145,11 @@ fn parse(data: &[u8]) -> Result<Parsed<'_>, PsdError> {
             if list.len() > MAX_RECORDS {
                 return Err(invalid());
             }
-            let slices = list.iter().enumerate().filter_map(|(index, row)| {
-                descriptor_slice(row, index as u32)
-            }).collect();
+            let slices = list
+                .iter()
+                .enumerate()
+                .filter_map(|(index, row)| descriptor_slice(row, index as u32))
+                .collect();
             Ok(Parsed {
                 slices,
                 storage: Storage::Descriptor {
@@ -166,7 +171,10 @@ fn object_items(value: &DescValue) -> &[(Vec<u8>, DescValue)] {
 }
 
 fn item<'a>(value: &'a DescValue, key: &[u8]) -> Option<&'a DescValue> {
-    object_items(value).iter().find(|(id, _)| id == key).map(|(_, v)| v)
+    object_items(value)
+        .iter()
+        .find(|(id, _)| id == key)
+        .map(|(_, v)| v)
 }
 
 fn item_mut<'a>(value: &'a mut DescValue, key: &[u8]) -> Option<&'a mut DescValue> {
@@ -218,10 +226,12 @@ fn descriptor_slice(row: &DescValue, index: u32) -> Option<DocumentSlice> {
         return None;
     }
     let string = |keys: &[&[u8]]| {
-        keys.iter().find_map(|key| match item(row, key)? {
-            DescValue::Text(value) => Some(value.trim_end_matches('\0').to_owned()),
-            _ => None,
-        }).unwrap_or_default()
+        keys.iter()
+            .find_map(|key| match item(row, key)? {
+                DescValue::Text(value) => Some(value.trim_end_matches('\0').to_owned()),
+                _ => None,
+            })
+            .unwrap_or_default()
     };
     Some(DocumentSlice {
         rect,
@@ -249,7 +259,12 @@ fn push_rect(out: &mut Vec<u8>, rect: PsdRect) {
     }
 }
 
-fn flat_slice(out: &mut Vec<u8>, slice: &DocumentSlice, id: u32, original: Option<&FlatRecord<'_>>) {
+fn flat_slice(
+    out: &mut Vec<u8>,
+    slice: &DocumentSlice,
+    id: u32,
+    original: Option<&FlatRecord<'_>>,
+) {
     if let Some(record) = original {
         out.extend_from_slice(record.prefix);
         push_text(out, &slice.name);
@@ -287,11 +302,16 @@ fn write_flat(
     slices: &[DocumentSlice],
     records: &[FlatRecord<'_>],
 ) -> Result<Vec<u8>, PsdError> {
-    let count = slices.len() + records.iter().filter(|record| record.model.is_none()).count();
+    let count = slices.len()
+        + records
+            .iter()
+            .filter(|record| record.model.is_none())
+            .count();
     out.extend_from_slice(&(count as u32).to_be_bytes());
     let mut next = ids_after_flat(records)?;
     for slice in slices {
-        let original = slice.resource_index
+        let original = slice
+            .resource_index
             .and_then(|index| records.get(index as usize))
             .filter(|record| record.model.is_some());
         flat_slice(&mut out, slice, next, original);
@@ -315,7 +335,10 @@ fn encode_v6(slices: &[DocumentSlice], (width, height): (u32, u32)) -> Result<Ve
 }
 
 fn enumerate_value(kind: &[u8], value: &[u8]) -> DescValue {
-    DescValue::Enum { kind: kind.to_vec(), value: value.to_vec() }
+    DescValue::Enum {
+        kind: kind.to_vec(),
+        value: value.to_vec(),
+    }
 }
 
 fn descriptor_row(slice: &DocumentSlice, id: i32, original: Option<DescValue>) -> DescValue {
@@ -323,7 +346,11 @@ fn descriptor_row(slice: &DocumentSlice, id: i32, original: Option<DescValue>) -
         let mut row = object(b"slice");
         set_item(&mut row, b"sliceID", DescValue::Long(id));
         set_item(&mut row, b"groupID", DescValue::Long(0));
-        set_item(&mut row, b"origin", enumerate_value(b"ESliceOrigin", b"userGenerated"));
+        set_item(
+            &mut row,
+            b"origin",
+            enumerate_value(b"ESliceOrigin", b"userGenerated"),
+        );
         set_item(&mut row, b"Type", enumerate_value(b"ESliceType", b"Img "));
         row
     });
@@ -365,17 +392,23 @@ fn write_descriptor_slices(
     let Some(DescValue::List(records)) = item_mut(&mut value, b"slices") else {
         return Err(invalid());
     };
-    let mut prior: Vec<Option<DescValue>> = std::mem::take(records)
-        .into_iter()
-        .map(Some)
+    let mut prior: Vec<Option<DescValue>> = std::mem::take(records).into_iter().map(Some).collect();
+    let managed: Vec<bool> = prior
+        .iter()
+        .enumerate()
+        .map(|(index, row)| {
+            row.as_ref()
+                .and_then(|row| descriptor_slice(row, index as u32))
+                .is_some()
+        })
         .collect();
-    let managed: Vec<bool> = prior.iter().enumerate().map(|(index, row)| {
-        row.as_ref().and_then(|row| descriptor_slice(row, index as u32)).is_some()
-    }).collect();
-    let mut next = prior.iter().flatten().fold(0i32, |next, row| match item(row, b"sliceID") {
-        Some(DescValue::Long(id)) => next.max(*id),
-        _ => next,
-    });
+    let mut next = prior
+        .iter()
+        .flatten()
+        .fold(0i32, |next, row| match item(row, b"sliceID") {
+            Some(DescValue::Long(id)) => next.max(*id),
+            _ => next,
+        });
     let mut updated = Vec::new();
     for slice in slices {
         let original = match slice.resource_index {
@@ -405,7 +438,9 @@ fn write_descriptor_slices(
 }
 
 pub(crate) fn resolve(doc: &mut Document) {
-    doc.slices = decode_section(&doc.image_resources).0.iter()
+    doc.slices = decode_section(&doc.image_resources)
+        .0
+        .iter()
         .find(|resource| resource.id == SLICES)
         .and_then(|resource| parse(&resource.data).ok())
         .map_or_else(Vec::new, |parsed| parsed.slices);
@@ -422,10 +457,22 @@ pub(crate) fn resources_for_output(doc: &Document, section: Vec<u8>) -> Result<V
         _ if doc.slices.len() > MAX_RECORDS => return Err(invalid()),
         None => encode_v6(&doc.slices, (doc.width, doc.height))?,
         Some(Ok(Parsed {
-            storage: Storage::Flat { header, records, has_extension: false }, ..
+            storage:
+                Storage::Flat {
+                    header,
+                    records,
+                    has_extension: false,
+                },
+            ..
         })) => write_flat(header.to_vec(), &doc.slices, &records)?,
         Some(Ok(Parsed {
-            storage: Storage::Descriptor { version, value, has_extension: false }, ..
+            storage:
+                Storage::Descriptor {
+                    version,
+                    value,
+                    has_extension: false,
+                },
+            ..
         })) => write_descriptor_slices(version, value, &doc.slices)?,
         _ => return Err(invalid()),
     };
