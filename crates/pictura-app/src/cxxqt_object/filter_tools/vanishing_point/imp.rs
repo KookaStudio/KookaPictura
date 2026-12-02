@@ -7,8 +7,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use pictura_core::{Document, PsdRect};
 use pictura_filters::{
-    VpDragMode, VpEdit, VpEditor, VpPart, VpPlanes, VpPreviewSnapshotBuilder,
-    VpRect, VpSnapshotStamp, VP_DEFAULT_GRID,
+    VpDragMode, VpEdit, VpEditor, VpPart, VpPlanes, VpPreviewSnapshotBuilder, VpRect,
+    VpSnapshotStamp, VP_DEFAULT_GRID,
 };
 
 use super::super::super::helpers::active_pixel_layer;
