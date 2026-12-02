@@ -876,5 +876,8 @@ pub fn sumi_e(pixmap: &mut Pixmap, width: u32, pressure: u32, contrast: u32) {
 }
 
 mod preparation;
-pub(crate) use preparation::{close_gaps, fill_holes, median_along, median_pixel, sobel, streak_field, widest_nearby, widest_nearby_field, CLOSE_CUT};
 use preparation::copy_field;
+pub(crate) use preparation::{
+    close_gaps, fill_holes, median_along, median_pixel, sobel, streak_field, widest_nearby,
+    widest_nearby_field, CLOSE_CUT,
+};
