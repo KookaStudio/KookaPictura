@@ -411,7 +411,34 @@ fn rename_exclusive(source: &Path, destination: &Path) -> io::Result<()> {
     if status != 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(windows)]
+fn rename_exclusive(source: &Path, destination: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt as _;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn MoveFileW(existing: *const u16, new: *const u16) -> i32;
+    }
+
+    fn wide(path: &Path) -> io::Result<Vec<u16>> {
+        let mut name: Vec<_> = path.as_os_str().encode_wide().collect();
+        if name.contains(&0) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid gallery path"));
+        }
+        name.push(0);
+        Ok(name)
+    }
+
+    let source = wide(source)?;
+    let destination = wide(destination)?;
+    // SAFETY: both paths are NUL-terminated and live throughout the call.
+    if unsafe { MoveFileW(source.as_ptr(), destination.as_ptr()) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn rename_exclusive(_: &Path, _: &Path) -> io::Result<()> {
     Err(io::Error::new(io::ErrorKind::Unsupported, "Exclusive gallery directory publication is unavailable."))
 }

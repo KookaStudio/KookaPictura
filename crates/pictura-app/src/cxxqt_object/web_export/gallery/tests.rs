@@ -84,6 +84,21 @@ fn gallery_aborts_without_clobbering() {
 }
 
 #[test]
+fn gallery_preserves_an_intervening_empty_directory() {
+    let workspace = Stage::new(&std::env::temp_dir()).unwrap();
+    let destination = workspace.0.join("gallery");
+    let stage = Stage::new(&workspace.0).unwrap();
+    let staging_path = stage.0.clone();
+    fs::create_dir(stage.payload()).unwrap();
+    fs::write(stage.payload().join("index.html"), b"complete").unwrap();
+    fs::create_dir(&destination).unwrap();
+
+    assert!(stage.publish(&destination).is_err());
+    assert_eq!(fs::read_dir(&destination).unwrap().count(), 0);
+    assert!(!staging_path.exists());
+}
+
+#[test]
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn gallery_is_private_during_staging_and_keeps_default_published_permissions() {
     use std::os::unix::fs::PermissionsExt as _;
