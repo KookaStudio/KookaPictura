@@ -179,12 +179,14 @@ fn cancelled_adaptive_wide_angle_raster_preserves_input() {
     ] {
         cancel_at(active_fixture(filter.clone()), stage);
     }
-    let mut params = crate::AwaParams::default();
-    params.constraints = std::sync::Arc::new(vec![crate::AwaConstraint {
+    let params = crate::AwaParams {
+        constraints: std::sync::Arc::new(vec![crate::AwaConstraint {
         points: vec![[0.1, 0.2], [0.9, 0.7]],
         polygon: false,
         orientation: crate::AwaOrientation::Horizontal,
-    }]);
+    }]),
+        ..Default::default()
+    };
     for stage in ["awa-system-copy", "awa-multiply", "awa-solve"] {
         cancel_at(
             Filter::AdaptiveWideAngle {
@@ -214,12 +216,14 @@ fn cancelled_adaptive_wide_angle_constraint_stages_preserve_input() {
         } else {
             vec![[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
         };
-        let mut params = crate::AwaParams::default();
-        params.constraints = std::sync::Arc::new(vec![crate::AwaConstraint {
+        let params = crate::AwaParams {
+            constraints: std::sync::Arc::new(vec![crate::AwaConstraint {
             points,
             polygon: true,
             orientation: crate::AwaOrientation::Unfixed,
-        }]);
+        }]),
+            ..Default::default()
+        };
         cancel_at(Filter::AdaptiveWideAngle { params }, stage);
     }
 }

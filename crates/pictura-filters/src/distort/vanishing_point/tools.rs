@@ -12,6 +12,8 @@ use super::heal::{blend, HealMode};
 use super::space::{family_at, FamilyMap};
 use super::stroke::{Ink, PaintOptions, Stroke};
 
+type ChangedPatch = (usize, usize, usize, usize, Vec<u8>);
+
 /// Feather, Opacity, Heal and Move Mode for the Marquee.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MarqueeOptions {
@@ -808,7 +810,7 @@ impl VpEditor {
     /// Build a detached changed patch while observing the current job's token.
     pub fn changed_patch_cancellable(
         &self,
-    ) -> Option<Option<(usize, usize, usize, usize, Vec<u8>)>> {
+    ) -> Option<Option<ChangedPatch>> {
         let job = crate::cancel::current();
         if crate::cancel::cancelled(job.as_ref()) {
             return None;
@@ -862,7 +864,7 @@ impl VpEditor {
     }
 
     /// The changed part of the layer, in layer pixels: `(x, y, w, h, rgba)`.
-    pub fn changed_patch(&self) -> Option<(usize, usize, usize, usize, Vec<u8>)> {
+    pub fn changed_patch(&self) -> Option<ChangedPatch> {
         let r = self.retouch.as_ref()?;
         let (w, h) = (r.canvas.width, r.canvas.height);
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);

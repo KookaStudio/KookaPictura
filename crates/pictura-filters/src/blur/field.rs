@@ -459,7 +459,7 @@ pub(super) fn apply_noise(buf: &mut PixelBuffer, weights: &[u8], noise: &BlurNoi
             {
                 return None;
             }
-            let pixel = (|| {
+            let pixel = {
                 let (mut r, mut g, mut b) = (
                     f64::from(buf.data[i]),
                     f64::from(buf.data[n + i]),
@@ -483,7 +483,7 @@ pub(super) fn apply_noise(buf: &mut PixelBuffer, weights: &[u8], noise: &BlurNoi
                     }
                 }
                 [to_u8(r), to_u8(g), to_u8(b)]
-            })();
+            };
             if i.is_multiple_of(1024) {
                 completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }

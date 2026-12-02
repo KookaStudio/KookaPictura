@@ -344,8 +344,11 @@ impl Sinks {
 }
 
 #[cfg(test)]
+type TiledWriteHook = fn(usize, usize);
+
+#[cfg(test)]
 thread_local! {
-    static TILED_WRITE_HOOK: std::cell::Cell<Option<fn(usize, usize)>> = const {
+    static TILED_WRITE_HOOK: std::cell::Cell<Option<TiledWriteHook>> = const {
         std::cell::Cell::new(None)
     };
 }

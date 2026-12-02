@@ -97,7 +97,7 @@ fn preview_impl(
         Plane::filled(width, height, 3, 255u8)
     };
     let chunk = if job.is_some() {
-        width.min(4096).max(1)
+        width.clamp(1, 4096)
     } else {
         width.max(1)
     };

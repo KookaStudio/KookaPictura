@@ -80,7 +80,8 @@ pub fn liquify(buf: &mut PixelBuffer, mesh: &LiquifyMesh) -> Result<(), FilterEr
         None => (0, w, 0, h),
     };
     let completed = std::sync::atomic::AtomicU64::new(0);
-    let rows: Option<Vec<Option<(usize, Vec<u8>)>>> = (y0..y1)
+    type ResampledRows = Vec<Option<(usize, Vec<u8>)>>;
+    let rows: Option<ResampledRows> = (y0..y1)
         .into_par_iter()
         .map(|y| {
             if crate::cancel::row_start(job.as_ref(), &completed, "liquify-row") {
