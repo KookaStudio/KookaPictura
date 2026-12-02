@@ -217,7 +217,8 @@ pub(super) struct Scheduler {
 impl Scheduler {
     pub fn solve(&mut self, generation: u64, params: AwaParams, width: u32, height: u32) {
         if let Some(worker) = &self.running {
-            if matches!(&worker.task, Task::Hit { .. } | Task::Selection { .. })
+            if !worker.token.cancelled()
+                && matches!(&worker.task, Task::Hit { .. } | Task::Selection { .. })
                 && self.hit.is_none()
             {
                 self.hit = Some(worker.task.clone());

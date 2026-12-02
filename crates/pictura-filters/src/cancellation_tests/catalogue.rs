@@ -484,7 +484,11 @@ fn cancellation_catalogue_fixtures() {
         "every filter kind needs an explicit fixture"
     );
     for filter in fixtures {
-        cancel_at(active_fixture(filter), "filter-work");
+        let stage = match filter.kind() {
+            crate::FilterKind::VanishingPoint => "vp-patch",
+            _ => "filter-work",
+        };
+        cancel_at(active_fixture(filter), stage);
     }
 }
 

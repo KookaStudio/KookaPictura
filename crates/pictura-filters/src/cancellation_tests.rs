@@ -6,7 +6,7 @@ use pictura_core::{job, PixelBuffer};
 use crate::{apply, Filter, FilterError, NoiseDistribution, Quality, RadialMethod};
 
 fn cancel_at(filter: Filter, stage: &'static str) {
-    let label = format!("{filter:?}");
+    let label = filter.kind().name();
     let channels = if matches!(stage, "pixmap-premultiply" | "pixmap-alpha-write") {
         4
     } else {
@@ -708,14 +708,17 @@ fn texture_cells_and_reductions_cancel_without_publishing() {
             .find(|f| f.kind() == kind)
             .expect("Texture fixture")
     };
-    for kind in [
-        FilterKind::Craquelure,
-        FilterKind::MosaicTiles,
-        FilterKind::Patchwork,
-    ] {
+    for kind in [FilterKind::Craquelure, FilterKind::MosaicTiles] {
         cancel_at(fixture(kind), "texture-field");
         cancel_at(fixture(kind), "texture-cell-output");
     }
+    let patchwork = Filter::Patchwork {
+        square_size: 2,
+        relief: 8,
+        seed: 7,
+    };
+    cancel_at(patchwork.clone(), "texture-field");
+    cancel_at(patchwork, "texture-cell-output");
     cancel_at(fixture(FilterKind::Craquelure), "texture-cracks");
     for stage in [
         "texture-glass-cell",
