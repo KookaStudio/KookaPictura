@@ -111,7 +111,11 @@ impl MixerBrush {
             return;
         };
         self.reservoir = mean;
-        self.sampled_load = if solid { None } else { Some(bounded_load(load)) };
+        self.sampled_load = if solid {
+            None
+        } else {
+            Some(bounded_load(load))
+        };
         self.bristle_reservoirs.clear();
     }
 
@@ -120,7 +124,9 @@ impl MixerBrush {
     }
 
     fn load_at(&self, x: f32, y: f32, diameter: f32) -> [u8; 4] {
-        let Some(load) = &self.sampled_load else { return self.reservoir; };
+        let Some(load) = &self.sampled_load else {
+            return self.reservoir;
+        };
         let size = diameter.max(1.0);
         let sx = ((x / size + 0.5) * load.width as f32).floor() as i32;
         let sy = ((y / size + 0.5) * load.height as f32).floor() as i32;
@@ -206,9 +212,19 @@ impl MixerBrush {
         let opacity = cfg.opacity as f32 / 100.0;
         for y in region.top..region.bottom {
             for x in region.left..region.right {
-                let reservoir = self.load_at(x as f32 + 0.5 - cx, y as f32 + 0.5 - cy, cfg.diameter as f32);
-                let deposit = pickup.map_or(reservoir, |found| lerp(reservoir, found, canvas_share));
-                let source = Rgba { r: deposit[0], g: deposit[1], b: deposit[2], a: deposit[3] };
+                let reservoir = self.load_at(
+                    x as f32 + 0.5 - cx,
+                    y as f32 + 0.5 - cy,
+                    cfg.diameter as f32,
+                );
+                let deposit =
+                    pickup.map_or(reservoir, |found| lerp(reservoir, found, canvas_share));
+                let source = Rgba {
+                    r: deposit[0],
+                    g: deposit[1],
+                    b: deposit[2],
+                    a: deposit[3],
+                };
                 let weight = (tip(x, y) * deposit_alpha * opacity).clamp(0.0, 1.0);
                 let existing = img.get(x, y);
                 if weight <= 0.0 || (self.preserve_alpha && existing[3] == 0) {
@@ -300,7 +316,9 @@ impl MixerBrush {
             });
         }
         if self.bristle_tip != Some(tip) || self.bristle_reservoirs.len() != count {
-            self.bristle_reservoirs = dab.tracks().iter()
+            self.bristle_reservoirs = dab
+                .tracks()
+                .iter()
                 .map(|track| self.load_at(track.root[0], track.root[1], cfg.diameter as f32))
                 .collect();
             self.bristle_tip = Some(tip);
@@ -375,8 +393,10 @@ impl MixerBrush {
                 if let Some(load) = &mut self.sampled_load {
                     for y in 0..load.height {
                         for x in 0..load.width {
-                            let dx = ((x as f32 + 0.5) / load.width as f32 - 0.5) * cfg.diameter as f32;
-                            let dy = ((y as f32 + 0.5) / load.height as f32 - 0.5) * cfg.diameter as f32;
+                            let dx =
+                                ((x as f32 + 0.5) / load.width as f32 - 0.5) * cfg.diameter as f32;
+                            let dy =
+                                ((y as f32 + 0.5) / load.height as f32 - 0.5) * cfg.diameter as f32;
                             let (coverage, index) = dab.best_track(dx, dy);
                             if coverage > 0.0 {
                                 load.set(x, y, self.bristle_reservoirs[index]);
@@ -415,7 +435,11 @@ fn bounded_load(load: RgbaImage) -> RgbaImage {
             data.push(average_under(&load, rect, |_, _| 1.0).unwrap_or([0, 0, 0, 0]));
         }
     }
-    RgbaImage { width, height, data }
+    RgbaImage {
+        width,
+        height,
+        data,
+    }
 }
 
 /// The tip-weighted average colour under a dab, or `None` over nothing but
@@ -702,7 +726,13 @@ mod tests {
 
     #[test]
     fn sampled_solid_load() {
-        let load = image(10, 10, |x, _| if x < 5 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let load = image(10, 10, |x, _| {
+            if x < 5 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
         m.set_sampled_load(load, true);
         let mut img = image(32, 32, |_, _| WHITE);
@@ -713,7 +743,13 @@ mod tests {
 
     #[test]
     fn sampled_varying_load() {
-        let load = image(10, 10, |x, _| if x < 5 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let load = image(10, 10, |x, _| {
+            if x < 5 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
         m.set_sampled_load(load, false);
         let mut img = image(32, 32, |_, _| WHITE);
@@ -723,7 +759,13 @@ mod tests {
 
     #[test]
     fn bristle_sampled_load() {
-        let load = image(40, 40, |_, y| if y < 20 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let load = image(40, 40, |_, y| {
+            if y < 20 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let mut m = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
         m.set_sampled_load(load.clone(), false);
         let mut first = image(64, 64, |_, _| WHITE);
@@ -733,14 +775,23 @@ mod tests {
         let mut second = image(64, 64, |_, _| WHITE);
         next.dab(&mut second, &bristle_cfg(), 32.0, 32.0);
         for (name, img) in [("first", &first), ("second", &second)] {
-            assert!(img.data.iter().any(|px| px[0] > px[2]), "missing red in {name} stroke");
-            assert!(img.data.iter().any(|px| px[2] > px[0]), "missing blue in {name} stroke");
+            assert!(
+                img.data.iter().any(|px| px[0] > px[2]),
+                "missing red in {name} stroke"
+            );
+            assert!(
+                img.data.iter().any(|px| px[2] > px[0]),
+                "missing blue in {name} stroke"
+            );
         }
         let mut solid = MixerBrush::new(opts(0.0, 1.0, 0.0), rgba(WHITE), false);
         solid.set_sampled_load(load, true);
         solid.dab(&mut image(48, 48, |_, _| WHITE), &bristle_cfg(), 24.0, 24.0);
         assert!(!solid.bristle_reservoirs.is_empty());
-        assert!(solid.bristle_reservoirs.iter().all(|r| *r == solid.bristle_reservoirs[0]));
+        assert!(solid
+            .bristle_reservoirs
+            .iter()
+            .all(|r| *r == solid.bristle_reservoirs[0]));
     }
 
     #[test]
@@ -753,18 +804,36 @@ mod tests {
         let mut next = MixerBrush::new(opts(0.0, 1.0, 0.0), m.reservoir(), false);
         next.set_sampled_load(load, false);
         next.dab(&mut image(48, 48, |_, _| WHITE), &bristle_cfg(), 24.0, 24.0);
-        assert!(next.bristle_reservoirs.iter().any(|r| *r != next.bristle_reservoirs[0]));
+        assert!(next
+            .bristle_reservoirs
+            .iter()
+            .any(|r| *r != next.bristle_reservoirs[0]));
     }
 
     #[test]
     fn sampled_load_work_is_bounded() {
-        let load = image(400, 400, |x, _| if x < 200 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let load = image(400, 400, |x, _| {
+            if x < 200 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let mut mixer = MixerBrush::new(opts(1.0, 1.0, 1.0), rgba(WHITE), false);
         mixer.set_sampled_load(load, false);
         let carried = mixer.sampled_load().expect("sampled load");
-        assert_eq!((carried.width, carried.height), (MAX_LOAD_EDGE, MAX_LOAD_EDGE));
+        assert_eq!(
+            (carried.width, carried.height),
+            (MAX_LOAD_EDGE, MAX_LOAD_EDGE)
+        );
         assert_ne!(carried.get(0, 0), carried.get(MAX_LOAD_EDGE - 1, 0));
-        let stripes = image(128, 128, |x, _| if x % 2 == 0 { [240, 20, 10, 255] } else { [0, 0, 0, 0] });
+        let stripes = image(128, 128, |x, _| {
+            if x % 2 == 0 {
+                [240, 20, 10, 255]
+            } else {
+                [0, 0, 0, 0]
+            }
+        });
         mixer.set_sampled_load(stripes, false);
         let reduced = mixer.sampled_load().expect("reduced stripes");
         assert_eq!(reduced.get(0, 0), [240, 20, 10, 128]);
@@ -773,7 +842,10 @@ mod tests {
         cfg.diameter = 5000;
         uniform.dab(&mut image(8, 8, |_, _| [20, 20, 220, 255]), &cfg, 4.0, 4.0);
         let carried = uniform.sampled_load().expect("wet bristle load");
-        assert_eq!((carried.width, carried.height), (MAX_LOAD_EDGE, MAX_LOAD_EDGE));
+        assert_eq!(
+            (carried.width, carried.height),
+            (MAX_LOAD_EDGE, MAX_LOAD_EDGE)
+        );
     }
 
     #[test]
