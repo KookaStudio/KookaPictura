@@ -59,6 +59,7 @@ void sendMouse(QWidget* widget, QEvent::Type type, const QPointF& at, Qt::MouseB
 void drag(VpCanvas* canvas, const QPointF& from, const QPointF& to,
           Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 {
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planeInputBlockedForTest(), 10000);
     const QPointF a = canvas->toWidget(from);
     const QPointF b = canvas->toWidget(to);
     sendMouse(canvas, QEvent::MouseButtonPress, a, Qt::LeftButton, Qt::LeftButton, modifiers);
@@ -72,6 +73,7 @@ void drag(VpCanvas* canvas, const QPointF& from, const QPointF& to,
 void click(VpCanvas* canvas, const QPointF& document,
            Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 {
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planeInputBlockedForTest(), 10000);
     const QPointF at = canvas->toWidget(document);
     sendMouse(canvas, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, modifiers);
     sendMouse(canvas, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, modifiers);
@@ -84,6 +86,7 @@ void makePlane(VanishingPointDialog* dialog, const QList<QPointF>& corners)
     for (const QPointF& p : corners) {
         click(dialog->canvas(), p);
     }
+    QTRY_VERIFY_WITH_TIMEOUT(!dialog->canvas()->planesPendingForTest(), 10000);
 }
 
 QPointF corner(int plane, int k)
@@ -165,6 +168,10 @@ std::unique_ptr<VanishingPointDialog> VanishingPointTest::showDialog()
     if (!QTest::qWaitForWindowExposed(dialog.get())) {
         return nullptr;
     }
+    for (int i = 0; i < 1000 && !dialog->sessionReady(); ++i) { QTest::qWait(10); }
+    if (!dialog->sessionReady()) { return nullptr; }
+    for (int i = 0; i < 1000 && dialog->canvas()->planesPendingForTest(); ++i) { QTest::qWait(10); }
+    if (dialog->canvas()->planesPendingForTest()) { return nullptr; }
     return dialog;
 }
 
@@ -175,15 +182,15 @@ bool VanishingPointTest::runCommand(const QString& id,
     // this returns: it owns copies of everything it touches.
     auto opened = std::make_shared<bool>(false);
     auto timer = new QTimer(window_.get());
-    timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, timer, [opened, body, timer] {
-        if (VanishingPointDialog* dialog = openVpDialog()) {
+        if (VanishingPointDialog* dialog = openVpDialog(); dialog && dialog->sessionReady() && !dialog->canvas()->planesPendingForTest()) {
+            timer->stop();
             *opened = true;
             body(dialog);
+            timer->deleteLater();
         }
-        timer->deleteLater();
     });
-    timer->start(0);
+    timer->start(10);
     window_->registry()->dispatch(id);
     // Drop a timer the refused path left armed, so it cannot act on a dialog
     // a later test opens.

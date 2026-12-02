@@ -255,7 +255,6 @@ pub fn lens_correction(
         return Ok(());
     }
     let map = LensMap::new(params, buf.width, buf.height);
-    let source = LensSource::from_buffer(buf);
-    render::commit(&map, &source, buf);
-    Ok(())
+    let source = LensSource::from_buffer_cancellable(buf).ok_or(FilterError::Cancelled)?;
+    render::commit(&map, &source, buf)
 }

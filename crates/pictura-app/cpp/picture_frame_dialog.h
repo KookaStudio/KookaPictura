@@ -12,10 +12,12 @@
 #include <QtWidgets/QDialog>
 
 #include "filter_commands.h"
+#include "filter_preview_dialog.h"
 
 class QCheckBox;
 class QLabel;
 class QListWidget;
+class QTimer;
 
 namespace pictura {
 
@@ -27,7 +29,9 @@ class PictureFrameDialog : public QDialog {
 
 public:
     PictureFrameDialog(PictureView* view, const FilterCommandSpec& spec,
-                       QWidget* parent = nullptr);
+                       QWidget* parent = nullptr,
+                     const FilterPreviewView& previewView = {});
+    ~PictureFrameDialog() override;
 
     // The `picture-frame` slots, in the mapping order.
     QList<double> values() const;
@@ -40,13 +44,15 @@ public:
     // Run the dialog modally, committing `out` on OK. On cancel the canvas
     // preview is discarded.
     static bool get(PictureView* view, const FilterCommandSpec& spec,
-                    const QList<double>& initial, QList<double>* out, QWidget* parent);
+                    const FilterPreviewView& previewView, const QList<double>& initial,
+                    QList<double>* out, QWidget* parent);
 
 protected:
     void showEvent(QShowEvent* event) override;
 
 private:
     void buildPicker();
+    void pollPicker();
     void renderPad();
     void valuesChanged(bool canvas);
     void discardPreview();
@@ -57,6 +63,7 @@ private:
     quint64 documentGeneration_ = 0;
     const FilterCommandSpec spec_;
     QListWidget* picker_ = nullptr;
+    QTimer* pickerPoll_ = nullptr;
     QLabel* pad_ = nullptr;
     FilterParamControls* basic_ = nullptr;
     FilterParamControls* advanced_ = nullptr;
@@ -65,7 +72,7 @@ private:
     // frame is never drawn twice.
     QImage proxy_;
     QByteArray proxyRgba_;
-    bool previewShown_ = false;
+    SpecializedCanvasPreview* canvasPreview_ = nullptr;
     bool shownOnce_ = false;
 };
 

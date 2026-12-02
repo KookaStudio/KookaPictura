@@ -42,31 +42,26 @@ impl Level {
         })
     }
 
-    fn halved(&self) -> Self {
+    fn halved(&self) -> Option<Self> {
         let (w, h) = (self.width.div_ceil(2), self.height.div_ceil(2));
-        let mut px = vec![[0u8; 4]; w * h];
-        px.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-            for (x, out) in row.iter_mut().enumerate() {
-                let mut acc = [0u32; 4];
-                let mut n = 0u32;
-                for sy in 2 * y..(2 * y + 2).min(self.height) {
-                    for sx in 2 * x..(2 * x + 2).min(self.width) {
-                        let p = self.px[sy * self.width + sx];
-                        for c in 0..4 {
-                            acc[c] += u32::from(p[c]);
-                        }
-                        n += 1;
+        let px = crate::cancel::collect_indexed(w * h, "liquify-mip-half", |i| {
+            let (x, y) = (i % w, i / w);
+            let mut acc = [0u32; 4];
+            let mut n = 0u32;
+            for sy in 2 * y..(2 * y + 2).min(self.height) {
+                for sx in 2 * x..(2 * x + 2).min(self.width) {
+                    let p = self.px[sy * self.width + sx];
+                    for c in 0..4 {
+                        acc[c] += u32::from(p[c]);
                     }
+                    n += 1;
                 }
-                *out = acc.map(|v| ((v + n / 2) / n) as u8);
             }
-        });
-        Self {
-            width: w,
-            height: h,
-            px,
-        }
+            acc.map(|v| ((v + n / 2) / n) as u8)
+        })?;
+        Some(Self { width: w, height: h, px })
     }
+
 }
 
 /// The layer the dialog distorts: its full-resolution planes (shared, not
@@ -95,12 +90,12 @@ impl LiquifySource {
     }
 
     fn premultiplied(&self, i: usize) -> [f32; 4] {
-        let a = self.alpha.as_ref().map_or(255.0, |a| f32::from(a[i]));
+        let a = self.alpha.as_ref().map_or(255.0, |a| f32::from(a.sample(i).unwrap_or(0)));
         let k = a / 255.0;
         [
-            f32::from(self.color[0][i]) * k,
-            f32::from(self.color[1][i]) * k,
-            f32::from(self.color[2][i]) * k,
+            f32::from(self.color[0].sample(i).unwrap_or(0)) * k,
+            f32::from(self.color[1].sample(i).unwrap_or(0)) * k,
+            f32::from(self.color[2].sample(i).unwrap_or(0)) * k,
             a,
         ]
     }
@@ -151,21 +146,20 @@ impl LiquifySource {
     }
 
     /// Build the levels down to `2^count` reduction.
-    fn ensure_levels(&mut self, count: usize) {
+    fn ensure_levels(&mut self, count: usize) -> Option<()> {
         while self.levels.len() < count {
             let next = match self.levels.last() {
-                Some(level) => level.halved(),
+                Some(level) => level.halved()?,
                 None => {
                     let (w, h) = (self.width, self.height);
                     let full = Level {
                         width: w,
                         height: h,
-                        px: (0..w * h)
-                            .into_par_iter()
-                            .map(|i| self.premultiplied(i).map(|v| (v + 0.5) as u8))
-                            .collect(),
+                        px: crate::cancel::collect_indexed(w * h, "liquify-mip-source", |i| {
+                            self.premultiplied(i).map(|v| (v + 0.5) as u8)
+                        })?,
                     };
-                    full.halved()
+                    full.halved()?
                 }
             };
             let done = next.width == 1 && next.height == 1;
@@ -174,6 +168,7 @@ impl LiquifySource {
                 break;
             }
         }
+        Some(())
     }
 
     /// Render `w`×`h` premultiplied RGBA8 pixels into `out`: pixel `(i, j)`
@@ -189,9 +184,24 @@ impl LiquifySource {
         out: &mut [u8],
         mask: Option<[u8; 3]>,
     ) {
+        let _ = self.render_cancellable(mesh, origin, zoom, (w, h), out, mask);
+    }
+
+    /// A frame is valid only when both the mip pyramid and viewport completed.
+    pub fn render_cancellable(
+        &mut self,
+        mesh: &LiquifyMesh,
+        origin: [f64; 2],
+        zoom: f64,
+        (w, h): (usize, usize),
+        out: &mut [u8],
+        mask: Option<[u8; 3]>,
+    ) -> Option<()> {
         if w == 0 || h == 0 || out.len() != w * h * 4 || !(zoom > 0.0 && zoom.is_finite()) {
-            return;
+            return None;
         }
+        let job = crate::cancel::current();
+        let completed = std::sync::atomic::AtomicU64::new(0);
         // Minified past 2:1, read the level whose pixels are about a screen
         // pixel each.
         let level = if zoom >= 0.5 {
@@ -200,15 +210,19 @@ impl LiquifySource {
             ((1.0 / zoom).log2().floor() as usize).max(1)
         };
         if level > 0 {
-            self.ensure_levels(level);
+            self.ensure_levels(level)?;
         }
         let this = &*self;
         let lv = (level > 0).then(|| &this.levels[(level - 1).min(this.levels.len() - 1)]);
         let lv_scale = lv.map_or(1.0, |l| this.width as f64 / l.width as f64);
         let (lw, lh) = (this.width as f64, this.height as f64);
         let row = |j: usize, line: &mut [u8]| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "liquify-viewport-row") {
+                return None;
+            }
             let y = origin[1] + (j as f64 + 0.5) / zoom;
             for i in 0..w {
+                if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
                 let x = origin[0] + (i as f64 + 0.5) / zoom;
                 let px = &mut line[i * 4..i * 4 + 4];
                 if !(0.0..lw).contains(&x) || !(0.0..lh).contains(&y) || !mesh.contains(x, y) {
@@ -244,16 +258,65 @@ impl LiquifySource {
                     px[c] = (rgba[c] + 0.5).clamp(0.0, 255.0) as u8;
                 }
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Some(())
         };
         let stride = w * 4;
         if w * h >= PARALLEL_PIXELS {
             out.par_chunks_mut(stride)
                 .enumerate()
-                .for_each(|(j, line)| row(j, line));
+                .try_for_each(|(j, line)| row(j, line))?;
         } else {
             out.chunks_mut(stride)
                 .enumerate()
-                .for_each(|(j, line)| row(j, line));
+                .try_for_each(|(j, line)| row(j, line))?;
+        }
+        (!crate::cancel::cancelled(job.as_ref())).then_some(())
+    }
+}
+
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+    use pictura_core::job;
+
+    fn source() -> LiquifySource {
+        let pixels: Vec<_> = (0..256 * 256).map(|i| (i % 251) as u8).collect();
+        let plane: Plane<u8> = pixels.into();
+        LiquifySource::new(256, 256, [plane.clone(), plane.clone(), plane.clone()], Some(plane))
+    }
+
+    #[test]
+    fn liquify_viewport_mips_and_rows_cancel_without_publication() {
+        let mut baseline = vec![0; 128 * 128 * 4];
+        let mesh = LiquifyMesh::new(256, 256);
+        source().render(&mesh, [0.0, 0.0], 0.25, (128, 128), &mut baseline, None);
+        let token = job::JobProgress::new();
+        let mut scoped = vec![0; baseline.len()];
+        job::scope(&token, || {
+            source().render_cancellable(&mesh, [0.0, 0.0], 0.25, (128, 128), &mut scoped, None)
+        }).unwrap();
+        assert_eq!(scoped, baseline);
+
+        for stage in ["liquify-mip-source", "liquify-mip-half", "liquify-viewport-row"] {
+            let token = job::JobProgress::new();
+            let pause = crate::cancel::test_support::pause_once(&token, stage);
+            let worker_token = token.clone();
+            let worker = std::thread::spawn(move || {
+                let mut out = vec![0; 128 * 128 * 4];
+                let mesh = LiquifyMesh::new(256, 256);
+                job::scope(&worker_token, || {
+                    source().render_cancellable(&mesh, [0.0, 0.0], 0.25, (128, 128), &mut out, None)
+                }).map(|()| out)
+            });
+            let reached = pause.wait();
+            token.cancel();
+            pause.release();
+            assert!(reached && pause.completed_units() > 0, "{stage}");
+            assert!(worker.join().unwrap().is_none());
         }
     }
 }

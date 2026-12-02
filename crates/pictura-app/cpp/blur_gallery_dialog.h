@@ -12,6 +12,7 @@
 // document through `filter_proxy_composite`, with the active layer filtered;
 // the document is untouched until OK.
 
+#include <QtCore/QPointer>
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
@@ -21,6 +22,7 @@
 #include "blur_gallery_canvas.h"
 #include "filter_commands.h"
 
+class QTimer;
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
@@ -152,6 +154,8 @@ private:
     // A drag or held slider: preview the draft size.
     bool interacting() const;
     void render();
+    void pollRender();
+    void cancelRender();
 
     bool hasOriginalDocument() const;
     QPointer<PictureView> view_;
@@ -221,6 +225,7 @@ private:
     int proxyEdge_ = 0;
     int draftEdge_ = 0;
     bool renderPending_ = false;
+    QTimer* renderWorkerPoll_ = nullptr;
 };
 
 } // namespace pictura

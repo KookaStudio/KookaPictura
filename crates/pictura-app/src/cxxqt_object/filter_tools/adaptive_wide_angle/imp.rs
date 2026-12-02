@@ -1,4 +1,5 @@
 use super::*;
+use super::worker::{Output, RenderRequest, Scheduler, Surface, Task};
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -132,9 +133,27 @@ pub(super) struct AutoLens {
 pub(super) struct Session {
     w: f64,
     h: f64,
-    source: AwaSource,
+    source: Arc<Mutex<super::worker::WorkspaceSource>>,
     params: AwaParams,
-    warp: AwaWarp,
+    displayed_params: AwaParams,
+    warp: Option<Arc<AwaWarp>>,
+    candidate: Option<(u64, Arc<AwaWarp>, AwaParams)>,
+    pending_display: Option<(u64, u64, Arc<AwaWarp>, AwaParams)>,
+    generation: u64,
+    displayed_generation: u64,
+    displayed_view_id: u64,
+    next_request: u64,
+    wanted_view: Option<RenderSpec>,
+    wanted_detail: Option<RenderSpec>,
+    ready_view: Option<Frame>,
+    ready_detail: Option<Frame>,
+    wanted_hit: Option<u64>,
+    ready_hit: Option<(u64, Result<Option<[f64; 2]>, ()>)>,
+    wanted_selection: Option<u64>,
+    ready_selection: Option<(u64, Result<Option<(usize, i32)>, ()>)>,
+    displayed_mesh: Vec<f64>,
+    displayed_geometry: Vec<f64>,
+    scheduler: Scheduler,
     exif_lens: Option<[f64; 2]>,
     camera: String,
     lens: String,
@@ -145,9 +164,192 @@ pub(super) struct Session {
     auto_on: bool,
 }
 
+#[derive(Clone, Copy)]
+struct RenderSpec {
+    id: u64,
+    surface: Surface,
+    origin: [f64; 2],
+    zoom: f64,
+    width: usize,
+    height: usize,
+    preview: bool,
+    show_mesh: bool,
+}
+
+struct Frame {
+    generation: u64,
+    id: u64,
+    width: usize,
+    height: usize,
+    bytes: Vec<u8>,
+    mesh: Vec<f64>,
+    geometry: Vec<f64>,
+}
+
 impl Session {
     fn resolve(&mut self) {
-        self.warp = AwaWarp::solve(&self.params, self.w as u32, self.h as u32);
+        self.generation = self.generation.wrapping_add(1).max(1);
+        self.candidate = None;
+        self.pending_display = None;
+        self.ready_view = None;
+        self.ready_detail = None;
+        self.scheduler.solve(self.generation, self.params.clone(), self.w as u32, self.h as u32);
+    }
+
+    fn queue(&mut self, spec: RenderSpec) {
+        let Some((generation, warp, params)) = &self.candidate else { return; };
+        if *generation != self.generation { return; }
+        if spec.surface == Surface::Detail
+            && (self.displayed_generation != *generation
+                || !self.wanted_view.is_some_and(|view| view.id == self.displayed_view_id)) { return; }
+        self.scheduler.render(RenderRequest {
+            generation: *generation,
+            id: spec.id,
+            surface: spec.surface,
+            source: self.source.clone(),
+            warp: spec.preview.then(|| warp.clone()),
+            mesh_warp: spec.show_mesh.then(|| warp.clone()),
+            mesh_preview: spec.preview,
+            geometry_warp: warp.clone(),
+            geometry_params: params.clone(),
+            origin: spec.origin,
+            zoom: spec.zoom,
+            width: spec.width,
+            height: spec.height,
+        });
+    }
+
+    fn poll(&mut self) {
+        match self.scheduler.poll() {
+            Some(Output::Solved { generation, warp, params }) if generation == self.generation => {
+                self.candidate = Some((generation, Arc::new(warp), params));
+                if let Some(spec) = self.wanted_view { self.queue(spec); }
+            }
+            Some(Output::Rendered { generation, id, surface, width, height, bytes, mesh, geometry }) if generation == self.generation => {
+                let wanted = match surface { Surface::Viewport => self.wanted_view, Surface::Detail => self.wanted_detail };
+                if wanted.is_some_and(|wanted| wanted.id == id) {
+                    let frame = Some(Frame { generation, id, width, height, bytes, mesh, geometry });
+                    match surface { Surface::Viewport => self.ready_view = frame, Surface::Detail => self.ready_detail = frame }
+                }
+            }
+            Some(Output::Hit { generation, viewport_id, id, point })
+                if generation == self.displayed_generation && viewport_id == self.displayed_view_id
+                    && self.wanted_hit == Some(id) => {
+                self.ready_hit = Some((id, Ok(point.filter(|p| (0.0..=self.w).contains(&p[0]) && (0.0..=self.h).contains(&p[1])))));
+            }
+            Some(Output::HitFailed { generation, viewport_id, id })
+                if generation == self.displayed_generation && viewport_id == self.displayed_view_id
+                    && self.wanted_hit == Some(id) => {
+                self.ready_hit = Some((id, Err(())));
+            }
+            Some(Output::Selection { generation, viewport_id, id, selection })
+                if generation == self.displayed_generation && viewport_id == self.displayed_view_id
+                    && self.wanted_selection == Some(id) => {
+                self.ready_selection = Some((id, Ok(selection)));
+            }
+            Some(Output::SelectionFailed { generation, viewport_id, id })
+                if generation == self.displayed_generation && viewport_id == self.displayed_view_id
+                    && self.wanted_selection == Some(id) => {
+                self.ready_selection = Some((id, Err(())));
+            }
+            _ => {}
+        }
+    }
+
+    fn request_hit(&mut self, point: [f64; 2], preview: bool) -> u64 {
+        let Some(warp) = &self.warp else { return 0; };
+        self.next_request = self.next_request.wrapping_add(1).max(1);
+        let id = self.next_request;
+        self.wanted_hit = Some(id);
+        self.ready_hit = None;
+        self.wanted_selection = None;
+        self.ready_selection = None;
+        if preview {
+            self.scheduler.hit(self.displayed_generation, self.displayed_view_id, id, warp.clone(), point);
+        } else {
+            self.ready_hit = Some((id, Ok(((0.0..=self.w).contains(&point[0]) && (0.0..=self.h).contains(&point[1])).then_some(point))));
+        }
+        id
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn request_selection(&mut self, point: [f64; 2], preview: bool, selected: i32, show: bool, path_tolerance: f64, handle_tolerance: f64) -> u64 {
+        let Some(warp) = &self.warp else { return 0; };
+        self.next_request = self.next_request.wrapping_add(1).max(1);
+        let id = self.next_request;
+        self.wanted_selection = Some(id);
+        self.ready_selection = None;
+        self.wanted_hit = None;
+        self.ready_hit = None;
+        self.scheduler.selection(Task::Selection {
+            generation: self.displayed_generation, viewport_id: self.displayed_view_id, id,
+            warp: warp.clone(), params: self.displayed_params.clone(), point, preview,
+            selected: usize::try_from(selected).ok(), show, path_tolerance, handle_tolerance,
+        });
+        id
+    }
+
+    fn selection_status(&self, id: u64) -> i32 {
+        if id == 0 || self.wanted_selection != Some(id) { return -2; }
+        match self.ready_selection.as_ref() {
+            Some((ready, Ok(Some(_)))) if *ready == id => 1,
+            Some((ready, Ok(None))) if *ready == id => 2,
+            Some((ready, Err(()))) if *ready == id => -1,
+            _ => 0,
+        }
+    }
+
+    fn hit_status(&self, id: u64) -> i32 {
+        if id == 0 || self.wanted_hit != Some(id) { return -2; }
+        match self.ready_hit.as_ref() {
+            Some((ready, Ok(Some(_)))) if *ready == id => 1,
+            Some((ready, Ok(None))) if *ready == id => 2,
+            Some((ready, Err(()))) if *ready == id => -1,
+            _ => 0,
+        }
+    }
+
+    fn request_render(&mut self, surface: Surface, origin: [f64; 2], zoom: f64, width: usize, height: usize, preview: bool, show_mesh: bool) {
+        self.next_request = self.next_request.wrapping_add(1).max(1);
+        let spec = RenderSpec { id: self.next_request, surface, origin, zoom, width, height, preview, show_mesh };
+        match surface {
+            Surface::Viewport => { self.wanted_view = Some(spec); self.ready_view = None; self.pending_display = None; self.wanted_detail = None; self.ready_detail = None; }
+            Surface::Detail => { self.wanted_detail = Some(spec); self.ready_detail = None; }
+        }
+        self.queue(spec);
+    }
+
+    fn take_render(&mut self, surface: Surface) -> Option<Frame> {
+        let mut frame = match surface { Surface::Viewport => self.ready_view.take(), Surface::Detail => self.ready_detail.take() }?;
+        if frame.generation != self.generation { return None; }
+        if surface == Surface::Detail
+            && (frame.generation != self.displayed_generation
+                || !self.wanted_view.is_some_and(|view| view.id == self.displayed_view_id)) { return None; }
+        if surface == Surface::Viewport {
+            let (generation, warp, params) = self.candidate.as_ref()?;
+            if *generation != frame.generation { return None; }
+            self.pending_display = Some((*generation, frame.id, warp.clone(), params.clone()));
+            self.displayed_mesh = std::mem::take(&mut frame.mesh);
+            self.displayed_geometry = std::mem::take(&mut frame.geometry);
+        }
+        Some(frame)
+    }
+
+    fn present(&mut self) -> bool {
+        let Some((generation, id, warp, params)) = self.pending_display.take() else { return false; };
+        if generation != self.generation || !self.wanted_view.is_some_and(|view| view.id == id) {
+            return false;
+        }
+        self.warp = Some(warp);
+        self.displayed_params = params;
+        self.displayed_generation = generation;
+        self.displayed_view_id = id;
+        self.wanted_hit = None;
+        self.ready_hit = None;
+        self.wanted_selection = None;
+        self.ready_selection = None;
+        if let Some(spec) = self.wanted_detail { self.queue(spec); }
+        true
     }
 
     fn constraints(&mut self) -> &mut Vec<AwaConstraint> {
@@ -160,7 +362,7 @@ impl Session {
 
     fn display(&self, p: [f64; 2], preview: bool) -> [f64; 2] {
         if preview {
-            self.warp.forward(p)
+            self.warp.as_ref().map_or(p, |warp| warp.forward(p))
         } else {
             p
         }
@@ -172,15 +374,6 @@ pub(super) static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 pub(super) fn with_session<R>(default: R, f: impl FnOnce(&mut Session) -> R) -> R {
     let mut guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_mut().map_or(default, f)
-}
-
-pub(super) fn flatten(paths: impl IntoIterator<Item = Vec<[f64; 2]>>) -> Vec<f64> {
-    let mut out = Vec::new();
-    for path in paths {
-        out.extend(path.iter().flatten());
-        out.extend([f64::NAN, f64::NAN]);
-    }
-    out
 }
 
 pub(super) fn orientation_of(code: i32) -> AwaOrientation {
@@ -210,25 +403,17 @@ pub(super) fn awa_begin(view: &PictureView) -> bool {
         .smart_object()
         .is_some_and(|so| so.kind == pictura_core::SmartObjectKind::Embedded)
     {
-        // The Smart Object's source through the filters below this one, never
-        // the baked proxy.
         let path = rust.layer_target.single().unwrap_or_default();
-        let upto = rust
-            .smart_filter_edit
-            .as_ref()
+        let upto = rust.smart_filter_edit.as_ref()
             .filter(|(p, _)| p == path)
             .map_or(usize::MAX, |(_, i)| *i);
-        match pictura_render::smart_chain_input(doc, path, upto) {
-            Some(buf) if buf.width == w as u32 && buf.height == h as u32 => {
-                AwaSource::from_buffer(&buf)
-            }
-            _ => return false,
+        super::worker::WorkspaceSource::Smart {
+            doc: Box::new(doc.clone()), path: path.into(), upto,
+            width: w as u32, height: h as u32,
         }
     } else {
-        match layer_source(layer, w, h) {
-            Some(source) => source,
-            None => return false,
-        }
+        let Some(source) = layer_source(layer, w, h) else { return false; };
+        super::worker::WorkspaceSource::Ready(Arc::new(source))
     };
     let exif = pictura_codec::read_metadata(doc).exif;
     let exif_lens = lens_from_exif(&exif);
@@ -249,19 +434,37 @@ pub(super) fn awa_begin(view: &PictureView) -> bool {
         params.correction = AwaCorrection::Perspective;
         params.distortion = auto.distortion;
     }
-    let warp = AwaWarp::solve(&params, w as u32, h as u32);
-    let session = Session {
+    let mut session = Session {
         w: f64::from(w),
         h: f64::from(h),
-        source,
+        source: Arc::new(Mutex::new(source)),
+        displayed_params: params.clone(),
         params,
-        warp,
+        warp: None,
+        candidate: None,
+        pending_display: None,
+        generation: 0,
+        displayed_generation: 0,
+        displayed_view_id: 0,
+        next_request: 0,
+        wanted_view: None,
+        wanted_detail: None,
+        ready_view: None,
+        ready_detail: None,
+        wanted_hit: None,
+        ready_hit: None,
+        wanted_selection: None,
+        ready_selection: None,
+        displayed_mesh: Vec::new(),
+        displayed_geometry: Vec::new(),
+        scheduler: Scheduler::default(),
         exif_lens,
         camera: exif_text(&exif, &[0x010f, 0x0110]),
         lens: exif_text(&exif, &[0xa434]),
         auto_on: auto.is_some(),
         auto,
     };
+    session.resolve();
     *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
     true
 }
@@ -407,7 +610,8 @@ pub(super) fn awa_set_orientation(index: i32, orientation: i32) -> bool {
             return false;
         }
         let next = if orientation == 3 {
-            let Some(path) = s.warp.constraint_paths(i, true).into_iter().next() else {
+            let Some(warp) = &s.warp else { return false; };
+            let Some(path) = warp.constraint_paths(i, true).into_iter().next() else {
                 return false;
             };
             let (a, b) = (path[0], path[path.len() - 1]);
@@ -451,7 +655,7 @@ pub(super) fn awa_remove(index: i32) -> bool {
 }
 
 pub(super) fn awa_constraint_count() -> i32 {
-    with_session(0, |s| s.params.constraints.len() as i32)
+    with_session(0, |s| s.displayed_params.constraints.len() as i32)
 }
 
 pub(super) fn awa_constraint_state(index: i32) -> i32 {
@@ -459,10 +663,11 @@ pub(super) fn awa_constraint_state(index: i32) -> i32 {
         let Ok(i) = usize::try_from(index) else {
             return -1;
         };
-        if i >= s.warp.constraint_count() {
+        let Some(warp) = &s.warp else { return -1; };
+        if i >= warp.constraint_count() {
             return -1;
         }
-        match s.warp.constraint_state(i) {
+        match warp.constraint_state(i) {
             None => 4,
             Some(AwaOrientation::Unfixed) => 0,
             Some(AwaOrientation::Horizontal) => 1,
@@ -476,17 +681,8 @@ pub(super) fn awa_constraint_polygon(index: i32) -> bool {
     with_session(false, |s| {
         usize::try_from(index)
             .ok()
-            .and_then(|i| s.params.constraints.get(i))
+            .and_then(|i| s.displayed_params.constraints.get(i))
             .is_some_and(|c| c.polygon)
-    })
-}
-
-pub(super) fn awa_constraint_paths(index: i32, preview: bool) -> Vec<f64> {
-    with_session(Vec::new(), |s| {
-        let Ok(i) = usize::try_from(index) else {
-            return Vec::new();
-        };
-        flatten(s.warp.constraint_paths(i, preview))
     })
 }
 
@@ -494,7 +690,7 @@ pub(super) fn awa_constraint_points(index: i32, preview: bool) -> Vec<f64> {
     with_session(Vec::new(), |s| {
         let Some(c) = usize::try_from(index)
             .ok()
-            .and_then(|i| s.params.constraints.get(i))
+            .and_then(|i| s.displayed_params.constraints.get(i))
         else {
             return Vec::new();
         };
@@ -507,59 +703,121 @@ pub(super) fn awa_constraint_points(index: i32, preview: bool) -> Vec<f64> {
 
 pub(super) fn awa_arc(ax: f64, ay: f64, bx: f64, by: f64, preview: bool) -> Vec<f64> {
     with_session(Vec::new(), |s| {
-        s.warp
-            .arc([ax, ay], [bx, by], preview)
-            .into_iter()
-            .flatten()
-            .collect()
+        s.warp.as_ref().map_or_else(Vec::new, |warp| {
+            warp.arc([ax, ay], [bx, by], preview).into_iter().flatten().collect()
+        })
     })
 }
 
-pub(super) fn awa_to_layer(x: f64, y: f64, preview: bool) -> Vec<f64> {
-    with_session(Vec::new(), |s| {
-        let p = if preview {
-            s.warp.inverse([x, y])
-        } else {
-            Some([x, y])
-        };
-        p.filter(|p| (0.0..=s.w).contains(&p[0]) && (0.0..=s.h).contains(&p[1]))
-            .map(Vec::from)
-            .unwrap_or_default()
-    })
+pub(super) fn awa_worker_hold_for_test(stage: i32) -> u64 {
+    with_session(0, |session| session.scheduler.hold_for_test(stage))
 }
 
-pub(super) fn awa_render(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> QImage {
-    if w <= 0 || h <= 0 || zoom <= 0.0 {
-        return QImage::default();
-    }
-    with_session(QImage::default(), |s| {
-        let (wu, hu) = (w as usize, h as usize);
-        let mut bytes = vec![0u8; wu * hu * 4];
-        if preview {
-            s.warp.render(&s.source, [x, y], zoom, (wu, hu), &mut bytes);
-        } else {
-            s.source.render([x, y], zoom, (wu, hu), &mut bytes);
+pub(super) fn awa_worker_hold_reached_for_test(id: u64) -> bool { super::worker_hold::reached(id) }
+pub(super) fn awa_worker_hold_stopped_for_test(id: u64) -> bool { super::worker_hold::stopped(id) }
+pub(super) fn awa_worker_hold_release_for_test(id: u64) { super::worker_hold::release(id); }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn awa_selection_start(x: f64, y: f64, preview: bool, selected: i32, show: bool, path_tolerance: f64, handle_tolerance: f64) -> u64 {
+    with_session(0, |session| session.request_selection([x, y], preview, selected, show, path_tolerance, handle_tolerance))
+}
+
+pub(super) fn awa_input_cancel(id: u64) {
+    if id == 0 { return; }
+    with_session((), |session| {
+        if session.wanted_hit == Some(id) {
+            session.wanted_hit = None;
+            session.ready_hit = None;
         }
-        // SAFETY: `bytes` is exactly w*h premultiplied RGBA8888 samples.
-        unsafe { QImage::from_raw_bytes(bytes, w, h, QImageFormat::Format_RGBA8888_Premultiplied) }
+        if session.wanted_selection == Some(id) {
+            session.wanted_selection = None;
+            session.ready_selection = None;
+        }
+        session.scheduler.cancel_input(id);
+    });
+}
+
+pub(super) fn awa_selection_status(id: u64) -> i32 {
+    with_session(-2, |session| session.selection_status(id))
+}
+
+pub(super) fn awa_selection_take(id: u64) -> Vec<i32> {
+    with_session(Vec::new(), |session| {
+        if session.selection_status(id) <= 0 { return Vec::new(); }
+        session.wanted_selection = None;
+        session.ready_selection.take().and_then(|(_, result)| result.ok().flatten())
+            .map_or_else(Vec::new, |(index, point)| vec![index as i32, point])
     })
 }
 
-pub(super) fn awa_mesh_lines(preview: bool) -> Vec<f64> {
-    with_session(Vec::new(), |s| {
-        if preview {
-            return flatten(s.warp.mesh_lines());
+pub(super) fn awa_hit_start(x: f64, y: f64, preview: bool) -> u64 {
+    with_session(0, |session| session.request_hit([x, y], preview))
+}
+
+pub(super) fn awa_hit_status(id: u64) -> i32 {
+    with_session(-2, |session| session.hit_status(id))
+}
+
+pub(super) fn awa_hit_take(id: u64) -> Vec<f64> {
+    with_session(Vec::new(), |session| {
+        if !session.ready_hit.as_ref().is_some_and(|(ready, _)| *ready == id && id != 0) {
+            return Vec::new();
         }
-        // Uncorrected, the grid is the plain one the solve starts from.
-        let identity = AwaWarp::solve(
-            &AwaParams {
-                correction: AwaCorrection::FullSpherical,
-                ..AwaParams::default()
-            },
-            s.w as u32,
-            s.h as u32,
-        );
-        flatten(identity.mesh_lines())
+        session.wanted_hit = None;
+        session.ready_hit.take().and_then(|(_, point)| point.ok().flatten()).map_or_else(Vec::new, Vec::from)
+    })
+}
+
+pub(super) fn awa_workspace_poll() {
+    with_session((), |session| session.poll());
+}
+
+pub(super) fn awa_workspace_busy() -> bool {
+    with_session(false, |session| session.scheduler.busy())
+}
+
+pub(super) fn awa_workspace_ready() -> bool {
+    with_session(false, |session| session.warp.is_some() && session.displayed_generation == session.generation)
+}
+
+pub(super) fn awa_workspace_failed() -> bool {
+    with_session(false, |session| session.scheduler.failed())
+}
+
+pub(super) fn awa_workspace_reap() -> bool { super::worker::reap() }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn awa_render_start(surface: i32, x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool, show_mesh: bool) -> bool {
+    if w <= 0 || h <= 0 || zoom <= 0.0 { return false; }
+    let surface = if surface == 0 { Surface::Viewport } else { Surface::Detail };
+    with_session(false, |session| {
+        if surface == Surface::Viewport && session.scheduler.failed() && session.candidate.is_none() {
+            session.resolve();
+        }
+        session.request_render(surface, [x, y], zoom, w as usize, h as usize, preview, show_mesh);
+        true
+    })
+}
+
+pub(super) fn awa_workspace_present() -> bool {
+    with_session(false, |session| session.present())
+}
+
+pub(super) fn awa_workspace_geometry_take() -> Vec<f64> {
+    with_session(Vec::new(), |session| std::mem::take(&mut session.displayed_geometry))
+}
+
+pub(super) fn awa_workspace_mesh_take() -> Vec<f64> {
+    with_session(Vec::new(), |session| std::mem::take(&mut session.displayed_mesh))
+}
+
+pub(super) fn awa_render_take(surface: i32) -> QImage {
+    let surface = if surface == 0 { Surface::Viewport } else { Surface::Detail };
+    with_session(QImage::default(), |session| {
+        let Some(frame) = session.take_render(surface) else { return QImage::default(); };
+        let (Ok(width), Ok(height)) = (i32::try_from(frame.width), i32::try_from(frame.height)) else { return QImage::default(); };
+        // SAFETY: the worker created exactly width*height premultiplied RGBA bytes.
+        unsafe { QImage::from_raw_bytes(frame.bytes, width, height, QImageFormat::Format_RGBA8888_Premultiplied) }
     })
 }
 
@@ -671,6 +929,33 @@ mod tests {
         t.extend(focal.to_le_bytes());
         t.extend(1u32.to_le_bytes());
         parse_exif(&t)
+    }
+
+    #[test]
+    fn awa_hit_status_reports_superseded_requests() {
+        let params = AwaParams::default();
+        let warp = Arc::new(AwaWarp::solve(&params, 16, 16));
+        let source = Arc::new(Mutex::new(super::worker::WorkspaceSource::Ready(Arc::new(AwaSource::new(16, 16,
+            [vec![0; 256].into(), vec![0; 256].into(), vec![0; 256].into()], None)))));
+        let mut session = Session {
+            w: 16.0, h: 16.0, source, params: params.clone(), displayed_params: params.clone(),
+            warp: Some(warp.clone()), candidate: Some((1, warp.clone(), params.clone())),
+            pending_display: None, generation: 1, displayed_generation: 1, displayed_view_id: 42,
+            next_request: 42, wanted_view: None, wanted_detail: None, ready_view: None,
+            ready_detail: None, wanted_hit: None, ready_hit: None, wanted_selection: None, ready_selection: None, displayed_mesh: Vec::new(),
+            displayed_geometry: Vec::new(), scheduler: Scheduler::default(), exif_lens: None, camera: String::new(), lens: String::new(),
+            auto: None, auto_on: false,
+        };
+        let first = session.request_hit([2.0, 3.0], false);
+        assert_eq!(session.hit_status(first), 1);
+        let second = session.request_hit([-1.0, 3.0], false);
+        assert_eq!(session.hit_status(first), -2);
+        assert_eq!(session.hit_status(second), 2);
+        session.request_render(Surface::Viewport, [0.0, 0.0], 1.0, 16, 16, false, false);
+        let viewport_id = session.wanted_view.unwrap().id;
+        session.pending_display = Some((1, viewport_id, warp, params));
+        assert!(session.present());
+        assert_eq!(session.hit_status(second), -2);
     }
 
     #[test]

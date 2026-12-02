@@ -1,9 +1,8 @@
 use super::*;
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
-use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QImageFormat, QString};
 use pictura_core::{PixelBuffer, PsdRect};
@@ -11,8 +10,13 @@ use pictura_filters::{LiquifyBrush, LiquifyMesh, LiquifySource, LiquifyTool};
 use pictura_select::Selection;
 
 use super::super::super::helpers::active_pixel_layer;
-use super::super::super::helpers_composite::{layer_buffer, rgba_image};
+use super::super::super::helpers_composite::{layer_buffer_within, rgba_image};
 use super::super::hidden_layer_region;
+use super::super::jobs::{
+    commit_source_state, filter_display_buffer, workspace_preview_checkpoint,
+    workspace_preview_hold, SourceState,
+};
+use super::super::workspace_render::{Frame, Queue};
 
 /// ponytail: the eight most recent meshes stay in memory for the process; a
 /// Last Filter that names an older one is refused, and none survive a
@@ -104,7 +108,7 @@ impl History {
 
 pub(super) struct Session {
     mesh: LiquifyMesh,
-    source: LiquifySource,
+    source: Arc<Mutex<LiquifySource>>,
     brush: LiquifyBrush,
     last: Option<[f64; 3]>,
     mask: Option<[u8; 3]>,
@@ -118,6 +122,15 @@ pub(super) struct Session {
 }
 
 pub(super) static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+static VIEWPORT: LazyLock<Mutex<Queue>> = LazyLock::new(|| Mutex::new(Queue::default()));
+static GRID: LazyLock<Mutex<Queue<Vec<f64>>>> = LazyLock::new(|| Mutex::new(Queue::default()));
+struct Backdrop {
+    state: SourceState,
+    target: String,
+    frame: Frame,
+}
+
+static BACKDROP: LazyLock<Mutex<Queue<Backdrop>>> = LazyLock::new(|| Mutex::new(Queue::default()));
 
 pub(super) fn with_session<R>(default: R, f: impl FnOnce(&mut Session) -> R) -> R {
     let mut guard = SESSION.lock().unwrap_or_else(|e| e.into_inner());
@@ -229,7 +242,7 @@ pub(super) fn liquify_begin(view: &PictureView) -> bool {
     mesh.set_clip(clip);
     let session = Session {
         mesh,
-        source: LiquifySource::new(w as u32, h as u32, color, channel(-1)),
+        source: Arc::new(Mutex::new(LiquifySource::new(w as u32, h as u32, color, channel(-1)))),
         brush: LiquifyBrush::new(LiquifyTool::ForwardWarp, 100.0),
         last: None,
         mask: None,
@@ -255,48 +268,71 @@ pub(super) fn liquify_origin() -> Vec<i32> {
     })
 }
 
-pub(super) fn liquify_render(x: f64, y: f64, zoom: f64, w: i32, h: i32) -> QImage {
-    if w <= 0 || h <= 0 {
-        return QImage::default();
-    }
-    with_session(QImage::default(), |s| {
-        let (wu, hu) = (w as usize, h as usize);
-        let mut bytes = vec![0u8; wu * hu * 4];
-        s.source
-            .render(&s.mesh, [x, y], zoom, (wu, hu), &mut bytes, s.mask);
-        // SAFETY: `bytes` is exactly w*h premultiplied RGBA8888 samples.
-        unsafe { QImage::from_raw_bytes(bytes, w, h, QImageFormat::Format_RGBA8888_Premultiplied) }
-    })
+pub(super) fn liquify_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32) -> bool {
+    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) { return false; }
+    let Some((source, mesh, mask)) = with_session(None, |s| {
+        Some((s.source.clone(), s.mesh.clone(), s.mask))
+    }) else {
+        return false;
+    };
+    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
+        let mut frame = Frame::allocate(w, h, job)?;
+        source.lock().unwrap_or_else(|e| e.into_inner()).render_cancellable(
+            &mesh, [x, y], zoom, (w as usize, h as usize), &mut frame.rgba, mask,
+        )?;
+        Some(frame)
+    }))
 }
 
-pub(super) fn liquify_grid_lines(
-    x0: f64,
-    y0: f64,
-    x1: f64,
-    y1: f64,
-    spacing: f64,
-    step: f64,
-) -> Vec<f64> {
-    with_session(Vec::new(), |s| {
-        s.mesh
-            .grid_lines([x0, y0, x1, y1], spacing, step)
-            .into_iter()
-            .flatten()
-            .collect()
-    })
+pub(super) fn liquify_render_take() -> QImage {
+    let frame = VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).poll();
+    let Some(Frame { width, height, rgba }) = frame else { return QImage::default(); };
+    // SAFETY: Frame::allocate supplies width*height premultiplied RGBA8888 bytes.
+    unsafe { QImage::from_raw_bytes(rgba, width, height, QImageFormat::Format_RGBA8888_Premultiplied) }
 }
 
-pub(super) fn liquify_backdrop(mut view: Pin<&mut PictureView>, path: &QString) -> QImage {
-    view.as_mut().settle_pending_composite();
-    let mut rust = view.as_mut().rust_mut();
+pub(super) fn liquify_render_busy() -> bool {
+    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).busy()
+}
+
+pub(super) fn liquify_grid_start(
+    x0: f64, y0: f64, x1: f64, y1: f64, spacing: f64, step: f64,
+) -> bool {
+    let Some(mesh) = with_session(None, |s| Some(s.mesh.clone())) else { return false; };
+    GRID.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
+        let points = mesh.grid_lines_cancellable([x0, y0, x1, y1], spacing, step)?;
+        let mut result = Vec::new();
+        result.try_reserve_exact(points.len().checked_mul(2)?).ok()?;
+        for chunk in points.chunks(512) {
+            if job.cancelled() { return None; }
+            result.extend(chunk.iter().flatten().copied());
+        }
+        Some(result)
+    }))
+}
+
+pub(super) fn liquify_grid_take() -> Vec<f64> {
+    GRID.lock().unwrap_or_else(|e| e.into_inner()).poll().unwrap_or_default()
+}
+
+pub(super) fn liquify_grid_busy() -> bool {
+    GRID.lock().unwrap_or_else(|e| e.into_inner()).busy()
+}
+
+pub(super) fn liquify_grid_cancel() {
+    GRID.lock().unwrap_or_else(|e| e.into_inner()).cancel();
+}
+
+pub(super) fn liquify_backdrop_start(view: &PictureView, path: &QString) -> bool {
+    let rust = view.rust();
     let Some(active) = rust.layer_target.single().map(str::to_string) else {
-        return QImage::default();
+        return false;
     };
-    let Some(doc) = rust.session.doc.as_mut() else {
-        return QImage::default();
+    let Some(mut doc) = rust.session.doc.snapshot() else {
+        return false;
     };
-    let Some(frame) = active_pixel_layer(doc, Some(&active)).map(|l| l.rect) else {
-        return QImage::default();
+    let Some(frame) = active_pixel_layer(&doc, Some(&active)).map(|l| l.rect) else {
+        return false;
     };
     // The dialog shows the session's frame: the whole layer, or the active
     // selection's bounding rectangle inside it.
@@ -309,30 +345,56 @@ pub(super) fn liquify_backdrop(mut view: Pin<&mut PictureView>, path: &QString) 
         },
         None => frame,
     };
+    let state = commit_source_state(rust);
+    let hold = workspace_preview_hold(view);
     let path = path.to_string();
-    let picture = if path.is_empty() {
-        // Only the frame is composited (#1274).
-        hidden_layer_region(doc, &active, frame).map(|(base, at)| {
-            (
-                pictura_codec::buffer_to_srgb(doc, &base).into_owned(),
-                at.left,
-                at.top,
-            )
-        })
-    } else {
-        active_pixel_layer(doc, Some(&path))
-            .and_then(|layer| Some((layer_buffer(layer)?, layer.rect.left, layer.rect.top)))
-    };
-    let Some((buffer, left, top)) = picture else {
+    BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
+        let _hold = hold.as_ref().map(|hold| hold.worker(job));
+        let picture = if path.is_empty() {
+            hidden_layer_region(&mut doc, &active, frame).map(|(base, at)| {
+                (base, at.left, at.top)
+            })
+        } else {
+            active_pixel_layer(&doc, Some(&path)).and_then(|layer| {
+                let clipped = layer.rect.intersect(frame)?;
+                Some((layer_buffer_within(layer, clipped)?, clipped.left, clipped.top))
+            })
+        };
+        let (buffer, left, top) = picture?;
+        if job.cancelled() { return None; }
+        let buffer = if path.is_empty() {
+            filter_display_buffer(&doc, &buffer).ok()?
+        } else {
+            buffer
+        };
+        let mut output = Frame::allocate(frame.width(), frame.height(), job)?;
+        place_in_frame(&buffer, left - frame.left, top - frame.top, frame, &mut output.rgba)?;
+        workspace_preview_checkpoint(job, "preview-filtered");
+        (!job.cancelled()).then_some(Backdrop { state, target: active, frame: output })
+    }))
+}
+
+pub(super) fn liquify_backdrop_take(view: &PictureView) -> QImage {
+    let result = BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).poll();
+    let Some(Backdrop { state, target, frame }) = result else { return QImage::default(); };
+    let rust = view.rust();
+    if state != commit_source_state(rust) || rust.layer_target.single() != Some(target.as_str()) {
         return QImage::default();
-    };
-    let rgba = in_frame(&buffer, left - frame.left, top - frame.top, frame);
-    rgba_image(rgba, frame.width(), frame.height())
+    }
+    rgba_image(frame.rgba, frame.width, frame.height)
+}
+
+pub(super) fn liquify_backdrop_busy() -> bool {
+    BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).busy()
+}
+
+pub(super) fn liquify_backdrop_cancel() {
+    BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).cancel();
 }
 
 /// `buffer` (gray, gray+alpha, RGB or RGBA planes) placed at `(dx, dy)` in a
 /// clear straight-alpha RGBA8 image the size of `frame`.
-pub(super) fn in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect) -> Vec<u8> {
+fn place_in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect, out: &mut [u8]) -> Option<()> {
     let (fw, fh) = (
         frame.width().max(0) as usize,
         frame.height().max(0) as usize,
@@ -340,19 +402,21 @@ pub(super) fn in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect) -
     let (bw, bh) = (buffer.width as usize, buffer.height as usize);
     let n = bw * bh;
     let channels = buffer.channels as usize;
-    let mut out = vec![0u8; fw * fh * 4];
+    let job = pictura_core::job::current();
     for y in 0..fh {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
         let sy = y as i64 - i64::from(dy);
         if sy < 0 || sy >= bh as i64 {
             continue;
         }
         for x in 0..fw {
+            if x % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
             let sx = x as i64 - i64::from(dx);
             if sx < 0 || sx >= bw as i64 {
                 continue;
             }
             let i = sy as usize * bw + sx as usize;
-            let plane = |c: usize| buffer.data[c * n + i];
+            let plane = |c: usize| buffer.data.sample(c * n + i).unwrap_or(0);
             let px = match channels {
                 1 => [plane(0), plane(0), plane(0), 255],
                 2 => [plane(0), plane(0), plane(0), plane(1)],
@@ -362,7 +426,7 @@ pub(super) fn in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect) -
             out[(y * fw + x) * 4..(y * fw + x) * 4 + 4].copy_from_slice(&px);
         }
     }
-    out
+    Some(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -500,6 +564,9 @@ pub(super) fn liquify_load_mesh(id: i32, record: bool) -> bool {
 }
 
 pub(super) fn liquify_finish(keep: bool) -> i32 {
+    liquify_backdrop_cancel();
+    liquify_grid_cancel();
+    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).cancel();
     let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     match session {
         Some(s) if keep && !s.mesh.is_identity() => register(s.mesh) as i32,
@@ -521,7 +588,8 @@ mod tests {
             right: 3,
             bottom: 2,
         };
-        let rgba = in_frame(&buffer, 1, 1, frame);
+        let mut rgba = vec![0u8; 3 * 2 * 4];
+        place_in_frame(&buffer, 1, 1, frame, &mut rgba).unwrap();
         // Row 0 and column 0 are clear; the two pixels land at (1,1), (2,1).
         assert!(rgba[..12].iter().all(|&v| v == 0));
         assert_eq!(&rgba[12..16], &[0, 0, 0, 0]);

@@ -810,6 +810,15 @@ pub(crate) fn build_layer_passes(
     region: Option<PsdRect>,
     fill: Option<&pictura_core::FillContent>,
 ) -> crate::layer_source::LayerPasses {
+    let job = pictura_core::job::current();
+    macro_rules! stop_if_cancelled {
+        () => {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return crate::layer_source::LayerPasses::default();
+            }
+        };
+    }
+    stop_if_cancelled!();
     let _span = crate::metrics::phase("effect_build", true);
     #[cfg(test)]
     crate::layer_source::note_pass_build(layer, doc);
@@ -892,8 +901,11 @@ pub(crate) fn build_layer_passes(
         .intersect(build.mask_clip);
     let area = extent.map_or(0, |r| r.width() as u64 * r.height() as u64);
     let mut out = crate::layer_source::LayerPasses::default();
-    for (task, passes) in parallel::build_tasks(tasks, area, |task| {
-        build_task(task, layer, doc, build, fill)
+    let job = pictura_core::job::current();
+    for (task, passes) in parallel::build_tasks(tasks, area, |task| match &job {
+        Some(job) if job.cancelled() => Vec::new(),
+        Some(job) => pictura_core::job::scope(job, || build_task(task, layer, doc, build, fill)),
+        None => build_task(task, layer, doc, build, fill),
     }) {
         match task.group() {
             0 => out.below.extend(passes),
@@ -901,7 +913,9 @@ pub(crate) fn build_layer_passes(
             _ => out.above.extend(passes),
         }
     }
+    stop_if_cancelled!();
     planes::apply_output_masks(&mut out, layer, build.mask_clip);
+    stop_if_cancelled!();
     out
 }
 
@@ -1101,37 +1115,76 @@ pub(super) fn spread_pad(spread: f64, size: f64) -> i64 {
     spread_dilate(spread, size) + blur_support(size)
 }
 
+fn job_cancelled() -> bool {
+    pictura_core::job::current().is_some_and(|job| job.cancelled())
+}
+
+fn matte_empty(matte: &[f32]) -> bool {
+    for chunk in matte.chunks(4096) {
+        if job_cancelled() { return true; }
+        if !chunk.iter().all(|&value| value <= 0.0) { return false; }
+    }
+    true
+}
+
+fn invert_matte(matte: &[f32]) -> Vec<f32> {
+    let mut out = Vec::with_capacity(matte.len());
+    for chunk in matte.chunks(4096) {
+        if job_cancelled() { return Vec::new(); }
+        out.extend(chunk.iter().map(|&value| 1.0 - value));
+    }
+    out
+}
+
 /// Grayscale dilation (max filter) of radius `r`, clamp-to-edge.
 /// Spread expands the matte before the blur, up to a hard edge at 100 %.
 fn dilate_matte(src: &[f32], w: usize, h: usize, r: i64) -> Vec<f32> {
-    mask_ops::dilate(src, w, h, r.max(0) as usize, Border::Clamp)
+    match pictura_core::job::current() {
+        Some(job) => mask_ops::morph_cancellable(src, w, h, r.max(0) as usize, Border::Clamp, true, false, &|_| job.cancelled()).unwrap_or_default(),
+        None => mask_ops::dilate(src, w, h, r.max(0) as usize, Border::Clamp),
+    }
 }
 
 /// Grayscale erosion (min filter) of radius `r`, clamp-to-edge.
 /// Choke shrinks the inverted matte before the blur, narrowing the shadow.
 fn erode_matte(src: &[f32], w: usize, h: usize, r: i64) -> Vec<f32> {
-    mask_ops::erode(src, w, h, r.max(0) as usize, Border::Clamp)
+    match pictura_core::job::current() {
+        Some(job) => mask_ops::morph_cancellable(src, w, h, r.max(0) as usize, Border::Clamp, false, false, &|_| job.cancelled()).unwrap_or_default(),
+        None => mask_ops::erode(src, w, h, r.max(0) as usize, Border::Clamp),
+    }
 }
 
 /// Gaussian-blur the matte with the crate blur, quantized to 8 bits. The matte
 /// is one plane, so the blur does one plane of work. `size <= 0` is a no-op.
 fn blur_matte(src: &[f32], w: usize, h: usize, size: f64) -> Vec<f32> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
     if !size.is_finite() || size <= 0.0 {
         return src.to_vec();
     }
     let mut buf = PixelBuffer::new(w as u32, h as u32, 1);
     buf.data
         .as_mut_slice()
-        .par_iter_mut()
-        .zip(src)
-        .for_each(|(out, &v)| {
-            *out = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        .par_chunks_mut(1024)
+        .zip(src.par_chunks(1024))
+        .for_each(|(out, src)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            for (out, &v) in out.iter_mut().zip(src) {
+                *out = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
     pictura_filters::kernel::gaussian_blur_planes(
         &mut buf,
         pictura_filters::kernel::sigma_from_radius(size),
     );
-    buf.data.par_iter().map(|&b| b as f32 / 255.0).collect()
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+    let mut result = vec![0f32; src.len()];
+    result.par_chunks_mut(1024).zip(buf.data.par_chunks(1024)).for_each(|(out, src)| {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        for (out, &v) in out.iter_mut().zip(src) { *out = v as f32 / 255.0; }
+    });
+    result
 }
 
 /// Multiply `matte`, a `w`-wide region whose first sample is document
@@ -1145,7 +1198,10 @@ pub(super) fn apply_mask(
     layer: &Layer,
     clip: PsdRect,
 ) {
-    if w == 0 || matte.is_empty() {
+    let job = pictura_core::job::current();
+    #[cfg(test)]
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    if w == 0 || matte.is_empty() || job.as_ref().is_some_and(|job| job.cancelled()) {
         return;
     }
     let raster = (!layer.layer_mask_hides_effects)
@@ -1162,8 +1218,15 @@ pub(super) fn apply_mask(
         return;
     }
     let run = |row: usize, row_matte: &mut [f32]| {
+        #[cfg(test)]
+        if let Some(job) = &job {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if done > 0 && crate::filter::cancel_test_support::checkpoint(job, "effect-mask", done) { return; }
+        }
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
         let y = y0 + row as i32;
         for (i, v) in row_matte.iter_mut().enumerate() {
+            if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
             if *v == 0.0 {
                 continue;
             }
@@ -1173,6 +1236,8 @@ pub(super) fn apply_mask(
             let mask = ((r as u16 * vmask as u16 + 127) / 255) as u8;
             *v *= mask as f32 / 255.0;
         }
+        #[cfg(test)]
+        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     };
     if serial() {
         for (row, row_matte) in matte.chunks_mut(w).enumerate() {

@@ -318,3 +318,28 @@ fn a_quick_mask_round_trip_keeps_the_tiles() {
 
 #[path = "tests/coverage.rs"]
 mod coverage;
+
+#[test]
+fn cancelled_quick_mask_document_preserves_coverage() {
+    let coverage = Some(Selection::none(8, 8));
+    let before = coverage.clone();
+    let job = pictura_core::job::JobProgress::new();
+    job.cancel();
+    let document = pictura_core::job::scope(&job, || quick_mask_working_document(8, 8, &coverage, true, true));
+    assert!(document.is_none());
+    assert_eq!(coverage, before);
+}
+
+#[test]
+fn quick_mask_flat_conversion_cancels_and_preserves_samples() {
+    let (width, height) = (pictura_core::TILE * 2 + 3, pictura_core::TILE + 7);
+    let bytes: Vec<u8> = (0..width * height).map(|i| (i % 251) as u8).collect();
+    let source: pictura_core::Plane = bytes.clone().into();
+    let tiled = tile_quick_mask(&source, width, height, || false).unwrap();
+    assert_eq!(tiled.as_slice(), bytes.as_slice());
+    let mut checks = 0;
+    let stopped = tile_quick_mask(&source, width, height, || { checks += 1; checks >= 3 });
+    assert!(stopped.is_none());
+    assert!(checks >= 3);
+    assert_eq!(source.as_slice(), bytes.as_slice());
+}

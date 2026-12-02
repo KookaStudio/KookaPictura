@@ -39,6 +39,8 @@ pub(crate) fn scale_smart_source(
     rect: PsdRect,
     region: PsdRect,
 ) -> Option<PixelBuffer> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
     let src_w = src.width as usize;
     let src_h = src.height as usize;
     let ch = src.channels as usize;
@@ -66,10 +68,26 @@ pub(crate) fn scale_smart_source(
     let rw = rw as usize;
     let rh = rh as usize;
     let out_plane = rw * rh;
-    let mut out = PixelBuffer::new(rw as u32, rh as u32, 4);
+    let mut out = if job.is_some() {
+        let mut data = Vec::with_capacity(out_plane * 4);
+        while data.len() < out_plane * 4 {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            data.resize(data.len().saturating_add(4096).min(out_plane * 4), 0u8);
+        }
+        PixelBuffer { width: rw as u32, height: rh as u32, channels: 4, data: data.into() }
+    } else {
+        PixelBuffer::new(rw as u32, rh as u32, 4)
+    };
+    let read = |index| if job.is_some() { src.data.sample(index).unwrap_or(0) } else { src.data[index] };
     for y in region.top..region.bottom {
+        #[cfg(test)]
+        if let Some(job) = &job {
+            if y > region.top && crate::filter::cancel_test_support::checkpoint(job, "smart-source-row", (y - region.top) as u64) { return None; }
+        }
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
         let ly = (y - rect.top) as u64;
         for x in region.left..region.right {
+            if (x - region.left) % 128 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
             let lx = (x - rect.left) as u64;
             let sx = lx * src_w as u64 / lw as u64;
             let sy = ly * src_h as u64 / lh as u64;
@@ -78,15 +96,15 @@ pub(crate) fn scale_smart_source(
                 continue;
             }
             let (r, g, b) = if ch < 3 {
-                let v = src.data[si];
+                let v = read(si);
                 (v, v, v)
             } else {
-                (src.data[si], src.data[plane + si], src.data[2 * plane + si])
+                (read(si), read(plane + si), read(2 * plane + si))
             };
             let a = if ch >= 4 {
-                src.data[3 * plane + si]
+                read(3 * plane + si)
             } else if ch == 2 {
-                src.data[plane + si]
+                read(plane + si)
             } else {
                 255
             };
@@ -114,6 +132,7 @@ pub(crate) fn composite_smart_source(
     ctx: &BlendCtx<'_>,
     over: Option<&BlendOverride>,
 ) -> bool {
+    let job = pictura_core::job::current();
     let region = PsdRect {
         top: layer.rect.top.max(canvas.y0()),
         left: layer.rect.left.max(canvas.x0()),
@@ -124,7 +143,7 @@ pub(crate) fn composite_smart_source(
         return false;
     }
     let Some(src) = scale_smart_source(source, layer.rect, region) else {
-        return false;
+        return job.as_ref().is_some_and(|job| job.cancelled());
     };
 
     let rw = region.width() as usize;
@@ -132,7 +151,9 @@ pub(crate) fn composite_smart_source(
     let plane = rw * rh;
     let clip = canvas.clip();
     for by in 0..rh {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
         for bx in 0..rw {
+            if bx.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
             let i = by * rw + bx;
             blend_into_ctx(
                 canvas,
@@ -153,4 +174,29 @@ pub(crate) fn composite_smart_source(
         }
     }
     true
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+
+    #[test]
+    fn smart_source_scaling_is_cancellable_and_preserves_output() {
+        let mut source = PixelBuffer::new(16, 16, 4);
+        for (i, sample) in source.data.iter_mut().enumerate() { *sample = (i % 251) as u8; }
+        let rect = PsdRect { top: 0, left: 0, bottom: 256, right: 256 };
+        let expected = scale_smart_source(&source, rect, rect).unwrap();
+        let token = pictura_core::job::JobProgress::new();
+        let same = pictura_core::job::scope(&token, || scale_smart_source(&source, rect, rect)).unwrap();
+        assert_eq!(same, expected);
+        let pause = crate::filter::cancel_test_support::pause_once(&token, "smart-source-row");
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || pictura_core::job::scope(&worker_token, || scale_smart_source(&source, rect, rect)));
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        assert!(worker.join().expect("smart source worker panicked").is_none());
+        assert!(reached && pause.completed_units() > 0);
+        assert!(!pause.did_work());
+    }
 }

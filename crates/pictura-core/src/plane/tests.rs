@@ -191,3 +191,87 @@ fn a_swapped_tile_moves_its_allocation_and_generation() {
     let mut flat: Plane<u8> = bytes.into();
     assert!(!flat.swap_tile(0, &mut held), "a flat plane has no tiles");
 }
+
+#[test]
+fn settle_rect_compacts_only_the_requested_tiles() {
+    let width = crate::TILE * 2;
+    let height = crate::TILE;
+    let mut plane = Plane::filled(width, height, 1, 0u8);
+    let left = vec![3u8; crate::TILE * crate::TILE];
+    let right = vec![7u8; crate::TILE * crate::TILE];
+    plane.write_rect_from(0..crate::TILE, 0..height, width, &left);
+    plane.write_rect_from(crate::TILE..width, 0..height, width, &right);
+    let before = plane.allocated_bytes();
+    plane.settle_rect(0..crate::TILE, 0..height);
+    assert!(plane.allocated_bytes() < before);
+    assert!(plane.allocated_bytes() > 0);
+    assert_eq!(plane.sample(0), Some(3));
+    assert_eq!(plane.sample(crate::TILE), Some(7));
+    plane.settle_rect(crate::TILE..width, 0..height);
+    assert_eq!(plane.allocated_bytes(), 0);
+}
+
+#[test]
+fn cancellable_tile_preserves_stamp_and_discards_partial_conversion() {
+    let (width, height) = (crate::TILE * 2 + 3, crate::TILE + 7);
+    let values: Vec<u8> = (0..width * height).map(|i| (i % 251) as u8).collect();
+    let mut plane: Plane<u8> = values.clone().into();
+    plane.set_stamp(crate::fresh_stamp());
+    let stamp = plane.stamp();
+    let ident = plane.ident();
+    let mut checks = 0;
+    assert_eq!(plane.tile_cancellable(width, height, || { checks += 1; checks >= 6 }), None);
+    assert!(!plane.is_tiled());
+    assert_eq!(plane.as_slice(), values.as_slice());
+    assert_eq!(plane.ident(), ident);
+    assert_eq!(plane.stamp(), stamp);
+    assert_eq!(plane.tile_cancellable(width, height, || false), Some(true));
+    assert_eq!(plane.as_slice(), values.as_slice());
+    assert_eq!(plane.ident(), ident);
+    assert_eq!(plane.stamp(), stamp);
+}
+
+#[test]
+fn cancellable_sharing_check_stops_between_tile_groups() {
+    let plane = Plane::filled(crate::TILE * 300, 1, 1, 7u8);
+    let same = plane.clone();
+    assert_eq!(plane.shares_cancellable(&same, || false), Some(true));
+    let mut checks = 0;
+    assert_eq!(plane.shares_cancellable(&same, || { checks += 1; checks >= 3 }), None);
+    assert!(checks >= 3);
+}
+
+#[test]
+fn cancellable_allocation_scan_stops_on_empty_tiles() {
+    let plane = Plane::filled(crate::TILE * 300, 1, 1, 7u8);
+    assert_eq!(plane.allocations_cancellable(|| false), Some(plane.allocations()));
+    let mut checks = 0;
+    assert_eq!(plane.allocations_cancellable(|| { checks += 1; checks >= 3 }), None);
+}
+
+#[test]
+fn cancellable_uniform_grid_stops_during_metadata_initialization() {
+    let mut checks = 0;
+    let result = Plane::<u8>::filled_cancellable(crate::TILE * 3000, 1, 1, 7, || {
+        checks += 1;
+        checks >= 3
+    });
+    assert!(result.is_none());
+    assert_eq!(checks, 3);
+    let completed = Plane::<u8>::filled_cancellable(crate::TILE * 3, 1, 1, 7, || false).unwrap();
+    assert_eq!(completed.geometry(), Some((crate::TILE * 3, 1, 1)));
+    assert!(completed.as_slice().iter().all(|&value| value == 7));
+}
+
+#[test]
+fn cancellable_tile_metadata_clone_preserves_identity_and_stops() {
+    let mut plane = Plane::filled(crate::TILE * 600, 1, 1, 7u8);
+    plane.set_stamp(crate::fresh_stamp());
+    let ident = plane.ident();
+    let mut checks = 0;
+    assert!(plane.clone_cancellable(|| { checks += 1; checks >= 3 }).is_none());
+    let clone = plane.clone_cancellable(|| false).unwrap();
+    assert_eq!(clone.stamp(), plane.stamp());
+    assert_eq!(clone.ident(), ident);
+    assert!(clone.shares(&plane));
+}

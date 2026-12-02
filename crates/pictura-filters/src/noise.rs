@@ -40,10 +40,36 @@ pub fn median(buf: &mut PixelBuffer, radius: u32) -> Result<(), FilterError> {
     // beyond max(w, h) every clamped sample is interior anyway.
     let r = (radius as usize).min(w.max(h));
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    if let Some(job) = &job {
+        let threads = rayon::current_num_threads().clamp(1, 16);
+        let strip = w.div_ceil(threads).max(1);
+        job.begin_stage(planes.saturating_mul(h).saturating_mul(w.div_ceil(strip)) as u64);
+    }
     for plane in 0..planes {
         let base = plane * n;
-        let med = mask_ops::median(&buf.data[base..base + n], w, h, r);
-        buf.data[base..base + n].copy_from_slice(&med);
+        let med = if job.is_some() {
+            mask_ops::median_cancellable(&buf.data[base..base + n], w, h, r, &|done| {
+                if done {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if let Some(job) = &job {
+                        job.advance(1);
+                    }
+                }
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "median-work", done)
+            }).ok_or(FilterError::Cancelled)?
+        } else {
+            mask_ops::median(&buf.data[base..base + n], w, h, r)
+        };
+        for (dst, src) in buf.data[base..base + n].chunks_mut(4096).zip(med.chunks(4096)) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
+            }
+            dst.copy_from_slice(src);
+        }
     }
     Ok(())
 }
@@ -61,13 +87,27 @@ pub fn despeckle(buf: &mut PixelBuffer) -> Result<(), FilterError> {
         return Ok(());
     }
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let mut completed = 0u64;
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(h) as u64);
+    }
     // ponytail: fixed internal thresholds; FILT-030 leaves the detector closed.
     // A per-tile adaptive threshold or a real gradient gate is the upgrade path.
     for plane in 0..planes {
         let base = plane * n;
-        let src = buf.data[base..base + n].to_vec();
+        let src = crate::cancel::clone_bytes(&buf.data[base..base + n], job.as_ref())
+            .ok_or(FilterError::Cancelled)?;
         for y in 0..h {
+            if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
+                || crate::cancel::checkpoint(job.as_ref(), "despeckle-row", completed)
+            {
+                return Err(FilterError::Cancelled);
+            }
             for x in 0..w {
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(FilterError::Cancelled);
+                }
                 let mut vals = [0i32; 9];
                 let mut nmin = 255i32;
                 let mut nmax = 0i32;
@@ -90,6 +130,10 @@ pub fn despeckle(buf: &mut PixelBuffer) -> Result<(), FilterError> {
                     vals.sort_unstable();
                     buf.data[base + y * w + x] = vals[4] as u8;
                 }
+            }
+            completed += 1;
+            if let Some(job) = &job {
+                job.advance(1);
             }
         }
     }

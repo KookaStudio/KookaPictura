@@ -60,22 +60,43 @@ pub fn blur_gallery(
     } else {
         None
     };
+    gallery_checkpoint()?;
     let path_weights = path_pass(buf, path, motion);
+    gallery_checkpoint()?;
     let spin_weights = spin_pass(buf, spin, spin_strobe);
+    gallery_checkpoint()?;
     let motion_weights = match (path_weights, spin_weights) {
-        (Some(path), Some(spin)) => Some(larger(&path, &spin)),
+        (Some(path), Some(spin)) => Some(larger(&path, &spin)?),
         (path, spin) => path.or(spin),
     };
     match (radius_weights, motion_weights) {
         (None, None) => {}
         (Some(weights), None) | (None, Some(weights)) => apply_noise(buf, &weights, noise),
-        (Some(radius), Some(motion)) => apply_noise(buf, &larger(&radius, &motion), noise),
+        (Some(radius), Some(motion)) => apply_noise(buf, &larger(&radius, &motion)?, noise),
+    }
+    gallery_checkpoint()
+}
+
+fn gallery_checkpoint() -> Result<(), FilterError> {
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
     }
     Ok(())
 }
 
-fn larger(a: &[u8], b: &[u8]) -> Vec<u8> {
-    a.iter().zip(b).map(|(&a, &b)| a.max(b)).collect()
+fn larger(a: &[u8], b: &[u8]) -> Result<Vec<u8>, FilterError> {
+    let job = crate::cancel::current();
+    let mut merged = Vec::with_capacity(a.len().min(b.len()));
+    for (block, (a, b)) in a.chunks(1024).zip(b.chunks(1024)).enumerate() {
+        if crate::cancel::cancelled(job.as_ref())
+            || (block > 0 && crate::cancel::checkpoint(job.as_ref(), "gallery-merge", block as u64))
+        {
+            return Err(FilterError::Cancelled);
+        }
+        merged.extend(a.iter().zip(b).map(|(&a, &b)| a.max(b)));
+    }
+    Ok(merged)
 }
 
 /// The radius effects' pyramid and Tilt-Shift's smear; their weights, or
@@ -106,7 +127,7 @@ fn radius_pass(
     };
     let weights = pyramid_blur(buf, max_pin, bokeh, radius)?;
     if let Some(tilt) = tilt_field.as_ref().filter(|tilt| tilt.distorts()) {
-        smear(buf, tilt);
+        smear(buf, tilt)?;
     }
     Some(weights)
 }

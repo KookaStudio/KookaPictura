@@ -56,7 +56,9 @@ fn parse_xml(bytes: &[u8]) -> Option<Node> {
     reader.config_mut().expand_empty_elements = true;
     let mut stack = vec![Node::default()];
     let mut count = 0;
+    let job = pictura_core::job::current();
     loop {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
         match reader.read_event().ok()? {
             Event::Start(start) => {
                 count += 1;
@@ -68,6 +70,7 @@ fn parse_xml(bytes: &[u8]) -> Option<Node> {
                     ..Node::default()
                 };
                 for attribute in start.attributes() {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
                     let attribute = attribute.ok()?;
                     let key = attribute.key.as_ref();
                     let value = quick_xml::escape::unescape(&attribute.value).ok()?;

@@ -118,7 +118,7 @@ pub(in crate::cxxqt_object) struct DocumentSession {
     /// dialog reopens on them: read from the file when the document is
     /// installed and written into it by a save. Kept out of the document so
     /// undo leaves them alone, as no history state records them.
-    pub(in crate::cxxqt_object) vanishing_planes: Option<pictura_filters::VpPlanes>,
+    pub(in crate::cxxqt_object) vanishing_planes: Option<std::sync::Arc<pictura_filters::VpPlanes>>,
     /// Encoded PSD channel streams for this document session. Shared with the
     /// save and recovery workers; replaced when a document is installed.
     pub(in crate::cxxqt_object) encode_cache: std::sync::Arc<pictura_codec::EncodeCache>,
@@ -457,7 +457,7 @@ impl DocumentSession {
         if let Some(document) = document {
             recovery.capture(
                 document,
-                self.vanishing_planes.as_ref(),
+                self.vanishing_planes.as_deref(),
                 &self.print_resources,
                 &self.encode_cache,
                 crate::cxxqt_object::impl_core::recovery::RecoveryIdentity {
@@ -763,7 +763,8 @@ impl PictureViewRust {
             .session
             .doc
             .as_ref()
-            .and_then(crate::cxxqt_object::filter_tools::saved_planes);
+            .and_then(crate::cxxqt_object::filter_tools::saved_planes)
+            .map(std::sync::Arc::new);
         self.layer_target = target;
         self.reset_pyramid();
     }

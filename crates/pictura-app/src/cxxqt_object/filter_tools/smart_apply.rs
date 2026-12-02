@@ -9,7 +9,7 @@ use core::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use pictura_codec::FilterStep;
-use pictura_core::{FilterMask, PsdRect, SmartFilter};
+use pictura_core::{FilterMask, Layer, PsdRect, SmartFilter};
 use pictura_filters::catalogue;
 use pictura_render::Adjustment;
 
@@ -87,7 +87,7 @@ pub(in crate::cxxqt_object) fn smart_refusal(kind: &str, rust: &PictureViewRust)
 /// Wide Angle's kept constraint set moves into the step's resources (its id
 /// slot is written as 0: a stored record outlives the session's sets);
 /// `None` when that set is no longer kept.
-pub(super) fn step(kind: &str, params: &[f64]) -> Option<FilterStep> {
+pub(in crate::cxxqt_object) fn single_step(kind: &str, params: &[f64]) -> Option<FilterStep> {
     let mut slots = if params.is_empty() {
         catalogue::descriptor(kind).map_or_else(Vec::new, |spec| spec.defaults())
     } else {
@@ -107,7 +107,7 @@ pub(super) fn step(kind: &str, params: &[f64]) -> Option<FilterStep> {
     })
 }
 
-const UNKEPT: &str = "the filter's settings are no longer kept";
+pub(super) const UNKEPT: &str = "the filter's settings are no longer kept";
 
 /// A gallery stack's steps: each kind takes the next `arity` slots.
 pub(in crate::cxxqt_object) fn stack_steps(
@@ -118,7 +118,7 @@ pub(in crate::cxxqt_object) fn stack_steps(
     let mut steps = Vec::with_capacity(kinds.len());
     for kind in kinds {
         let arity = catalogue::arity(kind)?;
-        steps.push(step(kind, params.get(at..at + arity)?)?);
+        steps.push(single_step(kind, params.get(at..at + arity)?)?);
         at += arity;
     }
     (at == params.len() && !steps.is_empty()).then_some(steps)
@@ -279,11 +279,18 @@ pub(in crate::cxxqt_object) fn edit_end(rust: &mut PictureViewRust) {
 /// for it and the filters above it are left out, as CS6 does. Cancel restores
 /// the layer. Returns the region to refresh; `None` with `filter_error` set
 /// when refused.
-pub(in crate::cxxqt_object) fn smart_preview(
+pub(in crate::cxxqt_object) struct SmartPreviewPlan {
+    path: String,
+    record: SmartFilter,
+    editing: Option<usize>,
+    mask: Option<FilterMask>,
+}
+
+pub(in crate::cxxqt_object) fn prepare_preview(
     rust: &mut PictureViewRust,
     steps: &[FilterStep],
     gallery: bool,
-) -> Option<Option<PsdRect>> {
+) -> Option<SmartPreviewPlan> {
     if !rust.slot_allows(super::super::document_session::SessionKind::FilterPreview) {
         rust.filter_error = Some("another session is live".to_string());
         return None;
@@ -292,26 +299,41 @@ pub(in crate::cxxqt_object) fn smart_preview(
     let record = record(rust, steps, gallery)?;
     let editing = edit_index(rust, &path);
     let mask = selection_mask(rust).filter(|_| editing.is_none());
+    Some(SmartPreviewPlan { path, record, editing, mask })
+}
+
+impl SmartPreviewPlan {
+    pub(in crate::cxxqt_object) fn apply(self, doc: &mut pictura_core::Document) -> Option<Layer> {
+        let layer = pictura_render::resolve_path_mut(doc, &self.path)?;
+        layer.smart_object()?;
+        pictura_codec::edit_layer(layer, |parts| {
+            let so = parts.smart_object.as_mut().expect("checked");
+            if let Some(index) = self.editing { so.smart_filters.truncate(index); }
+            so.smart_filters.push(self.record);
+            if so.filter_mask.is_none() && self.mask.is_some() {
+                so.filter_mask = self.mask;
+                so.filter_mask_enabled = true;
+                so.filter_mask_extend_with_white = false;
+            }
+        });
+        Some(layer.clone())
+    }
+}
+
+pub(in crate::cxxqt_object) fn smart_preview(
+    rust: &mut PictureViewRust,
+    steps: &[FilterStep],
+    gallery: bool,
+) -> Option<Option<PsdRect>> {
+    let plan = prepare_preview(rust, steps, gallery)?;
+    let path = plan.path.clone();
     restore_preview(rust, &path);
-    let layer = pictura_render::resolve_path_mut(rust.session.doc.as_mut()?, &path)?;
-    let baseline = PreviewBaseline::Layer(Box::new(layer.clone()));
-    layer.smart_object()?;
-    pictura_codec::edit_layer(layer, |parts| {
-        let so = parts.smart_object.as_mut().expect("checked");
-        if let Some(index) = editing {
-            so.smart_filters.truncate(index);
-        }
-        so.smart_filters.push(record);
-        if so.filter_mask.is_none() && mask.is_some() {
-            so.filter_mask = mask;
-            so.filter_mask_enabled = true;
-            so.filter_mask_extend_with_white = false;
-        }
-    });
-    let region = (!layer_has_effects(layer)).then_some(layer.rect);
+    let original = pictura_render::resolve_path(rust.session.doc.as_ref()?, &path)?.clone();
+    let layer = plan.apply(rust.session.doc.as_mut()?)?;
+    let region = (!layer_has_effects(&layer)).then_some(layer.rect);
     rust.session.live.set_filter_preview(FilterPreview {
         layer_path: path,
-        baseline,
+        baseline: PreviewBaseline::Layer(Box::new(original)),
         rect: layer.rect,
     });
     Some(region)
@@ -321,38 +343,87 @@ pub(in crate::cxxqt_object) fn smart_preview(
 /// filter is re-edited, replace it), putting an open preview back first;
 /// `false` with `filter_error` set when refused. Lens Correction attaches its
 /// own record, replacing an existing one.
+pub(in crate::cxxqt_object) struct SmartCommitPlan {
+    path: String,
+    record: Option<SmartFilter>,
+    editing: Option<usize>,
+    mask: Option<FilterMask>,
+    lens_slots: Vec<f64>,
+}
+
+pub(in crate::cxxqt_object) fn prepare_commit(
+    rust: &mut PictureViewRust,
+    steps: &[FilterStep],
+    gallery: bool,
+) -> Option<SmartCommitPlan> {
+    let path = target(rust)?;
+    let lens = !gallery && steps.len() == 1 && steps[0].kind == "lens-correction";
+    let record = if lens { None } else { Some(record(rust, steps, gallery)?) };
+    Some(SmartCommitPlan {
+        editing: edit_index(rust, &path),
+        mask: selection_mask(rust),
+        lens_slots: if lens { steps[0].slots.clone() } else { Vec::new() },
+        path,
+        record,
+    })
+}
+
+fn same_options(a: &pictura_core::Plane, b: &pictura_core::Plane) -> bool {
+    if a.len() != b.len() { return false; }
+    let job = pictura_core::job::current();
+    let mut left = [0u8; 4096];
+    let mut right = [0u8; 4096];
+    for start in (0..a.len()).step_by(left.len()) {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
+        let len = (a.len() - start).min(left.len());
+        a.read_into(start, &mut left[..len]);
+        b.read_into(start, &mut right[..len]);
+        if left[..len] != right[..len] { return false; }
+    }
+    !job.as_ref().is_some_and(|job| job.cancelled())
+}
+
+impl SmartCommitPlan {
+    pub(in crate::cxxqt_object) fn path(&self) -> &str { &self.path }
+
+    pub(in crate::cxxqt_object) fn reuse_preview_record(&mut self, layer: &Layer) -> bool {
+        let Some(expected) = &mut self.record else { return false; };
+        let Some(preview) = layer.smart_object().and_then(|so| so.smart_filters.last()) else { return false; };
+        if expected.filter_id != preview.filter_id || !same_options(&expected.options, &preview.options) { return false; }
+        expected.options = preview.options.clone();
+        true
+    }
+
+    pub(in crate::cxxqt_object) fn reuse_preview_prefix(&self, doc: &mut pictura_core::Document, preview: &Layer) {
+        let Some(preview_so) = preview.smart_object() else { return; };
+        let Some(layer) = pictura_render::resolve_path_mut(doc, &self.path) else { return; };
+        pictura_codec::edit_layer(layer, |parts| {
+            let Some(so) = parts.smart_object.as_mut() else { return; };
+            for (stored, shown) in so.smart_filters.iter_mut().zip(&preview_so.smart_filters) {
+                if stored.filter_id != shown.filter_id || stored.enabled != shown.enabled || !same_options(&stored.options, &shown.options) { break; }
+                stored.options = shown.options.clone();
+            }
+        });
+    }
+
+    pub(in crate::cxxqt_object) fn apply(self, doc: &mut pictura_core::Document) -> bool {
+        match (self.record, self.editing) {
+            (Some(record), Some(index)) => pictura_render::replace_smart_filter_at(doc, &self.path, index, record),
+            (Some(record), None) => pictura_render::apply_smart_filter(doc, &self.path, record, self.mask),
+            (None, _) => pictura_render::apply_lens_correction(doc, &self.path, &self.lens_slots, self.mask),
+        }
+    }
+}
+
 pub(in crate::cxxqt_object) fn smart_commit(
     rust: &mut PictureViewRust,
     steps: &[FilterStep],
     gallery: bool,
 ) -> bool {
-    let Some(path) = target(rust) else {
-        return false;
-    };
-    let lens = !gallery && steps.len() == 1 && steps[0].kind == "lens-correction";
-    let record = if lens {
-        None
-    } else {
-        match record(rust, steps, gallery) {
-            Some(record) => Some(record),
-            None => return false,
-        }
-    };
-    let editing = edit_index(rust, &path);
-    let mask = selection_mask(rust);
-    restore_preview(rust, &path);
-    let applied = {
-        let Some(doc) = rust.session.doc.as_mut() else {
-            return false;
-        };
-        match (record, editing) {
-            (Some(record), Some(index)) => {
-                pictura_render::replace_smart_filter_at(doc, &path, index, record)
-            }
-            (Some(record), None) => pictura_render::apply_smart_filter(doc, &path, record, mask),
-            (None, _) => pictura_render::apply_lens_correction(doc, &path, &steps[0].slots, mask),
-        }
-    };
+    let Some(plan) = prepare_commit(rust, steps, gallery) else { return false; };
+    restore_preview(rust, &plan.path);
+    let Some(doc) = rust.session.doc.as_mut() else { return false; };
+    let applied = plan.apply(doc);
     if applied {
         clear_selection_after_smart_filter(rust);
     } else {
@@ -371,7 +442,7 @@ pub(in crate::cxxqt_object) fn commit_kind(
     if !on_smart_object(rust) {
         return None;
     }
-    let Some(step) = step(kind, params) else {
+    let Some(step) = single_step(kind, params) else {
         rust.filter_error = Some(UNKEPT.to_string());
         return Some(false);
     };
@@ -525,7 +596,7 @@ pub(in crate::cxxqt_object) fn preview_kind(
     if !on_smart_object(rust) {
         return None;
     }
-    let Some(step) = step(kind, params) else {
+    let Some(step) = single_step(kind, params) else {
         rust.filter_error = Some(UNKEPT.to_string());
         return Some(None);
     };

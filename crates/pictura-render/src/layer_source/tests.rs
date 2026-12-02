@@ -1376,3 +1376,36 @@ fn typed_fill_edits_keep_source_and_upload_identities_distinct() {
     }
     assert_eq!(retained.len(), 33);
 }
+
+#[test]
+fn cancelled_smart_filter_source_is_not_cached() {
+    let _guard = locked();
+    let mut layer = smart_layer(rect(0, 0, 16, 16));
+    let steps = [pictura_codec::FilterStep { kind: "solarize".into(), slots: vec![] }];
+    let record = crate::smart_filter_record(&steps, false).unwrap();
+    pictura_codec::attach_smart_filter(&mut layer, record).unwrap();
+    let document = doc(16, 16, vec![layer.clone()]);
+    let base = crate::smart_source::render_smart_source(layer.smart_object().unwrap(), layer.rect, layer.rect).unwrap();
+    let expected = filtered_source(&layer, &document).unwrap().buffer;
+    assert_ne!(expected.data, base.data, "fixture must change under the Smart Filter");
+    purge_source_cache();
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::filter::cancel_test_support::pause_once(&token, "extract");
+    let worker_token = token.clone();
+    let worker_layer = layer.clone();
+    let worker_document = document.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || filtered_source(&worker_layer, &worker_document))
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    let cancelled = worker.join().expect("source worker panicked");
+    assert!(reached, "Smart Filter did not enter the filter pipeline");
+    assert!(cancelled.is_none(), "cancelled source escaped as a result");
+    let actual = filtered_source(&layer, &document).expect("cancelled source is rebuilt");
+    assert_eq!(*actual.buffer, *expected);
+}
+
+#[path = "tests/prefix.rs"]
+mod prefix;

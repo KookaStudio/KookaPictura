@@ -568,3 +568,42 @@ fn lenses_follow_the_camera_and_its_settings() {
         .iter()
         .any(|l| l.model == "Canon EF 24-70mm f/2.8L II USM"));
 }
+
+
+#[test]
+fn lens_viewport_render_stops_and_keeps_reference_pixels() {
+    let width = 73u32;
+    let height = 65u32;
+    let mut buffer = pictura_core::PixelBuffer::new(width, height, 4);
+    for (i, sample) in buffer.data.iter_mut().enumerate() {
+        *sample = (i % 251) as u8;
+    }
+    let source = super::LensSource::from_buffer(&buffer);
+    let params = super::LensCorrectionParams { distortion: 20.0, ..Default::default() };
+    let map = super::LensMap::new(&params, width, height);
+    let size = (width as usize, height as usize);
+    let length = size.0 * size.1 * 4;
+    let mut unscoped = vec![0; length];
+    source.render(Some(&map), [0.0, 0.0], 1.0, size, &mut unscoped);
+    let mut scoped = vec![0; length];
+    let token = pictura_core::job::JobProgress::new();
+    pictura_core::job::scope(&token, || {
+        source.render_cancellable(Some(&map), [0.0, 0.0], 1.0, size, &mut scoped)
+    }).unwrap();
+    assert_eq!(scoped, unscoped);
+
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::cancel::test_support::pause_once(&token, "lens-viewport-row");
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        let mut staged = vec![0; length];
+        pictura_core::job::scope(&worker_token, || {
+            source.render_cancellable(Some(&map), [0.0, 0.0], 1.0, size, &mut staged)
+        }).map(|()| staged)
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    assert!(reached && pause.completed_units() > 0);
+    assert!(worker.join().unwrap().is_none());
+}

@@ -4,7 +4,9 @@
 // shell/src/dialogs/FilterPreviewDialog.{h,cpp}.
 // Source: https://github.com/perfecto25/photorust
 
+#include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QSize>
 #include <QtCore/QPointer>
 #include <QtCore/QPointF>
 #include <QtCore/QRect>
@@ -13,6 +15,8 @@
 #include <QtWidgets/QDialog>
 
 #include "filter_commands.h"
+
+#include <functional>
 
 class QCheckBox;
 class QComboBox;
@@ -43,6 +47,51 @@ struct FilterPreviewView {
     double devicePixelRatio = 1.0;
     // The document's other windows' canvases, which show the same preview.
     QList<ImageView*> mirrors;
+};
+
+// The whole-canvas preview shared by dialogs with custom control layouts.
+class SpecializedCanvasPreview : public QObject {
+public:
+    SpecializedCanvasPreview(PictureView* view, const FilterPreviewView& preview,
+                             QCheckBox* indicator, QObject* parent);
+
+    void request(const QString& kind, const QList<double>& values);
+    void requestPad(const QString& kind, const QList<double>& values,
+                    const QByteArray& rgba, const QSize& size,
+                    std::function<void(const QImage&)> present);
+    void cancel();
+    void cancelPad();
+    void finish(bool accepted);
+
+private:
+    bool hasOriginalDocument() const;
+    void poll();
+    void pollPad();
+    void startPad();
+    void clearCanvas();
+
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
+    QList<QPointer<ImageView>> canvases_;
+    QPointer<QCheckBox> indicator_;
+    QTimer* timer_;
+    QTimer* padTimer_;
+    struct PadRequest {
+        QString kind;
+        QList<double> values;
+        QByteArray rgba;
+        QSize size;
+        std::function<void(const QImage&)> present;
+    };
+    PadRequest pad_;
+    bool padPending_ = false;
+    bool padStarted_ = false;
+    QRect region_;
+    QString kind_;
+    QList<double> values_;
+    bool requested_ = false;
+    bool pending_ = false;
+    bool visible_ = false;
 };
 
 // CS6's shared filter dialog: a preview thumbnail with its own zoom and a
@@ -85,8 +134,6 @@ private:
     // Below 100% zoom over a large area the canvas shows a reduced copy
     // filtered with scaled pixel parameters (photocraft's proxy preview,
     // #152); the document is filtered only on OK.
-    bool previewsOnProxy() const;
-    bool showProxy();
     void clearProxy();
     // The exact picture: the worker filters the full-resolution layer and the
     // canvas swaps the draft copy for it when it lands.
@@ -98,10 +145,8 @@ private:
     void pollExactPreview();
     void cancelExactPreview();
     // The tail of runPreview: filter the live layer/selection synchronously.
-    void runSynchronousPreview(const QList<double>& values);
     // The pane's section filtered off the document while the canvas shows
     // the copy.
-    void updatePaneSection();
     // Lens Blur's Source slot is document state, so its depth-map id is
     // materialized fresh into the hidden slot on every read.
     QList<double> resolvedValues(QList<double> values) const;
@@ -121,6 +166,7 @@ private:
     FilterParamControls* controls_ = nullptr;
     QCheckBox* preview_ = nullptr;
     QLabel* warning_ = nullptr;
+    QLabel* previewError_ = nullptr;
     QLabel* thumbnail_ = nullptr;
     QLabel* zoomLabel_ = nullptr;
     int zoom_ = 2;
@@ -137,7 +183,6 @@ private:
     QImage proxyPicture_;
     QRect proxyArea_;
     double proxyScale_ = 1.0;
-    QImage sectionImage_;
     QTimer* exactTimer_ = nullptr;
     QProgressBar* exactBusy_ = nullptr;
     // A started exact request whose picture has not landed yet.

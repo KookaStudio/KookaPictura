@@ -18,7 +18,6 @@
 //! windows are inferred.
 
 use pictura_core::PixelBuffer;
-use rayon::prelude::*;
 
 use super::field::{apply_noise, validate_noise, BlurNoise, MAX_FIELD_PINS};
 use super::tilt::bilinear;
@@ -107,8 +106,12 @@ pub fn spin_blur(
     validate_spins(spins)?;
     validate_strobe(strobe)?;
     validate_noise(noise)?;
+    let job = crate::cancel::current();
     if let Some(weights) = spin_pass(buf, spins, strobe) {
         apply_noise(buf, &weights, noise);
+    }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
     }
     Ok(())
 }
@@ -131,58 +134,47 @@ pub(super) fn spin_pass(
         .collect();
     let n = w * h;
     let planes = (buf.channels as usize).min(4);
-    let src = buf.data[..planes * n].to_vec();
-    let gathered: Vec<([u8; 4], u8)> = (0..n)
-        .into_par_iter()
-        .map(|i| {
-            let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            let mut out = [0u8; 4];
-            for (c, slot) in out.iter_mut().enumerate().take(planes) {
-                *slot = src[c * n + i];
+    super::motion_gather::gather(buf, "spin-gather", |i, src| {
+        let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+        let mut out = [0u8; 4];
+        for (c, slot) in out.iter_mut().enumerate().take(planes) {
+            *slot = src[c * n + i];
+        }
+        let mut best: Option<(&Spin, f64, f64)> = None;
+        for shape in &shapes {
+            let (mask, rho) = shape.mask(x, y);
+            if mask > best.map_or(0.0, |(_, m, _)| m) {
+                best = Some((shape, mask, rho));
             }
-            let mut best: Option<(&Spin, f64, f64)> = None;
-            for shape in &shapes {
-                let (mask, rho) = shape.mask(x, y);
-                if mask > best.map_or(0.0, |(_, m, _)| m) {
-                    best = Some((shape, mask, rho));
-                }
-            }
-            let Some((spin, mask, rho)) = best else {
-                return (out, 0);
-            };
-            let sweep = spin.sweep_at(mask, rho);
-            let (dx, dy) = (x - spin.px, y - spin.py);
-            let length = dx.hypot(dy) * sweep;
-            if length < 1.0 {
-                return (out, 0);
-            }
-            let mut taps = [(0.0, 0.0, 0.0); MAX_SPIN_TAPS];
-            let count = arc(
-                strobe,
-                (spin.px, spin.py),
-                (dx, dy),
-                length,
-                sweep,
-                &mut taps,
-            );
-            for (c, slot) in out.iter_mut().enumerate().take(planes) {
-                let plane = &src[c * n..(c + 1) * n];
-                let sum: f64 = taps[..count]
-                    .iter()
-                    .map(|&(tx, ty, weight)| weight * bilinear(plane, w, h, tx - 0.5, ty - 0.5))
-                    .sum();
-                *slot = sum.round().clamp(0.0, 255.0) as u8;
-            }
-            (out, (mask * 255.0).round() as u8)
-        })
-        .collect();
-    for c in 0..planes {
-        buf.data[c * n..(c + 1) * n]
-            .par_iter_mut()
-            .zip(gathered.par_iter())
-            .for_each(|(out, (pixel, _))| *out = pixel[c]);
-    }
-    Some(gathered.into_iter().map(|(_, weight)| weight).collect())
+        }
+        let Some((spin, mask, rho)) = best else {
+            return (out, 0);
+        };
+        let sweep = spin.sweep_at(mask, rho);
+        let (dx, dy) = (x - spin.px, y - spin.py);
+        let length = dx.hypot(dy) * sweep;
+        if length < 1.0 {
+            return (out, 0);
+        }
+        let mut taps = [(0.0, 0.0, 0.0); MAX_SPIN_TAPS];
+        let count = arc(
+            strobe,
+            (spin.px, spin.py),
+            (dx, dy),
+            length,
+            sweep,
+            &mut taps,
+        );
+        for (c, slot) in out.iter_mut().enumerate().take(planes) {
+            let plane = &src[c * n..(c + 1) * n];
+            let sum: f64 = taps[..count]
+                .iter()
+                .map(|&(tx, ty, weight)| weight * bilinear(plane, w, h, tx - 0.5, ty - 0.5))
+                .sum();
+            *slot = sum.round().clamp(0.0, 255.0) as u8;
+        }
+        (out, (mask * 255.0).round() as u8)
+    })
 }
 
 /// Fill `taps` with a pixel's arc — `(x, y, weight)` in pixel-centre

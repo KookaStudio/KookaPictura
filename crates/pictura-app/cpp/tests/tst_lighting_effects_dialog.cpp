@@ -340,15 +340,16 @@ void LightingEffectsDialogTest::canvasHandlesEditTheSelectedLight()
 void LightingEffectsDialogTest::previewShowsTheLightWhereItIs()
 {
     LightingEffectsDialog dialog(window_->activeView(), lightingSpec());
+    QTRY_VERIFY(!dialog.previewImage().isNull());
+    QTRY_COMPARE(luma(dialog.previewImage(), 0.02, 0.98), 0);
     QImage lit = dialog.previewImage();
-    QVERIFY(!lit.isNull());
     QCOMPARE(lit.size(), QSize(120, 80));
     // Lit in the ellipse, black outside it with no ambience.
     QVERIFY(luma(lit, 0.5, 0.5) > 150);
     QCOMPARE(luma(lit, 0.02, 0.98), 0);
 
     dialog.findChild<QSpinBox*>(QStringLiteral("lightingAmbience"))->setValue(50);
-    QVERIFY(luma(dialog.previewImage(), 0.02, 0.98) > 150);
+    QTRY_VERIFY(luma(dialog.previewImage(), 0.02, 0.98) > 150);
 
     dialog.findChild<QCheckBox*>(QStringLiteral("filterPreview"))->setChecked(false);
     QCOMPARE(luma(dialog.previewImage(), 0.02, 0.98), 3 * 128);

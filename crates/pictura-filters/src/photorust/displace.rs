@@ -28,14 +28,15 @@ pub fn displace(
 ) {
     // The shortcuts keep a do-nothing run bit-exact on translucent pixels,
     // where the premultiplied round trip in `remap` would not be.
-    let neutral = map
-        .horizontal
-        .iter()
-        .chain(&map.vertical)
-        .all(|&v| v == 128);
-    if pixmap.is_empty() || neutral || (horizontal_scale == 0.0 && vertical_scale == 0.0) {
-        return;
+    if pixmap.is_empty() || (horizontal_scale == 0.0 && vertical_scale == 0.0) { return; }
+    let job = crate::cancel::current();
+    let mut neutral = true;
+    for (i, chunk) in map.horizontal.chunks(4096).chain(map.vertical.chunks(4096)).enumerate() {
+        if (i > 0 && crate::cancel::checkpoint(job.as_ref(), "displace-map-scan", i as u64))
+            || crate::cancel::cancelled(job.as_ref()) { return; }
+        if chunk.iter().any(|&v| v != 128) { neutral = false; break; }
     }
+    if neutral { return; }
     let width = pixmap.width() as f32;
     let height = pixmap.height() as f32;
     let (map_w, map_h) = (map.width() as f32, map.height() as f32);

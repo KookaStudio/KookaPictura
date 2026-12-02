@@ -135,6 +135,7 @@ pub(super) fn apply(canvas: &mut Canvas, passes: &[EffectPass]) {
 }
 
 fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
+    let job = pictura_core::job::current();
     let mode = match MODE {
         0 => BlendMode::Normal,
         1 => BlendMode::Multiply,
@@ -158,6 +159,7 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
         match &pass.color {
             EffectColor::Constant(color) => {
                 for (dx, &alpha) in alphas.iter().enumerate() {
+                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
                     if alpha <= 0.0 {
                         continue;
                     }
@@ -175,6 +177,7 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
             }
             EffectColor::PerPixel(buffer) => {
                 for (dx, &alpha) in alphas.iter().enumerate() {
+                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
                     if alpha <= 0.0 {
                         continue;
                     }
@@ -221,15 +224,26 @@ pub(crate) fn content_matte(
     region: (i32, i32, i32, i32),
     fill: Option<&pictura_core::FillContent>,
 ) -> Vec<f32> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
     let (x0, y0, x1, y1) = region;
     let rw = (x1 - x0) as usize;
     let rh = (y1 - y0) as usize;
-    let mut matte = vec![0.0f32; rw * rh];
+    let count = rw * rh;
+    let mut matte = Vec::with_capacity(count);
+    while matte.len() < count {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        matte.resize(matte.len().saturating_add(4096).min(count), 0.0f32);
+    }
     if rw == 0 || rh == 0 {
         return matte;
     }
     if !layer.transparency_shapes {
-        return vec![1.0; rw * rh];
+        for chunk in matte.chunks_mut(4096) {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+            chunk.fill(1.0);
+        }
+        return matte;
     }
     let decoded;
     let adjustment = match fill {
@@ -269,10 +283,22 @@ pub(crate) fn content_matte(
                     if y < iy0 || y >= iy1 {
                         return;
                     }
+                    #[cfg(test)]
+                    if let Some(job) = &job {
+                        if y > iy0 && crate::filter::cancel_test_support::checkpoint(job, "effect-matte", (y - iy0) as u64) {
+                            return;
+                        }
+                    }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     let ly = (y - layer.rect.top) as usize;
                     let row = alpha.row_span(ly, span.clone(), lw as usize);
                     let row = row.as_deref();
                     for (i, x) in (ix0..ix1).enumerate() {
+                        if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return;
+                        }
                         let lx = (x - layer.rect.left) as usize - from;
                         // A missing alpha sample is opaque, matching the content path.
                         let a = row.and_then(|r| r.get(lx)).copied().unwrap_or(255);
@@ -282,6 +308,7 @@ pub(crate) fn content_matte(
         }
         None => {
             if !smart_source_matte(layer, doc, region, &mut matte) {
+                if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
                 // No `-1` channel and no readable source: the content path treats
                 // the layer as opaque, and so does the matte.
                 let start = (ix0 - x0) as usize;
@@ -292,11 +319,19 @@ pub(crate) fn content_matte(
                     .for_each(|(row_idx, out)| {
                         let y = y0 + row_idx as i32;
                         if y >= iy0 && y < iy1 {
-                            out[start..end].fill(1.0);
+                            for chunk in out[start..end].chunks_mut(256) {
+                                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                                    return;
+                                }
+                                chunk.fill(1.0);
+                            }
                         }
                     });
             }
         }
+    }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
     }
     matte
 }
@@ -310,6 +345,8 @@ fn smart_source_matte(
     region: (i32, i32, i32, i32),
     matte: &mut [f32],
 ) -> bool {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
     // ponytail: the embedded source is decoded once per effect; cache the
     // rendered alpha if a profile shows it.
     let Some(so) = layer.smart_object() else {
@@ -338,11 +375,16 @@ fn smart_source_matte(
     if source.channels != 4 || source.data.len() < sw * sh * 4 {
         return false;
     }
-    let alpha = &source.data[3 * sw * sh..];
+    let mut alpha = [0u8; 256];
     for y in iy0..iy1 {
-        for x in ix0..ix1 {
-            let si = (y - iy0) as usize * sw + (x - ix0) as usize;
-            matte[(y - y0) as usize * rw + (x - x0) as usize] = alpha[si] as f32 / 255.0;
+        for offset in (0..sw).step_by(alpha.len()) {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
+            let count = (sw - offset).min(alpha.len());
+            source.data.read_into(3 * sw * sh + (y - iy0) as usize * sw + offset, &mut alpha[..count]);
+            for (i, &value) in alpha[..count].iter().enumerate() {
+                let x = ix0 + (offset + i) as i32;
+                matte[(y - y0) as usize * rw + (x - x0) as usize] = value as f32 / 255.0;
+            }
         }
     }
     true
@@ -394,6 +436,7 @@ pub(super) fn apply_output_masks(
     layer: &Layer,
     clip: PsdRect,
 ) {
+    let job = pictura_core::job::current();
     let raster = layer
         .layer_mask_hides_effects
         .then(|| crate::mask_refine::resolve_raster(layer.mask.as_ref(), clip));
@@ -416,8 +459,14 @@ pub(super) fn apply_output_masks(
         let rect = pass.rect;
         let alpha = Arc::make_mut(&mut pass.alpha);
         for y in rect.top..rect.bottom {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let row = (y - rect.top) as usize * w;
             for x in rect.left..rect.right {
+                if (x - rect.left) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let i = row + (x - rect.left) as usize;
                 if i >= alpha.len() {
                     continue;

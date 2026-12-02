@@ -1,6 +1,9 @@
 #include "vp_canvas.h"
 #include "icons.h"
 
+#include <QtCore/QTimer>
+#include <QtCore/QCoreApplication>
+
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
@@ -11,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <utility>
 
 #include "api/filters_bridge.h"
 
@@ -45,18 +49,79 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(320, 240);
+    auto* timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, [this] {
+        if (!previewActive_) { return; }
+        advancePlanes();
+        vp_preview_poll();
+        if ((!planesPending_ || nextPlane_ == planeCount_) && previewMerge_.finished()) {
+            bool failed = false;
+            QImage merged = previewMerge_.take(&failed);
+            if (failed) {
+                previewFailed_ = true;
+                if (notice) { notice(tr("Preview unavailable")); }
+            } else if (!merged.isNull()) {
+                if (vp_preview_present()) {
+                    VpPreviewMerge::retireImage(std::move(view_));
+                    view_ = std::move(merged);
+                    previewPending_ = false;
+                    previewFailed_ = false;
+                    advancePlanes();
+                    update();
+                } else {
+                    VpPreviewMerge::retireImage(std::move(merged));
+                }
+            }
+            mergingRect_ = QRect();
+        }
+        if ((!planesPending_ || nextPlane_ == planeCount_) && !pausePreviewTake_ && !previewMerge_.busy() && VpPreviewMerge::readyForMerge() && vp_preview_ready()) {
+            QImage patch = vp_preview_take();
+            const ::rust::Vec<int32_t> rect = vp_preview_taken_rect();
+            if (!patch.isNull() && rect.size() == 4) {
+                const QRect area(rect[0], rect[1], rect[2], rect[3]);
+                const QRect full(0, 0, docWidth_, docHeight_);
+                if (area == full) {
+                    if (vp_preview_present()) {
+                        VpPreviewMerge::retireImage(std::move(view_));
+                        view_ = std::move(patch);
+                        previewPending_ = false;
+                        previewFailed_ = false;
+                        advancePlanes();
+                        update();
+                    } else {
+                        VpPreviewMerge::retireImage(std::move(patch));
+                    }
+                } else if (!view_.isNull() && previewMerge_.start(view_, patch, area)) {
+                    mergingRect_ = area;
+                } else {
+                    VpPreviewMerge::retireImage(std::move(patch));
+                    previewFailed_ = true;
+                    if (notice) { notice(tr("Preview unavailable")); }
+                }
+            }
+        }
+        if (vp_preview_failed() && !previewFailed_) {
+            previewFailed_ = true;
+            if (notice) { notice(tr("Preview unavailable")); }
+        }
+    });
+    timer->start(16);
     updateCursor();
 }
 
+VpCanvas::~VpCanvas() { cancelPreview(); }
+
 void VpCanvas::reload()
 {
+    previewActive_ = true;
     const ::rust::Vec<int32_t> dims = vp_geometry();
     if (dims.size() == 2) {
         docWidth_ = dims[0];
         docHeight_ = dims[1];
     }
-    view_ = QImage(std::max(docWidth_, 1), std::max(docHeight_, 1), QImage::Format_RGBA8888);
-    view_.fill(Qt::white);
+    view_ = QImage();
+    previewPending_ = false;
+    previewFailed_ = false;
     placed_ = width() > 0 && height() > 0;
     refreshAll();
     fitInView();
@@ -65,32 +130,84 @@ void VpCanvas::reload()
 void VpCanvas::syncView()
 {
     const ::rust::Vec<int32_t> dirty = vp_view_dirty();
-    if (dirty.size() != 4 || view_.isNull()) {
-        return;
+    if (dirty.size() != 4) { return; }
+    QRect area(dirty[0], dirty[1], dirty[2], dirty[3]);
+    if (previewMerge_.busy()) {
+        previewMerge_.cancel();
+        area = area.united(mergingRect_);
     }
-    const QImage patch = vp_view(dirty[0], dirty[1], dirty[2], dirty[3]);
-    if (patch.isNull()) {
-        return;
-    }
-    QPainter painter(&view_);
-    painter.setCompositionMode(QPainter::CompositionMode_Source);
-    // The session clips the rect to the document.
-    painter.drawImage(QPointF(std::max(dirty[0], 0), std::max(dirty[1], 0)), patch);
+    previewPending_ = vp_preview_request(area.x(), area.y(), area.width(), area.height());
+    previewFailed_ = !previewPending_;
+    if (previewFailed_ && notice) { notice(tr("Preview unavailable")); }
 }
 
-void VpCanvas::changed()
+void VpCanvas::cancelPreview()
 {
-    refreshAll();
+    previewActive_ = false;
+    planesPending_ = false;
+    retirePlanes(std::move(pendingPlanes_));
+    retirePlanes(std::move(planes_));
+    previewMerge_.retire();
+    VpPreviewMerge::retireImage(std::move(view_));
+    previewPending_ = false;
+}
+
+void VpCanvas::changed(bool geometryChanged)
+{
+    refreshAll(geometryChanged);
     if (planesChanged) {
         planesChanged();
     }
 }
 
-void VpCanvas::refreshAll()
+void VpCanvas::refreshAll(bool geometryChanged)
 {
-    planes_.clear();
-    const int count = vp_plane_count();
-    for (int i = 0; i < count; ++i) {
+    planeInputBlocked_ = planeInputBlocked_ || geometryChanged;
+    retirePlanes(std::move(pendingPlanes_));
+    nextPlane_ = 0;
+    planeCount_ = vp_plane_count();
+    planesPending_ = true;
+    pendingActive_ = vp_active();
+    pendingFloatOutline_ = pointsFrom(vp_float_outline());
+    pendingMarqueeOutline_ = pointsFrom(vp_marquee_outline());
+    pendingFloatCorners_ = pointsFrom(vp_float_corners());
+    syncView();
+    update();
+}
+
+std::list<QList<VpCanvas::Plane>>& VpCanvas::retiredPlaneLists()
+{
+    static auto* lists = new std::list<QList<Plane>>();
+    return *lists;
+}
+
+void VpCanvas::retirePlanes(QList<Plane> planes)
+{
+    if (planes.isEmpty()) { return; }
+    auto& lists = retiredPlaneLists();
+    const bool schedule = lists.empty();
+    lists.push_back(std::move(planes));
+    if (schedule) { QTimer::singleShot(0, QCoreApplication::instance(), [] { reapPlanes(); }); }
+}
+
+void VpCanvas::reapPlanes()
+{
+    auto& lists = retiredPlaneLists();
+    int retired = 0;
+    while (retired < 8 && !lists.empty()) {
+        auto& list = lists.front();
+        if (!list.isEmpty()) { list.removeLast(); ++retired; }
+        if (list.isEmpty()) { lists.pop_front(); }
+    }
+    if (!lists.empty()) { QTimer::singleShot(16, QCoreApplication::instance(), [] { reapPlanes(); }); }
+}
+
+void VpCanvas::advancePlanes()
+{
+    if (!planesPending_) { return; }
+    const int end = std::min(nextPlane_ + 4, planeCount_);
+    while (nextPlane_ < end) {
+        const int i = nextPlane_++;
         Plane plane;
         plane.corners = pointsFrom(vp_plane_corners(i));
         plane.edgeNodes = pointsFrom(vp_plane_edge_nodes(i));
@@ -99,14 +216,19 @@ void VpCanvas::refreshAll()
         for (size_t k = 0; k + 3 < grid.size(); k += 4) {
             plane.grid.append(QLineF(grid[k], grid[k + 1], grid[k + 2], grid[k + 3]));
         }
-        planes_.append(plane);
+        pendingPlanes_.append(std::move(plane));
     }
-    active_ = vp_active();
-    floatOutline_ = pointsFrom(vp_float_outline());
-    marqueeOutline_ = pointsFrom(vp_marquee_outline());
-    floatCorners_ = pointsFrom(vp_float_corners());
-    syncView();
-    update();
+    if (nextPlane_ == planeCount_ && !previewPending_ && !previewFailed_) {
+        retirePlanes(std::move(planes_));
+        planes_ = std::move(pendingPlanes_);
+        active_ = pendingActive_;
+        floatOutline_ = std::move(pendingFloatOutline_);
+        marqueeOutline_ = std::move(pendingMarqueeOutline_);
+        floatCorners_ = std::move(pendingFloatCorners_);
+        planesPending_ = false;
+        planeInputBlocked_ = false;
+        update();
+    }
 }
 
 void VpCanvas::setMode(Mode mode)
@@ -386,6 +508,8 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
+    if (planesPending_ && mode != Mode::Zoom &&
+        (planeInputBlocked_ || (mode != Mode::Brush && mode != Mode::Stamp))) { return; }
     const QPointF doc = toDocument(pos);
     switch (mode) {
     case Mode::Zoom:
@@ -425,7 +549,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
             drag_ = Drag::Tool;
             dragMode_ = mode;
         }
-        changed();
+        changed(mode != Mode::Brush && mode != Mode::Stamp);
         return;
     case Mode::Hand:
         return;
@@ -434,6 +558,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
 
 void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 {
+    if (planesPending_) { return; }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
         vp_select_plane(doc.x(), doc.y());
@@ -471,7 +596,7 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
             vp_stroke_drag(doc.x(), doc.y());
             break;
         }
-        changed();
+        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
         return;
     case Drag::None:
         if (!pending_.isEmpty()) {
@@ -488,7 +613,7 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent*)
         changed();
     } else if (drag_ == Drag::Tool) {
         vp_gesture_release();
-        changed();
+        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
     }
     drag_ = Drag::None;
     updateCursor();
@@ -532,6 +657,7 @@ void VpCanvas::keyPressEvent(QKeyEvent* event)
         }
         [[fallthrough]];
     case Qt::Key_Delete:
+        if (planesPending_) { return; }
         if (vp_delete_active()) {
             changed();
         }

@@ -28,7 +28,10 @@
 #include <QtGui/QImage>
 #include <QtWidgets/QWidget>
 
+#include "vp_preview_merge.h"
+
 #include <functional>
+#include <list>
 
 namespace pictura {
 
@@ -40,12 +43,13 @@ public:
     enum class Mode { EditPlane, CreatePlane, Marquee, Stamp, Brush, Transform, Eyedropper, Hand, Zoom };
 
     explicit VpCanvas(QWidget* parent = nullptr);
+    ~VpCanvas() override;
 
     // Read the session's document size and preview, and open fitted.
     void reload();
     // Re-read the planes, the selections and the changed preview pixels
     // after a session edit.
-    void refreshAll();
+    void refreshAll(bool geometryChanged = true);
 
     void setMode(Mode mode);
     Mode mode() const { return mode_; }
@@ -66,6 +70,13 @@ public:
 
     // The preview as drawn (document pixels), for tests.
     const QImage& previewImage() const { return view_; }
+    bool previewPending() const { return previewPending_; }
+    bool planesPendingForTest() const { return planesPending_; }
+    bool planeInputBlockedForTest() const { return planesInputBlocked_; }
+    int displayedPlaneCountForTest() const { return static_cast<int>(planes_.size()); }
+    int displayedActiveForTest() const { return active_; }
+    void pausePreviewTakeForTest(bool pause) { pausePreviewTake_ = pause; }
+    void cancelPreview();
 
     static QColor validityColor(int validity);
 
@@ -103,9 +114,13 @@ private:
     void zoomAbout(double zoom, const QPointF& anchor);
     void viewChanged();
     void clampOffset();
-    void changed();
+    void changed(bool geometryChanged = true);
     // Patch the cached preview where the session says it changed.
     void syncView();
+    void advancePlanes();
+    static void retirePlanes(QList<Plane> planes);
+    static void reapPlanes();
+    static std::list<QList<Plane>>& retiredPlaneLists();
     // Start a node or plane gesture at widget point `pos`; false over
     // nothing.
     bool beginPlaneGesture(const QPointF& pos, Qt::KeyboardModifiers modifiers);
@@ -114,11 +129,26 @@ private:
     void addCorner(const QPointF& document);
 
     QImage view_;
+    VpPreviewMerge previewMerge_;
+    QRect mergingRect_;
+    bool previewActive_ = false;
+    bool previewPending_ = false;
+    bool pausePreviewTake_ = false;
+    bool previewFailed_ = false;
     QList<Plane> planes_;
+    QList<Plane> pendingPlanes_;
+    int nextPlane_ = 0;
+    int planeCount_ = 0;
+    bool planesPending_ = false;
+    bool planeInputBlocked_ = false;
     QList<QPointF> floatOutline_;
     QList<QPointF> marqueeOutline_;
     QList<QPointF> floatCorners_;
     int active_ = -1;
+    int pendingActive_ = -1;
+    QList<QPointF> pendingFloatOutline_;
+    QList<QPointF> pendingMarqueeOutline_;
+    QList<QPointF> pendingFloatCorners_;
     int docWidth_ = 0;
     int docHeight_ = 0;
     double zoom_ = 1.0;

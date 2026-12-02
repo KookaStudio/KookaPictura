@@ -43,26 +43,34 @@ pub mod ffi {
         /// A `w`×`h` premultiplied view of the distorted layer whose pixel
         /// `(i, j)` shows layer point `(x + (i + 0.5) / zoom, y + (j + 0.5) /
         /// zoom)`, clear off the layer; null with no session.
-        fn liquify_render(x: f64, y: f64, zoom: f64, w: i32, h: i32) -> QImage;
+        fn liquify_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32) -> bool;
+        fn liquify_render_take() -> QImage;
+        fn liquify_render_busy() -> bool;
 
         /// Show Mesh: the source grid `spacing` layer pixels apart as the
         /// distortion draws it, traced where it can show inside the layer
         /// rectangle `(x0, y0)–(x1, y1)` and sampled every `step`. Flattened
         /// `x, y` pairs; a NaN pair ends each line.
-        fn liquify_grid_lines(
+        fn liquify_grid_start(
             x0: f64,
             y0: f64,
             x1: f64,
             y1: f64,
             spacing: f64,
             step: f64,
-        ) -> Vec<f64>;
+        ) -> bool;
+        fn liquify_grid_take() -> Vec<f64>;
+        fn liquify_grid_busy() -> bool;
+        fn liquify_grid_cancel();
 
         /// Show Backdrop's picture in the active layer's frame (its size, laid
         /// over it): an empty `path` is All Layers (the document with the
         /// active layer hidden), otherwise the layer at `path`. Null when
         /// unavailable.
-        fn liquify_backdrop(view: Pin<&mut PictureView>, path: &QString) -> QImage;
+        fn liquify_backdrop_start(view: &PictureView, path: &QString) -> bool;
+        fn liquify_backdrop_take(view: &PictureView) -> QImage;
+        fn liquify_backdrop_busy() -> bool;
+        fn liquify_backdrop_cancel();
 
         /// The brush the following strokes use. `tool` indexes Forward Warp,
         /// Reconstruct, Twirl, Pucker, Bloat, Push Left, Mirror, Turbulence,

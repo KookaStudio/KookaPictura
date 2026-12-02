@@ -81,10 +81,19 @@ pub fn fibers(
         )));
     }
     let planes = (buf.channels as usize).min(3);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     if variance == 0.0 {
         for c in 0..planes {
             let mid = ((color_a[c] as u16 + color_b[c] as u16) / 2) as u8;
-            buf.data[c * n..(c + 1) * n].fill(mid);
+            for chunk in buf.data[c * n..(c + 1) * n].chunks_mut(4096) {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "fibers-work", done)
+                { return Err(FilterError::Cancelled); }
+                chunk.fill(mid);
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
         }
         return Ok(());
     }
@@ -111,6 +120,7 @@ pub fn fibers(
         .par_chunks_exact_mut(OCTAVES)
         .enumerate()
         .for_each(|(x, octaves)| {
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for (octave, cell) in octaves.iter_mut().enumerate() {
                 let along = x as f32 / BANDS[octave];
                 let phase = noise2(seed ^ 0x27d4_eb2d, along, 0.0) * 512.0;
@@ -120,6 +130,7 @@ pub fn fibers(
                 *cell = (phase, length);
             }
         });
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
 
     // The hair octaves' lattices land on every pixel or every other one, so
     // they come out hard-edged while the clump octaves stay smooth gradients.
@@ -128,7 +139,12 @@ pub fn fibers(
         .par_chunks_exact_mut(width)
         .enumerate()
         .for_each(|(y, line)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "fibers-work", done)
+            { return; }
             for (x, cell) in line.iter_mut().enumerate() {
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
                 let part = |from: usize, to: usize, run: f32, falloff: f32| {
                     let (mut sum, mut weight, mut total) = (0.0, 1.0, 0.0);
                     for octave in from..to {
@@ -148,15 +164,25 @@ pub fn fibers(
                 let hairs = part(CLUMP_OCTAVES, OCTAVES, hair_run, 1.7);
                 *cell = clumps * (1.0 - hair_share) + hairs * hair_share;
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
 
     // A sum of noises sits in a narrow band around its mean, which is grey
     // mush; stretch it to the full range, clipping the extremes as CS6 does.
     let count = n as f32;
-    let mean = field.iter().sum::<f32>() / count;
-    let spread = (field.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / count)
-        .sqrt()
-        .max(f32::EPSILON);
+    let mut total = 0.0f32;
+    for (i, &v) in field.iter().enumerate() {
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        total += v;
+    }
+    let mean = total / count;
+    let mut squared = 0.0f32;
+    for (i, &v) in field.iter().enumerate() {
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        squared += (v - mean) * (v - mean);
+    }
+    let spread = (squared / count).sqrt().max(f32::EPSILON);
     let contrast = 0.55 + (variance / 64.0).sqrt() * 0.95;
     // Two and a bit deviations either side of the mean fills the range.
     let stretch = contrast / (4.4 * spread);
@@ -164,12 +190,16 @@ pub fn fibers(
     for c in 0..planes {
         let (fg, bg) = (color_a[c] as f32, color_b[c] as f32);
         buf.data[c * n..(c + 1) * n]
-            .par_iter_mut()
-            .zip(field.par_iter())
-            .for_each(|(out, &v)| {
-                let v = (0.5 + (v - mean) * stretch).clamp(0.0, 1.0);
-                *out = (bg + (fg - bg) * v) as u8;
+            .par_chunks_mut(1024)
+            .zip(field.par_chunks(1024))
+            .for_each(|(out, values)| {
+                if crate::cancel::cancelled(job.as_ref()) { return; }
+                for (out, &v) in out.iter_mut().zip(values) {
+                    let v = (0.5 + (v - mean) * stretch).clamp(0.0, 1.0);
+                    *out = (bg + (fg - bg) * v) as u8;
+                }
             });
+        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
     }
     Ok(())
 }

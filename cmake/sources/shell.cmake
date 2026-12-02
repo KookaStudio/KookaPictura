@@ -2,6 +2,7 @@
 # Included from the root CMakeLists.txt; keep paths explicit (no globbing).
 list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/awa_canvas.cpp
+    crates/pictura-app/cpp/awa_canvas_input.cpp
     crates/pictura-app/cpp/awa_canvas.h
     crates/pictura-app/cpp/awa_detail.cpp
     crates/pictura-app/cpp/awa_detail.h

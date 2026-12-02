@@ -224,8 +224,14 @@ pub fn embed(
     let cols = width.div_ceil(CELL);
     let planes = color_planes(buf.channels);
     let n = width * height;
+    let job = crate::cancel::current();
+    if let Some(job) = &job { job.begin_stage(height as u64); }
     for y in 0..height {
+        if (y > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", y as u64))
+            || crate::cancel::checkpoint(job.as_ref(), "watermark-row", y as u64)
+        { return Err(FilterError::Cancelled); }
         for x in 0..width {
+            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
             let cell = (y / CELL) * cols + (x / CELL);
             let bit = (cell % message_len) / repetition as usize;
             let sign = if code[bit] { 1 } else { -1 };
@@ -236,6 +242,7 @@ pub fn embed(
                 buf.data[index] = value.clamp(0, 255) as u8;
             }
         }
+        if let Some(job) = &job { job.advance(1); }
     }
     Ok(())
 }

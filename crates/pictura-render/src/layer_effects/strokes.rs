@@ -326,8 +326,14 @@ pub(super) fn build_stroke(
     let mut pw = (px1 - px0) as usize;
     let mut ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if masked {
         apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
+    }
+    if super::job_cancelled() {
+        return Vec::new();
     }
     let mut any = false;
     let mut opaque = true;
@@ -411,6 +417,7 @@ pub(super) fn build_stroke(
                 .collect()
         }
     };
+    if super::job_cancelled() { return Vec::new(); }
     let band = match stroke.dash {
         Some(dash) => apply_dash(layer, &band, (px0, py0, pw, ph), size as f64 + 1.0, dash),
         None => band,
@@ -426,12 +433,15 @@ pub(super) fn build_stroke(
                 (0, 0)
             };
             let patterns = pictura_codec::decode_patterns(doc);
-            Some(crate::fill::pattern_tile_region(
+            let Some(tile) = crate::fill::pattern_tile_region_cancellable(
                 &patterns,
                 params,
                 anchor,
                 (px0, py0, px1, py1),
-            ))
+            ) else {
+                return Vec::new();
+            };
+            Some(tile)
         }
         _ => None,
     };
@@ -477,8 +487,11 @@ pub(super) fn build_stroke(
             };
             let (gx0, gx1) = span(rect.left, rect.right, left, gw);
             let (gy0, gy1) = span(rect.top, rect.bottom, top, gh);
+            let Some(samples) = crate::fill::gradient_rgba_region_cancellable(gw, gh, (gx0, gy0, gx1, gy1), params) else {
+                return Vec::new();
+            };
             Some(GradientPart {
-                samples: crate::fill::gradient_rgba_region(gw, gh, (gx0, gy0, gx1, gy1), params),
+                samples,
                 x0: left + gx0,
                 y0: top + gy0,
                 x1: left + gx1 - 1,
@@ -488,6 +501,7 @@ pub(super) fn build_stroke(
         }
         _ => None,
     };
+    let job = pictura_core::job::current();
     let mut writer = match &stroke.fill {
         StrokeFill::Solid(color) => PassWriter::constant(rect, stroke.blend_mode, rgb_f32(*color)),
         _ => PassWriter::per_pixel(rect, stroke.blend_mode),
@@ -500,8 +514,14 @@ pub(super) fn build_stroke(
                 .par_chunks_mut(rw)
                 .enumerate()
                 .for_each(|(row, output)| {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     let y = rect.top + row as i32;
                     for (column, out) in output.iter_mut().enumerate() {
+                        if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return;
+                        }
                         let x = rect.left + column as i32;
                         let i = (y - py0) as usize * pw + (x - px0) as usize;
                         let alpha = band[i] * opacity;
@@ -525,9 +545,15 @@ pub(super) fn build_stroke(
                 .zip(blue.par_chunks_mut(width))
                 .enumerate()
                 .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     let y = rect.top + row as i32;
                     let gy = (y.clamp(grad.y0, grad.y1) - grad.y0) as usize;
                     for col in 0..width {
+                        if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return;
+                        }
                         let x = rect.left + col as i32;
                         let i = (y - py0) as usize * pw + (x - px0) as usize;
                         let alpha_value = band[i] * opacity;
@@ -561,8 +587,14 @@ pub(super) fn build_stroke(
                 .zip(blue.par_chunks_mut(width))
                 .enumerate()
                 .for_each(|(row, (((alpha_row, red_row), green_row), blue_row))| {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     let y = rect.top + row as i32;
                     for col in 0..width {
+                        if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return;
+                        }
                         let x = rect.left + col as i32;
                         let i = (y - py0) as usize * pw + (x - px0) as usize;
                         let c = tile.get(i).copied().unwrap_or([0, 0, 0, 0]);
@@ -578,6 +610,9 @@ pub(super) fn build_stroke(
                 });
         }
     }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }
 
@@ -590,51 +625,81 @@ fn apply_dash(
     radius: f64,
     dash: DashPattern,
 ) -> Vec<f32> {
+    if super::job_cancelled() { return Vec::new(); }
+    #[cfg(test)]
+    let job = pictura_core::job::current();
+    #[cfg(test)]
+    let mut completed = 0u64;
     let Some(mask) = layer.vector_mask.as_ref().filter(|mask| !mask.disabled) else {
-        return band.to_vec();
+        return copy_dash_band(band);
     };
-    let mut hit = vec![false; pw * ph];
+    let count = pw * ph;
+    let mut hit = Vec::with_capacity(count);
+    while hit.len() < count {
+        if super::job_cancelled() { return Vec::new(); }
+        hit.resize(hit.len().saturating_add(4096).min(count), false);
+    }
     let mut any = false;
     let period = dash.on + dash.off;
     if period <= 0.0 {
-        return band.to_vec();
+        return copy_dash_band(band);
     }
     for subpath in &mask.subpaths {
+        if super::job_cancelled() { return Vec::new(); }
         if subpath.points.len() < 2 {
             continue;
         }
         // `VectorSubpath::points` is already flattened through the Bezier
         // handles by the codec, so walking consecutive points follows the curve.
-        let mut points: Vec<(f64, f64)> = subpath
-            .points
-            .iter()
-            .map(|p| (p[0] as f64 / 256.0, p[1] as f64 / 256.0))
-            .collect();
+        let mut points = Vec::with_capacity(subpath.points.len());
+        for chunk in subpath.points.chunks(1024) {
+            if super::job_cancelled() { return Vec::new(); }
+            points.extend(chunk.iter().map(|p| (p[0] as f64 / 256.0, p[1] as f64 / 256.0)));
+        }
         if subpath.closed && points.first() != points.last() {
             points.push(points[0]);
         }
-        let total: f64 = points
-            .windows(2)
-            .map(|pair| (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1))
-            .sum();
+        let mut total = 0.0f64;
+        for (i, pair) in points.windows(2).enumerate() {
+            if i.is_multiple_of(1024) && super::job_cancelled() { return Vec::new(); }
+            total += (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1);
+        }
         if total <= 0.0 {
             continue;
         }
         let mut arc = 0.0;
         while arc < total {
+            #[cfg(test)]
+            if let Some(job) = &job {
+                if completed > 0 && crate::filter::cancel_test_support::checkpoint(job, "effect-dash", completed) { return Vec::new(); }
+            }
+            if super::job_cancelled() { return Vec::new(); }
             let end = (arc + dash.on).min(total);
             draw_dash_interval(&points, arc, end, radius, (px0, py0, pw, ph), &mut hit);
             any = true;
+            #[cfg(test)]
+            { completed += 1; }
             arc += period;
         }
     }
     if !any {
-        return band.to_vec();
+        return copy_dash_band(band);
     }
-    band.iter()
-        .zip(hit)
-        .map(|(&value, on)| if on { value } else { 0.0 })
-        .collect()
+    let mut result = Vec::with_capacity(band.len());
+    for (values, flags) in band.chunks(4096).zip(hit.chunks(4096)) {
+        if super::job_cancelled() { return Vec::new(); }
+        result.extend(values.iter().zip(flags).map(|(&value, &on)| if on { value } else { 0.0 }));
+    }
+    result
+}
+
+fn copy_dash_band(band: &[f32]) -> Vec<f32> {
+    let mut out = Vec::with_capacity(band.len());
+    for chunk in band.chunks(4096) {
+        if super::job_cancelled() { return Vec::new(); }
+        out.extend_from_slice(chunk);
+    }
+    out
 }
 
 fn draw_dash_interval(
@@ -647,6 +712,7 @@ fn draw_dash_interval(
 ) {
     let mut arc = 0.0;
     for pair in points.windows(2) {
+        if super::job_cancelled() { return; }
         let (a, b) = (pair[0], pair[1]);
         let length = (b.0 - a.0).hypot(b.1 - a.1);
         if length <= 0.0 {
@@ -685,7 +751,9 @@ fn draw_capsule(
     let min_y = (from.1.min(to.1) - radius).floor() as i32;
     let max_y = (from.1.max(to.1) + radius).ceil() as i32;
     for y in min_y.max(py0)..=max_y.min(py1 - 1) {
+        if super::job_cancelled() { return; }
         for x in min_x.max(px0)..=max_x.min(px1 - 1) {
+            if (x - min_x.max(px0)) % 256 == 0 && super::job_cancelled() { return; }
             let point = (x as f64 + 0.5, y as f64 + 0.5);
             let t = ((point.0 - from.0) * dx + (point.1 - from.1) * dy) / length2;
             if !(0.0..=1.0).contains(&t) {
@@ -721,3 +789,32 @@ struct GradientPart {
 #[cfg(test)]
 #[path = "stroke_gradient_tests.rs"]
 mod stroke_gradient_tests;
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+
+    #[test]
+    fn cancelled_dashed_stroke_discards_partial_output() {
+        let mut layer = pictura_codec::layer_from_parts(pictura_core::LayerParts::default());
+        layer.vector_mask = Some(pictura_core::VectorMask {
+            subpaths: vec![pictura_core::VectorSubpath {
+                points: vec![[256, 256], [100 * 256, 256]],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::filter::cancel_test_support::pause_once(&token, "effect-dash");
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || pictura_core::job::scope(&worker_token, || {
+            apply_dash(&layer, &vec![1.0; 128 * 16], (0, 0, 128, 16), 2.0, DashPattern { on: 4.0, off: 4.0 })
+        }));
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        assert!(worker.join().expect("dash worker panicked").is_empty());
+        assert!(reached && pause.completed_units() > 0);
+        assert!(!pause.did_work());
+    }
+}

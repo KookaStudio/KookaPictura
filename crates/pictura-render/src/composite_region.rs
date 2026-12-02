@@ -200,6 +200,7 @@ fn composite_banded_with_plan(
 ) -> PixelBuffer {
     let _span = crate::metrics::phase("render_execute", false);
     use rayon::prelude::*;
+    let job = pictura_core::job::current();
     let (w, plane) = (rw as usize, rw as usize * rh as usize);
     let run = BAND as usize * w;
     let clip = PsdRect {
@@ -209,6 +210,8 @@ fn composite_banded_with_plan(
         right: (x0 + rw) as i32,
     };
     let band_into = |band: usize, r: &mut [u8], g: &mut [u8], b: &mut [u8], a: &mut [u8]| {
+        let mut run = || {
+        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
         #[cfg(test)]
         crate::tests::effect_preparation::probe::observe(
             doc,
@@ -251,10 +254,16 @@ fn composite_banded_with_plan(
         canvas.effect_region = crate::composite_plan::effect_region_for(doc, clip);
         composite_layers_range(&mut canvas, doc, plan, start, plan.roots.len());
         for (i, p) in canvas.px.iter().enumerate() {
+            if i.is_multiple_of(1024) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
             r[i] = crate::composite::to_u8(p.r);
             g[i] = crate::composite::to_u8(p.g);
             b[i] = crate::composite::to_u8(p.b);
             a[i] = crate::composite::to_u8(p.a);
+        }
+        };
+        match &job {
+            Some(job) => pictura_core::job::scope(job, run),
+            None => run(),
         }
     };
     if plane >= TILED_REGION_PIXELS {

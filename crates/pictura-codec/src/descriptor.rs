@@ -10,6 +10,7 @@
 use crate::budget::DecodeBudget;
 use crate::common::Reader;
 use crate::error::PsdError;
+use crate::read::cancel;
 
 /// Nesting cap. Real descriptors are a handful of levels deep; the cap keeps a
 /// malformed file from exhausting the stack.
@@ -22,7 +23,11 @@ enum DescriptorFailure {
 
 impl From<PsdError> for DescriptorFailure {
     fn from(error: PsdError) -> Self {
-        Self::Malformed(error)
+        if matches!(error, PsdError::Cancelled) {
+            Self::Resource(error)
+        } else {
+            Self::Malformed(error)
+        }
     }
 }
 
@@ -35,6 +40,35 @@ impl DescriptorFailure {
 }
 
 type DescriptorResult<T> = Result<T, DescriptorFailure>;
+
+#[cfg(test)]
+type ChunkHook = Option<Box<dyn FnMut(&'static str)>>;
+
+#[cfg(test)]
+thread_local! {
+    static CHUNK_HOOK: std::cell::RefCell<ChunkHook> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn chunk_checkpoint(stage: &'static str) {
+    CHUNK_HOOK.with(|hook| {
+        if let Some(hook) = &mut *hook.borrow_mut() { hook(stage); }
+    });
+}
+
+fn copy_bytes(output: &mut Vec<u8>, bytes: &[u8], _stage: &'static str) -> Result<(), PsdError> {
+    let Some(job) = pictura_core::job::current() else {
+        output.extend_from_slice(bytes);
+        return Ok(());
+    };
+    for chunk in bytes.chunks(32 * 1024) {
+        if job.cancelled() { return Err(PsdError::Cancelled); }
+        output.extend_from_slice(chunk);
+        #[cfg(test)]
+        chunk_checkpoint(_stage);
+    }
+    cancel::check()
+}
 
 fn admitted_vec<T>(
     count: usize,
@@ -102,6 +136,7 @@ fn read_descriptor_block(
     r: &mut Reader,
     budget: &mut Option<&mut DecodeBudget>,
 ) -> DescriptorResult<DescValue> {
+    cancel::check()?;
     let version = r.u32()?;
     if version != 16 {
         return Err(PsdError::Unsupported(format!("descriptor block version {version}")).into());
@@ -188,6 +223,7 @@ fn read_descriptor_value(
     if depth > MAX_DEPTH {
         return Err(too_deep().into());
     }
+    cancel::check()?;
     let start = r.pos;
     let ostype = arr4(r.take(4)?);
     Ok(match ostype.as_slice() {
@@ -209,7 +245,7 @@ fn read_descriptor_value(
             skip_descriptor_value(r, ostype, depth)?;
             let bytes = &r.data[start..r.pos];
             let mut raw = admitted_vec(bytes.len(), budget, "descriptor raw data")?;
-            raw.extend_from_slice(bytes);
+            copy_bytes(&mut raw, bytes, "raw")?;
             DescValue::Raw(raw)
         }
     })
@@ -321,7 +357,7 @@ fn read_length_and_key_admitted(
 ) -> DescriptorResult<Vec<u8>> {
     let bytes = read_key_bytes(r)?;
     let mut key = admitted_vec(bytes.len(), budget, "descriptor key")?;
-    key.extend_from_slice(bytes);
+    copy_bytes(&mut key, bytes, "key")?;
     Ok(key)
 }
 
@@ -349,15 +385,21 @@ fn read_unicode_string_admitted(
             "descriptor text allocation refused after decode budget admission".into(),
         ))
     })?;
-    value.extend(
-        char::decode_utf16(
-            data.as_chunks::<2>()
-                .0
-                .iter()
-                .map(|unit| u16::from_be_bytes([unit[0], unit[1]])),
-        )
-        .map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER)),
-    );
+    let units = data.as_chunks::<2>().0.iter().map(|unit| u16::from_be_bytes(*unit));
+    let decoded = char::decode_utf16(units).map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER));
+    if let Some(job) = pictura_core::job::current() {
+        for (index, ch) in decoded.enumerate() {
+            if index.is_multiple_of(4096) && job.cancelled() {
+                return Err(PsdError::Cancelled.into());
+            }
+            value.push(ch);
+            #[cfg(test)]
+            if (index + 1).is_multiple_of(4096) { chunk_checkpoint("text"); }
+        }
+        cancel::check()?;
+    } else {
+        value.extend(decoded);
+    }
     Ok(value)
 }
 
@@ -400,6 +442,7 @@ pub(crate) fn linked_path_fields(data: &[u8]) -> Option<Vec<(LinkedPath, std::op
     let mut fields = Vec::new();
     let mut full_path = false;
     for _ in 0..count {
+        cancel::check().ok()?;
         let key = read_key_bytes(&mut reader).ok()?;
         let kind: [u8; 4] = reader.take(4).ok()?.try_into().ok()?;
         let path = match key {
@@ -505,6 +548,7 @@ fn skip_descriptor_body(r: &mut Reader, depth: u32) -> Result<(), PsdError> {
     skip_length_and_key(r)?; // classID
     let count = r.u32()?;
     for _ in 0..count {
+        cancel::check()?;
         skip_length_and_key(r)?; // item key
         let ostype = arr4(r.take(4)?);
         skip_descriptor_value(r, ostype, depth + 1)?;
@@ -518,6 +562,7 @@ fn skip_list(r: &mut Reader, depth: u32) -> Result<(), PsdError> {
     }
     let count = r.u32()?;
     for _ in 0..count {
+        cancel::check()?;
         let ostype = arr4(r.take(4)?);
         skip_descriptor_value(r, ostype, depth + 1)?;
     }
@@ -547,6 +592,54 @@ mod tests {
             name: name.to_string(),
             class_id: class_id.to_vec(),
             items,
+        }
+    }
+
+    #[test]
+    fn psd_scoped_descriptor_matches_text_and_raw_values_and_propagates_cancel() {
+        let text = "a𝄞界".repeat(12_000);
+        let mut raw = b"tdta".to_vec();
+        raw.extend_from_slice(&90_000u32.to_be_bytes());
+        raw.extend((0..90_000).map(|i| (i % 251) as u8));
+        let authored = obj("test", b"null", vec![
+            (b"TEXT".to_vec(), DescValue::Text(text)),
+            (b"data".to_vec(), DescValue::Raw(raw)),
+        ]);
+        let data = write_descriptor(&authored);
+        let active = pictura_core::job::JobProgress::new();
+        let scoped = pictura_core::job::scope(&active, || read_descriptor(&mut Reader::new(&data)))
+            .expect("scoped descriptor");
+        assert_eq!(scoped, authored);
+        active.cancel();
+        let cancelled = pictura_core::job::scope(&active, || read_descriptor(&mut Reader::new(&data)));
+        assert!(matches!(cancelled, Err(PsdError::Cancelled)));
+
+        let data = std::sync::Arc::new(data);
+        for stage in ["text", "raw"] {
+            let job = pictura_core::job::JobProgress::new();
+            let worker_job = job.clone();
+            let input = data.clone();
+            let timeout = std::time::Duration::from_secs(5);
+            let (reached, entered) = std::sync::mpsc::channel();
+            let (release, proceed) = std::sync::mpsc::channel();
+            let worker = std::thread::spawn(move || {
+                let mut held = false;
+                CHUNK_HOOK.with(|hook| {
+                    *hook.borrow_mut() = Some(Box::new(move |current| {
+                        if !held && current == stage {
+                            held = true;
+                            let _ = reached.send(());
+                            let _ = proceed.recv_timeout(timeout);
+                        }
+                    }));
+                });
+                pictura_core::job::scope(&worker_job, || read_descriptor(&mut Reader::new(&input)))
+            });
+            let reached = entered.recv_timeout(timeout).is_ok();
+            job.cancel();
+            let _ = release.send(());
+            assert!(matches!(worker.join().unwrap(), Err(PsdError::Cancelled)));
+            assert!(reached, "{stage} work never reached its checkpoint");
         }
     }
 

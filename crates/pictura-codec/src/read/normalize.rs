@@ -33,17 +33,19 @@ pub(super) fn normalize(
     palette: Option<&[u8; 768]>,
     options: &OpenOptions,
     bitmap_composite_decoded: bool,
-) -> Document {
+) -> Result<Document, PsdError> {
+    cancel::check()?;
     if matches!(header_mode, ColorMode::Grayscale | ColorMode::Rgb) {
-        return doc;
+        return Ok(doc);
     }
     if doc.source.multichannel_plates() {
         crate::multichannel::complete_plate_display(&mut doc);
+        cancel::check()?;
         doc.composite
-            .replace(crate::multichannel_preview(&doc))
+            .replace(crate::multichannel::multichannel_preview_cancellable(&doc)?)
             .expect("valid plate preview");
         doc.mode = ColorMode::Rgb;
-        return doc;
+        return Ok(doc);
     }
     if header_mode == ColorMode::Lab {
         crate::color_mode::retain_lab_layer_planes(&mut doc.layers, depth);
@@ -79,7 +81,9 @@ pub(super) fn normalize(
     };
     if !bitmap_composite_decoded {
         let buffer = doc.composite.buffer();
-        let converted = if header_mode == ColorMode::Indexed {
+        let converted = if header_mode == ColorMode::Indexed && pictura_core::job::current().is_some() {
+            indexed_cancellable(buffer, palette, indexed_clear)?
+        } else if header_mode == ColorMode::Indexed {
             let plane = buffer.width as usize * buffer.height as usize;
             let indices = &buffer.data[..plane];
             let mut converted = crate::indexed_working_buffer(
@@ -112,7 +116,9 @@ pub(super) fn normalize(
             .and_then(|spec| {
                 crate::duotone_preview(buffer.width, buffer.height, &buffer.data, &spec)
             });
-            ink_preview.unwrap_or_else(|| {
+            if let Some(preview) = ink_preview {
+                preview
+            } else {
                 convert_pixels(
                     buffer.clone(),
                     header_mode,
@@ -120,8 +126,8 @@ pub(super) fn normalize(
                     Some(palette),
                     decode_profile,
                     options.conversion,
-                )
-            })
+                )?
+            }
         };
         doc.composite.replace(converted).expect("valid composite");
     }
@@ -132,10 +138,10 @@ pub(super) fn normalize(
             palette,
             decode_profile,
             options.conversion,
-        );
+        )?;
     }
     if let Some(clear) = indexed_clear {
-        crate::indexed_metadata::restore_layer_transparency(&mut doc.layers, clear);
+        crate::indexed_metadata::restore_layer_transparency(&mut doc.layers, clear)?;
     }
     doc.mode = ColorMode::Rgb;
     doc.depth = BitDepth::Eight;
@@ -192,7 +198,8 @@ pub(super) fn normalize(
             }
         }
     }
-    doc
+    cancel::check()?;
+    Ok(doc)
 }
 
 /// Convert a composite's color planes to planar RGB.
@@ -203,27 +210,105 @@ pub(super) fn convert_pixels(
     palette: Option<&[u8; 768]>,
     cmyk_profile: Option<&Profile>,
     options: ConversionOptions,
-) -> PixelBuffer {
+) -> Result<PixelBuffer, PsdError> {
     use crate::color_mode::*;
-    let data = match mode {
-        ColorMode::Bitmap if depth == 1 => {
+    let convert = |plane: &[u8]| match mode {
+        ColorMode::Bitmap => gray_to_rgb(plane),
+        ColorMode::Indexed => indexed_to_rgb(plane, palette.unwrap_or(&EMPTY_PALETTE)),
+        ColorMode::Cmyk => cmyk_profile
+            .and_then(|profile| cmyk_to_rgb_with_profile(plane, profile, options))
+            .unwrap_or_else(|| cmyk_to_rgb(plane)),
+        ColorMode::Lab => lab_to_rgb(plane),
+        ColorMode::Duotone => gray_to_rgb(plane),
+        ColorMode::Multichannel if buf.channels == 1 => gray_to_rgb(plane),
+        ColorMode::Multichannel => cmy_to_rgb(plane),
+        ColorMode::Grayscale | ColorMode::Rgb => plane.to_vec(),
+    };
+    let job = pictura_core::job::current();
+    let data = if mode == ColorMode::Bitmap && depth == 1 {
+        if job.is_some() {
+            bitmap_cancellable(&buf)?
+        } else {
             bitmap_rows_to_rgb(&buf.data, buf.width as usize, buf.height as usize)
         }
-        ColorMode::Bitmap => gray_to_rgb(&buf.data),
-        ColorMode::Indexed => indexed_to_rgb(&buf.data, palette.unwrap_or(&EMPTY_PALETTE)),
-        ColorMode::Cmyk => cmyk_profile
-            .and_then(|profile| cmyk_to_rgb_with_profile(&buf.data, profile, options))
-            .unwrap_or_else(|| cmyk_to_rgb(&buf.data)),
-        ColorMode::Lab => lab_to_rgb(&buf.data),
-        ColorMode::Duotone => gray_to_rgb(&buf.data),
-        ColorMode::Multichannel if buf.channels == 1 => gray_to_rgb(&buf.data),
-        ColorMode::Multichannel => cmy_to_rgb(&buf.data),
-        ColorMode::Grayscale | ColorMode::Rgb => buf.data.to_vec(),
+    } else if job.is_some() {
+        let plane = buf.pixel_count();
+        let planes = convert_rgb_chunks(plane, buf.channels as usize, |c, at, out| {
+            buf.data.read_into(c * plane + at, out);
+        }, convert)?;
+        flatten_rgb(planes, 0)?
+    } else {
+        convert(&buf.data)
     };
-    PixelBuffer {
+    Ok(PixelBuffer {
         width: buf.width,
         height: buf.height,
         channels: 3,
         data: data.into(),
+    })
+}
+
+fn flatten_rgb(planes: [Vec<u8>; 3], extra: usize) -> Result<Vec<u8>, PsdError> {
+    let mut packed = Vec::new();
+    let len = planes[0].len().checked_mul(3).and_then(|n| n.checked_add(extra))
+        .ok_or_else(|| PsdError::Invalid("converted composite size overflow".into()))?;
+    cancel::reserve(&mut packed, len)?;
+    for channel in planes {
+        for chunk in channel.chunks(4096) {
+            cancel::check()?;
+            packed.extend_from_slice(chunk);
+        }
     }
+    Ok(packed)
+}
+
+fn bitmap_cancellable(buf: &PixelBuffer) -> Result<Vec<u8>, PsdError> {
+    let (width, height) = (buf.width as usize, buf.height as usize);
+    let stride = width.div_ceil(8);
+    let plane = width * height;
+    let mut data = cancel::zeroed(plane * 3)?;
+    for row in 0..height {
+        for start in (0..width).step_by(4096) {
+            cancel::check()?;
+            let n = (width - start).min(4096);
+            let mut raw = vec![0; n.div_ceil(8)];
+            buf.data.read_into(row * stride + start / 8, &mut raw);
+            let rgb = crate::color_mode::bitmap_rows_to_rgb(&raw, n, 1);
+            for (c, band) in rgb.chunks_exact(n).enumerate() {
+                let at = c * plane + row * width + start;
+                data[at..at + n].copy_from_slice(band);
+            }
+        }
+    }
+    Ok(data)
+}
+
+fn indexed_cancellable(
+    buf: &PixelBuffer, palette: &[u8; 768], transparent: Option<u8>,
+) -> Result<PixelBuffer, PsdError> {
+    let n = buf.pixel_count();
+    let with_alpha = buf.channels > 1 || transparent.is_some();
+    let rgb = crate::color_mode::convert_rgb_chunks(n, 1, |_, at, out| {
+        buf.data.read_into(at, out);
+    }, |indices| crate::indexed_to_rgb(indices, palette))?;
+    let mut data = flatten_rgb(rgb, if with_alpha { n } else { 0 })?;
+    if with_alpha {
+        for start in (0..n).step_by(4096) {
+            cancel::check()?;
+            let count = (n - start).min(4096);
+            let mut indices = [0; 4096];
+            buf.data.read_into(start, &mut indices[..count]);
+            let mut alpha = [255; 4096];
+            if buf.channels > 1 {
+                buf.data.read_into(n + start, &mut alpha[..count]);
+            }
+            data.extend(indices[..count].iter().zip(alpha).map(|(&i, a)| {
+                if Some(i) == transparent { 0 } else { a }
+            }));
+        }
+    }
+    Ok(PixelBuffer {
+        width: buf.width, height: buf.height,
+        channels: if with_alpha { 4 } else { 3 }, data: data.into(),
+    })
 }

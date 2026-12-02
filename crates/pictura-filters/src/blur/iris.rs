@@ -89,8 +89,7 @@ pub fn iris_blur(
     }
     let max_pin = pins.iter().map(|pin| pin.blur).fold(0.0f64, f64::max);
     let field = IrisField::new(pins, f64::from(buf.width), f64::from(buf.height));
-    variable_blur(buf, max_pin, bokeh, noise, |x, y| field.radius(x, y));
-    Ok(())
+    variable_blur(buf, max_pin, bokeh, noise, |x, y| field.radius(x, y))
 }
 
 /// A non-empty pin list resolved to buffer pixels.

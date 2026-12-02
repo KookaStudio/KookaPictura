@@ -48,8 +48,9 @@ pub fn graphic_pen(
     let angle = direction.angle().to_radians();
     let (dx, dy) = (angle.cos(), -angle.sin());
     let streak = (PEN_STREAK + length * PEN_STREAK_PER_STEP).max(1.0);
-    let mut hatch = crate::photorust::artistic::streaked_noise(w, h, streak, 161, (dx, dy));
+    let Some(mut hatch) = crate::photorust::artistic::streaked_noise(w, h, streak, 161, (dx, dy)) else { return; };
     unit_spread(&mut hatch);
+    if sketch_stopped() { return; }
 
     let shift = (balance - 0.5) * PEN_BALANCE_SPAN;
     let ink = [
@@ -64,34 +65,31 @@ pub fn graphic_pen(
     ];
     let hatch = &hatch;
 
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let tone =
-                    (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
-                // How much of the sheet this tone wants inked: its darkness,
-                // slid towards ink or paper by Balance and wound up by the
-                // gain so that a dark area reaches solid.
-                let coverage = ((1.0 - tone + shift) * PEN_GAIN).clamp(0.0, 1.0);
-                // Where the marks fall. Where the field sits under the
-                // coverage the pixel is inked; because the field is streaked
-                // along the direction those pixels come in strokes, and
-                // because it is noise they fall at random rather than on a
-                // printed screen.
-                let threshold = 0.5 + hatch[i] * PEN_SPREAD;
-                let color = if coverage > threshold { &ink } else { &paper };
-                for (c, v) in color.iter().enumerate() {
-                    px[c] = v.round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: drawing over the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            let tone =
+                (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            // How much of the sheet this tone wants inked: its darkness,
+            // slid towards ink or paper by Balance and wound up by the
+            // gain so that a dark area reaches solid.
+            let coverage = ((1.0 - tone + shift) * PEN_GAIN).clamp(0.0, 1.0);
+            // Where the marks fall. Where the field sits under the
+            // coverage the pixel is inked; because the field is streaked
+            // along the direction those pixels come in strokes, and
+            // because it is noise they fall at random rather than on a
+            // printed screen.
+            let threshold = 0.5 + hatch[i] * PEN_SPREAD;
+            let color = if coverage > threshold { &ink } else { &paper };
+            for (c, v) in color.iter().enumerate() {
+                px[c] = v.round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: drawing over the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Halftone Pattern, which its two sliders run over.
@@ -219,76 +217,73 @@ pub fn halftone_pattern(
         background.b as f32,
     ];
 
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let tone =
-                    (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
-                let darkness = 1.0 - tone;
-                // The tone this pixel has to beat to take ink: little where a
-                // mark falls, much where the paper is meant to show. Where
-                // the threshold stands is *how much of the cell* takes ink at
-                // or before it, so that a tone laid over a whole cell inks
-                // that share of it — the squares and the gaps interlock at a
-                // mid grey instead of leaving marks on pale ground. The
-                // screen is laid by where on the canvas the pixel is, so the
-                // pattern is anchored to the picture rather than to the tone.
-                let screen = match pattern {
-                    HalftonePattern::Dot => {
-                        // A chessboard of squares, square to the picture: one
-                        // square of the pair asks little of the tone and
-                        // takes ink early, its neighbour asks everything and
-                        // holds out. So a light grey comes back as pale
-                        // squares on white and a mid grey as the
-                        // black-and-white chessboard the eye fuses into that
-                        // grey. This is the pattern CS6 draws; a screen with
-                        // a dot growing in it — the printer's kind — is the
-                        // wrong filter, that is Pixelate ▸ Color Halftone.
-                        //
-                        // A cosine either way rules the board: half a turn to
-                        // a square, so the squares are `size` across and the
-                        // board comes back round every two of them. A cosine
-                        // and not a step, because CS6's squares are **soft**:
-                        // seen close up they are rounded, brightest across
-                        // the middle and fading into the join, and a board of
-                        // flat tiles reads as pixel art instead. What keeps
-                        // them squares rather than round dots is `rung` — the
-                        // two squares stand for two tones, so a square is a
-                        // square of the chessboard as soon as the tone
-                        // reaches it, and only the rim is left in between.
-                        use std::f32::consts::PI;
-                        let wave = (PI * x as f32 / cell).cos() * (PI * y as f32 / cell).cos();
-                        0.5 - 0.5 * wave
-                    }
-                    HalftonePattern::Line => {
-                        let fy = ((y as f32 + 0.5) / cell).fract() - 0.5;
-                        fy.abs() * 2.0
-                    }
-                    HalftonePattern::Circle => {
-                        let dx = x as f32 - mid_x;
-                        let dy = y as f32 - mid_y;
-                        let along = ((dx * dx + dy * dy).sqrt() / cell).fract();
-                        (along - 0.5).abs() * 2.0
-                    }
-                };
-                // Stood in the middle of the rung it speaks for (see `rung`),
-                // so a fine screen's few steps land where they belong.
-                let screen = rung + screen.clamp(0.0, 1.0) * (1.0 - 2.0 * rung);
-                // How far the picture clears the screen, read through the
-                // contrast curve: a grey that only just clears it stays a
-                // grey until Contrast is wound up enough to cut it away.
-                let coverage = ((darkness - screen) * gain + 0.5).clamp(0.0, 1.0);
-                for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
-                    px[c] = (pale + (dark - pale) * coverage).round().clamp(0.0, 255.0) as u8;
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let tone =
+                (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let darkness = 1.0 - tone;
+            // The tone this pixel has to beat to take ink: little where a
+            // mark falls, much where the paper is meant to show. Where
+            // the threshold stands is *how much of the cell* takes ink at
+            // or before it, so that a tone laid over a whole cell inks
+            // that share of it — the squares and the gaps interlock at a
+            // mid grey instead of leaving marks on pale ground. The
+            // screen is laid by where on the canvas the pixel is, so the
+            // pattern is anchored to the picture rather than to the tone.
+            let screen = match pattern {
+                HalftonePattern::Dot => {
+                    // A chessboard of squares, square to the picture: one
+                    // square of the pair asks little of the tone and
+                    // takes ink early, its neighbour asks everything and
+                    // holds out. So a light grey comes back as pale
+                    // squares on white and a mid grey as the
+                    // black-and-white chessboard the eye fuses into that
+                    // grey. This is the pattern CS6 draws; a screen with
+                    // a dot growing in it — the printer's kind — is the
+                    // wrong filter, that is Pixelate ▸ Color Halftone.
+                    //
+                    // A cosine either way rules the board: half a turn to
+                    // a square, so the squares are `size` across and the
+                    // board comes back round every two of them. A cosine
+                    // and not a step, because CS6's squares are **soft**:
+                    // seen close up they are rounded, brightest across
+                    // the middle and fading into the join, and a board of
+                    // flat tiles reads as pixel art instead. What keeps
+                    // them squares rather than round dots is `rung` — the
+                    // two squares stand for two tones, so a square is a
+                    // square of the chessboard as soon as the tone
+                    // reaches it, and only the rim is left in between.
+                    use std::f32::consts::PI;
+                    let wave = (PI * x as f32 / cell).cos() * (PI * y as f32 / cell).cos();
+                    0.5 - 0.5 * wave
                 }
-                // Alpha stands: ruling the picture does not change the layer's
-                // shape.
+                HalftonePattern::Line => {
+                    let fy = ((y as f32 + 0.5) / cell).fract() - 0.5;
+                    fy.abs() * 2.0
+                }
+                HalftonePattern::Circle => {
+                    let dx = x as f32 - mid_x;
+                    let dy = y as f32 - mid_y;
+                    let along = ((dx * dx + dy * dy).sqrt() / cell).fract();
+                    (along - 0.5).abs() * 2.0
+                }
+            };
+            // Stood in the middle of the rung it speaks for (see `rung`),
+            // so a fine screen's few steps land where they belong.
+            let screen = rung + screen.clamp(0.0, 1.0) * (1.0 - 2.0 * rung);
+            // How far the picture clears the screen, read through the
+            // contrast curve: a grey that only just clears it stays a
+            // grey until Contrast is wound up enough to cut it away.
+            let coverage = ((darkness - screen) * gain + 0.5).clamp(0.0, 1.0);
+            for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
+                px[c] = (pale + (dark - pale) * coverage).round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: ruling the picture does not change the layer's
+            // shape.
+        }
+    });
 }
 
 /// CS6's ranges for Note Paper, which its three sliders run over.
@@ -388,46 +383,52 @@ pub fn note_paper(
 
     // Paper or hole: the softened brightness against the cut. Image Balance
     // runs the cut from black at 0 to white at 50.
-    let mut tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0)
-        .collect();
+    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+        return;
+    };
     blur_field(&mut tone, w, h, NOTE_SMOOTH);
+    if sketch_stopped() { return; }
     let cut = balance / *NOTE_BALANCE.end() as f32;
-    let paper: Vec<f32> = tone
-        .par_iter()
-        .map(|&t| ((t - cut) / NOTE_CUT_SOFT + 0.5).clamp(0.0, 1.0))
-        .collect();
+    let Some(paper) = sketch_field(tone.len(), |i| {
+        let t = tone[i];
+        ((t - cut) / NOTE_CUT_SOFT + 0.5).clamp(0.0, 1.0)
+    }) else {
+        return;
+    };
 
     // The surface: the paper a step above the holes, its edges rounded, and
     // the fibres over the top of both.
-    let mut surface: Vec<f32> = paper.iter().map(|&p| p * NOTE_DEPTH).collect();
+    let Some(mut surface) = sketch_field(paper.len(), |i| {
+        let p = paper[i];
+        p * NOTE_DEPTH
+    }) else {
+        return;
+    };
     blur_field(&mut surface, w, h, NOTE_WALL);
+    if sketch_stopped() { return; }
     if graininess > 0.0 {
-        let mut fibre: Vec<f32> = (0..w * h)
-            .into_par_iter()
-            .map(|i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 7919) - 0.5)
-            .collect();
+        let Some(mut fibre) = sketch_field(w * h, |i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 7919) - 0.5) else {
+            return;
+        };
         blur_field(&mut fibre, w, h, NOTE_FIBRE);
+        if sketch_stopped() { return; }
         // Drawn out along the row, so a fibre is longer than it is tall.
-        let mut drawn: Vec<f32> = (0..w * h)
-            .into_par_iter()
-            .map(|i| {
+        let Some(mut drawn) = sketch_field(w * h, |i| {
                 let x = i % w;
                 let left = if x > 0 { fibre[i - 1] } else { fibre[i] };
                 let right = if x + 1 < w { fibre[i + 1] } else { fibre[i] };
                 (left + fibre[i] + right) / 3.0
-            })
-            .collect();
+        }) else {
+            return;
+        };
         // Blurring white noise flattens it; `unit_spread` puts it back to a
         // known height so Graininess means the same thing at every blur.
         unit_spread(&mut drawn);
+        if sketch_stopped() { return; }
         let height = graininess * NOTE_GRAIN_PER_STEP;
-        surface
-            .par_iter_mut()
-            .zip(drawn.par_iter())
-            .for_each(|(s, f)| *s += f * height);
+        if !sketch_update(&mut surface, |i, value| *value += drawn[i] * height) {
+            return;
+        }
     }
 
     let steep = relief * NOTE_RELIEF_PER_STEP;
@@ -445,43 +446,40 @@ pub fn note_paper(
         background.b as f32,
     ];
     let (surface, paper) = (&surface, &paper);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            let up = y.saturating_sub(1);
-            let down = (y + 1).min(h - 1);
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let left = x.saturating_sub(1);
-                let right = (x + 1).min(w - 1);
-                let gx = (surface[y * w + right] - surface[y * w + left]) * 0.5;
-                let gy = (surface[down * w + x] - surface[up * w + x]) * 0.5;
-                // Lambert against the surface's normal, over what a flat
-                // sheet would catch, so flat paper is exactly its colour.
-                let (nx, ny, nz) = (-gx * steep, -gy * steep, 1.0);
-                let tilt = (nx * nx + ny * ny + nz * nz).sqrt();
-                let lit = ((nx * lx + ny * ly + nz * lz) / tilt / lz).max(0.0)
-                    / tilt.powf(NOTE_OCCLUSION);
-                let p = paper[i];
-                for c in 0..3 {
-                    let base = hole[c] + (sheet[c] - hole[c]) * p;
-                    // Past flat, the light has nowhere darker to come from:
-                    // a highlight lifts towards white rather than scaling a
-                    // colour that is already the paper.
-                    let v = if lit <= 1.0 {
-                        base * lit
-                    } else {
-                        base + (255.0 - base) * (lit - 1.0)
-                    };
-                    px[c] = v.round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: cutting the sheet does not change the layer's
-                // shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        let up = y.saturating_sub(1);
+        let down = (y + 1).min(h - 1);
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            let left = x.saturating_sub(1);
+            let right = (x + 1).min(w - 1);
+            let gx = (surface[y * w + right] - surface[y * w + left]) * 0.5;
+            let gy = (surface[down * w + x] - surface[up * w + x]) * 0.5;
+            // Lambert against the surface's normal, over what a flat
+            // sheet would catch, so flat paper is exactly its colour.
+            let (nx, ny, nz) = (-gx * steep, -gy * steep, 1.0);
+            let tilt = (nx * nx + ny * ny + nz * nz).sqrt();
+            let lit = ((nx * lx + ny * ly + nz * lz) / tilt / lz).max(0.0)
+                / tilt.powf(NOTE_OCCLUSION);
+            let p = paper[i];
+            for c in 0..3 {
+                let base = hole[c] + (sheet[c] - hole[c]) * p;
+                // Past flat, the light has nowhere darker to come from:
+                // a highlight lifts towards white rather than scaling a
+                // colour that is already the paper.
+                let v = if lit <= 1.0 {
+                    base * lit
+                } else {
+                    base + (255.0 - base) * (lit - 1.0)
+                };
+                px[c] = v.round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: cutting the sheet does not change the layer's
+            // shape.
+        }
+    });
 }
 
 /// CS6's ranges for Photocopy, which its two sliders run over.
@@ -548,13 +546,14 @@ pub fn photocopy(
     let darkness = darkness.clamp(*COPY_DARKNESS.start(), *COPY_DARKNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
-        .collect();
-    let mut around = tone.clone();
+    let Some(tone) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+        return;
+    };
+    let Some(mut around) = sketch_field(tone.len(), |i| tone[i]) else {
+        return;
+    };
     blur_field(&mut around, w, h, COPY_REACH + detail * COPY_REACH_PER_STEP);
+    if sketch_stopped() { return; }
 
     let gain = darkness * COPY_GAIN_PER_STEP / 255.0;
     let toner = [
@@ -568,27 +567,24 @@ pub fn photocopy(
         background.b as f32,
     ];
     let (tone, around) = (&tone, &around);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                // Only what is darker than its surroundings takes toner; a
-                // pixel lighter than them is paper, however dark it is.
-                let below = (around[i] - tone[i] - COPY_FLOOR).max(0.0);
-                let ink = (below * gain).min(1.0);
-                for c in 0..3 {
-                    px[c] = (paper[c] + (toner[c] - paper[c]) * ink)
-                        .round()
-                        .clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: copying the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            // Only what is darker than its surroundings takes toner; a
+            // pixel lighter than them is paper, however dark it is.
+            let below = (around[i] - tone[i] - COPY_FLOOR).max(0.0);
+            let ink = (below * gain).min(1.0);
+            for c in 0..3 {
+                px[c] = (paper[c] + (toner[c] - paper[c]) * ink)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: copying the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Plaster, which its two sliders run over.
@@ -722,27 +718,31 @@ pub fn plaster(
 
     // The plaster: the softened brightness against the cut, 1 where it is
     // lighter. Image Balance runs the cut from black to white.
-    let mut tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0)
-        .collect();
+    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+        return;
+    };
     blur_field(
         &mut tone,
         w,
         h,
         PLASTER_SMOOTH + smoothness * PLASTER_SMOOTH_PER_STEP,
     );
+    if sketch_stopped() { return; }
     let cut = balance / *PLASTER_BALANCE.end() as f32;
-    let plaster: Vec<f32> = tone
-        .par_iter()
-        .map(|&t| if t >= cut { 1.0 } else { 0.0 })
-        .collect();
+    let Some(plaster) = sketch_field(tone.len(), |i| {
+        let t = tone[i];
+        if t >= cut { 1.0 } else { 0.0 }
+    }) else {
+        return;
+    };
 
     // The edge, anti-aliased: the mask softened a little and cut at its
     // middle, so the outline runs between pixels rather than along them.
-    let mut edge = plaster.clone();
+    let Some(mut edge) = sketch_field(plaster.len(), |i| plaster[i]) else {
+        return;
+    };
     blur_field(&mut edge, w, h, PLASTER_EDGE);
+    if sketch_stopped() { return; }
     // The bevel's coordinate: 1 in open plaster, 0 deep in a pool, a half on
     // the edge, running smoothly across the bevel's whole width.
     let mut bevel = plaster;
@@ -752,6 +752,7 @@ pub fn plaster(
         h,
         PLASTER_BEVEL + smoothness * PLASTER_BEVEL_PER_STEP,
     );
+    if sketch_stopped() { return; }
     // The height. The pools stand proud and their tops are flat right out to
     // the edge: the whole slope lies on the plaster side of it. That is
     // where CS6 draws the relief — a bright band on the plaster along the
@@ -759,13 +760,15 @@ pub fn plaster(
     // it leaves the pools a flat, clean black. A slope straddling the edge
     // puts half the highlight on the pools and turns them into glossy blobs.
     // Eased at the top, so the edge is a rounded lip rather than a crease.
-    let height: Vec<f32> = bevel
-        .par_iter()
-        .map(|&g| {
+    let Some(height) = sketch_field(bevel.len(), |i| {
+        let g = bevel[i];
+        {
             let t = (2.0 * (1.0 - g)).clamp(0.0, 1.0);
             t * t * (3.0 - 2.0 * t)
-        })
-        .collect();
+        }
+    }) else {
+        return;
+    };
 
     // The ramp: how far along the line away from the light a pixel is, from
     // 0 at the corner nearest the lamp to 1 at the one furthest from it.
@@ -806,60 +809,57 @@ pub fn plaster(
         background.b as f32,
     ];
     let (bevel, edge, height) = (&bevel, &edge, &height);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            let up = y.saturating_sub(1);
-            let down = (y + 1).min(h - 1);
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let g = bevel[i];
-                let e = edge[i];
-                let p = ((0.5 - e) / PLASTER_EDGE_AA + 0.5).clamp(0.0, 1.0);
-                // The surface's normal, leaning down the slope.
-                let gx = (height[y * w + (x + 1).min(w - 1)] - height[y * w + x.saturating_sub(1)])
-                    * 0.5;
-                let gy = (height[down * w + x] - height[up * w + x]) * 0.5;
-                let (nx, ny, nz) = (-gx * PLASTER_STEEP, -gy * PLASTER_STEEP, 1.0);
-                let n = (nx * nx + ny * ny + nz * nz).sqrt();
-                let (nx, ny, nz) = (nx / n, ny / n, nz / n);
-                // Diffuse against what flat ground catches: 1 on the flat,
-                // above it on a shoulder facing the lamp, below it on one
-                // facing away.
-                let diffuse = (nx * lamp.0 + ny * lamp.1 + nz * lamp.2).max(0.0) / lamp.2;
-                let shade = ((1.0 - diffuse).max(0.0) * PLASTER_SHADE).min(1.0);
-                let lift =
-                    ((diffuse - 1.0).max(0.0) * PLASTER_LIFT + (1.0 - nz) * PLASTER_SHEEN).min(1.0);
-                let sheen = (nx * half.0 + ny * half.1 + nz * half.2)
-                    .max(0.0)
-                    .powf(PLASTER_SHINE);
-                let gloss = ((sheen - flat_sheen).max(0.0) / (1.0 - flat_sheen) * PLASTER_GLOSS)
-                    .min(1.0)
-                    * (1.0 - p * (1.0 - PLASTER_POOL_GLOSS));
-                // The echo, inside the pool only, tailing off to nothing in
-                // its middle so a pool far from any edge stays flat.
-                let echo = (-((g - PLASTER_ECHO.0) / PLASTER_ECHO.1).powi(2)).exp()
-                    * PLASTER_ECHO_STRENGTH
-                    * (g * 4.0).min(1.0)
-                    * p;
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        let up = y.saturating_sub(1);
+        let down = (y + 1).min(h - 1);
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            let g = bevel[i];
+            let e = edge[i];
+            let p = ((0.5 - e) / PLASTER_EDGE_AA + 0.5).clamp(0.0, 1.0);
+            // The surface's normal, leaning down the slope.
+            let gx = (height[y * w + (x + 1).min(w - 1)] - height[y * w + x.saturating_sub(1)])
+                * 0.5;
+            let gy = (height[down * w + x] - height[up * w + x]) * 0.5;
+            let (nx, ny, nz) = (-gx * PLASTER_STEEP, -gy * PLASTER_STEEP, 1.0);
+            let n = (nx * nx + ny * ny + nz * nz).sqrt();
+            let (nx, ny, nz) = (nx / n, ny / n, nz / n);
+            // Diffuse against what flat ground catches: 1 on the flat,
+            // above it on a shoulder facing the lamp, below it on one
+            // facing away.
+            let diffuse = (nx * lamp.0 + ny * lamp.1 + nz * lamp.2).max(0.0) / lamp.2;
+            let shade = ((1.0 - diffuse).max(0.0) * PLASTER_SHADE).min(1.0);
+            let lift =
+                ((diffuse - 1.0).max(0.0) * PLASTER_LIFT + (1.0 - nz) * PLASTER_SHEEN).min(1.0);
+            let sheen = (nx * half.0 + ny * half.1 + nz * half.2)
+                .max(0.0)
+                .powf(PLASTER_SHINE);
+            let gloss = ((sheen - flat_sheen).max(0.0) / (1.0 - flat_sheen) * PLASTER_GLOSS)
+                .min(1.0)
+                * (1.0 - p * (1.0 - PLASTER_POOL_GLOSS));
+            // The echo, inside the pool only, tailing off to nothing in
+            // its middle so a pool far from any edge stays flat.
+            let echo = (-((g - PLASTER_ECHO.0) / PLASTER_ECHO.1).powi(2)).exp()
+                * PLASTER_ECHO_STRENGTH
+                * (g * 4.0).min(1.0)
+                * p;
 
-                let along = ((x as f32 * ax + y as f32 * ay) - near) / span;
-                for c in 0..3 {
-                    let ramp = paper[c] + (ink[c] - paper[c]) * along;
-                    let mut v = ramp + (ink[c] - ramp) * p;
-                    v += (ramp - v) * echo;
-                    v += (ink[c] - v) * shade;
-                    v += (paper[c] - v) * lift;
-                    v += (paper[c] - v) * gloss;
-                    px[c] = v.round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: pouring the picture does not change the
-                // layer's shape.
+            let along = ((x as f32 * ax + y as f32 * ay) - near) / span;
+            for c in 0..3 {
+                let ramp = paper[c] + (ink[c] - paper[c]) * along;
+                let mut v = ramp + (ink[c] - ramp) * p;
+                v += (ramp - v) * echo;
+                v += (ink[c] - v) * shade;
+                v += (paper[c] - v) * lift;
+                v += (paper[c] - v) * gloss;
+                px[c] = v.round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: pouring the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Reticulation, which its three sliders run over.

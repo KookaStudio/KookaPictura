@@ -68,32 +68,48 @@ pub fn indexed_working_buffer(
     }
 }
 
-pub(crate) fn restore_layer_transparency(layers: &mut pictura_core::LayerStack, clear: u8) {
+pub(crate) fn restore_layer_transparency(
+    layers: &mut pictura_core::LayerStack,
+    clear: u8,
+) -> Result<(), crate::error::PsdError> {
+    use crate::read::cancel;
+    use pictura_core::Samples;
+
     for layer in layers {
-        if let Some(indices) = crate::color_mode::layer_retained_8(layer, 8, 0) {
-            let alpha = layer.channels_mut();
-            if let Some(channel) = alpha.iter_mut().find(|channel| channel.id == -1) {
-                if channel.data.len() == indices.len() {
-                    for (i, index) in indices.into_iter().enumerate() {
-                        if index == clear {
-                            channel.data[i] = 0;
-                        }
+        cancel::check()?;
+        let n = layer.rect.width().max(0) as usize * layer.rect.height().max(0) as usize;
+        if let Some(Samples::U8(indices)) = crate::write::layer_retained(layer, 8, 0)
+            .filter(|samples| samples.len() == n)
+        {
+            let channels = layer.channels_mut();
+            let alpha = channels.iter().position(|channel| channel.id == -1);
+            if alpha.is_none_or(|slot| channels[slot].data.len() == n) {
+                let mut out = Vec::new();
+                cancel::reserve(&mut out, n)?;
+                for start in (0..n).step_by(4096) {
+                    cancel::check()?;
+                    let count = (n - start).min(4096);
+                    let mut index = [0; 4096];
+                    let mut original = [255; 4096];
+                    indices.read_into(start, &mut index[..count]);
+                    if let Some(slot) = alpha {
+                        channels[slot].data.read_into(start, &mut original[..count]);
                     }
+                    out.extend(index[..count].iter().zip(original).map(|(&i, a)| {
+                        if i == clear { 0 } else { a }
+                    }));
                 }
-            } else {
-                alpha.push(pictura_core::Channel {
-                    id: -1,
-                    data: indices
-                        .into_iter()
-                        .map(|i| if i == clear { 0 } else { 255 })
-                        .collect::<Vec<_>>()
-                        .into(),
-                });
+                if let Some(slot) = alpha {
+                    channels[slot].data = out.into();
+                } else {
+                    channels.push(pictura_core::Channel { id: -1, data: out.into() });
+                }
             }
             layer.background = false;
         }
         if let Some(children) = layer.children_mut() {
-            restore_layer_transparency(children, clear);
+            restore_layer_transparency(children, clear)?;
         }
     }
+    Ok(())
 }

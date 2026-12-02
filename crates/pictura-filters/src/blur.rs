@@ -9,6 +9,7 @@ pub mod field;
 pub mod gallery;
 pub mod iris;
 pub mod lens;
+mod motion_gather;
 pub mod path;
 pub mod spin;
 
@@ -71,6 +72,11 @@ pub fn motion(buf: &mut PixelBuffer, angle_deg: f64, distance: u32) -> Result<()
     let h = buf.height as usize;
     let n = w * h;
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(h) as u64);
+    }
     let angle = angle_deg.to_radians();
     // Photoshop angles run counter-clockwise on screen (0 = east, +90 = up);
     // this buffer's y grows downward, so the vertical component is negated.
@@ -85,13 +91,27 @@ pub fn motion(buf: &mut PixelBuffer, angle_deg: f64, distance: u32) -> Result<()
         })
         .collect();
     for c in 0..planes {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Ok(());
+        }
         let base = c * n;
-        let src = buf.data[base..base + n].to_vec();
+        let Some(src) = crate::cancel::clone_bytes(&buf.data[base..base + n], job.as_ref()) else {
+            return Ok(());
+        };
         buf.data[base..base + n]
             .par_chunks_mut(w)
             .enumerate()
             .for_each(|(y, row)| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "motion-row", done)
+                {
+                    return;
+                }
                 for (x, out) in row.iter_mut().enumerate() {
+                    if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let mut acc = 0f64;
                     for &(sx, sy) in &steps {
                         let sx = clamp_index(x as isize + sx, w);
@@ -99,6 +119,10 @@ pub fn motion(buf: &mut PixelBuffer, angle_deg: f64, distance: u32) -> Result<()
                         acc += src[sy * w + sx] as f64;
                     }
                     *out = (acc / divisor).round().clamp(0.0, 255.0) as u8;
+                }
+                if let Some(job) = &job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
                 }
             });
     }
@@ -135,6 +159,15 @@ pub fn radial(
     let h = buf.height as usize;
     let n = w * h;
     let planes = buf.channels as usize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    const RADIAL_TILE: usize = 64;
+    let tiles_x = w.div_ceil(RADIAL_TILE);
+    if let Some(job) = &job {
+        let units = h.saturating_add(tiles_x.saturating_mul(h.div_ceil(RADIAL_TILE)))
+            .saturating_add(h.saturating_mul(planes));
+        job.begin_stage(units as u64);
+    }
     let samples: usize = match quality {
         Quality::Draft => 8,
         Quality::Good => 16,
@@ -146,18 +179,32 @@ pub fn radial(
     let cy = center.1.clamp(0.0, 1.0) * (h as f64 - 1.0);
     // The planes interleaved, so a tap reads one cache line however far
     // along its arc the sample lands.
-    let mut pixels = vec![[0u8; 4]; n];
+    let Some(mut pixels) = crate::cancel::filled(n, [0u8; 4], job.as_ref(), "radial-allocate") else {
+        return Ok(());
+    };
     pixels
         .par_chunks_mut(w.max(1))
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for c in 0..planes {
                 let plane = &buf.data[c * n + y * w..c * n + y * w + w];
-                for (px, &v) in row.iter_mut().zip(plane) {
+                for (x, (px, &v)) in row.iter_mut().zip(plane).enumerate() {
+                    if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     px[c] = v;
                 }
             }
+            if let Some(job) = &job {
+                job.advance(1);
+            }
         });
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Ok(());
+    }
     // Spin rotates each pixel's offset from the centre by the sample angles,
     // whose sines and cosines are found once: the same point as
     // `r·(cos(θ+off), sin(θ+off))`, without trigonometry per sample.
@@ -216,38 +263,62 @@ pub fn radial(
     // Square tiles rather than rows: a spin sample of a row sweeps a diagonal
     // across thousands of rows and misses the cache at nearly every tap, while
     // a tile's samples at one angle stay as compact as the tile.
-    const RADIAL_TILE: usize = 64;
-    let tiles_x = w.div_ceil(RADIAL_TILE);
     let tiles: Vec<Vec<[u8; 4]>> = (0..tiles_x * h.div_ceil(RADIAL_TILE))
         .into_par_iter()
         .map_init(
             || vec![0f64; planes],
             |acc, t| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                    || crate::cancel::checkpoint(job.as_ref(), "radial-tile", done)
+                {
+                    return Vec::new();
+                }
+                let _active = crate::cancel::profiling::enter(job.as_ref(), "radial-tile");
                 let (x0, y0) = ((t % tiles_x) * RADIAL_TILE, (t / tiles_x) * RADIAL_TILE);
                 let (x1, y1) = ((x0 + RADIAL_TILE).min(w), (y0 + RADIAL_TILE).min(h));
                 let mut out = Vec::with_capacity((x1 - x0) * (y1 - y0));
                 for y in y0..y1 {
                     for x in x0..x1 {
+                        if (x - x0).is_multiple_of(16) && crate::cancel::cancelled(job.as_ref()) {
+                            return Vec::new();
+                        }
                         out.push(value(x, y, acc));
                     }
+                }
+                if let Some(job) = &job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
                 }
                 out
             },
         )
         .collect();
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Ok(());
+    }
     for c in 0..planes {
         buf.data[c * n..c * n + n]
             .par_chunks_mut(w)
             .enumerate()
             .for_each(|(y, row)| {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let (band, dy) = (y / RADIAL_TILE, y % RADIAL_TILE);
                 for tx in 0..tiles_x {
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let x0 = tx * RADIAL_TILE;
                     let tw = RADIAL_TILE.min(w - x0);
                     let tile = &tiles[band * tiles_x + tx];
                     for (dx, out) in row[x0..x0 + tw].iter_mut().enumerate() {
                         *out = tile[dy * tw + dx][c];
                     }
+                }
+                if let Some(job) = &job {
+                    job.advance(1);
                 }
             });
     }
@@ -315,15 +386,38 @@ fn box_blur_planes(buf: &mut PixelBuffer, radius: u32) {
     let n = w * h;
     let planes = buf.channels as usize;
     let r = radius as isize;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    if let Some(job) = &job {
+        let units = h.saturating_mul(2).saturating_add(w.div_ceil(BOX_STRIP));
+        job.begin_stage(planes.saturating_mul(units) as u64);
+    }
     for c in 0..planes {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let base = c * n;
-        let src: Vec<f64> = buf.data[base..base + n].iter().map(|&v| v as f64).collect();
-        let mut tmp = vec![0f64; n];
-        box_blur_axis(&src, &mut tmp, w, h, r, true);
-        let mut out = vec![0f64; n];
-        box_blur_axis(&tmp, &mut out, w, h, r, false);
-        for (dst, v) in buf.data[base..base + n].iter_mut().zip(out.iter()) {
-            *dst = v.round().clamp(0.0, 255.0) as u8;
+        let mut src = Vec::with_capacity(n);
+        for chunk in buf.data[base..base + n].chunks(4096) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            src.extend(chunk.iter().map(|&v| v as f64));
+        }
+        let Some(mut tmp) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-tmp") else { return; };
+        box_blur_axis(&src, &mut tmp, w, h, r, true, job.as_ref(), &completed);
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        let Some(mut out) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-out") else { return; };
+        box_blur_axis(&tmp, &mut out, w, h, r, false, job.as_ref(), &completed);
+        for (dst, src) in buf.data[base..base + n].chunks_mut(4096).zip(out.chunks(4096)) {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            for (dst, v) in dst.iter_mut().zip(src) {
+                *dst = v.round().clamp(0.0, 255.0) as u8;
+            }
         }
     }
 }
@@ -335,20 +429,47 @@ const BOX_STRIP: usize = 64;
 /// Separable moving average over `(2r+1)` taps, clamp-to-edge. Prefix sums keep
 /// it O(1) per pixel even when the radius exceeds the image. Rows (or column
 /// strips) run in parallel; each line sums in the same order as a serial pass.
-fn box_blur_axis(src: &[f64], dst: &mut [f64], w: usize, h: usize, r: isize, horizontal: bool) {
+#[allow(clippy::too_many_arguments)]
+fn box_blur_axis(
+    src: &[f64],
+    dst: &mut [f64],
+    w: usize,
+    h: usize,
+    r: isize,
+    horizontal: bool,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    completed: &std::sync::atomic::AtomicU64,
+) {
     let taps = (2 * r + 1) as f64;
     if horizontal {
         dst.par_chunks_mut(w).enumerate().for_each_init(
-            || vec![0f64; w + 1],
+            || crate::cancel::filled(w + 1, 0.0, job, "box-prefix-allocate"),
             |pre, (y, out)| {
+                let Some(pre) = pre.as_mut() else { return; };
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job, "filter-work", done))
+                    || crate::cancel::checkpoint(job, "box-horizontal", done)
+                {
+                    return;
+                }
                 let line = &src[y * w..y * w + w];
                 for (k, &v) in line.iter().enumerate() {
+                    if k.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                        return;
+                    }
                     pre[k + 1] = pre[k] + v;
                 }
                 for (x, out) in out.iter_mut().enumerate() {
+                    if x.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                        return;
+                    }
                     let a = x as isize - r;
                     let b = x as isize + r;
                     *out = (prefix_at(pre, line, b) - prefix_at(pre, line, a - 1)) / taps;
+                }
+                if let Some(job) = job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
                 }
             },
         );
@@ -358,32 +479,67 @@ fn box_blur_axis(src: &[f64], dst: &mut [f64], w: usize, h: usize, r: isize, hor
             .collect::<Vec<_>>()
             .into_par_iter()
             .map(|x0| {
+                let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+                if (done > 0 && crate::cancel::checkpoint(job, "filter-work", done))
+                    || crate::cancel::checkpoint(job, "box-vertical", done)
+                {
+                    return Vec::new();
+                }
+                let _active = crate::cancel::profiling::enter(job, "box-vertical");
                 let sw = BOX_STRIP.min(w - x0);
-                let mut out = vec![0f64; h * sw];
-                let mut line = vec![0f64; h];
-                let mut pre = vec![0f64; h + 1];
+                let Some(mut out) = crate::cancel::filled(h * sw, 0.0, job, "box-strip-allocate") else { return Vec::new(); };
+                let Some(mut line) = crate::cancel::filled(h, 0.0, job, "box-line-allocate") else { return Vec::new(); };
+                let Some(mut pre) = crate::cancel::filled(h + 1, 0.0, job, "box-prefix-allocate") else { return Vec::new(); };
                 for dx in 0..sw {
+                    if crate::cancel::cancelled(job) {
+                        return Vec::new();
+                    }
                     for (y, v) in line.iter_mut().enumerate() {
+                        if y.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                            return Vec::new();
+                        }
                         *v = src[y * w + x0 + dx];
                     }
                     for (k, &v) in line.iter().enumerate() {
+                        if k.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                            return Vec::new();
+                        }
                         pre[k + 1] = pre[k] + v;
                     }
                     for y in 0..h {
+                        if y.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                            return Vec::new();
+                        }
                         let a = y as isize - r;
                         let b = y as isize + r;
                         out[y * sw + dx] =
                             (prefix_at(&pre, &line, b) - prefix_at(&pre, &line, a - 1)) / taps;
                     }
                 }
+                if let Some(job) = job {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    job.advance(1);
+                }
                 out
             })
             .collect();
+        if crate::cancel::cancelled(job) {
+            return;
+        }
         dst.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            if crate::cancel::cancelled(job) {
+                return;
+            }
             for (i, strip) in strips.iter().enumerate() {
+                if crate::cancel::cancelled(job) {
+                    return;
+                }
                 let x0 = i * BOX_STRIP;
                 let sw = BOX_STRIP.min(w - x0);
                 row[x0..x0 + sw].copy_from_slice(&strip[y * sw..y * sw + sw]);
+            }
+            if let Some(job) = job {
+                job.advance(1);
             }
         });
     }

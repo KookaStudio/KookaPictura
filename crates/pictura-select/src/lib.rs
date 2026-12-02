@@ -551,6 +551,21 @@ impl Selection {
         Self::of(self.width, self.height, data)
     }
 
+    /// Feather cooperatively; cancellation discards the partial mask.
+    pub fn feather_cancellable(
+        &self, radius: f64, job: &std::sync::Arc<pictura_core::job::JobProgress>,
+    ) -> Option<Selection> {
+        if job.cancelled() { return None; }
+        if !radius.is_finite() || radius <= 0.0 || self.data.is_empty() {
+            return Some(self.clone());
+        }
+        let sigma = radius.clamp(0.0, FEATHER_MAX) / 2.0;
+        let (w, h) = self.size();
+        let pad = blur::reach(sigma) + 1;
+        let data = mask_ops::map_bands_cancellable(&self.data, w, h, pad, |s, w, h| blur::blur_cancellable(s, w, h, sigma, job), job)?;
+        if job.cancelled() { None } else { Some(Self::of(self.width, self.height, data)) }
+    }
+
     /// A morphology or median kernel reading at most `r` pixels away, run in
     /// bands of tiles.
     fn banded(&self, r: usize, f: impl Fn(&[u8], usize, usize) -> Vec<u8> + Sync) -> Selection {

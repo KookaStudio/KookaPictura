@@ -147,6 +147,7 @@ pub fn apply_smart_filter_chain_in_mode(
     }
     let mut out = base.clone();
     for filter in filters.iter().filter(|f| f.enabled) {
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { break; }
         if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
         {
             out = blend_filter_output(&out, filtered, filter.blend_mode, filter.opacity);
@@ -319,8 +320,10 @@ fn apply_puppet_warp(base: &PixelBuffer, filter: &PuppetWarpFilter) -> Option<Pi
 /// scratch layer, so the alpha handling matches a destructive apply. CPU only:
 /// the composite is a golden oracle, and GPU is an accelerator.
 fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
-    on_scratch(base, |layer| {
+    let job = pictura_core::job::current();
+    on_scratch(base, move |layer| {
         for filter in filters {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
             crate::filter::apply_filter(layer, filter, None, false).ok()?;
         }
         Some(())
@@ -333,6 +336,7 @@ fn on_scratch(
     base: &PixelBuffer,
     edit: impl FnOnce(&mut Layer) -> Option<()>,
 ) -> Option<PixelBuffer> {
+    let job = pictura_core::job::current();
     let (w, h) = (base.width as usize, base.height as usize);
     let plane = w * h;
     if base.channels != 4 || base.data.len() != 4 * plane {
@@ -348,21 +352,32 @@ fn on_scratch(
         ..Default::default()
     });
     for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
-        layer.channels_mut().push(Channel {
-            id,
-            data: base.data[c * plane..(c + 1) * plane].to_vec().into(),
-        });
+        let mut data = Vec::with_capacity(plane);
+        while data.len() < plane {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            let start = data.len();
+            data.resize(start.saturating_add(4096).min(plane), 0);
+            base.data.read_into(c * plane + start, &mut data[start..]);
+        }
+        layer.channels_mut().push(Channel { id, data: data.into() });
     }
+    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
     edit(&mut layer)?;
-    let mut out = base.clone();
+    let mut data = Vec::with_capacity(plane * 4);
     for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
-        if let Some(channel) = layer.channels().iter().find(|ch| ch.id == id) {
-            if channel.data.len() == plane {
-                out.data[c * plane..(c + 1) * plane].copy_from_slice(&channel.data);
+        let source = layer.channels().iter().find(|ch| ch.id == id && ch.data.len() == plane);
+        for start in (0..plane).step_by(4096) {
+            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            let len = (plane - start).min(4096);
+            let at = data.len();
+            data.resize(at + len, 0);
+            match source {
+                Some(channel) => channel.data.read_into(start, &mut data[at..]),
+                None => base.data.read_into(c * plane + start, &mut data[at..]),
             }
         }
     }
-    Some(out)
+    Some(PixelBuffer { width: base.width, height: base.height, channels: base.channels, data: data.into() })
 }
 
 /// Bake a fresh source into a portable layer preview. Every active filter

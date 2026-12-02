@@ -4,6 +4,7 @@
 #include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtCore/QPair>
+#include <QtCore/QPointer>
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
@@ -53,6 +54,9 @@ public:
 
     explicit FilterGalleryDialog(PictureView* view, QWidget* parent = nullptr,
                                  const QColor& background = Qt::white);
+    ~FilterGalleryDialog() override;
+    bool thumbnailReadyForTest() const { return !thumbnailSample_.isNull(); }
+    void queueThumbnailForTest();
 
     // The gallery's filters by category, in CS6 order. A gallery filter with no
     // engine kernel yet is left out.
@@ -110,6 +114,9 @@ private:
     void schedulePreview();
     void previewScrolled();
     void runPreview();
+    void pollPreview();
+    void pollSample();
+    void pollThumbnail();
     void layoutPreview();
     QSize documentSize() const;
     QRect visibleRegion() const;
@@ -141,6 +148,7 @@ private:
     QRect previewRegion_;
     double previewScale_ = 0.0;
     bool previewDirty_ = false;
+    bool committing_ = false;
     QComboBox* zoomCombo_ = nullptr;
     QWidget* thumbnailPane_ = nullptr;
     QList<QToolButton*> thumbnails_;
@@ -150,6 +158,11 @@ private:
     FilterParamControls* controls_ = nullptr;
     QListWidget* list_ = nullptr;
     QTimer* previewTimer_ = nullptr;
+    QTimer* previewPollTimer_ = nullptr;
+    QTimer* samplePollTimer_ = nullptr;
+    QTimer* thumbnailPollTimer_ = nullptr;
+    QRect pendingPreviewRegion_;
+    double pendingPreviewScale_ = 0.0;
     QImage thumbnailSample_;
     QByteArray thumbnailRgba_;
     double thumbnailScale_ = 1.0;

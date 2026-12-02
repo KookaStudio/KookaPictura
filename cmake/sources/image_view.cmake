@@ -37,6 +37,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/screen_mode_message.cpp
     crates/pictura-app/cpp/screen_mode_message.h
     crates/pictura-app/cpp/vp_canvas.cpp
+    crates/pictura-app/cpp/vp_preview_merge.cpp
+    crates/pictura-app/cpp/vp_preview_merge.h
     crates/pictura-app/cpp/vp_canvas.h
     crates/pictura-app/cpp/vp_options.cpp
     crates/pictura-app/cpp/vp_options.h

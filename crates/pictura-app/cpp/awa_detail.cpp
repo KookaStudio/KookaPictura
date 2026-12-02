@@ -1,10 +1,12 @@
 #include "awa_detail.h"
 
+#include <QtCore/QTimer>
 #include <QtGui/QPainter>
 #include <QtGui/QPen>
 #include <QtGui/QPixmap>
 
 #include <cmath>
+#include <utility>
 
 #include "api/filters_bridge.h"
 
@@ -27,29 +29,38 @@ AwaDetail::AwaDetail(QWidget* parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("awaDetail"));
     setFixedSize(256, 192);
+    auto* timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, [this] {
+        QImage next = awa_render_take(1);
+        if (next.isNull()) { return; }
+        next.setDevicePixelRatio(requestedDpr_);
+        if (!requestedOverlay_.isEmpty()) {
+            QPainter painter(&next);
+            painter.translate(-requestedOrigin_);
+            painter.setBrush(Qt::NoBrush);
+            for (const AwaOverlayPath& shape : requestedOverlay_) {
+                QPen pen(shape.color, 2.0);
+                pen.setCosmetic(true);
+                painter.setPen(pen);
+                painter.drawPath(shape.path);
+            }
+        }
+        image_ = std::move(next);
+        update();
+    });
+    timer->start(16);
 }
 
 void AwaDetail::showAt(const QPointF& display, bool preview, const QList<AwaOverlayPath>& overlay)
 {
-    const double dpr = devicePixelRatioF();
-    const QPointF origin(display.x() - width() / 2.0, display.y() - height() / 2.0);
-    image_ = awa_render(origin.x(), origin.y(), dpr, static_cast<int>(std::ceil(width() * dpr)),
-                        static_cast<int>(std::ceil(height() * dpr)), preview);
-    image_.setDevicePixelRatio(dpr);
-    if (!image_.isNull() && !overlay.isEmpty()) {
-        // At 100% a display pixel is a logical pixel of the image. Aliased,
-        // so each constraint keeps its exact state colour.
-        QPainter painter(&image_);
-        painter.translate(-origin);
-        painter.setBrush(Qt::NoBrush);
-        for (const AwaOverlayPath& shape : overlay) {
-            QPen pen(shape.color, 2.0);
-            pen.setCosmetic(true);
-            painter.setPen(pen);
-            painter.drawPath(shape.path);
-        }
-    }
+    requestedDpr_ = devicePixelRatioF();
+    requestedOrigin_ = QPointF(display.x() - width() / 2.0, display.y() - height() / 2.0);
+    requestedOverlay_ = overlay;
+    image_ = QImage();
     update();
+    awa_render_start(1, requestedOrigin_.x(), requestedOrigin_.y(), requestedDpr_,
+                     static_cast<int>(std::ceil(width() * requestedDpr_)),
+                     static_cast<int>(std::ceil(height() * requestedDpr_)), preview, false);
 }
 
 void AwaDetail::paintEvent(QPaintEvent*)

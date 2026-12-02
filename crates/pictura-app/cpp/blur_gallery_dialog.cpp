@@ -123,6 +123,10 @@ BlurGalleryDialog::BlurGalleryDialog(PictureView* view, const FilterCommandSpec&
     : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec), active_(modeForKind(spec.kind))
 {
     setWindowTitle(spec.label);
+    renderWorkerPoll_ = new QTimer(this);
+    renderWorkerPoll_->setInterval(32);
+    connect(renderWorkerPoll_, &QTimer::timeout, this, &BlurGalleryDialog::pollRender);
+    connect(this, &QDialog::finished, this, [this] { cancelRender(); });
     setObjectName(QStringLiteral("blurGalleryDialog"));
     const QWidget* frame = parent ? parent->window() : nullptr;
     resize(frame ? (QSizeF(frame->size()) * 0.92).toSize() : QSize(1100, 720));
@@ -142,6 +146,7 @@ BlurGalleryDialog::BlurGalleryDialog(PictureView* view, const FilterCommandSpec&
             canvas_->setDocumentSize(QSize(view_->document_width(), view_->document_height()));
         }
     }
+    canvas_->setImage(proxy_);
     connect(canvas_, &BlurGalleryCanvas::pinsEdited, this, &BlurGalleryDialog::pinsEdited);
     connect(canvas_, &BlurGalleryCanvas::pinSelected, this, &BlurGalleryDialog::selectPin);
     connect(canvas_, &BlurGalleryCanvas::pinAdded, this, [this](int index) { selectPin(index); });
@@ -1032,6 +1037,7 @@ void BlurGalleryDialog::scheduleRender()
 
 BlurGalleryDialog::~BlurGalleryDialog()
 {
+    cancelRender();
     if (hasOriginalDocument()) {
         filter_canvas_proxy_release(*view_);
     }
@@ -1054,33 +1060,47 @@ void BlurGalleryDialog::render()
 {
     renderPending_ = false;
     if (!hasOriginalDocument()) {
+        cancelRender();
         return;
     }
-    if (proxy_.isNull()) {
-        canvas_->setImage(QImage());
-        return;
-    }
-    if (!preview_->isChecked()) {
+    if (proxy_.isNull() || !preview_->isChecked()) {
+        cancelRender();
         canvas_->setImage(proxy_);
         return;
     }
     const int edge = draftEdge_ > 0 && interacting() ? draftEdge_ : proxyEdge_;
-    if (edge <= 0) {
-        canvas_->setImage(proxy_);
-        return;
-    }
-    // Pin amounts are document pixels; the layer is filtered at proxy scale.
-    const double scale =
-        double(edge) / double(qMax(view_->document_width(), view_->document_height()));
+    const int documentEdge = qMax(view_->document_width(), view_->document_height());
     const QString commit = kind();
-    if (commit.isEmpty()) {
+    if (edge <= 0 || documentEdge <= 0 || commit.isEmpty()) {
+        cancelRender();
         canvas_->setImage(proxy_);
         return;
     }
-    const QImage composed = filter_proxy_composite(*view_, commit, slotList(scale), edge);
+    const double scale = double(edge) / double(documentEdge);
+    if (!filter_pane_preview_start(*view_, commit, slotList(scale), edge)) {
+        cancelRender();
+        canvas_->setImage(proxy_);
+        return;
+    }
+    renderWorkerPoll_->start();
+}
+
+void BlurGalleryDialog::pollRender()
+{
+    if (!hasOriginalDocument()) { renderWorkerPoll_->stop(); return; }
+    const QImage composed = filter_gallery_preview_poll(*view_);
+    if (filter_gallery_preview_busy(*view_)) { return; }
+    renderWorkerPoll_->stop();
     canvas_->setImage(composed.isNull()
                           ? proxy_
                           : composed.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+}
+
+void BlurGalleryDialog::cancelRender()
+{
+    renderPending_ = false;
+    renderWorkerPoll_->stop();
+    if (view_) { filter_gallery_preview_cancel(*view_); }
 }
 
 bool BlurGalleryDialog::get(PictureView* view, const FilterCommandSpec& spec,

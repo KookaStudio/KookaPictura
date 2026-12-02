@@ -214,7 +214,7 @@ fn a_curved_path_bends_the_field() {
         1.0,
         100,
         100,
-    );
+    ).unwrap();
     let (lx, ly) = field.at(20.0, 40.0);
     let (rx, ry) = field.at(80.0, 40.0);
     // Up-right on the rising side, down-right on the falling side.
@@ -224,14 +224,14 @@ fn a_curved_path_bends_the_field() {
 
 #[test]
 fn end_point_speeds_interpolate_along_the_path() {
-    let field = MotionField::new(&[line((0.1, 0.5), (0.9, 0.5), 0.0)], 1.0, 100, 10);
+    let field = MotionField::new(&[line((0.1, 0.5), (0.9, 0.5), 0.0)], 1.0, 100, 10).unwrap();
     assert_eq!(field.at(50.0, 5.0), (0.0, 0.0));
     let ramp = BlurPath {
         start_speed: 0.0,
         end_speed: 40.0,
         ..line((0.1, 0.5), (0.9, 0.5), 0.0)
     };
-    let field = MotionField::new(&[ramp], 1.0, 100, 10);
+    let field = MotionField::new(&[ramp], 1.0, 100, 10).unwrap();
     let (slow, _) = field.at(20.0, 5.0);
     let (fast, _) = field.at(80.0, 5.0);
     assert!(slow < fast && fast <= 40.0, "{slow} {fast}");

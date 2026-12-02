@@ -1,0 +1,49 @@
+# Design
+
+## Context
+
+Filter jobs stage a cloned document and already reject stale publication. Dropping their handles currently detaches the work. Exact previews have a single worker, coalesce requests and can transfer a matching worker to a commit. Kernels include local, multi-pass, global and ported algorithms; a generic crop-and-filter loop would change global coordinates, neighbourhoods, randomness and results. Some GPU dispatches cannot be preempted after submission.
+
+## Goals / Non-Goals
+
+**Goals:** Stop the actual work, preserve atomic publication and existing output, and measure cancellation-to-worker-exit rather than time to dismiss a dialog.
+
+**Non-Goals:** Changing filter algorithms, introducing a tile scheduler, or claiming the timing target without measurement.
+
+## Decisions
+
+Reuse the existing shared `JobProgress` cancellation token and propagate it through filter stages and parallel tasks. Poll at bounded spatial or equivalent algorithmic work boundaries, including setup and multi-pass loops; cancelled staged buffers are never published. A wrapper that checks only before and after the entire filter is insufficient. Preserve global coordinates and source access for algorithms whose results depend on the whole image. Capture tokens before Rayon fan-out because the existing job context is thread-local. Ported seeded filters serialize on `SEED_LOCK`; waiting for this lock must also observe cancellation, and releasing it must restore the seed even after cancellation.
+
+Each preview and commit owns a token. Superseding a preview cancels its old token; committing an identical running preview transfers ownership rather than cancelling it. Explicit cancellation signals any transferred token as well as the commit. Recheck cancellation before publication, and do not retry a cancelled preview as a fresh filter.
+
+GPU work must be split into bounded dispatches or routed to a cancellable CPU path for cancellable jobs; do not assume an in-flight dispatch can be interrupted. Include extraction, postprocessing, and sequential stages in the audit so a kernel-only check cannot hide a long uncancellable interval.
+
+## Risks / Trade-offs
+
+- [Global algorithms or large aprons do not decompose as independent crops] → retain global inputs and partition output or internal algorithm steps, testing parity.
+- [A tile or GPU dispatch itself exceeds the target] → measure representative worst-case parameters; reduce work granularity; an unmet target blocks completion, and a poll alone is not timing evidence.
+- [Cancellation races with completion or preview handoff] → explicit ownership and deterministic synchronization tests guard publication and reuse.
+- [Performance cost from polling] → poll per bounded chunk, not per sample; compare successful results against existing oracles.
+
+## Execution surfaces and publication
+
+Menu, Last Filter and Gallery commits use `runCancellableJob`, with a bridge to signal the worker and poll progress; Cancel and Escape wait for the worker to stop and then restore the pre-preview presentation. Filter Gallery stacks share cancellation across stages. Ordinary section and canvas previews, layer-mask and Quick Mask filtering, and Smart Object preview/evaluation currently include synchronous paths. Move long work on each of these surfaces to a staged worker with an owned token and a UI cancellation or supersession signal; do not mutate a live document on that worker. Smart Filter stack changes and derived composites must remain staged until success. A stale document identity or cancellation after filtering but before publication discards the entire staged result. Maintain the existing one-worker-at-a-time preview contract. Closing or replacing a document cancels its preview, Gallery and commit jobs and hands their workers to an existing background reaper. Replacement work can itself be cancelled while waiting for retirement. The application starts the reaper before admitting filter workers.
+
+
+Adaptive Wide Angle's specialized workspace also has long solve, viewport, loupe, geometry and inverse-hit-test paths. Its worker keeps an immutable source and parameter snapshot with a session generation. An edit cancels the previous solve and coalesces the latest request; its result becomes visible only if the session and generation still match. One scheduler owns at most one solve or render worker at a time; it cancels obsolete work and retains the latest pending solve, viewport and loupe requests, serving the solve first, then the current viewport, then the latest loupe. Viewport and loupe results publish only for the matching displayed warp, origin, zoom and size. Mesh, constraints and hit testing must use the same warp generation as the image; while that generation is unavailable, gate new affected interactions rather than mix states. An already active handle drag retains its latest pointer position and release; apply the coalesced movement against the matching displayed warp when the solve completes, so no final drag update is lost. Preview-off uses the source without repeatedly solving an identity warp. Accept first applies any queued layer-space drag release resolved against the matching displayed warp, then records those latest edited parameters even if its solve has not completed; cancel, close or replacement invalidates pending work. Existing constraint storage and settings round trips remain unchanged.
+
+Vanishing Point snapshots dirty pixel crops and plane state in bounded steps, then composes the frozen snapshot on a worker. It keeps the displayed image until the latest matching dirty rectangle has been merged against that image and the revision still matches. Merge work keeps an immutable full frame and can be superseded, with pending dirty areas coalesced. The full-frame copy uses additional memory and may affect throughput during continuous edits. Measure it alongside source preparation, pending gesture handling, and publication. The staged acceptance path keeps the existing full-footprint Heal math, including its boundary and ordered solve.
+
+Lens Correction and Liquify keep the last matching viewport while a newer request is prepared. Liquify node blocks are shared between snapshots and only edited blocks are copied. The optional grid and backdrop use separate workers and stale backdrop results are dropped. Picture Frame presets and common preview pads render on workers as well. A cold embedded Smart Object source can require PSD decoding before filtering. The same token reaches compressed input, native samples, mode normalization, color profiles and source-cache publication so cancelling while loading can discard the source.
+
+## Timing evidence
+
+Measure cancellation-to-worker-exit and cancellation-to-restored UI separately, with warmup, sample count, image dimensions, parameters, hardware, effective backend and observed distribution. Include Gaussian radius 50 on 24 MP, high-quality Radial Blur, Lens Blur with a large radius, a seeded ported artistic filter, a multi-stage Gallery stack, masked output, and a GPU-supported filter. Cancel during setup, kernel passes and postprocessing using synchronization points, not fixed sleeps. Record and test the selected backend. If cancellable jobs route to CPU, verify and measure that fallback; actual GPU timing is required only for cancellable GPU dispatches retained by the implementation. Report an unavailable required backend as unverified, never as a pass. Any failed measurement or uncovered execution path blocks completion. Add cases for any other slower paths discovered by the kernel audit.
+
+Inventory every filter dispatch and execution family, including native and ported algorithms, setup, passes and postprocessing. Map each path to a deterministic cancellation check that proves its work stops after a signal. Record any path not covered; an uncovered long path blocks completion.
+
+Deterministic tests use a test-only, token-keyed one-shot hook at an actual cancellation checkpoint: notify the test, pause that worker, cancel, then release and join; a counter records if that same worker enters its guarded work after cancellation. A separate seed-lock seam notifies only after a failed acquisition; the test keeps the holder locked until the cancelled waiter exits. A holder-cancellation test observes the reset before unlocking, so another seeded job cannot mask a leak. Hooks must not intercept unrelated parallel jobs, and cleanup must release a paused worker on failure. Capture the token before Rayon fan-out rather than reading thread-local state in a worker.
+
+GUI preview tests use an independently timed watchdog and a test-only thread-safe hold identifier/release function, so a regression that blocks Qt's event loop cannot hang the suite. Hold identifiers remain unique and valid for concurrent, repeated release after the view or job is removed; release is idempotent and never accesses a destroyed QObject. Cancellation assertions include removal of the canvas preview overlay.
+
+For the ignored engine profile, an opt-in profiling probe observes entry and exit of a named work stage without pausing its computation, and the profiling thread requests cancellation while that stage is active and timestamps the request. The harness bounds completion with a channel timeout; it reports the observed join time as an upper bound and never treats an unavailable stage as a pass. UI-triggered timing is measured separately.

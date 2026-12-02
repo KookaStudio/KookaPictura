@@ -167,6 +167,8 @@ pub fn lens_flare(
     kind: LensType,
 ) -> Result<(), FilterError> {
     let n = validate(buf)?;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     if !(10.0..=300.0).contains(&brightness) {
         return Err(FilterError::InvalidParams(format!(
             "lens flare brightness {brightness} out of range 10..=300"
@@ -192,8 +194,13 @@ pub fn lens_flare(
         .zip(b.par_chunks_exact_mut(row))
         .enumerate()
         .for_each(|(y, ((r, g), b))| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "lens-flare-row", done)
+            { return; }
             let py = y as f32 + 0.5;
             for x in 0..row {
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
                 let px = x as f32 + 0.5;
                 let light = light_at(&lens, flare, axis, span, (px, py));
                 for (out, amount) in [&mut r[x], &mut g[x], &mut b[x]]
@@ -203,7 +210,9 @@ pub fn lens_flare(
                     *out = (*out as f32 + amount * gain * 255.0).clamp(0.0, 255.0) as u8;
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
     Ok(())
 }
 

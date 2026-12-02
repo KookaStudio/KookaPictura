@@ -97,8 +97,12 @@ pub fn path_blur(
     validate_paths(paths)?;
     validate_motion(motion)?;
     validate_noise(noise)?;
+    let job = crate::cancel::current();
     if let Some(weights) = path_pass(buf, paths, motion) {
         apply_noise(buf, &weights, noise);
+    }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
     }
     Ok(())
 }
@@ -116,7 +120,7 @@ pub(super) fn path_pass(
         return None;
     }
     let (w, h) = (buf.width as usize, buf.height as usize);
-    let field = MotionField::new(paths, motion.speed / 100.0, buf.width, buf.height);
+    let field = MotionField::new(paths, motion.speed / 100.0, buf.width, buf.height)?;
     // A bilinear blend never outgrows its longest corner vector.
     let longest = field.longest();
     if longest < 1.0 {
@@ -124,41 +128,30 @@ pub(super) fn path_pass(
     }
     let n = w * h;
     let planes = (buf.channels as usize).min(4);
-    let src = buf.data[..planes * n].to_vec();
-    let gathered: Vec<([u8; 4], u8)> = (0..n)
-        .into_par_iter()
-        .map(|i| {
-            let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            let (vx, vy) = field.at(x, y);
-            let length = vx.hypot(vy);
-            let mut out = [0u8; 4];
-            if length < 1.0 {
-                for (c, slot) in out.iter_mut().enumerate().take(planes) {
-                    *slot = src[c * n + i];
-                }
-                return (out, 0);
-            }
-            let mut taps = [(0.0, 0.0, 0.0); MAX_PATH_TAPS];
-            let count = trail(&field, motion, x, y, (vx, vy), length, &mut taps);
+    super::motion_gather::gather(buf, "path-gather", |i, src| {
+        let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+        let (vx, vy) = field.at(x, y);
+        let length = vx.hypot(vy);
+        let mut out = [0u8; 4];
+        if length < 1.0 {
             for (c, slot) in out.iter_mut().enumerate().take(planes) {
-                let plane = &src[c * n..(c + 1) * n];
-                let sum: f64 = taps[..count]
-                    .iter()
-                    .map(|&(tx, ty, weight)| weight * bilinear(plane, w, h, tx - 0.5, ty - 0.5))
-                    .sum();
-                *slot = sum.round().clamp(0.0, 255.0) as u8;
+                *slot = src[c * n + i];
             }
-            let weight = (length / longest * 255.0).round().clamp(0.0, 255.0) as u8;
-            (out, weight)
-        })
-        .collect();
-    for c in 0..planes {
-        buf.data[c * n..(c + 1) * n]
-            .par_iter_mut()
-            .zip(gathered.par_iter())
-            .for_each(|(out, (pixel, _))| *out = pixel[c]);
-    }
-    Some(gathered.into_iter().map(|(_, weight)| weight).collect())
+            return (out, 0);
+        }
+        let mut taps = [(0.0, 0.0, 0.0); MAX_PATH_TAPS];
+        let count = trail(&field, motion, x, y, (vx, vy), length, &mut taps);
+        for (c, slot) in out.iter_mut().enumerate().take(planes) {
+            let plane = &src[c * n..(c + 1) * n];
+            let sum: f64 = taps[..count]
+                .iter()
+                .map(|&(tx, ty, weight)| weight * bilinear(plane, w, h, tx - 0.5, ty - 0.5))
+                .sum();
+            *slot = sum.round().clamp(0.0, 255.0) as u8;
+        }
+        let weight = (length / longest * 255.0).round().clamp(0.0, 255.0) as u8;
+        (out, weight)
+    })
 }
 
 /// Fill `taps` with a pixel's trail — `(x, y, weight)` in pixel-centre
@@ -350,16 +343,21 @@ pub(super) struct MotionField {
 }
 
 impl MotionField {
-    pub(super) fn new(paths: &[BlurPath], scale: f64, width: u32, height: u32) -> Self {
+    pub(super) fn new(paths: &[BlurPath], scale: f64, width: u32, height: u32) -> Option<Self> {
+        let job = crate::cancel::current();
         let (w, h) = (f64::from(width), f64::from(height));
         let curves: Vec<Curve> = paths.iter().map(|path| Curve::new(path, w, h)).collect();
         let cell = width.max(height).div_ceil(FIELD_CELLS).max(1);
         let columns = width.div_ceil(cell) as usize + 1;
         let rows = height.div_ceil(cell) as usize + 1;
         let cell = f64::from(cell);
+        let completed = std::sync::atomic::AtomicU64::new(0);
         let nodes = (0..columns * rows)
             .into_par_iter()
             .map(|i| {
+                if crate::cancel::row_start(job.as_ref(), &completed, "path-field") {
+                    return None;
+                }
                 let (x, y) = ((i % columns) as f64 * cell, (i / columns) as f64 * cell);
                 let (mut sx, mut sy, mut weight_sum) = (0.0, 0.0, 0.0);
                 for curve in &curves {
@@ -369,15 +367,13 @@ impl MotionField {
                     sy += weight * vy;
                     weight_sum += weight;
                 }
-                (sx / weight_sum * scale, sy / weight_sum * scale)
+                if job.is_some() {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some((sx / weight_sum * scale, sy / weight_sum * scale))
             })
-            .collect();
-        Self {
-            nodes,
-            columns,
-            rows,
-            cell,
-        }
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self { nodes, columns, rows, cell })
     }
 
     fn longest(&self) -> f64 {

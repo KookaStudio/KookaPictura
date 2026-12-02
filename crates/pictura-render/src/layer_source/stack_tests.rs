@@ -236,3 +236,15 @@ fn stack_reduction_matches_the_whole_source() {
     let expected = pictura_core::reduce_stack(&frames, pictura_core::StackMode::Mean);
     assert_eq!(stacked.data.as_slice(), expected.data.as_slice());
 }
+
+#[test]
+fn cancelled_stack_frame_count_is_not_cached() {
+    let _guard = locked();
+    let mut object = SmartObject::default();
+    object.kind = SmartObjectKind::Embedded;
+    object.set_payload(stack_payload_two());
+    let token = pictura_core::job::JobProgress::new();
+    token.cancel();
+    assert_eq!(pictura_core::job::scope(&token, || stack_frame_count(&object)), None);
+    assert_eq!(stack_frame_count(&object), Some(2));
+}

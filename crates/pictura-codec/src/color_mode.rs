@@ -2,6 +2,9 @@
 //! 8-bit RGB. Bitmap and Indexed are exact; CMYK and Lab are approximations of
 //! the reference's color-managed transforms.
 
+use crate::error::PsdError;
+use crate::read::cancel;
+
 use pictura_color::{dither_plane, model, ConversionOptions, Profile};
 use pictura_core::{
     BitDepth, Channel, ColorMode, Document, Layer, LayerStack, Samples, SourceChannels,
@@ -418,6 +421,7 @@ pub(crate) fn retain_lab_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
+        if cancel::check().is_err() { return; }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -446,6 +450,7 @@ pub(crate) fn retain_cmyk_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
+        if cancel::check().is_err() { return; }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -473,6 +478,7 @@ pub(crate) fn retain_indexed_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
+        if cancel::check().is_err() { return; }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -534,11 +540,13 @@ pub(crate) fn convert_layer_color_channels(
     palette: &[u8; 768],
     cmyk_profile: Option<&Profile>,
     options: ConversionOptions,
-) {
-    convert_one_layer(layer, mode, palette, cmyk_profile, options);
+) -> Result<(), PsdError> {
+    cancel::check()?;
+    convert_one_layer(layer, mode, palette, cmyk_profile, options)?;
     for child in layer.children_iter_mut() {
-        convert_layer_color_channels(child, mode, palette, cmyk_profile, options);
+        convert_layer_color_channels(child, mode, palette, cmyk_profile, options)?;
     }
+    Ok(())
 }
 
 fn convert_one_layer(
@@ -547,12 +555,12 @@ fn convert_one_layer(
     palette: &[u8; 768],
     cmyk_profile: Option<&Profile>,
     options: ConversionOptions,
-) {
+) -> Result<(), PsdError> {
     let color_channels = mode.color_channels() as usize;
     if color_channels == 0 {
         // ponytail: Multichannel layer color ids are not converted — the mode has
         // no fixed color-channel count, so only the document composite is mapped.
-        return;
+        return Ok(());
     }
     let positions: Vec<usize> = layer
         .channels()
@@ -562,28 +570,38 @@ fn convert_one_layer(
         .map(|(i, _)| i)
         .collect();
     if positions.len() != color_channels {
-        return;
+        return Ok(());
     }
     let plane = layer.channels()[positions[0]].data.len();
     if positions
         .iter()
         .any(|&i| layer.channels()[i].data.len() != plane)
     {
-        return;
+        return Ok(());
     }
-    let mut planar = Vec::with_capacity(plane * color_channels);
-    for &i in &positions {
-        planar.extend_from_slice(&layer.channels()[i].data);
+    if matches!(mode, ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel) {
+        return Ok(());
     }
-    let rgb = match mode {
-        ColorMode::Indexed => indexed_to_rgb(&planar, palette),
+    let convert = |planar: &[u8]| match mode {
+        ColorMode::Indexed => indexed_to_rgb(planar, palette),
         ColorMode::Cmyk => cmyk_profile
-            .and_then(|profile| cmyk_to_rgb_with_profile(&planar, profile, options))
-            .unwrap_or_else(|| cmyk_to_rgb(&planar)),
-        ColorMode::Lab => lab_to_rgb(&planar),
-        // A Bitmap or Duotone layer's single gray plane replicates to RGB.
-        ColorMode::Bitmap | ColorMode::Duotone => gray_to_rgb(&planar),
-        ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel => return,
+            .and_then(|profile| cmyk_to_rgb_with_profile(planar, profile, options))
+            .unwrap_or_else(|| cmyk_to_rgb(planar)),
+        ColorMode::Lab => lab_to_rgb(planar),
+        ColorMode::Bitmap | ColorMode::Duotone => gray_to_rgb(planar),
+        ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel => unreachable!(),
+    };
+    let rgb = if pictura_core::job::current().is_some() {
+        convert_rgb_chunks(plane, color_channels, |channel, offset, out| {
+            layer.channels()[positions[channel]].data.read_into(offset, out);
+        }, convert)?
+    } else {
+        let mut planar = Vec::with_capacity(plane * color_channels);
+        for &i in &positions {
+            planar.extend_from_slice(&layer.channels()[i].data);
+        }
+        let rgb = convert(&planar);
+        std::array::from_fn(|c| rgb[c * plane..(c + 1) * plane].to_vec())
     };
     let others: Vec<Channel> = layer
         .channels()
@@ -592,11 +610,8 @@ fn convert_one_layer(
         .filter(|(i, _)| !positions.contains(i))
         .map(|(_, c)| c.clone())
         .collect();
-    let mut channels: Vec<Channel> = (0..3)
-        .map(|c| Channel {
-            id: c as i16,
-            data: rgb[c * plane..(c + 1) * plane].to_vec().into(),
-        })
+    let mut channels: Vec<Channel> = rgb.into_iter().enumerate()
+        .map(|(channel, data)| Channel { id: channel as i16, data: data.into() })
         .collect();
     channels.extend(others);
     *layer.channels_mut() = channels;
@@ -613,6 +628,51 @@ fn convert_one_layer(
             store.working_idents = ids;
         }
     }
+    Ok(())
+}
+
+pub(crate) fn convert_rgb_chunks(
+    plane: usize,
+    channels: usize,
+    mut read: impl FnMut(usize, usize, &mut [u8]),
+    mut convert: impl FnMut(&[u8]) -> Vec<u8>,
+) -> Result<[Vec<u8>; 3], PsdError> {
+    const PIXELS_PER_CHUNK: usize = 4096;
+    let mut result = std::array::from_fn(|_| Vec::new());
+    let mut input = Vec::new();
+    for channel in &mut result {
+        cancel::reserve(channel, plane)?;
+    }
+    for start in (0..plane).step_by(PIXELS_PER_CHUNK) {
+        cancel::check()?;
+        let count = (plane - start).min(PIXELS_PER_CHUNK);
+        input.resize(count * channels, 0);
+        for (c, data) in input.chunks_exact_mut(count).enumerate() {
+            read(c, start, data);
+        }
+        let converted = convert(&input);
+        if converted.len() != 3 * count {
+            return Err(PsdError::Invalid("invalid RGB conversion length".into()));
+        }
+        for (out, data) in result.iter_mut().zip(converted.chunks_exact(count)) {
+            out.extend_from_slice(data);
+        }
+        #[cfg(test)]
+        MODE_CHUNK_HOOK.with(|hook| {
+            if let Some(hook) = hook.get() {
+                hook(start + count);
+            }
+        });
+    }
+    cancel::check()?;
+    Ok(result)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static MODE_CHUNK_HOOK: std::cell::Cell<Option<fn(usize)>> = const {
+        std::cell::Cell::new(None)
+    };
 }
 
 #[cfg(test)]

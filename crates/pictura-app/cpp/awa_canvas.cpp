@@ -1,6 +1,7 @@
 #include "awa_canvas.h"
 #include "icons.h"
 #include <QtCore/QCoreApplication>
+#include <QtCore/QTimer>
 
 #include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <utility>
 
 #include "api/filters_bridge.h"
 
@@ -54,15 +56,6 @@ QPainterPath pathFrom(const ::rust::Vec<double>& points)
     return path;
 }
 
-double segmentDistance(const QPointF& p, const QPointF& a, const QPointF& b)
-{
-    const QPointF d = b - a;
-    const double len2 = QPointF::dotProduct(d, d);
-    const double t = len2 > 0.0 ? std::clamp(QPointF::dotProduct(p - a, d) / len2, 0.0, 1.0) : 0.0;
-    const QPointF q = a + d * t - p;
-    return std::hypot(q.x(), q.y());
-}
-
 double distance(const QPointF& a, const QPointF& b)
 {
     return std::hypot(a.x() - b.x(), a.y() - b.y());
@@ -77,6 +70,186 @@ AwaCanvas::AwaCanvas(QWidget* parent) : QWidget(parent)
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(320, 240);
+    auto* timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, [this] {
+        awa_workspace_poll();
+        if (processSelection()) { return; }
+        if (hoverHit_ != 0 && awa_hit_status(hoverHit_) != 0) {
+            const int status = awa_hit_status(hoverHit_);
+            const ::rust::Vec<double> point = awa_hit_take(hoverHit_);
+            hoverHit_ = 0;
+            hoverLayerValid_ = status == 1 && point.size() == 2;
+            if (hoverLayerValid_) { hoverLayer_ = QPointF(point[0], point[1]); }
+            update();
+        }
+        if (polygonHit_ != 0 && awa_hit_status(polygonHit_) != 0) {
+            const int status = awa_hit_status(polygonHit_);
+            const ::rust::Vec<double> point = awa_hit_take(polygonHit_);
+            polygonHit_ = 0;
+            if (status == 1 && point.size() == 2) {
+                corners_.append(QPointF(point[0], point[1]));
+                cornerDisplay_.append(polygonHitDisplay_);
+            } else if (status < 0) {
+                inputFailed_ = true;
+                polygonClicks_.clear();
+                pendingAccept_ = {};
+                setToolTip(tr("Unable to map the selected point"));
+            }
+            processPolygonClicks();
+            update();
+            if (!hasPendingInput() && pendingAccept_) {
+                auto accept = std::move(pendingAccept_);
+                pendingAccept_ = {};
+                accept();
+                return;
+            }
+        }
+        if (lineHit_ != 0 && awa_hit_status(lineHit_) != 0) {
+            const int status = awa_hit_status(lineHit_);
+            const ::rust::Vec<double> point = awa_hit_take(lineHit_);
+            lineHit_ = 0;
+            if (lineHitStart_) {
+                lineStartPending_ = false;
+                if (status == 1 && point.size() == 2) {
+                    lineStart_ = QPointF(point[0], point[1]);
+                    lineEnd_ = lineStart_;
+                    if (lineQueued_) {
+                        const QPointF display = lineQueuedDisplay_;
+                        const bool final = lineQueuedFinal_;
+                        lineQueued_ = false;
+                        requestLineHit(display, false, final);
+                    }
+                } else {
+                    drag_ = Drag::None;
+                    lineQueued_ = false;
+                    if (status < 0) {
+                        inputFailed_ = true;
+                        pendingAccept_ = {};
+                        setToolTip(tr("Unable to map the selected point"));
+                    }
+                }
+            } else {
+                lineEndValid_ = status == 1 && point.size() == 2;
+                if (lineEndValid_) { lineEnd_ = QPointF(point[0], point[1]); }
+                if (status < 0) {
+                    inputFailed_ = true;
+                    pendingAccept_ = {};
+                    setToolTip(tr("Unable to map the selected point"));
+                }
+                if (lineHitFinal_ && lineEndValid_ && distance(lineReleaseWidget_, pressWidget_) > 3.0) {
+                    int orientation = 0;
+                    if (lineReleaseModifiers_ & Qt::ShiftModifier) {
+                        const QPointF d = lineReleaseWidget_ - pressWidget_;
+                        orientation = std::abs(d.x()) >= std::abs(d.y()) ? 1 : 2;
+                    }
+                    const int index = awa_add_line(lineStart_.x(), lineStart_.y(), lineEnd_.x(), lineEnd_.y(), orientation);
+                    refreshAll();
+                    pendingSelection_ = index;
+                }
+            }
+            update();
+            if (!hasPendingInput() && pendingAccept_) {
+                auto accept = std::move(pendingAccept_);
+                pendingAccept_ = {};
+                accept();
+                return;
+            }
+        }
+        if (dragHit_ != 0 && awa_hit_status(dragHit_) != 0) {
+            const int status = awa_hit_status(dragHit_);
+            const ::rust::Vec<double> point = awa_hit_take(dragHit_);
+            dragHit_ = 0;
+            if (status == 1 && point.size() == 2) {
+                inputFailed_ = false;
+                pendingHandle_ = true;
+                pendingLayer_ = QPointF(point[0], point[1]);
+                if (!viewPending_) { flushPendingDrag(); }
+            } else if (status < 0) {
+                inputFailed_ = true;
+                setToolTip(tr("Unable to map the selected point"));
+                pendingAccept_ = {};
+            }
+            update();
+            if (dragHitFinal_ && pendingAccept_) {
+                auto accept = std::move(pendingAccept_);
+                pendingAccept_ = {};
+                accept();
+                return;
+            }
+        }
+        QImage next = awa_render_take(0);
+        if (!next.isNull()) {
+            next.setDevicePixelRatio(requestedDpr_);
+            pendingView_ = std::move(next);
+            pendingMeshPoints_ = awa_workspace_mesh_take();
+            pendingGeometry_ = awa_workspace_geometry_take();
+            pendingShapes_.clear();
+            pendingShape_ = Shape{};
+            geometryPart_ = GeometryPart::Header;
+            geometryOffset_ = 0;
+            geometryBatches_ = 0;
+            geometryPaths_ = geometryPathPoints_ = geometryHandles_ = 0;
+            pendingMesh_ = QPainterPath();
+            pendingMeshOffset_ = 0;
+            pendingMeshStart_ = true;
+        }
+        if (!pendingView_.isNull()) {
+            const size_t end = std::min(pendingMeshOffset_ + size_t(4096), pendingMeshPoints_.size());
+            while (pendingMeshOffset_ + 1 < end) {
+                const double x = pendingMeshPoints_[pendingMeshOffset_++];
+                const double y = pendingMeshPoints_[pendingMeshOffset_++];
+                if (std::isnan(x)) {
+                    pendingMeshStart_ = true;
+                } else if (pendingMeshStart_) {
+                    pendingMesh_.moveTo(x, y);
+                    pendingMeshStart_ = false;
+                } else {
+                    pendingMesh_.lineTo(x, y);
+                }
+            }
+            const bool geometryReady = consumePendingGeometry();
+            if (pendingMeshOffset_ >= pendingMeshPoints_.size() && geometryReady && selectionHit_ == 0 && dragHit_ == 0 && lineHit_ == 0 && polygonHit_ == 0 && polygonClicks_.isEmpty()) {
+                if (!awa_workspace_present()) {
+                    pendingView_ = QImage();
+                    pendingMeshPoints_ = ::rust::Vec<double>();
+                    return;
+                }
+                view_ = std::move(pendingView_);
+                pendingView_ = QImage();
+                mesh_ = std::move(pendingMesh_);
+                pendingMeshPoints_ = ::rust::Vec<double>();
+                viewPending_ = false;
+                displayedPreview_ = pendingPreview_;
+                cornerArcs_.clear();
+                shapes_ = std::move(pendingShapes_);
+                pendingGeometry_ = ::rust::Vec<double>();
+                if (selected_ >= shapes_.size()) { selected_ = -1; }
+                if (pendingSelection_ >= 0) {
+                    const int selection = pendingSelection_;
+                    pendingSelection_ = -1;
+                    select(selection);
+                }
+                flushPendingDrag();
+                if (hovering_ && hoverMoved) {
+                    hoverMoved(toDisplay(hover_));
+                }
+                update();
+                if (!hasPendingInput() && pendingAccept_) {
+                    auto accept = std::move(pendingAccept_);
+                    pendingAccept_ = {};
+                    accept();
+                    return;
+                }
+            }
+        } else if (awa_workspace_failed() && !previewFailed_) {
+            previewFailed_ = true;
+            pendingAccept_ = {};
+            setToolTip(tr("Preview unavailable"));
+            update();
+        }
+        buildCornerArcs();
+    });
+    timer->start(16);
     updateCursor();
 }
 
@@ -100,53 +273,156 @@ void AwaCanvas::refreshAll()
     const int w = static_cast<int>(std::ceil(width() * dpr));
     const int h = static_cast<int>(std::ceil(height() * dpr));
     const QPointF origin = toDisplay(QPointF(0, 0));
-    view_ = awa_render(origin.x(), origin.y(), zoom_ * dpr, w, h, preview_);
-    view_.setDevicePixelRatio(dpr);
-    readShapes();
-    mesh_ = showMesh_ ? pathFrom(awa_mesh_lines(preview_)) : QPainterPath();
+    requestedDpr_ = dpr;
+    pendingPreview_ = preview_;
+    awa_input_cancel(hoverHit_);
+    hoverHit_ = 0;
+    hoverLayerValid_ = false;
+    pendingView_ = QImage();
+    pendingMeshPoints_ = ::rust::Vec<double>();
+    pendingGeometry_ = ::rust::Vec<double>();
+    pendingShapes_.clear();
+    pendingMesh_ = QPainterPath();
+    viewPending_ = awa_render_start(0, origin.x(), origin.y(), zoom_ * dpr, w, h, preview_, showMesh_);
+    previewFailed_ = !viewPending_;
+    setToolTip(viewPending_ ? QString() : tr("Preview unavailable"));
     update();
 }
 
-void AwaCanvas::readShapes()
+void AwaCanvas::requestLineHit(const QPointF& display, bool start, bool final)
 {
-    shapes_.clear();
-    const int count = awa_constraint_count();
-    for (int i = 0; i < count; ++i) {
-        Shape shape;
-        shape.state = awa_constraint_state(i);
-        shape.polygon = awa_constraint_polygon(i);
-        shape.path = pathFrom(awa_constraint_paths(i, preview_));
-        const ::rust::Vec<double> points = awa_constraint_points(i, preview_);
-        for (size_t k = 0; k + 1 < points.size(); k += 2) {
-            shape.points.append(QPointF(points[k], points[k + 1]));
+    lineHitStart_ = start;
+    lineHitFinal_ = final;
+    lineHit_ = awa_hit_start(display.x(), display.y(), displayedPreview_);
+    if (lineHit_ == 0) {
+        inputFailed_ = true;
+        drag_ = Drag::None;
+        lineStartPending_ = false;
+        lineQueued_ = false;
+        pendingAccept_ = {};
+        setToolTip(tr("Unable to map the selected point"));
+    } else {
+        inputFailed_ = false;
+    }
+}
+
+void AwaCanvas::requestHandleHit(const QPointF& pos, bool final)
+{
+    const QPointF display = toDisplay(pos);
+    dragHitFinal_ = final;
+    pendingConstraint_ = selected_;
+    pendingHandleIndex_ = handle_;
+    dragHit_ = awa_hit_start(display.x(), display.y(), displayedPreview_);
+    if (dragHit_ != 0) { inputFailed_ = false; }
+    if (dragHit_ == 0) {
+        inputFailed_ = true;
+        setToolTip(tr("Unable to map the selected point"));
+        pendingAccept_ = {};
+        update();
+    }
+}
+
+void AwaCanvas::flushPendingDrag()
+{
+    if (!pendingHandle_) {
+        return;
+    }
+    pendingHandle_ = false;
+    awa_move_point(pendingConstraint_, pendingHandleIndex_, pendingLayer_.x(), pendingLayer_.y());
+    refreshAll();
+}
+
+bool AwaCanvas::consumePendingGeometry()
+{
+    ++geometryBatches_;
+    const auto available = [this](size_t n) { return n <= pendingGeometry_.size() - geometryOffset_; };
+    for (size_t budget = 0; budget < 2048; ++budget) {
+        switch (geometryPart_) {
+        case GeometryPart::Header:
+            if (geometryOffset_ == pendingGeometry_.size()) { return true; }
+            if (!available(4)) { previewFailed_ = true; pendingView_ = QImage(); update(); return false; }
+            pendingShape_ = Shape{};
+            pendingShape_.state = static_cast<int>(pendingGeometry_[geometryOffset_++]);
+            pendingShape_.polygon = pendingGeometry_[geometryOffset_++] != 0.0;
+            geometryPaths_ = static_cast<size_t>(pendingGeometry_[geometryOffset_++]);
+            geometryHandles_ = static_cast<size_t>(pendingGeometry_[geometryOffset_++]);
+            geometryPart_ = geometryPaths_ ? GeometryPart::PathLength : GeometryPart::Handle;
+            break;
+        case GeometryPart::PathLength:
+            if (!available(1)) { previewFailed_ = true; pendingView_ = QImage(); update(); return false; }
+            geometryPathPoints_ = static_cast<size_t>(pendingGeometry_[geometryOffset_++]);
+            geometryPathStart_ = true;
+            if (geometryPathPoints_ == 0) {
+                --geometryPaths_;
+                geometryPart_ = geometryPaths_ ? GeometryPart::PathLength : GeometryPart::Handle;
+            } else {
+                geometryPart_ = GeometryPart::PathPoint;
+            }
+            break;
+        case GeometryPart::PathPoint: {
+            if (!available(2)) { previewFailed_ = true; pendingView_ = QImage(); update(); return false; }
+            const double x = pendingGeometry_[geometryOffset_++];
+            const double y = pendingGeometry_[geometryOffset_++];
+            if (geometryPathStart_) { pendingShape_.path.moveTo(x, y); geometryPathStart_ = false; }
+            else { pendingShape_.path.lineTo(x, y); }
+            if (--geometryPathPoints_ == 0) {
+                --geometryPaths_;
+                geometryPart_ = geometryPaths_ ? GeometryPart::PathLength : GeometryPart::Handle;
+            }
+            break;
         }
-        shapes_.append(shape);
+        case GeometryPart::Handle:
+            if (geometryHandles_ == 0) {
+                pendingShapes_.append(std::move(pendingShape_));
+                geometryPart_ = GeometryPart::Header;
+            } else {
+                if (!available(2)) { previewFailed_ = true; pendingView_ = QImage(); update(); return false; }
+                const double x = pendingGeometry_[geometryOffset_++];
+                const double y = pendingGeometry_[geometryOffset_++];
+                pendingShape_.points.append(QPointF(x, y));
+                --geometryHandles_;
+            }
+            break;
+        }
     }
-    if (selected_ >= count) {
-        selected_ = -1;
-    }
+    return geometryPart_ == GeometryPart::Header && geometryOffset_ == pendingGeometry_.size();
 }
 
 void AwaCanvas::setMode(Mode mode)
 {
-    mode_ = mode;
-    if (mode != Mode::Polygon) {
-        cancelPolygon();
+    std::function<void()> accept;
+    if (mode != Mode::Polygon && (polygonHit_ != 0 || !polygonClicks_.isEmpty()
+        || (selectionHit_ != 0 && selectionPress_.mode == Mode::Polygon && !selectionPress_.menu))) {
+        accept = std::move(pendingAccept_);
+        pendingAccept_ = {};
     }
+    mode_ = mode;
+    if (mode != Mode::Polygon) { cancelPolygon(); }
     updateCursor();
     update();
+    if (accept) { accept(); }
 }
 
 void AwaCanvas::setPreview(bool on)
 {
+    std::function<void()> accept;
+    if (polygonHit_ != 0 || !polygonClicks_.isEmpty()
+        || (selectionHit_ != 0 && selectionPress_.mode == Mode::Polygon && !selectionPress_.menu)) {
+        accept = std::move(pendingAccept_);
+        pendingAccept_ = {};
+    }
     preview_ = on;
     cancelPolygon();
     refreshAll();
+    if (accept) { accept(); }
 }
 
 void AwaCanvas::setShowConstraints(bool on)
 {
     showConstraints_ = on;
+    if (hovering_ && !viewPending_ && !previewFailed_ && hoverMoved) {
+        hoverMoved(toDisplay(hover_));
+    }
     update();
 }
 
@@ -238,44 +514,9 @@ QPointF AwaCanvas::toWidget(const QPointF& display) const
 
 void AwaCanvas::select(int index)
 {
+    pendingSelection_ = -1;
     selected_ = index >= 0 && index < shapes_.size() ? index : -1;
     update();
-}
-
-int AwaCanvas::constraintAt(const QPointF& pos) const
-{
-    if (!showConstraints_) {
-        return -1;
-    }
-    for (int i = static_cast<int>(shapes_.size()) - 1; i >= 0; --i) {
-        const QPainterPath& path = shapes_.at(i).path;
-        for (int k = 1; k < path.elementCount(); ++k) {
-            const QPainterPath::Element b = path.elementAt(k);
-            if (b.isMoveTo()) {
-                continue;
-            }
-            const QPainterPath::Element a = path.elementAt(k - 1);
-            if (segmentDistance(pos, toWidget(QPointF(a.x, a.y)), toWidget(QPointF(b.x, b.y))) <=
-                kHit) {
-                return i;
-            }
-        }
-    }
-    return -1;
-}
-
-int AwaCanvas::handleAt(const QPointF& pos) const
-{
-    if (selected_ < 0 || selected_ >= shapes_.size()) {
-        return -1;
-    }
-    const QList<QPointF>& points = shapes_.at(selected_).points;
-    for (int k = 0; k < points.size(); ++k) {
-        if (distance(toWidget(points.at(k)), pos) <= kHit + 1.0) {
-            return k;
-        }
-    }
-    return -1;
 }
 
 QMenu* AwaCanvas::constraintMenu(int index, QWidget* owner)
@@ -384,14 +625,25 @@ void AwaCanvas::removeLastCorner()
     if (!corners_.isEmpty()) {
         corners_.removeLast();
         cornerDisplay_.removeLast();
+        if (!cornerArcs_.isEmpty() && cornerArcs_.size() >= corners_.size()) {
+            cornerArcs_.removeLast();
+        }
         update();
     }
 }
 
 void AwaCanvas::cancelPolygon()
 {
+    cancelPolygonSelection();
     corners_.clear();
     cornerDisplay_.clear();
+    cornerArcs_.clear();
+    polygonClicks_.clear();
+    awa_input_cancel(polygonHit_);
+    awa_input_cancel(hoverHit_);
+    polygonHit_ = 0;
+    hoverHit_ = 0;
+    hoverLayerValid_ = false;
     update();
 }
 
@@ -400,42 +652,59 @@ QPainterPath AwaCanvas::meshPathForTest() const
     return QTransform::fromTranslate(offset_.x(), offset_.y()).scale(zoom_, zoom_).map(mesh_);
 }
 
-bool AwaCanvas::layerAt(const QPointF& pos, QPointF* layer) const
-{
-    const QPointF d = toDisplay(pos);
-    const ::rust::Vec<double> p = awa_to_layer(d.x(), d.y(), preview_);
-    if (p.size() != 2) {
-        return false;
-    }
-    *layer = QPointF(p[0], p[1]);
-    return true;
-}
-
 QPainterPath AwaCanvas::arcPath(const QPointF& a, const QPointF& b) const
 {
-    return pathFrom(awa_arc(a.x(), a.y(), b.x(), b.y(), preview_));
+    return pathFrom(awa_arc(a.x(), a.y(), b.x(), b.y(), displayedPreview_));
 }
 
 void AwaCanvas::addCorner(const QPointF& pos)
 {
-    if (corners_.size() >= 3 && distance(toWidget(cornerDisplay_.first()), pos) <= kHit + 2.0) {
+    polygonClicks_.append({pos, toDisplay(pos)});
+    processPolygonClicks();
+}
+
+void AwaCanvas::processPolygonClicks()
+{
+    if (polygonHit_ != 0 || polygonClicks_.isEmpty()) { return; }
+    const PolygonClick click = polygonClicks_.takeFirst();
+    if (corners_.size() >= 3 && distance(toWidget(cornerDisplay_.first()), click.widget) <= kHit + 2.0) {
         std::vector<double> flat;
         for (const QPointF& c : corners_) {
             flat.push_back(c.x());
             flat.push_back(c.y());
         }
         const int index = awa_add_polygon(::rust::Slice<const double>(flat.data(), flat.size()));
+        auto remaining = std::move(polygonClicks_);
         cancelPolygon();
+        polygonClicks_ = std::move(remaining);
         refreshAll();
-        select(index);
+        pendingSelection_ = index;
+        processPolygonClicks();
         return;
     }
-    QPointF layer;
-    if (!layerAt(pos, &layer)) {
-        return;
+    polygonHitDisplay_ = click.display;
+    polygonHit_ = awa_hit_start(click.display.x(), click.display.y(), displayedPreview_);
+    if (polygonHit_ == 0) {
+        inputFailed_ = true;
+        polygonClicks_.clear();
+        pendingAccept_ = {};
+        setToolTip(tr("Unable to map the selected point"));
+    } else {
+        inputFailed_ = false;
     }
-    corners_.append(layer);
-    cornerDisplay_.append(toDisplay(pos));
+    update();
+}
+
+void AwaCanvas::buildCornerArcs()
+{
+    if (viewPending_ || previewFailed_ || cornerArcs_.size() + 1 >= corners_.size()) { return; }
+    // A single arc has a bounded sample count. Reproject only a few
+    // completed polygon edges per timer tick when the displayed warp changes.
+    const auto end = qMin(cornerArcs_.size() + 4, corners_.size() - 1);
+    while (cornerArcs_.size() < end) {
+        const auto i = cornerArcs_.size();
+        cornerArcs_.append(arcPath(corners_.at(i), corners_.at(i + 1)));
+    }
     update();
 }
 
@@ -455,6 +724,14 @@ void AwaCanvas::paintEvent(QPaintEvent*)
         painter.drawImage(QPointF(0, 0), view_);
     }
 
+    if (previewFailed_ || inputFailed_) {
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignTop | Qt::AlignLeft,
+                         previewFailed_ ? tr("Preview unavailable") : tr("Unable to map the selected point"));
+    }
+    if (viewPending_ || previewFailed_) {
+        return;
+    }
     painter.save();
     painter.translate(offset_);
     painter.scale(zoom_, zoom_);
@@ -494,12 +771,11 @@ void AwaCanvas::paintEvent(QPaintEvent*)
     }
     if (!corners_.isEmpty()) {
         painter.setPen(pen(pending, 1.0));
-        for (int k = 1; k < corners_.size(); ++k) {
-            painter.drawPath(arcPath(corners_.at(k - 1), corners_.at(k)));
+        for (const auto& arc : cornerArcs_) {
+            painter.drawPath(arc);
         }
-        QPointF layer;
-        if (hovering_ && layerAt(hover_, &layer)) {
-            painter.drawPath(arcPath(corners_.last(), layer));
+        if (hovering_ && hoverLayerValid_) {
+            painter.drawPath(arcPath(corners_.last(), hoverLayer_));
         }
     }
     painter.restore();
@@ -538,233 +814,6 @@ void AwaCanvas::resizeEvent(QResizeEvent* event)
     viewChanged();
 }
 
-void AwaCanvas::mousePressEvent(QMouseEvent* event)
-{
-    setFocus(Qt::MouseFocusReason);
-    const QPointF pos = event->position();
-    const Mode mode = event->button() == Qt::MiddleButton ? Mode::Hand : effectiveMode();
-    if (event->button() == Qt::RightButton) {
-        if (mode == Mode::Zoom) {
-            showZoomMenu(event->globalPosition().toPoint());
-            return;
-        }
-        const int hit = constraintAt(pos);
-        if (hit >= 0) {
-            select(hit);
-            QMenu* menu = constraintMenu(hit, this);
-            menu->exec(event->globalPosition().toPoint());
-            delete menu;
-        }
-        return;
-    }
-    if (mode == Mode::Hand) {
-        drag_ = Drag::Pan;
-        pressWidget_ = pos;
-        panOffset_ = offset_;
-        setCursor(pictura::cursor(Qt::ClosedHandCursor));
-        return;
-    }
-    if (event->button() != Qt::LeftButton) {
-        return;
-    }
-    switch (mode) {
-    case Mode::Zoom:
-        zoomAbout(zoom_ * ((event->modifiers() & Qt::AltModifier) ? 0.5 : 2.0), pos);
-        return;
-    case Mode::Move: {
-        drag_ = Drag::Move;
-        pressWidget_ = pos;
-        moveStart_.clear();
-        for (double v : awa_offset()) {
-            moveStart_.append(v);
-        }
-        return;
-    }
-    case Mode::Constraint:
-    case Mode::Polygon:
-    case Mode::Hand:
-        break;
-    }
-    if (corners_.isEmpty()) {
-        if (const int h = handleAt(pos); h >= 0) {
-            drag_ = Drag::Handle;
-            handle_ = h;
-            return;
-        }
-        if (const int r = rotationHandleAt(pos); r >= 0) {
-            QPointF a;
-            QPointF b;
-            chord(selected_, &a, &b);
-            drag_ = Drag::Rotate;
-            rotateCentre_ = (a + b) / 2.0;
-            rotateRadius_ = distance(a, b) / 2.0;
-            rotateTurn_ = r == 0 ? M_PI : 0.0;
-            return;
-        }
-        if (const int hit = constraintAt(pos); hit >= 0) {
-            select(hit);
-            return;
-        }
-    }
-    if (mode == Mode::Polygon) {
-        select(-1);
-        addCorner(pos);
-        return;
-    }
-    QPointF layer;
-    select(-1);
-    if (!layerAt(pos, &layer)) {
-        return;
-    }
-    drag_ = Drag::Line;
-    pressWidget_ = pos;
-    lineStart_ = layer;
-    lineEnd_ = layer;
-    lineEndValid_ = false;
-}
-
-void AwaCanvas::mouseMoveEvent(QMouseEvent* event)
-{
-    const QPointF pos = event->position();
-    hover_ = pos;
-    hovering_ = true;
-    if (hoverMoved) {
-        hoverMoved(toDisplay(pos));
-    }
-    switch (drag_) {
-    case Drag::Pan:
-        offset_ = panOffset_ + (pos - pressWidget_);
-        viewChanged();
-        return;
-    case Drag::Line:
-        lineEndValid_ = layerAt(pos, &lineEnd_);
-        update();
-        return;
-    case Drag::Handle: {
-        QPointF layer;
-        if (layerAt(pos, &layer)) {
-            awa_move_point(selected_, handle_, layer.x(), layer.y());
-            refreshAll();
-        }
-        return;
-    }
-    case Drag::Rotate: {
-        const QPointF d = toDisplay(pos) - rotateCentre_;
-        if (std::hypot(d.x(), d.y()) > 1e-6) {
-            awa_rotate(selected_, std::atan2(d.y(), d.x()) + rotateTurn_, sHeld_);
-            refreshAll();
-        }
-        return;
-    }
-    case Drag::Move: {
-        if (moveStart_.size() == 2) {
-            const QPointF d = (pos - pressWidget_) / zoom_;
-            awa_set_offset(moveStart_.at(0) + d.x(), moveStart_.at(1) + d.y());
-            refreshAll();
-        }
-        return;
-    }
-    case Drag::None:
-        if (!corners_.isEmpty()) {
-            update();
-        }
-        return;
-    }
-}
-
-void AwaCanvas::mouseReleaseEvent(QMouseEvent* event)
-{
-    const Drag drag = drag_;
-    drag_ = Drag::None;
-    if (drag == Drag::Line) {
-        const QPointF pos = event->position();
-        lineEndValid_ = layerAt(pos, &lineEnd_);
-        if (lineEndValid_ && distance(pos, pressWidget_) > 3.0) {
-            int orientation = 0;
-            if (event->modifiers() & Qt::ShiftModifier) {
-                const QPointF d = pos - pressWidget_;
-                orientation = std::abs(d.x()) >= std::abs(d.y()) ? 1 : 2;
-            }
-            const int index = awa_add_line(lineStart_.x(), lineStart_.y(), lineEnd_.x(),
-                                           lineEnd_.y(), orientation);
-            refreshAll();
-            select(index);
-        }
-        update();
-    }
-    if (drag == Drag::Rotate) {
-        update();
-    }
-    updateCursor();
-}
-
-void AwaCanvas::wheelEvent(QWheelEvent* event)
-{
-    const QPoint delta = event->angleDelta();
-    if (event->modifiers() & Qt::ControlModifier) {
-        zoomAbout(zoom_ * (delta.y() > 0 ? 1.25 : 0.8), event->position());
-    } else {
-        const bool sideways = event->modifiers() & Qt::ShiftModifier;
-        offset_ += sideways ? QPointF(delta.y() / 2.0, 0) : QPointF(delta.x() / 2.0, delta.y() / 2.0);
-        viewChanged();
-    }
-    event->accept();
-}
-
-void AwaCanvas::keyPressEvent(QKeyEvent* event)
-{
-    switch (event->key()) {
-    case Qt::Key_Space:
-        if (!event->isAutoRepeat()) {
-            spaceHeld_ = true;
-            updateCursor();
-        }
-        return;
-    case Qt::Key_S:
-        // S held while a rotation handle drags snaps to an axis.
-        if (!event->isAutoRepeat()) {
-            sHeld_ = true;
-        }
-        return;
-    case Qt::Key_Delete:
-    case Qt::Key_Backspace:
-        if (selected_ >= 0) {
-            awa_remove(selected_);
-            selected_ = -1;
-            refreshAll();
-        }
-        return;
-    case Qt::Key_E:
-        if (!corners_.isEmpty()) {
-            removeLastCorner();
-            return;
-        }
-        break;
-    case Qt::Key_Escape:
-        if (!corners_.isEmpty()) {
-            cancelPolygon();
-            return;
-        }
-        break;
-    default:
-        break;
-    }
-    QWidget::keyPressEvent(event);
-}
-
-void AwaCanvas::keyReleaseEvent(QKeyEvent* event)
-{
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
-        spaceHeld_ = false;
-        updateCursor();
-        return;
-    }
-    if (event->key() == Qt::Key_S && !event->isAutoRepeat()) {
-        sHeld_ = false;
-        return;
-    }
-    QWidget::keyReleaseEvent(event);
-}
 
 AwaCanvas::Mode AwaCanvas::effectiveMode() const
 {
@@ -820,6 +869,7 @@ void AwaCanvas::clampOffset()
     const double dpr = devicePixelRatioF();
     offset_ = QPointF(std::round(offset_.x() * dpr) / dpr, std::round(offset_.y() * dpr) / dpr);
 }
+
 
 } // namespace pictura
 

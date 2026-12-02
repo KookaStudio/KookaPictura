@@ -50,15 +50,34 @@ impl Light {
 ///
 /// Laid by where on the canvas a pixel is, so it lines up across the whole
 /// image — and so a crop of the image gets a different part of it.
-pub fn height_map(texture: Texture, width: u32, height: u32, scaling: u32) -> Vec<f32> {
+pub fn height_map(texture: Texture, width: u32, height: u32, scaling: u32) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
+    let job = job.as_ref();
     let zoom = 100.0 / scaling.clamp(*SCALING.start(), *SCALING.end()) as f32;
     let width = width as usize;
-    let mut field = vec![0.0f32; width * height as usize];
+    let len = width * height as usize;
+    let mut field = Vec::with_capacity(len);
+    while field.len() < len {
+        if crate::cancel::cancelled(job)
+            || (!field.is_empty()
+                && crate::cancel::checkpoint(job, "texture-allocate", field.len() as u64))
+        {
+            return None;
+        }
+        field.resize((field.len() + 1024).min(len), 0.0);
+    }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     field
         .par_chunks_exact_mut(width.max(1))
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job, &completed, "texture-height") {
+                return None;
+            }
             for (x, h) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job) {
+                    return None;
+                }
                 let (u, v) = (x as f32 * zoom, y as f32 * zoom);
                 *h = match texture {
                     Texture::Brick => brick(u, v),
@@ -67,8 +86,12 @@ pub fn height_map(texture: Texture, width: u32, height: u32, scaling: u32) -> Ve
                     Texture::Sandstone => sandstone(u, v),
                 };
             }
-        });
-    field
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Some(())
+        })?;
+    Some(field)
 }
 
 /// How much a unit of slope lights or shades the picture at the top of Relief:
@@ -183,22 +206,45 @@ pub fn apply_relief_weighted(
         return;
     }
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
-    let mut field = height_map(texture, pixmap.width(), pixmap.height(), scaling);
+    let job = crate::cancel::current();
+    let job = job.as_ref();
+    let Some(mut field) = height_map(texture, pixmap.width(), pixmap.height(), scaling) else {
+        return;
+    };
     if invert {
-        field.par_iter_mut().for_each(|h| *h = 1.0 - *h);
+        for (i, chunk) in field.chunks_mut(1024).enumerate() {
+            if crate::cancel::cancelled(job)
+                || (i > 0 && crate::cancel::checkpoint(job, "texture-invert", i as u64))
+            {
+                return;
+            }
+            for h in chunk {
+                *h = 1.0 - *h;
+            }
+        }
     }
     crate::photorust::artistic::blur_field(&mut field, width, height, finish.bevel);
+    if crate::cancel::cancelled(job) {
+        return;
+    }
 
     let (lx, ly) = light.towards();
     let field = &field;
     let stride = pixmap.stride();
-    pixmap
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _ = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(y, out)| {
+        .try_for_each(|(y, out)| {
+            if crate::cancel::row_start(job, &completed, "texture-shade") {
+                return Err(());
+            }
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job) {
+                    return Err(());
+                }
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (field[y * width + right] - field[y * width + left])
                     / (right - left).max(1) as f32;
@@ -224,6 +270,10 @@ pub fn apply_relief_weighted(
                     px[c] = v.clamp(0.0, 255.0).round() as u8;
                 }
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
         });
 }
 
@@ -608,23 +658,23 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
     // rather than its detail: that decides which network cracks where.
     let bytes = pixmap.as_bytes();
     let stride = pixmap.stride();
-    let lum: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| {
+    let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
             let p = &bytes[(i / width) * stride + (i % width) * 4..];
             (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
-        })
-        .collect();
-    let mut tone = lum.clone();
+        }) else {
+        return;
+    };
+    let Some(mut tone) = crate::cancel::collect_indexed(lum.len(), "texture-field", |i| lum[i]) else {
+        return;
+    };
     crate::photorust::artistic::blur_field(&mut tone, width, height, cell * CRACK_TONE_SOFTEN);
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
     let ramp = |v: f32, from: f32, full: f32| ((v - from) / (full - from)).clamp(0.0, 1.0);
 
     // The crumple's noise, drawn once so its slope can be read off it, over
     // coordinates jagged by a fine wobble.
     let crumple = cell * CRACK_CRUMPLE;
-    let noise: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| {
+    let Some(noise) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
             let (x, y) = ((i % width) as f32, (i / width) as f32);
             let grain = cell * CRACK_JAG_GRAIN;
             let jag = cell * CRACK_JAG_PER_CELL;
@@ -637,8 +687,9 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
             0.55 * value_noise(u, v, crumple, 73)
                 + 0.3 * value_noise(u, v, crumple * 0.45, 74)
                 + 0.15 * value_noise(u, v, crumple * 0.2, 75)
-        })
-        .collect();
+        }) else {
+        return;
+    };
 
     // How far a point is from the nearest open crack between or across the
     // courses, for courses `size` wide, `seed` apart from any other laying,
@@ -694,53 +745,28 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
     // How far each pixel is from the nearest crack that is open there. A
     // network that is fading out has its distances stretched, so its cracks
     // thin and go before they vanish rather than switching off.
-    let mut crack = vec![0.0f32; width * height];
     let (tone_ref, noise) = (&tone, &noise);
-    crack
-        .par_chunks_exact_mut(width)
-        .enumerate()
-        .for_each(|(y, row)| {
-            let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
-            for (x, slot) in row.iter_mut().enumerate() {
-                let (xf, yf) = (x as f32, y as f32);
-                let i = y * width + x;
-                let t = tone_ref[i];
-                let light = ramp(t, CRACK_LIGHT_FROM, CRACK_LIGHT_FULL);
-                let dark = 1.0 - ramp(t, CRACK_DARK_FROM, CRACK_DARK_FULL);
-
-                let mut courses = f32::MAX;
-                if light > 0.0 {
-                    courses = courses_at(xf, yf, cell, 0, 0.0).min(
-                        courses_at(xf, yf, cell * CRACK_FINE, 1, CRACK_FINE_GAP) * CRACK_FINE_FAINT,
-                    ) / light;
-                }
-
-                // The crumple: distance to the nearest contour of the noise, as
-                // its value's distance over its slope. None of it in the light:
-                // faded rather than gone, its contours break up into specks.
-                if dark <= 0.0 {
-                    *slot = courses;
-                    continue;
-                }
-                let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
-                let gx = (noise[y * width + right] - noise[y * width + left])
-                    / (right - left).max(1) as f32;
-                let gy =
-                    (noise[down * width + x] - noise[up * width + x]) / (down - up).max(1) as f32;
-                let slope = (gx * gx + gy * gy).sqrt().max(1e-4);
-                let level = noise[i] / CRACK_CONTOUR;
-                let contour = (level - level.round()).abs() * CRACK_CONTOUR / slope;
-                let along =
-                    open(value_noise(xf, yf, cell * CRACK_DASH, 83) + CRACK_CRUMPLE_GAP_EASE);
-                let crumpled = if along > 0.0 {
-                    contour / along / dark
-                } else {
-                    f32::MAX
-                };
-
-                *slot = courses.min(crumpled);
-            }
-        });
+    let Some(crack) = crate::cancel::collect_indexed(width * height, "texture-cracks", |i| {
+        let (x, y) = (i % width, i / width);
+        let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
+        let (xf, yf) = (x as f32, y as f32);
+        let t = tone_ref[i];
+        let light = ramp(t, CRACK_LIGHT_FROM, CRACK_LIGHT_FULL);
+        let dark = 1.0 - ramp(t, CRACK_DARK_FROM, CRACK_DARK_FULL);
+        let mut courses = f32::MAX;
+        if light > 0.0 {
+            courses = courses_at(xf, yf, cell, 0, 0.0).min(
+                courses_at(xf, yf, cell * CRACK_FINE, 1, CRACK_FINE_GAP) * CRACK_FINE_FAINT,
+            ) / light;
+        }
+        // The crumple: distance to the nearest contour of the noise, as
+        // its value's distance over its slope. None of it in the light:
+        // faded rather than gone, its contours break up into specks.
+        if dark <= 0.0 {
+        courses.min(crumpled)
+    }) else {
+        return;
+    };
 
     // The surface: plates rounded down into their cracks, on top of the
     // picture's own brightness.
@@ -748,9 +774,7 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
         let t = t.clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    let mut surface: Vec<f32> = (0..width * height)
-        .into_par_iter()
-        .map(|i| {
+    let Some(mut surface) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
             let (x, y) = ((i % width) as f32, (i / width) as f32);
             // The groove, deeper in some stretches than others.
             let deep = CRACK_DEEP_FLOOR
@@ -764,21 +788,28 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
             let pocket =
                 smooth((n - CRACK_POCKET_FROM) / CRACK_POCKET_SOFT) * CRACK_POCKET_DEPTH * dark;
             1.0 - groove.max(pocket) + lum[i] * CRACK_PICTURE_RELIEF
-        })
-        .collect();
+        }) else {
+        return;
+    };
     crate::photorust::artistic::blur_field(&mut surface, width, height, 0.5);
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
 
     let (lx, ly) = Light::TopLeft.towards();
     let shade_gain = depth / *CRACK_DEPTH.end() as f32 * CRACK_SHADE;
     let floor = CRACK_FLOOR + brightness * CRACK_LIFT_PER_STEP;
     let (surface, crack, lum) = (&surface, &crack, &lum);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") { return; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let i = y * width + x;
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (surface[y * width + right] - surface[y * width + left])

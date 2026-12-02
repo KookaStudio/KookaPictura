@@ -201,10 +201,14 @@ pub(super) fn host_key(doc: &Document) -> Option<u64> {
 }
 
 pub(super) fn chain_hash(so: &SmartObject) -> u64 {
+    chain_hash_prefix(so, so.smart_filters.len())
+}
+
+pub(super) fn chain_hash_prefix(so: &SmartObject, count: usize) -> u64 {
     let mut hasher = DefaultHasher::new();
     so.smart_filters_enabled.hash(&mut hasher);
     so.stack_mode.hash(&mut hasher);
-    for filter in &so.smart_filters {
+    for filter in so.smart_filters.iter().take(count) {
         filter.enabled.hash(&mut hasher);
         filter.filter_id.hash(&mut hasher);
         filter.options.ident().hash(&mut hasher);

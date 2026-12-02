@@ -215,7 +215,7 @@ fn preview_rect() -> PsdRect {
 }
 
 fn preview_steps(kind: &str, params: &[f64]) -> Vec<FilterStep> {
-    vec![step(kind, params).expect("valid preview step")]
+    vec![single_step(kind, params).expect("valid preview step")]
 }
 
 fn chain_preview(
@@ -767,4 +767,23 @@ fn refused_smart_filter_keeps_selection() {
     set_selection_everywhere(&mut rust);
     assert_eq!(commit_kind(&mut rust, "liquify", &[]), Some(false));
     assert!(rust.session.selection.is_some());
+}
+
+#[test]
+fn staged_awa_step_keeps_constraint_records_instead_of_session_id() {
+    let line = pictura_filters::AwaConstraint {
+        points: vec![[0.1, 0.3], [0.8, 0.5]],
+        polygon: false,
+        orientation: pictura_filters::AwaOrientation::Fixed(0.25),
+    };
+    let records = vec![line.to_record()];
+    let id = crate::cxxqt_object::filter_tools::adaptive_wide_angle::awa_register_records(&records)
+        .expect("valid constraint record");
+    let mut slots = catalogue::descriptor("adaptive-wide-angle").unwrap().defaults();
+    slots[6] = f64::from(id);
+    let step = single_step("adaptive-wide-angle", &slots).unwrap();
+    assert_eq!(step.resources, records);
+    assert_eq!(step.slots[6], 0.0);
+    slots[6] = f64::from(u32::MAX);
+    assert!(single_step("adaptive-wide-angle", &slots).is_none());
 }

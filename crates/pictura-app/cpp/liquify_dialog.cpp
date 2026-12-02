@@ -8,6 +8,7 @@
 #include "panels/jump_slider.h"
 
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeySequence>
 #include <QtGui/QPainter>
@@ -194,6 +195,9 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
 {
     setObjectName(QStringLiteral("liquifyDialog"));
     ready_ = view_ && liquify_begin(*view_);
+    backdropPoll_ = new QTimer(this);
+    backdropPoll_->setInterval(32);
+    connect(backdropPoll_, &QTimer::timeout, this, &LiquifyDialog::pollBackdrop);
 
     // The tool column.
     tools_ = new QButtonGroup(this);
@@ -634,13 +638,33 @@ void LiquifyDialog::backdropChanged(bool refetch)
         control->setEnabled(on);
     }
     if (!on) {
+        liquify_backdrop_cancel();
+        backdropPoll_->stop();
+        backdrop_ = QImage();
         canvas_->setBackdrop(QImage(), LiquifyCanvas::BackdropMode::InFront, 0.0);
         return;
     }
-    if (refetch || backdrop_.isNull()) {
-        backdrop_ = hasActiveOrigin() ? liquify_backdrop(*view_, backdropUse_->currentData().toString())
-                                      : QImage();
+    if (refetch || (backdrop_.isNull() && !backdropPoll_->isActive())) {
+        backdrop_ = QImage();
+        if (hasActiveOrigin() && liquify_backdrop_start(*view_, backdropUse_->currentData().toString())) {
+            backdropPoll_->start();
+        }
     }
+    const auto mode = static_cast<LiquifyCanvas::BackdropMode>(backdropMode_->currentIndex());
+    canvas_->setBackdrop(backdrop_, mode, backdropOpacity_->value() / 100.0);
+}
+
+void LiquifyDialog::pollBackdrop()
+{
+    if (!hasActiveOrigin()) {
+        liquify_backdrop_cancel();
+        backdropPoll_->stop();
+        return;
+    }
+    const QImage image = liquify_backdrop_take(*view_);
+    if (liquify_backdrop_busy()) { return; }
+    backdropPoll_->stop();
+    backdrop_ = image;
     const auto mode = static_cast<LiquifyCanvas::BackdropMode>(backdropMode_->currentIndex());
     canvas_->setBackdrop(backdrop_, mode, backdropOpacity_->value() / 100.0);
 }

@@ -4,18 +4,26 @@
 use super::*;
 
 /// The darkest value along a line through each pixel, channel by channel.
-pub(crate) fn darkest_along(source: &Pixmap, angle: f32, length: f32) -> Pixmap {
+pub(crate) fn darkest_along(source: &Pixmap, angle: f32, length: f32) -> Option<Pixmap> {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let steps = length.round().max(1.0) as i32;
     let radians = angle.to_radians();
     let (dx, dy) = (radians.cos(), -radians.sin());
     let (width, height) = (source.width() as i32, source.height() as i32);
-    let mut out = source.clone();
+    let mut out = source.clone_cancellable()?;
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "smudge-darkest") {
+                return None;
+            }
             for x in 0..width {
+                if (x as usize).is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let i = x as usize * 4;
                 for step in -steps / 2..=steps / 2 {
                     let sx = (x as f32 + dx * step as f32).round() as i32;
@@ -30,8 +38,12 @@ pub(crate) fn darkest_along(source: &Pixmap, angle: f32, length: f32) -> Pixmap 
                     }
                 }
             }
-        });
-    out
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Some(())
+        })?;
+    Some(out)
 }
 
 /// How big the sponge's blotches are, in pixels of blur on the noise they are
@@ -82,38 +94,31 @@ pub fn sponge(pixmap: &mut Pixmap, size: u32, definition: u32, smoothness: u32) 
     let smoothness = smoothness.clamp(*SPONGE_SMOOTHNESS.start(), *SPONGE_SMOOTHNESS.end()) as f32;
 
     let settle = (SPONGE_SETTLE + size * SPONGE_SETTLE_PER_STEP).round() as u32;
-    let mut settled = crate::photorust::convolve::median_of(pixmap, settle, settle);
+    let Some(mut settled) = crate::photorust::convolve::median_of(pixmap, settle, settle) else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut settled,
         smoothness * SPONGE_SOFTEN_PER_STEP,
     );
 
+    if paint_stopped() { return; }
     let scale = SPONGE_BLOTCH + size * SPONGE_BLOTCH_PER_STEP;
-    let blotches = blurred_specks(pixmap.width(), pixmap.height(), scale, 31);
+    let Some(blotches) = blurred_specks(pixmap.width(), pixmap.height(), scale, 31) else {
+        return;
+    };
     let spread = speck_gain(scale);
     let cut = (SPONGE_CUT - (smoothness - 1.0) * SPONGE_CUT_PER_STEP).max(0.5);
     let levels = definition * SPONGE_LEVELS;
 
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .zip(settled.as_bytes().par_chunks_exact(stride))
-        .zip(blotches.as_bytes().par_chunks_exact(stride))
-        .for_each(|((out, settled), blotches)| {
-            for ((px, from), b) in out
-                .chunks_exact_mut(4)
-                .zip(settled.chunks_exact(4))
-                .zip(blotches.chunks_exact(4))
-            {
-                let cell = ((b[0] as f32 - 127.5) * spread * cut).tanh() * levels;
-                for c in 0..3 {
-                    px[c] = (from[c] as f32 + cell).clamp(0.0, 255.0).round() as u8;
-                }
-                // Alpha stands: dabbing the picture does not change the
-                // layer's shape.
-            }
-        });
+    paint_pixels(pixmap, "paint-sponge", |i, px| {
+        let blotch = blotches.as_bytes()[i * 4] as f32;
+        let cell = ((blotch - 127.5) * spread * cut).tanh() * levels;
+        for c in 0..3 {
+            px[c] = (settled.as_bytes()[i * 4 + c] as f32 + cell)
+                .clamp(0.0, 255.0).round() as u8;
+        }
+    });
 }
 
 /// How far the underpainting is settled, per step of Brush Size: a median
@@ -180,29 +185,40 @@ pub fn underpainting(
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let patch = (size * UNDERPAINT_PATCH_PER_STEP).round() as u32;
-    let mut paint = if patch > 0 {
+    let Some(mut paint) = (if patch > 0 {
         crate::photorust::convolve::median_of(pixmap, patch, patch)
     } else {
-        pixmap.clone()
+        pixmap.clone_cancellable()
+    }) else {
+        return;
     };
-    for (p, o) in paint
-        .as_bytes_mut()
-        .chunks_exact_mut(4)
-        .zip(pixmap.as_bytes().chunks_exact(4))
-    {
-        p[3] = o[3];
-    }
+    restore_alpha(&mut paint, pixmap);
+    if paint_stopped() { return; }
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut paint,
         size * UNDERPAINT_WASH_PER_STEP,
     );
 
-    let mut surface =
-        crate::photorust::texture::height_map(texture, pixmap.width(), pixmap.height(), scaling);
+    if paint_stopped() { return; }
+    let job = crate::cancel::current();
+    let Some(mut surface) =
+        crate::photorust::texture::height_map(texture, pixmap.width(), pixmap.height(), scaling)
+    else {
+        return;
+    };
     if invert {
-        surface.par_iter_mut().for_each(|h| *h = 1.0 - *h);
+        let completed = std::sync::atomic::AtomicU64::new(0);
+        let done: Option<()> = surface.par_chunks_mut(1024).try_for_each(|chunk| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-invert") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
+            for h in chunk { *h = 1.0 - *h; }
+            Some(())
+        });
+        if done.is_none() { return; }
     }
     blur_field(&mut surface, width, height, UNDERPAINT_BEVEL);
+    if paint_stopped() { return; }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let push = coverage * UNDERPAINT_PUSH_PER_STEP;
     let (lx, ly) = light.towards();
     let (paint, surface) = (&paint, &surface);
@@ -212,8 +228,11 @@ pub fn underpainting(
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-output") { return; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 // Read the paint from where the surface's slope bends it, as
                 // light through rippled glass: flat surface, no change; the
                 // side of a ridge, a jump. That is what cuts an edge into the
@@ -245,6 +264,7 @@ pub fn underpainting(
             }
         });
 
+    if paint_stopped() { return; }
     // Coverage is surface as well as push: CS6's texture stands out plainly
     // at Relief 4 once the coverage is up.
     let relief = relief + (coverage * UNDERPAINT_RELIEF_PER_STEP).round() as u32;
@@ -367,21 +387,18 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
 
     // Granulation, under everything else.
-    let grain = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRAIN_SCALE, 61);
+    let Some(grain) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRAIN_SCALE, 61) else { return; };
     let grain_gain = WATER_GRAIN * speck_gain(WATER_GRAIN_SCALE);
-    let grit = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRIT_SCALE, 62);
+    let Some(grit) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRIT_SCALE, 62) else { return; };
     let grit_gain = (texture - 1.0) * WATER_GRIT_PER_STEP * speck_gain(WATER_GRIT_SCALE);
-    let mut grained = pixmap.clone();
-    grained
-        .as_bytes_mut()
-        .par_chunks_exact_mut(4)
-        .zip(grain.as_bytes().par_chunks_exact(4))
-        .for_each(|(px, g)| {
-            let speck = (g[0] as f32 - 127.5) * grain_gain;
-            for c in 0..3 {
-                px[c] = (px[c] as f32 + speck).round().clamp(0.0, 255.0) as u8;
-            }
-        });
+    let Some(mut grained) = pixmap.clone_cancellable() else { return; };
+    paint_pixels(&mut grained, "paint-water-grain", |i, px| {
+        let speck = (grain.as_bytes()[i * 4] as f32 - 127.5) * grain_gain;
+        for value in &mut px[..3] {
+            *value = (*value as f32 + speck).round().clamp(0.0, 255.0) as u8;
+        }
+    });
+    if paint_stopped() { return; }
 
     // 1 and 2: dry brush, smart blur.
     let reach = (WATER_WASH - (detail - 1.0) * WATER_WASH_PER_STEP)
@@ -391,11 +408,13 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     // brush leaves blotches with ragged edges — Dry Brush's own dabs.
     let mut wash = grained;
     paint_in_dabs(&mut wash, reach, true);
+    if paint_stopped() { return; }
     crate::photorust::convolve::surface_blur(&mut wash, WATER_FLATTEN_REACH, WATER_FLATTEN_LEVELS);
+    if paint_stopped() { return; }
 
     // 3: cutout — pools of tone, then their edges rounded.
     let steps = (WATER_POOLS + (detail - 1.0) * WATER_POOLS_PER_STEP - 1.0).max(1.0);
-    wash.as_bytes_mut().par_chunks_exact_mut(4).for_each(|px| {
+    paint_pixels(&mut wash, "paint-water-pools", |_, px| {
         let level = luma(px);
         let pool = (level / 255.0 * steps).round() / steps * 255.0;
         // Less in the light: a pale wash is thin and has no hard pools, and a
@@ -408,13 +427,20 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     });
 
     // 4: find edges, on the pools' brightness.
-    let mut tone: Vec<f32> = wash.as_bytes().par_chunks_exact(4).map(luma).collect();
+    if paint_stopped() { return; }
+    let Some(mut tone) = paint_field(&wash, luma) else { return; };
     blur_field(&mut tone, width, height, WATER_LINE_SCALE);
-    let mut around = tone.clone();
+    if paint_stopped() { return; }
+    let Some(mut around) = crate::cancel::collect_indexed(tone.len(), "paint-field", |i| tone[i]) else {
+        return;
+    };
     blur_field(&mut around, width, height, WATER_LOCAL_SCALE);
+    if paint_stopped() { return; }
     let (tone, around) = (&tone, &around);
 
     let from = WATER_SHADOW_FROM + shadow * WATER_SHADOW_PER_STEP;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let depth: [f32; 256] = std::array::from_fn(|v| 255.0 * (v as f32 / 255.0).powf(WATER_DEPTH));
 
     let stride = pixmap.stride();
@@ -425,6 +451,8 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
         .zip(grit.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, ((out, wash), grit))| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-water-output") { return; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, ((px, w), g)) in out
                 .chunks_exact_mut(4)
@@ -432,6 +460,7 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
                 .zip(grit.chunks_exact(4))
                 .enumerate()
             {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let at = |xx: usize, yy: usize| tone[yy * width + xx];
                 // Sobel.

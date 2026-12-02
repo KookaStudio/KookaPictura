@@ -23,6 +23,98 @@ mod reticulation_to_water_paper;
 pub(crate) use pen_to_plaster::*;
 pub(crate) use reticulation_to_water_paper::*;
 
+
+fn sketch_field<T: Send>(
+    length: usize,
+    sample: impl Fn(usize) -> T + Sync,
+) -> Option<Vec<T>> {
+    crate::cancel::collect_indexed(length, "sketch-field", sample)
+}
+
+fn sketch_pixels<T: Send>(
+    pixmap: &Pixmap,
+    sample: impl Fn(&[u8]) -> T + Sync,
+) -> Option<Vec<T>> {
+    let bytes = pixmap.as_bytes();
+    sketch_field(bytes.len() / 4, |i| sample(&bytes[i * 4..i * 4 + 4]))
+}
+
+fn sketch_rows(pixmap: &mut Pixmap, row: impl Fn(usize, &mut [u8]) + Sync) {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let stride = pixmap.stride();
+    let _: Option<()> = pixmap.as_bytes_mut().par_chunks_exact_mut(stride)
+        .enumerate()
+        .try_for_each(|(y, pixels)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "sketch-work") {
+                return None;
+            }
+            row(y, pixels);
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Some(())
+        });
+}
+
+fn sketch_update(
+    field: &mut [f32],
+    update: impl Fn(usize, &mut f32) + Sync,
+) -> bool {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    field.par_chunks_mut(1024).enumerate().try_for_each(|(chunk, values)| {
+        if crate::cancel::row_start(job.as_ref(), &completed, "sketch-update") {
+            return None;
+        }
+        for (i, value) in values.iter_mut().enumerate() {
+            update(chunk * 1024 + i, value);
+        }
+        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(())
+    }).is_some()
+}
+
+fn sketch_stopped() -> bool {
+    crate::cancel::cancelled(crate::cancel::current().as_ref())
+}
+
+// A brightness field contains finite nonnegative samples. Their float bits
+// sort in the same order as the samples, so each byte narrows the exact rank.
+fn chrome_percentile(
+    surface: &[f32],
+    mut rank: usize,
+    job: &std::sync::Arc<pictura_core::job::JobProgress>,
+) -> Option<f32> {
+    let mut prefix = 0u32;
+    let mut mask = 0u32;
+    for shift in [24, 16, 8, 0] {
+        let mut counts = [0usize; 256];
+        for (i, chunk) in surface.chunks(1024).enumerate() {
+            if crate::cancel::cancelled(Some(job))
+                || (i > 0 && crate::cancel::checkpoint(Some(job), "sketch-percentile", i as u64))
+            {
+                return None;
+            }
+            for sample in chunk {
+                let bits = sample.to_bits();
+                if bits & mask == prefix {
+                    counts[((bits >> shift) & 255) as usize] += 1;
+                }
+            }
+        }
+        let byte = counts.iter().position(|&count| {
+            if rank < count {
+                true
+            } else {
+                rank -= count;
+                false
+            }
+        })?;
+        prefix |= (byte as u32) << shift;
+        mask |= 255 << shift;
+    }
+    Some(f32::from_bits(prefix))
+}
+
 /// CS6's ranges for Bas Relief, which its two sliders run over.
 pub const RELIEF_DETAIL: std::ops::RangeInclusive<u32> = 1..=15;
 
@@ -85,12 +177,11 @@ pub fn bas_relief(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // The surface: the picture's own brightness, softened by Smoothness.
-    let mut surface: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
-        .collect();
+    let Some(mut surface) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+        return;
+    };
     blur_field(&mut surface, w, h, smoothness * RELIEF_SMOOTH_PER_STEP);
+    if sketch_stopped() { return; }
 
     let (lx, ly) = light.towards();
     let (dx, dy) = (lx * RELIEF_REACH, ly * RELIEF_REACH);
@@ -106,32 +197,29 @@ pub fn bas_relief(
         background.b as f32,
     ];
     let surface = &surface;
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let at = |ox: f32, oy: f32| {
-                    let sx = (x as f32 + ox).round().clamp(0.0, (w - 1) as f32) as usize;
-                    let sy = (y as f32 + oy).round().clamp(0.0, (h - 1) as f32) as usize;
-                    surface[sy * w + sx]
-                };
-                // A face is lit when it *falls* towards the light: walking
-                // south from a bump's peak with the sun in the south, the
-                // ground drops away and the slope you are on is the one
-                // facing the sun. Reading the slope the other way up lights
-                // every ridge from the opposite side to the one asked for.
-                let slope = (at(-dx, -dy) - at(dx, dy)) / 255.0;
-                let lit = (0.5 + slope * gain).clamp(0.0, 1.0);
-                for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
-                    px[c] = (dark + (pale - dark) * lit).round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: carving the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let at = |ox: f32, oy: f32| {
+                let sx = (x as f32 + ox).round().clamp(0.0, (w - 1) as f32) as usize;
+                let sy = (y as f32 + oy).round().clamp(0.0, (h - 1) as f32) as usize;
+                surface[sy * w + sx]
+            };
+            // A face is lit when it *falls* towards the light: walking
+            // south from a bump's peak with the sun in the south, the
+            // ground drops away and the slope you are on is the one
+            // facing the sun. Reading the slope the other way up lights
+            // every ridge from the opposite side to the one asked for.
+            let slope = (at(-dx, -dy) - at(dx, dy)) / 255.0;
+            let lit = (0.5 + slope * gain).clamp(0.0, 1.0);
+            for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
+                px[c] = (dark + (pale - dark) * lit).round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: carving the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Chalk & Charcoal, which its three sliders run over.
@@ -242,12 +330,11 @@ pub fn chalk_and_charcoal(
     let pressure = pressure.clamp(*CHALK_PRESSURE.start(), *CHALK_PRESSURE.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let mut tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0)
-        .collect();
+    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+        return;
+    };
     blur_field(&mut tone, w, h, CHALK_SMUDGE);
+    if sketch_stopped() { return; }
 
     let marks = |angle: f32, salt: usize| {
         let radians: f32 = angle.to_radians();
@@ -257,13 +344,13 @@ pub fn chalk_and_charcoal(
             CHALK_STROKE,
             salt,
             (radians.cos(), -radians.sin()),
-        );
+        )?;
         blur_field(&mut field, w, h, CHALK_STROKE_WIDTH);
         unit_spread(&mut field);
-        field
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) { None } else { Some(field) }
     };
-    let charcoal_marks = marks(CHARCOAL_ANGLE, 131);
-    let chalk_marks = marks(CHALK_ANGLE, 132);
+    let Some(charcoal_marks) = marks(CHARCOAL_ANGLE, 131) else { return; };
+    let Some(chalk_marks) = marks(CHALK_ANGLE, 132) else { return; };
 
     let charcoal_edge = CHARCOAL_FROM + charcoal_area * CHARCOAL_PER_STEP;
     let chalk_edge = CHALK_FROM - chalk_area * CHALK_PER_STEP;
@@ -280,42 +367,39 @@ pub fn chalk_and_charcoal(
     ];
     let (tone, charcoal_marks, chalk_marks) = (&tone, &charcoal_marks, &chalk_marks);
 
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let stick = |edge: f32, swing: f32, below: bool| {
-                    let against = tone[i] + swing.clamp(-2.0, 2.0) * CHALK_SWING;
-                    let over = if below {
-                        edge - against
-                    } else {
-                        against - edge
-                    };
-                    let t = (over / soft * 0.5 + 0.5).clamp(0.0, 1.0);
-                    t * t * (3.0 - 2.0 * t)
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            let stick = |edge: f32, swing: f32, below: bool| {
+                let against = tone[i] + swing.clamp(-2.0, 2.0) * CHALK_SWING;
+                let over = if below {
+                    edge - against
+                } else {
+                    against - edge
                 };
-                let mut dark = stick(charcoal_edge, charcoal_marks[i], true);
-                let mut light = stick(chalk_edge, chalk_marks[i], false);
-                // Wound far enough the two areas overlap. Neither stick gives
-                // way to the other — they mix on the paper.
-                let laid = dark + light;
-                if laid > 1.0 {
-                    dark /= laid;
-                    light /= laid;
-                }
-                let bare = 1.0 - dark - light;
-                for (c, (dark_c, pale_c)) in ink.iter().zip(paper.iter()).enumerate() {
-                    let v = CHALK_GROUND * bare + dark_c * dark + pale_c * light;
-                    px[c] = v.round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: redrawing the picture does not change the
-                // layer's shape.
+                let t = (over / soft * 0.5 + 0.5).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            let mut dark = stick(charcoal_edge, charcoal_marks[i], true);
+            let mut light = stick(chalk_edge, chalk_marks[i], false);
+            // Wound far enough the two areas overlap. Neither stick gives
+            // way to the other — they mix on the paper.
+            let laid = dark + light;
+            if laid > 1.0 {
+                dark /= laid;
+                light /= laid;
             }
-        });
+            let bare = 1.0 - dark - light;
+            for (c, (dark_c, pale_c)) in ink.iter().zip(paper.iter()).enumerate() {
+                let v = CHALK_GROUND * bare + dark_c * dark + pale_c * light;
+                px[c] = v.round().clamp(0.0, 255.0) as u8;
+            }
+            // Alpha stands: redrawing the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Charcoal, which its three sliders run over.
@@ -429,45 +513,68 @@ pub fn charcoal(
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
     let thickness = thickness.clamp(*COAL_THICKNESS.start(), *COAL_THICKNESS.end()) as f32;
     let detail = detail.clamp(*COAL_DETAIL.start(), *COAL_DETAIL.end()) as f32;
     let balance = balance.clamp(*COAL_BALANCE.start(), *COAL_BALANCE.end()) as f32 / 100.0;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // 1: the picture simplified to what a stick of charcoal can say.
-    let mut tone: Vec<f32> = pixmap
+    let tone: Option<Vec<f32>> = pixmap
         .as_bytes()
         .par_chunks_exact(4)
-        .map(|p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
+        .enumerate()
+        .map(|(i, p)| {
+            if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
+            Some(0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
+        })
         .collect();
+    let Some(mut tone) = tone else { return; };
     let simplify = (COAL_SIMPLIFY - detail * COAL_SIMPLIFY_PER_STEP).max(0.3);
     blur_field(&mut tone, w, h, simplify);
+    if sketch_stopped() { return; }
 
     // 2: the outlines, spread by Charcoal Thickness.
-    let mut edges = crate::photorust::brush_strokes::sobel(&tone, w, h);
+    let Some(mut edges) = crate::photorust::brush_strokes::sobel(&tone, w, h) else { return; };
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let edge_from = (COAL_EDGE_FROM - detail * COAL_EDGE_PER_STEP).max(3.0);
-    edges.par_iter_mut().for_each(|e| {
-        let t = ((*e - edge_from) / COAL_EDGE_SPAN).clamp(0.0, 1.0);
-        *e = t * t * (3.0 - 2.0 * t);
+    let _: Option<()> = edges.par_chunks_mut(1024).try_for_each(|chunk| {
+        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        for e in chunk {
+            let t = ((*e - edge_from) / COAL_EDGE_SPAN).clamp(0.0, 1.0);
+            *e = t * t * (3.0 - 2.0 * t);
+        }
+        Some(())
     });
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let spread = (thickness * COAL_THICK_PER_STEP).round() as usize;
     crate::photorust::brush_strokes::widest_nearby(&mut edges, w, h, spread);
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     // Softened, so a line lies down into the shading around it rather than
     // being stamped over the top of it in flat black.
     blur_field(&mut edges, w, h, COAL_EDGE_SOFT);
-    edges.par_iter_mut().for_each(|e| *e *= COAL_EDGE_WEIGHT);
+    if sketch_stopped() { return; }
+    let _: Option<()> = edges.par_chunks_mut(1024).try_for_each(|chunk| {
+        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        for e in chunk { *e *= COAL_EDGE_WEIGHT; }
+        Some(())
+    });
+    if crate::cancel::cancelled(job.as_ref()) { return; }
 
     // 3: the grain of the paper.
     let radians: f32 = COAL_ANGLE.to_radians();
-    let mut grain = crate::photorust::artistic::streaked_noise(
+    let Some(mut grain) = crate::photorust::artistic::streaked_noise(
         w,
         h,
         COAL_STROKE,
         141,
         (radians.cos(), -radians.sin()),
-    );
+    ) else { return; };
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     blur_field(&mut grain, w, h, COAL_STROKE_WIDTH);
+    if sketch_stopped() { return; }
     unit_spread(&mut grain);
+    if sketch_stopped() { return; }
 
     let mass_from = COAL_MASS_FROM + balance * COAL_MASS_SPAN;
     // A heavier stick lays a mark where a finer one would have left paper.
@@ -485,12 +592,16 @@ pub fn charcoal(
     let (tone, edges, grain) = (&tone, &edges, &grain);
 
     let stride = pixmap.stride();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "sketch-work") { return; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
                 let i = y * w + x;
                 // How much charcoal this pixel is owed, before the hatch:
                 // a smooth ramp from bare paper to solid, plus the outlines.
@@ -625,18 +736,19 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // 1: the surface.
-    let tone: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
-        .collect();
-    let mut melted = tone.clone();
+    let Some(tone) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+        return;
+    };
+    let Some(mut melted) = sketch_field(tone.len(), |i| tone[i]) else {
+        return;
+    };
     blur_field(
         &mut melted,
         w,
         h,
         CHROME_MELT + smoothness * CHROME_MELT_PER_STEP,
     );
+    if sketch_stopped() { return; }
 
     // The same surface poured out much further, for Detail to choose
     // against: at the bottom of the slider the chrome runs in a few broad
@@ -646,86 +758,86 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
     // back on top. Added back, the gain needed at the top of the slider also
     // multiplies the photograph's grain, and the waveform turns that grain
     // into dense speckle — the picture stops being metal and becomes noise.
-    let mut broad = tone.clone();
+    let Some(mut broad) = sketch_field(tone.len(), |i| tone[i]) else {
+        return;
+    };
     blur_field(
         &mut broad,
         w,
         h,
         (CHROME_MELT + smoothness * CHROME_MELT_PER_STEP) * CHROME_BROAD,
     );
+    if sketch_stopped() { return; }
     let keep =
         CHROME_DETAIL_FLOOR + detail / *CHROME_DETAIL.end() as f32 * (1.0 - CHROME_DETAIL_FLOOR);
-    let surface: Vec<f32> = broad
-        .par_iter()
-        .zip(melted.par_iter())
-        .map(|(b, m)| b + (m - b) * keep)
-        .collect();
+    let Some(surface) = sketch_field(broad.len(), |i| broad[i] + (melted[i] - broad[i]) * keep) else {
+        return;
+    };
 
-    // Stretched to fill the range. A photograph's tones sit in whatever
-    // narrow band the exposure gave them, and the waveform below runs on a
-    // *fraction* of a cycle across such a band — a couple of sheets of metal
-    // and no reflection at all. CS6's cycles several times over exactly such
-    // a range, which it can only do by measuring the range first. Read off
-    // percentiles rather than the outright darkest and lightest pixel, so one
-    // speck of blown highlight cannot flatten the whole picture.
-    let surface = {
-        let mut sorted: Vec<f32> = surface.clone();
+    let last = (surface.len() - 1) as f32;
+    let low_index = (last * CHROME_FLOOR) as usize;
+    let high_index = (last * (1.0 - CHROME_FLOOR)) as usize;
+    let (low, high) = if let Some(job) = crate::cancel::current() {
+        let Some(low) = chrome_percentile(&surface, low_index, &job) else {
+            return;
+        };
+        let Some(high) = chrome_percentile(&surface, high_index, &job) else {
+            return;
+        };
+        (low, high)
+    } else {
+        let mut sorted = surface.clone();
         sorted.par_sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
-        let at = |f: f32| sorted[((sorted.len() - 1) as f32 * f) as usize];
-        let (low, high) = (at(CHROME_FLOOR), at(1.0 - CHROME_FLOOR));
-        let span = (high - low).max(1.0);
-        surface
-            .par_iter()
-            .map(|v| {
-                let pulled = ((v - low) / span).clamp(0.0, 1.0) * 255.0;
-                v + (pulled - v) * CHROME_STRETCH
-            })
-            .collect::<Vec<f32>>()
+        (sorted[low_index], sorted[high_index])
+    };
+    let span = (high - low).max(1.0);
+    let Some(surface) = sketch_field(surface.len(), |i| {
+        let v = surface[i];
+        let pulled = ((v - low) / span).clamp(0.0, 1.0) * 255.0;
+        v + (pulled - v) * CHROME_STRETCH
+    }) else {
+        return;
     };
 
     // The slope along one diagonal, signed, for the tip towards the light.
-    let mut lit = vec![0.0f32; w * h];
-    lit.par_chunks_exact_mut(w)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, slot) in row.iter_mut().enumerate() {
-                let at = |ox: i32, oy: i32| {
-                    let sx = (x as i32 + ox).clamp(0, w as i32 - 1) as usize;
-                    let sy = (y as i32 + oy).clamp(0, h as i32 - 1) as usize;
-                    surface[sy * w + sx]
-                };
-                *slot = (at(-1, -1) - at(1, 1)) / 255.0;
-            }
-        });
+    let Some(lit) = sketch_field(w * h, |i| {
+        let x = i % w;
+        let y = i / w;
+        let at = |ox: i32, oy: i32| {
+            let sx = (x as i32 + ox).clamp(0, w as i32 - 1) as usize;
+            let sy = (y as i32 + oy).clamp(0, h as i32 - 1) as usize;
+            surface[sy * w + sx]
+        };
+        (at(-1, -1) - at(1, 1)) / 255.0
+    }) else {
+        return;
+    };
 
     // 2: the polish.
     let cycles = CHROME_CYCLES + detail * CHROME_CYCLES_PER_STEP;
     let (surface, lit) = (&surface, &lit);
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let i = y * w + x;
-                let level = (surface[i] / 255.0).clamp(0.0, 1.0);
-                // Up to a highlight, over the edge, and up again. The tip
-                // slides the sheet along the waveform rather than brightening
-                // it, so a fold lights on one face and darkens on the other.
-                let along = level * cycles + lit[i].clamp(-1.0, 1.0) * CHROME_TIP;
-                let wave = 0.5 - 0.5 * (along * std::f32::consts::TAU).cos();
-                // Squared off, so it holds white and holds black instead of
-                // rippling evenly between them.
-                let polished = 1.0 - (1.0 - wave).powf(CHROME_TROUGH);
-                let v = (polished * 255.0).round().clamp(0.0, 255.0) as u8;
-                px[0] = v;
-                px[1] = v;
-                px[2] = v;
-                // Alpha stands: polishing the picture does not change the
-                // layer's shape.
-            }
-        });
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            let i = y * w + x;
+            let level = (surface[i] / 255.0).clamp(0.0, 1.0);
+            // Up to a highlight, over the edge, and up again. The tip
+            // slides the sheet along the waveform rather than brightening
+            // it, so a fold lights on one face and darkens on the other.
+            let along = level * cycles + lit[i].clamp(-1.0, 1.0) * CHROME_TIP;
+            let wave = 0.5 - 0.5 * (along * std::f32::consts::TAU).cos();
+            // Squared off, so it holds white and holds black instead of
+            // rippling evenly between them.
+            let polished = 1.0 - (1.0 - wave).powf(CHROME_TROUGH);
+            let v = (polished * 255.0).round().clamp(0.0, 255.0) as u8;
+            px[0] = v;
+            px[1] = v;
+            px[2] = v;
+            // Alpha stands: polishing the picture does not change the
+            // layer's shape.
+        }
+    });
 }
 
 /// CS6's ranges for Conté Crayon's two level sliders. Its Texture, Scaling,
@@ -803,12 +915,11 @@ pub fn conte_crayon(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // The picture softened to what a blunt stick can say.
-    let mut tones: Vec<f32> = pixmap
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0)
-        .collect();
+    let Some(mut tones) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+        return;
+    };
     blur_field(&mut tones, w, h, CONTE_BLUNT);
+    if sketch_stopped() { return; }
     let tones = &tones;
 
     let black_point = CONTE_BLACK * fore;
@@ -825,23 +936,22 @@ pub fn conte_crayon(
         background.b as f32,
     ];
 
-    let stride = pixmap.stride();
-    pixmap
-        .as_bytes_mut()
-        .par_chunks_exact_mut(stride)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                // Where this tone sits between the two swatches: 1 all
-                // crayon, 0 all paper, and every grey in between.
-                let laid = ((white_point - tones[y * w + x]) / span).clamp(0.0, 1.0);
-                for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
-                    px[c] = (pale + (dark - pale) * laid).round().clamp(0.0, 255.0) as u8;
-                }
-                // Alpha stands: drawing over the picture does not change the
-                // layer's shape.
+    let job = crate::cancel::current();
+    sketch_rows(pixmap, |y, row| {
+        for (x, px) in row.chunks_exact_mut(4).enumerate() {
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            // Where this tone sits between the two swatches: 1 all
+            // crayon, 0 all paper, and every grey in between.
+            let laid = ((white_point - tones[y * w + x]) / span).clamp(0.0, 1.0);
+            for (c, (dark, pale)) in ink.iter().zip(paper.iter()).enumerate() {
+                px[c] = (pale + (dark - pale) * laid).round().clamp(0.0, 255.0) as u8;
             }
-        });
+            // Alpha stands: drawing over the picture does not change the
+            // layer's shape.
+        }
+    });
+
+    if sketch_stopped() { return; }
 
     // And the paper itself, lit from one side.
     //

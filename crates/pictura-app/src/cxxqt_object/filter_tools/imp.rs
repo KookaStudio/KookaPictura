@@ -694,13 +694,39 @@ pub(super) fn hidden_layer_region(
         return None;
     }
     with_hidden(doc, path, |doc| {
-        (pictura_render::composite_region(doc, clipped), clipped)
-    })
+        if pictura_core::job::current().is_some() {
+            super::jobs::filter_composite_buffer(doc, clipped).ok()
+        } else {
+            Some(pictura_render::composite_region(doc, clipped))
+        }
+        .map(|buffer| (buffer, clipped))
+    })?
 }
 
 /// The whole document's composite with the layer at `path` hidden, in sRGB as
 /// packed RGBA8888: composited band by band into that one buffer (#1274).
 pub(super) fn hidden_layer_rgba(doc: &mut Document, path: &str) -> Option<Vec<u8>> {
+    if let Some(job) = pictura_core::job::current() {
+        return with_hidden(doc, path, |doc| {
+            let frame = super::workspace_render::Frame::allocate(doc.width as i32, doc.height as i32, &job)?;
+            let mut out = frame.rgba;
+            let stride = doc.width as usize * 4;
+            let rect = PsdRect {
+                top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32,
+            };
+            let mut copied = true;
+            pictura_render::stream_composite(doc, rect, 16, |offset, band| {
+                if !copied || job.cancelled() { return; }
+                let start = offset as usize * stride;
+                let end = start + band.height as usize * stride;
+                copied = super::jobs::filter_display_buffer(doc, &band).ok().is_some_and(|display| {
+                    super::super::helpers_composite::write_job_rgba_bytes(&display, &mut out[start..end]).is_some()
+                }) && super::jobs::check_job("vp-backdrop-band").is_ok();
+            });
+            (copied && !job.cancelled()).then_some(out)
+        })?;
+    }
+
     with_hidden(doc, path, |doc| {
         let w = doc.width as usize;
         let mut rgba = vec![0u8; w * doc.height as usize * 4];

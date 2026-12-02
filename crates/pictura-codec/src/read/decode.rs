@@ -7,8 +7,9 @@ use std::io::Read;
 
 use crate::budget::DecodeBudget;
 use crate::common::*;
-use crate::depth::{planar_len, row_bytes, undo_prediction};
+use crate::depth::{planar_len, row_bytes, undo_prediction_cancellable};
 use crate::error::PsdError;
+use super::cancel::ZipInput;
 
 /// Inflate a ZIP channel payload. The reference writes a zlib-framed stream; some
 /// third-party writers emit raw deflate, so fall back to that if zlib framing
@@ -21,19 +22,13 @@ pub(crate) fn inflate(payload: &[u8], expected: usize) -> Result<Vec<u8>, PsdErr
     // `+1` so an over-long stream is detected rather than silently truncated.
     let limit = expected.saturating_add(1) as u64;
     let mut out = Vec::new();
-    if ZlibDecoder::new(payload)
-        .take(limit)
-        .read_to_end(&mut out)
-        .is_err()
-    {
-        out.clear();
-        if DeflateDecoder::new(payload)
-            .take(limit)
-            .read_to_end(&mut out)
-            .is_err()
-        {
-            return Err(PsdError::Unsupported("ZIP channel data".into()));
+    match super::cancel::inflate(ZlibDecoder::new(ZipInput(payload)).take(limit), &mut out) {
+        Err(PsdError::Cancelled) => return Err(PsdError::Cancelled),
+        Err(_) => {
+            out.clear();
+            super::cancel::inflate(DeflateDecoder::new(ZipInput(payload)).take(limit), &mut out)?;
         }
+        Ok(()) => {}
     }
     match out.len().cmp(&expected) {
         std::cmp::Ordering::Less => Err(PsdError::Invalid("ZIP payload too short".into())),
@@ -72,11 +67,12 @@ pub(super) fn read_rle_from(
     // entry is read from the file, so the table never outgrows what remains.
     let mut counts = Vec::with_capacity(rows.min(r.remaining() / count_bytes(is_psb)));
     for _ in 0..rows {
+        super::cancel::check()?;
         counts.push(read_rle_count(r, is_psb)?);
     }
 
     let skipped = first.min(channels) * height;
-    let mut out = vec![0u8; planar_len(channels - first.min(channels), row_bytes, height)?];
+    let mut out = super::cancel::zeroed(planar_len(channels - first.min(channels), row_bytes, height)?)?;
     // The image-data section is last, so the payload is the rest of the file.
     // It is not consumed up front: a later row that runs off the end must not
     // outrank an earlier row's decode error.
@@ -84,26 +80,28 @@ pub(super) fn read_rle_from(
     let mut offsets = Vec::with_capacity(rows);
     let mut total = 0usize;
     for &count in &counts {
+        super::cancel::check()?;
         offsets.push(total);
         total = total.saturating_add(count);
     }
-    let results: Vec<Result<(), PsdError>> = out
-        .par_chunks_mut(row_bytes)
-        .zip(
-            counts[skipped..]
-                .par_iter()
-                .zip(offsets[skipped..].par_iter()),
-        )
-        .map(|(dst, (&count, &offset))| {
-            let packed = payload
-                .get(offset..)
-                .and_then(|tail| tail.get(..count))
-                .ok_or(PsdError::Truncated)?;
-            decode_packbits(packed, dst)
-        })
-        .collect();
-    for result in results {
-        result?;
+    let scanlines = out.par_chunks_mut(row_bytes).zip(
+        counts[skipped..].par_iter().zip(offsets[skipped..].par_iter()),
+    );
+    let decode = |(dst, (&count, &offset)): (&mut [u8], (&usize, &usize))| {
+        let packed = payload.get(offset..).and_then(|tail| tail.get(..count))
+            .ok_or(PsdError::Truncated)?;
+        decode_packbits(packed, dst)
+    };
+    if let Some(job) = pictura_core::job::current() {
+        scanlines.try_for_each(|line| super::cancel::within(Some(&job), || {
+            super::cancel::check()?;
+            decode(line)
+        }))?;
+    } else {
+        let results: Vec<_> = scanlines.map(decode).collect();
+        for result in results {
+            result?;
+        }
     }
     r.pos = r.pos.saturating_add(total);
     Ok(out)
@@ -226,16 +224,18 @@ pub(super) fn decode_channel_tasks(
 ) -> Vec<Result<ChannelRead, PsdError>> {
     use rayon::prelude::*;
 
+    let job = pictura_core::job::current();
     tasks
         .par_iter()
-        .map(|task| {
+        .map(|task| super::cancel::within(job.as_ref(), || {
+            super::cancel::check()?;
             let mut r = Reader::new(
                 data.get(base.saturating_add(task.offset())..)
                     .unwrap_or(&[]),
             );
             match task {
                 ChannelTask::Raw { len, .. } => {
-                    Ok((r.take(*len)?.to_vec().into(), COMPRESSION_RAW, None))
+                    Ok((super::cancel::copy(r.take(*len)?)?.into(), COMPRESSION_RAW, None))
                 }
                 ChannelTask::Decode {
                     len, width, height, ..
@@ -249,7 +249,7 @@ pub(super) fn decode_channel_tasks(
                     read_channel_data(&mut r, *len, *width, *height, is_psb, depth, keep_native)
                 }
             }
-        })
+        }))
         .collect()
 }
 
@@ -295,7 +295,23 @@ fn index_channel(
 pub(crate) fn decode_packbits(src: &[u8], dst: &mut [u8]) -> Result<(), PsdError> {
     let mut si = 0usize;
     let mut di = 0usize;
+    let job = pictura_core::job::current();
+    let mut next_check = 0usize;
     while di < dst.len() {
+        if let Some(job) = &job {
+            if si >= next_check {
+                #[cfg(test)]
+                PACKBITS_HOOK.with(|hook| {
+                    if si > 0 {
+                        if let Some(hook) = hook.get() {
+                            hook(si);
+                        }
+                    }
+                });
+                if job.cancelled() { return Err(PsdError::Cancelled); }
+                next_check = si.saturating_add(4096);
+            }
+        }
         let control = *src
             .get(si)
             .ok_or_else(|| PsdError::Invalid("RLE underrun".into()))? as i8;
@@ -323,6 +339,13 @@ pub(crate) fn decode_packbits(src: &[u8], dst: &mut [u8]) -> Result<(), PsdError
         // control == -128 is a no-op.
     }
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static PACKBITS_HOOK: std::cell::Cell<Option<fn(usize)>> = const {
+        std::cell::Cell::new(None)
+    };
 }
 
 /// One scanline byte-count entry's width: `u32` in a PSB, `u16` otherwise.
@@ -426,7 +449,7 @@ pub(super) fn decode_depth_channel(
         COMPRESSION_ZIP | COMPRESSION_ZIP_PREDICTION => {
             let mut data = inflate(payload, plane)?;
             if compression == COMPRESSION_ZIP_PREDICTION {
-                undo_prediction(&mut data, width, height, depth);
+                undo_prediction_cancellable(&mut data, width, height, depth)?;
             }
             data
         }
@@ -486,8 +509,9 @@ pub(crate) fn decode_rle_channel(
     let plane = width
         .checked_mul(height)
         .ok_or_else(|| PsdError::Invalid("channel size overflow".into()))?;
-    let mut out = vec![0u8; plane];
+    let mut out = super::cancel::zeroed(plane)?;
     for (row, &count) in counts.iter().enumerate() {
+        super::cancel::check()?;
         let packed = pr.take(count)?;
         decode_packbits(packed, &mut out[row * width..(row + 1) * width])?;
     }
@@ -514,13 +538,13 @@ pub(crate) fn decode_channel_data(
             if payload.len() < pixels {
                 return Err(PsdError::Invalid("raw channel too short".into()));
             }
-            Ok(payload[..pixels].to_vec())
+            super::cancel::copy(&payload[..pixels])
         }
         COMPRESSION_RLE => decode_rle_channel(payload, width, height, is_psb),
         COMPRESSION_ZIP | COMPRESSION_ZIP_PREDICTION => {
             let mut data = inflate(payload, pixels)?;
             if compression == COMPRESSION_ZIP_PREDICTION {
-                undo_prediction(&mut data, width, height, 8);
+                undo_prediction_cancellable(&mut data, width, height, 8)?;
             }
             Ok(data)
         }

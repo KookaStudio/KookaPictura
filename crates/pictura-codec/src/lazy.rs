@@ -468,7 +468,9 @@ pub fn read_psd_lazy(
         &mut preview,
         false,
     )?;
-    crate::read::resolve_document_resources(&mut doc);
+    crate::read::cancel::check()?;
+    crate::read::resolve_document_resources(&mut doc)?;
+    crate::read::cancel::check()?;
     // The Background flag is inferred from the name (the reader's `derive_background`):
     // a bottom layer of that name with transparency is not opaque.
     let usable = doc.source.original_profile().is_none()

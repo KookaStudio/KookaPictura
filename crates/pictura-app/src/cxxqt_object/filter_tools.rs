@@ -27,6 +27,9 @@ pub(super) use vanishing_point_file::saved_planes;
 pub(super) use vanishing_point_file::store_planes;
 
 pub(super) mod adaptive_wide_angle;
+mod workspace_render;
+mod picture_frame_icons;
+use picture_frame_icons::*;
 mod canvas_proxy;
 mod depth_gate;
 pub(super) mod displace_maps;
@@ -196,6 +199,10 @@ pub mod ffi {
         /// Lines control sets the density of; CS6 greys the control out for the
         /// rest.
         fn filter_picture_frame_uses_lines(frame: i32) -> bool;
+        fn filter_picture_frame_icons_start(size: i32, count: i32) -> bool;
+        fn filter_picture_frame_icons_take() -> QImage;
+        fn filter_picture_frame_icons_busy() -> bool;
+        fn filter_picture_frame_icons_cancel();
 
         /// The reason the most recent apply/preview was refused, or an empty
         /// string when it succeeded.

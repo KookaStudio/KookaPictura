@@ -448,3 +448,240 @@ fn the_eyedropper_picks_from_the_preview() {
     assert_eq!(e.sample((400.5, 300.5)), Some([220, 10, 10]));
     assert_eq!(e.sample((50.5, 50.5)), Some([0, 160, 0]));
 }
+
+#[test]
+fn cancellable_workspace_composition_matches_and_stops() {
+    let mut editor = editor_on(planes_with(square_on()), layer(|x, y| {
+        [(x % 251) as u8, (y % 253) as u8, 40, 200]
+    }));
+    editor.paste(solid(120, 100, WHITE)).unwrap();
+    editor.retouch_mut().unwrap().marquee.feather = 8.0;
+    editor.retouch_mut().unwrap().marquee.opacity = 0.6;
+    let rect = super::canvas::Rect { x0: 3, y0: 7, x1: 503, y1: 407 };
+    assert_eq!(editor.compose_cancellable(rect), Some(editor.compose(rect)));
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::cancel::test_support::pause_once(&token, "vp-view");
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || editor.compose_cancellable(rect))
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    let result = worker.join().expect("workspace composition worker panicked");
+    assert!(reached, "workspace composition never reached its checkpoint");
+    assert!(pause.completed_units() >= 1);
+    assert!(!pause.did_work());
+    assert!(result.is_none());
+}
+
+#[test]
+fn cancellable_workspace_patch_matches_and_stops() {
+    for stage in ["vp-patch-scan", "vp-patch-copy"] {
+        let mut editor = editor_on(planes_with(square_on()), layer(|_, _| BLACK));
+        editor.retouch_mut().unwrap().canvas.set(10, 10, WHITE);
+        editor.retouch_mut().unwrap().canvas.set(400, 400, WHITE);
+        assert_eq!(editor.changed_patch_cancellable(), Some(editor.changed_patch()));
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, stage);
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || editor.changed_patch_cancellable())
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let result = worker.join().expect("patch worker panicked");
+        assert!(reached, "patch never reached {stage}");
+        assert!(pause.completed_units() >= 1);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
+    }
+}
+
+#[test]
+#[allow(clippy::linkedlist)]
+fn vp_snapshot_is_bounded_and_rejects_edits() {
+    let mut editor = VpEditor::new(planes_with(square_on()));
+    let backdrop: Vec<u8> = (0..H as usize).flat_map(|y| {
+        (0..W as usize).flat_map(move |x| [(x % 239) as u8, (y % 241) as u8, 73, 113])
+    }).collect();
+    editor.attach(layer(|x, y| {
+        [(x % 251) as u8, (y % 253) as u8, 41, 200]
+    }), Some(backdrop), false);
+    let rect = super::canvas::Rect { x0: 7, y0: 11, x1: 207, y1: 181 };
+    let expected = canvas_of(&editor).read(rect);
+    let mut builder = editor.begin_canvas_snapshot(rect).unwrap();
+    loop {
+        let before = builder.copied();
+        let done = builder.step(&editor, 257).unwrap();
+        assert!(builder.copied() - before <= 257);
+        if done { break; }
+    }
+    let detached = builder.finish(&editor).unwrap().into_canvas_cancellable().unwrap();
+    assert_eq!(detached.read(rect), expected);
+
+    let other = editor_on(planes_with(square_on()), layer(|_, _| BLACK));
+    assert_eq!(editor.preview_revision, other.preview_revision);
+    let mut wrong_editor = editor.begin_canvas_snapshot(rect).unwrap();
+    assert_eq!(wrong_editor.step(&other, 100), None);
+    assert!(wrong_editor.finish(&other).is_none());
+
+    let mut stale = editor.begin_canvas_snapshot(rect).unwrap();
+    let stamp = stale.stamp();
+    assert!(editor.snapshot_is_current(stamp));
+    assert!(!other.snapshot_is_current(stamp));
+    assert_eq!(stale.step(&editor, 100), Some(false));
+    editor.retouch_mut().unwrap().canvas.set(20, 20, WHITE);
+    assert!(!editor.snapshot_is_current(stamp));
+    assert_eq!(stale.step(&editor, 100), None);
+    assert!(stale.finish(&editor).is_none());
+
+    let mut stroke_snapshot = editor.begin_canvas_snapshot(rect).unwrap();
+    assert_eq!(stroke_snapshot.step(&editor, 100), Some(false));
+    assert!(editor.stroke_press(true, (400.0, 300.0)));
+    editor.gesture_release();
+    assert_eq!(stroke_snapshot.step(&editor, 100), None);
+    let mut undo_snapshot = editor.begin_canvas_snapshot(rect).unwrap();
+    assert_eq!(undo_snapshot.step(&editor, 100), Some(false));
+    assert!(editor.undo());
+    assert_eq!(undo_snapshot.step(&editor, 100), None);
+
+    let mut plane_snapshot = editor.begin_canvas_snapshot(rect).unwrap();
+    assert_eq!(plane_snapshot.step(&editor, 100), Some(false));
+    let corner = editor.planes().corners(0)[0];
+    assert!(editor.begin(0, super::VpPart::Corner(0), super::DragMode::Normal, corner));
+    editor.drag_to((corner.0 + 5.0, corner.1 + 3.0));
+    assert_eq!(plane_snapshot.step(&editor, 100), None);
+    editor.end();
+
+    let mut list_snapshot = editor.begin_preview_snapshot(rect).unwrap();
+    assert_eq!(list_snapshot.step(&editor, 100), Some(false));
+    editor.create(square_on());
+    assert_eq!(list_snapshot.step(&editor, 100), None);
+
+    let mut abandoned = editor.begin_canvas_snapshot(rect).unwrap();
+    for _ in 0..20 { assert_eq!(abandoned.step(&editor, 4096), Some(false)); }
+    drop(abandoned);
+    let mut local = std::collections::LinkedList::new();
+    local.push_back((0..20).map(|_| vec![0u8; 4096]).collect());
+    assert_eq!(super::snapshot::reap_chunks(&mut local, 1), (false, 1));
+    assert_eq!(local.front().unwrap().len(), 19);
+    assert_eq!(super::snapshot::reap_chunks(&mut local, 19), (true, 19));
+    let _ = super::snapshot::reap_canvas_snapshots(32);
+
+    let offset = Canvas::new(80, 60, 10, 20, vec![91; 80 * 60 * 4]).unwrap();
+    let offset_editor = editor_on(VpPlanes::new(W, H), offset);
+    let clipped = super::canvas::Rect { x0: 0, y0: 0, x1: 30, y1: 40 };
+    let mut cropped = offset_editor.begin_canvas_snapshot(clipped).unwrap();
+    while !cropped.step(&offset_editor, 4096).unwrap() {}
+    let cropped = cropped.finish(&offset_editor).unwrap().into_canvas_cancellable().unwrap();
+    assert_eq!(cropped.bounds(), super::canvas::Rect { x0: 10, y0: 20, x1: 30, y1: 40 });
+    let empty = super::canvas::Rect { x0: 0, y0: 0, x1: 5, y1: 5 };
+    let mut empty_builder = offset_editor.begin_canvas_snapshot(empty).unwrap();
+    assert_eq!(empty_builder.step(&offset_editor, 4096), Some(true));
+    assert!(empty_builder.finish(&offset_editor).unwrap().into_canvas_cancellable().unwrap().bounds().is_empty());
+
+    editor.paste(solid(80, 60, WHITE)).unwrap();
+    editor.retouch_mut().unwrap().marquee.feather = 8.0;
+    editor.retouch_mut().unwrap().marquee.opacity = 0.6;
+    let preview_rect = super::canvas::Rect { x0: 300, y0: 200, x1: 500, y1: 400 };
+    let expected_preview = editor.compose(preview_rect);
+    let mut preview = editor.begin_preview_snapshot(preview_rect).unwrap();
+    while !preview.step(&editor, 4096).unwrap() {}
+    let stamp = preview.stamp();
+    let preview = preview.finish(&editor).unwrap();
+    assert_eq!(preview.stamp(), stamp);
+    let (detached, captured_rect) = preview.into_editor_cancellable().unwrap();
+    assert_eq!(detached.compose_cancellable(captured_rect), Some(expected_preview));
+    let clipped_preview = super::canvas::Rect { x0: -20, y0: 15, x1: 130, y1: 170 };
+    let expected_clipped = editor.compose(clipped_preview);
+    let mut preview = editor.begin_preview_snapshot(clipped_preview).unwrap();
+    while !preview.step(&editor, 4096).unwrap() {}
+    let (detached, captured_rect) = preview.finish(&editor).unwrap().into_editor_cancellable().unwrap();
+    assert_eq!(detached.compose_cancellable(captured_rect), Some(expected_clipped));
+
+    let mut builder = editor.begin_canvas_snapshot(rect).unwrap();
+    while !builder.step(&editor, 4096).unwrap() {}
+    let snapshot = builder.finish(&editor).unwrap();
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::cancel::test_support::pause_once(&token, "vp-snapshot-copy");
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || snapshot.into_canvas_cancellable())
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    let result = worker.join().expect("snapshot worker panicked");
+    assert!(reached, "snapshot materialization never reached its checkpoint");
+    assert!(pause.completed_units() >= 1);
+    assert!(!pause.did_work());
+    assert!(result.is_none());
+
+    let mut many_planes = VpPlanes::new(W, H);
+    for _ in 0..65 { many_planes.add(square_on()); }
+    let many_editor = editor_on(many_planes, layer(|_, _| BLACK));
+    let mut preview = many_editor.begin_preview_snapshot(rect).unwrap();
+    while !preview.step(&many_editor, 4096).unwrap() {}
+    let preview = preview.finish(&many_editor).unwrap();
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::cancel::test_support::pause_once(&token, "vp-planes-copy");
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || preview.into_editor_cancellable())
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    let result = worker.join().expect("plane materialization worker panicked");
+    assert!(reached, "plane materialization never reached its checkpoint");
+    assert!(pause.completed_units() >= 32);
+    assert!(!pause.did_work());
+    assert!(result.is_none());
+}
+
+#[test]
+fn vp_finish_float_matches_and_cancels() {
+    fn fixture(mode: HealMode) -> VpEditor {
+        let mut editor = editor_on(planes_with(square_on()), layer(|x, y| {
+            [(x % 251) as u8, (y % 253) as u8, 40, 200]
+        }));
+        editor.paste(solid(80, 60, WHITE)).unwrap();
+        let retouch = editor.retouch_mut().unwrap();
+        retouch.marquee.feather = 8.0;
+        retouch.marquee.opacity = 0.6;
+        retouch.marquee.heal = mode;
+        editor
+    }
+    for mode in [HealMode::Off, HealMode::On, HealMode::Luminance] {
+        let mut expected = fixture(mode);
+        assert!(expected.drop_float());
+        let mut actual = fixture(mode);
+        assert_eq!(actual.finish_float_cancellable(), Some(()));
+        assert_eq!(actual.changed_patch(), expected.changed_patch());
+        assert!(!actual.has_float());
+        let mut scoped = fixture(mode);
+        let token = pictura_core::job::JobProgress::new();
+        assert_eq!(pictura_core::job::scope(&token, || scoped.finish_float_cancellable()), Some(()));
+        assert_eq!(scoped.changed_patch(), expected.changed_patch());
+        assert!(!scoped.has_float());
+    }
+    for stage in ["vp-float-raster", "vp-float-pad-copy", "vp-heal-sweep"] {
+        let mut editor = fixture(HealMode::On);
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, stage);
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || editor.finish_float_cancellable())
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        let result = worker.join().expect("float finish worker panicked");
+        assert!(reached, "float finish never reached {stage}");
+        assert!(pause.completed_units() >= 1);
+        assert!(!pause.did_work());
+        assert!(result.is_none());
+    }
+}

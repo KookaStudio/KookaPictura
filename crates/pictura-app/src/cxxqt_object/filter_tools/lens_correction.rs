@@ -97,7 +97,9 @@ pub mod ffi {
         /// A `w`×`h` premultiplied view whose pixel `(i, j)` shows layer
         /// point `(x + (i + 0.5) / zoom, y + (j + 0.5) / zoom)`, corrected
         /// with `preview`.
-        fn lc_render(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> QImage;
+        fn lc_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> bool;
+        fn lc_render_take() -> QImage;
+        fn lc_render_busy() -> bool;
 
         /// The Angle (0..360) that levels or plumbs the line from `(ax, ay)`
         /// to `(bx, by)` drawn over a view rotated by `angle`.

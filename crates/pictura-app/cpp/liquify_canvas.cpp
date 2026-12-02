@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "api/filters_bridge.h"
 
@@ -65,6 +66,10 @@ LiquifyCanvas::LiquifyCanvas(QWidget* parent) : QWidget(parent)
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(320, 240);
     holdTimer_.setInterval(kHoldIntervalMs);
+    renderPoll_.setInterval(16);
+    meshPoll_.setInterval(16);
+    connect(&meshPoll_, &QTimer::timeout, this, &LiquifyCanvas::pollMesh);
+    connect(&renderPoll_, &QTimer::timeout, this, &LiquifyCanvas::pollRender);
     connect(&holdTimer_, &QTimer::timeout, this, [this] { hold(); });
     updateCursor();
 }
@@ -88,14 +93,66 @@ void LiquifyCanvas::reload()
 
 void LiquifyCanvas::refreshAll()
 {
-    meshDirty_ = true;
+    invalidateMesh();
     const double dpr = devicePixelRatioF();
-    const int w = static_cast<int>(std::ceil(width() * dpr));
-    const int h = static_cast<int>(std::ceil(height() * dpr));
+    const QSize size(static_cast<int>(std::ceil(width() * dpr)),
+                     static_cast<int>(std::ceil(height() * dpr)));
     const QPointF origin = toLayer(QPointF(0, 0));
-    view_ = liquify_render(origin.x(), origin.y(), zoom_ * dpr, w, h);
-    view_.setDevicePixelRatio(dpr);
+    const double scale = zoom_ * dpr;
+    if (viewportOrigin_ != origin || viewportSize_ != size || viewportScale_ != scale) {
+        view_ = QImage();
+    }
+    viewportOrigin_ = origin;
+    viewportSize_ = size;
+    viewportScale_ = scale;
+    viewportDpr_ = dpr;
+    dirtyDevice_ = QRect(QPoint(), size);
+    queueRender();
     update();
+}
+
+void LiquifyCanvas::queueRender()
+{
+    if (renderQueued_ || dirtyDevice_.isEmpty()) { return; }
+    renderQueued_ = true;
+    QTimer::singleShot(0, this, [this] {
+        renderQueued_ = false;
+        const QPointF origin = toLayer(QPointF(dirtyDevice_.topLeft()) / viewportDpr_);
+        if (liquify_render_start(origin.x(), origin.y(), viewportScale_,
+                                 dirtyDevice_.width(), dirtyDevice_.height())) {
+            renderPoll_.start();
+        }
+    });
+}
+
+void LiquifyCanvas::pollRender()
+{
+    if (renderQueued_) { return; }
+    QImage frame = liquify_render_take();
+    if (!frame.isNull()) {
+        const QRect device = dirtyDevice_;
+        dirtyDevice_ = QRect();
+        if (device == QRect(QPoint(), viewportSize_)) {
+            frame.setDevicePixelRatio(viewportDpr_);
+            view_ = std::move(frame);
+        } else if (!view_.isNull()) {
+            view_.setDevicePixelRatio(1.0);
+            QPainter painter(&view_);
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.drawImage(device.topLeft(), frame);
+            painter.end();
+            view_.setDevicePixelRatio(viewportDpr_);
+        }
+        if (showMesh_) {
+            startMesh();
+            update();
+        } else {
+            update(QRectF(QPointF(device.topLeft()) / viewportDpr_,
+                          QSizeF(device.size()) / viewportDpr_)
+                       .toAlignedRect().adjusted(-1, -1, 1, 1));
+        }
+    }
+    if (!liquify_render_busy()) { renderPoll_.stop(); }
 }
 
 void LiquifyCanvas::setMode(Mode mode, bool actsWhileHeld)
@@ -125,10 +182,14 @@ void LiquifyCanvas::setShowImage(bool show)
 
 void LiquifyCanvas::setMesh(bool show, double spacing, const QColor& color)
 {
+    const bool retrace = show != showMesh_ || spacing != meshSpacing_;
     showMesh_ = show;
     meshSpacing_ = spacing;
     meshColor_ = color;
-    meshDirty_ = true;
+    if (retrace) {
+        invalidateMesh();
+        if (showMesh_ && !renderQueued_ && !renderPoll_.isActive()) { startMesh(); }
+    }
     update();
 }
 
@@ -142,41 +203,61 @@ void LiquifyCanvas::setBackdrop(const QImage& image, BackdropMode mode, double o
 
 QPainterPath LiquifyCanvas::meshPathForTest()
 {
-    rebuildMesh();
     return QTransform::fromTranslate(offset_.x(), offset_.y())
         .scale(zoom_, zoom_)
         .translate(-origin_.x(), -origin_.y())
         .map(meshPath_);
 }
 
-void LiquifyCanvas::rebuildMesh()
+void LiquifyCanvas::invalidateMesh()
 {
-    if (!meshDirty_) {
-        return;
-    }
-    meshDirty_ = false;
+    liquify_grid_cancel();
+    meshPoll_.stop();
+    meshBuilding_ = QPainterPath();
     meshPath_ = QPainterPath();
+    meshPoints_ = {};
+    meshPoint_ = 0;
+    meshStartsLine_ = true;
+    meshReceived_ = false;
+}
+
+void LiquifyCanvas::startMesh()
+{
     const QPointF a = toLayer(QPointF(0, 0));
     const QPointF b = toLayer(QPointF(width(), height()));
-    // Trace on a lattice about three screen pixels apart, never coarser than
-    // half a cell.
     const double step = std::clamp(3.0 / zoom_, 0.5, meshSpacing_ / 2.0);
-    const ::rust::Vec<double> points =
-        liquify_grid_lines(a.x(), a.y(), b.x(), b.y(), meshSpacing_, step);
-    bool start = true;
-    for (size_t i = 0; i + 1 < points.size(); i += 2) {
-        if (std::isnan(points[i])) {
-            start = true;
-            continue;
-        }
-        const QPointF p(points[i], points[i + 1]);
-        if (start) {
-            meshPath_.moveTo(p);
-            start = false;
+    if (liquify_grid_start(a.x(), a.y(), b.x(), b.y(), meshSpacing_, step)) {
+        meshPoll_.start();
+    }
+}
+
+void LiquifyCanvas::pollMesh()
+{
+    if (!meshReceived_) {
+        auto points = liquify_grid_take();
+        if (liquify_grid_busy()) { return; }
+        meshPoints_ = std::move(points);
+        meshReceived_ = true;
+    }
+    const size_t end = std::min(meshPoints_.size(), meshPoint_ + 2048);
+    while (meshPoint_ + 1 < end) {
+        const double x = meshPoints_[meshPoint_];
+        const double y = meshPoints_[meshPoint_ + 1];
+        meshPoint_ += 2;
+        if (std::isnan(x)) {
+            meshStartsLine_ = true;
+        } else if (meshStartsLine_) {
+            meshBuilding_.moveTo(x, y);
+            meshStartsLine_ = false;
         } else {
-            meshPath_.lineTo(p);
+            meshBuilding_.lineTo(x, y);
         }
     }
+    if (meshPoint_ < meshPoints_.size()) { return; }
+    meshPath_ = std::move(meshBuilding_);
+    meshPoints_ = {};
+    meshPoll_.stop();
+    update();
 }
 
 void LiquifyCanvas::setZoom(double zoom)
@@ -312,7 +393,6 @@ void LiquifyCanvas::paintEvent(QPaintEvent*)
         drawBackdrop(QPainter::CompositionMode_Difference);
     }
     if (showMesh_) {
-        rebuildMesh();
         painter.save();
         painter.translate(offset_);
         painter.scale(zoom_, zoom_);
@@ -488,7 +568,6 @@ void LiquifyCanvas::zoomAbout(double zoom, const QPointF& anchor)
 void LiquifyCanvas::viewChanged()
 {
     clampOffset();
-    meshDirty_ = true;
     refreshAll();
     if (zoomChanged) {
         zoomChanged();
@@ -548,44 +627,19 @@ void LiquifyCanvas::hold()
 
 void LiquifyCanvas::applyPatch(const QList<int>& rect)
 {
-    if (rect.size() != 4 || rect.at(2) <= 0 || rect.at(3) <= 0 || view_.isNull()) {
+    if (rect.size() != 4 || rect.at(2) <= 0 || rect.at(3) <= 0 || viewportSize_.isEmpty()) {
         return;
     }
-    // The changed layer rectangle in device pixels, clipped to the view.
-    const double dpr = view_.devicePixelRatio();
     const QRectF widgetRect(toWidget(QPointF(rect.at(0), rect.at(1))),
                             QSizeF(rect.at(2) * zoom_, rect.at(3) * zoom_));
-    const QRect device = QRectF(widgetRect.topLeft() * dpr, widgetRect.size() * dpr)
-                             .toAlignedRect()
-                             .adjusted(-1, -1, 1, 1)
-                             .intersected(view_.rect());
-    if (device.isEmpty()) {
-        return;
-    }
-    const QPointF origin = toLayer(QPointF(device.topLeft()) / dpr);
-    const QImage patch =
-        liquify_render(origin.x(), origin.y(), zoom_ * dpr, device.width(), device.height());
-    if (patch.isNull()) {
-        return;
-    }
-    {
-        QImage& target = view_;
-        target.setDevicePixelRatio(1.0);
-        QPainter painter(&target);
-        painter.setCompositionMode(QPainter::CompositionMode_Source);
-        painter.drawImage(device.topLeft(), patch);
-        painter.end();
-        target.setDevicePixelRatio(dpr);
-    }
-    if (showMesh_) {
-        // The mesh is traced across the frame, so it repaints whole.
-        meshDirty_ = true;
-        update();
-        return;
-    }
-    update(QRectF(QPointF(device.topLeft()) / dpr, QSizeF(device.size()) / dpr)
-               .toAlignedRect()
-               .adjusted(-1, -1, 1, 1));
+    const QRect device = QRectF(widgetRect.topLeft() * viewportDpr_, widgetRect.size() * viewportDpr_)
+                             .toAlignedRect().adjusted(-1, -1, 1, 1)
+                             .intersected(QRect(QPoint(), viewportSize_));
+    if (device.isEmpty()) { return; }
+    // Superseding a render carries its still-unpainted region into the next request.
+    invalidateMesh();
+    dirtyDevice_ = dirtyDevice_.united(device);
+    queueRender();
 }
 
 } // namespace pictura

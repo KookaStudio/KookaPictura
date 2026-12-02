@@ -116,69 +116,108 @@ pub(crate) fn widen_planes(
 /// over each `4 * width`-byte row, then un-shuffles the four byte planes back
 /// into big-endian floats. Depth 1 never reaches ZIP (rejected earlier).
 pub(crate) fn undo_prediction(data: &mut [u8], width: usize, rows: usize, depth: u16) {
+    let _ = undo_prediction_with(data, width, rows, depth, || false);
+}
+
+pub(crate) fn undo_prediction_cancellable(
+    data: &mut [u8], width: usize, rows: usize, depth: u16,
+) -> Result<(), PsdError> {
+    let job = pictura_core::job::current();
+    if job.is_none() {
+        undo_prediction(data, width, rows, depth);
+        return Ok(());
+    }
+    undo_prediction_with(data, width, rows, depth, || {
+        job.as_ref().is_some_and(|job| job.cancelled())
+    }).ok_or(PsdError::Cancelled)
+}
+
+fn undo_prediction_with(
+    data: &mut [u8], width: usize, rows: usize, depth: u16, stop: impl Fn() -> bool + Sync,
+) -> Option<()> {
     use rayon::prelude::*;
 
-    if width == 0 {
-        return;
-    }
+    if width == 0 { return (!stop()).then_some(()); }
+    let byte_delta = |chunk: &mut [u8]| {
+        if stop() { return None; }
+        for i in 1..chunk.len() {
+            if i.is_multiple_of(4096) && stop() { return None; }
+            chunk[i] = chunk[i].wrapping_add(chunk[i - 1]);
+        }
+        Some(())
+    };
     match depth {
         16 => {
             let row = 2 * width;
-            data.par_chunks_mut(row).take(rows).for_each(|chunk| {
-                // A short final row is skipped, as the serial loop breaks.
-                if chunk.len() < row {
-                    return;
-                }
+            data.par_chunks_mut(row).take(rows).try_for_each(|chunk| {
+                if stop() { return None; }
+                if chunk.len() < row { return Some(()); }
                 let mut prev = 0u16;
-                for x in 0..width {
-                    let i = x * 2;
-                    let v = u16::from_be_bytes([chunk[i], chunk[i + 1]]).wrapping_add(prev);
-                    chunk[i..i + 2].copy_from_slice(&v.to_be_bytes());
-                    prev = v;
+                for (i, sample) in chunk.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                    if i > 0 && i.is_multiple_of(2048) && stop() { return None; }
+                    prev = u16::from_be_bytes(*sample).wrapping_add(prev);
+                    *sample = prev.to_be_bytes();
                 }
-            });
+                Some(())
+            })?;
         }
         32 => {
             let row = 4 * width;
             data.par_chunks_mut(row)
                 .take(rows)
-                .for_each_init(Vec::new, |scratch, chunk| {
-                    for i in 1..chunk.len() {
-                        chunk[i] = chunk[i].wrapping_add(chunk[i - 1]);
-                    }
-                    // The serial unshuffle breaks on a short row, so only a full
-                    // row is unshuffled.
+                .try_for_each_init(Vec::new, |scratch, chunk| {
+                    byte_delta(chunk)?;
                     if chunk.len() == row {
-                        unshuffle_row_32(chunk, width, scratch);
+                        unshuffle_row_32(chunk, width, scratch, &stop)?;
                     }
-                });
+                    Some(())
+                })?;
         }
         _ => {
-            // Depth 8 covers every remaining byte, short final row included.
-            data.par_chunks_mut(width).for_each(|chunk| {
-                for i in 1..chunk.len() {
-                    chunk[i] = chunk[i].wrapping_add(chunk[i - 1]);
-                }
-            });
+            data.par_chunks_mut(width).try_for_each(byte_delta)?;
         }
     }
+    (!stop()).then_some(())
 }
 
-/// Undo the depth-32 four-byte-plane shuffle in place for one `4 * width`-byte
-/// row: psd-tools packs each row's four byte planes together (`12341234` ->
-/// `111222333444`) before the byte-wise delta, so this restores the big-endian
-/// float order.
-fn unshuffle_row_32(chunk: &mut [u8], width: usize, scratch: &mut Vec<u8>) {
+/// Restore the interleaved floats after reversing depth-32 delta coding.
+fn unshuffle_row_32(
+    chunk: &mut [u8], width: usize, scratch: &mut Vec<u8>, stop: &impl Fn() -> bool,
+) -> Option<()> {
     scratch.clear();
-    scratch.extend_from_slice(chunk);
+    scratch.reserve(chunk.len());
+    for bytes in chunk.chunks(4096) {
+        if stop() { return None; }
+        scratch.extend_from_slice(bytes);
+    }
     let mut dst = 0;
     for offset in 0..width {
+        if offset.is_multiple_of(1024) && stop() { return None; }
         let mut x = offset;
         while x < chunk.len() {
             chunk[dst] = scratch[x];
             dst += 1;
             x += width;
         }
+    }
+    Some(())
+}
+
+#[cfg(test)]
+#[test]
+fn cancelled_psd_prediction_stops_in_a_wide_row() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    for (depth, bytes_per_sample, written) in [(8, 1, 4095), (16, 2, 4096), (32, 4, 4095)] {
+        let width = 25_001;
+        let mut row = vec![1u8; width * bytes_per_sample];
+        let calls = AtomicUsize::new(0);
+        let stopped = undo_prediction_with(&mut row, width, 1, depth, || {
+            calls.fetch_add(1, Ordering::Relaxed) == 1
+        });
+        assert!(stopped.is_none(), "depth {depth}");
+        assert!(row[2..written].iter().any(|&value| value != 1), "depth {depth}");
+        assert!(row[written + 1..].iter().all(|&value| value == 1), "depth {depth}");
     }
 }
 

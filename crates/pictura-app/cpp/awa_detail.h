@@ -41,6 +41,9 @@ protected:
 
 private:
     QImage image_;
+    QPointF requestedOrigin_;
+    double requestedDpr_ = 1.0;
+    QList<AwaOverlayPath> requestedOverlay_;
 };
 
 } // namespace pictura

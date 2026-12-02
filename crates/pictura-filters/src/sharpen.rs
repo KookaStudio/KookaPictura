@@ -47,9 +47,13 @@ pub fn unsharp_mask(
 
     let n = buf.pixel_count();
     let planes = buf.channels as usize;
-    let orig = buf.data.clone();
-    let mut blurred = buf.clone();
+    let job = crate::cancel::current();
+    let orig = crate::cancel::clone_bytes(&buf.data, job.as_ref()).ok_or(FilterError::Cancelled)?;
+    let blurred_data = crate::cancel::clone_bytes(&orig, job.as_ref()).ok_or(FilterError::Cancelled)?;
+    let mut blurred = PixelBuffer { width: buf.width, height: buf.height, channels: buf.channels, data: blurred_data.into() };
     gaussian_blur_planes(&mut blurred, sigma_from_radius(radius));
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    let completed = std::sync::atomic::AtomicU64::new(0);
 
     let gain = amount / 100.0;
     let thr = threshold as f64;
@@ -59,14 +63,21 @@ pub fn unsharp_mask(
         .zip(orig[..planes * n].par_chunks(w))
         .zip(blurred.data[..planes * n].par_chunks(w))
         .for_each(|((out, orig), blurred)| {
-            for ((out, &o), &b) in out.iter_mut().zip(orig).zip(blurred) {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "unsharp-combine", done)
+            { return; }
+            for (i, ((out, &o), &b)) in out.iter_mut().zip(orig).zip(blurred).enumerate() {
+                if i.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
                 let o = o as f64;
                 let diff = o - b as f64;
                 if diff.abs() > thr {
                     *out = (o + diff * gain).round().clamp(0.0, 255.0) as u8;
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
     Ok(())
 }
 

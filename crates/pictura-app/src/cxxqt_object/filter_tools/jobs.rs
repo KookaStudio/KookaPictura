@@ -27,6 +27,9 @@ pub mod ffi {
         include!("cxx-qt-lib/qlist.h");
         type QList_f64 = cxx_qt_lib::QList<f64>;
 
+        include!("cxx-qt-lib/qbytearray.h");
+        type QByteArray = cxx_qt_lib::QByteArray;
+
         include!("cxx-qt-lib/qimage.h");
         type QImage = cxx_qt_lib::QImage;
 
@@ -40,7 +43,7 @@ pub mod ffi {
         /// Start committing `kind` with `params` to the active layer on a worker
         /// thread, recorded as the history state `label`. An open preview is put
         /// back first; a finished exact preview of the same filter is reused.
-        /// A layer-mask target is filtered at once instead. False when refused
+        /// Quick Mask coverage is staged on the worker too. False when refused
         /// (see `filter_last_error`).
         fn filter_commit_start(
             view: Pin<&mut PictureView>,
@@ -60,6 +63,21 @@ pub mod ffi {
 
         /// Whether a started commit is still running.
         fn filter_commit_running(view: &PictureView) -> bool;
+        fn filter_commit_cancel(view: Pin<&mut PictureView>);
+        fn filter_commit_progress(view: &PictureView) -> i32;
+        fn filter_commit_hold_for_test(view: Pin<&mut PictureView>, hold: bool);
+        fn filter_commit_hold_id_for_test(view: &PictureView) -> u64;
+        fn filter_commit_checkpoint_reached_by_id_for_test(id: u64) -> bool;
+        fn filter_commit_workers_stopped_by_id_for_test(id: u64) -> bool;
+        fn filter_commit_workers_stopped_for_test(view: &PictureView) -> bool;
+        fn filter_commit_release_from_any_thread_for_test(id: u64);
+        fn filter_preview_hold_for_test(view: Pin<&mut PictureView>, hold: bool);
+        fn filter_preview_hold_id_for_test(view: &PictureView) -> u64;
+        fn filter_preview_checkpoint_reached(view: &PictureView) -> bool;
+        fn filter_preview_workers_stopped(view: &PictureView) -> bool;
+        fn filter_gallery_thumbnail_started_for_test(view: &PictureView) -> bool;
+        fn filter_mask_bytes_for_test(view: &PictureView, path: &QString) -> QByteArray;
+        fn filter_preview_release_from_any_thread_for_test(id: u64);
 
         /// Wait for the started commit and swap its document, history and
         /// refreshed region in. True when it applied (or there was nothing
@@ -72,7 +90,7 @@ pub mod ffi {
         /// layer filtered on a worker, shown reduced like
         /// `filter_canvas_proxy` over the document rect `(x, y, w, h)` at
         /// `scale`. A newer request supersedes an older one. False for a
-        /// layer-mask target or an unknown filter.
+        /// Quick Mask or Smart Object target, or an unknown filter.
         #[allow(clippy::too_many_arguments)]
         fn filter_exact_preview_start(
             view: Pin<&mut PictureView>,
@@ -91,9 +109,26 @@ pub mod ffi {
 
         /// Whether the latest exact preview is still being computed.
         fn filter_exact_preview_busy(view: Pin<&mut PictureView>) -> bool;
+        fn filter_exact_preview_is_quick_mask(view: &PictureView) -> bool;
+        fn filter_exact_preview_stale(view: &PictureView) -> bool;
 
-        /// Drop the exact preview; a running worker finishes unobserved.
+        /// Cancel and drop the exact preview.
         fn filter_exact_preview_cancel(view: Pin<&mut PictureView>);
+        #[allow(clippy::too_many_arguments)]
+        fn filter_gallery_preview_start(view: Pin<&mut PictureView>, kinds: &QStringList, params: &QList_f64,
+            x: i32, y: i32, w: i32, h: i32, scale: f64) -> bool;
+        fn filter_pane_preview_start(view: Pin<&mut PictureView>, kind: &QString, params: &QList_f64, max_edge: i32) -> bool;
+        fn filter_gallery_preview_busy(view: &PictureView) -> bool;
+        fn filter_gallery_preview_poll(view: Pin<&mut PictureView>) -> QImage;
+        fn filter_gallery_preview_cancel(view: Pin<&mut PictureView>);
+        fn filter_gallery_sample_start(view: Pin<&mut PictureView>, x: i32, y: i32, w: i32, h: i32, scale: f64) -> bool;
+        fn filter_gallery_sample_busy(view: &PictureView) -> bool;
+        fn filter_gallery_sample_poll(view: Pin<&mut PictureView>) -> QImage;
+        fn filter_gallery_sample_cancel(view: Pin<&mut PictureView>);
+        fn filter_gallery_thumbnail_start(view: Pin<&mut PictureView>, rgba: &QByteArray, width: i32,
+            height: i32, kind: &QString, params: &QList_f64, scale: f64) -> bool;
+        fn filter_gallery_thumbnail_busy(view: &PictureView) -> bool;
+        fn filter_gallery_thumbnail_poll(view: Pin<&mut PictureView>) -> QImage;
 
         /// Hold a finished exact preview for `ms` milliseconds (test seam).
         fn filter_exact_preview_set_delay(view: Pin<&mut PictureView>, ms: u64);

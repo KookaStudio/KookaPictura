@@ -13,7 +13,7 @@ use pictura_core::PixelBuffer;
 use rayon::prelude::*;
 
 use crate::kernel::{blur_plane, to_u8};
-use crate::luma::luma_plane;
+use crate::luma::luma;
 use crate::{validate, FilterError};
 
 // The halo: σ of the luminance blur, in pixels.
@@ -61,6 +61,8 @@ pub fn diffuse_glow(
             )));
         }
     }
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (buf.width as usize, buf.height as usize);
     let n = w * h;
     if n == 0 {
@@ -71,11 +73,13 @@ pub fn diffuse_glow(
     const GLOW: f32 = 255.0;
 
     let (grain, glow, clear) = (graininess as f32, glow_amount as f32, clear_amount as f32);
-    let luma: Vec<f32> = luma_plane(&buf.data, n)
-        .into_iter()
-        .map(|l| l as f32 / 255.0)
-        .collect();
-    let lit = blur_plane(&luma, w, h, HALO_SIGMA + HALO_SIGMA_PER_GLOW * glow);
+    let mut luma_values = Vec::with_capacity(n);
+    for i in 0..n {
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        luma_values.push(luma(buf.data[i] as f64, buf.data[n + i] as f64, buf.data[2 * n + i] as f64) as f32 / 255.0);
+    }
+    let lit = blur_plane(&luma_values, w, h, HALO_SIGMA + HALO_SIGMA_PER_GLOW * glow)
+        .ok_or(FilterError::Cancelled)?;
     let threshold = THRESHOLD + THRESHOLD_PER_CLEAR * clear + THRESHOLD_PER_GLOW * glow;
     let gain = GAIN + GAIN_PER_GLOW * glow;
     let cover = COVER * (1.0 - (-glow / COVER_GLOW_SCALE).exp());
@@ -85,7 +89,12 @@ pub fn diffuse_glow(
 
     let mut mix = vec![0f32; n];
     mix.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+        let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+        if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+            || crate::cancel::checkpoint(job.as_ref(), "diffuse-glow-row", done)
+        { return; }
         for (x, m) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
             let t = (0.5 + gain * (lit[y * w + x] - threshold)).clamp(0.0, 1.0);
             let ramp = t * t * (3.0 - 2.0 * t);
             let mut v = 1.0 - (1.0 - veil) * (1.0 - cover * ramp);
@@ -96,13 +105,19 @@ pub fn diffuse_glow(
             }
             *m = v.clamp(0.0, 1.0);
         }
+        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     });
+    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
     for c in 0..(buf.channels as usize).min(3) {
         let plane = &mut buf.data[c * n..c * n + n];
-        plane.par_iter_mut().zip(&mix).for_each(|(p, &m)| {
-            let v = *p as f32;
-            *p = to_u8(f64::from(v + (GLOW - v) * m));
+        plane.par_chunks_mut(1024).zip(mix.par_chunks(1024)).for_each(|(pixels, mix)| {
+            if crate::cancel::cancelled(job.as_ref()) { return; }
+            for (p, &m) in pixels.iter_mut().zip(mix) {
+                let v = *p as f32;
+                *p = to_u8(f64::from(v + (GLOW - v) * m));
+            }
         });
+        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
     }
     Ok(())
 }

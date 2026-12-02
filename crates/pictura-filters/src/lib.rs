@@ -14,6 +14,7 @@
 use pictura_core::PixelBuffer;
 
 pub mod blur;
+pub mod cancel;
 pub mod catalogue;
 pub mod digimarc;
 mod distort;
@@ -57,7 +58,8 @@ pub use distort::liquify::{
 };
 pub use distort::vanishing_point::{
     DragMode as VpDragMode, VpCanvas, VpEdit, VpEditor, VpHeal, VpMarqueeOptions, VpPaintOptions,
-    VpPart, VpPasteError, VpPatch, VpPlanes, VpRect, VpTexture, VpValidity, VP_DEFAULT_GRID,
+    vp_reap_canvas_snapshots, VpCanvasSnapshot, VpCanvasSnapshotBuilder, VpPreviewSnapshot, VpPreviewSnapshotBuilder, VpSnapshotStamp, VpPart, VpPasteError, VpPatch, VpPlanes, VpRect,
+    VpTexture, VpValidity, VP_DEFAULT_GRID,
 };
 pub use fade::{fade_layer, Fade};
 pub use hdr_toning::HdrToningParams;
@@ -80,6 +82,8 @@ pub enum FilterError {
     InvalidParams(String),
     #[error("layer is pixel-locked")]
     Locked,
+    #[error("filter cancelled")]
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -387,3 +391,9 @@ pub(crate) fn validate(buf: &PixelBuffer) -> Result<usize, FilterError> {
     }
     Ok(n)
 }
+
+#[cfg(test)]
+extern crate self as pictura_filters;
+
+#[cfg(test)]
+mod cancellation_tests;

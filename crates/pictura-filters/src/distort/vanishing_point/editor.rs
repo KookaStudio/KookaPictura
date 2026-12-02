@@ -54,10 +54,14 @@ pub struct VpEditor {
     pub(super) retouch: Option<Retouch>,
     /// Document pixels the preview must recompose.
     pub(super) dirty: Rect,
+    pub(super) preview_revision: u64,
+    pub(super) preview_identity: u64,
 }
 
 impl VpEditor {
     pub fn new(planes: VpPlanes) -> Self {
+        static NEXT_PREVIEW_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let preview_identity = NEXT_PREVIEW_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let active = planes.len().checked_sub(1);
         VpEditor {
             state: State {
@@ -72,6 +76,8 @@ impl VpEditor {
             before: None,
             retouch: None,
             dirty: Rect::default(),
+            preview_revision: 0,
+            preview_identity,
         }
     }
 
@@ -103,6 +109,7 @@ impl VpEditor {
 
     /// Mark the whole document for recomposing (a plane edit moves a float).
     pub(super) fn touch_all(&mut self) {
+        self.preview_revision = self.preview_revision.wrapping_add(1);
         let (w, h) = self.state.planes.size();
         self.dirty = Rect {
             x0: 0,
@@ -129,6 +136,7 @@ impl VpEditor {
         if pixels.is_none() && before == self.state {
             return;
         }
+        self.preview_revision = self.preview_revision.wrapping_add(1);
         if self.state.float.is_some() || before.float.is_some() {
             self.touch_all();
         }
@@ -198,6 +206,9 @@ impl VpEditor {
             _ => plane,
         });
         self.drag = drag;
+        if matches!(drag, Some(Drag::TearOff(_))) {
+            self.preview_revision = self.preview_revision.wrapping_add(1);
+        }
         if drag.is_none() {
             self.before = None;
         }
@@ -217,6 +228,7 @@ impl VpEditor {
             Some(Drag::Angle(c)) => planes.aim(c, p),
             None => return,
         }
+        self.preview_revision = self.preview_revision.wrapping_add(1);
         if self.state.float.is_some() {
             self.touch_all();
         }

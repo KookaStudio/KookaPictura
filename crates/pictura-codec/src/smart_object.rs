@@ -34,7 +34,8 @@ struct LinkedRecord {
     filename: String,
     filetype: [u8; 4],
     creator: [u8; 4],
-    payload: Option<Vec<u8>>,
+    payload: Option<pictura_core::Plane<u8>>,
+    payload_digest: u64,
 }
 
 /// Resolve smart objects for `layers` (and their children) from the preserved
@@ -57,8 +58,9 @@ pub(crate) fn resolve_smart_objects_within(
     is_psb: bool,
     budget: &mut crate::budget::DecodeBudget,
 ) -> Result<(), PsdError> {
-    let records = collect_linked_records(layer_section_extra, is_psb);
+    let records = collect_linked_records(layer_section_extra, is_psb)?;
     let masks = crate::filter_effects::collect_filter_masks(layer_section_extra, is_psb);
+    crate::read::cancel::check()?;
     for layer in layers.iter_mut() {
         resolve_layer(layer, &records, &masks, budget)?;
     }
@@ -71,6 +73,7 @@ fn resolve_layer(
     masks: &[crate::filter_effects::FilterMaskRecord],
     budget: &mut crate::budget::DecodeBudget,
 ) -> Result<(), PsdError> {
+    crate::read::cancel::check()?;
     crate::stage_content::edit_layer_staged(layer, budget, |parts| {
         parts.smart_object = build_smart_object(parts, records, masks);
         let stack_mode = crate::stack_marker::stack_marker_from_parts(parts);
@@ -165,7 +168,8 @@ fn build_smart_object(
                         }
                     }
                 }
-                so.set_payload(payload);
+                *so.payload_mut() = Some(payload);
+                so.payload_digest = record.payload_digest;
             }
         }
         b"liFE" => so.kind = SmartObjectKind::External,
@@ -429,10 +433,11 @@ fn find_config_block(blocks: &[LayerBlock]) -> Option<&LayerBlock> {
 
 /// Parse every linked record in the preserved top-level tagged blocks. On any
 /// malformed block, keep what parsed so far instead of failing the file.
-fn collect_linked_records(layer_section_extra: &[u8], is_psb: bool) -> Vec<LinkedRecord> {
+fn collect_linked_records(layer_section_extra: &[u8], is_psb: bool) -> Result<Vec<LinkedRecord>, PsdError> {
     let mut records = Vec::new();
     let mut r = Reader::new(layer_section_extra);
     while r.remaining() >= 12 {
+        crate::read::cancel::check()?;
         let Ok(sig) = r.take(4) else { break };
         if sig != b"8BIM" {
             break;
@@ -453,12 +458,14 @@ fn collect_linked_records(layer_section_extra: &[u8], is_psb: bool) -> Vec<Linke
             break;
         }
         if matches!(key, b"lnkD" | b"lnk2" | b"lnk3" | b"lnkE") {
-            if let Ok(mut parsed) = parse_linked_layers(data) {
-                records.append(&mut parsed);
+            match parse_linked_layers(data) {
+                Ok(mut parsed) => records.append(&mut parsed),
+                Err(PsdError::Cancelled) => return Err(PsdError::Cancelled),
+                Err(_) => {}
             }
         }
     }
-    records
+    Ok(records)
 }
 
 /// Parse a linked-layer list: a sequence of `u64`-length-prefixed records,
@@ -467,6 +474,7 @@ fn parse_linked_layers(data: &[u8]) -> Result<Vec<LinkedRecord>, PsdError> {
     let mut r = Reader::new(data);
     let mut out = Vec::new();
     while r.remaining() >= 8 {
+        crate::read::cancel::check()?;
         let len = r.u64()? as usize;
         let block = r.take(len)?;
         let pad = (4 - len % 4) % 4;
@@ -474,6 +482,13 @@ fn parse_linked_layers(data: &[u8]) -> Result<Vec<LinkedRecord>, PsdError> {
         out.push(parse_linked_layer(block)?);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+thread_local! {
+    static LINK_CHUNK_HOOK: std::cell::Cell<Option<fn(usize)>> = const {
+        std::cell::Cell::new(None)
+    };
 }
 
 fn parse_linked_layer(data: &[u8]) -> Result<LinkedRecord, PsdError> {
@@ -496,8 +511,28 @@ fn parse_linked_layer(data: &[u8]) -> Result<LinkedRecord, PsdError> {
     }
 
     let mut payload = None;
+    let mut payload_digest = 0;
     match &kind {
-        b"liFD" => payload = Some(r.take(datasize)?.to_vec()),
+        b"liFD" => {
+            let bytes = r.take(datasize)?;
+            let mut out = Vec::new();
+            crate::read::cancel::reserve(&mut out, datasize)?;
+            for chunk in bytes.chunks(32 * 1024) {
+                crate::read::cancel::check()?;
+                out.extend_from_slice(chunk);
+                #[cfg(test)]
+                if pictura_core::job::current().is_some() {
+                    LINK_CHUNK_HOOK.with(|hook| {
+                        if let Some(hook) = hook.get() {
+                            hook(out.len());
+                        }
+                    });
+                }
+            }
+            crate::read::cancel::check()?;
+            payload_digest = pictura_core::content_digest_cancellable(&out).ok_or(PsdError::Cancelled)?;
+            payload = Some(out.into());
+        }
         b"liFE" => {
             skip_descriptor_block(&mut r)?; // linked_file descriptor
             if version > 3 {
@@ -531,6 +566,7 @@ fn parse_linked_layer(data: &[u8]) -> Result<LinkedRecord, PsdError> {
         filetype,
         creator,
         payload,
+        payload_digest,
     })
 }
 
@@ -797,7 +833,8 @@ fn extract_crs(payload: &[u8]) -> Option<Vec<u8>> {
         .map(|i| i + b"</x:xmpmeta>".len())
         .or_else(|| find_subslice(rest, b"/>").map(|i| i + 2))?;
     let packet = &rest[..len];
-    find_subslice(packet, b"crs:").map(|_| packet.to_vec())
+    find_subslice(packet, b"crs:")?;
+    crate::read::cancel::copy(packet).ok()
 }
 
 /// Naive substring search; payloads are ~1 MiB and this runs once per embedded
@@ -806,9 +843,14 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    let Some(job) = pictura_core::job::current() else {
+        return haystack.windows(needle.len()).position(|window| window == needle);
+    };
+    for (offset, candidate) in haystack.windows(needle.len()).enumerate() {
+        if offset.is_multiple_of(4096) && job.cancelled() { return None; }
+        if candidate == needle { return Some(offset); }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -909,6 +951,29 @@ mod tests {
         }
         v
     }
+
+    #[test]
+    fn cancelled_linked_psd_payload_stops_during_copy() {
+        use pictura_core::job::{self, JobProgress};
+
+        let input = vec![231; 100_003];
+        let encoded = linked_layer(b"liFD", 4, "nested", "nested.psd", &input);
+        let token = JobProgress::new();
+        let cancelled = job::scope(&token, || {
+            LINK_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
+                assert_eq!(completed, 32 * 1024);
+                job::current().expect("scoped linked payload").cancel();
+            })));
+            let result = parse_linked_layer(&encoded);
+            LINK_CHUNK_HOOK.with(|hook| hook.set(None));
+            result
+        });
+        assert!(matches!(cancelled, Err(PsdError::Cancelled)));
+        let decoded = parse_linked_layer(&encoded).unwrap();
+        assert_eq!(decoded.payload.as_deref(), Some(input.as_slice()));
+        assert_eq!(decoded.payload_digest, pictura_core::content_digest(&input));
+    }
+
 
     fn config_layer(uuid: &str) -> Layer {
         crate::layer_from_parts(pictura_core::LayerParts {

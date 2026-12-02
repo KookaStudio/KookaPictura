@@ -560,3 +560,136 @@ fn profile_commit_on_a_24_mp_layer() {
         started.elapsed()
     );
 }
+
+#[test]
+fn cancellable_liquify_matches_independent_clipped_rgba_reference() {
+    let (w, h) = (48usize, 40usize);
+    let mut mesh = LiquifyMesh::new(w as u32, h as u32);
+    let b = brush(LiquifyTool::ForwardWarp, 20.0);
+    mesh.stroke_to(&b, [18.0, 18.0, 1.0], [24.0, 20.0, 1.0]).unwrap();
+    let clip = PsdRect { left: 7, top: 6, right: 38, bottom: 32 };
+    mesh.set_clip(Some(clip));
+    let mut actual = PixelBuffer::new(w as u32, h as u32, 4);
+    for (i, sample) in actual.data.iter_mut().enumerate() { *sample = ((i * 37 + i / 31) % 256) as u8; }
+    let source = actual.data.to_vec();
+    let mut expected = source.clone();
+    for y in clip.top as usize..clip.bottom as usize {
+        for x in clip.left as usize..clip.right as usize {
+            let displacement = mesh.sample_cubic(x as f64 / mesh.cell, y as f64 / mesh.cell);
+            let snap = |value: f64| if (value - value.round()).abs() < 1e-7 { value.round() } else { value };
+            let u = snap(x as f64 + displacement[0]);
+            let v = snap(y as f64 + displacement[1]);
+            let (ix, iy) = (u.floor(), v.floor());
+            let (wx, wy) = (catmull_rom(u - ix), catmull_rom(v - iy));
+            for channel in 0..4 {
+                let mut value = 0.0f64;
+                for (j, weight_y) in wy.iter().enumerate() {
+                    let sy = (iy as i64 - 1 + j as i64).clamp(0, h as i64 - 1) as usize;
+                    for (i, weight_x) in wx.iter().enumerate() {
+                        let sx = (ix as i64 - 1 + i as i64).clamp(0, w as i64 - 1) as usize;
+                        value += f64::from(source[channel * w * h + sy * w + sx]) * weight_x * weight_y;
+                    }
+                }
+                expected[channel * w * h + y * w + x] = value.round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    let token = pictura_core::job::JobProgress::new();
+    pictura_core::job::scope(&token, || liquify(&mut actual, &mesh)).unwrap();
+    assert_eq!(actual.data.as_slice(), expected);
+}
+
+#[test]
+fn cancellable_mesh_scaling_matches_existing_scaling() {
+    let mut mesh = LiquifyMesh::new(128, 96);
+    mesh.stroke_to(&brush(LiquifyTool::ForwardWarp, 30.0), [30.0, 35.0, 1.0], [40.0, 35.0, 1.0]).unwrap();
+    mesh.set_clip(Some(PsdRect { left: 10, top: 10, right: 90, bottom: 80 }));
+    let expected = mesh.scaled_to(256, 192);
+    let token = pictura_core::job::JobProgress::new();
+    let actual = pictura_core::job::scope(&token, || mesh.scaled_to_cancellable(256, 192)).unwrap();
+    assert_eq!(actual, expected);
+}
+
+fn legacy_grid(mesh: &LiquifyMesh, rect: [f64; 4], spacing: f64, step: f64) -> Vec<[f64; 2]> {
+    let mut out = Vec::new();
+    let (w, h) = (f64::from(mesh.width), f64::from(mesh.height));
+    let mut rect = rect;
+    if let Some(c) = mesh.clip {
+        rect = [
+            rect[0].max(f64::from(c.left)),
+            rect[1].max(f64::from(c.top)),
+            rect[2].min(f64::from(c.right)),
+            rect[3].min(f64::from(c.bottom)),
+        ];
+    }
+    let (x0, y0) = (rect[0].max(0.0), rect[1].max(0.0));
+    let (x1, y1) = (rect[2].min(w), rect[3].min(h));
+    if !(spacing >= 1.0 && step > 0.0) || x0 >= x1 || y0 >= y1 {
+        return out;
+    }
+    let cols = ((x1 - x0) / step).ceil() as usize + 1;
+    let rows = ((y1 - y0) / step).ceil() as usize + 1;
+    let at = |i: usize, j: usize| {
+        [
+            (x0 + i as f64 * step).min(x1),
+            (y0 + j as f64 * step).min(y1),
+        ]
+    };
+    // The source position each lattice point shows.
+    let source: Vec<[f64; 2]> = (0..rows)
+        .flat_map(|j| (0..cols).map(move |i| (i, j)))
+        .map(|(i, j)| {
+            let p = at(i, j);
+            let d = mesh.displacement(p[0], p[1]);
+            [p[0] + d[0], p[1] + d[1]]
+        })
+        .collect();
+    for j in 0..rows.saturating_sub(1) {
+        for i in 0..cols.saturating_sub(1) {
+            let corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+            let pos = corners.map(|(i, j)| at(i, j));
+            for axis in [0, 1] {
+                let v = corners.map(|(i, j)| source[j * cols + i][axis]);
+                let lo = v.iter().copied().fold(f64::INFINITY, f64::min);
+                let hi = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let mut k = (lo / spacing).ceil();
+                while k * spacing <= hi {
+                    contour_cell(&pos, &v, k * spacing, &mut out);
+                    k += 1.0;
+                }
+            }
+        }
+    }
+    out
+}
+
+
+#[test]
+fn liquify_workspace_grid_cancels_after_lattice_or_contour_work() {
+    use pictura_core::job::{self, JobProgress};
+
+    let rect = [3.0, 7.0, 350.0, 286.0];
+    let mut mesh = LiquifyMesh::new(360, 300);
+    mesh.stroke_to(&brush(LiquifyTool::ForwardWarp, 55.0), [88.0, 90.0, 1.0], [118.0, 95.0, 1.0]).unwrap();
+    mesh.set_clip(Some(PsdRect { left: 19, top: 17, right: 330, bottom: 270 }));
+    let expected = segments(&legacy_grid(&mesh, rect, 24.0, 2.0));
+    assert!(!expected.is_empty());
+    let token = JobProgress::new();
+    let points = job::scope(&token, || mesh.grid_lines_cancellable(rect, 24.0, 2.0)).unwrap();
+    assert_eq!(segments(&points), expected);
+
+    for stage in ["liquify-grid-source", "liquify-grid-contour"] {
+        let token = JobProgress::new();
+        let pause = crate::cancel::test_support::pause_once(&token, stage);
+        let worker_token = token.clone();
+        let worker_mesh = mesh.clone();
+        let worker = std::thread::spawn(move || {
+            job::scope(&worker_token, || worker_mesh.grid_lines_cancellable(rect, 24.0, 2.0))
+        });
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        assert!(reached && pause.completed_units() > 0, "{stage}");
+        assert!(worker.join().unwrap().is_none());
+    }
+}

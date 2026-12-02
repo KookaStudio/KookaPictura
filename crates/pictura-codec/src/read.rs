@@ -4,11 +4,12 @@ use pictura_core::*;
 
 use crate::budget::DecodeBudget;
 use crate::common::*;
-use crate::depth::{depth_bits, planar_len, row_bytes, undo_prediction};
+use crate::depth::{depth_bits, planar_len, row_bytes, undo_prediction_cancellable};
 use crate::error::PsdError;
 use crate::mask_params;
 use crate::probe::ImageBudget;
 
+pub(crate) mod cancel;
 mod decode;
 mod header_mode;
 mod merged;
@@ -133,6 +134,7 @@ fn read_psd_with_image_policy(
     budget: ImageBudget,
     skip_image_data: bool,
 ) -> Result<Document, PsdError> {
+    cancel::check()?;
     let mut doc = read_container(
         bytes,
         options,
@@ -140,19 +142,27 @@ fn read_psd_with_image_policy(
         &mut None,
         skip_image_data,
     )?;
-    resolve_document_resources(&mut doc);
+    cancel::check()?;
+    resolve_document_resources(&mut doc)?;
+    cancel::check()?;
     Ok(doc)
 }
 
-pub(crate) fn resolve_document_resources(doc: &mut Document) {
-    crate::path_resources::resolve_paths(doc);
-    crate::guide_resources::resolve_guides(doc);
-    crate::color_sampler_resources::resolve(doc);
-    crate::slice_resources::resolve(doc);
-    crate::variable_resources::resolve(doc);
-    crate::layer_comps::resolve(doc);
-    crate::global_light::resolve_global_light(doc);
-    crate::measurement_scale_resource::resolve(doc);
+pub(crate) fn resolve_document_resources(doc: &mut Document) -> Result<(), PsdError> {
+    for resolve in [
+        crate::path_resources::resolve_paths as fn(&mut Document),
+        crate::guide_resources::resolve_guides,
+        crate::color_sampler_resources::resolve,
+        crate::slice_resources::resolve,
+        crate::variable_resources::resolve,
+        crate::layer_comps::resolve,
+        crate::global_light::resolve_global_light,
+        crate::measurement_scale_resource::resolve,
+    ] {
+        cancel::check()?;
+        resolve(doc);
+    }
+    cancel::check()
 }
 pub(crate) fn read_container(
     bytes: &[u8],
@@ -161,6 +171,7 @@ pub(crate) fn read_container(
     preview: &mut Option<crate::MergedPreview>,
     skip_image_data: bool,
 ) -> Result<Document, PsdError> {
+    cancel::check()?;
     let mut r = Reader::new(bytes);
     let sig = r.u32()?;
     if sig != SIGNATURE {
@@ -249,13 +260,14 @@ pub(crate) fn read_container(
     // Color mode data section: 4-byte length + opaque bytes, kept verbatim.
     // An Indexed palette is interpreted and consumed (see `normalize`).
     let color_mode_len = r.u32()? as usize;
-    let color_mode_data = r.take(color_mode_len)?.to_vec();
+    let color_mode_data = cancel::copy(r.take(color_mode_len)?)?;
     let palette = palette_from(mode, &color_mode_data)?;
     // Image resources section: 4-byte length + opaque bytes, kept verbatim.
     let resources_len = r.u32()? as usize;
-    let image_resources = r.take(resources_len)?.to_vec();
+    let image_resources = cancel::copy(r.take(resources_len)?)?;
     let owned_plates = mode == ColorMode::Multichannel
         && crate::image_resources::has_multichannel_metadata(&image_resources, channels);
+    cancel::check()?;
     let color_count = match mode {
         ColorMode::Multichannel if owned_plates => 0,
         ColorMode::Multichannel if depth == 8 && matches!(channels, 1 | 3) => channels as usize,
@@ -305,6 +317,7 @@ pub(crate) fn read_container(
     let layered = !layers.is_empty();
     let real_merged =
         !layered || crate::compatibility::has_real_merged_data(&image_resources) != Some(false);
+    cancel::check()?;
     let sections = merged::Sections {
         width,
         height,
@@ -332,7 +345,7 @@ pub(crate) fn read_container(
             doc.source.set_multichannel_plates();
         }
         return Ok(apply_open_policy(
-            normalize(doc, mode, depth, palette.as_ref(), options, false),
+            normalize(doc, mode, depth, palette.as_ref(), options, false)?,
             mode,
             options,
         ));
@@ -414,16 +427,14 @@ pub(crate) fn read_container(
         doc.composite
             .set_signed_merged_alpha(merged_alpha && real_merged && header_channels > color_count);
         return Ok(apply_open_policy(
-            normalize(doc, mode, depth, palette.as_ref(), options, false),
+            normalize(doc, mode, depth, palette.as_ref(), options, false)?,
             mode,
             options,
         ));
     }
     charge_composite(budget, header_channels)?;
     let mut data = match composite_compression {
-        Compression::Raw => r
-            .take(planar_len(header_channels, stride, height)?)?
-            .to_vec(),
+        Compression::Raw => cancel::copy(r.take(planar_len(header_channels, stride, height)?)?)?,
         Compression::Rle => {
             // The RLE decode builds a count vector, a prefix-sum offset vector,
             // and one result per row; charge that metadata before allocating it.
@@ -438,10 +449,10 @@ pub(crate) fn read_container(
         Compression::Zip | Compression::ZipPrediction => {
             let expected = planar_len(header_channels, stride, height)?;
             let remaining = r.remaining();
-            let payload = r.take(remaining)?.to_vec();
-            let mut data = inflate(&payload, expected)?;
+            let payload = r.take(remaining)?;
+            let mut data = inflate(payload, expected)?;
             if composite_compression == Compression::ZipPrediction {
-                undo_prediction(&mut data, width, header_channels * height, depth);
+                undo_prediction_cancellable(&mut data, width, header_channels * height, depth)?;
             }
             data
         }
@@ -455,32 +466,26 @@ pub(crate) fn read_container(
     } else {
         depth_bits(depth).unwrap_or(BitDepth::Eight)
     };
-    let native = retain_planes.then(|| Samples::from_bytes(&data, store_depth));
+    let native = retain_planes.then(|| cancel::samples_from_bytes(&data, store_depth)).transpose()?;
     let plane = if matches!(depth, 16 | 32) {
-        data = native
-            .as_ref()
-            .expect("16/32-bit reads retain their native samples")
-            .narrow_to_u8();
+        data = cancel::narrow_samples(native.as_ref().expect("16/32-bit reads retain native samples"))?;
         width * height
     } else {
         stride * height
     };
     let source_planes = native.map(|samples| {
         let samples = if merged_alpha && !real_merged && header_channels > color_count {
-            let mut bytes = samples.to_bytes();
-            let start = color_count * stride * height;
-            bytes.drain(start..start + stride * height);
-            Samples::from_bytes(&bytes, store_depth)
+            cancel::remove_sample_range(&samples, color_count * width * height, width * height)?
         } else {
             samples
         };
-        SourcePlanes {
+        Ok::<_, PsdError>(SourcePlanes {
             depth: store_depth,
             width: width as u32,
             height: height as u32,
             samples,
-        }
-    });
+        })
+    }).transpose()?;
     let composite_channels =
         color_count + usize::from(merged_alpha && real_merged && header_channels > color_count);
     let (mut composite, mut channels) = split_planes(
@@ -501,7 +506,7 @@ pub(crate) fn read_container(
     let bitmap_composite_decoded = mode == ColorMode::Bitmap && depth == 1;
     if bitmap_composite_decoded {
         composite =
-            normalize::convert_pixels(composite, mode, depth, None, None, options.conversion);
+            normalize::convert_pixels(composite, mode, depth, None, None, options.conversion)?;
     }
 
     if !real_merged {
@@ -531,7 +536,7 @@ pub(crate) fn read_container(
             palette.as_ref(),
             options,
             bitmap_composite_decoded,
-        ),
+        )?,
         mode,
         options,
     ))
@@ -555,15 +560,16 @@ fn split_planes(
             "header has {header_channels} channels for a {color_channels}-channel mode"
         )));
     }
-    let extra = data.split_off(color_channels * plane);
-    let channels = extra
+    let first_extra = color_channels * plane;
+    let channels = data[first_extra..]
         .chunks_exact(plane)
         .enumerate()
-        .map(|(i, plane)| Channel {
+        .map(|(i, plane)| Ok(Channel {
             id: i as i16,
-            data: plane.to_vec().into(),
-        })
-        .collect();
+            data: cancel::copy(plane)?.into(),
+        }))
+        .collect::<Result<_, PsdError>>()?;
+    data.truncate(first_extra);
     Ok((
         PixelBuffer {
             width: width as u32,
@@ -650,7 +656,7 @@ fn read_layer_section(
 
     // Global layer mask info: 4-byte length + opaque bytes, kept verbatim.
     let global_len = r.u32()? as usize;
-    let global_layer_mask = r.take(global_len)?.to_vec();
+    let global_layer_mask = cancel::copy(r.take(global_len)?)?;
     if r.pos > section_end {
         return Err(PsdError::Invalid(
             "global layer mask exceeds section".into(),
@@ -658,7 +664,7 @@ fn read_layer_section(
     }
     // Remaining bytes are trailing global additional-layer information.
     let extra_len = section_end - r.pos;
-    let mut layer_section_extra = r.take(extra_len)?.to_vec();
+    let mut layer_section_extra = cancel::copy(r.take(extra_len)?)?;
     if info_len == 0 {
         let tagged = tagged_layers::read_tagged_layer_info(
             &mut layer_section_extra,
@@ -698,6 +704,7 @@ fn read_layer_info(
     let n = count.unsigned_abs() as usize;
     let mut raws: Vec<RawLayer> = Vec::new();
     for _ in 0..n {
+        cancel::check()?;
         raws.push(read_layer_record(r, is_psb)?);
     }
 
@@ -713,6 +720,7 @@ fn read_layer_info(
     budget.charge("layer channel metadata", &[channel_count, per_channel])?;
     let mut planned = Vec::with_capacity(channel_count);
     for raw in &raws {
+        cancel::check()?;
         let layer_w = raw.layer.rect.width().max(0) as usize;
         let layer_h = raw.layer.rect.height().max(0) as usize;
         let mask_dims = raw.layer.mask.as_ref().map(|m| {
@@ -749,8 +757,10 @@ fn read_layer_info(
 
     // Phase C (serial): reassemble in record order; the first error in that
     // order is the one returned.
+    cancel::check()?;
     let mut layer_compression = None;
     for raw in raws.iter_mut() {
+        cancel::check()?;
         let mut channels = Vec::new();
         let mut raw_channels = Vec::new();
         let mut mask_data = None;
@@ -773,7 +783,7 @@ fn read_layer_info(
                 } else {
                     let mut stream = Vec::with_capacity(2 + data.len());
                     stream.extend_from_slice(&COMPRESSION_RAW.to_be_bytes());
-                    stream.extend_from_slice(&data);
+                    cancel::append_plane(&mut stream, &data)?;
                     stream.into()
                 };
                 raw_channels.push(RawChannel { id, data });
@@ -814,7 +824,7 @@ fn read_layer_info(
                         default_color: 0,
                         disabled: false,
                         flags: 0,
-                        data: Some(data.to_vec().into()),
+                        data: Some(data),
                         ..Default::default()
                     });
                 }

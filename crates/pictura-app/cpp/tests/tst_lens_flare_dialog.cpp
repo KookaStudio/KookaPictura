@@ -14,6 +14,8 @@
 #include "commands.h"
 #include "filter_commands.h"
 #include "frame.h"
+#include "image_view.h"
+#include "filter_preview_dialog.h"
 #include "lens_flare_dialog.h"
 #include "api/filters_bridge.h"
 
@@ -131,15 +133,14 @@ void LensFlareDialogTest::padShowsTheFlareWhereTheCrosshairIs()
     pictura::LensFlareDialog dialog(window_->activeView(), lensFlareSpec());
     dialog.setCenter(QPointF(0.2, 0.3));
     QCOMPARE(dialog.values().mid(1, 2), QList<double>({0.2, 0.3}));
+    QTRY_VERIFY(!dialog.padImage().isNull());
+    QTRY_VERIFY(luma(dialog.padImage(), 0.2, 0.3) > luma(dialog.padImage(), 0.8, 0.1) + 300);
     QImage pad = dialog.padImage();
-    QVERIFY(!pad.isNull());
     // The proxy keeps the picture's shape.
     QCOMPARE(pad.size(), QSize(120, 80).scaled(250, 250, Qt::KeepAspectRatio));
-    QVERIFY2(luma(pad, 0.2, 0.3) > luma(pad, 0.8, 0.1) + 300, "flare not at the crosshair");
 
     dialog.setCenter(QPointF(0.8, 0.1));
-    pad = dialog.padImage();
-    QVERIFY2(luma(pad, 0.8, 0.1) > luma(pad, 0.2, 0.3) + 300, "flare did not follow");
+    QTRY_VERIFY(luma(dialog.padImage(), 0.8, 0.1) > luma(dialog.padImage(), 0.2, 0.3) + 300);
     dialog.reject();
 }
 
@@ -164,35 +165,46 @@ void LensFlareDialogTest::brightnessSpinAndSliderStayInStep()
 void LensFlareDialogTest::sliderDragDefersCanvasPreviewUntilRelease()
 {
     pictura::PictureView* view = window_->activeView();
-    const QImage before = view->image();
-    pictura::LensFlareDialog dialog(view, lensFlareSpec());
+    auto* canvas = window_->imageView();
+    QVERIFY(view && canvas);
+    pictura::FilterPreviewView preview;
+    preview.canvas = canvas;
+    pictura::LensFlareDialog dialog(view, lensFlareSpec(), nullptr, preview);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-    QTRY_VERIFY(view->image() != before); // the opening preview has run
-    const QImage opened = view->image();
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    const QImage opened = canvas->filterPreviewImageForTest();
     auto* slider = dialog.findChild<QSlider*>();
     QVERIFY(slider != nullptr);
     const QImage padBefore = dialog.padImage();
     slider->setSliderDown(true);
     slider->setValue(300);
-    QCOMPARE(view->image(), opened);
-    QVERIFY(dialog.padImage() != padBefore);
+    QCOMPARE(canvas->filterPreviewImageForTest(), opened);
+    QTRY_VERIFY(dialog.padImage() != padBefore);
     slider->setSliderDown(false);
     emit slider->sliderReleased();
-    QVERIFY(view->image() != opened);
+    QTRY_VERIFY(canvas->filterPreviewImageForTest() != opened);
     dialog.reject();
 }
 
 void LensFlareDialogTest::rejectRestoresPixels()
 {
-    pictura::PictureView* view = window_->activeView();
+    auto* view = window_->activeView();
+    auto* canvas = window_->imageView();
+    QVERIFY(view && canvas);
     const QImage before = view->image();
-    pictura::LensFlareDialog dialog(view, lensFlareSpec());
+    pictura::FilterPreviewView preview;
+    preview.canvas = canvas;
+    pictura::LensFlareDialog dialog(view, lensFlareSpec(), nullptr, preview);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    const QImage initial = canvas->filterPreviewImageForTest();
     dialog.setCenter(QPointF(0.3, 0.6));
-    QVERIFY(view->image() != before);
+    QTRY_VERIFY(canvas->filterPreviewImageForTest() != initial);
+    QCOMPARE(view->image(), before);
     dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
     QCOMPARE(view->image(), before);
 }
 

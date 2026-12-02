@@ -93,13 +93,21 @@ pub fn tilt_shift(
     let max_pin = pins.iter().map(|pin| pin.blur).fold(0.0f64, f64::max);
     let (w, h) = (f64::from(buf.width), f64::from(buf.height));
     let field = TiltField::new(pins, w, h);
-    let Some(weights) = pyramid_blur(buf, max_pin, bokeh, |x, y| field.sample(x, y).0) else {
+    let job = crate::cancel::current();
+    let weights = pyramid_blur(buf, max_pin, bokeh, |x, y| field.sample(x, y).0);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
+    let Some(weights) = weights else {
         return Ok(());
     };
     if field.distorts() {
-        smear(buf, &field);
+        smear(buf, &field).ok_or(FilterError::Cancelled)?;
     }
     apply_noise(buf, &weights, noise);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 
@@ -213,39 +221,77 @@ impl TiltField {
 
 /// Average each pixel along its smear vector (centred on it) from the blurred
 /// planes, alpha included; pixels with a sub-pixel smear keep their value.
-pub(super) fn smear(buf: &mut PixelBuffer, field: &TiltField) {
+pub(super) fn smear(buf: &mut PixelBuffer, field: &TiltField) -> Option<()> {
+    let job = crate::cancel::current();
+    let job = job.as_ref();
     let (w, h) = (buf.width as usize, buf.height as usize);
     let n = w * h;
     let planes = (buf.channels as usize).min(4);
-    let src = buf.data[..planes * n].to_vec();
-    let vectors: Vec<(f64, f64)> = (0..n)
-        .into_par_iter()
-        .map(|i| {
+    let src = crate::cancel::clone_bytes(&buf.data[..planes * n], job)?;
+    let mut vectors = Vec::with_capacity(n);
+    while vectors.len() < n {
+        if crate::cancel::cancelled(job)
+            || (!vectors.is_empty()
+                && crate::cancel::checkpoint(job, "tilt-allocate", vectors.len() as u64))
+        {
+            return None;
+        }
+        vectors.resize((vectors.len() + 1024).min(n), (0.0, 0.0));
+    }
+    let mapped = std::sync::atomic::AtomicU64::new(0);
+    vectors.par_chunks_mut(128).enumerate().try_for_each(|(block, vectors)| {
+        if crate::cancel::row_start(job, &mapped, "tilt-vectors") {
+            return None;
+        }
+        for (offset, out) in vectors.iter_mut().enumerate() {
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
+            let i = block * 128 + offset;
             let (_, sx, sy) = field.sample((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            (sx, sy)
-        })
-        .collect();
+            *out = (sx, sy);
+        }
+        if job.is_some() {
+            mapped.fetch_add(vectors.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        }
+        Some(())
+    })?;
+    let written = std::sync::atomic::AtomicU64::new(0);
     for c in 0..planes {
         let plane = &src[c * n..(c + 1) * n];
         buf.data[c * n..(c + 1) * n]
-            .par_iter_mut()
+            .par_chunks_mut(128)
             .enumerate()
-            .for_each(|(i, out)| {
-                let (sx, sy) = vectors[i];
-                let length = sx.hypot(sy);
-                if length < 1.0 {
-                    return;
+            .try_for_each(|(block, pixels)| {
+                if crate::cancel::row_start(job, &written, "tilt-smear") {
+                    return None;
                 }
-                let taps = (length.ceil() as usize + 1).clamp(2, MAX_SMEAR_TAPS);
-                let (x, y) = ((i % w) as f64, (i / w) as f64);
-                let mut sum = 0.0;
-                for k in 0..taps {
-                    let t = k as f64 / (taps - 1) as f64 - 0.5;
-                    sum += bilinear(plane, w, h, x + sx * t, y + sy * t);
+                for (offset, out) in pixels.iter_mut().enumerate() {
+                    if crate::cancel::cancelled(job) {
+                        return None;
+                    }
+                    let i = block * 128 + offset;
+                    let (sx, sy) = vectors[i];
+                    let length = sx.hypot(sy);
+                    if length < 1.0 {
+                        continue;
+                    }
+                    let taps = (length.ceil() as usize + 1).clamp(2, MAX_SMEAR_TAPS);
+                    let (x, y) = ((i % w) as f64, (i / w) as f64);
+                    let mut sum = 0.0;
+                    for k in 0..taps {
+                        let t = k as f64 / (taps - 1) as f64 - 0.5;
+                        sum += bilinear(plane, w, h, x + sx * t, y + sy * t);
+                    }
+                    *out = (sum / taps as f64).round().clamp(0.0, 255.0) as u8;
                 }
-                *out = (sum / taps as f64).round().clamp(0.0, 255.0) as u8;
-            });
+                if job.is_some() {
+                    written.fetch_add(pixels.len() as u64, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some(())
+            })?;
     }
+    (!crate::cancel::cancelled(job)).then_some(())
 }
 
 /// A clamped-edge bilinear sample at pixel coordinates.

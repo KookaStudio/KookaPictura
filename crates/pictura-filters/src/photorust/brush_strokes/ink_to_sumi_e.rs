@@ -3,6 +3,28 @@
 #[allow(unused_imports)]
 use super::*;
 
+fn brush_field<T: Send>(length: usize, sample: impl Fn(usize) -> T + Sync) -> Option<Vec<T>> {
+    crate::cancel::collect_indexed(length, "brush-field", sample)
+}
+
+fn copy_stroke_colors(pixmap: &mut Pixmap, source: &Pixmap) {
+    let job = crate::cancel::current();
+    let mut done = 0;
+    for (out, from) in pixmap.as_bytes_mut().chunks_mut(1024)
+        .zip(source.as_bytes().chunks(1024))
+    {
+        if crate::cancel::cancelled(job.as_ref())
+            || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "brush-copyback", done))
+        {
+            return;
+        }
+        for (dst, src) in out.chunks_exact_mut(4).zip(from.chunks_exact(4)) {
+            dst[..3].copy_from_slice(&src[..3]);
+        }
+        done += 1;
+    }
+}
+
 /// Filter ▸ Brush Strokes ▸ Ink Outlines: the picture redrawn in fine narrow
 /// diagonal pen lines.
 ///
@@ -36,23 +58,28 @@ pub fn ink_outlines(pixmap: &mut Pixmap, length: u32, dark: u32, light: u32) {
     let stroke = INK_LINE + length * INK_LINE_PER_STEP;
 
     let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
-    let tone: Vec<f32> = pixmap.as_bytes().par_chunks_exact(4).map(luma).collect();
-    let mut judged = tone.clone();
+    let Some(tone) = brush_pixels(pixmap, luma) else { return; };
+    let Some(mut judged) = copy_field(&tone) else { return; };
     blur_field(&mut judged, w, h, ANGLED_JUDGE);
+    if brush_stopped() { return; }
     // How dark it is hereabouts, over a wide reach.
-    let mut broad = tone.clone();
+    let Some(mut broad) = copy_field(&tone) else { return; };
     blur_field(&mut broad, w, h, INK_BROAD_SCALE);
+    if brush_stopped() { return; }
 
     // 1: the repaint, in strokes running opposite ways.
-    let rising = lay_strokes(pixmap, INK_LIGHT_ANGLE, stroke, 81);
-    let falling = lay_strokes(pixmap, INK_DARK_ANGLE, stroke, 82);
+    let Some(rising) = lay_strokes(pixmap, INK_LIGHT_ANGLE, stroke, 81) else { return; };
+    let Some(falling) = lay_strokes(pixmap, INK_DARK_ANGLE, stroke, 82) else { return; };
 
     // 2: the detail the repaint left over, drawn along each diagonal.
-    let mut soft = tone.clone();
+    let Some(mut soft) = copy_field(&tone) else { return; };
     blur_field(&mut soft, w, h, INK_DETAIL_SCALE);
-    let detail: Vec<f32> = tone.iter().zip(&soft).map(|(t, s)| t - s).collect();
-    let up = streak_field(&detail, w, h, INK_LIGHT_ANGLE, stroke);
-    let down = streak_field(&detail, w, h, INK_DARK_ANGLE, stroke);
+    if brush_stopped() { return; }
+    let Some(detail) = brush_field(tone.len(), |i| tone[i] - soft[i]) else {
+        return;
+    };
+    let Some(up) = streak_field(&detail, w, h, INK_LIGHT_ANGLE, stroke) else { return; };
+    let Some(down) = streak_field(&detail, w, h, INK_DARK_ANGLE, stroke) else { return; };
 
     // The outline proper: where the picture turns, not where it is merely
     // uneven. The fine detail above draws the hatching inside a shape; this
@@ -61,9 +88,10 @@ pub fn ink_outlines(pixmap: &mut Pixmap, length: u32, dark: u32, light: u32) {
     // blurred edge map draws a smear where CS6 draws a line. This is the
     // filter's name, so it is drawn at nearly full strength whatever the
     // sliders say — they set how much *else* is drawn.
-    let mut edges = tone.clone();
+    let Some(mut edges) = copy_field(&tone) else { return; };
     blur_field(&mut edges, w, h, INK_OUTLINE_SOFT);
-    let outline = sobel(&edges, w, h);
+    if brush_stopped() { return; }
+    let Some(outline) = sobel(&edges, w, h) else { return; };
 
     let ink_gain = dark * INK_PER_STEP;
     let outline_gain = (INK_OUTLINE_FLOOR + dark * INK_OUTLINE_PER_STEP).min(1.0);
@@ -88,43 +116,45 @@ pub fn ink_outlines(pixmap: &mut Pixmap, length: u32, dark: u32, light: u32) {
     // Dark here *and* dark hereabouts. The sharp tone puts the edge exactly
     // where the subject's edge is; the broad tone says whether this is a dark
     // mass at all, which a thin dark band of sea is not.
-    let shape: Vec<f32> = judged
-        .par_iter()
-        .zip(broad.par_iter())
-        .map(|(t, b)| dark_mask(*t, black_from).min(dark_mask(*b, black_from + INK_BROAD_ALLOW)))
-        .collect();
-    let shape = close_gaps(&shape, w, h, INK_RIM_CLOSE as f32);
+    let Some(shape) = brush_field(judged.len(), |i| {
+        dark_mask(judged[i], black_from).min(dark_mask(broad[i], black_from + INK_BROAD_ALLOW))
+    }) else {
+        return;
+    };
+    let Some(shape) = close_gaps(&shape, w, h, INK_RIM_CLOSE as f32) else { return; };
     // Whatever is enclosed by the shape belongs to it, however brightly it is
     // lit: a gloss in the middle of a black flank is not a hole in the horse.
     // Nothing local can tell that — the gloss is broad and bright on every
     // measure — so it is settled by reaching in from the frame instead.
-    let shape = fill_holes(&shape, w, h);
+    let Some(shape) = fill_holes(&shape, w, h) else { return; };
     // How much of a dark mass a place is part of, however brightly it is lit
     // itself. A gloss on a black flank is still black flank, and CS6 keeps it
     // as a thin light mark on the black rather than as a white blot.
-    let mut wider = judged.clone();
+    let Some(mut wider) = copy_field(&judged) else { return; };
     blur_field(&mut wider, w, h, INK_WITHIN_SCALE);
-    let within: Vec<f32> = wider
-        .par_iter()
-        .map(|b| dark_mask(*b, black_from + INK_BROAD_ALLOW))
-        .collect();
+    if brush_stopped() { return; }
+    let Some(within) = brush_field(wider.len(), |i| dark_mask(wider[i], black_from + INK_BROAD_ALLOW)) else {
+        return;
+    };
     let within = &within;
 
     // The rim: the ring just inside the shape's edge, drawn white. Outside
     // it would sit on pale water and never be seen.
-    let mut inner = shape.clone();
-    inner.par_iter_mut().for_each(|v| *v = -*v);
-    let eroded = widest_nearby_field(&inner, w, h, INK_RIM_WIDTH);
-    let ring: Vec<f32> = shape
-        .par_iter()
-        .zip(eroded.par_iter())
-        .map(|(s, e)| (s - (-e)).max(0.0))
-        .collect();
+    let Some(inner) = brush_field(shape.len(), |i| -shape[i]) else {
+        return;
+    };
+    let Some(eroded) = widest_nearby_field(&inner, w, h, INK_RIM_WIDTH) else { return; };
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+    let Some(ring) = brush_field(shape.len(), |i| (shape[i] - (-eroded[i])).max(0.0)) else {
+        return;
+    };
 
     let (judged, broad, up, down, outline) = (&judged, &broad, &up, &down, &outline);
     let (shape, ring) = (&shape, &ring);
 
     let stride = pixmap.stride();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
@@ -132,12 +162,17 @@ pub fn ink_outlines(pixmap: &mut Pixmap, length: u32, dark: u32, light: u32) {
         .zip(falling.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, ((out, r), f))| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, ((px, r), f)) in out
                 .chunks_exact_mut(4)
                 .zip(r.chunks_exact(4))
                 .zip(f.chunks_exact(4))
                 .enumerate()
             {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let i = y * w + x;
                 // Light takes the rising stroke, dark the falling one.
                 let t = ((judged[i] / 255.0 - 0.5) / ANGLED_SWITCH * 0.5 + 0.5).clamp(0.0, 1.0);
@@ -282,9 +317,10 @@ pub fn spatter(pixmap: &mut Pixmap, radius: u32, smoothness: u32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
-    let mut tone: Vec<f32> = pixmap.as_bytes().par_chunks_exact(4).map(luma).collect();
+    let Some(mut tone) = brush_pixels(pixmap, luma) else { return; };
     blur_field(&mut tone, w, h, SPATTER_EDGE_SCALE);
-    let edges = sobel(&tone, w, h);
+    if brush_stopped() { return; }
+    let Some(edges) = sobel(&tone, w, h) else { return; };
 
     // Which way each pixel is thrown. Not independent per pixel: a pixel that
     // goes its own way leaves a one-pixel fuzz, where CS6 throws *clumps* —
@@ -292,32 +328,34 @@ pub fn spatter(pixmap: &mut Pixmap, radius: u32, smoothness: u32) {
     // the two fields makes neighbours agree over a few pixels, which is what
     // gives the spray its shards, and the softening widens with Smoothness.
     let coherence = SPATTER_COHERENCE + smoothness * SPATTER_COHERENCE_PER_STEP;
-    let mut aside: Vec<f32> = (0..w * h)
-        .into_par_iter()
-        .map(|i| noise((i % w) as i32, (i / w) as i32) * 2.0 - 1.0)
-        .collect();
-    let mut down: Vec<f32> = (0..w * h)
-        .into_par_iter()
-        .map(|i| noise((i % w) as i32, (i / w + h + 977) as i32) * 2.0 - 1.0)
-        .collect();
+    let Some(mut aside) = brush_field(w * h, |i| noise((i % w) as i32, (i / w) as i32) * 2.0 - 1.0) else { return; };
+    let Some(mut down) = brush_field(w * h, |i| noise((i % w) as i32, (i / w + h + 977) as i32) * 2.0 - 1.0) else { return; };
     for field in [&mut aside, &mut down] {
         blur_field(field, w, h, coherence);
         // The blur flattens the field towards nothing; this puts its spread
         // back, so Smoothness changes the size of the clumps and not how far
         // the spray reaches.
         unit_spread(field);
+        if brush_stopped() { return; }
     }
 
     let throw = radius * SPATTER_THROW;
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let (edges, src) = (&edges, &source);
     let (aside, down) = (&aside, &down);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(w * 4)
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let i = y * w + x;
                 let edge = ((edges[i] - SPATTER_EDGE_FROM)
                     / (SPATTER_EDGE_FULL - SPATTER_EDGE_FROM))
@@ -337,16 +375,11 @@ pub fn spatter(pixmap: &mut Pixmap, radius: u32, smoothness: u32) {
             }
         });
 
+    if brush_stopped() { return; }
     let cluster = (SPATTER_CLUSTER + smoothness * SPATTER_CLUSTER_PER_STEP).round() as i32;
     if cluster > 0 {
-        let gathered = median_pixel(pixmap, cluster);
-        for (out, from) in pixmap
-            .as_bytes_mut()
-            .chunks_exact_mut(4)
-            .zip(gathered.as_bytes().chunks_exact(4))
-        {
-            out[..3].copy_from_slice(&from[..3]);
-        }
+        let Some(gathered) = median_pixel(pixmap, cluster) else { return; };
+        copy_stroke_colors(pixmap, &gathered);
     }
 }
 
@@ -428,19 +461,28 @@ pub fn sprayed_strokes(pixmap: &mut Pixmap, length: u32, radius: u32, direction:
 
     // Coherent along the stroke, near white noise across it — the comb.
     let run = (length * SPRAYED_RUN).max(SPRAYED_RUN_FLOOR);
-    let mut throw = crate::photorust::artistic::streaked_noise(w, h, run, 91, along);
+    let Some(mut throw) = crate::photorust::artistic::streaked_noise(w, h, run, 91, along) else { return; };
     blur_field(&mut throw, w, h, SPRAYED_TOOTH);
+    if brush_stopped() { return; }
     unit_spread(&mut throw);
+    if brush_stopped() { return; }
 
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let scatter = radius * SPRAYED_SCATTER;
     let (src, throw) = (&source, &throw);
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(w * 4)
         .enumerate()
         .for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let offset = throw[y * w + x].clamp(-2.0, 2.0) * scatter;
                 let sx = (x as f32 + along.0 * offset)
                     .round()
@@ -455,15 +497,10 @@ pub fn sprayed_strokes(pixmap: &mut Pixmap, length: u32, radius: u32, direction:
             }
         });
 
+    if brush_stopped() { return; }
     if length > 0.0 {
-        let settled = median_along(pixmap, along, (length * SPRAYED_SMEAR).max(1.0));
-        for (out, from) in pixmap
-            .as_bytes_mut()
-            .chunks_exact_mut(4)
-            .zip(settled.as_bytes().chunks_exact(4))
-        {
-            out[..3].copy_from_slice(&from[..3]);
-        }
+        let Some(settled) = median_along(pixmap, along, (length * SPRAYED_SMEAR).max(1.0)) else { return; };
+        copy_stroke_colors(pixmap, &settled);
     }
 }
 
@@ -625,74 +662,77 @@ pub fn sumi_e(pixmap: &mut Pixmap, width: u32, pressure: u32, contrast: u32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // 1: the wash. Tone, not detail — and only a few tones of it.
-    let mut washed = pixmap.clone();
+    let Some(mut washed) = pixmap.clone_cancellable() else { return; };
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut washed,
         SUMI_WASH + width * SUMI_WASH_PER_STEP,
     );
+    if brush_stopped() { return; }
     let flatten = (width * SUMI_FLATTEN_PER_STEP).round() as i32;
     if flatten > 0 {
-        washed = median_pixel(&washed, flatten);
+        let Some(flattened) = median_pixel(&washed, flatten) else { return; };
+        washed = flattened;
     }
 
     let paper_from = (SUMI_PAPER_FROM + contrast * SUMI_PAPER_PER_STEP).min(0.95);
     let ink_full = (SUMI_INK_FULL + contrast * SUMI_INK_FULL_PER_STEP).min(paper_from - 0.08);
     let hard = 1.0 + contrast * SUMI_HARD_PER_STEP;
     let load = SUMI_LOAD + pressure * SUMI_LOAD_PER_STEP;
-    let mut ink: Vec<f32> = washed
-        .as_bytes()
-        .par_chunks_exact(4)
-        .map(|p| {
+    let Some(mut ink) = brush_pixels(&washed, |p| {
             let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
             let d = ((paper_from - tone) / (paper_from - ink_full)).clamp(0.0, 1.0);
             let d = (d.powf(1.0 / hard) * load).clamp(0.0, 1.0);
             // Cut into a painter's handful of washes.
             ((d * SUMI_LEVELS - SUMI_DROP).round().max(0.0) / SUMI_LEVELS).min(1.0)
-        })
-        .collect();
+    }) else {
+        return;
+    };
 
     // 2: the bleed. The wash creeps along the fibres, then softens.
     let grain = |salt: usize| {
-        let mut field: Vec<f32> = (0..w * h)
-            .into_par_iter()
-            .map(|i| noise((i % w) as i32, (i / w + salt) as i32) * 2.0 - 1.0)
-            .collect();
+        let mut field = brush_field(w * h, |i| noise((i % w) as i32, (i / w + salt) as i32) * 2.0 - 1.0)?;
         blur_field(&mut field, w, h, SUMI_CREEP_GRAIN);
         unit_spread(&mut field);
-        field
+        if brush_stopped() { None } else { Some(field) }
     };
-    let (aside, down) = (grain(0), grain(h + 613));
-    let crept: Vec<f32> = (0..w * h)
-        .into_par_iter()
-        .map(|i| {
+    let Some(aside) = grain(0) else { return; };
+    let Some(down) = grain(h + 613) else { return; };
+    let Some(crept) = brush_field(w * h, |i| {
             let (x, y) = ((i % w) as f32, (i / w) as f32);
             let away = |v: f32| v.clamp(-2.0, 2.0) * SUMI_CREEP;
             let sx = (x + away(aside[i])).round().clamp(0.0, (w - 1) as f32) as usize;
             let sy = (y + away(down[i])).round().clamp(0.0, (h - 1) as f32) as usize;
             ink[sy * w + sx]
-        })
-        .collect();
+        }) else { return; };
     ink = crept;
     let bleed = SUMI_BLEED + width * SUMI_BLEED_PER_STEP;
     blur_field(&mut ink, w, h, bleed);
+    if brush_stopped() { return; }
 
     // 3: the pooling. A wash dries darker where it ends.
-    let rim = sobel(&ink, w, h);
+    let Some(rim) = sobel(&ink, w, h) else { return; };
 
     // 4: the paper.
     let (ink, rim) = (&ink, &rim);
     let stride = pixmap.stride();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .zip(washed.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, (out, tone))| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, (px, t)) in out
                 .chunks_exact_mut(4)
                 .zip(tone.chunks_exact(4))
                 .enumerate()
             {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                 let i = y * w + x;
                 // How much of the picture's own colour the brush kept.
                 let (mut most, mut least) = (0.0f32, 255.0f32);
@@ -735,19 +775,27 @@ pub fn sumi_e(pixmap: &mut Pixmap, width: u32, pressure: u32, contrast: u32) {
 /// mixes colours that were never next to each other and turns the spray to
 /// mush. Choosing one of the sprayed pixels keeps the picture's own palette,
 /// which is what gives each droplet a hard edge.
-pub(crate) fn median_pixel(source: &Pixmap, reach: i32) -> Pixmap {
+pub(crate) fn median_pixel(source: &Pixmap, reach: i32) -> Option<Pixmap> {
     let (w, h) = (source.width() as i32, source.height() as i32);
-    let mut out = source.clone();
+    let mut out = source.clone_cancellable()?;
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-pixel-median") {
+                return None;
+            }
             let y = y as i32;
             let (top, bottom) = ((y - reach).max(0), (y + reach).min(h - 1));
             let mut samples: Vec<(u32, usize)> =
                 Vec::with_capacity(((2 * reach + 1) * (2 * reach + 1)) as usize);
             for x in 0..w {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 samples.clear();
                 let (left, right) = ((x - reach).max(0), (x + reach).min(w - 1));
                 for sy in top..=bottom {
@@ -763,39 +811,36 @@ pub(crate) fn median_pixel(source: &Pixmap, reach: i32) -> Pixmap {
                 let o = x as usize * 4;
                 row[o..o + 3].copy_from_slice(&source.as_bytes()[i..i + 3]);
             }
-        });
-    out
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Some(())
+        })?;
+    Some(out)
 }
 
 /// Average a field along a straight line at `angle`, `length` long.
-pub(crate) fn streak_field(field: &[f32], w: usize, h: usize, angle: f32, length: f32) -> Vec<f32> {
+pub(crate) fn streak_field(field: &[f32], w: usize, h: usize, angle: f32, length: f32) -> Option<Vec<f32>> {
     let radians = angle.to_radians();
     let (dx, dy) = (radians.cos(), -radians.sin());
     let steps = (length.round() as i32).max(1) / 2;
-    let mut out = vec![0.0f32; w * h];
-    out.par_chunks_exact_mut(w)
-        .enumerate()
-        .for_each(|(y, row)| {
-            for (x, slot) in row.iter_mut().enumerate() {
-                let (mut total, mut count) = (0.0f32, 0.0f32);
-                for step in -steps..=steps {
-                    let sx = (x as f32 + dx * step as f32).round() as i32;
-                    let sy = (y as f32 + dy * step as f32).round() as i32;
-                    if sx < 0 || sy < 0 || sx >= w as i32 || sy >= h as i32 {
-                        continue;
-                    }
-                    total += field[sy as usize * w + sx as usize];
-                    count += 1.0;
-                }
-                *slot = total / count.max(1.0);
+    brush_field(w * h, |i| {
+        let (x, y) = (i % w, i / w);
+        let (mut total, mut count) = (0.0f32, 0.0f32);
+        for step in -steps..=steps {
+            let sx = (x as f32 + dx * step as f32).round() as i32;
+            let sy = (y as f32 + dy * step as f32).round() as i32;
+            if sx < 0 || sy < 0 || sx >= w as i32 || sy >= h as i32 {
+                continue;
             }
-        });
-    out
+            total += field[sy as usize * w + sx as usize];
+            count += 1.0;
+        }
+        total / count.max(1.0)
+    })
 }
 
 /// For each pixel, the colour of the sample whose brightness is the median of
 /// those along a line through it, `length` long.
-pub(crate) fn median_along(source: &Pixmap, along: (f32, f32), length: f32) -> Pixmap {
+pub(crate) fn median_along(source: &Pixmap, along: (f32, f32), length: f32) -> Option<Pixmap> {
     let (w, h) = (source.width() as i32, source.height() as i32);
     let steps = (length.round() as i32).max(1) / 2;
     let offsets: Vec<(i32, i32)> = (-steps..=steps)
@@ -806,14 +851,19 @@ pub(crate) fn median_along(source: &Pixmap, along: (f32, f32), length: f32) -> P
             )
         })
         .collect();
-    let mut out = source.clone();
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let mut out = source.clone_cancellable()?;
     let stride = out.stride();
     out.as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "stroke-median") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let mut samples: Vec<(u32, usize)> = Vec::with_capacity(offsets.len());
             for x in 0..w {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
                 samples.clear();
                 for &(dx, dy) in &offsets {
                     let (sx, sy) = (x + dx, y as i32 + dy);
@@ -830,18 +880,30 @@ pub(crate) fn median_along(source: &Pixmap, along: (f32, f32), length: f32) -> P
                 let o = x as usize * 4;
                 row[o..o + 3].copy_from_slice(&source.as_bytes()[i..i + 3]);
             }
-        });
-    out
+            Some(())
+        })?;
+    if crate::cancel::cancelled(job.as_ref()) { None } else { Some(out) }
 }
 
 /// Sobel magnitude of a field, clamped at the edges.
-pub(crate) fn sobel(field: &[f32], w: usize, h: usize) -> Vec<f32> {
-    let mut out = vec![0.0f32; w * h];
+pub(crate) fn sobel(field: &[f32], w: usize, h: usize) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
+    let len = w * h;
+    let mut out = Vec::with_capacity(len);
+    while out.len() < len {
+        if (out.len() > 0 && crate::cancel::checkpoint(job.as_ref(), "sobel-allocate", out.len() as u64))
+            || crate::cancel::cancelled(job.as_ref()) { return None; }
+        out.resize(out.len().saturating_add(4096).min(len), 0.0f32);
+    }
+    let completed = std::sync::atomic::AtomicU64::new(0);
     out.par_chunks_exact_mut(w)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "sobel-row") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(h - 1));
             for (x, slot) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(w - 1));
                 let at = |xx: usize, yy: usize| field[yy * w + xx];
                 let gx = at(right, up) + 2.0 * at(right, y) + at(right, down)
@@ -854,15 +916,17 @@ pub(crate) fn sobel(field: &[f32], w: usize, h: usize) -> Vec<f32> {
                     - at(right, up);
                 *slot = (gx * gx + gy * gy).sqrt();
             }
-        });
-    out
+            Some(())
+        })?;
+    Some(out)
 }
 
 /// Fill whatever the mask encloses: everything outside it that cannot be
 /// reached from the edge of the frame is inside it.
-pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Vec<f32> {
+pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Option<Vec<f32>> {
     let inside = |v: f32| v > 0.5;
-    let mut ground = vec![false; w * h];
+    let mut ground = brush_field(w * h, |_| false)?;
+    let job = crate::cancel::current();
     let mut queue: Vec<usize> = Vec::new();
     let open = |i: usize, ground: &mut Vec<bool>, queue: &mut Vec<usize>| {
         if !ground[i] && !inside(field[i]) {
@@ -871,14 +935,23 @@ pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Vec<f32> {
         }
     };
     for x in 0..w {
+        if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
         open(x, &mut ground, &mut queue);
         open((h - 1) * w + x, &mut ground, &mut queue);
     }
     for y in 0..h {
+        if y % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
         open(y * w, &mut ground, &mut queue);
         open(y * w + w - 1, &mut ground, &mut queue);
     }
+    let mut visited = 0u64;
     while let Some(i) = queue.pop() {
+        if visited % 256 == 0 && (crate::cancel::cancelled(job.as_ref())
+            || (visited > 0 && crate::cancel::checkpoint(job.as_ref(), "brush-flood", visited)))
+        {
+            return None;
+        }
+        visited += 1;
         let (x, y) = (i % w, i / w);
         if x > 0 {
             open(i - 1, &mut ground, &mut queue);
@@ -893,11 +966,7 @@ pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Vec<f32> {
             open(i + w, &mut ground, &mut queue);
         }
     }
-    field
-        .par_iter()
-        .zip(ground.par_iter())
-        .map(|(v, out)| if *out { *v } else { v.max(1.0) })
-        .collect()
+    brush_field(field.len(), |i| if ground[i] { field[i] } else { field[i].max(1.0) })
 }
 
 /// Stop up the gaps in a mask that are narrower than `reach`, leaving its
@@ -907,17 +976,13 @@ pub(crate) fn fill_holes(field: &[f32], w: usize, h: usize) -> Vec<f32> {
 /// square window: the square leaves square corners, and they show as
 /// rectangular blocks wherever a shape has a hole in it. What is left is
 /// taken together with the mask it started from, so the edge stays crisp.
-pub(crate) fn close_gaps(field: &[f32], w: usize, h: usize, reach: f32) -> Vec<f32> {
-    let mut spread = field.to_vec();
+pub(crate) fn close_gaps(field: &[f32], w: usize, h: usize, reach: f32) -> Option<Vec<f32>> {
+    let mut spread = copy_field(field)?;
     blur_field(&mut spread, w, h, reach * 0.5);
-    spread
-        .par_iter_mut()
-        .zip(field.par_iter())
-        .for_each(|(v, f)| {
-            let filled = if *v > CLOSE_CUT { 1.0 } else { 0.0 };
-            *v = f.max(filled);
-        });
-    spread
+    if brush_stopped() {
+        return None;
+    }
+    brush_field(field.len(), |i| field[i].max(if spread[i] > CLOSE_CUT { 1.0 } else { 0.0 }))
 }
 
 /// How much of a neighbourhood must be inside the mask for a gap in it to
@@ -925,10 +990,10 @@ pub(crate) fn close_gaps(field: &[f32], w: usize, h: usize, reach: f32) -> Vec<f
 pub(crate) const CLOSE_CUT: f32 = 0.5;
 
 /// [`widest_nearby`] over a plain field.
-pub(crate) fn widest_nearby_field(field: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
-    let mut out = field.to_vec();
+pub(crate) fn widest_nearby_field(field: &[f32], w: usize, h: usize, radius: usize) -> Option<Vec<f32>> {
+    let mut out = copy_field(field)?;
     widest_nearby(&mut out, w, h, radius);
-    out
+    if brush_stopped() { None } else { Some(out) }
 }
 
 /// Replace each value with the largest within `radius` of it, across then
@@ -937,13 +1002,18 @@ pub(crate) fn widest_nearby(field: &mut [f32], w: usize, h: usize, radius: usize
     if radius == 0 {
         return;
     }
-    let scratch = field.to_vec();
-    field
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let Some(scratch) = copy_field(field) else { return; };
+    let _: Option<()> = field
         .par_chunks_exact_mut(w)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "widest-horizontal") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let line = &scratch[y * w..(y + 1) * w];
             for (x, slot) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
                 let (from, to) = (x.saturating_sub(radius), (x + radius + 1).min(w));
                 // Seeded at negative infinity, not zero: a field with negative
                 // values in it — an inverted mask, say — would otherwise come
@@ -953,17 +1023,35 @@ pub(crate) fn widest_nearby(field: &mut [f32], w: usize, h: usize, radius: usize
                     .copied()
                     .fold(f32::NEG_INFINITY, f32::max);
             }
+            Some(())
         });
-    let scratch = field.to_vec();
-    field
+    if crate::cancel::cancelled(job.as_ref()) { return; }
+    let Some(scratch) = copy_field(field) else { return; };
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = field
         .par_chunks_exact_mut(w)
         .enumerate()
-        .for_each(|(y, row)| {
+        .try_for_each(|(y, row)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "widest-vertical") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (from, to) = (y.saturating_sub(radius), (y + radius + 1).min(h));
             for (x, slot) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
                 *slot = (from..to)
                     .map(|yy| scratch[yy * w + x])
                     .fold(f32::NEG_INFINITY, f32::max);
             }
+            Some(())
         });
+}
+
+fn copy_field(field: &[f32]) -> Option<Vec<f32>> {
+    let job = crate::cancel::current();
+    let mut out = Vec::with_capacity(field.len());
+    for chunk in field.chunks(1024) {
+        if (out.len() > 0 && crate::cancel::checkpoint(job.as_ref(), "widest-copy", out.len() as u64))
+            || crate::cancel::cancelled(job.as_ref()) { return None; }
+        out.extend_from_slice(chunk);
+    }
+    Some(out)
 }

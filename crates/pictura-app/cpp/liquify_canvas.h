@@ -20,6 +20,8 @@
 
 #include <functional>
 
+#include "rust/cxx.h"
+
 namespace pictura {
 
 class LiquifyCanvas : public QWidget {
@@ -79,6 +81,7 @@ public:
     // at its last point.
     void strokeForTest(const QList<QPointF>& layerPoints, bool reverse = false, int ticks = 0);
     const QImage& previewImage() const { return view_; }
+    bool previewPendingForTest() const { return renderQueued_ || renderPoll_.isActive(); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -107,16 +110,33 @@ private:
     // ([x, y, w, h]).
     void applyPatch(const QList<int>& rect);
 
-    void rebuildMesh();
+    void startMesh();
+    void pollMesh();
+    void invalidateMesh();
+
+    void queueRender();
+    void pollRender();
 
     QImage view_;
+    QTimer renderPoll_;
+    bool renderQueued_ = false;
+    QRect dirtyDevice_;
+    QPointF viewportOrigin_;
+    QSize viewportSize_;
+    double viewportScale_ = 0.0;
+    double viewportDpr_ = 1.0;
     bool showImage_ = true;
     bool showMesh_ = false;
     double meshSpacing_ = 32.0;
     QColor meshColor_ = QColor(128, 128, 128);
     // The mesh in layer coordinates, rebuilt when the mesh or view changes.
     QPainterPath meshPath_;
-    bool meshDirty_ = true;
+    QTimer meshPoll_;
+    ::rust::Vec<double> meshPoints_;
+    size_t meshPoint_ = 0;
+    QPainterPath meshBuilding_;
+    bool meshStartsLine_ = true;
+    bool meshReceived_ = false;
     QImage backdrop_;
     BackdropMode backdropMode_ = BackdropMode::InFront;
     double backdropOpacity_ = 0.5;

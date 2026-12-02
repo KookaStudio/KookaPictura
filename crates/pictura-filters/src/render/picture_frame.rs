@@ -282,21 +282,29 @@ pub fn picture_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
     if pixmap.is_empty() {
         return;
     }
-    let mut sheet = Pixmap::new(pixmap.width(), pixmap.height());
+    let job = crate::cancel::current();
+    let Some(mut sheet) = Pixmap::new_cancellable(pixmap.width(), pixmap.height(), job.as_ref()) else {
+        return;
+    };
     draw_frame(&mut sheet, options);
+    if crate::cancel::cancelled(job.as_ref()) { return; }
 
     let fade = options.fade.min(*FADE.end()) as f32 / 100.0;
     let (w, h) = (pixmap.width() as f32, pixmap.height() as f32);
     let sheet = &sheet;
     let stride = pixmap.stride();
     use rayon::prelude::*;
-    pixmap
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _: Option<()> = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(y, out)| {
+        .try_for_each(|(y, out)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "frame-output") { return None; }
+            let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let py = y as f32 + 0.5;
             for (x, px) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
                 let top = sheet.get(x as i32, y as i32);
                 if top.a == 0 {
                     continue;
@@ -317,6 +325,7 @@ pub fn picture_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 let out = source_over(dst, top, alpha);
                 px.copy_from_slice(&[out.r, out.g, out.b, out.a]);
             }
+            Some(())
         });
 }
 

@@ -620,3 +620,57 @@ fn non_banded_plans_keep_sequential_resolution() {
         assert_once(&guard.probe.snapshot(), layer);
     }
 }
+
+#[test]
+fn cancelled_parallel_effect_preparation_does_not_poison_cache() {
+    let _cache = crate::layer_source::cache_test_guard();
+    let doc = fixture();
+    crate::purge_source_cache();
+    let expected = render(&doc, true);
+    for stage in ["effect-matte", "effect-mask", "bevel-distance"] {
+    crate::purge_source_cache();
+    let token = pictura_core::job::JobProgress::new();
+    let pause = crate::filter::cancel_test_support::pause_once(&token, stage);
+    let worker_token = token.clone();
+    let worker_doc = doc.clone();
+    let worker = std::thread::spawn(move || {
+        pictura_core::job::scope(&worker_token, || render(&worker_doc, true))
+    });
+    let reached = pause.wait();
+    token.cancel();
+    pause.release();
+    worker.join().expect("effect worker panicked");
+    assert!(reached && pause.completed_units() > 0);
+    assert!(!pause.did_work());
+    assert_eq!(render(&doc, true), expected);
+    }
+}
+
+#[test]
+fn cancelled_effect_gradient_and_pattern_discard_partial_output() {
+    for stage in ["effect-gradient", "effect-pattern"] {
+        let token = pictura_core::job::JobProgress::new();
+        let pause = crate::filter::cancel_test_support::pause_once(&token, stage);
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || pictura_core::job::scope(&worker_token, || {
+            if stage == "effect-gradient" {
+                let params = pictura_adjust::GradientFillParams {
+                    stops: vec![], reverse: false, kind: pictura_adjust::GradientKind::Linear,
+                    angle_deg: 0.0, scale: 100.0,
+                };
+                crate::fill::gradient_rgba_region_cancellable(128, 128, (0, 0, 128, 128), &params)
+            } else {
+                let params = pictura_adjust::PatternFillParams {
+                    pattern_id: String::new(), scale: 100.0, link_with_layer: false, origin: (0, 0),
+                };
+                crate::fill::pattern_tile_region_cancellable(&[], &params, (0, 0), (0, 0, 128, 128))
+            }
+        }));
+        let reached = pause.wait();
+        token.cancel();
+        pause.release();
+        assert!(worker.join().expect("effect generator panicked").is_none());
+        assert!(reached && pause.completed_units() > 0);
+        assert!(!pause.did_work());
+    }
+}

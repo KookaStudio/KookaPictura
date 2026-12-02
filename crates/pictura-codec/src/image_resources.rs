@@ -501,19 +501,58 @@ pub fn decode_image_resources_with_len(document: &Document) -> (Vec<ImageResourc
 
 /// [`decode_image_resources_with_len`] over a bare image-resource section.
 pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
+    let job = pictura_core::job::current();
+    let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
+    let copy = |input: &[u8]| {
+        if job.is_none() { return Some(input.to_vec()); }
+        let mut bytes = Vec::with_capacity(input.len());
+        for chunk in input.chunks(32 * 1024) {
+            if cancelled() { return None; }
+            bytes.extend_from_slice(chunk);
+        }
+        (!cancelled()).then_some(bytes)
+    };
     let mut reader = Reader::new(section);
     let mut out = Vec::new();
     let mut consumed = 0;
-    while let Some(record) = read_resource(&mut reader) {
-        let name = String::from_utf8_lossy(record.raw_name)
+    while reader.remaining() >= 4 {
+        if cancelled() { break; }
+        let start = reader.pos;
+        let Ok(signature) = reader.take(4) else {
+            break;
+        };
+        if !SIGNATURES.iter().any(|s| s.as_slice() == signature) {
+            break;
+        }
+        let Ok(id) = reader.u16() else {
+            break;
+        };
+        let Ok(name_len) = reader.u8() else {
+            break;
+        };
+        let name_len = name_len as usize;
+        let Ok(raw_name) = reader.take(name_len) else {
+            break;
+        };
+        if !(name_len + 1).is_multiple_of(2) && reader.take(1).is_err() {
+            break;
+        }
+        let name = String::from_utf8_lossy(raw_name)
             .trim_end_matches('\0')
             .to_string();
-        out.push(ImageResource {
-            id: record.id,
-            name,
-            data: record.data.to_vec(),
-            raw: record.raw.to_vec(),
-        });
+        let Ok(size) = reader.u32() else {
+            break;
+        };
+        let size = size as usize;
+        let Ok(data) = reader.take(size) else {
+            break;
+        };
+        if !size.is_multiple_of(2) && reader.take(1).is_err() {
+            break;
+        }
+        let Some(data) = copy(data) else { break; };
+        let Some(raw) = copy(&reader.data[start..reader.pos]) else { break; };
+        out.push(ImageResource { id, name, data, raw });
         consumed = reader.pos;
     }
     (out, consumed)
@@ -1183,3 +1222,6 @@ mod recovery_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod cancellable_resources_tests;

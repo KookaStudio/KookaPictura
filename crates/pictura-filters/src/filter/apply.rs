@@ -13,6 +13,29 @@ use super::{Filter, FilterEngine};
 /// bit-identical.
 pub fn apply(filter: &Filter, buf: &mut PixelBuffer) -> Result<(), FilterError> {
     validate(buf)?;
+    let Some(job) = pictura_core::job::current() else {
+        return apply_inner(filter, buf);
+    };
+    if job.cancelled() {
+        return Err(FilterError::Cancelled);
+    }
+    let data = crate::cancel::clone_bytes(&buf.data, Some(&job)).ok_or(FilterError::Cancelled)?;
+    let mut staged = PixelBuffer {
+        width: buf.width,
+        height: buf.height,
+        channels: buf.channels,
+        data: data.into(),
+    };
+    let result = apply_inner(filter, &mut staged);
+    result?;
+    let original = job
+        .commit_if_active(|| std::mem::replace(buf, staged))
+        .map_err(|_| FilterError::Cancelled)?;
+    drop(original);
+    Ok(())
+}
+
+fn apply_inner(filter: &Filter, buf: &mut PixelBuffer) -> Result<(), FilterError> {
     match filter.engine() {
         FilterEngine::Native => apply_native(filter, buf),
         FilterEngine::Ported => crate::photorust::dispatch::apply(filter, buf)

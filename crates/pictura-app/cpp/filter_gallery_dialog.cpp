@@ -187,20 +187,21 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
                               ? 1.0
                               : std::max(double(kThumbnailSize.width()) / doc.width(),
                                          double(kThumbnailSize.height()) / doc.height());
-        const double scale =
-            std::min(1.0, double(kThumbnailSourceSide) / std::max(1, std::min(doc.width(), doc.height())));
-        thumbnailSample_ = thumbnailSample(
-            filter_gallery_preview(*view_, {}, {}, 0, 0, doc.width(), doc.height(), scale));
-        for (int y = 0; y < thumbnailSample_.height(); ++y) {
-            thumbnailRgba_.append(reinterpret_cast<const char*>(thumbnailSample_.constScanLine(y)),
-                                  thumbnailSample_.width() * 4);
-        }
     }
 
     previewTimer_ = new QTimer(this);
     previewTimer_->setSingleShot(true);
     previewTimer_->setInterval(kPreviewDelayMs);
     connect(previewTimer_, &QTimer::timeout, this, &FilterGalleryDialog::runPreview);
+    previewPollTimer_ = new QTimer(this);
+    previewPollTimer_->setInterval(30);
+    connect(previewPollTimer_, &QTimer::timeout, this, &FilterGalleryDialog::pollPreview);
+    samplePollTimer_ = new QTimer(this);
+    samplePollTimer_->setInterval(30);
+    connect(samplePollTimer_, &QTimer::timeout, this, &FilterGalleryDialog::pollSample);
+    thumbnailPollTimer_ = new QTimer(this);
+    thumbnailPollTimer_->setInterval(30);
+    connect(thumbnailPollTimer_, &QTimer::timeout, this, &FilterGalleryDialog::pollThumbnail);
 
     auto* body = new QHBoxLayout(this);
     body->setSpacing(8);
@@ -321,7 +322,14 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
     selectEffect(selected_);
 
     resize(parent ? parent->size() * 0.9 : QSize(1200, 800));
-    QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
+    if (view_) {
+        const QSize doc = documentSize();
+        const double scale = std::min(1.0, double(kThumbnailSourceSide)
+                                      / std::max(1, std::min(doc.width(), doc.height())));
+        if (filter_gallery_sample_start(*view_, 0, 0, doc.width(), doc.height(), scale)) {
+            samplePollTimer_->start();
+        }
+    }
 }
 
 QWidget* FilterGalleryDialog::buildPreview()
@@ -603,8 +611,18 @@ void FilterGalleryDialog::selectEffect(int index)
     schedulePreview();
 }
 
+FilterGalleryDialog::~FilterGalleryDialog()
+{
+    if (view_) {
+        filter_gallery_preview_cancel(*view_);
+        filter_gallery_sample_cancel(*view_);
+    }
+}
+
 void FilterGalleryDialog::schedulePreview()
 {
+    if (view_) { filter_gallery_preview_cancel(*view_); }
+    previewPollTimer_->stop();
     previewDirty_ = true;
     previewTimer_->start();
 }
@@ -640,18 +658,33 @@ void FilterGalleryDialog::runPreview()
         return;
     }
     const double scale = previewScale();
-    const QImage image = filter_gallery_preview(*view_, kinds, params, region.x(), region.y(),
-                                                region.width(), region.height(), scale);
-    if (image.isNull()) {
+    if (!filter_gallery_preview_start(*view_, kinds, params, region.x(), region.y(),
+                                      region.width(), region.height(), scale)) {
         previewCanvas_->image = QImage();
         previewCanvas_->unavailable = true;
         previewCanvas_->update();
         return;
     }
+    pendingPreviewRegion_ = region;
+    pendingPreviewScale_ = scale;
+    previewPollTimer_->start();
+    pollPreview();
+}
+
+void FilterGalleryDialog::pollPreview()
+{
+    if (!hasOriginalDocument()) { previewPollTimer_->stop(); return; }
+    const QImage image = filter_gallery_preview_poll(*view_);
+    if (filter_gallery_preview_busy(*view_)) { return; }
+    previewPollTimer_->stop();
     previewCanvas_->image = image;
-    previewCanvas_->unavailable = false;
-    previewRegion_ = region;
-    previewScale_ = scale;
+    previewCanvas_->unavailable = image.isNull();
+    if (image.isNull()) {
+        previewCanvas_->update();
+        return;
+    }
+    previewRegion_ = pendingPreviewRegion_;
+    previewScale_ = pendingPreviewScale_;
     previewDirty_ = false;
     layoutPreview();
 }
@@ -891,8 +924,34 @@ bool FilterGalleryDialog::eventFilter(QObject* watched, QEvent* event)
     return QDialog::eventFilter(watched, event);
 }
 
+void FilterGalleryDialog::pollSample()
+{
+    if (committing_) { samplePollTimer_->stop(); return; }
+    if (!hasOriginalDocument()) { samplePollTimer_->stop(); return; }
+    const QImage image = filter_gallery_sample_poll(*view_);
+    if (filter_gallery_sample_busy(*view_)) { return; }
+    samplePollTimer_->stop();
+    thumbnailSample_ = thumbnailSample(image);
+    for (int y = 0; y < thumbnailSample_.height(); ++y) {
+        thumbnailRgba_.append(reinterpret_cast<const char*>(thumbnailSample_.constScanLine(y)),
+                              thumbnailSample_.width() * 4);
+    }
+    renderNextThumbnail();
+}
+
+void FilterGalleryDialog::queueThumbnailForTest()
+{
+    nextThumbnail_ = 0;
+    QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
+}
+
 void FilterGalleryDialog::renderNextThumbnail()
 {
+    if (committing_) { return; }
+    if (view_ && filter_gallery_thumbnail_busy(*view_)) {
+        QTimer::singleShot(30, this, &FilterGalleryDialog::renderNextThumbnail);
+        return;
+    }
     if (nextThumbnail_ >= thumbnails_.size() || thumbnailSample_.isNull()) {
         return;
     }
@@ -903,18 +962,42 @@ void FilterGalleryDialog::renderNextThumbnail()
         values = {4, 8, 25, 1, double(paperColor_.red()), double(paperColor_.green()),
                   double(paperColor_.blue())};
     }
-    const QImage filtered = filter_thumbnail(thumbnailRgba_, thumbnailSample_.width(),
-                                             thumbnailSample_.height(), kind, values,
-                                             thumbnailScale_);
-    thumb->setIcon(QPixmap::fromImage(filtered.isNull() ? thumbnailSample_ : filtered));
+    if (!view_ || !filter_gallery_thumbnail_start(*view_, thumbnailRgba_, thumbnailSample_.width(),
+                                                  thumbnailSample_.height(), kind,
+                                                  values, thumbnailScale_)) {
+        thumb->setIcon(QPixmap::fromImage(thumbnailSample_));
+        QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
+        return;
+    }
+    thumbnailPollTimer_->start();
+}
+
+void FilterGalleryDialog::pollThumbnail()
+{
+    if (committing_) { thumbnailPollTimer_->stop(); return; }
+    if (!view_) { thumbnailPollTimer_->stop(); return; }
+    if (filter_gallery_thumbnail_busy(*view_)) { return; }
+    thumbnailPollTimer_->stop();
+    const QImage filtered = filter_gallery_thumbnail_poll(*view_);
+    if (nextThumbnail_ > 0 && nextThumbnail_ <= thumbnails_.size()) {
+        thumbnails_.at(nextThumbnail_ - 1)->setIcon(QPixmap::fromImage(filtered.isNull() ? thumbnailSample_ : filtered));
+    }
     QTimer::singleShot(0, this, &FilterGalleryDialog::renderNextThumbnail);
 }
 
 FilterGalleryDialog::CommitResult FilterGalleryDialog::commit()
 {
+    committing_ = true;
     previewTimer_->stop();
+    previewPollTimer_->stop();
+    samplePollTimer_->stop();
+    thumbnailPollTimer_->stop();
     if (!hasOriginalDocument()) {
         return CommitResult::Refused;
+    }
+    if (view_) {
+        filter_gallery_preview_cancel(*view_);
+        filter_gallery_sample_cancel(*view_);
     }
     QStringList kinds;
     QList<double> params;
@@ -938,11 +1021,15 @@ FilterGalleryDialog::CommitResult FilterGalleryDialog::commit()
     }
     const QString label =
         QStringLiteral("Filter Gallery: %1").arg(names.join(QStringLiteral(", ")));
-    PictureView* view = view_;
-    const bool applied = runFilterCommit(parentWidget(), view, tr("Filter Gallery"), [&] {
-        return filter_stack_commit_start(*view, kinds, params, label);
+    QPointer<PictureView> view(view_);
+    QPointer<QWidget> owner(parentWidget());
+    const auto flags = windowFlags();
+    if (owner) { setParent(nullptr, flags); }
+    const bool applied = runFilterCommit(owner, view, tr("Filter Gallery"), [&] {
+        return view && filter_stack_commit_start(*view, kinds, params, label);
     });
-    return applied ? CommitResult::Applied : CommitResult::Refused;
+    if (owner) { setParent(owner, flags); }
+    return view && applied ? CommitResult::Applied : CommitResult::Refused;
 }
 
 } // namespace pictura

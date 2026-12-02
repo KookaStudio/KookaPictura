@@ -797,3 +797,107 @@ fn tiled_channels_charge_the_tile_budget() {
     let err = read_psd_within_options(&bytes, &options, budget(planes - w * h)).unwrap_err();
     assert!(err.to_string().contains("decode budget"), "{err}");
 }
+
+#[test]
+fn cancelled_psd_decode_discards_staged_output() {
+    use pictura_core::job::{self, JobProgress};
+
+    let bytes = encoded(&flat_document(420, 290), Compression::ZipPrediction);
+    let reference = read_psd(&bytes).expect("fixture decodes without a job");
+    let cancelled = JobProgress::new();
+    let result = job::scope(&cancelled, || {
+        super::cancel::ZIP_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
+            assert!(completed > 0);
+            job::current().expect("scoped ZIP decoder").cancel();
+        })));
+        let result = read_psd(&bytes);
+        super::cancel::ZIP_CHUNK_HOOK.with(|hook| hook.set(None));
+        result
+    });
+    assert!(matches!(result, Err(PsdError::Cancelled)));
+    let retry = JobProgress::new();
+    let decoded = job::scope(&retry, || read_psd(&bytes)).expect("retry succeeds");
+    assert_eq!(decoded.composite.buffer(), reference.composite.buffer());
+}
+
+#[test]
+fn cancelled_packbits_scanline_stops_inside_noop_run() {
+    use pictura_core::job::{self, JobProgress};
+
+    let mut coded = vec![128; 30_000];
+    coded.extend_from_slice(&[0, 211]);
+    let mut expected = [0];
+    decode_packbits(&coded, &mut expected).unwrap();
+    assert_eq!(expected, [211]);
+    let token = JobProgress::new();
+    let mut output = [0];
+    let result = job::scope(&token, || {
+        super::decode::PACKBITS_HOOK.with(|hook| hook.set(Some(|consumed| {
+            assert_eq!(consumed, 4096);
+            job::current().unwrap().cancel();
+        })));
+        let result = decode_packbits(&coded, &mut output);
+        super::decode::PACKBITS_HOOK.with(|hook| hook.set(None));
+        result
+    });
+    assert!(matches!(result, Err(PsdError::Cancelled)));
+    assert_eq!(output, [0]);
+}
+
+#[test]
+fn cancelled_psd_normalization_stops_during_lab_conversion() {
+    use pictura_core::job::{self, JobProgress};
+
+    let (width, height) = (400, 180);
+    let mut image = COMPRESSION_RAW.to_be_bytes().to_vec();
+    image.extend((0..width * height * 3).map(|index| (index % 211) as u8));
+    let bytes = flat_composite_psd(MODE_LAB, 3, width, height, &image);
+    let reference = read_psd(&bytes).expect("reference Lab pixels");
+    assert_eq!(reference.composite.buffer().channels, 3);
+
+    let cancelled = JobProgress::new();
+    let result = job::scope(&cancelled, || {
+        crate::color_mode::MODE_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
+            assert_eq!(completed, 4096);
+            job::current().expect("scoped Lab conversion").cancel();
+        })));
+        let result = read_psd(&bytes);
+        crate::color_mode::MODE_CHUNK_HOOK.with(|hook| hook.set(None));
+        result
+    });
+    assert!(matches!(result, Err(PsdError::Cancelled)));
+
+    let retry = JobProgress::new();
+    let decoded = job::scope(&retry, || read_psd(&bytes)).expect("retry succeeds");
+    assert_eq!(decoded.composite.buffer(), reference.composite.buffer());
+}
+
+#[test]
+fn cancelled_psd_native_samples_stop_before_narrowing() {
+    use pictura_core::job::{self, JobProgress};
+
+    let (width, height) = (128u32, 96u32);
+    let mut bytes = header_bytes(1, 3, width, height, 16, MODE_RGB);
+    bytes.extend([0; 12]);
+    bytes.extend(COMPRESSION_RAW.to_be_bytes());
+    for i in 0..width * height * 3 {
+        bytes.extend(((i * 671) as u16).to_be_bytes());
+    }
+    let expected = read_psd(&bytes).unwrap();
+    let stopped = JobProgress::new();
+    let result = job::scope(&stopped, || {
+        super::cancel::NATIVE_SAMPLES_HOOK.with(|hook| hook.set(Some(|completed| {
+            assert_eq!(completed, 4096);
+            job::current().expect("scoped native decode").cancel();
+        })));
+        let result = read_psd(&bytes);
+        super::cancel::NATIVE_SAMPLES_HOOK.with(|hook| hook.set(None));
+        result
+    });
+    assert!(matches!(result, Err(PsdError::Cancelled)));
+
+    let active = JobProgress::new();
+    let scoped = job::scope(&active, || read_psd(&bytes)).unwrap();
+    assert_eq!(scoped.source.planes(), expected.source.planes());
+    assert_eq!(scoped.composite.buffer(), expected.composite.buffer());
+}

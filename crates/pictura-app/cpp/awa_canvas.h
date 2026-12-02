@@ -19,6 +19,8 @@
 // Vertical). Hand drags (or Space) pan, Zoom clicks (Alt: out) zoom, and a
 // right click with Zoom offers CS6's levels.
 
+#include "rust/cxx.h"
+
 #include <QtCore/QList>
 #include <QtCore/QPointF>
 #include <QtGui/QColor>
@@ -26,7 +28,9 @@
 #include <QtGui/QPainterPath>
 #include <QtWidgets/QWidget>
 
+#include <cstdint>
 #include <functional>
+#include <utility>
 
 #include "awa_detail.h"
 
@@ -47,6 +51,11 @@ public:
     void reload();
     // Re-render the view and re-read the constraints after a session edit.
     void refreshAll();
+    void flushPendingDrag();
+    bool hasPendingInput() const { return selectionHit_ != 0 || dragHit_ != 0 || lineHit_ != 0 || polygonHit_ != 0 || !polygonClicks_.isEmpty() || drag_ == Drag::Handle || drag_ == Drag::Line || drag_ == Drag::Rotate; }
+    bool inputFailed() const { return inputFailed_; }
+    void deferAccept(std::function<void()> callback) { pendingAccept_ = std::move(callback); }
+    void cancelDeferredAccept() { pendingAccept_ = {}; }
 
     void setMode(Mode mode);
     Mode mode() const { return mode_; }
@@ -72,8 +81,6 @@ public:
     // The selected constraint, or -1.
     int selected() const { return selected_; }
     void select(int index);
-    // The constraint under widget point `pos`, or -1.
-    int constraintAt(const QPointF& pos) const;
     // A constraint's orientation menu: Unfixed, Horizontal, Vertical,
     // Arbitrary (lines only), Delete. Owned by `owner`.
     QMenu* constraintMenu(int index, QWidget* owner);
@@ -91,12 +98,21 @@ public:
 
     // Polygon corners clicked so far.
     int pendingCorners() const { return static_cast<int>(corners_.size()); }
+    qsizetype pendingCornerArcsForTest() const { return cornerArcs_.size(); }
     void removeLastCorner();
     void cancelPolygon();
 
     // The drawn mesh in widget coordinates, for tests.
     QPainterPath meshPathForTest() const;
     const QImage& previewImage() const { return view_; }
+    bool viewPending() const { return viewPending_; }
+    bool previewFailed() const { return previewFailed_; }
+    uint64_t hoverHitForTest() const { return hoverHit_; }
+    bool hoverLayerValidForTest() const { return hoverLayerValid_; }
+    int geometryBatchesForTest() const { return geometryBatches_; }
+    QList<QPointF> constraintPointsForTest(int index) const {
+        return index >= 0 && index < shapes_.size() ? shapes_.at(index).points : QList<QPointF>();
+    }
 
     std::function<void()> zoomChanged;
     // The display point under the pointer, for the Detail view.
@@ -126,20 +142,44 @@ private:
     void fit(bool capAtActualPixels);
     void viewChanged();
     void clampOffset();
-    void readShapes();
-    // The layer point widget point `pos` shows, if any.
-    bool layerAt(const QPointF& pos, QPointF* layer) const;
-    int handleAt(const QPointF& pos) const;
     int rotationHandleAt(const QPointF& pos) const;
-    // The chord of shape `index`'s output trace, display coordinates.
     bool chord(int index, QPointF* a, QPointF* b) const;
+    bool consumePendingGeometry();
+    void requestSelection(const QPointF& pos, Mode mode, bool menu, const QPoint& global);
+    bool processSelection();
+    void cancelPolygonSelection();
     QPainterPath arcPath(const QPointF& a, const QPointF& b) const;
     void addCorner(const QPointF& pos);
+    void processPolygonClicks();
+    void buildCornerArcs();
+    void requestHandleHit(const QPointF& pos, bool final);
+    void requestLineHit(const QPointF& display, bool start, bool final);
 
     QImage view_;
+    QImage pendingView_;
+    ::rust::Vec<double> pendingMeshPoints_;
+    QPainterPath pendingMesh_;
+    ::rust::Vec<double> pendingGeometry_;
+    QList<Shape> pendingShapes_;
+    Shape pendingShape_;
+    enum class GeometryPart { Header, PathLength, PathPoint, Handle };
+    GeometryPart geometryPart_ = GeometryPart::Header;
+    size_t geometryOffset_ = 0;
+    int geometryBatches_ = 0;
+    size_t geometryPaths_ = 0;
+    size_t geometryPathPoints_ = 0;
+    size_t geometryHandles_ = 0;
+    bool geometryPathStart_ = true;
+    size_t pendingMeshOffset_ = 0;
+    bool pendingMeshStart_ = true;
+    double requestedDpr_ = 1.0;
+    bool viewPending_ = false;
+    bool previewFailed_ = false;
     QList<Shape> shapes_;
     QPainterPath mesh_;
     bool preview_ = true;
+    bool displayedPreview_ = true;
+    bool pendingPreview_ = true;
     bool showConstraints_ = true;
     bool showMesh_ = false;
     int layerWidth_ = 0;
@@ -152,11 +192,36 @@ private:
     bool spaceHeld_ = false;
     bool sHeld_ = false;
     int selected_ = -1;
+    int pendingSelection_ = -1;
 
     enum class Drag { None, Pan, Line, Handle, Rotate, Move };
     Drag drag_ = Drag::None;
     QPointF pressWidget_;
     QPointF panOffset_;
+    Qt::MouseButton panButton_ = Qt::NoButton;
+    struct SelectionPress {
+        Mode mode = Mode::Constraint;
+        QPointF widget;
+        QPointF display;
+        QPoint global;
+        QPointF latestWidget;
+        QPointF latestDisplay;
+        Qt::KeyboardModifiers modifiers = Qt::NoModifier;
+        bool menu = false;
+        bool moved = false;
+        bool released = false;
+    };
+    SelectionPress selectionPress_;
+    uint64_t selectionHit_ = 0;
+    uint64_t lineHit_ = 0;
+    bool lineHitStart_ = false;
+    bool lineHitFinal_ = false;
+    bool lineStartPending_ = false;
+    bool lineQueued_ = false;
+    bool lineQueuedFinal_ = false;
+    QPointF lineQueuedDisplay_;
+    QPointF lineReleaseWidget_;
+    Qt::KeyboardModifiers lineReleaseModifiers_ = Qt::NoModifier;
     QPointF lineStart_; // layer
     QPointF lineEnd_;   // layer
     bool lineEndValid_ = false;
@@ -164,11 +229,28 @@ private:
     QPointF rotateCentre_; // display
     double rotateRadius_ = 0.0;
     double rotateTurn_ = 0.0; // π for the handle on the chord's first half
+    uint64_t dragHit_ = 0;
+    bool dragHitFinal_ = false;
+    bool inputFailed_ = false;
+    std::function<void()> pendingAccept_;
+    bool pendingHandle_ = false;
+    int pendingConstraint_ = -1;
+    int pendingHandleIndex_ = -1;
+    QPointF pendingLayer_;
     QList<double> moveStart_;
+    struct PolygonClick { QPointF widget; QPointF display; };
+    QList<PolygonClick> polygonClicks_;
+    uint64_t polygonHit_ = 0;
+    QPointF polygonHitDisplay_;
     QList<QPointF> corners_;        // layer
     QList<QPointF> cornerDisplay_;  // display, where each was clicked
+    QList<QPainterPath> cornerArcs_;
     QPointF hover_;
+    QPointF hoverLayer_;
+    uint64_t hoverHit_ = 0;
+    bool hoverLayerValid_ = false;
     bool hovering_ = false;
 };
+
 
 } // namespace pictura

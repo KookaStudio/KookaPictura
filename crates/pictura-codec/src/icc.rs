@@ -52,6 +52,7 @@ const CHUNK_PIXELS: usize = 4096;
 
 use crate::common::{MODE_CMYK, MODE_GRAYSCALE, MODE_LAB, MODE_RGB};
 use crate::icc_convert::{convert_layers, convert_native_document};
+use crate::read::cancel;
 use crate::image_resources::{
     decode_image_resources_with_len, encode_image_resources, frame_image_resource, ImageResource,
     ICC_PROFILE,
@@ -186,10 +187,29 @@ fn convert_buffer_with_options(
         let probe = vec![vec![0u8]; color];
         return convert_planes_with_options(&probe, src, dst, options).map(|_| buf.clone());
     }
-    let planes: Vec<Vec<u8>> = (0..color)
-        .map(|ch| buf.data[ch * n..(ch + 1) * n].to_vec())
-        .collect();
+    let planes = (0..color)
+        .map(|ch| cancel::copy_plane_range(&buf.data, ch * n, n))
+        .collect::<Result<Vec<_>, _>>().ok()?;
     let converted = convert_planes_with_options(&planes, src, dst, options)?;
+    if pictura_core::job::current().is_some() {
+        let mut data = Vec::new();
+        cancel::reserve(&mut data, buf.data.len()).ok()?;
+        for plane in converted {
+            for chunk in plane.chunks(CHUNK_PIXELS) {
+                cancel::check().ok()?;
+                data.extend_from_slice(chunk);
+            }
+        }
+        let start = n * color;
+        for offset in (start..buf.data.len()).step_by(CHUNK_PIXELS) {
+            cancel::check().ok()?;
+            let count = (buf.data.len() - offset).min(CHUNK_PIXELS);
+            let dst = data.len();
+            data.resize(dst + count, 0);
+            buf.data.read_into(offset, &mut data[dst..]);
+        }
+        return Some(PixelBuffer { width: buf.width, height: buf.height, channels: buf.channels, data: data.into() });
+    }
     let mut out = buf.clone();
     for (ch, plane) in converted.into_iter().enumerate() {
         out.data[ch * n..(ch + 1) * n].copy_from_slice(&plane);
@@ -358,6 +378,46 @@ pub(super) fn convert_planes_with_options(
     dst: &Profile,
     options: ConversionOptions,
 ) -> Option<Vec<Vec<u8>>> {
+    if pictura_core::job::current().is_none() {
+        return convert_planes_contiguous(planes, src, dst, options);
+    }
+    let n = planes.first()?.len();
+    if n == 0 || !matches!(planes.len(), 1 | 3) || planes.iter().any(|plane| plane.len() != n) {
+        return None;
+    }
+    let mut output = vec![Vec::new(); planes.len()];
+    for out in &mut output {
+        cancel::reserve(out, n).ok()?;
+    }
+    for start in (0..n).step_by(CHUNK_PIXELS) {
+        cancel::check().ok()?;
+        let end = (start + CHUNK_PIXELS).min(n);
+        let chunk = planes.iter().map(|plane| plane[start..end].to_vec()).collect::<Vec<_>>();
+        let converted = convert_planes_contiguous(&chunk, src, dst, options)?;
+        for (out, segment) in output.iter_mut().zip(converted) {
+            out.extend(segment);
+        }
+        #[cfg(test)]
+        ICC_CHUNK_HOOK.with(|hook| {
+            if let Some(hook) = hook.get() {
+                hook(end);
+            }
+        });
+    }
+    cancel::check().ok()?;
+    Some(output)
+}
+
+#[cfg(test)]
+thread_local! {
+    static ICC_CHUNK_HOOK: std::cell::Cell<Option<fn(usize)>> = const {
+        std::cell::Cell::new(None)
+    };
+}
+
+fn convert_planes_contiguous(
+    planes: &[Vec<u8>], src: &Profile, dst: &Profile, options: ConversionOptions,
+) -> Option<Vec<Vec<u8>>> {
     let channels = planes.len();
     if channels != 1 && channels != 3 {
         return None;
@@ -434,6 +494,19 @@ pub fn convert_document_with(
     dst: &Profile,
     options: ConversionOptions,
 ) -> bool {
+    let Some(job) = pictura_core::job::current() else {
+        return convert_document_impl(doc, dst, options);
+    };
+    if job.cancelled() { return false; }
+    let mut staged = doc.clone();
+    if !convert_document_impl(&mut staged, dst, options) || job.cancelled() {
+        return false;
+    }
+    let previous = job.commit_if_active(|| std::mem::replace(doc, staged));
+    previous.is_ok()
+}
+
+fn convert_document_impl(doc: &mut Document, dst: &Profile, options: ConversionOptions) -> bool {
     if doc.mode != ColorMode::Rgb {
         return false;
     }

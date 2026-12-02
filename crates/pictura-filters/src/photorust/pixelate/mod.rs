@@ -67,9 +67,11 @@ pub fn facet(pixmap: &mut Pixmap) {
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -80,7 +82,10 @@ pub fn facet(pixmap: &mut Pixmap) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for x in 0..width {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "facet-medoid", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
                 // The nine candidates, edge-clamped like the blurs next door.
                 let mut window = [Rgba8::TRANSPARENT; 9];
                 for (k, slot) in window.iter_mut().enumerate() {
@@ -116,10 +121,13 @@ pub fn facet(pixmap: &mut Pixmap) {
     // Each pixel is compared against the patches already settled to its left
     // and above, so the pass runs top-left to bottom-right and cannot be split
     // across threads. It is one comparison per pixel, so that costs little.
-    let settled = pixmap.clone();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
+    let Some(settled) = pixmap.clone_cancellable() else { return; };
     let mut grown: Vec<Rgba8> = Vec::with_capacity((width * height) as usize);
     for y in 0..height {
         for x in 0..width {
+            let done = y as u64 * width as u64 + x as u64;
+            if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-grow", done)) || crate::cancel::cancelled(job.as_ref())) { return; }
             let here = settled.get(x, y);
             let index = (y * width + x) as usize;
 
@@ -145,7 +153,8 @@ pub fn facet(pixmap: &mut Pixmap) {
         }
     }
 
-    for (out, colour) in pixmap.as_bytes_mut().chunks_exact_mut(4).zip(grown) {
+    for (i, (out, colour)) in pixmap.as_bytes_mut().chunks_exact_mut(4).zip(grown).enumerate() {
+        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-write", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
         out[0] = colour.r;
         out[1] = colour.g;
         out[2] = colour.b;
@@ -324,7 +333,11 @@ pub fn mezzotint(pixmap: &mut Pixmap, kind: MezzotintType) {
     }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
-    let source = pixmap.clone();
+    let job = crate::cancel::current();
+    let job = job.as_ref();
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -334,32 +347,51 @@ pub fn mezzotint(pixmap: &mut Pixmap, kind: MezzotintType) {
     // dither would keep every area's tone exactly; CS6's grain is harsher
     // than that, so the curve is shallower and the thresholds bunch about
     // the middle. See [`MEZZOTINT_GRAIN_CONTRAST`].
-    let grain: Option<Vec<f32>> = kind.grain().map(|sigma| {
+    let field = if let Some(sigma) = kind.grain() {
         let (w, h) = (width as usize, height as usize);
-        let mut field: Vec<f32> = (0..w * h)
-            .into_par_iter()
-            .map(|i| jitter((i % w) as i32, (i / w) as i32, 3) - 0.5)
-            .collect();
+        let Some(mut field) = mezzotint_field(w * h, job, "mezzotint-grain", |i| {
+            jitter((i % w) as i32, (i / w) as i32, 3) - 0.5
+        }) else {
+            return;
+        };
         crate::photorust::artistic::blur_field(&mut field, w, h, sigma);
+        if crate::cancel::cancelled(job) {
+            return;
+        }
         crate::photorust::brush_strokes::unit_spread(&mut field);
-        field
-            .par_iter_mut()
-            .for_each(|v| *v = 1.0 / (1.0 + (-MEZZOTINT_GRAIN_CONTRAST * *v).exp()));
-        field
-    });
-    let field = grain.or_else(|| {
-        kind.streaks()
-            .map(|streaks| streak_field(width, height, streaks))
-    });
+        for (i, chunk) in field.chunks_mut(1024).enumerate() {
+            if mezzotint_stop(job, "mezzotint-grain-spread", i) {
+                return;
+            }
+            for v in chunk {
+                *v = 1.0 / (1.0 + (-MEZZOTINT_GRAIN_CONTRAST * *v).exp());
+            }
+        }
+        Some(field)
+    } else if let Some(streaks) = kind.streaks() {
+        let Some(field) = streak_field(width, height, streaks, job) else {
+            return;
+        };
+        Some(field)
+    } else {
+        None
+    };
     let field = field.as_deref();
 
-    pixmap
+    let completed = std::sync::atomic::AtomicU64::new(0);
+    let _ = pixmap
         .as_bytes_mut()
         .par_chunks_exact_mut(stride)
         .enumerate()
-        .for_each(|(row, out)| {
+        .try_for_each(|(row, out)| {
+            if crate::cancel::row_start(job, &completed, "mezzotint-output") {
+                return Err(());
+            }
             let y = row as i32;
             for x in 0..width {
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job) {
+                    return Err(());
+                }
                 let i = x as usize * 4;
                 let own = src.get(x, y);
                 // Each pixel is decided on its own tone, so the picture's
@@ -380,7 +412,39 @@ pub fn mezzotint(pixmap: &mut Pixmap, kind: MezzotintType) {
                 // process, not an eraser.
                 out[i + 3] = own.a;
             }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
         });
+}
+
+fn mezzotint_stop(
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+    done: usize,
+) -> bool {
+    crate::cancel::cancelled(job)
+        || (done > 0 && crate::cancel::checkpoint(job, stage, done as u64))
+}
+
+fn mezzotint_field(
+    len: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+    sample: impl Fn(usize) -> f32 + Sync,
+) -> Option<Vec<f32>> {
+    if job.is_none() {
+        return Some((0..len).into_par_iter().map(&sample).collect());
+    }
+    let mut field = Vec::with_capacity(len);
+    for start in (0..len).step_by(1024) {
+        if mezzotint_stop(job, stage, start) {
+            return None;
+        }
+        field.extend((start..(start + 1024).min(len)).map(&sample));
+    }
+    Some(field)
 }
 
 /// The line and stroke patterns' threshold: white noise smoothed along each
@@ -389,24 +453,38 @@ pub fn mezzotint(pixmap: &mut Pixmap, kind: MezzotintType) {
 ///
 /// Not a GPU candidate: each row is a pair of sequential recurrences, and the
 /// whole filter is a cheap single pass over the image.
-pub(crate) fn streak_field(width: i32, height: i32, streaks: Streaks) -> Vec<f32> {
-    let mut field = row_smoothed(width, height, streaks.reach, 5);
+fn streak_field(
+    width: i32,
+    height: i32,
+    streaks: Streaks,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<f32>> {
+    let mut field = row_smoothed(width, height, streaks.reach, 5, job)?;
     if streaks.tail > 0.0 {
-        let tail = row_smoothed(width, height, streaks.reach * 4.0, 6);
+        let tail = row_smoothed(width, height, streaks.reach * 4.0, 6, job)?;
         let (near, far) = ((1.0 - streaks.tail).sqrt(), streaks.tail.sqrt());
-        field
-            .par_iter_mut()
-            .zip(tail.par_iter())
-            .for_each(|(v, t)| *v = near * *v + far * t);
+        for (i, (out, tail)) in field.chunks_mut(1024).zip(tail.chunks(1024)).enumerate() {
+            if mezzotint_stop(job, "mezzotint-tail", i) {
+                return None;
+            }
+            for (v, t) in out.iter_mut().zip(tail) {
+                *v = near * *v + far * t;
+            }
+        }
     }
     if streaks.height > 0.0 {
-        blur_columns(&mut field, width as usize, height as usize, streaks.height);
+        blur_columns(&mut field, width as usize, height as usize, streaks.height, job)?;
     }
     crate::photorust::brush_strokes::unit_spread(&mut field);
-    field
-        .par_iter_mut()
-        .for_each(|v| *v = 0.5 + streaks.spread * v.signum() * v.abs().powf(MEZZOTINT_LINE_SHAPE));
-    field
+    for (i, chunk) in field.chunks_mut(1024).enumerate() {
+        if mezzotint_stop(job, "mezzotint-streak-spread", i) {
+            return None;
+        }
+        for v in chunk {
+            *v = 0.5 + streaks.spread * v.signum() * v.abs().powf(MEZZOTINT_LINE_SHAPE);
+        }
+    }
+    Some(field)
 }
 
 /// White noise smoothed along each row by an exponential run forwards and
@@ -415,55 +493,107 @@ pub(crate) fn streak_field(width: i32, height: i32, streaks: Streaks) -> Vec<f32
 /// The exponential rather than a Gaussian because CS6's streaks have a long
 /// tail — the odd one runs on far past the rest — and a Gaussian cuts its
 /// grain off sharply.
-pub(crate) fn row_smoothed(width: i32, height: i32, reach: f32, salt: u32) -> Vec<f32> {
+fn row_smoothed(
+    width: i32,
+    height: i32,
+    reach: f32,
+    salt: u32,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<f32>> {
     let w = width as usize;
     // Noise is drawn past both ends, so a streak reaching the edge is the
     // same as one anywhere else rather than dying away into it.
     let pad = (reach * 6.0).ceil() as i32;
     let keep = (-1.0 / reach).exp();
-    let mut field = vec![0.0f32; w * height as usize];
+    let mut field = mezzotint_field(w * height as usize, job, "mezzotint-streak-allocate", |_| 0.0)?;
+    let completed = std::sync::atomic::AtomicU64::new(0);
     field
         .par_chunks_exact_mut(w)
         .enumerate()
-        .for_each(|(y, out)| {
+        .try_for_each(|(y, out)| {
+            if crate::cancel::row_start(job, &completed, "mezzotint-streak") {
+                return Err(());
+            }
             let mut run: Vec<f32> = Vec::with_capacity(w + 2 * pad as usize);
             let mut state = 0.0;
             for x in -pad..width + pad {
+                if (x + pad) % 128 == 0 && crate::cancel::cancelled(job) {
+                    return Err(());
+                }
                 state = keep * state + (1.0 - keep) * (jitter(x, y as i32, salt) - 0.5);
                 run.push(state);
             }
             let mut state = 0.0;
-            for v in run.iter_mut().rev() {
+            for (i, v) in run.iter_mut().rev().enumerate() {
+                if i.is_multiple_of(128) && crate::cancel::cancelled(job) {
+                    return Err(());
+                }
                 state = keep * state + (1.0 - keep) * *v;
                 *v = state;
             }
-            out.copy_from_slice(&run[pad as usize..pad as usize + w]);
-        });
+            for (out, src) in out.chunks_mut(1024)
+                .zip(run[pad as usize..pad as usize + w].chunks(1024))
+            {
+                if crate::cancel::cancelled(job) {
+                    return Err(());
+                }
+                out.copy_from_slice(src);
+            }
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()?;
     crate::photorust::brush_strokes::unit_spread(&mut field);
-    field
+    (!crate::cancel::cancelled(job)).then_some(field)
 }
 
 /// A Gaussian blur of a floating-point field down its columns only, with the
 /// edge rows standing in for what is past them.
-pub(crate) fn blur_columns(field: &mut [f32], width: usize, height: usize, sigma: f32) {
+fn blur_columns(
+    field: &mut [f32],
+    width: usize,
+    height: usize,
+    sigma: f32,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<()> {
     let taps = (sigma * 3.0).ceil() as i32;
     let kernel = crate::photorust::convolve::gaussian_kernel_1d(sigma, taps);
-    let source = field.to_vec();
+    let source = mezzotint_field(field.len(), job, "mezzotint-columns-copy", |i| field[i])?;
+    let completed = std::sync::atomic::AtomicU64::new(0);
     field
         .par_chunks_exact_mut(width)
         .enumerate()
-        .for_each(|(y, out)| {
-            out.fill(0.0);
+        .try_for_each(|(y, out)| {
+            if crate::cancel::row_start(job, &completed, "mezzotint-columns") {
+                return Err(());
+            }
+            for out in out.chunks_mut(1024) {
+                if crate::cancel::cancelled(job) {
+                    return Err(());
+                }
+                out.fill(0.0);
+            }
             for (i, weight) in kernel.iter().enumerate() {
                 let from = (y as i32 + i as i32 - taps).clamp(0, height as i32 - 1) as usize;
-                for (v, s) in out
-                    .iter_mut()
-                    .zip(&source[from * width..(from + 1) * width])
+                for (out, src) in out.chunks_mut(1024)
+                    .zip(source[from * width..(from + 1) * width].chunks(1024))
                 {
-                    *v += weight * s;
+                    if crate::cancel::cancelled(job) {
+                        return Err(());
+                    }
+                    for (v, s) in out.iter_mut().zip(src) {
+                        *v += weight * s;
+                    }
                 }
             }
-        });
+            if job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(())
+        })
+        .ok()
 }
 
 /// How far apart two colours are, summed across the three channels.
@@ -492,13 +622,15 @@ pub fn fragment(pixmap: &mut Pixmap) {
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
     // Premultiplied, so a copy that lands half off a soft edge does not drag
     // the colour of invisible pixels into visible ones.
     pixmap.premultiply();
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -508,7 +640,10 @@ pub fn fragment(pixmap: &mut Pixmap) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for x in 0..width {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "fragment-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
                 let mut total = [0u32; 4];
                 for dy in [-FRAGMENT_OFFSET, FRAGMENT_OFFSET] {
                     for dx in [-FRAGMENT_OFFSET, FRAGMENT_OFFSET] {
@@ -527,7 +662,7 @@ pub fn fragment(pixmap: &mut Pixmap) {
             }
         });
 
-    pixmap.unpremultiply();
+    if !crate::cancel::cancelled(job.as_ref()) { pixmap.unpremultiply(); }
 }
 
 /// Filter ▸ Pixelate ▸ Pointillize.
@@ -549,6 +684,8 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
     if pixmap.is_empty() || cell_size <= 1 {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -559,11 +696,12 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
     // painting. Taking the colour from near the middle keeps the variation
     // that makes it look mixed on a palette; the small average is only there
     // so a single stuck pixel cannot decide a whole dab.
-    let mut averaged = pixmap.clone();
+    let Some(mut averaged) = pixmap.clone_cancellable() else { return; };
     crate::photorust::convolve::box_blur(&mut averaged, 1);
 
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let blurred = &averaged;
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -573,7 +711,10 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as f32 + 0.5;
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for x in 0..width {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "pointillize-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
                 let px = x as f32 + 0.5;
                 let base_i = (px / cell).floor() as i32;
                 let base_j = (y / cell).floor() as i32;
@@ -642,6 +783,8 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
     if pixmap.is_empty() || cell <= 1 {
         return;
     }
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
     let cols = (width + cell - 1) / cell;
@@ -650,16 +793,21 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
     // Premultiplied, so that a square straddling a soft edge does not average
     // the colour of invisible pixels into the visible ones.
     pixmap.premultiply();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
 
     // One average per square. Rows of squares read their own band of the
     // picture and nothing else, so they can be worked out side by side.
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let src = &source;
     let mut tiles = vec![[0u8; 4]; (cols * rows) as usize];
     tiles
         .par_chunks_exact_mut(cols as usize)
         .enumerate()
         .for_each(|(row, band)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "pixelate-work", done)
+            { return; }
             let top = row as i32 * cell;
             let bottom = (top + cell).min(height);
             for (col, tile) in band.iter_mut().enumerate() {
@@ -669,8 +817,10 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
                 let mut total = [0u32; 4];
                 let mut count = 0u32;
                 for y in top..bottom {
+                    if crate::cancel::cancelled(job.as_ref()) { return; }
                     let line = src.row(y as u32);
                     for x in left..right {
+                        if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
                         let i = x as usize * 4;
                         for c in 0..4 {
                             total[c] += line[i + c] as u32;
@@ -689,7 +839,9 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
                     tile[c] = ((total[c] + n / 2) / n) as u8;
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
+    if crate::cancel::cancelled(job.as_ref()) { return; }
 
     let tiles = &tiles;
     let stride = pixmap.stride();
@@ -698,12 +850,18 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "pixelate-work", done)
+            { return; }
             let band = (y as i32 / cell) * cols;
             for x in 0..width as usize {
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
                 let tile = tiles[(band + x as i32 / cell) as usize];
                 let i = x * 4;
                 out[i..i + 4].copy_from_slice(&tile);
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
 
     pixmap.unpremultiply();
@@ -741,6 +899,8 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
     if pixmap.is_empty() || cell_size <= 1 {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -761,13 +921,21 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
     // Which cell each pixel belongs to. Worked out once and kept, rather than
     // twice: the answer is needed both to add a pixel into its cell's average
     // and again to paint that average back over it.
-    let mut owner = vec![0u32; (width * height) as usize];
+    let owner_len = (width * height) as usize;
+    let mut owner = Vec::with_capacity(owner_len);
+    while owner.len() < owner_len {
+        if crate::cancel::cancelled(job.as_ref()) { return; }
+        owner.resize((owner.len() + 4096).min(owner_len), 0u32);
+    }
     owner
         .par_chunks_exact_mut(width as usize)
         .enumerate()
         .for_each(|(row, line)| {
             let y = row as f32 + 0.5;
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for (x, slot) in line.iter_mut().enumerate() {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "crystallize-owner", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
                 let px = x as f32 + 0.5;
                 let base_i = (px / cell).floor() as i32;
                 let base_j = (y / cell).floor() as i32;
@@ -794,10 +962,18 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
     // What each cell averages out to. Accumulated in one sweep rather than in
     // parallel: a per-thread tally of every cell would cost more memory than
     // the image at the smallest cell size.
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let count = (cols * rows) as usize;
-    let mut totals = vec![[0u64; 4]; count];
-    let mut counts = vec![0u32; count];
+    let mut totals = Vec::with_capacity(count);
+    let mut counts = Vec::with_capacity(count);
+    while totals.len() < count {
+        if crate::cancel::cancelled(job.as_ref()) { return; }
+        let end = (totals.len() + 1024).min(count);
+        totals.resize(end, [0u64; 4]);
+        counts.resize(end, 0u32);
+    }
     for (i, chunk) in pixmap.as_bytes().chunks_exact(4).enumerate() {
+        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "crystallize-sum", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
         let cell = owner[i] as usize;
         for c in 0..4 {
             totals[cell][c] += chunk[c] as u64;
@@ -814,7 +990,10 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for x in 0..width as usize {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "crystallize-write", done)) || crate::cancel::cancelled(job.as_ref())) { return; }
                 let cell = owner[row * width as usize + x] as usize;
                 let n = counts[cell].max(1) as u64;
                 let i = x * 4;
@@ -839,6 +1018,8 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
     if pixmap.is_empty() {
         return;
     }
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -851,9 +1032,10 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
     // the one pixel at its middle — a single pixel would let a speck of noise
     // decide the size of a dot covering a hundred of them. A box blur the
     // width of a cell is that average, already computed for every position.
-    let mut averaged = pixmap.clone();
+    let Some(mut averaged) = pixmap.clone_cancellable() else { return; };
     crate::photorust::convolve::box_blur(&mut averaged, max_radius.round().max(1.0) as u32);
 
+    if crate::cancel::cancelled(job.as_ref()) { return; }
     // Each screen's rotation, worked out once.
     let screens: Vec<(f32, f32)> = angles
         .iter()
@@ -863,7 +1045,7 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
         })
         .collect();
 
-    let source = pixmap.clone();
+    let Some(source) = pixmap.clone_cancellable() else { return; };
     let blurred = &averaged;
     let original = &source;
     let stride = pixmap.stride();
@@ -874,7 +1056,10 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
+            if crate::cancel::cancelled(job.as_ref()) { return; }
             for x in 0..width {
+                let done = row as u64 * width as u64 + x as u64;
+                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "halftone-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
                 let px = x as f32 + 0.5;
                 let py = y as f32 + 0.5;
                 let mut covered = [false; 4];

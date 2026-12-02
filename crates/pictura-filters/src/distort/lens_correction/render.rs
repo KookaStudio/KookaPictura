@@ -29,15 +29,20 @@ impl LensSource {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn from_buffer(buf: &PixelBuffer) -> Self {
+        Self::from_buffer_cancellable(buf).expect("unscoped conversion completes")
+    }
+
+    pub(super) fn from_buffer_cancellable(buf: &PixelBuffer) -> Option<Self> {
         let n = buf.pixel_count();
-        let plane = |c: usize| -> Plane<u8> { buf.data[c * n..(c + 1) * n].to_vec().into() };
-        Self::new(
-            buf.width,
-            buf.height,
-            [plane(0), plane(1), plane(2)],
-            (buf.channels == 4).then(|| plane(3)),
-        )
+        let job = crate::cancel::current();
+        let plane = |c: usize| -> Option<Plane<u8>> {
+            crate::cancel::clone_bytes(&buf.data[c * n..(c + 1) * n], job.as_ref()).map(Into::into)
+        };
+        let color = [plane(0)?, plane(1)?, plane(2)?];
+        let alpha = if buf.channels == 4 { Some(plane(3)?) } else { None };
+        Some(Self::new(buf.width, buf.height, color, alpha))
     }
 
     /// Premultiplied colour and alpha (0..255) at source point `p`, the taps
@@ -57,9 +62,9 @@ impl LensSource {
             for (i, &kx) in wx.iter().enumerate() {
                 let at = row + tap(x0, i, w);
                 let k = kx * ky;
-                let a = self.alpha.as_ref().map_or(255.0, |al| f64::from(al[at]));
+                let a = self.alpha.as_ref().map_or(255.0, |al| f64::from(al.sample(at).unwrap_or(0)));
                 for (o, plane) in out.iter_mut().zip(&self.color) {
-                    *o += k * f64::from(plane[at]) * a / 255.0;
+                    *o += k * f64::from(plane.sample(at).unwrap_or(0)) * a / 255.0;
                 }
                 out[3] += k * a;
             }
@@ -84,16 +89,32 @@ impl LensSource {
         size: (usize, usize),
         out: &mut [u8],
     ) {
-        if size.0 == 0 {
-            return;
-        }
+        let _ = self.render_cancellable(map, origin, zoom, size, out);
+    }
+
+    /// The same viewport renderer, with no completed frame on cancellation.
+    pub fn render_cancellable(
+        &self,
+        map: Option<&LensMap>,
+        origin: [f64; 2],
+        zoom: f64,
+        size: (usize, usize),
+        out: &mut [u8],
+    ) -> Option<()> {
+        if size.0 == 0 { return Some(()); }
+        let job = crate::cancel::current();
+        let completed = std::sync::atomic::AtomicU64::new(0);
         let (lw, lh) = (self.width as f64, self.height as f64);
         out.par_chunks_mut(size.0 * 4)
             .take(size.1)
             .enumerate()
-            .for_each(|(j, row)| {
+            .try_for_each(|(j, row)| {
+                if crate::cancel::row_start(job.as_ref(), &completed, "lens-viewport-row") {
+                    return None;
+                }
                 let y = origin[1] + (j as f64 + 0.5) / zoom;
                 for (i, px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
                     let x = origin[0] + (i as f64 + 0.5) / zoom;
                     let inside = (0.0..lw).contains(&x) && (0.0..lh).contains(&y);
                     let v = match (inside, map) {
@@ -105,7 +126,12 @@ impl LensSource {
                         *o = s.round().clamp(0.0, 255.0) as u8;
                     }
                 }
-            });
+                if job.is_some() {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Some(())
+            })?;
+        (!crate::cancel::cancelled(job.as_ref())).then_some(())
     }
 }
 
@@ -190,14 +216,21 @@ fn shade(map: &LensMap, src: &LensSource, p: [f64; 2], clear: bool) -> [f64; 4] 
 }
 
 /// Write `source` corrected through `map` over `buf`'s planes.
-pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) {
+pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) -> Result<(), crate::FilterError> {
+    let job = crate::cancel::current();
+    let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (buf.width as usize, buf.height as usize);
     let planes = buf.channels as usize;
     let rows: Vec<Vec<u8>> = (0..h)
         .into_par_iter()
         .map(|y| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "lens-correction-row", done)
+            { return Vec::new(); }
             let mut out = vec![0u8; w * planes];
             for (x, px) in out.chunks_exact_mut(planes).enumerate() {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return Vec::new(); }
                 let v = shade(map, source, [x as f64 + 0.5, y as f64 + 0.5], planes == 4);
                 let a = v[3];
                 for (c, o) in px.iter_mut().enumerate() {
@@ -210,16 +243,21 @@ pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) 
                     *o = straight.round().clamp(0.0, 255.0) as u8;
                 }
             }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             out
         })
         .collect();
+    if crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
     let n = w * h;
     let data = &mut *buf.data;
     for (y, row) in rows.iter().enumerate() {
+        if crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
         for (x, px) in row.chunks_exact(planes).enumerate() {
+            if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
             for (c, &v) in px.iter().enumerate() {
                 data[c * n + y * w + x] = v;
             }
         }
     }
+    Ok(())
 }

@@ -128,11 +128,14 @@ pub(super) fn build_satin(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
+    if super::job_cancelled() { return Vec::new(); }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if matte.iter().all(|&v| v <= 0.0) {
+    if super::job_cancelled() { return Vec::new(); }
+    if super::matte_empty(&matte) {
         return Vec::new();
     }
     let blurred = blur_matte(&matte, pw, ph, size);
+    if super::job_cancelled() { return Vec::new(); }
     let sample = |x: i64, y: i64| -> f32 {
         let sx = x - px0 as i64;
         let sy = y - py0 as i64;
@@ -160,6 +163,7 @@ pub(super) fn build_satin(
     let Some(rect) = build.output(rect) else {
         return Vec::new();
     };
+    let job = pictura_core::job::current();
     let mut writer = PassWriter::constant(rect, satin.blend_mode, color);
     let rw = rect.width() as usize;
     writer
@@ -167,8 +171,14 @@ pub(super) fn build_satin(
         .par_chunks_mut(rw)
         .enumerate()
         .for_each(|(row, output)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let y = rect.top + row as i32;
             for (column, out) in output.iter_mut().enumerate() {
+                if column.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let x = rect.left + column as i32;
                 let band = (sample(x as i64 - ox, y as i64 - oy)
                     - sample(x as i64 + ox, y as i64 + oy))
@@ -182,5 +192,8 @@ pub(super) fn build_satin(
                 }
             }
         });
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     vec![writer.finish()]
 }

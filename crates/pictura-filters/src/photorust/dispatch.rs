@@ -11,7 +11,7 @@ use pictura_core::PixelBuffer;
 use super::pixmap::{Pixmap, Rgba8};
 use super::{
     add_noise, artistic, brush_strokes, convolve, displace, distort, pixelate, sharpen, sketch,
-    stylize, texture, with_seed,
+    stylize, texture, with_seed_cancellable,
 };
 use crate::{
     Filter, FilterError, LightDirection, NoiseDistribution, PolarKind, ShearFill, TextureOptions,
@@ -26,11 +26,27 @@ pub(crate) fn apply(filter: &Filter, buf: &mut PixelBuffer) -> Option<Result<(),
         Ok(plan) => plan,
         Err(e) => return Some(Err(e)),
     };
-    let mut pixmap = Pixmap::from_planar(buf);
-    with_seed(seed, || run(&mut pixmap));
+    let job = crate::cancel::current();
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Some(Err(FilterError::Cancelled));
+    }
+    let Some(mut pixmap) = Pixmap::from_planar_cancellable(buf) else {
+        return Some(Err(FilterError::Cancelled));
+    };
+    if with_seed_cancellable(seed, job.as_ref(), || run(&mut pixmap)).is_none()
+        || crate::cancel::cancelled(job.as_ref())
+    {
+        return Some(Err(FilterError::Cancelled));
+    }
     pixmap.write_colour(buf);
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Some(Err(FilterError::Cancelled));
+    }
     if buf.channels == 4 && filter.moves_alpha() {
         pixmap.write_alpha(buf);
+    }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Some(Err(FilterError::Cancelled));
     }
     Some(Ok(()))
 }

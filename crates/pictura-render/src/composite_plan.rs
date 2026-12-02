@@ -171,7 +171,11 @@ fn plan_layers<'a>(
     effect_region: Option<PsdRect>,
     parallel: bool,
 ) -> Vec<PlanNode<'a>> {
-    let resolve = |layer| plan_node(layer, doc, clip, effect_region, parallel);
+    let job = pictura_core::job::current();
+    let resolve = |layer| match &job {
+        Some(job) => pictura_core::job::scope(job, || plan_node(layer, doc, clip, effect_region, parallel)),
+        None => plan_node(layer, doc, clip, effect_region, parallel),
+    };
     if parallel {
         layers.par_iter().map(resolve).collect()
     } else {
@@ -186,6 +190,9 @@ fn plan_node<'a>(
     effect_region: Option<PsdRect>,
     parallel: bool,
 ) -> PlanNode<'a> {
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return PlanNode::placeholder(layer);
+    }
     if !layer.visible {
         return PlanNode {
             layer,
@@ -248,6 +255,9 @@ fn plan_node<'a>(
         },
         ContentRoute::UndecodedVectorFill | ContentRoute::Pixels => Body::Pixels,
     };
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return PlanNode::placeholder(layer);
+    }
     let effects = crate::layer_source::decoded_effects(layer);
     let fill = match &body {
         Body::Fill(adjustment) => Some(adjustment.as_ref()),
@@ -264,6 +274,9 @@ fn plan_node<'a>(
             fill,
         )
     });
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return PlanNode::placeholder(layer);
+    }
     PlanNode {
         layer,
         body,

@@ -56,11 +56,15 @@ fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Pla
         0
     };
     let (width, height) = super::mask_domain::dimensions(rect)?;
+    let job = pictura_core::job::current();
     let mut out = Plane::filled(width, height, 1, outside);
     if let Some(hit) = mask.rect.intersect(rect) {
         let dst = (hit.left - rect.left) as usize..(hit.right - rect.left) as usize;
         let src = (hit.left - mask.rect.left) as usize..(hit.right - mask.rect.left) as usize;
         for y in hit.top..hit.bottom {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let sy = (y - mask.rect.top) as usize;
             let source_row = mask.data.row_span(sy, src.clone(), mw)?;
             let dy = (y - rect.top) as usize;
@@ -87,9 +91,16 @@ fn layer_mask_coverage(doc: &Document, path: &str, rect: PsdRect) -> Option<Plan
     let mut out = super::mask_domain::allocate(n, 0)?;
     let w = doc.width as usize;
     let flat = out.as_mut_slice();
+    let job = pictura_core::job::current();
     for y in 0..doc.height as usize {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let row = flat.get_mut(y * w..(y + 1) * w)?;
         for (x, value) in row.iter_mut().enumerate() {
+            if x.is_multiple_of(1024) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             *value = super::mask_domain::stored(mask, x as i32, y as i32);
         }
     }
@@ -114,6 +125,10 @@ pub fn mask_document(doc: &Document, path: &str) -> Option<MaskDocument> {
 
 /// Canvas-sized single-channel editing view, leaving retained storage untouched.
 pub fn mask_document_coverage(doc: &Document, path: &str) -> Option<MaskDocument> {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     let rect = super::mask_domain::canvas(doc)?;
     let coverage = match filter_mask_base(path) {
         Some(base) => filter_mask_coverage(doc, base, rect)?,
@@ -144,6 +159,10 @@ pub fn write_mask_back(
     edited: &Document,
     region: Option<PsdRect>,
 ) -> bool {
+    let job = pictura_core::job::current();
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return false;
+    }
     let Some(canvas) = super::mask_domain::canvas(doc) else {
         return false;
     };
@@ -174,14 +193,23 @@ pub fn write_mask_back(
     };
     let w = canvas.width() as usize;
     for y in region.top..region.bottom {
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return false;
+        }
         let Some(row) = source.data.row(y as usize, w) else {
             return false;
         };
         for x in region.left..region.right {
+            if ((x - region.left) & 1023) == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return false;
+            }
             if pending.write(x, y, row[x as usize]).is_none() {
                 return false;
             }
         }
+    }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return false;
     }
     pending.publish(layer);
     true
@@ -506,6 +534,20 @@ mod tests {
             mask.data.to_vec(),
             vec![255, 255, 255, 255, 37, 111, 121, 131, 255, 255, 141, 151, 37, 255, 255]
         );
+    }
+
+    #[test]
+    fn cancelled_mask_conversion_and_writeback_preserve_coverage() {
+        let mut doc = masked_doc();
+        let before = coverage(&doc);
+        let edited = mask_document(&doc, "0").unwrap().document;
+        let job = pictura_core::job::JobProgress::new();
+        job.cancel();
+        pictura_core::job::scope(&job, || {
+            assert!(mask_document(&doc, "0").is_none());
+            assert!(!write_mask_back(&mut doc, "0", &edited, None));
+        });
+        assert_eq!(coverage(&doc), before);
     }
 
     #[test]

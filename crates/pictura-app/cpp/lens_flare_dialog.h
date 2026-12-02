@@ -13,6 +13,7 @@
 #include <QtWidgets/QDialog>
 
 #include "filter_commands.h"
+#include "filter_preview_dialog.h"
 
 class QButtonGroup;
 class QCheckBox;
@@ -28,7 +29,9 @@ class LensFlareDialog : public QDialog {
     Q_OBJECT
 
 public:
-    LensFlareDialog(PictureView* view, const FilterCommandSpec& spec, QWidget* parent = nullptr);
+    LensFlareDialog(PictureView* view, const FilterCommandSpec& spec, QWidget* parent = nullptr,
+                     const FilterPreviewView& previewView = {});
+    ~LensFlareDialog() override;
 
     // The `lens-flare` slots: brightness, centre x, centre y, lens index.
     QList<double> values() const;
@@ -45,7 +48,8 @@ public:
     // Run the dialog modally, committing `out` on OK. On cancel the canvas
     // preview is discarded.
     static bool get(PictureView* view, const FilterCommandSpec& spec,
-                    const QList<double>& initial, QList<double>* out, QWidget* parent);
+                    const FilterPreviewView& previewView, const QList<double>& initial,
+                    QList<double>* out, QWidget* parent);
 
 protected:
     void showEvent(QShowEvent* event) override;
@@ -67,7 +71,7 @@ private:
     // flare is never thrown twice.
     QImage proxy_;
     QByteArray proxyRgba_;
-    bool previewShown_ = false;
+    SpecializedCanvasPreview* canvasPreview_ = nullptr;
     bool shownOnce_ = false;
 };
 
