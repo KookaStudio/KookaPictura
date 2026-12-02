@@ -70,7 +70,7 @@ CS6-supported systems (from the Help): **ANPA-COLOR**, **DIC Color Guide**, **FO
 
 The heads-up-display picker lets you pick colors quickly while painting in the document window, where the surrounding image colors provide useful context.
 
-- **Requires OpenGL.**
+- Photoshop CS6 requires OpenGL. Kooka Pictura uses a Qt raster overlay on its software and hardware-backed canvases.
 - Type is set in `Edit > Preferences > General` → **HUD Color Picker**: **Hue Strip** (vertical) or **Hue Wheel** (circular).
 - Invoke with a painting tool active: **`Shift+Alt+right-click`** (Windows) or **`Control+Option+Command`** (macOS), then click in the document window to display it and drag to pick **hue and shade**. The pressed keys may be released after clicking; **Spacebar** temporarily holds the chosen shade while selecting a new hue (and vice versa).
 - **`Alt`/`Option`** switches to the Eyedropper to sample from the image.
@@ -99,7 +99,7 @@ The CS6 Help documents **no "recently used" swatch row inside the Adobe Color Pi
 | Adjustment dialog eyedroppers | Swatch | — | Opens the picker |
 | `Edit > Preferences > General > Color Picker` | Preference menu | — | Chooses Adobe / OS / third-party picker |
 | `Edit > Preferences > General > HUD Color Picker` | Preference menu | — | Hue Strip / Hue Wheel |
-| Document window (painting tool) | HUD overlay | `Shift+Alt+RMB` / `Ctrl+Opt+Cmd` | Requires OpenGL |
+| Document window (painting tool) | HUD overlay | `Shift+Alt+RMB` / `Ctrl+Opt+Cmd` + left press (macOS) | Qt raster overlay |
 | Adobe Color Picker — Color Libraries | Button → dialog | — | Spot-color books |
 | Adobe Color Picker — Add To Swatches | Button | — | Adds to Swatches panel |
 | Adobe Color Picker — Only Web Colors | Checkbox | — | 216-color restriction |
@@ -125,7 +125,7 @@ The CS6 Help documents **no "recently used" swatch row inside the Adobe Color Pi
 | Web alert | action | — | click cube | Closest web-safe color |
 | Color Libraries Book | combo | PANTONE (inferred) | ANPA / DIC / FOCOLTONE / HKS / PANTONE / TOYO / TRUMATCH | Custom Colors dialog |
 | Ink number | field / scroll | — | per book | Locates the patch |
-| HUD type | enum (pref) | Hue Strip (inferred) | Hue Strip / Hue Wheel | Requires OpenGL |
+| HUD type | enum (pref) | Hue Strip | Hue Strip / Hue Wheel | General Preferences |
 | HDR Intensity | slider | 0 | stops | 32-bpc only |
 | HDR Preview Stop Size | int | 3 (example) | stop increment | 32-bpc only |
 | HDR Relative to Document | bool | — | on / off | 32-bpc only |
@@ -158,7 +158,7 @@ The dialog is a **static lookup table** per book: an ordered list of `(ink_numbe
 
 ### HUD
 
-A transient, canvas-anchored overlay. **Hue Strip** maps vertical position to hue; **Hue Wheel** maps angle to hue; a second (shade/value) axis is read from the perpendicular drag. It writes the foreground color directly and closes. Requires an OpenGL/painting context (`01-architecture/gpu-rendering-pipeline.md`); without OpenGL the preference and HUD are unavailable.
+A transient, canvas-anchored raster overlay. **Hue Strip** maps vertical position to hue, **Hue Wheel** maps angle to hue, and a field sets saturation and value. Space holds the last adjusted component while the pointer changes the other. Releasing the invoking button sets the foreground and closes the overlay.
 
 ### HDR
 
@@ -189,11 +189,11 @@ Crossing types: `ColorValue`, `ColorModel`, `Readouts`, `SpotEntry`, `HdrColor`,
 | `GamutAlertButton` | `QToolButton` | Triangle + closest-CMYK tooltip/swatch; click applies |
 | `WebSafeAlertButton` | `QToolButton` | Alert cube; click snaps |
 | `ColorLibraryDialog` | `QDialog` | Book combo, ink-number field, patch grid, scroll handles |
-| `HudColorPicker` | `QQuickWidget` overlay (or canvas overlay) | Hue strip/wheel; writes foreground color |
+| `HudColorPicker` | Raster `QWidget` canvas overlay | Hue strip/wheel and saturation/value field |
 | `ColorPickerController` | `QObject` | Marshals `PickerState` ↔ widgets; emits `colorAccepted` to Rust |
 | `PickerPreferenceCombo` | `QComboBox` | Adobe / system / plugin picker selection |
 
-Widgets for the modal dialog (dense, keyboard-numeric). The HUD is canvas-adjacent and may use QML/Qt Quick for the radial wheel; the strip can be a custom `QWidget`. This split follows `01-architecture/qt6-ui-design.md`.
+The modal dialog uses Qt Widgets for its keyboard and numeric controls. The HUD is a canvas child painted with QPainter.
 
 ## Data-model impact
 
@@ -210,7 +210,7 @@ Widgets for the modal dialog (dense, keyboard-numeric). The HUD is canvas-adjace
 - **CMYK in non-CMYK documents** — CMYK fields are a working-space projection; editing them must round-trip through the profile and may re-introduce gamut alerts.
 - **Web-safe + gamut together** — both alerts can be present; each button applies only its own correction (inferred).
 - **Hex shorthand** — `#123` must expand to `#112233`; invalid hex input must not corrupt state.
-- **Missing OpenGL** — HUD picker unavailable; preference disabled and documented, not silently failing.
+- **Software rendering** — the HUD and its preference remain available on a software canvas.
 - **No CMYK profile / unsupported working space** — gamut evaluation must degrade gracefully (no false alerts).
 - **Empty spot-book list / missing bundle** — Color Libraries disabled with a clear message.
 - **16-bpc precision** — field/slider quantization must use the document's effective precision; no hidden 8-bit conversion.
@@ -227,7 +227,7 @@ Widgets for the modal dialog (dense, keyboard-numeric). The HUD is canvas-adjace
 4. Given an out-of-gamut RGB color, the alert triangle's swatch equals the closest CMYK value for the current CMYK working space (same result as `CLR-001`).
 5. Given the `Color Libraries` dialog with a chosen book, typing an ink number selects the matching patch and accepting it sets a spot color.
 6. Given a 32-bpc document, the foreground box opens the HDR picker; entering 32-bit RGB values and an intensity yields the matching float color, and preview swatches follow `Preview Stop Size` / `Relative to Document`.
-7. Given a painting tool with OpenGL available, `Shift+Alt+RMB` (Windows binding) shows the HUD; dragging sets hue+shade and releasing closes it; with OpenGL unavailable the HUD is not offered.
+7. Given a painting tool on a software or hardware-backed canvas, `Shift+Alt+RMB` shows the HUD. Dragging picks hue and shade. Releasing the button commits the foreground and closes the HUD.
 8. Given an image open, moving the pointer over the document from the picker turns it into the Eyedropper and clicking samples a color into the dialog.
 9. Given a color added via **Add To Swatches**, it appears in the Swatches panel and persists across restart via preferences (`CLR-003`).
 10. Given the hex field, pasting `#aabbcc` or `0xAABBCC` sets the same color, and `#123` expands as shorthand.
@@ -251,4 +251,3 @@ Not fetched (HTTP 403 from this environment): `helpx.adobe.com` "Customizing col
 - **Linux/portal color-picker substitution** — what `ColorPickerChoice::System` maps to on X11/Wayland, and whether it is offered at all. *Resolves with:* a platform spike.
 - **HDR picker on 16-bpc documents** — whether the standard picker's fields are 16-bit. *Resolves with:* a CS6 16-bpc capture.
 - **Paste-parse strictness** for `#`/`0x` (case, whitespace, invalid input). *Resolves with:* CS6 behavior tests.
-- **HUD availability on Wayland/Qt6** — whether the HUD can run without a native OpenGL context. *Resolves with:* `01-architecture/gpu-rendering-pipeline.md`.
