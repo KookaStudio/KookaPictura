@@ -720,6 +720,13 @@ fn texture_cells_and_reductions_cancel_without_publishing() {
     cancel_at(patchwork.clone(), "texture-field");
     cancel_at(patchwork, "texture-cell-output");
     cancel_at(fixture(FilterKind::Craquelure), "texture-cracks");
+    let stained_glass = Filter::StainedGlass {
+        cell_size: 2,
+        border_thickness: 2,
+        light_intensity: 3,
+        foreground: [20, 30, 40],
+        seed: 7,
+    };
     for stage in [
         "texture-glass-cell",
         "texture-glass-tallies",
@@ -727,7 +734,7 @@ fn texture_cells_and_reductions_cancel_without_publishing() {
         "texture-glass-colors",
         "texture-cell-output",
     ] {
-        cancel_at(fixture(FilterKind::StainedGlass), stage);
+        cancel_at(stained_glass.clone(), stage);
     }
 }
 

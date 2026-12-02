@@ -483,13 +483,20 @@ fn cancellation_catalogue_fixtures() {
         kinds, expected,
         "every filter kind needs an explicit fixture"
     );
+    let mut failures = Vec::new();
     for filter in fixtures {
-        let stage = match filter.kind() {
+        let kind = filter.kind();
+        let stage = match kind {
             crate::FilterKind::VanishingPoint => "vp-patch",
+            crate::FilterKind::FilmGrain => "film-grain",
             _ => "filter-work",
         };
-        cancel_at(active_fixture(filter), stage);
+        let check = std::panic::AssertUnwindSafe(|| cancel_at(active_fixture(filter), stage));
+        if std::panic::catch_unwind(check).is_err() {
+            failures.push(kind.name());
+        }
     }
+    assert!(failures.is_empty(), "failed catalogue cases: {failures:?}");
 }
 
 #[test]
