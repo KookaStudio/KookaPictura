@@ -395,7 +395,10 @@ pub fn merge_raw_xmp(source: &[u8], destination: Option<&[u8]>) -> Option<Vec<u8
             if packet[at - 1] == b'/' {
                 at -= 1;
             }
-            packet.splice(at..at, [b' '].into_iter().chain(property.fragment.bytes()));
+            packet.splice(
+                at..at,
+                std::iter::once(b' ').chain(property.fragment.bytes()),
+            );
         }
     }
     crate::xmp::is_well_formed(std::str::from_utf8(&packet).ok()?).then_some(packet)
