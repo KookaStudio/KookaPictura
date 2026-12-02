@@ -119,5 +119,3 @@ placeholder.
 
 - **WHEN** the decode edge is given a PCX file
 - **THEN** the engine PCX decoder supplies the packed RGBA8888 pixels and Qt is not asked to decode it
-
-
