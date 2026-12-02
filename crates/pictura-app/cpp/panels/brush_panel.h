@@ -11,6 +11,8 @@
 
 class QCheckBox;
 class QComboBox;
+class QVBoxLayout;
+class QPushButton;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
@@ -32,9 +34,8 @@ class TipShapeView;
 // engine's stroke preview underneath. Each dynamics set has an enable checkbox
 // and a padlock. The Build-up row is the Brush's Airbrush flag, shared with the
 // options bar; Wet Edges is the presets' Wet Edges flag.
-// ponytail: no sampled or erodible tips (the Dual Brush secondary is a round
-// tip, so it has no Flip), no Brush Presets panel, and Spacing is always on
-// (no velocity spacing).
+// ponytail: no Brush Presets panel, and Spacing is always on (no velocity
+// spacing).
 class BrushPanel : public QWidget {
     Q_OBJECT
 
@@ -55,6 +56,8 @@ private:
     void refreshAirbrush();
     // Redraw the engine stroke preview in the active family's ink.
     void refreshPreview();
+    void buildMediaTips(QWidget* page, QVBoxLayout* layout);
+    void refreshMediaTips();
     // Rebuild the preset glyphs in the active family's icon ink.
     void updateTipIcons();
     void buildDynamicsPages();
@@ -78,6 +81,17 @@ private:
     NumericField* bristleLength_ = nullptr;
     NumericField* bristleThickness_ = nullptr;
     NumericField* bristleStiffness_ = nullptr;
+    QWidget* mediaControls_ = nullptr;
+    QWidget* erodibleControls_ = nullptr;
+    QWidget* sprayControls_ = nullptr;
+    QComboBox* tipFamily_ = nullptr;
+    QComboBox* erodibleShape_ = nullptr;
+    NumericField* erodibleSoftness_ = nullptr;
+    NumericField* sprayDistortion_ = nullptr;
+    NumericField* sprayGranularity_ = nullptr;
+    NumericField* spraySpatterSize_ = nullptr;
+    NumericField* spraySpatterAmount_ = nullptr;
+    QPushButton* sampleSize_ = nullptr;
     TipShapeView* shape_ = nullptr;
     QLabel* preview_ = nullptr;
     QListWidgetItem* buildUp_ = nullptr;

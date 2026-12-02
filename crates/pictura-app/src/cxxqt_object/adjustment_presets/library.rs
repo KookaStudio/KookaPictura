@@ -125,6 +125,7 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
                 .unwrap_or(&brush.settings);
             json!({
                 "size": number(tip, b"Dmtr").unwrap_or(f64::from(brush.width.max(brush.height))),
+                "sampleSize": brush.width.max(brush.height),
                 "spacing": number(tip, b"Spcn"), "angle": number(tip, b"Angl"),
                 "roundness": number(tip, b"Rndn"),
             })
