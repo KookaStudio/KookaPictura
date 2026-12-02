@@ -22,6 +22,7 @@
 #include "awa_detail.h"
 #include "awa_dialog.h"
 #include "commands.h"
+#include "dialogs.h"
 #include "filter_commands.h"
 #include "frame.h"
 #include "api/document_bridge.h"
@@ -132,6 +133,7 @@ private slots:
     void rotationHandleFixesTheAngle();
     void sDragSnapsToAxis();
     void saveAndLoadConstraints();
+    void flyoutUsesTheAppFileDialogs();
     void detailDrawsConstraints();
     void smartObjectAttachesASmartFilter();
     void smartFilterSurvivesSaveAndReopen();
@@ -783,6 +785,41 @@ void AdaptiveWideAngleTest::saveAndLoadConstraints()
     }
     QVERIFY(!dialog->loadConstraintsFrom(bad));
     QCOMPARE(pictura::awa_constraint_count(), 2);
+    dialog->reject();
+}
+
+void AdaptiveWideAngleTest::flyoutUsesTheAppFileDialogs()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    drag(dialog->canvas(), QPointF(60, 60), QPointF(240, 65), Qt::ShiftModifier);
+    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QMenu* menu = dialog->findChild<QToolButton*>(QStringLiteral("awaFlyout"))->menu();
+    // The name has no suffix: Save adds .pwac.
+    const QString base = dir_.filePath(QStringLiteral("flyout"));
+    QStringList offered;
+    const auto answer = [&](QWidget*, const QString&, const QString&, const QStringList& filters,
+                            QString*) {
+        offered = filters;
+        return base;
+    };
+    pictura::setSaveFileNameProviderForTest(answer);
+    menu->findChild<QAction*>(QStringLiteral("awaSaveConstraints"))->trigger();
+    pictura::setSaveFileNameProviderForTest({});
+    QCOMPARE(offered.value(0), QStringLiteral("Pictura Wide Angle Constraints (*.pwac)"));
+    QVERIFY(QFileInfo::exists(base + QStringLiteral(".pwac")));
+    QVERIFY(pictura::awa_remove(0));
+    offered.clear();
+    pictura::setOpenFileNameProviderForTest(
+        [&](QWidget*, const QString&, const QString&, const QStringList& filters, QString*) {
+            offered = filters;
+            return base + QStringLiteral(".pwac");
+        });
+    menu->findChild<QAction*>(QStringLiteral("awaLoadConstraints"))->trigger();
+    pictura::setOpenFileNameProviderForTest({});
+    QCOMPARE(offered.value(0), QStringLiteral("Pictura Wide Angle Constraints (*.pwac)"));
+    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QCOMPARE(pictura::awa_constraint_state(0), 1);
     dialog->reject();
 }
 

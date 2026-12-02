@@ -8,6 +8,7 @@
 #include <QtCore/QDebug>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeySequence>
@@ -18,7 +19,6 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
-#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
@@ -40,8 +40,8 @@ namespace pictura {
 namespace {
 
 const QString kHelpIdle = QStringLiteral("Place mouse over a control for help");
-const QString kConstraintsFilter =
-    QStringLiteral("Pictura Wide Angle Constraints (*.pwac);;All Files (*)");
+const QStringList kConstraintsFilters = {
+    QStringLiteral("Pictura Wide Angle Constraints (*.pwac)"), QStringLiteral("All Files (*)")};
 
 struct ToolInfo {
     AdaptiveWideAngleDialog::Tool tool;
@@ -457,9 +457,15 @@ bool AdaptiveWideAngleDialog::loadConstraintsFrom(const QString& path)
 
 void AdaptiveWideAngleDialog::saveConstraints()
 {
-    const QString path = QFileDialog::getSaveFileName(
+    // The app's dialog (built-in on a native install, the portal in a
+    // sandbox), which adds no suffix itself.
+    QString filter = kConstraintsFilters.first();
+    QString path = pictura::getSaveFileName(
         this, QCoreApplication::translate("PicturaUi", "Save Constraints"), QString(),
-        kConstraintsFilter);
+        kConstraintsFilters, &filter);
+    if (!path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
+        path += QStringLiteral(".pwac");
+    }
     if (!path.isEmpty() && !saveConstraintsTo(path)) {
         QMessageBox::warning(this, QStringLiteral("Adaptive Wide Angle"),
                              QCoreApplication::translate("PicturaUi",
@@ -469,9 +475,9 @@ void AdaptiveWideAngleDialog::saveConstraints()
 
 void AdaptiveWideAngleDialog::loadConstraints()
 {
-    const QString path = QFileDialog::getOpenFileName(
+    const QString path = pictura::getOpenFileName(
         this, QCoreApplication::translate("PicturaUi", "Load Constraints"), QString(),
-        kConstraintsFilter);
+        kConstraintsFilters);
     if (!path.isEmpty() && !loadConstraintsFrom(path)) {
         QMessageBox::warning(this, QStringLiteral("Adaptive Wide Angle"),
                              QCoreApplication::translate(

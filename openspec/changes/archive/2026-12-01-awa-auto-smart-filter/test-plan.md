@@ -21,6 +21,7 @@
 | `awa_constraint_file` | Write a set with each orientation and a polygon; parse | Equal set | `pictura-filters::constraint_file_round_trips` |
 | `awa_constraint_file_refused` | Parse headerless, unknown word, odd count, point past 1 | Each refused | `pictura-filters::constraint_file_refuses_malformed` |
 | `awa_save_load` | Draw two, save, delete, load; load a malformed file | Both items offered; two restored with states; malformed leaves them | `tst_adaptive_wide_angle::saveAndLoadConstraints` |
+| `awa_save_load_dialogs` | Answer the app's save dialog with a suffix-less name; remove; answer the open dialog | `.pwac` filter first in both; file written with `.pwac`; constraint restored | `tst_adaptive_wide_angle::flyoutUsesTheAppFileDialogs` |
 | `awa_detail_constraints` | Hover a cyan constraint with Show Constraints on, then off | Cyan pixels, then none | `tst_adaptive_wide_angle::detailDrawsConstraints` |
 | Auto against a real lens | Open a photo from a lens with a lensfun profile; compare Auto with Lens Correction's profile correction | Comparable straightening of the lens's barrel | manual: needs a real photo and a system lensfun database; the bundled profile is synthetic |
 | Rotation handle feel | Rotate constraints by their handles at several zooms | Handles easy to grab; circle and green line read clearly | manual: hit comfort and look are not observable offscreen |

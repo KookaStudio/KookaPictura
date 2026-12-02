@@ -45,7 +45,10 @@ file (header `# Pictura Adaptive Wide Angle constraints 1`, then one
 as layer fractions, orientation `unfixed`, `horizontal`, `vertical` or
 `fixed <radians>`). Loading SHALL replace the constraints with the file's;
 a file without the header, with a malformed line or a point outside 0–1
-SHALL be refused whole and leave the constraints unchanged.
+SHALL be refused whole and leave the constraints unchanged. Both items
+SHALL use the application's file dialogs (the built-in dialog on a native
+install, the portal in a sandbox) offering the `.pwac` filter first, and
+Save SHALL add `.pwac` to a name without a suffix.
 
 #### Scenario: The file round-trips [awa_constraint_file]
 
@@ -67,6 +70,14 @@ SHALL be refused whole and leave the constraints unchanged.
   loads a malformed file
 - **THEN** the fly-out offers both items, the load restores two constraints
   with their states, and the malformed load leaves them unchanged
+
+#### Scenario: The fly-out uses the app's file dialogs [awa_save_load_dialogs]
+
+- **WHEN** `tst_adaptive_wide_angle::flyoutUsesTheAppFileDialogs` answers
+  the application's save dialog with a name without a suffix, removes the
+  constraint, and answers the open dialog with the saved file
+- **THEN** both dialogs offer the `.pwac` filter first, the file is written
+  with `.pwac` added, and the load restores the constraint
 
 ### Requirement: Detail view constraints
 
