@@ -7,10 +7,17 @@
 #include <QtWidgets/QDialog>
 
 #include "save_for_web_settings.h"
+#include "web_output_settings.h"
+
+#include <QtCore/QHash>
+#include <QtCore/QList>
+#include <QtCore/QRect>
 
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QListWidget;
+class QVBoxLayout;
 class QPushButton;
 class QSpinBox;
 class QStackedWidget;
@@ -48,6 +55,13 @@ public:
     // Write the slice images and/or HTML for the active pane's settings.
     bool writeSlices(const QString& path, int format, int layout,
                      const QVector<SlicePlacement>& cells, const QString& title) const;
+
+    void setExportSlices(QVector<ExportSlice> slices);
+    bool hasSelectedSlices() const;
+    bool exportSlices(const QString& path, int format, bool selectedOnly,
+                      const QString& title) const;
+    const WebOutputSettings& outputSettings() const { return outputSettings_; }
+    void setOutputSettings(const WebOutputSettings& settings) { outputSettings_ = settings; }
 
     // Build scaled, named export cells from the document's resolved slices.
     static QVector<SlicePlacement> buildSliceCells(const QVector<ExportSlice>& slices,
@@ -93,11 +107,37 @@ private:
     void onLoadColorTable();
     void onSaveColorTable();
     void storeMetadataLevel();
+    void buildSliceControls(QVBoxLayout* layout);
+    QList<int> selectedRows() const;
+    QList<int> selectedKeys() const;
+    int selectedKey() const;
+    int settingsKey(int key) const;
+    const WebSettings& effectiveSettings(int pane, int key) const;
+    const WebSettings& currentSettings(int pane) const;
+    WebSettings& editSettings(int pane);
+    void copySettingsToSelection(int pane, const WebSettings& settings);
+    void linkSelectedSlices();
+    void unlinkSlices(bool all);
+    QRect scaledSlice(const ExportSlice& slice, const QSize& target) const;
+    QImage optimizationImage() const;
+    QRect optimizationBounds(const QSize& size) const;
+    bool writeSliceOutput(const QString& path, int format, const QVector<SlicePlacement>& cells,
+                          const QString& title, const WebOutputSettings& output) const;
     QString formatName(int format) const;
 
     QImage original_;
     WebMetadata rawMetadata_;
     WebSettings panes_[4];
+    QHash<int, WebSettings> slicePanes_[4];
+    QVector<ExportSlice> exportSlices_;
+    QHash<int, int> linked_;
+    int nextLinkKey_ = -2;
+    WebOutputSettings outputSettings_ = currentWebOutputSettings();
+    QListWidget* sliceList_ = nullptr;
+    QWidget* sliceControls_ = nullptr;
+    QPushButton* link_ = nullptr;
+    QPushButton* unlink_ = nullptr;
+    QPushButton* unlinkAll_ = nullptr;
     int activePane_ = 1;
     int metadataLevel_ = 0;
 
@@ -112,6 +152,7 @@ private:
     QSpinBox* colors_ = nullptr;
     QComboBox* dither_ = nullptr;
     QSpinBox* ditherAmount_ = nullptr;
+    QSpinBox* webSnap_ = nullptr;
     QCheckBox* transparency_ = nullptr;
     QCheckBox* interlaced_ = nullptr;
     QComboBox* matte_ = nullptr;

@@ -40,6 +40,7 @@ mod filter_effects;
 mod ghostscript;
 mod global_light;
 mod guide_resources;
+mod slice_resources;
 pub mod hdr_preview;
 mod icc;
 mod icc_convert;
@@ -246,10 +247,12 @@ pub use vector_mask::{
 pub use web::{
     embed_web_metadata, encode_act, encode_gif, encode_wbmp, indexed_document_exact_fits,
     pack_indexed, palette_delete, palette_edit, palette_map_transparency, palette_sort, parse_act,
-    quantize, quantize_custom, quantize_document_indexed, quantize_locked, sfw_metadata,
-    slice_html, unpack_indexed, web_safe_palette, ColorReduction, ColorTable, Dither, Indexed,
-    MetadataLevel, PaletteOptions, PaletteSort, SliceCell, SliceHtmlOptions, SliceLayout,
-    WebMetadata,
+    quantize, quantize_custom, quantize_document_indexed, quantize_locked, quantize_locked_with_web_snap,
+    quantize_with_web_snap, sfw_metadata,
+    slice_html, slice_html_with_settings, slice_needs_spacer, unpack_indexed, web_safe_palette,
+    ColorReduction, ColorTable, Dither, HtmlOutputSettings, Indexed,
+    MetadataLevel, PaletteOptions, PaletteSort, SliceCell, SliceHtmlMetadata, SliceHtmlOptions, SliceLayout,
+    web_document_copyright, web_document_title, WebMetadata,
 };
 pub use webp::{decode_webp, encode_webp, encode_webp_lossy};
 pub use write::{

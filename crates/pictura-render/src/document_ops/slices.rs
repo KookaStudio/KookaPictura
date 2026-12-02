@@ -6,7 +6,7 @@
 //! Ported from photorust's `core/src/slice.rs`
 //! (<https://github.com/perfecto25/photorust>).
 
-use pictura_core::{Document, PsdRect};
+use pictura_core::{Document, DocumentSlice, PsdRect};
 
 /// One resolved slice, ready to draw or export.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,7 @@ pub fn add_slice(doc: &mut Document, rect: PsdRect) -> Option<usize> {
     if rect.width() <= 0 || rect.height() <= 0 {
         return None;
     }
-    doc.slices.push(rect);
+    doc.slices.push(DocumentSlice { rect, ..DocumentSlice::default() });
     Some(doc.slices.len() - 1)
 }
 
@@ -34,7 +34,7 @@ pub fn set_slice(doc: &mut Document, index: usize, rect: PsdRect) -> bool {
     if rect.width() <= 0 || rect.height() <= 0 || index >= doc.slices.len() {
         return false;
     }
-    doc.slices[index] = rect;
+    doc.slices[index].rect = rect;
     true
 }
 
@@ -73,8 +73,8 @@ pub fn resolve_slices(doc: &Document) -> Vec<Slice> {
     }
     let mut slices = Vec::new();
     let mut kept = Vec::new();
-    for (index, rect) in doc.slices.iter().enumerate() {
-        let Some(clipped) = rect.intersect(canvas) else {
+    for (index, slice) in doc.slices.iter().enumerate() {
+        let Some(clipped) = slice.rect.intersect(canvas) else {
             continue;
         };
         kept.push(clipped);
@@ -113,8 +113,8 @@ pub fn resolve_export_slices(doc: &Document) -> Vec<Slice> {
     let mut user_rects = Vec::new();
     let mut taken = Vec::new();
     let mut slices = Vec::new();
-    for (index, rect) in doc.slices.iter().enumerate().rev() {
-        let Some(clipped) = rect.intersect(canvas) else {
+    for (index, slice) in doc.slices.iter().enumerate().rev() {
+        let Some(clipped) = slice.rect.intersect(canvas) else {
             continue;
         };
         user_rects.push(clipped);
@@ -373,9 +373,9 @@ mod tests {
         add_slice(&mut d, rect(10, 10, 40, 40));
         add_slice(&mut d, rect(30, 30, 40, 40));
         for auto in resolve_slices(&d).iter().filter(|s| s.user_index.is_none()) {
-            for user in &d.slices {
+            for user in d.slices.iter().map(|slice| slice.rect) {
                 assert!(
-                    !overlaps(auto.rect, *user),
+                    !overlaps(auto.rect, user),
                     "{:?} under {:?}",
                     auto.rect,
                     user
@@ -419,16 +419,17 @@ mod tests {
         add_slice(&mut d, rect(20, 20, 10, 10));
 
         assert!(set_slice(&mut d, 1, rect(50, 50, 10, 10)));
-        assert_eq!(d.slices[1], rect(50, 50, 10, 10));
+        assert_eq!(d.slices[1].rect, rect(50, 50, 10, 10));
         assert!(
             !set_slice(&mut d, 9, rect(0, 0, 5, 5)),
             "out-of-range index"
         );
         assert!(!set_slice(&mut d, 0, rect(0, 0, 5, 0)), "empty rect");
-        assert_eq!(d.slices[0], rect(0, 0, 10, 10));
+        assert_eq!(d.slices[0].rect, rect(0, 0, 10, 10));
 
         assert!(remove_slice(&mut d, 0));
-        assert_eq!(d.slices, vec![rect(50, 50, 10, 10)]);
+        assert_eq!(d.slices.len(), 1);
+        assert_eq!(d.slices[0].rect, rect(50, 50, 10, 10));
         assert!(!remove_slice(&mut d, 9));
     }
 
