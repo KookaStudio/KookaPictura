@@ -15,6 +15,7 @@ use pictura_select::Selection;
 use super::crossed_quad::{quad_is_crossed, CrossedMap};
 use super::kernel::Interpolation;
 use super::transform::{integer_bbox, resample_plane, solve_homography, PlaneMap};
+use super::transform_tiled::ResampleError;
 use super::warp::warp_is_valid;
 use super::warp_raster::{triangulate, Kind, SrcPlane};
 
@@ -143,8 +144,9 @@ fn place_in_canvas(
 /// Resample `selection` through the homography sending `rect`'s corners to
 /// `quad`, clipped to the canvas.
 ///
-/// `None` refuses a singular map. A valid map whose result lies off the canvas
-/// returns an empty selection. The source mask is not modified.
+/// `None` indicates a singular map or cancelled resample. A valid map whose
+/// result lies off the canvas returns an empty selection. The source mask
+/// stays intact.
 pub fn transform_selection(
     selection: &Selection,
     rect: PsdRect,
@@ -159,7 +161,7 @@ pub fn transform_selection(
         return Ok(Some(empty(width, height)));
     };
     let canvas = canvas_rect(width, height);
-    let plane = if quad_is_crossed(&quad) {
+    let result = if quad_is_crossed(&quad) {
         let Some(map) = CrossedMap::new(rect, quad) else {
             return Ok(None);
         };
@@ -172,7 +174,7 @@ pub fn transform_selection(
             canvas,
             dest,
             interpolation,
-        )?
+        )
     } else {
         let Some(map) = solve_homography(corners(rect), quad) else {
             return Ok(None);
@@ -186,9 +188,13 @@ pub fn transform_selection(
             canvas,
             dest,
             interpolation,
-        )?
+        )
     };
-    Ok(Some(place_in_canvas(width, height, dest, plane)?))
+    match result {
+        Ok(plane) => place_in_canvas(width, height, dest, plane).map(Some),
+        Err(ResampleError::Cancelled) => Ok(None),
+        Err(ResampleError::Memory(error)) => Err(error),
+    }
 }
 
 /// The effective warp frame's destination box: the warp bounds carried through

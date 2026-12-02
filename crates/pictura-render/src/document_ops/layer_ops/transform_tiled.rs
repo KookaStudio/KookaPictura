@@ -5,9 +5,12 @@
 //! ever held whole. Byte-identical to resampling the whole plane at once: see
 //! the change's design (D2) for why the window offset is exact.
 
+use pictura_core::job::{self, Cancelled};
 use pictura_core::memory::{self, MemoryError};
 use pictura_core::{Plane, PsdRect, Sample, TileSample, TILE};
 use rayon::prelude::*;
+
+use crate::scheduler;
 
 use super::kernel::{self, Interpolation};
 use super::transform::PlaneMap;
@@ -43,6 +46,18 @@ impl<T> Source<'_, T> {
     }
 }
 
+#[derive(Debug)]
+pub(super) enum ResampleError {
+    Cancelled,
+    Memory(MemoryError),
+}
+
+impl From<Cancelled> for ResampleError {
+    fn from(_: Cancelled) -> Self {
+        Self::Cancelled
+    }
+}
+
 /// Resample `src` through `map` into the destination rect `dest`; samples that
 /// map outside the padded source are zero.
 pub(super) fn resample<T, M>(
@@ -50,49 +65,50 @@ pub(super) fn resample<T, M>(
     map: &M,
     dest: (i32, i32, i32, i32),
     interpolation: Interpolation,
-) -> Result<Plane<T>, MemoryError>
+) -> Result<Plane<T>, ResampleError>
 where
     T: Sample + TileSample,
     M: PlaneMap + Sync,
 {
+    let job = job::current();
+    let job = job.as_deref();
+    scheduler::check_cancelled(job)?;
+
     let (dl, dt, dr, db) = dest;
     let dw = (dr - dl).max(0) as usize;
     let dh = (db - dt).max(0) as usize;
     let resolved = interpolation.resolve((src.w * src.h) as u64, (dw * dh) as u64);
-    let mut strip = memory::try_buffer(dw * TILE.min(dh.max(1)), T::default(), "a transform")?;
-    let job = pictura_core::job::current();
-    Plane::build_tiled_strips(dw, dh, 1, &mut strip, |y0, out| {
-        let rows = out.len() / dw.max(1);
-        if job.as_ref().is_some_and(|job| job.cancelled()) {
-            return Ok(());
-        }
-        out.par_chunks_mut(dw * TASK_ROWS)
-            .enumerate()
-            .for_each(|(k, task)| {
-                let task_rows = task.len() / dw;
-                let top = dt as f64 + (y0 + k * TASK_ROWS) as f64;
-                let mut scratch = BlockScratch::default();
-                for x0 in (0..dw).step_by(TILE) {
-                    let bw = TILE.min(dw - x0);
-                    let origin = (dl as f64 + x0 as f64, top);
-                    let out = &mut task[x0..];
-                    block(
-                        src,
-                        map,
-                        origin,
-                        (bw, task_rows),
-                        resolved,
-                        &mut scratch,
-                        out,
-                        dw,
-                    );
-                }
-            });
-        if let Some(job) = &job {
-            job.advance(rows as u64);
-        }
-        Ok(())
-    })
+    let mut strip = memory::try_buffer(dw * TILE.min(dh.max(1)), T::default(), "a transform")
+        .map_err(ResampleError::Memory)?;
+
+    let plane = Plane::build_tiled_strips(dw, dh, 1, &mut strip, |y0, out| {
+        let rows = out.len() / dw;
+        let tasks = out.par_chunks_mut(dw * TASK_ROWS).enumerate();
+        scheduler::run_batch(job, rows as u64, tasks, |(k, task)| {
+            let task_rows = task.len() / dw;
+            let top = dt as f64 + (y0 + k * TASK_ROWS) as f64;
+            let mut scratch = BlockScratch::default();
+            for x0 in (0..dw).step_by(TILE) {
+                scheduler::check_cancelled(job)?;
+                let bw = TILE.min(dw - x0);
+                let origin = (dl as f64 + x0 as f64, top);
+                let out = &mut task[x0..];
+                block(
+                    src,
+                    map,
+                    origin,
+                    (bw, task_rows),
+                    resolved,
+                    &mut scratch,
+                    out,
+                    dw,
+                );
+            }
+            Ok(())
+        })
+    })?;
+    scheduler::check_cancelled(job)?;
+    Ok(plane)
 }
 
 /// A task's reusable block buffers.
