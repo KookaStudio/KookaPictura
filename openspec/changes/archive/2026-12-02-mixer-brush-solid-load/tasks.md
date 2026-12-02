@@ -16,5 +16,5 @@
 - [x] 3.1 Implement canvas-scoped digit, Shift-digit, Alt+Shift-digit, and quick 00 shortcuts.
 - [x] 3.2 Review ROADMAP.md and PARITY.md and update coverage for #540; correct conflicting documentation.
 - [x] 3.3 Review the source and address the confirmed findings.
-- [ ] 3.4 Run the test-plan cases and required build, formatting and verification gates when authorized; fix any failures.
-- [ ] 3.5 Review ROADMAP.md and PARITY.md again and archive this change after verification.
+- [x] 3.4 Run the test-plan cases and required build, formatting and verification gates when authorized; fix any failures.
+- [x] 3.5 Review ROADMAP.md and PARITY.md again and archive this change after verification.
