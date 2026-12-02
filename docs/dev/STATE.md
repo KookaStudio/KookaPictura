@@ -2393,10 +2393,35 @@ Snapshot for resuming after a context break. Update after each milestone.
     the right-click orientation menu, Detail, Preview / Show Constraints /
     Show Mesh, and EXIF prefill. Focal Length's range follows Crop Factor
     (product 2.31–69.20 mm: 4.05–121.41 at the opening crop of 0.57).
-  Ceiling (`ponytail:`): no Auto / lens profiles, Panorama, Smart Filter
-  re-edit or rotation handles (#891); ranges are read off CS6 captures and
-  the solver is not verified against CS6. Tests: 12 Rust engine units,
-  bridge and mapping units, and `tst_adaptive_wide_angle` (14 cases).
+  Ceiling (`ponytail:`): ranges are read off CS6 captures and the solver is
+  not verified against CS6. Tests: 12 Rust engine units, bridge and mapping
+  units, and `tst_adaptive_wide_angle` (14 cases).
+- **Adaptive Wide Angle follow-ups** (#891, branch
+  `feat/891-adaptive-wide-angle-followups`, OpenSpec change
+  `awa-auto-smart-filter`, archived into `imaging/adaptive-wide-angle-auto`,
+  `imaging/adaptive-wide-angle-smart-filter` and
+  `imaging/adaptive-wide-angle-constraint-editing`).
+  - **Auto.** When an installed lens profile matches the EXIF, Correction
+    lists Auto first and opens on it: a rectilinear lens whose radial
+    distortion the profile undoes (`AwaParams::distortion`), with Focal
+    Length, Crop Factor and As Shot hidden. The kind grows from 7 to 14 slots
+    (profile id and six coefficients), so a commit, Last Filter and a Smart
+    Filter render without the profile database.
+  - **Smart Filter.** The kind is smart-capable. `FilterStep::resources`
+    (Pictura-only `Rsrc` key) carries the constraint list in the step;
+    `decode_smart_filter` feeds it back through `StepResources`. Re-edit
+    reopens on the Smart Object source with the filters below applied
+    (`smart_chain_input`) and the stored constraints.
+  - **Editing.** A selected line shows two rotation handles that fix its
+    angle (green) and draw the turning circle; `S` snaps to Horizontal or
+    Vertical (`awa_rotate`). A fly-out saves and loads constraint sets as a
+    `.pwac` text file (`constraints_file.rs`, points as layer fractions).
+    The Detail view (`awa_detail.{h,cpp}`, split from `awa_canvas`) draws the
+    constraints when Show Constraints is on.
+  Ceiling (`ponytail:`): Auto models only the profile's radial distortion;
+  handle placement approximates CS6; no Panorama (needs Photomerge, #1698).
+  Tests: the `test-plan.md` Rust units and `tst_adaptive_wide_angle`
+  (26 cases).
 - **Text gamma and missing fonts** (#685, branch
   `feat/685-text-gamma-missing-fonts`, OpenSpec change
   `text-gamma-missing-fonts`, archived into `compositing/text-gamma-blend`,
