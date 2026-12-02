@@ -67,6 +67,23 @@ fn transform_selection_identity() {
 }
 
 #[test]
+fn cancelled_selection_resample_yields_no_mask() {
+    let selection = solid(10, 10, 2, 2, 4, 4);
+    let boxed = rect(2, 2, 6, 6);
+    let original = selection.clone();
+    let job = pictura_core::job::JobProgress::new();
+    job.cancel();
+
+    let result = pictura_core::job::scope(&job, || {
+        transform_selection(&selection, boxed, corners(boxed), Interpolation::Bilinear)
+    });
+    assert!(result
+        .expect("cancellation preserves the memory result")
+        .is_none());
+    assert_eq!(selection, original);
+}
+
+#[test]
 fn transform_selection_scale_doubles() {
     let selection = solid(16, 16, 4, 4, 4, 4);
     let boxed = rect(4, 4, 8, 8);
