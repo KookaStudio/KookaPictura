@@ -269,7 +269,7 @@ void ScriptHost::complete(const QString& processError)
     QString error = processError;
     if (error.isEmpty()) {
         QStringDecoder decoder(QStringDecoder::Utf8, QStringConverter::Flag::Stateless);
-        const auto text = decoder(reply_);
+        const QString text = decoder(reply_);
         if (decoder.hasError()) {
             error = tr("The script helper returned invalid UTF-8.");
         } else if ((hadTarget_ && !target_) || frame_.activeView() != target_.data()) {
