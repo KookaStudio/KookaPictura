@@ -28,6 +28,12 @@ fn source_inks(mode: ColorMode) -> &'static [(&'static str, [u8; 3])] {
 }
 
 pub(super) fn can_split(doc: &Document, source: ColorMode, depth: BitDepth) -> bool {
+    if source == ColorMode::Duotone {
+        return super::duotone::duotone_document_options(doc).is_some_and(|spec| {
+            spec.inks.len() + doc.channels.len() <= pictura_core::channels::MAX_CHANNELS as usize
+                && doc.variables.protected_ids().is_empty()
+        });
+    }
     let inks = source_inks(source);
     !inks.is_empty()
         && matches!(depth, BitDepth::Eight | BitDepth::Sixteen)
@@ -37,6 +43,9 @@ pub(super) fn can_split(doc: &Document, source: ColorMode, depth: BitDepth) -> b
 
 pub(super) fn split(doc: &mut Document, options: ConversionOptions) -> Result<(), OpsError> {
     let source = doc.document_color_mode();
+    if source == ColorMode::Duotone {
+        return super::duotone::split_plates(doc);
+    }
     let depth = doc.document_bit_depth();
     let (width, height) = (doc.width, doc.height);
     let pixels = width as usize * height as usize;
@@ -82,14 +91,6 @@ pub(super) fn split(doc: &mut Document, options: ConversionOptions) -> Result<()
     };
 
     let mut names: Vec<String> = inks.iter().map(|(name, _)| (*name).into()).collect();
-    let existing_names = pictura_codec::alpha_names(doc);
-    names.extend((0..doc.channels.len()).map(|i| {
-        existing_names
-            .get(i)
-            .filter(|name| !name.trim().is_empty())
-            .cloned()
-            .unwrap_or_else(|| format!("Alpha {}", i + 1))
-    }));
     let mut display: Vec<_> = inks
         .iter()
         .map(|(_, [r, g, b])| ChannelDisplayInfo {
@@ -99,10 +100,6 @@ pub(super) fn split(doc: &mut Document, options: ConversionOptions) -> Result<()
             mode: SPOT_CHANNEL_MODE,
         })
         .collect();
-    let mut existing_display = pictura_codec::display_info(doc);
-    existing_display.resize(doc.channels.len(), pictura_codec::masked_display_info());
-    display.extend(existing_display);
-
     let mut channels: Vec<_> = separation
         .chunks_exact(pixels)
         .map(|plane| Channel {
@@ -110,10 +107,7 @@ pub(super) fn split(doc: &mut Document, options: ConversionOptions) -> Result<()
             data: plane.to_vec().into(),
         })
         .collect();
-    channels.append(&mut staged.channels);
-    for (i, channel) in channels.iter_mut().enumerate() {
-        channel.id = i as i16;
-    }
+    append_existing_plates(&mut staged, &mut channels, &mut names, &mut display);
     let merged_alpha = source == ColorMode::Rgb
         && doc.composite.signed_merged_alpha()
         && doc.composite.channels == 4;
@@ -135,29 +129,57 @@ pub(super) fn split(doc: &mut Document, options: ConversionOptions) -> Result<()
         None
     };
 
+    install_plates(&mut staged, channels, &names, &display, native);
+    *doc = staged;
+    Ok(())
+}
+
+pub(super) fn append_existing_plates(
+    staged: &mut Document,
+    channels: &mut Vec<Channel>,
+    names: &mut Vec<String>,
+    display: &mut Vec<ChannelDisplayInfo>,
+) {
+    let existing_names = pictura_codec::alpha_names(staged);
+    names.extend((0..staged.channels.len()).map(|i| {
+        existing_names
+            .get(i)
+            .filter(|name| !name.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(|| format!("Alpha {}", i + 1))
+    }));
+    let mut existing_display = pictura_codec::display_info(staged);
+    existing_display.resize(staged.channels.len(), pictura_codec::masked_display_info());
+    display.extend(existing_display);
+    channels.append(&mut staged.channels);
+}
+
+pub(super) fn install_plates(
+    staged: &mut Document,
+    mut channels: Vec<Channel>,
+    names: &[String],
+    display: &[ChannelDisplayInfo],
+    native: Option<SourcePlanes>,
+) {
+    for (i, channel) in channels.iter_mut().enumerate() {
+        channel.id = i as i16;
+    }
     staged.layers = LayerStack::default();
     staged.mode = ColorMode::Rgb;
     staged.depth = BitDepth::Eight;
     staged.color_mode_data.clear();
     staged.source.set_multichannel_plates();
     staged.source.set_original_profile(None);
-    pictura_codec::strip_document_icc(&mut staged);
-    staged
-        .source
-        .set_native((depth == BitDepth::Sixteen).then_some(depth), native)
-        .expect("matching plate sample depth");
+    pictura_codec::strip_document_icc(staged);
+    let depth = native.as_ref().map(|store| store.depth);
+    staged.source.set_native(depth, native).expect("matching plate depth");
     staged.channels = channels;
-    pictura_codec::set_alpha_names(&mut staged, &names);
-    pictura_codec::set_display_info(&mut staged, &display);
-    let preview = pictura_codec::multichannel_preview(&staged);
-    staged
-        .composite
-        .replace(preview)
-        .expect("valid plate preview");
+    pictura_codec::set_alpha_names(staged, names);
+    pictura_codec::set_display_info(staged, display);
+    let preview = pictura_codec::multichannel_preview(staged);
+    staged.composite.replace(preview).expect("valid plate preview");
     staged.composite.set_signed_merged_alpha(false);
     staged.composite.set_merged_output(true);
-    *doc = staged;
-    Ok(())
 }
 
 fn flattened_rgb(doc: &mut Document) -> Result<Vec<u8>, OpsError> {

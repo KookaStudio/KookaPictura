@@ -80,6 +80,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_initial_view
     tst_new_document
     tst_image_mode
+    tst_duotone_options
     tst_hdr_conversion
     tst_hdr_toning_curve
     tst_align_distribute

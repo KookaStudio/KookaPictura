@@ -285,3 +285,46 @@ fn named_multichannel_keeps_fallback_colors_after_channel_removal() {
     crate::set_alpha_names(&mut doc, &[]);
     assert_eq!(crate::multichannel_preview(&doc).data, [255, 255, 0]);
 }
+
+#[test]
+fn editable_duotone_psd_and_psb_round_trip() {
+    for plates in 1..=4 {
+        let mut options = crate::DuotoneSpec::defaults(plates).unwrap();
+        options.inks[0].color = crate::InkColor::from_rgb([80, 35, 205]);
+        options.overprints.fill(options.inks[0].color);
+        let block = crate::encode_ado(&options).unwrap();
+        let gray = [0, 127, 255];
+        let saved_selection = [255, 0, 127];
+        let input = flat_psd_with_data(8, 8, 2, 3, 1, &block, &[&gray, &saved_selection]);
+        let mut document = read_psd(&input).unwrap();
+        assert_eq!(document.composite.data[0], 80);
+        assert_eq!(document.channels[0].data.to_vec(), saved_selection);
+        for psb in [false, true] {
+            document.is_psb = psb;
+            let file = write_psd(&document).unwrap();
+            assert_eq!(u16::from_be_bytes(file[4..6].try_into().unwrap()), if psb { 2 } else { 1 });
+            assert_eq!(&file[24..26], &[0, 8]);
+            assert_eq!(&file[12..14], &[0, 2]);
+            let reopened = read_psd(&file).unwrap();
+            assert_eq!(reopened.composite, document.composite);
+            assert_eq!(reopened.color_mode_data.to_vec(), block);
+            assert_eq!(&reopened.source.planes().as_ref().unwrap().samples.to_bytes()[..3], &gray);
+            assert_eq!(reopened.channels[0].data.to_vec(), saved_selection);
+        }
+    }
+}
+
+#[test]
+fn opaque_duotone_keeps_unfamiliar_settings() {
+    let mut block = crate::encode_ado(&crate::DuotoneSpec::defaults(1).unwrap()).unwrap();
+    block[4..6].copy_from_slice(&3_u16.to_be_bytes());
+    for data in [&block[..], b"legacy ink settings".as_slice()] {
+        let input = flat_psd_with_data(8, 8, 1, 2, 1, data, &[&[10, 20]]);
+        let doc = read_psd(&input).unwrap();
+        assert_eq!(doc.composite.data.to_vec(), [10, 20, 10, 20, 10, 20]);
+        let output = write_psd(&doc).unwrap();
+        assert_eq!(&output[24..26], &[0, 8]);
+        let reopened = read_psd(&output).unwrap();
+        assert_eq!(reopened.color_mode_data.to_vec(), data);
+    }
+}

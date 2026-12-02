@@ -2,7 +2,7 @@
 //! Duotone or 1/3-channel Multichannel PSD can be re-emitted as that header
 //! mode with its retained plates. Split from `write.rs` for the file-size cap.
 
-use pictura_core::{BitDepth, ColorMode, Document};
+use pictura_core::{BitDepth, ColorMode, Document, Samples};
 
 use crate::common::{MODE_DUOTONE, MODE_MULTICHANNEL};
 use crate::write::composite_retained;
@@ -11,10 +11,9 @@ use crate::write::composite_retained;
 /// can be written back flat as Duotone (mode 8, one gray plate) or
 /// Multichannel (mode 7, one or three plates): the matching `source_mode`, an
 /// 8-bit source with no recorded source depth (or `Eight`), a 3-channel working
-/// composite, no layers or document extra channels, a merged composite, and
-/// retained plates that still forward-convert to the current working RGB.
-/// Edited or layered documents fall back to the working RGB; no plate layout or
-/// duotone curve is invented.
+/// composite with no layers, and retained plates that still forward-convert
+/// to the current merged RGB. Duotone also preserves valid extra channels.
+/// Pixel edits outside the retained mode fall back to the working RGB.
 pub(crate) fn flat_source_mode(
     doc: &Document,
     depth: u16,
@@ -27,25 +26,34 @@ pub(crate) fn flat_source_mode(
         || doc.composite.channels != 3
         || !doc.composite.merged_output()
         || !doc.layers.is_empty()
-        || !doc.channels.is_empty()
     {
         return None;
     }
-    let n = if mode == ColorMode::Duotone {
-        1
-    } else {
-        // Multichannel plate count is header-authoritative: derive it from the
-        // retained store (color planes only; document extras already rejected).
-        let store = doc.source.planes().as_ref()?;
-        if plane == 0 || store.samples.len() % plane != 0 {
+    if mode == ColorMode::Duotone {
+        let Samples::U8(gray) = composite_retained(doc, depth, 0)? else {
+            return None;
+        };
+        let settings = crate::decode_ado(&doc.color_mode_data);
+        if !crate::matches_duotone_preview(
+            doc.width, doc.height, &gray, &doc.composite.data, settings.as_ref(),
+        ) {
             return None;
         }
-        let n = store.samples.len() / plane;
-        if n != 1 && n != 3 {
-            return None;
-        }
-        n
-    };
+        return Some((MODE_DUOTONE, 1, gray.to_vec()));
+    }
+    // Legacy Multichannel's plate count is header-authoritative. The retained
+    // store must contain only its one or three color plates.
+    if !doc.channels.is_empty() {
+        return None;
+    }
+    let store = doc.source.planes().as_ref()?;
+    if plane == 0 || store.samples.len() % plane != 0 {
+        return None;
+    }
+    let n = store.samples.len() / plane;
+    if n != 1 && n != 3 {
+        return None;
+    }
     let retained: Vec<Vec<u8>> = (0..n)
         .map(|i| composite_retained(doc, depth, i).map(|s| s.to_bytes()))
         .collect::<Option<_>>()?;
@@ -59,10 +67,5 @@ pub(crate) fn flat_source_mode(
     if !ok {
         return None;
     }
-    let code = if mode == ColorMode::Duotone {
-        MODE_DUOTONE
-    } else {
-        MODE_MULTICHANNEL
-    };
-    Some((code, n, retained.concat()))
+    Some((MODE_MULTICHANNEL, n, retained.concat()))
 }

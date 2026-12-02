@@ -7,9 +7,11 @@
 //!
 //! [`PictureView`]: super::super::qobject::PictureView
 
+mod duotone;
 mod imp;
 
 use super::super::qobject::PictureView;
+use duotone::*;
 pub(crate) use imp::*;
 
 #[cxx_qt::bridge]
@@ -60,6 +62,14 @@ pub mod ffi {
 
         /// Whether Image ▸ Mode ▸ `mode` is available (an `image_mode` name).
         fn image_mode_available(view: &PictureView, mode: &QString) -> bool;
+
+        fn duotone_options_available(view: &PictureView) -> bool;
+        fn duotone_default_settings(plates: i32) -> QString;
+        fn duotone_document_settings(view: &PictureView) -> QString;
+        fn duotone_decode_preset(bytes: &QByteArray) -> QString;
+        fn duotone_encode_preset(settings: &QString) -> QByteArray;
+        fn preview_duotone_options(view: Pin<&mut PictureView>, settings: &QString) -> bool;
+        fn commit_duotone_options(view: Pin<&mut PictureView>, bytes: &QByteArray) -> bool;
 
         /// Whether Image ▸ Mode ▸ `bits` Bits/Channel is available.
         fn image_depth_available(view: &PictureView, bits: i32) -> bool;

@@ -199,6 +199,9 @@ pub(super) fn image_mode_available(view: &PictureView, mode: &QString) -> bool {
     let Some(mode) = mode_from_name(&mode.to_string()) else {
         return false;
     };
+    if mode == ColorMode::Duotone {
+        return super::duotone::duotone_options_available(view);
+    }
     view.rust()
         .session
         .doc
@@ -227,7 +230,7 @@ pub(super) fn commit(
     commit_mode_edit(view, HISTORY_LABEL, move |doc| convert(doc).map(|()| true))
 }
 
-fn commit_mode_edit(
+pub(super) fn commit_mode_edit(
     mut view: Pin<&mut PictureView>,
     label: &'static str,
     edit: impl FnOnce(&mut Document) -> Result<bool, pictura_ops::OpsError> + Send + 'static,

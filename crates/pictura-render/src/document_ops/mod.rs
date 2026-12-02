@@ -106,11 +106,12 @@ pub(crate) use layer_ops::{insert_node, map_shape_layer};
 pub use lens_correction::{apply_lens_correction, lens_correction_slots, smart_source_buffer};
 pub use matting::{defringe, remove_matte, MatteBackground, MattingError};
 pub use mode::{
-    can_convert_depth, can_convert_mode, convert_bit_depth, convert_mode,
-    convert_mode_with_profiles, convert_to_bitmap, convert_to_indexed,
-    convert_to_indexed_with_forced, document_bit_depth, document_color_mode, indexed_color_table,
-    indexed_color_table_minimum, indexed_exact_available, indexed_exact_fits, record_placed_cmyk,
-    replace_indexed_color_table, save_view, BitmapMethod, HalftoneScreen, HalftoneShape,
+    can_convert_depth, can_convert_mode, can_edit_duotone, convert_bit_depth, convert_mode,
+    convert_mode_with_profiles, convert_to_bitmap, convert_to_duotone, convert_to_indexed,
+    convert_to_indexed_with_forced, document_bit_depth, document_color_mode, duotone_document_options, indexed_color_table,
+    indexed_color_table_minimum, indexed_exact_available, indexed_exact_fits,
+    placed_rgba_in_document_mode, replace_indexed_color_table, save_view, BitmapMethod,
+    HalftoneScreen, HalftoneShape,
 };
 pub(crate) use mode::{record_source_cmyk, source_in_document_mode};
 pub use orient::{flip_document, oriented_plane_bytes, rotate_document};

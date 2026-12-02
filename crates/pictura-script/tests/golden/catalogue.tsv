@@ -116,7 +116,7 @@ edit.preferences.agentControl	Edit/Preferences/Agent Control	Agent Control		1	0
 edit.preferences.3d	Edit/Preferences/3D	3D		0	0
 image.mode.bitmap	Image/Mode/Bitmap	Bitmap		1	1
 image.mode.grayscale	Image/Mode/Grayscale	Grayscale		1	1
-image.mode.duotone	Image/Mode/Duotone	Duotone		0	0
+image.mode.duotone	Image/Mode/Duotone	Duotone		1	1
 image.mode.indexed.color	Image/Mode/Indexed Color	Indexed Color		1	1
 image.mode.rgb.color	Image/Mode/RGB Color	RGB Color		1	1
 image.mode.cmyk.color	Image/Mode/CMYK Color	CMYK Color		1	1

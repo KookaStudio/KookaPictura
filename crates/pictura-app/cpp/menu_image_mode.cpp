@@ -18,6 +18,7 @@
 #include "bitmap_mode_dialog.h"
 #include "color_table_dialog.h"
 #include "document_command.h"
+#include "duotone_options_dialog.h"
 #include "hdr_conversion_dialog.h"
 #include "indexed_color_dialog.h"
 #include "api/document_bridge.h"
@@ -173,6 +174,70 @@ void MenuRegistrar::wireImageModeMenu()
             return applied;
         });
     }
+
+    commands_->setEnabledProvider(command_ids::ImageModeDuotone, [this] {
+        auto* view = activeView();
+        return view && duotone_options_available(*view);
+    });
+    commands_->setCheckedProvider(command_ids::ImageModeDuotone, [this] {
+        auto* view = activeView();
+        return view && image_mode(*view) == QLatin1String("duotone");
+    });
+    commands_->setExecutor(command_ids::ImageModeDuotone, [this](const CommandParams& params) {
+        auto* view = activeView();
+        if (!view || !duotone_options_available(*view)) return false;
+        const auto bytes = QByteArray::fromBase64(
+            params.values.value(QStringLiteral("settings")).toString().toLatin1(),
+            QByteArray::AbortOnBase64DecodingErrors);
+        const bool changed = commit_duotone_options(*view, bytes);
+        if (changed) refresh();
+        return changed;
+    });
+    commands_->setContextHandler(command_ids::ImageModeDuotone, [this](const CommandContext& context) {
+        QPointer<PictureView> view = activeView();
+        const auto sync = qScopeGuard([this] { refresh(); });
+        if (!view || !duotone_options_available(*view)) return;
+        const bool existing = image_mode(*view) == QLatin1String("duotone");
+        const auto current = duotone_document_settings(*view);
+        if (current.isEmpty()) return;
+        auto initial = current;
+        if (context.mode == CommandMode::Modal) {
+            const auto bytes = QByteArray::fromBase64(
+                context.params.values.value(QStringLiteral("settings")).toString().toLatin1(),
+                QByteArray::AbortOnBase64DecodingErrors);
+            initial = duotone_decode_preset(bytes);
+            if (initial.isEmpty()) return;
+        }
+        if (!existing && view->layer_count() > 1) {
+            QMessageBox box(QMessageBox::Question, tr("Kooka Pictura"), tr("Flatten layers?"),
+                            QMessageBox::Ok | QMessageBox::Cancel, dialogParent());
+            runDialog(box, dialogParent());
+            if (!view || box.clickedButton() != box.button(QMessageBox::Ok)) return;
+        }
+        DuotoneOptionsDialog dialog(initial, dialogParent());
+        const auto restorePreview = qScopeGuard([view] {
+            if (view) cancel_mode_preview(*view);
+        });
+        connect(&dialog, &DuotoneOptionsDialog::optionsChanged, &dialog, [view, &dialog] {
+            if (!view) return;
+            if (!dialog.preview() || !preview_duotone_options(*view, dialog.settingsJson())) {
+                cancel_mode_preview(*view);
+            }
+        });
+        if (runDialog(dialog, dialogParent()) != QDialog::Accepted || !view) return;
+        const auto bytes = dialog.encodedSettings();
+        if (existing && bytes == duotone_encode_preset(current)) return;
+        if (!runDocumentCommand(dialogParent(), *view, tr("Convert Mode"),
+                                [view, &bytes] { commit_duotone_options(*view, bytes); })) return;
+        CommandParams command;
+        command.values.insert(QStringLiteral("settings"), QString::fromLatin1(bytes.toBase64()));
+        if (context.mode == CommandMode::Modal) {
+            *context.outParams = command;
+            *context.applied = true;
+        } else {
+            commands_->recordCommand(command_ids::ImageModeDuotone, command);
+        }
+    });
 
     commands_->setEnabledProvider(command_ids::ImageModeColorTable, [this] {
         const auto* view = activeView();

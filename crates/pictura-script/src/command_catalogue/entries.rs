@@ -121,7 +121,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "edit.preferences.3d", path: &["Edit", "Preferences", "3D"], label: "3D", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "image.mode.bitmap", path: &["Image", "Mode", "Bitmap"], label: "Bitmap", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "image.mode.grayscale", path: &["Image", "Mode", "Grayscale"], label: "Grayscale", shortcut: "", implemented: true, checkable: true },
-    CommandSpec { id: "image.mode.duotone", path: &["Image", "Mode", "Duotone"], label: "Duotone", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "image.mode.duotone", path: &["Image", "Mode", "Duotone"], label: "Duotone", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "image.mode.indexed.color", path: &["Image", "Mode", "Indexed Color"], label: "Indexed Color", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "image.mode.rgb.color", path: &["Image", "Mode", "RGB Color"], label: "RGB Color", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "image.mode.cmyk.color", path: &["Image", "Mode", "CMYK Color"], label: "CMYK Color", shortcut: "", implemented: true, checkable: true },

@@ -152,7 +152,11 @@ pub use document_version::{
     DocumentVersion, DocumentVersionStamp, VersionAccess, VersionInfo, CURRENT_DOCUMENT_VERSION,
     PICTURA_WRITER_NAME, VERSION_INFO,
 };
-pub use duotone::{parse_duotone, DuotoneInk, DuotoneSpec, InkColor};
+pub use duotone::{
+    decode_ado, duotone_preview, duotone_preview_lut, duotone_spot_lut, encode_ado,
+    matches_duotone_preview, parse_duotone, DuotoneInk, DuotoneSpec, InkColor, DUOTONE_DATA_SIZE,
+    DUOTONE_INPUTS,
+};
 pub use engine_data::{extract_fonts, extract_style, parse_engine_data, EngineValue};
 pub use engine_data_encode::encode_engine_data;
 pub use error::PsdError;
