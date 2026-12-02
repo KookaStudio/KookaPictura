@@ -386,6 +386,7 @@ int DocumentRegistry::addLoadingDocument(PictureView* view, const QString& path,
     auto* spinner = new TabSpinner(tabs_->tabBar());
     spinner->setOpeningName(displayName.isEmpty() ? QFileInfo(path).fileName() : displayName);
     tabs_->tabBar()->setTabButton(tab, QTabBar::RightSide, spinner);
+    tabs_->refreshTabLayout();
     connect(spinner, &TabSpinner::cancelRequested, this,
             [this, guard = QPointer<PictureView>(view)] {
                 QTimer::singleShot(0, this, [this, guard] {
@@ -415,6 +416,7 @@ void DocumentRegistry::installCloseButton(DocWindow* window)
     }
     auto* close = new TabCloseButton(tabs_->tabBar());
     tabs_->tabBar()->setTabButton(tab, QTabBar::RightSide, close);
+    tabs_->refreshTabLayout();
     connect(close, &TabCloseButton::closeRequested, this,
             [this, window, guard = QPointer<PictureView>(window->doc->view)] {
                 QTimer::singleShot(0, this, [this, window, guard] {

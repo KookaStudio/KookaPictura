@@ -33,6 +33,7 @@ public:
     void setDocumentMode(bool value);
     void beginTabPaintCaptureForTest();
     QString paintedTabTextForTest(int index) const;
+    void refreshTabLayout();
 
 signals:
     void currentChanged(int index);
@@ -51,6 +52,7 @@ private:
     DocumentTabBar* bar_;
     QStackedWidget* stack_;
     bool layoutPending_ = false;
+    bool layoutAgain_ = false;
     bool revealPending_ = false;
 };
 

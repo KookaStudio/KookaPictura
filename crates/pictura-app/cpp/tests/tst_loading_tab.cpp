@@ -19,6 +19,7 @@
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QScrollBar>
+#include <QtWidgets/QScrollArea>
 
 #include "api/document_api.h"
 #include "frame.h"
@@ -692,6 +693,13 @@ void LoadingTabTest::successFillsTabAndActivates()
     QVERIFY(window_->imageView() != nullptr);
     QVERIFY2(qobject_cast<TabCloseButton*>(tabBar()->tabButton(0, QTabBar::RightSide)) != nullptr,
              "the spinner is removed and the close button returns");
+    auto* strip = window_->findChild<QScrollArea*>(QStringLiteral("documentTabScroll"));
+    QVERIFY(strip);
+    const int stripHeight = strip->height();
+    const QSize canvasSize = window_->imageView()->size();
+    QCoreApplication::processEvents();
+    QCOMPARE(strip->height(), stripHeight);
+    QCOMPARE(window_->imageView()->size(), canvasSize);
 }
 
 void LoadingTabTest::userSelectedTabIsNotStolen()

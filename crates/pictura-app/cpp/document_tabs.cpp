@@ -85,6 +85,7 @@ DocumentTabs::DocumentTabs(QWidget* parent)
     scroll_->setObjectName(QStringLiteral("documentTabScroll"));
     stack_->setObjectName(QStringLiteral("documentPageStack"));
     scroll_->setFrameShape(QFrame::NoFrame);
+    scroll_->setFixedHeight(0);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     scroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll_->setWidgetResizable(false);
@@ -146,6 +147,7 @@ void DocumentTabs::setMovable(bool value) { bar_->setMovable(value); }
 void DocumentTabs::setDocumentMode(bool value) { bar_->setDocumentMode(value); }
 void DocumentTabs::beginTabPaintCaptureForTest() { bar_->beginPaintCapture(); }
 QString DocumentTabs::paintedTabTextForTest(int index) const { return bar_->paintedText(index); }
+void DocumentTabs::refreshTabLayout() { scheduleLayout(); }
 
 void DocumentTabs::setTabText(int index, const QString& text)
 {
@@ -172,7 +174,9 @@ void DocumentTabs::movePage(int from, int to)
 
 bool DocumentTabs::eventFilter(QObject* watched, QEvent* event)
 {
-    if ((watched == scroll_->viewport() && event->type() == QEvent::Resize)
+    if ((watched == scroll_->viewport() && event->type() == QEvent::Resize
+         && static_cast<QResizeEvent*>(event)->size().width()
+             != static_cast<QResizeEvent*>(event)->oldSize().width())
         || (watched == bar_ && (event->type() == QEvent::FontChange
                                 || event->type() == QEvent::StyleChange))) {
         scheduleLayout();
@@ -188,12 +192,17 @@ void DocumentTabs::resizeEvent(QResizeEvent* event)
 
 void DocumentTabs::scheduleLayout()
 {
-    if (layoutPending_) return;
-    layoutPending_ = true;
-    QTimer::singleShot(0, this, [this] {
-        layoutPending_ = false;
+    if (layoutPending_) {
+        layoutAgain_ = true;
+        return;
+    }
+    QScopedValueRollback<bool> guard(layoutPending_, true);
+    for (int pass = 0; pass < 4; ++pass) {
+        layoutAgain_ = false;
         layoutTabs();
-    });
+        if (!layoutAgain_) return;
+    }
+    QTimer::singleShot(0, this, [this] { scheduleLayout(); });
 }
 
 void DocumentTabs::layoutTabs()
@@ -228,6 +237,7 @@ void DocumentTabs::layoutTabs()
     const int scrollHeight = overflow ? scroll_->horizontalScrollBar()->sizeHint().height() : 0;
     scroll_->setFixedHeight(height + scrollHeight);
     bar_->resize(width, height);
+    layout()->activate();
     bar_->setElideMode(Qt::ElideRight);
     if (revealPending_) {
         revealPending_ = false;

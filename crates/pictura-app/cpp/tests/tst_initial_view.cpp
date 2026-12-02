@@ -5,6 +5,7 @@
 
 #include <QtTest/QtTest>
 #include <QtWidgets/QScrollBar>
+#include <QtWidgets/QScrollArea>
 
 #include "frame.h"
 #include "image_view.h"
@@ -32,6 +33,7 @@ private slots:
     void userZoomSurvivesLaterResizes();
     void explicitFitSurvivesInitialSettleAndResize();
     void fitSettlesWithTabOverflow();
+    void tabStripSettlesBeforeCanvasInput();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -160,6 +162,28 @@ void InitialViewTest::fitSettlesWithTabOverflow()
     QVERIFY(!zoomChanges.wait(150));
     QCOMPARE(zoomChanges.count(), 0);
     closeActiveDocument();
+}
+
+void InitialViewTest::tabStripSettlesBeforeCanvasInput()
+{
+    window_->resize(1200, 900);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    for (bool oversized : {false, true}) {
+        QVERIFY(openDocument(1280, 800));
+        if (oversized) window_->setDocumentNameForTest(0, QString(180, QLatin1Char('W')));
+        auto* canvas = window_->imageView();
+        auto* strip = window_->findChild<QScrollArea*>(QStringLiteral("documentTabScroll"));
+        QVERIFY(canvas && strip);
+        QVERIFY(strip->minimumHeight() > 0);
+        const int stripHeight = strip->height();
+        const QSize canvasSize = canvas->size();
+        QCoreApplication::processEvents();
+        QCOMPARE(strip->height(), stripHeight);
+        QCOMPARE(canvas->size(), canvasSize);
+        closeActiveDocument();
+        QCoreApplication::processEvents();
+    }
 }
 
 PICTURA_QT_TEST_MAIN(InitialViewTest)
