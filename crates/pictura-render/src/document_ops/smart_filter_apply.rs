@@ -6,7 +6,7 @@
 use pictura_codec::{FilterStep, FILTER_GALLERY_NAME, PICTURA_FILTER_ID};
 use pictura_core::{Document, FilterMask, SmartFilter};
 
-use super::layer_ops::resolve_path_mut;
+use super::layer_ops::{resolve_path, resolve_path_mut};
 
 /// The generic Smart Filter record for `steps`, named after the first step's
 /// catalogue label (without its ellipsis), or "Filter Gallery" for a gallery
@@ -61,6 +61,27 @@ pub fn apply_smart_filter(
         }
     }
     true
+}
+
+/// The pixels a filter inserted at `upto` in the chain of the embedded Smart
+/// Object at `path` would see: the rendered source with the enabled filters
+/// before `upto` applied (all of them when `upto` is past the end), as a
+/// straight-alpha planar RGBA buffer. A dialog that renders its own preview
+/// reads this, so it never filters the baked proxy. `None` for a target that
+/// is not an embedded Smart Object or has no area.
+pub fn smart_chain_input(
+    doc: &Document,
+    path: &str,
+    upto: usize,
+) -> Option<pictura_core::PixelBuffer> {
+    let source = crate::smart_source_buffer(doc, path)?;
+    let so = resolve_path(doc, path)?.smart_object()?;
+    let below = &so.smart_filters[..upto.min(so.smart_filters.len())];
+    Some(crate::apply_smart_filter_chain(
+        &source,
+        below,
+        so.smart_filters_enabled,
+    ))
 }
 
 /// Replace the Smart Filter at `index` on the embedded Smart Object at `path`
@@ -121,6 +142,7 @@ mod tests {
             &[FilterStep {
                 kind: "gaussian-blur".into(),
                 slots: vec![radius],
+                ..Default::default()
             }],
             false,
         )
@@ -249,6 +271,7 @@ mod tests {
                 &[FilterStep {
                     kind: "liquify".into(),
                     slots: Vec::new(),
+                    ..Default::default()
                 }],
                 false,
             )
@@ -272,6 +295,7 @@ mod tests {
                 slots: pictura_filters::catalogue::descriptor("emboss")
                     .unwrap()
                     .defaults(),
+                ..Default::default()
             }],
             false,
         )
@@ -308,6 +332,7 @@ mod tests {
                 slots: pictura_filters::catalogue::descriptor("emboss")
                     .unwrap()
                     .defaults(),
+                ..Default::default()
             }],
             false,
         )
@@ -318,5 +343,75 @@ mod tests {
         assert_eq!(filters.len(), 2);
         assert_eq!(filters[0].options, emboss.options);
         assert_eq!(filters[1].options, blur(2.0).options);
+    }
+
+    #[test]
+    fn smart_chain_input_applies_filters_below() {
+        let mut doc = smart_doc();
+        let source = crate::smart_source_buffer(&doc, "0").expect("source");
+        assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
+        let below = smart_chain_input(&doc, "0", 0).expect("input");
+        assert_eq!(below.data, source.data, "nothing below index 0");
+        let above = smart_chain_input(&doc, "0", 1).expect("input");
+        assert_ne!(above.data, source.data, "the blur below the end applies");
+        assert_eq!(smart_chain_input(&doc, "0", 9).unwrap().data, above.data);
+        assert!(smart_chain_input(&doc, "9", 0).is_none());
+    }
+
+    #[test]
+    fn awa_smart_record_carries_its_constraints() {
+        use pictura_filters::{AwaConstraint, AwaOrientation, Filter};
+        let constraint = AwaConstraint {
+            points: vec![[0.1, 0.2], [0.9, 0.3]],
+            polygon: false,
+            orientation: AwaOrientation::Vertical,
+        };
+        let mut slots = pictura_filters::catalogue::descriptor("adaptive-wide-angle")
+            .unwrap()
+            .defaults();
+        // Perspective at a short focal length bends the frame enough for a
+        // constraint to move pixels.
+        slots[0] = 1.0;
+        slots[2] = 12.0;
+        slots[3] = 1.0;
+        let record = |resources: Vec<Vec<f64>>| {
+            smart_filter_record(
+                &[FilterStep {
+                    kind: "adaptive-wide-angle".into(),
+                    slots: slots.clone(),
+                    resources,
+                }],
+                false,
+            )
+            .expect("record")
+        };
+        let with = record(vec![constraint.to_record()]);
+        assert_eq!(with.name, "Adaptive Wide Angle");
+        let Some(crate::SmartFilterOp::Filters(filters)) = crate::decode_smart_filter(&with) else {
+            panic!("the record decodes to a generic op");
+        };
+        let [Filter::AdaptiveWideAngle { params }] = filters.as_slice() else {
+            panic!("one Adaptive Wide Angle filter");
+        };
+        assert_eq!(
+            params.constraints.as_slice(),
+            std::slice::from_ref(&constraint)
+        );
+
+        let mut base = pictura_core::PixelBuffer::new(96, 64, 4);
+        let n = base.pixel_count();
+        for i in 0..n {
+            let (x, y) = (i % 96, i / 96);
+            base.data[i] = (x * 255 / 96) as u8;
+            base.data[n + i] = (y * 255 / 64) as u8;
+            base.data[2 * n + i] = if (x + y) / 6 % 2 == 0 { 30 } else { 220 };
+            base.data[3 * n + i] = 255;
+        }
+        let constrained = crate::apply_smart_filter_chain(&base, &[with], true);
+        let plain = crate::apply_smart_filter_chain(&base, &[record(Vec::new())], true);
+        assert_ne!(
+            constrained.data, plain.data,
+            "the stored constraint renders"
+        );
     }
 }

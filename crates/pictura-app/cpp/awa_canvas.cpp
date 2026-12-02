@@ -32,19 +32,6 @@ constexpr double kZoomLevels[] = {0.0625, 0.125, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0
                                   1.0,    0,     2.0,  3.0,       4.0, 6.0,       8.0,
                                   10.0,   12.0,  16.0};
 
-const QBrush& checkerBrush()
-{
-    static const QBrush brush = [] {
-        QPixmap tile(16, 16);
-        tile.fill(Qt::white);
-        QPainter p(&tile);
-        p.fillRect(0, 0, 8, 8, QColor(0xcc, 0xcc, 0xcc));
-        p.fillRect(8, 8, 8, 8, QColor(0xcc, 0xcc, 0xcc));
-        return QBrush(tile);
-    }();
-    return brush;
-}
-
 // Flattened `x, y` pairs, a NaN pair ending each polyline.
 QPainterPath pathFrom(const ::rust::Vec<double>& points)
 {
@@ -340,6 +327,57 @@ QColor AwaCanvas::constraintColor(int index) const
     return index >= 0 && index < shapes_.size() ? stateColor(shapes_.at(index).state) : QColor();
 }
 
+bool AwaCanvas::chord(int index, QPointF* a, QPointF* b) const
+{
+    if (index < 0 || index >= shapes_.size() || shapes_.at(index).polygon) {
+        return false;
+    }
+    const QPainterPath& path = shapes_.at(index).path;
+    if (path.elementCount() < 2) {
+        return false;
+    }
+    const QPainterPath::Element first = path.elementAt(0);
+    const QPainterPath::Element last = path.elementAt(path.elementCount() - 1);
+    *a = QPointF(first.x, first.y);
+    *b = QPointF(last.x, last.y);
+    return true;
+}
+
+QList<QPointF> AwaCanvas::rotationHandles(int index) const
+{
+    QPointF a;
+    QPointF b;
+    if (!chord(index, &a, &b)) {
+        return {};
+    }
+    return {a + (b - a) * 0.25, a + (b - a) * 0.75};
+}
+
+int AwaCanvas::rotationHandleAt(const QPointF& pos) const
+{
+    if (!showConstraints_) {
+        return -1;
+    }
+    const QList<QPointF> handles = rotationHandles(selected_);
+    for (int k = 0; k < handles.size(); ++k) {
+        if (distance(toWidget(handles.at(k)), pos) <= kHit + 1.0) {
+            return k;
+        }
+    }
+    return -1;
+}
+
+QList<AwaOverlayPath> AwaCanvas::constraintOverlay() const
+{
+    QList<AwaOverlayPath> out;
+    if (showConstraints_) {
+        for (const Shape& shape : shapes_) {
+            out.append({shape.path, stateColor(shape.state)});
+        }
+    }
+    return out;
+}
+
 void AwaCanvas::removeLastCorner()
 {
     if (!corners_.isEmpty()) {
@@ -410,7 +448,7 @@ void AwaCanvas::paintEvent(QPaintEvent*)
     const QRectF target(toWidget(QPointF(0, 0)), QSizeF(layerWidth_ * zoom_, layerHeight_ * zoom_));
     painter.save();
     painter.setBrushOrigin(target.topLeft());
-    painter.fillRect(target, checkerBrush());
+    painter.fillRect(target, awaCheckerBrush());
     painter.restore();
     if (!view_.isNull()) {
         painter.drawImage(QPointF(0, 0), view_);
@@ -434,6 +472,18 @@ void AwaCanvas::paintEvent(QPaintEvent*)
         for (int i = 0; i < shapes_.size(); ++i) {
             painter.setPen(pen(stateColor(shapes_.at(i).state), i == selected_ ? 2.0 : 1.0));
             painter.drawPath(shapes_.at(i).path);
+        }
+    }
+    if (drag_ == Drag::Rotate) {
+        // The circle the line turns on, and the line, in the fixed colour.
+        const QColor fixed = stateColor(3);
+        painter.setPen(pen(fixed, 1.0));
+        painter.drawEllipse(rotateCentre_, rotateRadius_, rotateRadius_);
+        QPointF a;
+        QPointF b;
+        if (chord(selected_, &a, &b)) {
+            painter.setPen(pen(fixed, 2.0));
+            painter.drawLine(a, b);
         }
     }
     const QColor pending = stateColor(0);
@@ -463,6 +513,13 @@ void AwaCanvas::paintEvent(QPaintEvent*)
     if (showConstraints_ && selected_ >= 0 && selected_ < shapes_.size()) {
         for (const QPointF& p : shapes_.at(selected_).points) {
             handle(toWidget(p));
+        }
+        // Rotation handles are round, so they read apart from the end points.
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        for (const QPointF& p : rotationHandles(selected_)) {
+            painter.setPen(QPen(Qt::black, 1.0));
+            painter.setBrush(Qt::white);
+            painter.drawEllipse(toWidget(p), 3.5, 3.5);
         }
     }
     for (const QPointF& p : cornerDisplay_) {
@@ -533,6 +590,16 @@ void AwaCanvas::mousePressEvent(QMouseEvent* event)
             handle_ = h;
             return;
         }
+        if (const int r = rotationHandleAt(pos); r >= 0) {
+            QPointF a;
+            QPointF b;
+            chord(selected_, &a, &b);
+            drag_ = Drag::Rotate;
+            rotateCentre_ = (a + b) / 2.0;
+            rotateRadius_ = distance(a, b) / 2.0;
+            rotateTurn_ = r == 0 ? M_PI : 0.0;
+            return;
+        }
         if (const int hit = constraintAt(pos); hit >= 0) {
             select(hit);
             return;
@@ -580,6 +647,14 @@ void AwaCanvas::mouseMoveEvent(QMouseEvent* event)
         }
         return;
     }
+    case Drag::Rotate: {
+        const QPointF d = toDisplay(pos) - rotateCentre_;
+        if (std::hypot(d.x(), d.y()) > 1e-6) {
+            awa_rotate(selected_, std::atan2(d.y(), d.x()) + rotateTurn_, sHeld_);
+            refreshAll();
+        }
+        return;
+    }
     case Drag::Move: {
         if (moveStart_.size() == 2) {
             const QPointF d = (pos - pressWidget_) / zoom_;
@@ -616,6 +691,9 @@ void AwaCanvas::mouseReleaseEvent(QMouseEvent* event)
         }
         update();
     }
+    if (drag == Drag::Rotate) {
+        update();
+    }
     updateCursor();
 }
 
@@ -639,6 +717,12 @@ void AwaCanvas::keyPressEvent(QKeyEvent* event)
         if (!event->isAutoRepeat()) {
             spaceHeld_ = true;
             updateCursor();
+        }
+        return;
+    case Qt::Key_S:
+        // S held while a rotation handle drags snaps to an axis.
+        if (!event->isAutoRepeat()) {
+            sHeld_ = true;
         }
         return;
     case Qt::Key_Delete:
@@ -672,6 +756,10 @@ void AwaCanvas::keyReleaseEvent(QKeyEvent* event)
     if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
         spaceHeld_ = false;
         updateCursor();
+        return;
+    }
+    if (event->key() == Qt::Key_S && !event->isAutoRepeat()) {
+        sHeld_ = false;
         return;
     }
     QWidget::keyReleaseEvent(event);
@@ -730,33 +818,6 @@ void AwaCanvas::clampOffset()
     offset_ = QPointF(clampAxis(offset_.x(), w, width()), clampAxis(offset_.y(), h, height()));
     const double dpr = devicePixelRatioF();
     offset_ = QPointF(std::round(offset_.x() * dpr) / dpr, std::round(offset_.y() * dpr) / dpr);
-}
-
-AwaDetail::AwaDetail(QWidget* parent) : QWidget(parent)
-{
-    setObjectName(QStringLiteral("awaDetail"));
-    setFixedSize(256, 192);
-}
-
-void AwaDetail::showAt(const QPointF& display, bool preview)
-{
-    const double dpr = devicePixelRatioF();
-    image_ = awa_render(display.x() - width() / 2.0, display.y() - height() / 2.0, dpr,
-                        static_cast<int>(std::ceil(width() * dpr)),
-                        static_cast<int>(std::ceil(height() * dpr)), preview);
-    image_.setDevicePixelRatio(dpr);
-    update();
-}
-
-void AwaDetail::paintEvent(QPaintEvent*)
-{
-    QPainter painter(this);
-    painter.fillRect(rect(), checkerBrush());
-    if (!image_.isNull()) {
-        painter.drawImage(QPointF(0, 0), image_);
-    }
-    painter.setPen(palette().color(QPalette::Mid));
-    painter.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
 } // namespace pictura

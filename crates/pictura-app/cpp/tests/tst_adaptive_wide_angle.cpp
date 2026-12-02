@@ -14,14 +14,20 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QToolButton>
+
+#include <cmath>
 
 #include "awa_canvas.h"
+#include "awa_detail.h"
 #include "awa_dialog.h"
 #include "commands.h"
+#include "dialogs.h"
 #include "filter_commands.h"
 #include "frame.h"
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
+#include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
 
@@ -122,10 +128,23 @@ private slots:
     void lastSettingsRefusesAnUnkeptSet();
     void lastFilterRefusesFullSphericalOffTwoToOne();
     void lastFilterRefusesOffEightBit();
+    void autoOpensOnAMatchingProfile();
+    void autoCommitsItsProfile();
+    void rotationHandleFixesTheAngle();
+    void sDragSnapsToAxis();
+    void saveAndLoadConstraints();
+    void flyoutUsesTheAppFileDialogs();
+    void detailDrawsConstraints();
+    void smartObjectAttachesASmartFilter();
+    void smartFilterSurvivesSaveAndReopen();
 
 private:
     // Show a dialog over the active document, exposed.
     std::unique_ptr<AdaptiveWideAngleDialog> showDialog(const QString& name = QStringLiteral("lens.png"));
+
+    // A 300×200 Smart Object of a banded picture in a new document; its
+    // layer path, or empty.
+    QString smartObject(const QString& name);
 
     pictura::test::ScopedStateHome stateHome_;
     QTemporaryDir dir_;
@@ -166,7 +185,7 @@ void AdaptiveWideAngleTest::menuFollowsDepth()
     const pictura::FilterCommandSpec* spec = pictura::filterCommandForPath(kAwaPath);
     QVERIFY(spec != nullptr);
     QCOMPARE(spec->kind, QStringLiteral("adaptive-wide-angle"));
-    QCOMPARE(pictura::filter_param_arity(spec->kind), 7);
+    QCOMPARE(pictura::filter_param_arity(spec->kind), 14);
     QAction* action = window_->registry()->action(pictura::commandIdForPath(kAwaPath));
     QVERIFY(action != nullptr);
     window_->registry()->refresh();
@@ -379,7 +398,7 @@ void AdaptiveWideAngleTest::moveToolOffsets()
     drag(dialog->canvas(), QPointF(150, 100), QPointF(170, 100));
     dialog->accept();
     const QList<double> values = dialog->committed();
-    QCOMPARE(values.size(), 7);
+    QCOMPARE(values.size(), 14);
     QVERIFY2(std::abs(values.at(4) - 20.0 / 300.0) < 1e-6, qPrintable(QString::number(values.at(4))));
     QVERIFY(std::abs(values.at(5)) < 1e-9);
 }
@@ -447,7 +466,7 @@ void AdaptiveWideAngleTest::cancelAndOk()
     QVERIFY(window_->registry()->dispatch(id));
     QCOMPARE(view->history_count(), history + 1);
     QCOMPARE(filter_last_kind(*view), QStringLiteral("adaptive-wide-angle"));
-    QCOMPARE(filter_last_params(*view).size(), 7);
+    QCOMPARE(filter_last_params(*view).size(), 14);
     QVERIFY(view->image() != document);
 }
 
@@ -490,7 +509,8 @@ void AdaptiveWideAngleTest::lastSettingsRefusesAnUnkeptSet()
     // defaults that OK would commit.
     QList<double> out;
     QVERIFY(!AdaptiveWideAngleDialog::get(window_->activeView(), QStringLiteral("lens.png"),
-                                          {0, 100, 75.91, 0.57, 0, 0, 4e9}, &out, nullptr));
+                                          {0, 100, 75.91, 0.57, 0, 0, 4e9, 0, 0, 0, 0, 0, 0, 0},
+                                          &out, nullptr));
     QVERIFY(out.isEmpty());
     QVERIFY(openAwaDialog() == nullptr);
 }
@@ -574,6 +594,339 @@ void AdaptiveWideAngleTest::lastFilterRefusesOffEightBit()
     window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FilterLastFilter));
     QCOMPARE(view->history_count(), history);
     QVERIFY(filter_last_error(*view).contains(QStringLiteral("8-bit")));
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+namespace {
+
+QStringList correctionItems(const AdaptiveWideAngleDialog& dialog)
+{
+    auto* combo = dialog.findChild<QComboBox*>(QStringLiteral("awaCorrection"));
+    QStringList items;
+    for (int i = 0; i < combo->count(); ++i) {
+        items << combo->itemText(i);
+    }
+    return items;
+}
+
+// The angle of line `index`'s output chord, degrees, from the canvas's
+// rotation handles (which sit on it).
+double chordDegrees(AwaCanvas* canvas, int index)
+{
+    const QList<QPointF> handles = canvas->rotationHandles(index);
+    if (handles.size() != 2) {
+        return std::nan("");
+    }
+    const QPointF d = handles.at(1) - handles.at(0);
+    return std::atan2(d.y(), d.x()) * 180.0 / M_PI;
+}
+
+// Drag rotation handle `handle` of the selected line so it points `degrees`
+// from the chord's middle.
+void dragRotation(AwaCanvas* canvas, int index, int handle, double degrees)
+{
+    const QList<QPointF> handles = canvas->rotationHandles(index);
+    const QPointF middle = (handles.at(0) + handles.at(1)) / 2.0;
+    const QPointF from = handles.at(handle);
+    const double radius = std::hypot(from.x() - middle.x(), from.y() - middle.y());
+    const double turn = degrees * M_PI / 180.0 + (handle == 0 ? M_PI : 0.0);
+    const QPointF to = middle + QPointF(std::cos(turn), std::sin(turn)) * radius;
+    drag(canvas, from, to);
+}
+
+int countColor(const QImage& image, const QColor& color)
+{
+    const QImage rgb = image.convertToFormat(QImage::Format_RGB32);
+    int n = 0;
+    for (int y = 0; y < rgb.height(); ++y) {
+        for (int x = 0; x < rgb.width(); ++x) {
+            n += rgb.pixel(x, y) == color.rgb();
+        }
+    }
+    return n;
+}
+
+} // namespace
+
+void AdaptiveWideAngleTest::autoOpensOnAMatchingProfile()
+{
+    const QString fixture = metadataFixture();
+    if (fixture.isEmpty()) {
+        QSKIP("metadata.psd fixture not found");
+    }
+    QVERIFY(window_->openDocumentAtPath(fixture));
+    {
+        auto dialog = showDialog(QStringLiteral("metadata.psd"));
+        QVERIFY(dialog && dialog->ready());
+        // The bundled synthetic ACME profile matches the fixture's EXIF.
+        QCOMPARE(correctionItems(*dialog),
+                 QStringList({QStringLiteral("Auto"), QStringLiteral("Fisheye"),
+                              QStringLiteral("Perspective"), QStringLiteral("Full Spherical")}));
+        QCOMPARE(dialog->correctionCode(), 3);
+        auto* focal = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("awaFocal"));
+        auto* crop = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("awaCrop"));
+        auto* asShot = dialog->findChild<QCheckBox*>(QStringLiteral("awaAsShot"));
+        QVERIFY(!focal->isVisibleTo(dialog.get()));
+        QVERIFY(!crop->isVisibleTo(dialog.get()));
+        QVERIFY(!asShot->isVisibleTo(dialog.get()));
+        auto* correction = dialog->findChild<QComboBox*>(QStringLiteral("awaCorrection"));
+        correction->setCurrentIndex(correction->findData(1));
+        QCOMPARE(dialog->correctionCode(), 1);
+        QVERIFY(focal->isVisibleTo(dialog.get()));
+        QVERIFY(crop->isVisibleTo(dialog.get()));
+        QVERIFY(asShot->isVisibleTo(dialog.get()));
+        dialog->reject();
+    }
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void AdaptiveWideAngleTest::autoCommitsItsProfile()
+{
+    const QString fixture = metadataFixture();
+    if (fixture.isEmpty()) {
+        QSKIP("metadata.psd fixture not found");
+    }
+    QVERIFY(window_->openDocumentAtPath(fixture));
+    QList<double> values;
+    {
+        auto dialog = showDialog(QStringLiteral("metadata.psd"));
+        QVERIFY(dialog && dialog->ready());
+        QCOMPARE(dialog->correctionCode(), 3);
+        dialog->accept();
+        values = dialog->committed();
+    }
+    QCOMPARE(values.size(), 14);
+    QCOMPARE(values.at(0), 3.0);
+    QVERIFY(values.at(7) != 0.0);
+    // The profile's k1 is the r² term.
+    QVERIFY2(std::abs(values.at(9) + 0.08) < 1e-9, qPrintable(QString::number(values.at(9))));
+    {
+        auto dialog = showDialog(QStringLiteral("metadata.psd"));
+        QVERIFY(dialog);
+        dialog->findChild<QComboBox*>(QStringLiteral("awaCorrection"))->setCurrentIndex(
+            dialog->findChild<QComboBox*>(QStringLiteral("awaCorrection"))->findData(0));
+        QVERIFY(dialog->load(values));
+        QCOMPARE(dialog->correctionCode(), 3);
+        dialog->reject();
+    }
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void AdaptiveWideAngleTest::rotationHandleFixesTheAngle()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    AwaCanvas* canvas = dialog->canvas();
+    // Perspective keeps the chord near where it was drawn.
+    auto* correction = dialog->findChild<QComboBox*>(QStringLiteral("awaCorrection"));
+    correction->setCurrentIndex(correction->findData(1));
+    drag(canvas, QPointF(60, 100), QPointF(240, 110));
+    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QCOMPARE(canvas->selected(), 0);
+    QCOMPARE(canvas->rotationHandles(0).size(), 2);
+    const double target = chordDegrees(canvas, 0) + 30.0;
+    dragRotation(canvas, 0, 1, target);
+    QCOMPARE(pictura::awa_constraint_state(0), 3);
+    QCOMPARE(canvas->constraintColor(0), QColor(0, 255, 0));
+    const double got = chordDegrees(canvas, 0);
+    QVERIFY2(std::abs(got - target) < 2.0,
+             qPrintable(QStringLiteral("%1 vs %2").arg(got).arg(target)));
+    dialog->reject();
+}
+
+void AdaptiveWideAngleTest::sDragSnapsToAxis()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    AwaCanvas* canvas = dialog->canvas();
+    auto* correction = dialog->findChild<QComboBox*>(QStringLiteral("awaCorrection"));
+    correction->setCurrentIndex(correction->findData(1));
+    drag(canvas, QPointF(100, 60), QPointF(200, 140));
+    QCOMPARE(canvas->selected(), 0);
+    canvas->setFocus();
+    QTest::keyPress(canvas, Qt::Key_S);
+    dragRotation(canvas, 0, 0, 80.0);
+    QTest::keyRelease(canvas, Qt::Key_S);
+    QCOMPARE(pictura::awa_constraint_state(0), 2);
+    QCOMPARE(canvas->constraintColor(0), QColor(255, 0, 255));
+    dialog->reject();
+}
+
+void AdaptiveWideAngleTest::saveAndLoadConstraints()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    auto* flyout = dialog->findChild<QToolButton*>(QStringLiteral("awaFlyout"));
+    QVERIFY(flyout && flyout->menu());
+    QVERIFY(flyout->menu()->findChild<QAction*>(QStringLiteral("awaSaveConstraints")));
+    QVERIFY(flyout->menu()->findChild<QAction*>(QStringLiteral("awaLoadConstraints")));
+    AwaCanvas* canvas = dialog->canvas();
+    drag(canvas, QPointF(60, 60), QPointF(240, 65), Qt::ShiftModifier);
+    dialog->selectTool(AdaptiveWideAngleDialog::Polygon);
+    for (const QPointF& p : {QPointF(80, 90), QPointF(220, 90), QPointF(220, 170), QPointF(80, 170),
+                             QPointF(80, 90)}) {
+        click(canvas, p);
+    }
+    QCOMPARE(pictura::awa_constraint_count(), 2);
+    const QString file = dir_.filePath(QStringLiteral("set.pwac"));
+    QVERIFY(dialog->saveConstraintsTo(file));
+    QVERIFY(pictura::awa_remove(1) && pictura::awa_remove(0));
+    QCOMPARE(pictura::awa_constraint_count(), 0);
+    QVERIFY(dialog->loadConstraintsFrom(file));
+    QCOMPARE(pictura::awa_constraint_count(), 2);
+    QCOMPARE(pictura::awa_constraint_state(0), 1);
+    QVERIFY(!pictura::awa_constraint_polygon(0));
+    QVERIFY(pictura::awa_constraint_polygon(1));
+    const QString bad = dir_.filePath(QStringLiteral("bad.pwac"));
+    {
+        QFile out(bad);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write("# Pictura Adaptive Wide Angle constraints 1\nline sideways 0 0 1 1\n");
+    }
+    QVERIFY(!dialog->loadConstraintsFrom(bad));
+    QCOMPARE(pictura::awa_constraint_count(), 2);
+    dialog->reject();
+}
+
+void AdaptiveWideAngleTest::flyoutUsesTheAppFileDialogs()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    drag(dialog->canvas(), QPointF(60, 60), QPointF(240, 65), Qt::ShiftModifier);
+    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QMenu* menu = dialog->findChild<QToolButton*>(QStringLiteral("awaFlyout"))->menu();
+    // The name has no suffix: Save adds .pwac.
+    const QString base = dir_.filePath(QStringLiteral("flyout"));
+    QStringList offered;
+    const auto answer = [&](QWidget*, const QString&, const QString&, const QStringList& filters,
+                            QString*) {
+        offered = filters;
+        return base;
+    };
+    pictura::setSaveFileNameProviderForTest(answer);
+    menu->findChild<QAction*>(QStringLiteral("awaSaveConstraints"))->trigger();
+    pictura::setSaveFileNameProviderForTest({});
+    QCOMPARE(offered.value(0), QStringLiteral("Pictura Wide Angle Constraints (*.pwac)"));
+    QVERIFY(QFileInfo::exists(base + QStringLiteral(".pwac")));
+    QVERIFY(pictura::awa_remove(0));
+    offered.clear();
+    pictura::setOpenFileNameProviderForTest(
+        [&](QWidget*, const QString&, const QString&, const QStringList& filters, QString*) {
+            offered = filters;
+            return base + QStringLiteral(".pwac");
+        });
+    menu->findChild<QAction*>(QStringLiteral("awaLoadConstraints"))->trigger();
+    pictura::setOpenFileNameProviderForTest({});
+    QCOMPARE(offered.value(0), QStringLiteral("Pictura Wide Angle Constraints (*.pwac)"));
+    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QCOMPARE(pictura::awa_constraint_state(0), 1);
+    dialog->reject();
+}
+
+void AdaptiveWideAngleTest::detailDrawsConstraints()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    AwaCanvas* canvas = dialog->canvas();
+    drag(canvas, QPointF(60, 100), QPointF(240, 110));
+    QCOMPARE(canvas->constraintColor(0), QColor(0, 255, 255));
+    const QList<QPointF> handles = canvas->rotationHandles(0);
+    QCOMPARE(handles.size(), 2);
+    const QPointF onLine = (handles.at(0) + handles.at(1)) / 2.0;
+    const QColor cyan(0, 255, 255);
+    sendMouse(canvas, QEvent::MouseMove, canvas->toWidget(onLine), Qt::NoButton, Qt::NoButton);
+    QVERIFY(countColor(dialog->detail()->image(), cyan) > 0);
+    dialog->findChild<QCheckBox*>(QStringLiteral("awaShowConstraints"))->setChecked(false);
+    sendMouse(canvas, QEvent::MouseMove, canvas->toWidget(onLine), Qt::NoButton, Qt::NoButton);
+    QCOMPARE(countColor(dialog->detail()->image(), cyan), 0);
+    dialog->reject();
+}
+
+QString AdaptiveWideAngleTest::smartObject(const QString& name)
+{
+    // A transparent corner opens the PNG as a plain layer, not a Background.
+    QImage picture(300, 200, QImage::Format_ARGB32);
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x) {
+            picture.setPixelColor(x, y, QColor(x * 255 / 300, y * 255 / 200,
+                                               ((x + y) / 10) % 2 ? 230 : 30));
+        }
+    }
+    picture.setPixelColor(0, 0, Qt::transparent);
+    const QString file = dir_.filePath(name + QStringLiteral(".png"));
+    if (!picture.save(file) || !window_->openDocumentAtPath(file)) {
+        return {};
+    }
+    pictura::PictureView* view = window_->activeView();
+    const QString path = QStringLiteral("0");
+    if (!view->convert_to_smart_object(path)) {
+        return {};
+    }
+    view->set_active_layer(path);
+    return path;
+}
+
+void AdaptiveWideAngleTest::smartObjectAttachesASmartFilter()
+{
+    const QString path = smartObject(QStringLiteral("smart"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    const QImage before = view->image();
+    const int history = view->history_count();
+    QTimer::singleShot(0, [] {
+        if (AdaptiveWideAngleDialog* dialog = openAwaDialog()) {
+            dialog->findChild<QSpinBox*>(QStringLiteral("awaScale"))->setValue(60);
+            drag(dialog->canvas(), QPointF(60, 60), QPointF(240, 70));
+            dialog->accept();
+        }
+    });
+    QVERIFY(window_->registry()->dispatch(pictura::commandIdForPath(kAwaPath)));
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Adaptive Wide Angle"));
+    QCOMPARE(view->history_count(), history + 1);
+    QVERIFY(view->image() != before);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void AdaptiveWideAngleTest::smartFilterSurvivesSaveAndReopen()
+{
+    const QString path = smartObject(QStringLiteral("reopen"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    QTimer::singleShot(0, [] {
+        if (AdaptiveWideAngleDialog* dialog = openAwaDialog()) {
+            drag(dialog->canvas(), QPointF(60, 60), QPointF(240, 70));
+            dialog->accept();
+        }
+    });
+    QVERIFY(window_->registry()->dispatch(pictura::commandIdForPath(kAwaPath)));
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    const QString file = dir_.filePath(QStringLiteral("reopen.psd"));
+    QVERIFY(view->save(file));
+    QVERIFY(window_->closeActiveDocument(false));
+    QVERIFY(window_->openDocumentAtPath(file));
+    view = window_->activeView();
+    view->set_active_layer(path);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_edit_kind(*view, path, 0), 3);
+    // The re-edit path MenuRegistrar::editSmartFilter runs.
+    const QList<double> stored = pictura::layer_smart_filter_params(*view, path, 0);
+    QCOMPARE(stored.size(), 14);
+    QVERIFY(pictura::smart_filter_edit_begin(*view, path, 0));
+    int constraints = -1;
+    QTimer::singleShot(0, [&constraints] {
+        if (AdaptiveWideAngleDialog* dialog = openAwaDialog()) {
+            constraints = pictura::awa_constraint_count();
+            dialog->accept();
+        }
+    });
+    QList<double> values;
+    QVERIFY(AdaptiveWideAngleDialog::get(view, QStringLiteral("reopen.psd"), stored, &values,
+                                         nullptr));
+    QCOMPARE(constraints, 1);
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("adaptive-wide-angle"), values));
+    pictura::smart_filter_edit_end(*view);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QVERIFY(window_->closeActiveDocument(false));
 }
 

@@ -400,6 +400,8 @@ free	auto_blend_start	auto_blend_start	api/filters_bridge.h	pictura_app/src/cxxq
 free	awa_add_line	awa_add_line	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_add_polygon	awa_add_polygon	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_arc	awa_arc	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
+free	awa_auto_available	awa_auto_available	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
+free	awa_auto_profile	awa_auto_profile	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_begin	awa_begin	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_camera_model	awa_camera_model	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_constraint_count	awa_constraint_count	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
@@ -407,6 +409,7 @@ free	awa_constraint_paths	awa_constraint_paths	api/filters_bridge.h	pictura_app/
 free	awa_constraint_points	awa_constraint_points	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_constraint_polygon	awa_constraint_polygon	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_constraint_state	awa_constraint_state	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
+free	awa_constraints_text	awa_constraints_text	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_exif_lens	awa_exif_lens	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_finish	awa_finish	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_focal_range	awa_focal_range	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
@@ -415,11 +418,13 @@ free	awa_geometry	awa_geometry	api/filters_bridge.h	pictura_app/src/cxxqt_object
 free	awa_lens_model	awa_lens_model	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_lens_settings	awa_lens_settings	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_load	awa_load	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
+free	awa_load_constraints_text	awa_load_constraints_text	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_mesh_lines	awa_mesh_lines	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_move_point	awa_move_point	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_offset	awa_offset	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_remove	awa_remove	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_render	awa_render	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
+free	awa_rotate	awa_rotate	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_set_lens	awa_set_lens	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_set_offset	awa_set_offset	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h
 free	awa_set_orientation	awa_set_orientation	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/adaptive_wide_angle.cxxqt.h

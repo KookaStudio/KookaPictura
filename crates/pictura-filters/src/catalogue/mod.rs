@@ -502,19 +502,15 @@ pub fn build(id: &str, params: &[f64], resources: &dyn FilterResources) -> Optio
 }
 
 /// Whether kind `id` may be stored as a Smart Filter on a Smart Object. CS6
-/// refuses Liquify and Vanishing Point there; Lens Blur, Displace, and Adaptive
-/// Wide Angle read a session resource a stored record cannot name; HDR Toning
+/// refuses Liquify and Vanishing Point there; Lens Blur and Displace read a
+/// session resource a stored record cannot name (Adaptive Wide Angle's
+/// constraints travel in the record's step resources); HDR Toning
 /// is an Image > Adjustments command. An unknown id is not capable.
 pub fn smart_capable(id: &str) -> bool {
     descriptor(id).is_some()
         && !matches!(
             id,
-            "liquify"
-                | "vanishing-point"
-                | "lens-blur"
-                | "displace"
-                | "adaptive-wide-angle"
-                | "hdr-toning"
+            "liquify" | "vanishing-point" | "lens-blur" | "displace" | "hdr-toning"
         )
 }
 

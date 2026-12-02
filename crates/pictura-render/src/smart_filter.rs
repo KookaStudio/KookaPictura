@@ -13,8 +13,10 @@ use pictura_codec::{
 use pictura_core::{
     Channel, Document, Layer, PicturaRawSettings, PixelBuffer, PsdRect, SmartFilter, SmartObject,
 };
-use pictura_filters::catalogue::{self, NullResources};
-use pictura_filters::{Filter, LensCorrectionParams};
+use pictura_filters::catalogue::{self, FilterResources, NullResources};
+use pictura_filters::{
+    AwaConstraint, DepthMap, DisplaceMap, Filter, LensCorrectionParams, LiquifyMesh, VpEdit,
+};
 
 use crate::composite::{blend_into_ctx, Canvas};
 
@@ -25,6 +27,38 @@ pub enum SmartFilterOp {
     LensCorrection(Box<LensCorrectionParams>),
     /// A generic record's filters, applied in order.
     Filters(Vec<Filter>),
+}
+
+/// A stored step's own resources: Adaptive Wide Angle's constraints, whatever
+/// id the step's slots name (a stored record outlives the session's kept
+/// sets); the rest as [`NullResources`].
+struct StepResources<'a>(&'a pictura_codec::FilterStep);
+
+impl FilterResources for StepResources<'_> {
+    fn depth_map(&self, id: u32) -> Option<std::sync::Arc<DepthMap>> {
+        NullResources.depth_map(id)
+    }
+
+    fn displace_map(&self, id: u32) -> Option<std::sync::Arc<DisplaceMap>> {
+        NullResources.displace_map(id)
+    }
+
+    fn liquify_mesh(&self, id: u32) -> Option<std::sync::Arc<LiquifyMesh>> {
+        NullResources.liquify_mesh(id)
+    }
+
+    fn vanishing_point(&self, id: u32) -> Option<std::sync::Arc<VpEdit>> {
+        NullResources.vanishing_point(id)
+    }
+
+    fn awa_constraints(&self, _id: u32) -> Option<std::sync::Arc<Vec<AwaConstraint>>> {
+        self.0
+            .resources
+            .iter()
+            .map(|r| AwaConstraint::from_record(r))
+            .collect::<Option<Vec<_>>>()
+            .map(std::sync::Arc::new)
+    }
 }
 
 /// Decode a [`SmartFilter`]'s options into a renderable op, or `None` for an
@@ -45,7 +79,7 @@ pub fn decode_smart_filter(filter: &SmartFilter) -> Option<SmartFilterOp> {
                 .iter()
                 .map(|step| {
                     catalogue::smart_capable(&step.kind)
-                        .then(|| catalogue::build(&step.kind, &step.slots, &NullResources))
+                        .then(|| catalogue::build(&step.kind, &step.slots, &StepResources(step)))
                         .flatten()
                 })
                 .collect::<Option<Vec<_>>>()?;
@@ -559,6 +593,7 @@ mod tests {
             .map(|kind| pictura_codec::FilterStep {
                 kind: kind.to_string(),
                 slots: catalogue::descriptor(kind).expect("kind").defaults(),
+                ..Default::default()
             })
             .collect();
         SmartFilter {
@@ -658,6 +693,7 @@ mod tests {
                 &[pictura_codec::FilterStep {
                     kind: "liquify".into(),
                     slots: Vec::new(),
+                    ..Default::default()
                 }],
                 false,
             )
@@ -669,6 +705,7 @@ mod tests {
                 &[pictura_codec::FilterStep {
                     kind: "no-such-filter".into(),
                     slots: Vec::new(),
+                    ..Default::default()
                 }],
                 false,
             )

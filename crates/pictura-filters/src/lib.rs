@@ -41,7 +41,8 @@ pub use blur::tilt::{TiltPin, MAX_TILT_EXTENT};
 pub use blur::SmartBlurMode;
 pub use digimarc::{Durability, WatermarkKind, WatermarkPayload};
 pub use distort::adaptive_wide_angle::{
-    awa_two_to_one, AwaConstraint, AwaCorrection, AwaOrientation, AwaParams, AwaSource, AwaWarp,
+    awa_constraints_from_text, awa_constraints_to_text, awa_two_to_one, AwaConstraint,
+    AwaCorrection, AwaOrientation, AwaParams, AwaSource, AwaWarp,
 };
 pub use distort::lens_correction::{
     builtin_profiles as builtin_lens_profiles, camera_models, cameras as camera_catalog,

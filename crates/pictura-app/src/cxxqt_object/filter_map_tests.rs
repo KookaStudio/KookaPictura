@@ -392,7 +392,9 @@ fn vanishing_point_names_a_kept_edit_and_refuses_one_it_no_longer_has() {
 fn adaptive_wide_angle_reads_its_slots_and_refuses_an_unkept_set() {
     let Some(Filter::AdaptiveWideAngle { params }) = filter_from_kind_params(
         "adaptive-wide-angle",
-        &[1.0, 120.0, 10.0, 1.5, 0.1, -0.2, 0.0],
+        &[
+            1.0, 120.0, 10.0, 1.5, 0.1, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        ],
     ) else {
         panic!("adaptive-wide-angle did not map");
     };
@@ -407,7 +409,11 @@ fn adaptive_wide_angle_reads_its_slots_and_refuses_an_unkept_set() {
     assert_eq!(params.offset, [0.1, -0.2]);
     assert!(params.constraints.is_empty());
     assert!(filter_from_kind_params("adaptive-wide-angle", &[]).is_some());
-    let unkept = [0.0, 100.0, 10.0, 1.0, 0.0, 0.0, 4e9];
+    let unkept = [
+        0.0, 100.0, 10.0, 1.0, 0.0, 0.0, 4e9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ];
+    // The kind's seven original slots alone are refused (#891 added Auto's).
+    assert!(filter_from_kind_params("adaptive-wide-angle", &unkept[..7]).is_none());
     assert!(filter_from_kind_params("adaptive-wide-angle", &unkept).is_none());
 }
 

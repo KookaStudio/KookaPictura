@@ -1,9 +1,12 @@
-//! Filter ▸ Adaptive Wide Angle (#346): the workspace's editing session and
-//! its kept constraint sets. The dialog edits the correction and constraints
-//! here and asks for its view rendered at screen resolution; OK keeps the
-//! constraints and the `adaptive-wide-angle` kind's slots name them by id, so
-//! the commit, Last Filter and Last Filter Settings run the ordinary filter
-//! path, as Liquify's mesh does. Free functions (their own bridge); the
+//! Filter ▸ Adaptive Wide Angle (#346, #891): the workspace's editing
+//! session and its kept constraint sets. The dialog edits the correction and
+//! constraints here and asks for its view rendered at screen resolution; OK
+//! keeps the constraints and the `adaptive-wide-angle` kind's slots name them
+//! by id, so the commit, Last Filter and Last Filter Settings run the
+//! ordinary filter path, as Liquify's mesh does. On a Smart Object the
+//! session reads the object's source through the filters below, and the
+//! commit stores the constraints in the Smart Filter record (`smart_apply`).
+//! Free functions (their own bridge); the
 //! dialog is modal, so one session at a time. Points cross the bridge in
 //! layer pixels; "display" points are output pixels with Preview on and
 //! layer pixels with it off.
@@ -57,8 +60,16 @@ pub mod ffi {
         /// EXIF Lens Model, or empty.
         fn awa_lens_model() -> QString;
 
-        /// Set Correction (0 Fisheye, 1 Perspective, 2 Full Spherical),
-        /// Scale (%), Focal Length (mm) and Crop Factor, and re-solve.
+        /// The lens profile Auto corrects with (the installed profile the
+        /// EXIF matched, or the one loaded slots name), or empty.
+        fn awa_auto_profile() -> QString;
+
+        /// Whether Correction offers Auto: a profile matched, or loaded slots
+        /// asked for Auto.
+        fn awa_auto_available() -> bool;
+
+        /// Set Correction (0 Fisheye, 1 Perspective, 2 Full Spherical, 3
+        /// Auto), Scale (%), Focal Length (mm) and Crop Factor, and re-solve.
         fn awa_set_lens(correction: i32, scale: f64, focal: f64, crop: f64);
 
         /// The Move tool's offset, in layer pixels.
@@ -81,6 +92,18 @@ pub mod ffi {
         fn awa_move_point(index: i32, point: i32, x: f64, y: f64) -> bool;
 
         fn awa_remove(index: i32) -> bool;
+
+        /// A rotation handle drag: fix line `index` at `angle` radians
+        /// (output pixels, y down), or with `snap` make it Horizontal or
+        /// Vertical, whichever is nearer. False for a polygon or no such line.
+        fn awa_rotate(index: i32, angle: f64, snap: bool) -> bool;
+
+        /// Save Constraints: the constraints as the Pictura text file.
+        fn awa_constraints_text() -> QString;
+
+        /// Load Constraints: replace the constraints with the file text's.
+        /// False, changing nothing, when the text is malformed.
+        fn awa_load_constraints_text(text: &QString) -> bool;
         fn awa_constraint_count() -> i32;
 
         /// 0 Unfixed, 1 Horizontal, 2 Vertical, 3 Fixed, 4 invalid; -1 when
@@ -112,9 +135,10 @@ pub mod ffi {
         /// with a NaN pair after each line.
         fn awa_mesh_lines(preview: bool) -> Vec<f64>;
 
-        /// Restore committed slots (Last Filter Settings): the lens, offset
-        /// and constraints. False when the constraint set is no longer kept
-        /// or the slots ask for Full Spherical on a layer that is not 2:1.
+        /// Restore committed slots (Last Filter Settings, a Smart Filter
+        /// re-edit): the lens, Auto's profile, offset and constraints. False
+        /// for a wrong count, a constraint set no longer kept, or Full
+        /// Spherical on a layer that is not 2:1.
         fn awa_load(values: &[f64]) -> bool;
 
         /// End the session. With `keep`, keep the constraints and return the

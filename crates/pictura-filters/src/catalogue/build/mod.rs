@@ -39,9 +39,11 @@ pub(crate) fn focal_range(crop: f64) -> (f64, f64) {
     (EQUIVALENT_RANGE.0 / crop, EQUIVALENT_RANGE.1 / crop)
 }
 
+/// The correction a slot value names; 3 is Auto, a Perspective lens with the
+/// profile's distortion.
 pub(crate) fn awa_correction(value: f64) -> AwaCorrection {
     match value.round() as i64 {
-        1 => AwaCorrection::Perspective,
+        1 | 3 => AwaCorrection::Perspective,
         2 => AwaCorrection::FullSpherical,
         _ => AwaCorrection::Fisheye,
     }

@@ -5,12 +5,12 @@
 // names the control under the pointer; the preview with its zoom row and the
 // Camera Model / Lens Model lines; and on the right OK / Cancel, Correction,
 // Scale, Focal Length, Crop Factor, As Shot, the Detail view, and Preview /
-// Show Constraints / Show Mesh. The correction and constraints live in a
-// Rust session; OK fills the `adaptive-wide-angle` slots, the constraints
-// kept by id.
-// ponytail: no Auto / lens-profile database, no Panorama, no rotation
-// handles, no Save/Load Constraints, and the Detail view does not draw the
-// constraints.
+// Show Constraints / Show Mesh; a fly-out menu saves and loads the
+// constraints. Correction offers Auto first when an installed lens profile
+// matches the EXIF, and Auto hides the lens fields it decides. The
+// correction and constraints live in a Rust session; OK fills the
+// `adaptive-wide-angle` slots, the constraints kept by id.
+// ponytail: no Panorama (it needs Photomerge's panorama metadata).
 
 #include <QtCore/QList>
 #include <QtWidgets/QDialog>
@@ -48,6 +48,13 @@ public:
 
     int tool() const;
     void selectTool(int tool);
+    // Correction's slot code: 0 Fisheye, 1 Perspective, 2 Full Spherical,
+    // 3 Auto.
+    int correctionCode() const;
+    // Save Constraints / Load Constraints without the file dialogs. Load
+    // replaces the constraints; a malformed file changes nothing.
+    bool saveConstraintsTo(const QString& path) const;
+    bool loadConstraintsFrom(const QString& path);
     AwaCanvas* canvas() const { return canvas_; }
     AwaDetail* detail() const { return detail_; }
     // The kind's slots after OK; empty otherwise.
@@ -65,6 +72,11 @@ protected:
 
 private:
     void pushLens();
+    // Offer Auto first in Correction (once).
+    void addAutoItem();
+    void selectCorrection(int code);
+    void saveConstraints();
+    void loadConstraints();
     // Re-range Focal Length (field and slider) for the current Crop Factor.
     void updateFocalRange();
     void asShotToggled(bool on);
@@ -87,6 +99,8 @@ private:
     QSpinBox* scale_ = nullptr;
     QDoubleSpinBox* focal_ = nullptr;
     QDoubleSpinBox* crop_ = nullptr;
+    QWidget* focalRow_ = nullptr;
+    QWidget* cropRow_ = nullptr;
     QCheckBox* asShot_ = nullptr;
     QCheckBox* preview_ = nullptr;
     QCheckBox* showConstraints_ = nullptr;

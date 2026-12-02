@@ -177,8 +177,7 @@ void SmartFilterApplyTest::excludedFiltersDisabledOnSmartObject()
 {
     QVERIFY(!smartObject(QStringLiteral("Excluded")).isEmpty());
     window_->registry()->refresh();
-    for (const char* kind :
-         {"liquify", "vanishing-point", "lens-blur", "displace", "adaptive-wide-angle"}) {
+    for (const char* kind : {"liquify", "vanishing-point", "lens-blur", "displace"}) {
         const pictura::FilterCommandSpec* spec =
             pictura::filterCommandForKind(QString::fromLatin1(kind));
         QVERIFY2(spec, kind);
@@ -188,6 +187,12 @@ void SmartFilterApplyTest::excludedFiltersDisabledOnSmartObject()
     QAction* blur =
         action({QStringLiteral("Filter"), QStringLiteral("Blur"), QStringLiteral("Gaussian Blur")});
     QVERIFY(blur && blur->isEnabled());
+    // Adaptive Wide Angle keeps its constraints in the step (#891).
+    const pictura::FilterCommandSpec* awa =
+        pictura::filterCommandForKind(QStringLiteral("adaptive-wide-angle"));
+    QVERIFY(awa);
+    QAction* awaEntry = action(awa->path);
+    QVERIFY(awaEntry && awaEntry->isEnabled());
 }
 
 void SmartFilterApplyTest::previewCancelRestoresSmartObject()

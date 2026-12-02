@@ -13,8 +13,11 @@
 // dominant axis); Polygon clicks corners and closes on the first (E drops
 // the last corner, Esc the polygon); Move drags the result. A click on a
 // constraint selects it; its handles drag its points; Delete removes it and
-// a right click offers its orientations. Hand drags (or Space) pan, Zoom
-// clicks (Alt: out) zoom, and a right click with Zoom offers CS6's levels.
+// a right click offers its orientations. A selected line also shows two
+// rotation handles on its chord: dragging one turns the line about the
+// chord's middle and fixes its angle (S held: snaps to Horizontal or
+// Vertical). Hand drags (or Space) pan, Zoom clicks (Alt: out) zoom, and a
+// right click with Zoom offers CS6's levels.
 
 #include <QtCore/QList>
 #include <QtCore/QPointF>
@@ -24,6 +27,8 @@
 #include <QtWidgets/QWidget>
 
 #include <functional>
+
+#include "awa_detail.h"
 
 class QAction;
 class QMenu;
@@ -76,6 +81,13 @@ public:
     // The colour a constraint state (0 Unfixed … 4 invalid) draws in.
     static QColor stateColor(int state);
     QColor constraintColor(int index) const;
+    // Line `index`'s rotation handles in display coordinates, at a quarter
+    // and three quarters of its output chord; empty for a polygon or an
+    // invalid line.
+    QList<QPointF> rotationHandles(int index) const;
+    // The constraints as the Detail view draws them; empty with Show
+    // Constraints off.
+    QList<AwaOverlayPath> constraintOverlay() const;
 
     // Polygon corners clicked so far.
     int pendingCorners() const { return static_cast<int>(corners_.size()); }
@@ -118,6 +130,9 @@ private:
     // The layer point widget point `pos` shows, if any.
     bool layerAt(const QPointF& pos, QPointF* layer) const;
     int handleAt(const QPointF& pos) const;
+    int rotationHandleAt(const QPointF& pos) const;
+    // The chord of shape `index`'s output trace, display coordinates.
+    bool chord(int index, QPointF* a, QPointF* b) const;
     QPainterPath arcPath(const QPointF& a, const QPointF& b) const;
     void addCorner(const QPointF& pos);
 
@@ -135,9 +150,10 @@ private:
 
     Mode mode_ = Mode::Constraint;
     bool spaceHeld_ = false;
+    bool sHeld_ = false;
     int selected_ = -1;
 
-    enum class Drag { None, Pan, Line, Handle, Move };
+    enum class Drag { None, Pan, Line, Handle, Rotate, Move };
     Drag drag_ = Drag::None;
     QPointF pressWidget_;
     QPointF panOffset_;
@@ -145,28 +161,14 @@ private:
     QPointF lineEnd_;   // layer
     bool lineEndValid_ = false;
     int handle_ = -1;
+    QPointF rotateCentre_; // display
+    double rotateRadius_ = 0.0;
+    double rotateTurn_ = 0.0; // π for the handle on the chord's first half
     QList<double> moveStart_;
     QList<QPointF> corners_;        // layer
     QList<QPointF> cornerDisplay_;  // display, where each was clicked
     QPointF hover_;
     bool hovering_ = false;
-};
-
-// CS6's Detail pane: the corrected picture at 100% around the pointer.
-class AwaDetail : public QWidget {
-    Q_OBJECT
-
-public:
-    explicit AwaDetail(QWidget* parent = nullptr);
-
-    void showAt(const QPointF& display, bool preview);
-    const QImage& image() const { return image_; }
-
-protected:
-    void paintEvent(QPaintEvent* event) override;
-
-private:
-    QImage image_;
 };
 
 } // namespace pictura
