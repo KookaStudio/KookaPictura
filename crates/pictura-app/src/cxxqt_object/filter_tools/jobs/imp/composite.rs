@@ -138,7 +138,7 @@ fn prepare_tiled_composite(doc: &mut Document) -> Result<(), Error> {
             "the composite tile grid is too large",
         ));
     };
-    let mut scratch = vec![0u8; pictura_core::TILE * pictura_core::TILE];
+    let mut scratch = vec![0u8; width.min(pictura_core::TILE) * height.min(pictura_core::TILE)];
     let mut completed = 0usize;
     for channel in 0..channels {
         for top in (0..height).step_by(pictura_core::TILE) {

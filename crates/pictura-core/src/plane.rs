@@ -436,7 +436,7 @@ impl<T: TileSample> Plane<T> {
         let store =
             TiledPlane::filled_cancellable(width, height, channels, T::default(), &mut cancelled)?;
         let mut tiled = Self::with_store(Store::Tiled(store));
-        let mut scratch = vec![T::default(); crate::TILE * crate::TILE];
+        let mut scratch = vec![T::default(); width.min(crate::TILE) * height.min(crate::TILE)];
         let mut copied = 0;
         for channel in 0..channels {
             for top in (0..height).step_by(crate::TILE) {
