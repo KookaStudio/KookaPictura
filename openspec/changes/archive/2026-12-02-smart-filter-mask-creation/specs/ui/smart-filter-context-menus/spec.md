@@ -33,9 +33,9 @@ Right-clicking the Smart Filters group row SHALL open a menu with exactly Disabl
 
 ### Requirement: The Smart Filters row previews its filter mask
 
-With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. Deleting the mask SHALL remove the thumbnail.
+With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. The thumbnail SHALL sit between the eye and the name, with the nested-row name gap on each side. Deleting the mask SHALL remove the thumbnail and restore the direct eye-to-name gap. Individual filter rows SHALL continue to show no thumbnail.
 
 #### Scenario: The group shows the shared mask [sfa_group_mask_thumbnail]
 
 - **WHEN** a Smart Filter is first applied without a selection and its mask is then deleted
-- **THEN** the group shows one white thumbnail after applying the filter and the thumbnail disappears after deletion
+- **THEN** the group shows one white thumbnail between its eye and name after applying the filter, individual filter rows have no thumbnail, and deleting the mask restores the direct eye-to-name gap

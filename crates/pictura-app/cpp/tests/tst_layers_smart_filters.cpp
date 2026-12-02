@@ -509,21 +509,25 @@ void LayersSmartFiltersTest::syntheticRowsHaveNoThumbnail()
     QVERIFY(view && panel);
     panel->setView(view);
     panel->refresh();
-    QVERIFY2(panel->rowThumbRectForTest(path + QStringLiteral("/@sf")).isEmpty(),
-             "the Smart Filters header draws no thumbnail");
-    QVERIFY2(panel->rowThumbRectForTest(path + QStringLiteral("/@sf/0")).isEmpty(),
+    const QString group = path + QStringLiteral("/@sf");
+    const QString filter = group + QStringLiteral("/0");
+    QVERIFY(!panel->rowThumbRectForTest(group).isEmpty());
+    QVERIFY2(panel->rowThumbRectForTest(filter).isEmpty(),
              "a filter row draws no thumbnail");
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    QVERIFY2(panel->rowThumbRectForTest(group).isEmpty(),
+             "a Smart Filters header without a mask draws no thumbnail");
     auto* tree = panel->findChild<QTreeView*>();
     auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel->itemDelegateForTest());
     QVERIFY(tree && delegate);
     const QModelIndex layer = indexForPath(tree->model(), path);
-    const QModelIndex header = indexForPath(tree->model(), path + QStringLiteral("/@sf"));
+    const QModelIndex header = indexForPath(tree->model(), group);
     QVERIFY(layer.isValid() && header.isValid());
     const QRect hr = tree->visualRect(header);
     const QRect slot = delegate->imageThumbBox(QRect(0, 0, hr.width(), hr.height()), layer);
     QVERIFY(!slot.isEmpty());
-    const QImage headerImage = panel->rowImageForTest(path + QStringLiteral("/@sf"));
-    const QImage childImage = panel->rowImageForTest(path + QStringLiteral("/@sf/0"));
+    const QImage headerImage = panel->rowImageForTest(group);
+    const QImage childImage = panel->rowImageForTest(filter);
     QVERIFY(!headerImage.isNull() && !childImage.isNull());
     const QColor surface = headerImage.pixelColor(headerImage.width() - 4, 1);
     QCOMPARE(headerImage.pixelColor(slot.center()), surface);
@@ -553,10 +557,18 @@ void LayersSmartFiltersTest::nestedEyeAlignsWithImageThumb()
     const QRect he = delegate->eyeRect(hr, header);
     const QRect ce = delegate->eyeRect(cr, child);
     QCOMPARE(ce.left(), he.left() + pictura::LayerRowDelegate::kIndent);
-    QCOMPARE(delegate->eyeColumnRect(hr, header).left(),
-             delegate->imageSlotRight(hr, layer));
+    const QRect eyeColumn = delegate->eyeColumnRect(hr, header);
+    QCOMPARE(eyeColumn.left(), delegate->imageSlotRight(hr, layer));
+    const QRect mask = delegate->thumbRect(hr, header);
+    QVERIFY(!mask.isEmpty());
+    QCOMPARE(mask.left() - eyeColumn.right() - 1, pictura::LayerRowDelegate::kNameGap / 2);
     const QRect name = delegate->nameRect(hr, header);
-    QVERIFY2(name.left() - he.right() <= 7, "the eye-to-name spacing is halved");
+    QCOMPARE(name.left() - mask.right() - 1, pictura::LayerRowDelegate::kNameGap / 2);
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    const QRect masklessName = panel->rowNameRectForTest(group);
+    const QRect masklessEye = panel->rowEyeRectForTest(group);
+    QVERIFY(!masklessName.isEmpty() && !masklessEye.isEmpty());
+    QVERIFY2(masklessName.left() - masklessEye.right() <= 7, "the eye-to-name spacing is halved");
 }
 
 void LayersSmartFiltersTest::oneToggleControlsBothLists()
