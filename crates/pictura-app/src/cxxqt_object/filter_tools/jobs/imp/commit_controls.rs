@@ -13,7 +13,9 @@ pub(in crate::cxxqt_object) fn filter_commit_cancel(mut view: Pin<&mut PictureVi
         });
         quick_mask::restore_preview_if_unchanged(&mut rust, state.as_ref())
     };
-    if restored { view.as_mut().changed(); }
+    if restored {
+        view.as_mut().changed();
+    }
 }
 
 pub(in crate::cxxqt_object) fn filter_commit_progress(view: &PictureView) -> i32 {
@@ -23,4 +25,3 @@ pub(in crate::cxxqt_object) fn filter_commit_progress(view: &PictureView) -> i32
         .as_ref()
         .map_or(-1, |job| job.token.permille() as i32)
 }
-

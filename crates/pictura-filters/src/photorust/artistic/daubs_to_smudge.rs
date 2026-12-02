@@ -33,12 +33,16 @@ pub fn paint_daubs(pixmap: &mut Pixmap, size: u32, sharpness: u32, brush: DaubBr
     if rough && brush != DaubBrush::Sparkle {
         lay_tooth(pixmap, DAUB_TOOTH, DAUB_TOOTH_SCALE, 0);
     }
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let Some(mut daubs) = crate::photorust::convolve::median_of(pixmap, across, down) else {
         return;
     };
     restore_alpha(&mut daubs, pixmap);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     *pixmap = daubs;
 
     let edge = sharpness * EDGE_PER_STEP;
@@ -57,7 +61,9 @@ pub fn paint_daubs(pixmap: &mut Pixmap, size: u32, sharpness: u32, brush: DaubBr
         DaubBrush::DarkRough => rough_edge(pixmap, halo, Halo::Dark),
         DaubBrush::Sparkle => sparkle(pixmap, sharpness),
     }
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     // Not on Sparkle either: grit would bury its lines.
     if rough && brush != DaubBrush::Sparkle {
         lay_tooth(pixmap, DAUB_GRIT, DAUB_GRIT_SCALE, 3);
@@ -99,9 +105,15 @@ pub(crate) fn blurred_specks(width: u32, height: u32, scale: f32, salt: usize) -
         }
         px[3] = 255;
     });
-    if paint_stopped() { return None; }
+    if paint_stopped() {
+        return None;
+    }
     crate::photorust::convolve::gaussian_blur_accelerated(&mut specks, scale);
-    if paint_stopped() { None } else { Some(specks) }
+    if paint_stopped() {
+        None
+    } else {
+        Some(specks)
+    }
 }
 
 /// What [`blurred_specks`] at `scale` must be multiplied by to spread about
@@ -182,10 +194,15 @@ pub(crate) const BRILLIANCE_PUSH: f32 = 0.1;
 /// channel by channel.
 pub(crate) fn sparkle(pixmap: &mut Pixmap, sharpness: f32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
-    let Some(mut field) = pixmap.clone_cancellable() else { return; };
+    let Some(mut field) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut field, CONTOUR_SOFTEN);
-    if paint_stopped() { return; }
-    let Some(wobble) = blurred_specks(pixmap.width(), pixmap.height(), CONTOUR_WOBBLE_SCALE, 7) else {
+    if paint_stopped() {
+        return;
+    }
+    let Some(wobble) = blurred_specks(pixmap.width(), pixmap.height(), CONTOUR_WOBBLE_SCALE, 7)
+    else {
         return;
     };
     let wobble_gain = CONTOUR_WOBBLE * speck_gain(CONTOUR_WOBBLE_SCALE);
@@ -198,27 +215,31 @@ pub(crate) fn sparkle(pixmap: &mut Pixmap, sharpness: f32) {
     };
 
     let job = crate::cancel::current();
-    let Some(mut lines) = Pixmap::new_cancellable(pixmap.width(), pixmap.height(), job.as_ref()) else {
+    let Some(mut lines) = Pixmap::new_cancellable(pixmap.width(), pixmap.height(), job.as_ref())
+    else {
         return;
     };
     paint_pixels(&mut lines, "paint-sparkle-lines", |i, px| {
         let (x, y) = (i % w, i / w);
         let here = band[i];
-        let edge = here != band[y * w + (x + 1).min(w - 1)]
-            || here != band[(y + 1).min(h - 1) * w + x];
+        let edge =
+            here != band[y * w + (x + 1).min(w - 1)] || here != band[(y + 1).min(h - 1) * w + x];
         px[..3].fill(if edge { 255 } else { 0 });
         px[3] = 255;
     });
-    let Some(mut glow) = lines.clone_cancellable() else { return; };
+    let Some(mut glow) = lines.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut glow, GLOW_SPREAD);
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let light = LINE_LIGHT + sharpness * LINE_PER_STEP;
     paint_pixels(pixmap, "paint-sparkle-output", |i, out| {
         let line = &lines.as_bytes()[i * 4..];
         let glow = &glow.as_bytes()[i * 4..];
-        let lum =
-            (0.299 * out[0] as f32 + 0.587 * out[1] as f32 + 0.114 * out[2] as f32) / 255.0;
+        let lum = (0.299 * out[0] as f32 + 0.587 * out[1] as f32 + 0.114 * out[2] as f32) / 255.0;
         let line = line[0] as f32 / 255.0 * lum * lum;
         let glow =
             glow[0] as f32 / 255.0 * GLOW_LIGHT * (GLOW_IN_DARK + (1.0 - GLOW_IN_DARK) * lum);
@@ -228,8 +249,12 @@ pub(crate) fn sparkle(pixmap: &mut Pixmap, sharpness: f32) {
         }
     });
 
-    let Some(sharp) = pixmap.clone_cancellable() else { return; };
-    let Some(mut soft) = pixmap.clone_cancellable() else { return; };
+    let Some(sharp) = pixmap.clone_cancellable() else {
+        return;
+    };
+    let Some(mut soft) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, SPARKLE_SCALE);
     put_back(pixmap, &sharp, &soft, sharpness * SPARKLE_PER_STEP);
 
@@ -252,8 +277,12 @@ pub(crate) fn sharpen(pixmap: &mut Pixmap, gain: f32) {
     if gain <= 0.0 {
         return;
     }
-    let Some(sharp) = pixmap.clone_cancellable() else { return; };
-    let Some(mut soft) = pixmap.clone_cancellable() else { return; };
+    let Some(sharp) = pixmap.clone_cancellable() else {
+        return;
+    };
+    let Some(mut soft) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, EDGE_SCALE);
     put_back(pixmap, &sharp, &soft, gain);
 }
@@ -272,10 +301,14 @@ pub(crate) fn rough_edge(pixmap: &mut Pixmap, gain: f32, keep: Halo) {
     if gain <= 0.0 {
         return;
     }
-    let Some(mut soft) = pixmap.clone_cancellable() else { return; };
+    let Some(mut soft) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, ROUGH_SCALE);
     let lum = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     paint_pixels(pixmap, "paint-halo", |i, out| {
         let soft = &soft.as_bytes()[i * 4..i * 4 + 4];
         let halo = lum(out) - lum(soft);
@@ -372,13 +405,23 @@ pub fn plastic_wrap(pixmap: &mut Pixmap, highlight: u32, detail: u32, smoothness
     let smoothness = smoothness.clamp(*WRAP_SMOOTHNESS.start(), *WRAP_SMOOTHNESS.end()) as f32;
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(brightness) = paint_field(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else { return; };
-    let Some(mut shading) = crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| brightness[i]) else {
+    let Some(brightness) = paint_field(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
+        return;
+    };
+    let Some(mut shading) =
+        crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| brightness[i])
+    else {
         return;
     };
     blur_field(&mut shading, width, height, WRAP_SHADING);
-    if paint_stopped() { return; }
-    let Some(mut relief) = crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| brightness[i] - shading[i]) else {
+    if paint_stopped() {
+        return;
+    }
+    let Some(mut relief) = crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| {
+        brightness[i] - shading[i]
+    }) else {
         return;
     };
     blur_field(
@@ -388,7 +431,9 @@ pub fn plastic_wrap(pixmap: &mut Pixmap, highlight: u32, detail: u32, smoothness
         WRAP_SMOOTH_FLOOR + smoothness * WRAP_SMOOTH_PER_STEP,
     );
     let push = WRAP_DETAIL_FLOOR + detail * WRAP_DETAIL_PER_STEP;
-    let Some(relief) = crate::cancel::collect_indexed(relief.len(), "paint-relief", |i| (relief[i] * push).tanh()) else {
+    let Some(relief) =
+        crate::cancel::collect_indexed(relief.len(), "paint-relief", |i| (relief[i] * push).tanh())
+    else {
         return;
     };
 
@@ -407,12 +452,16 @@ pub fn plastic_wrap(pixmap: &mut Pixmap, highlight: u32, detail: u32, smoothness
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-wrap-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-wrap-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             // Central differences, one-sided at the edges.
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (relief[y * width + right] - relief[y * width + left])
                     / (right - left).max(1) as f32;
@@ -440,50 +489,94 @@ pub(crate) fn normalise(v: [f32; 3]) -> [f32; 3] {
 /// A Gaussian blur of a floating-point field, with the edge pixels standing
 /// in for what is past them.
 pub(crate) fn blur_field(field: &mut [f32], width: usize, height: usize, sigma: f32) {
-    if sigma <= 0.0 { return; }
+    if sigma <= 0.0 {
+        return;
+    }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let taps = (sigma * 3.0).ceil() as i32;
     let kernel = crate::photorust::convolve::gaussian_kernel_1d(sigma, taps);
     let mut scratch = Vec::with_capacity(field.len());
     for chunk in field.chunks(1024) {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         scratch.extend_from_slice(chunk);
     }
-    field.par_chunks_exact_mut(width).zip(scratch.par_chunks_exact(width))
-        .enumerate().for_each(|(y, (out, row))| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+    field
+        .par_chunks_exact_mut(width)
+        .zip(scratch.par_chunks_exact(width))
+        .enumerate()
+        .for_each(|(y, (out, row))| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for (x, slot) in out.iter_mut().enumerate() {
                 let done = y * width + x;
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-blur-horizontal", done as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "field-blur-horizontal",
+                            done as u64,
+                        ))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let mut sum = -0.0f32;
                 for (k, weight) in kernel.iter().enumerate() {
-                    if k % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if k % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let at = (x as i32 + k as i32 - taps).clamp(0, width as i32 - 1);
                     sum += weight * row[at as usize];
                 }
                 *slot = sum;
             }
         });
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     for (out, source) in scratch.chunks_mut(1024).zip(field.chunks(1024)) {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         out.copy_from_slice(source);
     }
-    field.par_chunks_exact_mut(width).enumerate().for_each(|(y, out)| {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
-        for (x, slot) in out.iter_mut().enumerate() {
-            let done = y * width + x;
-            if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-blur-vertical", done as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
-            let mut sum = -0.0f32;
-            for (k, weight) in kernel.iter().enumerate() {
-                if k % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
-                let at = (y as i32 + k as i32 - taps).clamp(0, height as i32 - 1);
-                sum += weight * scratch[at as usize * width + x];
+    field
+        .par_chunks_exact_mut(width)
+        .enumerate()
+        .for_each(|(y, out)| {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
             }
-            *slot = sum;
-        }
-    });
+            for (x, slot) in out.iter_mut().enumerate() {
+                let done = y * width + x;
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "field-blur-vertical",
+                            done as u64,
+                        ))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
+                let mut sum = -0.0f32;
+                for (k, weight) in kernel.iter().enumerate() {
+                    if k % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
+                    let at = (y as i32 + k as i32 - taps).clamp(0, height as i32 - 1);
+                    sum += weight * scratch[at as usize * width + x];
+                }
+                *slot = sum;
+            }
+        });
 }
 
 /// How far the picture is smoothed before it is posterized, in pixels. It is
@@ -552,16 +645,24 @@ pub fn poster_edges(pixmap: &mut Pixmap, thickness: u32, intensity: u32, posteri
     let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
     let brightness_of = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
 
-    let Some(mut settled) = pixmap.clone_cancellable() else { return; };
+    let Some(mut settled) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut settled, POSTER_SETTLE);
 
-    let Some(mut softened) = pixmap.clone_cancellable() else { return; };
+    let Some(mut softened) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut softened, POSTER_EDGE_SOFTEN);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let Some(brightness) = paint_field(&softened, brightness_of) else {
         return;
     };
-    let Some(mut around) = crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| brightness[i]) else {
+    let Some(mut around) =
+        crate::cancel::collect_indexed(brightness.len(), "paint-field", |i| brightness[i])
+    else {
         return;
     };
     blur_field(
@@ -571,7 +672,9 @@ pub fn poster_edges(pixmap: &mut Pixmap, thickness: u32, intensity: u32, posteri
         POSTER_REACH + thickness * POSTER_REACH_PER_STEP,
     );
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let steps =
         POSTER_BANDS + posterization + posterization * posterization * POSTER_BANDS_CURVE - 1.0;
     let ink_gain = (POSTER_INK + intensity * POSTER_INK_PER_STEP) / 255.0;
@@ -585,14 +688,18 @@ pub fn poster_edges(pixmap: &mut Pixmap, thickness: u32, intensity: u32, posteri
         .zip(settled.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, (out, settled))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-poster-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-poster-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, (px, from)) in out
                 .chunks_exact_mut(4)
                 .zip(settled.chunks_exact(4))
                 .enumerate()
             {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let level = brightness_of(from);
                 let band =
                     (level / 255.0 * steps + POSTER_ROUND).floor().min(steps) * 255.0 / steps;
@@ -701,9 +808,16 @@ pub fn rough_pastels(
     };
 
     // Where each stroke takes its colour from.
-    let Some(drag) = streaked_noise(width, height, stroke * 2.0 + 3.0, 11, (along_x, along_y)) else { return; };
-    let Some(picture) = pixmap.clone_cancellable() else { return; };
-    let Some(mut dragged) = picture.clone_cancellable() else { return; };
+    let Some(drag) = streaked_noise(width, height, stroke * 2.0 + 3.0, 11, (along_x, along_y))
+    else {
+        return;
+    };
+    let Some(picture) = pixmap.clone_cancellable() else {
+        return;
+    };
+    let Some(mut dragged) = picture.clone_cancellable() else {
+        return;
+    };
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
     dragged
@@ -711,10 +825,14 @@ pub fn rough_pastels(
         .par_chunks_exact_mut(width * 4)
         .enumerate()
         .for_each(|(y, row)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-pastel-drag") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-pastel-drag") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let offset = drag[y * width + x].clamp(-2.0, 2.0) * stroke * PASTEL_DRAG;
                 let sx = (x as f32 + along_x * offset)
                     .round()
@@ -726,26 +844,43 @@ pub fn rough_pastels(
                 px[..3].copy_from_slice(&picture.as_bytes()[from..from + 3]);
             }
         });
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let mut strokes = dragged;
     let smear = PASTEL_SMEAR + length * PASTEL_SMEAR_PER_STEP;
     crate::photorust::convolve::motion_blur(&mut strokes, PASTEL_ANGLE, smear);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
 
     // The picture's fine detail, drawn along the stroke: a streak of the
     // picture less a streak of its blur, which is the streak of the detail.
     let carried = smear;
-    let Some(mut sharp) = picture.clone_cancellable() else { return; };
+    let Some(mut sharp) = picture.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::motion_blur(&mut sharp, PASTEL_ANGLE, carried);
-    if paint_stopped() { return; }
-    let Some(mut soft) = picture.clone_cancellable() else { return; };
+    if paint_stopped() {
+        return;
+    }
+    let Some(mut soft) = picture.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, PASTEL_DETAIL_SCALE);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     crate::photorust::convolve::motion_blur(&mut soft, PASTEL_ANGLE, carried);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let carry = PASTEL_DETAIL_FLOOR + detail * PASTEL_DETAIL_PER_STEP;
 
-    let Some(grain) = streaked_noise(width, height, stroke * 1.5 + 3.0, 12, (along_x, along_y)) else { return; };
+    let Some(grain) = streaked_noise(width, height, stroke * 1.5 + 3.0, 12, (along_x, along_y))
+    else {
+        return;
+    };
     let pale: [f32; 256] = std::array::from_fn(|v| 255.0 * (v as f32 / 255.0).powf(PASTEL_PALE));
 
     let stride = pixmap.stride();
@@ -758,11 +893,15 @@ pub fn rough_pastels(
         .zip(strokes.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, (out, strokes))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-pastel-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-pastel-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (sharp, soft) = (sharp.row(y as u32), soft.row(y as u32));
             for x in 0..width {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = x * 4;
                 let mut chalk = [0.0f32; 3];
                 for c in 0..3 {
@@ -780,7 +919,9 @@ pub fn rough_pastels(
             }
         });
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     crate::photorust::texture::apply_relief(pixmap, texture, scaling, relief, light, invert);
 }
 
@@ -799,9 +940,15 @@ pub(crate) fn streaked_noise(
     let noise: Option<Vec<f32>> = (0..width * height)
         .into_par_iter()
         .map(|i| {
-            if i.is_multiple_of(256) && crate::cancel::row_start(job.as_ref(), &completed, "streak-noise") { return None; }
+            if i.is_multiple_of(256)
+                && crate::cancel::row_start(job.as_ref(), &completed, "streak-noise")
+            {
+                return None;
+            }
             let value = speck((i % width) as i32, (i / width) as i32, salt);
-            if i.is_multiple_of(256) && job.is_some() { completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+            if i.is_multiple_of(256) && job.is_some() {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             Some(value)
         })
         .collect();
@@ -809,19 +956,30 @@ pub(crate) fn streaked_noise(
     let steps = length.round().max(1.0) as i32;
     let mut streaks = Vec::with_capacity(width * height);
     while streaks.len() < width * height {
-        if (streaks.len() > 0 && crate::cancel::checkpoint(job.as_ref(), "streak-allocate", streaks.len() as u64))
-            || crate::cancel::cancelled(job.as_ref()) { return None; }
-        streaks.resize(streaks.len().saturating_add(4096).min(width * height), 0.0f32);
+        if (streaks.len() > 0
+            && crate::cancel::checkpoint(job.as_ref(), "streak-allocate", streaks.len() as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
+        streaks.resize(
+            streaks.len().saturating_add(4096).min(width * height),
+            0.0f32,
+        );
     }
     let completed = std::sync::atomic::AtomicU64::new(0);
     streaks
         .par_chunks_exact_mut(width)
         .enumerate()
         .try_for_each(|(y, row)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "streak-row") { return None; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "streak-row") {
+                return None;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, slot) in row.iter_mut().enumerate() {
-                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let (mut total, mut count) = (0.0f32, 0.0f32);
                 for step in -steps / 2..=steps / 2 {
                     let sx = (x as f32 + along.0 * step as f32).round() as i32;
@@ -839,15 +997,24 @@ pub(crate) fn streaked_noise(
     // Sequential, so the sum does not depend on rayon's thread count.
     let mut sum = 0.0f32;
     for (i, &v) in streaks.iter().enumerate() {
-        if (i > 0 && i.is_multiple_of(1024) && crate::cancel::checkpoint(job.as_ref(), "streak-sum", i as u64))
-            || crate::cancel::cancelled(job.as_ref()) { return None; }
+        if (i > 0
+            && i.is_multiple_of(1024)
+            && crate::cancel::checkpoint(job.as_ref(), "streak-sum", i as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
         sum += v * v;
     }
     let spread = (sum / streaks.len() as f32).sqrt();
     if spread > 0.0 {
         streaks.par_chunks_mut(1024).try_for_each(|chunk| {
-            if crate::cancel::cancelled(job.as_ref()) { return None; }
-            for v in chunk { *v /= spread; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
+            for v in chunk {
+                *v /= spread;
+            }
             Some(())
         })?;
     }
@@ -989,7 +1156,9 @@ pub fn smudge_stick(pixmap: &mut Pixmap, length: u32, highlight: u32, intensity:
         stroke * SMUDGE_STREAK_LENGTH + 3.0,
         13,
         along,
-    ) else { return; };
+    ) else {
+        return;
+    };
     let Some(mut darkest) = darkest_along(&patches, SMUDGE_ANGLE, stroke) else {
         return;
     };

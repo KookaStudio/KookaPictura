@@ -195,7 +195,9 @@ pub(super) fn pyramid_blur(
     let boxes = level_boxes(max_radius);
     let nominal = level_nominals(&boxes);
     let (brackets, weights) = bracket_map(w, h, &nominal, max_radius, radius_at)?;
-    if crate::cancel::cancelled(job.as_ref()) { return None; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return None;
+    }
     apply_bokeh(buf, &weights, bokeh);
     let src = crate::cancel::clone_bytes(&buf.data, job.as_ref())?;
     for c in 0..planes {
@@ -203,43 +205,81 @@ pub(super) fn pyramid_blur(
         let src_plane = &src[base..base + n];
         let mut level = Vec::with_capacity(n);
         for chunk in src_plane.chunks(4096) {
-            if crate::cancel::cancelled(job.as_ref()) { return None; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             level.extend(chunk.iter().map(|&v| f64::from(v)));
         }
         let mut scratch = super::box_scratch(n, job.as_ref(), "field-allocate")?;
         let mut previous = crate::cancel::clone_bytes(src_plane, job.as_ref())?;
         let out = &mut buf.data[base..base + n];
         for (index, &radius) in boxes.iter().enumerate() {
-            if crate::cancel::cancelled(job.as_ref()) { return None; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             for _ in 0..3 {
-                super::box_blur_axis(&level, &mut scratch, w, h, radius as isize, true, job.as_ref(), &completed);
-                if crate::cancel::cancelled(job.as_ref()) { return None; }
-                super::box_blur_axis(&scratch, &mut level, w, h, radius as isize, false, job.as_ref(), &completed);
-                if crate::cancel::cancelled(job.as_ref()) { return None; }
+                super::box_blur_axis(
+                    &level,
+                    &mut scratch,
+                    w,
+                    h,
+                    radius as isize,
+                    true,
+                    job.as_ref(),
+                    &completed,
+                );
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                super::box_blur_axis(
+                    &scratch,
+                    &mut level,
+                    w,
+                    h,
+                    radius as isize,
+                    false,
+                    job.as_ref(),
+                    &completed,
+                );
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
             }
             let output_done = std::sync::atomic::AtomicU64::new(0);
-            out.par_chunks_mut(1024).enumerate().try_for_each(|(chunk, pixels)| {
-                let done = output_done.load(std::sync::atomic::Ordering::Relaxed);
-                if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-output", done))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
-                for (offset, pixel) in pixels.iter_mut().enumerate() {
-                    let i = chunk * 1024 + offset;
-                    if usize::from(brackets[i] >> 11) != index { continue; }
-                    let t = f64::from(brackets[i] & 0x07FF) / 2047.0;
-                    let from = f64::from(previous[i]);
-                    *pixel = (from + (level[i] - from) * t).round().clamp(0.0, 255.0) as u8;
-                }
-                output_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                Some(())
-            })?;
-            if index + 1 < boxes.len() {
-                previous.par_chunks_mut(1024).enumerate().try_for_each(|(chunk, pixels)| {
-                    if crate::cancel::cancelled(job.as_ref()) { return None; }
-                    for (offset, pixel) in pixels.iter_mut().enumerate() {
-                        *pixel = level[chunk * 1024 + offset].round().clamp(0.0, 255.0) as u8;
+            out.par_chunks_mut(1024)
+                .enumerate()
+                .try_for_each(|(chunk, pixels)| {
+                    let done = output_done.load(std::sync::atomic::Ordering::Relaxed);
+                    if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-output", done))
+                        || crate::cancel::cancelled(job.as_ref())
+                    {
+                        return None;
                     }
+                    for (offset, pixel) in pixels.iter_mut().enumerate() {
+                        let i = chunk * 1024 + offset;
+                        if usize::from(brackets[i] >> 11) != index {
+                            continue;
+                        }
+                        let t = f64::from(brackets[i] & 0x07FF) / 2047.0;
+                        let from = f64::from(previous[i]);
+                        *pixel = (from + (level[i] - from) * t).round().clamp(0.0, 255.0) as u8;
+                    }
+                    output_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     Some(())
                 })?;
+            if index + 1 < boxes.len() {
+                previous
+                    .par_chunks_mut(1024)
+                    .enumerate()
+                    .try_for_each(|(chunk, pixels)| {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        for (offset, pixel) in pixels.iter_mut().enumerate() {
+                            *pixel = level[chunk * 1024 + offset].round().clamp(0.0, 255.0) as u8;
+                        }
+                        Some(())
+                    })?;
             }
         }
     }
@@ -320,61 +360,80 @@ pub(super) fn apply_bokeh(buf: &mut PixelBuffer, weights: &[u8], bokeh: &BokehPa
         .into_par_iter()
         .map(|i| {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-            if (i.is_multiple_of(1024) && done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-bokeh", done))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (i.is_multiple_of(1024)
+                && done > 0
+                && crate::cancel::checkpoint(job.as_ref(), "field-bokeh", done))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             let pixel = (|| {
-            let (mut r, mut g, mut b) = (
-                f64::from(buf.data[i]),
-                f64::from(buf.data[n + i]),
-                f64::from(buf.data[2 * n + i]),
-            );
-            let weight = f64::from(weights[i]) / 255.0;
-            if weight <= 0.0 {
-                return [r as u8, g as u8, b as u8];
-            }
-            let luma = 0.299 * r + 0.587 * g + 0.114 * b;
-            let gate = light_range_gate(luma, f64::from(low), f64::from(high));
-            if gate <= 0.0 {
-                return [r as u8, g as u8, b as u8];
-            }
-            // A doubled multiplicative brighten, so a bright, well-blurred
-            // pixel blooms brilliantly toward white as the reference shows.
-            let lift = bokeh.light_bokeh / 100.0 * (luma / 255.0) * weight * gate;
-            if lift > 0.0 {
-                let scale = 1.0 + 2.0 * lift;
-                r *= scale;
-                g *= scale;
-                b *= scale;
-            }
-            let blown = r > 250.0 && g > 250.0 && b > 250.0;
-            let tint = bokeh.bokeh_color / 100.0 * weight * gate;
-            if tint > 0.0 && !blown {
+                let (mut r, mut g, mut b) = (
+                    f64::from(buf.data[i]),
+                    f64::from(buf.data[n + i]),
+                    f64::from(buf.data[2 * n + i]),
+                );
+                let weight = f64::from(weights[i]) / 255.0;
+                if weight <= 0.0 {
+                    return [r as u8, g as u8, b as u8];
+                }
                 let luma = 0.299 * r + 0.587 * g + 0.114 * b;
-                let spread = 1.0 + tint;
-                r = luma + (r - luma) * spread;
-                g = luma + (g - luma) * spread;
-                b = luma + (b - luma) * spread;
-            }
-            [to_u8(r), to_u8(g), to_u8(b)]
+                let gate = light_range_gate(luma, f64::from(low), f64::from(high));
+                if gate <= 0.0 {
+                    return [r as u8, g as u8, b as u8];
+                }
+                // A doubled multiplicative brighten, so a bright, well-blurred
+                // pixel blooms brilliantly toward white as the reference shows.
+                let lift = bokeh.light_bokeh / 100.0 * (luma / 255.0) * weight * gate;
+                if lift > 0.0 {
+                    let scale = 1.0 + 2.0 * lift;
+                    r *= scale;
+                    g *= scale;
+                    b *= scale;
+                }
+                let blown = r > 250.0 && g > 250.0 && b > 250.0;
+                let tint = bokeh.bokeh_color / 100.0 * weight * gate;
+                if tint > 0.0 && !blown {
+                    let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    let spread = 1.0 + tint;
+                    r = luma + (r - luma) * spread;
+                    g = luma + (g - luma) * spread;
+                    b = luma + (b - luma) * spread;
+                }
+                [to_u8(r), to_u8(g), to_u8(b)]
             })();
-            if i.is_multiple_of(1024) { completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+            if i.is_multiple_of(1024) {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             Some(pixel)
         })
         .collect();
-    let Some(pixels) = pixels else { return; };
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    let Some(pixels) = pixels else {
+        return;
+    };
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     for c in 0..3 {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let plane = c * n;
         let result: Option<()> = buf.data[plane..plane + n]
             .par_chunks_mut(1024)
             .zip(pixels.par_chunks(1024))
             .try_for_each(|(out, pixels)| {
-                if crate::cancel::cancelled(job.as_ref()) { return None; }
-                for (out, pixel) in out.iter_mut().zip(pixels) { *out = pixel[c]; }
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                for (out, pixel) in out.iter_mut().zip(pixels) {
+                    *out = pixel[c];
+                }
                 Some(())
             });
-        if result.is_none() { return; }
+        if result.is_none() {
+            return;
+        }
     }
 }
 
@@ -393,50 +452,70 @@ pub(super) fn apply_noise(buf: &mut PixelBuffer, weights: &[u8], noise: &BlurNoi
         .into_par_iter()
         .map(|i| {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-            if (i.is_multiple_of(1024) && done > 0 && crate::cancel::checkpoint(job.as_ref(), "field-noise", done))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
-            let pixel = (|| {
-            let (mut r, mut g, mut b) = (
-                f64::from(buf.data[i]),
-                f64::from(buf.data[n + i]),
-                f64::from(buf.data[2 * n + i]),
-            );
-            let weight = f64::from(weights[i]) / 255.0;
-            if weight > 0.0 {
-                let luma = 0.299 * r + 0.587 * g + 0.114 * b;
-                let gate = (1.0 - noise.highlights / 100.0 * luma / 255.0).clamp(0.0, 1.0);
-                let amplitude = noise.amount / 100.0 * 127.5 * weight * gate;
-                if amplitude > 0.0 {
-                    let (x, y) = ((i % width) as u32, (i / width) as u32);
-                    let mono = noise_value(noise, x, y, 0);
-                    let mix = noise.color / 100.0;
-                    let draw =
-                        |channel: u32| mono * (1.0 - mix) + noise_value(noise, x, y, channel) * mix;
-                    r += draw(0) * amplitude;
-                    g += draw(1) * amplitude;
-                    b += draw(2) * amplitude;
-                }
+            if (i.is_multiple_of(1024)
+                && done > 0
+                && crate::cancel::checkpoint(job.as_ref(), "field-noise", done))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
             }
-            [to_u8(r), to_u8(g), to_u8(b)]
+            let pixel = (|| {
+                let (mut r, mut g, mut b) = (
+                    f64::from(buf.data[i]),
+                    f64::from(buf.data[n + i]),
+                    f64::from(buf.data[2 * n + i]),
+                );
+                let weight = f64::from(weights[i]) / 255.0;
+                if weight > 0.0 {
+                    let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    let gate = (1.0 - noise.highlights / 100.0 * luma / 255.0).clamp(0.0, 1.0);
+                    let amplitude = noise.amount / 100.0 * 127.5 * weight * gate;
+                    if amplitude > 0.0 {
+                        let (x, y) = ((i % width) as u32, (i / width) as u32);
+                        let mono = noise_value(noise, x, y, 0);
+                        let mix = noise.color / 100.0;
+                        let draw = |channel: u32| {
+                            mono * (1.0 - mix) + noise_value(noise, x, y, channel) * mix
+                        };
+                        r += draw(0) * amplitude;
+                        g += draw(1) * amplitude;
+                        b += draw(2) * amplitude;
+                    }
+                }
+                [to_u8(r), to_u8(g), to_u8(b)]
             })();
-            if i.is_multiple_of(1024) { completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+            if i.is_multiple_of(1024) {
+                completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             Some(pixel)
         })
         .collect();
-    let Some(pixels) = pixels else { return; };
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    let Some(pixels) = pixels else {
+        return;
+    };
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     for c in 0..3 {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let plane = c * n;
         let result: Option<()> = buf.data[plane..plane + n]
             .par_chunks_mut(1024)
             .zip(pixels.par_chunks(1024))
             .try_for_each(|(out, pixels)| {
-                if crate::cancel::cancelled(job.as_ref()) { return None; }
-                for (out, pixel) in out.iter_mut().zip(pixels) { *out = pixel[c]; }
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                for (out, pixel) in out.iter_mut().zip(pixels) {
+                    *out = pixel[c];
+                }
                 Some(())
             });
-        if result.is_none() { return; }
+        if result.is_none() {
+            return;
+        }
     }
 }
 
@@ -557,7 +636,9 @@ fn bracket_map(
     let mut brackets = Vec::with_capacity(len);
     let mut weights = Vec::with_capacity(len);
     while brackets.len() < len {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         let end = brackets.len().saturating_add(4096).min(len);
         brackets.resize(end, 0u16);
         weights.resize(end, 0u8);
@@ -569,9 +650,13 @@ fn bracket_map(
         .enumerate()
         .try_for_each(|(chunk, (slots, weights))| {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-            if (done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
-                || crate::cancel::checkpoint(job.as_ref(), "field-bracket", done)))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (done > 0
+                && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                    || crate::cancel::checkpoint(job.as_ref(), "field-bracket", done)))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             for (offset, (slot, weight)) in slots.iter_mut().zip(weights).enumerate() {
                 let i = chunk * 1024 + offset;
                 let x = (i % w) as f64 + 0.5;
@@ -584,7 +669,11 @@ fn bracket_map(
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Some(())
         })?;
-    if crate::cancel::cancelled(job.as_ref()) { None } else { Some((brackets, weights)) }
+    if crate::cancel::cancelled(job.as_ref()) {
+        None
+    } else {
+        Some((brackets, weights))
+    }
 }
 
 /// The level whose nominal radius starts the interval containing `radius`,

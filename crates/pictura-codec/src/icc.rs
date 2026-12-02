@@ -52,11 +52,11 @@ const CHUNK_PIXELS: usize = 4096;
 
 use crate::common::{MODE_CMYK, MODE_GRAYSCALE, MODE_LAB, MODE_RGB};
 use crate::icc_convert::{convert_layers, convert_native_document};
-use crate::read::cancel;
 use crate::image_resources::{
     decode_image_resources_with_len, encode_image_resources, frame_image_resource, ImageResource,
     ICC_PROFILE,
 };
+use crate::read::cancel;
 
 /// The `Description` of an ICC profile, or `None` when it does not parse.
 pub fn profile_description(icc: &[u8]) -> Option<String> {
@@ -189,7 +189,8 @@ fn convert_buffer_with_options(
     }
     let planes = (0..color)
         .map(|ch| cancel::copy_plane_range(&buf.data, ch * n, n))
-        .collect::<Result<Vec<_>, _>>().ok()?;
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
     let converted = convert_planes_with_options(&planes, src, dst, options)?;
     if pictura_core::job::current().is_some() {
         let mut data = Vec::new();
@@ -208,7 +209,12 @@ fn convert_buffer_with_options(
             data.resize(dst + count, 0);
             buf.data.read_into(offset, &mut data[dst..]);
         }
-        return Some(PixelBuffer { width: buf.width, height: buf.height, channels: buf.channels, data: data.into() });
+        return Some(PixelBuffer {
+            width: buf.width,
+            height: buf.height,
+            channels: buf.channels,
+            data: data.into(),
+        });
     }
     let mut out = buf.clone();
     for (ch, plane) in converted.into_iter().enumerate() {
@@ -392,7 +398,10 @@ pub(super) fn convert_planes_with_options(
     for start in (0..n).step_by(CHUNK_PIXELS) {
         cancel::check().ok()?;
         let end = (start + CHUNK_PIXELS).min(n);
-        let chunk = planes.iter().map(|plane| plane[start..end].to_vec()).collect::<Vec<_>>();
+        let chunk = planes
+            .iter()
+            .map(|plane| plane[start..end].to_vec())
+            .collect::<Vec<_>>();
         let converted = convert_planes_contiguous(&chunk, src, dst, options)?;
         for (out, segment) in output.iter_mut().zip(converted) {
             out.extend(segment);
@@ -416,7 +425,10 @@ thread_local! {
 }
 
 fn convert_planes_contiguous(
-    planes: &[Vec<u8>], src: &Profile, dst: &Profile, options: ConversionOptions,
+    planes: &[Vec<u8>],
+    src: &Profile,
+    dst: &Profile,
+    options: ConversionOptions,
 ) -> Option<Vec<Vec<u8>>> {
     let channels = planes.len();
     if channels != 1 && channels != 3 {
@@ -497,7 +509,9 @@ pub fn convert_document_with(
     let Some(job) = pictura_core::job::current() else {
         return convert_document_impl(doc, dst, options);
     };
-    if job.cancelled() { return false; }
+    if job.cancelled() {
+        return false;
+    }
     let mut staged = doc.clone();
     if !convert_document_impl(&mut staged, dst, options) || job.cancelled() {
         return false;

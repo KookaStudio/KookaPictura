@@ -43,13 +43,22 @@ pub fn ntsc_colors(buf: &mut PixelBuffer) -> Result<(), FilterError> {
     let n = buf.pixel_count();
     let job = crate::cancel::current();
     let mut completed = 0u64;
-    if let Some(job) = &job { job.begin_stage(n.div_ceil(128) as u64); }
+    if let Some(job) = &job {
+        job.begin_stage(n.div_ceil(128) as u64);
+    }
     for i in 0..n {
         if i.is_multiple_of(128) {
             if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
                 || crate::cancel::checkpoint(job.as_ref(), "ntsc-block", completed)
-            { return Err(FilterError::Cancelled); }
-            if i > 0 { completed += 1; if let Some(job) = &job { job.advance(1); } }
+            {
+                return Err(FilterError::Cancelled);
+            }
+            if i > 0 {
+                completed += 1;
+                if let Some(job) = &job {
+                    job.advance(1);
+                }
+            }
         }
         let rgb = [
             f64::from(buf.data[i]) / 255.0,
@@ -84,7 +93,9 @@ pub fn de_interlace(
     let planes = buf.channels as usize;
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
-    if let Some(job) = &job { job.begin_stage(planes.saturating_mul(h) as u64); }
+    if let Some(job) = &job {
+        job.begin_stage(planes.saturating_mul(h) as u64);
+    }
     for plane in 0..planes {
         let base = plane * n;
         let src = crate::cancel::clone_bytes(&buf.data[base..base + n], job.as_ref())
@@ -96,14 +107,18 @@ pub fn de_interlace(
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                     || crate::cancel::checkpoint(job.as_ref(), "deinterlace-row", done)
-                { return; }
+                {
+                    return;
+                }
                 if !field.eliminates(y) {
                     return;
                 }
                 let above = retained_above(y);
                 let below = retained_below(y, h);
                 for (x, out) in row.iter_mut().enumerate() {
-                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     *out = match method {
                         DeinterlaceMethod::Interpolation => {
                             let a = u16::from(src[above * w + x]);
@@ -114,9 +129,13 @@ pub fn de_interlace(
                     };
                 }
                 completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if let Some(job) = &job { job.advance(1); }
+                if let Some(job) = &job {
+                    job.advance(1);
+                }
             });
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }

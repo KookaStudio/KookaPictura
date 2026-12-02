@@ -64,7 +64,8 @@ impl<T: TileSample> TiledSink<T> {
                 for row in self.strip.chunks_exact(self.width).take(self.rows) {
                     tile.extend_from_slice(&row[left..right]);
                 }
-                self.plane.write_rect_from(left..right, ys.clone(), self.width, &tile);
+                self.plane
+                    .write_rect_from(left..right, ys.clone(), self.width, &tile);
                 self.plane.settle_rect(left..right, ys.clone());
                 #[cfg(test)]
                 TILED_WRITE_HOOK.with(|hook| {
@@ -141,9 +142,23 @@ pub(super) fn stream_channel(
             let predict = (compression == COMPRESSION_ZIP_PREDICTION).then_some((width, depth));
             // A zlib stream that fails anywhere is retried as raw deflate, as
             // the dense `inflate` does.
-            match build(&mut |f| zip_rows(ZlibDecoder::new(ZipInput(payload)), stride, height, predict, f)) {
+            match build(&mut |f| {
+                zip_rows(
+                    ZlibDecoder::new(ZipInput(payload)),
+                    stride,
+                    height,
+                    predict,
+                    f,
+                )
+            }) {
                 Err(RowError::Stream) => build(&mut |f| {
-                    zip_rows(DeflateDecoder::new(ZipInput(payload)), stride, height, predict, f)
+                    zip_rows(
+                        DeflateDecoder::new(ZipInput(payload)),
+                        stride,
+                        height,
+                        predict,
+                        f,
+                    )
                 }),
                 other => other,
             }
@@ -267,8 +282,18 @@ impl Sinks {
     fn new(width: usize, height: usize, depth: u16, keep_native: bool) -> Result<Self, PsdError> {
         let narrow = TiledSink::new(width, height)?;
         Ok(match depth {
-            16 => Self::Sixteen(narrow, keep_native.then(|| TiledSink::new(width, height)).transpose()?),
-            32 => Self::ThirtyTwo(narrow, keep_native.then(|| TiledSink::new(width, height)).transpose()?),
+            16 => Self::Sixteen(
+                narrow,
+                keep_native
+                    .then(|| TiledSink::new(width, height))
+                    .transpose()?,
+            ),
+            32 => Self::ThirtyTwo(
+                narrow,
+                keep_native
+                    .then(|| TiledSink::new(width, height))
+                    .transpose()?,
+            ),
             _ => Self::Eight(narrow),
         })
     }
@@ -307,10 +332,12 @@ impl Sinks {
         Ok(match self {
             Sinks::Eight(sink) => (sink.finish()?, None),
             Sinks::Sixteen(narrow, native) => (
-                narrow.finish()?, native.map(TiledSink::finish).transpose()?.map(Samples::U16),
+                narrow.finish()?,
+                native.map(TiledSink::finish).transpose()?.map(Samples::U16),
             ),
             Sinks::ThirtyTwo(narrow, native) => (
-                narrow.finish()?, native.map(TiledSink::finish).transpose()?.map(Samples::F32),
+                narrow.finish()?,
+                native.map(TiledSink::finish).transpose()?.map(Samples::F32),
             ),
         })
     }

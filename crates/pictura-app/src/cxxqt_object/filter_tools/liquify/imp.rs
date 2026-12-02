@@ -242,7 +242,12 @@ pub(super) fn liquify_begin(view: &PictureView) -> bool {
     mesh.set_clip(clip);
     let session = Session {
         mesh,
-        source: Arc::new(Mutex::new(LiquifySource::new(w as u32, h as u32, color, channel(-1)))),
+        source: Arc::new(Mutex::new(LiquifySource::new(
+            w as u32,
+            h as u32,
+            color,
+            channel(-1),
+        ))),
         brush: LiquifyBrush::new(LiquifyTool::ForwardWarp, 100.0),
         last: None,
         mask: None,
@@ -269,26 +274,53 @@ pub(super) fn liquify_origin() -> Vec<i32> {
 }
 
 pub(super) fn liquify_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32) -> bool {
-    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) { return false; }
-    let Some((source, mesh, mask)) = with_session(None, |s| {
-        Some((s.source.clone(), s.mesh.clone(), s.mask))
-    }) else {
+    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) {
+        return false;
+    }
+    let Some((source, mesh, mask)) =
+        with_session(None, |s| Some((s.source.clone(), s.mesh.clone(), s.mask)))
+    else {
         return false;
     };
-    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
-        let mut frame = Frame::allocate(w, h, job)?;
-        source.lock().unwrap_or_else(|e| e.into_inner()).render_cancellable(
-            &mesh, [x, y], zoom, (w as usize, h as usize), &mut frame.rgba, mask,
-        )?;
-        Some(frame)
-    }))
+    VIEWPORT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request(Box::new(move |job| {
+            let mut frame = Frame::allocate(w, h, job)?;
+            source
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .render_cancellable(
+                    &mesh,
+                    [x, y],
+                    zoom,
+                    (w as usize, h as usize),
+                    &mut frame.rgba,
+                    mask,
+                )?;
+            Some(frame)
+        }))
 }
 
 pub(super) fn liquify_render_take() -> QImage {
     let frame = VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).poll();
-    let Some(Frame { width, height, rgba }) = frame else { return QImage::default(); };
+    let Some(Frame {
+        width,
+        height,
+        rgba,
+    }) = frame
+    else {
+        return QImage::default();
+    };
     // SAFETY: Frame::allocate supplies width*height premultiplied RGBA8888 bytes.
-    unsafe { QImage::from_raw_bytes(rgba, width, height, QImageFormat::Format_RGBA8888_Premultiplied) }
+    unsafe {
+        QImage::from_raw_bytes(
+            rgba,
+            width,
+            height,
+            QImageFormat::Format_RGBA8888_Premultiplied,
+        )
+    }
 }
 
 pub(super) fn liquify_render_busy() -> bool {
@@ -296,23 +328,39 @@ pub(super) fn liquify_render_busy() -> bool {
 }
 
 pub(super) fn liquify_grid_start(
-    x0: f64, y0: f64, x1: f64, y1: f64, spacing: f64, step: f64,
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+    spacing: f64,
+    step: f64,
 ) -> bool {
-    let Some(mesh) = with_session(None, |s| Some(s.mesh.clone())) else { return false; };
-    GRID.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
-        let points = mesh.grid_lines_cancellable([x0, y0, x1, y1], spacing, step)?;
-        let mut result = Vec::new();
-        result.try_reserve_exact(points.len().checked_mul(2)?).ok()?;
-        for chunk in points.chunks(512) {
-            if job.cancelled() { return None; }
-            result.extend(chunk.iter().flatten().copied());
-        }
-        Some(result)
-    }))
+    let Some(mesh) = with_session(None, |s| Some(s.mesh.clone())) else {
+        return false;
+    };
+    GRID.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request(Box::new(move |job| {
+            let points = mesh.grid_lines_cancellable([x0, y0, x1, y1], spacing, step)?;
+            let mut result = Vec::new();
+            result
+                .try_reserve_exact(points.len().checked_mul(2)?)
+                .ok()?;
+            for chunk in points.chunks(512) {
+                if job.cancelled() {
+                    return None;
+                }
+                result.extend(chunk.iter().flatten().copied());
+            }
+            Some(result)
+        }))
 }
 
 pub(super) fn liquify_grid_take() -> Vec<f64> {
-    GRID.lock().unwrap_or_else(|e| e.into_inner()).poll().unwrap_or_default()
+    GRID.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .poll()
+        .unwrap_or_default()
 }
 
 pub(super) fn liquify_grid_busy() -> bool {
@@ -348,35 +396,60 @@ pub(super) fn liquify_backdrop_start(view: &PictureView, path: &QString) -> bool
     let state = commit_source_state(rust);
     let hold = workspace_preview_hold(view);
     let path = path.to_string();
-    BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
-        let _hold = hold.as_ref().map(|hold| hold.worker(job));
-        let picture = if path.is_empty() {
-            hidden_layer_region(&mut doc, &active, frame).map(|(base, at)| {
-                (base, at.left, at.top)
+    BACKDROP
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request(Box::new(move |job| {
+            let _hold = hold.as_ref().map(|hold| hold.worker(job));
+            let picture = if path.is_empty() {
+                hidden_layer_region(&mut doc, &active, frame)
+                    .map(|(base, at)| (base, at.left, at.top))
+            } else {
+                active_pixel_layer(&doc, Some(&path)).and_then(|layer| {
+                    let clipped = layer.rect.intersect(frame)?;
+                    Some((
+                        layer_buffer_within(layer, clipped)?,
+                        clipped.left,
+                        clipped.top,
+                    ))
+                })
+            };
+            let (buffer, left, top) = picture?;
+            if job.cancelled() {
+                return None;
+            }
+            let buffer = if path.is_empty() {
+                filter_display_buffer(&doc, &buffer).ok()?
+            } else {
+                buffer
+            };
+            let mut output = Frame::allocate(frame.width(), frame.height(), job)?;
+            place_in_frame(
+                &buffer,
+                left - frame.left,
+                top - frame.top,
+                frame,
+                &mut output.rgba,
+            )?;
+            workspace_preview_checkpoint(job, "preview-filtered");
+            (!job.cancelled()).then_some(Backdrop {
+                state,
+                target: active,
+                frame: output,
             })
-        } else {
-            active_pixel_layer(&doc, Some(&path)).and_then(|layer| {
-                let clipped = layer.rect.intersect(frame)?;
-                Some((layer_buffer_within(layer, clipped)?, clipped.left, clipped.top))
-            })
-        };
-        let (buffer, left, top) = picture?;
-        if job.cancelled() { return None; }
-        let buffer = if path.is_empty() {
-            filter_display_buffer(&doc, &buffer).ok()?
-        } else {
-            buffer
-        };
-        let mut output = Frame::allocate(frame.width(), frame.height(), job)?;
-        place_in_frame(&buffer, left - frame.left, top - frame.top, frame, &mut output.rgba)?;
-        workspace_preview_checkpoint(job, "preview-filtered");
-        (!job.cancelled()).then_some(Backdrop { state, target: active, frame: output })
-    }))
+        }))
 }
 
 pub(super) fn liquify_backdrop_take(view: &PictureView) -> QImage {
     let result = BACKDROP.lock().unwrap_or_else(|e| e.into_inner()).poll();
-    let Some(Backdrop { state, target, frame }) = result else { return QImage::default(); };
+    let Some(Backdrop {
+        state,
+        target,
+        frame,
+    }) = result
+    else {
+        return QImage::default();
+    };
     let rust = view.rust();
     if state != commit_source_state(rust) || rust.layer_target.single() != Some(target.as_str()) {
         return QImage::default();
@@ -394,7 +467,13 @@ pub(super) fn liquify_backdrop_cancel() {
 
 /// `buffer` (gray, gray+alpha, RGB or RGBA planes) placed at `(dx, dy)` in a
 /// clear straight-alpha RGBA8 image the size of `frame`.
-fn place_in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect, out: &mut [u8]) -> Option<()> {
+fn place_in_frame(
+    buffer: &PixelBuffer,
+    dx: i32,
+    dy: i32,
+    frame: PsdRect,
+    out: &mut [u8],
+) -> Option<()> {
     let (fw, fh) = (
         frame.width().max(0) as usize,
         frame.height().max(0) as usize,
@@ -404,13 +483,17 @@ fn place_in_frame(buffer: &PixelBuffer, dx: i32, dy: i32, frame: PsdRect, out: &
     let channels = buffer.channels as usize;
     let job = pictura_core::job::current();
     for y in 0..fh {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let sy = y as i64 - i64::from(dy);
         if sy < 0 || sy >= bh as i64 {
             continue;
         }
         for x in 0..fw {
-            if x % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if x % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let sx = x as i64 - i64::from(dx);
             if sx < 0 || sx >= bw as i64 {
                 continue;

@@ -61,7 +61,11 @@ fn preview_impl(
     job: Option<&Arc<JobProgress>>,
 ) -> Result<PixelBuffer, PsdError> {
     let check = || {
-        if job.is_some_and(|job| job.cancelled()) { Err(PsdError::Cancelled) } else { Ok(()) }
+        if job.is_some_and(|job| job.cancelled()) {
+            Err(PsdError::Cancelled)
+        } else {
+            Ok(())
+        }
     };
     check()?;
     // Stored plate samples are ink-inverted: 255 is no ink.
@@ -92,7 +96,11 @@ fn preview_impl(
     } else {
         Plane::filled(width, height, 3, 255u8)
     };
-    let chunk = if job.is_some() { width.min(4096).max(1) } else { width.max(1) };
+    let chunk = if job.is_some() {
+        width.min(4096).max(1)
+    } else {
+        width.max(1)
+    };
     let mut shown = [vec![255u8; chunk], vec![255u8; chunk], vec![255u8; chunk]];
     let mut samples = vec![0u8; chunk];
     for y in 0..height {
@@ -185,27 +193,36 @@ mod tests {
         for id in 0..3 {
             doc.channels.push(Channel {
                 id,
-                data: (0..width * height).map(|p| ((p * 19 + 43 * id as u32) % 251) as u8)
-                    .collect::<Vec<_>>().into(),
+                data: (0..width * height)
+                    .map(|p| ((p * 19 + 43 * id as u32) % 251) as u8)
+                    .collect::<Vec<_>>()
+                    .into(),
             });
         }
-        let infos = (0..3).map(|i| ChannelDisplayInfo {
-            color_space: 0,
-            components: std::array::from_fn(|c| if c == i { 0 } else { u16::MAX }),
-            opacity: 60 + i as u16 * 10,
-            mode: SPOT_CHANNEL_MODE,
-        }).collect::<Vec<_>>();
+        let infos = (0..3)
+            .map(|i| ChannelDisplayInfo {
+                color_space: 0,
+                components: std::array::from_fn(|c| if c == i { 0 } else { u16::MAX }),
+                opacity: 60 + i as u16 * 10,
+                mode: SPOT_CHANNEL_MODE,
+            })
+            .collect::<Vec<_>>();
         crate::set_display_info(&mut doc, &infos);
         let expected = multichannel_preview(&doc);
         let on = JobProgress::new();
-        assert_eq!(job::scope(&on, || multichannel_preview_cancellable(&doc)).unwrap(), expected);
+        assert_eq!(
+            job::scope(&on, || multichannel_preview_cancellable(&doc)).unwrap(),
+            expected
+        );
 
         let stopped = JobProgress::new();
         let partial = job::scope(&stopped, || {
-            PLATE_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
-                assert_eq!(completed, 4096);
-                job::current().expect("scoped plate composition").cancel();
-            })));
+            PLATE_CHUNK_HOOK.with(|hook| {
+                hook.set(Some(|completed| {
+                    assert_eq!(completed, 4096);
+                    job::current().expect("scoped plate composition").cancel();
+                }))
+            });
             let result = multichannel_preview_cancellable(&doc);
             PLATE_CHUNK_HOOK.with(|hook| hook.set(None));
             result

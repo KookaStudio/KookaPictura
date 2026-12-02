@@ -93,10 +93,14 @@ pub fn smart(
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "smart-blur-row", done)
-            { return; }
+            {
+                return;
+            }
             let y = y as isize;
             for x in 0..w {
-                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let xi = x as isize;
                 let p = at(xi, y);
                 let edge = mode != SmartBlurMode::Normal
@@ -110,7 +114,9 @@ pub fn smart(
                         let mut acc = [0f32; 4];
                         let mut total = 0f32;
                         for (i, tap) in taps.iter().enumerate() {
-                            if i.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
+                            if i.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                                return;
+                            }
                             let q = at(xi + tap.dx, y + tap.dy);
                             if !far(p, q) {
                                 for c in 0..4 {
@@ -132,7 +138,9 @@ pub fn smart(
             }
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 

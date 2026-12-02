@@ -48,7 +48,9 @@ impl FilterProxy {
         scale: f64,
     ) -> Option<Self> {
         let job = pictura_core::job::current();
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let region = region.clip_to(doc.width, doc.height)?;
         let scale = if scale.is_finite() && scale > 0.0 {
             scale.min(1.0)
@@ -66,9 +68,13 @@ impl FilterProxy {
             .expect("valid source planes");
         proxy.channels.clear();
         for_each_layer(&mut proxy.layers, &mut |layer| {
-            if !job.as_ref().is_some_and(|job| job.cancelled()) { reduce_layer(layer, &map); }
+            if !job.as_ref().is_some_and(|job| job.cancelled()) {
+                reduce_layer(layer, &map);
+            }
         });
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         // A layerless document composites from its flat image; a layered one
         // composites its layers, so the reduced composite is unused.
         proxy
@@ -88,7 +94,9 @@ impl FilterProxy {
             let (rect, samples) = map.plane(&data, 0, region)?;
             Coverage::new(rect, samples.into(), coverage.outside())
         });
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         Some(Self {
             doc: proxy,
             selection,
@@ -483,7 +491,9 @@ impl Map {
             out.width() as usize,
             out.height() as usize,
         );
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return None; }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         Some((out, samples))
     }
 }
@@ -610,18 +620,27 @@ fn box_reduce(
         #[cfg(test)]
         if let Some(job) = &job {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-            if done > 0 && crate::filter::cancel_test_support::checkpoint(job, "proxy-reduce", done) { return; }
+            if done > 0 && crate::filter::cancel_test_support::checkpoint(job, "proxy-reduce", done)
+            {
+                return;
+            }
         }
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let (y0, y1) = span(oy, window.h, dh);
         // Whole source rows add into per-column sums, which vectorizes; each
         // output then sums its columns. A column holds at most 255 per row.
         let mut columns = vec![0u32; window.w];
         let mut bytes = vec![0u8; window.w.min(4096)];
         for y in y0..y1 {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for (chunk, sums) in columns.chunks_mut(4096).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let offset = (first_row + window.y + y) * stride + window.x + chunk * 4096;
                 let source = &mut bytes[..sums.len()];
                 src.read_into(offset, source);
@@ -633,7 +652,9 @@ fn box_reduce(
         for (px, &(x0, x1)) in row.iter_mut().zip(&xs) {
             let mut sum = 0u64;
             for chunk in columns[x0..x1].chunks(4096) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 sum += chunk.iter().map(|&v| u64::from(v)).sum::<u64>();
             }
             let n = ((y1 - y0) * (x1 - x0)) as u64;
@@ -666,7 +687,9 @@ mod tests {
         let pause = crate::filter::cancel_test_support::pause_once(&token, "proxy-reduce");
         let worker_token = token.clone();
         let worker = std::thread::spawn(move || {
-            let result = pictura_core::job::scope(&worker_token, || FilterProxy::new(&doc, None, rect(0, 0, 256, 256), 0.5));
+            let result = pictura_core::job::scope(&worker_token, || {
+                FilterProxy::new(&doc, None, rect(0, 0, 256, 256), 0.5)
+            });
             (result, doc)
         });
         let reached = pause.wait();

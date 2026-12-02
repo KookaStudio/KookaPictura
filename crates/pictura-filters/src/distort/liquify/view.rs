@@ -59,9 +59,12 @@ impl Level {
             }
             acc.map(|v| ((v + n / 2) / n) as u8)
         })?;
-        Some(Self { width: w, height: h, px })
+        Some(Self {
+            width: w,
+            height: h,
+            px,
+        })
     }
-
 }
 
 /// The layer the dialog distorts: its full-resolution planes (shared, not
@@ -90,7 +93,10 @@ impl LiquifySource {
     }
 
     fn premultiplied(&self, i: usize) -> [f32; 4] {
-        let a = self.alpha.as_ref().map_or(255.0, |a| f32::from(a.sample(i).unwrap_or(0)));
+        let a = self
+            .alpha
+            .as_ref()
+            .map_or(255.0, |a| f32::from(a.sample(i).unwrap_or(0)));
         let k = a / 255.0;
         [
             f32::from(self.color[0].sample(i).unwrap_or(0)) * k,
@@ -222,7 +228,9 @@ impl LiquifySource {
             }
             let y = origin[1] + (j as f64 + 0.5) / zoom;
             for i in 0..w {
-                if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
+                if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let x = origin[0] + (i as f64 + 0.5) / zoom;
                 let px = &mut line[i * 4..i * 4 + 4];
                 if !(0.0..lw).contains(&x) || !(0.0..lh).contains(&y) || !mesh.contains(x, y) {
@@ -277,7 +285,6 @@ impl LiquifySource {
     }
 }
 
-
 #[cfg(test)]
 mod cancellation_tests {
     use super::*;
@@ -286,7 +293,12 @@ mod cancellation_tests {
     fn source() -> LiquifySource {
         let pixels: Vec<_> = (0..256 * 256).map(|i| (i % 251) as u8).collect();
         let plane: Plane<u8> = pixels.into();
-        LiquifySource::new(256, 256, [plane.clone(), plane.clone(), plane.clone()], Some(plane))
+        LiquifySource::new(
+            256,
+            256,
+            [plane.clone(), plane.clone(), plane.clone()],
+            Some(plane),
+        )
     }
 
     #[test]
@@ -298,10 +310,15 @@ mod cancellation_tests {
         let mut scoped = vec![0; baseline.len()];
         job::scope(&token, || {
             source().render_cancellable(&mesh, [0.0, 0.0], 0.25, (128, 128), &mut scoped, None)
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(scoped, baseline);
 
-        for stage in ["liquify-mip-source", "liquify-mip-half", "liquify-viewport-row"] {
+        for stage in [
+            "liquify-mip-source",
+            "liquify-mip-half",
+            "liquify-viewport-row",
+        ] {
             let token = job::JobProgress::new();
             let pause = crate::cancel::test_support::pause_once(&token, stage);
             let worker_token = token.clone();
@@ -310,7 +327,8 @@ mod cancellation_tests {
                 let mesh = LiquifyMesh::new(256, 256);
                 job::scope(&worker_token, || {
                     source().render_cancellable(&mesh, [0.0, 0.0], 0.25, (128, 128), &mut out, None)
-                }).map(|()| out)
+                })
+                .map(|()| out)
             });
             let reached = pause.wait();
             token.cancel();

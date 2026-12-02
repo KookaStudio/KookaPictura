@@ -41,7 +41,11 @@ impl LensSource {
             crate::cancel::clone_bytes(&buf.data[c * n..(c + 1) * n], job.as_ref()).map(Into::into)
         };
         let color = [plane(0)?, plane(1)?, plane(2)?];
-        let alpha = if buf.channels == 4 { Some(plane(3)?) } else { None };
+        let alpha = if buf.channels == 4 {
+            Some(plane(3)?)
+        } else {
+            None
+        };
         Some(Self::new(buf.width, buf.height, color, alpha))
     }
 
@@ -62,7 +66,10 @@ impl LensSource {
             for (i, &kx) in wx.iter().enumerate() {
                 let at = row + tap(x0, i, w);
                 let k = kx * ky;
-                let a = self.alpha.as_ref().map_or(255.0, |al| f64::from(al.sample(at).unwrap_or(0)));
+                let a = self
+                    .alpha
+                    .as_ref()
+                    .map_or(255.0, |al| f64::from(al.sample(at).unwrap_or(0)));
                 for (o, plane) in out.iter_mut().zip(&self.color) {
                     *o += k * f64::from(plane.sample(at).unwrap_or(0)) * a / 255.0;
                 }
@@ -101,7 +108,9 @@ impl LensSource {
         size: (usize, usize),
         out: &mut [u8],
     ) -> Option<()> {
-        if size.0 == 0 { return Some(()); }
+        if size.0 == 0 {
+            return Some(());
+        }
         let job = crate::cancel::current();
         let completed = std::sync::atomic::AtomicU64::new(0);
         let (lw, lh) = (self.width as f64, self.height as f64);
@@ -114,7 +123,9 @@ impl LensSource {
                 }
                 let y = origin[1] + (j as f64 + 0.5) / zoom;
                 for (i, px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                    if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if i % 64 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     let x = origin[0] + (i as f64 + 0.5) / zoom;
                     let inside = (0.0..lw).contains(&x) && (0.0..lh).contains(&y);
                     let v = match (inside, map) {
@@ -216,7 +227,11 @@ fn shade(map: &LensMap, src: &LensSource, p: [f64; 2], clear: bool) -> [f64; 4] 
 }
 
 /// Write `source` corrected through `map` over `buf`'s planes.
-pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) -> Result<(), crate::FilterError> {
+pub(super) fn commit(
+    map: &LensMap,
+    source: &LensSource,
+    buf: &mut PixelBuffer,
+) -> Result<(), crate::FilterError> {
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
     let (w, h) = (buf.width as usize, buf.height as usize);
@@ -227,10 +242,14 @@ pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) 
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "lens-correction-row", done)
-            { return Vec::new(); }
+            {
+                return Vec::new();
+            }
             let mut out = vec![0u8; w * planes];
             for (x, px) in out.chunks_exact_mut(planes).enumerate() {
-                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return Vec::new(); }
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Vec::new();
+                }
                 let v = shade(map, source, [x as f64 + 0.5, y as f64 + 0.5], planes == 4);
                 let a = v[3];
                 for (c, o) in px.iter_mut().enumerate() {
@@ -247,13 +266,19 @@ pub(super) fn commit(map: &LensMap, source: &LensSource, buf: &mut PixelBuffer) 
             out
         })
         .collect();
-    if crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(crate::FilterError::Cancelled);
+    }
     let n = w * h;
     let data = &mut *buf.data;
     for (y, row) in rows.iter().enumerate() {
-        if crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(crate::FilterError::Cancelled);
+        }
         for (x, px) in row.chunks_exact(planes).enumerate() {
-            if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return Err(crate::FilterError::Cancelled); }
+            if x.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                return Err(crate::FilterError::Cancelled);
+            }
             for (c, &v) in px.iter().enumerate() {
                 data[c * n + y * w + x] = v;
             }

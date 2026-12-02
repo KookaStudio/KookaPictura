@@ -60,34 +60,38 @@ pub fn grain(
     let mut fields = Vec::new();
     if let Some(k) = colour_kind {
         for c in 0..3 {
-            let Some(mut field) = crate::cancel::collect_indexed(width * height, "grain-colour", |i| {
-                        let (x, y) = (i % width, i / width);
-                        GRAIN_SHARED * grain_noise(x, y, 10)
-                            + (1.0 - GRAIN_SHARED) * grain_noise(x, y, 11 + c)
-            }) else {
+            let Some(mut field) =
+                crate::cancel::collect_indexed(width * height, "grain-colour", |i| {
+                    let (x, y) = (i % width, i / width);
+                    GRAIN_SHARED * grain_noise(x, y, 10)
+                        + (1.0 - GRAIN_SHARED) * grain_noise(x, y, 11 + c)
+                })
+            else {
                 return;
             };
             if k.clump > 0.0 {
                 crate::photorust::artistic::blur_field(&mut field, width, height, k.clump);
             }
             crate::photorust::brush_strokes::unit_spread(&mut field);
-            if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+            if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+                return;
+            }
             fields.push(field);
         }
     }
     let streaks = if matches!(kind, GrainType::Horizontal | GrainType::Vertical) {
         let Some(streaks) = crate::cancel::collect_indexed(width * height, "grain-streaks", |i| {
-                let (x, y) = (i % width, i / width);
-                // Along the band, and which band.
-                let (along, band) = if kind == GrainType::Horizontal {
-                    (x, y)
-                } else {
-                    (y, x)
-                };
-                let row = value_noise(0.0, band as f32, GRAIN_BAND, 61) * 2.0 - 1.0;
-                let fade = value_noise(along as f32, band as f32 * 37.0, GRAIN_BAND_FADE, 62);
-                let fade = GRAIN_BAND_FLOOR + (1.0 - GRAIN_BAND_FLOOR) * fade;
-                row * fade + grain_noise(x, y, 63) * GRAIN_BAND_GRIT
+            let (x, y) = (i % width, i / width);
+            // Along the band, and which band.
+            let (along, band) = if kind == GrainType::Horizontal {
+                (x, y)
+            } else {
+                (y, x)
+            };
+            let row = value_noise(0.0, band as f32, GRAIN_BAND, 61) * 2.0 - 1.0;
+            let fade = value_noise(along as f32, band as f32 * 37.0, GRAIN_BAND_FADE, 62);
+            let fade = GRAIN_BAND_FLOOR + (1.0 - GRAIN_BAND_FLOOR) * fade;
+            row * fade + grain_noise(x, y, 63) * GRAIN_BAND_GRIT
         }) else {
             return;
         };
@@ -100,10 +104,12 @@ pub fn grain(
     let around: Vec<f32> = if kind == GrainType::Speckle {
         let bytes = pixmap.as_bytes();
         let stride = pixmap.stride();
-        let Some(mut field) = crate::cancel::collect_indexed(width * height, "grain-neighbourhood", |i| {
+        let Some(mut field) =
+            crate::cancel::collect_indexed(width * height, "grain-neighbourhood", |i| {
                 let p = &bytes[(i / width) * stride + (i % width) * 4..];
                 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
-        }) else {
+            })
+        else {
             return;
         };
         crate::photorust::artistic::blur_field(
@@ -112,7 +118,9 @@ pub fn grain(
             height,
             GRAIN_SPECKLE_NEIGHBOURHOOD,
         );
-        if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+            return;
+        }
         field
     } else {
         Vec::new()
@@ -138,10 +146,14 @@ pub fn grain(
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, row)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "texture-work") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-work") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * width + x;
                 let lum = 0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32;
                 let out: [f32; 3] = match kind {
@@ -318,31 +330,31 @@ pub fn mosaic_tiles(pixmap: &mut Pixmap, size: u32, grout: u32, lighten: u32) {
     let bytes = pixmap.as_bytes();
     let stride = pixmap.stride();
     let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
-            let p = &bytes[(i / width) * stride + (i % width) * 4..];
-            (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
-        }) else {
+        let p = &bytes[(i / width) * stride + (i % width) * 4..];
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
 
     // How far each pixel is inside its tile: negative in the grout.
     let Some(inside) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
-            let (x, y) = ((i % width) as f32, (i / width) as f32);
-            let u = x + (value_noise(x, y, grain, 101) - 0.5) * 2.0 * jag;
-            let v = y + (value_noise(x, y, grain, 102) - 0.5) * 2.0 * jag;
-            // The nearest line of the grid each way, and whether the stretch
-            // of it here got any grout.
-            let (col, row) = ((u / size).round(), (v / size).round());
-            let (cell_x, cell_y) = ((u / size).floor() as i32, (v / size).floor() as i32);
-            let mut across = (u - col * size).abs();
-            if lattice(col as i32, cell_y, 103) < TILE_MISSING {
-                across = f32::MAX;
-            }
-            let mut down = (v - row * size).abs();
-            if lattice(cell_x, row as i32, 104) < TILE_MISSING {
-                down = f32::MAX;
-            }
-            across.min(down) - half_grout
-        }) else {
+        let (x, y) = ((i % width) as f32, (i / width) as f32);
+        let u = x + (value_noise(x, y, grain, 101) - 0.5) * 2.0 * jag;
+        let v = y + (value_noise(x, y, grain, 102) - 0.5) * 2.0 * jag;
+        // The nearest line of the grid each way, and whether the stretch
+        // of it here got any grout.
+        let (col, row) = ((u / size).round(), (v / size).round());
+        let (cell_x, cell_y) = ((u / size).floor() as i32, (v / size).floor() as i32);
+        let mut across = (u - col * size).abs();
+        if lattice(col as i32, cell_y, 103) < TILE_MISSING {
+            across = f32::MAX;
+        }
+        let mut down = (v - row * size).abs();
+        if lattice(cell_x, row as i32, 104) < TILE_MISSING {
+            down = f32::MAX;
+        }
+        across.min(down) - half_grout
+    }) else {
         return;
     };
 
@@ -350,11 +362,15 @@ pub fn mosaic_tiles(pixmap: &mut Pixmap, size: u32, grout: u32, lighten: u32) {
         let t = t.clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    let Some(mut surface) = crate::cancel::collect_indexed(width * height, "texture-field", |i| smooth(inside[i] / bevel) * TILE_HEIGHT + lum[i] * TILE_PICTURE_RELIEF) else {
+    let Some(mut surface) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
+        smooth(inside[i] / bevel) * TILE_HEIGHT + lum[i] * TILE_PICTURE_RELIEF
+    }) else {
         return;
     };
     crate::photorust::artistic::blur_field(&mut surface, width, height, 0.4);
-    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return;
+    }
 
     let (lx, ly) = Light::TopLeft.towards();
     let grey = TILE_GROUT_GREY + lighten * TILE_GROUT_PER_STEP;
@@ -367,11 +383,15 @@ pub fn mosaic_tiles(pixmap: &mut Pixmap, size: u32, grout: u32, lighten: u32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
-                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * width + x;
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (surface[y * width + right] - surface[y * width + left])
@@ -532,36 +552,33 @@ pub fn patchwork(pixmap: &mut Pixmap, square: u32, relief: u32) {
     // Each square's average colour, lifted, and its height.
     let bytes = pixmap.as_bytes();
     let Some(squares) = crate::cancel::collect_indexed(cols * rows, "texture-field", |k| {
-            let (cx, cy) = (k % cols, k / cols);
-            let mut total = [0.0f32; 3];
-            let mut count = 0.0f32;
-            for y in cy * n..((cy + 1) * n).min(height) {
-                for x in cx * n..((cx + 1) * n).min(width) {
-                    let p = &bytes[y * stride + x * 4..];
-                    for c in 0..3 {
-                        total[c] += p[c] as f32;
-                    }
-                    count += 1.0;
+        let (cx, cy) = (k % cols, k / cols);
+        let mut total = [0.0f32; 3];
+        let mut count = 0.0f32;
+        for y in cy * n..((cy + 1) * n).min(height) {
+            for x in cx * n..((cx + 1) * n).min(width) {
+                let p = &bytes[y * stride + x * 4..];
+                for c in 0..3 {
+                    total[c] += p[c] as f32;
                 }
+                count += 1.0;
             }
-            let mean = total.map(|t| t / count.max(1.0));
-            let lum = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
-            // Lifted by brightness rather than channel by channel, so the
-            // browns keep their warmth instead of greying.
-            let gain = if lum > 0.0 {
-                lum.powf(PATCH_LIFT) / lum
-            } else {
-                1.0
-            };
-            // The variation is the tiles' depth, so it goes with Relief.
-            let vary = (lattice(cx as i32, cy as i32, 111) - 0.5)
-                * 2.0
-                * PATCH_VARY
-                * 255.0
-                * relief.min(1.5);
-            let face = mean.map(|v| (v * gain + vary).clamp(0.0, 255.0));
-            (face, lum)
-        }) else {
+        }
+        let mean = total.map(|t| t / count.max(1.0));
+        let lum = (0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]) / 255.0;
+        // Lifted by brightness rather than channel by channel, so the
+        // browns keep their warmth instead of greying.
+        let gain = if lum > 0.0 {
+            lum.powf(PATCH_LIFT) / lum
+        } else {
+            1.0
+        };
+        // The variation is the tiles' depth, so it goes with Relief.
+        let vary =
+            (lattice(cx as i32, cy as i32, 111) - 0.5) * 2.0 * PATCH_VARY * 255.0 * relief.min(1.5);
+        let face = mean.map(|v| (v * gain + vary).clamp(0.0, 255.0));
+        (face, lum)
+    }) else {
         return;
     };
     let squares = &squares;
@@ -611,10 +628,14 @@ pub fn patchwork(pixmap: &mut Pixmap, square: u32, relief: u32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
-                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let colour = squares[(y / n) * cols + x / n].0;
                 let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
                 // The slope, across the pixel, and how squarely it faces
@@ -871,13 +892,17 @@ pub fn stained_glass(
     // What each pane averages to, in one sweep: a per-thread tally of every
     // pane would cost more than the image at the smallest cell size.
     let count = (cols * rows) as usize;
-    let Some(mut totals) = crate::cancel::collect_indexed(count, "texture-glass-tallies", |_| ([0u64; 3], 0u32)) else {
+    let Some(mut totals) =
+        crate::cancel::collect_indexed(count, "texture-glass-tallies", |_| ([0u64; 3], 0u32))
+    else {
         return;
     };
     let job = crate::cancel::current();
     for (i, px) in pixmap.as_bytes().chunks_exact(4).enumerate() {
-        if i % 1024 == 0 && (crate::cancel::cancelled(job.as_ref())
-            || (i > 0 && crate::cancel::checkpoint(job.as_ref(), "texture-glass-reduce", i as u64)))
+        if i % 1024 == 0
+            && (crate::cancel::cancelled(job.as_ref())
+                || (i > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "texture-glass-reduce", i as u64)))
         {
             return;
         }
@@ -908,11 +933,15 @@ pub fn stained_glass(
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let dy = row as f32 + 0.5 - cy;
             for (x, px) in out.chunks_exact_mut(4).take(w).enumerate() {
-                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = row * w + x;
                 // A pixel's worth of soft edge, so the lead is not stepped.
                 let (owner, inset) = cells[i];

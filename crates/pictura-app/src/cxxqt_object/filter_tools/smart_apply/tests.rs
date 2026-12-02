@@ -779,7 +779,9 @@ fn staged_awa_step_keeps_constraint_records_instead_of_session_id() {
     let records = vec![line.to_record()];
     let id = crate::cxxqt_object::filter_tools::adaptive_wide_angle::awa_register_records(&records)
         .expect("valid constraint record");
-    let mut slots = catalogue::descriptor("adaptive-wide-angle").unwrap().defaults();
+    let mut slots = catalogue::descriptor("adaptive-wide-angle")
+        .unwrap()
+        .defaults();
     slots[6] = f64::from(id);
     let step = single_step("adaptive-wide-angle", &slots).unwrap();
     assert_eq!(step.resources, records);

@@ -334,7 +334,13 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// The great circle from source point `a` to `b`, sampled about every `step`
 /// source pixels; `None` when it cannot be computed.
-fn trace_arc(lens: &Lens, a: [f64; 2], b: [f64; 2], step: f64, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Vec<[f64; 2]>> {
+fn trace_arc(
+    lens: &Lens,
+    a: [f64; 2],
+    b: [f64; 2],
+    step: f64,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<[f64; 2]>> {
     if (a[0] - b[0]).hypot(a[1] - b[1]) < 0.5 {
         return None;
     }
@@ -348,7 +354,9 @@ fn trace_arc(lens: &Lens, a: [f64; 2], b: [f64; 2], step: f64, job: Option<&std:
     let sin = omega.sin();
     let mut out: Vec<[f64; 2]> = Vec::with_capacity(n + 1);
     for k in 0..=n {
-        if k.is_multiple_of(32) && crate::cancel::cancelled(job) { return None; }
+        if k.is_multiple_of(32) && crate::cancel::cancelled(job) {
+            return None;
+        }
         let t = k as f64 / n as f64;
         let (ka, kb) = (((1.0 - t) * omega).sin() / sin, (t * omega).sin() / sin);
         let v = [
@@ -375,11 +383,21 @@ fn trace_arc(lens: &Lens, a: [f64; 2], b: [f64; 2], step: f64, job: Option<&std:
 }
 
 /// A constraint's traced edges in source pixels, or `None` when invalid.
-fn trace_constraint(lens: &Lens, c: &AwaConstraint, step: f64, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Vec<Vec<[f64; 2]>>> {
+fn trace_constraint(
+    lens: &Lens,
+    c: &AwaConstraint,
+    step: f64,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<Vec<[f64; 2]>>> {
     let mut pts = Vec::with_capacity(c.points.len());
     for (i, p) in c.points.iter().enumerate() {
-        if (i > 0 && i.is_multiple_of(256) && crate::cancel::checkpoint(job, "awa-trace-points", i as u64))
-            || crate::cancel::cancelled(job) { return None; }
+        if (i > 0
+            && i.is_multiple_of(256)
+            && crate::cancel::checkpoint(job, "awa-trace-points", i as u64))
+            || crate::cancel::cancelled(job)
+        {
+            return None;
+        }
         pts.push([p[0] * lens.w, p[1] * lens.h]);
     }
     if !c.polygon {
@@ -393,7 +411,9 @@ fn trace_constraint(lens: &Lens, c: &AwaConstraint, step: f64, job: Option<&std:
     }
     let mut area = 0.0f64;
     for i in 0..pts.len() {
-        if i.is_multiple_of(256) && crate::cancel::cancelled(job) { return None; }
+        if i.is_multiple_of(256) && crate::cancel::cancelled(job) {
+            return None;
+        }
         let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
         area += p[0] * q[1] - q[0] * p[1];
     }
@@ -404,8 +424,17 @@ fn trace_constraint(lens: &Lens, c: &AwaConstraint, step: f64, job: Option<&std:
     let mut edges = Vec::with_capacity(pts.len());
     for i in 0..pts.len() {
         if (i > 0 && crate::cancel::checkpoint(job, "awa-trace-edge", i as u64))
-            || crate::cancel::cancelled(job) { return None; }
-        edges.push(trace_arc(lens, pts[i], pts[(i + 1) % pts.len()], step, job)?);
+            || crate::cancel::cancelled(job)
+        {
+            return None;
+        }
+        edges.push(trace_arc(
+            lens,
+            pts[i],
+            pts[(i + 1) % pts.len()],
+            step,
+            job,
+        )?);
     }
     Some(edges)
 }
@@ -501,10 +530,14 @@ impl AwaWarp {
     }
 
     fn solve_inner(
-        params: &AwaParams, w: u32, h: u32,
+        params: &AwaParams,
+        w: u32,
+        h: u32,
         job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
     ) -> Option<Self> {
-        if crate::cancel::cancelled(job) { return None; }
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         let (w, h) = (f64::from(w.max(1)), f64::from(h.max(1)));
         let lens = Lens::new(params, w, h);
         let coarse = Grid::coarse(w, h);
@@ -515,9 +548,13 @@ impl AwaWarp {
         let step = coarse.sx.min(coarse.sy) / 2.0;
         let mut traces = Vec::with_capacity(params.constraints.len());
         for constraint in params.constraints.iter() {
-            if crate::cancel::cancelled(job) { return None; }
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
             traces.push(trace_constraint(&lens, constraint, step, job));
-            if crate::cancel::cancelled(job) { return None; }
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
         }
         let solved = solve::solve(&lens, &coarse, &base, &params.constraints, &traces, job)?;
         let delta: Vec<[f64; 2]> = solved
@@ -543,8 +580,13 @@ impl AwaWarp {
         for j in 0..=fine.cy {
             for i in 0..=fine.cx {
                 let done = j * (fine.cx + 1) + i;
-                if (done > 0 && done.is_multiple_of(256) && crate::cancel::checkpoint(job, "awa-fine", done as u64))
-                    || crate::cancel::cancelled(job) { return None; }
+                if (done > 0
+                    && done.is_multiple_of(256)
+                    && crate::cancel::checkpoint(job, "awa-fine", done as u64))
+                    || crate::cancel::cancelled(job)
+                {
+                    return None;
+                }
                 let point = fine.at(i, j);
                 let clipped = lens.clipped(point);
                 let output = warp.forward(point);
@@ -613,13 +655,21 @@ impl AwaWarp {
             .flat_map(|j| (0..self.fine.cx).map(move |i| j * nx + i))
             .flat_map(|k| [[k, k + 1, k + nx + 1], [k, k + nx + 1, k + nx]]);
         for (i, [a, b, c]) in triangles.enumerate() {
-            if (i > 0 && i.is_multiple_of(256)
+            if (i > 0
+                && i.is_multiple_of(256)
                 && crate::cancel::checkpoint(job.as_ref(), "awa-inverse", i as u64))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
-            if [a, b, c].iter().all(|&k| self.fine_clipped[k]) { continue; }
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
+            if [a, b, c].iter().all(|&k| self.fine_clipped[k]) {
+                continue;
+            }
             let (oa, ob, oc) = (self.fine_out[a], self.fine_out[b], self.fine_out[c]);
             let area = edge(oa, ob, oc);
-            if area.abs() < 1e-12 { continue; }
+            if area.abs() < 1e-12 {
+                continue;
+            }
             let la = edge(ob, oc, q) / area;
             let lb = edge(oc, oa, q) / area;
             let lc = 1.0 - la - lb;
@@ -633,7 +683,11 @@ impl AwaWarp {
                 return Some((!self.lens.clipped(source)).then_some(source));
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(None) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(None)
+        }
     }
 
     fn fine_point(&self, k: usize) -> [f64; 2] {
@@ -694,17 +748,29 @@ impl AwaWarp {
     /// A handle is `(constraint, point)`; a path uses point index `-1`.
     #[allow(clippy::too_many_arguments)]
     pub fn workspace_selection_cancellable(
-        &self, params: &AwaParams, point: [f64; 2], preview: bool,
-        selected: Option<usize>, show_constraints: bool, path_tolerance: f64, handle_tolerance: f64,
+        &self,
+        params: &AwaParams,
+        point: [f64; 2],
+        preview: bool,
+        selected: Option<usize>,
+        show_constraints: bool,
+        path_tolerance: f64,
+        handle_tolerance: f64,
     ) -> Option<Option<(usize, i32)>> {
         let job = crate::cancel::current();
         let mut completed = 0u64;
         let mapped = |p: [f64; 2]| if preview { self.forward(p) } else { p };
-        if let Some((index, constraint)) = selected.and_then(|i| params.constraints.get(i).map(|c| (i, c))) {
+        if let Some((index, constraint)) =
+            selected.and_then(|i| params.constraints.get(i).map(|c| (i, c)))
+        {
             for (k, p) in constraint.points.iter().enumerate() {
-                if (completed > 0 && completed.is_multiple_of(128)
+                if (completed > 0
+                    && completed.is_multiple_of(128)
                     && crate::cancel::checkpoint(job.as_ref(), "awa-selection", completed))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
                 let q = mapped([p[0] * self.lens.w, p[1] * self.lens.h]);
                 if (point[0] - q[0]).hypot(point[1] - q[1]) <= handle_tolerance {
                     return Some(Some((index, k as i32)));
@@ -714,22 +780,43 @@ impl AwaWarp {
         }
         if show_constraints {
             for index in (0..params.constraints.len()).rev() {
-                if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "awa-selection", completed))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
+                if (completed > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "awa-selection", completed))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
                 if let Some(Some(paths)) = self.traces.get(index) {
                     for path in paths {
                         let mut points = path.iter().copied();
-                        let Some(first) = points.next() else { continue; };
+                        let Some(first) = points.next() else {
+                            continue;
+                        };
                         let mut a = mapped(first);
                         for source in points {
-                            if (completed > 0 && completed.is_multiple_of(128)
-                                && crate::cancel::checkpoint(job.as_ref(), "awa-selection", completed))
-                                || crate::cancel::cancelled(job.as_ref()) { return None; }
+                            if (completed > 0
+                                && completed.is_multiple_of(128)
+                                && crate::cancel::checkpoint(
+                                    job.as_ref(),
+                                    "awa-selection",
+                                    completed,
+                                ))
+                                || crate::cancel::cancelled(job.as_ref())
+                            {
+                                return None;
+                            }
                             let b = mapped(source);
                             let d = [b[0] - a[0], b[1] - a[1]];
                             let len2 = d[0] * d[0] + d[1] * d[1];
-                            let t = if len2 > 0.0 { (((point[0] - a[0]) * d[0] + (point[1] - a[1]) * d[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
-                            if (a[0] + t * d[0] - point[0]).hypot(a[1] + t * d[1] - point[1]) <= path_tolerance {
+                            let t = if len2 > 0.0 {
+                                (((point[0] - a[0]) * d[0] + (point[1] - a[1]) * d[1]) / len2)
+                                    .clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            if (a[0] + t * d[0] - point[0]).hypot(a[1] + t * d[1] - point[1])
+                                <= path_tolerance
+                            {
                                 return Some(Some((index, -1)));
                             }
                             a = b;
@@ -740,19 +827,30 @@ impl AwaWarp {
                 completed += 1;
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(None) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(None)
+        }
     }
 
     /// Packed constraint paths and handles for a workspace viewport.
     /// Each constraint contains state, polygon flag, path count and handle count,
     /// followed by each path's point count and coordinates, then handle coordinates.
-    pub fn workspace_constraints_cancellable(&self, params: &AwaParams, preview: bool) -> Option<Vec<f64>> {
+    pub fn workspace_constraints_cancellable(
+        &self,
+        params: &AwaParams,
+        preview: bool,
+    ) -> Option<Vec<f64>> {
         let job = crate::cancel::current();
         let mut out = Vec::new();
         let mut completed = 0u64;
         for (i, constraint) in params.constraints.iter().enumerate() {
             if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "awa-geometry", completed))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             let state = match self.constraint_state(i) {
                 None => 4,
                 Some(AwaOrientation::Unfixed) => 0,
@@ -761,15 +859,23 @@ impl AwaWarp {
                 Some(AwaOrientation::Fixed(_)) => 3,
             };
             let paths = self.traces.get(i).and_then(Option::as_ref);
-            out.extend([state as f64, u8::from(constraint.polygon) as f64,
-                paths.map_or(0, Vec::len) as f64, constraint.points.len() as f64]);
+            out.extend([
+                state as f64,
+                u8::from(constraint.polygon) as f64,
+                paths.map_or(0, Vec::len) as f64,
+                constraint.points.len() as f64,
+            ]);
             if let Some(paths) = paths {
                 for path in paths {
                     out.push(path.len() as f64);
                     for &p in path {
-                        if (completed > 0 && completed.is_multiple_of(128)
+                        if (completed > 0
+                            && completed.is_multiple_of(128)
                             && crate::cancel::checkpoint(job.as_ref(), "awa-geometry", completed))
-                            || crate::cancel::cancelled(job.as_ref()) { return None; }
+                            || crate::cancel::cancelled(job.as_ref())
+                        {
+                            return None;
+                        }
                         let point = if preview { self.forward(p) } else { p };
                         out.extend(point);
                         completed += 1;
@@ -777,27 +883,35 @@ impl AwaWarp {
                 }
             }
             for point in &constraint.points {
-                if (completed > 0 && completed.is_multiple_of(128)
+                if (completed > 0
+                    && completed.is_multiple_of(128)
                     && crate::cancel::checkpoint(job.as_ref(), "awa-geometry", completed))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
                 let p = [point[0] * self.lens.w, point[1] * self.lens.h];
                 out.extend(if preview { self.forward(p) } else { p });
                 completed += 1;
             }
             completed += 1;
         }
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(out) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(out)
+        }
     }
 
     /// The corresponding uncorrected grid in source coordinates.
     pub fn source_mesh_lines(&self) -> Vec<Vec<[f64; 2]>> {
         let s = self.subdivision;
-        let rows = (0..=self.fine.cy).step_by(s).map(|j| {
-            (0..=self.fine.cx).map(|i| self.fine.at(i, j)).collect()
-        });
-        let cols = (0..=self.fine.cx).step_by(s).map(|i| {
-            (0..=self.fine.cy).map(|j| self.fine.at(i, j)).collect()
-        });
+        let rows = (0..=self.fine.cy)
+            .step_by(s)
+            .map(|j| (0..=self.fine.cx).map(|i| self.fine.at(i, j)).collect());
+        let cols = (0..=self.fine.cx)
+            .step_by(s)
+            .map(|i| (0..=self.fine.cy).map(|j| self.fine.at(i, j)).collect());
         rows.chain(cols).collect()
     }
 
@@ -810,10 +924,18 @@ impl AwaWarp {
         let mut push = |indices: &mut dyn Iterator<Item = (usize, usize)>| -> Option<()> {
             let mut line = Vec::new();
             for (i, j) in indices {
-                if (done > 0 && done.is_multiple_of(256)
+                if (done > 0
+                    && done.is_multiple_of(256)
                     && crate::cancel::checkpoint(job.as_ref(), "awa-mesh", done))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
-                line.push(if preview { self.fine_out[j * nx + i] } else { self.fine.at(i, j) });
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
+                line.push(if preview {
+                    self.fine_out[j * nx + i]
+                } else {
+                    self.fine.at(i, j)
+                });
                 done += 1;
             }
             lines.push(line);
@@ -869,8 +991,11 @@ pub fn adaptive_wide_angle(buf: &mut PixelBuffer, params: &AwaParams) -> Result<
         ));
     }
     let job = crate::cancel::current();
-    let warp = AwaWarp::solve_inner(params, buf.width, buf.height, job.as_ref()).ok_or(FilterError::Cancelled)?;
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    let warp = AwaWarp::solve_inner(params, buf.width, buf.height, job.as_ref())
+        .ok_or(FilterError::Cancelled)?;
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     let source = AwaSource::from_buffer(buf).ok_or(FilterError::Cancelled)?;
     render::commit(&warp, &source, buf).ok_or(FilterError::Cancelled)?;
     Ok(())

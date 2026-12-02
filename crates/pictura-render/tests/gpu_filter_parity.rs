@@ -533,9 +533,14 @@ fn cancel_filter_backend_parity() {
     let expected = oracle(&filter, &base);
     let mut actual = base;
     let token = pictura_core::job::JobProgress::new();
-    let backend = pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut actual, true))
-        .expect("valid filter");
-    assert_eq!(backend, Backend::Cpu, "cancellable job must use CPU checkpoints");
+    let backend =
+        pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut actual, true))
+            .expect("valid filter");
+    assert_eq!(
+        backend,
+        Backend::Cpu,
+        "cancellable job must use CPU checkpoints"
+    );
     assert_eq!(actual.data, expected.data);
 }
 
@@ -551,11 +556,15 @@ fn cancellable_gpu_candidate_selects_cpu_fallback() {
     };
     let base = gradient_rgba();
     let mut unscoped = base.clone();
-    assert_eq!(apply_filter_active(&filter, &mut unscoped, true).unwrap(), Backend::Gpu);
+    assert_eq!(
+        apply_filter_active(&filter, &mut unscoped, true).unwrap(),
+        Backend::Gpu
+    );
     let mut scoped = base.clone();
     let token = pictura_core::job::JobProgress::new();
-    let backend = pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut scoped, true))
-        .unwrap();
+    let backend =
+        pictura_core::job::scope(&token, || apply_filter_active(&filter, &mut scoped, true))
+            .unwrap();
     assert_eq!(backend, Backend::Cpu);
     assert_eq!(scoped.data, oracle(&filter, &base).data);
 }

@@ -88,7 +88,11 @@ pub fn oil_paint(
                 }
             }
         }
-        lum.push(luma(src[i] as f64, src[n + i] as f64, src[2 * n + i] as f64));
+        lum.push(luma(
+            src[i] as f64,
+            src[n + i] as f64,
+            src[2 * n + i] as f64,
+        ));
     }
     if let Some(job) = &job {
         job.advance(1);
@@ -100,7 +104,9 @@ pub fn oil_paint(
     let along = (1.0 + cleanliness * 0.9).round().max(1.0) as isize;
     let perp = (stylization * 0.4).round() as isize;
     let stop = 10.0 + stylization * 8.0;
-    let Some(mut agg) = crate::cancel::filled(n, [0.0f64; 3], job.as_ref(), "oil-aggregate-allocate") else {
+    let Some(mut agg) =
+        crate::cancel::filled(n, [0.0f64; 3], job.as_ref(), "oil-aggregate-allocate")
+    else {
         return Ok(());
     };
     for y in 0..h {
@@ -160,7 +166,8 @@ pub fn oil_paint(
         let r = ((x * 37 + y * 17) as f64 * 0.11).sin();
         r * r
     };
-    let Some(mut height) = crate::cancel::filled(n, 0.0, job.as_ref(), "oil-height-allocate") else {
+    let Some(mut height) = crate::cancel::filled(n, 0.0, job.as_ref(), "oil-height-allocate")
+    else {
         return Ok(());
     };
     for y in 0..h {

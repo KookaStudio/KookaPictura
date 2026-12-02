@@ -68,10 +68,14 @@ pub fn facet(pixmap: &mut Pixmap) {
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -82,10 +86,19 @@ pub fn facet(pixmap: &mut Pixmap) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "facet-medoid", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "facet-medoid", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 // The nine candidates, edge-clamped like the blurs next door.
                 let mut window = [Rgba8::TRANSPARENT; 9];
                 for (k, slot) in window.iter_mut().enumerate() {
@@ -121,13 +134,22 @@ pub fn facet(pixmap: &mut Pixmap) {
     // Each pixel is compared against the patches already settled to its left
     // and above, so the pass runs top-left to bottom-right and cannot be split
     // across threads. It is one comparison per pixel, so that costs little.
-    if crate::cancel::cancelled(job.as_ref()) { return; }
-    let Some(settled) = pixmap.clone_cancellable() else { return; };
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
+    let Some(settled) = pixmap.clone_cancellable() else {
+        return;
+    };
     let mut grown: Vec<Rgba8> = Vec::with_capacity((width * height) as usize);
     for y in 0..height {
         for x in 0..width {
             let done = y as u64 * width as u64 + x as u64;
-            if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-grow", done)) || crate::cancel::cancelled(job.as_ref())) { return; }
+            if x % 128 == 0
+                && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-grow", done))
+                    || crate::cancel::cancelled(job.as_ref()))
+            {
+                return;
+            }
             let here = settled.get(x, y);
             let index = (y * width + x) as usize;
 
@@ -153,8 +175,18 @@ pub fn facet(pixmap: &mut Pixmap) {
         }
     }
 
-    for (i, (out, colour)) in pixmap.as_bytes_mut().chunks_exact_mut(4).zip(grown).enumerate() {
-        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-write", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+    for (i, (out, colour)) in pixmap
+        .as_bytes_mut()
+        .chunks_exact_mut(4)
+        .zip(grown)
+        .enumerate()
+    {
+        if i % 1024 == 0
+            && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "facet-write", i as u64))
+                || crate::cancel::cancelled(job.as_ref()))
+        {
+            return;
+        }
         out[0] = colour.r;
         out[1] = colour.g;
         out[2] = colour.b;
@@ -473,7 +505,13 @@ fn streak_field(
         }
     }
     if streaks.height > 0.0 {
-        blur_columns(&mut field, width as usize, height as usize, streaks.height, job)?;
+        blur_columns(
+            &mut field,
+            width as usize,
+            height as usize,
+            streaks.height,
+            job,
+        )?;
     }
     crate::photorust::brush_strokes::unit_spread(&mut field);
     for (i, chunk) in field.chunks_mut(1024).enumerate() {
@@ -505,7 +543,12 @@ fn row_smoothed(
     // same as one anywhere else rather than dying away into it.
     let pad = (reach * 6.0).ceil() as i32;
     let keep = (-1.0 / reach).exp();
-    let mut field = mezzotint_field(w * height as usize, job, "mezzotint-streak-allocate", |_| 0.0)?;
+    let mut field = mezzotint_field(
+        w * height as usize,
+        job,
+        "mezzotint-streak-allocate",
+        |_| 0.0,
+    )?;
     let completed = std::sync::atomic::AtomicU64::new(0);
     field
         .par_chunks_exact_mut(w)
@@ -531,7 +574,8 @@ fn row_smoothed(
                 state = keep * state + (1.0 - keep) * *v;
                 *v = state;
             }
-            for (out, src) in out.chunks_mut(1024)
+            for (out, src) in out
+                .chunks_mut(1024)
                 .zip(run[pad as usize..pad as usize + w].chunks(1024))
             {
                 if crate::cancel::cancelled(job) {
@@ -577,7 +621,8 @@ fn blur_columns(
             }
             for (i, weight) in kernel.iter().enumerate() {
                 let from = (y as i32 + i as i32 - taps).clamp(0, height as i32 - 1) as usize;
-                for (out, src) in out.chunks_mut(1024)
+                for (out, src) in out
+                    .chunks_mut(1024)
                     .zip(source[from * width..(from + 1) * width].chunks(1024))
                 {
                     if crate::cancel::cancelled(job) {
@@ -623,14 +668,18 @@ pub fn fragment(pixmap: &mut Pixmap) {
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
     // Premultiplied, so a copy that lands half off a soft edge does not drag
     // the colour of invisible pixels into visible ones.
     pixmap.premultiply();
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -640,10 +689,19 @@ pub fn fragment(pixmap: &mut Pixmap) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "fragment-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "fragment-row", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let mut total = [0u32; 4];
                 for dy in [-FRAGMENT_OFFSET, FRAGMENT_OFFSET] {
                     for dx in [-FRAGMENT_OFFSET, FRAGMENT_OFFSET] {
@@ -662,7 +720,9 @@ pub fn fragment(pixmap: &mut Pixmap) {
             }
         });
 
-    if !crate::cancel::cancelled(job.as_ref()) { pixmap.unpremultiply(); }
+    if !crate::cancel::cancelled(job.as_ref()) {
+        pixmap.unpremultiply();
+    }
 }
 
 /// Filter ▸ Pixelate ▸ Pointillize.
@@ -685,7 +745,9 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -696,12 +758,18 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
     // painting. Taking the colour from near the middle keeps the variation
     // that makes it look mixed on a palette; the small average is only there
     // so a single stuck pixel cannot decide a whole dab.
-    let Some(mut averaged) = pixmap.clone_cancellable() else { return; };
+    let Some(mut averaged) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::box_blur(&mut averaged, 1);
 
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let blurred = &averaged;
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let stride = pixmap.stride();
 
@@ -711,10 +779,19 @@ pub fn pointillize(pixmap: &mut Pixmap, cell_size: u32, background: Rgba8) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as f32 + 0.5;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "pointillize-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "pointillize-row", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let px = x as f32 + 0.5;
                 let base_i = (px / cell).floor() as i32;
                 let base_j = (y / cell).floor() as i32;
@@ -793,11 +870,15 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
     // Premultiplied, so that a square straddling a soft edge does not average
     // the colour of invisible pixels into the visible ones.
     pixmap.premultiply();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     // One average per square. Rows of squares read their own band of the
     // picture and nothing else, so they can be worked out side by side.
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src = &source;
     let mut tiles = vec![[0u8; 4]; (cols * rows) as usize];
     tiles
@@ -807,7 +888,9 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "pixelate-work", done)
-            { return; }
+            {
+                return;
+            }
             let top = row as i32 * cell;
             let bottom = (top + cell).min(height);
             for (col, tile) in band.iter_mut().enumerate() {
@@ -817,10 +900,14 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
                 let mut total = [0u32; 4];
                 let mut count = 0u32;
                 for y in top..bottom {
-                    if crate::cancel::cancelled(job.as_ref()) { return; }
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let line = src.row(y as u32);
                     for x in left..right {
-                        if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                        if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                            return;
+                        }
                         let i = x as usize * 4;
                         for c in 0..4 {
                             total[c] += line[i + c] as u32;
@@ -841,7 +928,9 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
             }
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     let tiles = &tiles;
     let stride = pixmap.stride();
@@ -853,10 +942,14 @@ pub fn mosaic(pixmap: &mut Pixmap, cell_size: u32) {
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "pixelate-work", done)
-            { return; }
+            {
+                return;
+            }
             let band = (y as i32 / cell) * cols;
             for x in 0..width as usize {
-                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let tile = tiles[(band + x as i32 / cell) as usize];
                 let i = x * 4;
                 out[i..i + 4].copy_from_slice(&tile);
@@ -900,7 +993,9 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -924,7 +1019,9 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
     let owner_len = (width * height) as usize;
     let mut owner = Vec::with_capacity(owner_len);
     while owner.len() < owner_len {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         owner.resize((owner.len() + 4096).min(owner_len), 0u32);
     }
     owner
@@ -932,10 +1029,19 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
         .enumerate()
         .for_each(|(row, line)| {
             let y = row as f32 + 0.5;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for (x, slot) in line.iter_mut().enumerate() {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "crystallize-owner", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "crystallize-owner", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let px = x as f32 + 0.5;
                 let base_i = (px / cell).floor() as i32;
                 let base_j = (y / cell).floor() as i32;
@@ -962,18 +1068,27 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
     // What each cell averages out to. Accumulated in one sweep rather than in
     // parallel: a per-thread tally of every cell would cost more memory than
     // the image at the smallest cell size.
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let count = (cols * rows) as usize;
     let mut totals = Vec::with_capacity(count);
     let mut counts = Vec::with_capacity(count);
     while totals.len() < count {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let end = (totals.len() + 1024).min(count);
         totals.resize(end, [0u64; 4]);
         counts.resize(end, 0u32);
     }
     for (i, chunk) in pixmap.as_bytes().chunks_exact(4).enumerate() {
-        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "crystallize-sum", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+        if i % 1024 == 0
+            && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "crystallize-sum", i as u64))
+                || crate::cancel::cancelled(job.as_ref()))
+        {
+            return;
+        }
         let cell = owner[i] as usize;
         for c in 0..4 {
             totals[cell][c] += chunk[c] as u64;
@@ -990,10 +1105,18 @@ pub fn crystallize(pixmap: &mut Pixmap, cell_size: u32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width as usize {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "crystallize-write", done)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "crystallize-write", done))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let cell = owner[row * width as usize + x] as usize;
                 let n = counts[cell].max(1) as u64;
                 let i = x * 4;
@@ -1019,7 +1142,9 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
 
@@ -1032,10 +1157,14 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
     // the one pixel at its middle — a single pixel would let a speck of noise
     // decide the size of a dot covering a hundred of them. A box blur the
     // width of a cell is that average, already computed for every position.
-    let Some(mut averaged) = pixmap.clone_cancellable() else { return; };
+    let Some(mut averaged) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::box_blur(&mut averaged, max_radius.round().max(1.0) as u32);
 
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     // Each screen's rotation, worked out once.
     let screens: Vec<(f32, f32)> = angles
         .iter()
@@ -1045,7 +1174,9 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
         })
         .collect();
 
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let blurred = &averaged;
     let original = &source;
     let stride = pixmap.stride();
@@ -1056,10 +1187,19 @@ pub fn color_halftone(pixmap: &mut Pixmap, max_radius: f32, angles: ScreenAngles
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done) || crate::cancel::checkpoint(job.as_ref(), "halftone-row", done))) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                            || crate::cancel::checkpoint(job.as_ref(), "halftone-row", done)))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let px = x as f32 + 0.5;
                 let py = y as f32 + 0.5;
                 let mut covered = [false; 4];

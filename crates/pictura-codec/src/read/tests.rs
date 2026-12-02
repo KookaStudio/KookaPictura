@@ -806,10 +806,12 @@ fn cancelled_psd_decode_discards_staged_output() {
     let reference = read_psd(&bytes).expect("fixture decodes without a job");
     let cancelled = JobProgress::new();
     let result = job::scope(&cancelled, || {
-        super::cancel::ZIP_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
-            assert!(completed > 0);
-            job::current().expect("scoped ZIP decoder").cancel();
-        })));
+        super::cancel::ZIP_CHUNK_HOOK.with(|hook| {
+            hook.set(Some(|completed| {
+                assert!(completed > 0);
+                job::current().expect("scoped ZIP decoder").cancel();
+            }))
+        });
         let result = read_psd(&bytes);
         super::cancel::ZIP_CHUNK_HOOK.with(|hook| hook.set(None));
         result
@@ -832,10 +834,12 @@ fn cancelled_packbits_scanline_stops_inside_noop_run() {
     let token = JobProgress::new();
     let mut output = [0];
     let result = job::scope(&token, || {
-        super::decode::PACKBITS_HOOK.with(|hook| hook.set(Some(|consumed| {
-            assert_eq!(consumed, 4096);
-            job::current().unwrap().cancel();
-        })));
+        super::decode::PACKBITS_HOOK.with(|hook| {
+            hook.set(Some(|consumed| {
+                assert_eq!(consumed, 4096);
+                job::current().unwrap().cancel();
+            }))
+        });
         let result = decode_packbits(&coded, &mut output);
         super::decode::PACKBITS_HOOK.with(|hook| hook.set(None));
         result
@@ -857,10 +861,12 @@ fn cancelled_psd_normalization_stops_during_lab_conversion() {
 
     let cancelled = JobProgress::new();
     let result = job::scope(&cancelled, || {
-        crate::color_mode::MODE_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
-            assert_eq!(completed, 4096);
-            job::current().expect("scoped Lab conversion").cancel();
-        })));
+        crate::color_mode::MODE_CHUNK_HOOK.with(|hook| {
+            hook.set(Some(|completed| {
+                assert_eq!(completed, 4096);
+                job::current().expect("scoped Lab conversion").cancel();
+            }))
+        });
         let result = read_psd(&bytes);
         crate::color_mode::MODE_CHUNK_HOOK.with(|hook| hook.set(None));
         result
@@ -886,10 +892,12 @@ fn cancelled_psd_native_samples_stop_before_narrowing() {
     let expected = read_psd(&bytes).unwrap();
     let stopped = JobProgress::new();
     let result = job::scope(&stopped, || {
-        super::cancel::NATIVE_SAMPLES_HOOK.with(|hook| hook.set(Some(|completed| {
-            assert_eq!(completed, 4096);
-            job::current().expect("scoped native decode").cancel();
-        })));
+        super::cancel::NATIVE_SAMPLES_HOOK.with(|hook| {
+            hook.set(Some(|completed| {
+                assert_eq!(completed, 4096);
+                job::current().expect("scoped native decode").cancel();
+            }))
+        });
         let result = read_psd(&bytes);
         super::cancel::NATIVE_SAMPLES_HOOK.with(|hook| hook.set(None));
         result

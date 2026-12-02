@@ -51,14 +51,7 @@ pub mod ffi {
         /// distortion draws it, traced where it can show inside the layer
         /// rectangle `(x0, y0)–(x1, y1)` and sampled every `step`. Flattened
         /// `x, y` pairs; a NaN pair ends each line.
-        fn liquify_grid_start(
-            x0: f64,
-            y0: f64,
-            x1: f64,
-            y1: f64,
-            spacing: f64,
-            step: f64,
-        ) -> bool;
+        fn liquify_grid_start(x0: f64, y0: f64, x1: f64, y1: f64, spacing: f64, step: f64) -> bool;
         fn liquify_grid_take() -> Vec<f64>;
         fn liquify_grid_busy() -> bool;
         fn liquify_grid_cancel();

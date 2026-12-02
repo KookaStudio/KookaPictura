@@ -433,7 +433,10 @@ fn find_config_block(blocks: &[LayerBlock]) -> Option<&LayerBlock> {
 
 /// Parse every linked record in the preserved top-level tagged blocks. On any
 /// malformed block, keep what parsed so far instead of failing the file.
-fn collect_linked_records(layer_section_extra: &[u8], is_psb: bool) -> Result<Vec<LinkedRecord>, PsdError> {
+fn collect_linked_records(
+    layer_section_extra: &[u8],
+    is_psb: bool,
+) -> Result<Vec<LinkedRecord>, PsdError> {
     let mut records = Vec::new();
     let mut r = Reader::new(layer_section_extra);
     while r.remaining() >= 12 {
@@ -530,7 +533,8 @@ fn parse_linked_layer(data: &[u8]) -> Result<LinkedRecord, PsdError> {
                 }
             }
             crate::read::cancel::check()?;
-            payload_digest = pictura_core::content_digest_cancellable(&out).ok_or(PsdError::Cancelled)?;
+            payload_digest =
+                pictura_core::content_digest_cancellable(&out).ok_or(PsdError::Cancelled)?;
             payload = Some(out.into());
         }
         b"liFE" => {
@@ -844,11 +848,17 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         return None;
     }
     let Some(job) = pictura_core::job::current() else {
-        return haystack.windows(needle.len()).position(|window| window == needle);
+        return haystack
+            .windows(needle.len())
+            .position(|window| window == needle);
     };
     for (offset, candidate) in haystack.windows(needle.len()).enumerate() {
-        if offset.is_multiple_of(4096) && job.cancelled() { return None; }
-        if candidate == needle { return Some(offset); }
+        if offset.is_multiple_of(4096) && job.cancelled() {
+            return None;
+        }
+        if candidate == needle {
+            return Some(offset);
+        }
     }
     None
 }
@@ -960,10 +970,12 @@ mod tests {
         let encoded = linked_layer(b"liFD", 4, "nested", "nested.psd", &input);
         let token = JobProgress::new();
         let cancelled = job::scope(&token, || {
-            LINK_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
-                assert_eq!(completed, 32 * 1024);
-                job::current().expect("scoped linked payload").cancel();
-            })));
+            LINK_CHUNK_HOOK.with(|hook| {
+                hook.set(Some(|completed| {
+                    assert_eq!(completed, 32 * 1024);
+                    job::current().expect("scoped linked payload").cancel();
+                }))
+            });
             let result = parse_linked_layer(&encoded);
             LINK_CHUNK_HOOK.with(|hook| hook.set(None));
             result
@@ -973,7 +985,6 @@ mod tests {
         assert_eq!(decoded.payload.as_deref(), Some(input.as_slice()));
         assert_eq!(decoded.payload_digest, pictura_core::content_digest(&input));
     }
-
 
     fn config_layer(uuid: &str) -> Layer {
         crate::layer_from_parts(pictura_core::LayerParts {

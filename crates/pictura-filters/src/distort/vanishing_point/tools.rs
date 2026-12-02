@@ -87,10 +87,17 @@ impl VpEditor {
     }
 
     /// Attach detached workspace inputs, stopping during original-pixel copying.
-    pub fn attach_cancellable(&mut self, canvas: Canvas, backdrop: Option<Vec<u8>>, gray: bool) -> Option<()> {
+    pub fn attach_cancellable(
+        &mut self,
+        canvas: Canvas,
+        backdrop: Option<Vec<u8>>,
+        gray: bool,
+    ) -> Option<()> {
         let job = crate::cancel::current();
         let original = crate::cancel::clone_bytes(&canvas.rgba, job.as_ref())?;
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         self.retouch = Some(Retouch {
             original: Arc::new(original),
             canvas,
@@ -109,11 +116,25 @@ impl VpEditor {
         Some(())
     }
 
-    pub(super) fn attach_preview_snapshot(&mut self, canvas: Canvas, backdrop: Option<Arc<Vec<u8>>>, marquee: MarqueeOptions) {
+    pub(super) fn attach_preview_snapshot(
+        &mut self,
+        canvas: Canvas,
+        backdrop: Option<Arc<Vec<u8>>>,
+        marquee: MarqueeOptions,
+    ) {
         self.retouch = Some(Retouch {
-            canvas, original: Arc::new(Vec::new()), backdrop, gray: false, marquee,
-            stamp: PaintOptions::default(), aligned: true, brush: PaintOptions::default(),
-            colour: [0, 0, 0], stamp_source: None, stamp_anchor: None, gesture: None,
+            canvas,
+            original: Arc::new(Vec::new()),
+            backdrop,
+            gray: false,
+            marquee,
+            stamp: PaintOptions::default(),
+            aligned: true,
+            brush: PaintOptions::default(),
+            colour: [0, 0, 0],
+            stamp_source: None,
+            stamp_anchor: None,
+            gesture: None,
         });
     }
 
@@ -261,8 +282,12 @@ impl VpEditor {
     /// A cancelled editor must be discarded because blending may have begun.
     pub fn finish_float_cancellable(&mut self) -> Option<()> {
         let job = crate::cancel::current();
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
-        let Some(f) = self.state.float.clone() else { return Some(()); };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        let Some(f) = self.state.float.clone() else {
+            return Some(());
+        };
         let Some(map) = FamilyMap::new_cancellable(&self.state.planes, f.family)? else {
             self.state.float = None;
             return Some(());
@@ -275,14 +300,21 @@ impl VpEditor {
             .intersect(retouch.canvas.bounds());
         if !rect.is_empty() {
             let options = retouch.marquee;
-            let (src, mask) = float::render_cancellable(&map, &f, options.feather, options.opacity, rect)?;
+            let (src, mask) =
+                float::render_cancellable(&map, &f, options.feather, options.opacity, rect)?;
             let (rect, src, mask) = float::pad_cancellable(rect, &src, &mask)?;
             super::heal::blend_cancellable(&mut retouch.canvas, rect, &src, &mask, options.heal)?;
-            if crate::cancel::cancelled(job.as_ref()) { return None; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             self.touch(rect);
         }
         self.state.float = None;
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(()) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(())
+        }
     }
 
     /// Put `f` down into the canvas; the pixels it held before.
@@ -774,33 +806,59 @@ impl VpEditor {
     }
 
     /// Build a detached changed patch while observing the current job's token.
-    pub fn changed_patch_cancellable(&self) -> Option<Option<(usize, usize, usize, usize, Vec<u8>)>> {
+    pub fn changed_patch_cancellable(
+        &self,
+    ) -> Option<Option<(usize, usize, usize, usize, Vec<u8>)>> {
         let job = crate::cancel::current();
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
-        let Some(r) = self.retouch.as_ref() else { return Some(None); };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        let Some(r) = self.retouch.as_ref() else {
+            return Some(None);
+        };
         let (w, h) = (r.canvas.width, r.canvas.height);
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
-        for (i, (current, original)) in r.canvas.rgba.chunks_exact(4).zip(r.original.chunks_exact(4)).enumerate() {
-            if (i > 0 && i.is_multiple_of(1024) && crate::cancel::checkpoint(job.as_ref(), "vp-patch-scan", i as u64))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+        for (i, (current, original)) in r
+            .canvas
+            .rgba
+            .chunks_exact(4)
+            .zip(r.original.chunks_exact(4))
+            .enumerate()
+        {
+            if (i > 0
+                && i.is_multiple_of(1024)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-patch-scan", i as u64))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             if current != original {
                 let (x, y) = (i % w, i / w);
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
             }
         }
-        if x1 <= x0 { return Some(None); }
+        if x1 <= x0 {
+            return Some(None);
+        }
         let len = (x1 - x0).checked_mul(y1 - y0)?.checked_mul(4)?;
         let mut out = Vec::with_capacity(len);
         for y in y0..y1 {
             let row = &r.canvas.rgba[(y * w + x0) * 4..(y * w + x1) * 4];
             for chunk in row.chunks(4096) {
-                if (!out.is_empty() && crate::cancel::checkpoint(job.as_ref(), "vp-patch-copy", out.len() as u64))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
+                if (!out.is_empty()
+                    && crate::cancel::checkpoint(job.as_ref(), "vp-patch-copy", out.len() as u64))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
                 out.extend_from_slice(chunk);
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { None }
-        else { Some(Some((x0, y0, x1 - x0, y1 - y0, out))) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(Some((x0, y0, x1 - x0, y1 - y0, out)))
+        }
     }
 
     /// The changed part of the layer, in layer pixels: `(x, y, w, h, rgba)`.

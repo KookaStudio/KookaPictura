@@ -44,7 +44,11 @@ pub fn blend(canvas: &mut Canvas, rect: Rect, src: &[[f32; 4]], mask: &[f32], mo
 }
 
 pub(super) fn blend_cancellable(
-    canvas: &mut Canvas, rect: Rect, src: &[[f32; 4]], mask: &[f32], mode: HealMode,
+    canvas: &mut Canvas,
+    rect: Rect,
+    src: &[[f32; 4]],
+    mask: &[f32],
+    mode: HealMode,
 ) -> Option<()> {
     let job = crate::cancel::current();
     blend_impl(canvas, rect, src, mask, mode, job.as_ref())
@@ -64,22 +68,37 @@ fn preparation<T: Send>(
 }
 
 fn blend_impl(
-    canvas: &mut Canvas, rect: Rect, src: &[[f32; 4]], mask: &[f32], mode: HealMode,
+    canvas: &mut Canvas,
+    rect: Rect,
+    src: &[[f32; 4]],
+    mask: &[f32],
+    mode: HealMode,
     job: Option<&Arc<JobProgress>>,
 ) -> Option<()> {
-    if crate::cancel::cancelled(job) { return None; }
+    if crate::cancel::cancelled(job) {
+        return None;
+    }
     let (w, h) = (rect.width(), rect.height());
     let len = w.checked_mul(h)?;
     if len == 0 || src.len() != len || mask.len() != len {
         return Some(());
     }
-    let cover = preparation(job, len, "vp-heal-cover", |i| (mask[i] * src[i][3]).clamp(0.0, 1.0))?;
+    let cover = preparation(job, len, "vp-heal-cover", |i| {
+        (mask[i] * src[i][3]).clamp(0.0, 1.0)
+    })?;
     let dest = preparation(job, len, "vp-heal-dest", |i| {
         let px = canvas.get(rect.x0 + (i % w) as i32, rect.y0 + (i / w) as i32);
-        [px[0] as f32, px[1] as f32, px[2] as f32, px[3] as f32 / 255.0]
+        [
+            px[0] as f32,
+            px[1] as f32,
+            px[2] as f32,
+            px[3] as f32 / 255.0,
+        ]
     })?;
     let colour = match mode {
-        HealMode::Off => preparation(job, len, "vp-heal-colour", |i| [src[i][0], src[i][1], src[i][2]])?,
+        HealMode::Off => preparation(job, len, "vp-heal-colour", |i| {
+            [src[i][0], src[i][1], src[i][2]]
+        })?,
         HealMode::On => {
             let mut out = preparation(job, len, "vp-heal-colour", |_| [0f32; 3])?;
             for channel in 0..3 {
@@ -87,15 +106,21 @@ fn blend_impl(
                 let d = preparation(job, len, "vp-heal-dest-channel", |i| dest[i][channel])?;
                 let f = poisson(&s, &d, &cover, w, h, job)?;
                 for i in 0..len {
-                    if i.is_multiple_of(1024) && crate::cancel::cancelled(job) { return None; }
+                    if i.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                        return None;
+                    }
                     out[i][channel] = f[i];
                 }
             }
             out
         }
         HealMode::Luminance => {
-            let s = preparation(job, len, "vp-heal-source-channel", |i| luma([src[i][0], src[i][1], src[i][2]]))?;
-            let d = preparation(job, len, "vp-heal-dest-channel", |i| luma([dest[i][0], dest[i][1], dest[i][2]]))?;
+            let s = preparation(job, len, "vp-heal-source-channel", |i| {
+                luma([src[i][0], src[i][1], src[i][2]])
+            })?;
+            let d = preparation(job, len, "vp-heal-dest-channel", |i| {
+                luma([dest[i][0], dest[i][1], dest[i][2]])
+            })?;
             let f = poisson(&s, &d, &cover, w, h, job)?;
             preparation(job, len, "vp-heal-colour", |i| {
                 let shift = f[i] - s[i];
@@ -107,7 +132,9 @@ fn blend_impl(
         if i.is_multiple_of(1024)
             && (crate::cancel::cancelled(job)
                 || (i > 0 && crate::cancel::checkpoint(job, "vp-heal-writeback", i as u64)))
-        { return None; }
+        {
+            return None;
+        }
         let m = cover[i];
         if m <= 0.0 {
             continue;
@@ -132,7 +159,12 @@ fn blend_impl(
 /// Solve `Δf = Δs` where `cover > 0`, with `f = d` elsewhere and beyond the
 /// rect's edge.
 fn poisson(
-    s: &[f32], d: &[f32], cover: &[f32], w: usize, h: usize, job: Option<&Arc<JobProgress>>,
+    s: &[f32],
+    d: &[f32],
+    cover: &[f32],
+    w: usize,
+    h: usize,
+    job: Option<&Arc<JobProgress>>,
 ) -> Option<Vec<f32>> {
     let unknown = preparation(job, cover.len(), "vp-heal-unknown", |i| cover[i] > 0.0)?;
     // Start from the source moved to the border's mean level.
@@ -143,7 +175,9 @@ fn poisson(
             if i.is_multiple_of(1024)
                 && (crate::cancel::cancelled(job)
                     || (i > 0 && crate::cancel::checkpoint(job, "vp-heal-border", i as u64)))
-            { return None; }
+            {
+                return None;
+            }
             if !unknown[i] {
                 continue;
             }
@@ -163,7 +197,11 @@ fn poisson(
     }
     let shift = if n > 0 { (sum / n as f64) as f32 } else { 0.0 };
     let mut f = preparation(job, w * h, "vp-heal-start", |i| {
-        if unknown[i] { s[i] + shift } else { d[i] }
+        if unknown[i] {
+            s[i] + shift
+        } else {
+            d[i]
+        }
     })?;
     for sweep in 0..SWEEPS {
         if sweep > 0 && crate::cancel::checkpoint(job, "vp-heal-sweep", sweep as u64) {
@@ -172,7 +210,9 @@ fn poisson(
         for y in 0..h {
             for x in 0..w {
                 let i = y * w + x;
-                if i.is_multiple_of(1024) && crate::cancel::cancelled(job) { return None; }
+                if i.is_multiple_of(1024) && crate::cancel::cancelled(job) {
+                    return None;
+                }
                 if !unknown[i] {
                     continue;
                 }
@@ -216,7 +256,9 @@ mod tests {
         let src = (0..SIDE * SIDE)
             .map(|p| [(p % 147) as f32, 63.0, 90.0, 0.75])
             .collect();
-        let mask = (0..SIDE * SIDE).map(|p| if p % 53 > 7 { 0.8 } else { 0.0 }).collect();
+        let mask = (0..SIDE * SIDE)
+            .map(|p| if p % 53 > 7 { 0.8 } else { 0.0 })
+            .collect();
         (canvas, rect, src, mask)
     }
 
@@ -229,7 +271,10 @@ mod tests {
             assert_ne!(reference, canvas);
             let mut scoped = canvas.clone();
             let job = JobProgress::new();
-            job::scope(&job, || blend_cancellable(&mut scoped, rect, &source, &mask, mode)).unwrap();
+            job::scope(&job, || {
+                blend_cancellable(&mut scoped, rect, &source, &mask, mode)
+            })
+            .unwrap();
             assert_eq!(scoped, reference);
         }
 
@@ -243,8 +288,10 @@ mod tests {
             let worker_job = cancelled.clone();
             let worker = std::thread::spawn(move || {
                 let (mut staged, rect, source, mask) = patch();
-                job::scope(&worker_job, || blend_cancellable(&mut staged, rect, &source, &mask, mode))
-                    .map(|()| staged)
+                job::scope(&worker_job, || {
+                    blend_cancellable(&mut staged, rect, &source, &mask, mode)
+                })
+                .map(|()| staged)
             });
             let reached = pause.wait();
             cancelled.cancel();

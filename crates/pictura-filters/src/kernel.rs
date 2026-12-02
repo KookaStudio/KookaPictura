@@ -69,16 +69,22 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
     across.par_chunks_mut(w).enumerate().for_each_init(
         || (vec![0.0f64; w + 2 * support], vec![0.0f64; w]),
         |(padded, acc), (y, row)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let line = &src[y * w..(y + 1) * w];
             for (i, p) in padded.iter_mut().enumerate() {
-                if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 *p = f64::from(line[clamp_index(i as isize - support as isize, w)]);
             }
             acc.fill(0.0);
             for (k, &weight) in kernel.iter().enumerate() {
                 for (offset, out) in acc.chunks_mut(256).enumerate() {
-                    if crate::cancel::cancelled(job.as_ref()) { return; }
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let start = k + offset * 256;
                     rows::add_f64(out, &padded[start..start + out.len()], weight);
                 }
@@ -92,12 +98,16 @@ pub fn gaussian_blur_f32(src: &[f32], w: usize, h: usize, sigma: f64) -> Vec<f32
     out.par_chunks_mut(w).enumerate().for_each_init(
         || vec![0.0f64; w],
         |acc, (y, row)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             acc.fill(0.0);
             for (k, &weight) in kernel.iter().enumerate() {
                 let sy = clamp_index((y + k) as isize - support as isize, h);
                 for (offset, out) in acc.chunks_mut(256).enumerate() {
-                    if crate::cancel::cancelled(job.as_ref()) { return; }
+                    if crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let start = sy * w + offset * 256;
                     rows::add_f32_to_f64(out, &across[start..start + out.len()], weight);
                 }
@@ -123,40 +133,55 @@ pub(crate) fn blur_plane(src: &[f32], w: usize, h: usize, sigma: f32) -> Option<
         .collect();
     let support = (kernel.len() / 2) as isize;
     let mut across = plane_blur_scratch(w * h, job.as_ref(), "plane-blur-allocate-horizontal")?;
-    across.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
-        let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-        if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
-            || crate::cancel::checkpoint(job.as_ref(), "plane-blur-horizontal", done)
-        { return Err(()); }
-        let line = &src[y * w..y * w + w];
-        for (x, out) in row.iter_mut().enumerate() {
-            if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return Err(()); }
-            *out = kernel
-                .iter()
-                .enumerate()
-                .map(|(k, &kw)| kw * line[clamp_index(x as isize + k as isize - support, w)])
-                .sum();
-        }
-        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Ok(())
-    }).ok()?;
+    across
+        .par_chunks_mut(w)
+        .enumerate()
+        .try_for_each(|(y, row)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                || crate::cancel::checkpoint(job.as_ref(), "plane-blur-horizontal", done)
+            {
+                return Err(());
+            }
+            let line = &src[y * w..y * w + w];
+            for (x, out) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
+                *out = kernel
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &kw)| kw * line[clamp_index(x as isize + k as isize - support, w)])
+                    .sum();
+            }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+        .ok()?;
     let mut out = plane_blur_scratch(w * h, job.as_ref(), "plane-blur-allocate-vertical")?;
-    out.par_chunks_mut(w).enumerate().try_for_each(|(y, row)| {
-        let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-        if crate::cancel::checkpoint(job.as_ref(), "plane-blur-vertical", done) { return Err(()); }
-        for (x, o) in row.iter_mut().enumerate() {
-            if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return Err(()); }
-            *o = kernel
-                .iter()
-                .enumerate()
-                .map(|(k, &kw)| {
-                    kw * across[clamp_index(y as isize + k as isize - support, h) * w + x]
-                })
-                .sum();
-        }
-        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Ok(())
-    }).ok()?;
+    out.par_chunks_mut(w)
+        .enumerate()
+        .try_for_each(|(y, row)| {
+            let done = completed.load(std::sync::atomic::Ordering::Relaxed);
+            if crate::cancel::checkpoint(job.as_ref(), "plane-blur-vertical", done) {
+                return Err(());
+            }
+            for (x, o) in row.iter_mut().enumerate() {
+                if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                    return Err(());
+                }
+                *o = kernel
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &kw)| {
+                        kw * across[clamp_index(y as isize + k as isize - support, h) * w + x]
+                    })
+                    .sum();
+            }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+        .ok()?;
     Some(out)
 }
 
@@ -216,8 +241,14 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
         let base = c * n;
         let mut across = Vec::with_capacity(n);
         while across.len() < n {
-            if (across.len() > 0 && crate::cancel::checkpoint(job.as_ref(), "gaussian-allocate", across.len() as u64))
-                || crate::cancel::cancelled(job.as_ref()) {
+            if (across.len() > 0
+                && crate::cancel::checkpoint(
+                    job.as_ref(),
+                    "gaussian-allocate",
+                    across.len() as u64,
+                ))
+                || crate::cancel::cancelled(job.as_ref())
+            {
                 return;
             }
             across.resize(across.len().saturating_add(4096).min(n), 0f32);
@@ -269,12 +300,14 @@ pub fn gaussian_blur_planes(buf: &mut PixelBuffer, sigma: f64) {
                     let height = output.len() / w;
                     for x0 in (0..w).step_by(TILE_COLS) {
                         let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-                        if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
+                        if (done > 0
+                            && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                             || crate::cancel::checkpoint(job.as_ref(), "gaussian-vertical", done)
                         {
                             return;
                         }
-                        let _active = crate::cancel::profiling::enter(job.as_ref(), "gaussian-vertical");
+                        let _active =
+                            crate::cancel::profiling::enter(job.as_ref(), "gaussian-vertical");
                         let width = TILE_COLS.min(w - x0);
                         let acc = &mut acc[..height * width];
                         acc.fill(0.0);

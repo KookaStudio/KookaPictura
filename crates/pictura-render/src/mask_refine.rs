@@ -410,10 +410,19 @@ impl Feathered {
         let count = width.checked_mul(height)?;
         let mut data = Vec::with_capacity(count);
         while data.len() < count {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             data.resize(data.len().saturating_add(4096).min(count), fill);
         }
-        Some(Feathered { left, top, width, height, outside, data })
+        Some(Feathered {
+            left,
+            top,
+            width,
+            height,
+            outside,
+            data,
+        })
     }
 
     fn at(&self, x: i32, y: i32) -> u8 {
@@ -427,7 +436,9 @@ impl Feathered {
 
     /// Blur `data` (a `width` × `height` plane at `(left, top)`) in place.
     fn blurred(mut self, radius: f64) -> Feathered {
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return self; }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return self;
+        }
         if self.data.is_empty() {
             return self;
         }
@@ -443,7 +454,9 @@ impl Feathered {
                 };
                 let mut data = Vec::with_capacity(feathered.data.len());
                 while data.len() < feathered.data.len() {
-                    if job.cancelled() { return Feathered::new([0, 0, 0, 0], 0, self.outside); }
+                    if job.cancelled() {
+                        return Feathered::new([0, 0, 0, 0], 0, self.outside);
+                    }
                     let start = data.len();
                     data.resize(start.saturating_add(4096).min(feathered.data.len()), 0);
                     feathered.data.read_into(start, &mut data[start..]);
@@ -463,7 +476,9 @@ fn feather_raster(mask: &LayerMask, data: &Plane<u8>, radius: f64, clip: PsdRect
     let rect = [r.left, r.top, r.right, r.bottom].map(i64::from);
     let pad = i64::from(reach(radius));
     let bounds = plane_bounds(rect, clip, pad);
-    let Some(mut plane) = Feathered::new_cancellable(bounds, mask.default_color, mask.default_color) else {
+    let Some(mut plane) =
+        Feathered::new_cancellable(bounds, mask.default_color, mask.default_color)
+    else {
         return Feathered::new([0, 0, 0, 0], 0, mask.default_color);
     };
     let mw = (rect[2] - rect[0]) as usize;
@@ -477,23 +492,42 @@ fn feather_raster(mask: &LayerMask, data: &Plane<u8>, radius: f64, clip: PsdRect
         'rows: for y in y0..y1 {
             #[cfg(test)]
             if let Some(job) = &job {
-                if y > y0 && crate::filter::cancel_test_support::checkpoint(job, "mask-raster", (y - y0) as u64) { break 'rows; }
+                if y > y0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "mask-raster",
+                        (y - y0) as u64,
+                    )
+                {
+                    break 'rows;
+                }
             }
-            if job.as_ref().is_some_and(|job| job.cancelled()) { break 'rows; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                break 'rows;
+            }
             let source_y = (y - rect[1]) as usize;
             let source_width = data.geometry().map_or(mw, |(width, _, _)| width);
-            let source_height = data.geometry().map_or_else(|| data.len() / mw, |(_, height, channels)| height * channels);
+            let source_height = data.geometry().map_or_else(
+                || data.len() / mw,
+                |(_, height, channels)| height * channels,
+            );
             let len = (x1 - x0) as usize;
-            if source_y >= source_height || sx + len > source_width { break; }
+            if source_y >= source_height || sx + len > source_width {
+                break;
+            }
             let at = (y - i64::from(plane.top)) as usize * plane.width
                 + (x0 - i64::from(plane.left)) as usize;
             for (i, dst) in plane.data[at..at + len].chunks_mut(4096).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { break 'rows; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    break 'rows;
+                }
                 data.read_into(source_y * source_width + sx + i * 4096, dst);
             }
         }
     }
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return plane; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return plane;
+    }
     plane.blurred(radius)
 }
 
@@ -507,7 +541,9 @@ fn feather_vector(mask: &VectorMask, radius: f64, clip: PsdRect) -> Feathered {
         .flat_map(|s| &s.points);
     let mut bbox = [i64::MAX, i64::MAX, i64::MIN, i64::MIN];
     for p in points {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Feathered::new([0, 0, 0, 0], 0, 0); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Feathered::new([0, 0, 0, 0], 0, 0);
+        }
         let (x, y) = (
             i64::from(p[0].div_euclid(256)),
             i64::from(p[1].div_euclid(256)),
@@ -534,18 +570,32 @@ fn feather_vector(mask: &VectorMask, radius: f64, clip: PsdRect) -> Feathered {
         'rows: for (row, line) in plane.data.chunks_exact_mut(plane.width).enumerate() {
             #[cfg(test)]
             if let Some(job) = &job {
-                if row > 0 && crate::filter::cancel_test_support::checkpoint(job, "mask-vector", row as u64) { break 'rows; }
+                if row > 0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "mask-vector",
+                        row as u64,
+                    )
+                {
+                    break 'rows;
+                }
             }
-            if job.as_ref().is_some_and(|job| job.cancelled()) { break 'rows; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                break 'rows;
+            }
             for (col, v) in line.iter_mut().enumerate() {
-                if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { break 'rows; }
+                if col.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    break 'rows;
+                }
                 if mask.inside(bounds[0] + col as i32, bounds[1] + row as i32, plane_rect) {
                     *v = 255;
                 }
             }
         }
     }
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return plane; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return plane;
+    }
     plane.blurred(radius)
 }
 
@@ -578,18 +628,22 @@ fn sample(key: Key, x: i32, y: i32, build: impl FnOnce() -> Feathered) -> u8 {
     }
     // Nested Rayon work may reenter this sampler on the same thread.
     let plane = shared_plane(key, build);
-    let publish_local = || LOCAL.with(|local| {
-        let mut local = local.borrow_mut();
-        let generation = GENERATION.load(Ordering::Acquire);
-        if local.0 != generation {
-            *local = (generation, Vec::new());
-        }
-        if !local.1.iter().any(|(k, _)| *k == key) {
-            local.1.push((key, Arc::clone(&plane)));
-        }
-    });
+    let publish_local = || {
+        LOCAL.with(|local| {
+            let mut local = local.borrow_mut();
+            let generation = GENERATION.load(Ordering::Acquire);
+            if local.0 != generation {
+                *local = (generation, Vec::new());
+            }
+            if !local.1.iter().any(|(k, _)| *k == key) {
+                local.1.push((key, Arc::clone(&plane)));
+            }
+        })
+    };
     match pictura_core::job::current() {
-        Some(job) => { let _ = job.commit_if_active(publish_local); }
+        Some(job) => {
+            let _ = job.commit_if_active(publish_local);
+        }
         None => publish_local(),
     }
     plane.at(x, y)
@@ -618,9 +672,13 @@ fn shared_plane(key: Key, build: impl FnOnce() -> Feathered) -> Arc<Feathered> {
     let plane = Arc::new(build());
     let publish = || {
         let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(first) = shared_hit(&mut shared, key) { return first; }
+        if let Some(first) = shared_hit(&mut shared, key) {
+            return first;
+        }
         shared.push((key, Arc::clone(&plane)));
-        if shared.len() > CAPACITY { shared.remove(0); }
+        if shared.len() > CAPACITY {
+            shared.remove(0);
+        }
         GENERATION.fetch_add(1, Ordering::AcqRel);
         Arc::clone(&plane)
     };
@@ -671,15 +729,25 @@ mod tests {
         mask.set_feather(8.0);
         let data = mask.data.as_ref().unwrap().clone();
         let expected = feather_raster(&mask, &data, 8.0, CANVAS);
-        let key = Key { source: data.ident(), rect: [0, 0, 64, 64], clip: rect_key(CANVAS), outside: 0, feather: 8.0f64.to_bits() };
+        let key = Key {
+            source: data.ident(),
+            rect: [0, 0, 64, 64],
+            clip: rect_key(CANVAS),
+            outside: 0,
+            feather: 8.0f64.to_bits(),
+        };
         let token = pictura_core::job::JobProgress::new();
         let pause = crate::filter::cancel_test_support::pause_once(&token, "mask-raster");
         let worker_token = token.clone();
         let worker_mask = mask.clone();
         let worker_data = data.clone();
-        let worker = std::thread::spawn(move || pictura_core::job::scope(&worker_token, || {
-            shared_plane(key, || feather_raster(&worker_mask, &worker_data, 8.0, CANVAS))
-        }));
+        let worker = std::thread::spawn(move || {
+            pictura_core::job::scope(&worker_token, || {
+                shared_plane(key, || {
+                    feather_raster(&worker_mask, &worker_data, 8.0, CANVAS)
+                })
+            })
+        });
         let reached = pause.wait();
         token.cancel();
         pause.release();

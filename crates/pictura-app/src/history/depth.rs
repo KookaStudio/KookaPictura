@@ -38,11 +38,18 @@ impl History {
         let keep = self.depth_limit() + 1;
         let mut removed = 0usize;
         while self.states.len() > keep && self.cursor > 0 {
-            if job.as_ref().is_some_and(|job| (removed > 0 && super::planes::history_cancelled(job, "history-depth")) || job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| {
+                (removed > 0 && super::planes::history_cancelled(job, "history-depth"))
+                    || job.cancelled()
+            }) {
+                return;
+            }
             self.drop_oldest_state();
             removed += 1;
         }
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         if self.states.len() > keep {
             if matches!(self.brush_source, BrushSource::State(i) if i >= keep) {
                 self.pin_source();

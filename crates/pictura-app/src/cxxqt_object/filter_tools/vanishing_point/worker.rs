@@ -30,13 +30,19 @@ fn retired() -> &'static Mutex<Vec<Arc<Retired>>> {
 fn reap_workers() -> bool {
     let mut list = retired().lock().unwrap_or_else(|e| e.into_inner());
     list.retain(|entry| {
-        if entry.joined.load(Ordering::Acquire) { return false; }
+        if entry.joined.load(Ordering::Acquire) {
+            return false;
+        }
         let mut slot = entry.handle.lock().unwrap_or_else(|e| e.into_inner());
         if slot.as_ref().is_some_and(JoinHandle::is_finished) {
-            if let Some(handle) = slot.take() { let _ = handle.join(); }
+            if let Some(handle) = slot.take() {
+                let _ = handle.join();
+            }
             entry.joined.store(true, Ordering::Release);
             false
-        } else { true }
+        } else {
+            true
+        }
     });
     list.is_empty()
 }
@@ -50,14 +56,28 @@ pub(super) fn reap() -> bool {
 
 fn retire(worker: Running) {
     worker.token.cancel();
-    let entry = Arc::new(Retired { handle: Mutex::new(Some(worker.handle)), joined: AtomicBool::new(false) });
-    retired().lock().unwrap_or_else(|e| e.into_inner()).push(entry.clone());
-    let reaper = entry.clone();
-    let _ = std::thread::Builder::new().name("vp-preview-reaper".into()).spawn(move || {
-        let handle = reaper.handle.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(handle) = handle { let _ = handle.join(); }
-        reaper.joined.store(true, Ordering::Release);
+    let entry = Arc::new(Retired {
+        handle: Mutex::new(Some(worker.handle)),
+        joined: AtomicBool::new(false),
     });
+    retired()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(entry.clone());
+    let reaper = entry.clone();
+    let _ = std::thread::Builder::new()
+        .name("vp-preview-reaper".into())
+        .spawn(move || {
+            let handle = reaper
+                .handle
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take();
+            if let Some(handle) = handle {
+                let _ = handle.join();
+            }
+            reaper.joined.store(true, Ordering::Release);
+        });
 }
 
 #[derive(Default)]
@@ -77,29 +97,49 @@ impl Scheduler {
     }
 
     pub fn request(&mut self, snapshot: VpPreviewSnapshot) {
-        if let Some(worker) = &self.running { worker.token.cancel(); }
+        if let Some(worker) = &self.running {
+            worker.token.cancel();
+        }
         self.pending = Some(snapshot);
         self.failed = false;
     }
 
     pub fn cancel(&mut self) {
-        if let Some(worker) = &self.running { worker.token.cancel(); }
+        if let Some(worker) = &self.running {
+            worker.token.cancel();
+        }
         self.pending = None;
     }
 
-    pub fn busy(&self) -> bool { self.running.is_some() || self.pending.is_some() }
-    pub fn failed(&self) -> bool { self.failed }
+    pub fn busy(&self) -> bool {
+        self.running.is_some() || self.pending.is_some()
+    }
+    pub fn failed(&self) -> bool {
+        self.failed
+    }
 
     pub fn poll(&mut self) -> Option<Frame> {
-        let output = if self.running.as_ref().is_some_and(|worker| worker.handle.is_finished()) {
+        let output = if self
+            .running
+            .as_ref()
+            .is_some_and(|worker| worker.handle.is_finished())
+        {
             let worker = self.running.take().expect("finished preview worker");
             let result = worker.handle.join().ok().flatten();
-            if worker.token.cancelled() { None } else {
-                if result.is_none() { self.failed = true; }
+            if worker.token.cancelled() {
+                None
+            } else {
+                if result.is_none() {
+                    self.failed = true;
+                }
                 result
             }
-        } else { None };
-        if output.is_some() { return output; }
+        } else {
+            None
+        };
+        if output.is_some() {
+            return output;
+        }
         let _ = pictura_filters::vp_reap_canvas_snapshots(32);
         if self.running.is_none() && reap_workers() {
             if let Some(snapshot) = self.pending.take() {
@@ -107,21 +147,32 @@ impl Scheduler {
                 let worker_token = token.clone();
                 let hold = self.hold.clone();
                 let guard = hold.as_ref().map(|hold| hold.worker());
-                match std::thread::Builder::new().name("vp-preview".into()).spawn(move || {
-                    let _guard = guard;
-                    let frame = job::scope(&worker_token, || {
-                        let stamp = snapshot.stamp();
-                        let (editor, rect) = snapshot.into_editor_cancellable()?;
-                        let (rect, rgba) = editor.compose_cancellable(rect)?;
-                        if worker_token.cancelled() { None } else { Some(Frame { stamp, rect, rgba }) }
-                    });
-                    if frame.is_some() {
-                        if let Some(hold) = &hold { hold.checkpoint(1, &worker_token); }
-                    }
-                    frame
-                }) {
+                match std::thread::Builder::new()
+                    .name("vp-preview".into())
+                    .spawn(move || {
+                        let _guard = guard;
+                        let frame = job::scope(&worker_token, || {
+                            let stamp = snapshot.stamp();
+                            let (editor, rect) = snapshot.into_editor_cancellable()?;
+                            let (rect, rgba) = editor.compose_cancellable(rect)?;
+                            if worker_token.cancelled() {
+                                None
+                            } else {
+                                Some(Frame { stamp, rect, rgba })
+                            }
+                        });
+                        if frame.is_some() {
+                            if let Some(hold) = &hold {
+                                hold.checkpoint(1, &worker_token);
+                            }
+                        }
+                        frame
+                    }) {
                     Ok(handle) => self.running = Some(Running { token, handle }),
-                    Err(_) => { token.cancel(); self.failed = true; }
+                    Err(_) => {
+                        token.cancel();
+                        self.failed = true;
+                    }
                 }
             }
         }
@@ -131,6 +182,8 @@ impl Scheduler {
 
 impl Drop for Scheduler {
     fn drop(&mut self) {
-        if let Some(worker) = self.running.take() { retire(worker); }
+        if let Some(worker) = self.running.take() {
+            retire(worker);
+        }
     }
 }

@@ -79,16 +79,26 @@ impl FamilyMap {
         Self::new_inner(planes, root, job.as_ref())
     }
 
-    fn new_inner(planes: &VpPlanes, root: usize, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Option<Self>> {
-        if crate::cancel::cancelled(job) { return None; }
+    fn new_inner(
+        planes: &VpPlanes,
+        root: usize,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<Option<Self>> {
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         if root >= planes.len() || planes.validity(root) != Validity::Valid {
             return Some(None);
         }
         let mut maps: Vec<PlaneMap> = Vec::new();
         for i in root..planes.len() {
             if (i > root && crate::cancel::checkpoint(job, "vp-map-build", (i - root) as u64))
-                || crate::cancel::cancelled(job) { return None; }
-            if planes.root_of_cancellable(i, job)? != root || planes.validity(i) != Validity::Valid {
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
+            if planes.root_of_cancellable(i, job)? != root || planes.validity(i) != Validity::Valid
+            {
                 continue;
             }
             let Some(frame) = planes.frame(i).copied() else {
@@ -106,11 +116,21 @@ impl FamilyMap {
                 Some((parent, edge)) => {
                     let mut up = None;
                     for (n, candidate) in maps.iter().enumerate() {
-                        if (n > 0 && n.is_multiple_of(128) && crate::cancel::checkpoint(job, "vp-map-parent", n as u64))
-                            || crate::cancel::cancelled(job) { return None; }
-                        if candidate.index == parent { up = Some(candidate); break; }
+                        if (n > 0
+                            && n.is_multiple_of(128)
+                            && crate::cancel::checkpoint(job, "vp-map-parent", n as u64))
+                            || crate::cancel::cancelled(job)
+                        {
+                            return None;
+                        }
+                        if candidate.index == parent {
+                            up = Some(candidate);
+                            break;
+                        }
                     }
-                    let Some(up) = up else { continue; };
+                    let Some(up) = up else {
+                        continue;
+                    };
                     let Some(pf) = planes.frame(parent) else {
                         continue;
                     };
@@ -148,7 +168,11 @@ impl FamilyMap {
                 quad,
             });
         }
-        if crate::cancel::cancelled(job) { None } else { Some((!maps.is_empty()).then_some(FamilyMap { root, planes: maps })) }
+        if crate::cancel::cancelled(job) {
+            None
+        } else {
+            Some((!maps.is_empty()).then_some(FamilyMap { root, planes: maps }))
+        }
     }
 
     /// The family's planes, `prefer` first, then the newest.
@@ -178,27 +202,47 @@ impl FamilyMap {
         let job = crate::cancel::current();
         let mut completed = 0u64;
         let test = |m: &PlaneMap| {
-            if !inside_quad(&m.quad, p) { return None; }
+            if !inside_quad(&m.quad, p) {
+                return None;
+            }
             let (s, t) = m.to_frame.apply(p.0, p.1)?;
             Some((m.index, m.flat.apply(s, t)))
         };
         for m in &self.planes {
-            if (completed > 0 && completed.is_multiple_of(128) && crate::cancel::checkpoint(job.as_ref(), "vp-map-locate", completed))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (completed > 0
+                && completed.is_multiple_of(128)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-map-locate", completed))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             completed += 1;
             if Some(m.index) == prefer {
-                if let Some(found) = test(m) { return Some(Some(found)); }
+                if let Some(found) = test(m) {
+                    return Some(Some(found));
+                }
             }
         }
         for m in self.planes.iter().rev() {
-            if (completed > 0 && completed.is_multiple_of(128) && crate::cancel::checkpoint(job.as_ref(), "vp-map-locate", completed))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (completed > 0
+                && completed.is_multiple_of(128)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-map-locate", completed))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             completed += 1;
             if Some(m.index) != prefer {
-                if let Some(found) = test(m) { return Some(Some(found)); }
+                if let Some(found) = test(m) {
+                    return Some(Some(found));
+                }
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(None) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(None)
+        }
     }
 
     /// Where flat point `f` shows in the image: through the plane whose
@@ -229,27 +273,48 @@ impl FamilyMap {
             let (s, t) = m.flat.invert(f)?;
             let [u0, u1, v0, v1] = m.rect;
             (s >= u0 - SLACK && s <= u1 + SLACK && t >= v0 - SLACK && t <= v1 + SLACK)
-                .then(|| m.to_image.apply(s, t)).flatten()
+                .then(|| m.to_image.apply(s, t))
+                .flatten()
         };
         for m in &self.planes {
-            if (completed > 0 && completed.is_multiple_of(128) && crate::cancel::checkpoint(job.as_ref(), "vp-map-to-image", completed))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (completed > 0
+                && completed.is_multiple_of(128)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-map-to-image", completed))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             completed += 1;
             if Some(m.index) == prefer {
-                if first.is_none() { first = Some(m); }
-                if let Some(found) = inside(m) { return Some(Some(found)); }
+                if first.is_none() {
+                    first = Some(m);
+                }
+                if let Some(found) = inside(m) {
+                    return Some(Some(found));
+                }
             }
         }
         for m in self.planes.iter().rev() {
-            if (completed > 0 && completed.is_multiple_of(128) && crate::cancel::checkpoint(job.as_ref(), "vp-map-to-image", completed))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (completed > 0
+                && completed.is_multiple_of(128)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-map-to-image", completed))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             completed += 1;
             if Some(m.index) != prefer {
-                if first.is_none() { first = Some(m); }
-                if let Some(found) = inside(m) { return Some(Some(found)); }
+                if first.is_none() {
+                    first = Some(m);
+                }
+                if let Some(found) = inside(m) {
+                    return Some(Some(found));
+                }
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         Some(first.and_then(|m| {
             let (s, t) = m.flat.invert(f)?;
             m.to_image.apply(s, t)
@@ -271,15 +336,29 @@ impl FamilyMap {
     /// Cancellable form of `image_bounds`.
     pub fn image_bounds_cancellable(&self) -> Option<[f64; 4]> {
         let job = crate::cancel::current();
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let mut b = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
         for (i, map) in self.planes.iter().enumerate() {
-            if (i > 0 && i.is_multiple_of(128) && crate::cancel::checkpoint(job.as_ref(), "vp-map-bounds", i as u64))
-                || crate::cancel::cancelled(job.as_ref()) { return None; }
+            if (i > 0
+                && i.is_multiple_of(128)
+                && crate::cancel::checkpoint(job.as_ref(), "vp-map-bounds", i as u64))
+                || crate::cancel::cancelled(job.as_ref())
+            {
+                return None;
+            }
             for p in map.quad {
                 b = [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)];
             }
         }
-        if crate::cancel::cancelled(job.as_ref()) { None } else { Some(b) }
+        if crate::cancel::cancelled(job.as_ref()) {
+            None
+        } else {
+            Some(b)
+        }
     }
 
     /// The image bounding box of the family's planes, `[x0, y0, x1, y1]`.
@@ -318,8 +397,8 @@ pub fn family_at(
 
 #[cfg(test)]
 mod cancellation_tests {
-    use super::*;
     use super::super::tests::{planes_with, square_on};
+    use super::*;
 
     #[test]
     fn vp_family_map_cancellation_preserves_queries() {
@@ -333,12 +412,26 @@ mod cancellation_tests {
         crowded.planes.extend(std::iter::repeat_n(first, 255));
         for prefer in [None, Some(0), Some(999)] {
             for point in [(400.0, 300.0), (-1000.0, -1000.0)] {
-                assert_eq!(crowded.locate_cancellable(point, prefer), Some(crowded.locate(point, prefer)));
-                assert_eq!(crowded.to_image_cancellable(point, prefer), Some(crowded.to_image(point, prefer)));
+                assert_eq!(
+                    crowded.locate_cancellable(point, prefer),
+                    Some(crowded.locate(point, prefer))
+                );
+                assert_eq!(
+                    crowded.to_image_cancellable(point, prefer),
+                    Some(crowded.to_image(point, prefer))
+                );
             }
         }
-        assert_eq!(crowded.image_bounds_cancellable(), Some(crowded.image_bounds()));
-        for stage in ["vp-map-build", "vp-map-locate", "vp-map-to-image", "vp-map-bounds"] {
+        assert_eq!(
+            crowded.image_bounds_cancellable(),
+            Some(crowded.image_bounds())
+        );
+        for stage in [
+            "vp-map-build",
+            "vp-map-locate",
+            "vp-map-to-image",
+            "vp-map-bounds",
+        ] {
             let token = pictura_core::job::JobProgress::new();
             let pause = crate::cancel::test_support::pause_once(&token, stage);
             let worker_token = token.clone();
@@ -347,8 +440,12 @@ mod cancellation_tests {
             let worker = std::thread::spawn(move || {
                 pictura_core::job::scope(&worker_token, || match stage {
                     "vp-map-build" => FamilyMap::new_cancellable(&candidate_planes, 0).is_none(),
-                    "vp-map-locate" => candidate.locate_cancellable((-1000.0, -1000.0), None).is_none(),
-                    "vp-map-to-image" => candidate.to_image_cancellable((-1000.0, -1000.0), None).is_none(),
+                    "vp-map-locate" => candidate
+                        .locate_cancellable((-1000.0, -1000.0), None)
+                        .is_none(),
+                    "vp-map-to-image" => candidate
+                        .to_image_cancellable((-1000.0, -1000.0), None)
+                        .is_none(),
                     _ => candidate.image_bounds_cancellable().is_none(),
                 })
             });

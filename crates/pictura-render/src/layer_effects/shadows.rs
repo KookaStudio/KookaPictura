@@ -202,9 +202,13 @@ pub(super) fn build_drop_shadow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if super::matte_empty(&matte) {
         return Vec::new();
     }
@@ -213,9 +217,13 @@ pub(super) fn build_drop_shadow(
     } else {
         matte
     };
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&dilated, pw, ph, size);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         shadow.color[0] as f32 / 255.0,
         shadow.color[1] as f32 / 255.0,
@@ -308,22 +316,32 @@ pub(super) fn build_inner_shadow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if super::matte_empty(&matte) {
         return Vec::new();
     }
     let inverted: Vec<f32> = super::invert_matte(&matte);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let eroded = if erode_radius > 0 {
         erode_matte(&inverted, pw, ph, erode_radius)
     } else {
         inverted
     };
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&eroded, pw, ph, size);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         shadow.color[0] as f32 / 255.0,
         shadow.color[1] as f32 / 255.0,

@@ -145,7 +145,9 @@ pub fn lens_blur(
     let radii = radii_map(w, h, depth, lens).ok_or(FilterError::Cancelled)?;
     let mut max_r = 0usize;
     for chunk in radii.chunks(4096) {
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         max_r = max_r.max(chunk.iter().copied().max().unwrap_or(0) as usize);
     }
     if max_r == 0 && lens.noise_amount == 0 {
@@ -155,7 +157,11 @@ pub fn lens_blur(
     let src = crate::cancel::clone_bytes(&buf.data, job.as_ref()).ok_or(FilterError::Cancelled)?;
     let mut luma = Vec::with_capacity(n);
     for i in 0..n {
-        if i.is_multiple_of(1024) && crate::cancel::checkpoint(job.as_ref(), "lens-luminance", (i / 1024) as u64) { return Err(FilterError::Cancelled); }
+        if i.is_multiple_of(1024)
+            && crate::cancel::checkpoint(job.as_ref(), "lens-luminance", (i / 1024) as u64)
+        {
+            return Err(FilterError::Cancelled);
+        }
         let l = 0.299 * src[i] as f32 + 0.587 * src[n + i] as f32 + 0.114 * src[2 * n + i] as f32;
         luma.push(l.round().clamp(0.0, 255.0) as u8);
     }
@@ -176,12 +182,17 @@ pub fn lens_blur(
             .try_for_each(|(y, row)| {
                 let _active = crate::cancel::profiling::enter(job.as_ref(), "lens-blur-row");
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-                if (done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
-                    || crate::cancel::checkpoint(job.as_ref(), "lens-blur-row", done)))
+                if (done > 0
+                    && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done)
+                        || crate::cancel::checkpoint(job.as_ref(), "lens-blur-row", done)))
                     || crate::cancel::cancelled(job.as_ref())
-                { return Err(FilterError::Cancelled); }
+                {
+                    return Err(FilterError::Cancelled);
+                }
                 for (x, out) in row.iter_mut().enumerate() {
-                    if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+                    if x.is_multiple_of(32) && crate::cancel::cancelled(job.as_ref()) {
+                        return Err(FilterError::Cancelled);
+                    }
                     let i = y * w + x;
                     let r = radii[i] as usize;
                     let mut value = if r == 0 {
@@ -191,7 +202,9 @@ pub fn lens_blur(
                         let mut wsum = 0f32;
                         let mut highlight = 0f32;
                         for (tap, &(dx, dy, weight)) in tables.taps(r).iter().enumerate() {
-                            if tap.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+                            if tap.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                                return Err(FilterError::Cancelled);
+                            }
                             let sx = clamp_index(x as isize + dx as isize, w);
                             let sy = clamp_index(y as isize + dy as isize, h);
                             let si = sy * w + sx;
@@ -220,7 +233,9 @@ pub fn lens_blur(
                 completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 Ok(())
             })?;
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }
@@ -238,21 +253,29 @@ fn radii_map(w: usize, h: usize, depth: Option<&DepthMap>, lens: &LensParams) ->
     let count = w * h;
     let mut radii = Vec::with_capacity(count);
     while radii.len() < count {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         radii.resize(radii.len().saturating_add(4096).min(count), 0u8);
     }
     match depth {
         None => {
             for (i, chunk) in radii.chunks_mut(4096).enumerate() {
-                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", i as u64) { return None; }
+                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", i as u64) {
+                    return None;
+                }
                 chunk.fill(radius_of(255));
             }
-        },
+        }
         Some(map) if map.width() as usize == w && map.height() as usize == h => {
             for y in 0..h {
-                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", y as u64) { return None; }
+                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", y as u64) {
+                    return None;
+                }
                 for x in 0..w {
-                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     let raw = i32::from(map.at(x as u32, y as u32));
                     radii[y * w + x] = radius_of(if lens.invert { 255 - raw } else { raw });
                 }
@@ -260,10 +283,14 @@ fn radii_map(w: usize, h: usize, depth: Option<&DepthMap>, lens: &LensParams) ->
         }
         Some(map) => {
             for y in 0..h {
-                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", y as u64) { return None; }
+                if crate::cancel::checkpoint(job.as_ref(), "lens-radii", y as u64) {
+                    return None;
+                }
                 let v = (y as f32 + 0.5) / h as f32 * map.height() as f32 - 0.5;
                 for x in 0..w {
-                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     let u = (x as f32 + 0.5) / w as f32 * map.width() as f32 - 0.5;
                     let raw = map.stretched(u, v).round().clamp(0.0, 255.0) as i32;
                     radii[y * w + x] = radius_of(if lens.invert { 255 - raw } else { raw });
@@ -296,7 +323,9 @@ impl TapTables {
             let edge = r as i32;
             let mut list = Vec::new();
             for dy in (-edge..=edge).step_by(step) {
-                if crate::cancel::checkpoint(job.as_ref(), "lens-aperture", r as u64) { return None; }
+                if crate::cancel::checkpoint(job.as_ref(), "lens-aperture", r as u64) {
+                    return None;
+                }
                 for dx in (-edge..=edge).step_by(step) {
                     let rho = ((dx * dx + dy * dy) as f64).sqrt();
                     if rho > rf + 0.5 {

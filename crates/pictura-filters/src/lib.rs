@@ -57,9 +57,10 @@ pub use distort::liquify::{
     LiquifyBrush, LiquifyMesh, LiquifySource, LiquifyTool, LIQUIFY_MAX_BRUSH,
 };
 pub use distort::vanishing_point::{
-    DragMode as VpDragMode, VpCanvas, VpEdit, VpEditor, VpHeal, VpMarqueeOptions, VpPaintOptions,
-    vp_reap_canvas_snapshots, VpCanvasSnapshot, VpCanvasSnapshotBuilder, VpPreviewSnapshot, VpPreviewSnapshotBuilder, VpSnapshotStamp, VpPart, VpPasteError, VpPatch, VpPlanes, VpRect,
-    VpTexture, VpValidity, VP_DEFAULT_GRID,
+    vp_reap_canvas_snapshots, DragMode as VpDragMode, VpCanvas, VpCanvasSnapshot,
+    VpCanvasSnapshotBuilder, VpEdit, VpEditor, VpHeal, VpMarqueeOptions, VpPaintOptions, VpPart,
+    VpPasteError, VpPatch, VpPlanes, VpPreviewSnapshot, VpPreviewSnapshotBuilder, VpRect,
+    VpSnapshotStamp, VpTexture, VpValidity, VP_DEFAULT_GRID,
 };
 pub use fade::{fade_layer, Fade};
 pub use hdr_toning::HdrToningParams;

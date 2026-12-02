@@ -337,9 +337,13 @@ pub(super) fn build_bevel_emboss(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     #[cfg(test)]
     crate::tests::effect_preparation::probe::observe(
         doc,
@@ -356,15 +360,24 @@ pub(super) fn build_bevel_emboss(
         _ => -size / 2.0,
     };
     let distance = signed_distance(&matte, pw, ph);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let mut height = vec![0f32; distance.len()];
-    height.par_chunks_mut(1024).zip(distance.par_chunks(1024)).for_each(|(out, distance)| {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
-        for (out, &d) in out.iter_mut().zip(distance) {
-            *out = ((d as f64 - start) / size).clamp(0.0, 1.0) as f32;
-        }
-    });
-    if super::job_cancelled() { return Vec::new(); }
+    height
+        .par_chunks_mut(1024)
+        .zip(distance.par_chunks(1024))
+        .for_each(|(out, distance)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
+            for (out, &d) in out.iter_mut().zip(distance) {
+                *out = ((d as f64 - start) / size).clamp(0.0, 1.0) as f32;
+            }
+        });
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     #[cfg(test)]
     crate::tests::effect_preparation::probe::observe(
         doc,
@@ -374,14 +387,18 @@ pub(super) fn build_bevel_emboss(
     if round > 0.0 {
         height = blur(&height, pw, ph, round);
     }
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if let Some(lut) = edge_lut {
         let scale = 100.0 / edge_range;
         height.par_chunks_mut(1024).for_each(|chunk| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for h in chunk {
-            let t = ((*h as f64) * scale).clamp(0.0, 1.0) as f32;
-            *h = lut[((t * 255.0).round() as usize).min(255)];
+                let t = ((*h as f64) * scale).clamp(0.0, 1.0) as f32;
+                *h = lut[((t * 255.0).round() as usize).min(255)];
             }
         });
     }
@@ -391,7 +408,9 @@ pub(super) fn build_bevel_emboss(
         Some(layer),
         crate::tests::effect_preparation::probe::Event::Stage("bevel_blur"),
     );
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let texture = bevel.texture.and_then(|texture| {
         let pattern = crate::builtin_pattern(texture.pattern)?;
         (pattern.width > 0 && pattern.height > 0 && texture.depth != 0.0)
@@ -453,10 +472,14 @@ pub(super) fn build_bevel_emboss(
     let sh = (shade.3 - shade.1) as usize;
     let mut shading = vec![0.0f32; sw * sh];
     let shade_row = |(row_y, row): (usize, &mut [f32])| {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let y = shade.1 + row_y as i32;
         for (row_x, out) in row.iter_mut().enumerate() {
-            if row_x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if row_x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let x = shade.0 + row_x as i32;
             let gx = (at(x + 1, y) - at(x - 1, y)) / 2.0;
             let gy = (at(x, y + 1) - at(x, y - 1)) / 2.0;
@@ -482,23 +505,34 @@ pub(super) fn build_bevel_emboss(
     } else {
         shading.par_chunks_mut(sw).enumerate().for_each(shade_row);
     }
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     // The highlight and shadow soften apart, so where they meet they spread
     // into each other instead of cancelling out.
     let mut lights = vec![0f32; shading.len()];
     let mut darks = vec![0f32; shading.len()];
-    lights.par_chunks_mut(1024).zip(darks.par_chunks_mut(1024))
-        .zip(shading.par_chunks(1024)).for_each(|((lights, darks), shading)| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+    lights
+        .par_chunks_mut(1024)
+        .zip(darks.par_chunks_mut(1024))
+        .zip(shading.par_chunks(1024))
+        .for_each(|((lights, darks), shading)| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for ((light, dark), &value) in lights.iter_mut().zip(darks).zip(shading) {
                 *light = value.max(0.0);
                 *dark = (-value).max(0.0);
             }
         });
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if soften > 0.0 {
         lights = blur(&lights, sw, sh, soften);
-        if super::job_cancelled() { return Vec::new(); }
+        if super::job_cancelled() {
+            return Vec::new();
+        }
         darks = blur(&darks, sw, sh, soften);
     }
     #[cfg(test)]
@@ -507,7 +541,9 @@ pub(super) fn build_bevel_emboss(
         Some(layer),
         crate::tests::effect_preparation::probe::Event::Stage("bevel_shading"),
     );
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let unit = |c: [u8; 3]| c.map(|v| v as f32 / 255.0);
     let shadow_color = unit(bevel.shadow.color);
     let highlight_color = unit(bevel.highlight.color);
@@ -534,9 +570,13 @@ pub(super) fn build_bevel_emboss(
     }
     if serial {
         for y in region.1..region.3 {
-            if super::job_cancelled() { return Vec::new(); }
+            if super::job_cancelled() {
+                return Vec::new();
+            }
             for x in region.0..region.2 {
-                if (x - region.0) % 128 == 0 && super::job_cancelled() { return Vec::new(); }
+                if (x - region.0) % 128 == 0 && super::job_cancelled() {
+                    return Vec::new();
+                }
                 let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
                 let i = (y - shade.1) as usize * sw + (x - shade.0) as usize;
                 for (slot, (coverage, sign)) in lit(m).into_iter().enumerate() {
@@ -570,12 +610,18 @@ pub(super) fn build_bevel_emboss(
                 .zip(highlight.alpha_mut().par_chunks_mut(rw))
                 .enumerate()
                 .for_each(|(row, (shadow_row, highlight_row))| {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     let y = region.1 + row as i32;
                     for (column, (shadow, highlight)) in
                         shadow_row.iter_mut().zip(highlight_row).enumerate()
                     {
-                        if column.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                        if column.is_multiple_of(128)
+                            && job.as_ref().is_some_and(|job| job.cancelled())
+                        {
+                            return;
+                        }
                         let x = region.0 + column as i32;
                         let m = matte[(y - py0) as usize * pw + (x - px0) as usize];
                         let (coverage, sign) = lit(m)[slot];
@@ -622,27 +668,44 @@ fn signed_distance(matte: &[f32], w: usize, h: usize) -> Vec<f32> {
     let mut full = Vec::with_capacity(matte.len());
     let mut empty = Vec::with_capacity(matte.len());
     for chunk in matte.chunks(4096) {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         full.extend(chunk.iter().map(|&m| m >= 0.999));
         empty.extend(chunk.iter().map(|&m| m <= 0.001));
     }
     let mut not_full = Vec::with_capacity(full.len());
     let mut not_empty = Vec::with_capacity(empty.len());
     for (a, b) in full.chunks(4096).zip(empty.chunks(4096)) {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         not_full.extend(a.iter().map(|&v| !v));
         not_empty.extend(b.iter().map(|&v| !v));
     }
     let to_not_full = distance_transform(&not_full, w, h);
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     let to_not_empty = distance_transform(&not_empty, w, h);
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
-    (0..w * h).into_par_iter().map(|i| {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return 0.0; }
-        if full[i] { to_not_full[i] - 0.5 }
-        else if empty[i] { 0.5 - to_not_empty[i] }
-        else { matte[i] - 0.5 }
-    }).collect()
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
+    (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return 0.0;
+            }
+            if full[i] {
+                to_not_full[i] - 0.5
+            } else if empty[i] {
+                0.5 - to_not_empty[i]
+            } else {
+                matte[i] - 0.5
+            }
+        })
+        .collect()
 }
 
 /// The exact Euclidean distance from every pixel to the nearest `seed` pixel
@@ -661,10 +724,14 @@ fn distance_transform(seed: &[bool], w: usize, h: usize) -> Vec<f32> {
     let columns: Vec<Vec<f64>> = (0..w)
         .into_par_iter()
         .map(|x| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return Vec::new();
+            }
             let mut line = Vec::with_capacity(h);
             for y in 0..h {
-                if y.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+                if y.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return Vec::new();
+                }
                 line.push(if seed[y * w + x] { 0.0 } else { FAR });
             }
             match &job {
@@ -673,14 +740,20 @@ fn distance_transform(seed: &[bool], w: usize, h: usize) -> Vec<f32> {
             }
         })
         .collect();
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     let mut out = vec![0.0; w * h];
     out.par_chunks_mut(w).enumerate().for_each_init(
         || vec![0.0; w],
         |line, (y, row)| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             for (i, (slot, column)) in line.iter_mut().zip(&columns).enumerate() {
-                if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 *slot = column[y];
             }
             let distances = match &job {
@@ -716,14 +789,20 @@ fn squared_distance_1d(f: &[f64]) -> Vec<f64> {
         #[cfg(test)]
         if q.is_multiple_of(32) {
             if let Some(job) = &job {
-                if crate::filter::cancel_test_support::checkpoint(job, "bevel-distance", q as u64) { return Vec::new(); }
+                if crate::filter::cancel_test_support::checkpoint(job, "bevel-distance", q as u64) {
+                    return Vec::new();
+                }
             }
         }
-        if q.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if q.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         // `z[0]` is −∞, so the scan stops at the first parabola at the latest.
         let mut s = cross(q, v[k]);
         while s <= z[k] {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return Vec::new();
+            }
             k -= 1;
             s = cross(q, v[k]);
         }
@@ -734,7 +813,9 @@ fn squared_distance_1d(f: &[f64]) -> Vec<f64> {
     }
     k = 0;
     for (q, slot) in out.iter_mut().enumerate() {
-        if q.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if q.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         while z[k + 1] < q as f64 {
             k += 1;
         }

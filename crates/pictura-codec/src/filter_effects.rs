@@ -13,8 +13,8 @@ use crate::common::{
     is_psb_big_key, Reader, COMPRESSION_RAW, COMPRESSION_ZIP, COMPRESSION_ZIP_PREDICTION,
 };
 use crate::depth::undo_prediction_cancellable;
-use crate::read::cancel;
 use crate::error::PsdError;
+use crate::read::cancel;
 
 /// One smart object's filter-mask coverage.
 pub(crate) struct FilterMaskRecord {

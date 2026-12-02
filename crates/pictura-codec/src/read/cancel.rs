@@ -69,7 +69,9 @@ impl Read for ZipInput<'_> {
 }
 
 pub(crate) fn copy_plane_range<T: pictura_core::TileSample>(
-    source: &pictura_core::Plane<T>, start: usize, len: usize,
+    source: &pictura_core::Plane<T>,
+    start: usize,
+    len: usize,
 ) -> Result<Vec<T>, PsdError> {
     if job::current().is_none() {
         return Ok(source[start..start + len].to_vec());
@@ -85,7 +87,10 @@ pub(crate) fn copy_plane_range<T: pictura_core::TileSample>(
     Ok(out)
 }
 
-pub(crate) fn append_plane(out: &mut Vec<u8>, plane: &pictura_core::Plane<u8>) -> Result<(), PsdError> {
+pub(crate) fn append_plane(
+    out: &mut Vec<u8>,
+    plane: &pictura_core::Plane<u8>,
+) -> Result<(), PsdError> {
     if job::current().is_none() {
         out.extend_from_slice(plane);
         return Ok(());
@@ -129,7 +134,8 @@ pub(super) fn inflate(mut stream: impl Read, out: &mut Vec<u8>) -> Result<(), Ps
 }
 
 pub(super) fn samples_from_bytes(
-    bytes: &[u8], depth: pictura_core::BitDepth,
+    bytes: &[u8],
+    depth: pictura_core::BitDepth,
 ) -> Result<pictura_core::Samples, PsdError> {
     use pictura_core::{BitDepth, Samples};
 
@@ -144,7 +150,8 @@ pub(super) fn samples_from_bytes(
 }
 
 fn decode_samples<T, const BYTES: usize>(
-    bytes: &[u8], decode: impl Fn([u8; BYTES]) -> T,
+    bytes: &[u8],
+    decode: impl Fn([u8; BYTES]) -> T,
 ) -> Result<Vec<T>, PsdError> {
     let source = bytes.as_chunks::<BYTES>().0;
     let mut out = Vec::new();
@@ -183,7 +190,9 @@ pub(crate) fn narrow_samples(samples: &pictura_core::Samples) -> Result<Vec<u8>,
 }
 
 fn narrow_native_plane<T: pictura_core::TileSample>(
-    plane: &pictura_core::Plane<T>, out: &mut Vec<u8>, narrow: impl Fn(T) -> u8,
+    plane: &pictura_core::Plane<T>,
+    out: &mut Vec<u8>,
+    narrow: impl Fn(T) -> u8,
 ) -> Result<(), PsdError> {
     let mut samples = [T::default(); 4096];
     for start in (0..plane.len()).step_by(samples.len()) {
@@ -196,10 +205,14 @@ fn narrow_native_plane<T: pictura_core::TileSample>(
 }
 
 pub(super) fn remove_sample_range(
-    samples: &pictura_core::Samples, first: usize, count: usize,
+    samples: &pictura_core::Samples,
+    first: usize,
+    count: usize,
 ) -> Result<pictura_core::Samples, PsdError> {
     use pictura_core::Samples;
-    let second = first.checked_add(count).filter(|&i| i <= samples.len())
+    let second = first
+        .checked_add(count)
+        .filter(|&i| i <= samples.len())
         .ok_or_else(|| PsdError::Invalid("invalid sample range".into()))?;
     Ok(match samples {
         Samples::U8(plane) => Samples::U8(excluding(plane, first, second)?.into()),
@@ -209,7 +222,9 @@ pub(super) fn remove_sample_range(
 }
 
 fn excluding<T: pictura_core::TileSample>(
-    plane: &pictura_core::Plane<T>, first: usize, second: usize,
+    plane: &pictura_core::Plane<T>,
+    first: usize,
+    second: usize,
 ) -> Result<Vec<T>, PsdError> {
     let mut out = Vec::new();
     reserve(&mut out, plane.len() - (second - first))?;

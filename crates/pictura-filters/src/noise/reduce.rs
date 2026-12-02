@@ -111,7 +111,11 @@ pub fn reduce_noise(buf: &mut PixelBuffer, params: &ReduceNoiseParams) -> Result
     check(job, "denoise-finish", 0)
 }
 
-fn check(job: Option<&Arc<JobProgress>>, stage: &'static str, completed: usize) -> Result<(), FilterError> {
+fn check(
+    job: Option<&Arc<JobProgress>>,
+    stage: &'static str,
+    completed: usize,
+) -> Result<(), FilterError> {
     if crate::cancel::cancelled(job)
         || (completed > 0 && crate::cancel::checkpoint(job, stage, completed as u64))
     {
@@ -135,7 +139,11 @@ fn collect_plane<T>(
 }
 
 fn source_luma(data: &[u8], n: usize, i: usize) -> f64 {
-    luma(f64::from(data[i]), f64::from(data[n + i]), f64::from(data[2 * n + i]))
+    luma(
+        f64::from(data[i]),
+        f64::from(data[n + i]),
+        f64::from(data[2 * n + i]),
+    )
 }
 
 fn is_noop(p: &ReduceNoiseParams) -> bool {
@@ -246,7 +254,9 @@ fn chroma_denoise(
     if sigma <= 0.0 {
         return Ok(());
     }
-    let y0 = collect_plane(n, job, "denoise-chroma-luma", |i| source_luma(&buf.data, n, i))?;
+    let y0 = collect_plane(n, job, "denoise-chroma-luma", |i| {
+        source_luma(&buf.data, n, i)
+    })?;
     let mut blurred = [Vec::new(), Vec::new(), Vec::new()];
     for (c, dst) in blurred.iter_mut().enumerate() {
         let base = c * n;
@@ -256,7 +266,11 @@ fn chroma_denoise(
         if i.is_multiple_of(1024) {
             check(job, "denoise-chroma-write", i)?;
         }
-        let yb = luma(f64::from(blurred[0][i]), f64::from(blurred[1][i]), f64::from(blurred[2][i]));
+        let yb = luma(
+            f64::from(blurred[0][i]),
+            f64::from(blurred[1][i]),
+            f64::from(blurred[2][i]),
+        );
         let delta = y - yb;
         for (c, plane) in blurred.iter().enumerate() {
             buf.data[c * n + i] = to_u8(f64::from(plane[i]) + delta);
@@ -279,7 +293,9 @@ fn sharpen_luma(
     if planes < 3 {
         return Ok(());
     }
-    let y = collect_plane(n, job, "denoise-sharpen-luma", |i| source_luma(&buf.data, n, i) as f32)?;
+    let y = collect_plane(n, job, "denoise-sharpen-luma", |i| {
+        source_luma(&buf.data, n, i) as f32
+    })?;
     let blurred = blur_plane(&y, w, h, SHARPEN_SIGMA as f32).ok_or(FilterError::Cancelled)?;
     let gain = amount / 100.0;
     check(job, "denoise-sharpen-blurred", 0)?;
@@ -357,7 +373,9 @@ fn blur_u8(
 ) -> Result<Vec<u8>, FilterError> {
     let f = collect_plane(src.len(), job, "denoise-blur-input", |i| f32::from(src[i]))?;
     let blurred = blur_plane(&f, w, h, sigma as f32).ok_or(FilterError::Cancelled)?;
-    collect_plane(src.len(), job, "denoise-blur-output", |i| to_u8(f64::from(blurred[i])))
+    collect_plane(src.len(), job, "denoise-blur-output", |i| {
+        to_u8(f64::from(blurred[i]))
+    })
 }
 
 #[cfg(test)]

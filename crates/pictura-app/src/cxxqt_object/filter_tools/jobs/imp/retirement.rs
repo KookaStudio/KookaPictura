@@ -57,7 +57,10 @@ impl Retirement {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if !state.started {
             #[cfg(test)]
-            if self.fail_start.swap(false, std::sync::atomic::Ordering::AcqRel) {
+            if self
+                .fail_start
+                .swap(false, std::sync::atomic::Ordering::AcqRel)
+            {
                 return false;
             }
             let queue = Arc::clone(self);
@@ -102,7 +105,9 @@ impl Retirement {
             if !state.disposing && state.queued.is_empty() {
                 return true;
             }
-            (state, _) = self.wake.wait_timeout(state, Duration::from_millis(4))
+            (state, _) = self
+                .wake
+                .wait_timeout(state, Duration::from_millis(4))
                 .unwrap_or_else(|e| e.into_inner());
         }
         false
@@ -110,6 +115,7 @@ impl Retirement {
 
     #[cfg(test)]
     pub(super) fn fail_next_start_for_test(&self) {
-        self.fail_start.store(true, std::sync::atomic::Ordering::Release);
+        self.fail_start
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 }

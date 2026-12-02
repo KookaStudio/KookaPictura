@@ -7,8 +7,8 @@
 //! dialog is modal, so one session at a time.
 
 mod imp;
-mod preparation;
 mod lifecycle;
+mod preparation;
 mod worker;
 mod worker_hold;
 

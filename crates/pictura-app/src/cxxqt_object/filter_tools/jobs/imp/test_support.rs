@@ -30,7 +30,9 @@ fn groups() -> &'static Mutex<Vec<Weak<Group>>> {
 
 fn group(job: &Arc<JobProgress>) -> Option<Arc<Group>> {
     let list = groups().lock().unwrap_or_else(|e| e.into_inner());
-    list.iter().filter_map(Weak::upgrade).find(|group| group.token == Arc::as_ptr(job) as usize)
+    list.iter()
+        .filter_map(Weak::upgrade)
+        .find(|group| group.token == Arc::as_ptr(job) as usize)
 }
 
 pub(in crate::cxxqt_object) struct Pause {
@@ -42,21 +44,40 @@ pub(in crate::cxxqt_object) fn pause_once(job: &Arc<JobProgress>, stage: &'stati
     let mut list = groups().lock().unwrap_or_else(|e| e.into_inner());
     list.retain(|group| group.strong_count() > 0);
     let token = Arc::as_ptr(job) as usize;
-    let existing = list.iter().filter_map(Weak::upgrade).find(|group| group.token == token);
+    let existing = list
+        .iter()
+        .filter_map(Weak::upgrade)
+        .find(|group| group.token == token);
     let group = existing.unwrap_or_else(|| {
-            let group = Arc::new(Group { token, gates: Mutex::new(Vec::new()), workers: Mutex::new(0), wake: Condvar::new() });
-            list.push(Arc::downgrade(&group));
-            group
+        let group = Arc::new(Group {
+            token,
+            gates: Mutex::new(Vec::new()),
+            workers: Mutex::new(0),
+            wake: Condvar::new(),
         });
-    let gate = Arc::new(Gate { stage, state: Mutex::new(State::default()), wake: Condvar::new() });
-    group.gates.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::downgrade(&gate));
+        list.push(Arc::downgrade(&group));
+        group
+    });
+    let gate = Arc::new(Gate {
+        stage,
+        state: Mutex::new(State::default()),
+        wake: Condvar::new(),
+    });
+    group
+        .gates
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Arc::downgrade(&gate));
     Pause { group, gate }
 }
 
 impl Pause {
     pub(in crate::cxxqt_object) fn wait(&self) -> bool {
         let state = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
-        let (state, _) = self.gate.wake.wait_timeout_while(state, Duration::from_secs(5), |state| !state.reached)
+        let (state, _) = self
+            .gate
+            .wake
+            .wait_timeout_while(state, Duration::from_secs(5), |state| !state.reached)
             .unwrap_or_else(|e| e.into_inner());
         state.reached
     }
@@ -68,7 +89,11 @@ impl Pause {
     }
 
     pub(in crate::cxxqt_object) fn did_work(&self) -> bool {
-        self.gate.state.lock().unwrap_or_else(|e| e.into_inner()).did_work
+        self.gate
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .did_work
     }
 
     pub(super) fn wait_finished(&self) -> bool {
@@ -84,7 +109,9 @@ impl Drop for Pause {
 
 fn wait_group(group: &Group) -> bool {
     let workers = group.workers.lock().unwrap_or_else(|e| e.into_inner());
-    let (workers, _) = group.wake.wait_timeout_while(workers, Duration::from_secs(5), |n| *n != 0)
+    let (workers, _) = group
+        .wake
+        .wait_timeout_while(workers, Duration::from_secs(5), |n| *n != 0)
         .unwrap_or_else(|e| e.into_inner());
     *workers == 0
 }

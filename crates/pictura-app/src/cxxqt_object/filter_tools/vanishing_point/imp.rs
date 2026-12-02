@@ -7,7 +7,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use pictura_core::{Document, PsdRect};
 use pictura_filters::{
-    VpCanvas, VpDragMode, VpEdit, VpEditor, VpPart, VpPatch, VpPlanes, VpRect, VpPreviewSnapshotBuilder, VpSnapshotStamp, VP_DEFAULT_GRID,
+    VpCanvas, VpDragMode, VpEdit, VpEditor, VpPart, VpPatch, VpPlanes, VpPreviewSnapshotBuilder,
+    VpRect, VpSnapshotStamp, VP_DEFAULT_GRID,
 };
 
 use super::super::super::helpers::active_pixel_layer;
@@ -46,11 +47,20 @@ fn register(edit: VpEdit, planes: VpPlanes) -> u32 {
     register_prepare(edit, Arc::new(planes), None, false)
 }
 
-fn register_prepare(edit: VpEdit, planes: Arc<VpPlanes>, origin: Option<Stamp>, planes_changed: bool) -> u32 {
+fn register_prepare(
+    edit: VpEdit,
+    planes: Arc<VpPlanes>,
+    origin: Option<Stamp>,
+    planes_changed: bool,
+) -> u32 {
     let mut store = store();
     let id = store.next;
     store.next = store.next.wrapping_add(1).max(1);
-    let retired = if store.kept.len() == KEPT { store.kept.pop_front() } else { None };
+    let retired = if store.kept.len() == KEPT {
+        store.kept.pop_front()
+    } else {
+        None
+    };
     store.kept.push_back(Kept {
         id,
         edit: Arc::new(edit),
@@ -122,21 +132,38 @@ type OpenInput = (Stamp, Document, Option<Arc<VpPlanes>>);
 fn open_input(view: &PictureView) -> Option<OpenInput> {
     let stamp = Stamp::capture(view)?;
     let rust = view.rust();
-    let doc = rust.session.doc.as_ref().filter(|doc| document_supported(doc))?;
+    let doc = rust
+        .session
+        .doc
+        .as_ref()
+        .filter(|doc| document_supported(doc))?;
     let frame = active_pixel_layer(doc, Some(&stamp.path))?.rect;
     if doc.width == 0 || doc.height == 0 || frame.width() <= 0 || frame.height() <= 0 {
         return None;
     }
-    Some((stamp, rust.session.doc.snapshot()?, rust.session.vanishing_planes.clone()))
+    Some((
+        stamp,
+        rust.session.doc.snapshot()?,
+        rust.session.vanishing_planes.clone(),
+    ))
 }
 
 fn install_open(prepared: Open) {
-    let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).replace(Session {
-        editor: prepared.editor, frame: prepared.frame, origin: Some(prepared.stamp),
-        preview: super::worker::Scheduler::default(), preview_builder: None,
-        preview_rect: None, preview_ready: None, preview_taken_rect: None, preview_merging: None,
-        preview_capture_failed: false,
-    });
+    let old = SESSION
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .replace(Session {
+            editor: prepared.editor,
+            frame: prepared.frame,
+            origin: Some(prepared.stamp),
+            preview: super::worker::Scheduler::default(),
+            preview_builder: None,
+            preview_rect: None,
+            preview_ready: None,
+            preview_taken_rect: None,
+            preview_merging: None,
+            preview_capture_failed: false,
+        });
     if let Some(old) = old {
         lifecycle::retire(move || drop(old));
     }
@@ -145,12 +172,18 @@ fn install_open(prepared: Open) {
 // Synchronous entry point used by the direct bridge tests.
 pub(super) fn vp_begin(mut view: Pin<&mut PictureView>) -> bool {
     view.as_mut().settle_pending_composite();
-    let Some((stamp, doc, kept)) = open_input(&view) else { return false; };
+    let Some((stamp, doc, kept)) = open_input(&view) else {
+        return false;
+    };
     let token = pictura_core::job::JobProgress::new();
     let Some((editor, frame)) = super::preparation::prepare(doc, &stamp.path, kept, &token) else {
         return false;
     };
-    install_open(Open { stamp, editor, frame });
+    install_open(Open {
+        stamp,
+        editor,
+        frame,
+    });
     true
 }
 
@@ -159,20 +192,30 @@ pub(super) fn vp_begin_start(view: &PictureView) -> bool {
 }
 
 pub(super) fn vp_begin_settings_start(view: &PictureView, id: i32) -> bool {
-    let Some(planes) = kept_planes(id) else { return false; };
+    let Some(planes) = kept_planes(id) else {
+        return false;
+    };
     begin_workspace(view, Some(planes))
 }
 
 fn begin_workspace(view: &PictureView, preset: Option<Arc<VpPlanes>>) -> bool {
     let mut opening = lifecycle::OPEN.lock().unwrap_or_else(|e| e.into_inner());
     if !opening.ready_to_start()
-        || !lifecycle::FINISH.lock().unwrap_or_else(|e| e.into_inner()).ready_to_start()
+        || !lifecycle::FINISH
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .ready_to_start()
         || SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     {
         return false;
     }
-    let Some((stamp, doc, kept)) = open_input(view) else { return false; };
-    if preset.as_ref().is_some_and(|planes| planes.size() != (doc.width, doc.height)) {
+    let Some((stamp, doc, kept)) = open_input(view) else {
+        return false;
+    };
+    if preset
+        .as_ref()
+        .is_some_and(|planes| planes.size() != (doc.width, doc.height))
+    {
         return false;
     }
     let kept = preset.or(kept);
@@ -181,13 +224,20 @@ fn begin_workspace(view: &PictureView, preset: Option<Arc<VpPlanes>>) -> bool {
         let _hold = hold.as_ref().map(|hold| hold.worker(job));
         let (editor, frame) = super::preparation::prepare(doc, &stamp.path, kept, job)?;
         workspace_preview_checkpoint(job, "preview-filtered");
-        Some(Open { stamp, editor, frame })
+        Some(Open {
+            stamp,
+            editor,
+            frame,
+        })
     }));
     true
 }
 
 pub(super) fn vp_begin_poll(view: &PictureView) -> i32 {
-    let result = lifecycle::OPEN.lock().unwrap_or_else(|e| e.into_inner()).poll();
+    let result = lifecycle::OPEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .poll();
     match result {
         Poll::Pending => 0,
         Poll::Refused => -1,
@@ -204,15 +254,29 @@ pub(super) fn vp_begin_poll(view: &PictureView) -> i32 {
 
 pub(super) fn vp_finish_start(view: &PictureView, render_grids: bool) -> bool {
     let mut job = lifecycle::FINISH.lock().unwrap_or_else(|e| e.into_inner());
-    if !job.ready_to_start() { return false; }
+    if !job.ready_to_start() {
+        return false;
+    }
     let Some(session) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() else {
         return false;
     };
-    if !session.origin.as_ref().is_some_and(|stamp| stamp.current(view)) {
+    if !session
+        .origin
+        .as_ref()
+        .is_some_and(|stamp| stamp.current(view))
+    {
         lifecycle::retire(move || drop(session));
         return false;
     }
-    let Session { editor, frame, origin, preview, preview_builder, preview_ready, .. } = session;
+    let Session {
+        editor,
+        frame,
+        origin,
+        preview,
+        preview_builder,
+        preview_ready,
+        ..
+    } = session;
     lifecycle::retire(move || drop((preview, preview_builder, preview_ready)));
     let stamp = origin.expect("workspace has an origin");
     let previous_planes = view.rust().session.vanishing_planes.clone();
@@ -222,13 +286,21 @@ pub(super) fn vp_finish_start(view: &PictureView, render_grids: bool) -> bool {
         let (edit, planes) = super::preparation::finish(editor, frame, render_grids, job)?;
         let planes_changed = planes_changed(previous_planes.as_deref(), &planes)?;
         workspace_preview_checkpoint(job, "preview-filtered");
-        Some(Finish { stamp, edit, planes: Arc::new(planes), planes_changed })
+        Some(Finish {
+            stamp,
+            edit,
+            planes: Arc::new(planes),
+            planes_changed,
+        })
     }));
     true
 }
 
 pub(super) fn vp_finish_poll(mut view: Pin<&mut PictureView>) -> i32 {
-    let result = lifecycle::FINISH.lock().unwrap_or_else(|e| e.into_inner()).poll();
+    let result = lifecycle::FINISH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .poll();
     match result {
         Poll::Pending => -2,
         Poll::Refused => -1,
@@ -241,7 +313,12 @@ pub(super) fn vp_finish_poll(mut view: Pin<&mut PictureView>) -> i32 {
                 }
                 0
             } else {
-                register_prepare(prepared.edit, prepared.planes, Some(prepared.stamp), prepared.planes_changed) as i32
+                register_prepare(
+                    prepared.edit,
+                    prepared.planes,
+                    Some(prepared.stamp),
+                    prepared.planes_changed,
+                ) as i32
             }
         }
         Poll::Ready(stale) => {
@@ -252,8 +329,14 @@ pub(super) fn vp_finish_poll(mut view: Pin<&mut PictureView>) -> i32 {
 }
 
 pub(super) fn vp_lifecycle_cancel() {
-    lifecycle::OPEN.lock().unwrap_or_else(|e| e.into_inner()).cancel();
-    lifecycle::FINISH.lock().unwrap_or_else(|e| e.into_inner()).cancel();
+    lifecycle::OPEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .cancel();
+    lifecycle::FINISH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .cancel();
     let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(session) = session {
         lifecycle::retire(move || drop(session));
@@ -268,11 +351,17 @@ pub(super) fn vp_lifecycle_reap() -> bool {
 
 fn kept_planes(id: i32) -> Option<Arc<VpPlanes>> {
     let id = u32::try_from(id).ok().filter(|&id| id != 0)?;
-    store().kept.iter().find(|item| item.id == id).map(|item| item.planes.clone())
+    store()
+        .kept
+        .iter()
+        .find(|item| item.id == id)
+        .map(|item| item.planes.clone())
 }
 
 pub(super) fn vp_load(id: i32) -> bool {
-    let Some(planes) = kept_planes(id) else { return false; };
+    let Some(planes) = kept_planes(id) else {
+        return false;
+    };
     with_session(false, |s| {
         if planes.size() != s.editor.planes().size() {
             return false;
@@ -286,16 +375,33 @@ pub(super) fn vp_preview_hold_for_test() -> u64 {
     with_session(0, |session| session.preview.hold_for_test(1))
 }
 
-pub(super) fn vp_preview_hold_reached_for_test(id: u64) -> bool { super::worker_hold::reached(id) }
-pub(super) fn vp_preview_hold_stopped_for_test(id: u64) -> bool { super::worker_hold::stopped(id) }
-pub(super) fn vp_preview_hold_release_for_test(id: u64) { super::worker_hold::release(id); }
+pub(super) fn vp_preview_hold_reached_for_test(id: u64) -> bool {
+    super::worker_hold::reached(id)
+}
+pub(super) fn vp_preview_hold_stopped_for_test(id: u64) -> bool {
+    super::worker_hold::stopped(id)
+}
+pub(super) fn vp_preview_hold_release_for_test(id: u64) {
+    super::worker_hold::release(id);
+}
 
 pub(super) fn vp_preview_request(x: i32, y: i32, w: i32, h: i32) -> bool {
-    if w <= 0 || h <= 0 { return false; }
-    let (Some(x1), Some(y1)) = (x.checked_add(w), y.checked_add(h)) else { return false; };
+    if w <= 0 || h <= 0 {
+        return false;
+    }
+    let (Some(x1), Some(y1)) = (x.checked_add(w), y.checked_add(h)) else {
+        return false;
+    };
     with_session(false, |session| {
-        let requested = VpRect { x0: x, y0: y, x1, y1 };
-        let rect = session.preview_rect.map_or(requested, |old| old.union(requested));
+        let requested = VpRect {
+            x0: x,
+            y0: y,
+            x1,
+            y1,
+        };
+        let rect = session
+            .preview_rect
+            .map_or(requested, |old| old.union(requested));
         session.preview.cancel();
         if let Some(stale) = session.preview_ready.take() {
             lifecycle::retire(move || drop(stale));
@@ -324,7 +430,9 @@ pub(super) fn vp_preview_poll() {
             }
         }
         for _ in 0..16 {
-            let Some(builder) = session.preview_builder.as_mut() else { break; };
+            let Some(builder) = session.preview_builder.as_mut() else {
+                break;
+            };
             match builder.step(&session.editor, 4096) {
                 Some(false) => {}
                 Some(true) => {
@@ -338,7 +446,9 @@ pub(super) fn vp_preview_poll() {
                     break;
                 }
                 None => {
-                    session.preview_builder = session.preview_rect.and_then(|rect| session.editor.begin_preview_snapshot(rect));
+                    session.preview_builder = session
+                        .preview_rect
+                        .and_then(|rect| session.editor.begin_preview_snapshot(rect));
                     session.preview_capture_failed = session.preview_builder.is_none();
                     break;
                 }
@@ -348,11 +458,15 @@ pub(super) fn vp_preview_poll() {
 }
 
 pub(super) fn vp_preview_busy() -> bool {
-    with_session(false, |session| session.preview_builder.is_some() || session.preview.busy())
+    with_session(false, |session| {
+        session.preview_builder.is_some() || session.preview.busy()
+    })
 }
 
 pub(super) fn vp_preview_failed() -> bool {
-    with_session(false, |session| session.preview_capture_failed || session.preview.failed())
+    with_session(false, |session| {
+        session.preview_capture_failed || session.preview.failed()
+    })
 }
 
 pub(super) fn vp_preview_ready() -> bool {
@@ -364,7 +478,9 @@ impl Session {
         let frame = self.preview_ready.take()?;
         if !self.editor.snapshot_is_current(frame.stamp) {
             lifecycle::retire(move || drop(frame));
-            self.preview_builder = self.preview_rect.and_then(|rect| self.editor.begin_preview_snapshot(rect));
+            self.preview_builder = self
+                .preview_rect
+                .and_then(|rect| self.editor.begin_preview_snapshot(rect));
             self.preview_capture_failed = self.preview_builder.is_none();
             return None;
         }
@@ -376,19 +492,35 @@ impl Session {
 
 pub(super) fn vp_preview_take() -> cxx_qt_lib::QImage {
     with_session(cxx_qt_lib::QImage::default(), |session| {
-        let Some(frame) = session.take_preview() else { return cxx_qt_lib::QImage::default(); };
-        let (Ok(w), Ok(h)) = (i32::try_from(frame.rect.width()), i32::try_from(frame.rect.height())) else { return cxx_qt_lib::QImage::default(); };
+        let Some(frame) = session.take_preview() else {
+            return cxx_qt_lib::QImage::default();
+        };
+        let (Ok(w), Ok(h)) = (
+            i32::try_from(frame.rect.width()),
+            i32::try_from(frame.rect.height()),
+        ) else {
+            return cxx_qt_lib::QImage::default();
+        };
         super::super::super::helpers_composite::rgba_image(frame.rgba, w, h)
     })
 }
 
 pub(super) fn vp_preview_taken_rect() -> Vec<i32> {
-    with_session(Vec::new(), |session| session.preview_taken_rect.take().map_or_else(Vec::new, |r| vec![r.x0, r.y0, r.width() as i32, r.height() as i32]))
+    with_session(Vec::new(), |session| {
+        session
+            .preview_taken_rect
+            .take()
+            .map_or_else(Vec::new, |r| {
+                vec![r.x0, r.y0, r.width() as i32, r.height() as i32]
+            })
+    })
 }
 
 pub(super) fn vp_preview_present() -> bool {
     with_session(false, |session| {
-        let Some(stamp) = session.preview_merging.take() else { return false; };
+        let Some(stamp) = session.preview_merging.take() else {
+            return false;
+        };
         if !session.editor.snapshot_is_current(stamp) {
             if let Some(rect) = session.preview_rect {
                 session.preview_builder = session.editor.begin_preview_snapshot(rect);
@@ -401,7 +533,9 @@ pub(super) fn vp_preview_present() -> bool {
     })
 }
 
-pub(super) fn vp_preview_reap() -> bool { super::worker::reap() }
+pub(super) fn vp_preview_reap() -> bool {
+    super::worker::reap()
+}
 
 pub(super) fn vp_geometry() -> Vec<i32> {
     with_session(Vec::new(), |s| {
@@ -565,7 +699,9 @@ pub(super) fn vp_redo() -> bool {
 // Synchronous entry point used by direct bridge tests.
 pub(super) fn vp_finish(mut view: Pin<&mut PictureView>, keep: bool, render_grids: bool) -> i32 {
     let session = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let Some(Session { editor, frame, .. }) = session.filter(|_| keep) else { return 0; };
+    let Some(Session { editor, frame, .. }) = session.filter(|_| keep) else {
+        return 0;
+    };
     let job = pictura_core::job::JobProgress::new();
     let Some((edit, planes)) = super::preparation::finish(editor, frame, render_grids, &job) else {
         return 0;
@@ -574,7 +710,11 @@ pub(super) fn vp_finish(mut view: Pin<&mut PictureView>, keep: bool, render_grid
     if planes_changed(view.rust().session.vanishing_planes.as_deref(), &planes) == Some(true) {
         publish_planes(&mut view.as_mut().rust_mut(), planes.clone());
     }
-    if edit.is_empty() { 0 } else { register_prepare(edit, planes, None, false) as i32 }
+    if edit.is_empty() {
+        0
+    } else {
+        register_prepare(edit, planes, None, false) as i32
+    }
 }
 
 fn planes_changed(previous: Option<&VpPlanes>, planes: &VpPlanes) -> Option<bool> {
@@ -594,20 +734,30 @@ pub(in crate::cxxqt_object) fn take_pending_planes(
     edit: &Arc<VpEdit>,
 ) -> Result<Option<PendingPlanes>, ()> {
     let mut store = store();
-    let Some(kept) = store.kept.iter_mut().find(|item| Arc::ptr_eq(&item.edit, edit)) else {
+    let Some(kept) = store
+        .kept
+        .iter_mut()
+        .find(|item| Arc::ptr_eq(&item.edit, edit))
+    else {
         return Ok(None);
     };
-    let Some(origin) = kept.origin.as_ref() else { return Ok(None); };
+    let Some(origin) = kept.origin.as_ref() else {
+        return Ok(None);
+    };
     if !origin.current(view) {
         return Err(());
     }
     let metadata_revision = origin.metadata_revision;
     kept.origin = None;
-    Ok(kept.planes_changed.then(|| PendingPlanes { metadata_revision, planes: kept.planes.clone() }))
+    Ok(kept.planes_changed.then(|| PendingPlanes {
+        metadata_revision,
+        planes: kept.planes.clone(),
+    }))
 }
 
 pub(in crate::cxxqt_object) fn publish_planes(
-    rust: &mut crate::cxxqt_object::state::PictureViewRust, planes: Arc<VpPlanes>,
+    rust: &mut crate::cxxqt_object::state::PictureViewRust,
+    planes: Arc<VpPlanes>,
 ) {
     let session = &mut rust.session;
     let old = session.vanishing_planes.replace(planes);
@@ -627,16 +777,39 @@ mod tests {
     #[test]
     fn vp_stale_ready_restarts_capture() {
         let mut editor = VpEditor::new(VpPlanes::new(16, 16));
-        editor.attach(VpCanvas::new(16, 16, 0, 0, vec![0; 16 * 16 * 4]).unwrap(), None, false);
-        let rect = VpRect { x0: 0, y0: 0, x1: 16, y1: 16 };
+        editor.attach(
+            VpCanvas::new(16, 16, 0, 0, vec![0; 16 * 16 * 4]).unwrap(),
+            None,
+            false,
+        );
+        let rect = VpRect {
+            x0: 0,
+            y0: 0,
+            x1: 16,
+            y1: 16,
+        };
         let stamp = editor.begin_preview_snapshot(rect).unwrap().stamp();
         editor.invalidate();
         let mut session = Session {
-            editor, frame: PsdRect { left: 0, top: 0, right: 16, bottom: 16 }, origin: None,
-            preview: super::super::worker::Scheduler::default(), preview_builder: None,
-            preview_rect: Some(rect), preview_ready: Some(super::super::worker::Frame {
-                stamp, rect, rgba: vec![0; 16 * 16 * 4],
-            }), preview_taken_rect: None, preview_merging: None, preview_capture_failed: false,
+            editor,
+            frame: PsdRect {
+                left: 0,
+                top: 0,
+                right: 16,
+                bottom: 16,
+            },
+            origin: None,
+            preview: super::super::worker::Scheduler::default(),
+            preview_builder: None,
+            preview_rect: Some(rect),
+            preview_ready: Some(super::super::worker::Frame {
+                stamp,
+                rect,
+                rgba: vec![0; 16 * 16 * 4],
+            }),
+            preview_taken_rect: None,
+            preview_merging: None,
+            preview_capture_failed: false,
         };
         assert!(session.take_preview().is_none());
         assert!(session.preview_builder.is_some());

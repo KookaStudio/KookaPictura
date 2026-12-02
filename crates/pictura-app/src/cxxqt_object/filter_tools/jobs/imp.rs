@@ -4,9 +4,7 @@ use super::super::super::fade::FadeSnapshot;
 use super::super::super::filter_map::filter_from_kind_params;
 use super::super::super::helpers::{clamp_region, layer_has_effects};
 use super::super::super::helpers_composite::premultiplied_display_image;
-use super::super::super::impl_filters::{
-    cancel_filter_preview, pixel_filter_target, ActiveOp,
-};
+use super::super::super::impl_filters::{cancel_filter_preview, pixel_filter_target, ActiveOp};
 use super::super::super::presentation::{Dirty, Presentation, Rebuild};
 use super::super::super::state::PictureViewRust;
 use super::super::canvas_proxy::{pre_preview_sources, section_buffer};
@@ -16,6 +14,7 @@ use crate::layer_target::LayerTarget;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QList, QString, QStringList};
+use pictura_core::job::JobProgress;
 use pictura_core::{Coverage, Document, Layer, PixelBuffer, PsdRect};
 use pictura_error::{guard, Error, ErrorCode, OpStatus};
 use pictura_filters::{Filter, FilterError};
@@ -24,7 +23,6 @@ use pictura_select::Selection;
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use pictura_core::job::JobProgress;
 /// The background filter work a document has in flight.
 #[derive(Default)]
 pub(in crate::cxxqt_object) struct FilterJobs {
@@ -109,7 +107,11 @@ impl PreviewHandle {
     }
 
     fn take(&self) -> PreviewWorker {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).take().expect("unclaimed preview worker")
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .expect("unclaimed preview worker")
     }
 }
 
@@ -219,26 +221,42 @@ fn filter_mask_layer(
 ) -> Result<Layer, Error> {
     let Some(mut mask) = pictura_render::mask_document(doc, path) else {
         check_job("mask-extract")?;
-        return Err(Error::new(ErrorCode::InvalidArg, "the active layer has no mask"));
+        return Err(Error::new(
+            ErrorCode::InvalidArg,
+            "the active layer has no mask",
+        ));
     };
     let selection = match selection {
-        Some(selection) => Some(selection.rebased(mask.rect.left, mask.rect.top)
-            .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the selection cannot be rebased"))?),
+        Some(selection) => Some(
+            selection
+                .rebased(mask.rect.left, mask.rect.top)
+                .ok_or_else(|| {
+                    Error::new(ErrorCode::InvalidArg, "the selection cannot be rebased")
+                })?,
+        ),
         None => None,
     };
-    let layer = mask.document.layers.first_mut()
+    let layer = mask
+        .document
+        .layers
+        .first_mut()
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the mask has no layer"))?;
     for filter in filters {
-        pictura_render::apply_filter(layer, filter, selection.as_ref(), false).map_err(commit_error)?;
+        pictura_render::apply_filter(layer, filter, selection.as_ref(), false)
+            .map_err(commit_error)?;
     }
     check_job("mask-writeback")?;
     let mut candidate = doc.clone();
     if !pictura_render::write_mask_back(&mut candidate, path, &mask.document, None) {
         check_job("mask-writeback-failed")?;
-        return Err(Error::new(ErrorCode::Host, "could not allocate the mask edit"));
+        return Err(Error::new(
+            ErrorCode::Host,
+            "could not allocate the mask edit",
+        ));
     }
     check_job("mask-written")?;
-    pictura_render::resolve_path(&candidate, path).cloned()
+    pictura_render::resolve_path(&candidate, path)
+        .cloned()
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))
 }
 
@@ -271,7 +289,9 @@ pub(in crate::cxxqt_object) fn commit_op_start(
         rust.filter_error = Some("a filter is already being applied".to_string());
         return false;
     }
-    let Some(closed) = start_filter_retirement(rust) else { return false; };
+    let Some(closed) = start_filter_retirement(rust) else {
+        return false;
+    };
     let mask_path = crate::cxxqt_object::helpers::active_mask_target(rust);
     let mask_target = mask_path.is_some();
     let path = match mask_path {
@@ -303,23 +323,23 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let source_state = commit_source_state(rust);
     let mut preview = rust.filter_jobs.preview.take();
     let source = if let (ActiveOp::Filters(filters), Some(preview)) = (&op, preview.as_mut()) {
-        if preview
-            .done
-            .as_ref()
-            .is_some_and(|(request, exact)| {
-                request.path == path && request.target == rust.layer_target && request.filters == *filters
-                    && request.mask_target == mask_target && exact.source_state == source_state
-            })
-        {
-            Source::Filtered(Box::new(preview.done.take().expect("checked above").1.layer))
-        } else if preview
-            .running
-            .as_ref()
-            .is_some_and(|(request, _, token)| {
-                !token.cancelled() && request.path == path && request.target == rust.layer_target && request.filters == *filters
-                    && request.mask_target == mask_target
-            })
-        {
+        if preview.done.as_ref().is_some_and(|(request, exact)| {
+            request.path == path
+                && request.target == rust.layer_target
+                && request.filters == *filters
+                && request.mask_target == mask_target
+                && exact.source_state == source_state
+        }) {
+            Source::Filtered(Box::new(
+                preview.done.take().expect("checked above").1.layer,
+            ))
+        } else if preview.running.as_ref().is_some_and(|(request, _, token)| {
+            !token.cancelled()
+                && request.path == path
+                && request.target == rust.layer_target
+                && request.filters == *filters
+                && request.mask_target == mask_target
+        }) {
             let (_, handle, token) = preview.running.take().expect("checked above");
             Source::Pending(PreviewHandle::new(handle), token)
         } else {
@@ -346,7 +366,11 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let retiring = rust.filter_jobs.take_retiring_preview();
     let worker_retiring = retiring.clone();
     let worker_token = token.clone();
-    let gui_worker = rust.filter_jobs.commit_hold.as_ref().map(|hold| hold.worker(&token));
+    let gui_worker = rust
+        .filter_jobs
+        .commit_hold
+        .as_ref()
+        .map(|hold| hold.worker(&token));
     #[cfg(test)]
     let test_worker = test_support::worker(&token);
     let selection = rust.session.selection.clone();
@@ -358,43 +382,51 @@ pub(in crate::cxxqt_object) fn commit_op_start(
     let job_label = label.clone();
     let panic_for_test = std::mem::take(&mut rust.filter_jobs.panic_for_test);
     history.panic_after_truncation_for_test = panic_for_test == 2;
-    let handle = if panic_for_test == 3 { Err(std::io::Error::other("injected thread spawn failure")) } else { std::thread::Builder::new()
-        .name(crate::worker_threads::FILTER.into())
-        .spawn(move || {
-            let _gui_worker = gui_worker;
-            #[cfg(test)]
-            let _test_worker = test_worker;
-            if let Some(retired) = worker_retiring {
-                let _ = retired.take().join();
-            }
-            // Wait for work retired by a previously closed document before
-            // starting this document's filter. A live matching preview must
-            // still be joined even if the new job is cancelled while waiting.
-            let _ = closed.wait(&worker_token);
-            // The worker owns this document and a separate history index over shared tiles.
-            let committed = pictura_core::job::run(&worker_token, || guard(AssertUnwindSafe(|| {
-                commit(
-                    doc,
-                    history,
-                    target,
-                    &path,
-                    op,
-                    source,
-                    mask,
-                    mask_target,
-                    source_state,
-                    &selection,
-                    &label,
-                    gpu,
-                    panic_for_test == 1,
-                )
-            })))
-            .unwrap_or_else(|_| Err(Error::new(ErrorCode::Cancelled, "the filter was cancelled")));
-            if delay > 0 {
-                std::thread::sleep(std::time::Duration::from_millis(delay));
-            }
-            committed
-        }) };
+    let handle = if panic_for_test == 3 {
+        Err(std::io::Error::other("injected thread spawn failure"))
+    } else {
+        std::thread::Builder::new()
+            .name(crate::worker_threads::FILTER.into())
+            .spawn(move || {
+                let _gui_worker = gui_worker;
+                #[cfg(test)]
+                let _test_worker = test_worker;
+                if let Some(retired) = worker_retiring {
+                    let _ = retired.take().join();
+                }
+                // Wait for work retired by a previously closed document before
+                // starting this document's filter. A live matching preview must
+                // still be joined even if the new job is cancelled while waiting.
+                let _ = closed.wait(&worker_token);
+                // The worker owns this document and a separate history index over shared tiles.
+                let committed = pictura_core::job::run(&worker_token, || {
+                    guard(AssertUnwindSafe(|| {
+                        commit(
+                            doc,
+                            history,
+                            target,
+                            &path,
+                            op,
+                            source,
+                            mask,
+                            mask_target,
+                            source_state,
+                            &selection,
+                            &label,
+                            gpu,
+                            panic_for_test == 1,
+                        )
+                    }))
+                })
+                .unwrap_or_else(|_| {
+                    Err(Error::new(ErrorCode::Cancelled, "the filter was cancelled"))
+                });
+                if delay > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+                committed
+            })
+    };
     let Ok(handle) = handle else {
         token.cancel();
         rust.filter_jobs.restore_retiring_preview(retiring);
@@ -449,15 +481,18 @@ fn commit(
         Source::Filtered(layer) => {
             check_job("start")?;
             Ok(*layer)
-        },
+        }
         Source::Pending(handle, _) => match handle.take().join() {
             Ok(Some(exact)) if exact.source_state == source_state => {
                 check_job("commit-reused-preview")?;
                 Ok(exact.layer)
-            },
+            }
             Ok(Some(_)) if mask_target => match &op {
                 ActiveOp::Filters(filters) => filter_mask_layer(&doc, path, filters, mask.as_ref()),
-                _ => Err(Error::new(ErrorCode::InvalidArg, "unsupported mask operation")),
+                _ => Err(Error::new(
+                    ErrorCode::InvalidArg,
+                    "unsupported mask operation",
+                )),
             },
             Ok(Some(_)) => apply_op(&doc, path, &op, mask.as_ref(), gpu),
             Ok(None) if pictura_core::job::current().is_some_and(|job| job.cancelled()) => {
@@ -465,7 +500,10 @@ fn commit(
             }
             Ok(None) if mask_target => match &op {
                 ActiveOp::Filters(filters) => filter_mask_layer(&doc, path, filters, mask.as_ref()),
-                _ => Err(Error::new(ErrorCode::InvalidArg, "unsupported mask operation")),
+                _ => Err(Error::new(
+                    ErrorCode::InvalidArg,
+                    "unsupported mask operation",
+                )),
             },
             Ok(None) => apply_op(&doc, path, &op, mask.as_ref(), gpu),
             Err(payload) => {
@@ -480,13 +518,18 @@ fn commit(
             check_job("start")?;
             if mask_target {
                 match &op {
-                    ActiveOp::Filters(filters) => filter_mask_layer(&doc, path, filters, mask.as_ref()),
-                    _ => Err(Error::new(ErrorCode::InvalidArg, "unsupported mask operation")),
+                    ActiveOp::Filters(filters) => {
+                        filter_mask_layer(&doc, path, filters, mask.as_ref())
+                    }
+                    _ => Err(Error::new(
+                        ErrorCode::InvalidArg,
+                        "unsupported mask operation",
+                    )),
                 }
             } else {
                 apply_op(&doc, path, &op, mask.as_ref(), gpu)
             }
-        },
+        }
     }?;
     check_job("filter-applied")?;
     if panic_in_engine_for_test {
@@ -496,7 +539,9 @@ fn commit(
     let slot = pictura_render::resolve_path_mut(&mut doc, path)
         .ok_or_else(|| Error::new(ErrorCode::InvalidArg, "the active layer no longer exists"))?;
     *slot = layer;
-    let fade = (!mask_target).then_some(original).flatten()
+    let fade = (!mask_target)
+        .then_some(original)
+        .flatten()
         .zip(pictura_render::resolve_path(&doc, path).cloned())
         .map(|(original, effected)| FadeSnapshot {
             path: path.to_string(),
@@ -509,7 +554,12 @@ fn commit(
     check_job("composite")?;
     let refresh = if effects {
         if doc.composite_is_authoritative() {
-            let full = PsdRect { top: 0, left: 0, right: doc.width as i32, bottom: doc.height as i32 };
+            let full = PsdRect {
+                top: 0,
+                left: 0,
+                right: doc.width as i32,
+                bottom: doc.height as i32,
+            };
             let buffer = composite::composite(&doc, full)?;
             composite::store(&mut doc, &buffer)?;
         } else {
@@ -520,7 +570,10 @@ fn commit(
         match clamp_region(rect, doc.width, doc.height) {
             Some((x0, y0, w, h)) => {
                 let clipped = PsdRect {
-                    top: y0, left: x0, bottom: y0 + h as i32, right: x0 + w as i32,
+                    top: y0,
+                    left: x0,
+                    bottom: y0 + h as i32,
+                    right: x0 + w as i32,
                 };
                 let buffer = composite::composite(&doc, clipped)?;
                 let srgb = composite::display(&doc, &buffer)?;
@@ -611,13 +664,21 @@ pub(super) fn filter_commit_start_inner(
     if !super::super::filter_params_allowed(&kind, &params, view.rust().session.doc.as_ref()) {
         return false;
     }
-    if !view.rust().session.quick_mask.active && super::super::smart_apply::on_smart_object(view.rust()) {
+    if !view.rust().session.quick_mask.active
+        && super::super::smart_apply::on_smart_object(view.rust())
+    {
         let Some(step) = super::super::smart_apply::single_step(&kind, &params) else {
             view.as_mut().rust_mut().filter_error = Some(super::super::smart_apply::UNKEPT.into());
             return false;
         };
         let mut rust = view.as_mut().rust_mut();
-        return smart::commit_start(&mut rust, vec![step], false, label.to_string(), Some((kind, params)));
+        return smart::commit_start(
+            &mut rust,
+            vec![step],
+            false,
+            label.to_string(),
+            Some((kind, params)),
+        );
     }
     let params = super::super::super::filter_map::commit_params(&kind, &params);
     let params = super::super::lens_blur_depths::commit_slots(&kind, view.rust(), &params);
@@ -640,7 +701,12 @@ pub(super) fn filter_commit_start_inner(
         }
         _ => None,
     };
-    let started = commit_filters(view.as_mut(), vec![filter], label.to_string(), Some((kind, params)));
+    let started = commit_filters(
+        view.as_mut(),
+        vec![filter],
+        label.to_string(),
+        Some((kind, params)),
+    );
     if let Some(planes) = vanishing_planes.filter(|_| started) {
         let mut rust = view.as_mut().rust_mut();
         if let Some(commit) = rust.filter_jobs.commit.as_mut() {
@@ -678,9 +744,12 @@ pub(super) fn filter_stack_commit_start_inner(
         .iter()
         .map(|k| k.to_string())
         .collect();
-    if !view.rust().session.quick_mask.active && super::super::smart_apply::on_smart_object(view.rust()) {
+    if !view.rust().session.quick_mask.active
+        && super::super::smart_apply::on_smart_object(view.rust())
+    {
         let Some(steps) = super::super::smart_apply::stack_steps(&kind_list, &params) else {
-            view.as_mut().rust_mut().filter_error = Some("the gallery stack has an unknown filter or wrong parameters".into());
+            view.as_mut().rust_mut().filter_error =
+                Some("the gallery stack has an unknown filter or wrong parameters".into());
             return false;
         };
         let mut rust = view.as_mut().rust_mut();
@@ -736,7 +805,9 @@ impl FilterJobs {
 
     fn keep_retiring_preview(&mut self, handle: PreviewWorker) {
         if let Some(previous) = self.retiring_preview.replace(handle) {
-            retirement::enqueue(move || { let _ = previous.join(); });
+            retirement::enqueue(move || {
+                let _ = previous.join();
+            });
         }
     }
 
@@ -753,14 +824,21 @@ impl FilterJobs {
     pub(in crate::cxxqt_object) fn cancel_all(&mut self) {
         self.cancel_preview();
         if let Some(worker) = self.retiring_preview.take() {
-            retirement::enqueue(move || { let _ = worker.join(); });
+            retirement::enqueue(move || {
+                let _ = worker.join();
+            });
         }
-        for gallery in [self.gallery.take(), self.gallery_sample.take()].into_iter().flatten() {
+        for gallery in [self.gallery.take(), self.gallery_sample.take()]
+            .into_iter()
+            .flatten()
+        {
             gallery.retire();
         }
         if let Some(commit) = self.commit.take() {
             commit.token.cancel();
-            retirement::enqueue(move || { let _ = commit.handle.join(); });
+            retirement::enqueue(move || {
+                let _ = commit.handle.join();
+            });
             self.commit_status = ErrorCode::Cancelled.status();
         }
     }
@@ -774,19 +852,13 @@ impl FilterJobs {
 }
 
 pub(super) use gui_test_support::{
-    filter_commit_hold_for_test,
-    filter_commit_hold_id_for_test,
-    filter_commit_checkpoint_reached_by_id_for_test,
-    filter_commit_workers_stopped_by_id_for_test,
-    filter_commit_workers_stopped_for_test,
-    filter_commit_release_from_any_thread_for_test,
-    filter_preview_hold_for_test,
-    filter_preview_hold_id_for_test,
-    filter_preview_checkpoint_reached,
+    filter_commit_checkpoint_reached_by_id_for_test, filter_commit_hold_for_test,
+    filter_commit_hold_id_for_test, filter_commit_release_from_any_thread_for_test,
+    filter_commit_workers_stopped_by_id_for_test, filter_commit_workers_stopped_for_test,
+    filter_gallery_thumbnail_started_for_test, filter_mask_bytes_for_test,
+    filter_preview_checkpoint_reached, filter_preview_hold_for_test,
+    filter_preview_hold_id_for_test, filter_preview_release_from_any_thread_for_test,
     filter_preview_workers_stopped,
-    filter_gallery_thumbnail_started_for_test,
-    filter_mask_bytes_for_test,
-    filter_preview_release_from_any_thread_for_test,
 };
 
 /// Wait for the started commit and swap its document and history in, patching
@@ -799,8 +871,12 @@ pub(in crate::cxxqt_object) fn commit_finish(
     let Some(job) = rust.filter_jobs.commit.take() else {
         return Ok(None);
     };
-    if commit_source_state(rust) != job.source_state || job.token.cancelled()
-        || job.quick_state.as_ref().is_some_and(|state| *state != quick_mask::source_state(rust))
+    if commit_source_state(rust) != job.source_state
+        || job.token.cancelled()
+        || job
+            .quick_state
+            .as_ref()
+            .is_some_and(|state| *state != quick_mask::source_state(rust))
         || job.vanishing_planes.as_ref().is_some_and(|update| {
             update.metadata_revision != rust.session.persisted_metadata_revision
         })
@@ -831,12 +907,23 @@ pub(in crate::cxxqt_object) fn commit_finish(
             return Err(());
         }
     };
-    let Committed { doc, history, refresh, fade, quick_mask } = committed;
+    let Committed {
+        doc,
+        history,
+        refresh,
+        fade,
+        quick_mask,
+    } = committed;
     let published = job.token.commit_if_active(|| {
         let old_history = std::mem::replace(&mut rust.session.history, history);
         let old_doc = rust.session.doc.replace(doc);
-        let old_session = if quick_mask.is_some() { rust.session.live.take_filter_preview_session() } else { None };
-        let old_quick_mask = quick_mask.map(|coverage| std::mem::replace(&mut rust.session.quick_mask.coverage, coverage));
+        let old_session = if quick_mask.is_some() {
+            rust.session.live.take_filter_preview_session()
+        } else {
+            None
+        };
+        let old_quick_mask = quick_mask
+            .map(|coverage| std::mem::replace(&mut rust.session.quick_mask.coverage, coverage));
         (old_history, old_doc, old_quick_mask, old_session)
     });
     let Ok((old_history, old_doc, old_quick_mask, old_session)) = published else {
@@ -887,7 +974,12 @@ pub(in crate::cxxqt_object) fn commit_finish(
         },
         WorkerRefresh::QuickMask => {
             rust.invalidate_quick_mask();
-            Presentation { notify: true, dirty: Dirty::Set(true), revision: true, ..Presentation::none() }
+            Presentation {
+                notify: true,
+                dirty: Dirty::Set(true),
+                revision: true,
+                ..Presentation::none()
+            }
         }
         WorkerRefresh::Nothing => Presentation {
             notify: true,
@@ -927,7 +1019,11 @@ pub(in crate::cxxqt_object) fn test_commit_finish(
 }
 
 pub(super) fn filter_commit_finish(mut view: Pin<&mut PictureView>) -> bool {
-    let restore_composite = view.rust().filter_jobs.commit.as_ref()
+    let restore_composite = view
+        .rust()
+        .filter_jobs
+        .commit
+        .as_ref()
         .is_some_and(|job| job.restore_composite);
     let landed = {
         let mut rust = view.as_mut().rust_mut();
@@ -1014,7 +1110,9 @@ pub(in crate::cxxqt_object) fn check_job(stage: &'static str) -> Result<(), Erro
 }
 
 mod composite;
-pub(in crate::cxxqt_object) use composite::{composite as filter_composite_buffer, display as filter_display_buffer};
+pub(in crate::cxxqt_object) use composite::{
+    composite as filter_composite_buffer, display as filter_display_buffer,
+};
 mod gui_test_support;
 pub(in crate::cxxqt_object) use gui_test_support::{
     checkpoint as workspace_preview_checkpoint, workspace_preview_hold,
@@ -1025,9 +1123,9 @@ mod smart;
 mod test_support;
 #[cfg(test)]
 pub(in crate::cxxqt_object) use test_support::pause_once as workspace_pause_once;
+mod gallery;
 #[cfg(test)]
 mod tests;
-mod gallery;
 pub(in crate::cxxqt_object) use gallery::*;
 mod commit_controls;
 pub(in crate::cxxqt_object) use commit_controls::*;

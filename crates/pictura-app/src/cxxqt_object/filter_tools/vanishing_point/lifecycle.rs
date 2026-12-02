@@ -9,9 +9,9 @@ use pictura_core::job::{self, JobProgress};
 use pictura_core::PsdRect;
 use pictura_filters::{VpEdit, VpEditor, VpPlanes};
 
-use super::PictureView;
 use super::super::super::helpers::mask_editing;
 use super::super::jobs::{commit_source_state, SourceState};
+use super::PictureView;
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct Stamp {
@@ -24,7 +24,9 @@ pub(super) struct Stamp {
 impl Stamp {
     pub(super) fn capture(view: &PictureView) -> Option<Self> {
         let rust = view.rust();
-        if mask_editing(rust) { return None; }
+        if mask_editing(rust) {
+            return None;
+        }
         Some(Self {
             view: std::ptr::from_ref(view) as usize,
             source: commit_source_state(rust),
@@ -71,7 +73,10 @@ pub(super) struct Slot<T> {
 
 impl<T: Send + 'static> Slot<T> {
     const fn new() -> Self {
-        Self { pending: None, running: None }
+        Self {
+            pending: None,
+            running: None,
+        }
     }
 
     pub(super) fn ready_to_start(&self) -> bool {
@@ -101,13 +106,17 @@ impl<T: Send + 'static> Slot<T> {
         let work = self.pending.take().expect("queued VP job");
         let token = JobProgress::new();
         let worker_token = token.clone();
-        let handle = std::thread::Builder::new().name("vp-workspace".into()).spawn(move || {
-            job::scope(&worker_token, || {
-                let staged = work(&worker_token)?;
-                (!worker_token.cancelled()).then_some(staged)
-            })
-        });
-        let Ok(handle) = handle else { return Poll::Refused; };
+        let handle = std::thread::Builder::new()
+            .name("vp-workspace".into())
+            .spawn(move || {
+                job::scope(&worker_token, || {
+                    let staged = work(&worker_token)?;
+                    (!worker_token.cancelled()).then_some(staged)
+                })
+            });
+        let Ok(handle) = handle else {
+            return Poll::Refused;
+        };
         self.running = Some(Running { token, handle });
         Poll::Pending
     }
@@ -128,11 +137,15 @@ pub(super) static FINISH: Mutex<Slot<Finish>> = Mutex::new(Slot::new());
 
 type Disposal = Box<dyn FnOnce() + Send>;
 
-static DISPOSALS: LazyLock<Mutex<VecDeque<Disposal>>> = LazyLock::new(|| Mutex::new(VecDeque::new()));
+static DISPOSALS: LazyLock<Mutex<VecDeque<Disposal>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
 static REAPER: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 pub(super) fn retire(dispose: impl FnOnce() + Send + 'static) {
-    DISPOSALS.lock().unwrap_or_else(|e| e.into_inner()).push_back(Box::new(dispose));
+    DISPOSALS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push_back(Box::new(dispose));
     reap();
 }
 
@@ -142,15 +155,29 @@ pub(super) fn reap() -> bool {
         if !current.is_finished() {
             return false;
         }
-        if let Some(done) = worker.take() { let _ = done.join(); }
+        if let Some(done) = worker.take() {
+            let _ = done.join();
+        }
     }
-    if DISPOSALS.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+    if DISPOSALS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty()
+    {
         return true;
     }
-    *worker = std::thread::Builder::new().name("vp-dispose".into()).spawn(|| loop {
-        let pending = DISPOSALS.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
-        let Some(pending) = pending else { break; };
-        pending();
-    }).ok();
+    *worker = std::thread::Builder::new()
+        .name("vp-dispose".into())
+        .spawn(|| loop {
+            let pending = DISPOSALS
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pop_front();
+            let Some(pending) = pending else {
+                break;
+            };
+            pending();
+        })
+        .ok();
     false
 }

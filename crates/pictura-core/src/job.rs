@@ -173,7 +173,12 @@ mod tests {
         let job = JobProgress::new();
         let mut value = 1;
         job.cancel();
-        assert_eq!(job.commit_if_active(|| { value = 2; }), Err(Cancelled));
+        assert_eq!(
+            job.commit_if_active(|| {
+                value = 2;
+            }),
+            Err(Cancelled)
+        );
         assert_eq!(value, 1);
     }
 

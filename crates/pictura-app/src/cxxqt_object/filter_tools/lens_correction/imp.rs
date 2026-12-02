@@ -119,20 +119,26 @@ pub(super) fn camera_settings(exif: &Exif) -> String {
 
 enum WorkspaceSource {
     Planes(Arc<LensSource>),
-    Embedded { doc: Box<pictura_core::Document>, path: String },
+    Embedded {
+        doc: Box<pictura_core::Document>,
+        path: String,
+    },
 }
 
 impl WorkspaceSource {
     fn load(&mut self, job: &pictura_core::job::JobProgress) -> Option<Arc<LensSource>> {
-        if job.cancelled() { return None; }
+        if job.cancelled() {
+            return None;
+        }
         match self {
             Self::Planes(source) => Some(source.clone()),
             Self::Embedded { doc, path } => {
-                let (w, h, color, alpha) = session_source(doc, path, pictura_render::resolve_path(doc, path)?)?;
+                let (w, h, color, alpha) =
+                    session_source(doc, path, pictura_render::resolve_path(doc, path)?)?;
                 let source = Arc::new(LensSource::new(w, h, color, alpha));
-                let previous = job.commit_if_active(|| {
-                    std::mem::replace(self, Self::Planes(source.clone()))
-                }).ok()?;
+                let previous = job
+                    .commit_if_active(|| std::mem::replace(self, Self::Planes(source.clone())))
+                    .ok()?;
                 drop(previous);
                 Some(source)
             }
@@ -195,17 +201,30 @@ pub(super) fn lc_begin(view: &PictureView) -> bool {
     let Some(layer) = active_pixel_layer(doc, Some(path.as_str())) else {
         return false;
     };
-    let (Ok(w), Ok(h)) = (u32::try_from(layer.rect.width()), u32::try_from(layer.rect.height())) else {
+    let (Ok(w), Ok(h)) = (
+        u32::try_from(layer.rect.width()),
+        u32::try_from(layer.rect.height()),
+    ) else {
         return false;
     };
-    if w == 0 || h == 0 { return false; }
-    let source = if let Some(smart) = layer.smart_object().filter(|smart| {
-        smart.kind == pictura_core::SmartObjectKind::Embedded
-    }) {
-        if smart.payload().is_none_or(|bytes| bytes.is_empty()) { return false; }
-        WorkspaceSource::Embedded { doc: Box::new(doc.clone()), path: path.clone() }
+    if w == 0 || h == 0 {
+        return false;
+    }
+    let source = if let Some(smart) = layer
+        .smart_object()
+        .filter(|smart| smart.kind == pictura_core::SmartObjectKind::Embedded)
+    {
+        if smart.payload().is_none_or(|bytes| bytes.is_empty()) {
+            return false;
+        }
+        WorkspaceSource::Embedded {
+            doc: Box::new(doc.clone()),
+            path: path.clone(),
+        }
     } else {
-        let Some((w, h, color, alpha)) = session_source(doc, &path, layer) else { return false; };
+        let Some((w, h, color, alpha)) = session_source(doc, &path, layer) else {
+            return false;
+        };
         WorkspaceSource::Planes(Arc::new(LensSource::new(w, h, color, alpha)))
     };
     let exif = pictura_codec::read_metadata(doc).exif;
@@ -270,7 +289,9 @@ pub(super) fn session_source(
             let mut plane = Vec::new();
             plane.try_reserve_exact(n).ok()?;
             for start in (0..n).step_by(4096) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let len = (n - start).min(4096);
                 plane.resize(start + len, 0u8);
                 buffer.data.read_into(c * n + start, &mut plane[start..]);
@@ -278,7 +299,11 @@ pub(super) fn session_source(
             }
             Some(pictura_core::Plane::from(plane))
         };
-        let alpha = if buffer.channels == 4 { Some(plane(3)?) } else { None };
+        let alpha = if buffer.channels == 4 {
+            Some(plane(3)?)
+        } else {
+            None
+        };
         return Some((
             buffer.width,
             buffer.height,
@@ -485,25 +510,50 @@ pub(super) fn lc_set(values: &[f64]) -> bool {
 }
 
 pub(super) fn lc_render_start(x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool) -> bool {
-    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) { return false; }
+    if w <= 0 || h <= 0 || !(zoom.is_finite() && zoom > 0.0) {
+        return false;
+    }
     let Some((source, map)) = with_session(None, |s| {
         Some((s.source.clone(), preview.then(|| s.map.clone())))
     }) else {
         return false;
     };
-    VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).request(Box::new(move |job| {
-        let source = source.lock().unwrap_or_else(|e| e.into_inner()).load(job)?;
-        let mut frame = Frame::allocate(w, h, job)?;
-        source.render_cancellable(map.as_ref(), [x, y], zoom, (w as usize, h as usize), &mut frame.rgba)?;
-        Some(frame)
-    }))
+    VIEWPORT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .request(Box::new(move |job| {
+            let source = source.lock().unwrap_or_else(|e| e.into_inner()).load(job)?;
+            let mut frame = Frame::allocate(w, h, job)?;
+            source.render_cancellable(
+                map.as_ref(),
+                [x, y],
+                zoom,
+                (w as usize, h as usize),
+                &mut frame.rgba,
+            )?;
+            Some(frame)
+        }))
 }
 
 pub(super) fn lc_render_take() -> QImage {
     let frame = VIEWPORT.lock().unwrap_or_else(|e| e.into_inner()).poll();
-    let Some(Frame { width, height, rgba }) = frame else { return QImage::default(); };
+    let Some(Frame {
+        width,
+        height,
+        rgba,
+    }) = frame
+    else {
+        return QImage::default();
+    };
     // SAFETY: Frame::allocate supplies width*height premultiplied RGBA8888 bytes.
-    unsafe { QImage::from_raw_bytes(rgba, width, height, QImageFormat::Format_RGBA8888_Premultiplied) }
+    unsafe {
+        QImage::from_raw_bytes(
+            rgba,
+            width,
+            height,
+            QImageFormat::Format_RGBA8888_Premultiplied,
+        )
+    }
 }
 
 pub(super) fn lc_render_busy() -> bool {
@@ -718,13 +768,19 @@ mod tests {
         doc.layers = pictura_core::LayerStack::from_layers(vec![layer]);
 
         let (_, _, color, _) = session_source(&doc, "0", &doc.layers[0]).expect("source");
-        let mut deferred = WorkspaceSource::Embedded { doc: Box::new(doc), path: "0".into() };
+        let mut deferred = WorkspaceSource::Embedded {
+            doc: Box::new(doc),
+            path: "0".into(),
+        };
         let cancelled = pictura_core::job::JobProgress::new();
         cancelled.cancel();
         assert!(pictura_core::job::scope(&cancelled, || deferred.load(&cancelled)).is_none());
         assert!(matches!(&deferred, WorkspaceSource::Embedded { .. }));
         let processing = pictura_core::job::JobProgress::new();
-        let pause = super::super::super::jobs::workspace_pause_once(&processing, "workspace-embedded-plane");
+        let pause = super::super::super::jobs::workspace_pause_once(
+            &processing,
+            "workspace-embedded-plane",
+        );
         let worker_job = processing.clone();
         let worker = std::thread::spawn(move || {
             let result = pictura_core::job::scope(&worker_job, || deferred.load(&worker_job));
@@ -739,7 +795,8 @@ mod tests {
         assert!(matches!(&deferred, WorkspaceSource::Embedded { .. }));
 
         let job = pictura_core::job::JobProgress::new();
-        let resolved = pictura_core::job::scope(&job, || deferred.load(&job)).expect("deferred source");
+        let resolved =
+            pictura_core::job::scope(&job, || deferred.load(&job)).expect("deferred source");
         let mut pixels = [0; 5 * 5 * 4];
         resolved.render(None, [-1.0, -1.0], 1.0, (5, 5), &mut pixels);
         for y in 0..5 {

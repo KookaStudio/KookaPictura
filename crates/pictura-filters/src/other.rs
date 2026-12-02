@@ -233,17 +233,30 @@ fn morphology(
     for c in 0..planes {
         let base = c * n;
         let out = mask_ops::morph_cancellable(
-            &buf.data[base..base + n], w, h, r, Border::Clamp, dilate,
+            &buf.data[base..base + n],
+            w,
+            h,
+            r,
+            Border::Clamp,
+            dilate,
             matches!(preserve, MorphologyPreserve::Roundness),
             &|done| {
-                if done { completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+                if done {
+                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                     || crate::cancel::checkpoint(job.as_ref(), "morphology-work", done)
             },
-        ).ok_or(FilterError::Cancelled)?;
-        for (dst, src) in buf.data[base..base + n].chunks_mut(4096).zip(out.chunks(4096)) {
-            if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        )
+        .ok_or(FilterError::Cancelled)?;
+        for (dst, src) in buf.data[base..base + n]
+            .chunks_mut(4096)
+            .zip(out.chunks(4096))
+        {
+            if crate::cancel::cancelled(job.as_ref()) {
+                return Err(FilterError::Cancelled);
+            }
             dst.copy_from_slice(src);
         }
     }

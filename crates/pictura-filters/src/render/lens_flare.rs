@@ -197,10 +197,14 @@ pub fn lens_flare(
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "lens-flare-row", done)
-            { return; }
+            {
+                return;
+            }
             let py = y as f32 + 0.5;
             for x in 0..row {
-                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let px = x as f32 + 0.5;
                 let light = light_at(&lens, flare, axis, span, (px, py));
                 for (out, amount) in [&mut r[x], &mut g[x], &mut b[x]]
@@ -212,7 +216,9 @@ pub fn lens_flare(
             }
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     Ok(())
 }
 

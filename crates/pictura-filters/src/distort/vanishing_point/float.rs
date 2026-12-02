@@ -144,7 +144,10 @@ pub fn outline(map: &FamilyMap, corners: &[P2; 4], prefer: Option<usize>) -> Vec
 }
 
 fn outline_impl(
-    map: &FamilyMap, corners: &[P2; 4], prefer: Option<usize>, scoped: bool,
+    map: &FamilyMap,
+    corners: &[P2; 4],
+    prefer: Option<usize>,
+    scoped: bool,
 ) -> Option<Vec<P2>> {
     const STEPS: usize = 24;
     let mut out = Vec::with_capacity(4 * STEPS + 1);
@@ -175,7 +178,9 @@ pub fn footprint(map: &FamilyMap, corners: &[P2; 4], prefer: Option<usize>) -> R
 }
 
 pub(super) fn footprint_cancellable(
-    map: &FamilyMap, corners: &[P2; 4], prefer: Option<usize>,
+    map: &FamilyMap,
+    corners: &[P2; 4],
+    prefer: Option<usize>,
 ) -> Option<Rect> {
     let points = outline_impl(map, corners, prefer, true)?;
     Some(bounded_outline(points, map.image_bounds_cancellable()?))
@@ -232,12 +237,16 @@ fn render_impl(
     rect: Rect,
     job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
 ) -> Option<(Vec<[f32; 4]>, Vec<f32>)> {
-    if crate::cancel::cancelled(job) { return None; }
+    if crate::cancel::cancelled(job) {
+        return None;
+    }
     let (w, h) = (rect.width(), rect.height());
     let len = w.checked_mul(h)?;
     let (mut src, mut mask) = if job.is_some() {
-        (crate::cancel::collect_indexed(len, "vp-float-allocate", |_| [0f32; 4])?,
-         crate::cancel::collect_indexed(len, "vp-float-mask-allocate", |_| 0f32)?)
+        (
+            crate::cancel::collect_indexed(len, "vp-float-allocate", |_| [0f32; 4])?,
+            crate::cancel::collect_indexed(len, "vp-float-mask-allocate", |_| 0f32)?,
+        )
     } else {
         (vec![[0f32; 4]; len], vec![0f32; len])
     };
@@ -249,7 +258,9 @@ fn render_impl(
             if i.is_multiple_of(256)
                 && (crate::cancel::cancelled(job)
                     || (i > 0 && crate::cancel::checkpoint(job, "vp-float-raster", i as u64)))
-            { return None; }
+            {
+                return None;
+            }
             let p = (
                 (rect.x0 + x as i32) as f64 + 0.5,
                 (rect.y0 + y as i32) as f64 + 0.5,
@@ -259,7 +270,9 @@ fn render_impl(
             } else {
                 map.locate(p, Some(f.home))
             };
-            let Some((_, flat)) = located else { continue; };
+            let Some((_, flat)) = located else {
+                continue;
+            };
             let Some(t) = f.to_texel(flat) else {
                 continue;
             };
@@ -303,13 +316,15 @@ pub(super) fn pad_cancellable(
         for x in (0..width).step_by(1024) {
             let done = start + x;
             if crate::cancel::cancelled(job.as_ref())
-                || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "vp-float-pad-copy", done as u64))
+                || (done > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "vp-float-pad-copy", done as u64))
             {
                 return None;
             }
             let count = (width - x).min(1024);
             pixels[dest + x..dest + x + count].copy_from_slice(&src[start + x..start + x + count]);
-            coverage[dest + x..dest + x + count].copy_from_slice(&mask[start + x..start + x + count]);
+            coverage[dest + x..dest + x + count]
+                .copy_from_slice(&mask[start + x..start + x + count]);
         }
     }
     (!crate::cancel::cancelled(job.as_ref())).then_some((expanded, pixels, coverage))
@@ -364,26 +379,48 @@ mod tests {
         let (_, centre) = map.locate((60.0, 52.0), Some(0)).unwrap();
         let texture = Texture::new(64, 64, [177, 115, 59, 222].repeat(64 * 64)).unwrap();
         let float = Floating {
-            tex: texture, family: 0, home: 0, centre,
-            scale: (1.0, 1.0), angle: 0.27, flip: false, flop: false,
+            tex: texture,
+            family: 0,
+            home: 0,
+            centre,
+            scale: (1.0, 1.0),
+            angle: 0.27,
+            flip: false,
+            flop: false,
         };
-        let rect = Rect { x0: 0, y0: 0, x1: 120, y1: 100 };
+        let rect = Rect {
+            x0: 0,
+            y0: 0,
+            x1: 120,
+            y1: 100,
+        };
         let reference = render(&map, &float, 2.0, 0.7, rect);
         assert!(reference.1.iter().any(|&v| v > 0.65));
         let active = JobProgress::new();
         let actual_footprint = job::scope(&active, || {
             footprint_cancellable(&map, &float.flat_corners(), Some(0))
         });
-        assert_eq!(actual_footprint, Some(footprint(&map, &float.flat_corners(), Some(0))));
-        let actual = job::scope(&active, || render_cancellable(&map, &float, 2.0, 0.7, rect)).unwrap();
+        assert_eq!(
+            actual_footprint,
+            Some(footprint(&map, &float.flat_corners(), Some(0)))
+        );
+        let actual =
+            job::scope(&active, || render_cancellable(&map, &float, 2.0, 0.7, rect)).unwrap();
         assert_eq!(actual, reference);
-        let (expanded, pixels, mask) = job::scope(&active, || pad_cancellable(rect, &actual.0, &actual.1)).unwrap();
+        let (expanded, pixels, mask) =
+            job::scope(&active, || pad_cancellable(rect, &actual.0, &actual.1)).unwrap();
         assert_eq!(expanded.width(), rect.width() + 2);
         for y in 0..rect.height() {
             let at = (y + 1) * expanded.width() + 1;
             let source = y * rect.width();
-            assert_eq!(pixels[at..at + rect.width()], actual.0[source..source + rect.width()]);
-            assert_eq!(mask[at..at + rect.width()], actual.1[source..source + rect.width()]);
+            assert_eq!(
+                pixels[at..at + rect.width()],
+                actual.0[source..source + rect.width()]
+            );
+            assert_eq!(
+                mask[at..at + rect.width()],
+                actual.1[source..source + rect.width()]
+            );
             assert_eq!(mask[at - 1], 0.0);
             assert_eq!(mask[at + rect.width()], 0.0);
         }
@@ -395,7 +432,8 @@ mod tests {
             let (worker_map, worker_float) = (map.clone(), float.clone());
             let worker = std::thread::spawn(move || {
                 job::scope(&worker_job, || {
-                    let (pixels, mask) = render_cancellable(&worker_map, &worker_float, 2.0, 0.7, rect)?;
+                    let (pixels, mask) =
+                        render_cancellable(&worker_map, &worker_float, 2.0, 0.7, rect)?;
                     pad_cancellable(rect, &pixels, &mask)
                 })
             });

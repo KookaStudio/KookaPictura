@@ -120,7 +120,10 @@ pub(crate) fn undo_prediction(data: &mut [u8], width: usize, rows: usize, depth:
 }
 
 pub(crate) fn undo_prediction_cancellable(
-    data: &mut [u8], width: usize, rows: usize, depth: u16,
+    data: &mut [u8],
+    width: usize,
+    rows: usize,
+    depth: u16,
 ) -> Result<(), PsdError> {
     let job = pictura_core::job::current();
     if job.is_none() {
@@ -129,19 +132,30 @@ pub(crate) fn undo_prediction_cancellable(
     }
     undo_prediction_with(data, width, rows, depth, || {
         job.as_ref().is_some_and(|job| job.cancelled())
-    }).ok_or(PsdError::Cancelled)
+    })
+    .ok_or(PsdError::Cancelled)
 }
 
 fn undo_prediction_with(
-    data: &mut [u8], width: usize, rows: usize, depth: u16, stop: impl Fn() -> bool + Sync,
+    data: &mut [u8],
+    width: usize,
+    rows: usize,
+    depth: u16,
+    stop: impl Fn() -> bool + Sync,
 ) -> Option<()> {
     use rayon::prelude::*;
 
-    if width == 0 { return (!stop()).then_some(()); }
+    if width == 0 {
+        return (!stop()).then_some(());
+    }
     let byte_delta = |chunk: &mut [u8]| {
-        if stop() { return None; }
+        if stop() {
+            return None;
+        }
         for i in 1..chunk.len() {
-            if i.is_multiple_of(4096) && stop() { return None; }
+            if i.is_multiple_of(4096) && stop() {
+                return None;
+            }
             chunk[i] = chunk[i].wrapping_add(chunk[i - 1]);
         }
         Some(())
@@ -150,11 +164,17 @@ fn undo_prediction_with(
         16 => {
             let row = 2 * width;
             data.par_chunks_mut(row).take(rows).try_for_each(|chunk| {
-                if stop() { return None; }
-                if chunk.len() < row { return Some(()); }
+                if stop() {
+                    return None;
+                }
+                if chunk.len() < row {
+                    return Some(());
+                }
                 let mut prev = 0u16;
                 for (i, sample) in chunk.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-                    if i > 0 && i.is_multiple_of(2048) && stop() { return None; }
+                    if i > 0 && i.is_multiple_of(2048) && stop() {
+                        return None;
+                    }
                     prev = u16::from_be_bytes(*sample).wrapping_add(prev);
                     *sample = prev.to_be_bytes();
                 }
@@ -182,17 +202,24 @@ fn undo_prediction_with(
 
 /// Restore the interleaved floats after reversing depth-32 delta coding.
 fn unshuffle_row_32(
-    chunk: &mut [u8], width: usize, scratch: &mut Vec<u8>, stop: &impl Fn() -> bool,
+    chunk: &mut [u8],
+    width: usize,
+    scratch: &mut Vec<u8>,
+    stop: &impl Fn() -> bool,
 ) -> Option<()> {
     scratch.clear();
     scratch.reserve(chunk.len());
     for bytes in chunk.chunks(4096) {
-        if stop() { return None; }
+        if stop() {
+            return None;
+        }
         scratch.extend_from_slice(bytes);
     }
     let mut dst = 0;
     for offset in 0..width {
-        if offset.is_multiple_of(1024) && stop() { return None; }
+        if offset.is_multiple_of(1024) && stop() {
+            return None;
+        }
         let mut x = offset;
         while x < chunk.len() {
             chunk[dst] = scratch[x];
@@ -216,8 +243,14 @@ fn cancelled_psd_prediction_stops_in_a_wide_row() {
             calls.fetch_add(1, Ordering::Relaxed) == 1
         });
         assert!(stopped.is_none(), "depth {depth}");
-        assert!(row[2..written].iter().any(|&value| value != 1), "depth {depth}");
-        assert!(row[written + 1..].iter().all(|&value| value == 1), "depth {depth}");
+        assert!(
+            row[2..written].iter().any(|&value| value != 1),
+            "depth {depth}"
+        );
+        assert!(
+            row[written + 1..].iter().all(|&value| value == 1),
+            "depth {depth}"
+        );
     }
 }
 

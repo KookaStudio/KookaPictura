@@ -59,7 +59,9 @@ pub fn reticulation(
     // The grain: white noise band-passed into worms of one size, and put back
     // to a known spread so Density means the same thing however fine the
     // worms are.
-    let Some(noise) = sketch_field(w * h, |i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 104_729) - 0.5) else {
+    let Some(noise) = sketch_field(w * h, |i| {
+        crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 104_729) - 0.5
+    }) else {
         return;
     };
     let clump = RETIC_CLUMP - density * RETIC_CLUMP_PER_STEP;
@@ -67,15 +69,21 @@ pub fn reticulation(
         return;
     };
     blur_field(&mut grain, w, h, clump);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let mut broad = noise;
     blur_field(&mut broad, w, h, clump * 2.0);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     if !sketch_update(&mut grain, |i, value| *value -= broad[i]) {
         return;
     }
     unit_spread(&mut grain);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let amount = RETIC_GRAIN + density * RETIC_GRAIN_PER_STEP;
     let span = (white - black).max(1e-3);
 
@@ -93,9 +101,10 @@ pub fn reticulation(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
-            let tone =
-                (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
             let curved = ((tone - black) / span).clamp(0.0, 1.0).powf(bend);
             let curved = lift + (1.0 - lift) * curved;
             let shaken = (curved + grain[y * w + x] * amount).clamp(0.0, 1.0);
@@ -183,19 +192,27 @@ pub fn stamp(
     let smoothness = smoothness.clamp(*STAMP_SMOOTHNESS.start(), *STAMP_SMOOTHNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+    let Some(mut tone) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
     let Some(mut around) = sketch_field(tone.len(), |i| tone[i]) else {
         return;
     };
     blur_field(&mut around, w, h, STAMP_LOCAL_REACH);
-    if sketch_stopped() { return; }
-    if !sketch_update(&mut tone, |i, value| *value += (*value - around[i]) * STAMP_LOCAL) {
+    if sketch_stopped() {
+        return;
+    }
+    if !sketch_update(&mut tone, |i, value| {
+        *value += (*value - around[i]) * STAMP_LOCAL
+    }) {
         return;
     }
     blur_field(&mut tone, w, h, smoothness * STAMP_MELT_PER_STEP);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let cut = STAMP_CUT + balance * STAMP_CUT_PER_STEP;
 
     let ink = [
@@ -212,7 +229,9 @@ pub fn stamp(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let light = ((tone[y * w + x] - cut) / STAMP_CUT_SOFT + 0.5).clamp(0.0, 1.0);
             for c in 0..3 {
                 px[c] = (ink[c] + (paper[c] - ink[c]) * light)
@@ -311,29 +330,39 @@ pub fn torn_edges(
     // The inked mask, cut at the balance and frayed by the blur.
     let cut = TORN_CUT + balance * TORN_CUT_PER_STEP;
     let Some(mut mask) = sketch_pixels(pixmap, |p| {
-            let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
-            if tone < cut {
-                1.0
-            } else {
-                0.0
-            }
-        }) else {
+        let tone = (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
+        if tone < cut {
+            1.0
+        } else {
+            0.0
+        }
+    }) else {
         return;
     };
     blur_field(&mut mask, w, h, TORN_SPREAD / smoothness);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     // The paper's grain: 0..1, blurred into small clumps and stretched back
     // out to its old spread so the bite means the same at any clump size.
-    let Some(mut grain) = sketch_field(w * h, |i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 15_485) - 0.5) else {
+    let Some(mut grain) = sketch_field(w * h, |i| {
+        crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 15_485) - 0.5
+    }) else {
         return;
     };
     blur_field(&mut grain, w, h, TORN_GRAIN);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     unit_spread(&mut grain);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     // White noise over 0..1 has a spread of 1/√12.
-    if !sketch_update(&mut grain, |_, value| *value = (0.5 + *value * 0.2887).clamp(0.0, 1.0)) {
+    if !sketch_update(&mut grain, |_, value| {
+        *value = (0.5 + *value * 0.2887).clamp(0.0, 1.0)
+    }) {
         return;
     }
     let grain = &grain;
@@ -356,7 +385,9 @@ pub fn torn_edges(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             let g = grain[i];
             // The grain pulls only where there is an edge to tear: open
@@ -456,8 +487,12 @@ pub fn water_paper(pixmap: &mut Pixmap, fiber: u32, brightness: u32, contrast: u
     let run = fiber * WATER_RUN_PER_STEP;
     let reach = (run / 2.0).round().max(1.0) as i32;
 
-    let Some(down) = crate::photorust::artistic::streaked_noise(w, h, run, 31, (0.0, 1.0)) else { return; };
-    let Some(across) = crate::photorust::artistic::streaked_noise(w, h, run, 32, (1.0, 0.0)) else { return; };
+    let Some(down) = crate::photorust::artistic::streaked_noise(w, h, run, 31, (0.0, 1.0)) else {
+        return;
+    };
+    let Some(across) = crate::photorust::artistic::streaked_noise(w, h, run, 32, (1.0, 0.0)) else {
+        return;
+    };
     let Some(wet_down) = sketch_field(down.len(), |i| (WATER_SOAK * down[i]).exp()) else {
         return;
     };
@@ -492,7 +527,9 @@ pub fn water_paper(pixmap: &mut Pixmap, fiber: u32, brightness: u32, contrast: u
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             // The colour carried along both fibres through this pixel.
             let mut total = [0.0f32; 3];
             let mut weight = 0.0f32;

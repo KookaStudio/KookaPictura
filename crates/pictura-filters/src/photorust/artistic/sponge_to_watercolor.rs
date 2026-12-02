@@ -102,7 +102,9 @@ pub fn sponge(pixmap: &mut Pixmap, size: u32, definition: u32, smoothness: u32) 
         smoothness * SPONGE_SOFTEN_PER_STEP,
     );
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let scale = SPONGE_BLOTCH + size * SPONGE_BLOTCH_PER_STEP;
     let Some(blotches) = blurred_specks(pixmap.width(), pixmap.height(), scale, 31) else {
         return;
@@ -116,7 +118,8 @@ pub fn sponge(pixmap: &mut Pixmap, size: u32, definition: u32, smoothness: u32) 
         let cell = ((blotch - 127.5) * spread * cut).tanh() * levels;
         for c in 0..3 {
             px[c] = (settled.as_bytes()[i * 4 + c] as f32 + cell)
-                .clamp(0.0, 255.0).round() as u8;
+                .clamp(0.0, 255.0)
+                .round() as u8;
         }
     });
 }
@@ -193,13 +196,17 @@ pub fn underpainting(
         return;
     };
     restore_alpha(&mut paint, pixmap);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut paint,
         size * UNDERPAINT_WASH_PER_STEP,
     );
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let job = crate::cancel::current();
     let Some(mut surface) =
         crate::photorust::texture::height_map(texture, pixmap.width(), pixmap.height(), scaling)
@@ -209,15 +216,23 @@ pub fn underpainting(
     if invert {
         let completed = std::sync::atomic::AtomicU64::new(0);
         let done: Option<()> = surface.par_chunks_mut(1024).try_for_each(|chunk| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-invert") { return None; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-invert") {
+                return None;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
-            for h in chunk { *h = 1.0 - *h; }
+            for h in chunk {
+                *h = 1.0 - *h;
+            }
             Some(())
         });
-        if done.is_none() { return; }
+        if done.is_none() {
+            return;
+        }
     }
     blur_field(&mut surface, width, height, UNDERPAINT_BEVEL);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let completed = std::sync::atomic::AtomicU64::new(0);
     let push = coverage * UNDERPAINT_PUSH_PER_STEP;
     let (lx, ly) = light.towards();
@@ -228,11 +243,15 @@ pub fn underpainting(
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-under-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // Read the paint from where the surface's slope bends it, as
                 // light through rippled glass: flat surface, no change; the
                 // side of a ridge, a jump. That is what cuts an edge into the
@@ -264,7 +283,9 @@ pub fn underpainting(
             }
         });
 
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     // Coverage is surface as well as push: CS6's texture stands out plainly
     // at Relief 4 once the coverage is up.
     let relief = relief + (coverage * UNDERPAINT_RELIEF_PER_STEP).round() as u32;
@@ -387,18 +408,26 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
 
     // Granulation, under everything else.
-    let Some(grain) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRAIN_SCALE, 61) else { return; };
+    let Some(grain) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRAIN_SCALE, 61) else {
+        return;
+    };
     let grain_gain = WATER_GRAIN * speck_gain(WATER_GRAIN_SCALE);
-    let Some(grit) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRIT_SCALE, 62) else { return; };
+    let Some(grit) = blurred_specks(pixmap.width(), pixmap.height(), WATER_GRIT_SCALE, 62) else {
+        return;
+    };
     let grit_gain = (texture - 1.0) * WATER_GRIT_PER_STEP * speck_gain(WATER_GRIT_SCALE);
-    let Some(mut grained) = pixmap.clone_cancellable() else { return; };
+    let Some(mut grained) = pixmap.clone_cancellable() else {
+        return;
+    };
     paint_pixels(&mut grained, "paint-water-grain", |i, px| {
         let speck = (grain.as_bytes()[i * 4] as f32 - 127.5) * grain_gain;
         for value in &mut px[..3] {
             *value = (*value as f32 + speck).round().clamp(0.0, 255.0) as u8;
         }
     });
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
 
     // 1 and 2: dry brush, smart blur.
     let reach = (WATER_WASH - (detail - 1.0) * WATER_WASH_PER_STEP)
@@ -408,9 +437,13 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     // brush leaves blotches with ragged edges — Dry Brush's own dabs.
     let mut wash = grained;
     paint_in_dabs(&mut wash, reach, true);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     crate::photorust::convolve::surface_blur(&mut wash, WATER_FLATTEN_REACH, WATER_FLATTEN_LEVELS);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
 
     // 3: cutout — pools of tone, then their edges rounded.
     let steps = (WATER_POOLS + (detail - 1.0) * WATER_POOLS_PER_STEP - 1.0).max(1.0);
@@ -427,15 +460,24 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
     });
 
     // 4: find edges, on the pools' brightness.
-    if paint_stopped() { return; }
-    let Some(mut tone) = paint_field(&wash, luma) else { return; };
+    if paint_stopped() {
+        return;
+    }
+    let Some(mut tone) = paint_field(&wash, luma) else {
+        return;
+    };
     blur_field(&mut tone, width, height, WATER_LINE_SCALE);
-    if paint_stopped() { return; }
-    let Some(mut around) = crate::cancel::collect_indexed(tone.len(), "paint-field", |i| tone[i]) else {
+    if paint_stopped() {
+        return;
+    }
+    let Some(mut around) = crate::cancel::collect_indexed(tone.len(), "paint-field", |i| tone[i])
+    else {
         return;
     };
     blur_field(&mut around, width, height, WATER_LOCAL_SCALE);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let (tone, around) = (&tone, &around);
 
     let from = WATER_SHADOW_FROM + shadow * WATER_SHADOW_PER_STEP;
@@ -451,7 +493,9 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
         .zip(grit.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, ((out, wash), grit))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-water-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-water-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, ((px, w), g)) in out
@@ -460,7 +504,9 @@ pub fn watercolor(pixmap: &mut Pixmap, detail: u32, shadow: u32, texture: u32) {
                 .zip(grit.chunks_exact(4))
                 .enumerate()
             {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let at = |xx: usize, yy: usize| tone[yy * width + xx];
                 // Sobel.

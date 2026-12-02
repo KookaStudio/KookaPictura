@@ -421,7 +421,9 @@ pub(crate) fn retain_lab_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
-        if cancel::check().is_err() { return; }
+        if cancel::check().is_err() {
+            return;
+        }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -450,7 +452,9 @@ pub(crate) fn retain_cmyk_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
-        if cancel::check().is_err() { return; }
+        if cancel::check().is_err() {
+            return;
+        }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -478,7 +482,9 @@ pub(crate) fn retain_indexed_layer_planes(layers: &mut LayerStack, depth: u16) {
         return;
     }
     for layer in layers {
-        if cancel::check().is_err() { return; }
+        if cancel::check().is_err() {
+            return;
+        }
         if layer.source_channels.is_none() {
             let planes: Vec<(i16, Samples)> = layer
                 .channels()
@@ -579,7 +585,10 @@ fn convert_one_layer(
     {
         return Ok(());
     }
-    if matches!(mode, ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel) {
+    if matches!(
+        mode,
+        ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel
+    ) {
         return Ok(());
     }
     let convert = |planar: &[u8]| match mode {
@@ -592,9 +601,16 @@ fn convert_one_layer(
         ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Multichannel => unreachable!(),
     };
     let rgb = if pictura_core::job::current().is_some() {
-        convert_rgb_chunks(plane, color_channels, |channel, offset, out| {
-            layer.channels()[positions[channel]].data.read_into(offset, out);
-        }, convert)?
+        convert_rgb_chunks(
+            plane,
+            color_channels,
+            |channel, offset, out| {
+                layer.channels()[positions[channel]]
+                    .data
+                    .read_into(offset, out);
+            },
+            convert,
+        )?
     } else {
         let mut planar = Vec::with_capacity(plane * color_channels);
         for &i in &positions {
@@ -610,8 +626,13 @@ fn convert_one_layer(
         .filter(|(i, _)| !positions.contains(i))
         .map(|(_, c)| c.clone())
         .collect();
-    let mut channels: Vec<Channel> = rgb.into_iter().enumerate()
-        .map(|(channel, data)| Channel { id: channel as i16, data: data.into() })
+    let mut channels: Vec<Channel> = rgb
+        .into_iter()
+        .enumerate()
+        .map(|(channel, data)| Channel {
+            id: channel as i16,
+            data: data.into(),
+        })
         .collect();
     channels.extend(others);
     *layer.channels_mut() = channels;

@@ -12,10 +12,7 @@ use rayon::prelude::*;
 mod ink_to_sumi_e;
 pub(crate) use ink_to_sumi_e::*;
 
-fn brush_pixels(
-    pixmap: &Pixmap,
-    sample: impl Fn(&[u8]) -> f32 + Sync,
-) -> Option<Vec<f32>> {
+fn brush_pixels(pixmap: &Pixmap, sample: impl Fn(&[u8]) -> f32 + Sync) -> Option<Vec<f32>> {
     let bytes = pixmap.as_bytes();
     crate::cancel::collect_indexed(bytes.len() / 4, "brush-field", |i| {
         sample(&bytes[i * 4..i * 4 + 4])
@@ -98,33 +95,53 @@ pub fn accented_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothne
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     let smooth = smoothness * ACCENT_SMOOTH_PER_STEP;
-    let Some(mut base) = pixmap.clone_cancellable() else { return; };
+    let Some(mut base) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut base, smooth * ACCENT_BASE_SMOOTH);
-    if brush_stopped() { return; }
+    if brush_stopped() {
+        return;
+    }
 
-    let Some(mut tone) = brush_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else { return; };
+    let Some(mut tone) = brush_pixels(pixmap, |p| {
+        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    }) else {
+        return;
+    };
     blur_field(&mut tone, w, h, smooth);
 
-    let Some(mut edges) = sobel(&tone, w, h) else { return; };
+    let Some(mut edges) = sobel(&tone, w, h) else {
+        return;
+    };
     let lower = (1.0 - (edge_width - 1.0) * ACCENT_WIDE_REACH).max(0.3);
     let (from, full) = (ACCENT_FROM * lower, ACCENT_FULL * lower);
     let job = crate::cancel::current();
-    let blended = edges .par_chunks_mut(1024).try_for_each(|edges| {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+    let blended = edges.par_chunks_mut(1024).try_for_each(|edges| {
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         for e in edges {
             let t = ((*e - from) / (full - from)).clamp(0.0, 1.0);
             *e = t * t * (3.0 - 2.0 * t);
         }
         Some(())
     });
-    if blended.is_none() { return; }
+    if blended.is_none() {
+        return;
+    }
     let spread = (edge_width * ACCENT_SPREAD_PER_STEP).round() as usize;
     widest_nearby(&mut edges, w, h, spread);
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
-    if crate::cancel::checkpoint(job.as_ref(), "accented-after-widest", 0) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
+    if crate::cancel::checkpoint(job.as_ref(), "accented-after-widest", 0) {
+        return;
+    }
     blur_field(&mut edges, w, h, ACCENT_SOFT);
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     // -1 is full ink, +1 full chalk.
     let tint = (brightness - ACCENT_NEUTRAL) / ACCENT_NEUTRAL;
@@ -137,14 +154,18 @@ pub fn accented_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothne
         .zip(base.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, (out, base))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, (px, b)) in out
                 .chunks_exact_mut(4)
                 .zip(base.chunks_exact(4))
                 .enumerate()
             {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let accent = edges[y * w + x] * tint.abs();
                 let grey = 0.299 * b[0] as f32 + 0.587 * b[1] as f32 + 0.114 * b[2] as f32;
                 let vivid = if tint >= 0.0 {
@@ -246,15 +267,28 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
     let sharpness = sharpness.clamp(*ANGLED_SHARPNESS.start(), *ANGLED_SHARPNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(picture) = pixmap.clone_cancellable() else { return; };
+    let Some(picture) = pixmap.clone_cancellable() else {
+        return;
+    };
     let stroke = |angle: f32, salt: usize| lay_strokes(&picture, angle, length, salt);
-    let Some(rising) = stroke(45.0, 21) else { return; };
-    let Some(falling) = stroke(-45.0, 22) else { return; };
+    let Some(rising) = stroke(45.0, 21) else {
+        return;
+    };
+    let Some(falling) = stroke(-45.0, 22) else {
+        return;
+    };
     let bristles = |angle: f32, salt: usize| bristle_lines(w, h, angle, length, salt);
-    let (Some(rising_lines), Some(falling_lines)) = (bristles(45.0, 23), bristles(-45.0, 24)) else { return; };
+    let (Some(rising_lines), Some(falling_lines)) = (bristles(45.0, 23), bristles(-45.0, 24))
+    else {
+        return;
+    };
     let (rising_lines, falling_lines) = (&rising_lines, &falling_lines);
 
-    let Some(mut judged) = brush_pixels(&picture, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else { return; };
+    let Some(mut judged) = brush_pixels(&picture, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
+        return;
+    };
     blur_field(&mut judged, w, h, ANGLED_JUDGE);
     let split = balance;
     let judged = &judged;
@@ -269,7 +303,9 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
         .zip(falling.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, ((out, up), down))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, ((px, u), d)) in out
                 .chunks_exact_mut(4)
@@ -277,7 +313,9 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
                 .zip(down.chunks_exact(4))
                 .enumerate()
             {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let t = ((judged[y * w + x] - split) / ANGLED_SWITCH * 0.5 + 0.5).clamp(0.0, 1.0);
                 // Light falls to the right, dark rises.
                 let fall = t * t * (3.0 - 2.0 * t);
@@ -298,13 +336,21 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
             }
         });
 
-    if brush_stopped() { return; }
+    if brush_stopped() {
+        return;
+    }
     let gain = sharpness * ANGLED_SHARP_PER_STEP;
     if gain > 0.0 {
-        let Some(sharp) = pixmap.clone_cancellable() else { return; };
-        let Some(mut soft) = pixmap.clone_cancellable() else { return; };
+        let Some(sharp) = pixmap.clone_cancellable() else {
+            return;
+        };
+        let Some(mut soft) = pixmap.clone_cancellable() else {
+            return;
+        };
         crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, ANGLED_SHARP_SCALE);
-        if brush_stopped() { return; }
+        if brush_stopped() {
+            return;
+        }
         let completed = std::sync::atomic::AtomicU64::new(0);
         let _: Option<()> = pixmap
             .as_bytes_mut()
@@ -315,8 +361,10 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
                 if crate::cancel::row_start(job.as_ref(), &completed, "brush-sharpen") {
                     return None;
                 }
-                for ((px, s), b) in out.chunks_exact_mut(4)
-                    .zip(sharp.chunks_exact(4)).zip(soft.chunks_exact(4))
+                for ((px, s), b) in out
+                    .chunks_exact_mut(4)
+                    .zip(sharp.chunks_exact(4))
+                    .zip(soft.chunks_exact(4))
                 {
                     let luma =
                         |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
@@ -337,7 +385,12 @@ pub fn angled_strokes(pixmap: &mut Pixmap, balance: u32, length: u32, sharpness:
 /// colour dragged a little way along the stroke and then settled by a median
 /// along it. Laid by where on the canvas a pixel is; `salt` keeps two sets of
 /// strokes apart.
-pub(crate) fn lay_strokes(picture: &Pixmap, angle: f32, length: f32, salt: usize) -> Option<Pixmap> {
+pub(crate) fn lay_strokes(
+    picture: &Pixmap,
+    angle: f32,
+    length: f32,
+    salt: usize,
+) -> Option<Pixmap> {
     let (w, h) = (picture.width() as usize, picture.height() as usize);
     let radians = angle.to_radians();
     let along = (radians.cos(), -radians.sin());
@@ -346,7 +399,9 @@ pub(crate) fn lay_strokes(picture: &Pixmap, angle: f32, length: f32, salt: usize
     // hairline.
     blur_field(&mut drag, w, h, ANGLED_WIDTH);
     unit_spread(&mut drag);
-    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return None; }
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return None;
+    }
     let mut dragged = picture.clone_cancellable()?;
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
@@ -355,10 +410,14 @@ pub(crate) fn lay_strokes(picture: &Pixmap, angle: f32, length: f32, salt: usize
         .par_chunks_exact_mut(w * 4)
         .enumerate()
         .try_for_each(|(y, row)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "stroke-drag") { return None; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "stroke-drag") {
+                return None;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let offset = drag[y * w + x].clamp(-2.0, 2.0) * length * ANGLED_DRAG * 0.5;
                 let sx = (x as f32 + along.0 * offset)
                     .round()
@@ -371,13 +430,21 @@ pub(crate) fn lay_strokes(picture: &Pixmap, angle: f32, length: f32, salt: usize
             }
             Some(())
         })?;
-    if crate::cancel::cancelled(job.as_ref()) { return None; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return None;
+    }
     median_along(&dragged, along, (length * ANGLED_SMEAR).max(1.0))
 }
 
 /// Fine straight lines along `angle`, about a stroke and a half long, a
 /// little over a pixel thick, with a spread of one.
-pub(crate) fn bristle_lines(w: usize, h: usize, angle: f32, length: f32, salt: usize) -> Option<Vec<f32>> {
+pub(crate) fn bristle_lines(
+    w: usize,
+    h: usize,
+    angle: f32,
+    length: f32,
+    salt: usize,
+) -> Option<Vec<f32>> {
     bristle_lines_width(w, h, angle, length, salt, ANGLED_BRISTLE_WIDTH)
 }
 
@@ -401,7 +468,11 @@ pub(crate) fn bristle_lines_width(
         blur_field(&mut lines, w, h, width);
     }
     unit_spread(&mut lines);
-    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { None } else { Some(lines) }
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        None
+    } else {
+        Some(lines)
+    }
 }
 
 pub(crate) fn unit_spread(field: &mut [f32]) {
@@ -409,15 +480,34 @@ pub(crate) fn unit_spread(field: &mut [f32]) {
     let job = crate::cancel::current();
     let mut squares = -0.0f32;
     for (i, value) in field.iter().enumerate() {
-        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "field-spread-sum", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+        if i % 1024 == 0
+            && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "field-spread-sum", i as u64))
+                || crate::cancel::cancelled(job.as_ref()))
+        {
+            return;
+        }
         squares += value * value;
     }
     let spread = (squares / field.len().max(1) as f32).sqrt();
     if spread > 0.0 {
-        field.par_chunks_mut(1024).enumerate().for_each(|(i, chunk)| {
-            if (i > 0 && crate::cancel::checkpoint(job.as_ref(), "field-spread-write", (i * 1024) as u64)) || crate::cancel::cancelled(job.as_ref()) { return; }
-            for value in chunk { *value /= spread; }
-        });
+        field
+            .par_chunks_mut(1024)
+            .enumerate()
+            .for_each(|(i, chunk)| {
+                if (i > 0
+                    && crate::cancel::checkpoint(
+                        job.as_ref(),
+                        "field-spread-write",
+                        (i * 1024) as u64,
+                    ))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return;
+                }
+                for value in chunk {
+                    *value /= spread;
+                }
+            });
     }
 }
 
@@ -503,22 +593,44 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
 
     let job = crate::cancel::current();
     for pass in 0..strength as usize {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let salt = 40 + pass * 4;
-        let Some(rising) = lay_strokes(pixmap, 45.0, length, salt) else { return; };
-        if crate::cancel::cancelled(job.as_ref()) { return; }
-        let Some(falling) = lay_strokes(pixmap, -45.0, length, salt + 1) else { return; };
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        let Some(rising) = lay_strokes(pixmap, 45.0, length, salt) else {
+            return;
+        };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        let Some(falling) = lay_strokes(pixmap, -45.0, length, salt + 1) else {
+            return;
+        };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         // Hairlines, unsoftened, and cut hard: pen, not charcoal.
-        let Some(up) = pen_lines(w, h, true, length, salt + 2) else { return; };
-        if crate::cancel::cancelled(job.as_ref()) { return; }
-        let Some(down) = pen_lines(w, h, false, length, salt + 3) else { return; };
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        let Some(up) = pen_lines(w, h, true, length, salt + 2) else {
+            return;
+        };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        let Some(down) = pen_lines(w, h, false, length, salt + 3) else {
+            return;
+        };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         // At high Sharpness each channel reads its lines a pixel or so off
         // the others, and the lines come apart into CS6's colour fringes.
         let fringe = (sharpness / *HATCH_SHARPNESS.end() as f32 * HATCH_FRINGE).round() as isize;
-        let Some(detail) = busyness(pixmap) else { return; };
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        let Some(detail) = busyness(pixmap) else {
+            return;
+        };
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let pass_gain = 1.0 + pass as f32 * HATCH_PER_PASS;
         let (up, down, detail) = (&up, &down, &detail);
         let stride = pixmap.stride();
@@ -530,7 +642,9 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
             .zip(falling.as_bytes().par_chunks_exact(stride))
             .enumerate()
             .for_each(|(y, ((out, r), f))| {
-                if crate::cancel::row_start(job.as_ref(), &completed, "brush-strokes-work") { return; }
+                if crate::cancel::row_start(job.as_ref(), &completed, "brush-strokes-work") {
+                    return;
+                }
                 let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
                 for (x, ((px, r), f)) in out
                     .chunks_exact_mut(4)
@@ -538,7 +652,9 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
                     .zip(f.chunks_exact(4))
                     .enumerate()
                 {
-                    if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let mut mean = [0.0f32; 3];
                     for c in 0..3 {
                         mean[c] = (r[c] as f32 + f[c] as f32) * 0.5;
@@ -570,18 +686,28 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
                 }
             });
 
-        if crate::cancel::cancelled(job.as_ref()) { return; }
-        if crate::cancel::checkpoint(job.as_ref(), "crosshatch-before-sharpen", pass as u64) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        if crate::cancel::checkpoint(job.as_ref(), "crosshatch-before-sharpen", pass as u64) {
+            return;
+        }
         let gain = sharpness * HATCH_SHARP_PER_STEP;
         // The threshold falls away as Sharpness rises: at the top of the
         // slider every difference is sharpened, and the picture goes hard.
         let threshold =
             (HATCH_SHARP_FROM * (1.0 - sharpness / *HATCH_SHARPNESS.end() as f32)).max(2.0);
         if gain > 0.0 {
-            let Some(sharp) = pixmap.clone_cancellable() else { return; };
-            let Some(mut soft) = pixmap.clone_cancellable() else { return; };
+            let Some(sharp) = pixmap.clone_cancellable() else {
+                return;
+            };
+            let Some(mut soft) = pixmap.clone_cancellable() else {
+                return;
+            };
             crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, HATCH_SHARP_SCALE);
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let _: Option<()> = pixmap
                 .as_bytes_mut()
                 .par_chunks_exact_mut(4)
@@ -589,7 +715,9 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
                 .zip(soft.as_bytes().par_chunks_exact(4))
                 .enumerate()
                 .try_for_each(|(i, ((px, s), b))| {
-                    if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     for c in 0..3 {
                         let diff = s[c] as f32 - b[c] as f32;
                         let over = (diff.abs() - threshold).max(0.0) * diff.signum();
@@ -607,7 +735,13 @@ pub fn crosshatch(pixmap: &mut Pixmap, length: u32, sharpness: u32, strength: u3
 /// stand apart with gaps between — rather than a streak on every diagonal,
 /// which reads as a screen. Positive values are one side of the pen, negative
 /// the other; 0 is no line.
-pub(crate) fn pen_lines(w: usize, h: usize, rising: bool, length: f32, salt: usize) -> Option<Vec<f32>> {
+pub(crate) fn pen_lines(
+    w: usize,
+    h: usize,
+    rising: bool,
+    length: f32,
+    salt: usize,
+) -> Option<Vec<f32>> {
     let span = (length * HATCH_LINE_LENGTH).max(3.0);
     let hash = |a: i64, b: i64| {
         let mut v = (a as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
@@ -650,18 +784,26 @@ pub(crate) fn busyness(picture: &Pixmap) -> Option<Vec<f32>> {
     let (w, h) = (picture.width() as usize, picture.height() as usize);
     let mut soft = picture.clone_cancellable()?;
     crate::photorust::convolve::gaussian_blur_accelerated(&mut soft, HATCH_DETAIL_SCALE);
-    if brush_stopped() { return None; }
+    if brush_stopped() {
+        return None;
+    }
     let luma = |p: &[u8]| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32;
     let mut detail = crate::cancel::collect_indexed(w * h, "crosshatch-detail", |i| {
         let start = i * 4;
         (luma(&picture.as_bytes()[start..]) - luma(&soft.as_bytes()[start..])).abs()
     })?;
     blur_field(&mut detail, w, h, HATCH_DETAIL_REACH);
-    if brush_stopped() { return None; }
+    if brush_stopped() {
+        return None;
+    }
     let job = crate::cancel::current();
     detail.par_chunks_mut(1024).try_for_each(|chunk| {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
-        for d in chunk { *d = (*d / HATCH_DETAIL).min(1.0); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        for d in chunk {
+            *d = (*d / HATCH_DETAIL).min(1.0);
+        }
         Some(())
     })?;
     Some(detail)
@@ -730,11 +872,17 @@ pub fn dark_strokes(pixmap: &mut Pixmap, balance: u32, black: u32, white: u32) {
     let white = white.clamp(*DARK_WHITE.start(), *DARK_WHITE.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(light_strokes) = lay_strokes(pixmap, 45.0, DARK_LONG, 61) else { return; };
-    let Some(dark_strokes) = lay_strokes(pixmap, -45.0, DARK_SHORT, 62) else { return; };
+    let Some(light_strokes) = lay_strokes(pixmap, 45.0, DARK_LONG, 61) else {
+        return;
+    };
+    let Some(dark_strokes) = lay_strokes(pixmap, -45.0, DARK_SHORT, 62) else {
+        return;
+    };
 
     let luma = |p: &[u8]| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0;
-    let Some(mut judged) = brush_pixels(pixmap, luma) else { return; };
+    let Some(mut judged) = brush_pixels(pixmap, luma) else {
+        return;
+    };
     blur_field(&mut judged, w, h, ANGLED_JUDGE);
     let judged = &judged;
 
@@ -755,7 +903,9 @@ pub fn dark_strokes(pixmap: &mut Pixmap, balance: u32, black: u32, white: u32) {
         .zip(dark_strokes.as_bytes().par_chunks_exact(stride))
         .enumerate()
         .for_each(|(y, ((out, l), d))| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "brush-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, ((px, l), d)) in out
                 .chunks_exact_mut(4)
@@ -763,7 +913,9 @@ pub fn dark_strokes(pixmap: &mut Pixmap, balance: u32, black: u32, white: u32) {
                 .zip(d.chunks_exact(4))
                 .enumerate()
             {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let t = ((judged[y * w + x] - 0.5) / ANGLED_SWITCH * 0.5 + 0.5).clamp(0.0, 1.0);
                 let lit = t * t * (3.0 - 2.0 * t);
                 let mut paint = [0.0f32; 3];

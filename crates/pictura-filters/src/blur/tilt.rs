@@ -239,23 +239,26 @@ pub(super) fn smear(buf: &mut PixelBuffer, field: &TiltField) -> Option<()> {
         vectors.resize((vectors.len() + 1024).min(n), (0.0, 0.0));
     }
     let mapped = std::sync::atomic::AtomicU64::new(0);
-    vectors.par_chunks_mut(128).enumerate().try_for_each(|(block, vectors)| {
-        if crate::cancel::row_start(job, &mapped, "tilt-vectors") {
-            return None;
-        }
-        for (offset, out) in vectors.iter_mut().enumerate() {
-            if crate::cancel::cancelled(job) {
+    vectors
+        .par_chunks_mut(128)
+        .enumerate()
+        .try_for_each(|(block, vectors)| {
+            if crate::cancel::row_start(job, &mapped, "tilt-vectors") {
                 return None;
             }
-            let i = block * 128 + offset;
-            let (_, sx, sy) = field.sample((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            *out = (sx, sy);
-        }
-        if job.is_some() {
-            mapped.fetch_add(vectors.len() as u64, std::sync::atomic::Ordering::Relaxed);
-        }
-        Some(())
-    })?;
+            for (offset, out) in vectors.iter_mut().enumerate() {
+                if crate::cancel::cancelled(job) {
+                    return None;
+                }
+                let i = block * 128 + offset;
+                let (_, sx, sy) = field.sample((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+                *out = (sx, sy);
+            }
+            if job.is_some() {
+                mapped.fetch_add(vectors.len() as u64, std::sync::atomic::Ordering::Relaxed);
+            }
+            Some(())
+        })?;
     let written = std::sync::atomic::AtomicU64::new(0);
     for c in 0..planes {
         let plane = &src[c * n..(c + 1) * n];

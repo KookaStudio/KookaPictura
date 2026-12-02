@@ -10,7 +10,9 @@ fn a_pre_cancelled_filter_leaves_its_input_untouched() {
     let original = buffer.clone();
     let token = job::JobProgress::new();
     token.cancel();
-    let result = job::scope(&token, || apply(&Filter::GaussianBlur { radius: 5.0 }, &mut buffer));
+    let result = job::scope(&token, || {
+        apply(&Filter::GaussianBlur { radius: 5.0 }, &mut buffer)
+    });
     assert!(matches!(result, Err(FilterError::Cancelled)));
     assert_eq!(buffer, original);
 }
@@ -28,7 +30,10 @@ fn uncancelled_filter_parity() {
             center: (0.5, 0.5),
             quality: Quality::Good,
         },
-        Filter::SurfaceBlur { radius: 3, threshold: 20 },
+        Filter::SurfaceBlur {
+            radius: 3,
+            threshold: 20,
+        },
         Filter::AddNoise {
             amount: 10.0,
             distribution: NoiseDistribution::Uniform,
@@ -56,26 +61,39 @@ fn filter_cancellation_latency_profile() {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    let grain = Filter::FilmGrain { grain: 12, highlight_area: 10, intensity: 7, seed: 42 };
+    let grain = Filter::FilmGrain {
+        grain: 12,
+        highlight_area: 10,
+        intensity: 7,
+        seed: 42,
+    };
     let lens = Filter::LensBlur {
         depth: None,
         focal: 0,
-            invert: false,
-            shape: pictura_filters::IrisShape::Hexagon,
-            radius: 90,
-            curvature: 20,
-            rotation: 15.0,
-            specular_brightness: 8,
-            specular_threshold: 220,
-            noise_amount: 0,
-            noise_distribution: pictura_filters::NoiseDistribution::Uniform,
-            monochromatic: false,
-            faster: false,
-            seed: 42,
+        invert: false,
+        shape: pictura_filters::IrisShape::Hexagon,
+        radius: 90,
+        curvature: 20,
+        rotation: 15.0,
+        specular_brightness: 8,
+        specular_threshold: 220,
+        noise_amount: 0,
+        noise_distribution: pictura_filters::NoiseDistribution::Uniform,
+        monochromatic: false,
+        faster: false,
+        seed: 42,
     };
     let cases = [
-        ("gaussian-radius-50", Filter::GaussianBlur { radius: 50.0 }, "filter-copy"),
-        ("gaussian-radius-50", Filter::GaussianBlur { radius: 50.0 }, "gaussian-horizontal"),
+        (
+            "gaussian-radius-50",
+            Filter::GaussianBlur { radius: 50.0 },
+            "filter-copy",
+        ),
+        (
+            "gaussian-radius-50",
+            Filter::GaussianBlur { radius: 50.0 },
+            "gaussian-horizontal",
+        ),
         (
             "radial-spin-best",
             Filter::RadialBlur {
@@ -86,7 +104,14 @@ fn filter_cancellation_latency_profile() {
             },
             "radial-tile",
         ),
-        ("surface-radius-30", Filter::SurfaceBlur { radius: 30, threshold: 20 }, "surface-row"),
+        (
+            "surface-radius-30",
+            Filter::SurfaceBlur {
+                radius: 30,
+                threshold: 20,
+            },
+            "surface-row",
+        ),
         ("lens-radius-90", lens, "lens-blur-row"),
         ("film-grain", grain.clone(), "pixmap-interleave"),
         ("film-grain", grain.clone(), "film-grain"),
@@ -97,8 +122,10 @@ fn filter_cancellation_latency_profile() {
         *sample = (i % 251) as u8;
     }
     let parallelism = std::thread::available_parallelism().map_or(0, usize::from);
-    eprintln!("engine cancellation profile arch={} threads={parallelism} warmup=1 samples=3",
-        std::env::consts::ARCH);
+    eprintln!(
+        "engine cancellation profile arch={} threads={parallelism} warmup=1 samples=3",
+        std::env::consts::ARCH
+    );
     for (name, filter, stage) in cases {
         let mut samples = Vec::new();
         for run in 0..4 {
@@ -132,14 +159,27 @@ fn filter_cancellation_latency_profile() {
             let cancelled = cancelled.expect("requested stage did not run");
             let latency = completed.duration_since(cancelled);
             let result = result.expect("cancelled worker did not report within 10 seconds");
-            assert!(finished, "{name}: cancelled worker did not exit within 10 seconds");
+            assert!(
+                finished,
+                "{name}: cancelled worker did not exit within 10 seconds"
+            );
 
-            assert!(matches!(result, Err(FilterError::Cancelled)), "{name}: {result:?}");
-            if run != 0 { samples.push(latency); }
+            assert!(
+                matches!(result, Err(FilterError::Cancelled)),
+                "{name}: {result:?}"
+            );
+            if run != 0 {
+                samples.push(latency);
+            }
         }
         samples.sort_unstable();
-        let [min, median, max] = samples.as_slice() else { unreachable!("three samples") };
+        let [min, median, max] = samples.as_slice() else {
+            unreachable!("three samples")
+        };
         eprintln!("{name} backend=cpu size=6000x4000 stage={stage} min={min:?} median={median:?} max={max:?}");
-        assert!(*max <= Duration::from_millis(100), "{name} {stage}: {max:?}");
+        assert!(
+            *max <= Duration::from_millis(100),
+            "{name} {stage}: {max:?}"
+        );
     }
 }

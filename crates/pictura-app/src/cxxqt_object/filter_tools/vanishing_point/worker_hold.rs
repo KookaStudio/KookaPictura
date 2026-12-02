@@ -28,8 +28,10 @@ fn holds() -> &'static Mutex<HashMap<u64, Weak<Hold>>> {
 pub(super) fn new(stage: i32) -> Arc<Hold> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let hold = Arc::new(Hold {
-        id: NEXT.fetch_add(1, Ordering::Relaxed), stage,
-        state: Mutex::new(State::default()), wake: Condvar::new(),
+        id: NEXT.fetch_add(1, Ordering::Relaxed),
+        stage,
+        state: Mutex::new(State::default()),
+        wake: Condvar::new(),
     });
     let mut list = holds().lock().unwrap_or_else(|e| e.into_inner());
     list.retain(|_, entry| entry.strong_count() > 0);
@@ -38,11 +40,17 @@ pub(super) fn new(stage: i32) -> Arc<Hold> {
 }
 
 fn lookup(id: u64) -> Option<Arc<Hold>> {
-    holds().lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(Weak::upgrade)
+    holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .and_then(Weak::upgrade)
 }
 
 impl Hold {
-    pub(super) fn id(&self) -> u64 { self.id }
+    pub(super) fn id(&self) -> u64 {
+        self.id
+    }
 
     pub(super) fn worker(self: &Arc<Self>) -> Worker {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).workers += 1;
@@ -50,14 +58,21 @@ impl Hold {
     }
 
     pub(super) fn checkpoint(&self, stage: i32, job: &Arc<JobProgress>) {
-        if self.stage != stage { return; }
+        if self.stage != stage {
+            return;
+        }
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if state.released || job.cancelled() { return; }
+        if state.released || job.cancelled() {
+            return;
+        }
         state.reached = true;
         self.wake.notify_all();
         while !state.released && !job.cancelled() {
-            state = self.wake.wait_timeout(state, Duration::from_millis(10))
-                .unwrap_or_else(|e| e.into_inner()).0;
+            state = self
+                .wake
+                .wait_timeout(state, Duration::from_millis(10))
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
     }
 }
@@ -81,7 +96,10 @@ pub(super) fn stopped(id: u64) -> bool {
 
 pub(super) fn release(id: u64) {
     if let Some(hold) = lookup(id) {
-        hold.state.lock().unwrap_or_else(|e| e.into_inner()).released = true;
+        hold.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .released = true;
         hold.wake.notify_all();
     }
 }

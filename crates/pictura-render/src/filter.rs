@@ -16,8 +16,6 @@ use pictura_core::{
 use pictura_filters::{Filter, FilterError};
 use rayon::prelude::*;
 
-
-
 #[cfg(feature = "gpu")]
 fn apply_kernel_filter(
     filter: &Filter,
@@ -269,33 +267,48 @@ fn apply_op_region_inner(
         None
     };
     let alpha_locked = layer_transparency_locked(layer);
-    let alpha_original: Option<Vec<u8>> = channel_plane(layer, -1).map(|data| -> Result<Vec<u8>, FilterError> {
-        let mut crop = filter_zeros(n, job.as_ref(), "alpha-allocate")?;
-        crop.par_chunks_mut(cw).enumerate().try_for_each(|(row, out)| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) {
-                return Err(FilterError::Cancelled);
-            }
-            let from = (oy + row) * lw + ox;
-            for (offset, dst) in out.chunks_mut(4096).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return Err(FilterError::Cancelled); }
-                data.read_into(from + offset * 4096, dst);
-            }
-            Ok(())
-        })?;
-        Ok(crop)
-    }).transpose()?;
+    let alpha_original: Option<Vec<u8>> = channel_plane(layer, -1)
+        .map(|data| -> Result<Vec<u8>, FilterError> {
+            let mut crop = filter_zeros(n, job.as_ref(), "alpha-allocate")?;
+            crop.par_chunks_mut(cw)
+                .enumerate()
+                .try_for_each(|(row, out)| {
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
+                    let from = (oy + row) * lw + ox;
+                    for (offset, dst) in out.chunks_mut(4096).enumerate() {
+                        if job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return Err(FilterError::Cancelled);
+                        }
+                        data.read_into(from + offset * 4096, dst);
+                    }
+                    Ok(())
+                })?;
+            Ok(crop)
+        })
+        .transpose()?;
     let fold_alpha = matches!(op, Op::Filter(..)) && !alpha_locked && alpha_original.is_some();
     let sources: [&pictura_core::Plane<u8>; 3] = if grayscale {
         [c0, c0, c0]
     } else {
-        [c0, channel_plane(layer, 1).unwrap(), channel_plane(layer, 2).unwrap()]
+        [
+            c0,
+            channel_plane(layer, 1).unwrap(),
+            channel_plane(layer, 2).unwrap(),
+        ]
     };
     let channels = if fold_alpha { 4 } else { 3 };
     let mut buf = PixelBuffer {
         width: sw as u32,
         height: sh as u32,
         channels,
-        data: filter_zeros(sw * sh * usize::from(channels), job.as_ref(), "buffer-allocate")?.into(),
+        data: filter_zeros(
+            sw * sh * usize::from(channels),
+            job.as_ref(),
+            "buffer-allocate",
+        )?
+        .into(),
     };
     buf.data
         .as_mut_slice()
@@ -309,13 +322,17 @@ fn apply_op_region_inner(
             let from = (sy + r) * lw + sx;
             if i / sh < 3 {
                 for (offset, dst) in row.chunks_mut(4096).enumerate() {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return Err(FilterError::Cancelled); }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
                     sources[i / sh].read_into(from + offset * 4096, dst);
                 }
             } else {
                 let src = &alpha_original.as_ref().expect("folded")[r * cw..(r + 1) * cw];
                 for (dst, src) in row.chunks_mut(4096).zip(src.chunks(4096)) {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return Err(FilterError::Cancelled); }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return Err(FilterError::Cancelled);
+                    }
                     dst.copy_from_slice(src);
                 }
             }
@@ -339,18 +356,32 @@ fn apply_op_region_inner(
             width: cw as u32,
             height: ch as u32,
             channels: buffer.channels,
-            data: filter_zeros(cw * ch * usize::from(buffer.channels), job.as_ref(), "crop-allocate")?.into(),
+            data: filter_zeros(
+                cw * ch * usize::from(buffer.channels),
+                job.as_ref(),
+                "crop-allocate",
+            )?
+            .into(),
         };
         for (i, row) in cropped.data.as_mut_slice().chunks_exact_mut(cw).enumerate() {
             let from = (i / ch) * sw * sh + (top + i % ch) * sw + left;
-            for (dst, src) in row.chunks_mut(4096).zip(buffer.data[from..from + cw].chunks(4096)) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return Err(FilterError::Cancelled); }
+            for (dst, src) in row
+                .chunks_mut(4096)
+                .zip(buffer.data[from..from + cw].chunks(4096))
+            {
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return Err(FilterError::Cancelled);
+                }
                 dst.copy_from_slice(src);
             }
         }
         Ok(cropped)
     };
-    let orig = if mask.is_some() || alpha_locked { Some(crop_to_clip(buf.clone())?) } else { None };
+    let orig = if mask.is_some() || alpha_locked {
+        Some(crop_to_clip(buf.clone())?)
+    } else {
+        None
+    };
     // Auto's histograms count only selected pixels. The coverage plane is in
     // clip coordinates; any nonzero coverage selects the pixel.
     let coverage_plane = if !local && matches!(op, Op::Adjustment(..)) {
@@ -559,11 +590,19 @@ fn write_back(
 }
 
 fn channel_plane(layer: &Layer, id: i16) -> Option<&pictura_core::Plane<u8>> {
-    layer.channels().iter().find(|c| c.id == id).map(|c| &c.data)
+    layer
+        .channels()
+        .iter()
+        .find(|c| c.id == id)
+        .map(|c| &c.data)
 }
 
 fn channel_plane_mut(layer: &mut Layer, id: i16) -> Option<&mut pictura_core::Plane<u8>> {
-    layer.channels_mut().iter_mut().find(|c| c.id == id).map(|c| &mut c.data)
+    layer
+        .channels_mut()
+        .iter_mut()
+        .find(|c| c.id == id)
+        .map(|c| &mut c.data)
 }
 
 fn write_back_tiled(
@@ -574,38 +613,62 @@ fn write_back_tiled(
     job: &std::sync::Arc<pictura_core::job::JobProgress>,
 ) -> Result<(), FilterError> {
     let height = out.len() / at.lw;
-    out.tile_cancellable_with_progress(at.lw, height, || job.cancelled(), |copied| {
-        render_checkpoint(Some(job), "writeback-tile", copied as u64)
-    }).ok_or(FilterError::Cancelled)?;
+    out.tile_cancellable_with_progress(
+        at.lw,
+        height,
+        || job.cancelled(),
+        |copied| render_checkpoint(Some(job), "writeback-tile", copied as u64),
+    )
+    .ok_or(FilterError::Cancelled)?;
     let mut row = vec![0u8; 1024];
     let mut coverage = vec![0u8; 1024];
     let rows = filtered.len() / at.cw;
     for y in 0..rows {
-        if y > 0 && (render_checkpoint(Some(job), "writeback-after-row", y as u64)
-            || (blend.is_some() && render_checkpoint(Some(job), "mask-blend", y as u64)))
-            || job.cancelled() { return Err(FilterError::Cancelled); }
+        if y > 0
+            && (render_checkpoint(Some(job), "writeback-after-row", y as u64)
+                || (blend.is_some() && render_checkpoint(Some(job), "mask-blend", y as u64)))
+            || job.cancelled()
+        {
+            return Err(FilterError::Cancelled);
+        }
         for x in (0..at.cw).step_by(row.len()) {
-            if job.cancelled() { return Err(FilterError::Cancelled); }
+            if job.cancelled() {
+                return Err(FilterError::Cancelled);
+            }
             let count = (at.cw - x).min(row.len());
             let start = y * at.cw + x;
             let target = &mut row[..count];
             if let Some(blend) = blend {
                 out.read_into((at.oy + y) * at.lw + at.ox + x, target);
-                coverage_row(blend.mask, at.left + x as i32, at.top + y as i32, &mut coverage[..count]);
+                coverage_row(
+                    blend.mask,
+                    at.left + x as i32,
+                    at.top + y as i32,
+                    &mut coverage[..count],
+                );
                 for i in 0..count {
                     let index = start + i;
-                    if blend.keep_clear.is_some_and(|alpha| alpha[index] == 0) { continue; }
+                    if blend.keep_clear.is_some_and(|alpha| alpha[index] == 0) {
+                        continue;
+                    }
                     let cov = coverage[i];
                     if cov != 0 {
                         let original = blend.source[index] as f64;
-                        target[i] = (original + (filtered[index] as f64 - original) * cov as f64 / 255.0)
-                            .round().clamp(0.0, 255.0) as u8;
+                        target[i] = (original
+                            + (filtered[index] as f64 - original) * cov as f64 / 255.0)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
                     }
                 }
             } else {
                 target.copy_from_slice(&filtered[start..start + count]);
             }
-            out.write_rect_from(at.ox + x..at.ox + x + count, at.oy + y..at.oy + y + 1, at.lw, target);
+            out.write_rect_from(
+                at.ox + x..at.ox + x + count,
+                at.oy + y..at.oy + y + 1,
+                at.lw,
+                target,
+            );
         }
     }
     Ok(())
@@ -669,11 +732,16 @@ fn filter_zeros(
     job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
     stage: &'static str,
 ) -> Result<Vec<u8>, FilterError> {
-    if job.is_none() { return Ok(vec![0; len]); }
+    if job.is_none() {
+        return Ok(vec![0; len]);
+    }
     let mut out = Vec::with_capacity(len);
     while out.len() < len {
         if (out.len() > 0 && render_checkpoint(job, stage, out.len() as u64))
-            || job.is_some_and(|job| job.cancelled()) { return Err(FilterError::Cancelled); }
+            || job.is_some_and(|job| job.cancelled())
+        {
+            return Err(FilterError::Cancelled);
+        }
         out.resize(out.len().saturating_add(4096).min(len), 0);
     }
     Ok(out)

@@ -299,7 +299,12 @@ pub(in crate::cxxqt_object) fn prepare_preview(
     let record = record(rust, steps, gallery)?;
     let editing = edit_index(rust, &path);
     let mask = selection_mask(rust).filter(|_| editing.is_none());
-    Some(SmartPreviewPlan { path, record, editing, mask })
+    Some(SmartPreviewPlan {
+        path,
+        record,
+        editing,
+        mask,
+    })
 }
 
 impl SmartPreviewPlan {
@@ -308,7 +313,9 @@ impl SmartPreviewPlan {
         layer.smart_object()?;
         pictura_codec::edit_layer(layer, |parts| {
             let so = parts.smart_object.as_mut().expect("checked");
-            if let Some(index) = self.editing { so.smart_filters.truncate(index); }
+            if let Some(index) = self.editing {
+                so.smart_filters.truncate(index);
+            }
             so.smart_filters.push(self.record);
             if so.filter_mask.is_none() && self.mask.is_some() {
                 so.filter_mask = self.mask;
@@ -358,49 +365,88 @@ pub(in crate::cxxqt_object) fn prepare_commit(
 ) -> Option<SmartCommitPlan> {
     let path = target(rust)?;
     let lens = !gallery && steps.len() == 1 && steps[0].kind == "lens-correction";
-    let record = if lens { None } else { Some(record(rust, steps, gallery)?) };
+    let record = if lens {
+        None
+    } else {
+        Some(record(rust, steps, gallery)?)
+    };
     Some(SmartCommitPlan {
         editing: edit_index(rust, &path),
         mask: selection_mask(rust),
-        lens_slots: if lens { steps[0].slots.clone() } else { Vec::new() },
+        lens_slots: if lens {
+            steps[0].slots.clone()
+        } else {
+            Vec::new()
+        },
         path,
         record,
     })
 }
 
 fn same_options(a: &pictura_core::Plane, b: &pictura_core::Plane) -> bool {
-    if a.len() != b.len() { return false; }
+    if a.len() != b.len() {
+        return false;
+    }
     let job = pictura_core::job::current();
     let mut left = [0u8; 4096];
     let mut right = [0u8; 4096];
     for start in (0..a.len()).step_by(left.len()) {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return false;
+        }
         let len = (a.len() - start).min(left.len());
         a.read_into(start, &mut left[..len]);
         b.read_into(start, &mut right[..len]);
-        if left[..len] != right[..len] { return false; }
+        if left[..len] != right[..len] {
+            return false;
+        }
     }
     !job.as_ref().is_some_and(|job| job.cancelled())
 }
 
 impl SmartCommitPlan {
-    pub(in crate::cxxqt_object) fn path(&self) -> &str { &self.path }
+    pub(in crate::cxxqt_object) fn path(&self) -> &str {
+        &self.path
+    }
 
     pub(in crate::cxxqt_object) fn reuse_preview_record(&mut self, layer: &Layer) -> bool {
-        let Some(expected) = &mut self.record else { return false; };
-        let Some(preview) = layer.smart_object().and_then(|so| so.smart_filters.last()) else { return false; };
-        if expected.filter_id != preview.filter_id || !same_options(&expected.options, &preview.options) { return false; }
+        let Some(expected) = &mut self.record else {
+            return false;
+        };
+        let Some(preview) = layer.smart_object().and_then(|so| so.smart_filters.last()) else {
+            return false;
+        };
+        if expected.filter_id != preview.filter_id
+            || !same_options(&expected.options, &preview.options)
+        {
+            return false;
+        }
         expected.options = preview.options.clone();
         true
     }
 
-    pub(in crate::cxxqt_object) fn reuse_preview_prefix(&self, doc: &mut pictura_core::Document, preview: &Layer) {
-        let Some(preview_so) = preview.smart_object() else { return; };
-        let Some(layer) = pictura_render::resolve_path_mut(doc, &self.path) else { return; };
+    pub(in crate::cxxqt_object) fn reuse_preview_prefix(
+        &self,
+        doc: &mut pictura_core::Document,
+        preview: &Layer,
+    ) {
+        let Some(preview_so) = preview.smart_object() else {
+            return;
+        };
+        let Some(layer) = pictura_render::resolve_path_mut(doc, &self.path) else {
+            return;
+        };
         pictura_codec::edit_layer(layer, |parts| {
-            let Some(so) = parts.smart_object.as_mut() else { return; };
+            let Some(so) = parts.smart_object.as_mut() else {
+                return;
+            };
             for (stored, shown) in so.smart_filters.iter_mut().zip(&preview_so.smart_filters) {
-                if stored.filter_id != shown.filter_id || stored.enabled != shown.enabled || !same_options(&stored.options, &shown.options) { break; }
+                if stored.filter_id != shown.filter_id
+                    || stored.enabled != shown.enabled
+                    || !same_options(&stored.options, &shown.options)
+                {
+                    break;
+                }
                 stored.options = shown.options.clone();
             }
         });
@@ -408,9 +454,15 @@ impl SmartCommitPlan {
 
     pub(in crate::cxxqt_object) fn apply(self, doc: &mut pictura_core::Document) -> bool {
         match (self.record, self.editing) {
-            (Some(record), Some(index)) => pictura_render::replace_smart_filter_at(doc, &self.path, index, record),
-            (Some(record), None) => pictura_render::apply_smart_filter(doc, &self.path, record, self.mask),
-            (None, _) => pictura_render::apply_lens_correction(doc, &self.path, &self.lens_slots, self.mask),
+            (Some(record), Some(index)) => {
+                pictura_render::replace_smart_filter_at(doc, &self.path, index, record)
+            }
+            (Some(record), None) => {
+                pictura_render::apply_smart_filter(doc, &self.path, record, self.mask)
+            }
+            (None, _) => {
+                pictura_render::apply_lens_correction(doc, &self.path, &self.lens_slots, self.mask)
+            }
         }
     }
 }
@@ -420,9 +472,13 @@ pub(in crate::cxxqt_object) fn smart_commit(
     steps: &[FilterStep],
     gallery: bool,
 ) -> bool {
-    let Some(plan) = prepare_commit(rust, steps, gallery) else { return false; };
+    let Some(plan) = prepare_commit(rust, steps, gallery) else {
+        return false;
+    };
     restore_preview(rust, &plan.path);
-    let Some(doc) = rust.session.doc.as_mut() else { return false; };
+    let Some(doc) = rust.session.doc.as_mut() else {
+        return false;
+    };
     let applied = plan.apply(doc);
     if applied {
         clear_selection_after_smart_filter(rust);

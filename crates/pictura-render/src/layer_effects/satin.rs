@@ -128,14 +128,20 @@ pub(super) fn build_satin(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if super::matte_empty(&matte) {
         return Vec::new();
     }
     let blurred = blur_matte(&matte, pw, ph, size);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let sample = |x: i64, y: i64| -> f32 {
         let sx = x - px0 as i64;
         let sy = y - py0 as i64;

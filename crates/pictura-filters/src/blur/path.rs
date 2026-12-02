@@ -373,7 +373,12 @@ impl MotionField {
                 Some((sx / weight_sum * scale, sy / weight_sum * scale))
             })
             .collect::<Option<Vec<_>>>()?;
-        Some(Self { nodes, columns, rows, cell })
+        Some(Self {
+            nodes,
+            columns,
+            rows,
+            cell,
+        })
     }
 
     fn longest(&self) -> f64 {

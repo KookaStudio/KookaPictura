@@ -118,7 +118,9 @@ impl Prepared {
 
 pub(super) fn prepare(layer: &Layer, canvas: PsdRect, required: PsdRect) -> Option<Prepared> {
     let job = pictura_core::job::current();
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     let old = layer.mask.as_ref()?;
     let old_n = pixels(old.rect)?;
     if old.data.as_ref().is_some_and(|data| data.len() != old_n) {
@@ -172,14 +174,18 @@ pub(super) fn prepare(layer: &Layer, canvas: PsdRect, required: PsdRect) -> Opti
                 // The new plane is flat until it is tiled below.
                 let flat = data.as_mut_slice();
                 for y in hit.top..hit.bottom {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return None;
+                    }
                     let at = (y - rect.top) as usize * w;
                     let (a, b) = (
                         (hit.left - rect.left) as usize,
                         (hit.right - rect.left) as usize,
                     );
                     for chunk in flat.get_mut(at + a..at + b)?.chunks_mut(4096) {
-                        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                        if job.as_ref().is_some_and(|job| job.cancelled()) {
+                            return None;
+                        }
                         chunk.fill(fill);
                     }
                 }
@@ -190,11 +196,15 @@ pub(super) fn prepare(layer: &Layer, canvas: PsdRect, required: PsdRect) -> Opti
             let (w, _) = dimensions(rect)?;
             let flat = data.as_mut_slice();
             for y in 0..oh {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let sy = old.rect.top + y as i32;
                 let at = (sy - rect.top) as usize * w + (old.rect.left - rect.left) as usize;
                 for (i, dst) in flat.get_mut(at..at + ow)?.chunks_mut(4096).enumerate() {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return None;
+                    }
                     source.read_into(y * ow + i * 4096, dst);
                 }
             }
@@ -215,9 +225,13 @@ pub(super) fn prepare(layer: &Layer, canvas: PsdRect, required: PsdRect) -> Opti
     // The 8-bit mask is tiled so an edit forks only the tiles it touches.
     // ponytail: the retained native mask stays flat, as every native store does.
     let (width, height) = dimensions(rect)?;
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     mask.data.as_mut()?.tile(width, height);
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     Some(Prepared {
         mask,
         source,
@@ -233,7 +247,9 @@ fn pad_native(
     fill: u8,
 ) -> Option<Samples> {
     let job = pictura_core::job::current();
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     let n = pixels(rect)?;
     let (w, _) = dimensions(rect)?;
     let (ow, oh) = dimensions(old)?;
@@ -243,19 +259,27 @@ fn pad_native(
             out.try_reserve_exact(n).ok()?;
             out.resize(n, $zero);
             for y in captured.top..captured.bottom {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let begin = (y - rect.top) as usize * w + (captured.left - rect.left) as usize;
                 for chunk in out[begin..begin + captured.width() as usize].chunks_mut(4096) {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return None;
+                    }
                     chunk.fill($value);
                 }
             }
             for y in 0..oh {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let begin =
                     (y + (old.top - rect.top) as usize) * w + (old.left - rect.left) as usize;
                 for (i, dst) in out[begin..begin + ow].chunks_mut(4096).enumerate() {
-                    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                    if job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return None;
+                    }
                     $plane.read_into(y * ow + i * 4096, dst);
                 }
             }

@@ -515,37 +515,57 @@ fn rasterize(
     let job = crate::job::current();
     let mut mask = Vec::with_capacity(w * h);
     while mask.len() < w * h {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         mask.resize(mask.len().saturating_add(4096).min(w * h), 0u8);
     }
     if let Some((rect, cut)) = rasterize_box(contours, width, height, inside) {
         let bw = rect.width().max(0) as usize;
         if bw > 0 {
             for (y, row) in (rect.top as usize..).zip(cut.chunks_exact(bw)) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return Vec::new();
+                }
                 let at = y * w + rect.left as usize;
                 mask[at..at + bw].copy_from_slice(row);
             }
         }
     }
-    if job.as_ref().is_some_and(|job| job.cancelled()) { Vec::new() } else { mask }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        Vec::new()
+    } else {
+        mask
+    }
 }
 
 #[cfg(test)]
-type ShapePause = (usize, std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
+type ShapePause = (
+    usize,
+    std::sync::mpsc::Sender<()>,
+    std::sync::mpsc::Receiver<()>,
+);
 #[cfg(test)]
 fn shape_pause() -> &'static std::sync::Mutex<Option<ShapePause>> {
-    static PAUSE: std::sync::OnceLock<std::sync::Mutex<Option<ShapePause>>> = std::sync::OnceLock::new();
+    static PAUSE: std::sync::OnceLock<std::sync::Mutex<Option<ShapePause>>> =
+        std::sync::OnceLock::new();
     PAUSE.get_or_init(|| std::sync::Mutex::new(None))
 }
 #[cfg(test)]
 fn pause_shape_raster(job: Option<&std::sync::Arc<crate::job::JobProgress>>) {
-    let Some(job) = job else { return; };
+    let Some(job) = job else {
+        return;
+    };
     let pause = {
         let mut slot = shape_pause().lock().unwrap_or_else(|e| e.into_inner());
-        if slot.as_ref().is_some_and(|(id, _, _)| *id == std::sync::Arc::as_ptr(job) as usize) {
+        if slot
+            .as_ref()
+            .is_some_and(|(id, _, _)| *id == std::sync::Arc::as_ptr(job) as usize)
+        {
             slot.take()
-        } else { None }
+        } else {
+            None
+        }
     };
     if let Some((_, reached, release)) = pause {
         let _ = reached.send(());
@@ -590,7 +610,9 @@ fn rasterize_box(
     let len = bw * last_row.saturating_sub(first_row);
     let mut mask = Vec::with_capacity(len);
     while mask.len() < len {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         mask.resize(mask.len().saturating_add(4096).min(len), 0u8);
     }
     if mask.is_empty() {
@@ -600,16 +622,22 @@ fn rasterize_box(
     #[cfg(test)]
     let completed = std::sync::atomic::AtomicUsize::new(0);
     let fresh = || (vec![0f32; w + 1], Vec::<(f64, i32)>::new());
-    mask.par_chunks_mut(bw)
-        .enumerate()
-        .try_for_each_init(fresh, |(row, crossings), (k, out)| {
+    mask.par_chunks_mut(bw).enumerate().try_for_each_init(
+        fresh,
+        |(row, crossings), (k, out)| {
             #[cfg(test)]
-            if completed.load(std::sync::atomic::Ordering::Relaxed) > 0 { pause_shape_raster(job.as_ref()); }
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if completed.load(std::sync::atomic::Ordering::Relaxed) > 0 {
+                pause_shape_raster(job.as_ref());
+            }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let y = first_row + k;
             row[first_col..=end_col].iter_mut().for_each(|c| *c = 0.0);
             for s in 0..SUBROWS {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let sy = y as f64 + (s as f64 + 0.5) / SUBROWS as f64;
                 crossings.clear();
                 for contour in &contours {
@@ -644,8 +672,13 @@ fn rasterize_box(
             #[cfg(test)]
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Some(())
-        })?;
-    if job.as_ref().is_some_and(|job| job.cancelled()) { None } else { Some((rect, mask)) }
+        },
+    )?;
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        None
+    } else {
+        Some((rect, mask))
+    }
 }
 
 /// Accumulate horizontal coverage of `[x0, x1)` into `row` (one cell per pixel).
@@ -678,13 +711,24 @@ mod tests {
         let (reached_tx, reached_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         *shape_pause().lock().unwrap_or_else(|e| e.into_inner()) = Some((
-            std::sync::Arc::as_ptr(&token) as usize, reached_tx, release_rx,
+            std::sync::Arc::as_ptr(&token) as usize,
+            reached_tx,
+            release_rx,
         ));
         let worker_token = token.clone();
-        let worker = std::thread::spawn(move || crate::job::scope(&worker_token, || {
-            rasterize(&[vec![(0.0, 0.0), (512.0, 0.0), (512.0, 512.0), (0.0, 512.0)]], 512, 512, |w| w % 2 != 0)
-        }));
-        let reached = reached_rx.recv_timeout(std::time::Duration::from_secs(5)).is_ok();
+        let worker = std::thread::spawn(move || {
+            crate::job::scope(&worker_token, || {
+                rasterize(
+                    &[vec![(0.0, 0.0), (512.0, 0.0), (512.0, 512.0), (0.0, 512.0)]],
+                    512,
+                    512,
+                    |w| w % 2 != 0,
+                )
+            })
+        });
+        let reached = reached_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .is_ok();
         token.cancel();
         let _ = release_tx.send(());
         let mask = worker.join().expect("shape raster worker panicked");

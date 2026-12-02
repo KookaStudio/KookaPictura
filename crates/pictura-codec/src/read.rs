@@ -466,26 +466,34 @@ pub(crate) fn read_container(
     } else {
         depth_bits(depth).unwrap_or(BitDepth::Eight)
     };
-    let native = retain_planes.then(|| cancel::samples_from_bytes(&data, store_depth)).transpose()?;
+    let native = retain_planes
+        .then(|| cancel::samples_from_bytes(&data, store_depth))
+        .transpose()?;
     let plane = if matches!(depth, 16 | 32) {
-        data = cancel::narrow_samples(native.as_ref().expect("16/32-bit reads retain native samples"))?;
+        data = cancel::narrow_samples(
+            native
+                .as_ref()
+                .expect("16/32-bit reads retain native samples"),
+        )?;
         width * height
     } else {
         stride * height
     };
-    let source_planes = native.map(|samples| {
-        let samples = if merged_alpha && !real_merged && header_channels > color_count {
-            cancel::remove_sample_range(&samples, color_count * width * height, width * height)?
-        } else {
-            samples
-        };
-        Ok::<_, PsdError>(SourcePlanes {
-            depth: store_depth,
-            width: width as u32,
-            height: height as u32,
-            samples,
+    let source_planes = native
+        .map(|samples| {
+            let samples = if merged_alpha && !real_merged && header_channels > color_count {
+                cancel::remove_sample_range(&samples, color_count * width * height, width * height)?
+            } else {
+                samples
+            };
+            Ok::<_, PsdError>(SourcePlanes {
+                depth: store_depth,
+                width: width as u32,
+                height: height as u32,
+                samples,
+            })
         })
-    }).transpose()?;
+        .transpose()?;
     let composite_channels =
         color_count + usize::from(merged_alpha && real_merged && header_channels > color_count);
     let (mut composite, mut channels) = split_planes(
@@ -564,10 +572,12 @@ fn split_planes(
     let channels = data[first_extra..]
         .chunks_exact(plane)
         .enumerate()
-        .map(|(i, plane)| Ok(Channel {
-            id: i as i16,
-            data: cancel::copy(plane)?.into(),
-        }))
+        .map(|(i, plane)| {
+            Ok(Channel {
+                id: i as i16,
+                data: cancel::copy(plane)?.into(),
+            })
+        })
         .collect::<Result<_, PsdError>>()?;
     data.truncate(first_extra);
     Ok((

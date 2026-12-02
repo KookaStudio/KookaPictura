@@ -214,7 +214,8 @@ fn a_curved_path_bends_the_field() {
         1.0,
         100,
         100,
-    ).unwrap();
+    )
+    .unwrap();
     let (lx, ly) = field.at(20.0, 40.0);
     let (rx, ry) = field.at(80.0, 40.0);
     // Up-right on the rising side, down-right on the falling side.

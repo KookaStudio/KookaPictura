@@ -173,7 +173,9 @@ fn plan_layers<'a>(
 ) -> Vec<PlanNode<'a>> {
     let job = pictura_core::job::current();
     let resolve = |layer| match &job {
-        Some(job) => pictura_core::job::scope(job, || plan_node(layer, doc, clip, effect_region, parallel)),
+        Some(job) => {
+            pictura_core::job::scope(job, || plan_node(layer, doc, clip, effect_region, parallel))
+        }
         None => plan_node(layer, doc, clip, effect_region, parallel),
     };
     if parallel {

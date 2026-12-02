@@ -115,18 +115,45 @@ pub mod ffi {
         /// Cancel and drop the exact preview.
         fn filter_exact_preview_cancel(view: Pin<&mut PictureView>);
         #[allow(clippy::too_many_arguments)]
-        fn filter_gallery_preview_start(view: Pin<&mut PictureView>, kinds: &QStringList, params: &QList_f64,
-            x: i32, y: i32, w: i32, h: i32, scale: f64) -> bool;
-        fn filter_pane_preview_start(view: Pin<&mut PictureView>, kind: &QString, params: &QList_f64, max_edge: i32) -> bool;
+        fn filter_gallery_preview_start(
+            view: Pin<&mut PictureView>,
+            kinds: &QStringList,
+            params: &QList_f64,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+            scale: f64,
+        ) -> bool;
+        fn filter_pane_preview_start(
+            view: Pin<&mut PictureView>,
+            kind: &QString,
+            params: &QList_f64,
+            max_edge: i32,
+        ) -> bool;
         fn filter_gallery_preview_busy(view: &PictureView) -> bool;
         fn filter_gallery_preview_poll(view: Pin<&mut PictureView>) -> QImage;
         fn filter_gallery_preview_cancel(view: Pin<&mut PictureView>);
-        fn filter_gallery_sample_start(view: Pin<&mut PictureView>, x: i32, y: i32, w: i32, h: i32, scale: f64) -> bool;
+        fn filter_gallery_sample_start(
+            view: Pin<&mut PictureView>,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+            scale: f64,
+        ) -> bool;
         fn filter_gallery_sample_busy(view: &PictureView) -> bool;
         fn filter_gallery_sample_poll(view: Pin<&mut PictureView>) -> QImage;
         fn filter_gallery_sample_cancel(view: Pin<&mut PictureView>);
-        fn filter_gallery_thumbnail_start(view: Pin<&mut PictureView>, rgba: &QByteArray, width: i32,
-            height: i32, kind: &QString, params: &QList_f64, scale: f64) -> bool;
+        fn filter_gallery_thumbnail_start(
+            view: Pin<&mut PictureView>,
+            rgba: &QByteArray,
+            width: i32,
+            height: i32,
+            kind: &QString,
+            params: &QList_f64,
+            scale: f64,
+        ) -> bool;
         fn filter_gallery_thumbnail_busy(view: &PictureView) -> bool;
         fn filter_gallery_thumbnail_poll(view: Pin<&mut PictureView>) -> QImage;
 

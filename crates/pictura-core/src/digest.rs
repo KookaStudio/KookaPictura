@@ -18,7 +18,9 @@ pub fn content_digest_cancellable(bytes: &[u8]) -> Option<u64> {
 fn hash(bytes: &[u8], mut stop: impl FnMut() -> bool) -> Option<u64> {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for chunk in bytes.chunks(32 * 1024) {
-        if stop() { return None; }
+        if stop() {
+            return None;
+        }
         for &byte in chunk {
             h ^= u64::from(byte);
             h = h.wrapping_mul(0x0000_0100_0000_01b3);

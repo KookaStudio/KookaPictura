@@ -52,7 +52,9 @@ thread_local! {
 #[cfg(test)]
 fn chunk_checkpoint(stage: &'static str) {
     CHUNK_HOOK.with(|hook| {
-        if let Some(hook) = &mut *hook.borrow_mut() { hook(stage); }
+        if let Some(hook) = &mut *hook.borrow_mut() {
+            hook(stage);
+        }
     });
 }
 
@@ -62,7 +64,9 @@ fn copy_bytes(output: &mut Vec<u8>, bytes: &[u8], _stage: &'static str) -> Resul
         return Ok(());
     };
     for chunk in bytes.chunks(32 * 1024) {
-        if job.cancelled() { return Err(PsdError::Cancelled); }
+        if job.cancelled() {
+            return Err(PsdError::Cancelled);
+        }
         output.extend_from_slice(chunk);
         #[cfg(test)]
         chunk_checkpoint(_stage);
@@ -385,8 +389,13 @@ fn read_unicode_string_admitted(
             "descriptor text allocation refused after decode budget admission".into(),
         ))
     })?;
-    let units = data.as_chunks::<2>().0.iter().map(|unit| u16::from_be_bytes(*unit));
-    let decoded = char::decode_utf16(units).map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER));
+    let units = data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|unit| u16::from_be_bytes(*unit));
+    let decoded =
+        char::decode_utf16(units).map(|decoded| decoded.unwrap_or(char::REPLACEMENT_CHARACTER));
     if let Some(job) = pictura_core::job::current() {
         for (index, ch) in decoded.enumerate() {
             if index.is_multiple_of(4096) && job.cancelled() {
@@ -394,7 +403,9 @@ fn read_unicode_string_admitted(
             }
             value.push(ch);
             #[cfg(test)]
-            if (index + 1).is_multiple_of(4096) { chunk_checkpoint("text"); }
+            if (index + 1).is_multiple_of(4096) {
+                chunk_checkpoint("text");
+            }
         }
         cancel::check()?;
     } else {
@@ -601,17 +612,22 @@ mod tests {
         let mut raw = b"tdta".to_vec();
         raw.extend_from_slice(&90_000u32.to_be_bytes());
         raw.extend((0..90_000).map(|i| (i % 251) as u8));
-        let authored = obj("test", b"null", vec![
-            (b"TEXT".to_vec(), DescValue::Text(text)),
-            (b"data".to_vec(), DescValue::Raw(raw)),
-        ]);
+        let authored = obj(
+            "test",
+            b"null",
+            vec![
+                (b"TEXT".to_vec(), DescValue::Text(text)),
+                (b"data".to_vec(), DescValue::Raw(raw)),
+            ],
+        );
         let data = write_descriptor(&authored);
         let active = pictura_core::job::JobProgress::new();
         let scoped = pictura_core::job::scope(&active, || read_descriptor(&mut Reader::new(&data)))
             .expect("scoped descriptor");
         assert_eq!(scoped, authored);
         active.cancel();
-        let cancelled = pictura_core::job::scope(&active, || read_descriptor(&mut Reader::new(&data)));
+        let cancelled =
+            pictura_core::job::scope(&active, || read_descriptor(&mut Reader::new(&data)));
         assert!(matches!(cancelled, Err(PsdError::Cancelled)));
 
         let data = std::sync::Arc::new(data);

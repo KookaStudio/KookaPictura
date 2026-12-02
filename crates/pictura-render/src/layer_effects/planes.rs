@@ -159,7 +159,9 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
         match &pass.color {
             EffectColor::Constant(color) => {
                 for (dx, &alpha) in alphas.iter().enumerate() {
-                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     if alpha <= 0.0 {
                         continue;
                     }
@@ -177,7 +179,9 @@ fn apply_pass<const MODE: u8>(canvas: &mut Canvas, pass: &EffectPass) {
             }
             EffectColor::PerPixel(buffer) => {
                 for (dx, &alpha) in alphas.iter().enumerate() {
-                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    if dx.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     if alpha <= 0.0 {
                         continue;
                     }
@@ -225,14 +229,18 @@ pub(crate) fn content_matte(
     fill: Option<&pictura_core::FillContent>,
 ) -> Vec<f32> {
     let job = pictura_core::job::current();
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
     let (x0, y0, x1, y1) = region;
     let rw = (x1 - x0) as usize;
     let rh = (y1 - y0) as usize;
     let count = rw * rh;
     let mut matte = Vec::with_capacity(count);
     while matte.len() < count {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         matte.resize(matte.len().saturating_add(4096).min(count), 0.0f32);
     }
     if rw == 0 || rh == 0 {
@@ -240,7 +248,9 @@ pub(crate) fn content_matte(
     }
     if !layer.transparency_shapes {
         for chunk in matte.chunks_mut(4096) {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return Vec::new();
+            }
             chunk.fill(1.0);
         }
         return matte;
@@ -285,7 +295,13 @@ pub(crate) fn content_matte(
                     }
                     #[cfg(test)]
                     if let Some(job) = &job {
-                        if y > iy0 && crate::filter::cancel_test_support::checkpoint(job, "effect-matte", (y - iy0) as u64) {
+                        if y > iy0
+                            && crate::filter::cancel_test_support::checkpoint(
+                                job,
+                                "effect-matte",
+                                (y - iy0) as u64,
+                            )
+                        {
                             return;
                         }
                     }
@@ -296,7 +312,8 @@ pub(crate) fn content_matte(
                     let row = alpha.row_span(ly, span.clone(), lw as usize);
                     let row = row.as_deref();
                     for (i, x) in (ix0..ix1).enumerate() {
-                        if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        if i.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled())
+                        {
                             return;
                         }
                         let lx = (x - layer.rect.left) as usize - from;
@@ -308,7 +325,9 @@ pub(crate) fn content_matte(
         }
         None => {
             if !smart_source_matte(layer, doc, region, &mut matte) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return Vec::new();
+                }
                 // No `-1` channel and no readable source: the content path treats
                 // the layer as opaque, and so does the matte.
                 let start = (ix0 - x0) as usize;
@@ -346,7 +365,9 @@ fn smart_source_matte(
     matte: &mut [f32],
 ) -> bool {
     let job = pictura_core::job::current();
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return false;
+    }
     // ponytail: the embedded source is decoded once per effect; cache the
     // rendered alpha if a profile shows it.
     let Some(so) = layer.smart_object() else {
@@ -378,9 +399,14 @@ fn smart_source_matte(
     let mut alpha = [0u8; 256];
     for y in iy0..iy1 {
         for offset in (0..sw).step_by(alpha.len()) {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return false; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return false;
+            }
             let count = (sw - offset).min(alpha.len());
-            source.data.read_into(3 * sw * sh + (y - iy0) as usize * sw + offset, &mut alpha[..count]);
+            source.data.read_into(
+                3 * sw * sh + (y - iy0) as usize * sw + offset,
+                &mut alpha[..count],
+            );
             for (i, &value) in alpha[..count].iter().enumerate() {
                 let x = ix0 + (offset + i) as i32;
                 matte[(y - y0) as usize * rw + (x - x0) as usize] = value as f32 / 255.0;

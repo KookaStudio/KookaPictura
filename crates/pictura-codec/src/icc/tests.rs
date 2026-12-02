@@ -1012,22 +1012,34 @@ fn assigning_working_profile_preserves_converted_source() {
 fn scoped_icc_conversion_keeps_output_and_cancels_between_chunks() {
     use pictura_core::job::{self, JobProgress};
 
-    let planes = (0..3).map(|c| {
-        (0..CHUNK_PIXELS * 2 + 19).map(|i| ((i * 19 + 79 * c) % 251) as u8).collect()
-    }).collect::<Vec<Vec<u8>>>();
+    let planes = (0..3)
+        .map(|c| {
+            (0..CHUNK_PIXELS * 2 + 19)
+                .map(|i| ((i * 19 + 79 * c) % 251) as u8)
+                .collect()
+        })
+        .collect::<Vec<Vec<u8>>>();
     let (src, dst) = (Profile::adobe_rgb(), Profile::srgb());
-    let options = ConversionOptions { dither: true, ..LEGACY_OPTIONS };
+    let options = ConversionOptions {
+        dither: true,
+        ..LEGACY_OPTIONS
+    };
     let expected = convert_planes_with_options(&planes, &src, &dst, options).unwrap();
     let token = JobProgress::new();
-    let converted = job::scope(&token, || convert_planes_with_options(&planes, &src, &dst, options)).unwrap();
+    let converted = job::scope(&token, || {
+        convert_planes_with_options(&planes, &src, &dst, options)
+    })
+    .unwrap();
     assert_eq!(converted, expected);
 
     let cancelled = JobProgress::new();
     let partial = job::scope(&cancelled, || {
-        ICC_CHUNK_HOOK.with(|hook| hook.set(Some(|completed| {
-            assert_eq!(completed, CHUNK_PIXELS);
-            job::current().expect("scoped conversion").cancel();
-        })));
+        ICC_CHUNK_HOOK.with(|hook| {
+            hook.set(Some(|completed| {
+                assert_eq!(completed, CHUNK_PIXELS);
+                job::current().expect("scoped conversion").cancel();
+            }))
+        });
         let result = convert_planes_with_options(&planes, &src, &dst, options);
         ICC_CHUNK_HOOK.with(|hook| hook.set(None));
         result
@@ -1048,13 +1060,17 @@ fn cancelled_icc_edit_keeps_live_document_unchanged() {
             static CHUNKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         }
         CHUNKS.with(|count| count.set(0));
-        ICC_CHUNK_HOOK.with(|hook| hook.set(Some(|_| {
-            CHUNKS.with(|count| {
-                let next = count.get() + 1;
-                count.set(next);
-                if next == 3 { job::current().expect("scoped ICC edit").cancel(); }
-            });
-        })));
+        ICC_CHUNK_HOOK.with(|hook| {
+            hook.set(Some(|_| {
+                CHUNKS.with(|count| {
+                    let next = count.get() + 1;
+                    count.set(next);
+                    if next == 3 {
+                        job::current().expect("scoped ICC edit").cancel();
+                    }
+                });
+            }))
+        });
         let result = convert_document(&mut doc, &Profile::adobe_rgb());
         ICC_CHUNK_HOOK.with(|hook| hook.set(None));
         assert_eq!(CHUNKS.with(std::cell::Cell::get), 3);

@@ -4,7 +4,9 @@
 //! layer conversion; `icc.rs` owns profile policy and resource rewriting.
 
 use pictura_color::{convert, ConversionOptions, Profile};
-use pictura_core::{BitDepth, Document, Layer, LayerStack, PixelBuffer, Plane, Samples, TileSample};
+use pictura_core::{
+    BitDepth, Document, Layer, LayerStack, PixelBuffer, Plane, Samples, TileSample,
+};
 
 use crate::read::cancel;
 
@@ -42,7 +44,8 @@ fn convert_layer_8bit(layer: &mut Layer, src: &Profile, dst: &Profile, options: 
             return;
         };
         slots.push(slot);
-        let Ok(data) = crate::read::cancel::copy_plane_range(&channel.data, 0, channel.data.len()) else {
+        let Ok(data) = crate::read::cancel::copy_plane_range(&channel.data, 0, channel.data.len())
+        else {
             return;
         };
         planes.push(data);
@@ -68,12 +71,16 @@ fn convert_native(
         return convert_native_contiguous(planes, depth, src, dst, options);
     }
     let count = planes.first()?.len();
-    if count == 0 || planes.iter().any(|plane| plane.len() != count) { return None; }
+    if count == 0 || planes.iter().any(|plane| plane.len() != count) {
+        return None;
+    }
     let mut cooked = vec![Vec::new(); planes.len()];
     for start in (0..count).step_by(4096) {
         cancel::check().ok()?;
         let len = (count - start).min(4096);
-        let chunk = planes.iter().map(|plane| copy_samples(plane, start, len))
+        let chunk = planes
+            .iter()
+            .map(|plane| copy_samples(plane, start, len))
             .collect::<Option<Vec<_>>>()?;
         let converted = convert_native_contiguous(&chunk, depth, src, dst, options)?;
         for (samples, chunk) in cooked.iter_mut().zip(converted) {
@@ -86,7 +93,10 @@ fn convert_native(
             }
         });
     }
-    cooked.iter().map(|chunks| combine_samples(chunks)).collect()
+    cooked
+        .iter()
+        .map(|chunks| combine_samples(chunks))
+        .collect()
 }
 
 #[cfg(test)]
@@ -119,9 +129,12 @@ fn combine_samples(parts: &[Samples]) -> Option<Samples> {
 }
 
 fn combine_planes<T: TileSample>(
-    parts: &[Samples], plane: impl Fn(&Samples) -> Option<&Plane<T>>,
+    parts: &[Samples],
+    plane: impl Fn(&Samples) -> Option<&Plane<T>>,
 ) -> Option<Plane<T>> {
-    let len = parts.iter().try_fold(0usize, |n, part| n.checked_add(part.len()))?;
+    let len = parts
+        .iter()
+        .try_fold(0usize, |n, part| n.checked_add(part.len()))?;
     let mut result = Vec::new();
     cancel::reserve(&mut result, len).ok()?;
     for part in parts {
@@ -291,7 +304,9 @@ fn convert_source_planes(
             return;
         };
         store.samples = samples;
-        doc.source.replace_planes(Some(store)).expect("profile conversion preserves source depth");
+        doc.source
+            .replace_planes(Some(store))
+            .expect("profile conversion preserves source depth");
         return;
     }
     doc.composite.edit_data_slice(|data| {
@@ -311,11 +326,18 @@ fn convert_source_planes(
 }
 
 fn scoped_composite_native(
-    doc: &mut Document, original: &Samples, converted: &[Samples], n: usize,
+    doc: &mut Document,
+    original: &Samples,
+    converted: &[Samples],
+    n: usize,
 ) -> Option<Samples> {
     let mut parts = converted.to_vec();
     let first_extra = n.checked_mul(3)?;
-    parts.push(copy_samples(original, first_extra, original.len().checked_sub(first_extra)?)?);
+    parts.push(copy_samples(
+        original,
+        first_extra,
+        original.len().checked_sub(first_extra)?,
+    )?);
     let native = combine_samples(&parts)?;
     let previous = doc.composite.buffer();
     if previous.data.len() < first_extra {
@@ -338,9 +360,14 @@ fn scoped_composite_native(
         previous.data.read_into(start, &mut data[dst..]);
     }
     let buffer = PixelBuffer {
-        width: previous.width, height: previous.height, channels: previous.channels, data: data.into(),
+        width: previous.width,
+        height: previous.height,
+        channels: previous.channels,
+        data: data.into(),
     };
-    doc.composite.replace(buffer).expect("profile conversion preserves composite");
+    doc.composite
+        .replace(buffer)
+        .expect("profile conversion preserves composite");
     Some(native)
 }
 
@@ -410,7 +437,9 @@ fn convert_layer_native(
         }
     }
     for (slot, plane) in slots.into_iter().zip(converted) {
-        let Ok(narrowed) = cancel::narrow_samples(&plane) else { return; };
+        let Ok(narrowed) = cancel::narrow_samples(&plane) else {
+            return;
+        };
         layer.channels_mut()[slot].data = narrowed.into();
     }
 }
@@ -425,7 +454,9 @@ pub(super) fn convert_layers(
     native: bool,
 ) {
     for layer in layers {
-        if crate::read::cancel::check().is_err() { return; }
+        if crate::read::cancel::check().is_err() {
+            return;
+        }
         convert_layer(layer, src, dst, options, native);
         if let Some(children) = layer.children_mut() {
             convert_layers(children, src, dst, options, native);
@@ -494,22 +525,32 @@ mod cancellation_tests {
     #[test]
     fn cancelled_native_icc_conversion_discards_partial_planes() {
         let count = 11_203;
-        let planes = (0..3).map(|channel| Samples::U16(
-            (0..count).map(|i| (i * 181 + channel * 113) as u16).collect()
-        )).collect::<Vec<_>>();
+        let planes = (0..3)
+            .map(|channel| {
+                Samples::U16(
+                    (0..count)
+                        .map(|i| (i * 181 + channel * 113) as u16)
+                        .collect(),
+                )
+            })
+            .collect::<Vec<_>>();
         let (src, dst) = (Profile::adobe_rgb(), Profile::srgb());
         let options = crate::icc::LEGACY_OPTIONS;
         let expected = convert_native(&planes, BitDepth::Sixteen, &src, &dst, options).unwrap();
         let working = JobProgress::new();
-        let actual = job::scope(&working, || convert_native(&planes, BitDepth::Sixteen, &src, &dst, options));
+        let actual = job::scope(&working, || {
+            convert_native(&planes, BitDepth::Sixteen, &src, &dst, options)
+        });
         assert_eq!(actual, Some(expected));
 
         let stopped = JobProgress::new();
         let partial = job::scope(&stopped, || {
-            NATIVE_ICC_HOOK.with(|hook| hook.set(Some(|completed| {
-                assert_eq!(completed, 4096);
-                job::current().expect("scoped native conversion").cancel();
-            })));
+            NATIVE_ICC_HOOK.with(|hook| {
+                hook.set(Some(|completed| {
+                    assert_eq!(completed, 4096);
+                    job::current().expect("scoped native conversion").cancel();
+                }))
+            });
             let result = convert_native(&planes, BitDepth::Sixteen, &src, &dst, options);
             NATIVE_ICC_HOOK.with(|hook| hook.set(None));
             result

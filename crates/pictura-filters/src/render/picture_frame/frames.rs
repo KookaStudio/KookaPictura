@@ -69,12 +69,13 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         let wave = path.length() / n;
         let steps = (path.length() / 1.5) as usize;
         crate::cancel::collect_indexed(steps + 1, "frame-geometry", |i| {
-                let s = i as f32 / steps as f32 * path.length();
-                let (p, t) = path.at(s);
-                let (nx, ny) = inward(t);
-                let off = amplitude * (TAU * s / wave + phase).sin();
-                (p.0 + nx * off, p.1 + ny * off)
-        }).unwrap_or_default()
+            let s = i as f32 / steps as f32 * path.length();
+            let (p, t) = path.at(s);
+            let (nx, ny) = inward(t);
+            let off = amplitude * (TAU * s / wave + phase).sin();
+            (p.0 + nx * off, p.1 + ny * off)
+        })
+        .unwrap_or_default()
     };
     // The same wave's crests, with which way the vine runs there.
     let crests = |path: &Track, wave: f32, phase: f32| -> Vec<(f32, bool)> {
@@ -83,7 +84,8 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         let quarter = (0.25 - phase / TAU).rem_euclid(1.0);
         crate::cancel::collect_indexed(n * 2, "frame-geometry", |k| {
             ((k as f32 * 0.5 + quarter) * wave, k % 2 == 0)
-        }).unwrap_or_default()
+        })
+        .unwrap_or_default()
     };
 
     match frame {
@@ -94,7 +96,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let (wave, amp) = (u * 1.6, u * 0.14);
             layers.line(&wavy(&path, wave, amp, 0.0), v * 0.7);
             for (s, out) in crests(&path, wave, 0.0) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let sign = if out { 1.0 } else { -1.0 };
@@ -114,7 +118,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let path = track(u * 0.6);
             layers.line(&wavy(&path, u * 2.0, u * 0.08, 0.0), v * 0.45);
             for s in path.spread(u * 0.8) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 for _ in 0..(2 + (rng.next() * 3.0) as usize) {
                     let (p, t) = path.at(s + rng.range(-0.35, 0.35) * u);
                     let (nx, ny) = inward(t);
@@ -134,7 +140,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         3 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.1) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let rise = u * rng.range(0.6, 0.9);
@@ -168,7 +176,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         4 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.4) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 for _ in 0..3 {
@@ -209,7 +219,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let (wave, amp) = (u * 1.8, u * 0.2);
             layers.line(&wavy(&path, wave, amp, 0.0), v);
             for (s, out) in crests(&path, wave, 0.0) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let sign = if out { 1.0 } else { -1.0 };
@@ -221,7 +233,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 layers.flower(&flower, centre.0, centre.1, f, rng.range(0.0, TAU));
             }
             for (k, s) in path.spread(u * 0.45).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let off = amp * (TAU * s / wave).sin();
@@ -235,7 +249,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         6 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.2) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let length = u * 0.8;
@@ -258,7 +274,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         7 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 0.9) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s + rng.range(-0.2, 0.2) * u);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.2, 0.2) * u;
@@ -319,7 +337,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 .collect();
             layers.line(&points, v * 0.6);
             for k in 0..n as usize {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(k as f32 * arch);
                 let (nx, ny) = inward(t);
                 let foot = (p.0 + nx * height * 0.5, p.1 + ny * height * 0.5);
@@ -346,7 +366,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             layers.line(&wavy(&path, wave, amp, 0.0), v * 0.4);
             layers.line(&wavy(&path, wave, amp, PI), v * 0.4);
             for (k, s) in path.spread(wave * 0.5).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s - wave * 0.25);
                 layers.flower(
                     &flower,
@@ -362,7 +384,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         10 => {
             let path = track(u * 0.4);
             for s in path.spread(u * 0.6) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s + rng.range(-0.15, 0.15) * u);
                 let (nx, ny) = inward(t);
                 let blades = 3 + (rng.next() * 3.0) as usize;
@@ -394,7 +418,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         11 => {
             let path = track(u * 0.5);
             for (k, s) in path.spread(u * 1.3).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
@@ -431,7 +457,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         12 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.1) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let reach = u * 0.4;
@@ -469,7 +497,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let (wave, amp) = (u * 1.5, u * 0.1);
             layers.line(&wavy(&path, wave, amp, 0.0), v);
             for (k, s) in path.spread(l * 0.4).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let off = amp * (TAU * s / wave).sin();
@@ -491,7 +521,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 }
             }
             for s in path.spread(u * 1.2) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s + rng.range(-0.3, 0.3) * u);
                 layers.flower(
                     &flower,
@@ -509,7 +541,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let half = u * 0.22;
             let slant = 0.5 + lean;
             for s in path.spread(u * 0.2 / density) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let shift = half * slant.tan().clamp(-3.0, 3.0);
@@ -519,7 +553,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             }
             for side in [-1.0f32, 1.0] {
                 for s in path.spread(u * 0.3) {
-                    if stopped() { return; }
+                    if stopped() {
+                        return;
+                    }
                     let (p, t) = path.at(s + rng.range(-0.08, 0.08) * u);
                     let (nx, ny) = inward(t);
                     let off = side * half * 1.1;
@@ -538,7 +574,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         15 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.2) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 for k in 0..3 {
@@ -583,7 +621,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 .collect();
             layers.line(&ground, v * 0.5);
             for (k, s) in path.spread(u * 1.0).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let big = k % 2 == 0;
@@ -616,7 +656,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let (wave, amp) = (u * 1.4, u * 0.1);
             layers.line(&wavy(&path, wave, amp, 0.0), v * 0.45);
             for (k, (s, out)) in crests(&path, wave, 0.0).into_iter().enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let sign = if out { 1.0 } else { -1.0 };
@@ -649,7 +691,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 .collect();
             layers.line(&points, v);
             for k in 0..n as usize {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let s = (k as f32 + 0.75) * wave;
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
@@ -683,7 +727,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 .collect();
             layers.line(&points, v * 1.3);
             for (k, s) in path.spread(l * 0.45).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let (x, y) = (p.0 + nx * sway(s), p.1 + ny * sway(s));
@@ -693,7 +739,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
                 layers.leaf(&leaf, x, y, l * rng.range(0.8, 1.15), along + side * spread);
             }
             for s in path.spread(u * 1.1) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s + rng.range(-0.3, 0.3) * u);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.25, 0.25) * u;
@@ -710,7 +758,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         20 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.5) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let reach = u * rng.range(0.45, 0.7);
@@ -749,7 +799,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let path = track(u * 0.5);
             let mut chain: Vec<(f32, f32)> = Vec::new();
             for (k, s) in path.spread(u * 0.7).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let off = if k % 2 == 0 { 1.0 } else { -1.0 } * u * rng.range(0.15, 0.4);
@@ -767,7 +819,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         22 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 0.45) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s + rng.range(-0.2, 0.2) * u);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.45, 0.45) * u;
@@ -785,7 +839,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         23 => {
             let path = track(u * 0.3);
             for (k, s) in path.spread(u * 0.9).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let big = k % 2 == 0;
                 layers.flower(&flower, p.0, p.1, f * if big { 1.3 } else { 0.8 }, 0.0);
@@ -800,7 +856,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         24 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.3) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let along = t.1.atan2(t.0);
                 // Long enough to reach out from under the flower.
@@ -819,7 +877,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         25 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 0.22) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.5, 0.5) * u;
@@ -835,7 +895,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         26 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.0) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 for _ in 0..2 {
@@ -859,7 +921,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         27 => {
             let path = track(u * 0.5);
             for (k, s) in path.spread(u * 0.8).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let arm = u * 0.35;
@@ -883,7 +947,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         28 => {
             let path = track(u * 0.5);
             for (k, s) in path.spread(u * 0.7 / density).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s);
                 let (dx, dy) = (centre.0 - p.0, centre.1 - p.1);
                 let (dx, dy) = (dx * flip, dy * flip);
@@ -908,7 +974,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             let slant = PI / 4.0 + lean;
             let (dx, dy) = (slant.cos() * flip, slant.sin() * flip);
             for (k, s) in path.spread(u * 0.75 / density).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s);
                 let length = u * if k % 2 == 0 { 0.5 } else { 0.3 };
                 let start = (p.0 - dx * length * 0.5, p.1 - dy * length * 0.5);
@@ -928,7 +996,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         30 => {
             let path = track(0.0);
             for s in path.spread(u * 0.45 / density) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let length = u * rng.range(0.1, 0.6);
@@ -941,7 +1011,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         31 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.1) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.2, 0.2) * u;
@@ -965,7 +1037,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         32 => {
             let path = track(u * 0.5);
             for s in path.spread(u * 1.0) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s);
                 let turn = rng.range(0.0, TAU);
                 for i in 0..6 {
@@ -985,7 +1059,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
             // In clumps of two or three, not one by one.
             let path = track(u * 1.2);
             for s in path.spread(f * 3.4) {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, t) = path.at(s + rng.range(-0.4, 0.4) * f);
                 let (nx, ny) = inward(t);
                 let off = rng.range(-0.9, 0.9) * f;
@@ -1101,7 +1177,9 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         _ => {
             let path = track(u * 0.3);
             for (k, s) in path.spread(u * 0.6).enumerate() {
-                if stopped() { return; }
+                if stopped() {
+                    return;
+                }
                 let (p, _) = path.at(s);
                 let size = [1.3, 0.85, 0.45][k % 3];
                 layers.flower(&flower, p.0, p.1, f * size, 0.0);
@@ -1109,6 +1187,8 @@ pub(super) fn draw_frame(pixmap: &mut Pixmap, options: &FrameOptions) {
         }
     }
 
-    if stopped() { return; }
+    if stopped() {
+        return;
+    }
     layers.draw(pixmap, options, frame);
 }

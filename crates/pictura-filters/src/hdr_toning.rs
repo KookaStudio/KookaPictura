@@ -62,7 +62,8 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
         buf.height as usize,
         p.radius,
         stop,
-    ).map_err(|_| FilterError::Cancelled)?;
+    )
+    .map_err(|_| FilterError::Cancelled)?;
 
     let opaque = |data: &[u8], i: usize| channels < 4 || data[3 * n + i] != 0;
 
@@ -207,7 +208,8 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
                         }
                     }
                     if job.is_some() {
-                        completed.fetch_add((to - from) as u64, std::sync::atomic::Ordering::Relaxed);
+                        completed
+                            .fetch_add((to - from) as u64, std::sync::atomic::Ordering::Relaxed);
                     }
                 }
             });

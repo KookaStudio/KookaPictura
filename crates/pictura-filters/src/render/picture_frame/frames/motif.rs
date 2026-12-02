@@ -25,7 +25,14 @@ impl Layers {
             .extend(place(shape, x, y, radius, turn + self.turn));
     }
 
-    pub(super) fn soft_flower(&mut self, shape: &[Contour], x: f32, y: f32, radius: f32, turn: f32) {
+    pub(super) fn soft_flower(
+        &mut self,
+        shape: &[Contour],
+        x: f32,
+        y: f32,
+        radius: f32,
+        turn: f32,
+    ) {
         self.soft
             .extend(place(shape, x, y, radius, turn + self.turn));
     }
@@ -47,7 +54,10 @@ impl Layers {
     }
 
     pub(super) fn with_turn(turn: f32) -> Self {
-        Self { turn, ..Self::default() }
+        Self {
+            turn,
+            ..Self::default()
+        }
     }
 
     pub(super) fn draw(&self, pixmap: &mut Pixmap, options: &FrameOptions, frame: u32) {
@@ -58,20 +68,10 @@ impl Layers {
         if used.leaf && options.leaf != 0 {
             // Little Flowers and Snowflakes are soft, as CS6 draws them.
             let alpha = if matches!(frame, 24 | 25) { 0.7 } else { 1.0 };
-            fill(
-                pixmap,
-                &self.leaves,
-                Rgba8::rgb(options.leaf_colour),
-                alpha,
-            );
+            fill(pixmap, &self.leaves, Rgba8::rgb(options.leaf_colour), alpha);
         }
         if used.flower && options.flower != 0 {
-            fill(
-                pixmap,
-                &self.soft,
-                Rgba8::rgb(options.flower_colour),
-                0.45,
-            );
+            fill(pixmap, &self.soft, Rgba8::rgb(options.flower_colour), 0.45);
             let alpha = if matches!(frame, 24 | 25) { 0.8 } else { 1.0 };
             fill(
                 pixmap,

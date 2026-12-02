@@ -158,24 +158,30 @@ where
         Some(cov) => {
             let cov = &mut cov[start..end];
             for (r, (row, cov)) in rows.chunks_mut(w).zip(cov.chunks_mut(w)).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 f(y0 + r as i32, row, Some(cov));
             }
         }
         None if serial => {
             for (r, row) in rows.chunks_mut(w).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 f(y0 + r as i32, row, None);
             }
         }
         None => {
-            rows.par_chunks_mut(w).enumerate().for_each(|(r, row)| {
-                match &job {
-                    Some(job) if !job.cancelled() => pictura_core::job::scope(job, || f(y0 + r as i32, row, None)),
-                    Some(_) => {},
+            rows.par_chunks_mut(w)
+                .enumerate()
+                .for_each(|(r, row)| match &job {
+                    Some(job) if !job.cancelled() => {
+                        pictura_core::job::scope(job, || f(y0 + r as i32, row, None))
+                    }
+                    Some(_) => {}
                     None => f(y0 + r as i32, row, None),
-                }
-            });
+                });
         }
     }
 }

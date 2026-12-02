@@ -27,8 +27,8 @@ pub(super) use vanishing_point_file::saved_planes;
 pub(super) use vanishing_point_file::store_planes;
 
 pub(super) mod adaptive_wide_angle;
-mod workspace_render;
 mod picture_frame_icons;
+mod workspace_render;
 use picture_frame_icons::*;
 mod canvas_proxy;
 mod depth_gate;

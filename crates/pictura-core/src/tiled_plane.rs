@@ -413,21 +413,38 @@ impl<T: TileSample> TiledPlane<T> {
         let cols = width.div_ceil(TILE);
         let rows = height.div_ceil(TILE);
         let n = cols.checked_mul(rows)?.checked_mul(channels)?;
-        let tile = if value.same(T::default()) { Tile::Empty } else { Tile::Uniform(value) };
+        let tile = if value.same(T::default()) {
+            Tile::Empty
+        } else {
+            Tile::Uniform(value)
+        };
         let generation = crate::fresh_stamp();
         let mut tiles = Vec::with_capacity(n);
         let mut gens = Vec::with_capacity(n);
         let mut dirty = Vec::with_capacity(n);
         while tiles.len() < n {
-            if cancelled() { return None; }
+            if cancelled() {
+                return None;
+            }
             let end = tiles.len().saturating_add(1024).min(n);
             tiles.resize(end, tile.clone());
             gens.resize(end, generation);
             dirty.resize(end, false);
         }
-        if cancelled() { return None; }
-        Some(Self { width, height, channels, cols: cols as u32, rows: rows as u32,
-            tiles, gens, dirty, pinned: None })
+        if cancelled() {
+            return None;
+        }
+        Some(Self {
+            width,
+            height,
+            channels,
+            cols: cols as u32,
+            rows: rows as u32,
+            tiles,
+            gens,
+            dirty,
+            pinned: None,
+        })
     }
 
     pub(crate) fn clone_cancellable(&self, cancelled: &mut impl FnMut() -> bool) -> Option<Self> {
@@ -436,13 +453,19 @@ impl<T: TileSample> TiledPlane<T> {
         let mut gens = Vec::with_capacity(n);
         let mut dirty = Vec::with_capacity(n);
         for start in (0..n).step_by(256) {
-            if cancelled() { return None; }
+            if cancelled() {
+                return None;
+            }
             let end = (start + 256).min(n);
             tiles.extend_from_slice(&self.tiles[start..end]);
             gens.extend_from_slice(&self.gens[start..end]);
             dirty.extend_from_slice(&self.dirty[start..end]);
         }
-        if cancelled() { None } else { Some(self.with_tiles(tiles, gens, dirty)) }
+        if cancelled() {
+            None
+        } else {
+            Some(self.with_tiles(tiles, gens, dirty))
+        }
     }
 
     /// A one-channel plane whose every tile is away, backed by `decode`
@@ -860,14 +883,22 @@ impl<T: TileSample> TiledPlane<T> {
     pub(crate) fn settle_rect(&mut self, xs: Range<usize>, ys: Range<usize>) {
         self.release_pins();
         for i in self.tiles_in(xs, ys) {
-            if !std::mem::take(&mut self.dirty[i]) { continue; }
-            let Tile::Dense(dense) = &self.tiles[i] else { continue; };
+            if !std::mem::take(&mut self.dirty[i]) {
+                continue;
+            }
+            let Tile::Dense(dense) = &self.tiles[i] else {
+                continue;
+            };
             let samples = dense.pin();
             let first = samples[0];
             let uniform = all_same(&samples, first);
             drop(samples);
             if uniform {
-                self.tiles[i] = if first.same(T::default()) { Tile::Empty } else { Tile::Uniform(first) };
+                self.tiles[i] = if first.same(T::default()) {
+                    Tile::Empty
+                } else {
+                    Tile::Uniform(first)
+                };
             }
         }
     }
@@ -889,13 +920,24 @@ impl<T: TileSample> TiledPlane<T> {
         })
     }
 
-    pub(crate) fn allocations_cancellable(&self, cancelled: &mut impl FnMut() -> bool) -> Option<Vec<(usize, usize)>> {
+    pub(crate) fn allocations_cancellable(
+        &self,
+        cancelled: &mut impl FnMut() -> bool,
+    ) -> Option<Vec<(usize, usize)>> {
         let mut out = Vec::new();
         for (i, tile) in self.tiles.iter().enumerate() {
-            if i % 256 == 0 && cancelled() { return None; }
-            if let Tile::Dense(body) = tile { out.push((body.address(), body.len())); }
+            if i % 256 == 0 && cancelled() {
+                return None;
+            }
+            if let Tile::Dense(body) = tile {
+                out.push((body.address(), body.len()));
+            }
         }
-        if cancelled() { None } else { Some(out) }
+        if cancelled() {
+            None
+        } else {
+            Some(out)
+        }
     }
 
     /// The plane's samples, row after row, in one new allocation.

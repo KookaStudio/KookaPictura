@@ -193,17 +193,25 @@ fn cancelled_streamed_psd_channel_does_not_return_tiles() {
     use pictura_core::job::{self, JobProgress};
 
     let (width, height) = (TILE + 33, TILE + 27);
-    for code in [COMPRESSION_RAW, COMPRESSION_RLE, COMPRESSION_ZIP, COMPRESSION_ZIP_PREDICTION] {
+    for code in [
+        COMPRESSION_RAW,
+        COMPRESSION_RLE,
+        COMPRESSION_ZIP,
+        COMPRESSION_ZIP_PREDICTION,
+    ] {
         let bytes = native(width, height, 16, 4321);
         let payload = encode(&bytes, width, height, 16, code, false);
-        let (direct, direct_native) = stream_channel(code, &payload, width, height, false, 16, true)
-            .expect("unscoped decode");
+        let (direct, direct_native) =
+            stream_channel(code, &payload, width, height, false, 16, true)
+                .expect("unscoped decode");
         let cancelled = JobProgress::new();
         let result = job::scope(&cancelled, || {
-            TILED_WRITE_HOOK.with(|hook| hook.set(Some(|width, height| {
-                assert_eq!((width, height), (TILE, TILE));
-                job::current().expect("scoped tile write").cancel();
-            })));
+            TILED_WRITE_HOOK.with(|hook| {
+                hook.set(Some(|width, height| {
+                    assert_eq!((width, height), (TILE, TILE));
+                    job::current().expect("scoped tile write").cancel();
+                }))
+            });
             let result = stream_channel(code, &payload, width, height, false, 16, true);
             TILED_WRITE_HOOK.with(|hook| hook.set(None));
             result
@@ -212,7 +220,8 @@ fn cancelled_streamed_psd_channel_does_not_return_tiles() {
         let running = JobProgress::new();
         let (retry, retry_native) = job::scope(&running, || {
             stream_channel(code, &payload, width, height, false, 16, true)
-        }).expect("scoped decode");
+        })
+        .expect("scoped decode");
         assert_eq!(retry, direct);
         assert_eq!(retry_native, direct_native);
     }

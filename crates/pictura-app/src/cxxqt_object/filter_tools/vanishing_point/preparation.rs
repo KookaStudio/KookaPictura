@@ -28,11 +28,16 @@ pub(super) fn prepare(
         }
         check_job("vp-layer-packed").ok()?;
         let canvas = VpCanvas::new(
-            pixels.width as usize, pixels.height as usize,
-            frame.left, frame.top, pixels.rgba,
+            pixels.width as usize,
+            pixels.height as usize,
+            frame.left,
+            frame.top,
+            pixels.rgba,
         )?;
         let backdrop = hidden_layer_rgba(&mut doc, path);
-        if job.cancelled() { return None; }
+        if job.cancelled() {
+            return None;
+        }
         let planes = match kept.filter(|p| p.size() == (doc.width, doc.height)) {
             Some(planes) => planes.clone_cancellable()?,
             None => VpPlanes::new(doc.width, doc.height),
@@ -51,20 +56,39 @@ pub(super) fn finish(
 ) -> Option<(VpEdit, VpPlanes)> {
     job::scope(job, || {
         editor.finish_float_cancellable()?;
-        let patch = editor.changed_patch_cancellable()?
-            .map(|(x, y, width, height, rgba)| VpPatch { x, y, width, height, rgba: Arc::new(rgba) });
+        let patch = editor
+            .changed_patch_cancellable()?
+            .map(|(x, y, width, height, rgba)| VpPatch {
+                x,
+                y,
+                width,
+                height,
+                rgba: Arc::new(rgba),
+            });
         let planes = editor.into_planes();
         let mut lines = Vec::new();
         if render_grids {
             let shift = |point: (f64, f64)| {
-                (point.0 - f64::from(frame.left), point.1 - f64::from(frame.top))
+                (
+                    point.0 - f64::from(frame.left),
+                    point.1 - f64::from(frame.top),
+                )
             };
             for i in 0..planes.len() {
-                if job.cancelled() { return None; }
-                if planes.validity(i) != VpValidity::Valid { continue; }
+                if job.cancelled() {
+                    return None;
+                }
+                if planes.validity(i) != VpValidity::Valid {
+                    continue;
+                }
                 let corners = planes.corners(i);
                 lines.extend((0..4).map(|k| [shift(corners[k]), shift(corners[(k + 1) % 4])]));
-                lines.extend(planes.grid_lines_cancellable(i)?.into_iter().map(|[a, b]| [shift(a), shift(b)]));
+                lines.extend(
+                    planes
+                        .grid_lines_cancellable(i)?
+                        .into_iter()
+                        .map(|[a, b]| [shift(a), shift(b)]),
+                );
                 check_job("vp-finish-grid").ok()?;
             }
         }
@@ -74,8 +98,8 @@ pub(super) fn finish(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::jobs::workspace_pause_once;
+    use super::*;
     use crate::cxxqt_object::picture::readers_fixture::layered;
 
     #[test]
@@ -98,8 +122,16 @@ mod tests {
     #[test]
     fn vanishing_point_finish_grid_matches_reference_and_cancels() {
         let mut planes = VpPlanes::new(180, 160);
-        assert_eq!(planes.add([(12.0, 10.0), (105.0, 8.0), (115.0, 115.0), (10.0, 110.0)]), 0);
-        let frame = PsdRect { left: 4, top: -3, right: 180, bottom: 160 };
+        assert_eq!(
+            planes.add([(12.0, 10.0), (105.0, 8.0), (115.0, 115.0), (10.0, 110.0)]),
+            0
+        );
+        let frame = PsdRect {
+            left: 4,
+            top: -3,
+            right: 180,
+            bottom: 160,
+        };
         let expected = planes.rendered_grid(-4.0, 3.0);
         assert!(!expected.is_empty());
         let active = JobProgress::new();
@@ -109,9 +141,8 @@ mod tests {
         let cancelled = JobProgress::new();
         let pause = workspace_pause_once(&cancelled, "vp-finish-grid");
         let worker_token = cancelled.clone();
-        let worker = std::thread::spawn(move || {
-            finish(VpEditor::new(planes), frame, true, &worker_token)
-        });
+        let worker =
+            std::thread::spawn(move || finish(VpEditor::new(planes), frame, true, &worker_token));
         let reached = pause.wait();
         cancelled.cancel();
         pause.release();

@@ -708,20 +708,36 @@ pub(super) fn hidden_layer_region(
 pub(super) fn hidden_layer_rgba(doc: &mut Document, path: &str) -> Option<Vec<u8>> {
     if let Some(job) = pictura_core::job::current() {
         return with_hidden(doc, path, |doc| {
-            let frame = super::workspace_render::Frame::allocate(doc.width as i32, doc.height as i32, &job)?;
+            let frame = super::workspace_render::Frame::allocate(
+                doc.width as i32,
+                doc.height as i32,
+                &job,
+            )?;
             let mut out = frame.rgba;
             let stride = doc.width as usize * 4;
             let rect = PsdRect {
-                top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32,
+                top: 0,
+                left: 0,
+                bottom: doc.height as i32,
+                right: doc.width as i32,
             };
             let mut copied = true;
             pictura_render::stream_composite(doc, rect, 16, |offset, band| {
-                if !copied || job.cancelled() { return; }
+                if !copied || job.cancelled() {
+                    return;
+                }
                 let start = offset as usize * stride;
                 let end = start + band.height as usize * stride;
-                copied = super::jobs::filter_display_buffer(doc, &band).ok().is_some_and(|display| {
-                    super::super::helpers_composite::write_job_rgba_bytes(&display, &mut out[start..end]).is_some()
-                }) && super::jobs::check_job("vp-backdrop-band").is_ok();
+                copied = super::jobs::filter_display_buffer(doc, &band)
+                    .ok()
+                    .is_some_and(|display| {
+                        super::super::helpers_composite::write_job_rgba_bytes(
+                            &display,
+                            &mut out[start..end],
+                        )
+                        .is_some()
+                    })
+                    && super::jobs::check_job("vp-backdrop-band").is_ok();
             });
             (copied && !job.cancelled()).then_some(out)
         })?;

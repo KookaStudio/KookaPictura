@@ -23,18 +23,11 @@ mod reticulation_to_water_paper;
 pub(crate) use pen_to_plaster::*;
 pub(crate) use reticulation_to_water_paper::*;
 
-
-fn sketch_field<T: Send>(
-    length: usize,
-    sample: impl Fn(usize) -> T + Sync,
-) -> Option<Vec<T>> {
+fn sketch_field<T: Send>(length: usize, sample: impl Fn(usize) -> T + Sync) -> Option<Vec<T>> {
     crate::cancel::collect_indexed(length, "sketch-field", sample)
 }
 
-fn sketch_pixels<T: Send>(
-    pixmap: &Pixmap,
-    sample: impl Fn(&[u8]) -> T + Sync,
-) -> Option<Vec<T>> {
+fn sketch_pixels<T: Send>(pixmap: &Pixmap, sample: impl Fn(&[u8]) -> T + Sync) -> Option<Vec<T>> {
     let bytes = pixmap.as_bytes();
     sketch_field(bytes.len() / 4, |i| sample(&bytes[i * 4..i * 4 + 4]))
 }
@@ -43,7 +36,9 @@ fn sketch_rows(pixmap: &mut Pixmap, row: impl Fn(usize, &mut [u8]) + Sync) {
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
     let stride = pixmap.stride();
-    let _: Option<()> = pixmap.as_bytes_mut().par_chunks_exact_mut(stride)
+    let _: Option<()> = pixmap
+        .as_bytes_mut()
+        .par_chunks_exact_mut(stride)
         .enumerate()
         .try_for_each(|(y, pixels)| {
             if crate::cancel::row_start(job.as_ref(), &completed, "sketch-work") {
@@ -55,22 +50,23 @@ fn sketch_rows(pixmap: &mut Pixmap, row: impl Fn(usize, &mut [u8]) + Sync) {
         });
 }
 
-fn sketch_update(
-    field: &mut [f32],
-    update: impl Fn(usize, &mut f32) + Sync,
-) -> bool {
+fn sketch_update(field: &mut [f32], update: impl Fn(usize, &mut f32) + Sync) -> bool {
     let job = crate::cancel::current();
     let completed = std::sync::atomic::AtomicU64::new(0);
-    field.par_chunks_mut(1024).enumerate().try_for_each(|(chunk, values)| {
-        if crate::cancel::row_start(job.as_ref(), &completed, "sketch-update") {
-            return None;
-        }
-        for (i, value) in values.iter_mut().enumerate() {
-            update(chunk * 1024 + i, value);
-        }
-        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Some(())
-    }).is_some()
+    field
+        .par_chunks_mut(1024)
+        .enumerate()
+        .try_for_each(|(chunk, values)| {
+            if crate::cancel::row_start(job.as_ref(), &completed, "sketch-update") {
+                return None;
+            }
+            for (i, value) in values.iter_mut().enumerate() {
+                update(chunk * 1024 + i, value);
+            }
+            completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Some(())
+        })
+        .is_some()
 }
 
 fn sketch_stopped() -> bool {
@@ -177,11 +173,15 @@ pub fn bas_relief(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // The surface: the picture's own brightness, softened by Smoothness.
-    let Some(mut surface) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+    let Some(mut surface) = sketch_pixels(pixmap, |p| {
+        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    }) else {
         return;
     };
     blur_field(&mut surface, w, h, smoothness * RELIEF_SMOOTH_PER_STEP);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     let (lx, ly) = light.towards();
     let (dx, dy) = (lx * RELIEF_REACH, ly * RELIEF_REACH);
@@ -200,7 +200,9 @@ pub fn bas_relief(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let at = |ox: f32, oy: f32| {
                 let sx = (x as f32 + ox).round().clamp(0.0, (w - 1) as f32) as usize;
                 let sy = (y as f32 + oy).round().clamp(0.0, (h - 1) as f32) as usize;
@@ -330,11 +332,15 @@ pub fn chalk_and_charcoal(
     let pressure = pressure.clamp(*CHALK_PRESSURE.start(), *CHALK_PRESSURE.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+    let Some(mut tone) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
     blur_field(&mut tone, w, h, CHALK_SMUDGE);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     let marks = |angle: f32, salt: usize| {
         let radians: f32 = angle.to_radians();
@@ -347,10 +353,18 @@ pub fn chalk_and_charcoal(
         )?;
         blur_field(&mut field, w, h, CHALK_STROKE_WIDTH);
         unit_spread(&mut field);
-        if crate::cancel::cancelled(crate::cancel::current().as_ref()) { None } else { Some(field) }
+        if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+            None
+        } else {
+            Some(field)
+        }
     };
-    let Some(charcoal_marks) = marks(CHARCOAL_ANGLE, 131) else { return; };
-    let Some(chalk_marks) = marks(CHALK_ANGLE, 132) else { return; };
+    let Some(charcoal_marks) = marks(CHARCOAL_ANGLE, 131) else {
+        return;
+    };
+    let Some(chalk_marks) = marks(CHALK_ANGLE, 132) else {
+        return;
+    };
 
     let charcoal_edge = CHARCOAL_FROM + charcoal_area * CHARCOAL_PER_STEP;
     let chalk_edge = CHALK_FROM - chalk_area * CHALK_PER_STEP;
@@ -370,7 +384,9 @@ pub fn chalk_and_charcoal(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             let stick = |edge: f32, swing: f32, below: bool| {
                 let against = tone[i] + swing.clamp(-2.0, 2.0) * CHALK_SWING;
@@ -525,41 +541,65 @@ pub fn charcoal(
         .par_chunks_exact(4)
         .enumerate()
         .map(|(i, p)| {
-            if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) { return None; }
+            if i.is_multiple_of(256) && crate::cancel::cancelled(job.as_ref()) {
+                return None;
+            }
             Some(0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32)
         })
         .collect();
-    let Some(mut tone) = tone else { return; };
+    let Some(mut tone) = tone else {
+        return;
+    };
     let simplify = (COAL_SIMPLIFY - detail * COAL_SIMPLIFY_PER_STEP).max(0.3);
     blur_field(&mut tone, w, h, simplify);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     // 2: the outlines, spread by Charcoal Thickness.
-    let Some(mut edges) = crate::photorust::brush_strokes::sobel(&tone, w, h) else { return; };
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    let Some(mut edges) = crate::photorust::brush_strokes::sobel(&tone, w, h) else {
+        return;
+    };
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let edge_from = (COAL_EDGE_FROM - detail * COAL_EDGE_PER_STEP).max(3.0);
     let _: Option<()> = edges.par_chunks_mut(1024).try_for_each(|chunk| {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         for e in chunk {
             let t = ((*e - edge_from) / COAL_EDGE_SPAN).clamp(0.0, 1.0);
             *e = t * t * (3.0 - 2.0 * t);
         }
         Some(())
     });
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let spread = (thickness * COAL_THICK_PER_STEP).round() as usize;
     crate::photorust::brush_strokes::widest_nearby(&mut edges, w, h, spread);
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     // Softened, so a line lies down into the shading around it rather than
     // being stamped over the top of it in flat black.
     blur_field(&mut edges, w, h, COAL_EDGE_SOFT);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let _: Option<()> = edges.par_chunks_mut(1024).try_for_each(|chunk| {
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
-        for e in chunk { *e *= COAL_EDGE_WEIGHT; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
+        for e in chunk {
+            *e *= COAL_EDGE_WEIGHT;
+        }
         Some(())
     });
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     // 3: the grain of the paper.
     let radians: f32 = COAL_ANGLE.to_radians();
@@ -569,12 +609,20 @@ pub fn charcoal(
         COAL_STROKE,
         141,
         (radians.cos(), -radians.sin()),
-    ) else { return; };
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    ) else {
+        return;
+    };
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     blur_field(&mut grain, w, h, COAL_STROKE_WIDTH);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     unit_spread(&mut grain);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     let mass_from = COAL_MASS_FROM + balance * COAL_MASS_SPAN;
     // A heavier stick lays a mark where a finer one would have left paper.
@@ -598,10 +646,14 @@ pub fn charcoal(
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, row)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "sketch-work") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "sketch-work") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * w + x;
                 // How much charcoal this pixel is owed, before the hatch:
                 // a smooth ramp from bare paper to solid, plus the outlines.
@@ -736,7 +788,9 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // 1: the surface.
-    let Some(tone) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+    let Some(tone) = sketch_pixels(pixmap, |p| {
+        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    }) else {
         return;
     };
     let Some(mut melted) = sketch_field(tone.len(), |i| tone[i]) else {
@@ -748,7 +802,9 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
         h,
         CHROME_MELT + smoothness * CHROME_MELT_PER_STEP,
     );
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     // The same surface poured out much further, for Detail to choose
     // against: at the bottom of the slider the chrome runs in a few broad
@@ -767,10 +823,13 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
         h,
         (CHROME_MELT + smoothness * CHROME_MELT_PER_STEP) * CHROME_BROAD,
     );
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let keep =
         CHROME_DETAIL_FLOOR + detail / *CHROME_DETAIL.end() as f32 * (1.0 - CHROME_DETAIL_FLOOR);
-    let Some(surface) = sketch_field(broad.len(), |i| broad[i] + (melted[i] - broad[i]) * keep) else {
+    let Some(surface) = sketch_field(broad.len(), |i| broad[i] + (melted[i] - broad[i]) * keep)
+    else {
         return;
     };
 
@@ -819,7 +878,9 @@ pub fn chrome(pixmap: &mut Pixmap, detail: u32, smoothness: u32) {
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             let level = (surface[i] / 255.0).clamp(0.0, 1.0);
             // Up to a highlight, over the edge, and up again. The tip
@@ -915,11 +976,15 @@ pub fn conte_crayon(
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
     // The picture softened to what a blunt stick can say.
-    let Some(mut tones) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+    let Some(mut tones) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
     blur_field(&mut tones, w, h, CONTE_BLUNT);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let tones = &tones;
 
     let black_point = CONTE_BLACK * fore;
@@ -939,7 +1004,9 @@ pub fn conte_crayon(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             // Where this tone sits between the two swatches: 1 all
             // crayon, 0 all paper, and every grey in between.
             let laid = ((white_point - tones[y * w + x]) / span).clamp(0.0, 1.0);
@@ -951,7 +1018,9 @@ pub fn conte_crayon(
         }
     });
 
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     // And the paper itself, lit from one side.
     //

@@ -16,14 +16,20 @@ pub(crate) fn blur(src: &[u8], w: usize, h: usize, sigma: f64) -> Vec<u8> {
 }
 
 pub(crate) fn blur_cancellable(
-    src: &[u8], w: usize, h: usize, sigma: f64,
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma: f64,
     job: &std::sync::Arc<pictura_core::job::JobProgress>,
 ) -> Vec<u8> {
     blur_impl(src, w, h, sigma, Some(job))
 }
 
 fn blur_impl(
-    src: &[u8], w: usize, h: usize, sigma: f64,
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma: f64,
     job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
 ) -> Vec<u8> {
     if sigma < BOX_STACK_SIGMA {
@@ -34,20 +40,31 @@ fn blur_impl(
 }
 
 #[cfg(test)]
-fn checkpoint(job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>, stage: &'static str, completed: u64) -> bool {
+fn checkpoint(
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    stage: &'static str,
+    completed: u64,
+) -> bool {
     let paused = job.and_then(|job| test_support::hit(job, stage, completed));
     let stopped = job.is_some_and(|job| job.cancelled());
-    if let Some(paused) = paused { paused.record_work(!stopped); }
+    if let Some(paused) = paused {
+        paused.record_work(!stopped);
+    }
     stopped
 }
 
 fn zeroed<T: Copy + Default>(
-    len: usize, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    len: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
 ) -> Option<Vec<T>> {
-    if job.is_none() { return Some(vec![T::default(); len]); }
+    if job.is_none() {
+        return Some(vec![T::default(); len]);
+    }
     let mut out = Vec::with_capacity(len);
     while out.len() < len {
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         out.resize(out.len().saturating_add(4096).min(len), T::default());
     }
     Some(out)
@@ -64,7 +81,13 @@ pub(crate) fn reach(sigma: f64) -> usize {
 }
 
 /// Direct separable truncated Gaussian, `O(radius)` per pixel.
-fn gaussian_blur(src: &[u8], w: usize, h: usize, sigma: f64, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Vec<u8> {
+fn gaussian_blur(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma: f64,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Vec<u8> {
     let radius = (sigma * 3.0).ceil().max(1.0) as isize;
     let mut kernel = Vec::with_capacity((2 * radius + 1) as usize);
     let mut sum = 0.0f64;
@@ -78,13 +101,21 @@ fn gaussian_blur(src: &[u8], w: usize, h: usize, sigma: f64, job: Option<&std::s
     }
     // Rows are independent in each pass, so both run on every core; each
     // pixel sums the same taps in the same order either way.
-    let Some(mut tmp) = zeroed::<f64>(w * h, job) else { return Vec::new(); };
+    let Some(mut tmp) = zeroed::<f64>(w * h, job) else {
+        return Vec::new();
+    };
     tmp.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         for (x, t) in row.iter_mut().enumerate() {
             #[cfg(test)]
-            if x == 128 && checkpoint(job, "feather-gaussian-h", x as u64) { return; }
-            if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if x == 128 && checkpoint(job, "feather-gaussian-h", x as u64) {
+                return;
+            }
+            if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let mut acc = 0.0f64;
             for (ki, i) in (-radius..=radius).enumerate() {
                 let xx = (x as isize + i).clamp(0, w as isize - 1) as usize;
@@ -93,14 +124,24 @@ fn gaussian_blur(src: &[u8], w: usize, h: usize, sigma: f64, job: Option<&std::s
             *t = acc;
         }
     });
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
-    let Some(mut out) = zeroed::<u8>(w * h, job) else { return Vec::new(); };
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return Vec::new();
+    }
+    let Some(mut out) = zeroed::<u8>(w * h, job) else {
+        return Vec::new();
+    };
     out.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         for (x, o) in row.iter_mut().enumerate() {
             #[cfg(test)]
-            if x == 128 && checkpoint(job, "feather-gaussian-v", x as u64) { return; }
-            if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if x == 128 && checkpoint(job, "feather-gaussian-v", x as u64) {
+                return;
+            }
+            if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let mut acc = 0.0f64;
             for (ki, i) in (-radius..=radius).enumerate() {
                 let yy = (y as isize + i).clamp(0, h as isize - 1) as usize;
@@ -121,19 +162,33 @@ fn gaussian_blur(src: &[u8], w: usize, h: usize, sigma: f64, job: Option<&std::s
 /// on a hard edge (`box_stack_tracks_the_gaussian_on_a_hard_edge`); the
 /// deviation can grow for high-frequency masks. Inferred approximation.
 // ponytail: three boxes; a recursive Gaussian would track the tails closer.
-fn box_stack(src: &[u8], w: usize, h: usize, sigma: f64, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Vec<u8> {
+fn box_stack(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    sigma: f64,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Vec<u8> {
     let widths = box_widths(sigma);
     let mut a = Vec::with_capacity(src.len());
     for chunk in src.chunks(4096) {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         a.extend_from_slice(chunk);
     }
-    let Some(mut b) = zeroed::<u8>(a.len(), job) else { return Vec::new(); };
+    let Some(mut b) = zeroed::<u8>(a.len(), job) else {
+        return Vec::new();
+    };
     for &width in &widths {
         box_horizontal(&a, &mut b, w, h, width, job);
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
         box_vertical(&b, &mut a, w, h, width, job);
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Vec::new(); }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Vec::new();
+        }
     }
     a
 }
@@ -164,25 +219,40 @@ fn box_widths(sigma: f64) -> [usize; 3] {
 }
 
 /// One horizontal moving average of `width` taps, clamp-to-edge.
-fn box_horizontal(src: &[u8], dst: &mut [u8], w: usize, h: usize, width: usize, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) {
+fn box_horizontal(
+    src: &[u8],
+    dst: &mut [u8],
+    w: usize,
+    h: usize,
+    width: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) {
     let r = (width / 2) as isize;
     let inv = 1.0 / width as f32;
     dst[..w * h]
         .par_chunks_mut(w)
         .enumerate()
         .for_each(|(y, out)| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let row = &src[y * w..(y + 1) * w];
             let mut sum = 0.0f32;
             for i in -r..=r {
-                if (i + r) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if (i + r) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 sum += f32::from(row[i.clamp(0, w as isize - 1) as usize]);
             }
             out[0] = (sum * inv).round() as u8;
             for (x, o) in out.iter_mut().enumerate().skip(1) {
                 #[cfg(test)]
-                if x == 128 && checkpoint(job, "feather-box-h", x as u64) { return; }
-                if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if x == 128 && checkpoint(job, "feather-box-h", x as u64) {
+                    return;
+                }
+                if x.is_multiple_of(128) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let add = (x as isize + r).min(w as isize - 1) as usize;
                 let sub = (x as isize - r - 1).max(0) as usize;
                 sum += f32::from(row[add]) - f32::from(row[sub]);
@@ -199,41 +269,66 @@ const BAND: usize = 64;
 /// every core, each seeding its sums at its first row. The sums are of whole
 /// numbers well inside `f32`'s exact range, so a seeded sum equals the running
 /// one.
-fn box_vertical(src: &[u8], dst: &mut [u8], w: usize, h: usize, width: usize, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) {
+fn box_vertical(
+    src: &[u8],
+    dst: &mut [u8],
+    w: usize,
+    h: usize,
+    width: usize,
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) {
     let r = (width / 2) as isize;
     let inv = 1.0 / width as f32;
     dst[..w * h]
         .par_chunks_mut(BAND * w)
         .enumerate()
         .for_each(|(band, out)| {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return;
+            }
             let top = band * BAND;
-            let Some(mut sum) = zeroed::<f32>(w, job) else { return; };
+            let Some(mut sum) = zeroed::<f32>(w, job) else {
+                return;
+            };
             for i in -r..=r {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let y = (top as isize + i).clamp(0, h as isize - 1) as usize;
                 for (x, (s, &v)) in sum.iter_mut().zip(&src[y * w..y * w + w]).enumerate() {
-                    if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     *s += f32::from(v);
                 }
             }
             for (k, row) in out.chunks_exact_mut(w).enumerate() {
                 #[cfg(test)]
-                if k == 1 && checkpoint(job, "feather-box-v", 1) { return; }
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                if k == 1 && checkpoint(job, "feather-box-v", 1) {
+                    return;
+                }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return;
+                }
                 let y = top + k;
                 if k > 0 {
                     let add = (y as isize + r).min(h as isize - 1) as usize;
                     let sub = (y as isize - r - 1).max(0) as usize;
                     let arow = &src[add * w..add * w + w];
                     let srow = &src[sub * w..sub * w + w];
-                    for (x, (s, (&a, &b))) in sum.iter_mut().zip(arow.iter().zip(srow)).enumerate() {
-                        if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    for (x, (s, (&a, &b))) in sum.iter_mut().zip(arow.iter().zip(srow)).enumerate()
+                    {
+                        if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled())
+                        {
+                            return;
+                        }
                         *s += f32::from(a) - f32::from(b);
                     }
                 }
                 for (x, (o, &s)) in row.iter_mut().zip(&sum).enumerate() {
-                    if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) { return; }
+                    if x.is_multiple_of(256) && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return;
+                    }
                     *o = (s * inv).round() as u8;
                 }
             }
@@ -242,8 +337,8 @@ fn box_vertical(src: &[u8], dst: &mut [u8], w: usize, h: usize, width: usize, jo
 
 #[cfg(test)]
 pub(super) mod test_support {
-    use std::sync::Arc;
     use pictura_core::job::JobProgress;
+    use std::sync::Arc;
     use std::sync::{Condvar, Mutex, OnceLock, Weak};
     use std::time::Duration;
 
@@ -287,7 +382,10 @@ pub(super) mod test_support {
     impl Pause {
         pub(super) fn wait(&self) -> bool {
             let state = self.entry.state.lock().unwrap_or_else(|e| e.into_inner());
-            let (state, _) = self.entry.wake.wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
+            let (state, _) = self
+                .entry
+                .wake
+                .wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
                 .unwrap_or_else(|e| e.into_inner());
             state.reached
         }
@@ -299,11 +397,19 @@ pub(super) mod test_support {
         }
 
         pub(super) fn did_work(&self) -> bool {
-            self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).did_work
+            self.entry
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .did_work
         }
 
         pub(super) fn completed_units(&self) -> u64 {
-            self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).completed
+            self.entry
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .completed
         }
     }
 
@@ -317,16 +423,29 @@ pub(super) mod test_support {
 
     impl Paused {
         pub(super) fn record_work(self, did_work: bool) {
-            self.0.state.lock().unwrap_or_else(|e| e.into_inner()).did_work = did_work;
+            self.0
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .did_work = did_work;
         }
     }
 
-    pub(super) fn hit(job: &Arc<JobProgress>, stage: &'static str, completed: u64) -> Option<Paused> {
+    pub(super) fn hit(
+        job: &Arc<JobProgress>,
+        stage: &'static str,
+        completed: u64,
+    ) -> Option<Paused> {
         let entry = {
             let list = entries().lock().unwrap_or_else(|e| e.into_inner());
             list.iter().filter_map(Weak::upgrade).find(|entry| {
-                entry.token == Arc::as_ptr(job) as usize && entry.stage == stage
-                    && !entry.state.lock().unwrap_or_else(|e| e.into_inner()).reached
+                entry.token == Arc::as_ptr(job) as usize
+                    && entry.stage == stage
+                    && !entry
+                        .state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .reached
             })
         }?;
         let mut state = entry.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -344,7 +463,6 @@ pub(super) mod test_support {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,8 +470,10 @@ mod tests {
     #[test]
     fn feather_kernels_stop_after_started_work() {
         for (stage, sigma) in [
-            ("feather-gaussian-h", 0.5), ("feather-gaussian-v", 0.5),
-            ("feather-box-h", 4.0), ("feather-box-v", 4.0),
+            ("feather-gaussian-h", 0.5),
+            ("feather-gaussian-v", 0.5),
+            ("feather-box-h", 4.0),
+            ("feather-box-v", 4.0),
         ] {
             let token = pictura_core::job::JobProgress::new();
             let pause = test_support::pause_once(&token, stage);

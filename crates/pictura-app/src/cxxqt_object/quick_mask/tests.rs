@@ -325,7 +325,9 @@ fn cancelled_quick_mask_document_preserves_coverage() {
     let before = coverage.clone();
     let job = pictura_core::job::JobProgress::new();
     job.cancel();
-    let document = pictura_core::job::scope(&job, || quick_mask_working_document(8, 8, &coverage, true, true));
+    let document = pictura_core::job::scope(&job, || {
+        quick_mask_working_document(8, 8, &coverage, true, true)
+    });
     assert!(document.is_none());
     assert_eq!(coverage, before);
 }
@@ -338,7 +340,10 @@ fn quick_mask_flat_conversion_cancels_and_preserves_samples() {
     let tiled = tile_quick_mask(&source, width, height, || false).unwrap();
     assert_eq!(tiled.as_slice(), bytes.as_slice());
     let mut checks = 0;
-    let stopped = tile_quick_mask(&source, width, height, || { checks += 1; checks >= 3 });
+    let stopped = tile_quick_mask(&source, width, height, || {
+        checks += 1;
+        checks >= 3
+    });
     assert!(stopped.is_none());
     assert!(checks >= 3);
     assert_eq!(source.as_slice(), bytes.as_slice());

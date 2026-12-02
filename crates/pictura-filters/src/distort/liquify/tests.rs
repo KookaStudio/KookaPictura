@@ -566,17 +566,31 @@ fn cancellable_liquify_matches_independent_clipped_rgba_reference() {
     let (w, h) = (48usize, 40usize);
     let mut mesh = LiquifyMesh::new(w as u32, h as u32);
     let b = brush(LiquifyTool::ForwardWarp, 20.0);
-    mesh.stroke_to(&b, [18.0, 18.0, 1.0], [24.0, 20.0, 1.0]).unwrap();
-    let clip = PsdRect { left: 7, top: 6, right: 38, bottom: 32 };
+    mesh.stroke_to(&b, [18.0, 18.0, 1.0], [24.0, 20.0, 1.0])
+        .unwrap();
+    let clip = PsdRect {
+        left: 7,
+        top: 6,
+        right: 38,
+        bottom: 32,
+    };
     mesh.set_clip(Some(clip));
     let mut actual = PixelBuffer::new(w as u32, h as u32, 4);
-    for (i, sample) in actual.data.iter_mut().enumerate() { *sample = ((i * 37 + i / 31) % 256) as u8; }
+    for (i, sample) in actual.data.iter_mut().enumerate() {
+        *sample = ((i * 37 + i / 31) % 256) as u8;
+    }
     let source = actual.data.to_vec();
     let mut expected = source.clone();
     for y in clip.top as usize..clip.bottom as usize {
         for x in clip.left as usize..clip.right as usize {
             let displacement = mesh.sample_cubic(x as f64 / mesh.cell, y as f64 / mesh.cell);
-            let snap = |value: f64| if (value - value.round()).abs() < 1e-7 { value.round() } else { value };
+            let snap = |value: f64| {
+                if (value - value.round()).abs() < 1e-7 {
+                    value.round()
+                } else {
+                    value
+                }
+            };
             let u = snap(x as f64 + displacement[0]);
             let v = snap(y as f64 + displacement[1]);
             let (ix, iy) = (u.floor(), v.floor());
@@ -587,7 +601,8 @@ fn cancellable_liquify_matches_independent_clipped_rgba_reference() {
                     let sy = (iy as i64 - 1 + j as i64).clamp(0, h as i64 - 1) as usize;
                     for (i, weight_x) in wx.iter().enumerate() {
                         let sx = (ix as i64 - 1 + i as i64).clamp(0, w as i64 - 1) as usize;
-                        value += f64::from(source[channel * w * h + sy * w + sx]) * weight_x * weight_y;
+                        value +=
+                            f64::from(source[channel * w * h + sy * w + sx]) * weight_x * weight_y;
                     }
                 }
                 expected[channel * w * h + y * w + x] = value.round().clamp(0.0, 255.0) as u8;
@@ -602,8 +617,18 @@ fn cancellable_liquify_matches_independent_clipped_rgba_reference() {
 #[test]
 fn cancellable_mesh_scaling_matches_existing_scaling() {
     let mut mesh = LiquifyMesh::new(128, 96);
-    mesh.stroke_to(&brush(LiquifyTool::ForwardWarp, 30.0), [30.0, 35.0, 1.0], [40.0, 35.0, 1.0]).unwrap();
-    mesh.set_clip(Some(PsdRect { left: 10, top: 10, right: 90, bottom: 80 }));
+    mesh.stroke_to(
+        &brush(LiquifyTool::ForwardWarp, 30.0),
+        [30.0, 35.0, 1.0],
+        [40.0, 35.0, 1.0],
+    )
+    .unwrap();
+    mesh.set_clip(Some(PsdRect {
+        left: 10,
+        top: 10,
+        right: 90,
+        bottom: 80,
+    }));
     let expected = mesh.scaled_to(256, 192);
     let token = pictura_core::job::JobProgress::new();
     let actual = pictura_core::job::scope(&token, || mesh.scaled_to_cancellable(256, 192)).unwrap();
@@ -663,15 +688,24 @@ fn legacy_grid(mesh: &LiquifyMesh, rect: [f64; 4], spacing: f64, step: f64) -> V
     out
 }
 
-
 #[test]
 fn liquify_workspace_grid_cancels_after_lattice_or_contour_work() {
     use pictura_core::job::{self, JobProgress};
 
     let rect = [3.0, 7.0, 350.0, 286.0];
     let mut mesh = LiquifyMesh::new(360, 300);
-    mesh.stroke_to(&brush(LiquifyTool::ForwardWarp, 55.0), [88.0, 90.0, 1.0], [118.0, 95.0, 1.0]).unwrap();
-    mesh.set_clip(Some(PsdRect { left: 19, top: 17, right: 330, bottom: 270 }));
+    mesh.stroke_to(
+        &brush(LiquifyTool::ForwardWarp, 55.0),
+        [88.0, 90.0, 1.0],
+        [118.0, 95.0, 1.0],
+    )
+    .unwrap();
+    mesh.set_clip(Some(PsdRect {
+        left: 19,
+        top: 17,
+        right: 330,
+        bottom: 270,
+    }));
     let expected = segments(&legacy_grid(&mesh, rect, 24.0, 2.0));
     assert!(!expected.is_empty());
     let token = JobProgress::new();
@@ -684,7 +718,9 @@ fn liquify_workspace_grid_cancels_after_lattice_or_contour_work() {
         let worker_token = token.clone();
         let worker_mesh = mesh.clone();
         let worker = std::thread::spawn(move || {
-            job::scope(&worker_token, || worker_mesh.grid_lines_cancellable(rect, 24.0, 2.0))
+            job::scope(&worker_token, || {
+                worker_mesh.grid_lines_cancellable(rect, 24.0, 2.0)
+            })
         });
         let reached = pause.wait();
         token.cancel();

@@ -55,7 +55,11 @@ pub fn sharpen_edges(pixmap: &mut Pixmap) {
         for block in bytes.chunks(4096) {
             if job.cancelled()
                 || (!lumas.is_empty()
-                    && crate::cancel::checkpoint(Some(job), "sharpen-edges-luma", lumas.len() as u64))
+                    && crate::cancel::checkpoint(
+                        Some(job),
+                        "sharpen-edges-luma",
+                        lumas.len() as u64,
+                    ))
             {
                 return;
             }

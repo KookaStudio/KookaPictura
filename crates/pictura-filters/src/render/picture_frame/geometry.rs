@@ -60,8 +60,12 @@ pub(super) fn add_span(row: &mut [f32], left: f32, right: f32, weight: f32) {
     let end = rf.min(row.len());
     let job = crate::cancel::current();
     for chunk in row[li + 1..end].chunks_mut(1024) {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
-        for v in chunk { *v += weight; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
+        for v in chunk {
+            *v += weight;
+        }
     }
     if rf < row.len() {
         row[rf] += (r - rf as f32) * weight;
@@ -70,13 +74,17 @@ pub(super) fn add_span(row: &mut [f32], left: f32, right: f32, weight: f32) {
 
 /// Fill `contours` under the non-zero rule with `colour`, `alpha` of the way.
 pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alpha: f32) {
-    if alpha <= 0.0 { return; }
+    if alpha <= 0.0 {
+        return;
+    }
     let job = crate::cancel::current();
     let mut edges = Vec::new();
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for contour in contours.iter().filter(|c| c.len() >= 3) {
         for i in 0..contour.len() {
-            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let (x0, y0) = contour[i];
             let (x1, y1) = contour[(i + 1) % contour.len()];
             // Keep non-finite points out of the scanline winding count.
@@ -90,7 +98,9 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
             max_y = max_y.max(y0.max(y1));
         }
     }
-    if edges.is_empty() { return; }
+    if edges.is_empty() {
+        return;
+    }
     let left = (min_x.floor() as i32).max(0);
     let top = (min_y.floor() as i32).max(0);
     let right = (max_x.ceil() as i32 + 1).min(pixmap.width() as i32);
@@ -99,26 +109,32 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
         return;
     }
     let width = (right - left) as usize;
-    let Some(mut row) = crate::cancel::collect_indexed(width, "frame-row-allocate", |_| 0.0f32) else {
+    let Some(mut row) = crate::cancel::collect_indexed(width, "frame-row-allocate", |_| 0.0f32)
+    else {
         return;
     };
     let mut crossings: Vec<(f32, i32)> = Vec::new();
     let weight = 1.0 / SUBSAMPLES as f32;
     for y in top..bottom {
         if crate::cancel::cancelled(job.as_ref())
-            || (y > top && crate::cancel::checkpoint(job.as_ref(), "frame-raster", (y - top) as u64))
+            || (y > top
+                && crate::cancel::checkpoint(job.as_ref(), "frame-raster", (y - top) as u64))
         {
             return;
         }
         for chunk in row.chunks_mut(1024) {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             chunk.fill(0.0);
         }
         for s in 0..SUBSAMPLES {
             let sy = y as f32 + (s as f32 + 0.5) / SUBSAMPLES as f32;
             crossings.clear();
             for (i, &(x0, y0, x1, y1)) in edges.iter().enumerate() {
-                if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // Half-open in y, so a vertex on the sub-scanline counts once.
                 if (y0 <= sy) == (y1 <= sy) {
                     continue;
@@ -131,15 +147,23 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
             }
             if let Some(job) = job.as_ref() {
                 let Some(sorted) = crate::cancel::stable_sort(
-                    crossings, job, "frame-sort", "frame-merge", |a, b| a.0.total_cmp(&b.0),
-                ) else { return; };
+                    crossings,
+                    job,
+                    "frame-sort",
+                    "frame-merge",
+                    |a, b| a.0.total_cmp(&b.0),
+                ) else {
+                    return;
+                };
                 crossings = sorted;
             } else {
                 crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
             }
             let mut winding = 0;
             for pair in crossings.windows(2) {
-                if crate::cancel::cancelled(job.as_ref()) { return; }
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 winding += pair[0].1;
                 if winding != 0 {
                     add_span(&mut row, pair[0].0, pair[1].0, weight);
@@ -147,7 +171,9 @@ pub(super) fn fill(pixmap: &mut Pixmap, contours: &[Contour], colour: Rgba8, alp
             }
         }
         for (i, &c) in row.iter().enumerate() {
-            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let a = c.min(1.0) * alpha;
             if a <= 0.0 {
                 continue;
@@ -270,7 +296,9 @@ pub(super) fn stroke(points: &[(f32, f32)], width: f32) -> Vec<Contour> {
     let mut out = Vec::with_capacity(points.len() * 2);
     let job = crate::cancel::current();
     for (i, pair) in points.windows(2).enumerate() {
-        if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return out; }
+        if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+            return out;
+        }
         let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
         let (dx, dy) = (x1 - x0, y1 - y0);
         let len = (dx * dx + dy * dy).sqrt();
@@ -289,7 +317,9 @@ pub(super) fn stroke(points: &[(f32, f32)], width: f32) -> Vec<Contour> {
     // is wide enough for a corner to show.
     if half > 0.6 {
         for (i, &(x, y)) in points.iter().enumerate() {
-            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return out; }
+            if i % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return out;
+            }
             out.push(circle(x, y, half));
         }
     }

@@ -21,7 +21,13 @@ pub fn median(src: &[u8], w: usize, h: usize, radius: usize) -> Vec<u8> {
 }
 
 /// Returns no partial output when `cancel` requests a stop at a work boundary.
-pub fn median_cancellable<F>(src: &[u8], w: usize, h: usize, radius: usize, cancel: &F) -> Option<Vec<u8>>
+pub fn median_cancellable<F>(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    radius: usize,
+    cancel: &F,
+) -> Option<Vec<u8>>
 where
     F: Fn(bool) -> bool + Sync,
 {
@@ -57,7 +63,15 @@ where
     Some(out)
 }
 
-fn median_strip<F>(src: &[u8], w: usize, h: usize, x0: usize, x1: usize, r: usize, cancel: &F) -> Option<Vec<u8>>
+fn median_strip<F>(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    x0: usize,
+    x1: usize,
+    r: usize,
+    cancel: &F,
+) -> Option<Vec<u8>>
 where
     F: Fn(bool) -> bool + Sync,
 {
@@ -106,7 +120,20 @@ where
                 }
             }
         }
-        if y + 1 < h && !advance_row(&mut bands, &mut x0_hist, &mults, src, w, h, y, r, lo, cancel) {
+        if y + 1 < h
+            && !advance_row(
+                &mut bands,
+                &mut x0_hist,
+                &mults,
+                src,
+                w,
+                h,
+                y,
+                r,
+                lo,
+                cancel,
+            )
+        {
             return None;
         }
         if cancel(true) {
@@ -118,7 +145,15 @@ where
 
 /// The band histograms for row 0: one per column, over the clamped rows
 /// `-r ..= r`.
-fn seed_bands<F>(src: &[u8], w: usize, h: usize, lo: usize, hi: usize, r: usize, cancel: &F) -> Option<Vec<Band>>
+fn seed_bands<F>(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    lo: usize,
+    hi: usize,
+    r: usize,
+    cancel: &F,
+) -> Option<Vec<Band>>
 where
     F: Fn(bool) -> bool + Sync,
 {

@@ -211,23 +211,33 @@ pub(super) fn build_outer_glow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if super::matte_empty(&matte) {
         return Vec::new();
     }
     // Exterior mask: the glow is knocked out where the content is opaque.
     let exterior: Vec<f32> = super::invert_matte(&matte);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let dilated = if dilate_radius > 0 {
         dilate_matte(&matte, pw, ph, dilate_radius)
     } else {
         matte
     };
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let blurred = blur_matte(&dilated, pw, ph, size);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         glow.color[0] as f32 / 255.0,
         glow.color[1] as f32 / 255.0,
@@ -311,20 +321,28 @@ pub(super) fn build_inner_glow(
     let pw = (px1 - px0) as usize;
     let ph = (py1 - py0) as usize;
     let mut matte = content_matte(layer, doc, padded, fill);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     apply_mask(&mut matte, pw, px0, py0, layer, build.mask_clip);
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     if super::matte_empty(&matte) {
         return Vec::new();
     }
     let blurred = if erode_radius > 0 {
         let anchor = erode_matte(&matte, pw, ph, erode_radius);
-        if super::job_cancelled() { return Vec::new(); }
+        if super::job_cancelled() {
+            return Vec::new();
+        }
         blur_matte(&anchor, pw, ph, size)
     } else {
         blur_matte(&matte, pw, ph, size)
     };
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let color = [
         glow.color[0] as f32 / 255.0,
         glow.color[1] as f32 / 255.0,

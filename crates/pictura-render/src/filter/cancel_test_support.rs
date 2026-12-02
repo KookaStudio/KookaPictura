@@ -1,6 +1,5 @@
-
-use std::sync::Arc;
 use pictura_core::job::JobProgress;
+use std::sync::Arc;
 use std::sync::{Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
@@ -44,7 +43,10 @@ pub(crate) fn pause_once(job: &Arc<JobProgress>, stage: &'static str) -> Pause {
 impl Pause {
     pub(crate) fn wait(&self) -> bool {
         let state = self.entry.state.lock().unwrap_or_else(|e| e.into_inner());
-        let (state, _) = self.entry.wake.wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
+        let (state, _) = self
+            .entry
+            .wake
+            .wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
             .unwrap_or_else(|e| e.into_inner());
         state.reached
     }
@@ -56,11 +58,19 @@ impl Pause {
     }
 
     pub(crate) fn did_work(&self) -> bool {
-        self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).did_work
+        self.entry
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .did_work
     }
 
     pub(crate) fn completed_units(&self) -> u64 {
-        self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).completed
+        self.entry
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .completed
     }
 }
 
@@ -74,7 +84,11 @@ pub(crate) struct Paused(Arc<Entry>);
 
 impl Paused {
     pub(crate) fn record_work(self, did_work: bool) {
-        self.0.state.lock().unwrap_or_else(|e| e.into_inner()).did_work = did_work;
+        self.0
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .did_work = did_work;
     }
 }
 
@@ -82,8 +96,13 @@ pub(crate) fn hit(job: &Arc<JobProgress>, stage: &'static str, completed: u64) -
     let entry = {
         let list = entries().lock().unwrap_or_else(|e| e.into_inner());
         list.iter().filter_map(Weak::upgrade).find(|entry| {
-            entry.token == Arc::as_ptr(job) as usize && entry.stage == stage
-                && !entry.state.lock().unwrap_or_else(|e| e.into_inner()).reached
+            entry.token == Arc::as_ptr(job) as usize
+                && entry.stage == stage
+                && !entry
+                    .state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .reached
         })
     }?;
     let mut state = entry.state.lock().unwrap_or_else(|e| e.into_inner());

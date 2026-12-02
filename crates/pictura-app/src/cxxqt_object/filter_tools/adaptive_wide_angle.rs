@@ -126,7 +126,15 @@ pub mod ffi {
         fn awa_worker_hold_stopped_for_test(id: u64) -> bool;
         fn awa_worker_hold_release_for_test(id: u64);
         #[allow(clippy::too_many_arguments)]
-        fn awa_selection_start(x: f64, y: f64, preview: bool, selected: i32, show: bool, path_tolerance: f64, handle_tolerance: f64) -> u64;
+        fn awa_selection_start(
+            x: f64,
+            y: f64,
+            preview: bool,
+            selected: i32,
+            show: bool,
+            path_tolerance: f64,
+            handle_tolerance: f64,
+        ) -> u64;
         fn awa_selection_status(id: u64) -> i32;
         fn awa_input_cancel(id: u64);
         fn awa_selection_take(id: u64) -> Vec<i32>;
@@ -139,7 +147,16 @@ pub mod ffi {
         fn awa_workspace_failed() -> bool;
         fn awa_workspace_reap() -> bool;
         #[allow(clippy::too_many_arguments)]
-        fn awa_render_start(surface: i32, x: f64, y: f64, zoom: f64, w: i32, h: i32, preview: bool, show_mesh: bool) -> bool;
+        fn awa_render_start(
+            surface: i32,
+            x: f64,
+            y: f64,
+            zoom: f64,
+            w: i32,
+            h: i32,
+            preview: bool,
+            show_mesh: bool,
+        ) -> bool;
         fn awa_workspace_present() -> bool;
         fn awa_workspace_mesh_take() -> Vec<f64>;
         fn awa_workspace_geometry_take() -> Vec<f64>;

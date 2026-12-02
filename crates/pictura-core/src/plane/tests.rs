@@ -220,7 +220,13 @@ fn cancellable_tile_preserves_stamp_and_discards_partial_conversion() {
     let stamp = plane.stamp();
     let ident = plane.ident();
     let mut checks = 0;
-    assert_eq!(plane.tile_cancellable(width, height, || { checks += 1; checks >= 6 }), None);
+    assert_eq!(
+        plane.tile_cancellable(width, height, || {
+            checks += 1;
+            checks >= 6
+        }),
+        None
+    );
     assert!(!plane.is_tiled());
     assert_eq!(plane.as_slice(), values.as_slice());
     assert_eq!(plane.ident(), ident);
@@ -237,16 +243,31 @@ fn cancellable_sharing_check_stops_between_tile_groups() {
     let same = plane.clone();
     assert_eq!(plane.shares_cancellable(&same, || false), Some(true));
     let mut checks = 0;
-    assert_eq!(plane.shares_cancellable(&same, || { checks += 1; checks >= 3 }), None);
+    assert_eq!(
+        plane.shares_cancellable(&same, || {
+            checks += 1;
+            checks >= 3
+        }),
+        None
+    );
     assert!(checks >= 3);
 }
 
 #[test]
 fn cancellable_allocation_scan_stops_on_empty_tiles() {
     let plane = Plane::filled(crate::TILE * 300, 1, 1, 7u8);
-    assert_eq!(plane.allocations_cancellable(|| false), Some(plane.allocations()));
+    assert_eq!(
+        plane.allocations_cancellable(|| false),
+        Some(plane.allocations())
+    );
     let mut checks = 0;
-    assert_eq!(plane.allocations_cancellable(|| { checks += 1; checks >= 3 }), None);
+    assert_eq!(
+        plane.allocations_cancellable(|| {
+            checks += 1;
+            checks >= 3
+        }),
+        None
+    );
 }
 
 #[test]
@@ -269,7 +290,12 @@ fn cancellable_tile_metadata_clone_preserves_identity_and_stops() {
     plane.set_stamp(crate::fresh_stamp());
     let ident = plane.ident();
     let mut checks = 0;
-    assert!(plane.clone_cancellable(|| { checks += 1; checks >= 3 }).is_none());
+    assert!(plane
+        .clone_cancellable(|| {
+            checks += 1;
+            checks >= 3
+        })
+        .is_none());
     let clone = plane.clone_cancellable(|| false).unwrap();
     assert_eq!(clone.stamp(), plane.stamp());
     assert_eq!(clone.ident(), ident);

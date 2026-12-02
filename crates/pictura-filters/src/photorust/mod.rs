@@ -24,9 +24,9 @@ pub(crate) mod texture;
 
 pub(crate) use pixmap::{Pixmap, Rgba8};
 
+use pictura_core::job::JobProgress;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, TryLockError};
-use pictura_core::job::JobProgress;
 
 static SEED: AtomicU32 = AtomicU32::new(0);
 static SEED_LOCK: Mutex<()> = Mutex::new(());

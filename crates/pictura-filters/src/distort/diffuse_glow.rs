@@ -75,8 +75,17 @@ pub fn diffuse_glow(
     let (grain, glow, clear) = (graininess as f32, glow_amount as f32, clear_amount as f32);
     let mut luma_values = Vec::with_capacity(n);
     for i in 0..n {
-        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
-        luma_values.push(luma(buf.data[i] as f64, buf.data[n + i] as f64, buf.data[2 * n + i] as f64) as f32 / 255.0);
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
+        luma_values.push(
+            luma(
+                buf.data[i] as f64,
+                buf.data[n + i] as f64,
+                buf.data[2 * n + i] as f64,
+            ) as f32
+                / 255.0,
+        );
     }
     let lit = blur_plane(&luma_values, w, h, HALO_SIGMA + HALO_SIGMA_PER_GLOW * glow)
         .ok_or(FilterError::Cancelled)?;
@@ -92,9 +101,13 @@ pub fn diffuse_glow(
         let done = completed.load(std::sync::atomic::Ordering::Relaxed);
         if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
             || crate::cancel::checkpoint(job.as_ref(), "diffuse-glow-row", done)
-        { return; }
+        {
+            return;
+        }
         for (x, m) in row.iter_mut().enumerate() {
-            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let t = (0.5 + gain * (lit[y * w + x] - threshold)).clamp(0.0, 1.0);
             let ramp = t * t * (3.0 - 2.0 * t);
             let mut v = 1.0 - (1.0 - veil) * (1.0 - cover * ramp);
@@ -107,17 +120,26 @@ pub fn diffuse_glow(
         }
         completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     });
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
     for c in 0..(buf.channels as usize).min(3) {
         let plane = &mut buf.data[c * n..c * n + n];
-        plane.par_chunks_mut(1024).zip(mix.par_chunks(1024)).for_each(|(pixels, mix)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
-            for (p, &m) in pixels.iter_mut().zip(mix) {
-                let v = *p as f32;
-                *p = to_u8(f64::from(v + (GLOW - v) * m));
-            }
-        });
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        plane
+            .par_chunks_mut(1024)
+            .zip(mix.par_chunks(1024))
+            .for_each(|(pixels, mix)| {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
+                for (p, &m) in pixels.iter_mut().zip(mix) {
+                    let v = *p as f32;
+                    *p = to_u8(f64::from(v + (GLOW - v) * m));
+                }
+            });
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }

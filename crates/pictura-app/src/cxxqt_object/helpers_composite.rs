@@ -274,7 +274,9 @@ pub(super) fn layer_buffer_within(layer: &Layer, rect: PsdRect) -> Option<PixelB
         for (y, row) in dst.chunks_exact_mut(width).enumerate() {
             let start = (y0 + y) * lw + x0;
             for (i, dst) in row.chunks_mut(4096).enumerate() {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 src.read_into(start + i * 4096, dst);
             }
         }
@@ -301,7 +303,9 @@ pub(super) fn layer_buffer_within(layer: &Layer, rect: PsdRect) -> Option<PixelB
         let mut data = Vec::new();
         data.try_reserve_exact(len).ok()?;
         while data.len() < len {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             data.resize(data.len().saturating_add(4096).min(len), 0);
         }
         data
@@ -314,7 +318,9 @@ pub(super) fn layer_buffer_within(layer: &Layer, rect: PsdRect) -> Option<PixelB
         Some(a) => copy(a, last)?,
         None => {
             for chunk in last.chunks_mut(4096) {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 chunk.fill(255);
             }
         }
@@ -864,11 +870,15 @@ pub(super) fn buffer_to_rgba_bytes(buffer: &PixelBuffer) -> Vec<u8> {
 }
 pub(super) fn write_job_rgba_bytes(buffer: &PixelBuffer, rgba: &mut [u8]) -> Option<()> {
     let len = buffer.pixel_count().checked_mul(4)?;
-    if rgba.len() != len { return None; }
+    if rgba.len() != len {
+        return None;
+    }
     let job = pictura_core::job::current();
     const PIXELS_PER_CHUNK: usize = 4096;
     for (run, out) in rgba.chunks_mut(PIXELS_PER_CHUNK * 4).enumerate() {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         rgba_run(buffer, run * PIXELS_PER_CHUNK, out.as_chunks_mut::<4>().0);
     }
     Some(())

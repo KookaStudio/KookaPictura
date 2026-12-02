@@ -569,7 +569,6 @@ fn lenses_follow_the_camera_and_its_settings() {
         .any(|l| l.model == "Canon EF 24-70mm f/2.8L II USM"));
 }
 
-
 #[test]
 fn lens_viewport_render_stops_and_keeps_reference_pixels() {
     let width = 73u32;
@@ -579,7 +578,10 @@ fn lens_viewport_render_stops_and_keeps_reference_pixels() {
         *sample = (i % 251) as u8;
     }
     let source = super::LensSource::from_buffer(&buffer);
-    let params = super::LensCorrectionParams { distortion: 20.0, ..Default::default() };
+    let params = super::LensCorrectionParams {
+        distortion: 20.0,
+        ..Default::default()
+    };
     let map = super::LensMap::new(&params, width, height);
     let size = (width as usize, height as usize);
     let length = size.0 * size.1 * 4;
@@ -589,7 +591,8 @@ fn lens_viewport_render_stops_and_keeps_reference_pixels() {
     let token = pictura_core::job::JobProgress::new();
     pictura_core::job::scope(&token, || {
         source.render_cancellable(Some(&map), [0.0, 0.0], 1.0, size, &mut scoped)
-    }).unwrap();
+    })
+    .unwrap();
     assert_eq!(scoped, unscoped);
 
     let token = pictura_core::job::JobProgress::new();
@@ -599,7 +602,8 @@ fn lens_viewport_render_stops_and_keeps_reference_pixels() {
         let mut staged = vec![0; length];
         pictura_core::job::scope(&worker_token, || {
             source.render_cancellable(Some(&map), [0.0, 0.0], 1.0, size, &mut staged)
-        }).map(|()| staged)
+        })
+        .map(|()| staged)
     });
     let reached = pause.wait();
     token.cancel();

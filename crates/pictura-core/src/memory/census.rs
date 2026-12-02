@@ -114,14 +114,22 @@ impl TileCensus {
     /// Prepare a detached census before a staged history capture mutates it.
     /// A cancelled fork leaves the currently shared census intact.
     pub fn detach_cancellable(&mut self, mut cancelled: impl FnMut(usize) -> bool) -> bool {
-        if cancelled(0) { return false; }
-        if Arc::get_mut(&mut self.counts).is_some() { return true; }
+        if cancelled(0) {
+            return false;
+        }
+        if Arc::get_mut(&mut self.counts).is_some() {
+            return true;
+        }
         let mut detached = HashMap::with_capacity(self.counts.len());
         for (i, (&address, count)) in self.counts.iter().enumerate() {
-            if i > 0 && i % 256 == 0 && cancelled(i) { return false; }
+            if i > 0 && i % 256 == 0 && cancelled(i) {
+                return false;
+            }
             detached.insert(address, count.clone());
         }
-        if cancelled(self.counts.len()) { return false; }
+        if cancelled(self.counts.len()) {
+            return false;
+        }
         self.counts = Arc::new(detached);
         true
     }
@@ -134,7 +142,6 @@ impl TileCensus {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

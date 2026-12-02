@@ -105,11 +105,13 @@ fn cancelled_feather_build_does_not_poison_shared_or_local_cache() {
     let (started, wait_started) = mpsc::channel();
     let (release, wait_release) = mpsc::channel();
     let worker = std::thread::spawn(move || {
-        pictura_core::job::scope(&worker_token, || sample(key, 0, 0, || {
-            started.send(()).unwrap();
-            wait_release.recv_timeout(Duration::from_secs(5)).unwrap();
-            Feathered::new([0, 0, 1, 1], 9, 0)
-        }));
+        pictura_core::job::scope(&worker_token, || {
+            sample(key, 0, 0, || {
+                started.send(()).unwrap();
+                wait_release.recv_timeout(Duration::from_secs(5)).unwrap();
+                Feathered::new([0, 0, 1, 1], 9, 0)
+            })
+        });
         sample(key, 0, 0, plane)
     });
     wait_started.recv_timeout(Duration::from_secs(5)).unwrap();

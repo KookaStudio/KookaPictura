@@ -67,73 +67,87 @@ pub fn shape(buf: &mut PixelBuffer, shape: usize, radius: u32) -> Result<(), Fil
         let plane = &mut buf.data[c * n..(c + 1) * n];
         let pre = row_prefixes(plane, w).ok_or(FilterError::Cancelled)?;
         let completed = std::sync::atomic::AtomicU64::new(0);
-        plane.par_chunks_mut(w).enumerate().try_for_each_init(
-            || {
-                let mut acc = Vec::with_capacity(w);
-                while acc.len() < w {
-                    if crate::cancel::cancelled(job.as_ref()) {
+        plane
+            .par_chunks_mut(w)
+            .enumerate()
+            .try_for_each_init(
+                || {
+                    let mut acc = Vec::with_capacity(w);
+                    while acc.len() < w {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        acc.resize((acc.len() + 1024).min(w), 0i64);
+                    }
+                    Some(acc)
+                },
+                |acc, (y, out)| {
+                    let acc = acc.as_mut()?;
+                    if crate::cancel::row_start(job.as_ref(), &completed, "shape-row") {
                         return None;
                     }
-                    acc.resize((acc.len() + 1024).min(w), 0i64);
-                }
-                Some(acc)
-            },
-            |acc, (y, out)| {
-                let acc = acc.as_mut()?;
-                if crate::cancel::row_start(job.as_ref(), &completed, "shape-row") {
-                    return None;
-                }
-                for chunk in acc.chunks_mut(1024) {
-                    if crate::cancel::cancelled(job.as_ref()) {
-                        return None;
+                    for chunk in acc.chunks_mut(1024) {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        chunk.fill(0);
                     }
-                    chunk.fill(0);
-                }
-                for run in &runs {
-                    if crate::cancel::cancelled(job.as_ref()) { return None; }
-                    let sy = (y as isize + run.dy).clamp(0, h as isize - 1) as usize;
-                    let row = &pre[sy * (w + 1)..(sy + 1) * (w + 1)];
-                    // Where the run stays inside the row it is one plain
-                    // difference; only the ends need the edge repeat.
-                    let lo = (1 - run.a).clamp(0, w as isize) as usize;
-                    let hi = (w as isize - run.b).clamp(lo as isize, w as isize) as usize;
-                    let edge = |x: usize| {
-                        let x = x as isize;
-                        span_sum(row, x + run.b) - span_sum(row, x + run.a - 1)
-                    };
-                    for (x, acc) in acc.iter_mut().enumerate().take(lo) {
-                        if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return None; }
-                        *acc += run.weight * edge(x);
-                    }
-                    if hi > lo {
-                        let a = (lo as isize + run.a) as usize;
-                        let b = (lo as isize + run.b + 1) as usize;
-                        for (i, ((acc, &end), &start)) in acc[lo..hi]
-                            .iter_mut()
-                            .zip(&row[b..b + (hi - lo)])
-                            .zip(&row[a..a + (hi - lo)]).enumerate()
-                        {
-                            if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return None; }
-                            *acc += run.weight * (i64::from(end) - i64::from(start));
+                    for run in &runs {
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        let sy = (y as isize + run.dy).clamp(0, h as isize - 1) as usize;
+                        let row = &pre[sy * (w + 1)..(sy + 1) * (w + 1)];
+                        // Where the run stays inside the row it is one plain
+                        // difference; only the ends need the edge repeat.
+                        let lo = (1 - run.a).clamp(0, w as isize) as usize;
+                        let hi = (w as isize - run.b).clamp(lo as isize, w as isize) as usize;
+                        let edge = |x: usize| {
+                            let x = x as isize;
+                            span_sum(row, x + run.b) - span_sum(row, x + run.a - 1)
+                        };
+                        for (x, acc) in acc.iter_mut().enumerate().take(lo) {
+                            if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                                return None;
+                            }
+                            *acc += run.weight * edge(x);
+                        }
+                        if hi > lo {
+                            let a = (lo as isize + run.a) as usize;
+                            let b = (lo as isize + run.b + 1) as usize;
+                            for (i, ((acc, &end), &start)) in acc[lo..hi]
+                                .iter_mut()
+                                .zip(&row[b..b + (hi - lo)])
+                                .zip(&row[a..a + (hi - lo)])
+                                .enumerate()
+                            {
+                                if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref())
+                                {
+                                    return None;
+                                }
+                                *acc += run.weight * (i64::from(end) - i64::from(start));
+                            }
+                        }
+                        for (x, acc) in acc.iter_mut().enumerate().skip(hi) {
+                            if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                                return None;
+                            }
+                            *acc += run.weight * edge(x);
                         }
                     }
-                    for (x, acc) in acc.iter_mut().enumerate().skip(hi) {
-                        if x.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return None; }
-                        *acc += run.weight * edge(x);
+                    for (i, (out, &acc)) in out.iter_mut().zip(acc.iter()).enumerate() {
+                        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
+                        *out = ((acc + total / 2) / total).clamp(0, 255) as u8;
                     }
-                }
-                for (i, (out, &acc)) in out.iter_mut().zip(acc.iter()).enumerate() {
-                    if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
-                        return None;
+                    if job.is_some() {
+                        completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     }
-                    *out = ((acc + total / 2) / total).clamp(0, 255) as u8;
-                }
-                if job.is_some() {
-                    completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                Some(())
-            },
-        ).ok_or(FilterError::Cancelled)?;
+                    Some(())
+                },
+            )
+            .ok_or(FilterError::Cancelled)?;
     }
     Ok(())
 }
@@ -176,8 +190,12 @@ fn row_prefixes(plane: &[u8], w: usize) -> Option<Vec<u32>> {
     let len = plane.len() / w * (w + 1);
     let mut pre = Vec::with_capacity(len);
     while pre.len() < len {
-        if (pre.len() > 0 && crate::cancel::checkpoint(job.as_ref(), "shape-allocate", pre.len() as u64))
-            || crate::cancel::cancelled(job.as_ref()) { return None; }
+        if (pre.len() > 0
+            && crate::cancel::checkpoint(job.as_ref(), "shape-allocate", pre.len() as u64))
+            || crate::cancel::cancelled(job.as_ref())
+        {
+            return None;
+        }
         pre.resize(pre.len().saturating_add(4096).min(len), 0u32);
     }
     let completed = std::sync::atomic::AtomicU64::new(0);

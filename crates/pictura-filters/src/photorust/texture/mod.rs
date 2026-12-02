@@ -659,35 +659,38 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
     let bytes = pixmap.as_bytes();
     let stride = pixmap.stride();
     let Some(lum) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
-            let p = &bytes[(i / width) * stride + (i % width) * 4..];
-            (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
-        }) else {
+        let p = &bytes[(i / width) * stride + (i % width) * 4..];
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
-    let Some(mut tone) = crate::cancel::collect_indexed(lum.len(), "texture-field", |i| lum[i]) else {
+    let Some(mut tone) = crate::cancel::collect_indexed(lum.len(), "texture-field", |i| lum[i])
+    else {
         return;
     };
     crate::photorust::artistic::blur_field(&mut tone, width, height, cell * CRACK_TONE_SOFTEN);
-    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return;
+    }
     let ramp = |v: f32, from: f32, full: f32| ((v - from) / (full - from)).clamp(0.0, 1.0);
 
     // The crumple's noise, drawn once so its slope can be read off it, over
     // coordinates jagged by a fine wobble.
     let crumple = cell * CRACK_CRUMPLE;
     let Some(noise) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
-            let (x, y) = ((i % width) as f32, (i / width) as f32);
-            let grain = cell * CRACK_JAG_GRAIN;
-            let jag = cell * CRACK_JAG_PER_CELL;
-            let u = x
-                + (value_noise(x, y, 3.0, 71) - 0.5) * 2.0 * CRACK_JAG
-                + (value_noise(x, y, grain, 76) - 0.5) * 2.0 * jag;
-            let v = y
-                + (value_noise(x, y, 3.0, 72) - 0.5) * 2.0 * CRACK_JAG
-                + (value_noise(x, y, grain, 77) - 0.5) * 2.0 * jag;
-            0.55 * value_noise(u, v, crumple, 73)
-                + 0.3 * value_noise(u, v, crumple * 0.45, 74)
-                + 0.15 * value_noise(u, v, crumple * 0.2, 75)
-        }) else {
+        let (x, y) = ((i % width) as f32, (i / width) as f32);
+        let grain = cell * CRACK_JAG_GRAIN;
+        let jag = cell * CRACK_JAG_PER_CELL;
+        let u = x
+            + (value_noise(x, y, 3.0, 71) - 0.5) * 2.0 * CRACK_JAG
+            + (value_noise(x, y, grain, 76) - 0.5) * 2.0 * jag;
+        let v = y
+            + (value_noise(x, y, 3.0, 72) - 0.5) * 2.0 * CRACK_JAG
+            + (value_noise(x, y, grain, 77) - 0.5) * 2.0 * jag;
+        0.55 * value_noise(u, v, crumple, 73)
+            + 0.3 * value_noise(u, v, crumple * 0.45, 74)
+            + 0.15 * value_noise(u, v, crumple * 0.2, 75)
+    }) else {
         return;
     };
 
@@ -755,9 +758,9 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
         let dark = 1.0 - ramp(t, CRACK_DARK_FROM, CRACK_DARK_FULL);
         let mut courses = f32::MAX;
         if light > 0.0 {
-            courses = courses_at(xf, yf, cell, 0, 0.0).min(
-                courses_at(xf, yf, cell * CRACK_FINE, 1, CRACK_FINE_GAP) * CRACK_FINE_FAINT,
-            ) / light;
+            courses = courses_at(xf, yf, cell, 0, 0.0)
+                .min(courses_at(xf, yf, cell * CRACK_FINE, 1, CRACK_FINE_GAP) * CRACK_FINE_FAINT)
+                / light;
         }
         // The crumple: distance to the nearest contour of the noise, as
         // its value's distance over its slope. None of it in the light:
@@ -766,10 +769,9 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
             return courses;
         }
         let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
-        let gx = (noise[y * width + right] - noise[y * width + left])
-            / (right - left).max(1) as f32;
-        let gy = (noise[down * width + x] - noise[up * width + x])
-            / (down - up).max(1) as f32;
+        let gx =
+            (noise[y * width + right] - noise[y * width + left]) / (right - left).max(1) as f32;
+        let gy = (noise[down * width + x] - noise[up * width + x]) / (down - up).max(1) as f32;
         let slope = (gx * gx + gy * gy).sqrt().max(1e-4);
         let level = noise[i] / CRACK_CONTOUR;
         let contour = (level - level.round()).abs() * CRACK_CONTOUR / slope;
@@ -791,24 +793,26 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
         t * t * (3.0 - 2.0 * t)
     };
     let Some(mut surface) = crate::cancel::collect_indexed(width * height, "texture-field", |i| {
-            let (x, y) = ((i % width) as f32, (i / width) as f32);
-            // The groove, deeper in some stretches than others.
-            let deep = CRACK_DEEP_FLOOR
-                + CRACK_DEEP_SPREAD * value_noise(x, y, cell * CRACK_DEEP_STRETCH, 91);
-            let groove = deep * (1.0 - smooth((crack[i] - CRACK_WIDTH * 0.5) / CRACK_BEVEL));
-            // The pockets, where the paint has crumpled.
-            let dark = 1.0 - ramp(tone[i], CRACK_DARK_FROM, CRACK_DARK_FULL);
-            let pocket_size = (cell * CRACK_POCKET).max(CRACK_POCKET_MIN);
-            let n = 0.65 * value_noise(x, y, pocket_size, 92)
-                + 0.35 * value_noise(x, y, pocket_size * 0.5, 93);
-            let pocket =
-                smooth((n - CRACK_POCKET_FROM) / CRACK_POCKET_SOFT) * CRACK_POCKET_DEPTH * dark;
-            1.0 - groove.max(pocket) + lum[i] * CRACK_PICTURE_RELIEF
-        }) else {
+        let (x, y) = ((i % width) as f32, (i / width) as f32);
+        // The groove, deeper in some stretches than others.
+        let deep =
+            CRACK_DEEP_FLOOR + CRACK_DEEP_SPREAD * value_noise(x, y, cell * CRACK_DEEP_STRETCH, 91);
+        let groove = deep * (1.0 - smooth((crack[i] - CRACK_WIDTH * 0.5) / CRACK_BEVEL));
+        // The pockets, where the paint has crumpled.
+        let dark = 1.0 - ramp(tone[i], CRACK_DARK_FROM, CRACK_DARK_FULL);
+        let pocket_size = (cell * CRACK_POCKET).max(CRACK_POCKET_MIN);
+        let n = 0.65 * value_noise(x, y, pocket_size, 92)
+            + 0.35 * value_noise(x, y, pocket_size * 0.5, 93);
+        let pocket =
+            smooth((n - CRACK_POCKET_FROM) / CRACK_POCKET_SOFT) * CRACK_POCKET_DEPTH * dark;
+        1.0 - groove.max(pocket) + lum[i] * CRACK_PICTURE_RELIEF
+    }) else {
         return;
     };
     crate::photorust::artistic::blur_field(&mut surface, width, height, 0.5);
-    if crate::cancel::cancelled(crate::cancel::current().as_ref()) { return; }
+    if crate::cancel::cancelled(crate::cancel::current().as_ref()) {
+        return;
+    }
 
     let (lx, ly) = Light::TopLeft.towards();
     let shade_gain = depth / *CRACK_DEPTH.end() as f32 * CRACK_SHADE;
@@ -821,11 +825,15 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(y, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "texture-cell-output") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let (up, down) = (y.saturating_sub(1), (y + 1).min(height - 1));
             for (x, px) in out.chunks_exact_mut(4).enumerate() {
-                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let i = y * width + x;
                 let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
                 let dx = (surface[y * width + right] - surface[y * width + left])

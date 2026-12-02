@@ -164,7 +164,8 @@ pub fn radial(
     const RADIAL_TILE: usize = 64;
     let tiles_x = w.div_ceil(RADIAL_TILE);
     if let Some(job) = &job {
-        let units = h.saturating_add(tiles_x.saturating_mul(h.div_ceil(RADIAL_TILE)))
+        let units = h
+            .saturating_add(tiles_x.saturating_mul(h.div_ceil(RADIAL_TILE)))
             .saturating_add(h.saturating_mul(planes));
         job.begin_stage(units as u64);
     }
@@ -179,7 +180,8 @@ pub fn radial(
     let cy = center.1.clamp(0.0, 1.0) * (h as f64 - 1.0);
     // The planes interleaved, so a tap reads one cache line however far
     // along its arc the sample lands.
-    let Some(mut pixels) = crate::cancel::filled(n, [0u8; 4], job.as_ref(), "radial-allocate") else {
+    let Some(mut pixels) = crate::cancel::filled(n, [0u8; 4], job.as_ref(), "radial-allocate")
+    else {
         return Ok(());
     };
     pixels
@@ -404,14 +406,21 @@ fn box_blur_planes(buf: &mut PixelBuffer, radius: u32) {
             }
             src.extend(chunk.iter().map(|&v| v as f64));
         }
-        let Some(mut tmp) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-tmp") else { return; };
+        let Some(mut tmp) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-tmp") else {
+            return;
+        };
         box_blur_axis(&src, &mut tmp, w, h, r, true, job.as_ref(), &completed);
         if crate::cancel::cancelled(job.as_ref()) {
             return;
         }
-        let Some(mut out) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-out") else { return; };
+        let Some(mut out) = crate::cancel::filled(n, 0.0, job.as_ref(), "box-allocate-out") else {
+            return;
+        };
         box_blur_axis(&tmp, &mut out, w, h, r, false, job.as_ref(), &completed);
-        for (dst, src) in buf.data[base..base + n].chunks_mut(4096).zip(out.chunks(4096)) {
+        for (dst, src) in buf.data[base..base + n]
+            .chunks_mut(4096)
+            .zip(out.chunks(4096))
+        {
             if crate::cancel::cancelled(job.as_ref()) {
                 return;
             }
@@ -445,7 +454,9 @@ fn box_blur_axis(
         dst.par_chunks_mut(w).enumerate().for_each_init(
             || crate::cancel::filled(w + 1, 0.0, job, "box-prefix-allocate"),
             |pre, (y, out)| {
-                let Some(pre) = pre.as_mut() else { return; };
+                let Some(pre) = pre.as_mut() else {
+                    return;
+                };
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 if (done > 0 && crate::cancel::checkpoint(job, "filter-work", done))
                     || crate::cancel::checkpoint(job, "box-horizontal", done)
@@ -487,9 +498,17 @@ fn box_blur_axis(
                 }
                 let _active = crate::cancel::profiling::enter(job, "box-vertical");
                 let sw = BOX_STRIP.min(w - x0);
-                let Some(mut out) = crate::cancel::filled(h * sw, 0.0, job, "box-strip-allocate") else { return Vec::new(); };
-                let Some(mut line) = crate::cancel::filled(h, 0.0, job, "box-line-allocate") else { return Vec::new(); };
-                let Some(mut pre) = crate::cancel::filled(h + 1, 0.0, job, "box-prefix-allocate") else { return Vec::new(); };
+                let Some(mut out) = crate::cancel::filled(h * sw, 0.0, job, "box-strip-allocate")
+                else {
+                    return Vec::new();
+                };
+                let Some(mut line) = crate::cancel::filled(h, 0.0, job, "box-line-allocate") else {
+                    return Vec::new();
+                };
+                let Some(mut pre) = crate::cancel::filled(h + 1, 0.0, job, "box-prefix-allocate")
+                else {
+                    return Vec::new();
+                };
                 for dx in 0..sw {
                     if crate::cancel::cancelled(job) {
                         return Vec::new();

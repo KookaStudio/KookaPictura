@@ -23,7 +23,10 @@ pub use flood_tiled::{
 };
 pub use median::{median, median_cancellable};
 pub use morph::{dilate, disk_dilate, disk_erode, erode, morph_cancellable, Border};
-pub use windows::{coverage_bounds, first_covered, last_covered, map_bands, map_bands_cancellable, tiled_view, zip_tiles};
+pub use windows::{
+    coverage_bounds, first_covered, last_covered, map_bands, map_bands_cancellable, tiled_view,
+    zip_tiles,
+};
 
 /// A coverage mask (0–255 per pixel) stored as the tiled `Plane<u8>` of
 /// #1213, laid on the document grid: `Empty` where nothing is covered,

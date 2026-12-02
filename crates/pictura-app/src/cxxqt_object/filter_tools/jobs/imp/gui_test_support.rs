@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::pin::Pin;
 
-use cxx_qt::CxxQtType;
 use super::PictureView;
+use cxx_qt::CxxQtType;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
@@ -47,7 +47,9 @@ pub(super) fn new_hold(stage: &'static str) -> Arc<Hold> {
 }
 
 impl Hold {
-    pub(super) fn id(&self) -> u64 { self.id }
+    pub(super) fn id(&self) -> u64 {
+        self.id
+    }
 
     pub(super) fn reached(&self) -> bool {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).reached
@@ -58,13 +60,19 @@ impl Hold {
     }
 
     pub(super) fn release(&self) {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).released = true;
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .released = true;
         self.wake.notify_all();
     }
 
     pub(super) fn thumbnail_worker(self: &Arc<Self>, job: &Arc<JobProgress>) -> Worker {
         let worker = self.worker(job);
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).thumbnail_started += 1;
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .thumbnail_started += 1;
         worker
     }
 
@@ -87,15 +95,24 @@ impl Drop for Worker {
 }
 
 pub(super) fn release_id(id: u64) {
-    let hold = holds().lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(Weak::upgrade);
+    let hold = holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .and_then(Weak::upgrade);
     if let Some(hold) = hold {
         hold.release();
     }
 }
 
 pub(in crate::cxxqt_object) fn checkpoint(job: &Arc<JobProgress>, stage: &'static str) {
-    let candidates: Vec<_> = holds().lock().unwrap_or_else(|e| e.into_inner())
-        .values().filter_map(Weak::upgrade).filter(|hold| hold.stage == stage).collect();
+    let candidates: Vec<_> = holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .filter_map(Weak::upgrade)
+        .filter(|hold| hold.stage == stage)
+        .collect();
     for hold in candidates {
         let mut state = hold.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.token != Arc::as_ptr(job) as usize || state.released {
@@ -104,13 +121,19 @@ pub(in crate::cxxqt_object) fn checkpoint(job: &Arc<JobProgress>, stage: &'stati
         state.reached = true;
         hold.wake.notify_all();
         while !state.released && !job.cancelled() {
-            state = hold.wake.wait_timeout(state, Duration::from_millis(10))
-                .unwrap_or_else(|e| e.into_inner()).0;
+            state = hold
+                .wake
+                .wait_timeout(state, Duration::from_millis(10))
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
     }
 }
 
-pub(in crate::cxxqt_object) fn filter_commit_hold_for_test(mut view: Pin<&mut PictureView>, hold: bool) {
+pub(in crate::cxxqt_object) fn filter_commit_hold_for_test(
+    mut view: Pin<&mut PictureView>,
+    hold: bool,
+) {
     let mut rust = view.as_mut().rust_mut();
     if hold {
         rust.filter_jobs.commit_hold = Some(new_hold("filter-applied"));
@@ -120,20 +143,36 @@ pub(in crate::cxxqt_object) fn filter_commit_hold_for_test(mut view: Pin<&mut Pi
 }
 
 pub(in crate::cxxqt_object) fn filter_commit_hold_id_for_test(view: &PictureView) -> u64 {
-    view.rust().filter_jobs.commit_hold.as_ref().map_or(0, |hold| hold.id())
+    view.rust()
+        .filter_jobs
+        .commit_hold
+        .as_ref()
+        .map_or(0, |hold| hold.id())
 }
 
 pub(in crate::cxxqt_object) fn filter_commit_workers_stopped_for_test(view: &PictureView) -> bool {
-    view.rust().filter_jobs.commit_hold.as_ref().is_none_or(|hold| hold.stopped())
+    view.rust()
+        .filter_jobs
+        .commit_hold
+        .as_ref()
+        .is_none_or(|hold| hold.stopped())
 }
 
 pub(in crate::cxxqt_object) fn filter_commit_checkpoint_reached_by_id_for_test(id: u64) -> bool {
-    holds().lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(Weak::upgrade)
+    holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .and_then(Weak::upgrade)
         .is_some_and(|hold| hold.reached())
 }
 
 pub(in crate::cxxqt_object) fn filter_commit_workers_stopped_by_id_for_test(id: u64) -> bool {
-    holds().lock().unwrap_or_else(|e| e.into_inner()).get(&id).and_then(Weak::upgrade)
+    holds()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .and_then(Weak::upgrade)
         .is_none_or(|hold| hold.stopped())
 }
 
@@ -145,7 +184,10 @@ pub(in crate::cxxqt_object) fn workspace_preview_hold(view: &PictureView) -> Opt
     view.rust().filter_jobs.preview_hold.clone()
 }
 
-pub(in crate::cxxqt_object) fn filter_preview_hold_for_test(mut view: Pin<&mut PictureView>, hold: bool) {
+pub(in crate::cxxqt_object) fn filter_preview_hold_for_test(
+    mut view: Pin<&mut PictureView>,
+    hold: bool,
+) {
     let mut rust = view.as_mut().rust_mut();
     if hold {
         rust.filter_jobs.preview_hold = Some(new_hold("preview-filtered"));
@@ -155,36 +197,67 @@ pub(in crate::cxxqt_object) fn filter_preview_hold_for_test(mut view: Pin<&mut P
 }
 
 pub(in crate::cxxqt_object) fn filter_preview_hold_id_for_test(view: &PictureView) -> u64 {
-    view.rust().filter_jobs.preview_hold.as_ref().map_or(0, |hold| hold.id())
+    view.rust()
+        .filter_jobs
+        .preview_hold
+        .as_ref()
+        .map_or(0, |hold| hold.id())
 }
 
 pub(in crate::cxxqt_object) fn filter_preview_checkpoint_reached(view: &PictureView) -> bool {
-    view.rust().filter_jobs.preview_hold.as_ref().is_some_and(|hold| hold.reached())
+    view.rust()
+        .filter_jobs
+        .preview_hold
+        .as_ref()
+        .is_some_and(|hold| hold.reached())
 }
 
-pub(in crate::cxxqt_object) fn filter_gallery_thumbnail_started_for_test(view: &PictureView) -> bool {
-    view.rust().filter_jobs.preview_hold.as_ref().is_some_and(|hold| {
-        hold.state.lock().unwrap_or_else(|e| e.into_inner()).thumbnail_started > 0
-    })
+pub(in crate::cxxqt_object) fn filter_gallery_thumbnail_started_for_test(
+    view: &PictureView,
+) -> bool {
+    view.rust()
+        .filter_jobs
+        .preview_hold
+        .as_ref()
+        .is_some_and(|hold| {
+            hold.state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .thumbnail_started
+                > 0
+        })
 }
 
 pub(in crate::cxxqt_object) fn filter_preview_workers_stopped(view: &PictureView) -> bool {
-    view.rust().filter_jobs.preview_hold.as_ref().is_none_or(|hold| hold.stopped())
+    view.rust()
+        .filter_jobs
+        .preview_hold
+        .as_ref()
+        .is_none_or(|hold| hold.stopped())
 }
 
 pub(in crate::cxxqt_object) fn filter_preview_release_from_any_thread_for_test(id: u64) {
     release_id(id);
 }
 
-
-
-pub(in crate::cxxqt_object) fn filter_mask_bytes_for_test(view: &PictureView, path: &cxx_qt_lib::QString) -> cxx_qt_lib::QByteArray {
-    let Some(doc) = view.rust().session.doc.as_ref() else { return cxx_qt_lib::QByteArray::default(); };
+pub(in crate::cxxqt_object) fn filter_mask_bytes_for_test(
+    view: &PictureView,
+    path: &cxx_qt_lib::QString,
+) -> cxx_qt_lib::QByteArray {
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return cxx_qt_lib::QByteArray::default();
+    };
     let Some(coverage) = pictura_render::resolve_path(doc, &path.to_string())
-        .and_then(|layer| layer.mask.as_ref()).and_then(|mask| mask.edit_coverage()) else {
+        .and_then(|layer| layer.mask.as_ref())
+        .and_then(|mask| mask.edit_coverage())
+    else {
         return cxx_qt_lib::QByteArray::default();
     };
     let mut bytes = Vec::with_capacity(doc.width as usize * doc.height as usize);
-    for y in 0..doc.height { for x in 0..doc.width { bytes.push(coverage.sample(x as i32, y as i32)); } }
+    for y in 0..doc.height {
+        for x in 0..doc.width {
+            bytes.push(coverage.sample(x as i32, y as i32));
+        }
+    }
     cxx_qt_lib::QByteArray::from(bytes.as_slice())
 }

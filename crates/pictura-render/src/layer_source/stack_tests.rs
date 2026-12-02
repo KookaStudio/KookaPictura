@@ -245,6 +245,9 @@ fn cancelled_stack_frame_count_is_not_cached() {
     object.set_payload(stack_payload_two());
     let token = pictura_core::job::JobProgress::new();
     token.cancel();
-    assert_eq!(pictura_core::job::scope(&token, || stack_frame_count(&object)), None);
+    assert_eq!(
+        pictura_core::job::scope(&token, || stack_frame_count(&object)),
+        None
+    );
     assert_eq!(stack_frame_count(&object), Some(2));
 }

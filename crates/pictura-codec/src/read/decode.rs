@@ -5,11 +5,11 @@ use flate2::read::{DeflateDecoder, ZlibDecoder};
 use pictura_core::{Plane, Samples};
 use std::io::Read;
 
+use super::cancel::ZipInput;
 use crate::budget::DecodeBudget;
 use crate::common::*;
 use crate::depth::{planar_len, row_bytes, undo_prediction_cancellable};
 use crate::error::PsdError;
-use super::cancel::ZipInput;
 
 /// Inflate a ZIP channel payload. The reference writes a zlib-framed stream; some
 /// third-party writers emit raw deflate, so fall back to that if zlib framing
@@ -72,7 +72,11 @@ pub(super) fn read_rle_from(
     }
 
     let skipped = first.min(channels) * height;
-    let mut out = super::cancel::zeroed(planar_len(channels - first.min(channels), row_bytes, height)?)?;
+    let mut out = super::cancel::zeroed(planar_len(
+        channels - first.min(channels),
+        row_bytes,
+        height,
+    )?)?;
     // The image-data section is last, so the payload is the rest of the file.
     // It is not consumed up front: a later row that runs off the end must not
     // outrank an earlier row's decode error.
@@ -85,18 +89,24 @@ pub(super) fn read_rle_from(
         total = total.saturating_add(count);
     }
     let scanlines = out.par_chunks_mut(row_bytes).zip(
-        counts[skipped..].par_iter().zip(offsets[skipped..].par_iter()),
+        counts[skipped..]
+            .par_iter()
+            .zip(offsets[skipped..].par_iter()),
     );
     let decode = |(dst, (&count, &offset)): (&mut [u8], (&usize, &usize))| {
-        let packed = payload.get(offset..).and_then(|tail| tail.get(..count))
+        let packed = payload
+            .get(offset..)
+            .and_then(|tail| tail.get(..count))
             .ok_or(PsdError::Truncated)?;
         decode_packbits(packed, dst)
     };
     if let Some(job) = pictura_core::job::current() {
-        scanlines.try_for_each(|line| super::cancel::within(Some(&job), || {
-            super::cancel::check()?;
-            decode(line)
-        }))?;
+        scanlines.try_for_each(|line| {
+            super::cancel::within(Some(&job), || {
+                super::cancel::check()?;
+                decode(line)
+            })
+        })?;
     } else {
         let results: Vec<_> = scanlines.map(decode).collect();
         for result in results {
@@ -227,29 +237,33 @@ pub(super) fn decode_channel_tasks(
     let job = pictura_core::job::current();
     tasks
         .par_iter()
-        .map(|task| super::cancel::within(job.as_ref(), || {
-            super::cancel::check()?;
-            let mut r = Reader::new(
-                data.get(base.saturating_add(task.offset())..)
-                    .unwrap_or(&[]),
-            );
-            match task {
-                ChannelTask::Raw { len, .. } => {
-                    Ok((super::cancel::copy(r.take(*len)?)?.into(), COMPRESSION_RAW, None))
-                }
-                ChannelTask::Decode {
-                    len, width, height, ..
-                } => {
-                    let at = base.saturating_add(task.offset());
-                    if let Some(lazy) =
-                        index_channel(source, data, at, *len, *width, *height, is_psb, depth)
-                    {
-                        return lazy;
+        .map(|task| {
+            super::cancel::within(job.as_ref(), || {
+                super::cancel::check()?;
+                let mut r = Reader::new(
+                    data.get(base.saturating_add(task.offset())..)
+                        .unwrap_or(&[]),
+                );
+                match task {
+                    ChannelTask::Raw { len, .. } => Ok((
+                        super::cancel::copy(r.take(*len)?)?.into(),
+                        COMPRESSION_RAW,
+                        None,
+                    )),
+                    ChannelTask::Decode {
+                        len, width, height, ..
+                    } => {
+                        let at = base.saturating_add(task.offset());
+                        if let Some(lazy) =
+                            index_channel(source, data, at, *len, *width, *height, is_psb, depth)
+                        {
+                            return lazy;
+                        }
+                        read_channel_data(&mut r, *len, *width, *height, is_psb, depth, keep_native)
                     }
-                    read_channel_data(&mut r, *len, *width, *height, is_psb, depth, keep_native)
                 }
-            }
-        }))
+            })
+        })
         .collect()
 }
 
@@ -308,7 +322,9 @@ pub(crate) fn decode_packbits(src: &[u8], dst: &mut [u8]) -> Result<(), PsdError
                         }
                     }
                 });
-                if job.cancelled() { return Err(PsdError::Cancelled); }
+                if job.cancelled() {
+                    return Err(PsdError::Cancelled);
+                }
                 next_check = si.saturating_add(4096);
             }
         }

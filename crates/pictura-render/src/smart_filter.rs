@@ -147,8 +147,11 @@ pub fn apply_smart_filter_chain_in_mode(
     }
     let mut out = base.clone();
     for filter in filters.iter().filter(|f| f.enabled) {
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { break; }
-        if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            break;
+        }
+        if let Some(filtered) =
+            decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
         {
             out = blend_filter_output(&out, filtered, filter.blend_mode, filter.opacity);
         }
@@ -354,20 +357,32 @@ fn on_scratch(
     for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
         let mut data = Vec::with_capacity(plane);
         while data.len() < plane {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let start = data.len();
             data.resize(start.saturating_add(4096).min(plane), 0);
             base.data.read_into(c * plane + start, &mut data[start..]);
         }
-        layer.channels_mut().push(Channel { id, data: data.into() });
+        layer.channels_mut().push(Channel {
+            id,
+            data: data.into(),
+        });
     }
-    if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+    if job.as_ref().is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     edit(&mut layer)?;
     let mut data = Vec::with_capacity(plane * 4);
     for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
-        let source = layer.channels().iter().find(|ch| ch.id == id && ch.data.len() == plane);
+        let source = layer
+            .channels()
+            .iter()
+            .find(|ch| ch.id == id && ch.data.len() == plane);
         for start in (0..plane).step_by(4096) {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let len = (plane - start).min(4096);
             let at = data.len();
             data.resize(at + len, 0);
@@ -377,7 +392,12 @@ fn on_scratch(
             }
         }
     }
-    Some(PixelBuffer { width: base.width, height: base.height, channels: base.channels, data: data.into() })
+    Some(PixelBuffer {
+        width: base.width,
+        height: base.height,
+        channels: base.channels,
+        data: data.into(),
+    })
 }
 
 /// Bake a fresh source into a portable layer preview. Every active filter

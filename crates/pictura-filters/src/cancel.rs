@@ -29,7 +29,11 @@ pub(crate) fn clone_bytes(src: &[u8], job: Option<&Arc<JobProgress>>) -> Option<
     Some(copy)
 }
 
-pub(crate) fn checkpoint(job: Option<&Arc<JobProgress>>, stage: &'static str, completed: u64) -> bool {
+pub(crate) fn checkpoint(
+    job: Option<&Arc<JobProgress>>,
+    stage: &'static str,
+    completed: u64,
+) -> bool {
     #[cfg(test)]
     let paused = job.and_then(|job| test_support::hit(job, stage, completed));
     #[cfg(not(test))]
@@ -88,13 +92,20 @@ pub(crate) mod test_support {
     impl Pause {
         pub(crate) fn wait(&self) -> bool {
             let state = self.entry.state.lock().unwrap_or_else(|e| e.into_inner());
-            let (state, _) = self.entry.wake.wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
+            let (state, _) = self
+                .entry
+                .wake
+                .wait_timeout_while(state, Duration::from_secs(5), |s| !s.reached)
                 .unwrap_or_else(|e| e.into_inner());
             state.reached
         }
 
         pub(crate) fn reached(&self) -> bool {
-            self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).reached
+            self.entry
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .reached
         }
 
         pub(crate) fn release(&self) {
@@ -104,11 +115,19 @@ pub(crate) mod test_support {
         }
 
         pub(crate) fn did_work(&self) -> bool {
-            self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).did_work
+            self.entry
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .did_work
         }
 
         pub(crate) fn completed_units(&self) -> u64 {
-            self.entry.state.lock().unwrap_or_else(|e| e.into_inner()).completed
+            self.entry
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .completed
         }
     }
 
@@ -122,16 +141,29 @@ pub(crate) mod test_support {
 
     impl Paused {
         pub(super) fn record_work(self, did_work: bool) {
-            self.0.state.lock().unwrap_or_else(|e| e.into_inner()).did_work = did_work;
+            self.0
+                .state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .did_work = did_work;
         }
     }
 
-    pub(super) fn hit(job: &Arc<JobProgress>, stage: &'static str, completed: u64) -> Option<Paused> {
+    pub(super) fn hit(
+        job: &Arc<JobProgress>,
+        stage: &'static str,
+        completed: u64,
+    ) -> Option<Paused> {
         let entry = {
             let list = entries().lock().unwrap_or_else(|e| e.into_inner());
             list.iter().filter_map(Weak::upgrade).find(|entry| {
-                entry.token == Arc::as_ptr(job) as usize && entry.stage == stage
-                    && !entry.state.lock().unwrap_or_else(|e| e.into_inner()).reached
+                entry.token == Arc::as_ptr(job) as usize
+                    && entry.stage == stage
+                    && !entry
+                        .state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .reached
             })
         }?;
         let mut state = entry.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -155,7 +187,9 @@ pub(crate) fn filled<T: Clone>(
     job: Option<&Arc<JobProgress>>,
     stage: &'static str,
 ) -> Option<Vec<T>> {
-    if job.is_none() { return Some(vec![value; len]); }
+    if job.is_none() {
+        return Some(vec![value; len]);
+    }
     let mut buffer = Vec::with_capacity(len);
     while buffer.len() < len {
         if (buffer.len() > 0 && checkpoint(job, stage, buffer.len() as u64)) || cancelled(job) {
@@ -179,9 +213,7 @@ pub(crate) fn collect_indexed<T: Send>(
     }
     let mut field = Vec::with_capacity(length);
     for start in (0..length).step_by(1024) {
-        if cancelled(job.as_ref())
-            || (start > 0 && checkpoint(job.as_ref(), stage, start as u64))
-        {
+        if cancelled(job.as_ref()) || (start > 0 && checkpoint(job.as_ref(), stage, start as u64)) {
             return None;
         }
         field.extend((start..(start + 1024).min(length)).map(&sample));
@@ -198,14 +230,14 @@ pub(crate) fn stable_sort<T: Copy>(
 ) -> Option<Vec<T>> {
     const RUN: usize = 1024;
     for (i, chunk) in values.chunks_mut(RUN).enumerate() {
-        if cancelled(Some(job))
-            || (i > 0 && checkpoint(Some(job), sort_stage, i as u64))
-        {
+        if cancelled(Some(job)) || (i > 0 && checkpoint(Some(job), sort_stage, i as u64)) {
             return None;
         }
         chunk.sort_by(&compare);
     }
-    if values.len() <= RUN { return Some(values); }
+    if values.len() <= RUN {
+        return Some(values);
+    }
     let mut width = RUN;
     let mut merged = Vec::with_capacity(values.len());
     while width < values.len() {
@@ -213,15 +245,15 @@ pub(crate) fn stable_sort<T: Copy>(
             let (left, right) = pair.split_at(width.min(pair.len()));
             let (mut l, mut r) = (0, 0);
             while l < left.len() || r < right.len() {
-                if merged.len() % RUN == 0 && (cancelled(Some(job))
-                    || (!merged.is_empty() && checkpoint(Some(job), merge_stage, merged.len() as u64)))
+                if merged.len() % RUN == 0
+                    && (cancelled(Some(job))
+                        || (!merged.is_empty()
+                            && checkpoint(Some(job), merge_stage, merged.len() as u64)))
                 {
                     return None;
                 }
                 // Equal heights keep their original order.
-                if r == right.len()
-                    || (l < left.len() && !compare(&left[l], &right[r]).is_gt())
-                {
+                if r == right.len() || (l < left.len() && !compare(&left[l], &right[r]).is_gt()) {
                     merged.push(left[l]);
                     l += 1;
                 } else {
@@ -241,7 +273,9 @@ pub(crate) struct Completed<'a>(pub Option<&'a std::sync::atomic::AtomicU64>);
 
 impl Drop for Completed<'_> {
     fn drop(&mut self) {
-        if let Some(count) = self.0 { count.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+        if let Some(count) = self.0 {
+            count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 }
 
@@ -251,7 +285,8 @@ pub(crate) fn row_start(
     stage: &'static str,
 ) -> bool {
     let done = completed.load(std::sync::atomic::Ordering::Relaxed);
-    (done > 0 && (checkpoint(job, "filter-work", done) || checkpoint(job, stage, done))) || cancelled(job)
+    (done > 0 && (checkpoint(job, "filter-work", done) || checkpoint(job, stage, done)))
+        || cancelled(job)
 }
 
 /// Opt-in instrumentation for the ignored cancellation latency profile.
@@ -295,12 +330,19 @@ pub mod profiling {
     }
 
     impl Probe {
-        pub fn cancel_while_active(&self, job: &Arc<JobProgress>, timeout: Duration) -> Option<Instant> {
+        pub fn cancel_while_active(
+            &self,
+            job: &Arc<JobProgress>,
+            timeout: Duration,
+        ) -> Option<Instant> {
             if self.entry.token != Arc::as_ptr(job) as usize {
                 return None;
             }
             let active = self.entry.active.lock().unwrap_or_else(|e| e.into_inner());
-            let (active, _) = self.entry.wake.wait_timeout_while(active, timeout, |n| *n == 0)
+            let (active, _) = self
+                .entry
+                .wake
+                .wait_timeout_while(active, timeout, |n| *n == 0)
                 .unwrap_or_else(|e| e.into_inner());
             if *active == 0 {
                 return None;
@@ -314,7 +356,11 @@ pub mod profiling {
     impl Drop for Probe {
         fn drop(&mut self) {
             let mut list = entries().lock().unwrap_or_else(|e| e.into_inner());
-            list.retain(|entry| entry.upgrade().is_some_and(|entry| !Arc::ptr_eq(&entry, &self.entry)));
+            list.retain(|entry| {
+                entry
+                    .upgrade()
+                    .is_some_and(|entry| !Arc::ptr_eq(&entry, &self.entry))
+            });
             PROBES.fetch_sub(1, Ordering::Release);
         }
     }
@@ -330,9 +376,9 @@ pub mod profiling {
         };
         let entry = {
             let list = entries().lock().unwrap_or_else(|e| e.into_inner());
-            list.iter().filter_map(Weak::upgrade).find(|entry| {
-                entry.token == Arc::as_ptr(job) as usize && entry.stage == stage
-            })
+            list.iter()
+                .filter_map(Weak::upgrade)
+                .find(|entry| entry.token == Arc::as_ptr(job) as usize && entry.stage == stage)
         };
         if let Some(entry) = &entry {
             let mut active = entry.active.lock().unwrap_or_else(|e| e.into_inner());

@@ -81,7 +81,8 @@ pub(super) fn normalize(
     };
     if !bitmap_composite_decoded {
         let buffer = doc.composite.buffer();
-        let converted = if header_mode == ColorMode::Indexed && pictura_core::job::current().is_some() {
+        let cancellable = pictura_core::job::current().is_some();
+        let converted = if header_mode == ColorMode::Indexed && cancellable {
             indexed_cancellable(buffer, palette, indexed_clear)?
         } else if header_mode == ColorMode::Indexed {
             let plane = buffer.width as usize * buffer.height as usize;
@@ -233,9 +234,14 @@ pub(super) fn convert_pixels(
         }
     } else if job.is_some() {
         let plane = buf.pixel_count();
-        let planes = convert_rgb_chunks(plane, buf.channels as usize, |c, at, out| {
-            buf.data.read_into(c * plane + at, out);
-        }, convert)?;
+        let planes = convert_rgb_chunks(
+            plane,
+            buf.channels as usize,
+            |c, at, out| {
+                buf.data.read_into(c * plane + at, out);
+            },
+            convert,
+        )?;
         flatten_rgb(planes, 0)?
     } else {
         convert(&buf.data)
@@ -250,7 +256,10 @@ pub(super) fn convert_pixels(
 
 fn flatten_rgb(planes: [Vec<u8>; 3], extra: usize) -> Result<Vec<u8>, PsdError> {
     let mut packed = Vec::new();
-    let len = planes[0].len().checked_mul(3).and_then(|n| n.checked_add(extra))
+    let len = planes[0]
+        .len()
+        .checked_mul(3)
+        .and_then(|n| n.checked_add(extra))
         .ok_or_else(|| PsdError::Invalid("converted composite size overflow".into()))?;
     cancel::reserve(&mut packed, len)?;
     for channel in planes {
@@ -284,13 +293,20 @@ fn bitmap_cancellable(buf: &PixelBuffer) -> Result<Vec<u8>, PsdError> {
 }
 
 fn indexed_cancellable(
-    buf: &PixelBuffer, palette: &[u8; 768], transparent: Option<u8>,
+    buf: &PixelBuffer,
+    palette: &[u8; 768],
+    transparent: Option<u8>,
 ) -> Result<PixelBuffer, PsdError> {
     let n = buf.pixel_count();
     let with_alpha = buf.channels > 1 || transparent.is_some();
-    let rgb = crate::color_mode::convert_rgb_chunks(n, 1, |_, at, out| {
-        buf.data.read_into(at, out);
-    }, |indices| crate::indexed_to_rgb(indices, palette))?;
+    let rgb = crate::color_mode::convert_rgb_chunks(
+        n,
+        1,
+        |_, at, out| {
+            buf.data.read_into(at, out);
+        },
+        |indices| crate::indexed_to_rgb(indices, palette),
+    )?;
     let mut data = flatten_rgb(rgb, if with_alpha { n } else { 0 })?;
     if with_alpha {
         for start in (0..n).step_by(4096) {
@@ -303,12 +319,18 @@ fn indexed_cancellable(
                 buf.data.read_into(n + start, &mut alpha[..count]);
             }
             data.extend(indices[..count].iter().zip(alpha).map(|(&i, a)| {
-                if Some(i) == transparent { 0 } else { a }
+                if Some(i) == transparent {
+                    0
+                } else {
+                    a
+                }
             }));
         }
     }
     Ok(PixelBuffer {
-        width: buf.width, height: buf.height,
-        channels: if with_alpha { 4 } else { 3 }, data: data.into(),
+        width: buf.width,
+        height: buf.height,
+        channels: if with_alpha { 4 } else { 3 },
+        data: data.into(),
     })
 }

@@ -398,8 +398,10 @@ impl qobject::PictureView {
         if dirty {
             pictura_render::refresh_native_composite(&mut doc);
         }
-        let vanishing =
-            super::super::filter_tools::store_planes(rust.session.vanishing_planes.as_deref(), &doc);
+        let vanishing = super::super::filter_tools::store_planes(
+            rust.session.vanishing_planes.as_deref(),
+            &doc,
+        );
         pictura_codec::set_vanishing_point_data(&mut doc, vanishing.as_deref());
         super::super::helpers::memory_gate::clear();
         let Some(_reservation) = super::super::helpers::save_gate::reserve_save(

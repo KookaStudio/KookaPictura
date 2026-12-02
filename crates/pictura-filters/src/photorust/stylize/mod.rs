@@ -54,11 +54,13 @@ pub fn diffuse(pixmap: &mut Pixmap, mode: DiffuseMode) {
                 .par_chunks_exact_mut(stride)
                 .enumerate()
                 .try_for_each(|(row, out)| {
-                    if crate::cancel::row_start(job.as_ref(), &completed, "diffuse-anisotropic-row") {
+                    if crate::cancel::row_start(job.as_ref(), &completed, "diffuse-anisotropic-row")
+                    {
                         return Err(());
                     }
                     for x in 0..width {
-                        if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                        if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref())
+                        {
                             return Err(());
                         }
                         let colour = along_the_edge(&source, x, row as i32, width, height);
@@ -233,11 +235,15 @@ pub fn emboss(pixmap: &mut Pixmap, angle: f32, height: f32, amount: f32) {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "stylize-work") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "stylize-work") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as f32 + 0.5;
             for x in 0..width {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let at = x as f32 + 0.5;
                 // Brightness is read as height, so the two samples are the
                 // ground on either side of this pixel along the light's line.
@@ -425,7 +431,9 @@ pub fn extrude(pixmap: &mut Pixmap, opt: ExtrudeOptions) {
     }
     let size = opt.size.clamp(2, 255);
     let (width, height) = (pixmap.width(), pixmap.height());
-    let Some(source) = pixmap.clone_cancellable() else { return; };
+    let Some(source) = pixmap.clone_cancellable() else {
+        return;
+    };
     let job = crate::cancel::current();
     let middle = (width as f32 / 2.0, height as f32 / 2.0);
     let throw = opt.depth.clamp(1.0, 255.0) / 255.0 * THROW;
@@ -440,8 +448,9 @@ pub fn extrude(pixmap: &mut Pixmap, opt: ExtrudeOptions) {
         let mut x = 0u32;
         while x < width {
             if crate::cancel::cancelled(job.as_ref())
-                || (visited > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", visited)
-                    || crate::cancel::checkpoint(job.as_ref(), "extrude-plan", visited)))
+                || (visited > 0
+                    && (crate::cancel::checkpoint(job.as_ref(), "filter-work", visited)
+                        || crate::cancel::checkpoint(job.as_ref(), "extrude-plan", visited)))
             {
                 return;
             }
@@ -469,9 +478,13 @@ pub fn extrude(pixmap: &mut Pixmap, opt: ExtrudeOptions) {
         y += size;
     }
     if let Some(job) = job.as_ref() {
-        let Some(sorted) = crate::cancel::stable_sort(
-            towers, job, "extrude-sort", "extrude-merge", |a, b| a.0.total_cmp(&b.0),
-        ) else { return; };
+        let Some(sorted) =
+            crate::cancel::stable_sort(towers, job, "extrude-sort", "extrude-merge", |a, b| {
+                a.0.total_cmp(&b.0)
+            })
+        else {
+            return;
+        };
         towers = sorted;
     } else {
         towers.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -586,13 +599,17 @@ pub(crate) fn face_of_picture(
     let right = (fx1.ceil() as i32).min(pixmap.width() as i32);
     let job = crate::cancel::current();
     for y in from..to {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         let v = (y as f32 + 0.5 - fy0) / span_y;
         if !(0.0..1.0).contains(&v) {
             continue;
         }
         for x in left..right {
-            if (x - left) % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if (x - left) % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let u = (x as f32 + 0.5 - fx0) / span_x;
             if !(0.0..1.0).contains(&u) {
                 continue;
@@ -623,7 +640,9 @@ pub(crate) fn fill_convex(pixmap: &mut Pixmap, points: &[(f32, f32)], colour: Rg
 
     let job = crate::cancel::current();
     for y in first..last {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         // Rows are sampled down the middle, as everything else here is.
         let scan = y as f32 + 0.5;
         let (mut left, mut right) = (f32::MAX, f32::MIN);
@@ -646,7 +665,9 @@ pub(crate) fn fill_convex(pixmap: &mut Pixmap, points: &[(f32, f32)], colour: Rg
         let from = (left.round() as i32).max(0);
         let to = (right.round() as i32).min(pixmap.width() as i32);
         for x in from..to {
-            if (x - from) % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if (x - from) % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             pixmap.set(x, y, colour);
         }
     }
@@ -722,17 +743,24 @@ pub fn tiles(pixmap: &mut Pixmap, opt: TileOptions) {
     if !matches!(opt.fill, TileFill::UnalteredImage) {
         for (index, chunk) in pixmap.as_bytes_mut().chunks_mut(4096).enumerate() {
             if crate::cancel::cancelled(job.as_ref())
-                || (index > 0 && crate::cancel::checkpoint(job.as_ref(), "tiles-ground", index as u64))
+                || (index > 0
+                    && crate::cancel::checkpoint(job.as_ref(), "tiles-ground", index as u64))
             {
                 return;
             }
             for px in chunk.chunks_exact_mut(4) {
                 match opt.fill {
                     TileFill::BackgroundColor => px.copy_from_slice(&[
-                        opt.background.r, opt.background.g, opt.background.b, opt.background.a,
+                        opt.background.r,
+                        opt.background.g,
+                        opt.background.b,
+                        opt.background.a,
                     ]),
                     TileFill::ForegroundColor => px.copy_from_slice(&[
-                        opt.foreground.r, opt.foreground.g, opt.foreground.b, opt.foreground.a,
+                        opt.foreground.r,
+                        opt.foreground.g,
+                        opt.foreground.b,
+                        opt.foreground.a,
                     ]),
                     TileFill::InverseImage => {
                         for value in &mut px[..3] {
@@ -763,8 +791,15 @@ pub fn tiles(pixmap: &mut Pixmap, opt: TileOptions) {
                     if completed.is_multiple_of(128)
                         && (crate::cancel::cancelled(job.as_ref())
                             || (completed > 0
-                                && (crate::cancel::checkpoint(job.as_ref(), "filter-work", completed)
-                                    || crate::cancel::checkpoint(job.as_ref(), "tiles-place", completed))))
+                                && (crate::cancel::checkpoint(
+                                    job.as_ref(),
+                                    "filter-work",
+                                    completed,
+                                ) || crate::cancel::checkpoint(
+                                    job.as_ref(),
+                                    "tiles-place",
+                                    completed,
+                                ))))
                     {
                         return;
                     }
@@ -1052,7 +1087,9 @@ pub fn glowing_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothnes
 
     // Smoothness first: the gradient is taken on the blurred copy, so what
     // the blur removed never becomes an edge in the first place.
-    let Some(mut smoothed) = pixmap.clone_cancellable() else { return; };
+    let Some(mut smoothed) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(
         &mut smoothed,
         smoothness as f32 * GLOW_SMOOTHING,
@@ -1061,13 +1098,21 @@ pub fn glowing_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothnes
     // with soft edges, straight-alpha neighbours would read the hidden colour
     // of transparent pixels as a step and ring the subject with a glow it
     // does not have.
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     smoothed.premultiply();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
-    let Some(mut edges) = gradient(&smoothed) else { return; };
+    let Some(mut edges) = gradient(&smoothed) else {
+        return;
+    };
     if width / 2 > 0 {
-        let Some(dilated) = crate::photorust::convolve::dilate(&edges, (width / 2) as i32) else { return; };
+        let Some(dilated) = crate::photorust::convolve::dilate(&edges, (width / 2) as i32) else {
+            return;
+        };
         edges = dilated;
     }
 
@@ -1081,11 +1126,15 @@ pub fn glowing_edges(pixmap: &mut Pixmap, width: u32, brightness: u32, smoothnes
         .par_chunks_exact_mut(stride)
         .enumerate()
         .try_for_each(|(row, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "glow-output") { return None; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "glow-output") {
+                return None;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..edges.width() as i32 {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 let lit = edges.get(x, y);
                 let i = x as usize * 4;
                 for (c, value) in [lit.r, lit.g, lit.b].into_iter().enumerate() {
@@ -1114,11 +1163,15 @@ pub(crate) fn gradient(source: &Pixmap) -> Option<Pixmap> {
         .par_chunks_exact_mut(stride)
         .enumerate()
         .try_for_each(|(row, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "glow-gradient") { return None; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "glow-gradient") {
+                return None;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..width {
-                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
                 // Clamp-to-edge, so the border does not read as a cliff and
                 // light up all the way round the frame.
                 let sample = |dx: i32, dy: i32| {

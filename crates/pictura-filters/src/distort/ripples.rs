@@ -55,7 +55,9 @@ pub fn ocean_ripple(
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let mut lattice = Vec::with_capacity(gw * gh);
     for i in 0..gw * gh {
-        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         lattice.push(2.0 * unit_f64(&mut rng) - 1.0);
     }
     let at = |i: usize, j: usize| lattice[j.min(gh - 1) * gw + i.min(gw - 1)];
@@ -82,16 +84,22 @@ pub fn ocean_ripple(
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                     || crate::cancel::checkpoint(job.as_ref(), "ocean-ripple-row", done)
-                { return; }
+                {
+                    return;
+                }
                 for (x, out) in row.iter_mut().enumerate() {
-                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let (gx, gy) = slope(x, y);
                     let (sx, sy) = (x as f64 + reach * gx, y as f64 + reach * gy);
                     *out = to_u8(sample(&src, w, h, sx, sy));
                 }
                 completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }

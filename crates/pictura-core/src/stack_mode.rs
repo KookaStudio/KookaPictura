@@ -108,10 +108,14 @@ pub fn reduce_stack_cancellable(frames: &[PixelBuffer], mode: StackMode) -> Opti
 }
 
 fn reduce_stack_impl(
-    frames: &[PixelBuffer], mode: StackMode, job: Option<&crate::job::JobProgress>,
+    frames: &[PixelBuffer],
+    mode: StackMode,
+    job: Option<&crate::job::JobProgress>,
 ) -> Option<PixelBuffer> {
     let stopped = || job.is_some_and(crate::job::JobProgress::cancelled);
-    if stopped() { return None; }
+    if stopped() {
+        return None;
+    }
     let Some(first) = frames.first() else {
         return Some(PixelBuffer::new(0, 0, 4));
     };
@@ -125,19 +129,30 @@ fn reduce_stack_impl(
         let mut data = Vec::new();
         data.try_reserve_exact(len).ok()?;
         while data.len() < len {
-            if stopped() { return None; }
+            if stopped() {
+                return None;
+            }
             data.resize(data.len().saturating_add(4096).min(len), 0);
         }
-        PixelBuffer { width, height, channels: 4, data: data.into() }
+        PixelBuffer {
+            width,
+            height,
+            channels: 4,
+            data: data.into(),
+        }
     } else {
         PixelBuffer::new(width, height, 4)
     };
     let mut samples = Vec::with_capacity(frames.len());
     for i in 0..plane {
-        if i.is_multiple_of(256) && stopped() { return None; }
+        if i.is_multiple_of(256) && stopped() {
+            return None;
+        }
         let mut alpha = 0u8;
         for (frame_index, frame) in frames.iter().enumerate() {
-            if frame_index.is_multiple_of(256) && stopped() { return None; }
+            if frame_index.is_multiple_of(256) && stopped() {
+                return None;
+            }
             if frame.width == width && frame.height == height && frame.data.len() >= plane * 4 {
                 alpha = alpha.max(frame.data[3 * plane + i]);
             }
@@ -148,7 +163,9 @@ fn reduce_stack_impl(
         for channel in 0..3 {
             samples.clear();
             for (frame_index, frame) in frames.iter().enumerate() {
-                if frame_index.is_multiple_of(256) && stopped() { return None; }
+                if frame_index.is_multiple_of(256) && stopped() {
+                    return None;
+                }
                 if frame.width != width
                     || frame.height != height
                     || frame.data.len() < plane * 4
@@ -309,11 +326,20 @@ mod tests {
         for mode in StackMode::ALL {
             let expected = reduce_stack(&frames, mode);
             let active = JobProgress::new();
-            assert_eq!(job::scope(&active, || reduce_stack_cancellable(&frames, mode)), Some(expected));
+            assert_eq!(
+                job::scope(&active, || reduce_stack_cancellable(&frames, mode)),
+                Some(expected)
+            );
         }
         let cancelled = JobProgress::new();
         cancelled.cancel();
-        assert_eq!(job::scope(&cancelled, || reduce_stack_cancellable(&frames, StackMode::Median)), None);
+        assert_eq!(
+            job::scope(&cancelled, || reduce_stack_cancellable(
+                &frames,
+                StackMode::Median
+            )),
+            None
+        );
     }
 
     #[test]

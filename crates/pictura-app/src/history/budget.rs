@@ -41,7 +41,12 @@ impl History {
         let job = pictura_core::job::current();
         let mut removed = 0usize;
         while self.states.len() > 2 && self.held_bytes() > cap {
-            if job.as_ref().is_some_and(|job| (removed > 0 && super::planes::history_cancelled(job, "history-budget")) || job.cancelled()) { return; }
+            if job.as_ref().is_some_and(|job| {
+                (removed > 0 && super::planes::history_cancelled(job, "history-budget"))
+                    || job.cancelled()
+            }) {
+                return;
+            }
             self.drop_oldest_state();
             removed += 1;
         }

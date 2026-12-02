@@ -231,9 +231,13 @@ fn coverage(
     let (x0, y0, x1, _) = region;
     let rw = (x1 - x0) as usize;
     let mut matte = content_matte(layer, doc, region, fill);
-    if super::job_cancelled() { return None; }
+    if super::job_cancelled() {
+        return None;
+    }
     apply_mask(&mut matte, rw, x0, y0, layer, build.mask_clip);
-    if super::job_cancelled() { return None; }
+    if super::job_cancelled() {
+        return None;
+    }
     if super::matte_empty(&matte) {
         return None;
     }
@@ -257,7 +261,9 @@ pub(super) fn build_color_overlay(
         overlay.color[1] as f32 / 255.0,
         overlay.color[2] as f32 / 255.0,
     ];
-    if super::job_cancelled() { return Vec::new(); }
+    if super::job_cancelled() {
+        return Vec::new();
+    }
     let rect = PsdRect {
         top: y0,
         left: x0,

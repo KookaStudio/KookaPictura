@@ -57,7 +57,9 @@ pub(super) fn solve(
     let mut lines = Vec::new();
     let mut polygons = Vec::new();
     for (c, trace) in constraints.iter().zip(traces) {
-        if crate::cancel::cancelled(job) { return None; }
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         let Some(edges) = trace else {
             continue;
         };
@@ -69,16 +71,26 @@ pub(super) fn solve(
         for edge in edges {
             let mut samples = Vec::with_capacity(edge.len());
             for (i, &p) in edge.iter().enumerate() {
-                if (i > 0 && i.is_multiple_of(64) && crate::cancel::checkpoint(job, "awa-constraint-samples", i as u64))
-                    || crate::cancel::cancelled(job) { return None; }
+                if (i > 0
+                    && i.is_multiple_of(64)
+                    && crate::cancel::checkpoint(job, "awa-constraint-samples", i as u64))
+                    || crate::cancel::cancelled(job)
+                {
+                    return None;
+                }
                 samples.push(sample(p));
             }
-            lines.push(LineTerm { samples, orientation });
+            lines.push(LineTerm {
+                samples,
+                orientation,
+            });
         }
         if c.polygon {
             let mut axis = [0.0; 3];
             for (i, p) in c.points.iter().enumerate() {
-                if i.is_multiple_of(256) && crate::cancel::cancelled(job) { return None; }
+                if i.is_multiple_of(256) && crate::cancel::cancelled(job) {
+                    return None;
+                }
                 if let Some(v) = lens.dir([p[0] * lens.w, p[1] * lens.h]) {
                     axis = [axis[0] + v[0], axis[1] + v[1], axis[2] + v[2]];
                 }
@@ -87,12 +99,23 @@ pub(super) fn solve(
                 let mut boundary = Vec::new();
                 for edge in edges {
                     for chunk in edge.chunks(256) {
-                        if (boundary.len() > 0 && crate::cancel::checkpoint(job, "awa-polygon-boundary", boundary.len() as u64))
-                            || crate::cancel::cancelled(job) { return None; }
+                        if (boundary.len() > 0
+                            && crate::cancel::checkpoint(
+                                job,
+                                "awa-polygon-boundary",
+                                boundary.len() as u64,
+                            ))
+                            || crate::cancel::cancelled(job)
+                        {
+                            return None;
+                        }
                         boundary.extend_from_slice(chunk);
                     }
                 }
-                polygons.push(Polygon { boundary, axis: normalize(axis) });
+                polygons.push(Polygon {
+                    boundary,
+                    axis: normalize(axis),
+                });
             }
         }
     }
@@ -107,7 +130,9 @@ pub(super) fn solve(
     let clipped: Vec<bool> = points.iter().map(|&p| lens.clipped(p)).collect();
     let mut system = Normal::new(2 * n);
     for k in 0..n {
-        if k.is_multiple_of(256) && crate::cancel::cancelled(job) { return None; }
+        if k.is_multiple_of(256) && crate::cancel::cancelled(job) {
+            return None;
+        }
         let w = if clipped[k] {
             RIM_WEIGHT
         } else {
@@ -119,13 +144,16 @@ pub(super) fn solve(
     let nx = grid.nx();
     for j in 0..grid.cy {
         for i in 0..grid.cx {
-            if i.is_multiple_of(64) && crate::cancel::cancelled(job) { return None; }
+            if i.is_multiple_of(64) && crate::cancel::cancelled(job) {
+                return None;
+            }
             let k = j * nx + i;
             for tri in [[k, k + 1, k + nx + 1], [k, k + nx + 1, k + nx]] {
                 if tri.iter().any(|&v| clipped[v]) {
                     continue;
                 }
-                let (reference, weight) = reference_shape(lens, &points, base, &polygons, tri, job)?;
+                let (reference, weight) =
+                    reference_shape(lens, &points, base, &polygons, tri, job)?;
                 add_similarity(&mut system, tri, reference, weight);
             }
         }
@@ -141,10 +169,14 @@ pub(super) fn solve(
         1
     };
     for _ in 0..passes {
-        if crate::cancel::cancelled(job) { return None; }
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         let mut pass = system.clone_cancellable(job)?;
         for line in &lines {
-            if crate::cancel::cancelled(job) { return None; }
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
             add_line(&mut pass, line, &x, job)?;
         }
         x = pass.conjugate_gradients(x, job)?;
@@ -169,9 +201,14 @@ fn reference_shape(
     ];
     let mut found = None;
     for polygon in polygons {
-        if inside(&polygon.boundary, centroid, job)? { found = Some(polygon); break; }
+        if inside(&polygon.boundary, centroid, job)? {
+            found = Some(polygon);
+            break;
+        }
     }
-    let Some(polygon) = found else { return Some(plain); };
+    let Some(polygon) = found else {
+        return Some(plain);
+    };
     let a = polygon.axis;
     let helper = if a[0].abs() < 0.9 {
         [1.0, 0.0, 0.0]
@@ -203,12 +240,21 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 /// Even-odd point-in-polygon.
-fn inside(boundary: &[[f64; 2]], p: [f64; 2], job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<bool> {
+fn inside(
+    boundary: &[[f64; 2]],
+    p: [f64; 2],
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<bool> {
     let mut odd = false;
     let n = boundary.len();
     for i in 0..n {
-        if (i > 0 && i.is_multiple_of(256) && crate::cancel::checkpoint(job, "awa-polygon-inside", i as u64))
-            || crate::cancel::cancelled(job) { return None; }
+        if (i > 0
+            && i.is_multiple_of(256)
+            && crate::cancel::checkpoint(job, "awa-polygon-inside", i as u64))
+            || crate::cancel::cancelled(job)
+        {
+            return None;
+        }
         let (a, b) = (boundary[i], boundary[(i + 1) % n]);
         if (a[1] > p[1]) != (b[1] > p[1]) {
             let x = a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]);
@@ -278,7 +324,12 @@ fn output(sample: &Sample, x: &[f64]) -> [f64; 2] {
 
 /// Every sample of `line` on one line through its first sample, across the
 /// normal its orientation (or, unfixed, the current solution) gives.
-fn add_line(system: &mut Normal, line: &LineTerm, x: &[f64], job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<()> {
+fn add_line(
+    system: &mut Normal,
+    line: &LineTerm,
+    x: &[f64],
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<()> {
     let (Some(first), Some(last)) = (line.samples.first(), line.samples.last()) else {
         return Some(());
     };
@@ -297,7 +348,9 @@ fn add_line(system: &mut Normal, line: &LineTerm, x: &[f64], job: Option<&std::s
         }
     };
     for (i, s) in line.samples[1..].iter().enumerate() {
-        if i.is_multiple_of(256) && crate::cancel::cancelled(job) { return None; }
+        if i.is_multiple_of(256) && crate::cancel::cancelled(job) {
+            return None;
+        }
         let mut entries = Vec::with_capacity(16);
         let anchor = first.weights.iter().map(|&(i, w)| (i, -w));
         for (i, w) in s.weights.iter().copied().chain(anchor) {
@@ -325,21 +378,31 @@ impl Normal {
         }
     }
 
-    fn clone_cancellable(&self, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Self> {
+    fn clone_cancellable(
+        &self,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<Self> {
         let mut rows = Vec::with_capacity(self.rows.len());
         for (i, row) in self.rows.iter().enumerate() {
             if (i > 0 && crate::cancel::checkpoint(job, "awa-system-copy", i as u64))
-                || crate::cancel::cancelled(job) { return None; }
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
             let mut copy = Vec::with_capacity(row.len());
             for chunk in row.chunks(256) {
-                if crate::cancel::cancelled(job) { return None; }
+                if crate::cancel::cancelled(job) {
+                    return None;
+                }
                 copy.extend_from_slice(chunk);
             }
             rows.push(copy);
         }
         let mut rhs = Vec::with_capacity(self.rhs.len());
         for chunk in self.rhs.chunks(1024) {
-            if crate::cancel::cancelled(job) { return None; }
+            if crate::cancel::cancelled(job) {
+                return None;
+            }
             rhs.extend_from_slice(chunk);
         }
         Some(Self { rows, rhs })
@@ -367,16 +430,30 @@ impl Normal {
         }
     }
 
-    fn multiply(&self, x: &[f64], out: &mut [f64], job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<()> {
+    fn multiply(
+        &self,
+        x: &[f64],
+        out: &mut [f64],
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<()> {
         for (i, (o, row)) in out.iter_mut().zip(&self.rows).enumerate() {
-            if (i > 0 && i.is_multiple_of(64) && crate::cancel::checkpoint(job, "awa-multiply", i as u64))
-                || crate::cancel::cancelled(job) { return None; }
+            if (i > 0
+                && i.is_multiple_of(64)
+                && crate::cancel::checkpoint(job, "awa-multiply", i as u64))
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
             *o = row.iter().map(|&(j, v)| v * x[j as usize]).sum();
         }
         Some(())
     }
 
-    fn conjugate_gradients(&self, mut x: Vec<f64>, job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Vec<f64>> {
+    fn conjugate_gradients(
+        &self,
+        mut x: Vec<f64>,
+        job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+    ) -> Option<Vec<f64>> {
         let n = x.len();
         let diag: Vec<f64> = (0..n)
             .map(|i| {
@@ -402,7 +479,10 @@ impl Normal {
         let mut ap = vec![0.0; n];
         for iteration in 0..MAX_ITERATIONS {
             if (iteration > 0 && crate::cancel::checkpoint(job, "awa-solve", iteration as u64))
-                || crate::cancel::cancelled(job) { return None; }
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
             if r.iter().map(|v| v * v).sum::<f64>().sqrt() <= TOLERANCE * norm_b {
                 break;
             }

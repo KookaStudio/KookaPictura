@@ -203,7 +203,9 @@ impl Slot {
     /// collides with an enclosing one re-enters its own key.
     fn resolve(&self, build: impl FnOnce() -> Artifact) -> Artifact {
         let job = pictura_core::job::current();
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return Artifact::Missing; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return Artifact::Missing;
+        }
         let mut state = self.lock();
         if let State::Ready(artifact) = &*state {
             crate::metrics::count_source_hit();
@@ -214,9 +216,13 @@ impl Slot {
         if rayon::current_thread_index().is_none() {
             while matches!(*state, State::Building(owner) if owner != me) {
                 state = if let Some(job) = &job {
-                    let (next, _) = self.ready.wait_timeout(state, std::time::Duration::from_millis(10))
+                    let (next, _) = self
+                        .ready
+                        .wait_timeout(state, std::time::Duration::from_millis(10))
                         .unwrap_or_else(|e| e.into_inner());
-                    if job.cancelled() { return Artifact::Missing; }
+                    if job.cancelled() {
+                        return Artifact::Missing;
+                    }
                     next
                 } else {
                     self.ready.wait(state).unwrap_or_else(|e| e.into_inner())
@@ -386,7 +392,9 @@ fn lookup(key: Key, build: impl FnOnce() -> Artifact) -> Artifact {
         }
     };
     let artifact = cell.resolve(build);
-    if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return artifact; }
+    if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+        return artifact;
+    }
     let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
     cache.note_size(key, artifact.size());
     artifact
@@ -400,7 +408,10 @@ thread_local! {
 fn cached_buffer_if_ready(kind: Kind, hash: u64) -> Option<Arc<PixelBuffer>> {
     let cell = {
         let mut cache = cache().lock().unwrap_or_else(|e| e.into_inner());
-        let i = cache.entries.iter().position(|entry| entry.key == Key::new(kind, hash))?;
+        let i = cache
+            .entries
+            .iter()
+            .position(|entry| entry.key == Key::new(kind, hash))?;
         cache.touch(i)
     };
     let state = cell.lock();
@@ -675,17 +686,29 @@ fn allocate_source_buffer(width: u32, height: u32, channels: u8) -> Option<Pixel
     let Some(job) = pictura_core::job::current() else {
         return Some(PixelBuffer::new(width, height, channels));
     };
-    let len = (width as usize).checked_mul(height as usize)?.checked_mul(channels as usize)?;
+    let len = (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(channels as usize)?;
     let mut data = Vec::new();
     data.try_reserve_exact(len).ok()?;
     while data.len() < len {
-        if job.cancelled() { return None; }
+        if job.cancelled() {
+            return None;
+        }
         data.resize(data.len().saturating_add(4096).min(len), 0);
     }
-    Some(PixelBuffer { width, height, channels, data: data.into() })
+    Some(PixelBuffer {
+        width,
+        height,
+        channels,
+        data: data.into(),
+    })
 }
 
-fn with_merged_alpha(comp: &PixelBuffer, channels: &[pictura_core::Channel]) -> Option<PixelBuffer> {
+fn with_merged_alpha(
+    comp: &PixelBuffer,
+    channels: &[pictura_core::Channel],
+) -> Option<PixelBuffer> {
     let plane = comp.width as usize * comp.height as usize;
     if plane == 0 || !matches!(comp.channels, 1 | 3) {
         return Some(comp.clone());
@@ -698,11 +721,15 @@ fn with_merged_alpha(comp: &PixelBuffer, channels: &[pictura_core::Channel]) -> 
     let (colour, rest) = out.data.as_mut_slice().split_at_mut(colors * plane);
     if let Some(job) = pictura_core::job::current() {
         for (i, dst) in colour.chunks_mut(4096).enumerate() {
-            if job.cancelled() { return None; }
+            if job.cancelled() {
+                return None;
+            }
             comp.data.read_into(i * 4096, dst);
         }
         for (i, dst) in rest.chunks_mut(4096).enumerate() {
-            if job.cancelled() { return None; }
+            if job.cancelled() {
+                return None;
+            }
             alpha.data.read_into(i * 4096, dst);
         }
     } else {

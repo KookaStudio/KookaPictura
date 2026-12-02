@@ -90,7 +90,9 @@ pub fn fibers(
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                     || crate::cancel::checkpoint(job.as_ref(), "fibers-work", done)
-                { return Err(FilterError::Cancelled); }
+                {
+                    return Err(FilterError::Cancelled);
+                }
                 chunk.fill(mid);
                 completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
@@ -120,7 +122,9 @@ pub fn fibers(
         .par_chunks_exact_mut(OCTAVES)
         .enumerate()
         .for_each(|(x, octaves)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for (octave, cell) in octaves.iter_mut().enumerate() {
                 let along = x as f32 / BANDS[octave];
                 let phase = noise2(seed ^ 0x27d4_eb2d, along, 0.0) * 512.0;
@@ -130,7 +134,9 @@ pub fn fibers(
                 *cell = (phase, length);
             }
         });
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
 
     // The hair octaves' lattices land on every pixel or every other one, so
     // they come out hard-edged while the clump octaves stay smooth gradients.
@@ -142,9 +148,13 @@ pub fn fibers(
             let done = completed.load(std::sync::atomic::Ordering::Relaxed);
             if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                 || crate::cancel::checkpoint(job.as_ref(), "fibers-work", done)
-            { return; }
+            {
+                return;
+            }
             for (x, cell) in line.iter_mut().enumerate() {
-                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x.is_multiple_of(128) && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 let part = |from: usize, to: usize, run: f32, falloff: f32| {
                     let (mut sum, mut weight, mut total) = (0.0, 1.0, 0.0);
                     for octave in from..to {
@@ -166,20 +176,26 @@ pub fn fibers(
             }
             completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
-    if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return Err(FilterError::Cancelled);
+    }
 
     // A sum of noises sits in a narrow band around its mean, which is grey
     // mush; stretch it to the full range, clipping the extremes as CS6 does.
     let count = n as f32;
     let mut total = 0.0f32;
     for (i, &v) in field.iter().enumerate() {
-        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         total += v;
     }
     let mean = total / count;
     let mut squared = 0.0f32;
     for (i, &v) in field.iter().enumerate() {
-        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if i.is_multiple_of(1024) && crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
         squared += (v - mean) * (v - mean);
     }
     let spread = (squared / count).sqrt().max(f32::EPSILON);
@@ -193,13 +209,17 @@ pub fn fibers(
             .par_chunks_mut(1024)
             .zip(field.par_chunks(1024))
             .for_each(|(out, values)| {
-                if crate::cancel::cancelled(job.as_ref()) { return; }
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 for (out, &v) in out.iter_mut().zip(values) {
                     let v = (0.5 + (v - mean) * stretch).clamp(0.0, 1.0);
                     *out = (bg + (fg - bg) * v) as u8;
                 }
             });
-        if crate::cancel::cancelled(job.as_ref()) { return Err(FilterError::Cancelled); }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return Err(FilterError::Cancelled);
+        }
     }
     Ok(())
 }

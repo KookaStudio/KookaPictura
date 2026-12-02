@@ -32,7 +32,9 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
     let softness = softness.clamp(*KNIFE_SOFTNESS.start(), *KNIFE_SOFTNESS.end());
 
     for _ in 0..KNIFE_PASSES {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         kuwahara(pixmap, (size / 3).max(1) as usize);
     }
     let steps = (1 + detail * 3) as f32;
@@ -42,7 +44,12 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
         ((rounded * 0.5 + v * 0.5) * 255.0).round() as u8
     });
     for (i, px) in pixmap.as_bytes_mut().chunks_exact_mut(4).enumerate() {
-        if i % 1024 == 0 && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "palette-map", i as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+        if i % 1024 == 0
+            && ((i > 0 && crate::cancel::checkpoint(job.as_ref(), "palette-map", i as u64))
+                || crate::cancel::cancelled(job.as_ref()))
+        {
+            return;
+        }
         for c in 0..3 {
             px[c] = palette[px[c] as usize];
         }
@@ -55,7 +62,9 @@ pub fn palette_knife(pixmap: &mut Pixmap, size: u32, detail: u32, softness: u32)
 /// `h = ⌈reach/2⌉`. Summed-area tables make the cost independent of `reach`.
 pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
     let half = reach.div_ceil(2).max(1) as isize;
     // Five planes per pixel — r, g, b, brightness, brightness² — summed over
@@ -64,7 +73,9 @@ pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
     let len = sw * sh;
     let mut sums = Vec::with_capacity(len);
     while sums.len() < len {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         sums.resize((sums.len() + 1024).min(len), [0f64; 5]);
     }
     let bytes = pixmap.as_bytes();
@@ -72,7 +83,14 @@ pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
         let mut run = [0f64; 5];
         for x in 0..w {
             let done = y * w + x;
-            if x % 128 == 0 && ((done > 0 && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done as u64) || crate::cancel::checkpoint(job.as_ref(), "kuwahara-sum", done as u64))) || crate::cancel::cancelled(job.as_ref())) { return; }
+            if x % 128 == 0
+                && ((done > 0
+                    && (crate::cancel::checkpoint(job.as_ref(), "filter-work", done as u64)
+                        || crate::cancel::checkpoint(job.as_ref(), "kuwahara-sum", done as u64)))
+                    || crate::cancel::cancelled(job.as_ref()))
+            {
+                return;
+            }
             let p = &bytes[(y * w + x) * 4..];
             let (r, g, b) = (p[0] as f64, p[1] as f64, p[2] as f64);
             let l = 0.299 * r + 0.587 * g + 0.114 * b;
@@ -99,10 +117,18 @@ pub(crate) fn kuwahara(pixmap: &mut Pixmap, reach: usize) {
         .par_chunks_exact_mut(w * 4)
         .enumerate()
         .for_each(|(y, row)| {
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
                 let done = y * w + x;
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "kuwahara-output", done as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(job.as_ref(), "kuwahara-output", done as u64))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let (x, y) = (x as isize, y as isize);
                 let mut best = (f64::MAX, [0f64; 5]);
                 for (dx, dy) in [(-half, -half), (half, -half), (-half, half), (half, half)] {
@@ -324,7 +350,11 @@ pub(crate) fn roughness(pixmap: &Pixmap, reach: u32) -> Option<Pixmap> {
             if crate::cancel::row_start(job.as_ref(), &completed, "roughness-row") {
                 return Err(());
             }
-            for (x, (out, mean)) in out.chunks_exact_mut(4).zip(mean.chunks_exact(4)).enumerate() {
+            for (x, (out, mean)) in out
+                .chunks_exact_mut(4)
+                .zip(mean.chunks_exact(4))
+                .enumerate()
+            {
                 if x.is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
                     return Err(());
                 }
@@ -362,11 +392,15 @@ pub(crate) fn lay_the_paint(pixmap: &mut Pixmap, load: &Pixmap, calm: &Pixmap, r
         .par_chunks_exact_mut(stride)
         .enumerate()
         .for_each(|(row, out)| {
-            if crate::cancel::row_start(job.as_ref(), &completed, "paint-dabs") { return; }
+            if crate::cancel::row_start(job.as_ref(), &completed, "paint-dabs") {
+                return;
+            }
             let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
             let y = row as i32;
             for x in 0..w {
-                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                    return;
+                }
                 // The four areas with this pixel at a corner, named by where
                 // their middles are. Clamped, so a pixel at the frame's edge
                 // dips its brush inside the picture rather than off it.
@@ -415,14 +449,18 @@ pub(crate) fn raise_the_paint(pixmap: &mut Pixmap, scale: f32, amount: f32) {
     if amount <= 0.0 || pixmap.is_empty() {
         return;
     }
-    let Some(mut flattened) = pixmap.clone_cancellable() else { return; };
+    let Some(mut flattened) = pixmap.clone_cancellable() else {
+        return;
+    };
     crate::photorust::convolve::gaussian_blur_accelerated(&mut flattened, scale);
-    if paint_stopped() { return; }
+    if paint_stopped() {
+        return;
+    }
     let flat = flattened.as_bytes();
     paint_pixels(pixmap, "paint-raise", |i, out| {
         for c in 0..3 {
-            let lift = ((out[c] as f32 - flat[i * 4 + c] as f32) * amount)
-                .clamp(-RELIEF_CAP, RELIEF_CAP);
+            let lift =
+                ((out[c] as f32 - flat[i * 4 + c] as f32) * amount).clamp(-RELIEF_CAP, RELIEF_CAP);
             out[c] = (out[c] as f32 + lift).clamp(0.0, 255.0).round() as u8;
         }
     });
@@ -539,7 +577,10 @@ pub fn film_grain(pixmap: &mut Pixmap, grain: u32, highlight_area: u32, intensit
                 if x % 128 == 0 {
                     let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                     if (done > 0 && crate::cancel::checkpoint(job.as_ref(), "film-grain", done))
-                        || crate::cancel::cancelled(job.as_ref()) { return Err(()); }
+                        || crate::cancel::cancelled(job.as_ref())
+                    {
+                        return Err(());
+                    }
                 }
                 let i = x as usize * 4;
                 let silver = speck(x, y, 0);

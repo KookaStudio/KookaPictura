@@ -26,12 +26,20 @@ pub(crate) fn dilate(source: &Pixmap, radius: i32) -> Option<Pixmap> {
             .par_chunks_exact_mut(stride)
             .enumerate()
             .try_for_each(|(row, out)| {
-                let stage = if horizontal { "dilate-horizontal" } else { "dilate-vertical" };
-                if crate::cancel::row_start(job.as_ref(), &completed, stage) { return None; }
+                let stage = if horizontal {
+                    "dilate-horizontal"
+                } else {
+                    "dilate-vertical"
+                };
+                if crate::cancel::row_start(job.as_ref(), &completed, stage) {
+                    return None;
+                }
                 let _completed = crate::cancel::Completed(job.as_ref().map(|_| &completed));
                 let y = row as i32;
                 for x in 0..width {
-                    if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if (x as usize).is_multiple_of(64) && crate::cancel::cancelled(job.as_ref()) {
+                        return None;
+                    }
                     let mut best = [0u8; 3];
                     for step in -radius..=radius {
                         let p = if horizontal {
@@ -71,11 +79,17 @@ pub fn gaussian_blur(pixmap: &mut Pixmap, radius: f32) {
 
     let job = crate::cancel::current();
     pixmap.premultiply();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     blur_pass(pixmap, &kernel, taps, true);
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     blur_pass(pixmap, &kernel, taps, false);
-    if !crate::cancel::cancelled(job.as_ref()) { pixmap.unpremultiply(); }
+    if !crate::cancel::cancelled(job.as_ref()) {
+        pixmap.unpremultiply();
+    }
 }
 
 /// Gaussian blur through the active rendering backend.
@@ -107,10 +121,14 @@ pub(crate) fn gaussian_kernel_1d(sigma: f32, taps: i32) -> Vec<f32> {
 /// One separable pass. `horizontal` selects the axis.
 fn blur_pass(pixmap: &mut Pixmap, kernel: &[f32], taps: i32, horizontal: bool) {
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as i32;
     let height = pixmap.height() as i32;
-    let Some(src) = pixmap.clone_cancellable() else { return; };
+    let Some(src) = pixmap.clone_cancellable() else {
+        return;
+    };
     let src_ref = &src;
     let stride = pixmap.stride();
 
@@ -120,14 +138,27 @@ fn blur_pass(pixmap: &mut Pixmap, kernel: &[f32], taps: i32, horizontal: bool) {
         .enumerate()
         .for_each(|(y, out_row)| {
             let y = y as i32;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width {
                 let done = y as u64 * width as u64 + x as u64;
-                let stage = if horizontal { "photorust-blur-horizontal" } else { "photorust-blur-vertical" };
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), stage, done)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                let stage = if horizontal {
+                    "photorust-blur-horizontal"
+                } else {
+                    "photorust-blur-vertical"
+                };
+                if x % 128 == 0
+                    && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), stage, done))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let mut acc = [0.0f32; 4];
                 for (i, &w) in kernel.iter().enumerate() {
-                    if i % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if i % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let d = i as i32 - taps;
                     let (sx, sy) = if horizontal {
                         ((x + d).clamp(0, width - 1), y)
@@ -159,11 +190,17 @@ pub fn box_blur(pixmap: &mut Pixmap, radius: u32) {
 
     let job = crate::cancel::current();
     pixmap.premultiply();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     blur_pass(pixmap, &kernel, taps, true);
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     blur_pass(pixmap, &kernel, taps, false);
-    if !crate::cancel::cancelled(job.as_ref()) { pixmap.unpremultiply(); }
+    if !crate::cancel::cancelled(job.as_ref()) {
+        pixmap.unpremultiply();
+    }
 }
 
 /// Average every pixel within `radius` — a *circular* window, not a square.
@@ -183,13 +220,17 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
         return;
     }
     let job = crate::cancel::current();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
     let width = pixmap.width() as usize;
     let height = pixmap.height() as usize;
     let reach = radius as i32;
 
     pixmap.premultiply();
-    if crate::cancel::cancelled(job.as_ref()) { return; }
+    if crate::cancel::cancelled(job.as_ref()) {
+        return;
+    }
 
     // (height + 1) × (width + 1) so that a span sum needs no bounds test, and
     // `u64` because a channel's total reaches 255 × the pixel count, which
@@ -198,7 +239,9 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
     let sat_len = (height + 1) * stride_sat;
     let mut sat = Vec::with_capacity(sat_len);
     while sat.len() < sat_len {
-        if crate::cancel::cancelled(job.as_ref()) { return; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return;
+        }
         sat.resize((sat.len() + 1024).min(sat_len), 0u64);
     }
     {
@@ -209,7 +252,17 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
             let mut running = [0u64; 4];
             for x in 0..width {
                 let done = y * width + x;
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "disc-summed-area", done as u64)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "disc-summed-area",
+                            done as u64,
+                        ))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let i = done * 4;
                 for c in 0..4 {
                     running[c] += src[i + c] as u64;
@@ -233,14 +286,23 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
         .enumerate()
         .for_each(|(row, out)| {
             let y = row as i32;
-            if crate::cancel::cancelled(job.as_ref()) { return; }
+            if crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             for x in 0..width as i32 {
                 let done = row as u64 * width as u64 + x as u64;
-                if x % 128 == 0 && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "disc-output", done)) || crate::cancel::cancelled(job.as_ref())) { return; }
+                if x % 128 == 0
+                    && ((done > 0 && crate::cancel::checkpoint(job.as_ref(), "disc-output", done))
+                        || crate::cancel::cancelled(job.as_ref()))
+                {
+                    return;
+                }
                 let mut total = [0u64; 4];
                 let mut count = 0u64;
                 for (index, &half) in spans_ref.iter().enumerate() {
-                    if index % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+                    if index % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                        return;
+                    }
                     let yy = y + index as i32 - reach;
                     if yy < 0 || yy >= height as i32 {
                         continue;
@@ -270,7 +332,9 @@ pub fn disc_blur(pixmap: &mut Pixmap, radius: u32) {
             }
         });
 
-    if !crate::cancel::cancelled(job.as_ref()) { pixmap.unpremultiply(); }
+    if !crate::cancel::cancelled(job.as_ref()) {
+        pixmap.unpremultiply();
+    }
 }
 
 #[cfg(test)]
@@ -359,9 +423,13 @@ pub fn average(pixmap: &mut Pixmap) {
     for y in 0..pixmap.height() as i32 {
         if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
             || crate::cancel::checkpoint(job.as_ref(), "average-work", completed)
-        { return; }
+        {
+            return;
+        }
         for x in 0..pixmap.width() as i32 {
-            if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let px = pixmap.get(x, y);
             r += px.r as u64;
             g += px.g as u64;
@@ -379,9 +447,13 @@ pub fn average(pixmap: &mut Pixmap) {
     for y in 0..pixmap.height() as i32 {
         if (completed > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", completed))
             || crate::cancel::checkpoint(job.as_ref(), "average-work", completed)
-        { return; }
+        {
+            return;
+        }
         for x in 0..pixmap.width() as i32 {
-            if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 128 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             pixmap.set(x, y, mean);
         }
         completed += 1;
@@ -499,11 +571,15 @@ pub fn dust_and_scratches(pixmap: &mut Pixmap, radius: u32, threshold: u32) {
     let limit = threshold.min(255) as i32;
     let median_bytes = medians.as_bytes();
 
-    for (index, (out, medians)) in pixmap.as_bytes_mut().chunks_mut(4096)
-        .zip(median_bytes.chunks(4096)).enumerate()
+    for (index, (out, medians)) in pixmap
+        .as_bytes_mut()
+        .chunks_mut(4096)
+        .zip(median_bytes.chunks(4096))
+        .enumerate()
     {
         if crate::cancel::cancelled(job.as_ref())
-            || (index > 0 && crate::cancel::checkpoint(job.as_ref(), "dust-writeback", index as u64))
+            || (index > 0
+                && crate::cancel::checkpoint(job.as_ref(), "dust-writeback", index as u64))
         {
             return;
         }

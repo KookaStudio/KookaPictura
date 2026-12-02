@@ -318,7 +318,16 @@ impl LiquifyMesh {
         } else {
             Nodes::filled_in_job(len, [0.0; 2], job.as_ref())?
         };
-        let mut out = Self { width, height, cell, cols, rows, d, freeze, clip: None };
+        let mut out = Self {
+            width,
+            height,
+            cell,
+            cols,
+            rows,
+            d,
+            freeze,
+            clip: None,
+        };
         if same_size {
             out.clip = self.clip;
             return Some(out);
@@ -328,8 +337,13 @@ impl LiquifyMesh {
         for j in 0..out.rows {
             for i in 0..out.cols {
                 let done = j * out.cols + i;
-                if (done > 0 && done.is_multiple_of(256) && crate::cancel::checkpoint(job.as_ref(), "liquify-scale", done as u64))
-                    || crate::cancel::cancelled(job.as_ref()) { return None; }
+                if (done > 0
+                    && done.is_multiple_of(256)
+                    && crate::cancel::checkpoint(job.as_ref(), "liquify-scale", done as u64))
+                    || crate::cancel::cancelled(job.as_ref())
+                {
+                    return None;
+                }
                 let p = out.node_pos(i, j);
                 let v = self.displacement(p[0] * sx, p[1] * sy);
                 out.d[done] = [(v[0] / sx) as f32, (v[1] / sy) as f32];
@@ -349,10 +363,21 @@ impl LiquifyMesh {
             for j in 0..out.rows {
                 for i in 0..out.cols {
                     let done = j * out.cols + i;
-                    if (done > 0 && done.is_multiple_of(256) && crate::cancel::checkpoint(job.as_ref(), "liquify-scale-clip", done as u64))
-                        || crate::cancel::cancelled(job.as_ref()) { return None; }
+                    if (done > 0
+                        && done.is_multiple_of(256)
+                        && crate::cancel::checkpoint(
+                            job.as_ref(),
+                            "liquify-scale-clip",
+                            done as u64,
+                        ))
+                        || crate::cancel::cancelled(job.as_ref())
+                    {
+                        return None;
+                    }
                     let p = out.node_pos(i, j);
-                    if !out.contains(p[0], p[1]) { out.d[done] = [0.0; 2]; }
+                    if !out.contains(p[0], p[1]) {
+                        out.d[done] = [0.0; 2];
+                    }
                 }
             }
         }
@@ -569,15 +594,21 @@ impl LiquifyMesh {
     /// faithfully as shifts. Returns segment end points in pairs, each pair
     /// followed by a NaN point.
     pub fn grid_lines(&self, rect: [f64; 4], spacing: f64, step: f64) -> Vec<[f64; 2]> {
-        self.grid_lines_cancellable(rect, spacing, step).unwrap_or_default()
+        self.grid_lines_cancellable(rect, spacing, step)
+            .unwrap_or_default()
     }
 
     /// Trace the grid for a scoped workspace job, throwing away incomplete segments.
     pub fn grid_lines_cancellable(
-        &self, rect: [f64; 4], spacing: f64, step: f64,
+        &self,
+        rect: [f64; 4],
+        spacing: f64,
+        step: f64,
     ) -> Option<Vec<[f64; 2]>> {
         let job = crate::cancel::current();
-        if crate::cancel::cancelled(job.as_ref()) { return None; }
+        if crate::cancel::cancelled(job.as_ref()) {
+            return None;
+        }
         let mut out = Vec::new();
         let (w, h) = (f64::from(self.width), f64::from(self.height));
         let mut rect = rect;
@@ -609,8 +640,15 @@ impl LiquifyMesh {
                 if i.is_multiple_of(256) {
                     let done = j * cols + i;
                     if crate::cancel::cancelled(job.as_ref())
-                        || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "liquify-grid-source", done as u64))
-                    { return None; }
+                        || (done > 0
+                            && crate::cancel::checkpoint(
+                                job.as_ref(),
+                                "liquify-grid-source",
+                                done as u64,
+                            ))
+                    {
+                        return None;
+                    }
                 }
                 let p = at(i, j);
                 let d = self.displacement(p[0], p[1]);
@@ -625,18 +663,32 @@ impl LiquifyMesh {
                 if i.is_multiple_of(256) {
                     let done = j * (cols - 1) + i;
                     if crate::cancel::cancelled(job.as_ref())
-                        || (done > 0 && crate::cancel::checkpoint(job.as_ref(), "liquify-grid-contour", done as u64))
-                    { return None; }
+                        || (done > 0
+                            && crate::cancel::checkpoint(
+                                job.as_ref(),
+                                "liquify-grid-contour",
+                                done as u64,
+                            ))
+                    {
+                        return None;
+                    }
                 }
                 let corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
                 let pos = corners.map(|(i, j)| at(i, j));
                 for axis in [0, 1] {
-                    let v = [previous[i][axis], previous[i + 1][axis], next[i + 1][axis], next[i][axis]];
+                    let v = [
+                        previous[i][axis],
+                        previous[i + 1][axis],
+                        next[i + 1][axis],
+                        next[i][axis],
+                    ];
                     let lo = v.iter().copied().fold(f64::INFINITY, f64::min);
                     let hi = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                     let mut k = (lo / spacing).ceil();
                     while k * spacing <= hi {
-                        if crate::cancel::cancelled(job.as_ref()) { return None; }
+                        if crate::cancel::cancelled(job.as_ref()) {
+                            return None;
+                        }
                         contour_cell(&pos, &v, k * spacing, &mut out);
                         k += 1.0;
                     }
@@ -820,7 +872,14 @@ impl Window {
         }
     }
 
-    fn sample(&self, live: &Nodes<[f32; 2]>, cols: usize, rows: usize, gx: f64, gy: f64) -> [f64; 2] {
+    fn sample(
+        &self,
+        live: &Nodes<[f32; 2]>,
+        cols: usize,
+        rows: usize,
+        gx: f64,
+        gy: f64,
+    ) -> [f64; 2] {
         let (lx, ly) = (gx - self.i0 as f64, gy - self.j0 as f64);
         if lx >= 0.0 && ly >= 0.0 && lx <= (self.w - 1) as f64 && ly <= (self.h - 1) as f64 {
             bilinear(self.w, self.h, lx, ly, |i| self.nodes[i])

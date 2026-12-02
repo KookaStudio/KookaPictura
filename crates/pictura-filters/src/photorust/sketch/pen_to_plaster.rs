@@ -48,9 +48,14 @@ pub fn graphic_pen(
     let angle = direction.angle().to_radians();
     let (dx, dy) = (angle.cos(), -angle.sin());
     let streak = (PEN_STREAK + length * PEN_STREAK_PER_STEP).max(1.0);
-    let Some(mut hatch) = crate::photorust::artistic::streaked_noise(w, h, streak, 161, (dx, dy)) else { return; };
+    let Some(mut hatch) = crate::photorust::artistic::streaked_noise(w, h, streak, 161, (dx, dy))
+    else {
+        return;
+    };
     unit_spread(&mut hatch);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     let shift = (balance - 0.5) * PEN_BALANCE_SPAN;
     let ink = [
@@ -68,10 +73,11 @@ pub fn graphic_pen(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
-            let tone =
-                (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
             // How much of the sheet this tone wants inked: its darkness,
             // slid towards ink or paper by Balance and wound up by the
             // gain so that a dark area reaches solid.
@@ -220,9 +226,10 @@ pub fn halftone_pattern(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
-            let tone =
-                (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
+            let tone = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) / 255.0;
             let darkness = 1.0 - tone;
             // The tone this pixel has to beat to take ink: little where a
             // mark falls, much where the paper is meant to show. Where
@@ -383,11 +390,15 @@ pub fn note_paper(
 
     // Paper or hole: the softened brightness against the cut. Image Balance
     // runs the cut from black at 0 to white at 50.
-    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+    let Some(mut tone) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
     blur_field(&mut tone, w, h, NOTE_SMOOTH);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let cut = balance / *NOTE_BALANCE.end() as f32;
     let Some(paper) = sketch_field(tone.len(), |i| {
         let t = tone[i];
@@ -405,26 +416,34 @@ pub fn note_paper(
         return;
     };
     blur_field(&mut surface, w, h, NOTE_WALL);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     if graininess > 0.0 {
-        let Some(mut fibre) = sketch_field(w * h, |i| crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 7919) - 0.5) else {
+        let Some(mut fibre) = sketch_field(w * h, |i| {
+            crate::photorust::artistic::noise((i % w) as i32, (i / w) as i32 + 7919) - 0.5
+        }) else {
             return;
         };
         blur_field(&mut fibre, w, h, NOTE_FIBRE);
-        if sketch_stopped() { return; }
+        if sketch_stopped() {
+            return;
+        }
         // Drawn out along the row, so a fibre is longer than it is tall.
         let Some(mut drawn) = sketch_field(w * h, |i| {
-                let x = i % w;
-                let left = if x > 0 { fibre[i - 1] } else { fibre[i] };
-                let right = if x + 1 < w { fibre[i + 1] } else { fibre[i] };
-                (left + fibre[i] + right) / 3.0
+            let x = i % w;
+            let left = if x > 0 { fibre[i - 1] } else { fibre[i] };
+            let right = if x + 1 < w { fibre[i + 1] } else { fibre[i] };
+            (left + fibre[i] + right) / 3.0
         }) else {
             return;
         };
         // Blurring white noise flattens it; `unit_spread` puts it back to a
         // known height so Graininess means the same thing at every blur.
         unit_spread(&mut drawn);
-        if sketch_stopped() { return; }
+        if sketch_stopped() {
+            return;
+        }
         let height = graininess * NOTE_GRAIN_PER_STEP;
         if !sketch_update(&mut surface, |i, value| *value += drawn[i] * height) {
             return;
@@ -451,7 +470,9 @@ pub fn note_paper(
         let up = y.saturating_sub(1);
         let down = (y + 1).min(h - 1);
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             let left = x.saturating_sub(1);
             let right = (x + 1).min(w - 1);
@@ -461,8 +482,8 @@ pub fn note_paper(
             // sheet would catch, so flat paper is exactly its colour.
             let (nx, ny, nz) = (-gx * steep, -gy * steep, 1.0);
             let tilt = (nx * nx + ny * ny + nz * nz).sqrt();
-            let lit = ((nx * lx + ny * ly + nz * lz) / tilt / lz).max(0.0)
-                / tilt.powf(NOTE_OCCLUSION);
+            let lit =
+                ((nx * lx + ny * ly + nz * lz) / tilt / lz).max(0.0) / tilt.powf(NOTE_OCCLUSION);
             let p = paper[i];
             for c in 0..3 {
                 let base = hole[c] + (sheet[c] - hole[c]) * p;
@@ -546,14 +567,18 @@ pub fn photocopy(
     let darkness = darkness.clamp(*COPY_DARKNESS.start(), *COPY_DARKNESS.end()) as f32;
     let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
 
-    let Some(tone) = sketch_pixels(pixmap, |p| 0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) else {
+    let Some(tone) = sketch_pixels(pixmap, |p| {
+        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    }) else {
         return;
     };
     let Some(mut around) = sketch_field(tone.len(), |i| tone[i]) else {
         return;
     };
     blur_field(&mut around, w, h, COPY_REACH + detail * COPY_REACH_PER_STEP);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
 
     let gain = darkness * COPY_GAIN_PER_STEP / 255.0;
     let toner = [
@@ -570,7 +595,9 @@ pub fn photocopy(
     let job = crate::cancel::current();
     sketch_rows(pixmap, |y, row| {
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             // Only what is darker than its surroundings takes toner; a
             // pixel lighter than them is paper, however dark it is.
@@ -718,7 +745,9 @@ pub fn plaster(
 
     // The plaster: the softened brightness against the cut, 1 where it is
     // lighter. Image Balance runs the cut from black to white.
-    let Some(mut tone) = sketch_pixels(pixmap, |p| (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0) else {
+    let Some(mut tone) = sketch_pixels(pixmap, |p| {
+        (0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.0
+    }) else {
         return;
     };
     blur_field(
@@ -727,11 +756,17 @@ pub fn plaster(
         h,
         PLASTER_SMOOTH + smoothness * PLASTER_SMOOTH_PER_STEP,
     );
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     let cut = balance / *PLASTER_BALANCE.end() as f32;
     let Some(plaster) = sketch_field(tone.len(), |i| {
         let t = tone[i];
-        if t >= cut { 1.0 } else { 0.0 }
+        if t >= cut {
+            1.0
+        } else {
+            0.0
+        }
     }) else {
         return;
     };
@@ -742,7 +777,9 @@ pub fn plaster(
         return;
     };
     blur_field(&mut edge, w, h, PLASTER_EDGE);
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     // The bevel's coordinate: 1 in open plaster, 0 deep in a pool, a half on
     // the edge, running smoothly across the bevel's whole width.
     let mut bevel = plaster;
@@ -752,7 +789,9 @@ pub fn plaster(
         h,
         PLASTER_BEVEL + smoothness * PLASTER_BEVEL_PER_STEP,
     );
-    if sketch_stopped() { return; }
+    if sketch_stopped() {
+        return;
+    }
     // The height. The pools stand proud and their tops are flat right out to
     // the edge: the whole slope lies on the plaster side of it. That is
     // where CS6 draws the relief — a bright band on the plaster along the
@@ -814,14 +853,16 @@ pub fn plaster(
         let up = y.saturating_sub(1);
         let down = (y + 1).min(h - 1);
         for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) { return; }
+            if x % 256 == 0 && crate::cancel::cancelled(job.as_ref()) {
+                return;
+            }
             let i = y * w + x;
             let g = bevel[i];
             let e = edge[i];
             let p = ((0.5 - e) / PLASTER_EDGE_AA + 0.5).clamp(0.0, 1.0);
             // The surface's normal, leaning down the slope.
-            let gx = (height[y * w + (x + 1).min(w - 1)] - height[y * w + x.saturating_sub(1)])
-                * 0.5;
+            let gx =
+                (height[y * w + (x + 1).min(w - 1)] - height[y * w + x.saturating_sub(1)]) * 0.5;
             let gy = (height[down * w + x] - height[up * w + x]) * 0.5;
             let (nx, ny, nz) = (-gx * PLASTER_STEEP, -gy * PLASTER_STEEP, 1.0);
             let n = (nx * nx + ny * ny + nz * nz).sqrt();

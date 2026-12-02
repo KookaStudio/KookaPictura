@@ -88,14 +88,18 @@ pub(crate) fn decode_path_records(data: &[u8], width: u32, height: u32) -> Optio
     let job = pictura_core::job::current();
     let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
     while r.remaining() >= RECORD {
-        if cancelled() { return None; }
+        if cancelled() {
+            return None;
+        }
         match r.u16().ok()? {
             selector @ (0 | 3) => {
                 let count = r.u16().ok()? as usize;
                 r.skip(22).ok()?;
                 let mut points = Vec::with_capacity(count);
                 for index in 0..count {
-                    if index.is_multiple_of(256) && cancelled() { return None; }
+                    if index.is_multiple_of(256) && cancelled() {
+                        return None;
+                    }
                     let kind = r.u16().ok()?;
                     if !matches!(kind, 1 | 2 | 4 | 5) {
                         return None;

@@ -504,10 +504,14 @@ pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
     let job = pictura_core::job::current();
     let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
     let copy = |input: &[u8]| {
-        if job.is_none() { return Some(input.to_vec()); }
+        if job.is_none() {
+            return Some(input.to_vec());
+        }
         let mut bytes = Vec::with_capacity(input.len());
         for chunk in input.chunks(32 * 1024) {
-            if cancelled() { return None; }
+            if cancelled() {
+                return None;
+            }
             bytes.extend_from_slice(chunk);
         }
         (!cancelled()).then_some(bytes)
@@ -516,7 +520,9 @@ pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
     let mut out = Vec::new();
     let mut consumed = 0;
     while reader.remaining() >= 4 {
-        if cancelled() { break; }
+        if cancelled() {
+            break;
+        }
         let start = reader.pos;
         let Ok(signature) = reader.take(4) else {
             break;
@@ -550,9 +556,18 @@ pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
         if !size.is_multiple_of(2) && reader.take(1).is_err() {
             break;
         }
-        let Some(data) = copy(data) else { break; };
-        let Some(raw) = copy(&reader.data[start..reader.pos]) else { break; };
-        out.push(ImageResource { id, name, data, raw });
+        let Some(data) = copy(data) else {
+            break;
+        };
+        let Some(raw) = copy(&reader.data[start..reader.pos]) else {
+            break;
+        };
+        out.push(ImageResource {
+            id,
+            name,
+            data,
+            raw,
+        });
         consumed = reader.pos;
     }
     (out, consumed)

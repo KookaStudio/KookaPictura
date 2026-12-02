@@ -60,11 +60,15 @@ pub fn median(buf: &mut PixelBuffer, radius: u32) -> Result<(), FilterError> {
                 let done = completed.load(std::sync::atomic::Ordering::Relaxed);
                 (done > 0 && crate::cancel::checkpoint(job.as_ref(), "filter-work", done))
                     || crate::cancel::checkpoint(job.as_ref(), "median-work", done)
-            }).ok_or(FilterError::Cancelled)?
+            })
+            .ok_or(FilterError::Cancelled)?
         } else {
             mask_ops::median(&buf.data[base..base + n], w, h, r)
         };
-        for (dst, src) in buf.data[base..base + n].chunks_mut(4096).zip(med.chunks(4096)) {
+        for (dst, src) in buf.data[base..base + n]
+            .chunks_mut(4096)
+            .zip(med.chunks(4096))
+        {
             if crate::cancel::cancelled(job.as_ref()) {
                 return Err(FilterError::Cancelled);
             }

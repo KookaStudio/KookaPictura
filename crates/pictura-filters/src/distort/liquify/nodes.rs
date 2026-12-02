@@ -20,7 +20,9 @@ impl<T: Copy> Nodes<T> {
     }
 
     pub(super) fn filled_in_job(
-        len: usize, value: T, job: Option<&Arc<JobProgress>>,
+        len: usize,
+        value: T,
+        job: Option<&Arc<JobProgress>>,
     ) -> Option<Self> {
         let blocks_len = len.div_ceil(BLOCK);
         let mut blocks = Vec::new();
@@ -28,10 +30,15 @@ impl<T: Copy> Nodes<T> {
         let full: Arc<[T]> = vec![value; len.min(BLOCK)].into();
         for index in 0..blocks_len {
             if crate::cancel::cancelled(job)
-                || (index > 0 && crate::cancel::checkpoint(
-                    job, "liquify-scale-allocate", (index * BLOCK) as u64,
-                ))
-            { return None; }
+                || (index > 0
+                    && crate::cancel::checkpoint(
+                        job,
+                        "liquify-scale-allocate",
+                        (index * BLOCK) as u64,
+                    ))
+            {
+                return None;
+            }
             let left = len - index * BLOCK;
             if left < BLOCK && index != 0 {
                 blocks.push(vec![value; left].into());
@@ -39,10 +46,15 @@ impl<T: Copy> Nodes<T> {
                 blocks.push(full.clone());
             }
         }
-        Some(Self { blocks: Arc::new(blocks), len })
+        Some(Self {
+            blocks: Arc::new(blocks),
+            len,
+        })
     }
 
-    pub(super) fn len(&self) -> usize { self.len }
+    pub(super) fn len(&self) -> usize {
+        self.len
+    }
 
     pub(super) fn blocks(&self) -> impl Iterator<Item = &[T]> {
         self.blocks.iter().map(AsRef::as_ref)
@@ -66,9 +78,12 @@ impl<T: Copy> Nodes<T> {
 impl<T: PartialEq> PartialEq for Nodes<T> {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.blocks, &other.blocks)
-            || (self.len == other.len && self.blocks.iter().zip(other.blocks.iter()).all(|(a, b)| {
-                Arc::ptr_eq(a, b) || a == b
-            }))
+            || (self.len == other.len
+                && self
+                    .blocks
+                    .iter()
+                    .zip(other.blocks.iter())
+                    .all(|(a, b)| Arc::ptr_eq(a, b) || a == b))
     }
 }
 

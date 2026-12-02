@@ -78,8 +78,8 @@ pub(crate) fn restore_layer_transparency(
     for layer in layers {
         cancel::check()?;
         let n = layer.rect.width().max(0) as usize * layer.rect.height().max(0) as usize;
-        if let Some(Samples::U8(indices)) = crate::write::layer_retained(layer, 8, 0)
-            .filter(|samples| samples.len() == n)
+        if let Some(Samples::U8(indices)) =
+            crate::write::layer_retained(layer, 8, 0).filter(|samples| samples.len() == n)
         {
             let channels = layer.channels_mut();
             let alpha = channels.iter().position(|channel| channel.id == -1);
@@ -96,13 +96,20 @@ pub(crate) fn restore_layer_transparency(
                         channels[slot].data.read_into(start, &mut original[..count]);
                     }
                     out.extend(index[..count].iter().zip(original).map(|(&i, a)| {
-                        if i == clear { 0 } else { a }
+                        if i == clear {
+                            0
+                        } else {
+                            a
+                        }
                     }));
                 }
                 if let Some(slot) = alpha {
                     channels[slot].data = out.into();
                 } else {
-                    channels.push(pictura_core::Channel { id: -1, data: out.into() });
+                    channels.push(pictura_core::Channel {
+                        id: -1,
+                        data: out.into(),
+                    });
                 }
             }
             layer.background = false;

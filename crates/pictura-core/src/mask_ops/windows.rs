@@ -22,7 +22,10 @@ use crate::Plane;
 /// or when the value is zero: the kernels in use (morphology, median, blur)
 /// map a constant to itself, and a zero window to zero at any border.
 pub fn map_bands(
-    mask: &TiledMask, w: usize, h: usize, pad: usize,
+    mask: &TiledMask,
+    w: usize,
+    h: usize,
+    pad: usize,
     f: impl Fn(&[u8], usize, usize) -> Vec<u8> + Sync,
 ) -> TiledMask {
     map_bands_impl(mask, w, h, pad, &f, None).expect("uncancellable mask operation completes")
@@ -30,7 +33,10 @@ pub fn map_bands(
 
 /// Returns no partial mask when the supplied job is cancelled.
 pub fn map_bands_cancellable(
-    mask: &TiledMask, w: usize, h: usize, pad: usize,
+    mask: &TiledMask,
+    w: usize,
+    h: usize,
+    pad: usize,
     f: impl Fn(&[u8], usize, usize) -> Vec<u8> + Sync,
     job: &std::sync::Arc<crate::job::JobProgress>,
 ) -> Option<TiledMask> {
@@ -38,11 +44,16 @@ pub fn map_bands_cancellable(
 }
 
 fn map_bands_impl(
-    mask: &TiledMask, w: usize, h: usize, pad: usize,
+    mask: &TiledMask,
+    w: usize,
+    h: usize,
+    pad: usize,
     f: &(impl Fn(&[u8], usize, usize) -> Vec<u8> + Sync),
     job: Option<&std::sync::Arc<crate::job::JobProgress>>,
 ) -> Option<TiledMask> {
-    if job.is_some_and(|job| job.cancelled()) { return None; }
+    if job.is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     let grid = Grid::new(w, h);
     let mut out = Plane::filled(w, h, 1, 0u8);
     if w == 0 || h == 0 {
@@ -51,18 +62,28 @@ fn map_bands_impl(
     // Past `pad` from every covered pixel a kernel reads only zeros and
     // gives zero, so only the coverage's box grown by `pad` is computed.
     let Some((bx0, by0, bx1, by1)) = coverage_bounds_impl(mask, w, h, job) else {
-        return if job.is_some_and(|job| job.cancelled()) { None } else { Some(out) };
+        return if job.is_some_and(|job| job.cancelled()) {
+            None
+        } else {
+            Some(out)
+        };
     };
-    if job.is_some_and(|job| job.cancelled()) { return None; }
+    if job.is_some_and(|job| job.cancelled()) {
+        return None;
+    }
     let (cx0, cy0) = (bx0.saturating_sub(pad), by0.saturating_sub(pad));
     let (cx1, cy1) = ((bx1 + pad).min(w), (by1 + pad).min(h));
     // The runs of tiles to compute in each band of tile rows.
     let mut bands: Vec<Band> = Vec::new();
     for ty in 0..grid.rows {
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let mut compute = Vec::new();
         for tx in 0..grid.cols {
-            if job.is_some_and(|job| job.cancelled()) { return None; }
+            if job.is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let t = ty * grid.cols + tx;
             let (x0, y0, tw, th) = grid.rect(t);
             // The window clipped to the canvas. A window of zeros stays zero
@@ -105,7 +126,9 @@ fn map_bands_impl(
     let windows = merge(bands, pad, w, h);
     let mut start = 0;
     while start < windows.len() {
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         // As many windows at once as the cores take, within the cap.
         let mut end = start + 1;
         let mut held = windows[start].pixels(pad, w, h);
@@ -122,19 +145,25 @@ fn map_bands_impl(
             .collect();
         for part in parts {
             for (x0, x1, y0, rows, centre) in part? {
-                if job.is_some_and(|job| job.cancelled()) { return None; }
+                if job.is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 if job.is_none() {
                     out.write_rect_from(x0..x1, y0..y0 + rows, w, &centre);
                 } else {
                     let stride = x1 - x0;
                     for top in (0..rows).step_by(TILE) {
                         for left in (0..stride).step_by(TILE) {
-                            if job.is_some_and(|job| job.cancelled()) { return None; }
+                            if job.is_some_and(|job| job.cancelled()) {
+                                return None;
+                            }
                             let tw = (stride - left).min(TILE);
                             let th = (rows - top).min(TILE);
                             let mut tile = Vec::with_capacity(tw * th);
                             for row in top..top + th {
-                                tile.extend_from_slice(&centre[row * stride + left..row * stride + left + tw]);
+                                tile.extend_from_slice(
+                                    &centre[row * stride + left..row * stride + left + tw],
+                                );
                             }
                             let xs = x0 + left..x0 + left + tw;
                             let ys = y0 + top..y0 + top + th;
@@ -147,8 +176,14 @@ fn map_bands_impl(
         }
         start = end;
     }
-    if job.is_none() { out.settle(); }
-    if job.is_some_and(|job| job.cancelled()) { None } else { Some(out) }
+    if job.is_none() {
+        out.settle();
+    }
+    if job.is_some_and(|job| job.cancelled()) {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// The most pixels one [`map_bands`] window holds.
@@ -200,7 +235,9 @@ impl Window {
         f: &(impl Fn(&[u8], usize, usize) -> Vec<u8> + Sync),
         job: Option<&std::sync::Arc<crate::job::JobProgress>>,
     ) -> Option<Vec<Part>> {
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let (y0, y1) = self.rows();
         let (wy0, wy1) = (y0.saturating_sub(pad), (y1 + pad).min(h));
         let (wx0, wx1) = (self.x0.saturating_sub(pad), (self.x1 + pad).min(w));
@@ -212,7 +249,9 @@ impl Window {
         } else {
             for y in wy0..wy1 {
                 for left in (wx0..wx1).step_by(4096) {
-                    if job.is_some_and(|job| job.cancelled()) { return None; }
+                    if job.is_some_and(|job| job.cancelled()) {
+                        return None;
+                    }
                     let len = (wx1 - left).min(4096);
                     let at = src.len();
                     src.resize(at + len, 0);
@@ -222,7 +261,9 @@ impl Window {
         }
         let result = f(&src, ww, wh);
         drop(src);
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let mut parts = Vec::new();
         for band in &self.bands {
             for &(x0, x1) in &band.runs {
@@ -231,7 +272,9 @@ impl Window {
                 for dy in 0..band.rows {
                     let at = (band.y0 - wy0 + dy) * ww + (x0 - wx0);
                     for chunk in result[at..at + cw].chunks(4096) {
-                        if job.is_some_and(|job| job.cancelled()) { return None; }
+                        if job.is_some_and(|job| job.cancelled()) {
+                            return None;
+                        }
                         centre.extend_from_slice(chunk);
                     }
                 }
@@ -317,12 +360,18 @@ pub fn last_covered(row: &[u8]) -> Option<usize> {
 /// mask, or `None` when it covers nothing. A tiled mask skips its `Empty`
 /// tiles and takes a covered `Uniform` tile whole; a flat one is scanned row
 /// by row.
-pub fn coverage_bounds(mask: &TiledMask, w: usize, h: usize) -> Option<(usize, usize, usize, usize)> {
+pub fn coverage_bounds(
+    mask: &TiledMask,
+    w: usize,
+    h: usize,
+) -> Option<(usize, usize, usize, usize)> {
     coverage_bounds_impl(mask, w, h, None)
 }
 
 fn coverage_bounds_impl(
-    mask: &TiledMask, w: usize, h: usize,
+    mask: &TiledMask,
+    w: usize,
+    h: usize,
     job: Option<&std::sync::Arc<crate::job::JobProgress>>,
 ) -> Option<(usize, usize, usize, usize)> {
     if w == 0 || h == 0 || mask.len() < w * h {
@@ -338,7 +387,9 @@ fn coverage_bounds_impl(
     if mask.geometry() == Some((w, h, 1)) {
         let grid = Grid::new(w, h);
         for t in 0..grid.count() {
-            if job.is_some_and(|job| job.cancelled()) { return None; }
+            if job.is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             let (x0, y0, tw, th) = grid.rect(t);
             let Some(tile) = mask.tile_at(t) else {
                 continue;
@@ -363,7 +414,9 @@ fn coverage_bounds_impl(
         let mut scratch = [0u8; 4096];
         for y in 0..h {
             for x in (0..w).step_by(scratch.len()) {
-                if job.is_some_and(|job| job.cancelled()) { return None; }
+                if job.is_some_and(|job| job.cancelled()) {
+                    return None;
+                }
                 let len = (w - x).min(scratch.len());
                 mask.read_into(y * w + x, &mut scratch[..len]);
                 if let Some(first) = first_covered(&scratch[..len]) {
@@ -375,7 +428,9 @@ fn coverage_bounds_impl(
         return found;
     }
     for y in 0..h {
-        if job.is_some_and(|job| job.cancelled()) { return None; }
+        if job.is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         let Some(row) = mask.row(y, w) else {
             break;
         };

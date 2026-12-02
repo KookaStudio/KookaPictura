@@ -317,14 +317,25 @@ fn cancellable_mask_bands_keep_results_and_discard_cancelled_work() {
     mask.tile(w, h);
     let job = crate::job::JobProgress::new();
     let expected = map_bands(&mask, w, h, 2, |data, _, _| data.to_vec());
-    let actual = super::map_bands_cancellable(&mask, w, h, 2, |data, _, _| data.to_vec(), &job).unwrap();
+    let actual =
+        super::map_bands_cancellable(&mask, w, h, 2, |data, _, _| data.to_vec(), &job).unwrap();
     assert_eq!(actual, expected);
     let observed = std::sync::atomic::AtomicBool::new(false);
-    let cancelled = super::map_bands_cancellable(&mask, w, h, 2, |data, _, _| {
-        observed.store(crate::job::current().is_some_and(|current| std::sync::Arc::ptr_eq(&current, &job)), std::sync::atomic::Ordering::Relaxed);
-        job.cancel();
-        data.to_vec()
-    }, &job);
+    let cancelled = super::map_bands_cancellable(
+        &mask,
+        w,
+        h,
+        2,
+        |data, _, _| {
+            observed.store(
+                crate::job::current().is_some_and(|current| std::sync::Arc::ptr_eq(&current, &job)),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            job.cancel();
+            data.to_vec()
+        },
+        &job,
+    );
     assert!(cancelled.is_none());
     assert!(observed.load(std::sync::atomic::Ordering::Relaxed));
     assert_eq!(mask.to_vec(), bytes);

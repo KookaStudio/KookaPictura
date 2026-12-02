@@ -17,9 +17,16 @@ pub(super) fn census_adjust(
 ) {
     let job = pictura_core::job::current();
     for (i, chunk) in allocations.chunks(256).enumerate() {
-        if job.as_ref().is_some_and(|job| (i > 0 && super::planes::history_cancelled(job, "history-census")) || job.cancelled()) { return; }
-        if add { census.add_all(side, chunk.iter().copied()); }
-        else { census.remove_all(side, chunk.iter().copied()); }
+        if job.as_ref().is_some_and(|job| {
+            (i > 0 && super::planes::history_cancelled(job, "history-census")) || job.cancelled()
+        }) {
+            return;
+        }
+        if add {
+            census.add_all(side, chunk.iter().copied());
+        } else {
+            census.remove_all(side, chunk.iter().copied());
+        }
     }
 }
 
@@ -45,18 +52,32 @@ impl History {
         let target_before = self.current_target.clone();
         self.current_target = target.clone();
         tile_planes(doc);
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return; }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let mut current = doc.clone();
         let stored_snapshot = Snapshot {
             doc: doc.clone(),
             selection: selection.clone(),
             quick_mask: None,
         };
-        census_adjust(&mut self.census, Side::Kept, doc_allocations(&stored_snapshot.doc), true);
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return; }
+        census_adjust(
+            &mut self.census,
+            Side::Kept,
+            doc_allocations(&stored_snapshot.doc),
+            true,
+        );
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         let stored = Stored::Full(stored_snapshot);
         stamp_agreed(&mut current, doc);
-        census_adjust(&mut self.census, Side::Live, doc_allocations(&current), true);
+        census_adjust(
+            &mut self.census,
+            Side::Live,
+            doc_allocations(&current),
+            true,
+        );
         self.current = Some(Snapshot {
             doc: current,
             selection: selection.clone(),
@@ -76,17 +97,32 @@ impl History {
         });
         self.cursor = self.states.len() - 1;
         self.enforce_depth();
-        if pictura_core::job::current().is_some_and(|job| job.cancelled()) { return; }
+        if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
+            return;
+        }
         self.enforce_byte_cap();
     }
 
-    pub(super) fn truncate_states_cancellable(&mut self, len: usize, job: &std::sync::Arc<pictura_core::job::JobProgress>) -> bool {
+    pub(super) fn truncate_states_cancellable(
+        &mut self,
+        len: usize,
+        job: &std::sync::Arc<pictura_core::job::JobProgress>,
+    ) -> bool {
         let len = len.min(self.states.len());
         let mut removed = 0usize;
         while self.states.len() > len {
-            if (removed > 0 && super::planes::history_cancelled(job, "history-truncate")) || job.cancelled() { return false; }
+            if (removed > 0 && super::planes::history_cancelled(job, "history-truncate"))
+                || job.cancelled()
+            {
+                return false;
+            }
             let entry = self.states.pop().expect("state exists");
-            census_adjust(&mut self.census, Side::Kept, super::stored_allocations(&entry.stored), false);
+            census_adjust(
+                &mut self.census,
+                Side::Kept,
+                super::stored_allocations(&entry.stored),
+                false,
+            );
             removed += 1;
         }
         !job.cancelled()

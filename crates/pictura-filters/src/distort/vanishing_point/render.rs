@@ -7,17 +7,27 @@ use super::geometry::P2;
 
 /// Each pixel's line coverage (0–1): the most any one segment gives, so
 /// crossings do not darken twice.
-pub(super) fn coverage(w: usize, h: usize, lines: &[[P2; 2]], job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<Vec<f32>> {
+pub(super) fn coverage(
+    w: usize,
+    h: usize,
+    lines: &[[P2; 2]],
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<Vec<f32>> {
     let len = w.checked_mul(h)?;
     let mut cover = Vec::with_capacity(len);
     while cover.len() < len {
         if (!cover.is_empty() && crate::cancel::checkpoint(job, "vp-allocate", cover.len() as u64))
-            || crate::cancel::cancelled(job) { return None; }
+            || crate::cancel::cancelled(job)
+        {
+            return None;
+        }
         cover.resize(cover.len().saturating_add(4096).min(len), 0f32);
     }
     let mut completed = 0u64;
     for &[a, b] in lines {
-        if crate::cancel::cancelled(job) { return None; }
+        if crate::cancel::cancelled(job) {
+            return None;
+        }
         if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite()) {
             continue;
         }
@@ -38,8 +48,13 @@ pub(super) fn coverage(w: usize, h: usize, lines: &[[P2; 2]], job: Option<&std::
             continue;
         }
         for m in first..=last as usize {
-            if (completed > 0 && completed.is_multiple_of(256) && crate::cancel::checkpoint(job, "vp-coverage", completed))
-                || crate::cancel::cancelled(job) { return None; }
+            if (completed > 0
+                && completed.is_multiple_of(256)
+                && crate::cancel::checkpoint(job, "vp-coverage", completed))
+                || crate::cancel::cancelled(job)
+            {
+                return None;
+            }
             completed += 1;
             let mc = m as f64 + 0.5;
             let t = if steep {
@@ -79,13 +94,20 @@ pub(super) fn coverage(w: usize, h: usize, lines: &[[P2; 2]], job: Option<&std::
 
 /// Composite black at `coverage` over `buf`'s colour planes (straight alpha
 /// in a fourth plane, when present).
-pub(super) fn darken(buf: &mut PixelBuffer, coverage: &[f32], job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>) -> Option<()> {
+pub(super) fn darken(
+    buf: &mut PixelBuffer,
+    coverage: &[f32],
+    job: Option<&std::sync::Arc<pictura_core::job::JobProgress>>,
+) -> Option<()> {
     let n = buf.pixel_count();
     let has_alpha = buf.channels == 4;
     let data = buf.data.as_mut_slice();
     for (i, &c) in coverage.iter().enumerate() {
         if (i > 0 && i.is_multiple_of(256) && crate::cancel::checkpoint(job, "vp-darken", i as u64))
-            || crate::cancel::cancelled(job) { return None; }
+            || crate::cancel::cancelled(job)
+        {
+            return None;
+        }
         if c <= 0.0 {
             continue;
         }

@@ -68,13 +68,19 @@ pub fn gradient_rgba_region(
 }
 
 pub(crate) fn gradient_rgba_region_cancellable(
-    w: i32, h: i32, region: (i32, i32, i32, i32), params: &GradientFillParams,
+    w: i32,
+    h: i32,
+    region: (i32, i32, i32, i32),
+    params: &GradientFillParams,
 ) -> Option<Vec<[u8; 4]>> {
     gradient_rgba_region_impl(w, h, region, params, pictura_core::job::current())
 }
 
 fn gradient_rgba_region_impl(
-    w: i32, h: i32, region: (i32, i32, i32, i32), params: &GradientFillParams,
+    w: i32,
+    h: i32,
+    region: (i32, i32, i32, i32),
+    params: &GradientFillParams,
     job: Option<std::sync::Arc<pictura_core::job::JobProgress>>,
 ) -> Option<Vec<[u8; 4]>> {
     let (sx0, sy0, sx1, sy1) = region;
@@ -85,7 +91,9 @@ fn gradient_rgba_region_impl(
     let count = sw * sh;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {
-        if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+        if job.as_ref().is_some_and(|job| job.cancelled()) {
+            return None;
+        }
         out.resize(out.len().saturating_add(1024).min(count), [0u8, 0, 0, 255]);
     }
     if w <= 0 || h <= 0 || sw == 0 || sh == 0 {
@@ -118,7 +126,13 @@ fn gradient_rgba_region_impl(
         .for_each(|(row, output)| {
             #[cfg(test)]
             if let Some(job) = &job {
-                if row > 0 && crate::filter::cancel_test_support::checkpoint(job, "effect-gradient", row as u64) {
+                if row > 0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "effect-gradient",
+                        row as u64,
+                    )
+                {
                     return;
                 }
             }
@@ -439,19 +453,31 @@ pub(crate) fn pattern_tile_region(
     anchor: (i32, i32),
     region: (i32, i32, i32, i32),
 ) -> Vec<[u8; 4]> {
-    pattern_tile_region_impl(patterns, params, anchor, region, None).expect("unscoped pattern completes")
+    pattern_tile_region_impl(patterns, params, anchor, region, None)
+        .expect("unscoped pattern completes")
 }
 
 pub(crate) fn pattern_tile_region_cancellable(
-    patterns: &[PatternPixels], params: &PatternFillParams, anchor: (i32, i32),
+    patterns: &[PatternPixels],
+    params: &PatternFillParams,
+    anchor: (i32, i32),
     region: (i32, i32, i32, i32),
 ) -> Option<Vec<[u8; 4]>> {
-    pattern_tile_region_impl(patterns, params, anchor, region, pictura_core::job::current())
+    pattern_tile_region_impl(
+        patterns,
+        params,
+        anchor,
+        region,
+        pictura_core::job::current(),
+    )
 }
 
 fn pattern_tile_region_impl(
-    patterns: &[PatternPixels], params: &PatternFillParams, anchor: (i32, i32),
-    region: (i32, i32, i32, i32), job: Option<std::sync::Arc<pictura_core::job::JobProgress>>,
+    patterns: &[PatternPixels],
+    params: &PatternFillParams,
+    anchor: (i32, i32),
+    region: (i32, i32, i32, i32),
+    job: Option<std::sync::Arc<pictura_core::job::JobProgress>>,
 ) -> Option<Vec<[u8; 4]>> {
     let pattern = patterns.iter().find(|p| p.pattern_id == params.pattern_id);
     let tile = tile_for(pattern, params);
@@ -474,7 +500,13 @@ fn pattern_tile_region_impl(
         .for_each(|(row, output)| {
             #[cfg(test)]
             if let Some(job) = &job {
-                if row > 0 && crate::filter::cancel_test_support::checkpoint(job, "effect-pattern", row as u64) {
+                if row > 0
+                    && crate::filter::cancel_test_support::checkpoint(
+                        job,
+                        "effect-pattern",
+                        row as u64,
+                    )
+                {
                     return;
                 }
             }
@@ -573,9 +605,13 @@ pub(crate) fn fill_coverage_matte(
         pictura_core::FillContent::Solid(rgba) => {
             let alpha = rgba[3] as f32 / 255.0;
             for y in iy0..iy1 {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
-                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     put(x, y, alpha);
                 }
             }
@@ -583,9 +619,13 @@ pub(crate) fn fill_coverage_matte(
         }
         pictura_core::FillContent::Gradient(_) => {
             for y in iy0..iy1 {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
-                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     put(x, y, 1.0);
                 }
             }
@@ -596,9 +636,13 @@ pub(crate) fn fill_coverage_matte(
             let pattern = patterns.iter().find(|p| p.pattern_id == params.pattern_id);
             let tile = tile_for(pattern, params);
             for y in iy0..iy1 {
-                if job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                if job.as_ref().is_some_and(|job| job.cancelled()) {
+                    return true;
+                }
                 for x in ix0..ix1 {
-                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) { return true; }
+                    if (x - ix0) % 256 == 0 && job.as_ref().is_some_and(|job| job.cancelled()) {
+                        return true;
+                    }
                     let c = tile.sample(x, y, layer.rect.left, layer.rect.top);
                     put(x, y, c[3] as f32 / 255.0);
                 }
