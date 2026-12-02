@@ -904,9 +904,7 @@ void PicturaMainWindow::refresh()
     ImageView* canvas = canvasAt(index);
 
     // Empty workspace: keep the document pane (it holds the splitter stretch and
-    // the minimum width, so the widget columns can never absorb the workspace),
-    // but hide the empty tab strip. This is the single writer of the pane's
-    // visibility so every document-set change routes here.
+    // minimum width) but hide the empty tab strip; the sole writer of its visibility.
     if (DocumentTabs* tabs = documents_->tabs()) {
         // A full-screen float's page may hold the document area instead.
         tabs->setVisible(documents_->documentArea()->currentWidget() == tabs);

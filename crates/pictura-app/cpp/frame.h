@@ -82,9 +82,8 @@ public:
     void showPreferences(const QString& page);
     void saveSessionNow() { saveSession(); }
     bool saveAllDocumentsForRestart();
-    // M43 multi-column host. Columns live in the central splitter around the
-    // document tabs; a column's side is physical and reverses with RTL splitter
-    // layout. `anchor` inserts the new column on its indicated physical side.
+    // M43 multi-column host: columns sit in the central splitter; a side is
+    // physical and reverses with RTL, and `anchor` inserts on that side.
     PanelColumn* createPanelColumn(PanelSide side, PanelColumn* anchor = nullptr);
     void removeColumnIfEmpty(PanelColumn* column);
     PanelSide sideOf(const PanelColumn* column) const;
