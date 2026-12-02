@@ -1384,6 +1384,7 @@ fn cancelled_smart_filter_source_is_not_cached() {
     let steps = [pictura_codec::FilterStep {
         kind: "solarize".into(),
         slots: vec![],
+        resources: Vec::new(),
     }];
     let record = crate::smart_filter_record(&steps, false).unwrap();
     pictura_codec::attach_smart_filter(&mut layer, record).unwrap();

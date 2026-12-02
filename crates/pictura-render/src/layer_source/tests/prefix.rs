@@ -9,6 +9,7 @@ fn cached_smart_filter_prefix_is_reused_before_later_filters() {
             &[pictura_codec::FilterStep {
                 kind: kind.into(),
                 slots,
+                resources: Vec::new(),
             }],
             false,
         )
@@ -44,6 +45,7 @@ fn middle_smart_filter_reedit_consumes_cached_preview_prefix() {
             &[pictura_codec::FilterStep {
                 kind: kind.into(),
                 slots,
+                resources: Vec::new(),
             }],
             false,
         )
