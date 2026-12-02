@@ -1288,7 +1288,8 @@ fn smart_filter_chain_composites_the_filtered_source() {
         Vec::new(),
     );
     let mut filtered = plain.clone();
-    pictura_codec::attach_pictura_raw_filter(&mut filtered, &settings, None).expect("filter attaches");
+    pictura_codec::attach_pictura_raw_filter(&mut filtered, &settings, None)
+        .expect("filter attaches");
     let so = filtered.smart_object().cloned().unwrap();
     assert_eq!(so.smart_filters.len(), 1);
 
@@ -1319,7 +1320,8 @@ fn disabled_smart_filter_matches_no_filter() {
         Vec::new(),
     );
     let mut disabled = plain.clone();
-    pictura_codec::attach_pictura_raw_filter(&mut disabled, &settings, None).expect("filter attaches");
+    pictura_codec::attach_pictura_raw_filter(&mut disabled, &settings, None)
+        .expect("filter attaches");
     pictura_codec::edit_layer(disabled.as_mut(), |parts| {
         parts.smart_object.as_mut().unwrap().smart_filters[0].enabled = false
     });
