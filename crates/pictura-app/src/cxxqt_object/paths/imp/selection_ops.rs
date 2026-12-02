@@ -163,7 +163,9 @@ pub(in crate::cxxqt_object::paths) fn path_align_edges(
 }
 
 /// Snap straight edges while translating both handles at each moved anchor.
-pub(in crate::cxxqt_object) fn snap_subpath_edges(subpath: &mut pictura_core::path::Subpath) -> bool {
+pub(in crate::cxxqt_object) fn snap_subpath_edges(
+    subpath: &mut pictura_core::path::Subpath,
+) -> bool {
     let mut changed = false;
     let mut snap_x = vec![false; subpath.points.len()];
     let mut snap_y = vec![false; subpath.points.len()];

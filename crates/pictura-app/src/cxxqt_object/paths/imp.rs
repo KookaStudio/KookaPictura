@@ -6,8 +6,8 @@ pub(super) use picking::{
     path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
     path_selection_target_editable,
 };
-pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
 pub(in crate::cxxqt_object) use selection_ops::snap_subpath_edges;
+pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
 
 mod merge_components;
 pub(super) use merge_components::path_merge_shape_components;
