@@ -265,6 +265,68 @@ void AdaptiveWideAngleTest::detailDrawsConstraints()
     dialog->reject();
 }
 
+void AdaptiveWideAngleTest::profileDenseConstraintStages()
+{
+    if (!pictura::FilterWorkspaceStage::enabled()) {
+        QSKIP("Set PICTURA_PROFILE_FILTER_WORKSPACES to trace workspace stages");
+    }
+    QVERIFY(window_->newDocument(QStringLiteral("AWA profile"), 1600, 1200,
+                                QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window_->activeView();
+    QVERIFY(view);
+    const QImage original = view->image();
+    const int history = view->history_count();
+    const bool dirty = view->is_dirty();
+    auto dialog = showDialog(QStringLiteral("AWA profile"));
+    QVERIFY(dialog);
+    AwaCanvas* canvas = dialog->canvas();
+    auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("awaPreview"));
+    QVERIFY(preview);
+    preview->setChecked(false);
+
+    constexpr int lineCount = 128;
+    const QString fixture = dir_.filePath(QStringLiteral("dense.pwac"));
+    {
+        QFile file(fixture);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QByteArray text("# Pictura Adaptive Wide Angle constraints 1\n");
+        for (int line = 0; line < lineCount; ++line) {
+            const QByteArray y = QByteArray::number((line + 64) / 256.0, 'f', 8);
+            text += "line unfixed 0.125 " + y + " 0.875 " + y + '\n';
+        }
+        QCOMPARE(file.write(text), text.size());
+    }
+    qInfo().noquote() << "AWA workspace fixture" << QSysInfo::currentCpuArchitecture()
+                      << QSysInfo::prettyProductName() << QApplication::platformName()
+                      << "1600x1200 RGB8 preview=off lines=" << lineCount;
+    QVERIFY(dialog->loadConstraintsFrom(fixture));
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
+    QCOMPARE(pictura::awa_constraint_count(), lineCount);
+    const QString records = pictura::awa_constraints_text();
+    QVERIFY(!records.isEmpty());
+
+    const QImage viewport = canvas->grab().toImage();
+    QVERIFY(!viewport.isNull());
+    const QList<QPointF> handles = canvas->rotationHandles(lineCount / 2);
+    QCOMPARE(handles.size(), 2);
+    const QPointF middle = (handles.front() + handles.back()) / 2.0;
+    sendMouse(canvas, QEvent::MouseMove, canvas->toWidget(middle), Qt::NoButton, Qt::NoButton);
+    QTRY_VERIFY_WITH_TIMEOUT(countColor(dialog->detail()->image(), QColor(0, 255, 255)) > 0, 10000);
+
+    const QString saved = dir_.filePath(QStringLiteral("dense-roundtrip.pwac"));
+    QVERIFY(dialog->saveConstraintsTo(saved));
+    QVERIFY(pictura::awa_remove(0));
+    QCOMPARE(pictura::awa_constraint_count(), lineCount - 1);
+    QVERIFY(dialog->loadConstraintsFrom(saved));
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
+    QCOMPARE(QString(pictura::awa_constraints_text()), records);
+    dialog->reject();
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_count(), history);
+    QCOMPARE(view->is_dirty(), dirty);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
 QString AdaptiveWideAngleTest::smartObject(const QString& name)
 {
     // A transparent corner opens the PNG as a plain layer, not a Background.

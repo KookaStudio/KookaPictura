@@ -38,6 +38,18 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** cancellation is requested during representative long filter work on the selected backend, including actual GPU dispatch when cancellable GPU work is retained
 - **THEN** the filter worker terminates within the 100 ms target on the measured system
 
+#### Scenario: Profile Adaptive Wide Angle workspace stages [filter_awa_profile]
+- **WHEN** an opt-in profile exercises a dense constraint set in the main view and Detail and saves and loads that set
+- **THEN** the profile SHALL report distinct UI-thread durations for main-view constraint drawing, Detail overlay preparation and drawing, and constraint save and load
+
+#### Scenario: Profile Vanishing Point workspace stages [filter_vp_profile]
+- **WHEN** an opt-in profile exercises a deep plane family, plane interaction and live retouch, and displays a dirty preview update
+- **THEN** the profile SHALL report distinct durations for grid lookup and preparation, grid drawing, plane and retouch input, and worker preview merge, with the merge outcome and image-buffer sizes
+
+#### Scenario: Collect workspace measurements on representative hardware [filter_workspace_native]
+- **WHEN** the workspace profiles run on a representative native display
+- **THEN** the evidence SHALL identify the fixture, machine and platform and report repeated stage measurements separately from worker cancellation and UI restoration evidence
+
 #### Scenario: User cancels a long commit [filter_cancel_ui]
 - **WHEN** a long menu or Gallery commit is cancelled with the Cancel button or Escape
 - **THEN** the worker stops and the pre-filter presentation, document and history are restored

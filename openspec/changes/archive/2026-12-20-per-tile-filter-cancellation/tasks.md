@@ -7,6 +7,9 @@
 
 - [x] 1.3 Write Qt tests for Cancel, Escape, preview, mask and Smart Filter surfaces, update the former synchronous-mask Qt test to require worker execution, and write render parity and publication/handoff race tests named in the plan.
 
+- [x] 1.4 Add opt-in workspace stage traces and deterministic Qt exercises for Adaptive Wide Angle and Vanishing Point.
+- [ ] 1.5 Collect representative native measurements for the specialized workspace scenarios.
+
 ## 2. Cancellation
 
 - [ ] 2.1 Propagate cancellation ownership through preview, commit, and matching-preview handoff; verify the worker lifecycle tests.
