@@ -845,7 +845,11 @@ impl Stroke {
 
     /// Replace the Mixer load with a tip-local sampled image.
     pub fn set_mixer_sampled_load(&mut self, load: RgbaImage, solid: bool) {
-        if let Some(PerDab { engine: DabEngine::Mixer(mixer), .. }) = self.per_dab.as_mut() {
+        if let Some(PerDab {
+            engine: DabEngine::Mixer(mixer),
+            ..
+        }) = self.per_dab.as_mut()
+        {
             mixer.set_sampled_load(load, solid);
         }
     }
@@ -853,7 +857,10 @@ impl Stroke {
     /// The remaining tip-local Mixer load, if spatially varying.
     pub fn mixer_sampled_load(&self) -> Option<RgbaImage> {
         match &self.per_dab {
-            Some(PerDab { engine: DabEngine::Mixer(mixer), .. }) => mixer.sampled_load(),
+            Some(PerDab {
+                engine: DabEngine::Mixer(mixer),
+                ..
+            }) => mixer.sampled_load(),
             _ => None,
         }
     }

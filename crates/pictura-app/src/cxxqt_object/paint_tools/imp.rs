@@ -117,10 +117,19 @@ pub(super) fn begin_mixer_brush(
         pictura_paint::healing::RgbaImage {
             width: sampled_load.width(),
             height: sampled_load.height(),
-            data: (0..sampled_load.height()).flat_map(|y| (0..sampled_load.width()).map(move |x| {
-                let c = sampled_load.pixel_color(x, y);
-                [c.red() as u8, c.green() as u8, c.blue() as u8, c.alpha() as u8]
-            })).collect(),
+            data: (0..sampled_load.height())
+                .flat_map(|y| {
+                    (0..sampled_load.width()).map(move |x| {
+                        let c = sampled_load.pixel_color(x, y);
+                        [
+                            c.red() as u8,
+                            c.green() as u8,
+                            c.blue() as u8,
+                            c.alpha() as u8,
+                        ]
+                    })
+                })
+                .collect(),
         }
     });
     begin(view, "Mixer Brush Tool", cfg, |doc, path, view| {
@@ -135,20 +144,37 @@ pub(super) fn begin_mixer_brush(
     })
 }
 
-pub(super) fn sample_mixer_load(mut view: Pin<&mut PictureView>, x: i32, y: i32, size: i32) -> QImage {
+pub(super) fn sample_mixer_load(
+    mut view: Pin<&mut PictureView>,
+    x: i32,
+    y: i32,
+    size: i32,
+) -> QImage {
     let size = size.clamp(1, 5000);
     view.as_mut().settle_pending_composite();
     let rust = view.rust();
-    let Some(doc) = rust.session.doc.as_ref() else { return QImage::default(); };
+    let Some(doc) = rust.session.doc.as_ref() else {
+        return QImage::default();
+    };
     let left = x - size / 2;
     let top = y - size / 2;
-    let rect = PsdRect { left, top, right: left + size, bottom: top + size };
+    let rect = PsdRect {
+        left,
+        top,
+        right: left + size,
+        bottom: top + size,
+    };
     let pixels = super::super::picture::picture_region(doc, rust, rect);
     super::super::helpers_composite::buffer_to_image(&pixels)
 }
 
 pub(super) fn mixer_sampled_load(view: &PictureView) -> QImage {
-    let load = view.rust().session.live.stroke().and_then(Stroke::mixer_sampled_load);
+    let load = view
+        .rust()
+        .session
+        .live
+        .stroke()
+        .and_then(Stroke::mixer_sampled_load);
     load.map_or_else(QImage::default, |load| {
         let bytes = load.data.into_iter().flatten().collect();
         super::super::helpers_composite::rgba_image(bytes, load.width, load.height)
