@@ -25,6 +25,7 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <functional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -331,6 +332,21 @@ private:
 };
 
 } // namespace
+
+bool WebOutputSettings::operator==(const WebOutputSettings& other) const
+{
+    const auto fields = [](const WebOutputSettings& value) {
+        return std::tie(value.layout, value.cssReference, value.tagCase, value.attributeCase,
+                        value.indentation, value.lineEnding, value.emptyCells, value.tdDimensions,
+                        value.spacerCells, value.xhtml, value.comments, value.alwaysAlt,
+                        value.quoteAttributes, value.closeTags, value.zeroMargins,
+                        value.tileBackground, value.copyBackground, value.windowsNames,
+                        value.macNames, value.unixNames, value.putImagesInFolder,
+                        value.sliceNaming, value.fileNaming, value.imageFolder,
+                        value.backgroundColor, value.backgroundImage);
+    };
+    return fields(*this) == fields(other);
+}
 
 WebOutputSettings currentWebOutputSettings()
 {
