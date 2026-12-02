@@ -1,3 +1,7 @@
+## Purpose
+
+Run explicitly selected or approved JavaScript in a separate, bounded process and publish supported document edits as one undoable operation.
+
 ## ADDED Requirements
 
 ### Requirement: Bounded isolated execution
