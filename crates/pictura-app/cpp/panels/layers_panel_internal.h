@@ -464,8 +464,19 @@ public:
     /// fill card). Empty when thumbnails are off.
     QRect thumbRect(const QRect& itemRect, const QModelIndex& index) const
     {
-        if (thumbSize() <= 0 || isSyntheticRow(index)) {
+        if (thumbSize() <= 0) {
             return {};
+        }
+        if (isSyntheticRow(index)) {
+            const QImage mask = index.data(ThumbnailRole).value<QImage>();
+            if (mask.isNull()) {
+                return {};
+            }
+            const int side = qMin(thumbSize(), itemRect.height() - 2 * kThumbVerticalPad);
+            const QSize card = mask.size().scaled(side, side, Qt::KeepAspectRatio);
+            return QRect(eyeColumnRect(itemRect, index).right() + 1 + kNameGap / 2,
+                         itemRect.top() + (itemRect.height() - card.height()) / 2,
+                         card.width(), card.height());
         }
         return thumbnailCard(imageThumbBox(itemRect, index), index);
     }
@@ -576,7 +587,8 @@ public:
     int thumbsRight(const QRect& itemRect, const QModelIndex& index) const
     {
         if (isSyntheticRow(index)) {
-            return eyeColumnRect(itemRect, index).right() + 1;
+            const QRect thumbnail = thumbRect(itemRect, index);
+            return qMax(eyeColumnRect(itemRect, index).right(), thumbnail.right()) + 1;
         }
         const int thumb = thumbSize();
         if (thumb > 0 && !index.data(VectorMaskThumbnailRole).value<QImage>().isNull()) {
@@ -747,6 +759,13 @@ public:
         painter->fillRect(QRect(rect.left() + kEyeColumn - 1, rect.top(), 1, height), separator);
 
         if (isSyntheticRow(index)) {
+            const QRect thumbnail = thumbRect(rect, index);
+            if (!thumbnail.isEmpty()) {
+                painter->drawImage(thumbnail, index.data(ThumbnailRole).value<QImage>());
+                painter->setPen(palette.color(QPalette::Base).darker(115));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawRect(thumbnail.adjusted(0, 0, -1, -1));
+            }
             QString nameText;
             const QRect nr = nameRect(rect, index, option.font, &nameText);
             painter->setFont(nameFont(option.font, index));

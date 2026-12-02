@@ -453,6 +453,7 @@ fn ctx_route_callers_match_legacy() {
             },
             ..Default::default()
         },
+        None,
     )
     .expect("filter attaches");
     let smart_filter = doc(2, 2, vec![base(), filtered]);

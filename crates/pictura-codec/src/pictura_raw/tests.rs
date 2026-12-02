@@ -253,7 +253,7 @@ fn decode_is_tolerant_of_missing_and_malformed() {
 fn attach_authors_then_write_read_round_trips() {
     let settings = full_settings();
     let mut layer = embedded_layer();
-    attach_pictura_raw_filter(&mut layer, &settings).expect("attach authors filterFX");
+    attach_pictura_raw_filter(&mut layer, &settings, None).expect("attach authors filterFX");
     let filter = &layer.smart_object().unwrap().smart_filters[0];
     assert_eq!(filter.filter_id, CAMERA_RAW_FILTER_ID);
     assert_eq!(decode_pictura_raw_settings(&filter.options), settings);
@@ -279,7 +279,7 @@ fn attach_authors_then_write_read_round_trips() {
 #[test]
 fn reattach_without_a_preserved_block_updates_the_typed_filter() {
     let mut layer = embedded_layer();
-    attach_pictura_raw_filter(&mut layer, &full_settings()).expect("first attach authors");
+    attach_pictura_raw_filter(&mut layer, &full_settings(), None).expect("first attach authors");
     let second = PicturaRawSettings {
         basic: CrsSettings {
             temperature: Some(-30.0),
@@ -288,7 +288,7 @@ fn reattach_without_a_preserved_block_updates_the_typed_filter() {
         },
         ..Default::default()
     };
-    attach_pictura_raw_filter(&mut layer, &second).expect("re-attach updates in memory");
+    attach_pictura_raw_filter(&mut layer, &second, None).expect("re-attach updates in memory");
     let filter = &layer.smart_object().unwrap().smart_filters[0];
     assert_eq!(filter.filter_id, CAMERA_RAW_FILTER_ID);
     assert_eq!(decode_pictura_raw_settings(&filter.options), second);
@@ -323,7 +323,7 @@ fn attach_inserts_into_a_preserved_sold_and_preserves_other_keys() {
         },
         ..Default::default()
     };
-    attach_pictura_raw_filter(&mut layer, &settings).expect("inserts filterFX");
+    attach_pictura_raw_filter(&mut layer, &settings, None).expect("inserts filterFX");
     assert_eq!(
         decode_pictura_raw_settings(&layer.smart_object().unwrap().smart_filters[0].options),
         settings
@@ -397,7 +397,7 @@ fn reattach_over_a_preserved_filter_keeps_unmodeled_keys() {
         },
         ..Default::default()
     };
-    attach_pictura_raw_filter(layer, &settings).expect("re-attach over the preserved entry");
+    attach_pictura_raw_filter(layer, &settings, None).expect("re-attach over the preserved entry");
 
     let written = crate::write_psd(&doc).expect("fixture writes");
     let back = crate::read_psd(&written).expect("written fixture re-reads");
@@ -473,7 +473,7 @@ fn reattach_a_generic_filter_replaces_only_its_own_entry() {
             .into(),
         ..Default::default()
     };
-    attach_smart_filter(&mut layer, replacement).expect("same-id attach replaces the entry");
+    attach_smart_filter(&mut layer, replacement, None).expect("same-id attach replaces the entry");
 
     let doc = {
         let mut doc = Document::new(
@@ -512,7 +512,7 @@ fn reattach_a_generic_filter_replaces_only_its_own_entry() {
 #[test]
 fn attach_errors_without_a_smart_object() {
     let mut layer = Layer::default();
-    assert!(attach_pictura_raw_filter(&mut layer, &full_settings()).is_err());
+    assert!(attach_pictura_raw_filter(&mut layer, &full_settings(), None).is_err());
     assert!(layer.smart_object().is_none());
 }
 
@@ -611,7 +611,7 @@ fn fixture_full_key_map_round_trips_and_preserves_unmodeled() {
         .collect();
 
     // Re-attach the decoded settings, write, and re-read.
-    attach_pictura_raw_filter(layer, &settings).expect("re-attach");
+    attach_pictura_raw_filter(layer, &settings, None).expect("re-attach");
     let written = crate::write_psd(&doc).expect("writes");
     let back = crate::read_psd(&written).expect("re-reads");
     let filter = &back
@@ -657,8 +657,8 @@ fn generic(name: &str) -> SmartFilter {
 #[test]
 fn append_stacks_same_id_typed() {
     let mut layer = embedded_layer();
-    append_smart_filter(&mut layer, generic("A")).expect("appends");
-    append_smart_filter(&mut layer, generic("B")).expect("appends");
+    append_smart_filter(&mut layer, generic("A"), None).expect("appends");
+    append_smart_filter(&mut layer, generic("B"), None).expect("appends");
     let names: Vec<_> = layer
         .smart_object()
         .unwrap()
@@ -680,8 +680,8 @@ fn append_stacks_same_id_preserved() {
             data: data.into(),
         })
     });
-    append_smart_filter(&mut layer, generic("A")).expect("appends");
-    append_smart_filter(&mut layer, generic("B")).expect("appends");
+    append_smart_filter(&mut layer, generic("A"), None).expect("appends");
+    append_smart_filter(&mut layer, generic("B"), None).expect("appends");
     let so = layer.smart_object().unwrap();
     assert_eq!(so.smart_filters.len(), 2);
 
@@ -727,8 +727,8 @@ fn replace_keeps_position_flag_and_blend_options() {
             data: data.into(),
         })
     });
-    append_smart_filter(&mut layer, generic("A")).expect("appends");
-    append_smart_filter(&mut layer, generic("B")).expect("appends");
+    append_smart_filter(&mut layer, generic("A"), None).expect("appends");
+    append_smart_filter(&mut layer, generic("B"), None).expect("appends");
     crate::set_smart_filter_enabled(&mut layer, 0, false).expect("disables");
     crate::set_smart_filter_blending(&mut layer, 0, BlendMode::Multiply, 40)
         .expect("sets blend options");

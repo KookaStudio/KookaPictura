@@ -7,7 +7,7 @@
 //! disabling, clearing, or deleting the filter falls back to the source.
 //! `lens_correction_slots` reads the stored record back for the dialog's prefill.
 
-use pictura_core::{Document, PixelBuffer, SmartObjectKind};
+use pictura_core::{Document, FilterMask, PixelBuffer, SmartObjectKind};
 
 use super::layer_ops::{resolve_path, resolve_path_mut};
 
@@ -18,7 +18,12 @@ use super::layer_ops::{resolve_path, resolve_path_mut};
 /// slots that do not map. On success the layer's color channels hold the
 /// corrected source at the layer rect, alpha is preserved, and the slots are
 /// attached to the Lens Correction smart filter.
-pub fn apply_lens_correction(doc: &mut Document, path: &str, slots: &[f64]) -> bool {
+pub fn apply_lens_correction(
+    doc: &mut Document,
+    path: &str,
+    slots: &[f64],
+    selection: Option<FilterMask>,
+) -> bool {
     if pictura_filters::LensCorrectionParams::from_slots(slots).is_none() {
         return false;
     }
@@ -43,7 +48,7 @@ pub fn apply_lens_correction(doc: &mut Document, path: &str, slots: &[f64]) -> b
     // or deleting the filter falls back to the source rather than to a baked
     // correction.
     let layer = resolve_path_mut(doc, path).expect("resolved above");
-    pictura_codec::attach_lens_correction_filter(layer, slots).is_ok()
+    pictura_codec::attach_lens_correction_filter(layer, slots, selection).is_ok()
 }
 
 /// The Lens Correction smart filter's slots on the layer at `path`, or `None`
@@ -164,7 +169,7 @@ mod tests {
     fn smart_apply_attaches_the_filter() {
         let mut doc = smart_doc();
         let before = channel(&doc, 0);
-        assert!(apply_lens_correction(&mut doc, "0", &slots(40.0)));
+        assert!(apply_lens_correction(&mut doc, "0", &slots(40.0), None));
         assert_eq!(
             channel(&doc, 0),
             before,
@@ -186,8 +191,8 @@ mod tests {
     #[test]
     fn smart_apply_replaces_the_entry() {
         let mut doc = smart_doc();
-        assert!(apply_lens_correction(&mut doc, "0", &slots(20.0)));
-        assert!(apply_lens_correction(&mut doc, "0", &slots(60.0)));
+        assert!(apply_lens_correction(&mut doc, "0", &slots(20.0), None));
+        assert!(apply_lens_correction(&mut doc, "0", &slots(60.0), None));
         let so = doc.layers[0].smart_object().expect("smart object");
         assert_eq!(so.smart_filters.len(), 1, "replaced, not duplicated");
         assert_eq!(
@@ -199,11 +204,11 @@ mod tests {
     #[test]
     fn smart_apply_refuses_ineligible_targets() {
         let mut missing = smart_doc();
-        assert!(!apply_lens_correction(&mut missing, "9", &slots(20.0)));
+        assert!(!apply_lens_correction(&mut missing, "9", &slots(20.0), None));
 
         let mut raster = smart_doc();
         pictura_codec::edit_layer(raster.layers[0].as_mut(), |parts| parts.smart_object = None);
-        assert!(!apply_lens_correction(&mut raster, "0", &slots(20.0)));
+        assert!(!apply_lens_correction(&mut raster, "0", &slots(20.0), None));
 
         let mut group = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
         group.layers =
@@ -220,11 +225,11 @@ mod tests {
                     ..Default::default()
                 },
             )]);
-        assert!(!apply_lens_correction(&mut group, "0", &slots(20.0)));
+        assert!(!apply_lens_correction(&mut group, "0", &slots(20.0), None));
 
         // Slots that do not map are refused without attaching.
         let mut bad = smart_doc();
-        assert!(!apply_lens_correction(&mut bad, "0", &[0.0; 15]));
+        assert!(!apply_lens_correction(&mut bad, "0", &[0.0; 15], None));
         assert!(bad.layers[0]
             .smart_object()
             .expect("smart object")
@@ -236,7 +241,7 @@ mod tests {
     fn stored_slots_read_back() {
         let mut doc = smart_doc();
         assert!(lens_correction_slots(&doc, "0").is_none());
-        assert!(apply_lens_correction(&mut doc, "0", &slots(35.0)));
+        assert!(apply_lens_correction(&mut doc, "0", &slots(35.0), None));
         assert_eq!(lens_correction_slots(&doc, "0"), Some(slots(35.0)));
     }
 
