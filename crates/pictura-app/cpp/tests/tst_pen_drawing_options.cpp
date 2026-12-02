@@ -403,6 +403,10 @@ void PenDrawingOptionsTest::penOtherTargetHandoffs()
         QCOMPARE(pictura::paths_active(*f.view), expectedTarget);
         const int before = f.view->history_index();
         window->setActiveTool(pictura::ToolId::Pen);
+        auto* mode = visible<QComboBox>(*window, "optionsPenMode");
+        QVERIFY(mode);
+        mode->setCurrentIndex(0);
+
         auto* select = menuAction(*window, "optionsPenPathArrangement", "optionsPenSelectComponents");
         QVERIFY(select && select->isEnabled());
         select->trigger();
@@ -598,7 +602,9 @@ void PenDrawingOptionsTest::magneticExplicitPathTargets()
         const int subpaths = pictura::path_subpath_count(*f.view);
         const QRgb pixel = f.view->sample_argb(100, 100);
         click(f, {16, 16});
-        move(f, {64, 16});
+        click(f, {64, 16});
+        QVERIFY(f.canvas->pathOverlayHasPreviewForTest());
+        QCOMPARE(pictura::paths_active(*f.view), target);
         f.canvas->setFocus();
         QTest::keyClick(f.canvas, Qt::Key_Return);
         QCOMPARE(pictura::paths_active(*f.view), target);
