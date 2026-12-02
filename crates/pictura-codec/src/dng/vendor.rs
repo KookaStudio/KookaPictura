@@ -6,6 +6,7 @@
 use super::camera_jpeg_matrices::JPEG_CAMERAS;
 use super::camera_matrices::CAMERAS;
 use super::levels::Area;
+use super::sony_camera_jpeg_matrices::SONY_JPEG_CAMERAS;
 use super::tiff::{Entry, Ifd, Tiff};
 use super::{
     arw, cr2, cr3, nef, orf, raf, read_dng, rw2, to_usize, DngColor, DngImage, Tags, DNG_VERSION,
@@ -197,6 +198,7 @@ pub(super) fn camera_color(
     if let Some(camera) = CAMERAS
         .iter()
         .chain(JPEG_CAMERAS)
+        .chain(SONY_JPEG_CAMERAS)
         .find(|c| c.make == make_key && c.models.contains(&model_key.as_str()))
     {
         for (i, &(light, matrix)) in camera.matrices.iter().take(2).enumerate() {
