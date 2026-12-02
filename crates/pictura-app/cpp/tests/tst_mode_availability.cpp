@@ -253,9 +253,11 @@ void ModeAvailabilityTest::nativeFilter()
         view->add_layer(-1);
         QVERIFY(view->select_rect(2, 2, 6, 6, QStringLiteral("new"), 0.0));
         QVERIFY(pictura::layer_mask_add(*view, QStringLiteral("reveal-selection")));
+        const auto maskPath = pictura::mask_edit_target_get(*view);
+        QVERIFY(!maskPath.isEmpty());
         view->deselect();
         QVERIFY(pictura::convert_image_depth(*view, depth));
-        QVERIFY(pictura::mask_edit_target_set(*view, QStringLiteral("0")));
+        QVERIFY(pictura::mask_edit_target_set(*view, maskPath));
         int width = 0, height = 0;
         const auto beforeMask = pictura::channels_active_mask_thumbnail(*view, 20, width, height);
         const QByteArray beforeBytes(reinterpret_cast<const char*>(beforeMask.data()), qsizetype(beforeMask.size()));
@@ -323,7 +325,9 @@ void ModeAvailabilityTest::toolRestrictions()
     }
     view->add_layer(-1);
     QVERIFY(pictura::layer_mask_add(*view, QStringLiteral("reveal-all")));
-    QVERIFY(pictura::mask_edit_target_set(*view, QStringLiteral("0")));
+    const auto maskPath = pictura::mask_edit_target_get(*view);
+    QVERIFY(!maskPath.isEmpty());
+    QVERIFY(pictura::mask_edit_target_set(*view, maskPath));
     const auto maskHistory = view->history_index();
     QVERIFY(!view->begin_paint(0xff000000u, 0xffffffffu, 10, 100, 100, 0, 100, 100, 25,
                                QStringLiteral("clear"), false, false));
@@ -471,8 +475,10 @@ void ModeAvailabilityTest::adjustmentMask()
     QVERIFY(view);
     view->add_layer(-1);
     QVERIFY(pictura::layer_mask_add(*view, QStringLiteral("reveal-all")));
+    const auto maskPath = pictura::mask_edit_target_get(*view);
+    QVERIFY(!maskPath.isEmpty());
     QVERIFY(pictura::convert_image_depth(*view, 32));
-    QVERIFY(pictura::mask_edit_target_set(*view, QStringLiteral("0")));
+    QVERIFY(pictura::mask_edit_target_set(*view, maskPath));
     QVERIFY(pictura::image_adjust_direct(*view, QStringLiteral("invert")));
     const auto block = pictura::image_adjustment_default(QStringLiteral("threshold"), 0, 0xffffffu, false);
     QVERIFY(block.size() > 0);

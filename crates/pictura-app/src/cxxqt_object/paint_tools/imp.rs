@@ -605,6 +605,9 @@ pub(super) fn begin_focus(
     sample_all: bool,
     protect_detail: bool,
 ) -> bool {
+    if restricted_depth(&view, true) {
+        return false;
+    }
     let options = FocusOptions {
         focus: if sharpen { Focus::Sharpen } else { Focus::Blur },
         strength: strength.clamp(0, 100) as f32 / 100.0,
@@ -630,6 +633,9 @@ pub(super) fn begin_smudge(
     sample_all: bool,
     finger_painting: bool,
 ) -> bool {
+    if restricted_depth(&view, true) {
+        return false;
+    }
     let options = SmudgeOptions {
         strength: strength.clamp(0, 100) as f32 / 100.0,
         mode: RetouchMode::from_i32(mode).unwrap_or_default(),
