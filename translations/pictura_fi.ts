@@ -2168,6 +2168,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tallenna uudelleen…</translation>
     </message>
     <message>
+        <source>Record Measurements</source>
+        <translation>Tallenna mittaukset</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Tee uudelleen</translation>
     </message>
@@ -2390,6 +2394,10 @@ Näytönohjaimen ajuri: %5</translation>
     <message>
         <source>Select</source>
         <translation>Valitse</translation>
+    </message>
+    <message>
+        <source>Select Data Points</source>
+        <translation>Valitse tietopisteet</translation>
     </message>
     <message>
         <source>Select Linked Layers</source>
