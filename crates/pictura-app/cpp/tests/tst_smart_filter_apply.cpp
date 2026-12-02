@@ -6,13 +6,17 @@
 #include <QtGui/QAction>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QTreeView>
 
 #include <functional>
 
+#include "command_ids.h"
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
@@ -48,6 +52,10 @@ private slots:
     void shearCanvasReplacesOriginalTransparency();
     void smartPreviewBudgetFallback();
     void galleryRefreshesAfterColdSource();
+    void galleryMenuShowsBakedCropAndThumbnails();
+    void galleryThumbnailsRetryAfterDisplaySettles();
+    void galleryReeditRefusesBakedCrop();
+    void galleryThumbnailsClearWhenSourceChanges();
     void shearRefreshesAfterColdSource();
     void excludedFiltersDisabledOnSmartObject();
     void previewCancelRestoresSmartObject();
@@ -65,7 +73,7 @@ private:
     // A new document whose active layer is an embedded Smart Object; returns
     // its layer path.
     QString smartObject(const QString& name);
-    QString patternedSmartObject(const QString& file, int side = 64);
+    QString patternedSmartObject(const QString& file, int width = 64, int height = 0);
     bool applyGaussianBlur(double radius);
     bool applyEmboss();
     pictura::LayersPanel* panelOn(pictura::PictureView* view, const QString& path);
@@ -106,9 +114,9 @@ QString SmartFilterApplyTest::smartObject(const QString& name)
     return path;
 }
 
-QString SmartFilterApplyTest::patternedSmartObject(const QString& file, int side)
+QString SmartFilterApplyTest::patternedSmartObject(const QString& file, int width, int height)
 {
-    QImage pattern(side, side, QImage::Format_RGB32);
+    QImage pattern(width, height > 0 ? height : width, QImage::Format_RGB32);
     for (int y = 0; y < pattern.height(); ++y) {
         for (int x = 0; x < pattern.width(); ++x) {
             pattern.setPixelColor(x, y, ((x / 8 + y / 12) % 2 == 0)
@@ -404,12 +412,17 @@ void SmartFilterApplyTest::galleryRefreshesAfterColdSource()
 
     pictura::filter_smart_preview_force_cold(*view, true);
     pictura::FilterGalleryDialog dialog(view);
-    dialog.setEffects({{kind, values, true}});
+    const QList<double> firstValues{4, 8, 25, 1, 200, 80, 20};
+    dialog.setEffects({{kind, firstValues, true}});
     const QImage starting = pictura::filter_gallery_preview_with_source(
-        *view, kinds, values, 0, 0, original.width(), original.height(), 1.0);
+        *view, kinds, firstValues, 0, 0, original.width(), original.height(), 1.0);
     QVERIFY(starting.isNull());
     QVERIFY(pictura::filter_smart_preview_pending(*view));
+    dialog.setEffects({{kind, values, true}});
     dialog.show();
+    auto* thumb = dialog.findChild<QToolButton*>(QStringLiteral("galleryThumb:colored-pencil"));
+    QVERIFY(thumb);
+    QTRY_VERIFY(!thumb->icon().isNull());
     QTRY_VERIFY(!dialog.previewImage().isNull());
     QCOMPARE(dialog.previewRegion(), QRect(0, 0, original.width(), original.height()));
     QCOMPARE(dialog.previewImage().convertToFormat(QImage::Format_ARGB32),
@@ -419,6 +432,192 @@ void SmartFilterApplyTest::galleryRefreshesAfterColdSource()
     QCOMPARE(view->image(), original);
     QCOMPARE(view->history_index(), history);
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void SmartFilterApplyTest::galleryMenuShowsBakedCropAndThumbnails()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("gallery-large.png")),
+                                              1600, 1200);
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const int history = view->history_index();
+    const int historyCount = view->history_count();
+    QVERIFY(!view->canvas_display_image(2, 0, 0, 400, 300).isNull());
+    QVERIFY(!pictura::filter_gallery_ready_display_crop(*view, 0, 0, 1600, 1200).isNull());
+    const QImage seed = pictura::FilterGalleryDialog::thumbnailSample(
+        pictura::filter_gallery_ready_display_crop(*view, 0, 40, 1600, 1120));
+    QVERIFY(!seed.isNull());
+
+    auto* gallery = window_->registry()->action(QString::fromLatin1(
+        pictura::command_ids::FilterFilterGallery));
+    QVERIFY(gallery && gallery->isEnabled());
+    QTimer inspect;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    bool setZoom = false;
+    bool candidateIsNull = false;
+    bool thumbnailsRendered = false;
+    QImage baked;
+    QImage edgesThumbnail;
+    QString status;
+    const auto findGallery = [this] {
+        return window_->findChild<pictura::FilterGalleryDialog*>(QStringLiteral("filterGallery"));
+    };
+    connect(&timeout, &QTimer::timeout, &timeout, [&] {
+        if (auto* dialog = findGallery()) {
+            dialog->reject();
+        }
+    });
+    connect(&inspect, &QTimer::timeout, &inspect, [&] {
+        auto* dialog = findGallery();
+        if (!dialog) {
+            return;
+        }
+        auto* zoom = dialog->findChild<QComboBox*>(QStringLiteral("galleryZoom"));
+        if (!zoom) {
+            dialog->reject();
+            return;
+        }
+        if (!setZoom) {
+            zoom->setEditText(QStringLiteral("21.9%"));
+            setZoom = QMetaObject::invokeMethod(zoom->lineEdit(), "editingFinished");
+            return;
+        }
+        baked = dialog->bakedPreviewImage();
+        candidateIsNull = dialog->previewImage().isNull();
+        status = dialog->previewStatus();
+        auto* pencil = dialog->findChild<QToolButton*>(QStringLiteral("galleryThumb:colored-pencil"));
+        auto* edges = dialog->findChild<QToolButton*>(QStringLiteral("galleryThumb:find-edges"));
+        thumbnailsRendered = pencil && edges && !pencil->icon().isNull() && !edges->icon().isNull();
+        if (!baked.isNull() && thumbnailsRendered) {
+            edgesThumbnail = edges->icon().pixmap(seed.size()).toImage()
+                                 .convertToFormat(QImage::Format_RGBA8888);
+            dialog->reject();
+        }
+    });
+    inspect.start(20);
+    timeout.start(10000);
+    gallery->trigger();
+
+    QVERIFY(setZoom);
+    QVERIFY(candidateIsNull);
+    QVERIFY(!baked.isNull());
+    QVERIFY(baked.width() <= 512 && baked.height() <= 512);
+    QCOMPARE(status, QCoreApplication::translate(
+                         "PicturaUi", "Preview unavailable — showing the current image"));
+    QVERIFY(thumbnailsRendered);
+    QCOMPARE(edgesThumbnail.size(), seed.size());
+    QVERIFY(edgesThumbnail != seed);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(view->history_count(), historyCount);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void SmartFilterApplyTest::galleryThumbnailsRetryAfterDisplaySettles()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("gallery-delayed.png"));
+    QImage image(1600, 1200, QImage::Format_RGB32);
+    image.fill(Qt::darkCyan);
+    QVERIFY(image.save(file));
+
+    // No canvas client has requested the detached view's display tiles yet.
+    pictura::PictureView view;
+    QVERIFY(view.open_as_smart_object(file));
+    pictura::filter_smart_preview_force_cold(view, true);
+    QVERIFY(pictura::filter_gallery_ready_display_crop(view, 0, 0, 1600, 1200).isNull());
+    pictura::FilterGalleryDialog dialog(&view);
+    dialog.show();
+    auto* zoom = dialog.findChild<QComboBox*>(QStringLiteral("galleryZoom"));
+    QVERIFY(zoom);
+    zoom->setEditText(QStringLiteral("21.9%"));
+    QVERIFY(QMetaObject::invokeMethod(zoom->lineEdit(), "editingFinished"));
+    auto* thumb = dialog.findChild<QToolButton*>(QStringLiteral("galleryThumb:colored-pencil"));
+    QVERIFY(thumb);
+    QTRY_COMPARE(dialog.previewStatus(),
+                 QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+    QVERIFY(thumb->icon().isNull());
+    QVERIFY(dialog.previewImage().isNull());
+
+    // Feed the ordinary display read and its settlement notification
+    // separately so this test does not depend on worker timing.
+    QVERIFY(!view.canvas_display_image(2, 0, 0, 400, 300).isNull());
+    QVERIFY(!pictura::filter_gallery_ready_display_crop(view, 0, 0, 1600, 1200).isNull());
+    QVERIFY(QMetaObject::invokeMethod(&view, "pyramid_settled"));
+    QTRY_VERIFY(!thumb->icon().isNull());
+    QTRY_VERIFY(!dialog.bakedPreviewImage().isNull());
+    QVERIFY(dialog.previewImage().isNull());
+    QVERIFY(!pictura::filter_smart_preview_pending(view));
+}
+
+void SmartFilterApplyTest::galleryReeditRefusesBakedCrop()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("gallery-large-edit.png")),
+                                              1600, 1200);
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QString kind = QStringLiteral("colored-pencil-rgb");
+    const QList<double> values{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(pictura::apply_filter_stack(*view, QStringList{kind}, values));
+    QVERIFY(applyGaussianBlur(5.0));
+    const int history = view->history_index();
+    QVERIFY(!view->canvas_display_image(2, 0, 0, 400, 300).isNull());
+    QVERIFY(!pictura::filter_gallery_ready_display_crop(*view, 0, 0, 1600, 1200).isNull());
+    QVERIFY(pictura::smart_filter_edit_begin(*view, path, 0));
+    {
+        pictura::FilterGalleryDialog dialog(view);
+        dialog.setEffects({{kind, values, true}});
+        dialog.show();
+        auto* zoom = dialog.findChild<QComboBox*>(QStringLiteral("galleryZoom"));
+        QVERIFY(zoom);
+        zoom->setEditText(QStringLiteral("21.9%"));
+        QVERIFY(QMetaObject::invokeMethod(zoom->lineEdit(), "editingFinished"));
+        auto* thumb = dialog.findChild<QToolButton*>(QStringLiteral("galleryThumb:colored-pencil"));
+        QVERIFY(thumb);
+        QTRY_COMPARE(dialog.previewStatus(),
+                     QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+        QVERIFY(dialog.previewImage().isNull());
+        QVERIFY(dialog.bakedPreviewImage().isNull());
+        QVERIFY(thumb->icon().isNull());
+        dialog.reject();
+    }
+    pictura::smart_filter_edit_end(*view);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 2);
+}
+
+void SmartFilterApplyTest::galleryThumbnailsClearWhenSourceChanges()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString first = dir.filePath(QStringLiteral("source-red.png"));
+    const QString second = dir.filePath(QStringLiteral("source-blue.png"));
+    QImage image(80, 56, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QVERIFY(image.save(first));
+    image.fill(Qt::blue);
+    QVERIFY(image.save(second));
+
+    pictura::PictureView view;
+    QVERIFY(view.new_document(80, 56, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    pictura::FilterGalleryDialog dialog(&view);
+    auto* thumb = dialog.findChild<QToolButton*>(QStringLiteral("galleryThumb:diffuse"));
+    QVERIFY(thumb);
+    QVERIFY(thumb->icon().isNull());
+    QVERIFY(view.open_image(first));
+    QTRY_VERIFY(!thumb->icon().isNull());
+    QCOMPARE(thumb->icon().pixmap(80, 56).toImage().pixelColor(20, 20), QColor(Qt::red));
+
+    QVERIFY(view.open_image(second));
+    QVERIFY(thumb->icon().isNull());
+    QTRY_VERIFY(!thumb->icon().isNull());
+    QCOMPARE(thumb->icon().pixmap(80, 56).toImage().pixelColor(20, 20), QColor(Qt::blue));
 }
 
 void SmartFilterApplyTest::shearRefreshesAfterColdSource()

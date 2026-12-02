@@ -63,6 +63,12 @@ impl SmartSourceJob {
         self.prepared.clone()
     }
 
+    pub(super) fn prepared_for(&self, target: &Target) -> Option<&Prepared> {
+        self.prepared
+            .as_deref()
+            .filter(|_| self.target.as_ref() == Some(target))
+    }
+
     pub(super) fn request(&mut self, target: Target, job: ColdSmartSource) {
         self.start(target, move || job.decode());
     }

@@ -256,6 +256,15 @@ pub mod ffi {
             scale: f64,
         ) -> QImage;
 
+        /// Copy current display pixels without synthesizing or queuing tiles.
+        fn filter_gallery_ready_display_crop(
+            view: &PictureView,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+        ) -> QImage;
+
         fn filter_smart_preview_pending(view: &PictureView) -> bool;
         fn filter_smart_preview_cancel(view: Pin<&mut PictureView>);
         fn filter_smart_preview_force_cold(view: Pin<&mut PictureView>, enable: bool);

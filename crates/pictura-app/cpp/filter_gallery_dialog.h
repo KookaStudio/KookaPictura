@@ -94,7 +94,11 @@ public:
     // plus its filter-context and pan margins, reduced and filtered.
     QImage previewImage() const;
 
-    // The document rect previewImage() covers.
+    // A display-only crop and the pane's status when a candidate is unavailable.
+    QImage bakedPreviewImage() const;
+    QString previewStatus() const;
+
+    // The document rect drawn in the Gallery pane.
     QRect previewRegion() const { return previewRegion_; }
 
 protected:
@@ -124,6 +128,9 @@ private:
     QPointF previewCentre() const;
     QPointF documentPointAt(const QPointF& viewportPoint) const;
     double fitZoom() const;
+    void previewSourceChanged();
+    void scheduleThumbnail();
+    void prepareThumbnail();
     void renderNextThumbnail();
 
     QPointer<PictureView> view_;
@@ -140,6 +147,7 @@ private:
     QRect previewRegion_;
     double previewScale_ = 0.0;
     bool previewDirty_ = false;
+    bool previewWaitingForDisplay_ = false;
     QComboBox* zoomCombo_ = nullptr;
     QWidget* thumbnailPane_ = nullptr;
     QList<QToolButton*> thumbnails_;
@@ -149,6 +157,9 @@ private:
     FilterParamControls* controls_ = nullptr;
     QListWidget* list_ = nullptr;
     QTimer* previewTimer_ = nullptr;
+    QTimer* thumbnailTimer_ = nullptr;
+    bool finished_ = false;
+    bool thumbnailDelayedRetry_ = false;
     QImage thumbnailSample_;
     QByteArray thumbnailRgba_;
     double thumbnailScale_ = 1.0;
