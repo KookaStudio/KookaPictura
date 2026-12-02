@@ -879,5 +879,5 @@ mod preparation;
 use preparation::copy_field;
 pub(crate) use preparation::{
     close_gaps, fill_holes, median_along, median_pixel, sobel, streak_field, widest_nearby,
-    widest_nearby_field, CLOSE_CUT,
+    widest_nearby_field,
 };

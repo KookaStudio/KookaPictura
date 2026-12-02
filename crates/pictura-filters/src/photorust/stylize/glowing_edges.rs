@@ -1,14 +1,14 @@
 use super::*;
 
 /// CS6's ranges for Glowing Edges, which its three sliders run over.
-pub const GLOW_WIDTH: std::ops::RangeInclusive<u32> = 1..=14;
+const GLOW_WIDTH: std::ops::RangeInclusive<u32> = 1..=14;
 
-pub const GLOW_BRIGHTNESS: std::ops::RangeInclusive<u32> = 0..=20;
+const GLOW_BRIGHTNESS: std::ops::RangeInclusive<u32> = 0..=20;
 
-pub const GLOW_SMOOTHNESS: std::ops::RangeInclusive<u32> = 1..=15;
+const GLOW_SMOOTHNESS: std::ops::RangeInclusive<u32> = 1..=15;
 
 /// How much Gaussian each step of Smoothness is worth, in pixels of radius.
-pub(crate) const GLOW_SMOOTHING: f32 = 0.3;
+const GLOW_SMOOTHING: f32 = 0.3;
 
 /// Glowing Edges: the picture's edges lit up on a black ground.
 ///

@@ -210,7 +210,7 @@ pub(super) fn pyramid_blur(
             }
             level.extend(chunk.iter().map(|&v| f64::from(v)));
         }
-        let mut scratch = super::box_scratch(n, job.as_ref(), "field-allocate")?;
+        let mut scratch = crate::cancel::filled(n, 0.0, job.as_ref(), "field-allocate")?;
         let mut previous = crate::cancel::clone_bytes(src_plane, job.as_ref())?;
         let out = &mut buf.data[base..base + n];
         for (index, &radius) in boxes.iter().enumerate() {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::cxxqt_object::filter_tools::smart_apply;
 
 #[test]
 fn quick_mask_worker_commits_once_and_cancel_preserves_coverage() {
@@ -81,7 +82,7 @@ fn smart_filter_worker_cancel_and_commit_preserve_chain_and_history() {
         let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
         let history = rust.session.history.count();
         let steps =
-            vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let pause = super::test_support::pause_once(&token, "smart-record");
         rust.filter_jobs.next_token_for_test = Some(token.clone());
@@ -136,7 +137,7 @@ fn smart_preview_worker_cancels_and_matches_full_composite() {
     let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
     let history = rust.session.history.count();
     let steps =
-        vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let pause = super::test_support::pause_once(&token, "preview-filtered");
     rust.filter_jobs.next_token_for_test = Some(token);
@@ -162,7 +163,7 @@ fn smart_preview_worker_cancels_and_matches_full_composite() {
     );
     assert_eq!(rust.session.history.count(), history);
 
-    let plan = super::super::super::smart_apply::prepare_preview(&mut rust, &steps, false).unwrap();
+    let plan = smart_apply::prepare_preview(&mut rust, &steps, false).unwrap();
     let (mut expected_doc, _) = pre_preview_sources(&rust).unwrap();
     plan.apply(&mut expected_doc).unwrap();
     let expected = composite::display(
@@ -203,7 +204,7 @@ fn cancelled_smart_handoff_stops_preview_before_commit_exits() {
     ));
     let history = rust.session.history.count();
     let steps =
-        vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let preview = super::test_support::pause_once(&token, "preview-filtered");
     let before_join = super::test_support::pause_once(&token, "smart-before-preview-join");
@@ -248,7 +249,7 @@ fn matching_smart_preview_transfers_worker_and_reuses_record_identity() {
             "0"
         ));
         let steps =
-            vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let preview_pause =
             pending.then(|| super::test_support::pause_once(&token, "preview-filtered"));
@@ -329,8 +330,8 @@ fn smart_preview_reedit_preserves_later_filters_on_commit() {
     ));
     for radius in [1.0, 2.0, 4.0] {
         let steps =
-            [super::super::super::smart_apply::single_step("gaussian-blur", &[radius]).unwrap()];
-        assert!(super::super::super::smart_apply::smart_commit(
+            [smart_apply::single_step("gaussian-blur", &[radius]).unwrap()];
+        assert!(smart_apply::smart_commit(
             &mut rust, &steps, false
         ));
     }
@@ -339,11 +340,11 @@ fn smart_preview_reedit_preserves_later_filters_on_commit() {
         .unwrap()
         .smart_filters
         .clone();
-    assert!(super::super::super::smart_apply::edit_begin(
+    assert!(smart_apply::edit_begin(
         &mut rust, "0", 1
     ));
     let steps =
-        vec![super::super::super::smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
+        vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
     assert!(exact_preview_start_target(
         &mut rust,
         vec![Filter::GaussianBlur { radius: 5.0 }],
@@ -416,20 +417,20 @@ fn smart_preview_matches_independent_soft_and_existing_masks_and_middle_edit() {
             for radius in [1.0, 2.0, 4.0] {
                 let steps =
                     [
-                        super::super::super::smart_apply::single_step("gaussian-blur", &[radius])
+                        smart_apply::single_step("gaussian-blur", &[radius])
                             .unwrap(),
                     ];
-                assert!(super::super::super::smart_apply::smart_commit(
+                assert!(smart_apply::smart_commit(
                     &mut rust, &steps, false
                 ));
             }
-            assert!(super::super::super::smart_apply::edit_begin(
+            assert!(smart_apply::edit_begin(
                 &mut rust, "0", 1
             ));
         }
         let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
         let steps =
-            vec![super::super::super::smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
+            vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
         let record = pictura_render::smart_filter_record(&steps, false).unwrap();
         let mut expected_doc = rust.session.doc.as_ref().unwrap().clone();
         pictura_codec::edit_layer(&mut expected_doc.layers[0], |parts| {
@@ -489,7 +490,7 @@ fn smart_preview_cancels_during_composite_without_publication() {
     let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
     let history = rust.session.history.count();
     let steps =
-        vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let pause = super::test_support::pause_once(&token, "composite-band");
     rust.filter_jobs.next_token_for_test = Some(token);
@@ -835,7 +836,7 @@ fn failed_commit_spawn_cancels_transferred_pixel_and_smart_previews() {
             ));
         }
         let steps =
-            vec![super::super::super::smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let pause = super::test_support::pause_once(&token, "preview-filtered");
         rust.filter_jobs.next_token_for_test = Some(token.clone());

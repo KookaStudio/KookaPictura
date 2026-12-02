@@ -254,7 +254,7 @@ pub(crate) fn close_gaps(field: &[f32], w: usize, h: usize, reach: f32) -> Optio
 
 /// How much of a neighbourhood must be inside the mask for a gap in it to
 /// count as stopped up.
-pub(crate) const CLOSE_CUT: f32 = 0.5;
+const CLOSE_CUT: f32 = 0.5;
 
 /// [`widest_nearby`] over a plain field.
 pub(crate) fn widest_nearby_field(
