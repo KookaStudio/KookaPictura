@@ -419,6 +419,7 @@ void PicturaMainWindow::onCanvasZoomChanged()
     updateStatus();
     if (const DocWindow* window = windowOfCanvas(qobject_cast<ImageView*>(sender()))) {
         updateTabTitle(indexOfDoc(window->doc));
+        updateWindowTitle();
     }
 }
 

@@ -27,6 +27,7 @@
 #include "document_float_window.h"
 #include "document_tile_host.h"
 #include "frame.h"
+#include "document_tabs.h"
 #include "image_view.h"
 #include "panels/numeric_field.h"
 #include "panels/panel_column.h"
@@ -211,7 +212,7 @@ private:
     bool enabled(const QString& id);
     QTabBar* tabBar() const;
     QStackedWidget* documentArea() const;
-    QTabWidget* documentTabs() const;
+    DocumentTabs* documentTabs() const;
     // The tile host shows `count` panes, one per document, and no document
     // floats or is a tab; otherwise the empty string names what differs.
     QString tiledMismatch(int count) const;
@@ -262,9 +263,9 @@ QStackedWidget* DocumentArrangeTest::documentArea() const
     return window_->findChild<QStackedWidget*>(QStringLiteral("documentArea"));
 }
 
-QTabWidget* DocumentArrangeTest::documentTabs() const
+DocumentTabs* DocumentArrangeTest::documentTabs() const
 {
-    return window_->findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+    return window_->findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
 }
 
 QString DocumentArrangeTest::tiledMismatch(int count) const
@@ -548,7 +549,8 @@ void DocumentArrangeTest::tileFourInGrid()
     const QList<DocumentTilePane*> panes = host->panes();
     for (int i = 0; i < 4; ++i) {
         QCOMPARE(panes.at(i), window_->tilePaneForTest(i));
-        QCOMPARE(panes.at(i)->headerText(), window_->documentWindowLabelForTest(i));
+        QCOMPARE(panes.at(i)->headerText(),
+                 window_->documentWindowLabelForTest(i));
     }
     QTRY_VERIFY(panes.at(1)->x() > panes.at(0)->x());
     QCOMPARE(panes.at(1)->y(), panes.at(0)->y());

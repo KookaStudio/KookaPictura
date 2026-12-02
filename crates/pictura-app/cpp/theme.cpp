@@ -349,8 +349,8 @@ QTabWidget::pane { border: ${border-width-panel}px solid ${border}; background: 
 QTabWidget#panelGroupTabs { border: ${border-width-panel}px solid ${border}; }
 QTabWidget#panelGroupTabs::pane { border: 0; background: ${surface}; }
 QTabWidget#panelGroupTabs QStackedWidget { background: ${surface}; }
-QTabWidget#documentTabs::pane { border: 0; }
-QTabWidget#documentTabs QStackedWidget { background: ${surface-canvas}; }
+QScrollArea#documentTabScroll { border: 0; background: ${surface-header}; }
+QWidget#documentTabs QStackedWidget { background: ${surface-canvas}; }
 QTabBar#documentTabBar { border: 0; }
 QTabBar#documentTabBar { background: ${surface-header}; }
 QTabBar#documentTabBar::tab { font-size: ${font-size-tab}px; font-weight: 700; padding-right: 4px; border: 0; }

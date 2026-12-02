@@ -37,7 +37,7 @@ DocumentRegistry::DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent)
     : QObject(parent)
     , hooks_(std::move(hooks))
 {
-    tabs_ = new QTabWidget(shell);
+    tabs_ = new DocumentTabs(shell);
     tabs_->setObjectName(QStringLiteral("documentTabs"));
     tabs_->tabBar()->setObjectName(QStringLiteral("documentTabBar"));
     tabs_->setTabsClosable(false);
@@ -66,7 +66,7 @@ DocumentRegistry::DocumentRegistry(Hooks hooks, QWidget* shell, QObject* parent)
                     emit tabContextMenuRequested(window, pos);
                 }
             });
-    connect(tabs_, &QTabWidget::currentChanged, this,
+    connect(tabs_, &DocumentTabs::currentChanged, this,
             [this](int tab) { onTabCurrentChanged(tab); });
     connect(tabs_->tabBar(), &QTabBar::tabBarClicked, this,
             [this](int tab) { onTabBarClicked(tab); });
@@ -386,6 +386,7 @@ int DocumentRegistry::addLoadingDocument(PictureView* view, const QString& path,
     auto* spinner = new TabSpinner(tabs_->tabBar());
     spinner->setOpeningName(displayName.isEmpty() ? QFileInfo(path).fileName() : displayName);
     tabs_->tabBar()->setTabButton(tab, QTabBar::RightSide, spinner);
+    tabs_->refreshTabLayout();
     connect(spinner, &TabSpinner::cancelRequested, this,
             [this, guard = QPointer<PictureView>(view)] {
                 QTimer::singleShot(0, this, [this, guard] {
@@ -415,6 +416,7 @@ void DocumentRegistry::installCloseButton(DocWindow* window)
     }
     auto* close = new TabCloseButton(tabs_->tabBar());
     tabs_->tabBar()->setTabButton(tab, QTabBar::RightSide, close);
+    tabs_->refreshTabLayout();
     connect(close, &TabCloseButton::closeRequested, this,
             [this, window, guard = QPointer<PictureView>(window->doc->view)] {
                 QTimer::singleShot(0, this, [this, window, guard] {
@@ -528,7 +530,6 @@ void DocumentRegistry::updateTabTitle(int index)
     if (!tabs_ || !doc) {
         return;
     }
-    const QFontMetrics metrics(tabs_->tabBar()->font());
     const bool dirty = !doc->loading && isDocumentDirty(index);
     for (const DocWindow* window : doc->windows) {
         QString label = fullLabel(window);
@@ -544,7 +545,8 @@ void DocumentRegistry::updateTabTitle(int index)
         }
         const int tab = tabOf(window);
         if (tab >= 0) {
-            QString text = documentTabText(label, dirty, metrics);
+            QString text = label + (dirty ? QStringLiteral(" *") : QString());
+            tabs_->tabBar()->setTabData(tab, dirty);
             if (doc->saveProgress >= 0) {
                 text += QStringLiteral("  %1%").arg(doc->saveProgress);
             }

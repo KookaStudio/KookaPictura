@@ -2,6 +2,7 @@
 #include "selftest_report.h"
 
 #include "frame.h"
+#include "document_tabs.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "session.h"
@@ -41,7 +42,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         while (frame.documentCount() > 0) {
             frame.closeDocument(0, false);
         }
-        auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         if (!tabs) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode349, "document tab pane missing");
         }
@@ -71,7 +72,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
     {
         ST_BEGIN("lss_fresh_pane");
         pictura::PicturaMainWindow fresh;
-        auto* freshTabs = fresh.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* freshTabs = fresh.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         if (!freshTabs) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode380, "fresh document tab pane missing");
         }
@@ -413,7 +414,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         frame.applyPanelSessionForTest(pictura::SessionState{});
         pump(6);
         auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
-        auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         pictura::PanelColumn* tools = frame.toolsColumn();
         pictura::PanelColumn* primary = frame.panelColumn();
         if (!cs || !tabs || !tools || !primary) {
@@ -820,7 +821,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         frame.applyPanelSessionForTest(pictura::SessionState{});
         pump(6);
         auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
-        auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         pictura::PanelColumn* tools = frame.toolsColumn();
         pictura::PanelColumn* primary = frame.panelColumn();
         QWidget* central = frame.centralWidget();
@@ -865,7 +866,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         frame.applyPanelSessionForTest(pictura::SessionState{});
         pump(6);
         auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
-        auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         auto* tools = frame.toolsColumn();
         pictura::PanelColumn* primary = frame.panelColumn();
         bool ok = false;
@@ -951,7 +952,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         frame.applyPanelSessionForTest(pictura::SessionState{});
         pump(6);
         auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
-        auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+        auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
         auto* tools = frame.toolsColumn();
         bool ok = false;
         if (cs && tabs && tools) {

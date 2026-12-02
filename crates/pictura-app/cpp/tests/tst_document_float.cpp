@@ -29,6 +29,7 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QTabWidget>
 
 #include "command_ids.h"
@@ -36,6 +37,7 @@
 #include "dialogs.h"
 #include "document_float_window.h"
 #include "frame.h"
+#include "document_tabs.h"
 #include "image_size_dialog.h"
 #include "image_view.h"
 #include "panels/panel_column.h"
@@ -178,6 +180,7 @@ private slots:
     void tearOutFloats();
     void tearOutLastTab();
     void sidewaysDragReorders();
+    void scrolledTabInteractions();
     void dragHeaderDocks();
     void tearOutUnderWayland();
     void headerDragCarriesWindow();
@@ -214,7 +217,7 @@ private slots:
 private:
     bool newDoc(const QString& name, int width, int height);
     QTabBar* tabBar() const;
-    QTabWidget* tabWidget() const;
+    DocumentTabs* tabWidget() const;
     QStackedWidget* documentArea() const;
     // Float document `index` in a top-level window and wait until it is the
     // active window; null when the platform does not activate it.
@@ -253,9 +256,9 @@ QTabBar* DocumentFloatTest::tabBar() const
     return window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
 }
 
-QTabWidget* DocumentFloatTest::tabWidget() const
+DocumentTabs* DocumentFloatTest::tabWidget() const
 {
-    return window_->findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+    return window_->findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
 }
 
 QStackedWidget* DocumentFloatTest::documentArea() const
@@ -514,7 +517,46 @@ void DocumentFloatTest::sidewaysDragReorders()
     QCOMPARE(bar->count(), 3);
     for (int i = 0; i < 3; ++i) {
         QVERIFY(window_->floatWindowForTest(i) == nullptr);
+        bar->setCurrentIndex(window_->tabOfDocumentForTest(i));
+        QCOMPARE(window_->activeDocumentIndex(), i);
+        QCOMPARE(window_->imageView(), window_->canvasAt(i));
+        auto* host = tabWidget();
+        auto* stack = host->findChild<QStackedWidget*>(QStringLiteral("documentPageStack"));
+        QVERIFY(stack);
+        QCOMPARE(stack->currentWidget(), host->widget(bar->currentIndex()));
+        QVERIFY(bar->accessibleTabName(bar->currentIndex()).contains(window_->documentName(i)));
     }
+}
+
+void DocumentFloatTest::scrolledTabInteractions()
+{
+    QVERIFY(newDoc(QStringLiteral("First"), 32, 32));
+    QVERIFY(newDoc(QStringLiteral("Second"), 32, 32));
+    QVERIFY(newDoc(QStringLiteral("Third"), 32, 32));
+    for (int i = 0; i < 3; ++i) {
+        window_->setDocumentNameForTest(i, QString(90, QLatin1Char('A' + i)));
+    }
+    auto* scroll = window_->findChild<QScrollBar*>(QStringLiteral("documentTabScrollBar"));
+    QTabBar* bar = tabBar();
+    QVERIFY(scroll && bar);
+    QTRY_VERIFY(scroll->maximum() > 0);
+    scroll->setValue(scroll->maximum());
+    QVERIFY(scroll->value() > 0);
+    const int active = window_->activeDocumentIndex();
+    const int tab = window_->tabOfDocumentForTest(active);
+    const QRect shown = bar->tabRect(tab).intersected(QRect(scroll->value(), 0, bar->parentWidget()->width(), bar->height()));
+    QVERIFY(shown.isValid());
+    const QPoint from = bar->mapToGlobal(shown.center());
+    const QPoint to = from + QPoint(0, 120);
+    dragTo(bar, from, to);
+    QTRY_VERIFY(window_->floatWindowForTest(active));
+    auto mime = ctrlDragHeader(window_->floatWindowForTest(active));
+    QVERIFY(mime);
+    const QPoint local = bar->mapFromGlobal(bar->parentWidget()->mapToGlobal(bar->parentWidget()->rect().center()));
+    QVERIFY(dropOn(bar, local, mime.get()));
+    QTRY_VERIFY(window_->tabOfDocumentForTest(active) >= 0);
+    QCOMPARE(window_->activeDocumentIndex(), active);
+    QCOMPARE(window_->imageView(), window_->canvasAt(active));
 }
 
 void DocumentFloatTest::dragHeaderDocks()
@@ -618,7 +660,11 @@ void DocumentFloatTest::dockIndicatorBetweenTabs()
     QTabBar* bar = tabBar();
     QCOMPARE(bar->count(), 2);
 
-    const QPoint at = bar->tabRect(1).center();
+    QCoreApplication::processEvents();
+    const QRect viewport(-bar->x(), 0, bar->parentWidget()->width(), bar->height());
+    const QRect visible = bar->tabRect(1).intersected(viewport);
+    QVERIFY(visible.isValid());
+    const QPoint at = visible.center();
     QVERIFY(sendDrag(bar, QEvent::DragEnter, at, mime.get()));
     QVERIFY(sendDrag(bar, QEvent::DragMove, at, mime.get()));
     QVERIFY2(dockLineShown(), "the dock line shows over the strip");
@@ -640,7 +686,7 @@ void DocumentFloatTest::dockIndicatorWithoutTabs()
     std::unique_ptr<QMimeData> mime = ctrlDragHeader(window_->floatWindowForTest(1));
     QVERIFY(mime != nullptr);
 
-    QTabWidget* tabs = tabWidget();
+    DocumentTabs* tabs = tabWidget();
     QStackedWidget* area = documentArea();
     const int band = qMax(tabBar()->sizeHint().height(), DocumentFloatWindow::kHeaderHeight);
     const QPoint at(tabs->width() / 2, band / 2);
@@ -664,7 +710,7 @@ void DocumentFloatTest::dockDropWithoutTabs()
     std::unique_ptr<QMimeData> mime = ctrlDragHeader(window_->floatWindowForTest(1));
     QVERIFY(mime != nullptr);
 
-    QTabWidget* tabs = tabWidget();
+    DocumentTabs* tabs = tabWidget();
     const QPoint at(tabs->width() / 2, DocumentFloatWindow::kHeaderHeight / 2);
     QVERIFY2(dropOn(tabs, at, mime.get()), "the empty strip's band takes the drop");
     QVERIFY(!dockLineShown());
@@ -746,7 +792,7 @@ void DocumentFloatTest::dockZoneInactiveTiledOrOff()
         QVERIFY(window_->floatDocumentForTest(2));
     }
     QVERIFY(window_->floatWindowForTest(2) != nullptr);
-    QTabWidget* tabs = tabWidget();
+    DocumentTabs* tabs = tabWidget();
     const QPoint band(tabs->width() / 2, DocumentFloatWindow::kHeaderHeight / 2);
     QVERIFY2(!sendDrag(tabs, QEvent::DragEnter, band, mime.get()), "no dock zone while tiled");
     QVERIFY(!sendDrag(tabs, QEvent::DragMove, band, mime.get()));
@@ -924,7 +970,8 @@ void DocumentFloatTest::floatHeaderShowsMarker()
     // Let the float's first layout settle the view's zoom, which the label shows.
     QCoreApplication::processEvents();
     window_->refresh();
-    QCOMPARE(floating->headerText(), window_->documentWindowLabelForTest(0));
+    QCOMPARE(floating->headerText(),
+             window_->documentWindowLabelForTest(0));
 
     window_->registry()->refresh();
     QAction* invert = invertAction(*window_);
