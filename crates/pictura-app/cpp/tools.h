@@ -313,6 +313,7 @@ public:
     double tiltY() const override { return tiltY_; }
     double pointerRotation() const override { return rotation_; }
     double stylusWheel() const override { return wheel_; }
+    double backgroundEraserWheel() const override { return eraserWheel_; }
     // A tablet event's pressure, or 1.0 from a mouse press.
     void setPressure(double pressure);
     // A tablet event's tilt and rotation; a mouse reports zeros.
@@ -615,6 +616,7 @@ signals:
     // An Eyedropper option changed (the bar or the canvas context menu); the
     // options bar re-reads its Sample Size / Sample readouts.
     void eyedropperOptionsChanged();
+    void backgroundEraserOptionsChanged();
     // The active Clone Source slot or its contents changed.
     void cloneSourceChanged();
     // The foreground or background colour changed.
@@ -764,6 +766,7 @@ private:
     double tiltY_ = 0.0;
     double rotation_ = 0.0;
     double wheel_ = 0.0;
+    double eraserWheel_ = 1.0;
     bool maskActive_ = false;
 
     bool dragging_ = false;

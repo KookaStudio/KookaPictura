@@ -3,12 +3,10 @@
 How the tests are actually built and how they report, as of 2026-09-18. This is
 descriptive, not the contract: the aspirational spec is
 `docs/11-cross-cutting/testing-strategy.md` (`XC-010`), which proposes a much
-larger scheme (proptest, fuzz, Criterion, Qt Test/CTest, golden manifests) that
-does **not** exist yet. See §9 for where the two diverge.
+larger scheme. See §9 for the implemented subset.
 
-There is no third-party test framework anywhere. Every layer uses
-language-native or toolkit-native facilities: std `#[test]` for Rust, the Qt
-toolkit's own Qt Test for the C++ GUI suites.
+Rust uses std `#[test]` with proptest for generated image-metric cases. The
+C++ GUI suites use Qt Test.
 
 ## 1. Layers at a glance
 
@@ -23,8 +21,8 @@ toolkit's own Qt Test for the C++ GUI suites.
 Current inventory: **7043 `#[test]`**, **153 `#[ignore]`** (all profiling/GPU
 tests, see §3), **503** `ST_BEGIN` self-test sites, and **272 Qt Test suites**
 built as fourteen subsystem driver executables under CTest.
-`pictura-testkit` is the only dev-dependency; there are no
-test-runner crates outside Qt Test.
+The testkit uses proptest and Criterion as development dependencies.
+The standalone fuzz package uses cargo-fuzz.
 
 `.config/nextest.toml` makes nextest the local and CI runner: fail-fast off, every
 status streamed, JUnit written to `target/nextest/default/junit.xml`.
@@ -290,13 +288,13 @@ is a proposal. What actually shipped:
 
 | XC-010 proposes | Reality |
 |---|---|
-| `proptest` property tests | none; plain `#[test]` |
-| `cargo-fuzz` targets | none; no `fuzz/` crate |
-| Criterion + `QBENCHMARK` perf gates | manual `#[ignore]`d profiling tests |
+| `proptest` property tests | Fixed-seed image-metric identity and symmetry checks |
+| `cargo-fuzz` targets | Bounded PSD parser smoke in the standalone `fuzz/` workspace |
+| Criterion + Qt `QBENCHMARK` perf gates | Four CPU Criterion workloads and manual `#[ignore]`d profiles. No automatic regression gate |
 | Qt Test + CTest (`add_test`) | **shipped**: `pictura_shell` static lib + CTest registering `tst_smoke`, `tst_command_tree`, `tst_layers_panel`, `tst_edit_clipboard`, `tst_fill_tools`, `tst_retouch_tools`, `tst_pen_tools`, `tst_path_selection_tools`, `tst_shape_tools`, `tst_type_tools`; `runSelfTest()` remains for the rest |
 | Structured unified test reporting | **shipped**: nextest JUnit + the C++ token protocol + `scripts/report_tests.py` |
 | Captured-CS6 golden references | ImageMagick 7 + `psd-tools` differential oracles |
-| Golden manifests, PSNR/DSSIM/ΔE2000, `xtask` | `pictura-testkit::compare` (max-abs tolerance) + `pictura-diff` only |
+| Golden manifests, PSNR/DSSIM/ΔE2000, `xtask` | Byte comparison and `pictura-diff` plus PSNR, single-scale grayscale DSSIM, and CIEDE2000 APIs |
 
 Treat XC-010 as direction, not current state. If a proposal there is adopted,
 update this file.

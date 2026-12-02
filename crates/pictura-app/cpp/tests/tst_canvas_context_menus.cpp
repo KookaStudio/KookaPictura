@@ -18,6 +18,8 @@
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QToolButton>
 
 namespace {
 
@@ -82,6 +84,9 @@ private slots:
     void pasteboardBackgroundMenu();
     void backgroundColour();
     void brushPickerOpens();
+    void backgroundEraserPickerRoutes();
+    void backgroundEraserPickerGeometry();
+    void backgroundEraserPickerScope();
     void brushPresetApplies();
     void brushPickerIsNotACapturingPopup();
     void brushPickerKeepsBrushHover();
@@ -443,6 +448,107 @@ void CanvasContextMenusTest::brushPickerOpens()
     QSignalSpy spy(f.tools, &pictura::ToolController::brushPickerRequested);
     f.tools->routeCanvasContextMenu(f.canvas, QPointF(2, 2), QPoint(10, 10));
     QCOMPARE(spy.count(), 1);
+}
+
+void CanvasContextMenusTest::backgroundEraserPickerRoutes()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("ccm_background_eraser"));
+    QVERIFY(f.ok());
+    window_->show();
+    f.frame.setActiveTool(pictura::ToolId::BackgroundEraser);
+    QSignalSpy requested(f.tools, &pictura::ToolController::brushPickerRequested);
+    const QPointF point(12, 12);
+    f.canvas->mouseMoved(point);
+    f.tools->routeCanvasContextMenu(f.canvas, point, f.canvas->mapToGlobal(QPoint(90, 90)));
+    QCOMPARE(requested.count(), 1);
+    auto* picker = window_->findChild<pictura::BrushPresetPicker*>();
+    QVERIFY(picker && picker->isVisible());
+    const QString screenshot = qEnvironmentVariable("PICTURA_BG_ERASER_SCREENSHOT");
+    if (!screenshot.isEmpty()) {
+        QVERIFY(window_->grab().save(screenshot));
+    }
+    const QPoint outside =
+        picker->mapToGlobal(QPoint(picker->width() + 40, picker->height() + 40));
+    QMouseEvent press(QEvent::MouseButtonPress, f.canvas->mapFromGlobal(outside), outside,
+                      Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(f.canvas, &press);
+    QVERIFY(!picker->isVisible());
+
+    const auto buttons = window_->findChildren<QToolButton*>(QStringLiteral("optionsBrushTip"));
+    for (auto* button : buttons) {
+        if (button->isVisible()) {
+            button->click();
+            break;
+        }
+    }
+    QVERIFY(picker->isVisible());
+    QCOMPARE(window_->findChildren<pictura::BrushPresetPicker*>().size(), 1);
+    picker->hide();
+}
+
+void CanvasContextMenusTest::backgroundEraserPickerGeometry()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("ccm_background_eraser_geometry"));
+    QVERIFY(f.ok());
+    window_->show();
+    f.frame.setActiveTool(pictura::ToolId::BackgroundEraser);
+    f.tools->routeCanvasContextMenu(f.canvas, QPointF(12, 12), QPoint(10, 10));
+    auto* picker = window_->findChild<pictura::BrushPresetPicker*>();
+    QVERIFY(picker);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    QVERIFY(paint);
+    auto* size = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerSize"));
+    auto* hardness = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerHardness"));
+    auto* spacing = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerEraserSpacing"));
+    auto* angle = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerEraserAngle"));
+    auto* roundness = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerEraserRoundness"));
+    QVERIFY(size && hardness && spacing && angle && roundness);
+    size->setValue(28);
+    hardness->setValue(67);
+    spacing->setValue(39);
+    angle->setValue(-42);
+    roundness->setValue(51);
+    QCOMPARE(paint->size(), 28);
+    QCOMPARE(paint->hardness(), 67);
+    QCOMPARE(paint->spacing(), 39);
+    QCOMPARE(paint->tipAngle(), -42);
+    QCOMPARE(paint->roundness(), 51);
+    paint->setSpacing(18);
+    paint->setTipAngle(63);
+    paint->setRoundness(85);
+    QCOMPARE(spacing->value(), 18);
+    QCOMPARE(angle->value(), 63);
+    QCOMPARE(roundness->value(), 85);
+
+    hardness->setValue(100);
+    spacing->setValue(100);
+    angle->setValue(90);
+    roundness->setValue(24);
+    auto* group = f.tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    QVERIFY(group);
+    group->set(pictura::BackgroundEraseOptions{});
+    picker->hide();
+    f.drag({QPointF(32.5, 32.5)});
+    QCOMPARE(qAlpha(f.view->sample_argb(32, 40)), 0);
+    QCOMPARE(qAlpha(f.view->sample_argb(40, 32)), 255);
+}
+
+void CanvasContextMenusTest::backgroundEraserPickerScope()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("ccm_background_eraser_scope"));
+    QVERIFY(f.ok());
+    window_->show();
+    f.frame.setActiveTool(pictura::ToolId::BackgroundEraser);
+    f.tools->routeCanvasContextMenu(f.canvas, QPointF(12, 12), QPoint(10, 10));
+    auto* picker = window_->findChild<pictura::BrushPresetPicker*>();
+    QVERIFY(picker);
+    auto* spacing = picker->findChild<QSpinBox*>(QStringLiteral("brushPickerEraserSpacing"));
+    QVERIFY(spacing && spacing->isVisible());
+    f.frame.setActiveTool(pictura::ToolId::Brush);
+    f.tools->routeCanvasContextMenu(f.canvas, QPointF(12, 12), QPoint(10, 10));
+    QVERIFY(picker->isVisible());
+    QVERIFY(!spacing->isVisible());
+    picker->hide();
 }
 
 void CanvasContextMenusTest::brushPresetApplies()

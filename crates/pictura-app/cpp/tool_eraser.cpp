@@ -62,7 +62,7 @@ public:
         }
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
-        stroke_->dab(imagePos.x(), imagePos.y());
+        dab(ctx, *stroke_, imagePos);
         return true;
     }
 
@@ -71,7 +71,7 @@ public:
         if (!ctx.dragging() || !stroke_) {
             return;
         }
-        stroke_->dab(imagePos.x(), imagePos.y());
+        dab(ctx, *stroke_, imagePos);
     }
 
     void onRelease(ToolServices& ctx, const QPointF&, Qt::KeyboardModifiers) override
@@ -88,6 +88,10 @@ public:
 
 protected:
     virtual bool begin(ToolServices& ctx, PictureView& v, bool toHistory) = 0;
+    virtual void dab(ToolServices&, paint_api::Stroke& stroke, const QPointF& point)
+    {
+        stroke.dab(point.x(), point.y());
+    }
     virtual bool eraseToHistory(ToolServices&, Qt::KeyboardModifiers) { return false; }
 
     std::shared_ptr<PaintOptions> paint_;
@@ -137,13 +141,26 @@ public:
         addOptions(backgroundErase_.get());
     }
 
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        if (!ctx.dragging()) {
+            ctx.requestBrushPicker(globalPos);
+        }
+    }
+
 protected:
+    void dab(ToolServices& ctx, paint_api::Stroke& stroke, const QPointF& point) override
+    {
+        stroke.dab(point.x(), point.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
+                   ctx.pointerRotation(), ctx.backgroundEraserWheel());
+    }
     bool begin(ToolServices& ctx, PictureView& v, bool) override
     {
         const BackgroundEraseOptions o = backgroundErase_->get();
         return begin_background_eraser(v, ctx.foreground().rgba(), ctx.background().rgba(),
                                        paintTip(*paint_), o.sampling, o.limits, o.tolerance,
-                                       o.protectForeground);
+                                       o.protectForeground, o.sizeControl, o.toleranceControl);
     }
 
 private:

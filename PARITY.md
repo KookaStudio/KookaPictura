@@ -5,7 +5,7 @@ Pictura commit: b21ef348f
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes quick fill (#524), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 224 | 80 | 44 | 4 | 352 | 63.6% | 8 |
-| CS6 Standard, in scope | 224 | 80 | 38 | 2 | 344 | 65.1% | 8 |
-| CS6 Extended | 225 | 80 | 60 | 4 | 369 | 61.0% | 23 |
-| CS6 Extended, in scope | 225 | 80 | 39 | 2 | 346 | 65.0% | 23 |
-| CC 28.0 | 229 | 82 | 63 | 4 | 378 | 60.6% | 20 |
-| CC 28.0, in scope | 229 | 82 | 45 | 2 | 358 | 64.0% | 20 |
+| CS6 Standard | 225 | 79 | 44 | 4 | 352 | 63.9% | 8 |
+| CS6 Standard, in scope | 225 | 79 | 38 | 2 | 344 | 65.4% | 8 |
+| CS6 Extended | 226 | 79 | 60 | 4 | 369 | 61.2% | 23 |
+| CS6 Extended, in scope | 226 | 79 | 39 | 2 | 346 | 65.3% | 23 |
+| CC 28.0 | 230 | 81 | 63 | 4 | 378 | 60.8% | 20 |
+| CC 28.0, in scope | 230 | 81 | 45 | 2 | 358 | 64.2% | 20 |
 
 ## Baselines
 
@@ -42,7 +42,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 |---|---|---|---|
 | Files & interchange | 28/40 (70.0%) | 28/42 (66.7%) | 29/46 (63.0%) |
 | Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
-| Tools & painting | 45/72 (62.5%) | 46/83 (55.4%) | 46/73 (63.0%) |
+| Tools & painting | 46/72 (63.9%) | 47/83 (56.6%) | 47/73 (64.4%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 34/64 (53.1%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
@@ -190,7 +190,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-29 | History Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Merged/composite source and Edit > Fill > History remain | TOOL-15 |
 | P-TOOL-30 | Art History Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Merged/composite source and Edit > Fill > History remain | TOOL-15 |
 | P-TOOL-31 | Eraser | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-32 | Background Eraser | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Background conversion, edge halo, and pen pressure remain | TOOL-25 |
+| P-TOOL-32 | Background Eraser | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_eraser.cpp; crates/pictura-paint/src/eraser.rs | none | Edge colour extraction is approximate; size and tolerance support pressure and stylus wheel | #549 |
 | P-TOOL-33 | Magic Eraser | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-34 | Gradient | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Availability gates and Gradient Fill remain | TOOL-26 |
 | P-TOOL-35 | Paint Bucket | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Availability gates remain | TOOL-26 |
@@ -532,7 +532,8 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
-| 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
+| 2026-12-02 | b21ef348f | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-01 | b8a82d877 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | 604f1bba8 | 223/352 (63.4%) | 224/369 (60.7%) | 28.0 | 228/378 (60.3%) |
 | 2026-11-30 | 9b11465b8 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 227/378 (60.1%) |
 | 2026-11-29 | 17056c479 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 226/378 (59.8%) |

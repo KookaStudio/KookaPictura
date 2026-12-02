@@ -86,6 +86,8 @@ struct BackgroundEraseOptions {
     int limits = 1;
     int tolerance = 50;
     bool protectForeground = false;
+    int sizeControl = 0;
+    int toleranceControl = 0;
 };
 
 // The Magic Eraser options bar: Tolerance 0-255 per channel (the Magic Wand's
@@ -347,6 +349,16 @@ struct ZoomOptions {
 // The clamping every `ToolOption<T>::set` applies. The generic template is the
 // identity; the overloads below are the families whose fields have ranges.
 template <typename T> T clampOptions(T value) { return value; }
+
+inline BackgroundEraseOptions clampOptions(BackgroundEraseOptions options)
+{
+    if (options.sampling < 0 || options.sampling > 2) {
+        options.sampling = BackgroundEraseOptions{}.sampling;
+    }
+    options.sizeControl = std::clamp(options.sizeControl, 0, 2);
+    options.toleranceControl = std::clamp(options.toleranceControl, 0, 2);
+    return options;
+}
 
 inline PenOptions clampOptions(PenOptions options)
 {

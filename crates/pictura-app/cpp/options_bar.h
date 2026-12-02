@@ -220,6 +220,7 @@ private:
     StampGroup* stamp_ = nullptr;
     EraserGroup* eraser_ = nullptr;
     BackgroundEraseGroup* backgroundErase_ = nullptr;
+    int backgroundEraserSizeBeforePressure_ = 0;
     MagicEraseGroup* magicErase_ = nullptr;
     ArtHistoryGroup* artHistory_ = nullptr;
     GradientGroup* gradient_ = nullptr;

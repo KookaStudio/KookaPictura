@@ -11,6 +11,15 @@ Snapshot for resuming after a context break. Update after each milestone.
   job and recording behavior, and respect text and tool input.
   `tst_quick_fill` and `tst_keyboard_shortcuts` cover the keyboard routes.
 
+- **Image testing infrastructure, #648** (OpenSpec change
+  `image-testing-infrastructure`, capability
+  `verification/image-testing-infrastructure`). The testkit provides PSNR
+  for normalized samples, single-scale 8×8 grayscale DSSIM, and CIEDE2000 for
+  Lab pairs. Seeded property tests check the metrics. The standalone PSD fuzz
+  target bounds input and decode resources. Criterion covers CPU blur,
+  resampling, compositing, and ICC conversion. See `fuzz/README.md` for the
+  smoke and benchmark commands.
+
 - **Blending Options on every row, #1679** (OpenSpec change
   `blending-options-all-rows`; `ui/layers-panel` "Layer style panel
   integration" replaced by "Layer style integration on every row"). The row

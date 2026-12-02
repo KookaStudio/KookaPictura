@@ -11,6 +11,7 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
+#include <QtGui/QPalette>
 
 #include <algorithm>
 #include <cmath>
@@ -633,6 +634,26 @@ void ImageView::paintBrushOutline(QPainter& painter)
     outline(radius + halo);
     painter.setPen(QPen(Qt::black, 0));
     outline(radius);
+    if (brushOutlineHotspot_) {
+        // Use the unrounded pointer position so the marker maps to the dab.
+        const double arm = std::min(4.0, std::max(0.0, radius - halo));
+        if (arm <= 0.0) {
+            // At this scale the sample point has only one device pixel.
+            painter.setPen(QPen(palette().color(QPalette::Highlight), 0));
+            painter.drawPoint(raw);
+        } else {
+            const auto cross = [&painter, raw, arm] {
+                painter.drawLine(raw - QPointF(arm, 0), raw + QPointF(arm, 0));
+                painter.drawLine(raw - QPointF(0, arm), raw + QPointF(0, arm));
+            };
+            if (arm > halo) {
+                painter.setPen(QPen(Qt::white, 3 * halo));
+                cross();
+            }
+            painter.setPen(QPen(Qt::black, 0));
+            cross();
+        }
+    }
     painter.restore();
 }
 
