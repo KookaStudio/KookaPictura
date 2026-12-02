@@ -135,8 +135,11 @@ pub fn run_helper() -> i32 {
     let Ok(bytes) = serde_json::to_vec(&reply) else {
         return 1;
     };
-    if bytes.len() > MAX_REPLY_BYTES || io::stdout().lock().write_all(&bytes).is_err() {
+    if bytes.len() > MAX_REPLY_BYTES {
         return 1;
     }
-    0
+    // The helper returns through the C++ main, which does not flush Rust I/O.
+    let mut output = io::stdout().lock();
+    let result = output.write_all(&bytes).and_then(|()| output.flush());
+    i32::from(result.is_err())
 }
