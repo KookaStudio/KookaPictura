@@ -337,9 +337,8 @@ fn smart_chain_mask_preview() {
         flat.composite.replace(expected).unwrap();
         let reduced_reference = pictura_render::FilterProxy::new(&flat, None, preview_rect(), 0.5)
             .unwrap()
-            .render("", &[], false)
-            .unwrap();
-        assert_eq!(reduced.data, reduced_reference.data);
+            .into_document();
+        assert_eq!(reduced.data, reduced_reference.composite.buffer().data);
     }
 }
 
@@ -646,9 +645,8 @@ fn smart_reduced_offset_mask_matches_staged_reference() {
             flat.composite.replace(expected).unwrap();
             let reduced = pictura_render::FilterProxy::new(&flat, None, region, 0.5)
                 .unwrap()
-                .render("", &[], false)
-                .unwrap();
-            assert_eq!(shown.data, reduced.data);
+                .into_document();
+            assert_eq!(shown.data, reduced.composite.buffer().data);
         }
     }
 }
@@ -685,9 +683,8 @@ fn smart_colored_pencil_reedit_and_reduced_width() {
         .unwrap();
     let expected = pictura_render::FilterProxy::new(&flat, None, preview_rect(), 0.5)
         .unwrap()
-        .render("", &[], false)
-        .unwrap();
-    assert_eq!(reduced.data, expected.data);
+        .into_document();
+    assert_eq!(reduced.data, expected.composite.buffer().data);
 }
 
 #[test]
