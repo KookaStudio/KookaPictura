@@ -211,11 +211,13 @@ void MixerBrushTest::loadEdges()
 
 void MixerBrushTest::sampleAllLayers()
 {
-    QImage seed(40, 40, QImage::Format_RGB32);
+    QImage seed(160, 90, QImage::Format_RGB32);
     seed.fill(Qt::blue);
+    QPainter(&seed).fillRect(80, 0, 80, 90, Qt::red);
     paint_fixture::Fixture f(*window_, seed, QStringLiteral("mixer_sample_all"));
     QVERIFY(f.ok());
     window_->setActiveTool(pictura::ToolId::MixerBrush);
+    f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush)->setSize(12);
     const auto layer = f.view->add_layer_in(QString());
     QVERIFY(!layer.isEmpty());
     f.view->set_active_layer(layer);
@@ -225,22 +227,23 @@ void MixerBrushTest::sampleAllLayers()
     auto options = mixer->get();
     options.wet = 100;
     options.mix = 100;
-    options.reservoir = Qt::red;
+    options.reservoir = Qt::green;
     options.sampleAllLayers = true;
     mixer->set(options);
     const int history = f.view->history_index();
-    clickAt(f.canvas, QPointF(20, 20));
+    const QList<QPointF> path{{120, 60}, {20, 20}, {120, 60}};
+    f.drag(path);
     QVERIFY(f.committedOnce(history, "Mixer Brush Tool"));
-    const QColor on = QColor::fromRgba(f.view->sample_argb(20, 20));
-    QVERIFY(on.blue() > on.red());
+    QCOMPARE(f.view->sample_argb(120, 60), qRgb(255, 0, 0));
+    QCOMPARE(f.view->sample_argb(20, 20), qRgb(0, 0, 255));
     QVERIFY(f.view->undo());
     options.sampleAllLayers = false;
-    options.reservoir = Qt::red;
+    options.reservoir = Qt::green;
     mixer->set(options);
-    clickAt(f.canvas, QPointF(20, 20));
+    f.drag(path);
     QVERIFY(f.committedOnce(history, "Mixer Brush Tool"));
-    const QColor off = QColor::fromRgba(f.view->sample_argb(20, 20));
-    QVERIFY(off.red() > on.red());
+    QVERIFY(qGreen(f.view->sample_argb(120, 60)) > 0);
+    QVERIFY(qGreen(f.view->sample_argb(20, 20)) > 0);
 }
 
 void MixerBrushTest::numericShortcuts()
