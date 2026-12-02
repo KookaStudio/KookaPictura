@@ -36,7 +36,7 @@ struct WebOutputSettings {
     QString backgroundColor = QStringLiteral("#FFFFFF");
     QString backgroundImage;
 
-    bool operator==(const WebOutputSettings&) const = default;
+    bool operator==(const WebOutputSettings& other) const;
 };
 
 WebOutputSettings currentWebOutputSettings();
