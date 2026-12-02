@@ -51,7 +51,10 @@ fn pcx_refuse_malformed() {
 fn pcx_refuse_fourth_plane() {
     let mut bytes = header(2, 1, 8, 4, 2);
     bytes.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
-    assert!(matches!(decode_pcx(&bytes, budget()), Err(PcxError::Unsupported(_))));
+    assert!(matches!(
+        decode_pcx(&bytes, budget()),
+        Err(PcxError::Unsupported(_))
+    ));
 }
 
 #[test]
@@ -119,7 +122,10 @@ fn pcx_read_legacy_palettes() {
     bytes[19] = 0;
     bytes.extend_from_slice(&[0x1B, 0]);
     let image = decode_pcx(&bytes, budget()).expect("CGA palette 0");
-    assert_eq!(image.rgba, [0, 0, 0, 255, 0, 170, 0, 255, 170, 0, 0, 255, 170, 85, 0, 255]);
+    assert_eq!(
+        image.rgba,
+        [0, 0, 0, 255, 0, 170, 0, 255, 170, 0, 0, 255, 170, 85, 0, 255]
+    );
 }
 
 #[test]
@@ -199,8 +205,10 @@ fn pcx_multibit_planes_use_successive_low_to_high_groups() {
     four[16 + 9 * 3..16 + 10 * 3].copy_from_slice(&[10, 20, 30]);
     four[16 + 6 * 3..16 + 7 * 3].copy_from_slice(&[40, 50, 60]);
     four.extend_from_slice(&[0x60, 0, 0x90, 0]);
-    assert_eq!(decode_pcx(&four, budget()).unwrap().rgba,
-               [10, 20, 30, 255, 40, 50, 60, 255]);
+    assert_eq!(
+        decode_pcx(&four, budget()).unwrap().rgba,
+        [10, 20, 30, 255, 40, 50, 60, 255]
+    );
     for (bits, planes, data, first) in [
         (2, 3, vec![0x30, 0, 0x60, 0, 0x90, 0], 0x24),
         (2, 4, vec![0x30, 0, 0x60, 0, 0x90, 0, 0xC0, 0], 0xE4),
@@ -214,8 +222,10 @@ fn pcx_multibit_planes_use_successive_low_to_high_groups() {
         palette[first * 3..first * 3 + 3].copy_from_slice(&[1, 2, 3]);
         palette[0x1B * 3..0x1B * 3 + 3].copy_from_slice(&[4, 5, 6]);
         bytes.extend_from_slice(&palette);
-        assert_eq!(decode_pcx(&bytes, budget()).unwrap().rgba,
-                   [1, 2, 3, 255, 4, 5, 6, 255]);
+        assert_eq!(
+            decode_pcx(&bytes, budget()).unwrap().rgba,
+            [1, 2, 3, 255, 4, 5, 6, 255]
+        );
     }
 }
 
@@ -232,7 +242,10 @@ fn pcx_explicit_palettes_take_precedence_even_when_black_or_gray_flagged() {
     let mut palette = [0u8; 768];
     palette[3..6].copy_from_slice(&[10, 20, 30]);
     color.extend_from_slice(&palette);
-    assert_eq!(decode_pcx(&color, budget()).unwrap().rgba, [10, 20, 30, 255]);
+    assert_eq!(
+        decode_pcx(&color, budget()).unwrap().rgba,
+        [10, 20, 30, 255]
+    );
 }
 
 #[test]
@@ -242,20 +255,27 @@ fn pcx_default_palettes_are_selected_by_version() {
     ega[16] = 0;
     ega[19] = 0;
     ega.extend_from_slice(&[0x80, 0, 0x40, 0]);
-    assert_eq!(decode_pcx(&ega, budget()).unwrap().rgba,
-               [0, 170, 0, 255, 170, 0, 0, 255]);
+    assert_eq!(
+        decode_pcx(&ega, budget()).unwrap().rgba,
+        [0, 170, 0, 255, 170, 0, 0, 255]
+    );
     let mut mono = header(2, 1, 1, 1, 2);
     mono[1] = 0;
     mono.extend_from_slice(&[0x40, 0]);
-    assert_eq!(decode_pcx(&mono, budget()).unwrap().rgba,
-               [0, 0, 0, 255, 255, 255, 255, 255]);
+    assert_eq!(
+        decode_pcx(&mono, budget()).unwrap().rgba,
+        [0, 0, 0, 255, 255, 255, 255, 255]
+    );
 }
 
 #[test]
 fn pcx_refuses_undocumented_planes_borrowed_palette_and_combined_budget() {
     let mut planes = header(1, 1, 1, 5, 2);
     planes.extend_from_slice(&[0; 10]);
-    assert!(matches!(decode_pcx(&planes, budget()), Err(PcxError::Unsupported(_))));
+    assert!(matches!(
+        decode_pcx(&planes, budget()),
+        Err(PcxError::Unsupported(_))
+    ));
 
     let mut truncated = header(1, 1, 8, 1, 2);
     truncated[68] = 1;

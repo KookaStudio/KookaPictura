@@ -3,10 +3,10 @@
 
 mod eps;
 mod format;
-mod pict;
 mod pcx;
 #[cfg(test)]
 mod pcx_tests;
+mod pict;
 #[cfg(test)]
 mod pict_tests;
 mod rows;
@@ -438,7 +438,13 @@ pub fn save_document_with_jpeg_guarded(
         SaveKind::Tiff => tiff::write(doc, &raster, &options, jpeg)?,
         SaveKind::Eps => eps::write(&raster, &options, doc, jpeg)?,
         SaveKind::Pict => pict::write(&raster, &options, jpeg)?,
-        SaveKind::Pcx => pcx::write(&raster, raster.palette.as_ref().map(|_| crate::indexed_metadata(doc).0))?,
+        SaveKind::Pcx => pcx::write(
+            &raster,
+            raster
+                .palette
+                .as_ref()
+                .map(|_| crate::indexed_metadata(doc).0),
+        )?,
         SaveKind::Dcs => {
             return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write)
         }
@@ -464,7 +470,12 @@ pub fn streams(kind: SaveKind, doc: &Document, options: &SaveOptions) -> bool {
         SaveKind::Png | SaveKind::Tga | SaveKind::Cineon => true,
         SaveKind::Bmp => options.bmp_depth > 8,
         SaveKind::Raw | SaveKind::Tiff => !separated,
-        SaveKind::Gif | SaveKind::Eps | SaveKind::Dcs | SaveKind::Jpeg | SaveKind::Pict | SaveKind::Pcx => false,
+        SaveKind::Gif
+        | SaveKind::Eps
+        | SaveKind::Dcs
+        | SaveKind::Jpeg
+        | SaveKind::Pict
+        | SaveKind::Pcx => false,
     }
 }
 

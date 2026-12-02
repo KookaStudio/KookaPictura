@@ -254,8 +254,14 @@ fn recognizes_a_pcx_header() {
     bytes[65] = 3;
     bytes[66..68].copy_from_slice(&10u16.to_le_bytes());
     let probe = probe_image(&bytes, ImageBudget::default()).expect("PCX header");
-    assert_eq!((probe.format, probe.width, probe.height, probe.bit_depth), (ImageFormat::Pcx, 10, 20, 8));
+    assert_eq!(
+        (probe.format, probe.width, probe.height, probe.bit_depth),
+        (ImageFormat::Pcx, 10, 20, 8)
+    );
     let mut budget = ImageBudget::default();
     budget.max_dimension = 19;
-    assert!(matches!(probe_image(&bytes, budget), Err(ImportError::DimensionLimit { .. })));
+    assert!(matches!(
+        probe_image(&bytes, budget),
+        Err(ImportError::DimensionLimit { .. })
+    ));
 }

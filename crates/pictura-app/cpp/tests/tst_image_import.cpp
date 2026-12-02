@@ -346,7 +346,7 @@ void ImageImportTest::unprobedFormatOpens()
     const QString path = dir_.filePath(QStringLiteral("unprobed.ppm"));
     QFile file(path);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    const QByteArray bytes = QByteArrayLiteral("P6\n1 1\n255\n") + QByteArray::fromHex("123456");
+    const QByteArray bytes = QByteArrayLiteral("P3\n1 1\n255\n18 52 86\n");
     QCOMPARE(file.write(bytes), qint64(bytes.size()));
     file.close();
     QVERIFY(window_->openImagePath(path));

@@ -103,7 +103,7 @@ bool pcxNeedsConversion(PictureView& view)
     return (mode != QStringLiteral("rgb") && mode != QStringLiteral("grayscale")
             && mode != QStringLiteral("indexed"))
         || view.document_depth_bits() != 8 || pictura::default_save_embed_profile(view, false)
-        || view.pcx_requires_white_matte();
+        || pictura::pcx_requires_white_matte(view);
 }
 
 bool startNativeSave(PictureView& view, const QString& path, std::optional<bool> includeMerged,

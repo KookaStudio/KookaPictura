@@ -223,6 +223,7 @@ free	lab_to_srgb	lab_to_srgb	api/engine_bridge.h	pictura_app/src/cxxqt_object/en
 free	layer_flattened	layer_flattened	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	mcp_run	mcp_run	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
 free	output_format	output_format	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	pcx_requires_white_matte	pcx_requires_white_matte	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	pdf_builtin_preset	pdf_builtin_preset	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
 free	pdf_builtin_presets	pdf_builtin_presets	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
 free	pdf_default_options	pdf_default_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
@@ -1520,7 +1521,6 @@ qinvokable	open_as_smart_object	open_as_smart_object	api/view_bridge.h	pictura_a
 qinvokable	open_image	open_image	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	open_notice	open_notice	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	paint_dab	paint_dab	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
-qinvokable	pcx_requires_white_matte	pcx_requires_white_matte	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	pictura_raw_preview	pictura_raw_preview	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	place_image	place_image	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h
 qinvokable	place_smart_object	place_smart_object	api/view_bridge.h	pictura_app/src/cxxqt_object.cxxqt.h

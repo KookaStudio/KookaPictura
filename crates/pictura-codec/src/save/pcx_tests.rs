@@ -82,7 +82,10 @@ fn pcx_write_grayscale() {
     assert_eq!((bytes[3], bytes[65], bytes[68]), (8, 1, 2));
     assert_eq!(&bytes[128..130], &[20, 40]);
     assert_eq!(bytes[bytes.len() - 769], 12);
-    assert_eq!(&bytes[bytes.len() - 768 + 3 * 20..bytes.len() - 768 + 3 * 21], &[20, 20, 20]);
+    assert_eq!(
+        &bytes[bytes.len() - 768 + 3 * 20..bytes.len() - 768 + 3 * 21],
+        &[20, 20, 20]
+    );
 }
 
 #[test]
@@ -94,8 +97,14 @@ fn pcx_guarded_save_preserves_existing_destination() {
     let doc = Document::from_rgba("pcx", 1, 1, &[1, 2, 3, 255]);
     let guard = || false;
     assert!(super::save_document_with_jpeg_guarded(
-        super::SaveKind::Pcx, &doc, &super::SaveOptions::default(), &path, None, Some(&guard)
-    ).is_err());
+        super::SaveKind::Pcx,
+        &doc,
+        &super::SaveOptions::default(),
+        &path,
+        None,
+        Some(&guard)
+    )
+    .is_err());
     assert_eq!(std::fs::read(&path).unwrap(), b"existing");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -111,11 +120,25 @@ fn pcx_writes_lossless_low_depth_and_wide_packed_rows() {
     mono.indices = Some(vec![0, 1]);
     let encoded = pcx::write(&mono, None).unwrap();
     assert_eq!((encoded[3], encoded[65]), (1, 1));
-    assert_eq!(crate::decode_pcx(&encoded, crate::ImageBudget::default()).unwrap().rgba, mono.rgba);
+    assert_eq!(
+        crate::decode_pcx(&encoded, crate::ImageBudget::default())
+            .unwrap()
+            .rgba,
+        mono.rgba
+    );
 
-    let mut cga = raster(&[0, 0, 0, 255, 0, 170, 0, 255, 170, 0, 0, 255, 170, 85, 0, 255], 4, 1);
+    let mut cga = raster(
+        &[
+            0, 0, 0, 255, 0, 170, 0, 255, 170, 0, 0, 255, 170, 85, 0, 255,
+        ],
+        4,
+        1,
+    );
     let mut palette = [0u8; 768];
-    for (i, [r, g, b]) in [[0, 0, 0], [0, 170, 0], [170, 0, 0], [170, 85, 0]].into_iter().enumerate() {
+    for (i, [r, g, b]) in [[0, 0, 0], [0, 170, 0], [170, 0, 0], [170, 85, 0]]
+        .into_iter()
+        .enumerate()
+    {
         palette[i] = r;
         palette[256 + i] = g;
         palette[512 + i] = b;
@@ -124,7 +147,12 @@ fn pcx_writes_lossless_low_depth_and_wide_packed_rows() {
     cga.indices = Some(vec![0, 1, 2, 3]);
     let encoded = pcx::write(&cga, None).unwrap();
     assert_eq!((encoded[1], encoded[3], encoded[65]), (3, 2, 1));
-    assert_eq!(crate::decode_pcx(&encoded, crate::ImageBudget::default()).unwrap().rgba, cga.rgba);
+    assert_eq!(
+        crate::decode_pcx(&encoded, crate::ImageBudget::default())
+            .unwrap()
+            .rgba,
+        cga.rgba
+    );
 
     let mut wide = raster(&vec![255; 65_536 * 4], 65_536, 1);
     wide.palette = mono.palette;
@@ -150,9 +178,20 @@ fn pcx_writes_vga_palette_for_large_indices() {
     assert_eq!(bytes[bytes.len() - 769], 12);
     assert_eq!(&bytes[128..131], &[17, 0xC1, 200]);
     let palette = bytes.len() - 768;
-    assert_eq!(&bytes[palette + 17 * 3..palette + 17 * 3 + 3], &[10, 20, 30]);
-    assert_eq!(&bytes[palette + 200 * 3..palette + 200 * 3 + 3], &[40, 50, 60]);
-    assert_eq!(crate::decode_pcx(&bytes, crate::ImageBudget::default()).unwrap().rgba, r.rgba);
+    assert_eq!(
+        &bytes[palette + 17 * 3..palette + 17 * 3 + 3],
+        &[10, 20, 30]
+    );
+    assert_eq!(
+        &bytes[palette + 200 * 3..palette + 200 * 3 + 3],
+        &[40, 50, 60]
+    );
+    assert_eq!(
+        crate::decode_pcx(&bytes, crate::ImageBudget::default())
+            .unwrap()
+            .rgba,
+        r.rgba
+    );
 }
 
 #[test]

@@ -201,7 +201,8 @@ fn sniff(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
         parse_tiff(bytes)
     } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
         parse_webp(bytes)
-    } else if bytes.len() >= 4 && bytes[0] == 10
+    } else if bytes.len() >= 4
+        && bytes[0] == 10
         && matches!(bytes[1], 0 | 2 | 3 | 4 | 5)
         && matches!(bytes[2], 0 | 1)
         && matches!(bytes[3], 1 | 2 | 4 | 8)
@@ -222,9 +223,20 @@ fn parse_pcx(bytes: &[u8]) -> Result<ImageProbe, ImportError> {
     }
     let read = |at| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
     let (x0, y0, x1, y1) = (read(4), read(6), read(8), read(10));
-    let width = x1.checked_sub(x0).map(|v| u32::from(v) + 1).ok_or_else(|| trunc("PCX", bytes))?;
-    let height = y1.checked_sub(y0).map(|v| u32::from(v) + 1).ok_or_else(|| trunc("PCX", bytes))?;
-    Ok(ImageProbe { format: ImageFormat::Pcx, width, height, bit_depth: u16::from(bytes[3]) })
+    let width = x1
+        .checked_sub(x0)
+        .map(|v| u32::from(v) + 1)
+        .ok_or_else(|| trunc("PCX", bytes))?;
+    let height = y1
+        .checked_sub(y0)
+        .map(|v| u32::from(v) + 1)
+        .ok_or_else(|| trunc("PCX", bytes))?;
+    Ok(ImageProbe {
+        format: ImageFormat::Pcx,
+        width,
+        height,
+        bit_depth: u16::from(bytes[3]),
+    })
 }
 
 fn pict_header_offset(bytes: &[u8]) -> Option<usize> {

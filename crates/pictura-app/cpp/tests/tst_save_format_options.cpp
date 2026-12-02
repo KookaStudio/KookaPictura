@@ -1014,8 +1014,9 @@ void SaveFormatOptionsTest::pcxConversionCancellation()
     QCOMPARE(existing.readAll(), QByteArrayLiteral("existing"));
     QCOMPARE(view->document_width(), 32);
     closeActive();
-    QVERIFY(window_->newDocument(QStringLiteral("16-bit"), 32, 32, QStringLiteral("rgb"), 16,
-                                 QStringLiteral("white")));
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(pictura::convert_image_depth(*view, 16));
     warning.clear();
     QVERIFY(!window_->saveActiveAsWithOptions(path("cancelled.pcx")));
     QVERIFY(warning.contains(QStringLiteral("8 bits per channel"), Qt::CaseInsensitive));

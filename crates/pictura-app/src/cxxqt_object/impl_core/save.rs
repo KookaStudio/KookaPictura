@@ -9,21 +9,37 @@ use pictura_codec::{SaveFormat, SaveRoute};
 use pictura_core::{ColorMode, Samples};
 use std::path::Path;
 
-fn pcx_has_transparency(doc: &pictura_core::Document) -> bool {
+pub(in crate::cxxqt_object) fn pcx_has_transparency(doc: &pictura_core::Document) -> bool {
     let (width, height) = (doc.width as usize, doc.height as usize);
     if doc.layers.is_empty() {
         let channels = doc.composite.channels as usize;
-        let alpha = match channels { 2 => 1, 4 => 3, _ => return false };
+        let alpha = match channels {
+            2 => 1,
+            4 => 3,
+            _ => return false,
+        };
         let rows = pictura_render::band_rows(width) as usize;
         for y in (0..height).step_by(rows.max(1)) {
             let count = rows.min(height - y);
             let mut samples = vec![0; width * count];
-            doc.composite.data.read_rect_into(0..width, alpha * height + y..alpha * height + y + count, width, &mut samples);
-            if samples.iter().any(|&v| v != 255) { return true; }
+            doc.composite.data.read_rect_into(
+                0..width,
+                alpha * height + y..alpha * height + y + count,
+                width,
+                &mut samples,
+            );
+            if samples.iter().any(|&v| v != 255) {
+                return true;
+            }
         }
         return false;
     }
-    let rect = pictura_core::PsdRect { top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32 };
+    let rect = pictura_core::PsdRect {
+        top: 0,
+        left: 0,
+        bottom: doc.height as i32,
+        right: doc.width as i32,
+    };
     let mut transparent = false;
     pictura_render::stream_composite(doc, rect, pictura_render::band_rows(width), |_, band| {
         if !transparent {
@@ -58,11 +74,6 @@ pub(super) fn save_format_for_save(format_id: i32, suffix: &str) -> Option<SaveF
 impl qobject::PictureView {
     pub fn save(mut self: Pin<&mut Self>, path: &QString) -> bool {
         self.as_mut().save_with_intent(path, SaveIntent::Save, -1)
-    }
-
-    pub fn pcx_requires_white_matte(mut self: Pin<&mut Self>) -> bool {
-        self.as_mut().settle_pending_composite();
-        self.rust().session.doc.as_ref().is_some_and(pcx_has_transparency)
     }
 
     pub fn save_copy(mut self: Pin<&mut Self>, path: &QString) -> bool {
