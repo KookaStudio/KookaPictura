@@ -884,7 +884,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-core/src/scratch.rs`, `crates/pictura-core/src/memory/eviction.rs`.
 - [ ] A tile job scheduler with cancellation (#944)
 - [ ] Per-tile filter cancellation (#945)
-- [ ] Global bit-depth and colour-mode availability gating (#490)
+- [x] Global bit-depth and colour-mode availability gating for confirmed rules (#490)
 
 ## Development workflow
 

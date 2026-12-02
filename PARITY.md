@@ -520,7 +520,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 
 ## Largest remaining gaps
 
-- **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Verification and OpenSpec archival are pending (#490).
+- **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Unconfirmed and native precision limits remain recorded in the OpenSpec availability audit.
 - **Painting depth (SYS-4, #492; SYS-5, #493):** brush Texture and Dual Brush, sampled/erodible tips, and Define Brush Preset remain; P-TOOL-75 and P-TOOL-76.
 - **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and the scripting host remain; P-AUT-04 through P-AUT-13.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.

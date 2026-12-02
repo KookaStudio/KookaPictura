@@ -3,7 +3,7 @@
 ## 1. Contract and review
 
 - [x] 1.1 Record the owner-approved evidence, restrictions, and unresolved-cell policy in the audit and delta specs.
-- [ ] 1.2 Complete the entry-point audit and review the plan against the documented matrix.
+- [x] 1.2 Complete the entry-point audit and review the plan against the documented matrix.
 - [x] 1.3 Obtain the designated read-only proposal review and address confirmed findings.
 
 ## 2. Tests
@@ -17,7 +17,7 @@
 
 ## 3. Implementation
 
-- [ ] 3.1 Apply the filter matrix to controls, preview, synchronous and asynchronous commit, gallery stacks, repeat and replay; satisfy the filter plan rows.
-- [ ] 3.2 Apply adjustment, tool, selection and healing rules at their UI and execution boundaries, preserving existing blend gates; satisfy the corresponding plan rows.
-- [ ] 3.3 Bind editors and jobs to their originating document, recheck captured context before preview and commit, and preserve safe origin commits and established cancellation semantics.
-- [ ] 3.4 Review roadmap and parity trackers, archive the completed change, and obtain the designated read-only source review; address confirmed findings.
+- [x] 3.1 Apply the filter matrix to controls, preview, synchronous and asynchronous commit, gallery stacks, repeat and replay; satisfy the filter plan rows.
+- [x] 3.2 Apply adjustment, tool, selection and healing rules at their UI and execution boundaries, preserving existing blend gates; satisfy the corresponding plan rows.
+- [x] 3.3 Bind editors and jobs to their originating document, recheck captured context before preview and commit, and preserve safe origin commits and established cancellation semantics.
+- [x] 3.4 Review roadmap and parity trackers, archive the completed change, and obtain the designated read-only source review; address confirmed findings.
