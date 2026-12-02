@@ -2,8 +2,6 @@ use pictura_core::mask_ops::{self, Border};
 use pictura_core::PixelBuffer;
 use rayon::prelude::*;
 
-use super::blur_support;
-
 pub(super) fn job_cancelled() -> bool {
     pictura_core::job::current().is_some_and(|job| job.cancelled())
 }

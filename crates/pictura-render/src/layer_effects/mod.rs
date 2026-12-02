@@ -88,7 +88,9 @@
 //! is absent, so the two are never combined or double-applied.
 
 use pictura_codec::DescValue;
-use pictura_core::{BlendMode, Document, Layer, PixelBuffer, PsdRect};
+#[cfg(test)]
+use pictura_core::PixelBuffer;
+use pictura_core::{BlendMode, Document, Layer, PsdRect};
 use rayon::prelude::*;
 
 use crate::composite::Canvas;

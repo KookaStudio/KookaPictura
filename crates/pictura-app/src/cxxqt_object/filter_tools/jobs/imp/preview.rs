@@ -200,6 +200,7 @@ fn advance(rust: &mut PictureViewRust) {
     }
 }
 
+#[cfg(test)]
 pub(in crate::cxxqt_object) fn exact_preview_start(
     rust: &mut PictureViewRust,
     filters: Vec<Filter>,

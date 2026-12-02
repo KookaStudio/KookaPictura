@@ -7,7 +7,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use pictura_core::{Document, PsdRect};
 use pictura_filters::{
-    VpCanvas, VpDragMode, VpEdit, VpEditor, VpPart, VpPatch, VpPlanes, VpPreviewSnapshotBuilder,
+    VpDragMode, VpEdit, VpEditor, VpPart, VpPlanes, VpPreviewSnapshotBuilder,
     VpRect, VpSnapshotStamp, VP_DEFAULT_GRID,
 };
 
