@@ -2,7 +2,7 @@
 
 #include "dialogs.h"
 #include "frame.h"
-#include "pictura_app/src/cxxqt_object/auto_align.cxxqt.h"
+#include "api/filters_bridge.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>

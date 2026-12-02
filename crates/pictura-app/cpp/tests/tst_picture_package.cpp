@@ -6,7 +6,7 @@
 #include "frame.h"
 #include "image_view.h"
 #include "picture_package.h"
-#include "pictura_app/src/cxxqt_object/open_jobs.cxxqt.h"
+#include "api/document_bridge.h"
 #include "qt_test_support.h"
 #include "type_fonts.h"
 

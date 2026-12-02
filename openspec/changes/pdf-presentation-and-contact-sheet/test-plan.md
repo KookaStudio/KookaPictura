@@ -1,6 +1,6 @@
 # Test plan
 
-Tests named below are planned, not yet implemented. Implement ordinary PDF and folder-sheet tests independently; resolve the relevant scoped questions before defining expected values for affected cases. Slideshow metadata and Bridge selection are outside this slice.
+The tests cover ordinary PDF and folder contact sheets. Slideshow metadata and Bridge selection remain tracked under #619.
 
 | Scenario | Steps | Expected result | Coverage |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Tests named below are planned, not yet implemented. Implement ordinary PDF and f
 | Reordered duplicate pages | Create distinguishable A and B, arrange B/A/B and export; inspect/rasterize pages. | Three pages have B/A/B content. | `tst_pdf_presentation::reorderAndDuplicate` |
 | Open document source | Export an edited unsaved document and compare composite and source state. | Current edits appear, source is untouched. | `tst_pdf_presentation::openDocument` |
 | Multipage PDF reopens | Export several pages and import them via the app. | Selected pages open rasterized. | `tst_pdf_presentation::reopensPages` |
-| Folder produces sheet documents | Generate a small grid from more fixture images than fit on one page. | Every image appears, with requested geometry, resolution and mode. | `tst_automate_generators::contactSheetPublishesOnlyAfterSuccess` |
+| Folder produces sheet documents | Generate a small grid from more fixture images than fit on one page. | Every image appears, with requested geometry, resolution and mode. | `tst_automate_generators::contactSheetPublishesOnlyAfterSuccess`, `tst_automate_generators::sheetsRespectModeResolutionAndPageContent` |
 | Source orientation | Generate a sheet from JPEG fixtures with rotated and mirrored EXIF orientation. | Each thumbnail is oriented before fitting and placement. | `tst_automate_generators::contactSheetHonorsExifOrientation` |
 | Grid order and spacing | Exercise across/down and automatic/manual spacing with identifiable images. | Cell order and geometry follow the resolved rules. | `pictura-render::grid_order_and_spacing`, `pictura-app::odd_width_cells_do_not_overlap_or_clip` |
 | Best fit rotation | Use portrait and landscape fixtures in oppositely oriented cells. | Rotation occurs according to resolved best-fit geometry. | `pictura-render::best_fit_rotation` |

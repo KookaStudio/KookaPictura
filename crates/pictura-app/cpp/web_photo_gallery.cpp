@@ -1,7 +1,7 @@
 #include "web_photo_gallery.h"
 
 #include "frame.h"
-#include "pictura_app/src/cxxqt_object/web_export.cxxqt.h"
+#include "api/engine_bridge.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QEventLoop>

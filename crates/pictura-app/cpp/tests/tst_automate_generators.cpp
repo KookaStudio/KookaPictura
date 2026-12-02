@@ -6,6 +6,7 @@
 #include "dialogs.h"
 #include "commands.h"
 #include "image_view.h"
+#include "api/document_bridge.h"
 #include "api/type_api.h"
 #include "qt_test_support.h"
 
@@ -39,6 +40,7 @@ private slots:
     void contactSheetDefaults();
     void invalidGeometry();
     void contactSheetPublishesOnlyAfterSuccess();
+    void sheetsRespectModeResolutionAndPageContent();
     void cancelContactSheetBetweenPages();
     void contactSheetHonorsExifOrientation();
     void captionUsesSelectedFontAndIsVisible();
@@ -206,6 +208,57 @@ void AutomateGeneratorsTest::contactSheetPublishesOnlyAfterSuccess()
     pictura::setRequestUnsavedChoice(nullptr);
     QVERIFY(!closed);
     QCOMPARE(frame->documentCount(), 2);
+    QVERIFY(frame->closeDocument(1, false));
+    QVERIFY(frame->closeDocument(0, false));
+}
+
+void AutomateGeneratorsTest::sheetsRespectModeResolutionAndPageContent()
+{
+    pictura::test::ScopedStateHome state;
+    auto frame = pictura::test::makeMainWindow();
+    pictura::PictureView context;
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QString dark = dir.filePath(QStringLiteral("dark.png"));
+    const QString light = dir.filePath(QStringLiteral("light.png"));
+    QImage input(4, 4, QImage::Format_RGBA8888);
+    input.fill(QColor(48, 48, 48));
+    QVERIFY(input.save(dark));
+    input.fill(QColor(184, 184, 184));
+    QVERIFY(input.save(light));
+
+    pictura::ContactSheetOptions options;
+    options.folder = dir.path();
+    options.width = 2;
+    options.height = 1;
+    options.resolution = 20;
+    options.columns = 1;
+    options.rows = 1;
+    options.mode = 1;
+    options.flatten = true;
+    QString error;
+    QVERIFY2(pictura::runContactSheet(*frame, context, options, {dark, light},
+                                    [](int) { return true; }, &error), qPrintable(error));
+    QCOMPARE(frame->documentCount(), 2);
+    for (int page = 0; page < 2; ++page) {
+        const auto* view = frame->viewAt(page);
+        QVERIFY(view);
+        QCOMPARE(view->document_width(), 40);
+        QCOMPARE(view->document_height(), 20);
+        QCOMPARE(view->document_mode(), QStringLiteral("grayscale"));
+        QCOMPARE(pictura::document_ppi(*view), 20.0);
+        QCOMPARE(view->layer_count(), 1);
+    }
+    const QImage first = frame->canvasAt(0)->image();
+    const QImage second = frame->canvasAt(1)->image();
+    QCOMPARE(first.size(), QSize(40, 20));
+    QCOMPARE(second.size(), QSize(40, 20));
+    const QColor darkCenter = first.pixelColor(20, 10);
+    const QColor lightCenter = second.pixelColor(20, 10);
+    QCOMPARE(darkCenter.red(), darkCenter.green());
+    QCOMPARE(lightCenter.red(), lightCenter.blue());
+    QVERIFY(darkCenter.red() + 40 < lightCenter.red());
     QVERIFY(frame->closeDocument(1, false));
     QVERIFY(frame->closeDocument(0, false));
 }
