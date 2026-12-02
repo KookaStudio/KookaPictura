@@ -258,8 +258,10 @@ fn recognizes_a_pcx_header() {
         (probe.format, probe.width, probe.height, probe.bit_depth),
         (ImageFormat::Pcx, 10, 20, 8)
     );
-    let mut budget = ImageBudget::default();
-    budget.max_dimension = 19;
+    let budget = ImageBudget {
+        max_dimension: 19,
+        ..Default::default()
+    };
     assert!(matches!(
         probe_image(&bytes, budget),
         Err(ImportError::DimensionLimit { .. })
