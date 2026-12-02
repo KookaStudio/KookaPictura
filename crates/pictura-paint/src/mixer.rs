@@ -69,6 +69,8 @@ const PICKUP_RATE: f32 = 0.5;
 // reduced so a large wet bristle tip cannot multiply its area by track count.
 const MAX_LOAD_EDGE: i32 = 64;
 
+type CanvasRegion = dyn Fn(PsdRect) -> RgbaImage + Send + Sync;
+
 /// One Mixer Brush stroke's state.
 pub(crate) struct MixerBrush {
     options: MixerOptions,
@@ -82,6 +84,9 @@ pub(crate) struct MixerBrush {
     // ponytail: a snapshot taken at the press, so earlier dabs of the same
     // stroke do not show in the pickup; Sample All Layers off reads them live.
     pub(crate) sampled: Option<RgbaImage>,
+    pub(crate) canvas_source: Option<Box<CanvasRegion>>,
+    pub(crate) canvas_origin: (i32, i32),
+    canvas_cache: Option<(PsdRect, RgbaImage)>,
     /// One paint reservoir per bristle when the tip is a bristle tip.
     bristle_reservoirs: Vec<[u8; 4]>,
     sampled_load: Option<RgbaImage>,
@@ -99,6 +104,9 @@ impl MixerBrush {
             paint: options.load.clamp(0.0, 1.0),
             preserve_alpha,
             sampled: None,
+            canvas_source: None,
+            canvas_origin: (0, 0),
+            canvas_cache: None,
             bristle_reservoirs: Vec::new(),
             sampled_load: None,
             bristle_tip: None,
@@ -107,7 +115,7 @@ impl MixerBrush {
     }
 
     pub(crate) fn set_sampled_load(&mut self, load: RgbaImage, solid: bool) {
-        let Some(mean) = average_under(&load, load.rect(), |_, _| 1.0) else {
+        let Some(mean) = average_under(load.rect(), |_, _| 1.0, |x, y| load.get(x, y)) else {
             return;
         };
         self.reservoir = mean;
@@ -162,6 +170,43 @@ impl MixerBrush {
         self.dab_tangent(img, cfg, cx, cy, cfg.angle_deg as f32)
     }
 
+    fn pickup(
+        &mut self,
+        img: &RgbaImage,
+        region: PsdRect,
+        tip: impl Fn(i32, i32) -> f32,
+    ) -> Option<[u8; 4]> {
+        let Some(source) = &self.canvas_source else {
+            let image = self.sampled.as_ref().unwrap_or(img);
+            return average_under(region, tip, |x, y| image.get(x, y));
+        };
+        let (ox, oy) = self.canvas_origin;
+        let needed = PsdRect {
+            left: ox + region.left,
+            top: oy + region.top,
+            right: ox + region.right,
+            bottom: oy + region.bottom,
+        };
+        if !self
+            .canvas_cache
+            .as_ref()
+            .is_some_and(|(cached, _)| cached.union(needed) == *cached)
+        {
+            // Small padding lets nearby dabs reuse the press-time composite.
+            let cached = PsdRect {
+                left: needed.left.saturating_sub(32),
+                top: needed.top.saturating_sub(32),
+                right: needed.right.saturating_add(32),
+                bottom: needed.bottom.saturating_add(32),
+            };
+            self.canvas_cache = Some((cached, source(cached)));
+        }
+        let (cached, image) = self.canvas_cache.as_ref()?;
+        average_under(region, tip, |x, y| {
+            image.get(x + ox - cached.left, y + oy - cached.top)
+        })
+    }
+
     /// Apply one dab whose stroke direction is `tangent` degrees.
     pub(crate) fn dab_tangent(
         &mut self,
@@ -196,7 +241,11 @@ impl MixerBrush {
 
         // The pickup is the tip-weighted average under the dab, so the tool
         // blends rather than clones.
-        let pickup = average_under(self.sampled.as_ref().unwrap_or(img), region, tip);
+        let pickup = if wet > 0.0 {
+            self.pickup(img, region, tip)
+        } else {
+            None
+        };
         // Dry paints the reservoir as it is; wet paint is thinned with the
         // canvas in the Mix ratio, sliding to pure canvas as the load runs out.
         let canvas_share = if wet <= 0.0 {
@@ -324,7 +373,7 @@ impl MixerBrush {
             self.bristle_tip = Some(tip);
         }
 
-        let pickup = average_under(self.sampled.as_ref().unwrap_or(img), region, |x, y| {
+        let pickup = self.pickup(img, region, |x, y| {
             dab.coverage(x as f32 + 0.5 - cx, y as f32 + 0.5 - cy)
         });
         let canvas_share = if wet <= 0.0 {
@@ -432,7 +481,7 @@ fn bounded_load(load: RgbaImage) -> RgbaImage {
                 top: (i64::from(y) * i64::from(load.height) / i64::from(height)) as i32,
                 bottom: (i64::from(y + 1) * i64::from(load.height) / i64::from(height)) as i32,
             };
-            data.push(average_under(&load, rect, |_, _| 1.0).unwrap_or([0, 0, 0, 0]));
+            data.push(average_under(rect, |_, _| 1.0, |x, y| load.get(x, y)).unwrap_or([0, 0, 0, 0]));
         }
     }
     RgbaImage {
@@ -446,9 +495,9 @@ fn bounded_load(load: RgbaImage) -> RgbaImage {
 /// transparency. Averaged premultiplied, so the black behind cleared pixels
 /// does not drag the colour down.
 fn average_under(
-    img: &RgbaImage,
     region: PsdRect,
     tip: impl Fn(i32, i32) -> f32,
+    pixel: impl Fn(i32, i32) -> [u8; 4],
 ) -> Option<[u8; 4]> {
     let (mut sum, mut alpha, mut total) = ([0.0f32; 3], 0.0f32, 0.0f32);
     for y in region.top..region.bottom {
@@ -457,7 +506,7 @@ fn average_under(
             if cover <= 0.0 {
                 continue;
             }
-            let px = img.get(x, y);
+            let px = pixel(x, y);
             let a = px[3] as f32 / 255.0;
             for c in 0..3 {
                 sum[c] += px[c] as f32 * a * cover;
