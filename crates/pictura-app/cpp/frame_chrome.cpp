@@ -1,5 +1,6 @@
 #include "frame.h"
 
+#include "fonts.h"
 #include "icons.h"
 #include "theme.h"
 
@@ -22,6 +23,7 @@ void PicturaMainWindow::setThemeFamily(int family)
     themeFamily_ = clamped;
     Theme::apply(themeFamily_ == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark,
                  brightnessLevel_);
+    applyTabBarFont(documents_->tabBar());
     applyWorkspaceCanvasColor();
     updateThemeCornerIcon();
     refresh();
@@ -83,6 +85,7 @@ void PicturaMainWindow::applyBrightness(int level)
     const Theme::ThemeFamily family = themeFamily_ == 1 ? Theme::ThemeFamily::Light
                                                         : Theme::ThemeFamily::Dark;
     Theme::apply(family, brightnessLevel_);
+    applyTabBarFont(documents_->tabBar());
     applyWorkspaceCanvasColor();
 }
 

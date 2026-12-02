@@ -10,6 +10,7 @@
 #include "document_tabs.h"
 #include <QtCore/QMap>
 #include <QtCore/QTimer>
+#include <QtCore/QElapsedTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QLineEdit>
@@ -286,17 +287,27 @@ void ActiveLayerTitleTest::ampersandNames()
 void ActiveLayerTitleTest::newDocumentName()
 {
     QTimer timer;
-    connect(&timer, &QTimer::timeout, &timer, [&timer] {
+    QElapsedTimer elapsed;
+    bool accepted = false;
+    elapsed.start();
+    connect(&timer, &QTimer::timeout, &timer, [&] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        if (!dialog || dialog->objectName() != QStringLiteral("newDocumentDialog")) return;
+        if (!dialog) return;
+        if (dialog->objectName() != QStringLiteral("newDocumentDialog") || elapsed.elapsed() > 5000) {
+            timer.stop();
+            dialog->reject();
+            return;
+        }
         timer.stop();
         auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("newDocName"));
         if (!name) { dialog->reject(); return; }
         name->setText(QStringLiteral("User named document"));
+        accepted = true;
         dialog->accept();
     });
-    timer.start(0);
+    timer.start(10);
     window_->showNewDocumentDialog();
+    QVERIFY2(accepted, "Expected new-document dialog and name field were not available");
     QCOMPARE(window_->documentName(0), QStringLiteral("User named document"));
     QVERIFY(window_->windowTitle().contains(QStringLiteral("User named document")));
 }

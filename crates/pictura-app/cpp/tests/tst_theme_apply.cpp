@@ -166,6 +166,13 @@ void ThemeApplyTest::chromeFontsSurvive()
     QCOMPARE(tabFont.pixelSize(), qMax(1, basePx - 2));
     QCOMPARE(tabFont.weight(), QFont::Bold);
 
+    window->setThemeFamily(1 - window->themeFamily());
+    QCOMPARE(tabs->tabBar()->font().pixelSize(), qMax(1, basePx - 2));
+    QCOMPARE(tabs->tabBar()->font().weight(), QFont::Bold);
+    window->setBrightnessLevel((window->brightnessLevel() + 1) % 4);
+    QCOMPARE(tabs->tabBar()->font().pixelSize(), qMax(1, basePx - 2));
+    QCOMPARE(tabs->tabBar()->font().weight(), QFont::Bold);
+
     QCOMPARE(window->statusBar()->font().pixelSize(), basePx - 2);
 }
 
