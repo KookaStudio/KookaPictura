@@ -7,4 +7,4 @@
 
 ## Verification
 
-- [ ] 2.1 Build, run the focused Qt suites and run repository checks in an assigned Docker lane.
+- [x] 2.1 Build, run the focused Qt suites and run repository checks in an assigned Docker lane.
