@@ -7,6 +7,7 @@
 
 #include <QtCore/QDebug>
 #include <QtCore/QEvent>
+#include <QtCore/QFile>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeySequence>
@@ -17,9 +18,12 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
@@ -36,6 +40,8 @@ namespace pictura {
 namespace {
 
 const QString kHelpIdle = QStringLiteral("Place mouse over a control for help");
+const QString kConstraintsFilter =
+    QStringLiteral("Pictura Wide Angle Constraints (*.pwac);;All Files (*)");
 
 struct ToolInfo {
     AdaptiveWideAngleDialog::Tool tool;
@@ -214,17 +220,35 @@ AdaptiveWideAngleDialog::AdaptiveWideAngleDialog(PictureView* view, const QStrin
     auto* cancel = new QPushButton(QCoreApplication::translate("PicturaUi", "Cancel"), this);
     connect(ok, &QPushButton::clicked, this, &QDialog::accept);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    // The settings fly-out: Save/Load Constraints.
+    auto* flyout = new QToolButton(this);
+    flyout->setObjectName(QStringLiteral("awaFlyout"));
+    flyout->setText(QCoreApplication::translate("PicturaUi", "Constraints"));
+    flyout->setPopupMode(QToolButton::InstantPopup);
+    auto* flyoutMenu = new QMenu(flyout);
+    flyoutMenu->setObjectName(QStringLiteral("awaFlyoutMenu"));
+    QAction* loadAction =
+        flyoutMenu->addAction(QCoreApplication::translate("PicturaUi", "Load Constraints…"));
+    loadAction->setObjectName(QStringLiteral("awaLoadConstraints"));
+    QAction* saveAction =
+        flyoutMenu->addAction(QCoreApplication::translate("PicturaUi", "Save Constraints…"));
+    saveAction->setObjectName(QStringLiteral("awaSaveConstraints"));
+    connect(loadAction, &QAction::triggered, this, &AdaptiveWideAngleDialog::loadConstraints);
+    connect(saveAction, &QAction::triggered, this, &AdaptiveWideAngleDialog::saveConstraints);
+    flyout->setMenu(flyoutMenu);
+    flyout->setToolTip(QCoreApplication::translate("PicturaUi", "Save or load the constraints."));
 
     auto* lensBox = new QGroupBox(this);
     auto* lensLayout = new QVBoxLayout(lensBox);
     correction_ = new QComboBox(lensBox);
     correction_->setObjectName(QStringLiteral("awaCorrection"));
-    correction_->addItems(
-        {QStringLiteral("Fisheye"), QStringLiteral("Perspective"), QStringLiteral("Full Spherical")});
+    correction_->addItem(QStringLiteral("Fisheye"), 0);
+    correction_->addItem(QStringLiteral("Perspective"), 1);
+    correction_->addItem(QStringLiteral("Full Spherical"), 2);
     correction_->setToolTip(QCoreApplication::translate("PicturaUi", "Correction: the projection the image was taken with."));
     if (auto* model = qobject_cast<QStandardItemModel*>(correction_->model())) {
         // Full Spherical needs a 2:1 panorama.
-        model->item(2)->setEnabled(ready_ && awa_full_spherical_allowed());
+        model->item(correction_->findData(2))->setEnabled(ready_ && awa_full_spherical_allowed());
     }
     auto* correctionRow = new QHBoxLayout;
     correctionRow->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Correction:"), lensBox));
@@ -253,14 +277,15 @@ AdaptiveWideAngleDialog::AdaptiveWideAngleDialog(PictureView* view, const QStrin
     if (opening.size() == 2) {
         crop_->setValue(opening[1]);
     }
-    lensLayout->addWidget(sliderRow(lensBox, QStringLiteral("Focal Length"), focal_, 0.0, 1.0,
-                                    100.0, QStringLiteral("mm")));
+    focalRow_ = sliderRow(lensBox, QStringLiteral("Focal Length"), focal_, 0.0, 1.0, 100.0,
+                          QStringLiteral("mm"));
+    lensLayout->addWidget(focalRow_);
     updateFocalRange();
     if (opening.size() == 2) {
         focal_->setValue(opening[0]);
     }
-    lensLayout->addWidget(
-        sliderRow(lensBox, QStringLiteral("Crop Factor"), crop_, 0.1, 10.0, 100.0, QString()));
+    cropRow_ = sliderRow(lensBox, QStringLiteral("Crop Factor"), crop_, 0.1, 10.0, 100.0, QString());
+    lensLayout->addWidget(cropRow_);
     asShot_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "As Shot"), lensBox);
     asShot_->setObjectName(QStringLiteral("awaAsShot"));
     asShot_->setToolTip(QCoreApplication::translate("PicturaUi", "As Shot: use the lens information the image carries."));
@@ -273,6 +298,11 @@ AdaptiveWideAngleDialog::AdaptiveWideAngleDialog(PictureView* view, const QStrin
     }
     asShot_->setEnabled(exifLens_.size() == 2);
     asShot_->setChecked(exifLens_.size() == 2);
+    // A matching lens profile: CS6 opens on Auto.
+    if (ready_ && awa_auto_available()) {
+        addAutoItem();
+        correction_->setCurrentIndex(0);
+    }
     connect(asShot_, &QCheckBox::toggled, this, &AdaptiveWideAngleDialog::asShotToggled);
     connect(correction_, &QComboBox::currentIndexChanged, this,
             &AdaptiveWideAngleDialog::correctionChanged);
@@ -297,12 +327,13 @@ AdaptiveWideAngleDialog::AdaptiveWideAngleDialog(PictureView* view, const QStrin
     detail_ = new AwaDetail(detailBox);
     detailLayout->addWidget(detail_);
     canvas_->hoverMoved = [this](const QPointF& display) {
-        detail_->showAt(display, canvas_->preview());
+        detail_->showAt(display, canvas_->preview(), canvas_->constraintOverlay());
     };
 
     auto* side = new QVBoxLayout;
     side->addWidget(ok);
     side->addWidget(cancel);
+    side->addWidget(flyout, 0, Qt::AlignRight);
     side->addSpacing(10);
     side->addWidget(lensBox);
     side->addWidget(detailBox);
@@ -335,7 +366,7 @@ AdaptiveWideAngleDialog::~AdaptiveWideAngleDialog()
 
 bool AdaptiveWideAngleDialog::load(const QList<double>& values)
 {
-    if (!ready_ || values.size() != 7) {
+    if (!ready_ || values.size() != 14) {
         return false;
     }
     {
@@ -344,7 +375,11 @@ bool AdaptiveWideAngleDialog::load(const QList<double>& values)
         const QSignalBlocker c(focal_);
         const QSignalBlocker d(crop_);
         const QSignalBlocker e(asShot_);
-        correction_->setCurrentIndex(std::clamp(static_cast<int>(std::lround(values.at(0))), 0, 2));
+        const int code = std::clamp(static_cast<int>(std::lround(values.at(0))), 0, 3);
+        if (code == 3) {
+            addAutoItem();
+        }
+        selectCorrection(code);
         scale_->setValue(static_cast<int>(std::lround(values.at(1))));
         crop_->setValue(values.at(3));
         updateFocalRange();
@@ -357,7 +392,91 @@ bool AdaptiveWideAngleDialog::load(const QList<double>& values)
         return false;
     }
     correctionChanged();
+    canvas_->refreshAll();
     return true;
+}
+
+int AdaptiveWideAngleDialog::correctionCode() const
+{
+    return correction_->currentData().toInt();
+}
+
+void AdaptiveWideAngleDialog::addAutoItem()
+{
+    if (correction_->findData(3) >= 0) {
+        return;
+    }
+    const QSignalBlocker block(correction_);
+    correction_->insertItem(0, QStringLiteral("Auto"), 3);
+    const QString profile = awa_auto_profile();
+    correction_->setItemData(
+        0,
+        profile.isEmpty()
+            ? QCoreApplication::translate("PicturaUi", "Auto: corrects with the lens profile.")
+            : QCoreApplication::translate("PicturaUi", "Auto: corrects with the lens profile %1.")
+                  .arg(profile),
+        Qt::ToolTipRole);
+}
+
+void AdaptiveWideAngleDialog::selectCorrection(int code)
+{
+    const int index = correction_->findData(code);
+    if (index >= 0) {
+        correction_->setCurrentIndex(index);
+    }
+}
+
+bool AdaptiveWideAngleDialog::saveConstraintsTo(const QString& path) const
+{
+    if (!ready_) {
+        return false;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        return false;
+    }
+    const QByteArray text = QString(awa_constraints_text()).toUtf8();
+    return file.write(text) == text.size();
+}
+
+bool AdaptiveWideAngleDialog::loadConstraintsFrom(const QString& path)
+{
+    QFile file(path);
+    if (!ready_ || !file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return false;
+    }
+    // A constraint file is a few lines; anything past 1 MiB is not one.
+    const QString text = QString::fromUtf8(file.read(1 << 20));
+    if (!awa_load_constraints_text(text)) {
+        return false;
+    }
+    canvas_->select(-1);
+    canvas_->refreshAll();
+    return true;
+}
+
+void AdaptiveWideAngleDialog::saveConstraints()
+{
+    const QString path = QFileDialog::getSaveFileName(
+        this, QCoreApplication::translate("PicturaUi", "Save Constraints"), QString(),
+        kConstraintsFilter);
+    if (!path.isEmpty() && !saveConstraintsTo(path)) {
+        QMessageBox::warning(this, QStringLiteral("Adaptive Wide Angle"),
+                             QCoreApplication::translate("PicturaUi",
+                                                         "Could not save the constraints."));
+    }
+}
+
+void AdaptiveWideAngleDialog::loadConstraints()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, QCoreApplication::translate("PicturaUi", "Load Constraints"), QString(),
+        kConstraintsFilter);
+    if (!path.isEmpty() && !loadConstraintsFrom(path)) {
+        QMessageBox::warning(this, QStringLiteral("Adaptive Wide Angle"),
+                             QCoreApplication::translate(
+                                 "PicturaUi", "The file is not an Adaptive Wide Angle constraints file."));
+    }
 }
 
 int AdaptiveWideAngleDialog::tool() const
@@ -389,7 +508,7 @@ void AdaptiveWideAngleDialog::pushLens()
     if (!ready_) {
         return;
     }
-    awa_set_lens(correction_->currentIndex(), scale_->value(), focal_->value(), crop_->value());
+    awa_set_lens(correctionCode(), scale_->value(), focal_->value(), crop_->value());
     canvas_->refreshAll();
 }
 
@@ -426,11 +545,17 @@ void AdaptiveWideAngleDialog::asShotToggled(bool on)
 
 void AdaptiveWideAngleDialog::correctionChanged()
 {
-    // Full Spherical maps by longitude and latitude, not by a lens.
-    const bool spherical = correction_->currentIndex() == 2;
+    // Full Spherical maps by longitude and latitude, not by a lens; Auto
+    // decides the lens fields, so CS6 hides them.
+    const int code = correctionCode();
+    const bool spherical = code == 2;
+    const bool automatic = code == 3;
     focal_->setEnabled(!spherical);
     crop_->setEnabled(!spherical);
     asShot_->setEnabled(!spherical && exifLens_.size() == 2);
+    focalRow_->setVisible(!automatic);
+    cropRow_->setVisible(!automatic);
+    asShot_->setVisible(!automatic);
     pushLens();
 }
 
@@ -481,7 +606,7 @@ bool AdaptiveWideAngleDialog::get(PictureView* view, const QString& documentName
         qWarning().noquote() << "Adaptive Wide Angle: the last settings no longer apply";
         return false;
     }
-    if (runDialog(dialog, parent) != QDialog::Accepted || dialog.committed().size() != 7) {
+    if (runDialog(dialog, parent) != QDialog::Accepted || dialog.committed().size() != 14) {
         return false;
     }
     *out = dialog.committed();

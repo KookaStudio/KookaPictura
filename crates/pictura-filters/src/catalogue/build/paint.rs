@@ -20,7 +20,7 @@ pub(crate) fn build_vanishing_point(ctx: &BuildCtx) -> Option<Filter> {
 pub(crate) fn build_adaptive_wide_angle(ctx: &BuildCtx) -> Option<Filter> {
     Some({
         ctx.arity()?;
-        for slot in [0, 1, 3, 4, 5] {
+        for slot in [0, 1, 3, 4, 5, 8, 9, 10, 11, 12, 13] {
             let value = ctx.f(slot);
             let range = ctx.spec.range_for_slot(slot)?;
             if !value.is_finite() || !range.contains(&value) {
@@ -41,6 +41,11 @@ pub(crate) fn build_adaptive_wide_angle(ctx: &BuildCtx) -> Option<Filter> {
                 crop_factor: crop,
                 offset: [ctx.f(4), ctx.f(5)],
                 constraints: ctx.resources.awa_constraints(ctx.u32v(6))?,
+                distortion: if ctx.f(0).round() as i64 == 3 {
+                    std::array::from_fn(|k| ctx.f(8 + k))
+                } else {
+                    [0.0; 6]
+                },
             },
         }
     })

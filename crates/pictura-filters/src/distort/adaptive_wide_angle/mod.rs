@@ -6,9 +6,13 @@
 //! coarse mesh is solved so each constraint's great circle comes out
 //! straight. *(approximation: behavioural parity only)*
 //!
-//! ponytail: no lens-profile database, Auto or Panorama correction, and no
+//! Auto is Perspective with a lens profile's radial distortion undone first
+//! (`AwaParams::distortion`).
+//!
+//! ponytail: no Panorama correction (it needs Photomerge's metadata), and no
 //! GPU path.
 
+mod constraints_file;
 mod render;
 mod solve;
 #[cfg(test)]
@@ -21,6 +25,7 @@ use pictura_core::PixelBuffer;
 
 use crate::{validate, FilterError};
 
+pub use constraints_file::{awa_constraints_from_text, awa_constraints_to_text};
 pub use render::AwaSource;
 
 /// The 35 mm full-frame diagonal, in millimetres.
@@ -63,8 +68,64 @@ pub struct AwaConstraint {
     pub orientation: AwaOrientation,
 }
 
+impl AwaConstraint {
+    /// The constraint as one list of doubles, the Smart Filter record's
+    /// layout: `[polygon, orientation, angle, x0, y0, x1, y1, …]` with
+    /// orientation 0 Unfixed, 1 Horizontal, 2 Vertical, 3 Fixed (`angle` in
+    /// radians, 0 otherwise).
+    pub fn to_record(&self) -> Vec<f64> {
+        let (code, angle) = match self.orientation {
+            AwaOrientation::Unfixed => (0.0, 0.0),
+            AwaOrientation::Horizontal => (1.0, 0.0),
+            AwaOrientation::Vertical => (2.0, 0.0),
+            AwaOrientation::Fixed(a) => (3.0, a),
+        };
+        let mut out = vec![f64::from(u8::from(self.polygon)), code, angle];
+        out.extend(self.points.iter().flatten());
+        out
+    }
+
+    /// A constraint from [`Self::to_record`]'s layout; `None` for an unknown
+    /// code, an odd coordinate count, a line without exactly two points, a
+    /// polygon with fewer than three, or a polygon with an orientation.
+    pub fn from_record(record: &[f64]) -> Option<Self> {
+        let [polygon, code, angle, coords @ ..] = record else {
+            return None;
+        };
+        if coords.len() % 2 != 0 || coords.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
+        let polygon = match *polygon {
+            0.0 => false,
+            1.0 => true,
+            _ => return None,
+        };
+        let orientation = match *code {
+            0.0 => AwaOrientation::Unfixed,
+            1.0 => AwaOrientation::Horizontal,
+            2.0 => AwaOrientation::Vertical,
+            3.0 if angle.is_finite() => AwaOrientation::Fixed(*angle),
+            _ => return None,
+        };
+        let points: Vec<[f64; 2]> = coords.as_chunks::<2>().0.to_vec();
+        let valid = if polygon {
+            points.len() >= 3 && orientation == AwaOrientation::Unfixed
+        } else {
+            points.len() == 2
+        };
+        valid.then_some(Self {
+            points,
+            polygon,
+            orientation,
+        })
+    }
+}
+
 /// Everything the commit needs. `scale` is a fraction (1.0 = 100 %),
-/// `offset` a fraction of the layer size.
+/// `offset` a fraction of the layer size. `distortion` is Auto's lens
+/// profile polynomial on the layer's half-diagonal, `LensModel::distortion`'s
+/// convention: an undistorted point at radius `r` shows source radius
+/// `r · (1 + c1 r + … + c6 r⁶)`. Only Perspective applies it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AwaParams {
     pub correction: AwaCorrection,
@@ -73,6 +134,7 @@ pub struct AwaParams {
     pub crop_factor: f64,
     pub offset: [f64; 2],
     pub constraints: Arc<Vec<AwaConstraint>>,
+    pub distortion: [f64; 6],
 }
 
 impl Default for AwaParams {
@@ -85,6 +147,7 @@ impl Default for AwaParams {
             crop_factor: 0.57,
             offset: [0.0; 2],
             constraints: Arc::default(),
+            distortion: [0.0; 6],
         }
     }
 }
@@ -98,16 +161,24 @@ struct Lens {
     f: f64,
     w: f64,
     h: f64,
+    /// Perspective only; all zero is no distortion.
+    distortion: [f64; 6],
 }
 
 impl Lens {
     fn new(params: &AwaParams, w: f64, h: f64) -> Self {
         let mm = params.focal_length * params.crop_factor;
+        let distortion = if params.correction == AwaCorrection::Perspective {
+            params.distortion
+        } else {
+            [0.0; 6]
+        };
         Self {
             correction: params.correction,
             f: (mm / FULL_FRAME_DIAGONAL * w.hypot(h)).max(1e-6),
             w,
             h,
+            distortion,
         }
     }
 
@@ -115,12 +186,66 @@ impl Lens {
         [self.w / 2.0, self.h / 2.0]
     }
 
+    /// The source radius (pixels) an undistorted radius `r` shows.
+    fn distort(&self, r: f64) -> f64 {
+        let half = self.w.hypot(self.h) / 2.0;
+        let u = r / half;
+        let poly = self
+            .distortion
+            .iter()
+            .rev()
+            .fold(0.0, |acc, c| (acc + c) * u);
+        r * (1.0 + poly)
+    }
+
+    /// The undistorted radius source radius `r` shows: Newton's method on
+    /// [`Self::distort`], from `r`.
+    fn undistort(&self, r: f64) -> f64 {
+        if self.distortion == [0.0; 6] || r <= 0.0 {
+            return r;
+        }
+        let mut x = r;
+        for _ in 0..32 {
+            let fx = self.distort(x) - r;
+            let h = (x * 1e-6).max(1e-9);
+            let slope = (self.distort(x + h) - self.distort(x - h)) / (2.0 * h);
+            if slope.abs() < 1e-12 {
+                break;
+            }
+            let next = (x - fx / slope).max(0.0);
+            if (next - x).abs() < 1e-10 * r.max(1.0) {
+                return next;
+            }
+            x = next;
+        }
+        x
+    }
+
+    /// Source point `p` moved to where an undistorted lens would show it.
+    fn undistorted(&self, p: [f64; 2]) -> [f64; 2] {
+        self.radial(p, |r| self.undistort(r))
+    }
+
+    fn radial(&self, p: [f64; 2], f: impl Fn(f64) -> f64) -> [f64; 2] {
+        let c = self.centre();
+        let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
+        let r = dx.hypot(dy);
+        if r < 1e-12 || self.distortion == [0.0; 6] {
+            return p;
+        }
+        let k = f(r) / r;
+        [c[0] + dx * k, c[1] + dy * k]
+    }
+
     /// The direction source point `p` sees; `None` past a fisheye's 90°.
     fn dir(&self, p: [f64; 2]) -> Option<[f64; 3]> {
         let c = self.centre();
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         match self.correction {
-            AwaCorrection::Perspective => Some(normalize([dx, dy, self.f])),
+            AwaCorrection::Perspective => {
+                let u = self.undistorted(p);
+                Some(normalize([u[0] - c[0], u[1] - c[1], self.f]))
+            }
             AwaCorrection::Fisheye => {
                 let r = dx.hypot(dy);
                 let theta = r / self.f;
@@ -145,9 +270,10 @@ impl Lens {
     fn source(&self, v: [f64; 3]) -> Option<[f64; 2]> {
         let c = self.centre();
         match self.correction {
-            AwaCorrection::Perspective => {
-                (v[2] > 1e-9).then(|| [c[0] + self.f * v[0] / v[2], c[1] + self.f * v[1] / v[2]])
-            }
+            AwaCorrection::Perspective => (v[2] > 1e-9).then(|| {
+                let u = [c[0] + self.f * v[0] / v[2], c[1] + self.f * v[1] / v[2]];
+                self.radial(u, |r| self.distort(r))
+            }),
             AwaCorrection::Fisheye => {
                 let theta = v[2].clamp(-1.0, 1.0).acos();
                 if theta > FRAC_PI_2 + 1e-9 {
@@ -181,6 +307,7 @@ impl Lens {
     /// Spherical.
     fn base(&self, p: [f64; 2]) -> [f64; 2] {
         let c = self.centre();
+        let p = self.undistorted(p);
         let (dx, dy) = (p[0] - c[0], p[1] - c[1]);
         let r = dx.hypot(dy);
         let theta = match self.correction {

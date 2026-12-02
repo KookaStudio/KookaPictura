@@ -33,7 +33,8 @@ impl AwaSource {
         }
     }
 
-    pub(super) fn from_buffer(buf: &PixelBuffer) -> Self {
+    /// A source over a three- or four-plane buffer (straight alpha).
+    pub fn from_buffer(buf: &PixelBuffer) -> Self {
         let n = buf.pixel_count();
         let plane = |c: usize| -> Plane<u8> { buf.data[c * n..(c + 1) * n].to_vec().into() };
         Self::new(

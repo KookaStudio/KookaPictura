@@ -376,8 +376,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Colored Pencil background-swatch paper wiring (#597)
 - [x] Adaptive Wide Angle (#346): Fisheye, Perspective and Full Spherical,
       line and polygon constraints, EXIF focal-length prefill
-- [ ] Adaptive Wide Angle Auto and lens profiles, Panorama, Smart Filter
-      re-edit, and rotation handles (#891)
+- [x] Adaptive Wide Angle Auto from a lens profile, Smart Filter and re-edit,
+      rotation handles, Save/Load Constraints, Detail constraints (#891)
+- [ ] Adaptive Wide Angle Panorama correction, after Photomerge (#1698)
 - [x] Lens Correction (#347): Remove Distortion, three fringe sliders,
       Vignette, Vertical/Horizontal Perspective, Angle and Scale; Edge fill
       and Auto Scale; Straighten, Remove Distortion and Move Grid tools;
@@ -401,7 +402,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       filter, Last Filter and a Filter Gallery stack (one "Filter Gallery"
       entry) append a Pictura-only Smart Filter; a selection becomes the
       filter mask, authored as `FEid`/`FMsk` on save; Liquify, Vanishing Point,
-      Lens Blur, Displace, Adaptive Wide Angle and Image > Adjustments are
+      Lens Blur, Displace, Adaptive Wide Angle and Image > Adjustments were
       greyed out on a Smart Object
 - [ ] Shadow/Highlight and Variations as Smart Filters (#996)
 - [x] Re-edit generic and Filter Gallery Smart Filters (#997): double-click
@@ -409,7 +410,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Per-Smart-Filter blend mode and opacity (#998)
 - [ ] Photoshop validation of authored filter masks (#999)
 - [ ] White filter mask without a selection and Add Filter Mask (#1000)
-- [ ] Lens Blur, Displace and Adaptive Wide Angle as Smart Filters (#1001)
+- [ ] Lens Blur and Displace as Smart Filters (#1001)
 - [ ] Smart Filter chain rendered off the UI thread (#1002)
 - [ ] Filter Gallery canvas and Shear below-input previews over an existing Smart
       Filter chain (#1003)

@@ -302,7 +302,9 @@ pub use document_ops::{
     MASK_FLAG_UNLINKED, VECTOR_MASK_FLAG_DISABLED, VECTOR_MASK_FLAG_INVERT,
     VECTOR_MASK_FLAG_NOT_LINKED,
 };
-pub use document_ops::{apply_smart_filter, replace_smart_filter_at, smart_filter_record};
+pub use document_ops::{
+    apply_smart_filter, replace_smart_filter_at, smart_chain_input, smart_filter_record,
+};
 pub use document_ops::{content_aware_scale, ContentAwareOptions};
 
 mod text_render;
