@@ -358,7 +358,11 @@ pub(super) fn shape_outline(spec: &ShapeSpec) -> Vec<f64> {
     coordinates
 }
 
-fn prepare_shape_patterns(doc: &mut pictura_core::Document, spec: &ShapeSpec, strict: bool) -> bool {
+fn prepare_shape_patterns(
+    doc: &mut pictura_core::Document,
+    spec: &ShapeSpec,
+    strict: bool,
+) -> bool {
     let before = doc.layer_section_extra.clone();
     for (enabled, payload) in [
         (fill_kind(spec) == 3, &spec.fill_pattern),
@@ -367,7 +371,11 @@ fn prepare_shape_patterns(doc: &mut pictura_core::Document, spec: &ShapeSpec, st
         let resolved = |doc: &mut pictura_core::Document, payload: &str| {
             if strict {
                 pattern_from_payload(payload).is_some_and(|params| {
-                    super::super::impl_layers::ensure_payload_pattern(doc, &params.pattern_id, payload)
+                    super::super::impl_layers::ensure_payload_pattern(
+                        doc,
+                        &params.pattern_id,
+                        payload,
+                    )
                 })
             } else {
                 ensure_shape_pattern(doc, payload)
