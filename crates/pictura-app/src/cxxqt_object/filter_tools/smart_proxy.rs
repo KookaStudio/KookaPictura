@@ -13,12 +13,11 @@ enum Preview {
     Prepare(ColdSmartSource),
 }
 
-enum Source<'a> {
-    ReadyOnly,
-    Worker {
-        prepared: Option<&'a PreparedSmartSource<'static>>,
-        force_cold: bool,
-    },
+#[derive(Default)]
+struct Source<'a> {
+    prepared: Option<&'a PreparedSmartSource<'static>>,
+    force_cold: bool,
+    allow_decode: bool,
 }
 
 pub(super) fn smart_proxy_buffer(
@@ -28,8 +27,15 @@ pub(super) fn smart_proxy_buffer(
     region: PsdRect,
     scale: f64,
 ) -> Option<PixelBuffer> {
+    let job = &rust.filter_jobs.smart_source;
+    let prepared = Target::current(rust).and_then(|target| job.prepared_for(&target));
+    let mode = Source {
+        prepared,
+        force_cold: job.force_cold,
+        allow_decode: false,
+    };
     if let Preview::Image(buffer) =
-        build_preview(rust, steps, gallery, region, scale, usize::MAX, Source::ReadyOnly)?
+        build_preview(rust, steps, gallery, region, scale, usize::MAX, mode)?
     {
         return Some(buffer);
     }
@@ -46,7 +52,7 @@ pub(super) fn smart_proxy_with_budget(
     budget: usize,
 ) -> Option<PixelBuffer> {
     if let Preview::Image(buffer) =
-        build_preview(rust, steps, gallery, region, scale, budget, Source::ReadyOnly)?
+        build_preview(rust, steps, gallery, region, scale, budget, Source::default())?
     {
         return Some(buffer);
     }
@@ -65,9 +71,10 @@ pub(super) fn smart_proxy_with_worker(
         return None;
     };
     let prepared = rust.filter_jobs.smart_source.source(&target);
-    let mode = Source::Worker {
+    let mode = Source {
         prepared: prepared.as_deref(),
         force_cold: rust.filter_jobs.smart_source.force_cold,
+        allow_decode: true,
     };
     match build_preview(rust, steps, gallery, region, scale, usize::MAX, mode) {
         Some(Preview::Image(buffer)) => Some(buffer),
@@ -122,8 +129,7 @@ fn build_preview(
     } else {
         Some(pictura_render::smart_filter_record(steps, gallery)?)
     };
-    let skip_warm = matches!(mode, Source::Worker { force_cold: true, .. });
-    if !skip_warm && editing.is_none() && rust.session.selection.is_none() {
+    if !mode.force_cold && editing.is_none() && rust.session.selection.is_none() {
         let filters = steps
             .iter()
             .map(|step| {
@@ -174,16 +180,14 @@ fn build_preview(
     if !sampling_is_bounded(whole, region, scale) {
         return None;
     }
-    let prepared = if !skip_warm && FilterProxy::smart_stage_allowed(&source, path, budget) {
+    let prepared = if !mode.force_cold && FilterProxy::smart_stage_allowed(&source, path, budget) {
         None
+    } else if let Some(prepared) = mode.prepared {
+        Some(prepared)
+    } else if mode.allow_decode {
+        return FilterProxy::cold_smart_source(&source, path, budget).map(Preview::Prepare);
     } else {
-        match mode {
-            Source::ReadyOnly => return None,
-            Source::Worker { prepared: Some(source), .. } => Some(source),
-            Source::Worker { prepared: None, .. } => {
-                return FilterProxy::cold_smart_source(&source, path, budget).map(Preview::Prepare);
-            }
-        }
+        return None;
     };
     let mut staged = source;
     let selection = if editing.is_none() {
