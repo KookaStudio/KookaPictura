@@ -149,6 +149,8 @@ private:
     void wireImageMenu();
     void wireVariablesMenu();
     void wireMeasurementScale();
+    void wireMeasurementLog();
+    void buildMeasurementLogMenu();
     void buildMeasurementScaleMenu();
     void reloadMeasurementScalePresets();
     void openMeasurementScaleDialog();

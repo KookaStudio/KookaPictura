@@ -240,6 +240,7 @@ void MenuRegistrar::registerHandlers()
     registerImageCommands();
     registerLayerCommands();
     registerPanelCommands();
+    wireMeasurementLog();
     registerTextCommands();
 }
 
@@ -970,6 +971,7 @@ void MenuRegistrar::buildMenus(QMenuBar* menuBar)
     commands_->buildMenuBar(menuBar);
     buildTransformContextMenu();
     buildMeasurementScaleMenu();
+    buildMeasurementLogMenu();
     buildUiSizeMenu();
     // The open-document list is the Window menu's last section (#923). It is
     // built per open so labels and host moves need no signal bookkeeping.
