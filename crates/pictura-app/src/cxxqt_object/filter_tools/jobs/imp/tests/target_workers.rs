@@ -642,8 +642,14 @@ fn quick_mask_preview_uses_existing_pyramid_overlay_at_multiple_levels() {
                 let (actual, missing) = rust.quick_mask_crop(level, crop);
                 let (reference, expected_missing) = expected.quick_mask_crop(level, crop);
                 assert!(missing.is_empty() && expected_missing.is_empty());
-                assert!(actual.width() > 0 && reference.width() > 0);
-                assert_eq!(actual.data(), reference.data());
+                assert!(actual.width() > 0);
+                assert_eq!(actual.width(), reference.width());
+                assert_eq!(actual.height(), reference.height());
+                for y in 0..actual.height() {
+                    for x in 0..actual.width() {
+                        assert_eq!(actual.pixel_color(x, y), reference.pixel_color(x, y));
+                    }
+                }
             }
         }
     }

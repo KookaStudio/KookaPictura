@@ -35,12 +35,12 @@ fn group(job: &Arc<JobProgress>) -> Option<Arc<Group>> {
         .find(|group| group.token == Arc::as_ptr(job) as usize)
 }
 
-pub(in crate::cxxqt_object) struct Pause {
+pub(crate) struct Pause {
     group: Arc<Group>,
     gate: Arc<Gate>,
 }
 
-pub(in crate::cxxqt_object) fn pause_once(job: &Arc<JobProgress>, stage: &'static str) -> Pause {
+pub(crate) fn pause_once(job: &Arc<JobProgress>, stage: &'static str) -> Pause {
     let mut list = groups().lock().unwrap_or_else(|e| e.into_inner());
     list.retain(|group| group.strong_count() > 0);
     let token = Arc::as_ptr(job) as usize;
@@ -72,7 +72,7 @@ pub(in crate::cxxqt_object) fn pause_once(job: &Arc<JobProgress>, stage: &'stati
 }
 
 impl Pause {
-    pub(in crate::cxxqt_object) fn wait(&self) -> bool {
+    pub(crate) fn wait(&self) -> bool {
         let state = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
         let (state, _) = self
             .gate
@@ -82,13 +82,13 @@ impl Pause {
         state.reached
     }
 
-    pub(in crate::cxxqt_object) fn release(&self) {
+    pub(crate) fn release(&self) {
         let mut state = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
         state.released = true;
         self.gate.wake.notify_all();
     }
 
-    pub(in crate::cxxqt_object) fn did_work(&self) -> bool {
+    pub(crate) fn did_work(&self) -> bool {
         self.gate
             .state
             .lock()

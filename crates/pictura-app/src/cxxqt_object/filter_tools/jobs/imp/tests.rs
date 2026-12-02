@@ -1,6 +1,6 @@
 use super::*;
 use crate::cxxqt_object::helpers_composite::current_buffer;
-use crate::cxxqt_object::impl_filters::apply_filter_active;
+use crate::cxxqt_object::impl_filters::{apply_filter_active, apply_op_active_region};
 use crate::cxxqt_object::presentation::Presentation;
 use crate::cxxqt_object::tests::pixel_layer;
 use crate::layer_target::LayerTarget;
@@ -325,7 +325,7 @@ fn cancel_commit_at(stage: &'static str) {
     );
     assert_eq!(
         rust.session.doc.as_ref().unwrap().layers[0].channels(),
-        before
+        &before
     );
     assert_eq!(
         current_buffer(rust.session.doc.as_ref().unwrap(), false),

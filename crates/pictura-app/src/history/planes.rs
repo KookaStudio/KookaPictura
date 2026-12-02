@@ -7,9 +7,7 @@ use pictura_core::{fresh_stamp, Document, Layer, Plane, PsdRect, SharedTile, Til
 use rayon::prelude::*;
 
 #[cfg(test)]
-#[allow(dead_code)]
-#[path = "../cxxqt_object/filter_tools/jobs/imp/test_support.rs"]
-mod cancel_test_support;
+use crate::filter_cancel_test_support as cancel_test_support;
 
 pub(super) fn history_cancelled(
     job: &std::sync::Arc<pictura_core::job::JobProgress>,

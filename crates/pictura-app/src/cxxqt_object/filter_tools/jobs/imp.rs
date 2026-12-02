@@ -1120,7 +1120,7 @@ pub(in crate::cxxqt_object) use gui_test_support::{
 mod quick_mask;
 mod smart;
 #[cfg(test)]
-mod test_support;
+use crate::filter_cancel_test_support as test_support;
 #[cfg(test)]
 pub(in crate::cxxqt_object) use test_support::pause_once as workspace_pause_once;
 mod gallery;
