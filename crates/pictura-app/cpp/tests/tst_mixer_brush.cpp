@@ -290,6 +290,7 @@ void MixerBrushTest::shortcutCollision()
     QTest::keyClick(canvas_, Qt::Key_7, Qt::AltModifier | Qt::ShiftModifier);
     QTest::keyClick(canvas_, Qt::Key_0);
     QTest::keyClick(canvas_, Qt::Key_0);
+    // No signal fires when a shortcut does not queue a delayed layer edit.
     QTest::qWait(600);
     const auto after = pictura::layers_api::rowForPath(*view_, layer);
     QCOMPARE(after.opacity, before.opacity);
