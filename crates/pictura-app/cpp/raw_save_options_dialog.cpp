@@ -107,7 +107,7 @@ QString runRawSettingsUpdate(QWidget* parent, PictureView* view, const QString& 
                              RawSettingsAction action)
 {
     const QString title = QObject::tr("Camera Raw Settings");
-    if (!raw_start_settings_update(*view, settings, static_cast<int>(action))) {
+    if (!view || !raw_start_settings_update(*view, settings, static_cast<int>(action))) {
         return QStringLiteral("error:") + QObject::tr("a raw update could not be started");
     }
     runCancellableJob(

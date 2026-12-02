@@ -329,8 +329,15 @@ void RawOpenTest::rawDialogShowsAbsoluteSliders()
     QCOMPARE(temperature->value(), 5500.0);
     QCOMPARE(tint->minimum(), -150.0);
     QCOMPARE(tint->maximum(), 150.0);
+    auto* exportSetting = raw.findChild<QAction*>(QStringLiteral("rawExportSettingsToXmp"));
+    auto* previews = raw.findChild<QAction*>(QStringLiteral("rawUpdateDngPreviews"));
+    QVERIFY(exportSetting && previews);
+    QVERIFY(!exportSetting->isEnabled());
+    QVERIFY(!previews->isEnabled());
+    QVERIFY(!raw.embedSettings());
 
     PicturaRawDialog layer(nullptr, QString(), QString(), nullptr);
+    QVERIFY(!layer.embedSettings());
     auto* relative = layer.findChild<AcrSlider*>(QString::fromLatin1(acr::Temp));
     QVERIFY(relative);
     QCOMPARE(relative->minimum(), -100.0);

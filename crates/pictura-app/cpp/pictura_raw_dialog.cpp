@@ -128,8 +128,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         auto* previews = menu->addAction(tr("Update DNG Previews"));
         previews->setObjectName(QStringLiteral("rawUpdateDngPreviews"));
         auto refreshAvailability = [this, exportSetting, previews] {
-            exportSetting->setEnabled(raw_can_export_settings(*view_));
-            previews->setEnabled(raw_source_is_dng(*view_));
+            exportSetting->setEnabled(view_ && raw_can_export_settings(*view_));
+            previews->setEnabled(view_ && raw_source_is_dng(*view_));
         };
         refreshAvailability();
         connect(menu, &QMenu::aboutToShow, this, refreshAvailability);
@@ -326,6 +326,9 @@ bool PicturaRawDialog::embedSettings()
 
 bool PicturaRawDialog::updateSettingsFile(RawSettingsAction action)
 {
+    if (!saveStatus_) {
+        return false;
+    }
     const QString status = runRawSettingsUpdate(this, view_, settings_.encode(), action);
     if (status == QStringLiteral("ok")) {
         switch (action) {
