@@ -59,6 +59,7 @@ pub use mask_refine::mask_feather_reach;
 mod render_session;
 pub use render_session::{RenderSession, DEFAULT_PREVIEW_BUDGET};
 mod region_level;
+mod scheduler;
 mod smart_source;
 pub use layer_source::smart_object_document_pixels;
 pub use region_level::{

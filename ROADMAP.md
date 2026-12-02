@@ -882,7 +882,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       and spill to checksummed scratch volumes under the memory ceiling, with
       Scratch Sizes and Efficiency in `status` (#1217).
       `crates/pictura-core/src/scratch.rs`, `crates/pictura-core/src/memory/eviction.rs`.
-- [ ] A tile job scheduler with cancellation (#944)
+- [x] Tile job batching reports progress and stops at block boundaries in the
+      staged Free Transform resampler (#944)
 - [ ] Per-tile filter cancellation (#945)
 - [ ] Global bit-depth and colour-mode availability gating (#490)
 

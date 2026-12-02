@@ -8,7 +8,6 @@
 //! composite refresh.
 
 use pictura_core::homography::HOMOGRAPHY_EPSILON;
-use pictura_core::memory::MemoryError;
 use pictura_core::{
     Channel, Document, Homography, LayerMask, LockFlags, Plane, PsdRect, SourceChannels,
 };
@@ -18,7 +17,7 @@ use super::kernel::Interpolation;
 use super::paths::{resolve_path, resolve_path_mut};
 use super::shape_layer::{is_shape_layer, map_shape_layer, shape_layer_rect};
 use super::transform_native;
-use super::transform_tiled;
+use super::transform_tiled::{self, ResampleError};
 
 pub(super) use super::kernel::bilinear;
 
@@ -312,7 +311,7 @@ pub(super) fn resample_plane<M: PlaneMap + Sync>(
     rect: PsdRect,
     dest: (i32, i32, i32, i32),
     interpolation: Interpolation,
-) -> Result<Plane<u8>, MemoryError> {
+) -> Result<Plane<u8>, ResampleError> {
     let source = transform_tiled::Source {
         plane: src,
         alpha,
@@ -367,7 +366,7 @@ fn transform_mask<M: PlaneMap + Sync>(
     mask: &LayerMask,
     layer_map: &M,
     interpolation: Interpolation,
-) -> Result<Option<LayerMask>, MemoryError> {
+) -> Result<Option<LayerMask>, ResampleError> {
     let rect = mask.rect;
     let map = layer_map.for_rect(rect);
     let Some(dest) = bounding_box(&map, rect) else {
@@ -637,7 +636,7 @@ where
         job.begin_stage(resample_rows(&prepared, dest));
     }
     let alpha = prepared.source_channels.iter().find(|c| c.id == -1);
-    let resampled: Result<Vec<Channel>, MemoryError> = prepared
+    let resampled: Result<Vec<Channel>, ResampleError> = prepared
         .source_channels
         .iter()
         .map(|c| {

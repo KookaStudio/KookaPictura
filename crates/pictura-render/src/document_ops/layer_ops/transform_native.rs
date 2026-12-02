@@ -4,12 +4,11 @@
 //!
 //! Split from `transform.rs` for the file-size cap.
 
-use pictura_core::memory::MemoryError;
 use pictura_core::{Document, Layer, Plane, PsdRect, Sample, Samples, SourceChannels, TileSample};
 
 use super::kernel::Interpolation;
 use super::transform::{resample_plane, PlaneMap};
-use super::transform_tiled::{self, Source};
+use super::transform_tiled::{self, ResampleError, Source};
 
 /// The `(left, top, right, bottom)` tuple of a rect.
 pub(super) fn dest_tuple(rect: PsdRect) -> (i32, i32, i32, i32) {
@@ -73,7 +72,7 @@ pub(super) fn resample_native<M: PlaneMap + Sync>(
     rect: PsdRect,
     dest: (i32, i32, i32, i32),
     interpolation: Interpolation,
-) -> Result<Samples, MemoryError> {
+) -> Result<Samples, ResampleError> {
     let geometry = (w, h, rect, dest, interpolation);
     Ok(match samples {
         Samples::U8(v) => {
@@ -106,7 +105,7 @@ fn resample_typed<M: PlaneMap + Sync, T: Sample + TileSample>(
     alpha: Option<&Plane<T>>,
     map: &M,
     (w, h, rect, dest, interpolation): (usize, usize, PsdRect, (i32, i32, i32, i32), Interpolation),
-) -> Result<Plane<T>, MemoryError> {
+) -> Result<Plane<T>, ResampleError> {
     let source = Source {
         plane: src,
         alpha,
@@ -130,7 +129,7 @@ pub(super) fn resample_store<M: PlaneMap + Sync>(
     dest: (i32, i32, i32, i32),
     mask: Option<(PsdRect, (i32, i32, i32, i32))>,
     interpolation: Interpolation,
-) -> Result<SourceChannels, MemoryError> {
+) -> Result<SourceChannels, ResampleError> {
     let alpha = store
         .planes
         .iter()
@@ -164,6 +163,6 @@ pub(super) fn resample_store<M: PlaneMap + Sync>(
             };
             Ok((*id, resampled?))
         })
-        .collect::<Result<_, MemoryError>>()?;
+        .collect::<Result<_, ResampleError>>()?;
     Ok(SourceChannels::new(store.depth, rect_of(dest), planes))
 }
