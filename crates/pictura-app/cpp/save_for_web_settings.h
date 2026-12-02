@@ -2,6 +2,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
+#include <QtCore/QRect>
 #include <QtCore/QVector>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -21,6 +22,13 @@ struct ExportSlice {
     int height = 0;
     int number = 0;
     int userIndex = -1;
+    QString name;
+    QString url;
+    QString target;
+    QString message;
+    QString alt;
+    QString cellText;
+    bool noImage = false;
 };
 
 // One named export image, in target-image pixels.
@@ -30,6 +38,15 @@ struct SlicePlacement {
     int y = 0;
     int width = 0;
     int height = 0;
+    int number = 0;
+    int userIndex = -1;
+    QString customName;
+    QString url;
+    QString target;
+    QString message;
+    QString alt;
+    QString cellText;
+    bool noImage = false;
 };
 
 // One pane's Save for Web settings.
@@ -39,6 +56,7 @@ struct WebSettings {
     int colors = 128;
     int dither = 1;
     int ditherAmount = 88;
+    int webSnap = 0;
     bool transparency = true;
     bool mappedTransparency = false;
     bool interlaced = false;
@@ -56,6 +74,7 @@ struct WebSettings {
     QByteArray packed;
     int packedWidth = 0;
     int packedHeight = 0;
+    QRect packedSource;
 };
 
 WebPalette paletteOf(const WebSettings& settings);

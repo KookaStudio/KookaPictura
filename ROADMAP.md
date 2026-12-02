@@ -134,7 +134,9 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   owner-saved Photoshop references; open until the owner's Photoshop check,
   and 16-bit extra channels stay in Pictura's payload. Multichannel has no
   Photoshop PDF in Photoshop either (#1812)
-- [ ] The remaining Save for Web output settings (#1514)
+- [x] Save for Web exports selected slices with per-slice settings and linked
+      indexed palettes, PSD slice names and links, Web Snap, ACO colour tables,
+      and reusable HTML, Slices, Background, and Saving Files settings (#1514).
 
 ## Layers
 

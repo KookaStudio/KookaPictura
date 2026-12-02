@@ -1,12 +1,11 @@
 #include "save_for_web_dialog.h"
+#include "preset_store.h"
 #include <QtCore/QCoreApplication>
 
 #include "api/engine_bridge.h"
 #include "dialogs.h"
 #include "save_for_web_color_table.h"
-#include "save_optimized_dialog.h"
 
-#include <QtCore/QDir>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -27,10 +26,10 @@
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iterator>
-#include <string>
 #include <utility>
 
 namespace pictura {
@@ -166,6 +165,7 @@ void SaveForWebDialog::buildUi()
         infos_.append(info);
     }
     left->addLayout(panes, 1);
+    buildSliceControls(left);
     root->addLayout(left, 1);
 
     auto* right = new QVBoxLayout;
@@ -203,6 +203,10 @@ void SaveForWebDialog::buildUi()
     ditherAmount_->setObjectName(QStringLiteral("saveForWebDitherAmount"));
     ditherAmount_->setRange(0, 100);
     ditherAmount_->setSuffix(QStringLiteral("%"));
+    webSnap_ = new QSpinBox(palette);
+    webSnap_->setObjectName(QStringLiteral("saveForWebSnap"));
+    webSnap_->setRange(0, 100);
+    webSnap_->setSuffix(QStringLiteral("%"));
     transparency_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Transparency"), palette);
     transparency_->setObjectName(QStringLiteral("saveForWebTransparency"));
     interlaced_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Interlaced"), palette);
@@ -214,6 +218,7 @@ void SaveForWebDialog::buildUi()
     pf->addRow(QCoreApplication::translate("PicturaUi", "Colors:"), colors_);
     pf->addRow(QCoreApplication::translate("PicturaUi", "Dither:"), dither_);
     pf->addRow(QCoreApplication::translate("PicturaUi", "Amount:"), ditherAmount_);
+    pf->addRow(tr("Web Snap"), webSnap_);
     pf->addRow(transparency_);
     pf->addRow(QCoreApplication::translate("PicturaUi", "Matte:"), matte_);
     pf->addRow(interlaced_);
@@ -323,6 +328,15 @@ void SaveForWebDialog::buildUi()
         remember();
         done(QDialog::Rejected);
     });
+    auto* outputSettings = new QPushButton(tr("Output Settings…"), this);
+    outputSettings->setObjectName(QStringLiteral("saveForWebOutputSettings"));
+    connect(outputSettings, &QPushButton::clicked, this, [this] {
+        if (const auto edited = editWebOutputSettings(this, outputSettings_)) {
+            outputSettings_ = *edited;
+            rememberWebOutputSettings(outputSettings_);
+        }
+    });
+    right->addWidget(outputSettings);
     right->addWidget(buttons);
     root->addLayout(right);
 
@@ -336,14 +350,14 @@ void SaveForWebDialog::buildUi()
         refresh();
     };
     const auto changed = [this, changedEncoding]() {
-        panes_[activePane_].packed.clear();
-        panes_[activePane_].packedWidth = 0;
-        panes_[activePane_].packedHeight = 0;
+        editSettings(activePane_).packed.clear();
+        editSettings(activePane_).packedWidth = 0;
+        editSettings(activePane_).packedHeight = 0;
         changedEncoding();
     };
     const auto changedReduction = [this, changed]() {
-        panes_[activePane_].custom.clear();
-        panes_[activePane_].mappedTransparency = false;
+        editSettings(activePane_).custom.clear();
+        editSettings(activePane_).mappedTransparency = false;
         changed();
     };
     connect(format_, &QComboBox::currentIndexChanged, this, changedEncoding);
@@ -358,6 +372,7 @@ void SaveForWebDialog::buildUi()
     }
     connect(colors_, &QSpinBox::valueChanged, this, changedReduction);
     connect(ditherAmount_, &QSpinBox::valueChanged, this, changedReduction);
+    connect(webSnap_, &QSpinBox::valueChanged, this, changed);
     for (QCheckBox* box : {interlaced_, progressive_, optimized_, pngTransparency_}) {
         connect(box, &QCheckBox::toggled, this, changedEncoding);
     }
@@ -365,7 +380,7 @@ void SaveForWebDialog::buildUi()
     connect(tabs_, &QTabBar::currentChanged, this, [this]() {
         if (tabs_->currentIndex() != 3 && activePane_ != 1) {
             activePane_ = 1;
-            applySettingsToWidgets(panes_[1]);
+            applySettingsToWidgets(currentSettings(1));
         }
         refresh();
     });
@@ -441,11 +456,11 @@ void SaveForWebDialog::applyPreset(int index)
     for (QWidget* w : fields) {
         w->blockSignals(false);
     }
-    panes_[activePane_].custom.clear();
-    panes_[activePane_].packed.clear();
-    panes_[activePane_].packedWidth = 0;
-    panes_[activePane_].packedHeight = 0;
-    panes_[activePane_].mappedTransparency = false;
+    editSettings(activePane_).custom.clear();
+    editSettings(activePane_).packed.clear();
+    editSettings(activePane_).packedWidth = 0;
+    editSettings(activePane_).packedHeight = 0;
+    editSettings(activePane_).mappedTransparency = false;
     storeActive();
     remember();
     refresh();
@@ -453,12 +468,13 @@ void SaveForWebDialog::applyPreset(int index)
 
 void SaveForWebDialog::storeActive()
 {
-    WebSettings s = panes_[activePane_];
+    WebSettings s = currentSettings(activePane_);
     s.format = format_->currentIndex();
     s.reduction = reduction_->currentIndex();
     s.colors = colors_->value();
     s.dither = dither_->currentIndex();
     s.ditherAmount = ditherAmount_->value();
+    s.webSnap = webSnap_->value();
     s.transparency = transparency_->isChecked();
     s.interlaced = interlaced_->isChecked();
     s.matte = matte_->currentIndex();
@@ -468,7 +484,7 @@ void SaveForWebDialog::storeActive()
     s.pngTransparency = pngTransparency_->isChecked();
     s.wbmpDither = wbmpDither_->currentIndex();
     s.wbmpAmount = wbmpAmount_->value();
-    panes_[activePane_] = s;
+    copySettingsToSelection(activePane_, s);
 }
 
 void SaveForWebDialog::storeMetadataLevel()
@@ -487,6 +503,7 @@ void SaveForWebDialog::applySettingsToWidgets(const WebSettings& settings)
     colors_->setValue(settings.colors);
     dither_->setCurrentIndex(settings.dither);
     ditherAmount_->setValue(settings.ditherAmount);
+    webSnap_->setValue(settings.webSnap);
     transparency_->setChecked(settings.transparency);
     interlaced_->setChecked(settings.interlaced);
     matte_->setCurrentIndex(settings.matte);
@@ -566,9 +583,10 @@ QImage SaveForWebDialog::sized() const
 
 QByteArray SaveForWebDialog::encodedForPane(int pane) const
 {
-    const QImage image = sized();
-    QByteArray data = encodeWebImage(image, panes_[pane]);
-    return embedWebMetadata(data, webSuffix(panes_[pane]), rawMetadata_, metadataLevel_);
+    const QImage image = optimizationImage();
+    const WebSettings& options = currentSettings(pane);
+    return embedWebMetadata(encodeWebImage(image, options), webSuffix(options),
+                            rawMetadata_, metadataLevel_);
 }
 
 QByteArray SaveForWebDialog::encoded() const
@@ -583,7 +601,7 @@ bool SaveForWebDialog::historyLogOmitted() const
 
 QString SaveForWebDialog::suffix() const
 {
-    return webSuffix(panes_[activePane_]);
+    return webSuffix(currentSettings(activePane_));
 }
 
 QString SaveForWebDialog::formatName(int format) const
@@ -604,7 +622,7 @@ QString SaveForWebDialog::formatName(int format) const
 
 void SaveForWebDialog::refresh()
 {
-    const QImage image = sized();
+    const QImage image = optimizationImage();
     const int tab = tabs_->currentIndex();
     for (int i = 0; i < 4; ++i) {
         const bool visible = tab == 0 ? i == 0 : tab == 1 ? i == 1 : tab == 2 ? i < 2 : true;
@@ -622,14 +640,14 @@ void SaveForWebDialog::refresh()
             continue;
         }
         const QByteArray data = encodedForPane(i);
-        const QImage shown = panes_[i].format == Wbmp
+        const QImage shown = currentSettings(i).format == Wbmp
             ? decodeWbmp(data, image.width(), image.height())
             : QImage::fromData(data);
         views_[i]->setPixmap(QPixmap::fromImage(shown.scaled(
             kPreviewSize, kPreviewSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
         const double seconds = data.size() * 8.0 / 56600.0;
         infos_[i]->setText(QCoreApplication::translate("PicturaUi", "%1\n%2\n%3 sec @ 56.6 Kbps")
-                               .arg(formatName(panes_[i].format), sizeText(data.size()))
+                               .arg(formatName(currentSettings(i).format), sizeText(data.size()))
                                .arg(qMax(1, qRound(seconds))));
         views_[i]->setStyleSheet(i == activePane_
                                      ? QStringLiteral("QLabel { border: 2px solid #d08a00; }")
@@ -638,20 +656,26 @@ void SaveForWebDialog::refresh()
     {
         const QSignalBlocker block(settings_);
         settings_->setCurrentIndex(
-            std::array{0, 1, 0, 2, 3}[qBound(0, panes_[activePane_].format, 4)]);
+            std::array{0, 1, 0, 2, 3}[qBound(0, currentSettings(activePane_).format, 4)]);
     }
-    interlaced_->setEnabled(panes_[activePane_].format == Gif);
-    const bool table = panes_[activePane_].format == Gif || panes_[activePane_].format == Png8;
+    interlaced_->setEnabled(currentSettings(activePane_).format == Gif);
+    const bool table = currentSettings(activePane_).format == Gif || currentSettings(activePane_).format == Png8;
     colorTable_->setVisible(table);
     if (table) {
         syncColorTable();
     }
     repopulate_->setEnabled(tab == 3);
+    const auto keys = selectedKeys();
+    link_->setEnabled(table && keys.size() > 1);
+    unlink_->setEnabled(std::any_of(keys.cbegin(), keys.cend(), [this](int key) {
+        return linked_.contains(key);
+    }));
+    unlinkAll_->setEnabled(!linked_.isEmpty());
 }
 
 void SaveForWebDialog::syncColorTable()
 {
-    const QByteArray packed = quantizeWebImage(sized(), panes_[activePane_]);
+    const QByteArray packed = quantizeWebImage(optimizationImage(), currentSettings(activePane_));
     colorTable_->setColors(paletteFromPacked(packed));
 }
 
@@ -660,9 +684,8 @@ void SaveForWebDialog::setActivePane(int pane)
     if (pane <= 0 || pane >= 4 || pane == activePane_) {
         return;
     }
-    storeActive();
     activePane_ = pane;
-    applySettingsToWidgets(panes_[pane]);
+    applySettingsToWidgets(currentSettings(pane));
     refresh();
 }
 
@@ -683,18 +706,18 @@ void SaveForWebDialog::repopulate()
 {
     storeActive();
     const int active = activePane_ == 0 ? 1 : activePane_;
-    const WebSettings base = panes_[active];
+    const WebSettings base = currentSettings(active);
     for (int pane = 1; pane < 4; ++pane) {
-        panes_[pane] = pane == active ? base : loweredSettings(base, pane);
+        copySettingsToSelection(pane, pane == active ? base : loweredSettings(base, pane));
     }
-    applySettingsToWidgets(panes_[activePane_]);
+    applySettingsToWidgets(currentSettings(activePane_));
     refresh();
 }
 
 void SaveForWebDialog::onColorsEdited(const QVector<QRgb>& colors)
 {
-    WebSettings& settings = panes_[activePane_];
-    const QImage image = sized();
+    WebSettings& settings = editSettings(activePane_);
+    const QImage image = optimizationImage();
     QByteArray packed = quantizeWebImage(image, settings);
     if (packed.size() < 2) {
         return;
@@ -714,6 +737,7 @@ void SaveForWebDialog::onColorsEdited(const QVector<QRgb>& colors)
     settings.packed = packed;
     settings.packedWidth = image.width();
     settings.packedHeight = image.height();
+    settings.packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
     settings.custom = colors;
     settings.locked.clear();
     refresh();
@@ -721,15 +745,15 @@ void SaveForWebDialog::onColorsEdited(const QVector<QRgb>& colors)
 
 void SaveForWebDialog::onAddColor(QRgb color)
 {
-    if (panes_[activePane_].locked.size() >= 256) {
+    if (editSettings(activePane_).locked.size() >= 256) {
         return;
     }
-    panes_[activePane_].locked.append(color);
-    panes_[activePane_].custom.clear();
-    panes_[activePane_].packed.clear();
-    panes_[activePane_].packedWidth = 0;
-    panes_[activePane_].packedHeight = 0;
-    panes_[activePane_].mappedTransparency = false;
+    editSettings(activePane_).locked.append(color);
+    editSettings(activePane_).custom.clear();
+    editSettings(activePane_).packed.clear();
+    editSettings(activePane_).packedWidth = 0;
+    editSettings(activePane_).packedHeight = 0;
+    editSettings(activePane_).mappedTransparency = false;
     refresh();
 }
 
@@ -739,35 +763,37 @@ void SaveForWebDialog::onDeleteColor(int index)
     if (index < 0 || index >= colors.size()) {
         return;
     }
-    const QImage image = sized();
-    const QByteArray packed = quantizeWebImage(image, panes_[activePane_]);
+    const QImage image = optimizationImage();
+    const QByteArray packed = quantizeWebImage(image, currentSettings(activePane_));
     const QByteArray deleted = fromRust(
         web_palette_delete(bytesOf(packed), image.width(), image.height(), index));
     if (deleted.isEmpty()) {
         return;
     }
-    panes_[activePane_].packed = deleted;
-    panes_[activePane_].packedWidth = image.width();
-    panes_[activePane_].packedHeight = image.height();
-    panes_[activePane_].custom = paletteFromPacked(deleted);
-    panes_[activePane_].locked.clear();
+    editSettings(activePane_).packed = deleted;
+    editSettings(activePane_).packedWidth = image.width();
+    editSettings(activePane_).packedHeight = image.height();
+    editSettings(activePane_).packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
+    editSettings(activePane_).custom = paletteFromPacked(deleted);
+    editSettings(activePane_).locked.clear();
     refresh();
 }
 
 void SaveForWebDialog::onSortColors(int sort)
 {
-    const QImage image = sized();
-    const QByteArray packed = quantizeWebImage(image, panes_[activePane_]);
+    const QImage image = optimizationImage();
+    const QByteArray packed = quantizeWebImage(image, currentSettings(activePane_));
     const QByteArray sorted = fromRust(
         web_palette_sort(bytesOf(packed), image.width(), image.height(), sort));
     if (sorted.isEmpty()) {
         return;
     }
-    panes_[activePane_].packed = sorted;
-    panes_[activePane_].packedWidth = image.width();
-    panes_[activePane_].packedHeight = image.height();
-    panes_[activePane_].custom = paletteFromPacked(sorted);
-    panes_[activePane_].locked.clear();
+    editSettings(activePane_).packed = sorted;
+    editSettings(activePane_).packedWidth = image.width();
+    editSettings(activePane_).packedHeight = image.height();
+    editSettings(activePane_).packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
+    editSettings(activePane_).custom = paletteFromPacked(sorted);
+    editSettings(activePane_).locked.clear();
     refresh();
 }
 
@@ -786,7 +812,7 @@ void SaveForWebDialog::onTransparency(int index, bool transparent)
             colors[i] = qRgba(qRed(color), qGreen(color), qBlue(color), 255);
         }
     }
-    panes_[activePane_].mappedTransparency = transparent;
+    editSettings(activePane_).mappedTransparency = transparent;
     onColorsEdited(colors);
 }
 
@@ -794,7 +820,7 @@ void SaveForWebDialog::onLoadColorTable()
 {
     const QString path = QFileDialog::getOpenFileName(
         this, QStringLiteral("Load Color Table"), defaultFileDialogDirectory(),
-        QStringLiteral("Adobe Color Table (*.act)"));
+        QStringLiteral("Adobe Color Table (*.act);;Adobe Color Swatches (*.aco)"));
     if (!path.isEmpty()) {
         loadColorTableForTest(path);
     }
@@ -804,118 +830,10 @@ void SaveForWebDialog::onSaveColorTable()
 {
     const QString path = QFileDialog::getSaveFileName(
         this, QStringLiteral("Save Color Table"), defaultFileDialogDirectory(),
-        QStringLiteral("Adobe Color Table (*.act)"));
+        QStringLiteral("Adobe Color Table (*.act);;Adobe Color Swatches (*.aco)"));
     if (!path.isEmpty()) {
         saveColorTableForTest(path);
     }
-}
-
-QVector<SlicePlacement> SaveForWebDialog::buildSliceCells(
-    const QVector<ExportSlice>& slices, const QSize& documentSize, const QSize& targetSize,
-    const QString& base, const QString& suffix)
-{
-    QVector<SlicePlacement> cells;
-    const double sx = documentSize.width() > 0
-        ? double(targetSize.width()) / documentSize.width()
-        : 1.0;
-    const double sy = documentSize.height() > 0
-        ? double(targetSize.height()) / documentSize.height()
-        : 1.0;
-    for (const ExportSlice& slice : slices) {
-        const int left = qRound(slice.x * sx);
-        const int top = qRound(slice.y * sy);
-        const int right = qRound((slice.x + slice.width) * sx);
-        const int bottom = qRound((slice.y + slice.height) * sy);
-        if (right <= left || bottom <= top) {
-            continue;
-        }
-        SlicePlacement cell;
-        cell.name = QStringLiteral("%1_%2.%3")
-                        .arg(base)
-                        .arg(slice.number, 2, 10, QLatin1Char('0'))
-                        .arg(suffix);
-        cell.x = left;
-        cell.y = top;
-        cell.width = right - left;
-        cell.height = bottom - top;
-        cells.append(cell);
-    }
-    return cells;
-}
-
-bool SaveForWebDialog::writeSlices(const QString& path, int format, int layout,
-                                   const QVector<SlicePlacement>& cells,
-                                   const QString& title) const
-{
-    const QImage image = sized();
-    const QDir dir = QFileInfo(path).absolutePath();
-    const WebSettings& settings = panes_[activePane_];
-    const bool wantImages = format != 2;
-    const bool wantHtml = format != 1;
-    if (wantHtml && output_path_protected(path)) {
-        return false;
-    }
-    if (wantImages) {
-        for (const SlicePlacement& cell : cells) {
-            if (output_path_protected(dir.filePath(QStringLiteral("images/") + cell.name))) {
-                return false;
-            }
-        }
-    }
-    const bool indexed = settings.format == Gif || settings.format == Png8;
-    QByteArray packed;
-    if (wantImages && indexed) {
-        packed = quantizeWebImage(image, settings);
-        if (packed.isEmpty()) {
-            return false;
-        }
-    }
-    if (wantImages && !QDir().mkpath(dir.filePath(QStringLiteral("images")))) {
-        return false;
-    }
-    if (wantImages) {
-        for (const SlicePlacement& cell : cells) {
-            QByteArray data;
-            if (indexed) {
-                const QByteArray slice = cropPacked(
-                    packed, image.size(), cell.x, cell.y, cell.width, cell.height);
-                data = encodeIndexedWebImage(slice, QSize(cell.width, cell.height), settings);
-            } else {
-                const QImage crop = image.copy(cell.x, cell.y, cell.width, cell.height);
-                data = encodeWebImage(crop, settings);
-            }
-            data = embedWebMetadata(data, webSuffix(settings), rawMetadata_, metadataLevel_);
-            if (data.isEmpty()) {
-                return false;
-            }
-            pictura::ProtectedOutput file(dir.filePath(QStringLiteral("images/") + cell.name));
-            if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()
-                || !file.commit()) {
-                return false;
-            }
-        }
-    }
-    if (wantHtml) {
-        ::rust::Vec<WebSliceCell> rustCells;
-        for (const SlicePlacement& cell : cells) {
-            WebSliceCell rustCell;
-            rustCell.name = ::rust::String(cell.name.toStdString());
-            rustCell.x = cell.x;
-            rustCell.y = cell.y;
-            rustCell.width = cell.width;
-            rustCell.height = cell.height;
-            rustCells.push_back(std::move(rustCell));
-        }
-        const QString html = web_slice_html(std::move(rustCells), image.width(), image.height(),
-                                            title, QStringLiteral("images"), layout);
-        pictura::ProtectedOutput file(path);
-        const QByteArray data = html.toUtf8();
-        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()
-            || !file.commit()) {
-            return false;
-        }
-    }
-    return true;
 }
 
 bool SaveForWebDialog::saveTo(const QString& path) const
@@ -968,6 +886,15 @@ bool SaveForWebDialog::saveColorTableForTest(const QString& path) const
     if (colors.isEmpty() || colors.size() > 256) {
         return false;
     }
+    if (QFileInfo(path).suffix().compare(QStringLiteral("aco"), Qt::CaseInsensitive) == 0) {
+        PresetRows rows;
+        for (int i = 0; i < colors.size(); ++i) {
+            const QRgb rgb = colors[i];
+            rows.append(makeSwatchPreset(tr("Color %1").arg(i + 1),
+                                         QColor(qRed(rgb), qGreen(rgb), qBlue(rgb))));
+        }
+        return savePresetFile(path, PresetType::Swatches, rows);
+    }
     QByteArray packed;
     packed.append(char((colors.size() >> 8) & 0xff));
     packed.append(char(colors.size() & 0xff));
@@ -1000,79 +927,36 @@ bool SaveForWebDialog::saveColorTableForTest(const QString& path) const
 bool SaveForWebDialog::loadColorTableForTest(const QString& path)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 1024 * 1024) {
         return false;
     }
     const QByteArray data = file.readAll();
-    const QByteArray packed = fromRust(web_act_parse(bytesOf(data)));
-    if (packed.size() < 4) {
-        return false;
+    QVector<QRgb> colors;
+    if (QFileInfo(path).suffix().compare(QStringLiteral("aco"), Qt::CaseInsensitive) == 0) {
+        const auto report = readPresetLibrary(PresetType::Swatches, QStringLiteral("aco"), data);
+        if (!report.ok || report.rows.isEmpty() || report.rows.size() > 256) {
+            return false;
+        }
+        for (const PresetRow& row : report.rows) {
+            colors.append(row.color.rgb());
+        }
+    } else {
+        const QByteArray packed = fromRust(web_act_parse(bytesOf(data)));
+        if (packed.size() < 4) {
+            return false;
+        }
+        colors = paletteFromPacked(packed);
     }
-    panes_[activePane_].custom = paletteFromPacked(packed);
-    panes_[activePane_].locked.clear();
-    panes_[activePane_].packed.clear();
-    panes_[activePane_].packedWidth = 0;
-    panes_[activePane_].packedHeight = 0;
-    panes_[activePane_].mappedTransparency = true;
+    editSettings(activePane_).custom = colors;
+    editSettings(activePane_).locked.clear();
+    editSettings(activePane_).packed.clear();
+    editSettings(activePane_).packedWidth = 0;
+    editSettings(activePane_).packedHeight = 0;
+    editSettings(activePane_).mappedTransparency = true;
     refresh();
     return true;
 }
 
-bool saveForWebFromView(QWidget* parent, PictureView* view, const QString& documentName,
-                        QString* notice)
-{
-    if (!view || !view->has_document() || !pictura::compatibility_reason(*view).isEmpty()) {
-        return false;
-    }
-    const int w = view->document_width();
-    const int h = view->document_height();
-    const ::rust::Vec<std::uint8_t> rgba = web_flattened(*view);
-    if (rgba.size() != std::size_t(w) * std::size_t(h) * 4) {
-        return false;
-    }
-    const QImage image = QImage(rgba.data(), w, h, w * 4, QImage::Format_RGBA8888).copy();
-    WebMetadata raw = web_metadata(*view);
-    SaveForWebDialog dialog(image, std::move(raw), parent);
-    if (dialog.exec() != QDialog::Accepted) {
-        return false;
-    }
-    const auto report = [&](bool saved) {
-        if (saved && notice && dialog.historyLogOmitted()) {
-            *notice = QObject::tr("History Log: the JPEG was exported without new history entries.");
-        }
-        return saved;
-    };
-    const QString documentBase = QFileInfo(documentName).completeBaseName();
-    const ::rust::Vec<std::int32_t> flat = web_export_slices(*view);
-    QVector<ExportSlice> slices;
-    bool hasUser = false;
-    for (int i = 0; i + 5 < flat.size(); i += 6) {
-        slices.append({flat[i], flat[i + 1], flat[i + 2], flat[i + 3], flat[i + 4],
-                       flat[i + 5]});
-        hasUser = hasUser || flat[i + 5] >= 0;
-    }
-    if (!hasUser) {
-        const QString suffix = dialog.suffix();
-        QString filter;
-        const QString path = getSaveFileName(
-            parent, QStringLiteral("Save Optimized As"),
-            defaultFileDialogDirectory() + QLatin1Char('/') + documentBase + QLatin1Char('.')
-                + suffix,
-            {QStringLiteral("Images (*.%1)").arg(suffix)}, &filter);
-        return report(!path.isEmpty() && dialog.saveTo(path));
-    }
-    SaveOptimizedDialog saveDialog(
-        defaultFileDialogDirectory() + QLatin1Char('/') + documentBase + QStringLiteral(".html"),
-        parent);
-    if (saveDialog.exec() != QDialog::Accepted) {
-        return false;
-    }
-    const QString base = QFileInfo(saveDialog.path()).completeBaseName();
-    const QVector<SlicePlacement> cells = SaveForWebDialog::buildSliceCells(
-        slices, QSize(w, h), dialog.sized().size(), base, dialog.suffix());
-    return report(dialog.writeSlices(saveDialog.path(), saveDialog.format(), saveDialog.layout(),
-                                     cells, documentBase));
-}
 
 } // namespace pictura
 

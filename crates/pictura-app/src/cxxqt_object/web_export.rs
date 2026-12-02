@@ -21,6 +21,7 @@ pub mod ffi {
         colors: i32,
         dither: i32,
         amount: i32,
+        web_snap: i32,
         transparency: bool,
         mapped_transparency: bool,
         matte: u32,
@@ -33,6 +34,42 @@ pub mod ffi {
         y: i32,
         width: i32,
         height: i32,
+        number: i32,
+        user_index: i32,
+        url: String,
+        target: String,
+        message: String,
+        alt: String,
+        cell_text: String,
+        no_image: bool,
+    }
+
+    #[namespace = "pictura"]
+    struct WebSliceHtmlSettings {
+        layout: i32,
+        xhtml: bool,
+        tag_case: i32,
+        attribute_case: i32,
+        indentation: i32,
+        line_ending: i32,
+        comments: bool,
+        always_alt: bool,
+        quote_attributes: bool,
+        close_tags: bool,
+        zero_margins: bool,
+        empty_cells: i32,
+        td_dimensions: i32,
+        spacer_cells: i32,
+        css_reference: i32,
+        background_color: String,
+        background_image: String,
+        tile_background: bool,
+    }
+
+    #[namespace = "pictura"]
+    struct WebSliceMarkup {
+        html: String,
+        needs_spacer: bool,
     }
 
     #[namespace = "pictura"]
@@ -122,14 +159,17 @@ pub mod ffi {
         /// All disjoint export slices as repeated `[x, y, width, height, number, userIndex]`.
         fn web_export_slices(view: &PictureView) -> Vec<i32>;
 
-        /// Emit the Save for Web slice HTML/CSS for `cells` (`layout` 0 table, 1 CSS).
+        fn web_resolved_slices(view: &PictureView) -> Vec<WebSliceCell>;
+
+        /// Emit the Save for Web slice HTML/CSS and identify any spacer image.
         fn web_slice_html(
             cells: Vec<WebSliceCell>,
             canvas_width: i32,
             canvas_height: i32,
             title: &QString,
             image_dir: &QString,
-            layout: i32,
-        ) -> QString;
+            settings: &WebSliceHtmlSettings,
+            raw: &WebMetadata,
+        ) -> WebSliceMarkup;
     }
 }
