@@ -4,6 +4,7 @@
 // explicit user adjustment is kept by later resizes.
 
 #include <QtTest/QtTest>
+#include <QtWidgets/QScrollBar>
 
 #include "frame.h"
 #include "image_view.h"
@@ -29,6 +30,8 @@ private slots:
     void smallDocumentCentresAtHundredPercent();
     void largeDocumentFitsAndCentres();
     void userZoomSurvivesLaterResizes();
+    void explicitFitSurvivesInitialSettleAndResize();
+    void fitSettlesWithTabOverflow();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -108,6 +111,54 @@ void InitialViewTest::userZoomSurvivesLaterResizes()
     window_->resize(1600, 1100);
     QCoreApplication::processEvents();
     QCOMPARE(canvas->zoom(), 2.0);
+    closeActiveDocument();
+}
+
+void InitialViewTest::explicitFitSurvivesInitialSettleAndResize()
+{
+    pictura::ImageView canvas;
+    canvas.resize(320, 240);
+    QImage image(32, 32, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    canvas.setImage(image);
+    canvas.show();
+    canvas.fitOnScreen();
+    QCoreApplication::processEvents();
+    const auto expectedFit = [&canvas] {
+        return std::min(double(canvas.width()), double(canvas.height())) / 32.0 * 0.95;
+    };
+    QVERIFY(qAbs(canvas.zoom() - expectedFit()) < 0.001);
+    canvas.resize(480, 320);
+    QCoreApplication::processEvents();
+    QVERIFY(qAbs(canvas.zoom() - expectedFit()) < 0.001);
+    canvas.setZoom(2.0, viewportCentre(canvas));
+    canvas.resize(520, 360);
+    QCoreApplication::processEvents();
+    QCOMPARE(canvas.zoom(), 2.0);
+}
+
+void InitialViewTest::fitSettlesWithTabOverflow()
+{
+    QVERIFY(openDocument(32, 32));
+    window_->resize(1200, 900);
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    auto* canvas = window_->imageView();
+    auto* scroll = window_->findChild<QScrollBar*>(QStringLiteral("documentTabScrollBar"));
+    QVERIFY(canvas && scroll);
+    canvas->fitOnScreen();
+    window_->setDocumentNameForTest(0, QString(180, QLatin1Char('W')));
+    QTRY_VERIFY(scroll->maximum() > 0);
+    window_->resize(1000, 700);
+    const auto expectedFit = [canvas] {
+        return std::min(double(canvas->width()), double(canvas->height())) / 32.0 * 0.95;
+    };
+    QTRY_VERIFY(qAbs(canvas->zoom() - expectedFit()) < 0.001);
+    QSignalSpy zoomChanges(canvas, &pictura::ImageView::zoomChanged);
+    QVERIFY(zoomChanges.isValid());
+    // A settled fit must not continue oscillating with title and scrollbar layout.
+    QVERIFY(!zoomChanges.wait(150));
+    QCOMPARE(zoomChanges.count(), 0);
     closeActiveDocument();
 }
 
