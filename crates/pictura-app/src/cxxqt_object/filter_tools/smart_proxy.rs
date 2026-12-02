@@ -136,7 +136,7 @@ pub(super) fn smart_proxy_with_budget(
             }
         }
     });
-    staged_preview(staged, path, region, scale, budget)
+    staged_preview(staged, path, region, scale, budget, editing.is_some())
 }
 
 fn staged_preview(
@@ -145,8 +145,14 @@ fn staged_preview(
     region: PsdRect,
     scale: f64,
     budget: usize,
+    unfiltered_prefix: bool,
 ) -> Option<PixelBuffer> {
-    let composite = pictura_render::FilterProxy::render_staged_smart(&mut doc, path, budget)?;
+    let composite = pictura_render::FilterProxy::render_staged_smart(
+        &mut doc,
+        path,
+        budget,
+        unfiltered_prefix,
+    )?;
     doc.layers = pictura_core::LayerStack::default();
     doc.composite.replace(composite).ok()?;
     let reduced = pictura_render::FilterProxy::new(&doc, None, region, scale)?.into_document();

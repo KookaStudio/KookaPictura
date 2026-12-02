@@ -276,6 +276,10 @@ fn smart_chain_reedit_preview() {
         shown.data,
         live_reference(&mut reference, &steps, true).data
     );
+    let base = smart_state();
+    let base = pictura_render::composite_rgba(base.session.doc.as_ref().unwrap());
+    assert_ne!(shown.data, base.data);
+    assert_eq!(chain_preview(&rust, &[], true).data, base.data);
     assert_eq!(filters(&rust), before);
     edit_end(&mut rust);
     assert_eq!(filters(&rust), before);

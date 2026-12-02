@@ -88,7 +88,7 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
     assert!(cache_has_key(key));
     purge_source_cache();
     assert!(!cache_has_key(key));
-    let output = crate::filter_proxy::render_staged_with_source(&mut document, "0", &pinned)
+    let output = crate::filter_proxy::render_staged_with_source(&mut document, "0", &pinned, false)
         .expect("the pinned source is sufficient");
     assert_eq!(output.data[0], 200);
     assert_eq!(output.data[48], 255);
