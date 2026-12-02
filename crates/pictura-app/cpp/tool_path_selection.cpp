@@ -154,9 +154,19 @@ public:
             return true;
         }
         path_set_layer_target(*v, paths_active(*v) == -2);
-        if (paths_active(*v) == -2) {
+        const double radius = hitRadius(ctx);
+        bool typeHit = false;
+        if (path_target_is_type(*v) && path_selection_target_editable(*v)) {
+            const auto handle = id_ == ToolId::DirectSelection
+                ? path_hit_handle(*v, imagePos.x(), imagePos.y(), radius)
+                : ::rust::Vec<std::int32_t>{};
+            typeHit = (handle.size() == 3 && handle[0] == selected_)
+                || markerAt(ctx, *v, imagePos) >= 0
+                || path_selection_hit(*v, imagePos.x(), imagePos.y(), radius) >= 0;
+        }
+        if (paths_active(*v) == -2 && !typeHit) {
             const QString hit = path_pick_shape_layer(
-                *v, imagePos.x(), imagePos.y(), hitRadius(ctx), pen_->get().pathAllLayers);
+                *v, imagePos.x(), imagePos.y(), radius, pen_->get().pathAllLayers);
             if (!hit.isEmpty()) {
                 path_focus_shape_layer(*v, hit, mods.testFlag(Qt::ShiftModifier));
             }
@@ -483,7 +493,7 @@ private:
             gesture_ = Gesture::Marquee;
         }
         const ::rust::Vec<double> seg = path_hit_segment(v, pos.x(), pos.y(), radius);
-        if (seg.size() == 3 && !shift) {
+        if (seg.size() == 3 && !shift && !path_target_is_type(v)) {
             selected_ = int(seg[0]);
             segment_ = int(seg[1]);
             constrainSegment_ = pen_->get().constrainPathDragging;
@@ -693,7 +703,7 @@ int ToolController::pathSelectedComponentCount() const
 {
     PictureView* v = view();
     if (active_ != ToolId::PathSelection || !v || !path_selection_target_editable(*v)
-        || dragging_ || transformSessionActive()) {
+        || path_target_is_type(*v) || dragging_ || transformSessionActive()) {
         return 0;
     }
     return int(pathTransformSelection(false).size());

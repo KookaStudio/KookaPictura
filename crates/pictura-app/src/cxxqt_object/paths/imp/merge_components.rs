@@ -12,6 +12,12 @@ pub(in crate::cxxqt_object::paths) fn path_merge_shape_components(
 
 fn apply_component_merge(rust: &mut PictureViewRust) -> Edit {
     let layer_target = layer_target(rust);
+    if layer_target
+        .as_deref()
+        .is_some_and(|target| is_type_target(rust, target))
+    {
+        return Edit::None;
+    }
     let Some(doc) = rust.session.doc.as_mut() else {
         return Edit::None;
     };
