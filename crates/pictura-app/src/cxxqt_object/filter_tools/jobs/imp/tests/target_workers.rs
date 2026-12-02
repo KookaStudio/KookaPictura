@@ -81,8 +81,7 @@ fn smart_filter_worker_cancel_and_commit_preserve_chain_and_history() {
         );
         let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
         let history = rust.session.history.count();
-        let steps =
-            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let pause = super::test_support::pause_once(&token, "smart-record");
         rust.filter_jobs.next_token_for_test = Some(token.clone());
@@ -136,8 +135,7 @@ fn smart_preview_worker_cancels_and_matches_full_composite() {
     ));
     let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
     let history = rust.session.history.count();
-    let steps =
-        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+    let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let pause = super::test_support::pause_once(&token, "preview-filtered");
     rust.filter_jobs.next_token_for_test = Some(token);
@@ -203,8 +201,7 @@ fn cancelled_smart_handoff_stops_preview_before_commit_exits() {
         "0"
     ));
     let history = rust.session.history.count();
-    let steps =
-        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+    let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let preview = super::test_support::pause_once(&token, "preview-filtered");
     let before_join = super::test_support::pause_once(&token, "smart-before-preview-join");
@@ -248,8 +245,7 @@ fn matching_smart_preview_transfers_worker_and_reuses_record_identity() {
             rust.session.doc.as_mut().unwrap(),
             "0"
         ));
-        let steps =
-            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let preview_pause =
             pending.then(|| super::test_support::pause_once(&token, "preview-filtered"));
@@ -329,22 +325,16 @@ fn smart_preview_reedit_preserves_later_filters_on_commit() {
         "0"
     ));
     for radius in [1.0, 2.0, 4.0] {
-        let steps =
-            [smart_apply::single_step("gaussian-blur", &[radius]).unwrap()];
-        assert!(smart_apply::smart_commit(
-            &mut rust, &steps, false
-        ));
+        let steps = [smart_apply::single_step("gaussian-blur", &[radius]).unwrap()];
+        assert!(smart_apply::smart_commit(&mut rust, &steps, false));
     }
     let before = rust.session.doc.as_ref().unwrap().layers[0]
         .smart_object()
         .unwrap()
         .smart_filters
         .clone();
-    assert!(smart_apply::edit_begin(
-        &mut rust, "0", 1
-    ));
-    let steps =
-        vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
+    assert!(smart_apply::edit_begin(&mut rust, "0", 1));
+    let steps = vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
     assert!(exact_preview_start_target(
         &mut rust,
         vec![Filter::GaussianBlur { radius: 5.0 }],
@@ -415,22 +405,13 @@ fn smart_preview_matches_independent_soft_and_existing_masks_and_middle_edit() {
         }
         if case == 2 {
             for radius in [1.0, 2.0, 4.0] {
-                let steps =
-                    [
-                        smart_apply::single_step("gaussian-blur", &[radius])
-                            .unwrap(),
-                    ];
-                assert!(smart_apply::smart_commit(
-                    &mut rust, &steps, false
-                ));
+                let steps = [smart_apply::single_step("gaussian-blur", &[radius]).unwrap()];
+                assert!(smart_apply::smart_commit(&mut rust, &steps, false));
             }
-            assert!(smart_apply::edit_begin(
-                &mut rust, "0", 1
-            ));
+            assert!(smart_apply::edit_begin(&mut rust, "0", 1));
         }
         let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
-        let steps =
-            vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
+        let steps = vec![smart_apply::single_step("gaussian-blur", &[5.0]).unwrap()];
         let record = pictura_render::smart_filter_record(&steps, false).unwrap();
         let mut expected_doc = rust.session.doc.as_ref().unwrap().clone();
         pictura_codec::edit_layer(&mut expected_doc.layers[0], |parts| {
@@ -489,8 +470,7 @@ fn smart_preview_cancels_during_composite_without_publication() {
     ));
     let baseline = rust.session.doc.as_ref().unwrap().layers[0].clone();
     let history = rust.session.history.count();
-    let steps =
-        vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+    let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
     let token = JobProgress::new();
     let pause = super::test_support::pause_once(&token, "composite-band");
     rust.filter_jobs.next_token_for_test = Some(token);
@@ -835,8 +815,7 @@ fn failed_commit_spawn_cancels_transferred_pixel_and_smart_previews() {
                 "0"
             ));
         }
-        let steps =
-            vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
+        let steps = vec![smart_apply::single_step("gaussian-blur", &[3.0]).unwrap()];
         let token = JobProgress::new();
         let pause = super::test_support::pause_once(&token, "preview-filtered");
         rust.filter_jobs.next_token_for_test = Some(token.clone());
