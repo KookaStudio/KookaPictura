@@ -211,7 +211,7 @@ fn preview_rect() -> PsdRect {
 }
 
 fn preview_steps(kind: &str, params: &[f64]) -> Vec<FilterStep> {
-    vec![step(kind, params)]
+    vec![step(kind, params).expect("valid preview step")]
 }
 
 fn chain_preview(
