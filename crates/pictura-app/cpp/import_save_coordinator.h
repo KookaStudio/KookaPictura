@@ -177,6 +177,8 @@ public:
     // ".xmp" files.
     int rawSettingsStore() const { return rawSettingsStore_; }
     void setRawSettingsStore(int store) { rawSettingsStore_ = store == 1 ? 1 : 0; }
+    bool rawIgnoreDngSidecar() const { return rawIgnoreDngSidecar_; }
+    void setRawIgnoreDngSidecar(bool on) { rawIgnoreDngSidecar_ = on; }
     void offerRecovery();
     int recoverOrphans();
     void autosaveRecovery();
@@ -385,6 +387,7 @@ private:
     int autoSaveMinutes_ = 10;
     NativeSaveCompatibility nativeSaveCompatibility_ = NativeSaveCompatibility::Always;
     int rawSettingsStore_ = 0;
+    bool rawIgnoreDngSidecar_ = false;
 };
 
 } // namespace pictura

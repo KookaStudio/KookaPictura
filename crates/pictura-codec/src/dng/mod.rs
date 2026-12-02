@@ -71,7 +71,8 @@ pub use vendor::{
     raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix, RawFormat,
 };
 pub use write::{
-    read_original_raw, write_dng, DngCompatibility, DngEncoding, DngPixels, DngRgb8, DngWrite,
+    dng_preview_update_edge, read_original_raw, rewrite_dng, write_dng, DngCompatibility,
+    DngEncoding, DngPixels, DngRgb8, DngWrite,
 };
 
 const NEW_SUBFILE_TYPE: u16 = 254;
