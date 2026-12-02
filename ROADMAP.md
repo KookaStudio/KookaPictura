@@ -882,9 +882,15 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-script/src/batch/`, `crates/pictura-app/cpp/batch_runner.cpp`.
 - [x] The Batch Bridge source from the Files panel selection or current folder (#1406)
 - [ ] The Batch Import source (#1406)
-- [ ] The remaining Automate commands: Image Processor, Conditional Mode
-      Change, PDF Presentation, Contact Sheet II, Picture Package, Photomerge
-      and Web Photo Gallery (#619)
+- [ ] The remaining Automate commands (#619). Conditional Mode Change uses
+      Pictura-native action events, and Crop and Straighten Photos handles flat
+      scans with separated, contrasting photos. PDF Presentation, Contact Sheet
+      II, Picture Package, Photomerge, and Web Photo Gallery have bounded
+      JPEG/PNG workflows. Picture Package uses Pictura layouts, Gallery uses
+      original styles, and Photomerge uses approximate alignment and projections.
+      Image Processor writes JPEG, PSD and TIFF from eligible folder sources
+      or plain open documents and can reuse the first Raw settings for one run.
+      Broader source, action and compatibility coverage remain tracked here.
 - [x] An isolated QuickJS host with an active-layer DOM, Hide action, and
       approved Open and New notifiers (#620, first stage).
 - [ ] Broader scripting DOM, Action Manager events, and JSX compatibility (#620)

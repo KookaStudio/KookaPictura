@@ -54,12 +54,18 @@ PNG** are also on the top level; the submenu adds data sets, Zoomify and paths.
 
 ## Automate
 
-**Automate** runs a task over several files. Batch is the implemented one; the
-other CS6 automation commands are listed as not yet available.
+**Automate** runs actions over images or generates new documents and files.
 
 | Command | Shortcut | What it does | More |
 |---|---|---|---|
 | Batch… | `—` | Runs an action over a folder of files. |  |
+| Conditional Mode Change… | `—` | While recording an action, add a mode conversion that runs only for the chosen source modes. Duotone is unavailable. |  |
+| Contact Sheet II | `—` | Places JPEG and PNG photos from a folder onto new sheets. Choose the grid, page size, and captions. |  |
+| Crop And Straighten Photos | `—` | Splits a scan with separated photos and contrasting borders into straightened copies. Use a flat scan or a scan on one plain pixel layer. |  |
+| PDF Presentation | `—` | Combines ordered JPEG and PNG files or simple open documents into a multipage PDF. |  |
+| Photomerge… | `—` | Aligns overlapping JPEG or PNG photos into a layered panorama. Choose a projection and optionally blend overlaps with masks. |  |
+| Picture Package | `—` | Arranges repeated or individually assigned photos into print layouts. | [Picture Package](picture-package.md) |
+| Web Photo Gallery | `—` | Writes JPEG thumbnails, larger views, and linked HTML pages into a new folder. Choose the Grid or List style. |  |
 
 ## Scripts
 
@@ -68,6 +74,7 @@ other CS6 automation commands are listed as not yet available.
 | Command | Shortcut | What it does | More |
 |---|---|---|---|
 | Export Layers to Files… | `—` | Writes each layer to its own file. |  |
+| Image Processor | `—` | Saves JPEG, PSD, or TIFF copies of supported folder inputs or plain open documents. Actions can use 90° rotations and supported conditional branches. |  |
 | Layer Comps to Files | `—` | Writes each layer comp to its own file. |  |
 | Layer Comps to PDF | `—` | Writes the layer comps to a PDF. |  |
 | Load Files into Stack… | `—` | Opens several files as one layered document. |  |
@@ -81,15 +88,8 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **File ▸ Check In…**
 - **File ▸ Import ▸ WIA Support**
 - **File ▸ Export ▸ Render Video…**
-- **File ▸ Automate ▸ Conditional Mode Change…**
-- **File ▸ Automate ▸ Contact Sheet II**
 - **File ▸ Automate ▸ Create Droplet…**
-- **File ▸ Automate ▸ Crop And Straighten Photos**
 - **File ▸ Automate ▸ Merge To HDR Pro…**
-- **File ▸ Automate ▸ PDF Presentation**
-- **File ▸ Automate ▸ Photomerge…**
-- **File ▸ Automate ▸ Picture Package**
-- **File ▸ Scripts ▸ Image Processor**
 - **File ▸ Scripts ▸ Script Events Manager**
 - **File ▸ Scripts ▸ Browse…**
 
@@ -126,6 +126,7 @@ file.automate.merge.to.hdr.pro
 file.automate.pdf.presentation
 file.automate.photomerge
 file.automate.picture.package
+file.automate.web.photo.gallery
 file.scripts.export.layers.to.files
 file.scripts.image.processor
 file.scripts.layer.comps.to.files
