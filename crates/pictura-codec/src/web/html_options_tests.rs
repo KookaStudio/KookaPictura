@@ -21,7 +21,10 @@ fn output_html_formatting_is_applied() {
         ..HtmlOutputSettings::default()
     };
     let html = slice_html_with_settings(2, 1, &source, &config, &settings);
-    assert!(html.contains("<IMG SRC=left.gif WIDTH=1 HEIGHT=1"), "{html}");
+    assert!(
+        html.contains("<IMG SRC=left.gif WIDTH=1 HEIGHT=1"),
+        "{html}"
+    );
     assert!(html.contains("\r\n<TR>\r\n"), "{html}");
     assert!(!html.contains("ALT="), "{html}");
     assert!(!html.contains("LEFTMARGIN"), "{html}");
@@ -67,10 +70,17 @@ fn output_layout_options_are_applied() {
         ..HtmlOutputSettings::default()
     };
     let html = slice_html_with_settings(2, 1, &source, &config, &settings);
-    assert!(html.contains("<td width=\"1\" height=\"1\" nowrap"), "{html}");
+    assert!(
+        html.contains("<td width=\"1\" height=\"1\" nowrap"),
+        "{html}"
+    );
     assert!(html.contains("spacer.gif"), "{html}");
     config.layout = SliceLayout::Css;
-    for (mode, expected) in [(0, "#right {"), (1, "style=\"position:absolute"), (2, ".right {")] {
+    for (mode, expected) in [
+        (0, "#right {"),
+        (1, "style=\"position:absolute"),
+        (2, ".right {"),
+    ] {
         settings.css_reference = mode;
         let html = slice_html_with_settings(2, 1, &source, &config, &settings);
         assert!(html.contains(expected), "{html}");

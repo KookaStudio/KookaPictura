@@ -24,7 +24,10 @@ pub fn add_slice(doc: &mut Document, rect: PsdRect) -> Option<usize> {
     if rect.width() <= 0 || rect.height() <= 0 {
         return None;
     }
-    doc.slices.push(DocumentSlice { rect, ..DocumentSlice::default() });
+    doc.slices.push(DocumentSlice {
+        rect,
+        ..DocumentSlice::default()
+    });
     Some(doc.slices.len() - 1)
 }
 
