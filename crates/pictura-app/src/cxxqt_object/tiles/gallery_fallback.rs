@@ -7,7 +7,10 @@ use super::PictureViewRust;
 const MAX_SIDE: i32 = 512;
 
 impl PictureViewRust {
-    pub(in crate::cxxqt_object) fn ready_gallery_crop(&self, rect: PsdRect) -> Option<PyramidLevel> {
+    pub(in crate::cxxqt_object) fn ready_gallery_crop(
+        &self,
+        rect: PsdRect,
+    ) -> Option<PyramidLevel> {
         if self.smart_filter_edit.is_some()
             || self.has_active_session()
             || self.session.pending_previews.any()

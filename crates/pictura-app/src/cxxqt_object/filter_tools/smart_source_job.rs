@@ -84,13 +84,17 @@ impl SmartSourceJob {
         }
 
         let (sender, receiver) = sync_channel(1);
-        match Builder::new().name("smart-preview-source".into()).spawn(move || {
-            let _ = sender.send(build());
-        }) {
-            Ok(thread) => self.running = Some(Running {
-                thread,
-                receiver: Some(receiver),
-            }),
+        match Builder::new()
+            .name("smart-preview-source".into())
+            .spawn(move || {
+                let _ = sender.send(build());
+            }) {
+            Ok(thread) => {
+                self.running = Some(Running {
+                    thread,
+                    receiver: Some(receiver),
+                })
+            }
             Err(_) => self.settled = true,
         }
     }
@@ -110,7 +114,11 @@ impl SmartSourceJob {
     }
 
     fn reap(&mut self) {
-        if !self.running.as_ref().is_some_and(|running| running.thread.is_finished()) {
+        if !self
+            .running
+            .as_ref()
+            .is_some_and(|running| running.thread.is_finished())
+        {
             return;
         }
         let Some(Running { thread, receiver }) = self.running.take() else {
