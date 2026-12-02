@@ -1,6 +1,8 @@
 # documents sources for pictura_shell.
 # Included from the root CMakeLists.txt; keep paths explicit (no globbing).
 list(APPEND PICTURA_SHELL_SOURCES
+    crates/pictura-app/cpp/automate_generators_dialog.cpp
+    crates/pictura-app/cpp/automate_generators_dialog.h
     crates/pictura-app/cpp/batch_dialog.cpp
     crates/pictura-app/cpp/batch_dialog.h
     crates/pictura-app/cpp/batch_options.cpp
@@ -15,6 +17,21 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/bmp_options_dialog.h
     crates/pictura-app/cpp/cineon_options_dialog.cpp
     crates/pictura-app/cpp/cineon_options_dialog.h
+    crates/pictura-app/cpp/contact_sheet_run.cpp
+    crates/pictura-app/cpp/contact_sheet_run.h
+    crates/pictura-app/cpp/pdf_presentation_run.cpp
+    crates/pictura-app/cpp/pdf_presentation_run.h
+    crates/pictura-app/cpp/photomerge_dialog.cpp
+    crates/pictura-app/cpp/photomerge_dialog.h
+    crates/pictura-app/cpp/picture_package.cpp
+    crates/pictura-app/cpp/picture_package.h
+    crates/pictura-app/cpp/web_photo_gallery.cpp
+    crates/pictura-app/cpp/web_photo_gallery.h
+    crates/pictura-app/cpp/image_processor_dialog.cpp
+    crates/pictura-app/cpp/image_processor_dialog.h
+    crates/pictura-app/cpp/image_processor_run.cpp
+    crates/pictura-app/cpp/image_processor_profile_dialog.cpp
+    crates/pictura-app/cpp/image_processor_profile_dialog.h
     crates/pictura-app/cpp/dcs_options_dialog.cpp
     crates/pictura-app/cpp/dcs_options_dialog.h
     crates/pictura-app/cpp/document_float_window.cpp

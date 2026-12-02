@@ -7,6 +7,7 @@
 namespace pictura {
 
 class ActionsEngine;
+class PictureView;
 
 class ActionsEngineBridge : public ActionsEngineApi {
 public:
@@ -81,6 +82,15 @@ public:
     void setPlaybackOptions(int mode, double pauseSeconds) override;
     void setWindowsPlatform(bool windows) override;
     QString validateBatch(const QString& optionsJson) const override;
+    QString validateImageProcessor(const QString& settings) const;
+    QStringList imageProcessorRawPaths(const QString& source, QString* error);
+    QString addImageProcessorOpenSource(const PictureView& view, const QString& name);
+    void clearImageProcessorOpenSources();
+    bool startImageProcessor(const QString& settings, int rawStore, const QString& rawSettings,
+                             const QString& profile);
+    bool imageProcessorRunning() const;
+    void cancelImageProcessor();
+    QString finishImageProcessor();
     bool actionReachesCommand(const QString& set, const QString& action,
                               const QString& command) const override;
 

@@ -163,6 +163,7 @@ pub(in crate::cxxqt_object) fn write_atomically_checked(
             Ok(())
         });
     written?;
+    before_rename()?;
     reject_protected_destination(path)?;
     before_rename()?;
     rename(&tmp, path, sync)?;
@@ -180,6 +181,39 @@ pub(in crate::cxxqt_object) fn reject_protected_destination(
         ));
     }
     Ok(())
+}
+
+/// Read exactly the size observed on a regular file handle, within the caller's cap.
+pub(in crate::cxxqt_object) fn read_regular_capped(
+    path: &Path,
+    limit: u64,
+) -> std::io::Result<Vec<u8>> {
+    use std::io::{Error, ErrorKind};
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
+    }
+    let mut file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() > limit {
+        return Err(Error::new(ErrorKind::InvalidData, "not a regular file or over the byte limit"));
+    }
+    let expected = usize::try_from(metadata.len())
+        .map_err(|_| Error::new(ErrorKind::InvalidData, "input size does not fit memory"))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(expected)
+        .map_err(|error| Error::new(ErrorKind::OutOfMemory, error))?;
+    bytes.resize(expected, 0);
+    file.read_exact(&mut bytes)?;
+    match file.read_exact(&mut [0]) {
+        Err(error) if error.kind() == ErrorKind::UnexpectedEof => {}
+        Err(error) => return Err(error),
+        Ok(()) => return Err(Error::new(ErrorKind::InvalidData, "input grew while it was read")),
+    }
+    Ok(bytes)
 }
 
 /// The bytes of `path`, or `None` when it cannot be read or holds more than
@@ -262,6 +296,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn before_rename_refusal_preserves_target_and_removes_temp() {
+        let dir = scratch("before-rename");
+        let target = dir.join("doc.pdf");
+        std::fs::write(&target, b"previous").unwrap();
+        let path = target.to_string_lossy().into_owned();
+        let result = write_atomically_checked(&path, false, |out| out.write_all(b"replacement"),
+            || Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled")));
+        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
+        assert_eq!(std::fs::read(&target).unwrap(), b"previous");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn leftovers(dir: &Path) -> Vec<String> {
         std::fs::read_dir(dir)
             .unwrap()
@@ -327,6 +375,24 @@ mod tests {
         let a: [u8; 8] = pictura_codec::os_random();
         let b: [u8; 8] = pictura_codec::os_random();
         assert_ne!(a, b);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn regular_capped_read_refuses_fifo_and_oversize() {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt as _;
+        let directory = scratch("regular-input");
+        let path = directory.join("file");
+        std::fs::write(&path, [1u8, 2, 3]).unwrap();
+        assert_eq!(read_regular_capped(&path, 3).unwrap(), [1, 2, 3]);
+        assert!(read_regular_capped(&path, 2).is_err());
+        let fifo = directory.join("pipe");
+        let fifo_name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: fifo_name remains a valid NUL-terminated path for this call.
+        assert_eq!(unsafe { libc::mkfifo(fifo_name.as_ptr(), 0o600) }, 0);
+        assert!(read_regular_capped(&fifo, 3).is_err());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

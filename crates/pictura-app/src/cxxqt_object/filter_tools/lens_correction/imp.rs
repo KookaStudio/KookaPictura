@@ -39,8 +39,18 @@ pub(in crate::cxxqt_object) fn auto_params(
     if !vignette && !geometric {
         return None;
     }
-    let exif = pictura_codec::read_metadata(doc).exif;
-    let (_, coefficients) = matched_profile(&exif)?;
+    auto_params_from_exif(&pictura_codec::read_metadata(doc).exif, vignette, geometric)
+}
+
+pub(in crate::cxxqt_object) fn auto_params_from_exif(
+    exif: &Exif,
+    vignette: bool,
+    geometric: bool,
+) -> Option<LensCorrectionParams> {
+    if !vignette && !geometric {
+        return None;
+    }
+    let (_, coefficients) = matched_profile(exif)?;
     let profile = LensModel {
         distortion: if geometric {
             coefficients.distortion

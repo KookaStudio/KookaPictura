@@ -3,8 +3,17 @@ use pictura_core::{BlendMode, ColorLabel, Document, Layer, LayerMask, LockFlags,
 use pictura_paint::{PaintMode, Rgba};
 use pictura_select::CombineMode;
 
+pub(in crate::cxxqt_object) mod automate_raster;
 pub(crate) mod browser;
 mod geometry_admit;
+pub(super) mod image_processor_publish;
+pub(super) mod image_processor_prepare;
+pub(super) mod image_processor_source;
+pub(super) mod image_processor_job;
+pub(super) mod image_processor_directory;
+mod image_processor_action;
+pub(in crate::cxxqt_object) mod image_processor_open_sources;
+pub(super) mod image_processor_write;
 pub(super) mod memory_gate;
 pub(super) mod memory_report;
 pub(super) mod safe_io;

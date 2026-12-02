@@ -50,21 +50,24 @@ namespace pictura {
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                    const QString& initialSettings, QWidget* parent,
                                    const QString& documentName, const QString& layerName)
-    : PicturaRawDialog(view, path, std::nullopt, initialSettings, parent, documentName, layerName)
+    : PicturaRawDialog(view, path, std::nullopt, initialSettings, parent,
+                       documentName, layerName, RawOpenUse::OpenDocument)
 {
 }
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const AcrAsShot& asShot,
                                    const QString& initialSettings, QWidget* parent,
-                                   const QString& documentName, const QString& layerName)
-    : PicturaRawDialog(view, QString(), asShot, initialSettings, parent, documentName, layerName)
+                                   const QString& documentName, const QString& layerName,
+                                   RawOpenUse use)
+    : PicturaRawDialog(view, QString(), asShot, initialSettings, parent, documentName, layerName, use)
 {
 }
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                    std::optional<AcrAsShot> asShot,
                                    const QString& initialSettings, QWidget* parent,
-                                   const QString& documentName, const QString& layerName)
+                                   const QString& documentName, const QString& layerName,
+                                   RawOpenUse use)
     : QDialog(parent), view_(view), path_(path), documentName_(documentName), layerName_(layerName),
       settings_(AcrSettings::decode(initialSettings)), asShot_(asShot)
 {
@@ -301,7 +304,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &PicturaRawDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &PicturaRawDialog::reject);
-    if (asShot) {
+    if (asShot && use == RawOpenUse::OpenDocument) {
         auto* saveImage = new QPushButton(tr("Save Image…"), this);
         saveImage->setObjectName(QStringLiteral("rawSaveImageButton"));
         saveImage->setEnabled(view_ != nullptr);

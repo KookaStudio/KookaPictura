@@ -66,10 +66,16 @@ impl Grid {
     }
 
     /// Expand unit `work` to 8-bit samples over `rect`.
-    pub fn expand(&self, work: &[f32], rect: PsdRect) -> Vec<u8> {
+    pub fn expand(
+        &self,
+        work: &[f32],
+        rect: PsdRect,
+        control: &Control,
+    ) -> Result<Vec<u8>, Cancelled> {
         let (w, h) = (rect.width().max(0), rect.height().max(0));
         let mut out = Vec::with_capacity(w as usize * h as usize);
         for y in rect.top..rect.top + h {
+            control.check()?;
             for x in rect.left..rect.left + w {
                 let value = if self.f == 1 {
                     self.cell(x, y).map_or(0.0, |cell| work[cell])
@@ -79,7 +85,7 @@ impl Grid {
                 out.push((value * 255.0).round().clamp(0.0, 255.0) as u8);
             }
         }
-        out
+        Ok(out)
     }
 }
 

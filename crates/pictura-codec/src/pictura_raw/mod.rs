@@ -24,9 +24,10 @@ mod text;
 mod xmp;
 
 pub use codec::{decode_pictura_raw_settings, encode_pictura_raw_fltr};
-pub use text::{pictura_raw_from_text, pictura_raw_to_text};
+pub use text::{pictura_raw_from_text, pictura_raw_from_text_checked, pictura_raw_to_text};
 pub use xmp::{
     merge_raw_xmp, pictura_raw_from_xmp, pictura_raw_to_xmp, raw_settings_key, raw_xmp_has_settings,
+    validate_raw_settings, validate_raw_settings_xmp,
 };
 
 #[cfg(test)]

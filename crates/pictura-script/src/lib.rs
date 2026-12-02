@@ -10,6 +10,7 @@ pub mod batch;
 pub mod command;
 pub mod command_catalogue;
 pub mod error;
+pub mod image_processor;
 pub mod library;
 pub mod player;
 pub mod recorder;

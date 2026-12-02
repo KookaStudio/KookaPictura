@@ -305,7 +305,7 @@ pub(in crate::cxxqt_object) fn prepare_native_save(doc: &mut pictura_core::Docum
     }
 }
 
-fn prepare_compatibility_save(doc: &mut pictura_core::Document, include: bool, dirty: bool) {
+pub(in crate::cxxqt_object) fn prepare_compatibility_save(doc: &mut pictura_core::Document, include: bool, dirty: bool) {
     use pictura_core::{PixelBuffer, Plane};
 
     if !include && can_omit_merged(doc) {

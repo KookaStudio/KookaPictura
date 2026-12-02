@@ -442,6 +442,9 @@ public:
     bool confirmProfileForOpen(PictureView* view, const QString& path);
     // Help > Developer > Design System…: the in-app storybook over the real
     // widgets (modeless; the single instance is reused).
+    void showContactSheet();
+    void showPdfPresentation();
+    void showImageProcessor();
     void showDesignSystemDialog();
     // Help > System Info: collect a snapshot and show/refresh the report.
     void showSystemInfo();

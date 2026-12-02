@@ -6,9 +6,11 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod photomerge;
 
 use super::qobject::PictureView;
 use imp::*;
+use photomerge::*;
 
 pub(super) use imp::AutoAlignJob;
 
@@ -59,5 +61,22 @@ pub mod ffi {
 
         /// Hold the worker for `ms` before it starts, so a test can act mid-run.
         fn auto_align_set_delay_for_test(view: Pin<&mut PictureView>, ms: i32);
+
+        type PhotomergeJob;
+
+        fn photomerge_start(
+            paths: &QStringList,
+            folder: &QString,
+            layout: i32,
+            blend: bool,
+            vignette: bool,
+            geometric: bool,
+        ) -> Box<PhotomergeJob>;
+        fn photomerge_running(job: &PhotomergeJob) -> bool;
+        fn photomerge_progress(job: &PhotomergeJob) -> i32;
+        fn photomerge_cancel(job: &PhotomergeJob);
+        fn photomerge_finish(job: &mut PhotomergeJob) -> bool;
+        fn photomerge_message(job: &PhotomergeJob) -> QString;
+        fn photomerge_install(job: &mut PhotomergeJob, view: Pin<&mut PictureView>) -> bool;
     }
 }

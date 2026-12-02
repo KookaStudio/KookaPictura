@@ -42,9 +42,10 @@ public:
                      const QString& layerName = {});
     // A camera raw open (#400): previews `view`'s pending raw source, with an
     // absolute white balance that resets to `asShot`.
+    enum class RawOpenUse { OpenDocument, ProcessorSettings };
     PicturaRawDialog(PictureView* view, const AcrAsShot& asShot, const QString& initialSettings,
                      QWidget* parent = nullptr, const QString& documentName = {},
-                     const QString& layerName = {});
+                     const QString& layerName = {}, RawOpenUse use = RawOpenUse::OpenDocument);
 
     // The full settings text with the edited values written back.
     QString settingsText() const;
@@ -76,7 +77,7 @@ public:
 private:
     PicturaRawDialog(PictureView* view, const QString& path, std::optional<AcrAsShot> asShot,
                      const QString& initialSettings, QWidget* parent,
-                     const QString& documentName, const QString& layerName);
+                     const QString& documentName, const QString& layerName, RawOpenUse use);
 
     void buildControlPanels();
     void buildToolbar();

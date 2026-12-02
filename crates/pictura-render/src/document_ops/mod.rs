@@ -28,6 +28,7 @@ pub use crop::{
     translate_layer_active, translate_layer_index, translate_layer_path, translate_layer_rect,
 };
 pub use depth::{convert_depth, convert_depth_exposure_gamma, hdr_toning_histogram};
+pub use layer_ops::photomerge;
 pub use layer_ops::set_layer_empty_shape_paths;
 pub use layer_ops::{
     add_gradient_fill, add_group, add_group_full, add_group_in, add_layer, add_layer_full,

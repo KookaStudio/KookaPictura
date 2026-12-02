@@ -244,6 +244,34 @@ pub fn plan_auto_blend(
     })
 }
 
+/// Photomerge uses the same seam analysis without building Auto-Blend's merged layer.
+pub(super) fn photomerge_panorama_masks(
+    doc: &Document,
+    step: usize,
+    cancel: &AtomicBool,
+) -> Result<(Vec<LayerMask>, u64), Cancelled> {
+    let layers: Vec<_> = doc.layers.iter().collect();
+    let grid = Grid {
+        left: 0,
+        top: 0,
+        w: (doc.width as usize).div_ceil(step),
+        h: (doc.height as usize).div_ceil(step),
+        f: step,
+    };
+    let progress = AtomicU32::new(0);
+    let control = Control {
+        cancel,
+        progress: &progress,
+        done: AtomicU32::new(0),
+        total: 3 * layers.len() as u32 + 2,
+    };
+    control.check()?;
+    let gains = vec![1.0f32; layers.len()];
+    let labels = seams::label(doc, &layers, &grid, &gains, &control)?;
+    let result = masks(doc, &layers, &grid, &labels.ids, Some(&labels.conflict), &control)?;
+    Ok((result, (grid.w * grid.h) as u64))
+}
+
 fn merged_name(top: &Layer) -> String {
     format!("{} (merged)", top.name)
 }
@@ -302,7 +330,7 @@ fn masks(
             rect: layer.rect,
             default_color: 0,
             flags: 0,
-            data: Some(grid.expand(&stacked, layer.rect).into()),
+            data: Some(grid.expand(&stacked, layer.rect, control)?.into()),
             ..Default::default()
         });
         control.step()?;

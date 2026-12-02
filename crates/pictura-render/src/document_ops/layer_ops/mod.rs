@@ -88,6 +88,7 @@ pub use align::{
     align_layers, can_align, can_distribute, distribute_layers, layer_content_bounds,
     layer_has_content, AlignEdge,
 };
+pub use auto_align::photomerge;
 pub use auto_align::{
     apply_auto_align, can_auto_align, plan_auto_align, AutoAlignCancelled, AutoAlignOptions,
     AutoAlignPlan, AutoAlignProjection, AutoAlignProjectionKind, LayerWarp,

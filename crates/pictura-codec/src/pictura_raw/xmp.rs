@@ -221,6 +221,142 @@ pub fn pictura_raw_from_xmp(packet: &[u8]) -> PicturaRawSettings {
     decode_items(&items)
 }
 
+/// Reject Raw develop settings the processor cannot safely represent or execute.
+pub fn validate_raw_settings_xmp(packet: &[u8]) -> Result<(), String> {
+    use quick_xml::events::Event;
+    use quick_xml::name::ResolveResult;
+    use std::collections::HashSet;
+    const CRS: &str = "http://ns.adobe.com/camera-raw-settings/1.0/";
+    if packet.len() > 4 * 1024 * 1024 || std::str::from_utf8(packet).is_err() {
+        return Err("Raw settings packet is too large or not UTF-8".into());
+    }
+    let known = all_keys();
+    let mut seen = HashSet::new();
+    let mut reader = quick_xml::NsReader::from_reader(packet);
+    let mut events = 0usize;
+    loop {
+        let event = reader.read_event().map_err(|_| "Malformed Raw settings XML".to_string())?;
+        events += 1;
+        if events > 100_000 { return Err("Raw settings XML has too many elements".into()); }
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let element_name = element.name();
+                let (namespace, local) = reader.resolver().resolve_element(element_name);
+                if matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == CRS) {
+                    let name = String::from_utf8_lossy(local.as_ref());
+                    return Err(format!("Raw setting {name} has an unsupported element form"));
+                }
+                for attribute in element.attributes().with_checks(true) {
+                    let attribute = attribute.map_err(|_| "Malformed Raw settings attribute".to_string())?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    if matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == CRS) {
+                        validate_raw_attribute(packet, attribute.key.as_ref(), local.as_ref(), attribute.value.as_ref(), &known, &mut seen)?;
+                    }
+                }
+            }
+            Event::DocType(_) => return Err("Raw settings XML document type is unsupported".into()),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_raw_attribute(
+    packet: &[u8], qname: &[u8], local: &[u8], value: &[u8],
+    known: &[(Vec<u8>, String, Form)], seen: &mut std::collections::HashSet<String>,
+) -> Result<(), String> {
+    let name = std::str::from_utf8(local).map_err(|_| "Invalid Raw settings field".to_string())?;
+    if !seen.insert(name.to_string()) { return Err(format!("Duplicate Raw setting {name}")); }
+    if matches!(name, "Version" | "HasSettings" | "RawFileName" | "AlreadyApplied" | "AutoWhiteVersion") { return Ok(()); }
+    if !qname.starts_with(b"crs:") {
+        return Err(format!("Raw setting {name} uses an unsupported namespace prefix"));
+    }
+    let text = std::str::from_utf8(value).map_err(|_| format!("Invalid Raw setting {name}"))?.trim();
+    let neutral = text.is_empty() || text.eq_ignore_ascii_case("false")
+        || (name != "PerspectiveScale" && text.parse::<f64>().is_ok_and(|value| value == 0.0))
+        || (name == "PerspectiveScale" && text.parse::<f64>().is_ok_and(|v| v == 100.0));
+    if let Some((_, _, form)) = known.iter().find(|(_, key, _)| key == name) {
+        if read_value(value, *form).is_none() { return Err(format!("Malformed Raw setting {name}")); }
+        let property = find_prop(packet, name).ok_or_else(|| format!("Malformed Raw setting {name}"))?;
+        if packet[property.inner.0..property.inner.1].as_ptr() != value.as_ptr() {
+            return Err(format!("Ambiguous Raw setting {name}"));
+        }
+        if name == "WhiteBalance" && !matches!(text, "As Shot" | "Custom") {
+            return Err(format!("Unsupported Raw setting {name}"));
+        }
+        if name == "ProcessVersion" && !text.parse::<f64>().is_ok_and(|v| v.is_finite() && v >= 6.7) {
+            return Err(format!("Unsupported Raw setting {name}"));
+        }
+        if !raw_setting_executed(name) && !neutral {
+            return Err(format!("Unsupported Raw setting {name}"));
+        }
+        return Ok(());
+    }
+    if neutral { Ok(()) } else { Err(format!("Unsupported Raw setting {name}")) }
+}
+
+/// Refuse typed settings whose controls are not applied by the developer.
+pub fn validate_raw_settings(settings: &PicturaRawSettings) -> Result<(), String> {
+    let lens = &settings.lens;
+    for (name, value, neutral) in [
+        ("LensProfileEnable", lens.profile_enabled, 0),
+        ("PerspectiveVertical", lens.perspective_vertical, 0),
+        ("PerspectiveHorizontal", lens.perspective_horizontal, 0),
+        ("PerspectiveScale", lens.perspective_scale, 100),
+        ("PerspectiveAspect", lens.perspective_aspect, 0),
+        ("PerspectiveUpright", lens.perspective_upright, 0),
+        ("LuminanceNoiseReductionDetail", settings.detail.noise_luminance_detail, 0),
+        ("LuminanceNoiseReductionContrast", settings.detail.noise_luminance_contrast, 0),
+        ("ColorNoiseReductionDetail", settings.detail.noise_color_detail, 0),
+        ("ColorNoiseReductionSmoothness", settings.detail.noise_color_smoothness, 0),
+        ("PostCropVignetteRoundness", settings.effects.vignette_roundness, 0),
+    ] {
+        if value.is_some_and(|value| value != neutral) { return Err(format!("Unsupported Raw setting {name}")); }
+    }
+    for (name, value) in [("PerspectiveRotate", lens.rotate), ("PerspectiveX", lens.offset_x), ("PerspectiveY", lens.offset_y)] {
+        if value.is_some_and(|value| !value.is_finite() || value != 0.0) {
+            return Err(format!("Unsupported Raw setting {name}"));
+        }
+    }
+    if settings.calibration.camera_profile.as_deref().is_some_and(|value| !value.trim_matches('\0').is_empty())
+        || settings.calibration.profile_digest.as_deref().is_some_and(|value| !value.trim_matches('\0').is_empty()) {
+        return Err("Unsupported Raw setting CameraProfile".into());
+    }
+    if settings.mode.process_version.is_some_and(|value| value != 2012) {
+        return Err("Unsupported Raw setting ProcessVersion".into());
+    }
+    if settings.mode.white_balance.is_some_and(|value| value != *b"AsSh" && value != *b"Cst ") {
+        return Err("Unsupported Raw setting WhiteBalance".into());
+    }
+    Ok(())
+}
+
+fn raw_setting_executed(name: &str) -> bool {
+    matches!(name,
+        "Temperature" | "Tint" | "Exposure2012" | "Contrast2012" | "Highlights2012" |
+        "Shadows2012" | "Whites2012" | "Blacks2012" | "Clarity2012" | "Vibrance" |
+        "Saturation" | "WhiteBalance" | "ProcessVersion" | "ConvertToGrayscale" |
+        "ParametricShadows" | "ParametricDarks" | "ParametricLights" | "ParametricHighlights" |
+        "ParametricShadowSplit" | "ParametricMidtoneSplit" | "ParametricHighlightSplit" |
+        "Sharpness" | "SharpenRadius" | "SharpenDetail" | "SharpenEdgeMasking" |
+        "LuminanceSmoothing" | "ColorNoiseReduction" |
+        "SplitToningShadowHue" | "SplitToningShadowSaturation" | "SplitToningHighlightHue" |
+        "SplitToningHighlightSaturation" | "SplitToningBalance" | "LensManualDistortionAmount" |
+        "VignetteAmount" | "VignetteMidpoint" | "DefringePurpleAmount" | "DefringePurpleHueLo" |
+        "DefringePurpleHueHi" | "DefringeGreenAmount" | "DefringeGreenHueLo" | "DefringeGreenHueHi" |
+        "GrainAmount" | "GrainSize" | "GrainFrequency" | "Dehaze" | "PostCropVignetteAmount" |
+        "PostCropVignetteMidpoint" | "PostCropVignetteFeather" |
+        "PostCropVignetteStyle" | "PostCropVignetteHighlightContrast" | "RedHue" | "RedSaturation" |
+        "GreenHue" | "GreenSaturation" | "BlueHue" | "BlueSaturation" | "ShadowTint")
+        || ["HueAdjustment", "SaturationAdjustment", "LuminanceAdjustment", "GrayMixer"]
+            .iter().any(|prefix| name.starts_with(prefix))
+}
+
+#[cfg(test)]
+#[path = "xmp_validation_tests.rs"]
+mod validation_tests;
+
 /// `settings` written into `existing` (or a fresh packet): each modelled
 /// property replaced, inserted, or (when unset) removed, every other byte
 /// kept, and `crs:HasSettings="True"`. `None` when `existing` has no

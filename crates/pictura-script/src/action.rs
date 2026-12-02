@@ -510,6 +510,10 @@ pub enum StepKind {
         then_action: Option<String>,
         else_action: Option<String>,
     },
+    ConditionalModeChange {
+        source_modes: Vec<String>,
+        target_mode: String,
+    },
     ToolStroke {
         stroke: ToolStroke,
     },

@@ -558,3 +558,143 @@ mod tests {
         assert_eq!(doc.layers[0].rect, full);
     }
 }
+
+pub struct ScanPhotos {
+    documents: Vec<Document>,
+    error: String,
+    _memory: Vec<pictura_core::memory::Reservation<'static>>,
+}
+
+fn scan_failure(message: &str) -> Box<ScanPhotos> {
+    Box::new(ScanPhotos { documents: Vec::new(), error: message.into(), _memory: Vec::new() })
+}
+
+pub(super) fn scan_photos_prepare(view: &PictureView, selected_only: bool, fail_after: i32) -> Box<ScanPhotos> {
+    use crate::cxxqt_object::helpers_composite::current_buffer;
+    use pictura_core::{BitDepth, ColorMode};
+    let rust = view.rust();
+    let Some(source) = rust.session.doc.as_ref() else { return scan_failure("No active document."); };
+    let complex = source.layers.len() > 1 || source.layers.iter().any(|layer| {
+        !matches!(layer.content(), pictura_core::LayerContent::Pixel)
+            || layer.mask.is_some()
+            || layer.vector_mask.is_some()
+            || layer.clipping
+            || layer.blend != pictura_core::BlendMode::Normal
+            || layer.knockout != pictura_core::Knockout::None
+            || layer.blend_interior
+            || !layer.restricted_channels.is_empty()
+            || layer.blend_if.is_some()
+            || !layer.extra_blocks().is_empty()
+    });
+    if complex {
+        return scan_failure("Flatten a copy of this document before splitting the scan.");
+    }
+    let Some(working) = u64::from(source.width).checked_mul(u64::from(source.height))
+        .and_then(|pixels| pixels.checked_mul(32)) else {
+        return scan_failure("The scan is too large.");
+    };
+    let Ok(_working) = pictura_core::memory::governor().reserve(working, "scan composite") else {
+        return scan_failure("Not enough memory to split the scan.");
+    };
+    let buffer = current_buffer(source, false);
+    let buffer = pictura_codec::buffer_to_srgb(source, &buffer);
+    let Ok(mut photos) = pictura_ops::scan::detect_photos_with_refusal_for_test(&buffer, fail_after == -2) else {
+        return scan_failure("The scan could not be processed.");
+    };
+    if selected_only {
+        let Some(selection) = rust.session.selection.as_ref().map(|s| s.coverage()) else {
+            return scan_failure("Select one photo first.");
+        };
+        photos.retain(|p| {
+            let (sin, cos) = p.angle.to_radians().sin_cos();
+            let radius = p.width.hypot(p.height) / 2.0 + 1.0;
+            let x0 = (p.center_x - radius).floor().max(0.0) as i32;
+            let y0 = (p.center_y - radius).floor().max(0.0) as i32;
+            let x1 = (p.center_x + radius).ceil().min(buffer.width as f64) as i32;
+            let y1 = (p.center_y + radius).ceil().min(buffer.height as f64) as i32;
+            (y0..y1).any(|y| (x0..x1).any(|x| {
+                let (dx, dy) = (x as f64 - p.center_x, y as f64 - p.center_y);
+                (dx * cos + dy * sin).abs() <= p.width / 2.0
+                    && (-dx * sin + dy * cos).abs() <= p.height / 2.0
+                    && selection.sample(x, y) != 0
+            }))
+        });
+        if photos.len() != 1 { return scan_failure("Select exactly one detected photo."); }
+    }
+    if photos.is_empty() { return scan_failure("No photos were detected."); }
+    let mut documents = Vec::new();
+    let mut reservations = Vec::new();
+    for photo in photos {
+        if fail_after >= 0 && documents.len() == fail_after as usize {
+            return scan_failure("Could not stage all photo documents.");
+        }
+        let (w, h) = (photo.width.round() as u32, photo.height.round() as u32);
+        let Some(bytes) = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4)) else {
+            return scan_failure("A photo is too large.");
+        };
+        if w == 0 || h == 0 { return scan_failure("A photo has no area."); }
+        let Some(cost) = u64::from(w).checked_mul(u64::from(h))
+            .and_then(|pixels| pixels.checked_mul(32))
+            .and_then(|bytes| bytes.checked_add(65_536)) else {
+            return scan_failure("A photo is too large.");
+        };
+        let memory = if fail_after == -3 && documents.len() == 1 {
+            Err(pictura_core::memory::MemoryError::Insufficient { purpose: "scan photo", bytes: cost })
+        } else {
+            pictura_core::memory::governor().reserve(cost, "scan photo")
+        };
+        let Ok(memory) = memory else {
+            return scan_failure("Not enough memory to split the scan.");
+        };
+        reservations.push(memory);
+        let mut rgba = Vec::new();
+        if rgba.try_reserve_exact(bytes).is_err() { return scan_failure("Not enough memory to split the scan."); }
+        let (sin, cos) = photo.angle.to_radians().sin_cos();
+        let plane = buffer.pixel_count();
+        for y in 0..h {
+            for x in 0..w {
+                let (u, v) = (x as f64 + 0.5 - w as f64 / 2.0, y as f64 + 0.5 - h as f64 / 2.0);
+                let sx = (photo.center_x + u * cos - v * sin).clamp(0.0, (buffer.width - 1) as f64);
+                let sy = (photo.center_y + u * sin + v * cos).clamp(0.0, (buffer.height - 1) as f64);
+                let (x0, y0) = (sx.floor() as usize, sy.floor() as usize);
+                let (x1, y1) = ((x0 + 1).min(buffer.width as usize - 1), (y0 + 1).min(buffer.height as usize - 1));
+                let (fx, fy) = (sx - x0 as f64, sy - y0 as f64);
+                for c in 0..4 {
+                    let source_channel = match (buffer.channels, c) {
+                        (1, 0..=2) | (2, 0..=2) => Some(0),
+                        (2, 3) => Some(1),
+                        (3, 0..=2) | (4, 0..=3) => Some(c),
+                        _ => None,
+                    };
+                    let Some(channel) = source_channel else { rgba.push(255); continue; };
+                    let at = |x: usize, y: usize| f64::from(buffer.data[channel * plane + y * buffer.width as usize + x]);
+                    let value = (at(x0, y0) * (1.0 - fx) + at(x1, y0) * fx) * (1.0 - fy)
+                        + (at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx) * fy;
+                    rgba.push(value.round().clamp(0.0, 255.0) as u8);
+                }
+            }
+        }
+        let mut doc = Document::new(w, h, ColorMode::Rgb, BitDepth::Eight);
+        if pictura_render::add_raster_layer_from_rgba(&mut doc, "Photo", w, h, &rgba).is_empty() {
+            return scan_failure("Could not create a photo document.");
+        }
+        pictura_render::DocumentComposite::new(&mut doc)
+            .refresh(pictura_render::CompositeScope::Full, false);
+        documents.push(doc);
+    }
+    Box::new(ScanPhotos { documents, error: String::new(), _memory: reservations })
+}
+
+pub(super) fn scan_photos_error(result: &ScanPhotos) -> QString { QString::from(result.error.as_str()) }
+pub(super) fn scan_photos_count(result: &ScanPhotos) -> u32 { result.documents.len() as u32 }
+pub(super) fn scan_photos_install(result: &ScanPhotos, index: u32, mut target: Pin<&mut PictureView>) -> bool {
+    let Some(doc) = result.documents.get(index as usize) else { return false; };
+    {
+        let mut rust = target.as_mut().rust_mut();
+        rust.replace_document(Some(doc.clone()), Default::default(), Default::default(), None);
+        rust.select_only_layer("0");
+    }
+    target.as_mut().edit("Crop And Straighten Photos", |_| Edit::Full);
+    target.as_mut().session_cancelled();
+    true
+}

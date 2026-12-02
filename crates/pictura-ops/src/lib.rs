@@ -14,6 +14,7 @@ pub mod canvas;
 pub mod orient;
 pub mod puppet_warp;
 pub mod resize;
+pub mod scan;
 
 pub use canvas::{resize_canvas, Anchor};
 pub use orient::*;

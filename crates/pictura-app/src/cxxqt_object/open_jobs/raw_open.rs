@@ -3,6 +3,7 @@
 //! then develops it at full size on a worker into a new 16-bit RGB document.
 
 mod imp;
+mod processor;
 mod preview_detail;
 mod save_dng;
 #[cfg(test)]
@@ -16,6 +17,9 @@ mod update;
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::PendingRaw;
+#[allow(unused_imports)]
+pub(in crate::cxxqt_object) use processor::{decode_for_processor, load_bounded_processor_raw, BoundedRawSource};
+pub use processor::{image_processor_raw_preview_start, image_processor_raw_validate};
 pub use imp::{
     open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint, raw_preview,
     raw_save_settings, raw_seed_settings, raw_sniff_path,

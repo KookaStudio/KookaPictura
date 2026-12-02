@@ -1,0 +1,27 @@
+# Design
+
+## Context
+
+The local batch-processing contract describes an HTML index, detail pages, thumbnails and JPEG images. Web Photo Gallery has no existing command catalogue entry. Zoomify and slice export offer local output references, but their output layout and publication contracts are specific to those tools. The in-flight Contact Sheet worker can provide a pattern for progress and document color handling. The in-flight shared Automate helper already defines a 32 MiB file limit, a 16 million pixel limit and an 8192-pixel side limit. Its format probe is one part of retained decoder admission.
+
+## Goals / Non-Goals
+
+Implement the ordinary local gallery workflow with original Grid and List page designs. This slice keeps source metadata private and covers the stated JPEG and PNG inputs. Adobe templates, Bridge sources, recursive gallery folders, preserve-all metadata, and the remaining Adobe color and security controls are compatibility follow-ups. The app produces files suitable for static hosting. Hosting is outside this change.
+
+## Decisions
+
+- Add a dedicated Qt dialog that can open with no document. Keep input order and text settings in a small request. Use the existing File ▸ Automate command-registry path and progress conventions. Add declarations to the existing `web_export` bridge with implementation in a separate module. Keep within the current bridge-file cap. Gather directory entries incrementally with cancellation, stop at the input cap, and sort the accepted bounded list. Explicit inputs and traversed folder entries must be regular files. Open without following links and without waiting on non-regular objects. Inspect the same file handle so a replaced source cannot bypass admission.
+- Build on the shared `helpers::automate_raster` intake with Picture Package and Contact Sheet where the source contracts match. Use the pinned Qt JPEG and PNG decoders after the shared format and size probe, with the original buffer handed to that same decoder. Reserve the exact compressed-input length before allocating or reading it. Reserve 48 bytes per declared pixel plus 64 MiB from before the codec and profile work through the life of the decoded source. These practical estimates account for simultaneous codec and profile scratch, packed pixels, and an oriented copy. Reserve each scaled buffer and streaming JPEG writer separately before use. Keep the reservation through the lifetime of those buffers. A probe that only sees dimensions or the Qt image allocation limit gives insufficient evidence on its own. Reject malformed, unsupported and unadmitted sources before paying their bulk allocation. Use fallible, profile-aware Pictura color conversion, including tagged grayscale, and fail if a declared profile cannot be parsed or transformed. The placed-image helper's unchanged-pixel fallback is unsuitable for this contract. Apply embedded EXIF rotation or mirroring before resize. Reject invalid orientation so stripping source EXIF preserves the visible orientation of every successful output.
+- Use fixed ASCII numbered names in all paths. Insert only escaped values into static HTML templates. Generate an accessible thumbnail link and name for each source and previous/next links at valid boundaries. Grid wraps thumbnail cards into columns. List uses one thumbnail and caption per row. Both styles use small original CSS, local relative links and no scripts or other assets. Generate one detail page and the image pair for each input and write the index incrementally. This keeps only bounded settings, names and page counters resident.
+- Encode the large image and thumbnail serially from one source. Flatten against white before resampling, preserve proportions, round derived sides, and use at least one pixel on each side. Pass each JPEG encoder a capped writer so held bytes and the 1 GiB total cannot be exceeded by an incompressible image. Count all bytes including HTML. Output JPEGs carry no source metadata. An explicitly embedded sRGB profile may describe the newly encoded pixels.
+- Stage a private directory on the destination filesystem. Flush and close output writers before publishing. Use a single exclusive rename on platforms that support it and report an unsupported publication operation on other platforms. Check-then-rename alone can replace a directory created by another process. Keep a cleanup guard for the staging path and make the cancellation check immediately before the exclusive rename. Return success if publication already completed. Do not copy staged files to a visible partial destination.
+
+## Risks / Trade-offs
+
+- Decoder allocation differs by image format and metadata. Exercise the fixed format, input and dimensional caps and inject admission refusal before scaling and output. The workspace figure is a practical estimate for the pinned decoders.
+- No-clobber publication can fail even after output encoding. Exercise destination creation during the run, including an empty directory or symlink, and report the conflict without retrying into that target.
+- Browser behavior can differ for local paths. The generated tree uses plain relative links and receives a keyboard-navigation smoke check offline.
+
+## Migration Plan
+
+There is no project-data migration. This adds an optional workflow and new output trees. Public menu help should describe input and output limits, local opening and compatibility scope.

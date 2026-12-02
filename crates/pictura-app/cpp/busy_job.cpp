@@ -3,6 +3,8 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
+#include <QtCore/QPointer>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
@@ -70,49 +72,56 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
                        const std::function<int()>& progress, const std::function<void()>& cancel,
                        const std::function<bool()>& finish)
 {
-    if (!start()) {
+    const QPointer<QWidget> owner(parent);
+    if (!start() || (parent && !owner)) {
         return false;
     }
-    QProgressDialog dialog(label, QObject::tr("Cancel"), 0, 1000, parent);
-    dialog.setObjectName(QStringLiteral("jobProgress"));
-    dialog.setWindowTitle(title);
-    dialog.setWindowModality(Qt::WindowModal);
+    QPointer<QProgressDialog> dialog = new QProgressDialog(label, QObject::tr("Cancel"), 0, 1000, parent);
+    const auto deleteDialog = qScopeGuard([&] { delete dialog.data(); });
+    dialog->setObjectName(QStringLiteral("jobProgress"));
+    dialog->setWindowTitle(title);
+    dialog->setWindowModality(Qt::WindowModal);
     // Shown below on a clock: the dialog's own estimate would show a job
     // whose progress predicts a long run before the 250 ms have passed.
-    dialog.setMinimumDuration(std::numeric_limits<int>::max());
-    dialog.setAutoClose(false);
-    dialog.setAutoReset(false);
+    dialog->setMinimumDuration(std::numeric_limits<int>::max());
+    dialog->setAutoClose(false);
+    dialog->setAutoReset(false);
     bool stopped = false;
-    QObject::connect(&dialog, &QProgressDialog::canceled, &dialog, [&] {
+    QObject::connect(dialog.data(), &QProgressDialog::canceled, dialog.data(), [&] {
         stopped = true;
         cancel();
     });
     // Esc rejects the dialog; it cancels the job like the button.
-    QObject::connect(&dialog, &QDialog::rejected, &dialog, [&] {
+    QObject::connect(dialog.data(), &QDialog::rejected, dialog.data(), [&] {
         stopped = true;
         cancel();
     });
 
     QEventLoop loop;
+    if (owner) {
+        QObject::connect(owner.data(), &QObject::destroyed, &loop, &QEventLoop::quit);
+    }
     QTimer poll;
     poll.setInterval(16);
     QElapsedTimer elapsed;
     elapsed.start();
     QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
-        if (!running()) {
+        if (!dialog || (parent && !owner) || !running()) {
             loop.quit();
             return;
         }
-        if (!dialog.isVisible() && !stopped && elapsed.elapsed() >= kBusyWindowDelayMs) {
-            dialog.show();
+        if (!dialog->isVisible() && !stopped && elapsed.elapsed() >= kBusyWindowDelayMs) {
+            dialog->show();
         }
         // A negative value is a job that cannot count its work: a busy bar.
+        if (!dialog) return;
         const int value = progress();
+        if (!dialog) return;
         if (value < 0) {
-            dialog.setRange(0, 0);
+            dialog->setRange(0, 0);
         } else {
-            dialog.setRange(0, 1000);
-            dialog.setValue(value);
+            dialog->setRange(0, 1000);
+            dialog->setValue(value);
         }
     });
     poll.start();
@@ -122,7 +131,8 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
         QApplication::restoreOverrideCursor();
     }
     poll.stop();
-    dialog.hide();
+    if (parent && !owner) return false;
+    if (dialog) dialog->hide();
     return finish();
 }
 

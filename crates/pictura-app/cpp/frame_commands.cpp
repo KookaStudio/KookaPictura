@@ -2,6 +2,10 @@
 // receives this registration through its registerFrameCommands callback, so
 // the menu translation units never name PicturaMainWindow.
 
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
 #include <QtCore/QCoreApplication>
 #include "frame_includes.h"
 #include "shortcut_set_controller.h"
@@ -12,6 +16,9 @@
 #include "zoomify_dialog.h"
 #include "print_dialog.h"
 #include "save_for_web_dialog.h"
+#include "web_photo_gallery.h"
+#include "photomerge_dialog.h"
+#include "picture_package.h"
 
 #include "import_save_coordinator.h"
 #include "batch_runner.h"
@@ -42,9 +49,17 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QJsonValue>
+#include <QtCore/QJsonArray>
 #include <QtCore/QUrl>
 #include <QtGui/QIcon>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QFormLayout>
+#include <QtWidgets/QGroupBox>
+#include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QMessageBox>
 
 namespace pictura {
@@ -57,6 +72,89 @@ bool isPhotoshopPdfSave(const CommandParams& params)
     return as.compare(QStringLiteral("Photoshop PDF"), Qt::CaseInsensitive) == 0
            || as.compare(QStringLiteral("PDF"), Qt::CaseInsensitive) == 0
            || as.compare(QStringLiteral("PDP"), Qt::CaseInsensitive) == 0;
+}
+
+void cropAndStraightenPhotos(PicturaMainWindow& frame)
+{
+    auto* source = frame.activeView();
+    if (!source || !source->has_document()) {
+        return;
+    }
+    const bool selected = QApplication::keyboardModifiers().testFlag(Qt::AltModifier);
+    const auto result = scan_photos_prepare(*source, selected, -1);
+    const QString error = scan_photos_error(*result);
+    if (!error.isEmpty()) {
+        QMessageBox::warning(&frame, QObject::tr("Crop And Straighten Photos"), error);
+        return;
+    }
+    std::vector<std::unique_ptr<PictureView>> staged;
+    for (uint32_t i = 0; i < scan_photos_count(*result); ++i) {
+        auto view = std::make_unique<PictureView>(&frame);
+        if (!scan_photos_install(*result, i, *view)) {
+            QMessageBox::warning(&frame, QObject::tr("Crop And Straighten Photos"),
+                                 QObject::tr("Could not create the photo documents."));
+            return;
+        }
+        staged.push_back(std::move(view));
+    }
+    for (auto& view : staged) {
+        frame.addDocument(view.release(), QString());
+    }
+}
+
+void showConditionalModeChange(PicturaMainWindow& frame)
+{
+    auto* panel = frame.actionsPanel();
+    if (!panel || !panel->isRecording()) {
+        return;
+    }
+    QDialog dialog(&frame);
+    dialog.setObjectName(QStringLiteral("conditionalModeDialog"));
+    dialog.setWindowTitle(QObject::tr("Conditional Mode Change"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* group = new QGroupBox(QObject::tr("Source Modes"), &dialog);
+    auto* modesLayout = new QVBoxLayout(group);
+    const std::pair<const char*, const char*> modes[] = {
+        {"bitmap", "Bitmap"}, {"grayscale", "Grayscale"}, {"duotone", "Duotone"},
+        {"indexed", "Indexed Color"}, {"rgb", "RGB Color"}, {"cmyk", "CMYK Color"},
+        {"lab", "Lab Color"}, {"multichannel", "Multichannel"},
+    };
+    QList<QCheckBox*> sources;
+    for (const auto& [id, label] : modes) {
+        auto* box = new QCheckBox(QObject::tr(label), group);
+        box->setObjectName(QStringLiteral("conditionalSource_") + QString::fromLatin1(id));
+        box->setChecked(true);
+        modesLayout->addWidget(box);
+        sources.append(box);
+    }
+    layout->addWidget(group);
+    auto* form = new QFormLayout;
+    auto* target = new QComboBox(&dialog);
+    target->setObjectName(QStringLiteral("conditionalTarget"));
+    for (const auto& [id, label] : modes) {
+        if (QLatin1String(id) != QLatin1String("duotone")) {
+            target->addItem(QObject::tr(label), QString::fromLatin1(id));
+        }
+    }
+    form->addRow(QObject::tr("Target Mode:"), target);
+    layout->addLayout(form);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (runDialog(dialog, &frame) != QDialog::Accepted || !panel->isRecording()) {
+        return;
+    }
+    QJsonArray selected;
+    for (int i = 0; i < sources.size(); ++i) {
+        if (sources.at(i)->isChecked()) {
+            selected.append(QString::fromLatin1(modes[i].first));
+        }
+    }
+    CommandParams params;
+    params.values.insert(QStringLiteral("source_modes"), selected);
+    params.values.insert(QStringLiteral("target_mode"), target->currentData().toString());
+    frame.registry()->recordCommand(QStringLiteral("file.automate.conditional.mode.change"), params);
 }
 
 void showLoadLayersDialog(PicturaMainWindow& frame)
@@ -570,6 +668,36 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
     });
     registry.setHandler(command_ids::FileAutomateMergeToHdrPro,
                         [this]() { showMergeToHdrDialog(*this); });
+    const QString imageProcessor = QStringLiteral("file.scripts.image.processor");
+    registry.setImplemented(imageProcessor, true);
+    registry.setHandler(imageProcessor, [this]() { showImageProcessor(); });
+    const QString contactSheet = QStringLiteral("file.automate.contact.sheet.ii");
+    registry.setImplemented(contactSheet, true);
+    registry.setHandler(contactSheet, [this]() { showContactSheet(); });
+    const QString pdfPresentation = QStringLiteral("file.automate.pdf.presentation");
+    registry.setImplemented(pdfPresentation, true);
+    registry.setHandler(pdfPresentation, [this]() { showPdfPresentation(); });
+    const QString photomerge = QStringLiteral("file.automate.photomerge");
+    registry.setImplemented(photomerge, true);
+    registry.setHandler(photomerge, [this]() { pictura::showPhotomergeDialog(*this); });
+    const QString picturePackage = QStringLiteral("file.automate.picture.package");
+    registry.setImplemented(picturePackage, true);
+    registry.setHandler(picturePackage, [this]() { pictura::showPicturePackage(*this); });
+    const QString webPhotoGallery = QStringLiteral("file.automate.web.photo.gallery");
+    registry.setImplemented(webPhotoGallery, true);
+    registry.setHandler(webPhotoGallery, [this]() { pictura::showWebPhotoGallery(*this); });
+    const QString cropPhotos = QStringLiteral("file.automate.crop.and.straighten.photos");
+    registry.setImplemented(cropPhotos, true);
+    registry.setHandler(cropPhotos, [this]() { cropAndStraightenPhotos(*this); });
+    registry.setEnabledProvider(cropPhotos, [this]() {
+        return activeView() && activeView()->has_document();
+    });
+    const QString conditionalMode = QStringLiteral("file.automate.conditional.mode.change");
+    registry.setImplemented(conditionalMode, true);
+    registry.setHandler(conditionalMode, [this]() { showConditionalModeChange(*this); });
+    registry.setEnabledProvider(conditionalMode, [this]() {
+        return actionsPanel() && actionsPanel()->isRecording();
+    });
     registry.setHandler(command_ids::FileAutomateBatch, [this]() { batch().showDialog(); });
     registry.setEnabledProvider(command_ids::FileAutomateBatch, [this]() {
         ActionsPanel* panel = actionsPanel();

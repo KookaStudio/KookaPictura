@@ -1007,3 +1007,26 @@ fn single_page_pdf_output_is_unchanged() {
     assert!(text.starts_with("%PDF-"));
     assert!(text.contains("/Count 1"));
 }
+
+#[test]
+fn streamed_pdf_keeps_page_order_and_accepts_500() {
+    let small = rgb_doc(1, 1, 72.0, None);
+    let large = rgb_doc(2, 1, 72.0, None);
+    let mut writer = PdfPagesStream::new(Vec::new(), &PdfOptions::default()).unwrap();
+    writer.append(&large, large.composite.buffer(), &env()).unwrap();
+    for _ in 1..500 { writer.append(&small, small.composite.buffer(), &env()).unwrap(); }
+    assert!(writer.append(&small, small.composite.buffer(), &env()).is_err());
+    let pdf = writer.finish().unwrap();
+    let text = text(&pdf);
+    assert!(text.contains("/Count 500"));
+    assert_eq!(text.matches("/Type /Page/").count(), 500);
+    let wide = text.find("/MediaBox [0 0 2 1]").expect("first page size");
+    let square = text.find("/MediaBox [0 0 1 1]").expect("second page size");
+    assert!(wide < square);
+}
+
+#[test]
+fn streamed_pdf_rejects_empty_output() {
+    let writer = PdfPagesStream::new(Vec::new(), &PdfOptions::default()).unwrap();
+    assert!(writer.finish().is_err());
+}

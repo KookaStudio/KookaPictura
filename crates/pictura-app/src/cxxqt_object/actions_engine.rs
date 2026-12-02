@@ -4,11 +4,13 @@
 
 mod batch_ops;
 mod imp;
+mod image_processor_ops;
 mod library_ops;
 mod session_ops;
 mod snapshot;
 
 use batch_ops::*;
+use super::qobject::PictureView;
 pub use imp::*;
 
 #[cxx_qt::bridge]
@@ -18,6 +20,9 @@ pub mod ffi {
         type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qstringlist.h");
         type QStringList = cxx_qt_lib::QStringList;
+        include!("pictura_app/src/cxxqt_object.cxxqt.h");
+        #[namespace = "pictura"]
+        type PictureView = super::PictureView;
     }
 
     // File > Automate > Batch: free functions over the Qt-free batch engine
@@ -379,6 +384,35 @@ pub mod ffi {
         /// else the diagnostic.
         #[qinvokable]
         fn batch_validate(&self, options_json: &QString) -> QString;
+
+        /// Validate Image Processor output settings and its optional action.
+        #[qinvokable]
+        fn image_processor_validate(&self, options_json: &QString) -> QString;
+
+        /// Raw candidates in the same order used by the processor worker.
+        #[qinvokable]
+        fn image_processor_raw_paths(self: Pin<&mut Self>, source: &QString) -> QStringList;
+
+        /// Capture one open document; returns an empty string on success.
+        #[qinvokable]
+        fn image_processor_add_open(self: Pin<&mut Self>, view: &PictureView, name: &QString) -> QString;
+
+        #[qinvokable]
+        fn image_processor_clear_open(self: Pin<&mut Self>);
+
+        /// Start the currently supported Image Processor subset on a worker.
+        #[qinvokable]
+        fn image_processor_start(self: Pin<&mut Self>, options_json: &QString, raw_store: i32, reuse_text: &QString, profile_id: &QString) -> bool;
+
+        #[qinvokable]
+        fn image_processor_running(&self) -> bool;
+
+        #[qinvokable]
+        fn image_processor_cancel(self: Pin<&mut Self>);
+
+        /// Completed job result as JSON; never waits for a running job.
+        #[qinvokable]
+        fn image_processor_finish(self: Pin<&mut Self>) -> QString;
 
         /// Whether the named action, or one it plays, has an enabled step
         /// running `command`.

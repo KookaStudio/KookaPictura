@@ -13,6 +13,7 @@ mod clipping;
 mod color_management;
 mod color_range;
 mod command_catalogue;
+mod contact_sheet_bridge;
 mod crop_group;
 mod display_preview;
 mod document_session;
@@ -64,6 +65,7 @@ mod paint_tools;
 mod path_list;
 mod paths;
 mod pdf_export;
+mod pdf_presentation_bridge;
 mod picture;
 mod prepared_job;
 mod presentation;
@@ -334,7 +336,6 @@ pub mod qobject {
         /// Blend mode of layer `i` as its 4-byte PSD key (e.g. `"mul "`), or empty when out of range.
         #[qinvokable]
         fn layer_blend(&self, i: i32) -> QString;
-
         /// Set layer `i`'s blend mode from a 4-byte PSD `key`; false on an unknown key.
         #[qinvokable]
         fn set_layer_blend(self: Pin<&mut Self>, i: i32, key: &QString) -> bool;
@@ -342,7 +343,6 @@ pub mod qobject {
         /// Opacity of layer `i` in `0..=255`, or 0 when out of range.
         #[qinvokable]
         fn layer_opacity(&self, i: i32) -> i32;
-
         /// Set layer `i`'s opacity, clamped to `0..=255`; refused for the Background.
         #[qinvokable]
         fn set_layer_opacity(self: Pin<&mut Self>, i: i32, value: i32) -> bool;
@@ -350,7 +350,6 @@ pub mod qobject {
         /// Fill opacity of layer `i` in `0..=255` (distinct from Opacity).
         #[qinvokable]
         fn layer_fill(&self, i: i32) -> i32;
-
         /// Set layer `i`'s fill, clamped to `0..=255`; refused for a group or Background.
         #[qinvokable]
         fn set_layer_fill(self: Pin<&mut Self>, i: i32, value: i32) -> bool;
@@ -358,7 +357,6 @@ pub mod qobject {
         /// Lock flags of layer `i` as a bitmask (`0x01` transparency, `0x02` pixels, `0x04` position), or 0 when out of range.
         #[qinvokable]
         fn layer_lock(&self, i: i32) -> i32;
-
         /// Set one lock flag of layer `i` (`transparency`/`pixels`/`position`/`all`).
         #[qinvokable]
         fn set_layer_lock(self: Pin<&mut Self>, i: i32, flag: &QString, on: bool) -> bool;
@@ -366,7 +364,6 @@ pub mod qobject {
         /// Color label of layer `i` as a byte (`0` none … `7` gray), or 0.
         #[qinvokable]
         fn layer_color(&self, i: i32) -> i32;
-
         /// Set layer `i`'s color label (`0..=7`); refused for the Background.
         #[qinvokable]
         fn set_layer_color(self: Pin<&mut Self>, i: i32, value: i32) -> bool;

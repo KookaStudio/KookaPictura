@@ -1,0 +1,118 @@
+//! Encode one Image Processor output and publish a unique destination.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use pictura_core::{ColorMode, Document};
+use pictura_script::image_processor::model::{jpeg_quality, ImageProcessorSettings};
+use super::image_processor_prepare::{prepare_output, OutputFormat};
+
+#[cfg(test)]
+std::thread_local! {
+    static REFUSE_METADATA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(super) static CANCEL_AFTER_ENCODE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+struct TempFile(PathBuf);
+impl Drop for TempFile {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+}
+
+#[allow(dead_code)]
+pub(in crate::cxxqt_object) fn write_output(
+    source: &Document, format: OutputFormat, settings: &ImageProcessorSettings, destination: &Path,
+    cancelled: &std::sync::atomic::AtomicBool,
+    first_profile: Option<&pictura_codec::Profile>,
+) -> Result<PathBuf, String> {
+    if cancelled.load(std::sync::atomic::Ordering::Acquire) { return Err("Image Processor cancelled.".into()); }
+    settings.validate().map_err(str::to_string)?;
+    super::safe_io::reject_protected_destination(destination).map_err(|error| error.to_string())?;
+    let mut prepared = prepare_output(source, format, settings, first_profile).map_err(str::to_string)?;
+    let doc = &mut prepared.document;
+    let mut save_options = pictura_codec::SaveOptions::default();
+    save_options.tiff_compression = if settings.tiff_lzw { 2 } else { 0 };
+    if settings.include_icc {
+        save_options.icc = match pictura_render::document_color_mode(doc) {
+            ColorMode::Rgb => Some(doc.source.working_profile().as_ref()
+                .map(|value| value.to_vec()).unwrap_or_else(|| pictura_codec::Profile::srgb().to_icc())),
+            ColorMode::Cmyk => pictura_codec::document_cmyk_profile(doc).map(|p| p.to_icc()),
+            _ => None,
+        };
+    }
+    let cost = match format {
+        OutputFormat::Psd => super::save_gate::save_cost(doc),
+        OutputFormat::Jpeg => super::save_gate::qt_raster_cost(doc),
+        OutputFormat::Tiff => super::save_gate::raster_save_cost(doc, pictura_codec::SaveKind::Tiff, &save_options),
+    };
+    let _encoder_reservation = super::save_gate::reserve_save_checked(&cost)
+        .map_err(|_| "Not enough memory to encode the output.".to_string())?;
+    let parent = destination.parent().ok_or("Output directory is missing.")?;
+    let nonce = u64::from_le_bytes(pictura_codec::os_random());
+    let path = parent.join(format!(".pictura-image-processor-{nonce:016x}.tmp"));
+    super::safe_io::reject_protected_destination(&path).map_err(|error| error.to_string())?;
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)
+        .map_err(|error| error.to_string())?;
+    let temp = TempFile(path);
+    match format {
+        OutputFormat::Psd => {
+            if settings.include_icc {
+                if let Some(ref icc) = save_options.icc { pictura_codec::embed_document_icc(doc, icc); }
+            }
+            super::super::impl_core::save_jobs::prepare_compatibility_save(doc, settings.maximize_compatibility, true);
+            let view = pictura_render::save_view(doc);
+            pictura_codec::write_psd_to(&mut file, &view, false, None).map_err(|error| error.to_string())?;
+        }
+        OutputFormat::Tiff => {
+            drop(file);
+            pictura_render::DocumentComposite::new(doc).refresh(pictura_render::CompositeScope::Full, false);
+            pictura_codec::save_document(pictura_codec::SaveKind::Tiff, doc, &save_options, &temp.0)
+                .map_err(|error| error.to_string())?;
+        }
+        OutputFormat::Jpeg => {
+            let buffer = super::super::helpers_composite::current_buffer(doc, false);
+            let rgba = super::super::helpers_composite::buffer_to_rgba_bytes(&buffer);
+            let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
+            for pixel in rgba.chunks_exact(4) {
+                let alpha = u16::from(pixel[3]);
+                for component in &pixel[..3] {
+                    rgb.push(((u16::from(*component) * alpha + 255 * (255 - alpha) + 127) / 255) as u8);
+                }
+            }
+            let quality = jpeg_quality(settings.quality).ok_or("Invalid JPEG quality.")?;
+            let encoded = super::super::pdf_export::ffi::encode_jpeg(&rgb, doc.width as i32, doc.height as i32, 3, i32::from(quality));
+            if encoded.is_empty() { return Err("Could not encode JPEG.".into()); }
+            #[cfg(test)]
+            CANCEL_AFTER_ENCODE.with(|count| {
+                let remaining = count.get();
+                if remaining > 0 {
+                    count.set(remaining - 1);
+                    if remaining == 1 { cancelled.store(true, std::sync::atomic::Ordering::Release); }
+                }
+            });
+            if cancelled.load(std::sync::atomic::Ordering::Acquire) { return Err("Image Processor cancelled.".into()); }
+            #[cfg(test)]
+            if REFUSE_METADATA.with(|flag| flag.get()) { return Err("Not enough memory to add JPEG metadata.".into()); }
+            let metadata_estimate = u64::try_from(encoded.len()).ok()
+                .and_then(|bytes| bytes.checked_mul(2))
+                .and_then(|bytes| u64::try_from(doc.image_resources.len()).ok().and_then(|size| size.checked_mul(2)).and_then(|size| bytes.checked_add(size)))
+                .and_then(|bytes| bytes.checked_add(1024 * 1024))
+                .ok_or("JPEG metadata memory estimate overflow.")?;
+            let _metadata_reservation = pictura_core::memory::governor()
+                .reserve(metadata_estimate, "Image Processor JPEG metadata")
+                .map_err(|_| "Not enough memory to add JPEG metadata.")?;
+            let mut metadata = pictura_codec::raster_metadata(doc);
+            metadata.icc = save_options.icc;
+            let bytes = pictura_codec::embed_raster_metadata(&encoded, "jpeg", &metadata).map_err(|error| error.to_string())?;
+            file.write_all(&bytes).map_err(|error| error.to_string())?;
+        }
+    }
+    if cancelled.load(std::sync::atomic::Ordering::Acquire) { return Err("Image Processor cancelled.".into()); }
+    super::image_processor_publish::publish_unique(&temp.0, destination, cancelled).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+#[path = "image_processor_write_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "image_processor_write_oracles.rs"]
+mod oracles;
