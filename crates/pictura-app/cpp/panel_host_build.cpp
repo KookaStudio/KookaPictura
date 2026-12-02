@@ -30,6 +30,7 @@
 #include "panels/info_panel.h"
 #include "panels/layer_comps_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/measurement_log_panel.h"
 #include "panels/navigator_panel.h"
 #include "panels/notes_panel.h"
 #include "panels/panel_group.h"
@@ -237,6 +238,15 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     setPanelMenuHook(QStringLiteral("layerCompsPanel"),
                      [this](QMenu* menu) { layerCompsPanel_->updatePanelMenu(menu); });
 
+    if (edition_is_extended()) {
+        measurementLogPanel_ = new MeasurementLogPanel(shell_);
+        measurementLogPanel_->setRecordAction(commands_->action(command_ids::ImageAnalysisRecordMeasurements));
+        registerPanel(measurementLogPanel_, Qt::RightDockWidgetArea);
+        setPanelMenuHook(QStringLiteral("measurementLogPanel"), [this](QMenu* menu) {
+            measurementLogPanel_->updatePanelMenu(menu);
+        });
+    }
+
     actionsPanel_ = new ActionsPanel(shell_);
     actionsPanel_->setObjectName(QStringLiteral("actionsPanel"));
     wireActionsPanel(state);
@@ -422,6 +432,10 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     addPanel(overflowGroup, layerCompsPanel_, tr("Layer Comps"),
              QStringLiteral("window.panels.layer.comps"));
     addPanel(overflowGroup, filesPanel_, tr("Files"), QStringLiteral("file.open"));
+    if (measurementLogPanel_) {
+        addPanel(overflowGroup, measurementLogPanel_, tr("Measurement Log"),
+                 QString::fromLatin1(command_ids::WindowPanelsMeasurementLog));
+    }
     attachGroup(overflowGroup);
 
     // CS6 docks Character and Paragraph as one group, opened from the Window
@@ -463,6 +477,9 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     panelColumn_->showPanel(QStringLiteral("characterStylesPanel"), false);
     panelColumn_->showPanel(QStringLiteral("layerCompsPanel"), false);
     panelColumn_->showPanel(QStringLiteral("filesPanel"), false);
+    if (measurementLogPanel_) {
+        panelColumn_->showPanel(QStringLiteral("measurementLogPanel"), false);
+    }
 
     wireStaticPanels();
     buildingPanels_ = false;

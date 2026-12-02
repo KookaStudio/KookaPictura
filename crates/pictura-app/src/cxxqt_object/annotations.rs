@@ -8,9 +8,11 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod measurement_log;
 
 use super::qobject::PictureView;
 use imp::*;
+use measurement_log::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -25,6 +27,31 @@ pub mod ffi {
 
     #[namespace = "pictura"]
     extern "Rust" {
+        type MeasurementLog;
+
+        fn new_measurement_log() -> Box<MeasurementLog>;
+        fn measurement_log_ready(view: &PictureView, source: u8) -> bool;
+        fn measurement_log_record(
+            log: &mut MeasurementLog,
+            view: &PictureView,
+            source: u8,
+            points: u32,
+            document: &QString,
+            timestamp: &QString,
+        ) -> i32;
+        fn measurement_log_size(log: &MeasurementLog) -> u32;
+        fn measurement_log_text(log: &MeasurementLog, row: u32, column: u8) -> QString;
+        fn measurement_log_number(log: &MeasurementLog, row: u32, column: u8) -> f64;
+        fn measurement_log_delete(log: &mut MeasurementLog, rows: &[u32]);
+        fn measurement_log_export_start(
+            log: &mut MeasurementLog,
+            path: &QString,
+            rows: &[u32],
+            columns: &[u8],
+        ) -> bool;
+        fn measurement_log_export_running(log: &MeasurementLog) -> bool;
+        fn measurement_log_export_finish(log: &mut MeasurementLog) -> QString;
+
         /// Number of markers of `kind`; 0 without a document or for an unknown kind.
         fn marker_count(view: &PictureView, kind: i32) -> i32;
 
