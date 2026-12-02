@@ -20,7 +20,11 @@ fn database_record(bytes: &[u8], stores: &RawStores, attributes: &str) {
     let path = stores.database.as_ref().unwrap();
     std::fs::create_dir_all(path).unwrap();
     let key = pictura_codec::raw_settings_key(bytes);
-    write(path, &format!("{key}.xmp"), crs_packet(attributes).as_bytes());
+    write(
+        path,
+        &format!("{key}.xmp"),
+        crs_packet(attributes).as_bytes(),
+    );
 }
 
 #[test]
@@ -29,7 +33,12 @@ fn dng_settings_refuse_changed_source() {
     let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
     let stores = stores(&dir, StoreKind::Sidecar);
     let pending = pending_with(&path, &stores);
-    let changed = fixture_dng(16, 12, true, Some(&crs_packet(r#"crs:Exposure2012="-0.50""#)));
+    let changed = fixture_dng(
+        16,
+        12,
+        true,
+        Some(&crs_packet(r#"crs:Exposure2012="-0.50""#)),
+    );
     write(&dir, "shot.dng", &changed);
     let result = run(&pending, &stores, Update::Save(exposure(1.0)));
     assert!(matches!(result, Err(error) if error.contains("changed after it was opened")));
@@ -50,8 +59,14 @@ fn ignore_dng_sidecar_prefers_embedded_then_database() {
         let path = write(&dir, "shot.dng", &bytes);
         write(&dir, "shot.xmp", sidecar.as_bytes());
         database_record(&bytes, &stores, r#"crs:Exposure2012="-0.50""#);
-        assert_eq!(pending_with(&path, &stores).seed.basic.exposure, Some(expected));
-        assert_eq!(std::fs::read(dir.join("shot.xmp")).unwrap(), sidecar.as_bytes());
+        assert_eq!(
+            pending_with(&path, &stores).seed.basic.exposure,
+            Some(expected)
+        );
+        assert_eq!(
+            std::fs::read(dir.join("shot.xmp")).unwrap(),
+            sidecar.as_bytes()
+        );
     }
 }
 
@@ -68,9 +83,14 @@ fn dng_reopens_with_competing_sidecar() {
     assert_eq!(pending_with(&path, &stores).seed.basic.exposure, Some(-0.6));
     stores.ignore_dng_sidecar = true;
     assert_eq!(pending_with(&path, &stores).seed.basic.exposure, Some(1.0));
-    assert_eq!(std::fs::read(dir.join("shot.xmp")).unwrap(), sidecar.as_bytes());
+    assert_eq!(
+        std::fs::read(dir.join("shot.xmp")).unwrap(),
+        sidecar.as_bytes()
+    );
     let packet = pictura_codec::raw_xmp(&std::fs::read(path).unwrap()).unwrap();
-    assert!(String::from_utf8(packet).unwrap().contains(r#"crs:OpaqueCameraKey="keep""#));
+    assert!(String::from_utf8(packet)
+        .unwrap()
+        .contains(r#"crs:OpaqueCameraKey="keep""#));
 }
 
 #[test]
@@ -105,8 +125,16 @@ fn dng_preview_update_uses_dialog_develop() {
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(pictura_codec::raw_xmp(&bytes).unwrap(), packet.as_bytes());
         assert_eq!(pending_with(&path, &stores).seed.basic.exposure, Some(0.5));
-        let jpeg = bytes.windows(3).position(|w| w == [0xff, 0xd8, 0xff]).unwrap();
-        let end = bytes[jpeg..].windows(2).position(|w| w == [0xff, 0xd9]).unwrap() + jpeg + 2;
+        let jpeg = bytes
+            .windows(3)
+            .position(|w| w == [0xff, 0xd8, 0xff])
+            .unwrap();
+        let end = bytes[jpeg..]
+            .windows(2)
+            .position(|w| w == [0xff, 0xd9])
+            .unwrap()
+            + jpeg
+            + 2;
         results.push(bytes[jpeg..end].to_vec());
     }
     assert_ne!(results[0], results[1]);

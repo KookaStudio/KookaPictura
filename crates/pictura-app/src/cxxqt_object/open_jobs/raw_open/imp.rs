@@ -130,8 +130,7 @@ pub(super) fn decode_pending(
             .filter(|packet| pictura_codec::raw_xmp_has_settings(packet))
             .or_else(|| store::read_database(Path::new(path), &key, stores))
     } else {
-        store::read_record(Path::new(path), &key, stores)
-            .or_else(|| pictura_codec::raw_xmp(&bytes))
+        store::read_record(Path::new(path), &key, stores).or_else(|| pictura_codec::raw_xmp(&bytes))
     };
     let seed = seed_settings(record.as_deref(), source.as_shot);
     let (width, height) = developed_size(&source.look, &source.camera);

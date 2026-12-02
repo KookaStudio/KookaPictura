@@ -778,8 +778,13 @@ fn raw_xmp_merge_preserves_unknown_and_unrelated_properties() {
     assert!(packet.contains(r#"crs:DestinationProperty="keep""#));
     assert!(packet.contains(r#"crs:Sharpness="70""#));
     assert!(packet.contains(r#"crs:Unknown="&amp;future""#));
-    assert!(packet.contains("<crs:UnknownSeq><rdf:Seq><rdf:li>Keep this</rdf:li></rdf:Seq></crs:UnknownSeq>"));
-    assert_eq!(crate::pictura_raw_from_xmp(&bytes).basic.exposure, Some(0.75));
+    assert!(packet.contains(
+        "<crs:UnknownSeq><rdf:Seq><rdf:li>Keep this</rdf:li></rdf:Seq></crs:UnknownSeq>"
+    ));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&bytes).basic.exposure,
+        Some(0.75)
+    );
 }
 
 #[test]
@@ -791,14 +796,24 @@ fn raw_xmp_supports_an_aliased_camera_raw_namespace() {
     settings.basic.exposure = Some(1.0);
     let saved = crate::pictura_raw_to_xmp(Some(source.as_bytes()), &settings).unwrap();
     let saved_text = std::str::from_utf8(&saved).unwrap();
-    assert!(saved_text.contains(r#"<acr:Future><rdf:Description acr:Kind="Unmodelled"/></acr:Future>"#));
+    assert!(
+        saved_text.contains(r#"<acr:Future><rdf:Description acr:Kind="Unmodelled"/></acr:Future>"#)
+    );
     assert!(!saved_text.contains("acr:Exposure2012"));
-    assert_eq!(crate::pictura_raw_from_xmp(&saved).basic.exposure, Some(1.0));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&saved).basic.exposure,
+        Some(1.0)
+    );
 
-    let destination = source.replace("+0.75", "-0.50").replace("Unmodelled", "Old");
+    let destination = source
+        .replace("+0.75", "-0.50")
+        .replace("Unmodelled", "Old");
     let merged = crate::merge_raw_xmp(source.as_bytes(), Some(destination.as_bytes())).unwrap();
     let merged_text = std::str::from_utf8(&merged).unwrap();
     assert!(!merged_text.contains("-0.50"));
     assert!(merged_text.contains(r#"<rdf:Description acr:Kind="Unmodelled"/>"#));
-    assert_eq!(crate::pictura_raw_from_xmp(&merged).basic.exposure, Some(0.75));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&merged).basic.exposure,
+        Some(0.75)
+    );
 }

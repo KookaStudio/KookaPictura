@@ -207,7 +207,11 @@ impl<'a> Tiff<'a> {
     pub(super) fn raw_ifd_entries(&self, offset: u64) -> Result<&'a [u8], PsdError> {
         let at = usize::try_from(offset).map_err(|_| PsdError::Truncated)?;
         let (count, prefix, entry) = if self.big {
-            (usize::try_from(self.u64_at(at)?).map_err(|_| PsdError::Truncated)?, 8, 20)
+            (
+                usize::try_from(self.u64_at(at)?).map_err(|_| PsdError::Truncated)?,
+                8,
+                20,
+            )
         } else {
             (usize::from(self.u16_at(at)?), 2, 12)
         };

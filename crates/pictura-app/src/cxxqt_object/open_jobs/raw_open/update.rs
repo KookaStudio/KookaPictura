@@ -87,16 +87,27 @@ fn export_sidecar(
     } else {
         record.to_vec()
     };
-    let target = path.to_str().ok_or_else(|| "invalid sidecar path".to_string())?;
-    safe_io::write_atomically_checked(target, true, |out| out.write_all(&record), || {
-        check_source()?;
-        let same = match (&original, std::fs::metadata(&path)) {
-            (Some(original), Ok(now)) => matches_source(&now, original)?,
-            (None, Err(error)) if error.kind() == io::ErrorKind::NotFound => true,
-            _ => false,
-        };
-        if same { Ok(()) } else { Err(io::Error::other("the sidecar changed while being updated")) }
-    })
+    let target = path
+        .to_str()
+        .ok_or_else(|| "invalid sidecar path".to_string())?;
+    safe_io::write_atomically_checked(
+        target,
+        true,
+        |out| out.write_all(&record),
+        || {
+            check_source()?;
+            let same = match (&original, std::fs::metadata(&path)) {
+                (Some(original), Ok(now)) => matches_source(&now, original)?,
+                (None, Err(error)) if error.kind() == io::ErrorKind::NotFound => true,
+                _ => false,
+            };
+            if same {
+                Ok(())
+            } else {
+                Err(io::Error::other("the sidecar changed while being updated"))
+            }
+        },
+    )
     .map_err(|error| error.to_string())?;
     Ok(DngOutcome::Written)
 }
@@ -111,7 +122,9 @@ pub(super) fn update_source(
         .then(|| store::read_database(&source.path, &source.key, &source.stores))
         .flatten();
     if matches!(&source.update, Update::Export)
-        && !database.as_deref().is_some_and(pictura_codec::raw_xmp_has_settings)
+        && !database
+            .as_deref()
+            .is_some_and(pictura_codec::raw_xmp_has_settings)
     {
         return Err("the Camera Raw database has no settings for this file".to_string());
     }
@@ -126,8 +139,10 @@ pub(super) fn update_source(
         return Err("the source raw file exceeds the file limit".to_string());
     }
     let mut bytes = Vec::new();
-    (&mut file).take(safe_io::import_file_limit().saturating_add(1))
-        .read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+    (&mut file)
+        .take(safe_io::import_file_limit().saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
     if pictura_codec::raw_settings_key(&bytes) != source.key {
         return Err(input_changed().to_string());
     }
@@ -146,7 +161,10 @@ pub(super) fn update_source(
         });
     }
     // Replacing a directory entry must still respect the source file's permissions.
-    OpenOptions::new().write(true).open(&path).map_err(|error| error.to_string())?;
+    OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .map_err(|error| error.to_string())?;
     let embedded = pictura_codec::raw_xmp(&bytes);
     let (packet, preview) = match &source.update {
         Update::Save(settings) => {
@@ -166,7 +184,8 @@ pub(super) fn update_source(
             let packet = pictura_codec::merge_raw_xmp(
                 database.as_deref().expect("database record checked"),
                 embedded.as_deref(),
-            ).ok_or_else(|| "the embedded settings could not be updated".to_string())?;
+            )
+            .ok_or_else(|| "the embedded settings could not be updated".to_string())?;
             (Some(packet), None)
         }
         Update::Previews(settings) => {
@@ -179,7 +198,10 @@ pub(super) fn update_source(
             }
             progress(450);
             let developed = develop_pixels(camera, &look, source.as_shot, settings)?;
-            (None, Some(rgb8(developed.width, developed.height, &developed.rgb)))
+            (
+                None,
+                Some(rgb8(developed.width, developed.height, &developed.rgb)),
+            )
         }
     };
     if cancelled() {
@@ -190,7 +212,8 @@ pub(super) fn update_source(
         height: *height,
         rgb,
     });
-    let bytes = pictura_codec::rewrite_dng(bytes, packet.as_deref(), preview.as_ref()).map_err(reason)?;
+    let bytes =
+        pictura_codec::rewrite_dng(bytes, packet.as_deref(), preview.as_ref()).map_err(reason)?;
     let key = pictura_codec::raw_settings_key(&bytes);
     if key == source.key {
         return Ok(DngOutcome::Written);
@@ -199,10 +222,15 @@ pub(super) fn update_source(
     if cancelled() {
         return Ok(DngOutcome::Cancelled);
     }
-    let target = path.to_str().ok_or_else(|| "invalid DNG path".to_string())?;
+    let target = path
+        .to_str()
+        .ok_or_else(|| "invalid DNG path".to_string())?;
     let staged_database = if matches!(&source.update, Update::Previews(_)) {
-        database.as_deref().map(|record| store::copy_database_record(&key, record, &source.stores))
-            .transpose()?.flatten()
+        database
+            .as_deref()
+            .map(|record| store::copy_database_record(&key, record, &source.stores))
+            .transpose()?
+            .flatten()
     } else {
         None
     };
@@ -234,18 +262,26 @@ pub(super) fn update_source(
         };
     }
     progress(1000);
-    Ok(DngOutcome::Rewritten { key, size: bytes.len() as u64, packet })
+    Ok(DngOutcome::Rewritten {
+        key,
+        size: bytes.len() as u64,
+        packet,
+    })
 }
 
 pub fn raw_source_is_dng(view: &PictureView) -> bool {
-    view.rust().pending_raw.as_ref().is_some_and(|pending| pending.is_dng)
+    view.rust()
+        .pending_raw
+        .as_ref()
+        .is_some_and(|pending| pending.is_dng)
 }
 
 pub fn raw_can_export_settings(view: &PictureView) -> bool {
     view.rust().pending_raw.as_ref().is_some_and(|pending| {
         let stores = RawStores::for_user(StoreKind::Database, false);
         store::read_database(Path::new(&pending.path), &pending.key, &stores)
-            .as_deref().is_some_and(pictura_codec::raw_xmp_has_settings)
+            .as_deref()
+            .is_some_and(pictura_codec::raw_xmp_has_settings)
     })
 }
 
@@ -255,17 +291,27 @@ pub fn raw_start_settings_update(
     action: i32,
 ) -> bool {
     let update = match action {
-        0 => Update::Save(Box::new(pictura_codec::pictura_raw_from_text(&settings.to_string()))),
+        0 => Update::Save(Box::new(pictura_codec::pictura_raw_from_text(
+            &settings.to_string(),
+        ))),
         1 => Update::Export,
-        2 => Update::Previews(Box::new(pictura_codec::pictura_raw_from_text(&settings.to_string()))),
+        2 => Update::Previews(Box::new(pictura_codec::pictura_raw_from_text(
+            &settings.to_string(),
+        ))),
         _ => return false,
     };
     let mut rust = view.as_mut().rust_mut();
-    let Some(pending) = rust.pending_raw.as_mut() else { return false; };
+    let Some(pending) = rust.pending_raw.as_mut() else {
+        return false;
+    };
     if pending.dng_job.is_some() || (!pending.is_dng && action != 1) {
         return false;
     }
-    let request = SourceUpdate::new(pending, RawStores::for_user(StoreKind::Database, false), update);
+    let request = SourceUpdate::new(
+        pending,
+        RawStores::for_user(StoreKind::Database, false),
+        update,
+    );
     let (budget, _) = open_budget();
     pending.dng_job = Some(DngJob::spawn(move |progress, cancelled| {
         update_source(request, &budget, progress, cancelled)

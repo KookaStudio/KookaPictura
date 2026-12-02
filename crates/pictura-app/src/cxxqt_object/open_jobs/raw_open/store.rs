@@ -117,7 +117,9 @@ pub(super) fn copy_database_record(
     match safe_io::write_new_atomically_with(&path, |out| out.write_all(record)) {
         Ok(()) => Ok(Some(path)),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
-        Err(error) => Err(format!("the Camera Raw database record could not be kept: {error}")),
+        Err(error) => Err(format!(
+            "the Camera Raw database record could not be kept: {error}"
+        )),
     }
 }
 

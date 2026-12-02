@@ -88,7 +88,11 @@ impl DngRequest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::cxxqt_object) enum DngOutcome {
     Written,
-    Rewritten { key: String, size: u64, packet: Option<Vec<u8>> },
+    Rewritten {
+        key: String,
+        size: u64,
+        packet: Option<Vec<u8>>,
+    },
     Cancelled,
 }
 
@@ -105,14 +109,17 @@ impl DngJob {
     }
 
     pub(super) fn spawn(
-        run: impl FnOnce(&(dyn Fn(i32) + Sync), &(dyn Fn() -> bool + Sync))
-            -> Result<DngOutcome, String> + Send + 'static,
+        run: impl FnOnce(&(dyn Fn(i32) + Sync), &(dyn Fn() -> bool + Sync)) -> Result<DngOutcome, String>
+            + Send
+            + 'static,
     ) -> Self {
         let progress = Arc::new(AtomicI32::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
         let (p, c) = (progress.clone(), cancel.clone());
         let handle = std::thread::spawn(move || {
-            run(&|v| p.store(v, Ordering::Relaxed), &|| c.load(Ordering::Relaxed))
+            run(&|v| p.store(v, Ordering::Relaxed), &|| {
+                c.load(Ordering::Relaxed)
+            })
         });
         Self {
             handle,

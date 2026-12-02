@@ -24,9 +24,9 @@ use tiff_out::{rational, srational, Value};
 
 mod ljpeg_encode;
 mod original;
+mod rewrite;
 #[cfg(test)]
 mod tests;
-mod rewrite;
 mod tiff_out;
 
 pub use rewrite::{dng_preview_update_edge, rewrite_dng};
@@ -235,7 +235,9 @@ fn thumbnail(look: &DngRgb8, edge: usize) -> (usize, usize, Vec<u8>) {
             for y in y0..y1 {
                 for x in x0..x1 {
                     let px = &look.rgb[(y * w + x) * 3..][..3];
-                    sum.iter_mut().zip(px).for_each(|(s, &v)| *s += u64::from(v));
+                    sum.iter_mut()
+                        .zip(px)
+                        .for_each(|(s, &v)| *s += u64::from(v));
                 }
             }
             let n = ((y1 - y0) * (x1 - x0)) as u64;

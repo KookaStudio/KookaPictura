@@ -178,7 +178,13 @@ fn crop(width: usize, height: usize, rgb: &[u16], crop: &DngCrop) -> DevelopedRg
 
 /// The stored pixel shown at display `(x, y)` under TIFF `orientation`, for a
 /// stored image `w × h`.
-pub(super) fn stored_at(orientation: u16, x: usize, y: usize, w: usize, h: usize) -> (usize, usize) {
+pub(super) fn stored_at(
+    orientation: u16,
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+) -> (usize, usize) {
     match orientation {
         2 => (w - 1 - x, y),
         3 => (w - 1 - x, h - 1 - y),
