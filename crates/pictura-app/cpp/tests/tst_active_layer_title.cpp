@@ -14,9 +14,6 @@
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QTabBar>
-#include <QtWidgets/QProxyStyle>
-#include <QtWidgets/QStyleFactory>
-#include <QtWidgets/QStyleOption>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QGuiApplication>
@@ -35,22 +32,6 @@
 #include <memory>
 
 using namespace pictura;
-
-class TabPaintCapture : public QProxyStyle {
-public:
-    TabPaintCapture() : QProxyStyle(QStyleFactory::create(QStringLiteral("Fusion"))) {}
-    mutable QMap<int, QString> labels;
-    void drawControl(ControlElement element, const QStyleOption* option, QPainter* painter,
-                     const QWidget* widget = nullptr) const override
-    {
-        if (element == CE_TabBarTab) {
-            if (const auto* tab = qstyleoption_cast<const QStyleOptionTab*>(option)) {
-                labels.insert(tab->tabIndex, tab->text);
-            }
-        }
-        QProxyStyle::drawControl(element, option, painter, widget);
-    }
-};
 
 class ActiveLayerTitleTest : public QObject {
     Q_OBJECT
@@ -292,24 +273,29 @@ void ActiveLayerTitleTest::ampersandNames()
     QVERIFY(bar->accessibleTabName(0).contains(QStringLiteral("&Quail")));
     QVERIFY(bar->tabText(0).contains(QStringLiteral("&&Quail")));
     QShortcut shortcut(QKeySequence(Qt::ALT | Qt::Key_Q), window_.get());
+    shortcut.setContext(Qt::ApplicationShortcut);
     QSignalSpy activated(&shortcut, &QShortcut::activated);
     window_->show();
     window_->activateWindow();
-    window_->setFocus();
-    QTest::keyClick(window_.get(), Qt::Key_Q, Qt::AltModifier);
+    QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+    bar->setFocus();
+    QTest::keyClick(bar, Qt::Key_Q, Qt::AltModifier);
     QTRY_COMPARE(activated.count(), 1);
 }
 
 void ActiveLayerTitleTest::newDocumentName()
 {
-    QTimer::singleShot(0, [] {
+    QTimer timer;
+    connect(&timer, &QTimer::timeout, &timer, [&timer] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        if (!dialog) return;
+        if (!dialog || dialog->objectName() != QStringLiteral("newDocumentDialog")) return;
+        timer.stop();
         auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("newDocName"));
         if (!name) { dialog->reject(); return; }
         name->setText(QStringLiteral("User named document"));
         dialog->accept();
     });
+    timer.start(0);
     window_->showNewDocumentDialog();
     QCOMPARE(window_->documentName(0), QStringLiteral("User named document"));
     QVERIFY(window_->windowTitle().contains(QStringLiteral("User named document")));
@@ -342,9 +328,6 @@ void ActiveLayerTitleTest::wideTabPaint()
     window_->setDocumentNameForTest(0, QStringLiteral("StLouisArchMultExpEV+1.18.jpg"));
     auto* bar = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
     QVERIFY(bar);
-    auto* capture = new TabPaintCapture;
-    capture->setParent(bar);
-    bar->setStyle(capture);
     auto* host = window_->findChild<DocumentTabs*>(QStringLiteral("documentTabs"));
     QVERIFY(host);
     window_->show();
@@ -352,9 +335,10 @@ void ActiveLayerTitleTest::wideTabPaint()
     QCoreApplication::processEvents();
     QImage image(bar->size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
+    host->beginTabPaintCaptureForTest();
     bar->render(&image);
-    QVERIFY(!capture->labels.isEmpty());
-    QCOMPARE(capture->labels.value(0), bar->tabText(0));
+    QVERIFY(!host->paintedTabTextForTest(0).isEmpty());
+    QCOMPARE(host->paintedTabTextForTest(0), bar->tabText(0));
     QVERIFY(bar->tabText(0).contains(QStringLiteral("(First, RGB/8)")));
     QVERIFY(bar->tabButton(0, QTabBar::RightSide));
 }
@@ -366,9 +350,6 @@ void ActiveLayerTitleTest::narrowTabs()
     window_->setDocumentNameForTest(0, QStringLiteral("A-document-name-that-cannot-fit-in-a-narrow-tab.psd"));
     auto* bar = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
     QVERIFY(bar);
-    auto* capture = new TabPaintCapture;
-    capture->setParent(bar);
-    bar->setStyle(capture);
     QVERIFY(newDoc(QStringLiteral("Two")));
     QVERIFY(newDoc(QStringLiteral("Three")));
     bar->setCurrentIndex(1);
@@ -379,10 +360,11 @@ void ActiveLayerTitleTest::narrowTabs()
     QCoreApplication::processEvents();
     QImage image(bar->size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
+    host->beginTabPaintCaptureForTest();
     bar->render(&image);
-    QVERIFY(!capture->labels.isEmpty());
-    QVERIFY(capture->labels.value(0).contains(QChar(0x2026)));
-    QVERIFY(capture->labels.value(0).endsWith(QStringLiteral(" *")));
+    QVERIFY(!host->paintedTabTextForTest(0).isEmpty());
+    QVERIFY(host->paintedTabTextForTest(0).contains(QChar(0x2026)));
+    QVERIFY(host->paintedTabTextForTest(0).endsWith(QStringLiteral(" *")));
     QVERIFY(bar->tabToolTip(0).contains(QStringLiteral("A-document-name-that-cannot-fit")));
     QVERIFY(bar->tabButton(0, QTabBar::RightSide));
     QCOMPARE(bar->count(), 3);
@@ -417,9 +399,6 @@ void ActiveLayerTitleTest::activeTabPriority()
     window_->setDocumentNameForTest(2, QStringLiteral("Third-long-document-name.psd"));
     auto* bar = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
     QVERIFY(bar);
-    auto* capture = new TabPaintCapture;
-    capture->setParent(bar);
-    bar->setStyle(capture);
     auto* host = window_->findChild<DocumentTabs*>(QStringLiteral("documentTabs"));
     QVERIFY(host);
     window_->show();
@@ -429,9 +408,9 @@ void ActiveLayerTitleTest::activeTabPriority()
         QCoreApplication::processEvents();
         QImage image(bar->size(), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        capture->labels.clear();
+        host->beginTabPaintCaptureForTest();
         bar->render(&image);
-        QCOMPARE(capture->labels.value(index), bar->tabText(index));
+        QCOMPARE(host->paintedTabTextForTest(index), bar->tabText(index));
         QVERIFY(bar->tabRect(index).width() >= bar->fontMetrics().horizontalAdvance(bar->tabText(index)));
         QCOMPARE(bar->accessibleTabName(index), bar->tabText(index));
         QVERIFY(bar->tabRect(index).intersects(QRect(-bar->x(), 0, bar->parentWidget()->width(), bar->height())));
@@ -445,9 +424,6 @@ void ActiveLayerTitleTest::longActiveTab()
     window_->setDocumentNameForTest(0, QString(180, QLatin1Char('W')) + QStringLiteral(".psd"));
     auto* bar = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
     QVERIFY(bar);
-    auto* capture = new TabPaintCapture;
-    capture->setParent(bar);
-    bar->setStyle(capture);
     auto* host = window_->findChild<DocumentTabs*>(QStringLiteral("documentTabs"));
     QVERIFY(host);
     window_->show();
@@ -455,8 +431,9 @@ void ActiveLayerTitleTest::longActiveTab()
     QCoreApplication::processEvents();
     QImage image(bar->size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
+    host->beginTabPaintCaptureForTest();
     bar->render(&image);
-    QCOMPARE(capture->labels.value(0), bar->tabText(0));
+    QCOMPARE(host->paintedTabTextForTest(0), bar->tabText(0));
     QVERIFY(bar->tabRect(0).width() > host->width());
     QVERIFY(bar->tabToolTip(0).contains(QString(180, QLatin1Char('W'))));
     auto* close = bar->tabButton(0, QTabBar::RightSide);

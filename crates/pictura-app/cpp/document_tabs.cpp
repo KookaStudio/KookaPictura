@@ -21,6 +21,8 @@ public:
 
     QSize intrinsicSize(int index) const { return QTabBar::tabSizeHint(index); }
     void setInactiveWidth(int width) { inactiveWidth_ = width; }
+    void beginPaintCapture() { captured_.fill(QString(), count()); capture_ = true; }
+    QString paintedText(int index) const { return captured_.value(index); }
 
 protected:
     QSize tabSizeHint(int index) const override
@@ -46,6 +48,7 @@ protected:
         if (index == currentIndex()) {
             label.replace(QLatin1Char('&'), QStringLiteral("&&"));
             option->text = label;
+            if (capture_ && index >= 0 && index < captured_.size()) captured_[index] = option->text;
             return;
         }
         QString suffix;
@@ -60,11 +63,14 @@ protected:
         const int available = qMax(0, rect.width() - option->fontMetrics.horizontalAdvance(suffix));
         option->text = option->fontMetrics.elidedText(label, Qt::ElideRight, available) + suffix;
         option->text.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        if (capture_ && index >= 0 && index < captured_.size()) captured_[index] = option->text;
     }
 
 private:
     int inactiveWidth_ = 0;
     bool painting_ = false;
+    bool capture_ = false;
+    mutable QList<QString> captured_;
 };
 
 DocumentTabs::DocumentTabs(QWidget* parent)
@@ -138,6 +144,8 @@ void DocumentTabs::setTabToolTip(int index, const QString& text) { bar_->setTabT
 void DocumentTabs::setTabsClosable(bool value) { bar_->setTabsClosable(value); }
 void DocumentTabs::setMovable(bool value) { bar_->setMovable(value); }
 void DocumentTabs::setDocumentMode(bool value) { bar_->setDocumentMode(value); }
+void DocumentTabs::beginTabPaintCaptureForTest() { bar_->beginPaintCapture(); }
+QString DocumentTabs::paintedTabTextForTest(int index) const { return bar_->paintedText(index); }
 
 void DocumentTabs::setTabText(int index, const QString& text)
 {

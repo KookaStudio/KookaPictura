@@ -352,6 +352,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     brightnessLevel_ = Theme::clampLevel(prefs.brightnessLevel);
     Theme::apply(themeFamily_ == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark,
                  brightnessLevel_);
+    applyTabBarFont(documents_->tabBar());
     const auto [gpuAvailable, gpuCandidatesAvailable] = probeFrameGpuAvailability();
     gpuAvailable_ = gpuAvailable;
     gpuCandidatesAvailable_ = gpuCandidatesAvailable;

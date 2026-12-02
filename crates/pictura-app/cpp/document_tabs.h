@@ -31,6 +31,8 @@ public:
     void setTabsClosable(bool value);
     void setMovable(bool value);
     void setDocumentMode(bool value);
+    void beginTabPaintCaptureForTest();
+    QString paintedTabTextForTest(int index) const;
 
 signals:
     void currentChanged(int index);

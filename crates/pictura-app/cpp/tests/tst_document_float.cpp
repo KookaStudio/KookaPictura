@@ -660,7 +660,11 @@ void DocumentFloatTest::dockIndicatorBetweenTabs()
     QTabBar* bar = tabBar();
     QCOMPARE(bar->count(), 2);
 
-    const QPoint at = bar->tabRect(1).center();
+    QCoreApplication::processEvents();
+    const QRect viewport(-bar->x(), 0, bar->parentWidget()->width(), bar->height());
+    const QRect visible = bar->tabRect(1).intersected(viewport);
+    QVERIFY(visible.isValid());
+    const QPoint at = visible.center();
     QVERIFY(sendDrag(bar, QEvent::DragEnter, at, mime.get()));
     QVERIFY(sendDrag(bar, QEvent::DragMove, at, mime.get()));
     QVERIFY2(dockLineShown(), "the dock line shows over the strip");
