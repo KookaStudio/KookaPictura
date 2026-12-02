@@ -376,7 +376,7 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 | P-CLR-20 | HUD colour picker | Y | Y | Y | Missing | in-scope | — | none | No HUD picker | #601 |
 | P-CLR-21 | HDR colour picker | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/hdr_color_picker.cpp | none | Float picker and swatch conversion ship; native float Brush painting remains | #602 |
 | P-CLR-22 | 16/32-bit picker fields | Y | Y | Y | Missing | in-scope | — | none | No depth-aware fields | #604 |
-| P-CLR-23 | ACO and ASE swatch libraries | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src | none | Preset Manager imports and exports; the Swatches panel libraries, rename, and display modes remain | #605 |
+| P-CLR-23 | ACO and ASE swatch libraries | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/preset_library/swatches.rs; crates/pictura-app/cpp/preset_manager.cpp | manual:native Photoshop and Illustrator exchange | Swatches uses the shared codecs for panel import and export, with a save-first replacement prompt (#605) | — |
 | P-CLR-24 | Gradient Editor | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | — | #598 |
 | P-CLR-25 | Define Pattern and .pat library | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/fill_dialog.cpp; crates/pictura-codec/src/preset_library | none | Define Pattern and five approximate scripted layouts ship; .pat import is supported, Adobe export and broader format coverage remain | #599 |
 | P-CLR-26 | Pattern Overlay Snap To Origin and Texture sub-options | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Snap To Origin and Texture remain | #606 |
@@ -425,7 +425,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-03 | Channels panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Spot channels, Split/Merge, and Panel Options remain | #513 |
 | P-PAN-04 | Paths panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Make Work Path, clipping-path designation, and thumbnail size remain | #521 |
 | P-PAN-05 | Colour panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
-| P-PAN-06 | Swatches panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Swatch libraries, rename, and display modes remain | #605 |
+| P-PAN-06 | Swatches panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/swatches_panel.cpp | none | Rename, five persisted display modes, and named palette libraries (#605) | — |
 | P-PAN-07 | Info panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Individual sampler cells have independent readout menus; sampler persistence, sample size, marquee/transform readouts, before/after, and gamut warning remain | #516 |
 | P-PAN-08 | Histogram panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | View modes, statistics, source menu, cache/refresh, and 16/32-bit bins remain | #515 |
 | P-PAN-09 | Navigator panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/navigator_panel.cpp | none | Proxy colour, Ctrl-drag zoom area, grab-offset proxy drag, zoom buttons, and typed zoom (#520) | — |
