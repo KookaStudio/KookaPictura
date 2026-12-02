@@ -106,7 +106,11 @@ impl Region {
                 *dst += *src;
             }
         }
-        if let Some((a, b)) = self.histogram.as_deref_mut().zip(other.histogram.as_deref()) {
+        if let Some((a, b)) = self
+            .histogram
+            .as_deref_mut()
+            .zip(other.histogram.as_deref())
+        {
             for (dst, src) in a.iter_mut().zip(b) {
                 for (dst, src) in dst.iter_mut().zip(src) {
                     *dst += *src;
@@ -190,7 +194,11 @@ impl SelectionScan {
         };
         let other = self.components[later].stats.take().expect("component root");
         self.components[later].parent = first;
-        self.components[first].stats.as_mut().expect("component root").merge(&other);
+        self.components[first]
+            .stats
+            .as_mut()
+            .expect("component root")
+            .merge(&other);
         self.merged_this_row.push(later);
         first
     }
@@ -233,7 +241,11 @@ impl SelectionScan {
             while x < coverage.len() && coverage[x] > 0 {
                 x += 1;
             }
-            while self.previous.get(first_above).is_some_and(|run| run.end <= start) {
+            while self
+                .previous
+                .get(first_above)
+                .is_some_and(|run| run.end <= start)
+            {
                 first_above += 1;
             }
             let mut shared = 0;
@@ -254,8 +266,15 @@ impl SelectionScan {
                 Some(component) => component,
                 None => self.start_component()?,
             };
-            let run = Run { start, end: x, component };
-            let stats = self.components[component].stats.as_mut().expect("component root");
+            let run = Run {
+                start,
+                end: x,
+                component,
+            };
+            let stats = self.components[component]
+                .stats
+                .as_mut()
+                .expect("component root");
             stats.include(run, y, shared, coverage);
             if let Some((pixels, plane, row_start)) = picture {
                 for (offset, &coverage) in coverage[start..x].iter().enumerate() {
@@ -277,17 +296,22 @@ impl SelectionScan {
 
     pub fn finish(self) -> Option<(Region, Vec<Region>)> {
         let mut summary = Region::new(self.gray, self.channels);
-        let mut ordered: Vec<_> = self.components.into_iter()
+        let mut ordered: Vec<_> = self
+            .components
+            .into_iter()
             .filter_map(|component| component.stats.map(|stats| (component.order, stats)))
             .collect();
         if ordered.len() > COMPONENT_BUDGET {
             return None;
         }
         ordered.sort_unstable_by_key(|(order, _)| *order);
-        let parts: Vec<_> = ordered.into_iter().map(|(_, region)| {
-            summary.merge(&region);
-            region
-        }).collect();
+        let parts: Vec<_> = ordered
+            .into_iter()
+            .map(|(_, region)| {
+                summary.merge(&region);
+                region
+            })
+            .collect();
         Some((summary, parts))
     }
 }
