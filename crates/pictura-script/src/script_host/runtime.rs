@@ -1,5 +1,5 @@
 use super::{validate_edits, Edit, Reply, Request, MAX_REPLY_BYTES, MAX_SOURCE_BYTES, VERSION};
-use rquickjs::{CatchResultExt, Context, Function, Runtime, Value};
+use rquickjs::{CatchResultExt, CaughtError, Context, Function, Runtime, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -87,13 +87,19 @@ fn evaluate_source(request: &Request, source: &str, limit: Duration) -> Result<V
             ctx.drain_jobs().map_err(|_| rquickjs::Error::Unknown)?;
             collect.call(())
         };
-        run().catch(&ctx).map_err(|error| error.to_string())
+        run().catch(&ctx).map_err(|error| {
+            let name = match &error {
+                CaughtError::Exception(exception) => exception.get::<_, String>("name").ok(),
+                _ => None,
+            };
+            (name, error.to_string())
+        })
     });
     if started.elapsed() >= limit {
         return Err("Script timed out".into());
     }
-    let journal = journal.map_err(|error| {
-        if error.contains("SyntaxError") {
+    let journal = journal.map_err(|(name, error)| {
+        if name.as_deref() == Some("SyntaxError") {
             if let Some(directive) = late_jsx_directive(source) {
                 return format!("Unsupported JSX directive #{directive}");
             }

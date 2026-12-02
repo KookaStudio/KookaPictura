@@ -24,7 +24,7 @@ fn quickjs_runtime_limits_and_denies_ambient_io() {
         ("while (true) {}", "timed out"),
         (
             "function recurse() { return 1 + recurse(); } recurse();",
-            "stack overflow",
+            "call stack size exceeded",
         ),
         ("new ArrayBuffer(96 * 1024 * 1024)", "memory"),
         ("new File('/tmp/forbidden')", "File"),
