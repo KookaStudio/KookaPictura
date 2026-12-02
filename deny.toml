@@ -26,6 +26,11 @@ allow = [
 ]
 confidence-threshold = 0.8
 
+# The standalone PSD fuzz target links LLVM libFuzzer under its NCSA license.
+[[licenses.exceptions]]
+crate = "libfuzzer-sys"
+allow = ["NCSA"]
+
 [advisories]
 # rustybuzz is the project's chosen pure-Rust text shaper and carries a RUSTSEC
 # "unmaintained" advisory with no CVE. A direct dependency is still checked

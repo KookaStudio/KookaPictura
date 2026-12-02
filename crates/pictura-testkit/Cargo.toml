@@ -9,3 +9,17 @@ rust-version.workspace = true
 doctest = false
 
 [dependencies]
+
+[dev-dependencies]
+proptest = "1"
+criterion = "0.5"
+pictura-core = { path = "../pictura-core" }
+pictura-codec = { path = "../pictura-codec" }
+pictura-filters = { path = "../pictura-filters" }
+pictura-ops = { path = "../pictura-ops" }
+pictura-render = { path = "../pictura-render" }
+pictura-color = { path = "../pictura-color" }
+
+[[bench]]
+name = "image_kernels"
+harness = false

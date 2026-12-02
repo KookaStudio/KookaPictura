@@ -115,3 +115,5 @@ mod tests {
         assert_eq!(hash_bytes(&sample()), hash_bytes(&sample()));
     }
 }
+
+pub mod metrics;

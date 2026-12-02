@@ -619,3 +619,23 @@ fn mutated_pdfs_never_panic_or_overallocate() {
         let _ = PdfImages::read(bytes, "");
     });
 }
+
+#[path = "../../../fuzz/fuzz_targets/bounds.rs"]
+mod fuzz_bounds;
+
+#[test]
+fn fuzz_budget_rejects_oversized_header() {
+    let header = Header::rgb(513, 1);
+    let bytes = psd(&header, &[], Some(&[0, 0]));
+    let budget = ImageBudget {
+        max_dimension: 512,
+        max_alloc_bytes: 1_048_576,
+        max_document_bytes: 4_194_304,
+        max_tiled_bytes: 4_194_304,
+    };
+    assert!(!fuzz_bounds::within_dimensions(&bytes));
+    assert!(fuzz_bounds::within_dimensions(b"8BPS"));
+    let normal = psd(&Header::rgb(1, 1), &[], Some(&[0, 0, 0, 0, 0]));
+    assert!(fuzz_bounds::within_dimensions(&normal));
+    assert!(read_psd_within(&normal, Policy::Preserve, budget).is_ok());
+}
