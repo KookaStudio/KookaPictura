@@ -16,6 +16,8 @@
 
 #include <QtCore/QObject>
 #include <QtGui/QColor>
+#include <QtGui/QKeyEvent>
+#include <QtGui/private/qkeymapper_p.h>
 
 #include <memory>
 #include <optional>
@@ -155,6 +157,53 @@ private:
 };
 
 } // namespace
+
+bool ToolController::filterMixerNumericShortcut(QKeyEvent* key)
+{
+    const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+    const bool validMods = mods == Qt::NoModifier || mods == Qt::ShiftModifier
+        || mods == (Qt::AltModifier | Qt::ShiftModifier);
+    int digit = key->key() >= Qt::Key_0 && key->key() <= Qt::Key_9
+        ? key->key() - Qt::Key_0 : -1;
+    if (digit < 0 && validMods) {
+        for (const auto candidate : QKeyMapper::possibleKeys(key)) {
+            if ((candidate.keyboardModifiers() & ~Qt::KeypadModifier) == mods
+                && candidate.key() >= Qt::Key_0 && candidate.key() <= Qt::Key_9) {
+                digit = candidate.key() - Qt::Key_0;
+                break;
+            }
+        }
+    }
+    if (validMods && digit >= 0) {
+        key->accept();
+        if (key->type() == QEvent::ShortcutOverride || key->isAutoRepeat()) return true;
+        auto* group = optionsFor<MixerGroup>(ToolId::MixerBrush);
+        if (!group) return true;
+        MixerOptions options = group->get();
+        const bool pair = mixerDigitTime_.isValid() && !mixerDigitTime_.hasExpired(500)
+            && mixerDigitModifiers_ == mods;
+        const int value = pair ? mixerFirstDigit_ * 10 + digit : (digit == 0 ? 100 : digit * 10);
+        if (mods == Qt::NoModifier) {
+            options.wet = value;
+            if (pair && mixerFirstDigit_ == 0 && digit == 0) options.mix = 0;
+        } else if (mods == Qt::ShiftModifier) {
+            options.flow = value;
+        } else {
+            options.mix = value;
+        }
+        group->set(options);
+        if (pair) mixerDigitTime_.invalidate();
+        else {
+            mixerFirstDigit_ = digit;
+            mixerDigitModifiers_ = mods;
+            mixerDigitTime_.start();
+        }
+        return true;
+    }
+    if (key->type() == QEvent::KeyPress && key->key() != Qt::Key_Shift && key->key() != Qt::Key_Alt)
+        mixerDigitTime_.invalidate();
+    return false;
+}
 
 std::unique_ptr<ToolHandler> makeMixerBrushToolHandler(std::shared_ptr<PaintOptions> paint,
                                                        std::shared_ptr<MixerGroup> mixer)
