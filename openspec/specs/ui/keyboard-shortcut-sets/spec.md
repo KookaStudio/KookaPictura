@@ -91,7 +91,7 @@ Summarize SHALL ask for a file name and write an HTML document titled with the s
 
 ### Requirement: Use Legacy Channel Shortcuts
 
-With Use Legacy Channel Shortcuts on, the Channels panel SHALL label the composite row Ctrl+~ and the channels from Ctrl+1 for multi-channel modes, and these keys SHALL toggle the rows from anywhere in the window. Single-channel modes SHALL drop each digit by one. View > 100% SHALL move from Ctrl+1 to Ctrl+Alt+0, and back when the option is turned off. The choice SHALL persist.
+With Use Legacy Channel Shortcuts on, the Channels panel SHALL label the composite row Ctrl+~ and the channels from Ctrl+1 for multi-channel modes, and these keys SHALL toggle the rows from anywhere in the window. Single-channel modes SHALL drop each digit by one. View > 100% SHALL move from Ctrl+1 to Ctrl+Alt+0, and back when the option is turned off. The move SHALL follow the option, not a set: it SHALL be re-derived whenever a set is loaded or applied and at startup, and SHALL NOT be written into a saved set. The choice SHALL persist.
 
 #### Scenario: Legacy relabels channels and moves 100% [kss_legacy_labels]
 - **WHEN** the option is turned on for an RGB document
@@ -101,13 +101,29 @@ With Use Legacy Channel Shortcuts on, the Channels panel SHALL label the composi
 - **WHEN** Ctrl+1 and Ctrl+` are pressed from the canvas
 - **THEN** Ctrl+1 shows only the red channel, Ctrl+` shows all of them, and Ctrl+5 does nothing
 
+#### Scenario: Legacy move is not saved in sets [kss_legacy_not_in_sets]
+- **WHEN** a set is saved while the option is on
+- **THEN** the set file holds neither 100% nor Window > Reset Interface and the set is not shown as modified
+
+#### Scenario: Applying a set keeps the move [kss_legacy_apply]
+- **WHEN** a set is applied through a workspace switch while the option is on
+- **THEN** 100% still holds Ctrl+Alt+0
+
+#### Scenario: Loading a set keeps the move [kss_legacy_load]
+- **WHEN** a set is chosen in the dialog while the option is on
+- **THEN** 100% shows Ctrl+Alt+0 and the set is not shown as modified
+
+#### Scenario: Startup derives the move [kss_legacy_startup]
+- **WHEN** the application starts with the option stored on and no 100% override stored
+- **THEN** 100% holds Ctrl+Alt+0 and Ctrl+1 is free for the Channels panel
+
 #### Scenario: Legacy choice survives relaunch [kss_legacy_persisted]
 - **WHEN** the option is accepted and the application restarts
 - **THEN** it is still on
 
 ### Requirement: Workspaces capture a shortcut set
 
-The New Workspace dialog SHALL offer to capture keyboard shortcuts, with Menus shown disabled. A workspace that captured shortcuts SHALL apply its set when switched to. Capturing with unsaved bindings SHALL save them as a set named after the workspace. A missing captured set SHALL leave Photoshop Defaults active and report it once. The workspace store SHALL keep the captured set name and omit it when nothing was captured.
+The New Workspace dialog SHALL offer to capture keyboard shortcuts, with Menus shown disabled. A workspace that captured shortcuts SHALL apply its set when switched to. Capturing with unsaved bindings SHALL save them as a set named after the workspace; if an unrelated set already has that name the user SHALL be asked to replace it, and answering No SHALL save under "<name> shortcuts", then "<name> shortcuts 2" and so on, every name within the 64-character limit with the base truncated rather than the suffix. A failed save SHALL be reported and SHALL NOT make a set active. A missing captured set SHALL leave Photoshop Defaults active and report it once. The workspace store SHALL keep the captured set name and omit it when nothing was captured.
 
 #### Scenario: Dialog offers capture [kss_ws_dialog]
 - **WHEN** New Workspace is invoked
@@ -120,6 +136,18 @@ The New Workspace dialog SHALL offer to capture keyboard shortcuts, with Menus s
 #### Scenario: Capture saves modified bindings [kss_ws_capture_modified]
 - **WHEN** a workspace is created capturing shortcuts while the live bindings differ from the active set
 - **THEN** a set named after the workspace is saved, made active, and recorded
+
+#### Scenario: Capture asks before replacing a set [kss_ws_replace]
+- **WHEN** a workspace captures modified bindings and an unrelated set has the workspace's name
+- **THEN** a Yes/No confirmation is shown; No saves "<name> shortcuts" and keeps the existing set, Yes replaces it
+
+#### Scenario: Generated names stay within the limit [kss_ws_name_limit]
+- **WHEN** the workspace name is 64 characters and the first generated names are taken
+- **THEN** the saved name is the truncated base plus " shortcuts 2", at most 64 characters
+
+#### Scenario: Failed capture save is reported [kss_ws_save_failed]
+- **WHEN** the set cannot be written
+- **THEN** a status message names the set and no set is recorded or made active
 
 #### Scenario: Switching applies the captured set [kss_ws_switch]
 - **WHEN** another workspace is chosen and then the capturing workspace

@@ -20,9 +20,16 @@
 | kss_legacy_labels | Turn legacy on for an RGB document. | Rows Ctrl+~, Ctrl+1..3, alpha Ctrl+4; 100% on Ctrl+Alt+0. | `tst_shortcut_sets::legacyRelabelsChannelsAndMovesActualPixels` |
 | kss_legacy_keys | Press Ctrl+1, Ctrl+`, Ctrl+5 from the canvas. | Red only, all channels, nothing. | `tst_shortcut_sets::legacyChannelKeysWorkFromCanvas` |
 | kss_legacy_persisted | Accept the option, relaunch. | Still on. | `tst_shortcut_sets::legacyChoiceSurvivesRelaunch` |
+| kss_legacy_not_in_sets | Turn legacy on, rebind New, save a set. | Set file lacks 100% and Reset Interface; label not modified. | `tst_shortcut_sets::legacyMoveIsNotSavedInSets` |
+| kss_legacy_apply | Legacy on, switch to a workspace capturing a set; capture another. | 100% stays Ctrl+Alt+0; captured file lacks the move. | `tst_shortcut_sets::applyingSetUnderLegacyKeepsActualPixelsMoved` |
+| kss_legacy_load | Legacy on, choose a saved set in the dialog. | 100% shows Ctrl+Alt+0; set not modified. | `tst_shortcut_sets::loadingSetUnderLegacyIsNotModified` |
+| kss_legacy_startup | Store legacy on with no shortcut overrides, launch. | 100% holds Ctrl+Alt+0 and only 100% and Reset Interface are overridden. | `tst_shortcut_sets::startupDerivesLegacyMove` |
 | kss_ws_dialog | Invoke New Workspace. | Name field, Keyboard Shortcuts checkbox, disabled Menus checkbox. | `tst_shortcut_sets::newWorkspaceDialogOffersCapture` |
 | kss_ws_capture | Create a capturing workspace with a saved unchanged set active. | Workspace records the set name. | `tst_shortcut_sets::workspaceCapturesActiveSet` |
 | kss_ws_capture_modified | Create a capturing workspace with edited live bindings. | Set named after the workspace saved and active. | `tst_shortcut_sets::capturingModifiedShortcutsSavesWorkspaceSet` |
+| kss_ws_replace | Capture modified bindings in a workspace whose name matches another set; answer No, then Yes. | No keeps the set and saves "<name> shortcuts"; Yes replaces it. | `tst_shortcut_sets::captureAsksBeforeReplacingSet` |
+| kss_ws_name_limit | Capture with a 64-character name whose generated names are taken. | Name ends " shortcuts 2" and is at most 64 characters. | `tst_shortcut_sets::captureKeepsGeneratedNamesWithinLimit` |
+| kss_ws_save_failed | Capture while the shortcuts directory is unwritable. | Status message, no set recorded or active. | `tst_shortcut_sets::captureSaveFailureIsReported` |
 | kss_ws_switch | Switch away and back to the capturing workspace. | Captured set applied. | `tst_shortcut_sets::switchingWorkspaceAppliesCapturedSet` |
 | kss_ws_missing | Delete the captured set file, switch to the workspace. | Defaults apply and a status message names the set. | `tst_shortcut_sets::missingCapturedSetFallsBack` |
 | kss_ws_store | Save and load a capturing and a plain workspace. | Only the first has a captured set. | `tst_shortcut_sets::workspaceStoreKeepsCapturedSet` |
