@@ -69,6 +69,7 @@ mod presentation;
 mod proofing;
 mod quick_mask;
 mod save_format;
+pub(crate) mod script_host;
 mod scratch_rollback;
 mod selection_move;
 mod shape_coords;

@@ -246,6 +246,7 @@ static EXTRA: &[CommandDefinition] = &[
 static NON_RECORDABLE: &[&str] = &[
     "file.exit",
     "file.automate.batch",
+    "file.scripts.browse", "file.scripts.script.events.manager",
     "file.saveCopy",
     "edit.undo", "edit.redo", "edit.stepForward", "edit.stepBackward",
     "edit.purge.undo", "edit.purge.histories", "edit.purge.clipboard", "edit.purge.all",

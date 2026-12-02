@@ -3,6 +3,7 @@
 mod gpu_probe;
 mod logging;
 
+use crate::cxxqt_object::script_host::{script_document_state, script_publish};
 use crate::cxxqt_object::qobject::PictureView;
 use gpu_probe::*;
 use logging::*;
@@ -49,6 +50,10 @@ pub mod ffi {
         /// Name the global rayon pool's workers; call once before any parallel work.
         fn worker_threads_init();
 
+        fn script_helper_child() -> i32;
+        fn script_document_state(view: &PictureView) -> QString;
+        fn script_publish(view: Pin<&mut PictureView>, label: &QString, state: &QString, response: &QString) -> QString;
+
         fn diagnostics_start(path: &QString, stall_for_test: bool);
         fn diagnostics_stop();
         fn diagnostics_qt(level: i32, category: &str, fatal: bool);
@@ -63,4 +68,8 @@ pub mod ffi {
         fn history_log_take_notice() -> QString;
         fn history_log_stall_for_test(stalled: bool);
     }
+}
+
+fn script_helper_child() -> i32 {
+    pictura_script::script_host::run_helper()
 }

@@ -46,6 +46,7 @@ public:
         std::function<bool()> gpuCompute;
         std::function<void()> requestRefresh;
         std::function<void()> updateWindowTitle;
+        std::function<void(PictureView*)> openCommitted;
         std::function<void(const QString& message, int timeoutMs)> showStatus;
         std::function<void(const QString& commandId, const QJsonObject& values)> recordCommand;
         std::function<quint64(const QString& commandId, const QJsonObject& values)> reserveRecording;
