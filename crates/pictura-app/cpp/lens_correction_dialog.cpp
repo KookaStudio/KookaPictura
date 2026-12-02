@@ -37,7 +37,7 @@ namespace {
 constexpr int kSlots =
     LensAutoPanel::kSlots + LensCustomPanel::kSlots + LensAutoPanel::kProfileSlots;
 
-struct ToolInfo {
+struct LensToolInfo {
     LensCorrectionDialog::Tool tool;
     const char* icon;
     const char* name;
@@ -45,7 +45,7 @@ struct ToolInfo {
     Qt::Key key;
 };
 
-const ToolInfo kTools[] = {
+const LensToolInfo kTools[] = {
     {LensCorrectionDialog::RemoveDistortion, "options.warp", "Remove Distortion Tool",
      "Drag towards or away from center to correct distortion.", Qt::Key_D},
     {LensCorrectionDialog::Straighten, "crop.straighten", "Straighten Tool",
@@ -86,7 +86,7 @@ LensCorrectionDialog::LensCorrectionDialog(PictureView* view, QWidget* parent)
     tools_->setExclusive(true);
     auto* column = new QVBoxLayout;
     column->setSpacing(2);
-    for (const ToolInfo& info : kTools) {
+    for (const LensToolInfo& info : kTools) {
         if (info.tool == Hand) {
             column->addSpacing(6); // CS6 rules the column before Hand
         }
@@ -293,7 +293,7 @@ QString LensCorrectionDialog::helpText() const
 
 void LensCorrectionDialog::showToolHelp()
 {
-    for (const ToolInfo& info : kTools) {
+    for (const LensToolInfo& info : kTools) {
         if (info.tool == tool()) {
             help_->setText(QString::fromLatin1(info.hint));
         }

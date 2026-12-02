@@ -39,7 +39,7 @@ namespace {
 constexpr int kSizeSliderMaximum = 1500;
 constexpr int kMaxBrush = 15000;
 
-struct ToolInfo {
+struct LiquifyToolInfo {
     LiquifyDialog::Tool tool;
     const char* name;
     Qt::Key key;
@@ -48,7 +48,7 @@ struct ToolInfo {
 
 // CS6's column order and shortcuts. Mirror takes X so M can load the last
 // mesh, the spec's reading of CS6's conflicting key tables.
-const ToolInfo kTools[] = {
+const LiquifyToolInfo kTools[] = {
     {LiquifyDialog::ForwardWarp, "Forward Warp Tool", Qt::Key_W, false},
     {LiquifyDialog::Reconstruct, "Reconstruct Tool", Qt::Key_R, false},
     {LiquifyDialog::Twirl, "Twirl Clockwise Tool", Qt::Key_C, true},
@@ -200,7 +200,7 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     tools_->setExclusive(true);
     auto* column = new QVBoxLayout;
     column->setSpacing(2);
-    for (const ToolInfo& info : kTools) {
+    for (const LiquifyToolInfo& info : kTools) {
         if (info.tool == Hand || info.tool == Twirl) {
             column->addSpacing(6); // CS6 rules the column after Reconstruct and Thaw
         }
