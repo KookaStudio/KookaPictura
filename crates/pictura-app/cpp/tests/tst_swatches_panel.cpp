@@ -1,14 +1,157 @@
 #include <QtTest/QtTest>
 
+#include <QtCore/QDeadlineTimer>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QPoint>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
+#include <QtGui/QAction>
 #include <QtGui/QColor>
+#include <QtWidgets/QAbstractButton>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QToolButton>
 
 #include "panels/color_panel.h"
+#include "panels/panel_group.h"
 #include "panels/swatches_panel.h"
 
 #include "frame.h"
+#include "preset_store.h"
 #include "qt_test_support.h"
+
+#include <functional>
+
+namespace {
+
+using pictura::PresetRow;
+using pictura::PresetRows;
+using pictura::PresetStore;
+using pictura::PresetType;
+constexpr auto kSwatches = PresetType::Swatches;
+
+QMenu* swatchesMenu(pictura::PicturaMainWindow& window)
+{
+    const QString key = QStringLiteral("swatchesPanel");
+    for (auto* group : window.findChildren<pictura::PanelGroup*>()) {
+        if (group->containsPanel(key)) {
+            group->setCurrentPanel(key);
+            break;
+        }
+    }
+    auto* button = window.findChild<QToolButton*>(QStringLiteral("panelWidgetMenu_swatchesPanel"));
+    QMenu* menu = button ? button->menu() : nullptr;
+    if (menu) {
+        QMetaObject::invokeMethod(menu, "aboutToShow");
+    }
+    return menu;
+}
+
+QAction* byLabel(QMenu* menu, const QString& text)
+{
+    if (!menu) {
+        return nullptr;
+    }
+    for (auto* action : menu->actions()) {
+        if (action->text() == text) {
+            return action;
+        }
+        if (auto* found = byLabel(action->menu(), text)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+QStringList panelNames(const pictura::SwatchesPanel& panel)
+{
+    QStringList names;
+    for (const auto& swatch : panel.grid()->swatches()) {
+        names.append(swatch.name);
+    }
+    return names;
+}
+
+class DialogDriver {
+public:
+    QStringList files;
+    QStringList choices;
+    std::function<void(const QString&)> acceptedFile;
+    std::function<bool()> completed;
+
+    DialogDriver()
+    {
+        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { tick(); });
+        timer_.start(8);
+    }
+
+private:
+    void tick()
+    {
+        auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!modal) {
+            return;
+        }
+        if (deadline_.hasExpired()) {
+            modal->reject();
+            return;
+        }
+        if (auto* file = qobject_cast<QFileDialog*>(modal); file && !files.isEmpty()) {
+            const QString selected = files.takeFirst();
+            if (selected.isEmpty()) {
+                file->reject();
+            } else {
+                if (acceptedFile) {
+                    const auto after = acceptedFile;
+                    QObject::connect(file, &QDialog::accepted, file,
+                                     [after, selected] { after(selected); });
+                }
+                file->selectFile(selected);
+                static_cast<QDialog*>(file)->accept();
+            }
+        } else if (auto* message = qobject_cast<QMessageBox*>(modal); message && !choices.isEmpty()) {
+            const QString choice = choices.takeFirst();
+            for (auto* button : message->buttons()) {
+                if (QString(button->text()).remove(QLatin1Char('&')) == choice) {
+                    button->click();
+                    return;
+                }
+            }
+            message->reject();
+        } else if (files.isEmpty() && choices.isEmpty() && (!completed || completed())
+                   && modal->objectName() == QStringLiteral("presetManagerDialog")) {
+            modal->reject();
+        }
+    }
+
+    QTimer timer_;
+    QDeadlineTimer deadline_{6000};
+};
+
+void chooseRename(pictura::SwatchGrid* grid, const QString& name, bool accept)
+{
+    QTimer::singleShot(0, [name, accept] {
+        auto* prompt = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        if (!prompt) {
+            return;
+        }
+        prompt->setTextValue(name);
+        if (accept) {
+            prompt->accept();
+        } else {
+            prompt->reject();
+        }
+    });
+    QTest::mouseDClick(grid, Qt::LeftButton, Qt::NoModifier, QPoint(3, 3));
+}
+
+} // namespace
 
 class SwatchesPanelTest : public QObject {
     Q_OBJECT
@@ -23,6 +166,15 @@ private slots:
     void addedSwatchesSurviveARestart();
     void emptyPanelSurvivesARestart();
     void resetRestoresDefaults();
+    void displayModesPreserveSelection();
+    void displayModePersists();
+    void renamePreservesNativeSwatch();
+    void renameCanBeCancelled();
+    void librariesAppendAndReplace();
+    void replaceSavesPreviousLibrary();
+    void replaceRefusesStaleOrFailedSave();
+    void saveFormats();
+    void namedLibrariesAndReset();
 };
 
 void SwatchesPanelTest::gridReflowsToWidth()
@@ -164,6 +316,324 @@ void SwatchesPanelTest::resetRestoresDefaults()
     panel.resetSwatches();
     QCOMPARE(grid->swatches().size(), 48);
     QCOMPARE(grid->swatches().at(0).color.name(), QStringLiteral("#ff0000"));
+}
+
+void SwatchesPanelTest::displayModesPreserveSelection()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    auto* colors = window->findChild<pictura::ColorState*>();
+    QVERIFY(panel && colors);
+    auto* grid = panel->grid();
+    QTest::mouseClick(grid, Qt::LeftButton, Qt::NoModifier, QPoint(3, 3));
+    const auto names = panelNames(*panel);
+    const auto smallColumns = grid->columnsForWidth(180);
+    const auto smallHeight = grid->heightFor(180);
+    QMenu* menu = swatchesMenu(*window);
+    QVERIFY(menu);
+    for (const QString& name : {QStringLiteral("Large Thumbnail"), QStringLiteral("Small List"),
+                                QStringLiteral("Large List"), QStringLiteral("Text Only"),
+                                QStringLiteral("Small Thumbnail")}) {
+        QAction* action = byLabel(menu, name);
+        QVERIFY(action && action->isEnabled());
+        action->trigger();
+        QMetaObject::invokeMethod(menu, "aboutToShow");
+        QVERIFY(action->isChecked());
+        QCOMPARE(panelNames(*panel), names);
+        QCOMPARE(grid->current(), 0);
+        if (name.endsWith(QStringLiteral("List")) || name == QLatin1String("Text Only")) {
+            QCOMPARE(grid->columnsForWidth(180), 1);
+            QVERIFY(grid->heightFor(180) > smallHeight);
+            QTest::mouseClick(grid, Qt::LeftButton, Qt::ControlModifier, QPoint(3, 3));
+            QCOMPARE(colors->background().toRgb(), grid->swatches().first().color.toRgb());
+        } else if (name == QLatin1String("Large Thumbnail")) {
+            QVERIFY(grid->columnsForWidth(180) < smallColumns);
+        }
+    }
+}
+
+void SwatchesPanelTest::displayModePersists()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    QStringList original;
+    {
+        auto window = pictura::test::makeMainWindow();
+        auto* panel = window->findChild<pictura::SwatchesPanel*>();
+        QVERIFY(panel);
+        original = panelNames(*panel);
+        QAction* display = byLabel(swatchesMenu(*window), QStringLiteral("Large List"));
+        QVERIFY(display);
+        display->trigger();
+        QCOMPARE(panel->grid()->columnsForWidth(180), 1);
+    }
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QAction* display = byLabel(swatchesMenu(*window), QStringLiteral("Large List"));
+    QVERIFY(panel && display && display->isChecked());
+    QCOMPARE(panel->grid()->columnsForWidth(180), 1);
+    QCOMPARE(panelNames(*panel), original);
+}
+
+void SwatchesPanelTest::renamePreservesNativeSwatch()
+{
+    pictura::test::ScopedStateHome home;
+    QVERIFY(home.isValid());
+    auto& store = PresetStore::current();
+    const auto cmyk = pictura::readPresetLibrary(kSwatches, QStringLiteral("aco"),
+        QByteArray::fromHex("0001000100020000ffffffffffff"));
+    QVERIFY(cmyk.ok && cmyk.rows.size() == 1);
+    QVERIFY(!cmyk.rows.first().native.isEmpty());
+    auto imported = cmyk.rows;
+    imported.append(pictura::makeSwatchPreset(QStringLiteral("Second"), QColor(22, 33, 44)));
+    QVERIFY(store.replace(kSwatches, imported));
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QVERIFY(panel);
+    const auto old = store.rows(kSwatches).first();
+    chooseRename(panel->grid(), QStringLiteral("Production cyan"), true);
+    QCOMPARE(panelNames(*panel), QStringList({QStringLiteral("Production cyan"),
+                                              QStringLiteral("Second")}));
+    const auto edited = store.rows(kSwatches).first();
+    QCOMPARE(edited.id, old.id);
+    QCOMPARE(edited.color, old.color);
+    QCOMPARE(edited.native, old.native);
+    PresetStore reloaded;
+    const auto& durable = reloaded.rows(kSwatches).first();
+    QCOMPARE(durable.name, QStringLiteral("Production cyan"));
+    QCOMPARE(durable.color, old.color);
+    QCOMPARE(reloaded.rows(kSwatches).at(1).name, QStringLiteral("Second"));
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString path = files.filePath(QStringLiteral("named-cmyk.ase"));
+    QVERIFY(pictura::savePresetFile(path, kSwatches, {durable}));
+    QFile exported(path);
+    QVERIFY(exported.open(QIODevice::ReadOnly));
+    QVERIFY(exported.readAll().contains("CMYK"));
+}
+
+void SwatchesPanelTest::renameCanBeCancelled()
+{
+    pictura::SwatchesPanel panel(nullptr);
+    const auto before = panel.grid()->swatches().first();
+    chooseRename(panel.grid(), QStringLiteral("Cancel this"), false);
+    QCOMPARE(panel.grid()->swatches().first().name, before.name);
+    QCOMPARE(panel.grid()->swatches().first().color, before.color);
+}
+
+void SwatchesPanelTest::librariesAppendAndReplace()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir files;
+    QVERIFY(home.isValid() && files.isValid());
+    auto& store = PresetStore::current();
+    QVERIFY(store.replace(kSwatches, {pictura::makeSwatchPreset(QStringLiteral("Prior"), Qt::black)}));
+    const QString aco = files.filePath(QStringLiteral("load.aco"));
+    const QString ase = files.filePath(QStringLiteral("replace.ase"));
+    QVERIFY(pictura::savePresetFile(aco, kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Source ACO"), Qt::red)}));
+    QVERIFY(pictura::savePresetFile(ase, kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Source ASE"), Qt::blue)}));
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QMenu* menu = swatchesMenu(*window);
+    QAction* load = byLabel(menu, QStringLiteral("Load Swatches…"));
+    QAction* replace = byLabel(menu, QStringLiteral("Replace Swatches…"));
+    QVERIFY(panel && load && replace);
+    {
+        DialogDriver driver;
+        driver.files = {aco};
+        driver.completed = [&] { return panelNames(*panel).size() == 2; };
+        load->trigger();
+        QVERIFY(driver.files.isEmpty());
+    }
+    const QStringList prior = {QStringLiteral("Prior"), QStringLiteral("Source ACO")};
+    QCOMPARE(panelNames(*panel), prior);
+    for (const QString& choice : {QStringLiteral("Cancel"), QStringLiteral("Discard")}) {
+        DialogDriver driver;
+        driver.files = {ase};
+        driver.choices = {choice};
+        driver.completed = [&] {
+            return choice == QLatin1String("Cancel") || panelNames(*panel).size() == 1;
+        };
+        replace->trigger();
+        QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
+        QCOMPARE(panelNames(*panel), choice == QLatin1String("Cancel")
+            ? prior : QStringList({QStringLiteral("Source ASE")}));
+    }
+}
+
+void SwatchesPanelTest::replaceSavesPreviousLibrary()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir files;
+    QVERIFY(home.isValid() && files.isValid());
+    auto& store = PresetStore::current();
+    QVERIFY(store.replace(kSwatches, {
+        pictura::makeSwatchPreset(QStringLiteral("First"), Qt::red),
+        pictura::makeSwatchPreset(QStringLiteral("Second"), Qt::green),
+    }));
+    const QString incoming = files.filePath(QStringLiteral("incoming.ase"));
+    const QString saved = files.filePath(QStringLiteral("previous.aco"));
+    QVERIFY(pictura::savePresetFile(incoming, kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Replacement"), Qt::blue)}));
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QAction* replace = byLabel(swatchesMenu(*window), QStringLiteral("Replace Swatches…"));
+    QVERIFY(panel && replace);
+    for (const QString& target : {QString(), saved}) {
+        DialogDriver driver;
+        driver.files = {incoming, target};
+        driver.choices = {QStringLiteral("Save")};
+        driver.completed = [&] { return target.isEmpty() || panelNames(*panel).size() == 1; };
+        replace->trigger();
+        QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
+        const QStringList expected = target.isEmpty()
+            ? QStringList({QStringLiteral("First"), QStringLiteral("Second")})
+            : QStringList({QStringLiteral("Replacement")});
+        QCOMPARE(panelNames(*panel), expected);
+    }
+    const auto file = pictura::readPresetFile(saved, kSwatches);
+    QVERIFY(file.ok);
+    QCOMPARE(file.rows.size(), 2);
+    QCOMPARE(file.rows.first().name, QStringLiteral("First"));
+    QCOMPARE(file.rows.last().name, QStringLiteral("Second"));
+}
+
+void SwatchesPanelTest::replaceRefusesStaleOrFailedSave()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir files;
+    QVERIFY(home.isValid() && files.isValid());
+    auto& store = PresetStore::current();
+    QVERIFY(store.replace(kSwatches, {pictura::makeSwatchPreset(QStringLiteral("Prior"), Qt::red)}));
+    const QString incoming = files.filePath(QStringLiteral("incoming.ase"));
+    QVERIFY(pictura::savePresetFile(incoming, kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Replacement"), Qt::blue)}));
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QAction* replace = byLabel(swatchesMenu(*window), QStringLiteral("Replace Swatches…"));
+    QVERIFY(panel && replace);
+    const QString stale = files.filePath(QStringLiteral("stale.aco"));
+    {
+        DialogDriver driver;
+        driver.files = {incoming, stale};
+        driver.choices = {QStringLiteral("Save")};
+        driver.acceptedFile = [&](const QString& path) {
+            if (path == stale) {
+                QVERIFY(store.append(kSwatches, {
+                    pictura::makeSwatchPreset(QStringLiteral("Concurrent"), Qt::green)}));
+            }
+        };
+        replace->trigger();
+        QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
+        QVERIFY(!QFileInfo::exists(stale));
+    }
+    const QString invalid = files.filePath(QStringLiteral("cannot-write.aco"));
+    {
+        DialogDriver driver;
+        driver.files = {incoming, invalid};
+        driver.choices = {QStringLiteral("Save"), QStringLiteral("OK")};
+        driver.acceptedFile = [&](const QString& path) {
+            if (path == invalid) {
+                QVERIFY(QDir().mkpath(invalid));
+            }
+        };
+        replace->trigger();
+        QVERIFY(driver.files.isEmpty() && driver.choices.isEmpty());
+        QVERIFY(QFileInfo(invalid).isDir());
+    }
+    QCOMPARE(panelNames(*panel), QStringList({QStringLiteral("Prior"), QStringLiteral("Concurrent")}));
+}
+
+void SwatchesPanelTest::saveFormats()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir files;
+    QVERIFY(home.isValid() && files.isValid());
+    QVERIFY(PresetStore::current().replace(kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Custom"), QColor(20, 40, 80))}));
+    auto window = pictura::test::makeMainWindow();
+    QMenu* menu = swatchesMenu(*window);
+    for (const QString& extension : {QStringLiteral("aco"), QStringLiteral("ase")}) {
+        QAction* action = byLabel(menu, extension == QLatin1String("aco")
+            ? QStringLiteral("Save Swatches…") : QStringLiteral("Save Swatches For Exchange…"));
+        QVERIFY(action);
+        const QString path = files.filePath(QStringLiteral("custom-") + extension);
+        const QString expected = path + QLatin1Char('.') + extension;
+        DialogDriver driver;
+        driver.files = {path};
+        driver.completed = [&] { return QFileInfo::exists(expected); };
+        action->trigger();
+        QVERIFY(driver.files.isEmpty());
+        const auto read = pictura::readPresetFile(expected, kSwatches);
+        QVERIFY(read.ok);
+        QCOMPARE(read.rows.size(), 1);
+        QCOMPARE(read.rows.first().name, QStringLiteral("Custom"));
+        QCOMPARE(read.rows.first().color.toRgb(), QColor(20, 40, 80));
+    }
+}
+
+void SwatchesPanelTest::namedLibrariesAndReset()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir data;
+    QVERIFY(home.isValid() && data.isValid());
+    const QByteArray priorData = qgetenv("XDG_DATA_HOME");
+    const auto restore = qScopeGuard([&] {
+        if (priorData.isNull()) {
+            qunsetenv("XDG_DATA_HOME");
+        } else {
+            qputenv("XDG_DATA_HOME", priorData);
+        }
+    });
+    qputenv("XDG_DATA_HOME", data.path().toUtf8());
+    const QString folder = pictura::presetLibraryFolder(kSwatches);
+    QVERIFY(QDir().mkpath(folder));
+    QVERIFY(PresetStore::current().replace(kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Starting Color"), Qt::red)}));
+    auto window = pictura::test::makeMainWindow();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>();
+    QMenu* menu = swatchesMenu(*window);
+    QVERIFY(!byLabel(menu, QStringLiteral("Named")));
+    QVERIFY(pictura::savePresetFile(folder + QStringLiteral("/Named.ase"), kSwatches,
+        {pictura::makeSwatchPreset(QStringLiteral("Named Color"), Qt::blue)}));
+    QVERIFY(QMetaObject::invokeMethod(menu, "aboutToShow"));
+    QAction* named = byLabel(menu, QStringLiteral("Named"));
+    QAction* reset = byLabel(menu, QStringLiteral("Reset Swatches"));
+    QVERIFY(panel && named && named->menu() && reset);
+    QVERIFY(byLabel(named->menu(), QStringLiteral("Replace")));
+    QAction* append = byLabel(named->menu(), QStringLiteral("Append"));
+    QVERIFY(append);
+    {
+        DialogDriver driver;
+        driver.completed = [&] { return panelNames(*panel).contains(QStringLiteral("Named Color")); };
+        append->trigger();
+    }
+    const QStringList original = {QStringLiteral("Starting Color"), QStringLiteral("Named Color")};
+    QCOMPARE(panelNames(*panel), original);
+    for (const QString& choice : {QStringLiteral("Cancel"), QStringLiteral("Append")}) {
+        DialogDriver driver;
+        driver.choices = {choice};
+        if (choice == QLatin1String("Cancel")) {
+            reset->trigger();
+        } else {
+            QTimer::singleShot(0, [] {
+                auto* context = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+                QAction* action = byLabel(context, QStringLiteral("Reset Swatches"));
+                QVERIFY(context && action);
+                context->close();
+                action->trigger();
+            });
+            QVERIFY(QMetaObject::invokeMethod(panel->grid(), "customContextMenuRequested",
+                                              Q_ARG(QPoint, QPoint(3, 3))));
+        }
+        QVERIFY(driver.choices.isEmpty());
+        QCOMPARE(panel->grid()->swatches().size(), choice == QLatin1String("Cancel") ? 2 : 50);
+        QCOMPARE(panelNames(*panel).mid(0, 2), original);
+    }
 }
 
 PICTURA_QT_TEST_MAIN(SwatchesPanelTest)
