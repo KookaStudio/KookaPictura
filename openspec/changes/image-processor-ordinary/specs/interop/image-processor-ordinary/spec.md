@@ -46,6 +46,18 @@ The format subfolders SHALL reject symlinks and nondirectory entries. Publicatio
 - **WHEN** a selected format subfolder is a symlink or a nondirectory entry
 - **THEN** the processor reports the unsafe output folder without publishing an output through it
 
+#### Scenario: Replacing the opened format directory cannot redirect output [ip_directory_replaced]
+- **WHEN** another process tries to replace the opened format directory with a symlink during the run
+- **THEN** the replacement attempt is refused or the run reports that the output folder changed
+- **AND** staged files are cleaned up and no file is written through the replacement
+
+The staging area SHALL prevent other filesystem users from modifying the staged content where permissions are supported. The processor SHALL detect a replaced staged entry when checking its identity before publication. Concurrent processes with the same account privileges may modify that account’s files; arbitrary mutation under that account during the identity check and publication is outside the concurrency contract.
+
+#### Scenario: Replaced staging file is refused [ip_staging_replaced]
+- **WHEN** another process attempts or completes replacement of the staged file before the publisher checks its identity
+- **THEN** the replacement attempt is refused or the run refuses publication
+- **AND** the final name is never bound to the substituted file
+
 #### Scenario: Intervening destination is not overwritten [ip_collision_race]
 - **WHEN** another writer creates a planned destination after preflight and before publication
 - **THEN** the intervening file retains its exact bytes and the output is atomically published under a different unique suffix

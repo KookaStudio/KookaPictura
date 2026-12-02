@@ -106,8 +106,10 @@ fn run_folder_inner(
             let mut filename = path.file_stem().ok_or("The input has no filename.")?.to_os_string();
             filename.push(".");
             filename.push(ext);
-            match super::image_processor_write::write_output(source.document(), format, settings, &target.pinned().join(filename), cancelled, output_profile) {
-                Ok(output) => report.outputs.push(target.logical().join(output.file_name().ok_or("Missing output filename.")?)),
+            match super::image_processor_write::write_output_in_directory(
+                source.document(), format, settings, &target, Path::new(&filename), cancelled, output_profile,
+            ) {
+                Ok(output) => report.outputs.push(output),
                 Err(error) => {
                     let message = format!("{}: {error}", path.display());
                     if cancelled.load(Ordering::Acquire) || error.to_ascii_lowercase().contains("memory") { return Err(message); }
@@ -162,8 +164,10 @@ pub(in crate::cxxqt_object) fn run_open_sources(
                     .map_err(|error| format!("Cannot use output folder {folder}: {error}"))?;
                 let mut filename = stem.to_os_string();
                 filename.push("."); filename.push(ext);
-                match super::image_processor_write::write_output(&source.document, format, settings, &target.pinned().join(filename), cancelled, None) {
-                    Ok(path) => report.outputs.push(target.logical().join(path.file_name().ok_or("Missing output filename.")?)),
+                match super::image_processor_write::write_output_in_directory(
+                    &source.document, format, settings, &target, Path::new(&filename), cancelled, None,
+                ) {
+                    Ok(path) => report.outputs.push(path),
                     Err(error) => {
                         let message = format!("{}: {error}", source.name);
                         if cancelled.load(Ordering::Acquire) || error.to_ascii_lowercase().contains("memory") { return Err(message); }

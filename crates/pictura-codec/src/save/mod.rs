@@ -20,7 +20,7 @@ mod tiff;
 mod tiff_codec;
 
 use std::fs;
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, Seek, Write};
 use std::path::Path;
 
 use pictura_core::{ColorMode, Document, Samples};
@@ -431,6 +431,31 @@ pub fn save_document(
     save_document_with_jpeg(kind, doc, options, path, None)
 }
 
+/// Encode TIFF into a caller-owned seekable output for atomic publication.
+pub fn write_tiff_to<W: Write + Seek>(
+    target: &mut W,
+    doc: &Document,
+    options: &SaveOptions,
+) -> Result<(), PsdError> {
+    let options = options.clone().with_defaults();
+    write_tiff(&mut Sink::new(target)?, doc, &options, None)
+}
+
+fn write_tiff(
+    sink: &mut Sink<'_>,
+    doc: &Document,
+    options: &SaveOptions,
+    jpeg: Option<&JpegEncode<'_>>,
+) -> Result<(), PsdError> {
+    if streams(SaveKind::Tiff, doc, options) {
+        let rows = RasterRows::from_document(doc)?;
+        tiff::write_to(sink, doc, &rows, options, jpeg)
+    } else {
+        let raster = Raster::from_document(doc)?;
+        sink.put(&tiff::write(doc, &raster, options, jpeg)?)
+    }
+}
+
 /// As [`save_document`], with the app's Qt-backed JPEG encoder for TIFF/EPS.
 pub fn save_document_with_jpeg(
     kind: SaveKind,
@@ -455,6 +480,9 @@ pub fn save_document_with_jpeg_guarded(
 ) -> Result<(), PsdError> {
     let options = options.clone().with_defaults();
     let check = || before_write.is_none_or(|guard| guard());
+    if kind == SaveKind::Tiff {
+        return write_atomic_with(path, &check, |sink| write_tiff(sink, doc, &options, jpeg));
+    }
     if streams(kind, doc, &options) {
         let rows = RasterRows::from_document(doc)?;
         return write_atomic_with(path, &check, |sink| match kind {
@@ -463,17 +491,16 @@ pub fn save_document_with_jpeg_guarded(
             SaveKind::Tga => stream::write_tga(sink, &rows, &options),
             SaveKind::Raw => stream::write_raw(sink, &rows, &options),
             SaveKind::Cineon => stream::write_cineon(sink, &rows),
-            _ => tiff::write_to(sink, doc, &rows, &options, jpeg),
+            _ => unreachable!("only row formats reach this branch"),
         });
     }
     // ponytail: GIF, EPS and DCS, BMP at 8 bits or fewer (one palette for every
-    // pixel), and CMYK or Lab Raw and TIFF build the whole image first.
+    // pixel), and CMYK or Lab Raw build the whole image first.
     let raster = Raster::from_document(doc)?;
     let bytes = match kind {
         SaveKind::Bmp => write_bmp(&raster, &options)?,
         SaveKind::Gif => write_gif(&raster, &options)?,
         SaveKind::Raw => write_raw(&raster, &options)?,
-        SaveKind::Tiff => tiff::write(doc, &raster, &options, jpeg)?,
         SaveKind::Eps => eps::write(&raster, &options, doc, jpeg)?,
         SaveKind::Pict => pict::write(&raster, &options, jpeg)?,
         SaveKind::Pcx => pcx::write(
@@ -506,8 +533,8 @@ pub fn save_document_with_jpeg_guarded(
             return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write);
         }
         SaveKind::Jpeg => return Err(PsdError::Unsupported("JPEG stays on Qt".into())),
-        SaveKind::Png | SaveKind::Tga | SaveKind::Cineon => {
-            unreachable!("row formats stream")
+        SaveKind::Png | SaveKind::Tga | SaveKind::Cineon | SaveKind::Tiff => {
+            unreachable!("row formats and TIFF use a separate streaming path")
         }
     };
     if !check() {

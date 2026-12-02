@@ -1,6 +1,6 @@
 //! Encode one Image Processor output and publish a unique destination.
 
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use pictura_core::{ColorMode, Document};
 use pictura_script::image_processor::model::{jpeg_quality, ImageProcessorSettings};
@@ -12,20 +12,31 @@ std::thread_local! {
     pub(super) static CANCEL_AFTER_ENCODE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-struct TempFile(PathBuf);
-impl Drop for TempFile {
-    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+#[cfg(test)]
+fn write_output(
+    source: &Document, format: OutputFormat, settings: &ImageProcessorSettings, destination: &Path,
+    cancelled: &std::sync::atomic::AtomicBool,
+    first_profile: Option<&pictura_codec::Profile>,
+) -> Result<PathBuf, String> {
+    let parent = destination.parent().ok_or("Output directory is missing.")?;
+    let directory = super::image_processor_directory::OutputDirectory::open_existing(parent)
+        .map_err(|error| error.to_string())?;
+    let name = destination.file_name().ok_or("Output filename is missing.")?;
+    write_output_in_directory(source, format, settings, &directory, Path::new(name), cancelled, first_profile)
 }
 
-#[allow(dead_code)]
-pub(in crate::cxxqt_object) fn write_output(
-    source: &Document, format: OutputFormat, settings: &ImageProcessorSettings, destination: &Path,
+pub(super) fn write_output_in_directory(
+    source: &Document,
+    format: OutputFormat,
+    settings: &ImageProcessorSettings,
+    directory: &super::image_processor_directory::OutputDirectory,
+    filename: &Path,
     cancelled: &std::sync::atomic::AtomicBool,
     first_profile: Option<&pictura_codec::Profile>,
 ) -> Result<PathBuf, String> {
     if cancelled.load(std::sync::atomic::Ordering::Acquire) { return Err("Image Processor cancelled.".into()); }
     settings.validate().map_err(str::to_string)?;
-    super::safe_io::reject_protected_destination(destination).map_err(|error| error.to_string())?;
+    directory.destination(filename).map_err(|error| error.to_string())?;
     let mut prepared = prepare_output(source, format, settings, first_profile).map_err(str::to_string)?;
     let doc = &mut prepared.document;
     let mut save_options = pictura_codec::SaveOptions::default();
@@ -45,13 +56,8 @@ pub(in crate::cxxqt_object) fn write_output(
     };
     let _encoder_reservation = super::save_gate::reserve_save_checked(&cost)
         .map_err(|_| "Not enough memory to encode the output.".to_string())?;
-    let parent = destination.parent().ok_or("Output directory is missing.")?;
-    let nonce = u64::from_le_bytes(pictura_codec::os_random());
-    let path = parent.join(format!(".pictura-image-processor-{nonce:016x}.tmp"));
-    super::safe_io::reject_protected_destination(&path).map_err(|error| error.to_string())?;
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)
-        .map_err(|error| error.to_string())?;
-    let temp = TempFile(path);
+    let mut temp = directory.stage().map_err(|error| error.to_string())?;
+    let mut file = BufWriter::new(temp.file());
     match format {
         OutputFormat::Psd => {
             if settings.include_icc {
@@ -62,9 +68,8 @@ pub(in crate::cxxqt_object) fn write_output(
             pictura_codec::write_psd_to(&mut file, &view, false, None).map_err(|error| error.to_string())?;
         }
         OutputFormat::Tiff => {
-            drop(file);
             pictura_render::DocumentComposite::new(doc).refresh(pictura_render::CompositeScope::Full, false);
-            pictura_codec::save_document(pictura_codec::SaveKind::Tiff, doc, &save_options, &temp.0)
+            pictura_codec::write_tiff_to(&mut file, doc, &save_options)
                 .map_err(|error| error.to_string())?;
         }
         OutputFormat::Jpeg => {
@@ -106,7 +111,11 @@ pub(in crate::cxxqt_object) fn write_output(
         }
     }
     if cancelled.load(std::sync::atomic::Ordering::Acquire) { return Err("Image Processor cancelled.".into()); }
-    super::image_processor_publish::publish_unique(&temp.0, destination, cancelled).map_err(|error| error.to_string())
+    file.flush().map_err(|error| error.to_string())?;
+    drop(file);
+    temp.file().sync_all().map_err(|error| error.to_string())?;
+    super::image_processor_publish::publish_unique(&mut temp, filename, cancelled)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

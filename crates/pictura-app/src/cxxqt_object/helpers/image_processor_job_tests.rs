@@ -204,6 +204,7 @@ fn first_profile_applies_without_raw_and_rejects_untagged_input() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+#[cfg(unix)]
 #[test]
 fn worker_refuses_symlinked_format_directory() {
     let root = std::env::temp_dir().join(format!("pictura-ip-symlink-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
