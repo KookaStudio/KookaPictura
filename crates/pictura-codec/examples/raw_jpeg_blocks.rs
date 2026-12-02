@@ -98,7 +98,12 @@ fn main() {
     }
 }
 
-fn jpeg_blocks(jpeg: &image::RgbImage, cols: usize, rows: usize, sony: bool) -> Vec<([f64; 3], u64, u64)> {
+fn jpeg_blocks(
+    jpeg: &image::RgbImage,
+    cols: usize,
+    rows: usize,
+    sony: bool,
+) -> Vec<([f64; 3], u64, u64)> {
     let (width, height) = (jpeg.width() as usize, jpeg.height() as usize);
     let mut out = vec![([0f64; 3], 0u64, 0u64); cols * rows];
     for (x, y, px) in jpeg.enumerate_pixels() {
