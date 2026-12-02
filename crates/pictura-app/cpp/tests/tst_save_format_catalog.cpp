@@ -82,6 +82,9 @@ QByteArray expectedSignature(const QString& name)
     if (name == QStringLiteral("webp")) {
         return QByteArrayLiteral("RIFF");
     }
+    if (name == QStringLiteral("pcx")) {
+        return QByteArray::fromHex(QByteArrayLiteral("0a050108"));
+    }
     if (name == QStringLiteral("cineon")) {
         return QByteArray::fromHex(QByteArrayLiteral("802a5fd7"));
     }
@@ -133,7 +136,7 @@ pictura::PictureView* SaveFormatCatalogTest::newView(const QString& background)
 void SaveFormatCatalogTest::everyDisplayedFormatResolvesItsPathAndKind()
 {
     const QVector<pictura::SaveFormatRow>& rows = pictura::saveFormatRows();
-    QCOMPARE(static_cast<int>(rows.size()), 15);
+    QCOMPARE(static_cast<int>(rows.size()), 16);
     for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
         const pictura::SaveFormatRow& row = rows.at(i);
         QCOMPARE(row.id, i);

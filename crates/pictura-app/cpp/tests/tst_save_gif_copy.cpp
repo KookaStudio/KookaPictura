@@ -149,6 +149,45 @@ private:
     QString dir_;
 };
 
+bool pcxRgbMatches(const QByteArray& bytes, const QColor& expected, int expectedWidth, int expectedHeight)
+{
+    if (bytes.size() < 128 || quint8(bytes[0]) != 10 || quint8(bytes[3]) != 8
+        || quint8(bytes[65]) != 3) {
+        return false;
+    }
+    const auto word = [&bytes](int at) {
+        return int(quint8(bytes[at])) | (int(quint8(bytes[at + 1])) << 8);
+    };
+    const int width = word(8) - word(4) + 1;
+    const int height = word(10) - word(6) + 1;
+    const int stride = word(66);
+    if (width != expectedWidth || height != expectedHeight || stride < width) {
+        return false;
+    }
+    int at = 128;
+    for (int y = 0; y < height; ++y) {
+        QByteArray row;
+        while (row.size() < stride * 3) {
+            if (at >= bytes.size()) return false;
+            const quint8 token = quint8(bytes[at++]);
+            int count = 1;
+            char value = char(token);
+            if ((token & 0xC0) == 0xC0) {
+                count = token & 0x3F;
+                if (count == 0 || at >= bytes.size()) return false;
+                value = bytes[at++];
+            }
+            if (row.size() + count > stride * 3) return false;
+            row.append(QByteArray(count, value));
+        }
+        for (int x = 0; x < width; ++x) {
+            if (quint8(row[x]) != expected.red() || quint8(row[stride + x]) != expected.green()
+                || quint8(row[2 * stride + x]) != expected.blue()) return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 class SaveGifCopyTest : public QObject {
@@ -159,6 +198,8 @@ private slots:
     void init();
     void cleanup();
     void gifFilterOffered();
+    void pcxSaveRoutes();
+    void pcxSaveFailurePreservesDestination();
     void saveRecordedGifPathRewritesGif();
     void typedGifSuffixWritesGif();
     void saveUntitledPromptsForPath();
@@ -314,6 +355,47 @@ void SaveGifCopyTest::gifImportPreselectsGif()
     QVERIFY(window_->openDocumentAtPath(file));
     QCOMPARE(pictura::defaultSaveFilterIndex(window_->activeView()),
              pictura::saveFileFilters().indexOf(gifFilter()));
+}
+
+void SaveGifCopyTest::pcxSaveRoutes()
+{
+    auto* view = newDocument(QStringLiteral("PCX"));
+    QVERIFY(view);
+    const QString file = path(QStringLiteral("route.pcx"));
+    QVERIFY(window_->saveActiveAsWithOptions(file));
+    QVERIFY(pcxRgbMatches(fileBytes(file), Qt::white, 8, 8));
+    const QColor changed(10, 120, 220);
+    view->select_all();
+    pictura::edit_fill(*view, changed.rgba(), -1, QStringLiteral("normal"), 100, false);
+    view->deselect();
+    QVERIFY(window_->saveActive());
+    QVERIFY(pcxRgbMatches(fileBytes(file), changed, 8, 8));
+    auto* coordinator = window_->findChild<pictura::ImportSaveCoordinator*>();
+    QVERIFY(coordinator);
+    const QString copy = path(QStringLiteral("copy.pcx"));
+    QVERIFY(coordinator->saveCopyAsWithOptions(copy));
+    QVERIFY(pcxRgbMatches(fileBytes(copy), changed, 8, 8));
+}
+
+void SaveGifCopyTest::pcxSaveFailurePreservesDestination()
+{
+    QVERIFY(newDocument(QStringLiteral("PCX failure")));
+    const QString directory = path(QStringLiteral("locked-pcx"));
+    QVERIFY(QDir().mkpath(directory));
+    ScopedDirectoryPermissions restore(directory);
+    const QString file = directory + QStringLiteral("/existing.pcx");
+    QFile existing(file);
+    QVERIFY(existing.open(QIODevice::WriteOnly));
+    QCOMPARE(existing.write("old bytes"), qint64(9));
+    existing.close();
+#if defined(Q_OS_UNIX)
+    if (::geteuid() == 0) {
+        QSKIP("root ignores directory permissions");
+    }
+#endif
+    QVERIFY(QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    QVERIFY(!window_->saveActiveAsWithOptions(file));
+    QCOMPARE(fileBytes(file), QByteArrayLiteral("old bytes"));
 }
 
 void SaveGifCopyTest::gifWriteFailurePreservesPreviousFile()

@@ -305,11 +305,42 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         super::super::helpers::safe_io::import_file_limit(),
     )?;
     progress(25, "Decoding");
-    let (rgba, width, height) = decode_import(&bytes)?;
+    let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
+        Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
+            Some(pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?)
+        }
+        _ => None,
+    };
+    let (rgba, width, height, native) = if let Some(image) = pcx {
+        (image.rgba, image.width, image.height, image.native)
+    } else {
+        let (rgba, width, height) = decode_import(&bytes)?;
+        (rgba, width, height, None)
+    };
     progress(70, "Compositing");
     let mut doc = Document::from_rgba(&name, width, height, &rgba);
     apply_raster_profile(&mut doc, &bytes, policy, options);
     finalize_import(&mut doc, &rgba);
+    if let Some(native) = native {
+        let (mode, palette, samples, color_count) = match native {
+            pictura_codec::PcxNative::Indexed { indices, palette, color_count } => {
+                (ColorMode::Indexed, Some(*palette), indices, Some(color_count))
+            }
+            pictura_codec::PcxNative::Grayscale { samples } => {
+                (ColorMode::Grayscale, None, samples, None)
+            }
+        };
+        let samples = Samples::U8(samples.into());
+        let rect = PsdRect { top: 0, left: 0, bottom: height as i32, right: width as i32 };
+        if let Some(layer) = doc.layers.last_mut() {
+            layer.source_channels = Some(SourceChannels::new(BitDepth::Eight, rect, vec![(0, samples.clone())]));
+        }
+        doc.source.set_encoding(Some(mode), palette).ok()?;
+        doc.source.set_native(None, Some(SourcePlanes { depth: BitDepth::Eight, width, height, samples })).ok()?;
+        if mode == ColorMode::Indexed {
+            pictura_codec::set_indexed_metadata(&mut doc, color_count, None);
+        }
+    }
     if let Some(section) = pictura_codec::raster_image_resources(&bytes) {
         doc.image_resources = section.into();
     }

@@ -278,6 +278,7 @@ private slots:
     void tgaOptionsWrite();
     void cineonOptionsWrite();
     void pictOptionsWrite();
+    void pcxConversionCancellation();
     void gifSaveKeepsMode();
     void gifCancelLeavesMode();
     void gifWarningBeforeConversion();
@@ -339,6 +340,7 @@ void SaveFormatOptionsTest::formatKindForSuffix()
                  SaveFormatKind::Tga);
     }
     QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("cin")), SaveFormatKind::Cineon);
+    QCOMPARE(pictura::saveFormatKindForSuffix(QStringLiteral("PCX")), SaveFormatKind::Pcx);
     for (const char* suffix : {"pct", "pic", "pict"}) {
         QCOMPARE(pictura::saveFormatKindForSuffix(QString::fromLatin1(suffix)),
                  SaveFormatKind::Pict);
@@ -990,6 +992,51 @@ void SaveFormatOptionsTest::gifSaveKeepsMode()
     QCOMPARE(pictura::image_mode(*view), QStringLiteral("rgb"));
     window_->setGifDialogForTest(nullptr);
     window_->setSaveFormatDialogForTest(nullptr);
+    closeActive();
+}
+
+void SaveFormatOptionsTest::pcxConversionCancellation()
+{
+    pictura::PictureView* view = newView(QStringLiteral("transparent"));
+    QVERIFY(view);
+    QFile existing(path("cancelled.pcx"));
+    QVERIFY(existing.open(QIODevice::WriteOnly));
+    QCOMPARE(existing.write("existing"), qint64(8));
+    existing.close();
+    QString warning;
+    window_->setWarningDriverForTest([&warning](const QString&, const QString& text) {
+        warning = text;
+        return false;
+    });
+    QVERIFY(!window_->saveActiveAsWithOptions(path("cancelled.pcx")));
+    QVERIFY(warning.contains(QStringLiteral("white"), Qt::CaseInsensitive));
+    QVERIFY(existing.open(QIODevice::ReadOnly));
+    QCOMPARE(existing.readAll(), QByteArrayLiteral("existing"));
+    QCOMPARE(view->document_width(), 32);
+    closeActive();
+    QVERIFY(window_->newDocument(QStringLiteral("16-bit"), 32, 32, QStringLiteral("rgb"), 16,
+                                 QStringLiteral("white")));
+    warning.clear();
+    QVERIFY(!window_->saveActiveAsWithOptions(path("cancelled.pcx")));
+    QVERIFY(warning.contains(QStringLiteral("8 bits per channel"), Qt::CaseInsensitive));
+    QCOMPARE(window_->activeView()->document_depth_bits(), 16);
+    closeActive();
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(view->assign_profile(1));
+    warning.clear();
+    QVERIFY(!window_->saveActiveAsWithOptions(path("profile-cancelled.pcx")));
+    QVERIFY(warning.contains(QStringLiteral("profile"), Qt::CaseInsensitive));
+    QVERIFY(warning.contains(QStringLiteral("sRGB"), Qt::CaseInsensitive));
+    QVERIFY(!QFileInfo::exists(path("profile-cancelled.pcx")));
+    closeActive();
+    view = newView(QStringLiteral("white"));
+    QVERIFY(view);
+    QVERIFY(view->assign_profile(0));
+    warning.clear();
+    QVERIFY(window_->saveActiveAsWithOptions(path("srgb.pcx")));
+    QVERIFY(warning.isEmpty());
+    window_->setWarningDriverForTest(nullptr);
     closeActive();
 }
 

@@ -225,6 +225,8 @@ pub mod qobject {
         fn save(self: Pin<&mut Self>, path: &QString) -> bool;
         #[qinvokable]
         fn save_copy(self: Pin<&mut Self>, path: &QString) -> bool;
+        #[qinvokable]
+        fn pcx_requires_white_matte(self: Pin<&mut Self>) -> bool;
         /// Whether the document has unsaved changes (false when none).
         #[qinvokable]
         fn is_dirty(&self) -> bool;

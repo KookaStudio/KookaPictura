@@ -22,6 +22,7 @@ enum class SaveFormatKind {
     Tga = 9,
     Cineon = 10,
     Pict = 11,
+    Pcx = 12,
 };
 
 // The options kind for a path suffix (without the dot, any case); None for a

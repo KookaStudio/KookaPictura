@@ -643,6 +643,10 @@ pub(super) fn move_preview_region(
 pub(super) fn decode_import(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     let budget = pictura_codec::ImageBudget::default();
     let native = match pictura_codec::probe_image(bytes, budget) {
+        Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
+            let image = pictura_codec::decode_pcx(bytes, budget).ok()?;
+            return Some((image.rgba, image.width, image.height));
+        }
         Ok(probe) if probe.format == pictura_codec::ImageFormat::WebP => {
             pictura_codec::decode_webp(bytes, budget)
         }

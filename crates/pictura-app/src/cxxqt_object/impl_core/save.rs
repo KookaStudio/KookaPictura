@@ -9,6 +9,33 @@ use pictura_codec::{SaveFormat, SaveRoute};
 use pictura_core::{ColorMode, Samples};
 use std::path::Path;
 
+fn pcx_has_transparency(doc: &pictura_core::Document) -> bool {
+    let (width, height) = (doc.width as usize, doc.height as usize);
+    if doc.layers.is_empty() {
+        let channels = doc.composite.channels as usize;
+        let alpha = match channels { 2 => 1, 4 => 3, _ => return false };
+        let rows = pictura_render::band_rows(width) as usize;
+        for y in (0..height).step_by(rows.max(1)) {
+            let count = rows.min(height - y);
+            let mut samples = vec![0; width * count];
+            doc.composite.data.read_rect_into(0..width, alpha * height + y..alpha * height + y + count, width, &mut samples);
+            if samples.iter().any(|&v| v != 255) { return true; }
+        }
+        return false;
+    }
+    let rect = pictura_core::PsdRect { top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32 };
+    let mut transparent = false;
+    pictura_render::stream_composite(doc, rect, pictura_render::band_rows(width), |_, band| {
+        if !transparent {
+            let n = band.width as usize * band.height as usize;
+            let mut alpha = vec![0; n];
+            band.data.read_into(3 * n, &mut alpha);
+            transparent = alpha.iter().any(|&v| v != 255);
+        }
+    });
+    transparent
+}
+
 /// Why the bytes are written. Only `Copy` changes the engine bookkeeping.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SaveIntent {
@@ -31,6 +58,11 @@ pub(super) fn save_format_for_save(format_id: i32, suffix: &str) -> Option<SaveF
 impl qobject::PictureView {
     pub fn save(mut self: Pin<&mut Self>, path: &QString) -> bool {
         self.as_mut().save_with_intent(path, SaveIntent::Save, -1)
+    }
+
+    pub fn pcx_requires_white_matte(mut self: Pin<&mut Self>) -> bool {
+        self.as_mut().settle_pending_composite();
+        self.rust().session.doc.as_ref().is_some_and(pcx_has_transparency)
     }
 
     pub fn save_copy(mut self: Pin<&mut Self>, path: &QString) -> bool {
@@ -297,6 +329,7 @@ impl qobject::PictureView {
                 | pictura_codec::SaveKind::Eps
                 | pictura_codec::SaveKind::Dcs
                 | pictura_codec::SaveKind::Pict
+                | pictura_codec::SaveKind::Pcx
         ) && source_mode == ColorMode::Rgb;
         doc.composite
             .replace(save_composite(&doc, srgb))
@@ -551,6 +584,14 @@ mod tests {
     use super::*;
     use pictura_codec::{ColorReduction, Dither, PaletteOptions};
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn pcx_transparency_detection_uses_composited_alpha() {
+        let opaque = pictura_core::Document::from_rgba("opaque", 1, 1, &[1, 2, 3, 255]);
+        let clear = pictura_core::Document::from_rgba("clear", 1, 1, &[1, 2, 3, 0]);
+        assert!(!pcx_has_transparency(&opaque));
+        assert!(pcx_has_transparency(&clear));
+    }
 
     #[test]
     fn save_composite_converts_profiled_rgb_for_srgb_writers() {

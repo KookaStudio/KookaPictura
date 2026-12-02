@@ -51,6 +51,7 @@ pub enum SaveFormat {
     Tga,
     Cineon,
     Pict,
+    Pcx,
 }
 
 /// The facts behind a [`SaveFormat`], in display order.
@@ -70,7 +71,7 @@ pub struct SaveFormatFacts {
     pub flags: u32,
 }
 
-const FORMATS: [SaveFormatFacts; 15] = [
+const FORMATS: [SaveFormatFacts; 16] = [
     SaveFormatFacts {
         id: 0,
         name: "psd",
@@ -206,11 +207,20 @@ const FORMATS: [SaveFormatFacts; 15] = [
         route: SaveRoute::Engine(SaveKind::Pict),
         flags: FLAG_RASTER,
     },
+    SaveFormatFacts {
+        id: 15,
+        name: "pcx",
+        code: 12,
+        aliases: &["pcx"],
+        canonical: ".pcx",
+        route: SaveRoute::Engine(SaveKind::Pcx),
+        flags: FLAG_RASTER,
+    },
 ];
 
 impl SaveFormat {
     /// Every displayed Save As format, in ordinal/display order.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Psd,
         Self::Psb,
         Self::Png,
@@ -226,6 +236,7 @@ impl SaveFormat {
         Self::Tga,
         Self::Cineon,
         Self::Pict,
+        Self::Pcx,
     ];
 
     /// The catalog ordinal (0..13); the bridge's `i32` id.
@@ -399,6 +410,7 @@ mod tests {
             (SaveFormat::Tga, SaveRoute::Engine(SaveKind::Tga)),
             (SaveFormat::Cineon, SaveRoute::Engine(SaveKind::Cineon)),
             (SaveFormat::Pict, SaveRoute::Engine(SaveKind::Pict)),
+            (SaveFormat::Pcx, SaveRoute::Engine(SaveKind::Pcx)),
         ];
         for (format, route) in expected {
             assert_eq!(format.route(), route, "{format:?}");
