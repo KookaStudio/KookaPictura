@@ -489,12 +489,17 @@ pub(super) fn filter_gallery_preview(
         right: x + w.max(0),
     };
     if smart_apply::on_smart_object(rust) {
-        let names: Vec<String> = QList::<QString>::from(kinds).iter().map(ToString::to_string).collect();
+        let names: Vec<String> = QList::<QString>::from(kinds)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
         let values: Vec<f64> = params.into_iter().copied().collect();
         let steps = if names.is_empty() && values.is_empty() {
             Vec::new()
         } else {
-            let Some(steps) = smart_apply::stack_steps(&names, &values) else { return QImage::default(); };
+            let Some(steps) = smart_apply::stack_steps(&names, &values) else {
+                return QImage::default();
+            };
             steps
         };
         return canvas_proxy::smart_proxy_buffer(rust, &steps, true, region, scale)

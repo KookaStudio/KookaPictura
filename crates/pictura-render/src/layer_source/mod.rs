@@ -21,11 +21,11 @@ pub(crate) mod key;
 mod stack;
 pub(crate) use stack::stack_frame_count;
 #[cfg(test)]
+mod preview_tests;
+#[cfg(test)]
 mod stack_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod preview_tests;
 
 /// The default resident-byte budget.
 const DEFAULT_BUDGET: usize = 256 * 1024 * 1024;
@@ -491,7 +491,12 @@ fn ready_buffer(key: Key) -> Option<Arc<PixelBuffer>> {
 pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<CachedBuffer> {
     let (rect, hash) = filtered_source_key(layer, doc)?;
     let buffer = ready_buffer(Key::new(Kind::Filtered, hash))?;
-    Some(CachedBuffer { rect, buffer, content: hash, retain: true })
+    Some(CachedBuffer {
+        rect,
+        buffer,
+        content: hash,
+        retain: true,
+    })
 }
 
 pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuffer>> {
