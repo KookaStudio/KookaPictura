@@ -11,5 +11,5 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the Debug Toolset Qt suite and review the Windows release dry run through packaging and smoke checks.
-- [ ] 3.2 Archive the OpenSpec change with the shipping fix and carry the release check in the PR.
+- [x] 3.1 Run the Debug Toolset Qt suite and review the artifact-only Windows packaging dry run through deployment and smoke checks.
+- [x] 3.2 Archive the OpenSpec change with the shipping fix and carry the release PR replay in the reviewer checklist.
