@@ -110,7 +110,7 @@ void PicturaMainWindow::installPixelAspectPresetMenu()
         const bool present = view && view->has_document();
         const double current = present ? pictura::pixel_aspect_ratio(*view) : 1.0;
         bool matched = false;
-        for (auto preset = pixelAspectPresets_.cbegin(); preset != pixelAspectPresets_.cend();
+        for (auto preset = pixelAspectPresets_.constBegin(); preset != pixelAspectPresets_.constEnd();
              ++preset) {
             const double ratio = preset.value().toDouble();
             auto* action = new QAction(tr("%1 (%2)").arg(
@@ -216,7 +216,7 @@ void PicturaMainWindow::resetPixelAspectPresets()
     if (dialog.clickedButton() == reset) {
         pixelAspectPresets_ = defaultPresets();
     } else if (dialog.clickedButton() == keep) {
-        for (auto item = defaultPresets().cbegin(); item != defaultPresets().cend(); ++item) {
+        for (auto item = defaultPresets().constBegin(); item != defaultPresets().constEnd(); ++item) {
             pixelAspectPresets_.insert(item.key(), item.value());
         }
     } else {
