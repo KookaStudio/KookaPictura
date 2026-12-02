@@ -7,4 +7,4 @@
 ## Implementation
 
 - [x] 2.1 Render eligible Gallery and Shear previews from a ready chain or a bounded staged source, with an explicit unavailable fallback.
-- [ ] 2.2 Verify the implementation, complete any remaining scope and archive the change.
+- [x] 2.2 Verify the implementation, complete any remaining scope and archive the change.
