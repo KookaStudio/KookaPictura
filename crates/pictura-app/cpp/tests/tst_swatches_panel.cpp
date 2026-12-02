@@ -1,6 +1,5 @@
 #include <QtTest/QtTest>
 
-#include <QtCore/QDeadlineTimer>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -14,6 +13,7 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QToolButton>
@@ -88,50 +88,101 @@ public:
     DialogDriver()
     {
         QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { tick(); });
+        QObject::connect(&watchdog_, &QTimer::timeout, &watchdog_, [this] {
+            timedOut_ = true;
+            if (auto* dialog = openDialog()) {
+                if (auto* file = qobject_cast<QFileDialog*>(dialog); file && !files.isEmpty()) {
+                    qWarning() << "Expected file selection" << files.constFirst()
+                               << "but got" << file->selectedFiles();
+                }
+                dialog->reject();
+            }
+        });
         timer_.start(8);
+        watchdog_.setSingleShot(true);
+        watchdog_.start(6000);
     }
 
 private:
+    static QDialog* openDialog()
+    {
+        if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+            return modal;
+        }
+        QDialog* manager = nullptr;
+        for (auto* window : QApplication::topLevelWidgets()) {
+            if (!window->isVisible()) {
+                continue;
+            }
+            if (auto* file = qobject_cast<QFileDialog*>(window)) {
+                return file;
+            }
+            if (window->objectName() == QStringLiteral("presetManagerDialog")) {
+                manager = qobject_cast<QDialog*>(window);
+            }
+        }
+        return manager;
+    }
+
     void tick()
     {
-        auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        if (!modal) {
+        auto* dialog = openDialog();
+        if (!dialog) {
             return;
         }
-        if (deadline_.hasExpired()) {
-            modal->reject();
+        if (timedOut_) {
+            dialog->reject();
             return;
         }
-        if (auto* file = qobject_cast<QFileDialog*>(modal); file && !files.isEmpty()) {
-            const QString selected = files.takeFirst();
+        if (auto* file = qobject_cast<QFileDialog*>(dialog); file && !files.isEmpty()) {
+            const QString selected = files.constFirst();
             if (selected.isEmpty()) {
+                files.removeFirst();
                 file->reject();
             } else {
-                if (acceptedFile) {
-                    const auto after = acceptedFile;
-                    QObject::connect(file, &QDialog::accepted, file,
-                                     [after, selected] { after(selected); });
+                auto* name = file->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+                if (!name) {
+                    return;
                 }
-                file->selectFile(selected);
-                static_cast<QDialog*>(file)->accept();
+                const QFileInfo target(selected);
+                name->setText(selected);
+                QString expected = target.absoluteFilePath();
+                if (target.suffix().isEmpty() && !file->defaultSuffix().isEmpty()) {
+                    expected += QLatin1Char('.') + file->defaultSuffix();
+                }
+                if (file->selectedFiles() != QStringList{expected}) {
+                    return;
+                }
+                const auto onAccepted = QObject::connect(file, &QDialog::accepted, file,
+                    [this, selected] {
+                        files.removeFirst();
+                        if (acceptedFile) {
+                            acceptedFile(selected);
+                        }
+                    });
+                // Complete the test selection without the asynchronous file model's validation dialog.
+                file->QDialog::accept();
+                QObject::disconnect(onAccepted);
             }
-        } else if (auto* message = qobject_cast<QMessageBox*>(modal); message && !choices.isEmpty()) {
-            const QString choice = choices.takeFirst();
+        } else if (auto* message = qobject_cast<QMessageBox*>(dialog); message && !choices.isEmpty()) {
+            const QString& choice = choices.constFirst();
             for (auto* button : message->buttons()) {
                 if (QString(button->text()).remove(QLatin1Char('&')) == choice) {
+                    choices.removeFirst();
                     button->click();
                     return;
                 }
             }
             message->reject();
         } else if (files.isEmpty() && choices.isEmpty() && (!completed || completed())
-                   && modal->objectName() == QStringLiteral("presetManagerDialog")) {
-            modal->reject();
+                   && dialog->objectName() == QStringLiteral("presetManagerDialog")) {
+            dialog->reject();
         }
     }
 
     QTimer timer_;
-    QDeadlineTimer deadline_{6000};
+    QTimer watchdog_;
+    bool timedOut_ = false;
 };
 
 void chooseRename(pictura::SwatchGrid* grid, const QString& name, bool accept)
