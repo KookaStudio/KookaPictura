@@ -291,7 +291,13 @@ void ActiveLayerTitleTest::newDocumentName()
     bool accepted = false;
     elapsed.start();
     connect(&timer, &QTimer::timeout, &timer, [&] {
-        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        QDialog* dialog = nullptr;
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            if (widget->isVisible() && widget->objectName() == QStringLiteral("newDocumentDialog")) {
+                dialog = qobject_cast<QDialog*>(widget);
+                break;
+            }
+        }
         if (elapsed.elapsed() > 5000) {
             timer.stop();
             if (dialog) dialog->reject();
@@ -299,11 +305,6 @@ void ActiveLayerTitleTest::newDocumentName()
             return;
         }
         if (!dialog) return;
-        if (dialog->objectName() != QStringLiteral("newDocumentDialog")) {
-            timer.stop();
-            dialog->reject();
-            return;
-        }
         timer.stop();
         auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("newDocName"));
         if (!name) { dialog->reject(); return; }
