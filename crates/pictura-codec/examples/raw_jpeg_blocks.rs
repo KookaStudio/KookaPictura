@@ -12,7 +12,9 @@
 //! `neutral R G B` (the as-shot neutral, or `none`); then one line per block:
 //! `col row cam_r cam_g cam_b jpeg_r jpeg_g jpeg_b clipped`, where camera RGB
 //! is 0–1 over black–white, JPEG RGB is linear sRGB 0–1 and `clipped` is the
-//! share of raw photosites at the white level.
+//! share of raw photosites at the white level. Pass `--sony` before RAW to
+//! check preview geometry and append the fraction of JPEG pixels with any
+//! channel at either end of the 8-bit range.
 
 use pictura_codec::{demosaic, read_raw, CameraRgb, DemosaicMethod, DngImage, ImageBudget};
 
@@ -27,8 +29,12 @@ fn srgb_to_linear(v: u8) -> f64 {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let [_, raw_path, jpeg_path, cols, rows] = args.as_slice() else {
-        eprintln!("usage: raw_jpeg_blocks RAW JPEG COLS ROWS");
+    let (sony, paths) = match &args[1..] {
+        [flag, rest @ ..] if flag == "--sony" => (true, rest),
+        rest => (false, rest),
+    };
+    let [raw_path, jpeg_path, cols, rows] = paths else {
+        eprintln!("usage: raw_jpeg_blocks [--sony] RAW JPEG COLS ROWS");
         std::process::exit(2);
     };
     let (cols, rows): (usize, usize) = (cols.parse().unwrap(), rows.parse().unwrap());
@@ -53,27 +59,28 @@ fn main() {
     };
 
     let (jw, jh) = (jpeg.width() as usize, jpeg.height() as usize);
-    let mut out = vec![([0f64; 3], 0u64); cols * rows];
-    for (x, y, px) in jpeg.enumerate_pixels() {
-        let (x, y) = (x as usize, y as usize);
-        let block = &mut out[(y * rows / jh) * cols + x * cols / jw];
-        for (sum, v) in block.0.iter_mut().zip(px.0) {
-            *sum += srgb_to_linear(v);
-        }
-        block.1 += 1;
+    if sony {
+        let crop = raw.default_crop;
+        let lhs = jw as f64 * crop.height as f64;
+        let rhs = jh as f64 * crop.width as f64;
+        assert!(
+            raw.orientation == 1 && (lhs - rhs).abs() <= 0.01 * rhs,
+            "Sony preview orientation or aspect does not match the RAW crop"
+        );
     }
+    let out = jpeg_blocks(&jpeg, cols, rows, sony);
 
     for row in 0..rows {
         for col in 0..cols {
             let (sum, count, clipped) = cam[row * cols + col];
-            let (jsum, n) = out[row * cols + col];
+            let (jsum, n, jpeg_clipped) = out[row * cols + col];
             if count.contains(&0) || n == 0 {
                 continue;
             }
             let c: [f64; 3] = std::array::from_fn(|i| sum[i] / count[i] as f64);
             let j = jsum.map(|v| v / n as f64);
             let total: u64 = count.iter().sum();
-            println!(
+            print!(
                 "{col} {row} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6}",
                 c[0],
                 c[1],
@@ -83,7 +90,44 @@ fn main() {
                 j[2],
                 clipped as f64 / total as f64
             );
+            if sony {
+                print!(" {:.6}", jpeg_clipped as f64 / n as f64);
+            }
+            println!();
         }
+    }
+}
+
+fn jpeg_blocks(jpeg: &image::RgbImage, cols: usize, rows: usize, sony: bool) -> Vec<([f64; 3], u64, u64)> {
+    let (width, height) = (jpeg.width() as usize, jpeg.height() as usize);
+    let mut out = vec![([0f64; 3], 0u64, 0u64); cols * rows];
+    for (x, y, px) in jpeg.enumerate_pixels() {
+        let block = &mut out[(y as usize * rows / height) * cols + x as usize * cols / width];
+        for (sum, v) in block.0.iter_mut().zip(px.0) {
+            *sum += srgb_to_linear(v);
+        }
+        block.1 += 1;
+        if sony && px.0.iter().any(|&v| v == 0 || v == u8::MAX) {
+            block.2 += 1;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sony_jpeg_clipping_counts_pixels() {
+        let mut jpeg = image::RgbImage::from_pixel(20, 10, image::Rgb([128, 128, 128]));
+        jpeg.put_pixel(2, 2, image::Rgb([255, 128, 128]));
+        jpeg.put_pixel(3, 3, image::Rgb([128, 0, 128]));
+        let blocks = jpeg_blocks(&jpeg, 2, 1, true);
+        assert_eq!((blocks[0].1, blocks[0].2), (100, 2));
+        assert_eq!((blocks[1].1, blocks[1].2), (100, 0));
+        assert!(blocks[0].0.iter().all(|&v| v / 100.0 < 0.8));
+        assert_eq!(jpeg_blocks(&jpeg, 2, 1, false)[0].2, 0);
     }
 }
 
