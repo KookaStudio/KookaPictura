@@ -829,7 +829,7 @@ void OffthreadJobsTest::maskFullZoomPreviewRunsOnWorker()
     const bool reached = pictura::filter_preview_checkpoint_reached(*view);
     TimerProbe probe;
     probe.start();
-    QTest::qWait(100);
+    QTest::qWaitFor([&] { return probe.ticks >= 5; }, 1000);
     probe.stop();
     dialog.reject();
     pumpUntil([&] { return pictura::filter_preview_workers_stopped(*view); });

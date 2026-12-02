@@ -168,10 +168,12 @@ std::unique_ptr<VanishingPointDialog> VanishingPointTest::showDialog()
     if (!QTest::qWaitForWindowExposed(dialog.get())) {
         return nullptr;
     }
-    for (int i = 0; i < 1000 && !dialog->sessionReady(); ++i) { QTest::qWait(10); }
-    if (!dialog->sessionReady()) { return nullptr; }
-    for (int i = 0; i < 1000 && dialog->canvas()->planesPendingForTest(); ++i) { QTest::qWait(10); }
-    if (dialog->canvas()->planesPendingForTest()) { return nullptr; }
+    if (!QTest::qWaitFor([&] { return dialog->sessionReady(); }, 10000)) {
+        return nullptr;
+    }
+    if (!QTest::qWaitFor([&] { return !dialog->canvas()->planesPendingForTest(); }, 10000)) {
+        return nullptr;
+    }
     return dialog;
 }
 
