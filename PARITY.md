@@ -1,11 +1,11 @@
 # Feature parity tracker
 
-Assessed: 2026-12-01
-Pictura commit: c71b576e7
+Assessed: 2026-12-02
+Pictura commit: c65598f57
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes the active layer in document titles (#498), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 225 | 79 | 44 | 4 | 352 | 63.9% | 8 |
-| CS6 Standard, in scope | 225 | 79 | 38 | 2 | 344 | 65.4% | 8 |
-| CS6 Extended | 226 | 79 | 60 | 4 | 369 | 61.2% | 23 |
-| CS6 Extended, in scope | 226 | 79 | 39 | 2 | 346 | 65.3% | 23 |
-| CC 28.0 | 230 | 81 | 63 | 4 | 378 | 60.8% | 20 |
-| CC 28.0, in scope | 230 | 81 | 45 | 2 | 358 | 64.2% | 20 |
+| CS6 Standard | 226 | 79 | 43 | 4 | 352 | 64.2% | 8 |
+| CS6 Standard, in scope | 226 | 79 | 37 | 2 | 344 | 65.7% | 8 |
+| CS6 Extended | 227 | 79 | 59 | 4 | 369 | 61.5% | 23 |
+| CS6 Extended, in scope | 227 | 79 | 38 | 2 | 346 | 65.6% | 23 |
+| CC 28.0 | 231 | 81 | 62 | 4 | 378 | 61.1% | 20 |
+| CC 28.0, in scope | 231 | 81 | 44 | 2 | 358 | 64.5% | 20 |
 
 ## Baselines
 
@@ -48,7 +48,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
 | Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
-| Shell, panels & preferences | 32/60 (53.3%) | 32/63 (50.8%) | 32/62 (51.6%) |
+| Shell, panels & preferences | 33/60 (55.0%) | 33/63 (52.4%) | 33/62 (53.2%) |
 
 ## Feature rows
 
@@ -83,7 +83,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-23 | HEIC/HEIF read and write | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:1; src:6 | #1509 |
 | P-FMT-24 | AVIF read and write | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:1; src:6 | #1510 |
 | P-FMT-25 | DICOM read and analysis | N/A | Y | Y | Missing | non-goal | — | none | edition:Extended-only; DICOM is an intentional non-goal | non-goal:feasibility:74 |
-| P-FMT-26 | Camera raw open and demosaic | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/dng/develop.rs; crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs | manual:tst_raw_open covers the raw open route | DNG/CR2/CR3/NEF/ARW, ORF, RW2 and RAF File > Open route; CR3 decodes lossless and C-RAW frames, ported from LibRaw (#1474); approximate parity; ORF colour comes from the embedded matrix (#1471), and compressed ORF, 12- and 14-bit, decodes as LibRaw does, ported from LibRaw (#1535); RW2 decodes in every observed coding, the compressed ones ported from rawspeed (#1472, #1541), and 10 Panasonic bodies open with colour, nine from camera-JPEG fits (#1542; the rest #1558); per-camera matrices for 41 Canon (18 CR3 and 1 CR2 from camera-JPEG fits, #1574, #1579, #1583), 11 Nikon (plus 3 proxies) and 11 Sony bodies ship (#1465, #1469, #1470); RAF reads X-Trans and Bayer bodies, X-Trans through an edge-directed demosaic of Pictura's own design, and 24 Fujifilm bodies open with camera-JPEG-fitted colour (#1473, #1621); compressed RAF, lossless and lossy, decodes as LibRaw does, ported from LibRaw (#1620); SuperCCD and EXR bodies read, the SuperCCD lattice repacked and turned upright as LibRaw does, ported from LibRaw (#1621); SuperCCD SR bodies merge their R frame into extended highlight range, an approximation of our own (#1648); other Fujifilm bodies' colour (#1622) remains; smart-object open remains (#1466) | — |
+| P-FMT-26 | Camera raw open and demosaic | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/dng/develop.rs; crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs | manual:tst_raw_open covers the raw open route | DNG/CR2/CR3/NEF/ARW, ORF, RW2 and RAF File > Open route; CR3 decodes lossless and C-RAW frames, ported from LibRaw (#1474); approximate parity; ORF colour comes from the embedded matrix (#1471), and compressed ORF, 12- and 14-bit, decodes as LibRaw does, ported from LibRaw (#1535); RW2 decodes in every observed coding, the compressed ones ported from rawspeed (#1472, #1541), and 10 Panasonic bodies open with colour, nine from camera-JPEG fits (#1542; the rest #1558); per-camera matrices for 41 Canon (18 CR3 and 1 CR2 from camera-JPEG fits, #1574, #1579, #1583), 11 Nikon (plus 3 proxies) and 11 Sony bodies ship (#1465, #1469, #1470); the Sony ILCE-6300 takes an approximate camera JPEG fit checked on an independent capture (#1525); RAF reads X-Trans and Bayer bodies, X-Trans through an edge-directed demosaic of Pictura's own design, and 24 Fujifilm bodies open with camera-JPEG-fitted colour (#1473, #1621); compressed RAF, lossless and lossy, decodes as LibRaw does, ported from LibRaw (#1620); SuperCCD and EXR bodies read, the SuperCCD lattice repacked and turned upright as LibRaw does, ported from LibRaw (#1621); SuperCCD SR bodies merge their R frame into extended highlight range, an approximation of our own (#1648); other Fujifilm bodies' colour (#1622) remains; smart-object open remains (#1466) | — |
 | P-FMT-27 | DNG output | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/dng/write/ | none | Mosaic and linear DNG output with `crs:` settings; JPEG, TIFF and PSD from Save Options remain (#633) | — |
 | P-FMT-28 | Print | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Print colour management, proofing, marks, and persisted defaults remain | #634 |
 | P-FMT-29 | EXIF, IPTC, and XMP metadata | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
@@ -103,7 +103,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-43 | 3D file import (U3D, 3DS, OBJ, KMZ, Collada) | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-FMT-44 | Video frame import | Y | Y | Y | Missing | non-goal | — | none | Video is an intentional non-goal; src:1; src:7 | non-goal:feasibility:73 |
 | P-FMT-45 | Content Credentials | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1512 |
-| P-FMT-46 | Per-camera colour matrices for CR2 and vendor raw | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src/dng/camera_matrices.rs; crates/pictura-codec/src/dng/camera_jpeg_matrices.rs | none | 14 Canon CR2 and 8 Canon CR3 (plus 4 same-sensor aliases), 11 Nikon NEF and 11 Sony ARW bodies (plus 3 Sony same-sensor aliases) fit from spectral sensitivities, 3 Nikon bodies by same-sensor proxy; 9 Panasonic RW2 (#1542), 18 Canon CR3 (#1574, #1579, #1583), 1 Canon CR2 (#1583) and 24 Fujifilm RAF (#1473, #1621) bodies take approximate camera-JPEG fits; other cameras are refused; the EOS 600D CFA phase (#1476), unseeded Nikon (#1498), Sony (#1525) and Panasonic (#1558) and Fujifilm (#1622) bodies and the other vendor containers (#399) remain | follow-up: #1476, #1498, #1525, #1558, #1622 |
+| P-FMT-46 | Per-camera colour matrices for CR2 and vendor raw | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src/dng/camera_matrices.rs; crates/pictura-codec/src/dng/camera_jpeg_matrices.rs | none | 14 Canon CR2 and 8 Canon CR3 (plus 4 same-sensor aliases), 11 Nikon NEF and 11 Sony ARW bodies (plus 3 Sony same-sensor aliases) fit from spectral sensitivities, 3 Nikon bodies by same-sensor proxy; 1 Sony ILCE-6300 body (#1525), 9 Panasonic RW2 (#1542), 18 Canon CR3 (#1574, #1579, #1583), 1 Canon CR2 (#1583) and 24 Fujifilm RAF (#1473, #1621) bodies take approximate camera-JPEG fits; other cameras are refused; the EOS 600D CFA phase (#1476), unseeded Nikon (#1498), Sony (#1525) and Panasonic (#1558) and Fujifilm (#1622) bodies and the other vendor containers (#399) remain | follow-up: #1476, #1498, #1525, #1558, #1622 |
 | P-FMT-47 | Open a raw file as a Smart Object | Y | Y | Y | Missing | in-scope | — | none | Shift+Open Image raw open is not implemented | #1466 |
 
 ### Layers & compositing
@@ -498,7 +498,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-15 | Dark UI and icon set | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-16 | Panel docking and remembered layout | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-17 | Toolbox and options bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Missing | in-scope | — | none | Not implemented | UI-13 |
+| P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_build.cpp | manual:tst_quick_fill | Shift preserves transparency; selection and mask targets use Fill | UI-13 |
 | P-SHELL-19 | Localization and RTL UI | Y | Y | Y | Missing | in-scope | — | none | QTranslator, .qm, RTL, and locale number formatting remain | XC-2 |
 | P-SHELL-20 | Screen modes | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-21 | Rulers and guides | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -532,6 +532,9 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-12-02 | c65598f57 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
+| 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-01 | b8a82d877 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | 604f1bba8 | 223/352 (63.4%) | 224/369 (60.7%) | 28.0 | 228/378 (60.3%) |

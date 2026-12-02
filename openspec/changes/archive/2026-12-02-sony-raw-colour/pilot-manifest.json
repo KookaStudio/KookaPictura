@@ -1,0 +1,21 @@
+[
+  {
+    "model": "ILCE-6300",
+    "train": {
+      "sample": "ILCE-6300-783.ARW",
+      "url": "https://raw.pixls.us/getfile.php/783/nice/Sony%20-%20ILCE-6300%20-%2012bit%2012bit%20compressed%20%283:2%29.ARW",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "David Lang (ARW Artist tag), raw.pixls.us catalog ID 783",
+      "sha256": "cb4d97c2691762545e6c9f7cbe3f7ecd8fffb7cebe9e8a5add5dd58ab2c86f6a",
+      "scene": "Round brick tower under a blue sky"
+    },
+    "holdout": {
+      "sample": "ILCE-6300-979.ARW",
+      "url": "https://raw.pixls.us/getfile.php/979/nice/Sony%20-%20ILCE-6300%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "Lior Segev (ARW Artist tag), raw.pixls.us catalog ID 979",
+      "sha256": "d96dc154ed8811d52548dab52d32f9e25a654b574ce702325fae47c86e2a624a",
+      "scene": "Concrete rooftop with solar water heaters"
+    }
+  }
+]

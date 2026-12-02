@@ -3,7 +3,8 @@
 //! camera files.
 
 use pictura_codec::{
-    as_shot_transform, decode_raw_source, read_raw, DngColor, DngImage, ImageBudget, PsdError,
+    as_shot_transform, decode_raw_source, demosaic, read_raw, to_pro_photo, DemosaicMethod,
+    DngColor, DngImage, ImageBudget, PsdError,
 };
 use pictura_color::chroma::{self, Mat3};
 
@@ -276,7 +277,10 @@ fn known_sony_models_take_fitted_matrices() {
         sony("ILCE-7M3").color_matrix,
         sony("ILCE-7RM3").color_matrix
     );
-    assert_eq!(sony("ILCE-1").color_matrix, [None, None]);
+    let jpeg_fit = sony("ILCE-6300");
+    assert_eq!(jpeg_fit.calibration_illuminant, [Some(9), Some(24)]);
+    assert!(jpeg_fit.color_matrix.iter().all(Option::is_some));
+    assert_eq!(sony("UNLISTED-SONY").color_matrix, [None, None]);
 }
 
 #[test]
@@ -297,6 +301,20 @@ fn known_camera_arw_decodes() {
     assert_eq!(source.as_shot, want);
     let t = source.as_shot.temperature;
     assert!((2000.0..=12000.0).contains(&t), "{t} K");
+}
+
+#[test]
+fn single_matrix_arw_develops() {
+    let bytes = arw(&arw_spec("ILCE-7M3"));
+    let mut image = read_raw(&bytes, &ImageBudget::default()).expect("synthetic ARW reads");
+    image.color.color_matrix[1] = None;
+    image.color.calibration_illuminant[1] = None;
+    let transform = as_shot_transform(&image.color).expect("single matrix transform");
+    assert!((2000.0..=12000.0).contains(&transform.white_balance.temperature));
+    let camera = demosaic(&image, DemosaicMethod::Ahd, &ImageBudget::default())
+        .expect("synthetic ARW demosaics");
+    let developed = to_pro_photo(camera, &transform);
+    assert!(developed.rgb.iter().any(|&v| v != 0));
 }
 
 #[test]
@@ -462,7 +480,7 @@ fn corpus_colour(ext: &str) {
             eprintln!("{}: not read", path.display());
             continue;
         };
-        let known = image.color.color_matrix.iter().all(Option::is_some);
+        let known = image.color.color_matrix.iter().any(Option::is_some);
         let decoded = decode_raw_source(&bytes, &ImageBudget::default());
         if known {
             let source = decoded.unwrap_or_else(|e| panic!("{}: {e}", path.display()));

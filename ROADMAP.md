@@ -535,7 +535,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs`.
 - [ ] Open a raw file as a smart object (Shift+Open Image) (#1466)
 - [ ] CR2 CFA phase for the EOS 600D, so it takes its colour matrices (#1476)
-- [ ] Colour for the Sony bodies the matrix table does not seed yet (#1525)
+- [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
+      independent CC0 RAW capture (#1525).
+- [ ] Colour for the remaining 89 Sony bodies (#1525)
 - [x] **Fujifilm RAF and X-Trans demosaic** — `read_raw` names the
       `FUJIFILMCCD-RAW ` header as RAF and reads uncompressed 16-bit, 12-bit
       and 14-bit packed sensor planes of X-Trans and Bayer bodies, with CFA,
@@ -745,8 +747,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       fdinfo), Pictura Memory Budget (governor, scratch disk, tiles), Pictura
       Activity (open files, disk I/O, page faults, context switches, jobs
       running, edit and paint p50/p95), Platform (OS, desktop, memory, swap, a
-      per-CPU heat matrix, system GPU) and the build placeholder. Linux only; not a CS6 feature,
-      added by owner decision.
+      per-CPU heat matrix, system GPU) and the build placeholder. Live process
+      and machine counters require Linux. Platform identity, application
+      timings and memory-governor diagnostics are available on other platforms.
+      Added by owner decision as a Kooka extension.
       `crates/pictura-app/cpp/debug_toolset_panel.cpp`.
 - [ ] Status bar readouts and the status-bar options popup (#497)
 - [x] The active layer name in the title bar (#498)
@@ -805,7 +809,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       support (#507)
 - [ ] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)
-- [ ] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
+- [x] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
 
 ## Engine and performance
 

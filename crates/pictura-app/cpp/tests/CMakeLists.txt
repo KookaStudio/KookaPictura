@@ -77,6 +77,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_busy_job
     tst_document_jobs
     tst_edit_shortcuts
+    tst_quick_fill
     tst_workspaces
     tst_floating_workspaces
     tst_floating_workspaces_restart

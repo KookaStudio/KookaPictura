@@ -628,15 +628,20 @@ void DebugToolsetPanel::refreshNow()
     if (!sampler_) {
         return;
     }
-    apply(sampler_->sample(readDebugSources()));
+    const auto readings = readDebugSources();
+    apply(readings ? sampler_->sample(*readings) : DebugSnapshot{}, readings.has_value());
 }
 
-void DebugToolsetPanel::apply(const DebugSnapshot& s)
+void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
 {
     const auto set = [this](const QString& key, const QString& text) {
         if (QLabel* row = rows_.value(key)) {
             row->setText(text);
         }
+    };
+    const QString unavailable = tr("n/a");
+    const auto setCounter = [&](const QString& key, const QString& text) {
+        set(key, hasLinuxReadings ? text : unavailable);
     };
     const auto push = [this](const QString& key, double sample) {
         HistoryChart* chart = charts_.value(key);
@@ -647,13 +652,13 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s)
         }
         chart->setSeries(series);
     };
-    set(QStringLiteral("ram"), formatBytes(s.processRss));
-    set(QStringLiteral("swap"), formatBytes(s.processSwap));
-    set(QStringLiteral("cpu"), s.processCpu ? percentText(*s.processCpu) : waiting());
-    set(QStringLiteral("threads"), QString::number(s.processThreads));
+    setCounter(QStringLiteral("ram"), formatBytes(s.processRss));
+    setCounter(QStringLiteral("swap"), formatBytes(s.processSwap));
+    setCounter(QStringLiteral("cpu"), s.processCpu ? percentText(*s.processCpu) : waiting());
+    setCounter(QStringLiteral("threads"), QString::number(s.processThreads));
     const QString metricsJson = metrics_ ? metrics_() : QString();
     set(QStringLiteral("gpu"), gpuRowText(metricsJson));
-    set(QStringLiteral("ramSplit"), tr("anon %1 / file %2")
+    setCounter(QStringLiteral("ramSplit"), tr("anon %1 / file %2")
                                         .arg(formatBytes(s.rssAnon), formatBytes(s.rssFile)));
     set(QStringLiteral("gpuEngine"),
         !s.gpu.present ? tr("n/a")
@@ -684,20 +689,20 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s)
         }
     }
 
-    set(QStringLiteral("files"), QString::number(s.openFds));
-    set(QStringLiteral("disk"), tr("read %1, write %2")
+    setCounter(QStringLiteral("files"), QString::number(s.openFds));
+    setCounter(QStringLiteral("disk"), tr("read %1, write %2")
                                     .arg(rateText(s.ioReadBytesPerSec), rateText(s.ioWriteBytesPerSec)));
-    set(QStringLiteral("faults"), tr("minor %1, major %2")
+    setCounter(QStringLiteral("faults"), tr("minor %1, major %2")
                                       .arg(countRateText(s.minorFaultsPerSec),
                                            countRateText(s.majorFaultsPerSec)));
-    set(QStringLiteral("ctx"), tr("voluntary %1, involuntary %2")
+    setCounter(QStringLiteral("ctx"), tr("voluntary %1, involuntary %2")
                                    .arg(countRateText(s.ctxVoluntaryPerSec),
                                         countRateText(s.ctxInvoluntaryPerSec)));
     QStringList jobLines;
     for (const JobInFlight& job : s.jobs) {
         jobLines << tr("%1 %2 s").arg(job.kind).arg(static_cast<int>(job.seconds));
     }
-    set(QStringLiteral("jobs"), jobLines.isEmpty() ? tr("none") : jobLines.join(QLatin1Char('\n')));
+    setCounter(QStringLiteral("jobs"), jobLines.isEmpty() ? tr("none") : jobLines.join(QLatin1Char('\n')));
     set(QStringLiteral("edits"), timingText(metricsJson, true));
     set(QStringLiteral("paint"), timingText(metricsJson, false));
     set(QStringLiteral("gpuSystem"),
@@ -717,7 +722,9 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s)
             groupChart_->push(name, percent);
         }
     }
-    push(QStringLiteral("ram"), static_cast<double>(s.processRss));
+    if (hasLinuxReadings) {
+        push(QStringLiteral("ram"), static_cast<double>(s.processRss));
+    }
     if (s.processCpu) {
         push(QStringLiteral("cpu"), *s.processCpu);
     }
@@ -728,26 +735,26 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s)
             lines << QStringLiteral("%1 %2 (%3)").arg(use.group, percentText(use.cpuPercent),
                                                       QString::number(use.threads));
         }
-        set(QStringLiteral("busiest"), lines.join(QLatin1Char('\n')));
+        setCounter(QStringLiteral("busiest"), lines.join(QLatin1Char('\n')));
     } else {
-        set(QStringLiteral("busiest"), waiting());
+        setCounter(QStringLiteral("busiest"), waiting());
     }
 
     set(QStringLiteral("os"), os_);
     set(QStringLiteral("architecture"), architecture_);
     set(QStringLiteral("desktop"), desktop_.isEmpty() ? tr("Unknown") : desktop_);
     set(QStringLiteral("session"), session_.isEmpty() ? tr("Unknown") : session_);
-    set(QStringLiteral("memory"),
+    setCounter(QStringLiteral("memory"),
         tr("%1 total, %2 used, %3 cached")
             .arg(formatBytes(s.memTotal), formatBytes(s.memUsed), formatBytes(s.memCached)));
-    set(QStringLiteral("swapUsed"),
+    setCounter(QStringLiteral("swapUsed"),
         tr("%1 of %2").arg(formatBytes(s.swapUsed), formatBytes(s.swapTotal)));
-    set(QStringLiteral("swapLocation"),
+    setCounter(QStringLiteral("swapLocation"),
         s.swapLocation.isEmpty() ? tr("none") : s.swapLocation);
-    set(QStringLiteral("swapIo"),
+    setCounter(QStringLiteral("swapIo"),
         tr("in %1, out %2").arg(rateText(s.swapInBytesPerSec), rateText(s.swapOutBytesPerSec)));
     heat_->setLoads(s.cpuPercents ? *s.cpuPercents : QList<double>());
-    set(QStringLiteral("load"),
+    setCounter(QStringLiteral("load"),
         QStringLiteral("%1  %2  %3")
             .arg(s.load1, 0, 'f', 2)
             .arg(s.load5, 0, 'f', 2)
