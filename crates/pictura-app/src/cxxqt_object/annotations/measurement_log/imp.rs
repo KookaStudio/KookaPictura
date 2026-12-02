@@ -39,9 +39,24 @@ enum Point {
 }
 
 const HEADERS: [&str; 18] = [
-    "Label", "Document", "Source", "Date and Time", "Scale", "Scale Units", "Scale Factor",
-    "Count", "Length", "Angle", "Area", "Perimeter", "Circularity", "Width", "Height",
-    "Gray Value", "Integrated Density", "Histogram",
+    "Label",
+    "Document",
+    "Source",
+    "Date and Time",
+    "Scale",
+    "Scale Units",
+    "Scale Factor",
+    "Count",
+    "Length",
+    "Angle",
+    "Area",
+    "Perimeter",
+    "Circularity",
+    "Width",
+    "Height",
+    "Gray Value",
+    "Integrated Density",
+    "Histogram",
 ];
 
 impl Point {
@@ -72,9 +87,17 @@ impl Source {
         match self {
             Self::Ruler => count | Length.mask() | Angle.mask(),
             Self::Count => count,
-            Self::Selection => count | Area.mask() | Perimeter.mask() | Circularity.mask()
-                | Width.mask() | Height.mask() | Gray.mask() | IntegratedDensity.mask()
-                | Histogram.mask(),
+            Self::Selection => {
+                count
+                    | Area.mask()
+                    | Perimeter.mask()
+                    | Circularity.mask()
+                    | Width.mask()
+                    | Height.mask()
+                    | Gray.mask()
+                    | IntegratedDensity.mask()
+                    | Histogram.mask()
+            }
         }
     }
 }
@@ -149,16 +172,28 @@ enum Cell<'a> {
 }
 
 fn scale_text(scale: &MeasurementScale) -> String {
-    format!("{} px = {} {}", scale.pixel_length(), scale.logical_length(), scale.units())
+    format!(
+        "{} px = {} {}",
+        scale.pixel_length(),
+        scale.logical_length(),
+        scale.units()
+    )
 }
 
 fn gray_text(gray: &Gray) -> String {
-    format!("{:.3} / {:.3} / {:.3} / {:.3}", gray.mean, gray.median, gray.min, gray.max)
+    format!(
+        "{:.3} / {:.3} / {:.3} / {:.3}",
+        gray.mean, gray.median, gray.min, gray.max
+    )
 }
 
 impl Row {
     fn new(meta: &Arc<Metadata>, label: String) -> Self {
-        Self { meta: Arc::clone(meta), label, values: std::array::from_fn(|_| None) }
+        Self {
+            meta: Arc::clone(meta),
+            label,
+            values: std::array::from_fn(|_| None),
+        }
     }
 
     fn set(&mut self, point: Point, value: Value) {
@@ -186,8 +221,13 @@ impl Row {
             x if x == Point::Scale as u8 => Scale(&self.meta.scale),
             x if x == Point::Units as u8 => Text(self.meta.scale.units()),
             x if x == Point::Factor as u8 => {
-                let factor = f64::from(self.meta.scale.pixel_length()) / self.meta.scale.logical_length();
-                if factor.is_finite() { Number(factor) } else { Empty }
+                let factor =
+                    f64::from(self.meta.scale.pixel_length()) / self.meta.scale.logical_length();
+                if factor.is_finite() {
+                    Number(factor)
+                } else {
+                    Empty
+                }
             }
             x => match &self.values[usize::from(x)] {
                 None => Empty,
@@ -235,7 +275,10 @@ pub(in crate::cxxqt_object::annotations) fn new_measurement_log() -> Box<Measure
     Box::default()
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_ready(view: &PictureView, code: u8) -> bool {
+pub(in crate::cxxqt_object::annotations) fn measurement_log_ready(
+    view: &PictureView,
+    code: u8,
+) -> bool {
     Edition::from_env().is_extended() && source(code).and_then(|s| input(view.rust(), s)).is_some()
 }
 
@@ -251,7 +294,14 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_record(
         return 0;
     }
     let Some(source) = source(code) else { return 0 };
-    record(log, view.rust(), source, points, document.to_string(), timestamp.to_string())
+    record(
+        log,
+        view.rust(),
+        source,
+        points,
+        document.to_string(),
+        timestamp.to_string(),
+    )
 }
 
 fn record(
@@ -262,12 +312,19 @@ fn record(
     document: String,
     timestamp: String,
 ) -> i32 {
-    let Some(input) = input(rust, source) else { return 0 };
+    let Some(input) = input(rust, source) else {
+        return 0;
+    };
     if points & source.points() == 0 {
         return -1;
     }
-    let scale = rust.session.doc.as_ref().and_then(|doc| doc.measurement_scale.custom())
-        .cloned().unwrap_or_default();
+    let scale = rust
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| doc.measurement_scale.custom())
+        .cloned()
+        .unwrap_or_default();
     let meta = Arc::new(Metadata {
         document,
         timestamp,
@@ -279,7 +336,11 @@ fn record(
     let label = format!("Measurement {id}");
     let mut row = Row::new(&meta, label.clone());
     let rows = match input {
-        Input::Ruler { length, angle, arms } => {
+        Input::Ruler {
+            length,
+            angle,
+            arms,
+        } => {
             row.number(Point::Length, meta.scale.logical_distance(length));
             row.number(Point::Angle, angle);
             row.set(Point::Count, Value::Integer(arms));
@@ -348,14 +409,29 @@ fn scan_selection(
     let mut y = bounds.top;
     while y < bounds.bottom {
         let end = (y + rows).min(bounds.bottom);
-        let rect = PsdRect { top: y, bottom: end, ..bounds };
-        let pixels = (gray || histogram_channels > 0).then(|| picture::picture_region(doc, rust, rect));
-        let managed = pixels.as_ref().map(|pixels| pictura_codec::buffer_to_srgb(doc, pixels));
+        let rect = PsdRect {
+            top: y,
+            bottom: end,
+            ..bounds
+        };
+        let pixels =
+            (gray || histogram_channels > 0).then(|| picture::picture_region(doc, rust, rect));
+        let managed = pixels
+            .as_ref()
+            .map(|pixels| pictura_codec::buffer_to_srgb(doc, pixels));
         for sy in y..end {
-            let line = PsdRect { top: sy, bottom: sy + 1, ..bounds };
+            let line = PsdRect {
+                top: sy,
+                bottom: sy + 1,
+                ..bounds
+            };
             selection.read_rect(line, &mut coverage);
             let samples = managed.as_ref().map(|pixels| {
-                (pixels.data.as_slice(), pixels.pixel_count(), (sy - y) as usize * width)
+                (
+                    pixels.data.as_slice(),
+                    pixels.pixel_count(),
+                    (sy - y) as usize * width,
+                )
             });
             scan.row((sy - bounds.top) as usize, &coverage, samples)?;
         }
@@ -373,8 +449,14 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_size(log: &Measureme
     log.rows.len() as u32
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_text(log: &MeasurementLog, row: u32, column: u8) -> QString {
-    let Some(row) = log.rows.get(row as usize) else { return QString::default() };
+pub(in crate::cxxqt_object::annotations) fn measurement_log_text(
+    log: &MeasurementLog,
+    row: u32,
+    column: u8,
+) -> QString {
+    let Some(row) = log.rows.get(row as usize) else {
+        return QString::default();
+    };
     match row.cell(column) {
         Cell::Empty => QString::default(),
         Cell::Text(text) => QString::from(text),
@@ -386,8 +468,14 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_text(log: &Measureme
     }
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_number(log: &MeasurementLog, row: u32, column: u8) -> f64 {
-    let Some(row) = log.rows.get(row as usize) else { return f64::NAN };
+pub(in crate::cxxqt_object::annotations) fn measurement_log_number(
+    log: &MeasurementLog,
+    row: u32,
+    column: u8,
+) -> f64 {
+    let Some(row) = log.rows.get(row as usize) else {
+        return f64::NAN;
+    };
     match row.cell(column) {
         Cell::Integer(value) => value as f64,
         Cell::Number(value) => value,
@@ -396,7 +484,10 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_number(log: &Measure
     }
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_delete(log: &mut MeasurementLog, rows: &[u32]) {
+pub(in crate::cxxqt_object::annotations) fn measurement_log_delete(
+    log: &mut MeasurementLog,
+    rows: &[u32],
+) {
     let remove: BTreeSet<_> = rows.iter().copied().collect();
     let mut index = 0;
     log.rows.retain(|_| {
@@ -415,8 +506,13 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_export_start(
     if log.export.is_some() || rows.is_empty() || columns.is_empty() || path.is_empty() {
         return false;
     }
-    let Some(rows) = rows.iter().map(|&row| log.rows.get(row as usize).map(Arc::clone))
-        .collect::<Option<Vec<_>>>() else { return false };
+    let Some(rows) = rows
+        .iter()
+        .map(|&row| log.rows.get(row as usize).map(Arc::clone))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
     if columns.iter().any(|&col| usize::from(col) >= HEADERS.len()) {
         return false;
     }
@@ -426,12 +522,18 @@ pub(in crate::cxxqt_object::annotations) fn measurement_log_export_start(
     true
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_export_running(log: &MeasurementLog) -> bool {
+pub(in crate::cxxqt_object::annotations) fn measurement_log_export_running(
+    log: &MeasurementLog,
+) -> bool {
     log.export.as_ref().is_some_and(|job| !job.is_finished())
 }
 
-pub(in crate::cxxqt_object::annotations) fn measurement_log_export_finish(log: &mut MeasurementLog) -> QString {
-    let Some(job) = log.export.take() else { return QString::default() };
+pub(in crate::cxxqt_object::annotations) fn measurement_log_export_finish(
+    log: &mut MeasurementLog,
+) -> QString {
+    let Some(job) = log.export.take() else {
+        return QString::default();
+    };
     match job.join() {
         Ok(Ok(())) => QString::default(),
         Ok(Err(error)) => QString::from(error.as_str()),
@@ -445,31 +547,59 @@ fn export(path: &Path, rows: &[Arc<Row>], columns: &[u8]) -> Result<(), String> 
         Cell(MeasurementCell<'a>),
         Histogram(Vec<HistogramChannel<'a>>),
     }
-    let values: Vec<Vec<_>> = rows.iter().map(|row| columns.iter().map(|&column| {
-        match row.cell(column) {
-            Cell::Empty => ExportValue::Cell(MeasurementCell::Empty),
-            Cell::Text(text) => ExportValue::Cell(MeasurementCell::Text(text)),
-            Cell::Integer(value) => ExportValue::Cell(MeasurementCell::Integer(value)),
-            Cell::Number(value) => ExportValue::Cell(MeasurementCell::Number(value)),
-            Cell::Scale(scale) => ExportValue::Text(scale_text(scale)),
-            Cell::Gray(gray) => ExportValue::Text(gray_text(gray)),
-            Cell::Histogram(data) => {
-                let names: &[&str] = if data.len() == 1 { &["Gray"] } else { &["Red", "Green", "Blue"] };
-                ExportValue::Histogram(data.iter().zip(names).map(|(bins, &name)| {
-                    HistogramChannel { name, bins }
-                }).collect())
-            }
-        }
-    }).collect()).collect();
-    let cells: Vec<Vec<_>> = values.iter().map(|row| row.iter().map(|value| match value {
-        ExportValue::Text(text) => MeasurementCell::Text(text),
-        ExportValue::Cell(MeasurementCell::Text(text)) => MeasurementCell::Text(text),
-        ExportValue::Cell(MeasurementCell::Integer(value)) => MeasurementCell::Integer(*value),
-        ExportValue::Cell(MeasurementCell::Number(value)) => MeasurementCell::Number(*value),
-        ExportValue::Cell(_) => MeasurementCell::Empty,
-        ExportValue::Histogram(channels) => MeasurementCell::Histogram(channels),
-    }).collect()).collect();
-    let headers: Vec<_> = columns.iter().map(|&column| HEADERS[usize::from(column)]).collect();
+    let values: Vec<Vec<_>> = rows
+        .iter()
+        .map(|row| {
+            columns
+                .iter()
+                .map(|&column| match row.cell(column) {
+                    Cell::Empty => ExportValue::Cell(MeasurementCell::Empty),
+                    Cell::Text(text) => ExportValue::Cell(MeasurementCell::Text(text)),
+                    Cell::Integer(value) => ExportValue::Cell(MeasurementCell::Integer(value)),
+                    Cell::Number(value) => ExportValue::Cell(MeasurementCell::Number(value)),
+                    Cell::Scale(scale) => ExportValue::Text(scale_text(scale)),
+                    Cell::Gray(gray) => ExportValue::Text(gray_text(gray)),
+                    Cell::Histogram(data) => {
+                        let names: &[&str] = if data.len() == 1 {
+                            &["Gray"]
+                        } else {
+                            &["Red", "Green", "Blue"]
+                        };
+                        ExportValue::Histogram(
+                            data.iter()
+                                .zip(names)
+                                .map(|(bins, &name)| HistogramChannel { name, bins })
+                                .collect(),
+                        )
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let cells: Vec<Vec<_>> = values
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|value| match value {
+                    ExportValue::Text(text) => MeasurementCell::Text(text),
+                    ExportValue::Cell(MeasurementCell::Text(text)) => MeasurementCell::Text(text),
+                    ExportValue::Cell(MeasurementCell::Integer(value)) => {
+                        MeasurementCell::Integer(*value)
+                    }
+                    ExportValue::Cell(MeasurementCell::Number(value)) => {
+                        MeasurementCell::Number(*value)
+                    }
+                    ExportValue::Cell(_) => MeasurementCell::Empty,
+                    ExportValue::Histogram(channels) => MeasurementCell::Histogram(channels),
+                })
+                .collect()
+        })
+        .collect();
+    let headers: Vec<_> = columns
+        .iter()
+        .map(|&column| HEADERS[usize::from(column)])
+        .collect();
     let cells: Vec<_> = cells.iter().map(Vec::as_slice).collect();
-    measurement_export::export_measurements(path, &headers, &cells).map_err(|error| error.to_string())
+    measurement_export::export_measurements(path, &headers, &cells)
+        .map_err(|error| error.to_string())
 }
