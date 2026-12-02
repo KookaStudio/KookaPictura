@@ -18,15 +18,9 @@ pub(super) fn write(raster: &Raster, palette_count: Option<usize>) -> Result<Vec
     if raster.rgba.len() < rgba_len {
         return Err(PsdError::Invalid("short PCX source".into()));
     }
-    if raster.mode == ColorMode::Grayscale
-        && raster.rgba[..rgba_len]
-            .chunks_exact(4)
-            .all(|p| p[0] == p[1] && p[1] == p[2])
-    {
-        let gray: Vec<u8> = raster.rgba[..rgba_len]
-            .chunks_exact(4)
-            .map(|p| over_white(p[0], p[3]))
-            .collect();
+    let pixels = raster.rgba[..rgba_len].as_chunks::<4>().0;
+    if raster.mode == ColorMode::Grayscale && pixels.iter().all(|p| p[0] == p[1] && p[1] == p[2]) {
+        let gray: Vec<u8> = pixels.iter().map(|p| over_white(p[0], p[3])).collect();
         let mut palette = [0u8; 768];
         for i in 0..256 {
             palette[i] = i as u8;
@@ -80,9 +74,9 @@ pub(super) fn write(raster: &Raster, palette_count: Option<usize>) -> Result<Vec
     let mut row = vec![0u8; stride];
     for y in 0..height as usize {
         for channel in 0..3 {
-            for x in 0..width as usize {
-                let offset = (y * width as usize + x) * 4;
-                row[x] = over_white(raster.rgba[offset + channel], raster.rgba[offset + 3]);
+            for (x, sample) in row[..width as usize].iter_mut().enumerate() {
+                let pixel = pixels[y * width as usize + x];
+                *sample = over_white(pixel[channel], pixel[3]);
             }
             encode_row(&row, &mut out);
         }

@@ -178,7 +178,7 @@ fn pcx_grayscale_pixel_marker_is_not_a_palette() {
     bytes.extend_from_slice(&pixels);
     let image = decode_pcx(&bytes, budget()).expect("palette-free grayscale");
     assert_eq!(image.rgba.len(), 800 * 4);
-    for (sample, pixel) in pixels.iter().zip(image.rgba.chunks_exact(4)) {
+    for (sample, pixel) in pixels.iter().zip(image.rgba.as_chunks::<4>().0) {
         assert_eq!(pixel, &[*sample, *sample, *sample, 255]);
     }
 }

@@ -147,7 +147,7 @@ pub fn decode_pcx(bytes: &[u8], budget: ImageBudget) -> Result<PcxImage, PcxErro
     if depth > 4 && trailer.is_none() && u16_at(bytes, 68) != 2 {
         return Err(PcxError::Malformed("missing palette"));
     }
-    let indices: Vec<u8> = image.rgba.chunks_exact(4).map(|p| p[0]).collect();
+    let indices: Vec<u8> = image.rgba.as_chunks::<4>().0.iter().map(|p| p[0]).collect();
     let mut palette = Box::new([0u8; 768]);
     for index in 0..(1usize << depth) {
         let color = if let Some(at) = trailer {
@@ -174,7 +174,7 @@ pub fn decode_pcx(bytes: &[u8], budget: ImageBudget) -> Result<PcxImage, PcxErro
         && (0..256).all(|i| {
             palette[i] == i as u8 && palette[256 + i] == i as u8 && palette[512 + i] == i as u8
         });
-    for pixel in image.rgba.chunks_exact_mut(4) {
+    for pixel in image.rgba.as_chunks_mut::<4>().0 {
         let index = usize::from(pixel[0]);
         pixel[..3].copy_from_slice(&[palette[index], palette[256 + index], palette[512 + index]]);
     }
