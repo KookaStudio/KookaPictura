@@ -108,7 +108,11 @@ pub(super) fn mask_thumbnail_positioned(
     positioned_coverage_thumbnail(
         mask.rect,
         mask.data.as_ref(),
-        if mask.data.is_none() { 255 } else { mask.default_color },
+        if mask.data.is_none() {
+            255
+        } else {
+            mask.default_color
+        },
         doc_width,
         doc_height,
         size,
