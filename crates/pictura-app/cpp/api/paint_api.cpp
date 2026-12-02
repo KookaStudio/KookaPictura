@@ -59,6 +59,11 @@ bool Stroke::hold()
     return paint_hold(*view_);
 }
 
+double Stroke::erodibleWear() const
+{
+    return open_ && view_ ? brush_erodible_wear(*view_) : -1.0;
+}
+
 bool Stroke::present()
 {
     if (!open_ || !view_) {

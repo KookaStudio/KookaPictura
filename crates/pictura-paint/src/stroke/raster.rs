@@ -7,6 +7,7 @@ use std::ops::Range;
 use super::{PlaneIndex, Stencil};
 use crate::bristle::BristleDab;
 use crate::healing::RgbaImage;
+use crate::media_tip::MediaDab;
 use crate::tip::TipParams;
 use crate::PaintMode;
 use pictura_core::{Layer, Plane, PsdRect, TileMut};
@@ -33,6 +34,7 @@ pub(super) struct DabRaster<'a> {
     pub(super) params: &'a TipParams,
     pub(super) bristle: Option<&'a BristleDab>,
     pub(super) sampled: Option<&'a super::SampledTip>,
+    pub(super) media: Option<&'a MediaDab>,
     pub(super) dab_x: f32,
     pub(super) dab_y: f32,
     pub(super) flow: f32,
@@ -117,6 +119,8 @@ impl DabRaster<'_> {
             let dx = (lx as f32 + 0.5) - self.dab_x;
             let cov = if let Some(sample) = self.sampled {
                 sample.coverage(self.params, dx, dy)
+            } else if let Some(media) = self.media {
+                media.coverage(self.params, dx, dy)
             } else {
                 match self.bristle {
                     Some(bristle) => bristle.coverage(dx, dy),

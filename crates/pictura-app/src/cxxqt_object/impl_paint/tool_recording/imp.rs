@@ -121,6 +121,7 @@ impl ToolStrokeStep {
                     thickness: byte("bristle_thickness").unwrap_or(50),
                     stiffness: byte("bristle_stiffness").unwrap_or(50),
                 }),
+            media_tip: None,
         }
         .sanitized();
         Ok(Self {
@@ -337,8 +338,8 @@ pub(crate) fn take_tool_stroke_error() -> Option<ToolStrokeError> {
     STATE.with(|state| state.borrow_mut().last_error.take())
 }
 
-pub(crate) fn brush_recording_kind(sampled: bool) -> ToolStrokeKind {
-    if sampled {
+pub(crate) fn brush_recording_kind(sampled: bool, cfg: &StrokeConfig) -> ToolStrokeKind {
+    if sampled || cfg.media_tip.is_some() {
         ToolStrokeKind::Native
     } else {
         ToolStrokeKind::Paint
