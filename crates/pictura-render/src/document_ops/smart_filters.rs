@@ -80,7 +80,11 @@ pub fn has_smart_filter_mask(doc: &Document, path: &str) -> bool {
 }
 
 /// Add the filter mask of the smart-object layer at `path`.
-pub fn add_smart_filter_mask(doc: &mut Document, path: &str, selection: Option<FilterMask>) -> bool {
+pub fn add_smart_filter_mask(
+    doc: &mut Document,
+    path: &str,
+    selection: Option<FilterMask>,
+) -> bool {
     resolve_path_mut(doc, path)
         .is_some_and(|layer| pictura_codec::add_filter_mask(layer, selection).is_ok())
 }

@@ -355,7 +355,11 @@ pub(super) fn layer_smart_filter_mask_thumbnail(
         positioned_coverage_thumbnail(
             mask.rect,
             Some(&mask.data),
-            if object.filter_mask_extend_with_white { 255 } else { 0 },
+            if object.filter_mask_extend_with_white {
+                255
+            } else {
+                0
+            },
             doc.width,
             doc.height,
             size.clamp(0, 64) as u32,

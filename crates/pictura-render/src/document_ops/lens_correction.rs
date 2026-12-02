@@ -204,7 +204,12 @@ mod tests {
     #[test]
     fn smart_apply_refuses_ineligible_targets() {
         let mut missing = smart_doc();
-        assert!(!apply_lens_correction(&mut missing, "9", &slots(20.0), None));
+        assert!(!apply_lens_correction(
+            &mut missing,
+            "9",
+            &slots(20.0),
+            None
+        ));
 
         let mut raster = smart_doc();
         pictura_codec::edit_layer(raster.layers[0].as_mut(), |parts| parts.smart_object = None);

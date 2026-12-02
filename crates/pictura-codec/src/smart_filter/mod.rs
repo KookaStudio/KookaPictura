@@ -627,7 +627,11 @@ fn set_filter_mask_flags(
         if let Some(filter_fx) = edit.fx_mut() {
             set_object_item(filter_fx, b"filterMaskEnable", DescValue::Bool(enabled));
             if let Some(extend) = extend_with_white {
-                set_object_item(filter_fx, b"filterMaskExtendWithWhite", DescValue::Bool(extend));
+                set_object_item(
+                    filter_fx,
+                    b"filterMaskExtendWithWhite",
+                    DescValue::Bool(extend),
+                );
             }
             wrote = true;
         }
@@ -687,7 +691,10 @@ fn attach_with_mask(
 ) -> Result<(), PsdError> {
     let initialize_mask = layer.smart_object.as_ref().is_some_and(|object| {
         let replaces_filter = replace
-            && object.smart_filters.iter().any(|f| f.filter_id == filter.filter_id);
+            && object
+                .smart_filters
+                .iter()
+                .any(|f| f.filter_id == filter.filter_id);
         object.filter_mask.is_none()
             && !replaces_filter
             && (object.smart_filters.is_empty() || selection.is_some())
@@ -699,7 +706,10 @@ fn attach_with_mask(
     Ok(())
 }
 
-fn install_filter_mask(layer: &mut LayerParts, selection: Option<FilterMask>) -> Result<(), PsdError> {
+fn install_filter_mask(
+    layer: &mut LayerParts,
+    selection: Option<FilterMask>,
+) -> Result<(), PsdError> {
     let white = selection.is_none();
     let mask = selection.unwrap_or_else(|| FilterMask {
         rect: PsdRect {
@@ -723,9 +733,11 @@ fn install_filter_mask(layer: &mut LayerParts, selection: Option<FilterMask>) ->
 /// whenever no selection has been supplied.
 pub fn add_filter_mask(layer: &mut Layer, selection: Option<FilterMask>) -> Result<(), PsdError> {
     crate::stage_content::try_edit_layer(layer, |parts| {
-        if !parts.smart_object.as_ref().is_some_and(|object| {
-            object.filter_mask.is_none() && !object.smart_filters.is_empty()
-        }) {
+        if !parts
+            .smart_object
+            .as_ref()
+            .is_some_and(|object| object.filter_mask.is_none() && !object.smart_filters.is_empty())
+        {
             return Err(malformed("layer has no maskless smart filter stack"));
         }
         install_filter_mask(parts, selection)
@@ -882,9 +894,7 @@ pub fn set_smart_filters_enabled(layer: &mut Layer, enabled: bool) -> Result<(),
 }
 
 pub fn set_filter_mask_enabled(layer: &mut Layer, enabled: bool) -> Result<(), PsdError> {
-    crate::stage_content::try_edit_layer(layer, |parts| {
-        set_filter_mask_flags(parts, enabled, None)
-    })
+    crate::stage_content::try_edit_layer(layer, |parts| set_filter_mask_flags(parts, enabled, None))
 }
 
 pub fn replace_smart_filter(

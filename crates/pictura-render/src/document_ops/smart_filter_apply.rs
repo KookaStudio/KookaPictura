@@ -289,7 +289,11 @@ mod tests {
         let mut doc = smart_doc();
         assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
         assert!(crate::delete_smart_filter_mask(&mut doc, "0"));
-        assert!(crate::add_smart_filter_mask(&mut doc, "0", Some(left_half())));
+        assert!(crate::add_smart_filter_mask(
+            &mut doc,
+            "0",
+            Some(left_half())
+        ));
         let back = pictura_codec::read_psd(&pictura_codec::write_psd(&doc).expect("writes"))
             .expect("reopens");
         for object in [so(&doc), so(&back)] {
