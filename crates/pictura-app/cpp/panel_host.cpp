@@ -18,6 +18,7 @@
 #include "panels/info_panel.h"
 #include "panels/layer_comps_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/measurement_log_panel.h"
 #include "panels/navigator_panel.h"
 #include "panels/notes_panel.h"
 #include "panels/panel_group.h"
@@ -151,12 +152,16 @@ QWidget* PanelHost::workspaceWidget() const
 
 QList<QWidget*> PanelHost::panelWidgets() const
 {
-    return {layersPanel_,   historyPanel_,       navigatorPanel_,     colorPanel_,
+    QList<QWidget*> panels = {layersPanel_,   historyPanel_,       navigatorPanel_,     colorPanel_,
             swatchesPanel_, toolPresetsPanel_,   infoPanel_,          histogramPanel_,
             gradientsPanel_, patternsPanel_,     notesPanel_,         propertiesPanel_,
             adjustmentsPanel_, channelsPanel_,   pathsPanel_,         actionsPanel_,
             stylesPanel_,   brushPanel_,         cloneSourcePanel_,   characterPanel_,
             paragraphPanel_, glyphsPanel_,       paragraphStylesPanel_, characterStylesPanel_};
+    if (measurementLogPanel_) {
+        panels.append(measurementLogPanel_);
+    }
+    return panels;
 }
 
 bool PanelHost::registerPanel(QWidget* panel, Qt::DockWidgetArea area)

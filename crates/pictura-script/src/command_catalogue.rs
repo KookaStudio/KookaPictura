@@ -16,6 +16,8 @@ pub fn command_edition(id: &str) -> Edition {
         | "view.show.count"
         | "window.panels.3d"
         | "window.panels.measurement.log"
+        | "image.analysis.record.measurements"
+        | "image.analysis.select.data.points.custom"
         | "image.analysis.set.measurement.scale.default"
         | "image.analysis.set.measurement.scale.custom"
         | "file.scripts.statistics" => Edition::Extended,
