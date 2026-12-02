@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 223 | 79 | 46 | 4 | 352 | 63.4% | 8 |
-| CS6 Standard, in scope | 223 | 79 | 40 | 2 | 344 | 64.8% | 8 |
-| CS6 Extended | 224 | 79 | 62 | 4 | 369 | 60.7% | 23 |
-| CS6 Extended, in scope | 224 | 79 | 41 | 2 | 346 | 64.7% | 23 |
-| CC 28.0 | 228 | 81 | 65 | 4 | 378 | 60.3% | 20 |
-| CC 28.0, in scope | 228 | 81 | 47 | 2 | 358 | 63.7% | 20 |
+| CS6 Standard | 223 | 80 | 45 | 4 | 352 | 63.4% | 8 |
+| CS6 Standard, in scope | 223 | 80 | 39 | 2 | 344 | 64.8% | 8 |
+| CS6 Extended | 224 | 80 | 61 | 4 | 369 | 60.7% | 23 |
+| CS6 Extended, in scope | 224 | 80 | 40 | 2 | 346 | 64.7% | 23 |
+| CC 28.0 | 228 | 82 | 64 | 4 | 378 | 60.3% | 20 |
+| CC 28.0, in scope | 228 | 82 | 46 | 2 | 358 | 63.7% | 20 |
 
 ## Baselines
 
@@ -318,7 +318,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Canvas and Shear previews over an existing Smart Filter chain remain | FILT-11 |
 | P-FLT-16 | Liquify | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-17 | Oil Paint | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
-| P-FLT-18 | Adaptive Wide Angle | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | Auto, lens profiles, Panorama, Smart Filter re-edit, and rotation handles remain | #891 |
+| P-FLT-18 | Adaptive Wide Angle | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | Panorama correction remains (needs Photomerge) | #1698 |
 | P-FLT-19 | Lens Correction | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | Save/Load Settings, Set Lens Default, and Alt-drag fringe isolation remain | #933 |
 | P-FLT-20 | Vanishing Point | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | #349 |
 | P-FLT-21 | Camera Raw Filter | N/A | N/A | Y | Partial | in-scope | crates/pictura-app/cpp/pictura_raw_dialog.cpp | none | post-CS6:src:1; src:4; Pictura Raw is an independent approximation; the Camera Raw settings and preset menu is not implemented | #633 |
@@ -330,7 +330,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-27 | Per-Smart-Filter blend and opacity | Y | Y | Y | Missing | in-scope | — | none | No per-filter blend or opacity | #998 |
 | P-FLT-28 | Shadow/Highlight and Variations as Smart Filters | Y | Y | Y | Missing | in-scope | — | none | Not available as Smart Filters | #996 |
 | P-FLT-29 | White filter mask and Add Filter Mask | Y | Y | Y | Missing | in-scope | — | none | No white mask or Add Filter Mask | #1000 |
-| P-FLT-30 | Lens Blur, Displace, and Adaptive Wide Angle as Smart Filters | Y | Y | Y | Missing | in-scope | — | none | Not available as Smart Filters | #1001 |
+| P-FLT-30 | Lens Blur, Displace, and Adaptive Wide Angle as Smart Filters | Y | Y | Y | Partial | in-scope | crates/pictura-render/src/document_ops/smart_filter_apply.rs | none | Adaptive Wide Angle ships (#891); Lens Blur and Displace remain | #1001 |
 | P-FLT-31 | Photoshop validation of authored filter masks | Y | Y | Y | Missing | in-scope | — | none | No Photoshop round-trip validation | #999 |
 | P-FLT-32 | Smart Filter chain off the UI thread | Y | Y | Y | Missing | in-scope | — | none | Chain renders on the UI thread | #1002 |
 | P-FLT-33 | Fade disabled on a Smart Object | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | #1004 |

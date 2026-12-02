@@ -39,18 +39,7 @@ pub(in crate::cxxqt_object) fn auto_params(
         return None;
     }
     let exif = pictura_codec::read_metadata(doc).exif;
-    let make = exif_text(&exif, &[0x010f]);
-    let model = exif_text(&exif, &[0x0110]);
-    let lens = exif_text(&exif, &[0xa434]);
-    let focal = exif_number(&exif, 0x920a);
-    let aperture = exif_number(&exif, 0x829d);
-    let distance = exif_number(&exif, 0x9206);
-    let crop = find_camera(&make, &model).map(|c| c.crop);
-    let profiles = installed();
-    let ids = match_lens_profiles(profiles, &make, &model, &lens, crop, true);
-    let profile = ids.first().and_then(|&i| profiles.get(i))?;
-    let sub = pick_subprofile(&profile.subs, focal, aperture, distance);
-    let coefficients = profile.subs.get(sub)?.resolve(crop);
+    let (_, coefficients) = matched_profile(&exif)?;
     let profile = LensModel {
         distortion: if geometric {
             coefficients.distortion
@@ -70,6 +59,27 @@ pub(in crate::cxxqt_object) fn auto_params(
         edge: LensEdge::Transparency,
         ..Default::default()
     })
+}
+
+/// The installed profile `exif` matches first, as the Auto Correction tab
+/// ranks them (raw profiles preferred), and the coefficients of its
+/// sub-profile nearest the shot, resolved for the camera's crop factor.
+/// Adaptive Wide Angle's Auto reads the same match.
+pub(in crate::cxxqt_object::filter_tools) fn matched_profile(
+    exif: &Exif,
+) -> Option<(&'static pictura_filters::LensProfile, LensModel)> {
+    let make = exif_text(exif, &[0x010f]);
+    let model = exif_text(exif, &[0x0110]);
+    let lens = exif_text(exif, &[0xa434]);
+    let focal = exif_number(exif, 0x920a);
+    let aperture = exif_number(exif, 0x829d);
+    let distance = exif_number(exif, 0x9206);
+    let crop = find_camera(&make, &model).map(|c| c.crop);
+    let profiles = installed();
+    let ids = match_lens_profiles(profiles, &make, &model, &lens, crop, true);
+    let profile = ids.first().and_then(|&i| profiles.get(i))?;
+    let sub = pick_subprofile(&profile.subs, focal, aperture, distance);
+    Some((profile, profile.subs.get(sub)?.resolve(crop)))
 }
 
 /// EXIF's make, model, and lens in the catalogue's spelling where it knows

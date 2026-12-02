@@ -275,7 +275,10 @@ fn resource_kinds_are_not_smart_capable() {
             let _ = build(spec.id, params, &recording);
             recording.0.get()
         });
-        if touched {
+        // Adaptive Wide Angle's constraint set travels in the step's own
+        // resources (`Rsrc`), so a Smart Filter renders it without the
+        // session (#891).
+        if touched && spec.id != "adaptive-wide-angle" {
             assert!(
                 !smart_capable(spec.id),
                 "{} reads a session resource but is smart-capable",
@@ -287,17 +290,18 @@ fn resource_kinds_are_not_smart_capable() {
 
 #[test]
 fn smart_capable_excludes_cs6_list() {
-    for id in [
-        "liquify",
-        "vanishing-point",
-        "lens-blur",
-        "displace",
-        "adaptive-wide-angle",
-    ] {
+    for id in ["liquify", "vanishing-point", "lens-blur", "displace"] {
         assert!(descriptor(id).is_some(), "{id} is a catalogue kind");
         assert!(!smart_capable(id), "{id} is excluded");
     }
-    for id in ["gaussian-blur", "add-noise", "lens-correction", "emboss"] {
+    // Adaptive Wide Angle keeps its constraints in the record (#891).
+    for id in [
+        "gaussian-blur",
+        "add-noise",
+        "lens-correction",
+        "emboss",
+        "adaptive-wide-angle",
+    ] {
         assert!(smart_capable(id), "{id} is smart-capable");
     }
     assert!(!smart_capable("not-a-filter"));

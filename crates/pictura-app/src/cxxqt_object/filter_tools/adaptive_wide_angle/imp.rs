@@ -12,6 +12,16 @@ use pictura_filters::{
 
 use super::super::super::helpers::active_pixel_layer;
 use super::super::document_supported;
+use super::super::lens_correction::matched_profile;
+
+mod editing;
+pub(in crate::cxxqt_object) use editing::*;
+
+/// The kind's slot count: Correction, Scale, Focal Length, Crop Factor, the
+/// offset, the kept constraint set, then Auto's profile id and distortion.
+const SLOTS: usize = 14;
+/// Correction's slot value for Auto.
+const AUTO: i32 = 3;
 
 /// Focal Length × Crop Factor (the 35 mm equivalent) stays in this range, so
 /// the Focal Length field's own range follows Crop Factor, as CS6's does:
@@ -68,10 +78,11 @@ pub(in crate::cxxqt_object) fn awa_constraints(id: u32) -> Option<Arc<Vec<AwaCon
         .map(|(_, set)| set.clone())
 }
 
-/// The correction a slot value names.
+/// The correction a slot value names; Auto (3) is a Perspective lens with
+/// the profile's distortion.
 pub(in crate::cxxqt_object) fn awa_correction(value: f64) -> AwaCorrection {
     match value.round() as i64 {
-        1 => AwaCorrection::Perspective,
+        1 | 3 => AwaCorrection::Perspective,
         2 => AwaCorrection::FullSpherical,
         _ => AwaCorrection::Fisheye,
     }
@@ -109,6 +120,15 @@ pub(in crate::cxxqt_object::filter_tools) fn exif_text(exif: &Exif, tags: &[u16]
         .join(" ")
 }
 
+/// The lens profile Auto corrects with: its id, name, and the radial
+/// distortion of the sub-profile nearest the shot.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct AutoLens {
+    id: i32,
+    name: String,
+    distortion: [f64; 6],
+}
+
 pub(super) struct Session {
     w: f64,
     h: f64,
@@ -118,6 +138,11 @@ pub(super) struct Session {
     exif_lens: Option<[f64; 2]>,
     camera: String,
     lens: String,
+    /// The installed profile the EXIF matched, if any.
+    auto: Option<AutoLens>,
+    /// Correction is Auto: `params` is Perspective with the profile's (or
+    /// the loaded slots') distortion.
+    auto_on: bool,
 }
 
 impl Session {
@@ -181,6 +206,69 @@ pub(super) fn awa_begin(view: &PictureView) -> bool {
     if w <= 0 || h <= 0 {
         return false;
     }
+    let source = if layer
+        .smart_object()
+        .is_some_and(|so| so.kind == pictura_core::SmartObjectKind::Embedded)
+    {
+        // The Smart Object's source through the filters below this one, never
+        // the baked proxy.
+        let path = rust.layer_target.single().unwrap_or_default();
+        let upto = rust
+            .smart_filter_edit
+            .as_ref()
+            .filter(|(p, _)| p == path)
+            .map_or(usize::MAX, |(_, i)| *i);
+        match pictura_render::smart_chain_input(doc, path, upto) {
+            Some(buf) if buf.width == w as u32 && buf.height == h as u32 => {
+                AwaSource::from_buffer(&buf)
+            }
+            _ => return false,
+        }
+    } else {
+        match layer_source(layer, w, h) {
+            Some(source) => source,
+            None => return false,
+        }
+    };
+    let exif = pictura_codec::read_metadata(doc).exif;
+    let exif_lens = lens_from_exif(&exif);
+    let auto = matched_profile(&exif).and_then(|(profile, model)| {
+        let distortion: [f64; 6] = model.distortion;
+        (distortion != [0.0; 6]).then(|| AutoLens {
+            id: profile.id(),
+            name: profile.name.clone(),
+            distortion,
+        })
+    });
+    let mut params = AwaParams::default();
+    if let Some([focal, crop]) = exif_lens {
+        params.focal_length = focal;
+        params.crop_factor = crop;
+    }
+    if let Some(auto) = &auto {
+        params.correction = AwaCorrection::Perspective;
+        params.distortion = auto.distortion;
+    }
+    let warp = AwaWarp::solve(&params, w as u32, h as u32);
+    let session = Session {
+        w: f64::from(w),
+        h: f64::from(h),
+        source,
+        params,
+        warp,
+        exif_lens,
+        camera: exif_text(&exif, &[0x010f, 0x0110]),
+        lens: exif_text(&exif, &[0xa434]),
+        auto_on: auto.is_some(),
+        auto,
+    };
+    *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
+    true
+}
+
+/// A pixel layer's planes as the session's source; `None` without a colour
+/// plane of the layer's size.
+fn layer_source(layer: &pictura_core::Layer, w: i32, h: i32) -> Option<AwaSource> {
     let plane = w as usize * h as usize;
     // Planes are shared, not copied: the modal dialog never edits the layer.
     let channel = |id: i16| {
@@ -190,34 +278,13 @@ pub(super) fn awa_begin(view: &PictureView) -> bool {
             .find(|c| c.id == id && c.data.len() == plane)
             .map(|c| c.data.clone())
     };
-    let Some(c0) = channel(0) else {
-        return false;
-    };
+    let c0 = channel(0)?;
     let color = [
         c0.clone(),
         channel(1).unwrap_or_else(|| c0.clone()),
         channel(2).unwrap_or(c0),
     ];
-    let exif = pictura_codec::read_metadata(doc).exif;
-    let exif_lens = lens_from_exif(&exif);
-    let mut params = AwaParams::default();
-    if let Some([focal, crop]) = exif_lens {
-        params.focal_length = focal;
-        params.crop_factor = crop;
-    }
-    let warp = AwaWarp::solve(&params, w as u32, h as u32);
-    let session = Session {
-        w: f64::from(w),
-        h: f64::from(h),
-        source: AwaSource::new(w as u32, h as u32, color, channel(-1)),
-        params,
-        warp,
-        exif_lens,
-        camera: exif_text(&exif, &[0x010f, 0x0110]),
-        lens: exif_text(&exif, &[0xa434]),
-    };
-    *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
-    true
+    Some(AwaSource::new(w as u32, h as u32, color, channel(-1)))
 }
 
 pub(super) fn awa_geometry() -> Vec<i32> {
@@ -253,9 +320,26 @@ pub(super) fn awa_lens_model() -> QString {
     with_session(QString::default(), |s| QString::from(s.lens.as_str()))
 }
 
+pub(super) fn awa_auto_profile() -> QString {
+    with_session(QString::default(), |s| {
+        s.auto
+            .as_ref()
+            .map_or_else(QString::default, |a| QString::from(a.name.as_str()))
+    })
+}
+
+pub(super) fn awa_auto_available() -> bool {
+    with_session(false, |s| s.auto.is_some())
+}
+
 pub(super) fn awa_set_lens(correction: i32, scale: f64, focal: f64, crop: f64) {
     with_session((), |s| {
+        s.auto_on = correction == AUTO && s.auto.is_some();
         s.params.correction = awa_correction(f64::from(correction));
+        s.params.distortion = match &s.auto {
+            Some(auto) if s.auto_on => auto.distortion,
+            _ => [0.0; 6],
+        };
         s.params.scale = scale / 100.0;
         s.params.focal_length = focal;
         s.params.crop_factor = crop;
@@ -480,24 +564,44 @@ pub(super) fn awa_mesh_lines(preview: bool) -> Vec<f64> {
 }
 
 pub(super) fn awa_load(values: &[f64]) -> bool {
-    let [correction, scale, focal, crop, ox, oy, id] = values else {
+    let Ok(values) = <&[f64; SLOTS]>::try_from(values) else {
         return false;
     };
-    let Some(constraints) = awa_constraints(*id as u32) else {
+    let [code, scale, focal, crop, ox, oy, id, profile, ..] = *values;
+    let Some(constraints) = awa_constraints(id as u32) else {
         return false;
     };
-    let correction = awa_correction(*correction);
+    let correction = awa_correction(code);
+    let auto = code.round() as i32 == AUTO;
+    let distortion: [f64; 6] = std::array::from_fn(|k| values[8 + k]);
     with_session(false, |s| {
         if correction == AwaCorrection::FullSpherical && !awa_two_to_one(s.w as u32, s.h as u32) {
             return false;
         }
+        if auto {
+            // The slots carry the profile's coefficients, so Auto reopens
+            // without the profile installed; the name is kept when it is.
+            let name = s
+                .auto
+                .as_ref()
+                .filter(|a| f64::from(a.id) == profile)
+                .map(|a| a.name.clone())
+                .unwrap_or_default();
+            s.auto = Some(AutoLens {
+                id: profile as i32,
+                name,
+                distortion,
+            });
+        }
+        s.auto_on = auto;
         s.params = AwaParams {
             correction,
             scale: scale / 100.0,
-            focal_length: *focal,
-            crop_factor: *crop,
-            offset: [*ox, *oy],
+            focal_length: focal,
+            crop_factor: crop,
+            offset: [ox, oy],
             constraints,
+            distortion: if auto { distortion } else { [0.0; 6] },
         };
         s.resolve();
         true
@@ -514,15 +618,23 @@ pub(super) fn awa_finish(keep: bool) -> Vec<f64> {
             } else {
                 register(p.constraints.clone())
             };
-            vec![
-                correction_index(p.correction),
+            let auto = s.auto.as_ref().filter(|_| s.auto_on);
+            let mut slots = vec![
+                if auto.is_some() {
+                    f64::from(AUTO)
+                } else {
+                    correction_index(p.correction)
+                },
                 p.scale * 100.0,
                 p.focal_length,
                 p.crop_factor,
                 p.offset[0],
                 p.offset[1],
                 f64::from(id),
-            ]
+                auto.map_or(0.0, |a| f64::from(a.id)),
+            ];
+            slots.extend(auto.map_or([0.0; 6], |a| a.distortion));
+            slots
         }
         _ => Vec::new(),
     }

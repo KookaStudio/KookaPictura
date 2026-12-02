@@ -166,10 +166,31 @@ pub(super) fn layer_smart_filter_params(
     layer_path: &QString,
     i: i32,
 ) -> QList<f64> {
-    stored_filter(view, layer_path, i)
-        .and_then(smart_apply::record_steps)
-        .map(|(steps, _)| steps.iter().flat_map(|s| s.slots.iter().copied()).collect())
-        .unwrap_or_default()
+    let Some((steps, _)) = stored_filter(view, layer_path, i).and_then(smart_apply::record_steps)
+    else {
+        return QList::default();
+    };
+    let mut out = QList::default();
+    for step in steps {
+        let mut slots = step.slots;
+        // A stored Adaptive Wide Angle step carries its constraints: keep
+        // them for the re-edit and name them by id, as the dialog's slots do.
+        if step.kind == "adaptive-wide-angle" {
+            match (
+                slots.get_mut(6),
+                crate::cxxqt_object::filter_tools::adaptive_wide_angle::awa_register_records(
+                    &step.resources,
+                ),
+            ) {
+                (Some(id), Some(kept)) => *id = f64::from(kept),
+                _ => return QList::default(),
+            }
+        }
+        for v in slots {
+            out.append(v);
+        }
+    }
+    out
 }
 
 pub(super) fn smart_filter_edit_begin(

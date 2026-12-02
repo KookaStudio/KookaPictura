@@ -30,6 +30,7 @@ fn params(correction: AwaCorrection, focal: f64, crop: f64, scale: f64) -> AwaPa
         crop_factor: crop,
         offset: [0.0; 2],
         constraints: Arc::default(),
+        distortion: [0.0; 6],
     }
 }
 
@@ -313,5 +314,144 @@ fn inverse_undoes_forward() {
             (back[0] - s[0]).hypot(back[1] - s[1]) < 0.5,
             "{s:?} → {back:?}"
         );
+    }
+}
+
+#[test]
+fn auto_distortion_round_trips_and_straightens() {
+    let mut p = params(AwaCorrection::Perspective, 24.0, 1.0, 1.0);
+    p.distortion = [-0.08, 0.02, 0.0, 0.0, 0.0, 0.0];
+    let lens = Lens::new(&p, 300.0, 200.0);
+    // A straight scene line, bent by the barrel polynomial into the source.
+    let straight = |t: f64| [40.0 + 220.0 * t, 30.0 + 20.0 * t];
+    let bent: Vec<[f64; 2]> = (0..=10)
+        .map(|k| lens.radial(straight(k as f64 / 10.0), |r| lens.distort(r)))
+        .collect();
+    assert!(
+        deviation(&bent) > 0.5,
+        "the polynomial bends the line: {}",
+        deviation(&bent)
+    );
+    let dirs: Vec<[f64; 3]> = bent.iter().map(|&q| lens.dir(q).unwrap()).collect();
+    for (q, v) in bent.iter().zip(&dirs) {
+        let back = lens.source(*v).unwrap();
+        assert!(
+            (back[0] - q[0]).hypot(back[1] - q[1]) < 1e-6,
+            "{q:?} → {back:?}"
+        );
+    }
+    // One great circle: every direction is orthogonal to the plane's normal.
+    let (a, b) = (dirs[0], dirs[10]);
+    let n = normalize([
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]);
+    for v in &dirs {
+        assert!(dot(*v, n).abs() < 1e-6, "{}", dot(*v, n));
+    }
+    // Fisheye ignores the coefficients.
+    let mut f = fisheye();
+    f.distortion = p.distortion;
+    assert_eq!(Lens::new(&f, 300.0, 200.0).distortion, [0.0; 6]);
+}
+
+#[test]
+fn auto_slots_build_perspective_with_distortion() {
+    use crate::catalogue::{build, descriptor, NullResources};
+    use crate::Filter;
+    let mut slots = descriptor("adaptive-wide-angle").unwrap().defaults();
+    assert_eq!(slots.len(), 14);
+    slots[0] = 3.0;
+    slots[7] = 1234.0;
+    slots[8..14].copy_from_slice(&[-0.08, 0.01, 0.0, 0.0, 0.0, 0.002]);
+    let Some(Filter::AdaptiveWideAngle { params }) =
+        build("adaptive-wide-angle", &slots, &NullResources)
+    else {
+        panic!("Auto slots build");
+    };
+    assert_eq!(params.correction, AwaCorrection::Perspective);
+    assert_eq!(params.distortion, [-0.08, 0.01, 0.0, 0.0, 0.0, 0.002]);
+    slots[0] = 0.0;
+    let Some(Filter::AdaptiveWideAngle { params }) =
+        build("adaptive-wide-angle", &slots, &NullResources)
+    else {
+        panic!("Fisheye slots build");
+    };
+    assert_eq!(params.correction, AwaCorrection::Fisheye);
+    assert_eq!(params.distortion, [0.0; 6]);
+}
+
+fn sample_set() -> Vec<AwaConstraint> {
+    vec![
+        constraint(
+            &[[30.0, 40.0], [270.0, 50.0]],
+            false,
+            AwaOrientation::Unfixed,
+        ),
+        constraint(
+            &[[30.0, 60.0], [270.0, 70.0]],
+            false,
+            AwaOrientation::Horizontal,
+        ),
+        constraint(
+            &[[40.0, 20.0], [50.0, 180.0]],
+            false,
+            AwaOrientation::Vertical,
+        ),
+        constraint(
+            &[[60.0, 20.0], [90.0, 180.0]],
+            false,
+            AwaOrientation::Fixed(0.5),
+        ),
+        constraint(
+            &[[30.0, 30.0], [270.0, 30.0], [270.0, 170.0], [30.0, 170.0]],
+            true,
+            AwaOrientation::Unfixed,
+        ),
+    ]
+}
+
+#[test]
+fn constraint_records_round_trip() {
+    for c in sample_set() {
+        assert_eq!(AwaConstraint::from_record(&c.to_record()), Some(c));
+    }
+    for bad in [
+        &[][..],
+        &[0.0, 0.0][..],
+        &[0.0, 7.0, 0.0, 0.1, 0.1, 0.2, 0.2][..],
+        &[0.0, 0.0, 0.0, 0.1, 0.1, 0.2][..],
+        &[0.0, 0.0, 0.0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3][..],
+        &[1.0, 0.0, 0.0, 0.1, 0.1, 0.2, 0.2][..],
+        &[1.0, 1.0, 0.0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.1][..],
+        &[2.0, 0.0, 0.0, 0.1, 0.1, 0.2, 0.2][..],
+    ] {
+        assert!(AwaConstraint::from_record(bad).is_none(), "{bad:?}");
+    }
+}
+
+#[test]
+fn constraint_file_round_trips() {
+    let set = sample_set();
+    let text = awa_constraints_to_text(&set);
+    assert!(text.starts_with("# Pictura Adaptive Wide Angle constraints 1\n"));
+    assert_eq!(awa_constraints_from_text(&text), Some(set));
+    let empty = awa_constraints_to_text(&[]);
+    assert_eq!(awa_constraints_from_text(&empty), Some(Vec::new()));
+}
+
+#[test]
+fn constraint_file_refuses_malformed() {
+    let header = "# Pictura Adaptive Wide Angle constraints 1\n";
+    for body in [
+        "line unfixed 0.1 0.2 0.8 0.25\n".to_string(),
+        format!("{header}line sideways 0.1 0.2 0.8 0.25\n"),
+        format!("{header}line unfixed 0.1 0.2 0.8\n"),
+        format!("{header}line unfixed 0.1 0.2 0.8 1.5\n"),
+        format!("{header}polygon 0.1 0.1 0.9 0.1\n"),
+        format!("{header}line fixed x 0.1 0.2 0.8 0.25\n"),
+    ] {
+        assert!(awa_constraints_from_text(&body).is_none(), "{body}");
     }
 }

@@ -55,18 +55,31 @@ pub(in crate::cxxqt_object) fn smart_refusal(kind: &str, rust: &PictureViewRust)
 }
 
 /// One step of `kind`: its full-resolution slots, the kind's defaults when
-/// `params` is empty (a parameterless entry or the control server).
-fn step(kind: &str, params: &[f64]) -> FilterStep {
-    let slots = if params.is_empty() {
+/// `params` is empty (a parameterless entry or the control server). Adaptive
+/// Wide Angle's kept constraint set moves into the step's resources (its id
+/// slot is written as 0: a stored record outlives the session's sets);
+/// `None` when that set is no longer kept.
+fn step(kind: &str, params: &[f64]) -> Option<FilterStep> {
+    let mut slots = if params.is_empty() {
         catalogue::descriptor(kind).map_or_else(Vec::new, |spec| spec.defaults())
     } else {
         super::super::filter_map::commit_params(kind, params)
     };
-    FilterStep {
+    let mut resources = Vec::new();
+    if kind == "adaptive-wide-angle" {
+        if let Some(id) = slots.get_mut(6) {
+            resources = super::adaptive_wide_angle::awa_constraint_records(id.max(0.0) as u32)?;
+            *id = 0.0;
+        }
+    }
+    Some(FilterStep {
         kind: kind.to_string(),
         slots,
-    }
+        resources,
+    })
 }
+
+const UNKEPT: &str = "the filter's settings are no longer kept";
 
 /// A gallery stack's steps: each kind takes the next `arity` slots.
 pub(in crate::cxxqt_object) fn stack_steps(
@@ -77,7 +90,7 @@ pub(in crate::cxxqt_object) fn stack_steps(
     let mut steps = Vec::with_capacity(kinds.len());
     for kind in kinds {
         let arity = catalogue::arity(kind)?;
-        steps.push(step(kind, params.get(at..at + arity)?));
+        steps.push(step(kind, params.get(at..at + arity)?)?);
         at += arity;
     }
     (at == params.len() && !steps.is_empty()).then_some(steps)
@@ -312,7 +325,11 @@ pub(in crate::cxxqt_object) fn commit_kind(
     if !on_smart_object(rust) {
         return None;
     }
-    let applied = smart_commit(rust, &[step(kind, params)], false);
+    let Some(step) = step(kind, params) else {
+        rust.filter_error = Some(UNKEPT.to_string());
+        return Some(false);
+    };
+    let applied = smart_commit(rust, &[step], false);
     if applied {
         rust.last_filter = Some((kind.to_string(), params.to_vec()));
     }
@@ -396,7 +413,14 @@ pub(in crate::cxxqt_object) fn preview_kind(
     kind: &str,
     params: &[f64],
 ) -> Option<Option<Option<PsdRect>>> {
-    on_smart_object(rust).then(|| smart_preview(rust, &[step(kind, params)], false))
+    if !on_smart_object(rust) {
+        return None;
+    }
+    let Some(step) = step(kind, params) else {
+        rust.filter_error = Some(UNKEPT.to_string());
+        return Some(None);
+    };
+    Some(smart_preview(rust, &[step], false))
 }
 
 #[cfg(test)]
