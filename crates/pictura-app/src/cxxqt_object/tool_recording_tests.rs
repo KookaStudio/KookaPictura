@@ -247,10 +247,17 @@ fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
                 mode,
                 ..brush_config()
             };
-            // Verify the fixture can start this stroke before changing its depth.
-            assert!(target.begin_paint(config, tool));
+            // Clear already refuses transparency-locked mask coverage at 8 bits.
+            let normal = brush_config();
+            assert!(target.begin_paint(normal, tool));
             let _ = target.cancel_stroke();
+            if mode == PaintMode::Behind {
+                assert!(target.begin_paint(config, tool));
+                let _ = target.cancel_stroke();
+            }
             target.session.doc.as_mut().expect("document").depth = BitDepth::ThirtyTwo;
+            assert!(target.begin_paint(normal, tool));
+            let _ = target.cancel_stroke();
             let mask = target.session.doc.as_ref().unwrap().layers[0].mask.clone();
             let quick_before = target.quick_mask_coverage(8, 20);
             let history = target.session.history.count();
