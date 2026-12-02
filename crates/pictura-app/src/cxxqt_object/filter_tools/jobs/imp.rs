@@ -797,12 +797,17 @@ pub(super) fn filter_exact_preview_start(
     scale: f64,
 ) -> bool {
     if super::super::native_target_refusal(view.rust()).is_some()
-        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref()).is_some()
+        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref())
+            .is_some()
     {
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
-    if !super::super::filter_params_allowed(&kind.to_string(), &params, view.rust().session.doc.as_ref()) {
+    if !super::super::filter_params_allowed(
+        &kind.to_string(),
+        &params,
+        view.rust().session.doc.as_ref(),
+    ) {
         return false;
     }
     let Some(filter) = filter_from_kind_params(&kind.to_string(), &params) else {
@@ -849,12 +854,17 @@ pub(super) fn filter_section_image(
     h: i32,
 ) -> QImage {
     if super::super::native_target_refusal(view.rust()).is_some()
-        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref()).is_some()
+        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref())
+            .is_some()
     {
         return QImage::default();
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
-    if !super::super::filter_params_allowed(&kind.to_string(), &params, view.rust().session.doc.as_ref()) {
+    if !super::super::filter_params_allowed(
+        &kind.to_string(),
+        &params,
+        view.rust().session.doc.as_ref(),
+    ) {
         return QImage::default();
     }
     let Some(filter) = filter_from_kind_params(&kind.to_string(), &params) else {

@@ -41,14 +41,12 @@ impl ColorRangePreviewState {
 }
 
 pub(super) fn color_range_available(view: &PictureView) -> bool {
-    view.rust()
-        .session
-        .doc
-        .as_ref()
-        .is_some_and(|doc| {
-            !matches!(doc.document_color_mode(), ColorMode::Bitmap | ColorMode::Indexed)
-                && crate::cxxqt_object::helpers::effective_document_depth(doc) != BitDepth::ThirtyTwo
-        })
+    view.rust().session.doc.as_ref().is_some_and(|doc| {
+        !matches!(
+            doc.document_color_mode(),
+            ColorMode::Bitmap | ColorMode::Indexed
+        ) && crate::cxxqt_object::helpers::effective_document_depth(doc) != BitDepth::ThirtyTwo
+    })
 }
 
 pub(super) fn color_range_out_of_gamut_available(view: &PictureView) -> bool {

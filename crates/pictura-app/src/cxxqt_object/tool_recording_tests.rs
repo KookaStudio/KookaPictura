@@ -243,7 +243,10 @@ fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
                 ));
                 target.mask_edit_target = Some("0".to_string());
             }
-            let config = StrokeConfig { mode, ..brush_config() };
+            let config = StrokeConfig {
+                mode,
+                ..brush_config()
+            };
             // Verify the fixture can start this stroke before changing its depth.
             assert!(target.begin_paint(config, tool));
             let _ = target.cancel_stroke();
@@ -258,7 +261,10 @@ fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
                 settings: config,
                 samples: samples(),
             };
-            assert!(!target.begin_paint(config, tool), "{tool}, quick mask: {quick_mask}");
+            assert!(
+                !target.begin_paint(config, tool),
+                "{tool}, quick mask: {quick_mask}"
+            );
             assert!(matches!(
                 tool_recording::replay_tool_stroke(&mut target, &step),
                 Err(ToolStrokeError::ReplayRefused { .. })

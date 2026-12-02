@@ -111,7 +111,8 @@ pub(super) fn run(
     preview: Option<PsdRect>,
     label: Option<&str>,
 ) -> bool {
-    if !crate::cxxqt_object::image_adjust::adjustment_permitted(view.rust(), "replace-color", false) {
+    if !crate::cxxqt_object::image_adjust::adjustment_permitted(view.rust(), "replace-color", false)
+    {
         return false;
     }
     let commit = label.is_some();

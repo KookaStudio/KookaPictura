@@ -34,7 +34,8 @@ use quick::{combine_selection, combine_selection_boxed};
 
 fn color_selection_allowed(doc: &pictura_core::Document) -> bool {
     doc.document_color_mode() != pictura_core::ColorMode::Bitmap
-        && crate::cxxqt_object::helpers::effective_document_depth(doc) != pictura_core::BitDepth::ThirtyTwo
+        && crate::cxxqt_object::helpers::effective_document_depth(doc)
+            != pictura_core::BitDepth::ThirtyTwo
 }
 
 impl qobject::PictureView {

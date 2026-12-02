@@ -146,9 +146,12 @@ pub(super) fn draw_gradient(
     y1: f64,
 ) -> bool {
     if view.rust().session.doc.as_ref().is_some_and(|doc| {
-        matches!(doc.document_color_mode(), pictura_core::ColorMode::Bitmap | pictura_core::ColorMode::Indexed)
-            || (super::super::super::helpers::effective_document_depth(doc) == pictura_core::BitDepth::ThirtyTwo
-                && matches!(mode.to_string().as_str(), "behind" | "clear"))
+        matches!(
+            doc.document_color_mode(),
+            pictura_core::ColorMode::Bitmap | pictura_core::ColorMode::Indexed
+        ) || (super::super::super::helpers::effective_document_depth(doc)
+            == pictura_core::BitDepth::ThirtyTwo
+            && matches!(mode.to_string().as_str(), "behind" | "clear"))
     }) {
         return false;
     }
@@ -299,7 +302,8 @@ fn bucket_fill_with_tile(
 ) -> bool {
     if view.rust().session.doc.as_ref().is_some_and(|doc| {
         doc.document_color_mode() == pictura_core::ColorMode::Bitmap
-            || super::super::super::helpers::effective_document_depth(doc) == pictura_core::BitDepth::ThirtyTwo
+            || super::super::super::helpers::effective_document_depth(doc)
+                == pictura_core::BitDepth::ThirtyTwo
     }) {
         return false;
     }

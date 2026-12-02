@@ -31,7 +31,9 @@ pub(in crate::cxxqt_object) fn bounded_budget(
     budget
 }
 
-pub(in crate::cxxqt_object) fn effective_document_depth(doc: &pictura_core::Document) -> pictura_core::BitDepth {
+pub(in crate::cxxqt_object) fn effective_document_depth(
+    doc: &pictura_core::Document,
+) -> pictura_core::BitDepth {
     if doc.retains_source_depth() {
         doc.source.depth().unwrap_or(doc.depth)
     } else {

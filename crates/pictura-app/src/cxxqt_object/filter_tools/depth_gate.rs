@@ -20,7 +20,8 @@ fn rgb_or_gray(doc: &Document) -> bool {
 
 /// 8-bit RGB or Grayscale.
 pub(in crate::cxxqt_object) fn document_supported(doc: &Document) -> bool {
-    crate::cxxqt_object::helpers::effective_document_depth(doc) == BitDepth::Eight && rgb_or_gray(doc)
+    crate::cxxqt_object::helpers::effective_document_depth(doc) == BitDepth::Eight
+        && rgb_or_gray(doc)
 }
 
 /// 8- or 16-bit RGB or Grayscale.
@@ -42,7 +43,8 @@ fn native_filter_refusal(doc: &Document, path: &str) -> Option<String> {
 pub(in crate::cxxqt_object) fn native_target_refusal(
     rust: &crate::cxxqt_object::state::PictureViewRust,
 ) -> Option<String> {
-    if crate::cxxqt_object::helpers::mask_editing(rust) || super::smart_apply::on_smart_object(rust) {
+    if crate::cxxqt_object::helpers::mask_editing(rust) || super::smart_apply::on_smart_object(rust)
+    {
         return None;
     }
     let doc = rust.session.doc.as_ref()?;
@@ -61,23 +63,45 @@ pub(super) fn filter_document_takes(view: &PictureView, kind: &QString) -> bool 
 /// included) asks for it.
 pub(in crate::cxxqt_object) fn depth_refusal(kind: &str, doc: Option<&Document>) -> Option<String> {
     let Some(doc) = doc else {
-        return Some(match kind {
-            "lens-correction" => "Lens Correction needs an 8- or 16-bit RGB or Grayscale document",
-            "adaptive-wide-angle" => "Adaptive Wide Angle needs an 8-bit RGB or Grayscale document",
-            "vanishing-point" => "Vanishing Point needs an 8-bit RGB or Grayscale document",
-            _ => "No document",
-        }.to_string());
+        return Some(
+            match kind {
+                "lens-correction" => {
+                    "Lens Correction needs an 8- or 16-bit RGB or Grayscale document"
+                }
+                "adaptive-wide-angle" => {
+                    "Adaptive Wide Angle needs an 8-bit RGB or Grayscale document"
+                }
+                "vanishing-point" => "Vanishing Point needs an 8-bit RGB or Grayscale document",
+                _ => "No document",
+            }
+            .to_string(),
+        );
     };
-    if matches!(doc.document_color_mode(), ColorMode::Bitmap | ColorMode::Indexed) {
+    if matches!(
+        doc.document_color_mode(),
+        ColorMode::Bitmap | ColorMode::Indexed
+    ) {
         return Some("Filters are unavailable in Bitmap and Indexed documents".to_string());
     }
     if kind == "lighting-effects" && doc.document_color_mode() != ColorMode::Rgb {
         return Some("Lighting Effects requires an RGB document".to_string());
     }
     let existing = match kind {
-        "adaptive-wide-angle" => Some(("Adaptive Wide Angle", document_supported as fn(&Document) -> bool, "an 8-bit")),
-        "vanishing-point" => Some(("Vanishing Point", document_supported as fn(&Document) -> bool, "an 8-bit")),
-        "lens-correction" => Some(("Lens Correction", lens_supported as fn(&Document) -> bool, "an 8- or 16-bit")),
+        "adaptive-wide-angle" => Some((
+            "Adaptive Wide Angle",
+            document_supported as fn(&Document) -> bool,
+            "an 8-bit",
+        )),
+        "vanishing-point" => Some((
+            "Vanishing Point",
+            document_supported as fn(&Document) -> bool,
+            "an 8-bit",
+        )),
+        "lens-correction" => Some((
+            "Lens Correction",
+            lens_supported as fn(&Document) -> bool,
+            "an 8- or 16-bit",
+        )),
         _ => None,
     };
     if let Some((name, takes, what)) = existing {
@@ -88,31 +112,81 @@ pub(in crate::cxxqt_object) fn depth_refusal(kind: &str, doc: Option<&Document>)
         return None;
     }
     // These cells have no confirmed CS6 rule or describe later extensions.
-    if matches!(kind, "field-blur" | "iris-blur" | "tilt-shift" | "blur-gallery"
-        | "path-blur" | "spin-blur" | "oil-paint" | "lighting-effects"
-        | "picture-frame" | "hdr-toning" | "embed-watermark")
-        || pictura_filters::catalogue::descriptor(kind).is_none()
+    if matches!(
+        kind,
+        "field-blur"
+            | "iris-blur"
+            | "tilt-shift"
+            | "blur-gallery"
+            | "path-blur"
+            | "spin-blur"
+            | "oil-paint"
+            | "lighting-effects"
+            | "picture-frame"
+            | "hdr-toning"
+            | "embed-watermark"
+    ) || pictura_filters::catalogue::descriptor(kind).is_none()
     {
         return None;
     }
-    let hdr = matches!(kind, "average" | "box-blur" | "gaussian-blur" | "motion-blur"
-        | "radial-blur" | "shape-blur" | "surface-blur" | "add-noise" | "clouds"
-        | "difference-clouds" | "lens-flare" | "smart-sharpen" | "unsharp-mask"
-        | "de-interlace" | "ntsc-colors" | "emboss" | "high-pass" | "maximum"
-        | "minimum" | "offset");
-    let sixteen_only = matches!(kind, "liquify" | "blur" | "blur-more" | "lens-blur"
-        | "despeckle" | "dust-and-scratches" | "median" | "reduce-noise" | "fibers"
-        | "sharpen" | "sharpen-edges" | "sharpen-more" | "find-edges" | "solarize"
-        | "custom");
+    let hdr = matches!(
+        kind,
+        "average"
+            | "box-blur"
+            | "gaussian-blur"
+            | "motion-blur"
+            | "radial-blur"
+            | "shape-blur"
+            | "surface-blur"
+            | "add-noise"
+            | "clouds"
+            | "difference-clouds"
+            | "lens-flare"
+            | "smart-sharpen"
+            | "unsharp-mask"
+            | "de-interlace"
+            | "ntsc-colors"
+            | "emboss"
+            | "high-pass"
+            | "maximum"
+            | "minimum"
+            | "offset"
+    );
+    let sixteen_only = matches!(
+        kind,
+        "liquify"
+            | "blur"
+            | "blur-more"
+            | "lens-blur"
+            | "despeckle"
+            | "dust-and-scratches"
+            | "median"
+            | "reduce-noise"
+            | "fibers"
+            | "sharpen"
+            | "sharpen-edges"
+            | "sharpen-more"
+            | "find-edges"
+            | "solarize"
+            | "custom"
+    );
     let allowed = hdr || (depth == BitDepth::Sixteen && sixteen_only);
     (!allowed).then(|| format!("{kind} is unavailable at this bit depth"))
 }
 
-pub(in crate::cxxqt_object) fn filter_params_allowed(kind: &str, params: &[f64], doc: Option<&Document>) -> bool {
+pub(in crate::cxxqt_object) fn filter_params_allowed(
+    kind: &str,
+    params: &[f64],
+    doc: Option<&Document>,
+) -> bool {
     if depth_refusal(kind, doc).is_some() {
         return false;
     }
-    if kind == "smart-sharpen" && doc.is_some_and(|doc| crate::cxxqt_object::helpers::effective_document_depth(doc) == BitDepth::ThirtyTwo) {
+    if kind == "smart-sharpen"
+        && doc.is_some_and(|doc| {
+            crate::cxxqt_object::helpers::effective_document_depth(doc) == BitDepth::ThirtyTwo
+        })
+    {
         return params.get(6).copied().unwrap_or(0.0) == 0.0
             && params.get(9).copied().unwrap_or(0.0) == 0.0;
     }
@@ -146,42 +220,112 @@ mod availability_tests {
         assert!(depth_refusal("lens-blur", Some(&rgb32)).is_some());
         assert!(depth_refusal("path-blur", Some(&rgb32)).is_none());
         let sixteen = [
-            "liquify", "average", "blur", "blur-more", "box-blur", "gaussian-blur",
-            "lens-blur", "motion-blur", "radial-blur", "surface-blur", "shape-blur",
-            "lens-correction", "add-noise", "despeckle", "dust-and-scratches", "median",
-            "reduce-noise", "fibers", "clouds", "difference-clouds", "lens-flare",
-            "sharpen", "sharpen-edges", "sharpen-more", "smart-sharpen", "unsharp-mask",
-            "emboss", "find-edges", "solarize", "de-interlace", "ntsc-colors",
-            "custom", "high-pass", "maximum", "minimum", "offset",
+            "liquify",
+            "average",
+            "blur",
+            "blur-more",
+            "box-blur",
+            "gaussian-blur",
+            "lens-blur",
+            "motion-blur",
+            "radial-blur",
+            "surface-blur",
+            "shape-blur",
+            "lens-correction",
+            "add-noise",
+            "despeckle",
+            "dust-and-scratches",
+            "median",
+            "reduce-noise",
+            "fibers",
+            "clouds",
+            "difference-clouds",
+            "lens-flare",
+            "sharpen",
+            "sharpen-edges",
+            "sharpen-more",
+            "smart-sharpen",
+            "unsharp-mask",
+            "emboss",
+            "find-edges",
+            "solarize",
+            "de-interlace",
+            "ntsc-colors",
+            "custom",
+            "high-pass",
+            "maximum",
+            "minimum",
+            "offset",
         ];
         let thirty_two = [
-            "average", "box-blur", "gaussian-blur", "motion-blur", "radial-blur",
-            "shape-blur", "surface-blur", "add-noise", "clouds", "difference-clouds",
-            "lens-flare", "smart-sharpen", "unsharp-mask", "de-interlace", "ntsc-colors",
-            "emboss", "high-pass", "maximum", "minimum", "offset",
+            "average",
+            "box-blur",
+            "gaussian-blur",
+            "motion-blur",
+            "radial-blur",
+            "shape-blur",
+            "surface-blur",
+            "add-noise",
+            "clouds",
+            "difference-clouds",
+            "lens-flare",
+            "smart-sharpen",
+            "unsharp-mask",
+            "de-interlace",
+            "ntsc-colors",
+            "emboss",
+            "high-pass",
+            "maximum",
+            "minimum",
+            "offset",
         ];
         let unresolved = [
-            "field-blur", "iris-blur", "tilt-shift", "blur-gallery", "path-blur",
-            "spin-blur", "oil-paint", "lighting-effects", "picture-frame", "hdr-toning",
+            "field-blur",
+            "iris-blur",
+            "tilt-shift",
+            "blur-gallery",
+            "path-blur",
+            "spin-blur",
+            "oil-paint",
+            "lighting-effects",
+            "picture-frame",
+            "hdr-toning",
             "embed-watermark",
         ];
         for spec in pictura_filters::catalogue::all().filter(|spec| spec.menu) {
             let id = spec.id;
             let expected16 = sixteen.contains(&id) || unresolved.contains(&id);
             let expected32 = thirty_two.contains(&id) || unresolved.contains(&id);
-            assert_eq!(depth_refusal(id, Some(&rgb16)).is_none(), expected16, "16-bit {id}");
-            assert_eq!(depth_refusal(id, Some(&rgb32)).is_none(), expected32, "32-bit {id}");
+            assert_eq!(
+                depth_refusal(id, Some(&rgb16)).is_none(),
+                expected16,
+                "16-bit {id}"
+            );
+            assert_eq!(
+                depth_refusal(id, Some(&rgb32)).is_none(),
+                expected32,
+                "32-bit {id}"
+            );
         }
         let mut notice_only = rgb8.clone();
-        notice_only.source.set_native(Some(BitDepth::Sixteen), None).unwrap();
+        notice_only
+            .source
+            .set_native(Some(BitDepth::Sixteen), None)
+            .unwrap();
         assert!(!notice_only.retains_source_depth());
         assert!(depth_refusal("smart-blur", Some(&notice_only)).is_none());
         let mut retained_indexed = rgb8.clone();
-        retained_indexed.source.set_encoding(Some(ColorMode::Indexed), Some([0; 768])).unwrap();
+        retained_indexed
+            .source
+            .set_encoding(Some(ColorMode::Indexed), Some([0; 768]))
+            .unwrap();
         assert_eq!(retained_indexed.mode, ColorMode::Rgb);
         assert!(depth_refusal("gaussian-blur", Some(&retained_indexed)).is_some());
         let mut retained_cmyk = rgb8.clone();
-        retained_cmyk.source.set_encoding(Some(ColorMode::Cmyk), None).unwrap();
+        retained_cmyk
+            .source
+            .set_encoding(Some(ColorMode::Cmyk), None)
+            .unwrap();
         assert_eq!(retained_cmyk.mode, ColorMode::Rgb);
         assert!(depth_refusal("lens-correction", Some(&retained_cmyk)).is_some());
     }
@@ -211,7 +355,9 @@ mod availability_tests {
                 _ => unreachable!(),
             };
             layer.source_channels = Some(SourceChannels::new(
-                depth, layer.rect, vec![(0, sample()), (1, sample()), (2, sample())],
+                depth,
+                layer.rect,
+                vec![(0, sample()), (1, sample()), (2, sample())],
             ));
             doc.layers = pictura_core::LayerStack::from_layers(vec![layer]);
             assert!(native_filter_refusal(&doc, "0").is_some());
@@ -219,5 +365,4 @@ mod availability_tests {
             assert!(native_filter_refusal(&doc, "0").is_none());
         }
     }
-
 }
