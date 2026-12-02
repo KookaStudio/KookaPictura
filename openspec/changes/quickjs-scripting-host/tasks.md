@@ -12,5 +12,7 @@
 ## 3. Verification
 
 - [x] 3.1 Complete independent proposal and source reviews, including isolation and publication boundaries.
-- [ ] 3.2 Run targeted Rust and Qt tests, scoped repository checks and the documented binding and packaging spike in the assigned lane.
+- [x] 3.2 Run targeted Rust and Qt tests and scoped repository checks in the assigned lane.
 - [ ] 3.3 Update trackers and archive the verified change.
+- [ ] 3.4 Verify the portable bundle and record the QuickJS binding measurements.
+- [ ] 3.5 Review native desktop shutdown and helper reaping using the manual plan row.
