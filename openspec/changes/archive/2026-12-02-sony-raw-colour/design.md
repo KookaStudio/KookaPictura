@@ -16,7 +16,8 @@ The pilot manifest names the inspected ILCE-6300 pair. Stage only its two files 
 
 ```bash
 bash scripts/with-build-lock.sh -- cargo build --release -p pictura-codec --example raw_jpeg_blocks
-python3 scripts/sony-raw-calibration.py openspec/changes/sony-raw-colour/pilot-manifest.json   /path/to/sony-pilot target/release/examples/raw_jpeg_blocks > /tmp/sony-pilot-results.json
+python3 scripts/sony-raw-calibration.py openspec/changes/archive/2026-12-02-sony-raw-colour/pilot-manifest.json \
+  /path/to/sony-pilot target/release/examples/raw_jpeg_blocks > /tmp/sony-pilot-results.json
 python3 scripts/sony-raw-calibration.py --self-check
 python3 scripts/gen-camera-matrices.py --self-check
 bash scripts/with-build-lock.sh -- cargo test -p pictura-codec --example raw_jpeg_blocks

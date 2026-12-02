@@ -10,5 +10,5 @@
 
 ## 3. Assigned lane
 
-- [ ] 3.1 Prepare and visually review independent licensed sample pairs, run the sampler and promote qualified rows.
-- [ ] 3.2 Run script self-checks, codec and corpus tests, scoped guards and OpenSpec. Update coverage and archive the change when verified.
+- [x] 3.1 Prepare and visually review independent licensed sample pairs, run the sampler and promote qualified rows.
+- [x] 3.2 Run script self-checks, codec and corpus tests, scoped guards and OpenSpec. Update coverage and archive the change when verified.

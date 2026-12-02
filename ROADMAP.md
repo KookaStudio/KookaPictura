@@ -537,7 +537,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] CR2 CFA phase for the EOS 600D, so it takes its colour matrices (#1476)
 - [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
       independent CC0 RAW capture (#1525).
-- [ ] Colour for the remaining 89 Sony bodies listed in #1525
+- [ ] Colour for the remaining 89 Sony bodies (#1525)
 - [x] **Fujifilm RAF and X-Trans demosaic** — `read_raw` names the
       `FUJIFILMCCD-RAW ` header as RAF and reads uncompressed 16-bit, 12-bit
       and 14-bit packed sensor planes of X-Trans and Bayer bodies, with CFA,
