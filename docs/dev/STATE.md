@@ -4,6 +4,14 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Windows Debug Toolset build, #1676** (OpenSpec change `msvc-debug-toolset`,
+  capability `ui/debug-toolset`). Live procfs and sysfs readings, tick rate
+  and page size are acquired only on Linux. Pictura Metrics shows `n/a`
+  for those readings on other platforms and still displays portable timing,
+  governor and platform data. The Qt suite has platform-specific live cases
+  and host-independent fixture units. Native Qt execution and the Windows
+  release dry run through packaging and smoke checks are pending.
+
 - **Quick fill, #524** (OpenSpec change `quick-fill`, capability
   `ui/quick-fill`). Alt+Backspace fills with the foreground swatch and
   Ctrl+Backspace fills with the background swatch. Shift preserves
