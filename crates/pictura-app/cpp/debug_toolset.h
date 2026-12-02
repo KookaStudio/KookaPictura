@@ -36,6 +36,8 @@ struct DebugReadings {
     QString vramTotal;
     int pid = 0;
     qint64 monotonicNs = 0;
+    double clockTicksPerSecond = 100.0;
+    quint64 pageBytes = 1;
 };
 
 struct JobInFlight {
@@ -111,8 +113,8 @@ struct DebugSnapshot {
     SystemGpu systemGpu;
 };
 
-// Read the live /proc sources for the calling process.
-DebugReadings readDebugSources();
+// Read the live Linux metrics when the platform supports the collector.
+std::optional<DebugReadings> readDebugSources();
 
 // Turns successive readings into snapshots; the previous reading is the only
 // state, so dropping the sampler drops everything it retained.
@@ -143,7 +145,7 @@ MemoryBudget parseMemoryBudget(const QString& json);
 // Pure parsers, exposed for tests.
 quint64 parseKeyedCounter(const QString& text, const QString& key);
 bool parseProcessFaults(const QString& stat, quint64* minor, quint64* major);
-double parseTaskStartSeconds(const QString& stat);
+double parseTaskStartSeconds(const QString& stat, double clockTicksPerSecond);
 quint64 parseStatusKilobytes(const QString& status, const QString& key);
 int parseStatusThreads(const QString& status);
 quint64 parseProcessStatTicks(const QString& stat);

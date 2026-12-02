@@ -1,15 +1,18 @@
 #include "debug_toolset.h"
 
-#include <QtCore/QDir>
-#include <QtCore/QElapsedTimer>
-#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 
+#ifdef Q_OS_LINUX
+#include <QtCore/QDir>
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QFile>
+
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +24,7 @@ namespace {
 
 constexpr char kMissing[] = "not measured";
 
+#ifdef Q_OS_LINUX
 QString readText(const QString& path)
 {
     QFile file(path);
@@ -29,6 +33,7 @@ QString readText(const QString& path)
     }
     return QString::fromUtf8(file.readAll());
 }
+#endif
 
 // First number after `key` at the start of a line (0 when absent).
 quint64 keyedValue(const QString& text, const QString& key)
@@ -41,12 +46,6 @@ quint64 keyedValue(const QString& text, const QString& key)
         }
     }
     return 0;
-}
-
-double clockTicksPerSecond()
-{
-    const long ticks = ::sysconf(_SC_CLK_TCK);
-    return ticks > 0 ? static_cast<double>(ticks) : 100.0;
 }
 
 struct DrmTotals {
@@ -252,7 +251,7 @@ bool parseProcessFaults(const QString& stat, quint64* minor, quint64* major)
     return true;
 }
 
-double parseTaskStartSeconds(const QString& stat)
+double parseTaskStartSeconds(const QString& stat, double clockTicksPerSecond)
 {
     const int close = stat.lastIndexOf(QLatin1Char(')'));
     if (close < 0) {
@@ -260,7 +259,7 @@ double parseTaskStartSeconds(const QString& stat)
     }
     const QStringList fields = stat.mid(close + 2).split(QLatin1Char(' '), Qt::SkipEmptyParts);
     // starttime is field 22: index 19 once state (field 3) is index 0.
-    return fields.size() > 19 ? fields.at(19).toDouble() / clockTicksPerSecond() : 0.0;
+    return fields.size() > 19 ? fields.at(19).toDouble() / clockTicksPerSecond : 0.0;
 }
 
 QList<std::pair<quint64, quint64>> parsePerCpuTimes(const QString& stat)
@@ -353,8 +352,9 @@ QString gpuRowText(const QString& metricsJson)
     return missing;
 }
 
-DebugReadings readDebugSources()
+std::optional<DebugReadings> readDebugSources()
 {
+#ifdef Q_OS_LINUX
     static const QElapsedTimer clock = [] {
         QElapsedTimer timer;
         timer.start();
@@ -363,6 +363,11 @@ DebugReadings readDebugSources()
     DebugReadings r;
     r.pid = static_cast<int>(::getpid());
     r.monotonicNs = clock.nsecsElapsed();
+    const long ticks = ::sysconf(_SC_CLK_TCK);
+    if (ticks > 0) {
+        r.clockTicksPerSecond = static_cast<double>(ticks);
+    }
+    r.pageBytes = static_cast<quint64>(std::max<long>(::sysconf(_SC_PAGESIZE), 1));
     r.status = readText(QStringLiteral("/proc/self/status"));
     r.processStat = readText(QStringLiteral("/proc/self/stat"));
     r.memInfo = readText(QStringLiteral("/proc/meminfo"));
@@ -407,6 +412,9 @@ DebugReadings readDebugSources()
         }
     }
     return r;
+#else
+    return std::nullopt;
+#endif
 }
 
 DebugSnapshot DebugSampler::sample(const DebugReadings& now)
@@ -432,7 +440,8 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
     for (const DebugTaskReading& task : now.tasks) {
         const QString kind = jobKind(parseTaskComm(task.stat));
         if (!kind.isEmpty()) {
-            s.jobs.append({kind, std::max(0.0, now.uptimeSeconds - parseTaskStartSeconds(task.stat))});
+            const double started = parseTaskStartSeconds(task.stat, now.clockTicksPerSecond);
+            s.jobs.append({kind, std::max(0.0, now.uptimeSeconds - started)});
         }
     }
     std::stable_sort(s.jobs.begin(), s.jobs.end(),
@@ -455,7 +464,7 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
 
     const double seconds = static_cast<double>(now.monotonicNs - previous_.monotonicNs) / 1e9;
     if (seconds > 0.0) {
-        const double perTick = 100.0 / clockTicksPerSecond() / seconds;
+        const double perTick = 100.0 / now.clockTicksPerSecond / seconds;
         const quint64 before = parseProcessStatTicks(previous_.processStat);
         const quint64 after = parseProcessStatTicks(now.processStat);
         s.processCpu = static_cast<double>(after >= before ? after - before : 0) * perTick;
@@ -486,11 +495,10 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
                          });
         s.groups = groups;
 
-        const quint64 pageBytes = static_cast<quint64>(std::max<long>(::sysconf(_SC_PAGESIZE), 1));
         const auto rate = [&](const QString& key) {
             const quint64 a = parseVmStatCounter(previous_.vmStat, key);
             const quint64 b = parseVmStatCounter(now.vmStat, key);
-            return static_cast<double>(b >= a ? b - a : 0) * static_cast<double>(pageBytes) / seconds;
+            return static_cast<double>(b >= a ? b - a : 0) * static_cast<double>(now.pageBytes) / seconds;
         };
         s.swapInBytesPerSec = rate(QStringLiteral("pswpin"));
         s.swapOutBytesPerSec = rate(QStringLiteral("pswpout"));
