@@ -2,8 +2,6 @@
 
 #include <memory>
 
-#include <unistd.h>
-
 #include <QtCore/QSettings>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
@@ -26,8 +24,14 @@ namespace {
 
 const QString kCommand = QString::fromLatin1(pictura::command_ids::HelpDeveloperDebugToolset);
 
-// Tick rate 100/s is assumed by the sampler only through sysconf; fixtures use
-// whole seconds so the arithmetic below holds for any tick rate.
+constexpr quint64 kFixtureClockTicksPerSecond = 200;
+constexpr quint64 kFixturePageBytes = 8192;
+#ifdef Q_OS_LINUX
+constexpr bool kLinuxMetrics = true;
+#else
+constexpr bool kLinuxMetrics = false;
+#endif
+
 QString processStat(quint64 ticks)
 {
     return QStringLiteral("42 (pictura) S 1 1 1 0 -1 0 0 0 0 0 %1 0 0 0 20 0 9 0 5 0 0")
@@ -44,6 +48,8 @@ pictura::DebugReadings readings(qint64 seconds, quint64 busyTicks)
     pictura::DebugReadings r;
     r.pid = 42;
     r.monotonicNs = seconds * 1000000000LL;
+    r.clockTicksPerSecond = static_cast<double>(kFixtureClockTicksPerSecond);
+    r.pageBytes = kFixturePageBytes;
     r.status = QStringLiteral("VmRSS:\t  2048 kB\nVmSwap:\t   512 kB\nThreads:\t4\n");
     r.processStat = processStat(busyTicks);
     r.memInfo = QStringLiteral("MemTotal: 16000 kB\nMemAvailable: 6000 kB\nCached: 3000 kB\n"
@@ -58,8 +64,7 @@ pictura::DebugReadings readings(qint64 seconds, quint64 busyTicks)
                     .arg(seconds * 50)
                     .arg(seconds * 100);
     r.loadAvg = QStringLiteral("0.50 1.25 2.00 1/200 999\n");
-    const double scale = static_cast<double>(::sysconf(_SC_CLK_TCK));
-    const quint64 perSecond = static_cast<quint64>(scale);
+    const quint64 perSecond = kFixtureClockTicksPerSecond;
     r.tasks = {
         {42, taskStat(QStringLiteral("pictura"), static_cast<quint64>(seconds) * perSecond / 10)},
         {43, taskStat(QStringLiteral("pictura-rayon-3"), static_cast<quint64>(seconds) * perSecond)},
@@ -106,6 +111,8 @@ private slots:
     void tablesSitInTwoColumns();
     void refreshIntervalIsTwoSeconds();
     void rateRowsWaitForSecondSample();
+    void liveLinuxSourcesSupplyUnits();
+    void platformWithoutProcKeepsPortableMetrics();
     void parsesProcessRows();
     void gpuRowReportsMeasuredOrNot();
     void threadsGroupByNameAndRank();
@@ -183,7 +190,7 @@ void DebugToolsetTest::disabledRunsNothing()
     QVERIFY(panel() == nullptr);
     toggle();
     QVERIFY(panel()->isActive());
-    QVERIFY(panel()->holdsSample());
+    QCOMPARE(panel()->holdsSample(), kLinuxMetrics);
     toggle();
     QVERIFY(!panel()->isActive());
     QVERIFY(!panel()->holdsSample());
@@ -282,7 +289,7 @@ void DebugToolsetTest::closeButtonStopsCollection()
     auto* p = panel();
     p->refreshNow();
     QVERIFY(window_->registry()->action(kCommand)->isChecked());
-    QVERIFY(!p->history(QStringLiteral("ram")).isEmpty());
+    QCOMPARE(p->history(QStringLiteral("ram")).isEmpty(), !kLinuxMetrics);
     auto* close = p->findChild<QToolButton*>(QStringLiteral("debugToolsetClose"));
     QVERIFY(close != nullptr);
     QTest::mouseClick(close, Qt::LeftButton);
@@ -333,8 +340,8 @@ void DebugToolsetTest::historyChartsSitUnderBusiest()
     p->refreshNow();
     p->refreshNow();
     p->layout()->activate();
-    QCOMPARE(p->history(QStringLiteral("ram")).size(), 3);
-    QCOMPARE(p->history(QStringLiteral("cpu")).size(), 2);
+    QCOMPARE(p->history(QStringLiteral("ram")).size(), kLinuxMetrics ? 3 : 0);
+    QCOMPARE(p->history(QStringLiteral("cpu")).size(), kLinuxMetrics ? 2 : 0);
     const QWidget* busiest = p->findChild<QWidget*>(QStringLiteral("debugToolsetRow_busiest"));
     const QWidget* ram = p->findChild<QWidget*>(QStringLiteral("debugToolsetChart_ram"));
     const QWidget* cpu = p->findChild<QWidget*>(QStringLiteral("debugToolsetChart_cpu"));
@@ -346,7 +353,8 @@ void DebugToolsetTest::historyChartsSitUnderBusiest()
     for (int i = 0; i < 70; ++i) {
         p->refreshNow();
     }
-    QCOMPARE(p->history(QStringLiteral("ram")).size(), pictura::DebugToolsetPanel::kHistorySamples);
+    QCOMPARE(p->history(QStringLiteral("ram")).size(),
+             kLinuxMetrics ? pictura::DebugToolsetPanel::kHistorySamples : 0);
     QVERIFY(p->history(QStringLiteral("cpu")).size() <= pictura::DebugToolsetPanel::kHistorySamples);
 }
 
@@ -389,11 +397,16 @@ void DebugToolsetTest::panelFeedsHeatmapFromSampler()
     QVERIFY(heat != nullptr);
     QVERIFY(heat->loads().isEmpty());
     panel()->refreshNow();
-    const int cpus = pictura::readDebugSources().cpuStat.isEmpty()
-        ? 0
-        : static_cast<int>(pictura::parsePerCpuTimes(pictura::readDebugSources().cpuStat).size());
-    QVERIFY(cpus > 0);
-    QCOMPARE(heat->loads().size(), cpus);
+    const auto sources = pictura::readDebugSources();
+    if (kLinuxMetrics) {
+        QVERIFY(sources.has_value());
+        const auto cpus = pictura::parsePerCpuTimes(sources->cpuStat).size();
+        QVERIFY(cpus > 0);
+        QCOMPARE(heat->loads().size(), cpus);
+    } else {
+        QVERIFY(!sources.has_value());
+        QVERIFY(heat->loads().isEmpty());
+    }
     toggle();
     QVERIFY(heat->loads().isEmpty());
 }
@@ -456,7 +469,7 @@ void DebugToolsetTest::panelShowsActivityRows()
 
 void DebugToolsetTest::jobsComeFromNamedThreads()
 {
-    const double ticks = static_cast<double>(::sysconf(_SC_CLK_TCK));
+    const double ticks = static_cast<double>(kFixtureClockTicksPerSecond);
     const auto stat = [&](const QString& comm, double startSeconds) {
         return QStringLiteral("7 (%1) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %2 0 0")
             .arg(comm)
@@ -478,7 +491,8 @@ void DebugToolsetTest::jobsComeFromNamedThreads()
     pictura::DebugSampler idle;
     QVERIFY(idle.sample(r).jobs.isEmpty());
     toggle();
-    QCOMPARE(panel()->rowText(QStringLiteral("jobs")), QStringLiteral("none"));
+    QCOMPARE(panel()->rowText(QStringLiteral("jobs")),
+             kLinuxMetrics ? QStringLiteral("none") : QStringLiteral("n/a"));
 }
 
 void DebugToolsetTest::parsesMemoryBudgetReport()
@@ -593,8 +607,8 @@ void DebugToolsetTest::groupChartGrowsAndClears()
     auto* p = panel();
     p->refreshNow();
     p->refreshNow();
-    QCOMPARE(p->groupHistory(QStringLiteral("GUI")).size(), 2);
-    QCOMPARE(p->groupHistory(QStringLiteral("Rayon workers")).size(), 2);
+    QCOMPARE(p->groupHistory(QStringLiteral("GUI")).size(), kLinuxMetrics ? 2 : 0);
+    QCOMPARE(p->groupHistory(QStringLiteral("Rayon workers")).size(), kLinuxMetrics ? 2 : 0);
     QVERIFY(p->findChild<QWidget*>(QStringLiteral("debugToolsetChart_groups"))->isVisible());
     toggle();
     QVERIFY(p->groupHistory(QStringLiteral("GUI")).isEmpty());
@@ -651,11 +665,68 @@ void DebugToolsetTest::refreshIntervalIsTwoSeconds()
 void DebugToolsetTest::rateRowsWaitForSecondSample()
 {
     toggle();
-    QCOMPARE(panel()->rowText(QStringLiteral("cpu")), QStringLiteral("…"));
+    QCOMPARE(panel()->rowText(QStringLiteral("cpu")),
+             kLinuxMetrics ? QStringLiteral("…") : QStringLiteral("n/a"));
     QVERIFY(panel()->cpuHeatmap()->loads().isEmpty());
     panel()->refreshNow();
-    QVERIFY(panel()->rowText(QStringLiteral("cpu")).endsWith(QStringLiteral("%")));
-    QVERIFY(!panel()->cpuHeatmap()->loads().isEmpty());
+    if (kLinuxMetrics) {
+        QVERIFY(panel()->rowText(QStringLiteral("cpu")).endsWith(QStringLiteral("%")));
+        QVERIFY(!panel()->cpuHeatmap()->loads().isEmpty());
+    } else {
+        QCOMPARE(panel()->rowText(QStringLiteral("cpu")), QStringLiteral("n/a"));
+        QVERIFY(panel()->cpuHeatmap()->loads().isEmpty());
+    }
+}
+
+void DebugToolsetTest::liveLinuxSourcesSupplyUnits()
+{
+    if (!kLinuxMetrics) QSKIP("Linux procfs is required for live collection");
+    const auto sources = pictura::readDebugSources();
+    QVERIFY(sources.has_value());
+    QCOMPARE(sources->pid, static_cast<int>(QCoreApplication::applicationPid()));
+    QVERIFY(sources->clockTicksPerSecond > 0.0);
+    QVERIFY(sources->pageBytes > 0);
+    QVERIFY(!sources->status.isEmpty());
+    QVERIFY(!sources->processStat.isEmpty());
+    QVERIFY(!sources->memInfo.isEmpty());
+    QVERIFY(!sources->cpuStat.isEmpty());
+
+    toggle();
+    QVERIFY(panel()->holdsSample());
+    QVERIFY(!panel()->history(QStringLiteral("ram")).isEmpty());
+}
+
+void DebugToolsetTest::platformWithoutProcKeepsPortableMetrics()
+{
+    if (kLinuxMetrics) QSKIP("This case exercises the non-Linux collector");
+    QVERIFY(!pictura::readDebugSources().has_value());
+    toggle();
+    auto* p = panel();
+    p->setMetricsProvider([] {
+        return QStringLiteral(R"({"edits":[{"wall_ms":3.0}],"frames":[{"paint_ms":4.0,"gpu_composite_ms":2.0}]})");
+    });
+    p->setMemoryProvider([] {
+        return QStringLiteral(R"({"used":4096,"ceiling":8192,"pressure":"nominal"})");
+    });
+    p->refreshNow();
+    p->refreshNow();
+    for (const char* key : {"ram", "swap", "cpu", "threads", "ramSplit", "busiest",
+                            "gpuEngine", "gpuMemory", "files", "disk", "faults", "ctx",
+                            "jobs", "memory", "swapUsed", "swapLocation", "swapIo",
+                            "gpuSystem", "load"}) {
+        QCOMPARE(p->rowText(QString::fromLatin1(key)), QStringLiteral("n/a"));
+    }
+    QVERIFY(!p->holdsSample());
+    QVERIFY(p->history(QStringLiteral("ram")).isEmpty());
+    QVERIFY(p->history(QStringLiteral("cpu")).isEmpty());
+    QVERIFY(p->groupHistory(QStringLiteral("GUI")).isEmpty());
+    QVERIFY(p->cpuHeatmap()->loads().isEmpty());
+    QVERIFY(!p->rowText(QStringLiteral("os")).isEmpty());
+    QVERIFY(!p->rowText(QStringLiteral("architecture")).isEmpty());
+    QCOMPARE(p->rowText(QStringLiteral("gpu")), QStringLiteral("2.00 ms (last frame)"));
+    QVERIFY(p->rowText(QStringLiteral("edits")).contains(QStringLiteral("last 3.0 ms")));
+    QVERIFY(p->rowText(QStringLiteral("paint")).contains(QStringLiteral("last 4.0 ms")));
+    QVERIFY(p->rowText(QStringLiteral("governor")).contains(QStringLiteral("nominal")));
 }
 
 void DebugToolsetTest::parsesProcessRows()
@@ -666,9 +737,8 @@ void DebugToolsetTest::parsesProcessRows()
     QCOMPARE(first.processSwap, quint64(512) * 1024);
     QCOMPARE(first.processThreads, 4);
     QVERIFY(!first.processCpu);
-    const double perSecond = static_cast<double>(::sysconf(_SC_CLK_TCK));
     const pictura::DebugSnapshot second =
-        sampler.sample(readings(12, 100 + static_cast<quint64>(perSecond)));
+        sampler.sample(readings(12, 100 + kFixtureClockTicksPerSecond));
     QVERIFY(second.processCpu);
     QVERIFY(qAbs(*second.processCpu - 50.0) < 0.01);
 }
@@ -719,7 +789,7 @@ void DebugToolsetTest::parsesMemoryAndSwap()
     QCOMPARE(s.swapTotal, quint64(4000) * 1024);
     QCOMPARE(s.swapUsed, quint64(1000) * 1024);
     QCOMPARE(s.swapLocation, QStringLiteral("/dev/zram0, /swapfile"));
-    const double page = static_cast<double>(::sysconf(_SC_PAGESIZE));
+    const double page = static_cast<double>(kFixturePageBytes);
     QVERIFY(s.swapInBytesPerSec && s.swapOutBytesPerSec);
     QVERIFY(qAbs(*s.swapInBytesPerSec - 10.0 * page) < 1.0);
     QVERIFY(qAbs(*s.swapOutBytesPerSec - 20.0 * page) < 1.0);
