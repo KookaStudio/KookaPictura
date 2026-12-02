@@ -35,11 +35,13 @@ public:
     void showAt(const QPointF& display, bool preview,
                 const QList<AwaOverlayPath>& overlay = {});
     const QImage& image() const { return image_; }
+    void deactivate() { active_ = false; }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
+    bool active_ = true;
     QImage image_;
     QPointF requestedOrigin_;
     double requestedDpr_ = 1.0;

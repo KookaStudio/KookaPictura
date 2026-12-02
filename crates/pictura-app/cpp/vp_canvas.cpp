@@ -145,11 +145,18 @@ void VpCanvas::cancelPreview()
 {
     previewActive_ = false;
     planesPending_ = false;
+    pendingDelete_ = -1;
     retirePlanes(std::move(pendingPlanes_));
     retirePlanes(std::move(planes_));
     previewMerge_.retire();
     VpPreviewMerge::retireImage(std::move(view_));
     previewPending_ = false;
+}
+
+void VpCanvas::flushPendingDelete(bool refresh)
+{
+    const int toDelete = std::exchange(pendingDelete_, -1);
+    if (toDelete >= 0 && vp_active() == toDelete && vp_delete_active() && refresh) { changed(); }
 }
 
 void VpCanvas::changed(bool geometryChanged)
@@ -227,6 +234,7 @@ void VpCanvas::advancePlanes()
         floatCorners_ = std::move(pendingFloatCorners_);
         planesPending_ = false;
         planeInputBlocked_ = false;
+        flushPendingDelete();
         update();
     }
 }
@@ -657,7 +665,7 @@ void VpCanvas::keyPressEvent(QKeyEvent* event)
         }
         [[fallthrough]];
     case Qt::Key_Delete:
-        if (planesPending_) { return; }
+        if (planesPending_) { pendingDelete_ = vp_active(); return; }
         if (vp_delete_active()) {
             changed();
         }

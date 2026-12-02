@@ -105,6 +105,7 @@ public:
     // The drawn mesh in widget coordinates, for tests.
     QPainterPath meshPathForTest() const;
     const QImage& previewImage() const { return view_; }
+    void deactivate() { active_ = false; }
     bool viewPending() const { return viewPending_; }
     bool previewFailed() const { return previewFailed_; }
     uint64_t hoverHitForTest() const { return hoverHit_; }
@@ -173,6 +174,7 @@ private:
     size_t pendingMeshOffset_ = 0;
     bool pendingMeshStart_ = true;
     double requestedDpr_ = 1.0;
+    bool active_ = true;
     bool viewPending_ = false;
     bool previewFailed_ = false;
     QList<Shape> shapes_;

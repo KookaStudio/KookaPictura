@@ -77,6 +77,7 @@ public:
     int displayedActiveForTest() const { return active_; }
     void pausePreviewTakeForTest(bool pause) { pausePreviewTake_ = pause; }
     void cancelPreview();
+    void flushPendingDelete(bool refresh = true);
 
     static QColor validityColor(int validity);
 
@@ -141,6 +142,7 @@ private:
     int planeCount_ = 0;
     bool planesPending_ = false;
     bool planeInputBlocked_ = false;
+    int pendingDelete_ = -1;
     QList<QPointF> floatOutline_;
     QList<QPointF> marqueeOutline_;
     QList<QPointF> floatCorners_;

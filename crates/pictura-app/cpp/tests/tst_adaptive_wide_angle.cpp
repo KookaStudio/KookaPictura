@@ -857,6 +857,8 @@ void AdaptiveWideAngleTest::meshAndHitTestsUseDisplayedWarp()
     QCOMPARE(constraint.size(), 2);
     QVERIFY(constraint != firstConstraint);
     QVERIFY(canvas->meshPathForTest().boundingRect().width() < firstMesh.boundingRect().width());
+    canvas->setZoom(16.0);
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
     const QPointF at = canvas->toWidget(constraint.first());
     WorkspaceHold hit(pictura::awa_worker_hold_for_test(4));
     QVERIFY(hit.id != 0);
@@ -926,7 +928,7 @@ void AdaptiveWideAngleTest::deleteDuringPendingDragDoesNotMoveNextConstraint()
     sendMouse(canvas, QEvent::MouseButtonRelease, at + QPointF(20, 10), Qt::LeftButton, Qt::NoButton);
     QTRY_VERIFY_WITH_TIMEOUT(pictura::awa_worker_hold_reached_for_test(hold.id), 10000);
     QTest::keyClick(canvas, Qt::Key_Delete);
-    QCOMPARE(pictura::awa_constraint_count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::awa_constraint_count(), 1, 10000);
     pictura::awa_worker_hold_release_for_test(hold.id);
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->hasPendingInput() && !canvas->viewPending(), 10000);
     const auto remaining = pictura::awa_constraint_points(0, false);

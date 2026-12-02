@@ -31,6 +31,7 @@ AwaDetail::AwaDetail(QWidget* parent) : QWidget(parent)
     setFixedSize(256, 192);
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
+        if (!active_) { return; }
         QImage next = awa_render_take(1);
         if (next.isNull()) { return; }
         next.setDevicePixelRatio(requestedDpr_);

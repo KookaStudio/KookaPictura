@@ -398,6 +398,7 @@ void VanishingPointDialog::finish(bool keep)
     if (finished_) { return; }
     if (keep && ready_ && view_) {
         committed_.clear();
+        canvas_->flushPendingDelete(false);
         canvas_->cancelPreview();
         if (vp_finish_start(*view_, renderGrids_->isChecked())) {
             ready_ = false;

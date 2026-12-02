@@ -192,9 +192,10 @@ void AdaptiveWideAngleTest::saveAndLoadConstraints()
     const QString file = dir_.filePath(QStringLiteral("set.pwac"));
     QVERIFY(dialog->saveConstraintsTo(file));
     QVERIFY(pictura::awa_remove(1) && pictura::awa_remove(0));
-    QCOMPARE(pictura::awa_constraint_count(), 0);
+    canvas->refreshAll();
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::awa_constraint_count(), 0, 10000);
     QVERIFY(dialog->loadConstraintsFrom(file));
-    QCOMPARE(pictura::awa_constraint_count(), 2);
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::awa_constraint_count(), 2, 10000);
     QCOMPARE(pictura::awa_constraint_state(0), 1);
     QVERIFY(!pictura::awa_constraint_polygon(0));
     QVERIFY(pictura::awa_constraint_polygon(1));
@@ -338,8 +339,15 @@ void AdaptiveWideAngleTest::smartFilterSurvivesSaveAndReopen()
     int constraints = -1;
     QTimer::singleShot(0, [&constraints] {
         if (AdaptiveWideAngleDialog* dialog = openAwaDialog()) {
-            constraints = pictura::awa_constraint_count();
-            dialog->accept();
+            const bool ready = QTest::qWaitFor([dialog] {
+                return pictura::awa_workspace_ready() && !dialog->canvas()->viewPending();
+            }, 10000);
+            if (ready) {
+                constraints = pictura::awa_constraint_count();
+                dialog->accept();
+            } else {
+                dialog->reject();
+            }
         }
     });
     QList<double> values;

@@ -72,6 +72,7 @@ AwaCanvas::AwaCanvas(QWidget* parent) : QWidget(parent)
     setMinimumSize(320, 240);
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
+        if (!active_) { return; }
         awa_workspace_poll();
         if (processSelection()) { return; }
         if (hoverHit_ != 0 && awa_hit_status(hoverHit_) != 0) {

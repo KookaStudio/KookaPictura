@@ -584,6 +584,8 @@ void AdaptiveWideAngleDialog::updateZoomLabel()
 
 void AdaptiveWideAngleDialog::finish(bool keep)
 {
+    canvas_->deactivate();
+    detail_->deactivate();
     if (ready_ && !finished_) {
         if (keep) {
             canvas_->flushPendingDrag();

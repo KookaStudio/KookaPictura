@@ -118,6 +118,7 @@ private slots:
     void dragReshapesAndMoves();
     void ctrlDragTearsOffAndAngleTurns();
     void ctrlClickCyclesAndDeleteRemoves();
+    void deleteBeforePendingPresentationAndAccept();
     void showEdgesHidesOverlays();
     void undoRedoPlaneEdits();
     void gridSizeChangesTheGrid();
@@ -347,9 +348,32 @@ void VanishingPointTest::ctrlClickCyclesAndDeleteRemoves()
     QCOMPARE(pictura::vp_active(), 1);
     canvas->setFocus();
     QTest::keyClick(canvas, Qt::Key_Delete);
-    QCOMPARE(pictura::vp_plane_count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::vp_plane_count(), 1, 10000);
     QCOMPARE(pictura::vp_active(), -1);
     dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointTest::deleteBeforePendingPresentationAndAccept()
+{
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    makePlane(dialog.get(), kSquare);
+    makePlane(dialog.get(), kOverlap);
+    auto* canvas = dialog->canvas();
+    click(canvas, QPointF(250, 180), Qt::ControlModifier);
+    QVERIFY(canvas->planesPendingForTest());
+    const int selected = pictura::vp_active();
+    QVERIFY(selected >= 0);
+    QTest::keyClick(canvas, Qt::Key_Delete);
+    dialog->accept();
+    QTRY_COMPARE_WITH_TIMEOUT(dialog->result(), int(QDialog::Accepted), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_lifecycle_reap() && pictura::VpPreviewMerge::reap(), 10000);
+    pictura::VanishingPointDialog reopened(window_->activeView(), QStringLiteral("reopened"));
+    reopened.show();
+    QTRY_VERIFY_WITH_TIMEOUT(reopened.sessionReady(), 10000);
+    QCOMPARE(pictura::vp_plane_count(), 1);
+    reopened.reject();
     QVERIFY(window_->closeActiveDocument(false));
 }
 
