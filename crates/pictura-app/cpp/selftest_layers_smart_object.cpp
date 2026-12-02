@@ -4,6 +4,7 @@
 
 #include "api/transform_api.h"
 #include "frame.h"
+#include "document_tabs.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"
 
@@ -817,7 +818,7 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
     while (frame.documentCount() > 0) {
         frame.closeDocument(0, false);
     }
-    auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+    auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
     QMimeData noDocMime;
     noDocMime.setUrls({QUrl::fromLocalFile(pngA), QUrl::fromLocalFile(pngB)});
     const DropResult noDoc = tabs ? sendDrop(tabs, noDocMime) : DropResult{};

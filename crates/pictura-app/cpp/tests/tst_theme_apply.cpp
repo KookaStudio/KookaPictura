@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include "frame.h"
+#include "document_tabs.h"
 #include "options_bar.h"
 #include "panels/layers_panel.h"
 #include "preferences.h"
@@ -159,11 +160,18 @@ void ThemeApplyTest::chromeFontsSurvive()
     const int basePx = QApplication::font().pixelSize();
     QVERIFY(basePx > 0);
 
-    auto* tabs = window->findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+    auto* tabs = window->findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
     QVERIFY(tabs != nullptr);
     const QFont tabFont = tabs->tabBar()->font();
     QCOMPARE(tabFont.pixelSize(), qMax(1, basePx - 2));
     QCOMPARE(tabFont.weight(), QFont::Bold);
+
+    window->setThemeFamily(1 - window->themeFamily());
+    QCOMPARE(tabs->tabBar()->font().pixelSize(), qMax(1, basePx - 2));
+    QCOMPARE(tabs->tabBar()->font().weight(), QFont::Bold);
+    window->setBrightnessLevel((window->brightnessLevel() + 1) % 4);
+    QCOMPARE(tabs->tabBar()->font().pixelSize(), qMax(1, basePx - 2));
+    QCOMPARE(tabs->tabBar()->font().weight(), QFont::Bold);
 
     QCOMPARE(window->statusBar()->font().pixelSize(), basePx - 2);
 }

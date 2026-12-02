@@ -35,6 +35,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QDesktopServices>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QFontMetrics>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QFrame>
@@ -52,6 +53,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
                                      const QString& startupUiLanguage)
     : QMainWindow(parent)
 {
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Kooka Pictura"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("pictura"));
     installValueInputEnter();
     updateChecksEnabled_ = enableUpdateCheck;
     {
@@ -242,6 +245,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         otherBackground_ = background;
     });
     connect(panels_.get(), &PanelHost::layerSelectionChanged, this, [this]() {
+        updateTabTitle(activeDocumentIndex());
+        updateWindowTitle();
         syncQuickMask();
         if (menu_) {
             menu_->updateAlignControls();
@@ -347,6 +352,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     brightnessLevel_ = Theme::clampLevel(prefs.brightnessLevel);
     Theme::apply(themeFamily_ == 1 ? Theme::ThemeFamily::Light : Theme::ThemeFamily::Dark,
                  brightnessLevel_);
+    applyTabBarFont(documents_->tabBar());
     const auto [gpuAvailable, gpuCandidatesAvailable] = probeFrameGpuAvailability();
     gpuAvailable_ = gpuAvailable;
     gpuCandidatesAvailable_ = gpuCandidatesAvailable;
@@ -732,7 +738,7 @@ void PicturaMainWindow::showNewDocumentDialog()
     // A name the user typed replaces the generated Untitled-n.
     if (index >= 0 && spec.name.trimmed() != documentName(index) && !spec.name.trimmed().isEmpty()) {
         documents_->setDocumentName(index, spec.name.trimmed());
-        updateTabTitle(index);
+        updateWindowTitle();
     }
 }
 
@@ -885,7 +891,7 @@ void PicturaMainWindow::refresh()
     // the minimum width, so the widget columns can never absorb the workspace),
     // but hide the empty tab strip. This is the single writer of the pane's
     // visibility so every document-set change routes here.
-    if (QTabWidget* tabs = documents_->tabs()) {
+    if (DocumentTabs* tabs = documents_->tabs()) {
         // A full-screen float's page may hold the document area instead.
         tabs->setVisible(documents_->documentArea()->currentWidget() == tabs);
         if (tabs->tabBar()) {
@@ -982,10 +988,13 @@ void PicturaMainWindow::updateTabTitle(int index)
 void PicturaMainWindow::updateWindowTitle()
 {
     const int index = activeDocumentIndex();
-    const QString name = index >= 0 ? documentName(index) : QStringLiteral("Untitled");
+    const DocWindow* window = documents_ ? documents_->activeWindow() : nullptr;
+    const QString label = window ? fullLabel(window) : QStringLiteral("Untitled");
+    const QString dirty = index >= 0 && documents_->isDocumentDirty(index)
+        ? QStringLiteral(" *") : QString();
     const QString proof =
         proofColors_ ? tr(" [Proof: %1]").arg(proofSetupName()) : QString();
-    setWindowTitle(QStringLiteral("%1%2 — Kooka Pictura").arg(name, proof));
+    setWindowTitle(QStringLiteral("%1%2%3 - Kooka Pictura").arg(label, dirty, proof));
 }
 
 void PicturaMainWindow::closeEvent(QCloseEvent* event)

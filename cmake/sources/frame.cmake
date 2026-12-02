@@ -1,6 +1,8 @@
 # frame sources for pictura_shell.
 # Included from the root CMakeLists.txt; keep paths explicit (no globbing).
 list(APPEND PICTURA_SHELL_SOURCES
+    crates/pictura-app/cpp/document_tabs.cpp
+    crates/pictura-app/cpp/document_tabs.h
     crates/pictura-app/cpp/document_registry.cpp
     crates/pictura-app/cpp/document_registry.h
     crates/pictura-app/cpp/document_registry_arrange.cpp

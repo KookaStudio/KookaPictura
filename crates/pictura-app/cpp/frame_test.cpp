@@ -183,6 +183,9 @@ void PicturaMainWindow::setDocumentNameForTest(int index, const QString& name)
     }
     documents_->docs()[index]->displayName = name;
     updateTabTitle(index);
+    if (index == activeDocumentIndex()) {
+        updateWindowTitle();
+    }
 }
 
 bool PicturaMainWindow::reorderDocumentsForTest()

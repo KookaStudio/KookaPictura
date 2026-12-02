@@ -170,6 +170,7 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
                 refreshDocumentSelection(*changed);
             }
         }
+        updateTabTitle(indexOfView(view));
         refresh();
     });
     struct ScaleNotice {

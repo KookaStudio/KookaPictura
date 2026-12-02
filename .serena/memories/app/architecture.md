@@ -57,6 +57,10 @@ tests) and linked into the C++ executable `pictura` by CMake via `cxx_qt_import_
 - Quick Mask strokes participate in `is_painting` and the existing region/deferred-present queue. Dabs emit damage without whole-frame revision or `changed`; mode/display/history changes invalidate the whole presentation. Native RGBA crops sample coverage rows directly.
 - Crop-backed canvas modes need damage patches at every pyramid level. Stored-level views do not keep the crop cache; assuming every zoomed-out view has one causes full overlay redraws per dab.
 
+## Document tab host
+
+`DocumentTabs` owns a document-only `QTabBar` in a `QScrollArea` and a `QStackedWidget` page stack. It synchronizes selection and reorders while the registry owns document/window mapping. The active tab keeps its intrinsic width; inactive tabs may elide, and the horizontal scroll bar exposes oversized labels and close controls. Tab text escapes Qt mnemonics; accessible names retain the original text.
+
 ## C++/Qt shell (`crates/pictura-app/cpp/`)
 
 - **New shell `.cpp` files MUST be added to the matching `cmake/sources/*.cmake` fragment explicitly — there is no globbing. The matching `.h` may be listed too for IDE grouping; self-test TUs go in `cmake/sources/selftest.cmake` and Qt Test sources in `crates/pictura-app/cpp/tests/CMakeLists.txt`.**

@@ -273,6 +273,7 @@ void DocumentFloatWindow::setPage(QWidget* page)
 void DocumentFloatWindow::setLabel(const QString& label, bool dirty)
 {
     title_->setFullText(label, dirty);
+    setWindowTitle(label + (dirty ? QStringLiteral(" *") : QString()));
 }
 
 QString DocumentFloatWindow::headerText() const

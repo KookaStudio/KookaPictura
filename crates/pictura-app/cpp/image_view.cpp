@@ -1080,13 +1080,12 @@ void ImageView::resizeEvent(QResizeEvent* event)
     quickCompare_->viewResized();
     // A fresh document set before layout runs its automatic fit against a
     // stale viewport, so while the settle is pending every resize re-fits;
-    // the show pass ends it. A load/fit also leaves userAdjusted_ false until
-    // the first resize; any pan/zoom sets it true so a later tool-switch
-    // resize keeps the view instead of snapping the zoom.
+    // the show pass ends it. An explicit fit follows later viewport changes;
+    // a pan or zoom keeps its chosen scale when the viewport changes.
     if (pendingSettle_ && !docSize_.isEmpty()) {
         applyInitialView();
     } else if (!userAdjusted_ && !docSize_.isEmpty()) {
-        applyInitialView();
+        fitOnScreen();
     } else {
         offset_ += QRectF(QPointF(), QSizeF(event->size() - laidOutSize_)).center();
         clampOffset();

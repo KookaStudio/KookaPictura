@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "document_window.h"
+#include "document_tabs.h"
 
 class QEvent;
 class QMimeData;
@@ -72,7 +73,7 @@ public:
     ~DocumentRegistry() override;
 
     // Hosts.
-    QTabWidget* tabs() const { return tabs_; }
+    DocumentTabs* tabs() const { return tabs_; }
     QStackedWidget* documentArea() const { return documentArea_; }
     DocumentTileHost* tileHost() const { return tileHost_; }
     QTabBar* tabBar() const;
@@ -211,7 +212,7 @@ private:
     QList<DocWindow*> windows_;
     // The window the commands and tools target; null with no document.
     DocWindow* activeWindow_ = nullptr;
-    QTabWidget* tabs_ = nullptr;
+    DocumentTabs* tabs_ = nullptr;
     QStackedWidget* documentArea_ = nullptr;
     DocumentTileHost* tileHost_ = nullptr;
     bool suppressTabTracking_ = false;

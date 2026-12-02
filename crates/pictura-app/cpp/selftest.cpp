@@ -4697,7 +4697,7 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             // bar above draws the only horizontal rule over the workspace).
             QTabBar* themeDocBar = frame.findChild<QTabBar*>(QStringLiteral("documentTabBar"));
             const bool fileNoPaneBorder =
-                sheet.contains(QStringLiteral("QTabWidget#documentTabs::pane { border: 0; }"));
+                sheet.contains(QStringLiteral("QScrollArea#documentTabScroll { border: 0; background:"));
             const bool fileNoBarBorder =
                 sheet.contains(QStringLiteral("QTabBar#documentTabBar { border: 0; }"));
             ST_BEGIN("filebar_borderless");

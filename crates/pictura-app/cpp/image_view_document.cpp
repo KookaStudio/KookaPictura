@@ -493,6 +493,7 @@ void ImageView::fitOnScreen()
     cancelHandNavigation();
     FrameViewportTiming timing(*this);
     userAdjusted_ = false;
+    pendingSettle_ = false;
     if (docSize_.isEmpty()) {
         return;
     }

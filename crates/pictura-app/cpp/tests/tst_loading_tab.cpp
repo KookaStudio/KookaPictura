@@ -18,6 +18,8 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QScrollArea>
 
 #include "api/document_api.h"
 #include "frame.h"
@@ -199,7 +201,7 @@ QString LoadingTabTest::fullLabel(const QString& name) const
     if (!canvas) {
         return QString();
     }
-    return QStringLiteral("%1 @ %2% (RGB/8)").arg(name).arg(qRound(canvas->zoom() * 100.0));
+    return QStringLiteral("%1 @ %2% (Layer 0, RGB/8)").arg(name).arg(qRound(canvas->zoom() * 100.0));
 }
 
 TabSpinner* LoadingTabTest::spinnerAt(int index) const
@@ -601,15 +603,19 @@ void LoadingTabTest::longTitlesKeepTheCloseButton()
     QVERIFY(bar != nullptr);
     const QRect tab = bar->tabRect(0);
     QVERIFY(tab.isValid());
-    QVERIFY2(bar->tabText(0).contains(QChar(0x2026)),
-             qPrintable(bar->tabText(0)));
+    QVERIFY(bar->tabText(0).contains(QStringLiteral("this-is-a-very-long")));
 
     auto* close = qobject_cast<TabCloseButton*>(bar->tabButton(0, QTabBar::RightSide));
     QVERIFY2(close != nullptr, "the tab has a close button");
     const QRect closeRect = close->geometry();
     QVERIFY2(closeRect.left() >= tab.left(), "the close button starts inside the tab");
     QVERIFY2(closeRect.right() <= tab.right(), "the close button ends inside the tab");
-    QVERIFY2(tab.right() <= bar->width(), "the tab fits inside the tab bar");
+    auto* scroll = window_->findChild<QScrollBar*>(QStringLiteral("documentTabScrollBar"));
+    QVERIFY(scroll);
+    if (scroll->maximum() > 0) {
+        scroll->setValue(scroll->maximum());
+        QVERIFY(bar->parentWidget()->rect().contains(close->mapTo(bar->parentWidget(), QPoint(0, 0))));
+    }
     QVERIFY(bar->tabToolTip(0).contains(QStringLiteral("this-is-a-very-long")));
 }
 
@@ -625,8 +631,7 @@ void LoadingTabTest::tooltipShowsFullUntitledLabel()
     QVERIFY(bar != nullptr);
     QCOMPARE(bar->count(), 1);
     QTRY_COMPARE(bar->tabToolTip(0), fullLabel(name));
-    QVERIFY2(bar->tabText(0).contains(QChar(0x2026)), qPrintable(bar->tabText(0)));
-    QVERIFY(bar->tabToolTip(0) != bar->tabText(0));
+    QCOMPARE(bar->tabToolTip(0), bar->tabText(0));
 }
 
 void LoadingTabTest::tooltipShowsFullSavedLabel()
@@ -645,7 +650,7 @@ void LoadingTabTest::tooltipShowsFullSavedLabel()
     QTRY_COMPARE(bar->tabToolTip(0), fullLabel(fileName));
     QVERIFY(bar->tabToolTip(0) != path);
     QVERIFY(!bar->tabToolTip(0).contains(dir.path()));
-    QVERIFY(bar->tabToolTip(0) != bar->tabText(0));
+    QCOMPARE(bar->tabToolTip(0), bar->tabText(0));
 }
 
 void LoadingTabTest::cancelledResultIsDiscarded()
@@ -688,6 +693,13 @@ void LoadingTabTest::successFillsTabAndActivates()
     QVERIFY(window_->imageView() != nullptr);
     QVERIFY2(qobject_cast<TabCloseButton*>(tabBar()->tabButton(0, QTabBar::RightSide)) != nullptr,
              "the spinner is removed and the close button returns");
+    auto* strip = window_->findChild<QScrollArea*>(QStringLiteral("documentTabScroll"));
+    QVERIFY(strip);
+    const int stripHeight = strip->height();
+    const QSize canvasSize = window_->imageView()->size();
+    QCoreApplication::processEvents();
+    QCOMPARE(strip->height(), stripHeight);
+    QCOMPARE(window_->imageView()->size(), canvasSize);
 }
 
 void LoadingTabTest::userSelectedTabIsNotStolen()

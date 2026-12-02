@@ -6,6 +6,7 @@
 #include "commands.h"
 #include "dialogs.h"
 #include "frame.h"
+#include "document_tabs.h"
 #include "panels/panel_column.h"
 #include "session.h"
 #include "preferences.h"
@@ -256,7 +257,7 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
                 frame.closeDocument(0, false);
             }
             pump(6);
-            auto* tabs = frame.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+            auto* tabs = frame.findChild<pictura::DocumentTabs*>(QStringLiteral("documentTabs"));
             // The splitter pane is the document area that hosts the tabs.
             auto* area = frame.findChild<QWidget*>(QStringLiteral("documentArea"));
             auto* cs = frame.findChild<QSplitter*>(QStringLiteral("centerSplitter"));
@@ -329,7 +330,7 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
             const int index = frame.activeDocumentIndex();
             const QString tabText = frame.documentTabTextForTest(index);
             const bool titleOk =
-                opened && tabText == QStringLiteral("modebits.png @ 100% (RGB/8)");
+                opened && tabText == QStringLiteral("modebits.png @ 100% (Background, RGB/8)");
             ST_BEGIN("ldt_mode_bits");
             ST_PASS("ldt_mode_bits opened=%d title=%s", opened ? 1 : 0,
                     qPrintable(tabText));
@@ -350,7 +351,7 @@ int runSessionChecks(pictura::PicturaMainWindow& frame)
             const QString tabText = frame.documentTabTextForTest(index);
             const bool untitledOk = made && name.startsWith(QStringLiteral("Untitled-"))
                 && tabText.startsWith(name)
-                && tabText.contains(QStringLiteral("(RGB/8)"));
+                && tabText.contains(QStringLiteral("RGB/8)"));
             ST_BEGIN("ldt_untitled");
             ST_PASS("ldt_untitled name=%s title=%s", qPrintable(name),
                     qPrintable(tabText));
