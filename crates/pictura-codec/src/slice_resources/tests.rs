@@ -23,7 +23,8 @@ fn current_slice() -> DocumentSlice {
 
 fn fixture(resource: &[u8]) -> Document {
     let mut doc = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
-    doc.image_resources = encode_image_resources(&[frame_image_resource(SLICES, "", resource)]).into();
+    doc.image_resources =
+        encode_image_resources(&[frame_image_resource(SLICES, "", resource)]).into();
     resolve(&mut doc);
     doc
 }

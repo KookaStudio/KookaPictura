@@ -101,13 +101,27 @@ impl Markup<'_> {
     fn tag(&mut self, name: &str, attributes: &[(&str, String)], void: bool) {
         self.text.push('<');
         let lower = self.settings.xhtml;
-        self.text.push_str(&ch_cased(name, if lower { 0 } else { self.settings.tag_case }));
+        self.text.push_str(&ch_cased(
+            name,
+            if lower { 0 } else { self.settings.tag_case },
+        ));
         for (attr, value) in attributes {
             self.text.push(' ');
-            self.text.push_str(&ch_cased(attr, if lower { 0 } else { self.settings.attribute_case }));
+            self.text.push_str(&ch_cased(
+                attr,
+                if lower {
+                    0
+                } else {
+                    self.settings.attribute_case
+                },
+            ));
             self.text.push('=');
-            let quote = lower || self.settings.quote_attributes || value.is_empty()
-                || value.chars().any(|c| c.is_whitespace() || "\"'\x60=<>".contains(c));
+            let quote = lower
+                || self.settings.quote_attributes
+                || value.is_empty()
+                || value
+                    .chars()
+                    .any(|c| c.is_whitespace() || "\"'\x60=<>".contains(c));
             if quote {
                 self.text.push('"');
             }
@@ -124,7 +138,14 @@ impl Markup<'_> {
 
     fn end(&mut self, name: &str) {
         self.text.push_str("</");
-        self.text.push_str(&ch_cased(name, if self.settings.xhtml { 0 } else { self.settings.tag_case }));
+        self.text.push_str(&ch_cased(
+            name,
+            if self.settings.xhtml {
+                0
+            } else {
+                self.settings.tag_case
+            },
+        ));
         self.text.push('>');
     }
 
@@ -155,7 +176,13 @@ pub fn slice_html(
     cells: &[SliceCell],
     options: &SliceHtmlOptions,
 ) -> String {
-    slice_html_with_settings(width, height, cells, options, &HtmlOutputSettings::default())
+    slice_html_with_settings(
+        width,
+        height,
+        cells,
+        options,
+        &HtmlOutputSettings::default(),
+    )
 }
 
 pub fn slice_html_with_settings(
@@ -165,13 +192,21 @@ pub fn slice_html_with_settings(
     options: &SliceHtmlOptions,
     settings: &HtmlOutputSettings,
 ) -> String {
-    let cells: Vec<&SliceCell> = cells.iter().filter(|cell| {
-        cell.width > 0 && cell.height > 0 && cell.x < width && cell.y < height
-    }).collect();
-    let mut html = Markup { text: String::new(), settings };
+    let cells: Vec<&SliceCell> = cells
+        .iter()
+        .filter(|cell| cell.width > 0 && cell.height > 0 && cell.x < width && cell.y < height)
+        .collect();
+    let mut html = Markup {
+        text: String::new(),
+        settings,
+    };
     if settings.xhtml {
         html.text.push_str("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n");
-        html.tag("html", &[("xmlns", "http://www.w3.org/1999/xhtml".into())], false);
+        html.tag(
+            "html",
+            &[("xmlns", "http://www.w3.org/1999/xhtml".into())],
+            false,
+        );
     } else {
         html.tag("html", &[], false);
     }
@@ -182,13 +217,20 @@ pub fn slice_html_with_settings(
     html.text.push_str(&escape_text(options.title));
     html.end("title");
     html.text.push('\n');
-    html.tag("meta", &[
-        ("http-equiv", "Content-Type".into()),
-        ("content", "text/html; charset=utf-8".into()),
-    ], true);
+    html.tag(
+        "meta",
+        &[
+            ("http-equiv", "Content-Type".into()),
+            ("content", "text/html; charset=utf-8".into()),
+        ],
+        true,
+    );
     html.text.push('\n');
     let css_ids = css_ids(&cells);
-    if options.layout == SliceLayout::Css && settings.css_reference != 1 && !settings.tile_background {
+    if options.layout == SliceLayout::Css
+        && settings.css_reference != 1
+        && !settings.tile_background
+    {
         push_css_style(&mut html, width, height, &cells, &css_ids);
     }
     html.end("head");
@@ -206,19 +248,32 @@ pub fn slice_html_with_settings(
         if settings.xhtml {
             attributes.push(("style", "margin:0".into()));
         } else {
-            attributes.extend(["leftmargin", "topmargin", "marginwidth", "marginheight"].map(|name| (name, "0".into())));
+            attributes.extend(
+                ["leftmargin", "topmargin", "marginwidth", "marginheight"]
+                    .map(|name| (name, "0".into())),
+            );
         }
     }
     html.tag("body", &attributes, false);
     html.text.push('\n');
-    html.comment(&format!("Save for Web Slices ({})", escape_text(options.title)));
+    html.comment(&format!(
+        "Save for Web Slices ({})",
+        escape_text(options.title)
+    ));
     if !settings.copyright.is_empty() {
         html.comment(&escape_text(&settings.copyright));
     }
     if !settings.tile_background {
         match options.layout {
             SliceLayout::Table => push_table(&mut html, width, height, &cells, options.image_dir),
-            SliceLayout::Css => push_css_body(&mut html, width, height, &cells, &css_ids, options.image_dir),
+            SliceLayout::Css => push_css_body(
+                &mut html,
+                width,
+                height,
+                &cells,
+                &css_ids,
+                options.image_dir,
+            ),
         }
     }
     html.comment("End Save for Web Slices");
@@ -234,7 +289,10 @@ pub fn slice_html_with_settings(
 }
 
 fn is_no_image(settings: &HtmlOutputSettings, cell: &SliceCell) -> bool {
-    settings.metadata.get(&cell.name).is_some_and(|metadata| metadata.no_image)
+    settings
+        .metadata
+        .get(&cell.name)
+        .is_some_and(|metadata| metadata.no_image)
 }
 
 fn push_cell(html: &mut Markup<'_>, cell: &SliceCell, image_dir: &str) {
@@ -296,19 +354,32 @@ pub fn slice_needs_spacer(
     cells: &[SliceCell],
     settings: &HtmlOutputSettings,
 ) -> bool {
-    let cells: Vec<_> = cells.iter().filter(|cell| cell.width > 0 && cell.height > 0).collect();
+    let cells: Vec<_> = cells
+        .iter()
+        .filter(|cell| cell.width > 0 && cell.height > 0)
+        .collect();
     let (xs, ys) = grid(width, height, &cells);
     spacer_columns(settings.spacer_cells, &cells, &xs, &ys)
         || (settings.empty_cells <= 1
-            && cells.iter().map(|cell| u64::from(cell.width) * u64::from(cell.height)).sum::<u64>()
+            && cells
+                .iter()
+                .map(|cell| u64::from(cell.width) * u64::from(cell.height))
+                .sum::<u64>()
                 < u64::from(width) * u64::from(height))
 }
 
 fn spacer_columns(mode: i32, cells: &[&SliceCell], xs: &[u32], ys: &[u32]) -> bool {
-    matches!(mode, 2 | 3) || (matches!(mode, 0 | 1) && cells.iter().any(|cell| {
-        xs.binary_search(&cell.x).is_ok_and(|x| xs.get(x + 1).is_some_and(|edge| *edge < cell.x.saturating_add(cell.width)))
-            || ys.binary_search(&cell.y).is_ok_and(|y| ys.get(y + 1).is_some_and(|edge| *edge < cell.y.saturating_add(cell.height)))
-    }))
+    matches!(mode, 2 | 3)
+        || (matches!(mode, 0 | 1)
+            && cells.iter().any(|cell| {
+                xs.binary_search(&cell.x).is_ok_and(|x| {
+                    xs.get(x + 1)
+                        .is_some_and(|edge| *edge < cell.x.saturating_add(cell.width))
+                }) || ys.binary_search(&cell.y).is_ok_and(|y| {
+                    ys.get(y + 1)
+                        .is_some_and(|edge| *edge < cell.y.saturating_add(cell.height))
+                })
+            }))
 }
 
 fn blank_cell(html: &mut Markup<'_>, width: u32, height: u32, image_dir: &str, spacer: bool) {
@@ -323,7 +394,10 @@ fn blank_cell(html: &mut Markup<'_>, width: u32, height: u32, image_dir: &str, s
     }
     html.tag("td", &attrs, false);
     if spacer || format <= 1 {
-        let mut attrs = vec![("src", image_url(image_dir, "spacer.gif")), ("alt", String::new())];
+        let mut attrs = vec![
+            ("src", image_url(image_dir, "spacer.gif")),
+            ("alt", String::new()),
+        ];
         if spacer || format == 0 {
             attrs.extend(dims());
         }
@@ -346,19 +420,27 @@ fn spacer_row(html: &mut Markup<'_>, xs: &[u32], image_dir: &str) {
 }
 
 fn push_table(
-    html: &mut Markup<'_>, width: u32, height: u32, cells: &[&SliceCell], image_dir: &str,
+    html: &mut Markup<'_>,
+    width: u32,
+    height: u32,
+    cells: &[&SliceCell],
+    image_dir: &str,
 ) {
     let (xs, ys) = grid(width, height, cells);
     let spacers = spacer_columns(html.settings.spacer_cells, cells, &xs, &ys);
     let bottom_spacer = matches!(html.settings.spacer_cells, 1 | 3);
-    html.tag("table", &[
-        ("id", "Table_01".into()),
-        ("width", width.to_string()),
-        ("height", height.to_string()),
-        ("border", "0".into()),
-        ("cellpadding", "0".into()),
-        ("cellspacing", "0".into()),
-    ], false);
+    html.tag(
+        "table",
+        &[
+            ("id", "Table_01".into()),
+            ("width", width.to_string()),
+            ("height", height.to_string()),
+            ("border", "0".into()),
+            ("cellpadding", "0".into()),
+            ("cellspacing", "0".into()),
+        ],
+        false,
+    );
     html.text.push('\n');
     if spacers && !bottom_spacer {
         spacer_row(html, &xs, image_dir);
@@ -371,8 +453,12 @@ fn push_table(
         let mut xi = 0;
         while xi + 1 < xs.len() {
             let left = xs[xi];
-            let hit = cells.iter().find(|cell| cell.x <= left && cell.y <= top
-                && cell.x.saturating_add(cell.width) > left && cell.y.saturating_add(cell.height) > top);
+            let hit = cells.iter().find(|cell| {
+                cell.x <= left
+                    && cell.y <= top
+                    && cell.x.saturating_add(cell.width) > left
+                    && cell.y.saturating_add(cell.height) > top
+            });
             if let Some(cell) = hit {
                 let right = cell.x.saturating_add(cell.width).min(width);
                 let end_x = xs.binary_search(&right).unwrap_or(xi + 1);
@@ -380,12 +466,19 @@ fn push_table(
                     let bottom = cell.y.saturating_add(cell.height).min(height);
                     let end_y = ys.binary_search(&bottom).unwrap_or(yi + 1);
                     let mut attrs = Vec::new();
-                    if end_x > xi + 1 { attrs.push(("colspan", (end_x - xi).to_string())); }
-                    if end_y > yi + 1 { attrs.push(("rowspan", (end_y - yi).to_string())); }
+                    if end_x > xi + 1 {
+                        attrs.push(("colspan", (end_x - xi).to_string()));
+                    }
+                    if end_y > yi + 1 {
+                        attrs.push(("rowspan", (end_y - yi).to_string()));
+                    }
                     if html.settings.td_dimensions == 1
                         || (html.settings.td_dimensions == 0 && is_no_image(html.settings, cell))
                     {
-                        attrs.extend([("width", cell.width.to_string()), ("height", cell.height.to_string())]);
+                        attrs.extend([
+                            ("width", cell.width.to_string()),
+                            ("height", cell.height.to_string()),
+                        ]);
                     }
                     html.indent(2);
                     html.tag("td", &attrs, false);
@@ -422,16 +515,32 @@ fn wrapper_style(width: u32, height: u32) -> String {
 }
 
 fn cell_style(cell: &SliceCell) -> String {
-    format!("position:absolute; left:{}px; top:{}px; width:{}px; height:{}px;", cell.x, cell.y, cell.width, cell.height)
+    format!(
+        "position:absolute; left:{}px; top:{}px; width:{}px; height:{}px;",
+        cell.x, cell.y, cell.width, cell.height
+    )
 }
 
 fn push_css_style(
-    html: &mut Markup<'_>, width: u32, height: u32, cells: &[&SliceCell], ids: &[String],
+    html: &mut Markup<'_>,
+    width: u32,
+    height: u32,
+    cells: &[&SliceCell],
+    ids: &[String],
 ) {
     html.tag("style", &[("type", "text/css".into())], false);
     html.text.push('\n');
-    let selector = if html.settings.css_reference == 2 { "." } else { "#" };
-    writeln!(html.text, "{selector}Table_01 {{ {} }}", wrapper_style(width, height)).expect("string");
+    let selector = if html.settings.css_reference == 2 {
+        "."
+    } else {
+        "#"
+    };
+    writeln!(
+        html.text,
+        "{selector}Table_01 {{ {} }}",
+        wrapper_style(width, height)
+    )
+    .expect("string");
     for (cell, id) in cells.iter().zip(ids) {
         writeln!(html.text, "{selector}{id} {{ {} }}", cell_style(cell)).expect("string");
     }
@@ -440,7 +549,12 @@ fn push_css_style(
 }
 
 fn push_css_body(
-    html: &mut Markup<'_>, width: u32, height: u32, cells: &[&SliceCell], ids: &[String], image_dir: &str,
+    html: &mut Markup<'_>,
+    width: u32,
+    height: u32,
+    cells: &[&SliceCell],
+    ids: &[String],
+    image_dir: &str,
 ) {
     let attribute = |id: &str, style: String| match html.settings.css_reference {
         1 => ("style", style),
@@ -448,8 +562,11 @@ fn push_css_body(
         _ => ("id", id.into()),
     };
     let wrapper = attribute("Table_01", wrapper_style(width, height));
-    let attributes: Vec<_> = cells.iter().zip(ids)
-        .map(|(cell, id)| attribute(id, cell_style(cell))).collect();
+    let attributes: Vec<_> = cells
+        .iter()
+        .zip(ids)
+        .map(|(cell, id)| attribute(id, cell_style(cell)))
+        .collect();
     html.tag("div", &[wrapper], false);
     html.text.push('\n');
     for (cell, attr) in cells.iter().zip(attributes) {
@@ -464,8 +581,10 @@ fn push_css_body(
 }
 
 fn hex_color(color: &str) -> Option<&str> {
-    (color.len() == 7 && color.starts_with('#') && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit))
-        .then_some(color)
+    (color.len() == 7
+        && color.starts_with('#')
+        && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit))
+    .then_some(color)
 }
 
 fn safe_url(url: &str) -> Option<&str> {
@@ -475,7 +594,10 @@ fn safe_url(url: &str) -> Option<&str> {
     }
     let head = url.split(['/', '?', '#']).next().unwrap_or("");
     if let Some((scheme, _)) = head.split_once(':') {
-        if !["https", "http", "mailto", "tel", "ftp"].iter().any(|allowed| scheme.eq_ignore_ascii_case(allowed)) {
+        if !["https", "http", "mailto", "tel", "ftp"]
+            .iter()
+            .any(|allowed| scheme.eq_ignore_ascii_case(allowed))
+        {
             return None;
         }
     }
@@ -498,7 +620,11 @@ fn escape_text(text: &str) -> String {
 }
 
 fn image_url(image_dir: &str, name: &str) -> String {
-    let path = if image_dir.is_empty() { name.to_owned() } else { format!("{image_dir}/{name}") };
+    let path = if image_dir.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{image_dir}/{name}")
+    };
     let mut out = String::with_capacity(path.len());
     for byte in path.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'/') {
@@ -512,22 +638,35 @@ fn image_url(image_dir: &str, name: &str) -> String {
 
 fn css_ids(cells: &[&SliceCell]) -> Vec<String> {
     let mut used = HashSet::from(["Table_01".to_owned()]);
-    cells.iter().map(|cell| {
-        let stem = cell.name.rsplit_once('.').map_or(cell.name.as_str(), |(stem, _)| stem);
-        let mut raw = stem.chars().map(|ch| {
-            if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') { ch } else { '_' }
-        }).collect::<String>();
-        if raw.is_empty() || raw.starts_with('-') || raw.as_bytes()[0].is_ascii_digit() {
-            raw.insert_str(0, "s_");
-        }
-        let mut id = raw.clone();
-        let mut suffix = 2;
-        while !used.insert(id.clone()) {
-            id = format!("{raw}_{suffix}");
-            suffix += 1;
-        }
-        id
-    }).collect()
+    cells
+        .iter()
+        .map(|cell| {
+            let stem = cell
+                .name
+                .rsplit_once('.')
+                .map_or(cell.name.as_str(), |(stem, _)| stem);
+            let mut raw = stem
+                .chars()
+                .map(|ch| {
+                    if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') {
+                        ch
+                    } else {
+                        '_'
+                    }
+                })
+                .collect::<String>();
+            if raw.is_empty() || raw.starts_with('-') || raw.as_bytes()[0].is_ascii_digit() {
+                raw.insert_str(0, "s_");
+            }
+            let mut id = raw.clone();
+            let mut suffix = 2;
+            while !used.insert(id.clone()) {
+                id = format!("{raw}_{suffix}");
+                suffix += 1;
+            }
+            id
+        })
+        .collect()
 }
 
 #[cfg(test)]

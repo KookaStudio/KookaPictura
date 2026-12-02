@@ -83,14 +83,18 @@ pub fn sfw_metadata(raw: &WebMetadata, level: MetadataLevel) -> RasterMetadata {
 }
 
 pub fn web_document_copyright(xmp: &[u8], iptc: &[u8], exif: &[u8]) -> String {
-    parse_xmp(&String::from_utf8_lossy(xmp)).rights.filter(|v| !v.is_empty())
+    parse_xmp(&String::from_utf8_lossy(xmp))
+        .rights
+        .filter(|v| !v.is_empty())
         .or_else(|| parse_iptc(iptc).text(2, 116).filter(|v| !v.is_empty()))
         .or_else(|| exif_copyright(exif))
         .unwrap_or_default()
 }
 
 pub fn web_document_title(xmp: &[u8], iptc: &[u8]) -> Option<String> {
-    parse_xmp(&String::from_utf8_lossy(xmp)).title.filter(|v| !v.is_empty())
+    parse_xmp(&String::from_utf8_lossy(xmp))
+        .title
+        .filter(|v| !v.is_empty())
         .or_else(|| parse_iptc(iptc).text(2, 5).filter(|v| !v.is_empty()))
 }
 

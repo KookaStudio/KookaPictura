@@ -397,7 +397,11 @@ pub(super) fn set_user_slice(
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
-            if doc.slices.get(index).is_some_and(|slice| slice.rect == rect) || !pictura_render::set_slice(doc, index, rect)
+            if doc
+                .slices
+                .get(index)
+                .is_some_and(|slice| slice.rect == rect)
+                || !pictura_render::set_slice(doc, index, rect)
             {
                 return Edit::None;
             }
