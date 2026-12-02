@@ -8,8 +8,12 @@
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
 #include <QtGui/QCursor>
+#include <QtGui/QContextMenuEvent>
+#include <QtGui/QKeyEvent>
+#include <QtGui/QMouseEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QLineEdit>
@@ -18,6 +22,11 @@
 
 #include "color_models.h"
 #include "color_picker_dialog.h"
+#include "frame.h"
+#include "hud_color_picker.h"
+#include "image_view.h"
+#include "preferences_dialog.h"
+#include "tools.h"
 #include "panels/color_panel.h"
 #include "panels/swatches_panel.h"
 #include "session.h"
@@ -76,6 +85,13 @@ private slots:
     void pickerPreferenceSurvivesRestart();
     void systemPickerReturnsColor();
     void colorPanelSwatchOpensPicker();
+    void hudGestureCommitsForeground();
+    void hudIgnoresOtherInput();
+    void hudWheelPreferencePersists();
+    void hudSpaceLocksLastAxis();
+    void hudAltSamplesCanvas();
+    void hudCancellationDiscardsCandidate();
+    void hudMissingReleaseDoesNotBlockNextPress();
 };
 
 void ColorPickerTest::hexAcceptsPrefixes()
@@ -424,6 +440,290 @@ void ColorPickerTest::colorPanelSwatchOpensPicker()
     timer.stop();
     QVERIFY2(opened, "the swatch opens the color picker");
     QCOMPARE(state.foreground(), QColor(12, 34, 56));
+}
+
+namespace {
+
+struct HudFixture {
+    pictura::test::ScopedStateHome state;
+    std::unique_ptr<pictura::PicturaMainWindow> window;
+    pictura::ImageView* canvas = nullptr;
+    pictura::PictureView* view = nullptr;
+    pictura::ToolController* tools = nullptr;
+
+    bool open()
+    {
+        if (!state.isValid()) {
+            return false;
+        }
+        window = pictura::test::makeMainWindow();
+        if (!window || !window->newDocument(QStringLiteral("HUD"), 96, 96,
+                                             QStringLiteral("rgb"), 8,
+                                             QStringLiteral("white"))) {
+            return false;
+        }
+        window->resize(900, 720);
+        window->show();
+        QApplication::processEvents();
+        canvas = window->imageView();
+        view = window->activeView();
+        tools = window->findChild<pictura::ToolController*>();
+        if (!canvas || !view || !tools) {
+            return false;
+        }
+        tools->setActiveTool(pictura::ToolId::Brush);
+        tools->setForeground(QColor(160, 40, 35));
+        return true;
+    }
+
+    pictura::HudColorPicker* hud() const
+    {
+        return canvas->findChild<pictura::HudColorPicker*>();
+    }
+
+    QPoint anchor() const { return canvas->rect().center(); }
+
+    void mouse(QEvent::Type type, QPoint point, Qt::MouseButton changed,
+               Qt::MouseButtons held, Qt::KeyboardModifiers modifiers = Qt::NoModifier) const
+    {
+        QMouseEvent event(type, QPointF(point), QPointF(canvas->mapToGlobal(point)),
+                          changed, held, modifiers);
+        QApplication::sendEvent(canvas, &event);
+    }
+
+    void invoke() const
+    {
+        mouse(QEvent::MouseButtonPress, anchor(), Qt::RightButton, Qt::RightButton,
+              Qt::ShiftModifier | Qt::AltModifier);
+    }
+
+    void drag(QPoint point, Qt::KeyboardModifiers modifiers = Qt::NoModifier) const
+    {
+        mouse(QEvent::MouseMove, point, Qt::NoButton, Qt::RightButton, modifiers);
+    }
+
+    void release(QPoint point) const
+    {
+        mouse(QEvent::MouseButtonRelease, point, Qt::RightButton, Qt::NoButton);
+    }
+
+    void key(QEvent::Type type, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) const
+    {
+        QKeyEvent event(type, key, mods);
+        QApplication::sendEvent(window.get(), &event);
+    }
+
+    void context() const
+    {
+        QContextMenuEvent event(QContextMenuEvent::Mouse, anchor(),
+                                canvas->mapToGlobal(anchor()));
+        QApplication::sendEvent(canvas, &event);
+    }
+};
+
+} // namespace
+
+void ColorPickerTest::hudGestureCommitsForeground()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    auto* hud = fixture.hud();
+    QVERIFY(hud);
+    const auto history = fixture.view->history_count();
+    const auto original = fixture.tools->foreground().rgba();
+    QSignalSpy paintPresses(fixture.canvas, &pictura::ImageView::mousePressed);
+    QSignalSpy paintMoves(fixture.canvas, &pictura::ImageView::mouseMoved);
+    QSignalSpy paintReleases(fixture.canvas, &pictura::ImageView::mouseReleased);
+    QSignalSpy menus(fixture.canvas, &pictura::ImageView::contextMenuRequested);
+
+    fixture.invoke();
+    QVERIFY(hud->isVisible());
+    fixture.drag(hud->pos() + hud->shadeRect().center());
+    const QPoint hue = hud->pos() + hud->hueRect().center();
+    fixture.drag(hue);
+    const auto candidate = hud->candidate().rgba();
+    QVERIFY(candidate != original);
+    QCOMPARE(fixture.tools->foreground().rgba(), original);
+    fixture.release(hue);
+    fixture.context();
+
+    QVERIFY(!hud->isVisible());
+    QCOMPARE(fixture.tools->foreground().rgba(), candidate);
+    QCOMPARE(fixture.view->history_count(), history);
+    QVERIFY(paintPresses.isEmpty() && paintMoves.isEmpty() && paintReleases.isEmpty());
+    QVERIFY(menus.isEmpty());
+}
+
+void ColorPickerTest::hudIgnoresOtherInput()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    auto* hud = fixture.hud();
+    QVERIFY(hud);
+    QSignalSpy normalPresses(fixture.canvas, &pictura::ImageView::mousePressed);
+    QSignalSpy menus(fixture.canvas, &pictura::ImageView::contextMenuRequested);
+    fixture.tools->setActiveTool(pictura::ToolId::Move);
+    fixture.invoke();
+    QVERIFY(!hud->isVisible());
+    fixture.release(fixture.anchor());
+    fixture.tools->setActiveTool(pictura::ToolId::Brush);
+    fixture.mouse(QEvent::MouseButtonPress, fixture.anchor(), Qt::RightButton, Qt::RightButton);
+    QVERIFY(!hud->isVisible());
+    fixture.release(fixture.anchor());
+    fixture.context();
+    QCOMPARE(normalPresses.count(), 2);
+    QCOMPARE(menus.count(), 1);
+}
+
+void ColorPickerTest::hudWheelPreferencePersists()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    QCOMPARE(pictura::loadPreferences().hudColorPicker, 0);
+    {
+        pictura::PreferencesDialog dialog;
+        dialog.openOn(QStringLiteral("General"));
+        auto* combo = dialog.findChild<QComboBox*>(QStringLiteral("preferencesHudColorPicker"));
+        QVERIFY(combo);
+        combo->setCurrentIndex(1);
+    }
+    QCOMPARE(pictura::loadPreferences().hudColorPicker, 1);
+    {
+        pictura::PreferencesDialog dialog;
+        dialog.openOn(QStringLiteral("General"));
+        auto* combo = dialog.findChild<QComboBox*>(QStringLiteral("preferencesHudColorPicker"));
+        QVERIFY(combo);
+        QCOMPARE(combo->currentIndex(), 1);
+    }
+    fixture.invoke();
+    auto* hud = fixture.hud();
+    QVERIFY(hud->isVisible());
+    const QRect ring = hud->hueRect();
+    QCOMPARE(ring.width(), ring.height());
+    const QPoint right = hud->pos() + QPoint(ring.right() - 3, ring.center().y());
+    const QPoint left = hud->pos() + QPoint(ring.left() + 3, ring.center().y());
+    fixture.drag(right);
+    const int first = hud->candidate().hsvHue();
+    fixture.drag(left);
+    QVERIFY(qAbs(hud->candidate().hsvHue() - first) > 160);
+    fixture.release(left);
+}
+
+void ColorPickerTest::hudSpaceLocksLastAxis()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    fixture.invoke();
+    auto* hud = fixture.hud();
+    QVERIFY(hud->isVisible());
+    const QRect shade = hud->shadeRect();
+    const QRect hue = hud->hueRect();
+    const QPoint field = hud->pos() + shade.center();
+    const QPoint moreShade = hud->pos() + QPoint(shade.right() - 8, shade.top() + 8);
+    const QPoint firstHue = hud->pos() + QPoint(hue.center().x(), hue.top() + 12);
+    const QPoint secondHue = hud->pos() + QPoint(hue.center().x(), hue.bottom() - 12);
+    fixture.drag(field);
+    const int brightness = hud->candidate().value();
+    fixture.key(QEvent::KeyPress, Qt::Key_Space);
+    fixture.drag(moreShade);
+    QCOMPARE(hud->candidate().value(), brightness);
+    fixture.drag(firstHue);
+    const int heldHue = hud->candidate().hsvHue();
+    QCOMPARE(hud->candidate().value(), brightness);
+    fixture.key(QEvent::KeyRelease, Qt::Key_Space);
+
+    fixture.key(QEvent::KeyPress, Qt::Key_Space);
+    fixture.drag(secondHue);
+    QCOMPARE(hud->candidate().hsvHue(), heldHue);
+    fixture.drag(moreShade);
+    QCOMPARE(hud->candidate().hsvHue(), heldHue);
+    QVERIFY(hud->candidate().value() > brightness);
+    fixture.key(QEvent::KeyRelease, Qt::Key_Space);
+    fixture.drag(secondHue);
+    QVERIFY(hud->candidate().hsvHue() != heldHue);
+    QVERIFY(!fixture.canvas->spacePanForTest());
+    fixture.release(secondHue);
+}
+
+void ColorPickerTest::hudAltSamplesCanvas()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    auto* hud = fixture.hud();
+    QVERIFY(hud);
+    const auto original = fixture.tools->foreground().rgba();
+    fixture.invoke();
+    QVERIFY(hud->isVisible());
+    fixture.key(QEvent::KeyRelease, Qt::Key_Alt);
+    fixture.key(QEvent::KeyPress, Qt::Key_Alt, Qt::AltModifier);
+    const auto sample = fixture.canvas->imageToWidget(QPointF(30, 30)).toPoint();
+    fixture.drag(sample, Qt::AltModifier);
+    QCOMPARE(hud->candidate().rgba(), QColor(Qt::white).rgba());
+    QCOMPARE(fixture.tools->foreground().rgba(), original);
+    fixture.mouse(QEvent::MouseButtonRelease, sample, Qt::RightButton, Qt::NoButton,
+                  Qt::AltModifier);
+    QCOMPARE(fixture.tools->foreground().rgba(), QColor(Qt::white).rgba());
+}
+
+void ColorPickerTest::hudCancellationDiscardsCandidate()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    const auto original = fixture.tools->foreground().rgba();
+    const auto history = fixture.view->history_count();
+    QSignalSpy releases(fixture.canvas, &pictura::ImageView::mouseReleased);
+    for (int action = 0; action < 3; ++action) {
+        fixture.tools->setActiveTool(pictura::ToolId::Brush);
+        fixture.invoke();
+        auto* hud = fixture.hud();
+        QVERIFY(hud->isVisible());
+        const QPoint point = hud->pos() + hud->shadeRect().center();
+        fixture.drag(point);
+        QVERIFY(hud->candidate().rgba() != original);
+        if (action == 0) {
+            fixture.key(QEvent::KeyPress, Qt::Key_Escape);
+        } else if (action == 1) {
+            QEvent event(QEvent::UngrabMouse);
+            QApplication::sendEvent(fixture.canvas, &event);
+        } else {
+            fixture.tools->setActiveTool(pictura::ToolId::Move);
+        }
+        QVERIFY(!hud->isVisible());
+        fixture.release(point);
+        QCOMPARE(fixture.tools->foreground().rgba(), original);
+        QCOMPARE(fixture.view->history_count(), history);
+    }
+    QVERIFY(releases.isEmpty());
+}
+
+void ColorPickerTest::hudMissingReleaseDoesNotBlockNextPress()
+{
+    HudFixture fixture;
+    QVERIFY(fixture.open());
+    fixture.invoke();
+    auto* hud = fixture.hud();
+    QVERIFY(hud->isVisible());
+    QFocusEvent leave(QEvent::FocusOut, Qt::OtherFocusReason);
+    QApplication::sendEvent(fixture.canvas, &leave);
+    QVERIFY(!hud->isVisible());
+
+    QSignalSpy presses(fixture.canvas, &pictura::ImageView::mousePressed);
+    QSignalSpy releases(fixture.canvas, &pictura::ImageView::mouseReleased);
+    fixture.mouse(QEvent::MouseButtonPress, fixture.anchor(), Qt::RightButton, Qt::RightButton);
+    fixture.release(fixture.anchor());
+    QCOMPARE(presses.count(), 1);
+    QCOMPARE(releases.count(), 1);
+
+    fixture.invoke();
+    QVERIFY(hud->isVisible());
+    fixture.tools->bindCanvas(nullptr);
+    fixture.tools->bindCanvas(fixture.canvas);
+    hud = fixture.hud();
+    QVERIFY(hud && !hud->isVisible());
+    fixture.mouse(QEvent::MouseButtonPress, fixture.anchor(), Qt::RightButton, Qt::RightButton);
+    fixture.release(fixture.anchor());
+    QCOMPARE(presses.count(), 2);
+    QCOMPARE(releases.count(), 2);
 }
 
 PICTURA_QT_TEST_MAIN(ColorPickerTest)

@@ -1,0 +1,12 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `hud_commit` | On a brush canvas invoke with the mouse chord, move with neither modifier held, then release and send the context event. | The candidate becomes the foreground on release. No canvas tool or context gesture handles the drag and history stays unchanged. | `tst_color_picker::hudGestureCommitsForeground` |
+| `hud_eligibility` | Press with the HUD chord under Move, then right-click under Brush without both modifiers. | Neither opens the HUD and the ordinary canvas context signal is still delivered. | `tst_color_picker::hudIgnoresOtherInput` |
+| `hud_native` | In a native Wayland session and an XCB session, launch the application. Open a document with Brush, invoke the HUD, let go of modifiers, drag outside its frame and back, hold/release Space, and finally release the mouse. Repeat with GPU compute off. | The candidate commits once; Space only holds the colour component, and no brush stroke, pan or context menu occurs. | manual: synthetic offscreen events do not verify compositor pointer grabs, native context delivery or raster overlay stacking |
+| `hud_preference` | Persist Hue Wheel in General, reopen General, then invoke the HUD and drag across the circle. | The wheel remains selected and opposite sides pick different hues. | `tst_color_picker::hudWheelPreferencePersists` |
+| `hud_lock` | Enter the shade field, hold Space, attempt to change the shade, then pick a hue. Repeat after changing hue, then release Space. | The last component is held, the other can change, and no Space pan is armed. | `tst_color_picker::hudSpaceLocksLastAxis` |
+| `hud_sample` | Invoke over a coloured test canvas, release modifiers, press Alt again, move within the image and release the pointer. | The shared sample is staged until release and becomes the foreground. | `tst_color_picker::hudAltSamplesCanvas` |
+| `hud_cancel` | Drag, then press Escape, send a grab loss, or switch tools. Release the matching mouse button each time. | The HUD hides without changing foreground, document or history; its release is consumed. | `tst_color_picker::hudCancellationDiscardsCandidate` |
+| `hud_missing_release` | Lose focus during an invocation, omit its release, send a fresh click, and repeat across an active document change. | Focus loss hides the HUD and neither canvas blocks the later ordinary click. | `tst_color_picker::hudMissingReleaseDoesNotBlockNextPress` |
