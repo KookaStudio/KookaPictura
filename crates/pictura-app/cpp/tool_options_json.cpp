@@ -209,6 +209,8 @@ template <typename F> void fields(BackgroundEraseOptions& o, F&& f)
     f("limits", o.limits);
     f("tolerance", o.tolerance);
     f("protectForeground", o.protectForeground);
+    f("sizeControl", o.sizeControl);
+    f("toleranceControl", o.toleranceControl);
 }
 
 template <typename F> void fields(MagicEraseOptions& o, F&& f)
@@ -546,6 +548,9 @@ void applyToolOptionsJson(ToolController& tools, const QJsonObject& json)
         } else {
             group->reset();
         }
+        if (id == ToolId::BackgroundEraser) {
+            emit tools.backgroundEraserOptionsChanged();
+        }
     });
     if (CropOptions* c = tools.optionsFor<CropOptions>(ToolId::Crop)) {
         const QJsonValue crop = json.value(QStringLiteral("crop"));
@@ -604,6 +609,9 @@ void patchToolOptionsJson(ToolController& tools, const QJsonObject& json)
         Group* group = tools.optionsFor<Group>(id);
         if (group && value.isObject()) {
             group->update(clampOptions(read(value.toObject(), group->get())));
+            if (id == ToolId::BackgroundEraser) {
+                emit tools.backgroundEraserOptionsChanged();
+            }
         }
     });
     const QJsonValue crop = json.value(QStringLiteral("crop"));

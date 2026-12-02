@@ -433,11 +433,15 @@ impl Stroke {
     /// Feed one sample, painting `doc` (the document the stroke began on) in
     /// place. Returns `true` when any pixel's accumulated coverage changed.
     pub fn sample(&mut self, doc: &mut Document, s: StrokeSample) -> bool {
-        self.sample_with(
-            doc,
-            s,
-            crate::dynamics::DynamicsInput::from_pressure(s.pressure),
-        )
+        let mut input = crate::dynamics::DynamicsInput::from_pressure(s.pressure);
+        if self
+            .per_dab
+            .as_ref()
+            .is_some_and(|per| matches!(&per.engine, DabEngine::BackgroundErase(_)))
+        {
+            input.wheel = 1.0;
+        }
+        self.sample_with(doc, s, input)
     }
 
     /// Feed one sample with the full tablet input (pressure, tilt, rotation,

@@ -260,8 +260,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Grayscale Sponge, the airbrush toggle, quick keys, and 32-bpc
       availability (#548)
 - [x] 16-bit Dodge, Burn and Sponge operation (#1421)
-- [ ] Magic-eraser background conversion, background-eraser edge halo, and pen
-      pressure (#549)
+- [x] Magic-eraser background conversion, approximate background-eraser edge extraction, and tablet controls (#549)
 - [ ] Gradient and Paint Bucket availability gates, Gradient Editor
       reachability, and the Gradient Fill dialog (#550)
 - [ ] 16-bit and 32-bit operation for Smudge, Blur and Sharpen (#551)

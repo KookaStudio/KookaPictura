@@ -79,10 +79,12 @@ void ToolController::bindCanvas(ImageView* canvas)
     });
     tabletPressureAvailable_ = false;
     pressure_ = 1.0;
+    eraserWheel_ = 1.0;
     connect(canvas_, &ImageView::pointerPressure, this, &ToolController::setPressure);
     connect(canvas_, &ImageView::pointerTabletPressureAvailable, this,
             &ToolController::setTabletPressureAvailable);
     connect(canvas_, &ImageView::pointerPose, this, &ToolController::setPointerPose);
+    connect(canvas_, &ImageView::pointerEraserWheel, this, [this](double wheel) { eraserWheel_ = wheel; });
     connect(canvas_, &ImageView::pointerModifiersChanged, this, [this](int modifiers) {
         const auto mods = Qt::KeyboardModifiers(modifiers);
         if (outlineModifiers_ != mods) {

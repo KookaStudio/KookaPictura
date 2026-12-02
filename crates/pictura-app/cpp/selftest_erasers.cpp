@@ -8,6 +8,7 @@
 #include <QtGui/QPainter>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QToolButton>
 
 namespace {
 using paint_fixture::BrushState;
@@ -93,12 +94,12 @@ int pictura::runBackgroundEraserChecks(pictura::PicturaMainWindow& frame)
     f.tools->optionsFor<PaintOptions>(ToolId::Brush)->setSize(16);
 
     frame.setActiveTool(pictura::ToolId::BackgroundEraser);
-    auto* sampling = frame.findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseSampling"));
+    auto* sampling = frame.findChild<QToolButton*>(QStringLiteral("optionsBackgroundEraseSampling0"));
     auto* limits = frame.findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseLimits"));
     auto* tolerance =
         frame.findChild<pictura::NumericField*>(QStringLiteral("optionsBackgroundEraseTolerance"));
     auto* protect = frame.findChild<QCheckBox*>(QStringLiteral("optionsBackgroundEraseProtect"));
-    const bool bar = sampling && limits && tolerance && protect && sampling->currentIndex() == 0
+    const bool bar = sampling && limits && tolerance && protect && sampling->isChecked()
         && limits->currentIndex() == 1 && tolerance->value() == 50 && !protect->isChecked();
 
     // The crosshair runs down the sky, 4 px from the subject.

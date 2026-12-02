@@ -2,10 +2,14 @@
 // Part of OptionsBar; split from options_bar.cpp along the page seam.
 
 #include "options_bar.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
+#include <QtCore/QSignalBlocker>
+#include <QtCore/QtMath>
 
 #include "panels/numeric_field.h"
 
+#include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
@@ -43,7 +47,6 @@ QCheckBox* addEraseToggle(QHBoxLayout* layout, QWidget* page, const QString& lab
 
 // CS6's Background Eraser bar: the brush tip, Sampling, Limits, Tolerance
 // (50 %), and Protect Foreground Color.
-// ponytail: no pen-pressure Size / Tolerance controls.
 QWidget* OptionsBar::buildBackgroundEraserPage(ToolId id)
 {
     auto* page = new QWidget(stack_);
@@ -61,11 +64,30 @@ QWidget* OptionsBar::buildBackgroundEraserPage(ToolId id)
             backgroundErase_->set(o);
         }
     };
-    auto* sampling = addErasePicker(
-        layout, page, QCoreApplication::translate("PicturaUi", "Sampling:"), QStringLiteral("optionsBackgroundEraseSampling"),
-        {QCoreApplication::translate("PicturaUi", "Continuous"), QCoreApplication::translate("PicturaUi", "Once"), QCoreApplication::translate("PicturaUi", "Background Swatch")},
-        initial.sampling);
-    connect(sampling, &QComboBox::currentIndexChanged, this,
+    auto* sampling = new QButtonGroup(page);
+    const auto sampleButton = [page, layout, sampling](int mode, const QString& label,
+                                                       const QString& iconId) {
+        auto* button = new QToolButton(page);
+        button->setObjectName(QStringLiteral("optionsBackgroundEraseSampling%1").arg(mode));
+        button->setText(label);
+        button->setAccessibleName(label);
+        button->setToolTip(label);
+        button->setIcon(icon(iconId));
+        button->setIconSize(QSize(20, 20));
+        button->setAutoRaise(true);
+        button->setCheckable(true);
+        button->setFocusPolicy(Qt::StrongFocus);
+        sampling->addButton(button, mode);
+        layout->addWidget(button);
+    };
+    sampleButton(0, QCoreApplication::translate("PicturaUi", "Continuous"),
+                 QStringLiteral("tool.colorsampler"));
+    sampleButton(1, QCoreApplication::translate("PicturaUi", "Once"),
+                 QStringLiteral("tool.eyedropper"));
+    sampleButton(2, QCoreApplication::translate("PicturaUi", "Background Swatch"),
+                 QStringLiteral("window.panels.swatches"));
+    sampling->button(initial.sampling)->setChecked(true);
+    connect(sampling, &QButtonGroup::idClicked, this,
             [update](int i) { update([i](BackgroundEraseOptions& o) { o.sampling = i; }); });
     auto* limits = addErasePicker(
         layout, page, QCoreApplication::translate("PicturaUi", "Limits:"), QStringLiteral("optionsBackgroundEraseLimits"),
@@ -91,6 +113,44 @@ QWidget* OptionsBar::buildBackgroundEraserPage(ToolId id)
     connect(protect, &QCheckBox::toggled, this, [update](bool on) {
         update([on](BackgroundEraseOptions& o) { o.protectForeground = on; });
     });
+
+    const QString pressureLabel = QCoreApplication::translate("PicturaUi", "Pen Pressure for Size");
+    auto* pressure = new QToolButton(page);
+    pressure->setObjectName(QStringLiteral("optionsBackgroundErasePressureSize"));
+    pressure->setText(pressureLabel);
+    pressure->setAccessibleName(pressureLabel);
+    pressure->setToolTip(pressureLabel);
+    pressure->setIcon(icon(QStringLiteral("options.pressureSize")));
+    pressure->setIconSize(QSize(20, 20));
+    pressure->setAutoRaise(true);
+    pressure->setCheckable(true);
+    pressure->setFocusPolicy(Qt::StrongFocus);
+    pressure->setChecked(initial.sizeControl == 1);
+    layout->addWidget(pressure);
+
+    if (controller_) {
+        if (initial.sizeControl != 1) {
+            backgroundEraserSizeBeforePressure_ = initial.sizeControl;
+        }
+        connect(pressure, &QToolButton::clicked, this, [this, update](bool on) {
+            update([this, on](BackgroundEraseOptions& o) {
+                o.sizeControl = on ? 1 : backgroundEraserSizeBeforePressure_;
+            });
+        });
+        connect(controller_, &ToolController::backgroundEraserOptionsChanged, page,
+                [this, sampling, limits, tolerance, protect, pressure] {
+            const auto o = backgroundErase_->get();
+            if (o.sizeControl != 1) {
+                backgroundEraserSizeBeforePressure_ = o.sizeControl;
+            }
+            const QSignalBlocker blockLimits(limits), blockProtect(protect);
+            sampling->button(o.sampling)->setChecked(true);
+            limits->setCurrentIndex(o.limits);
+            tolerance->setValue(o.tolerance);
+            protect->setChecked(o.protectForeground);
+            pressure->setChecked(o.sizeControl == 1);
+        });
+    }
 
     layout->addStretch(1);
     return page;

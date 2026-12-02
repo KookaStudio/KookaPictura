@@ -525,6 +525,8 @@ pub(super) fn begin_background_eraser(
     limits: i32,
     tolerance: i32,
     protect_foreground: bool,
+    size_control: i32,
+    tolerance_control: i32,
 ) -> bool {
     let cfg = StrokeConfig {
         color: rgba_from_argb(foreground),
@@ -536,6 +538,8 @@ pub(super) fn begin_background_eraser(
         limits: Limits::from_i32(limits).unwrap_or_default(),
         tolerance: (tolerance.clamp(0, 100) as f32 * 2.55).round() as u8,
         protect_foreground,
+        size_control: size_control.clamp(0, 2) as u8,
+        tolerance_control: tolerance_control.clamp(0, 2) as u8,
     };
     // The stroke paints the live document, so a Background is layered there
     // first; `stroke_base` keeps the original for a cancel or a refusal.

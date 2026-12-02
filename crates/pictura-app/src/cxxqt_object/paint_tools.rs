@@ -376,6 +376,8 @@ pub mod ffi {
             limits: i32,
             tolerance: i32,
             protect_foreground: bool,
+            size_control: i32,
+            tolerance_control: i32,
         ) -> bool;
 
         /// Magic Eraser: erase the region the Magic Wand floods from document

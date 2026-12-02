@@ -271,6 +271,7 @@ ToolController::ToolController(QObject* parent)
     // The Eraser's Block mode draws a square cursor instead of the brush-size
     // circle, so a Mode change re-applies the outline.
     eraser->changed = [this]() { refreshBrushOutline(); };
+    backgroundErase->changed = [this]() { emit backgroundEraserOptionsChanged(); };
 
     registry_.registerTool(ToolId::Hand, makeHandToolHandler(hand));
     registry_.registerTool(ToolId::RotateView, makeRotateViewToolHandler());

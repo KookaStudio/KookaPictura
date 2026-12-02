@@ -917,6 +917,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         if (!tabletActive_ && event->source() != Qt::MouseEventSynthesizedByQt) {
             emit pointerTabletPressureAvailable(false);
             emit pointerPressure(1.0);
+            emit pointerEraserWheel(1.0);
         }
         pressTrace_.clock.restart();
         pressTrace_.pressHwMs = event->timestamp();
@@ -954,19 +955,28 @@ void ImageView::tabletEvent(QTabletEvent* event)
     switch (event->type()) {
     case QEvent::TabletPress:
         tabletActive_ = true;
-        emit pointerTabletPressureAvailable(true);
-        emit pointerPressure(event->pressure());
+        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
+        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
+                                 ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
+        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
+                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         break;
     case QEvent::TabletMove:
-        emit pointerTabletPressureAvailable(true);
-        emit pointerPressure(event->pressure());
+        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
+        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
+                                 ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
+        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
+                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         break;
     case QEvent::TabletRelease:
-        emit pointerTabletPressureAvailable(true);
-        emit pointerPressure(event->pressure());
+        emit pointerTabletPressureAvailable(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure));
+        emit pointerPressure(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::Pressure)
+                                 ? event->pressure() : 1.0);
         emit pointerPose(event->xTilt(), event->yTilt(), event->rotation(), 0.0);
+        emit pointerEraserWheel(event->pointingDevice()->capabilities().testFlag(QInputDevice::Capability::TangentialPressure)
+                                    ? qBound(0.0, event->tangentialPressure(), 1.0) : 1.0);
         tabletActive_ = false;
         break;
     default:
@@ -981,6 +991,7 @@ void ImageView::mouseMoveEvent(QMouseEvent* event)
     if (!tabletActive_ && event->source() != Qt::MouseEventSynthesizedByQt) {
         emit pointerTabletPressureAvailable(false);
         emit pointerPressure(1.0);
+        emit pointerEraserWheel(1.0);
     }
     const Qt::MouseButtons buttons = event->buttons();
     if (birdPointerCaptured_) {
@@ -1143,14 +1154,14 @@ void ImageView::keyReleaseEvent(QKeyEvent* event)
     QWidget::keyReleaseEvent(event);
 }
 
-void ImageView::setBrushOutline(double diameter, const QPointF& imagePos)
+void ImageView::setBrushOutline(double diameter, const QPointF& imagePos, bool hotspot)
 {
-    setBrushOutlineShape(diameter, imagePos, false);
+    setBrushOutlineShape(diameter, imagePos, false, hotspot);
 }
 
 void ImageView::setBlockOutline(double side, const QPointF& imagePos)
 {
-    setBrushOutlineShape(side, imagePos, true);
+    setBrushOutlineShape(side, imagePos, true, false);
 }
 
 double ImageView::brushOutlineDeviceDiameter() const
@@ -1158,7 +1169,8 @@ double ImageView::brushOutlineDeviceDiameter() const
     return std::max(1.0, std::round(brushOutlineDiameter_ * zoom_));
 }
 
-void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, bool square)
+void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, bool square,
+                                     bool hotspot)
 {
     if (diameter <= 0.0) {
         clearBrushOutline();
@@ -1166,6 +1178,7 @@ void ImageView::setBrushOutlineShape(double diameter, const QPointF& imagePos, b
     }
     brushOutlineActive_ = true;
     brushOutlineSquare_ = square;
+    brushOutlineHotspot_ = hotspot;
     brushOutlineDiameter_ = diameter;
     brushOutlineImagePos_ = imagePos;
     update();

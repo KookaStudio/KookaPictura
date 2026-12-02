@@ -36,6 +36,7 @@ struct ToolServices {
     virtual double tiltY() const = 0;
     virtual double pointerRotation() const = 0;
     virtual double stylusWheel() const = 0;
+    virtual double backgroundEraserWheel() const { return 1.0; }
 
     // A modal tool session's history changed; the frame re-evaluates commands.
     virtual void notifyToolSessionChanged() = 0;
