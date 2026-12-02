@@ -416,8 +416,10 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Smart Filter chain rendered off the UI thread (#1002)
 - [ ] Filter Gallery canvas and Shear below-input previews over an existing Smart
       Filter chain (#1003): bounded supported-chain previews can prepare a cold
-      embedded PSD/PSB with a stored merge. Unsupported sources, oversized work,
-      and visible effects can still show Preview unavailable.
+      embedded PSD/PSB with a stored merge. Outside candidate limits Gallery can
+      show a labelled current-image crop from ready display tiles and render
+      catalog thumbnails independently. Actual filter previews remain limited by
+      source availability and the preview budget.
 - [x] Fade disabled on a Smart Object (#1004): Smart Filters create no Fade record
 - [x] Vanishing Point planes (#349): Create and Edit Plane, validity colours,
       Grid Size, related planes torn off at 90° with Angle, Render Grids
