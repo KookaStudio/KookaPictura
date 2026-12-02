@@ -17,7 +17,7 @@
 #include <utility>
 
 #include "api/document_bridge.h"
-#include "api/selection_bridge.h"
+#include "api/layers_bridge.h"
 #include "color_picker_dialog.h"
 #include "commands.h"
 #include "duotone_options_dialog.h"
