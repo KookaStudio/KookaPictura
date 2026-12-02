@@ -4,13 +4,13 @@
 #include <QtCore/QCoreApplication>
 #include "menu_registrar.h"
 
+#include "new_workspace_dialog.h"
 #include "panel_host.h"
 
 #include "commands.h"
 #include <QtGui/QAction>
 
 #include <QtWidgets/QInputDialog>
-#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 
@@ -51,19 +51,17 @@ void MenuRegistrar::wireWorkspaceCommands()
     });
 
     commands_->setHandler(command_ids::WindowWorkspaceNew, [this]() {
-        bool ok = false;
-        const QString name =
-            QInputDialog::getText(dialogParent(), tr("New Workspace"), tr("Workspace name:"),
-                                  QLineEdit::Normal, QString(), &ok);
-        if (!ok || !panels_) {
+        NewWorkspaceDialog dialog(dialogParent());
+        if (dialog.exec() != QDialog::Accepted || !panels_) {
             return;
         }
+        const QString name = dialog.name();
         const QString error = panels_->workspaceNameError(name);
         if (!error.isEmpty()) {
             QMessageBox::warning(dialogParent(), tr("New Workspace"), error);
             return;
         }
-        panels_->createWorkspace(name);
+        panels_->createWorkspace(name, dialog.capturesShortcuts());
     });
 
     commands_->setHandler(command_ids::WindowWorkspaceDelete, [this]() {

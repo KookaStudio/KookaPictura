@@ -84,6 +84,11 @@ public:
         std::function<void(const QString&, int)> editSmartFilter;
         std::function<void(QMenu*)> attachWorkspaceMenu;
         std::function<void(const QString&)> setActiveWorkspace;
+        // New Workspace capturing shortcuts: returns the set name to remember
+        // (saving unsaved bindings under the workspace's name first).
+        std::function<QString(const QString&)> captureShortcutSet;
+        // Switching to a workspace that captured a set applies it.
+        std::function<void(const QString&)> applyShortcutSet;
     };
 
     PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistry* commands,
@@ -187,7 +192,7 @@ public:
     void snapshotActiveWorkspace();
     void switchWorkspace(const QString& name);
     void resetWorkspace();
-    bool createWorkspace(const QString& name);
+    bool createWorkspace(const QString& name, bool captureShortcuts = false);
     bool deleteWorkspace(const QString& name);
     QString workspaceNameError(const QString& name) const;
     QString activeWorkspace() const;

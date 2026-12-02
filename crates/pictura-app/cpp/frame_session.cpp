@@ -175,9 +175,9 @@ void PicturaMainWindow::applyWorkspaceLayoutForTest(const QJsonArray& columns)
     }
 }
 
-bool PicturaMainWindow::createWorkspaceForTest(const QString& name)
+bool PicturaMainWindow::createWorkspaceForTest(const QString& name, bool captureShortcuts)
 {
-    return panels_ && panels_->createWorkspace(name);
+    return panels_ && panels_->createWorkspace(name, captureShortcuts);
 }
 
 bool PicturaMainWindow::deleteWorkspaceForTest(const QString& name)
@@ -321,6 +321,8 @@ void PicturaMainWindow::saveSession()
         }
         prefs.shortcuts.insert(it.key(), bindings);
     }
+    prefs.shortcutSet = shortcutSetName_;
+    prefs.legacyChannelShortcuts = legacyChannelShortcuts_;
     prefs.toolShortcuts.clear();
     const QMap<ToolId, QChar> toolOverrides = toolShortcutOverrides();
     for (auto it = toolOverrides.cbegin(); it != toolOverrides.cend(); ++it) {

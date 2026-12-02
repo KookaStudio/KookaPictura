@@ -142,7 +142,9 @@ public:
     // Applies a workspace-shaped column spec through the re-group-capable path.
     void applyWorkspaceLayoutForTest(const QJsonArray& columns);
     // Workspace controller test hooks; all bypass the modal dialogs.
-    bool createWorkspaceForTest(const QString& name);
+    bool createWorkspaceForTest(const QString& name, bool captureShortcuts = false);
+    QString shortcutSetNameForTest() const { return shortcutSetName_; }
+    bool legacyChannelShortcutsForTest() const { return legacyChannelShortcuts_; }
     bool deleteWorkspaceForTest(const QString& name);
     QString workspaceNameErrorForTest(const QString& name) const;
     void switchWorkspaceForTest(const QString& name);
@@ -650,6 +652,9 @@ private:
     bool floatingDocumentDocking_ = true;
     bool zoomResizesWindows_ = false;
     int flickPanning_ = 0;
+    QString shortcutSetName_;
+    bool legacyChannelShortcuts_ = false;
+    QSet<QString> missingShortcutSetsWarned_;
     bool armBirdsEyeShortcut();
     void applyFlickPanning();
     bool updateChecksEnabled_ = true;
@@ -709,6 +714,11 @@ private:
     // Command and tool shortcut overrides (frame_shortcuts.cpp).
     void registerShortcutHandlers();
     void applyShortcutOverrides(const Preferences& prefs);
+    void applyShortcutBindings(const CommandShortcutOverrides& commands,
+                               const ToolShortcutOverrides& tools);
+    QString captureShortcutSet(const QString& workspaceName);
+    void applyShortcutSetByName(const QString& name);
+    void setLegacyChannelShortcuts(bool on);
     void rebuildToolShortcuts();
     void showKeyboardShortcuts();
     QList<QShortcut*> toolKeyShortcuts_;

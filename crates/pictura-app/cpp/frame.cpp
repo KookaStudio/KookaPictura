@@ -222,6 +222,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
             optionsBar_->setActiveWorkspace(name);
         }
     };
+    panelHooks.captureShortcutSet = [this](const QString& ws) { return captureShortcutSet(ws); };
+    panelHooks.applyShortcutSet = [this](const QString& set) { applyShortcutSetByName(set); };
     panels_ = std::make_unique<PanelHost>(this, documents_.get(), menu_->commands(), colorState,
                                           actionsEngine, std::move(panelHooks));
     connect(panels_.get(), &PanelHost::layerEditTargetChanged, this, [this](bool mask) {

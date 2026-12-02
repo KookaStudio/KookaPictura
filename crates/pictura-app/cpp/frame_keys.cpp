@@ -232,13 +232,23 @@ bool PicturaMainWindow::dispatchCommandKey(QKeyEvent* event)
         }
     }
     // CS6's channel keys: the Channels panel labels its composite and working
-    // colour rows Ctrl+2..5, so they toggle those rows from anywhere in the
-    // window, not only while the panel has focus.
-    if (!event->isAutoRepeat() && (mods & Qt::ControlModifier)
-        && !(mods & Qt::AltModifier) && !(mods & Qt::ShiftModifier)
-        && event->key() >= Qt::Key_2 && event->key() <= Qt::Key_5) {
-        ChannelsPanel* panel = panels_ ? panels_->channelsPanel() : nullptr;
-        if (panel && panel->toggleChannelForShortcut(event->key() - Qt::Key_0)) {
+    // colour rows Ctrl+2..5 (Ctrl+~ and Ctrl+1..4 with the legacy option), so
+    // they toggle those rows from anywhere in the window, not only while the
+    // panel has focus.
+    if (!event->isAutoRepeat() && (mods & Qt::ControlModifier) && !(mods & Qt::AltModifier)) {
+        QString label;
+        const bool shifted = mods & Qt::ShiftModifier;
+        if (legacyChannelShortcuts_) {
+            if (event->key() == Qt::Key_AsciiTilde || (!shifted && event->key() == Qt::Key_QuoteLeft)) {
+                label = QStringLiteral("Ctrl+~");
+            } else if (!shifted && event->key() >= Qt::Key_1 && event->key() <= Qt::Key_4) {
+                label = QStringLiteral("Ctrl+%1").arg(event->key() - Qt::Key_0);
+            }
+        } else if (!shifted && event->key() >= Qt::Key_2 && event->key() <= Qt::Key_5) {
+            label = QStringLiteral("Ctrl+%1").arg(event->key() - Qt::Key_0);
+        }
+        ChannelsPanel* panel = label.isEmpty() || !panels_ ? nullptr : panels_->channelsPanel();
+        if (panel && panel->toggleChannelForShortcut(label)) {
             event->accept();
             return true;
         }
