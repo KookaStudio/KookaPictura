@@ -23,6 +23,7 @@ use super::hdr_conversion::convert_depth_method;
 use super::image_hdr_toning::{hdr_toning_apply, hdr_toning_preview};
 use super::qobject::PictureView;
 pub(super) use imp::configured_direct;
+pub(in crate::cxxqt_object) use imp::adjustment_permitted;
 use imp::*;
 
 #[cxx_qt::bridge]
@@ -97,6 +98,8 @@ pub mod ffi {
 
         /// Apply a dialog-less command — `"invert"`, `"desaturate"`, `"equalize"`, `"auto-tone"`, `"auto-contrast"`, `"auto-color"` — as one state named as CS6 names it. False when refused.
         fn image_adjust_direct(view: Pin<&mut PictureView>, kind: &QString) -> bool;
+
+        fn adjustment_document_takes(view: &PictureView, kind: &QString, layer: bool) -> bool;
 
         /// Convert a 32-bit document with the selected HDR Conversion method
         /// (0 Local Adaptation, 1 Equalize Histogram, 2 Exposure and Gamma,

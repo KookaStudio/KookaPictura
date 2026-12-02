@@ -32,6 +32,11 @@ pub(in crate::cxxqt_object) use quick::combine_for_profile;
 pub(in crate::cxxqt_object) use quick::ShapeBox;
 use quick::{combine_selection, combine_selection_boxed};
 
+fn color_selection_allowed(doc: &pictura_core::Document) -> bool {
+    doc.document_color_mode() != pictura_core::ColorMode::Bitmap
+        && crate::cxxqt_object::helpers::effective_document_depth(doc) != pictura_core::BitDepth::ThirtyTwo
+}
+
 impl qobject::PictureView {
     pub fn select_all(mut self: Pin<&mut Self>) {
         if self
@@ -446,6 +451,9 @@ impl qobject::PictureView {
             else {
                 return false;
             };
+            if !color_selection_allowed(doc) {
+                return false;
+            }
             let tolerance = tolerance.clamp(0, 255) as u8;
             let fetch = sample_tiles(doc, rust);
             match pictura_select::grow_from(sel, tile_source(doc, &fetch), tolerance) {
@@ -478,6 +486,9 @@ impl qobject::PictureView {
             else {
                 return false;
             };
+            if !color_selection_allowed(doc) {
+                return false;
+            }
             let tolerance = tolerance.clamp(0, 255) as u8;
             let fetch = sample_tiles(doc, rust);
             match pictura_select::similar_from(sel, tile_source(doc, &fetch), tolerance) {
@@ -677,7 +688,7 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_ref() else {
                 return false;
             };
-            if x < 0 || y < 0 {
+            if !color_selection_allowed(doc) || x < 0 || y < 0 {
                 return false;
             }
             let tolerance = tolerance.clamp(0, 255) as u8;

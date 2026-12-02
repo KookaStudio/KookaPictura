@@ -92,7 +92,8 @@ QToolButton* makeZoomButton(bool zoomIn, QWidget* parent)
 
 FilterPreviewDialog::FilterPreviewDialog(PictureView* view, const FilterCommandSpec& spec,
                                          const FilterPreviewView& previewView, QWidget* parent)
-    : QDialog(parent), view_(view), spec_(spec)
+    : QDialog(parent), view_(view),
+      documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
     previewTimer_ = new QTimer(this);
@@ -194,6 +195,11 @@ FilterPreviewDialog::FilterPreviewDialog(PictureView* view, const FilterCommandS
     connect(controls_, &FilterParamControls::changed, this, &FilterPreviewDialog::updateWarning);
     connect(controls_, &FilterParamControls::changedLive, this, &FilterPreviewDialog::updateThumbnail);
     QList<QWidget*> rows = controls_->rows();
+    if (view_ && view_->document_depth_bits() == 32 && spec.kind == QLatin1String("smart-sharpen")) {
+        for (int i = 6; i < rows.size() && i < 12; ++i) {
+            rows.at(i)->setEnabled(false);
+        }
+    }
     if (spec.stacked) {
         // Checkboxes trail the column so the sliders run on unbroken.
         QList<QWidget*> checks;
@@ -287,9 +293,14 @@ FilterPreviewDialog::~FilterPreviewDialog()
     if (result() != QDialog::Accepted) {
         clearProxy();
     }
-    if (view_) {
+    if (hasOriginalDocument()) {
         filter_canvas_proxy_release(*view_);
     }
+}
+
+bool FilterPreviewDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
 }
 
 void FilterPreviewDialog::applyInitial(const QList<double>& initial)
@@ -316,7 +327,7 @@ QList<double> FilterPreviewDialog::values() const
 
 QList<double> FilterPreviewDialog::resolvedValues(QList<double> values) const
 {
-    if (spec_.kind == QStringLiteral("lens-blur") && values.size() == 15 && view_) {
+    if (spec_.kind == QStringLiteral("lens-blur") && values.size() == 15 && hasOriginalDocument()) {
         values[13] = filter_lens_blur_depth(*view_, static_cast<int>(values[1]));
     }
     return values;
@@ -335,7 +346,7 @@ void FilterPreviewDialog::runPreview()
     if (preview_ && !preview_->isChecked()) {
         return;
     }
-    if (!view_ || !view_->has_document()) {
+    if (!hasOriginalDocument()) {
         return;
     }
     const QList<double> current = values();
@@ -433,6 +444,10 @@ bool FilterPreviewDialog::showProxy()
 
 void FilterPreviewDialog::clearProxy()
 {
+    if (!hasOriginalDocument()) {
+        proxyShown_ = false;
+        return;
+    }
     if (proxyShown_ && canvas_) {
         canvas_->clearFilterPreview();
     }
@@ -477,7 +492,8 @@ void FilterPreviewDialog::prepareExactPreview()
 
 void FilterPreviewDialog::pollExactPreview()
 {
-    if (!view_) {
+    if (!hasOriginalDocument()) {
+        exactTimer_->stop();
         return;
     }
     const QImage exact = filter_exact_preview_poll(*view_);
@@ -515,7 +531,7 @@ void FilterPreviewDialog::cancelExactPreview()
     exactTimer_->stop();
     exactBusy_->hide();
     exactPending_ = false;
-    if (view_) {
+    if (hasOriginalDocument()) {
         filter_exact_preview_cancel(*view_);
     }
 }
@@ -523,7 +539,7 @@ void FilterPreviewDialog::cancelExactPreview()
 void FilterPreviewDialog::updatePaneSection()
 {
     sectionImage_ = QImage();
-    if (!thumbnail_ || positional_ || spec_.previewBelow || !proxyShown_) {
+    if (!hasOriginalDocument() || !thumbnail_ || positional_ || spec_.previewBelow || !proxyShown_) {
         return;
     }
     const QRect crop = thumbnailCrop();
@@ -547,10 +563,10 @@ void FilterPreviewDialog::discardPreview()
     clearProxy();
     cancelExactPreview();
     sectionImage_ = QImage();
-    if (previewShown_ && view_) {
+    if (previewShown_ && hasOriginalDocument()) {
         filter_preview_cancel(*view_);
-        previewShown_ = false;
     }
+    previewShown_ = false;
 }
 
 void FilterPreviewDialog::updateThumbnail()
@@ -559,7 +575,7 @@ void FilterPreviewDialog::updateThumbnail()
     if (zoomLabel_) {
         zoomLabel_->setText(QStringLiteral("%1%").arg(level));
     }
-    if (!thumbnail_) {
+    if (!thumbnail_ || !hasOriginalDocument()) {
         return;
     }
     const QSize target = thumbnail_->size().expandedTo(thumbnail_->minimumSize());
@@ -648,7 +664,7 @@ bool FilterPreviewDialog::get(PictureView* view, const FilterCommandSpec& spec,
 {
     FilterPreviewDialog dialog(view, spec, previewView, parent);
     dialog.applyInitial(initial);
-    if (runDialog(dialog, parent) != QDialog::Accepted) {
+    if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;
     }
     *out = dialog.values();

@@ -1,4 +1,5 @@
 #include "liquify_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 #include "api/layers_api.h"
 #include "dialogs.h"
@@ -178,8 +179,18 @@ QIcon toolIcon(int tool, const QColor& ink)
 
 } // namespace
 
+bool LiquifyDialog::hasActiveOrigin() const
+{
+    if (!view_ || !view_->has_document() || view_->document_generation() != documentGeneration_) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return (!frame || frame->activeView() == view_)
+        && filter_document_takes(*view_, QStringLiteral("liquify"));
+}
+
 LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWidget* parent)
-    : QDialog(parent), view_(view), documentName_(documentName)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), documentName_(documentName)
 {
     setObjectName(QStringLiteral("liquifyDialog"));
     ready_ = view_ && liquify_begin(*view_);
@@ -627,8 +638,8 @@ void LiquifyDialog::backdropChanged(bool refetch)
         return;
     }
     if (refetch || backdrop_.isNull()) {
-        backdrop_ = view_ ? liquify_backdrop(*view_, backdropUse_->currentData().toString())
-                          : QImage();
+        backdrop_ = hasActiveOrigin() ? liquify_backdrop(*view_, backdropUse_->currentData().toString())
+                                      : QImage();
     }
     const auto mode = static_cast<LiquifyCanvas::BackdropMode>(backdropMode_->currentIndex());
     canvas_->setBackdrop(backdrop_, mode, backdropOpacity_->value() / 100.0);
@@ -689,6 +700,11 @@ void LiquifyDialog::finish(bool keep)
 
 void LiquifyDialog::accept()
 {
+    if (!hasActiveOrigin()) {
+        finish(false);
+        QDialog::reject();
+        return;
+    }
     finish(true);
     QDialog::accept();
 }

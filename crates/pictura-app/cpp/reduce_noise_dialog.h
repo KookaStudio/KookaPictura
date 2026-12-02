@@ -9,6 +9,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
@@ -56,7 +57,9 @@ private:
     void renderPad();
     void discardPreview();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     const FilterCommandSpec spec_;
     FilterParamControls* basic_ = nullptr;
     FilterParamControls* advanced_ = nullptr;

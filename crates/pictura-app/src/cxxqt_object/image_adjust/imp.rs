@@ -12,6 +12,41 @@ use pictura_core::{AdjustmentData, ColorMode, Layer, PsdRect};
 use pictura_render::Adjustment;
 use pictura_select::Selection;
 
+pub(in crate::cxxqt_object) fn adjustment_permitted(
+    rust: &crate::cxxqt_object::state::PictureViewRust,
+    kind: &str,
+    layer: bool,
+) -> bool {
+    let Some(doc) = rust.session.doc.as_ref() else { return false; };
+    if matches!(doc.document_color_mode(), ColorMode::Bitmap | ColorMode::Indexed) {
+        return false;
+    }
+    if kind == "match-color" && doc.document_color_mode() != ColorMode::Rgb {
+        return false;
+    }
+    if crate::cxxqt_object::helpers::effective_document_depth(doc) != pictura_core::BitDepth::ThirtyTwo {
+        return true;
+    }
+    if layer && matches!(kind, "solid-color" | "gradient" | "pattern") {
+        return true;
+    }
+    if !layer && kind == "hdr-toning" {
+        return true;
+    }
+    if layer {
+        return pictura_core::Edition::from_env().is_extended()
+            && matches!(kind, "levels" | "vibrance" | "hue-saturation" | "channel-mixer" | "photo-filter" | "exposure");
+    }
+    if mask_editing(rust) && matches!(kind, "invert" | "threshold") {
+        return true;
+    }
+    matches!(kind, "levels" | "exposure" | "hue-saturation" | "channel-mixer" | "photo-filter")
+}
+
+pub(super) fn adjustment_document_takes(view: &PictureView, kind: &QString, layer: bool) -> bool {
+    adjustment_permitted(view.rust(), &kind.to_string(), layer)
+}
+
 pub(super) fn to_block(data: Option<AdjustmentData>) -> Vec<u8> {
     data.map(|d| {
         d.key
@@ -252,6 +287,10 @@ pub(super) fn run(
     preview: Option<PsdRect>,
     label: Option<&str>,
 ) -> bool {
+    let kind = adjustment.kind().map_or("", |kind| kind.name());
+    if !adjustment_permitted(view.rust(), kind, false) {
+        return false;
+    }
     let commit = label.is_some();
     let fade_capture = commit
         .then(|| crate::cxxqt_object::fade::capture(view.rust()))

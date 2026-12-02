@@ -24,12 +24,17 @@ pub(super) fn apply_filter_params(
     if !super::super::filter_map::is_filter_command(&kind_s) {
         return false;
     }
-    if let Some(reason) = depth_refusal(&kind_s, view.rust().session.doc.as_ref()) {
+    if let Some(reason) = depth_refusal(&kind_s, view.rust().session.doc.as_ref())
+        .or_else(|| native_target_refusal(view.rust()))
+    {
         eprintln!("pictura: filter '{kind_s}' refused: {reason}");
         view.as_mut().rust_mut().filter_error = Some(reason);
         return false;
     }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
+    if !filter_params_allowed(&kind_s, &params_v, view.rust().session.doc.as_ref()) {
+        return false;
+    }
     // On a Smart Object the filter becomes a Smart Filter.
     if let Some(applied) = smart_apply::route_commit(view.as_mut(), &kind_s, &params_v, "Filter") {
         return applied;
@@ -72,10 +77,16 @@ pub(super) fn filter_preview(
     params: &QList<f64>,
 ) -> bool {
     let kind_s = kind.to_string();
-    if !super::super::filter_map::is_filter_command(&kind_s) {
+    if !super::super::filter_map::is_filter_command(&kind_s)
+        || depth_refusal(&kind_s, view.rust().session.doc.as_ref()).is_some()
+        || native_target_refusal(view.rust()).is_some()
+    {
         return false;
     }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
+    if !filter_params_allowed(&kind_s, &params_v, view.rust().session.doc.as_ref()) {
+        return false;
+    }
     let region = {
         let mut rust = view.as_mut().rust_mut();
         apply_filter_active(&mut rust, &kind_s, &params_v, false)
@@ -124,7 +135,15 @@ pub(super) fn filter_preview_section(
     h: i32,
 ) -> bool {
     let kind_s = kind.to_string();
+    if depth_refusal(&kind_s, view.rust().session.doc.as_ref()).is_some()
+        || native_target_refusal(view.rust()).is_some()
+    {
+        return false;
+    }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
+    if !filter_params_allowed(&kind_s, &params_v, view.rust().session.doc.as_ref()) {
+        return false;
+    }
     let visible = pictura_core::PsdRect {
         top: y,
         left: x,
@@ -367,6 +386,12 @@ pub(super) fn run_stack(
     commit: bool,
     section: Option<pictura_core::PsdRect>,
 ) -> bool {
+    if let Some(reason) = native_target_refusal(view.rust())
+        .or_else(|| depth_refusal("cutout", view.rust().session.doc.as_ref()))
+    {
+        view.as_mut().rust_mut().filter_error = Some(reason);
+        return false;
+    }
     let params_v: Vec<f64> = params.into_iter().copied().collect();
     let kind_list: Vec<String> = QList::<QString>::from(kinds)
         .iter()
@@ -482,6 +507,9 @@ pub(super) fn filter_gallery_preview(
     let Some(doc) = rust.session.doc.as_ref() else {
         return QImage::default();
     };
+    if depth_refusal("cutout", Some(doc)).is_some() || native_target_refusal(rust).is_some() {
+        return QImage::default();
+    }
     let region = pictura_core::PsdRect {
         top: y,
         left: x,
@@ -696,6 +724,11 @@ pub(super) fn filter_proxy_composite(
         return QImage::default();
     };
     let params: Vec<f64> = params.into_iter().copied().collect();
+    if native_target_refusal(view.rust()).is_some()
+        || !filter_params_allowed(&kind.to_string(), &params, view.rust().session.doc.as_ref())
+    {
+        return QImage::default();
+    }
     view.as_mut().settle_pending_composite();
     let mut rust = view.as_mut().rust_mut();
     pane_buffer(&mut rust, &kind.to_string(), &params, max_edge)

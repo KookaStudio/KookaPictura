@@ -43,6 +43,7 @@ private slots:
     void saveLoadRoundTrip();
     void saveLoadRejectsInvalid();
     void previewReflectsTheLiveSelection();
+    void replacedOrClosedOriginIsNotTouched();
 
 private:
     bool newDocument(const QString& name, int width, int height);
@@ -508,6 +509,37 @@ void ColorRangeTest::previewReflectsTheLiveSelection()
     QCoreApplication::processEvents();
     QCOMPARE(view_->selection_coverage(4, 4), 255);
     QCOMPARE(view_->selection_coverage(8, 8), 0);
+}
+
+void ColorRangeTest::replacedOrClosedOriginIsNotTouched()
+{
+    QVERIFY(setupRedSquare());
+    QPointer<pictura::ColorRangeDialog> dialog = open();
+    QVERIFY(dialog);
+    dialog->sampleAt(QPointF(5, 5));
+    QVERIFY(view_->new_document(40, 40, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    QVERIFY(view_->select_rect(1, 1, 4, 4, QStringLiteral("new"), 0.0));
+    const int history = view_->history_index();
+    const int samples = dialog->sampleCount();
+    dialog->sampleAt(QPointF(5, 5));
+    QCOMPARE(dialog->sampleCount(), samples);
+    dialog->accept();
+    QCoreApplication::processEvents();
+    QCOMPARE(view_->history_index(), history);
+    QCOMPARE(view_->selection_coverage(2, 2), 255);
+    QCOMPARE(view_->selection_coverage(10, 10), 0);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+    dialog = open();
+    QVERIFY(dialog);
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    if (dialog) {
+        dialog->sampleAt(QPointF(1, 1));
+        dialog->reject();
+    }
+    QCoreApplication::processEvents();
+    view_ = nullptr;
 }
 
 PICTURA_QT_TEST_MAIN(ColorRangeTest)

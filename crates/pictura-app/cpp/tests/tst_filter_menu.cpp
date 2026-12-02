@@ -2,6 +2,7 @@
 
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
 #include <QtWidgets/QApplication>
@@ -55,6 +56,8 @@ private slots:
     void initTestCase();
     void lastFilterDisabledBeforeFirstCommit();
     void implementedEntriesAreEnabled();
+    void artisticEntriesDispatchAndApply();
+    void implementedEntriesDispatch();
     void stubEntriesStayDisabled();
     void ntscColorsIsAParameterlessMenuEntry();
     void blurGallerySubmenuListsTheGallery();
@@ -144,6 +147,101 @@ void FilterMenuTest::implementedEntriesAreEnabled()
         }
         QVERIFY2(found, qPrintable(spec.kind));
     }
+}
+
+void FilterMenuTest::artisticEntriesDispatchAndApply()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QImage pattern(64, 64, QImage::Format_RGB32);
+    for (int y = 0; y < pattern.height(); ++y) {
+        for (int x = 0; x < pattern.width(); ++x) {
+            pattern.setPixelColor(x, y, QColor((x * 13 + y * 3) % 256,
+                                              (y * 11 + x * 5) % 256,
+                                              (x * y * 7) % 256));
+        }
+    }
+    const QString path = dir.filePath(QStringLiteral("artistic.png"));
+    QVERIFY(pattern.save(path));
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame != nullptr);
+    QVERIFY(frame->openDocumentAtPath(path));
+    auto* view = frame->activeView();
+    QVERIFY(view != nullptr);
+    int count = 0;
+    for (const pictura::FilterCommandSpec& spec : pictura::filterCommands()) {
+        if (spec.path.value(1) != QStringLiteral("Artistic")) {
+            continue;
+        }
+        ++count;
+        frame->registry()->refresh();
+        const QString id = pictura::commandIdForPath(spec.path);
+        QAction* action = frame->registry()->action(id);
+        QVERIFY2(action && action->isEnabled(), qPrintable(spec.kind));
+        const QImage before = view->image();
+        const int history = view->history_index();
+        bool opened = false;
+        if (!spec.params.isEmpty()) {
+            QTimer::singleShot(0, [&] {
+                auto* dialog = activeFilterDialog();
+                if (dialog) {
+                    opened = true;
+                    dialog->accept();
+                }
+            });
+        }
+        QVERIFY2(frame->registry()->dispatch(id), qPrintable(spec.kind));
+        QVERIFY2(spec.params.isEmpty() || opened, qPrintable(spec.kind));
+        QCOMPARE(view->history_index(), history + 1);
+        QCOMPARE(filter_last_kind(*view), spec.kind);
+        QVERIFY2(view->image() != before, qPrintable(spec.kind));
+        QVERIFY(view->undo());
+    }
+    QCOMPARE(count, 15);
+}
+
+void FilterMenuTest::implementedEntriesDispatch()
+{
+    auto frame = pictura::test::makeMainWindow();
+    QVERIFY(frame != nullptr);
+    QVERIFY(frame->newDocument(QStringLiteral("Dispatch"), 64, 64, QStringLiteral("rgb"), 8,
+                               QStringLiteral("white")));
+    auto* view = frame->activeView();
+    QVERIFY(view != nullptr);
+    int checked = 0;
+    for (const pictura::FilterCommandSpec& spec : pictura::filterCommands()) {
+        frame->registry()->refresh();
+        const QString id = pictura::commandIdForPath(spec.path);
+        QAction* action = frame->registry()->action(id);
+        QVERIFY2(action != nullptr, qPrintable(spec.kind));
+        if (!action->isEnabled()) {
+            continue;
+        }
+        ++checked;
+        bool opened = false;
+        if (!spec.params.isEmpty()) {
+            QTimer::singleShot(0, [&] {
+                for (QWidget* widget : QApplication::topLevelWidgets()) {
+                    auto* dialog = qobject_cast<QDialog*>(widget);
+                    if (dialog && dialog->isVisible()) {
+                        opened = true;
+                        dialog->reject();
+                        return;
+                    }
+                }
+            });
+        }
+        const int history = view->history_index();
+        QVERIFY2(frame->registry()->dispatch(id), qPrintable(spec.kind));
+        if (spec.params.isEmpty()) {
+            QCOMPARE(view->history_index(), history + 1);
+            QVERIFY(view->undo());
+        } else {
+            QVERIFY2(opened, qPrintable(spec.kind));
+            QCOMPARE(view->history_index(), history);
+        }
+    }
+    QVERIFY(checked > 0);
 }
 
 void FilterMenuTest::stubEntriesStayDisabled()
@@ -420,10 +518,11 @@ void FilterMenuTest::nonPixelActiveLayerDisablesFilters()
     view->set_active_layer(QString());
     QVERIFY(!filter_target_ready(*view));
     window_->registry()->refresh();
-    QAction* blur = window_->registry()->action(
-        filterId(QStringLiteral("Blur"), QStringLiteral("Gaussian Blur")));
-    QVERIFY(blur != nullptr);
-    QVERIFY(!blur->isEnabled());
+    for (const pictura::FilterCommandSpec& spec : pictura::filterCommands()) {
+        QAction* action = window_->registry()->action(pictura::commandIdForPath(spec.path));
+        QVERIFY2(action != nullptr, qPrintable(spec.kind));
+        QVERIFY2(!action->isEnabled(), qPrintable(spec.kind));
+    }
     view->set_active_layer(previous);
     window_->registry()->refresh();
 }

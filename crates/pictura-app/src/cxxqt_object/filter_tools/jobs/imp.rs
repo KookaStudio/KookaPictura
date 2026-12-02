@@ -563,11 +563,16 @@ pub(super) fn filter_commit_start_inner(
 ) -> bool {
     view.as_mut().rust_mut().filter_jobs.commit_status = ErrorCode::Ok.status();
     let kind = kind.to_string();
-    if let Some(reason) = super::super::depth_refusal(&kind, view.rust().session.doc.as_ref()) {
+    if let Some(reason) = super::super::depth_refusal(&kind, view.rust().session.doc.as_ref())
+        .or_else(|| super::super::native_target_refusal(view.rust()))
+    {
         view.as_mut().rust_mut().filter_error = Some(reason);
         return false;
     }
     let params: Vec<f64> = params.into_iter().copied().collect();
+    if !super::super::filter_params_allowed(&kind, &params, view.rust().session.doc.as_ref()) {
+        return false;
+    }
     // On a Smart Object the filter becomes a Smart Filter, synchronously.
     if let Some(applied) =
         super::super::smart_apply::route_commit(view.as_mut(), &kind, &params, &label.to_string())
@@ -602,6 +607,12 @@ pub(super) fn filter_stack_commit_start_inner(
     label: &QString,
 ) -> bool {
     view.as_mut().rust_mut().filter_jobs.commit_status = ErrorCode::Ok.status();
+    if let Some(reason) = super::super::native_target_refusal(view.rust())
+        .or_else(|| super::super::depth_refusal("cutout", view.rust().session.doc.as_ref()))
+    {
+        view.as_mut().rust_mut().filter_error = Some(reason);
+        return false;
+    }
     let params: Vec<f64> = params.into_iter().copied().collect();
     let kind_list: Vec<String> = QList::<QString>::from(kinds)
         .iter()
@@ -785,7 +796,15 @@ pub(super) fn filter_exact_preview_start(
     h: i32,
     scale: f64,
 ) -> bool {
+    if super::super::native_target_refusal(view.rust()).is_some()
+        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref()).is_some()
+    {
+        return false;
+    }
     let params: Vec<f64> = params.into_iter().copied().collect();
+    if !super::super::filter_params_allowed(&kind.to_string(), &params, view.rust().session.doc.as_ref()) {
+        return false;
+    }
     let Some(filter) = filter_from_kind_params(&kind.to_string(), &params) else {
         return false;
     };
@@ -829,7 +848,15 @@ pub(super) fn filter_section_image(
     w: i32,
     h: i32,
 ) -> QImage {
+    if super::super::native_target_refusal(view.rust()).is_some()
+        || super::super::depth_refusal(&kind.to_string(), view.rust().session.doc.as_ref()).is_some()
+    {
+        return QImage::default();
+    }
     let params: Vec<f64> = params.into_iter().copied().collect();
+    if !super::super::filter_params_allowed(&kind.to_string(), &params, view.rust().session.doc.as_ref()) {
+        return QImage::default();
+    }
     let Some(filter) = filter_from_kind_params(&kind.to_string(), &params) else {
         return QImage::default();
     };

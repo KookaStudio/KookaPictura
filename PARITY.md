@@ -308,7 +308,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-05 | Noise family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:5/5 | #593 |
 | P-FLT-06 | Pixelate family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:7/7 | — |
 | P-FLT-07 | Render family (excluding Lighting Effects) | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:4/4 | — |
-| P-FLT-08 | Sharpen family | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | members:5/5; Smart Sharpen Basic/Advanced split and 32-bpc disable remain | FILT-4 |
+| P-FLT-08 | Sharpen family | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | members:5/5; Smart Sharpen Basic/Advanced split remains | FILT-4 |
 | P-FLT-09 | Sketch family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:14/14 | — |
 | P-FLT-10 | Stylize family | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | members:9/9; eight Stylize filters are absent from the Filter Gallery category | FILT-5 |
 | P-FLT-11 | Texture family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:6/6 | — |
@@ -453,7 +453,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-09 | Navigator panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/navigator_panel.cpp | none | Proxy colour, Ctrl-drag zoom area, grab-offset proxy drag, zoom buttons, and typed zoom (#520) | — |
 | P-PAN-10 | Notes panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Author/colour options and annotation round-trip remain | #522 |
 | P-PAN-11 | Properties panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
-| P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Mode/depth gating, fill-layer presets (#1521), and icon artwork remain | #1521 |
+| P-PAN-12 | Adjustments panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Fill-layer presets (#1521) and icon artwork remain | #1521 |
 | P-PAN-13 | Brush panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-14 | Clone Source panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels; crates/pictura-app/cpp/tool_clone_overlay.cpp | none | Overlay controls implemented with approximate blend math; source movement and shortcuts remain | #486 |
 | P-PAN-15 | Character panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
@@ -520,7 +520,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 
 ## Largest remaining gaps
 
-- **Cross-cutting depth (SYS-2, #490):** bit-depth and colour-mode availability gating is unenforced across filters and adjustments; P-IMG rows and P-FLT rows carry the individual ceilings.
+- **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Verification and OpenSpec archival are pending (#490).
 - **Painting depth (SYS-4, #492; SYS-5, #493):** brush Texture and Dual Brush, sampled/erodible tips, and Define Brush Preset remain; P-TOOL-75 and P-TOOL-76.
 - **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and the scripting host remain; P-AUT-04 through P-AUT-13.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.

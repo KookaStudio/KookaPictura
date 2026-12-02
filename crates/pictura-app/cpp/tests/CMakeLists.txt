@@ -283,6 +283,7 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_actions_panel
 )
 set(PICTURA_QT_TEST_DRIVER_filters
+    tst_mode_availability
     tst_filter_menu
     tst_filter_gallery
     tst_fade

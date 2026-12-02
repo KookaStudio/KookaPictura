@@ -1,4 +1,5 @@
 #include "lens_correction_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 #include "color_picker_dialog.h"
 #include "dialogs.h"
@@ -64,8 +65,18 @@ QString orDashes(const QString& text)
 
 } // namespace
 
+bool LensCorrectionDialog::hasActiveOrigin() const
+{
+    if (!view_ || !view_->has_document() || view_->document_generation() != documentGeneration_) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return (!frame || frame->activeView() == view_)
+        && filter_document_takes(*view_, QStringLiteral("lens-correction"));
+}
+
 LensCorrectionDialog::LensCorrectionDialog(PictureView* view, QWidget* parent)
-    : QDialog(parent), view_(view)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0)
 {
     setObjectName(QStringLiteral("lcDialog"));
     ready_ = view_ && lc_begin(*view_);
@@ -347,6 +358,11 @@ void LensCorrectionDialog::finish(bool keep)
 
 void LensCorrectionDialog::accept()
 {
+    if (!hasActiveOrigin()) {
+        finish(false);
+        QDialog::reject();
+        return;
+    }
     finish(true);
     QDialog::accept();
 }

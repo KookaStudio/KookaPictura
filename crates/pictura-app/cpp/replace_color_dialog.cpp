@@ -1,4 +1,5 @@
 #include "replace_color_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 
 #include "color_picker_dialog.h"
@@ -51,10 +52,30 @@ void setSwatchColor(ColorSwatchWidget* swatch, const QColor& color)
 
 } // namespace
 
+bool ReplaceColorDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
+bool ReplaceColorDialog::hasActiveOrigin() const
+{
+    if (!hasOriginalDocument()) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return !frame || frame->activeView() == view_;
+}
+
+PictureView* ReplaceColorDialog::view() const
+{
+    return hasActiveOrigin() ? view_.data() : nullptr;
+}
+
 ReplaceColorDialog::ReplaceColorDialog(PictureView* view, ToolController* tools,
                                        ImageView* canvas, QWidget* parent)
     : QDialog(parent)
     , view_(view)
+    , documentGeneration_(view ? view->document_generation() : 0)
     , tools_(tools)
     , canvas_(canvas)
 {
@@ -245,7 +266,7 @@ QString ReplaceColorDialog::samplesString() const
 
 void ReplaceColorDialog::sampleAt(const QPointF& imagePos)
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     const QPoint p = imagePos.toPoint();
@@ -294,7 +315,7 @@ void ReplaceColorDialog::applyChange(bool maskDirty)
 
 void ReplaceColorDialog::applyPreview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     const bool neutral = hueSpin_->value() == 0 && saturationSpin_->value() == 0
@@ -317,7 +338,7 @@ void ReplaceColorDialog::applyPreview()
 
 void ReplaceColorDialog::cancelPreview()
 {
-    if (view_ && previewing_) {
+    if (hasOriginalDocument() && previewing_) {
         filter_preview_cancel(*view_);
     }
     previewing_ = false;
@@ -332,7 +353,7 @@ void ReplaceColorDialog::refreshSampler()
 
 void ReplaceColorDialog::refreshMask()
 {
-    if (!view_ || !maskLabel_) {
+    if (!hasActiveOrigin() || !maskLabel_) {
         return;
     }
     QImage image;
@@ -391,7 +412,12 @@ void ReplaceColorDialog::pickResult(const QColor& result)
 void ReplaceColorDialog::accept()
 {
     // The commit re-applies to the whole layer from the pre-preview pixels.
-    if (view_ && !samples_.isEmpty()
+    if (!hasActiveOrigin()) {
+        cancelPreview();
+        QDialog::reject();
+        return;
+    }
+    if (!samples_.isEmpty()
         && image_replace_color_apply(*view_, samplesString(), fuzziness_->value(),
                                      localized_->isChecked(), hueSpin_->value(),
                                      saturationSpin_->value(), lightnessSpin_->value())) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtCore/QByteArray>
 #include <QtCore/QRect>
 #include <QtCore/QStringList>
@@ -86,7 +87,7 @@ protected:
                      const QString& title, QWidget* parent);
 
     ToolController* tools() const { return tools_; }
-    PictureView* pictureView() const { return view_; }
+    PictureView* pictureView() const;
     void setPreviewSuspended(bool suspended);
     // The document is CMYK, so the hand-laid pages read their descriptor page
     // as ink rows.
@@ -167,7 +168,10 @@ private:
     void setUpPreviewTimers();
     void takeHistograms();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     ToolController* tools_ = nullptr;
     QByteArray block_;
     QRect visible_;

@@ -16,6 +16,11 @@ use pictura_render::Adjustment;
 
 impl qobject::PictureView {
     pub fn apply_filter(mut self: Pin<&mut Self>, kind: &QString) -> bool {
+        if super::filter_tools::depth_refusal(&kind.to_string(), self.rust().session.doc.as_ref()).is_some()
+            || super::filter_tools::native_target_refusal(self.rust()).is_some()
+        {
+            return false;
+        }
         if self.rust().modal_transform_blocks_edit() {
             return false;
         }

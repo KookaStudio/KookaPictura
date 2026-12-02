@@ -149,7 +149,7 @@ pub(super) fn selection_magic_wand_aa(
         let Some(doc) = rust.session.doc.as_ref() else {
             return false;
         };
-        if x < 0 || y < 0 {
+        if !super::super::color_selection_allowed(doc) || x < 0 || y < 0 {
             return false;
         }
         let tolerance = tolerance.clamp(0, 255) as u8;

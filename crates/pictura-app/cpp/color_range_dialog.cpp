@@ -1,4 +1,5 @@
 #include "color_range_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 
 #include "icons.h"
@@ -51,9 +52,29 @@ QStringList selectNames()
 
 } // namespace
 
+bool ColorRangeDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
+bool ColorRangeDialog::hasActiveOrigin() const
+{
+    if (!hasOriginalDocument()) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return !frame || frame->activeView() == view_;
+}
+
+PictureView* ColorRangeDialog::view() const
+{
+    return hasActiveOrigin() ? view_.data() : nullptr;
+}
+
 ColorRangeDialog::ColorRangeDialog(PictureView* view, ToolController* tools, QWidget* parent)
     : QDialog(parent)
     , view_(view)
+    , documentGeneration_(view ? view->document_generation() : 0)
     , tools_(tools)
 {
     setWindowTitle(QStringLiteral("Color Range"));
@@ -252,7 +273,7 @@ ColorRangeDialog::~ColorRangeDialog()
     if (tools_) {
         tools_->setCanvasSampler({});
     }
-    if (view_) {
+    if (hasOriginalDocument()) {
         color_range_preview_clear(*view_);
     }
 }
@@ -314,7 +335,7 @@ int ColorRangeDialog::selectionPreview() const
 
 void ColorRangeDialog::sampleAt(const QPointF& imagePos, Qt::KeyboardModifiers modifiers)
 {
-    if (!view_ || range() != 0) {
+    if (!hasActiveOrigin() || range() != 0) {
         return;
     }
     const QPoint p = imagePos.toPoint();
@@ -367,7 +388,7 @@ void ColorRangeDialog::hideEvent(QHideEvent* event)
     if (tools_) {
         tools_->setCanvasSampler({});
     }
-    if (view_) {
+    if (hasOriginalDocument()) {
         color_range_preview_clear(*view_);
     }
     QDialog::hideEvent(event);
@@ -393,7 +414,7 @@ void ColorRangeDialog::refreshSampler()
     if (!tools_) {
         return;
     }
-    if (view_ && range() == 0) {
+    if (hasActiveOrigin() && range() == 0) {
         tools_->setCanvasSampler(
             [this](const QPointF& p, Qt::KeyboardModifiers modifiers) {
                 sampleAt(p, modifiers);
@@ -406,7 +427,7 @@ void ColorRangeDialog::refreshSampler()
 
 void ColorRangeDialog::refreshPreview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     if (displayMode() == 1) {
@@ -445,7 +466,7 @@ void ColorRangeDialog::refreshPreview()
 
 void ColorRangeDialog::refreshCanvasPreview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     color_range_preview_set(*view_, range(), samplesString(), fuzziness(), localized(),
@@ -578,7 +599,7 @@ bool ColorRangeDialog::loadSettings(const QString& path)
         settingsError_ = QStringLiteral("The settings file selects an unavailable mode.");
         return false;
     }
-    if (index == 11 && view_ && !color_range_out_of_gamut_available(*view_)) {
+    if (index == 11 && (!hasActiveOrigin() || !color_range_out_of_gamut_available(*view_))) {
         settingsError_ = QStringLiteral("Out Of Gamut is not available on this document.");
         return false;
     }

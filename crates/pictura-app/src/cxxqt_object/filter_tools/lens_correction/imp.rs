@@ -155,6 +155,9 @@ pub(super) fn list<'a>(items: impl IntoIterator<Item = &'a str>) -> QStringList 
 
 pub(super) fn lc_begin(view: &PictureView) -> bool {
     let rust = view.rust();
+    if super::super::native_target_refusal(rust).is_some() {
+        return false;
+    }
     if crate::cxxqt_object::helpers::mask_editing(rust) {
         return false;
     }
