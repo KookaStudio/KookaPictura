@@ -9,6 +9,8 @@
 
 #include "control_server.h"
 #include "selftest_paint_fixture.h"
+#include "panels/brush_preset_picker.h"
+#include <QtWidgets/QComboBox>
 
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
@@ -17,6 +19,8 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtGui/QPainter>
+#include <QtGui/QTabletEvent>
+#include <QtGui/QPointingDevice>
 
 #include "qt_test_support.h"
 
@@ -111,6 +115,11 @@ private slots:
     void aMagicEraserCompositesItsRegion();
     void aStyledMagicEraserRecompositesWhole();
     void aCancelledMagicEraserJobChangesNothing();
+    void magicBackground();
+    void magicNoopAndCancel();
+    void tabletOptions();
+    void tabletWheelDab();
+    void ordinaryEraserIgnoresTabletPose();
     void toolOptionsPatchAndReadBack();
     void pointerDownMoveUpPaints();
     void quickSelectionOneStatePerStroke();
@@ -343,6 +352,8 @@ void ToolCommitTest::aCancelledMagicEraserJobChangesNothing()
     Fixture f(*window_, texturedSeed(2100, 2000), QStringLiteral("pictura_commit_magic_job"));
     QVERIFY2(f.ok(), "magic eraser job fixture");
     f.view->set_gpu_compute(false);
+    if (f.view->layer_kind(0) != QStringLiteral("background"))
+        QVERIFY(f.view->background_from_layer(QStringLiteral("0")));
     const int base = f.view->history_index();
     const quint32 before = f.view->composite_argb(1000, 1000);
     pictura::document_job_arm(*f.view, true);
@@ -351,7 +362,158 @@ void ToolCommitTest::aCancelledMagicEraserJobChangesNothing()
     QVERIFY(!pictura::document_job_finish(*f.view));
     pictura::document_job_arm(*f.view, false);
     QCOMPARE(f.view->history_index(), base);
+    QCOMPARE(f.view->layer_kind(0), QStringLiteral("background"));
     QCOMPARE(f.view->composite_argb(1000, 1000), before);
+}
+
+void ToolCommitTest::magicBackground()
+{
+    for (bool job : {false, true}) {
+        Fixture f(*window_, texturedSeed(64, 40), QStringLiteral("pictura_magic_background"));
+        QVERIFY(f.ok());
+        if (f.view->layer_kind(0) != QStringLiteral("background"))
+            QVERIFY(f.view->background_from_layer(QStringLiteral("0")));
+        QCOMPARE(f.view->layer_kind(0), QStringLiteral("background"));
+        const int base = f.view->history_index();
+        pictura::document_job_arm(*f.view, job);
+        QVERIFY(pictura::magic_erase_at(*f.view, 20, 20, 0, false, true, false, 100, kWhite));
+        if (job)
+            QVERIFY(pictura::document_job_finish(*f.view));
+        pictura::document_job_arm(*f.view, false);
+        QVERIFY(f.committedOnce(base, "Magic Eraser"));
+        QVERIFY(f.view->layer_kind(0) != QStringLiteral("background"));
+        QCOMPARE(qAlpha(f.view->sample_argb(20, 20)), 0);
+        QVERIFY(f.view->undo());
+        QCOMPARE(f.view->layer_kind(0), QStringLiteral("background"));
+        QCOMPARE(qAlpha(f.view->sample_argb(20, 20)), 255);
+        QVERIFY(f.view->redo());
+        QVERIFY(f.view->layer_kind(0) != QStringLiteral("background"));
+        QCOMPARE(qAlpha(f.view->sample_argb(20, 20)), 0);
+    }
+}
+
+void ToolCommitTest::magicNoopAndCancel()
+{
+    for (bool job : {false, true}) {
+        Fixture f(*window_, texturedSeed(64, 40), QStringLiteral("pictura_magic_noop"));
+        QVERIFY(f.ok());
+        if (f.view->layer_kind(0) != QStringLiteral("background"))
+            QVERIFY(f.view->background_from_layer(QStringLiteral("0")));
+        const int base = f.view->history_index();
+        const quint32 before = f.view->composite_argb(20, 20);
+        pictura::document_job_arm(*f.view, job);
+        const bool begun = pictura::magic_erase_at(*f.view, 20, 20, 0, false, true, false, 0, kWhite);
+        if (job && begun)
+            QVERIFY(!pictura::document_job_finish(*f.view));
+        pictura::document_job_arm(*f.view, false);
+        QCOMPARE(f.view->history_index(), base);
+        QCOMPARE(f.view->layer_kind(0), QStringLiteral("background"));
+        QCOMPARE(f.view->composite_argb(20, 20), before);
+    }
+}
+
+void ToolCommitTest::tabletWheelDab()
+{
+    QImage seed(200, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("pictura_eraser_wheel"));
+    QVERIFY(f.ok());
+    f.canvas->setTabletTracking(true);
+    f.tools->setActiveTool(pictura::ToolId::BackgroundEraser);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::BackgroundEraser);
+    auto* group = f.tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    QVERIFY(paint && group);
+    paint->setSize(20);
+    paint->setHardness(100);
+    auto options = group->get();
+    options.sampling = 2;
+    options.limits = 0;
+    options.sizeControl = 2;
+    options.toleranceControl = 0;
+    group->set(options);
+    f.tools->setBackground(Qt::white);
+    const auto caps = QInputDevice::Capability::Position | QInputDevice::Capability::Pressure;
+    QPointingDevice wheel(QStringLiteral("wheel"), 4, QInputDevice::DeviceType::Airbrush,
+                          QPointingDevice::PointerType::Pen, caps | QInputDevice::Capability::TangentialPressure, 1, 1);
+    QPointingDevice plain(QStringLiteral("plain"), 5, QInputDevice::DeviceType::Stylus,
+                          QPointingDevice::PointerType::Pen, caps, 1, 1);
+    const QPointF pos(10, 10);
+    auto dab = [&](QPointingDevice& device, double value, double x, double pressure = 1.0) {
+        QTabletEvent event(QEvent::TabletMove, &device, pos, pos, pressure, 0, 0, value, 0, 0,
+                           Qt::NoModifier, Qt::NoButton, Qt::NoButton);
+        QApplication::sendEvent(f.canvas, &event);
+        f.canvas->mousePressed(QPointF(x, 20), Qt::LeftButton, Qt::NoModifier);
+        f.canvas->mouseReleased(QPointF(x, 20));
+    };
+    dab(wheel, 0, 20);
+    dab(wheel, 1, 50);
+    dab(plain, 0, 80);
+    QCOMPARE(qAlpha(f.view->sample_argb(25, 20)), 255);
+    QCOMPARE(qAlpha(f.view->sample_argb(55, 20)), 0);
+    QCOMPARE(qAlpha(f.view->sample_argb(85, 20)), 0);
+    QPointingDevice wheelWithoutPressure(QStringLiteral("wheel only"), 6, QInputDevice::DeviceType::Airbrush,
+        QPointingDevice::PointerType::Pen, QInputDevice::Capability::Position | QInputDevice::Capability::TangentialPressure, 1, 1);
+    options.sizeControl = 1;
+    group->set(options);
+    dab(wheelWithoutPressure, 0, 110, 0.1);
+    QCOMPARE(qAlpha(f.view->sample_argb(115, 20)), 0);
+    options.sizeControl = 2;
+    group->set(options);
+    dab(wheelWithoutPressure, 0.25, 145, 0.1);
+    dab(wheelWithoutPressure, 0.5, 175, 0.1);
+    QCOMPARE(qAlpha(f.view->sample_argb(148, 20)), 255);
+    QCOMPARE(qAlpha(f.view->sample_argb(178, 20)), 0);
+}
+
+void ToolCommitTest::ordinaryEraserIgnoresTabletPose()
+{
+    QImage seed(64, 40, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("pictura_ordinary_eraser_pose"));
+    QVERIFY(f.ok());
+    if (f.view->layer_kind(0) == QStringLiteral("background"))
+        QVERIFY(f.view->layer_from_background(QStringLiteral("0")));
+    f.tools->setActiveTool(pictura::ToolId::Eraser);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Eraser);
+    QVERIFY(paint);
+    paint->setSize(16);
+    paint->setHardness(100);
+    f.tools->setPressure(0.0);
+    f.canvas->mousePressed(QPointF(16, 20), Qt::LeftButton, Qt::NoModifier);
+    f.canvas->mouseReleased(QPointF(16, 20));
+    f.tools->setPressure(1.0);
+    f.canvas->mousePressed(QPointF(48, 20), Qt::LeftButton, Qt::NoModifier);
+    f.canvas->mouseReleased(QPointF(48, 20));
+    QCOMPARE(f.view->sample_argb(20, 20), f.view->sample_argb(52, 20));
+    QCOMPARE(qAlpha(f.view->sample_argb(20, 20)), 0);
+}
+
+void ToolCommitTest::tabletOptions()
+{
+    QImage seed(32, 32, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(*window_, seed, QStringLiteral("pictura_eraser_options"));
+    QVERIFY(f.ok());
+    f.tools->setActiveTool(pictura::ToolId::BackgroundEraser);
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(10, 10));
+    auto* size = picker.findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseSizeControl"));
+    auto* tolerance = picker.findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseToleranceControl"));
+    QVERIFY(size && tolerance);
+    QCOMPARE(size->count(), 3);
+    QCOMPARE(tolerance->count(), 3);
+    size->setCurrentIndex(1);
+    tolerance->setCurrentIndex(2);
+    f.tools->setActiveTool(pictura::ToolId::Brush);
+    picker.popUpAt(QPoint(10, 10));
+    QVERIFY(!size->isVisible());
+    f.tools->setActiveTool(pictura::ToolId::BackgroundEraser);
+    picker.popUpAt(QPoint(10, 10));
+    QCOMPARE(size->currentIndex(), 1);
+    QCOMPARE(tolerance->currentIndex(), 2);
+    const auto options = f.tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser)->get();
+    QCOMPARE(options.sizeControl, 1);
+    QCOMPARE(options.toleranceControl, 2);
 }
 
 void ToolCommitTest::toolOptionsPatchAndReadBack()

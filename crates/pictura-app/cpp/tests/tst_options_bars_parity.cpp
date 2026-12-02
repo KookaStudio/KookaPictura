@@ -9,10 +9,12 @@
 #include "frame.h"
 #include "image_view.h"
 #include "options_bar.h"
+#include "panels/brush_preset_picker.h"
 #include "panels/layers_panel.h"
 #include "panels/numeric_field.h"
 #include "selftest_paint_fixture.h"
 #include "tools.h"
+#include "tool_options_json.h"
 
 #include "api/paint_bridge.h"
 
@@ -41,6 +43,10 @@ private slots:
     void moveCtrlClickFollowsGroupMode();
     void moveCtrlShowsFlippedAutoSelect();
     void eraserBarMatchesTheBrush();
+    void backgroundEraserSamplingButtons();
+    void backgroundEraserSamplingSync();
+    void backgroundEraserPressureRestore();
+    void backgroundEraserPressureSync();
     void pencilAutoEraseDoesNotLeakToBrush();
     void mixerBarMatchesCc();
     void eyedropperSampleSize();
@@ -373,6 +379,155 @@ void OptionsBarsParityTest::mixerBarMatchesCc()
     o.sampleAllLayers = false;
     mixer->set(o);
     QVERIFY(!mixer->get().sampleAllLayers);
+}
+
+void OptionsBarsParityTest::backgroundEraserSamplingButtons()
+{
+    QImage seed(40, 40, QImage::Format_RGB32);
+    seed.fill(Qt::red);
+    QPainter(&seed).fillRect(20, 0, 20, 40, Qt::blue);
+    paint_fixture::Fixture f(*window_, seed, QStringLiteral("background_eraser_sampling"));
+    QVERIFY(f.ok());
+    window_->show();
+    window_->setActiveTool(pictura::ToolId::BackgroundEraser);
+    paint_fixture::BrushState brush(f.tools);
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    auto* modes = f.tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    QVERIFY(paint && modes);
+    paint->setSize(8);
+    paint->setHardness(100);
+    paint->setSpacing(100);
+    paint->setRoundness(100);
+    auto options = modes->get();
+    options.limits = 0;
+    options.tolerance = 0;
+    options.protectForeground = false;
+    options.sizeControl = 0;
+    options.toleranceControl = 0;
+    modes->set(options);
+    f.tools->setBackground(Qt::blue);
+    const QStringList labels{QStringLiteral("Continuous"), QStringLiteral("Once"),
+                             QStringLiteral("Background Swatch")};
+    QList<QToolButton*> buttons;
+    for (int i = 0; i < labels.size(); ++i) {
+        auto* button = window_->findChild<QToolButton*>(
+            QStringLiteral("optionsBackgroundEraseSampling%1").arg(i));
+        QVERIFY(button);
+        QCOMPARE(button->accessibleName(), labels[i]);
+        QCOMPARE(button->toolTip(), labels[i]);
+        QVERIFY(!button->icon().isNull());
+        buttons.push_back(button);
+    }
+    for (int i = 0; i < buttons.size(); ++i) {
+        if (i == 1) {
+            QTest::mouseClick(buttons[i], Qt::LeftButton);
+        } else {
+            QTest::keyClick(buttons[i], Qt::Key_Space);
+        }
+        QCOMPARE(modes->get().sampling, i);
+        for (int j = 0; j < buttons.size(); ++j) {
+            QCOMPARE(buttons[j]->isChecked(), i == j);
+        }
+        f.drag({QPointF(10.5, 20.5), QPointF(26.5, 20.5)});
+        QCOMPARE(qAlpha(f.view->sample_argb(10, 20)), i == 2 ? 255 : 0);
+        QCOMPARE(qAlpha(f.view->sample_argb(26, 20)), i == 1 ? 255 : 0);
+        QVERIFY(f.view->undo());
+    }
+}
+
+void OptionsBarsParityTest::backgroundEraserSamplingSync()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Background Eraser SamplingSync"), 40, 40,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    window_->setActiveTool(pictura::ToolId::BackgroundEraser);
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    auto* modes = tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    auto* once = window_->findChild<QToolButton*>(QStringLiteral("optionsBackgroundEraseSampling1"));
+    QVERIFY(modes && once);
+    QSignalSpy changed(tools, &pictura::ToolController::backgroundEraserOptionsChanged);
+    auto opts = modes->get();
+    opts.sampling = 1;
+    modes->set(opts);
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(once->isChecked());
+    window_->setActiveTool(pictura::ToolId::Move);
+    window_->setActiveTool(pictura::ToolId::BackgroundEraser);
+    QVERIFY(once->isChecked());
+    QCOMPARE(changed.count(), 1);
+
+    pictura::patchToolOptionsJson(*tools, QJsonObject{
+        {QStringLiteral("backgroundEraser"), QJsonObject{{QStringLiteral("sampling"), 99}}}});
+    auto* continuous = window_->findChild<QToolButton*>(QStringLiteral("optionsBackgroundEraseSampling0"));
+    QVERIFY(continuous && continuous->isChecked());
+    QCOMPARE(modes->get().sampling, 0);
+    pictura::applyToolOptionsJson(*tools, QJsonObject{
+        {QStringLiteral("backgroundEraser"), QJsonObject{{QStringLiteral("sampling"), -1}}}});
+    QVERIFY(continuous->isChecked());
+    QCOMPARE(modes->get().sampling, 0);
+}
+
+void OptionsBarsParityTest::backgroundEraserPressureRestore()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Background Eraser PressureRestore"), 40, 40,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    window_->setActiveTool(pictura::ToolId::BackgroundEraser);
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    auto* modes = tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    auto* button = window_->findChild<QToolButton*>(QStringLiteral("optionsBackgroundErasePressureSize"));
+    QVERIFY(modes && button);
+    QVERIFY(!button->accessibleName().isEmpty());
+    for (int previous : {0, 2}) {
+        auto opts = modes->get();
+        opts.sizeControl = previous;
+        opts.toleranceControl = 2;
+        modes->set(opts);
+        button->click();
+        QCOMPARE(modes->get().sizeControl, 1);
+        QVERIFY(button->isChecked());
+        button->click();
+        QCOMPARE(modes->get().sizeControl, previous);
+        QCOMPARE(modes->get().toleranceControl, 2);
+    }
+}
+
+void OptionsBarsParityTest::backgroundEraserPressureSync()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("Background Eraser PressureSync"), 40, 40,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    window_->setActiveTool(pictura::ToolId::BackgroundEraser);
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    auto* modes = tools->optionsFor<pictura::BackgroundEraseGroup>(pictura::ToolId::BackgroundEraser);
+    auto* paint = tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    auto* button = window_->findChild<QToolButton*>(QStringLiteral("optionsBackgroundErasePressureSize"));
+    QVERIFY(modes && paint && button);
+    const bool brushPressure = paint->pressureSize();
+    auto opts = modes->get();
+    opts.toleranceControl = 2;
+    modes->set(opts);
+    auto* bar = window_->findChild<pictura::OptionsBar*>();
+    QVERIFY(bar);
+    window_->show();
+    auto* picker = bar->pageForTest(pictura::ToolId::BackgroundEraser)
+                       ->findChild<QToolButton*>(QStringLiteral("optionsBrushTip"));
+    QVERIFY(picker);
+    picker->click();
+    auto* size = window_->findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseSizeControl"));
+    auto* tolerance = window_->findChild<QComboBox*>(QStringLiteral("optionsBackgroundEraseToleranceControl"));
+    QVERIFY(size && tolerance);
+    size->setCurrentIndex(1);
+    QVERIFY(button->isChecked());
+    QCOMPARE(tolerance->currentIndex(), 2);
+    opts = modes->get();
+    opts.sizeControl = 0;
+    modes->set(opts);
+    QCOMPARE(size->currentIndex(), 0);
+    window_->findChild<pictura::BrushPresetPicker*>()->hide();
+    QVERIFY(!button->isChecked());
+    QCOMPARE(modes->get().toleranceControl, 2);
+    QCOMPARE(paint->pressureSize(), brushPressure);
 }
 
 void OptionsBarsParityTest::eraserBarMatchesTheBrush()

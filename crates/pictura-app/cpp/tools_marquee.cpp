@@ -230,7 +230,7 @@ void ToolController::updateBrushOutline(const QPointF& imagePos)
         canvas_->setBlockOutline(eraser_block_side_doc_px(canvas_->zoom()), imagePos);
         return;
     }
-    canvas_->setBrushOutline(paint_->size(), imagePos);
+    canvas_->setBrushOutline(paint_->size(), imagePos, active_ == ToolId::BackgroundEraser);
 }
 
 void ToolController::refreshBrushOutline()
