@@ -90,6 +90,7 @@ void PicturaMainWindow::showKeyboardShortcuts()
         return;
     }
     rebuildToolShortcuts();
+    rebuildQuickFillShortcuts();
     if (toolbox_) {
         toolbox_->refreshToolShortcuts();
     }

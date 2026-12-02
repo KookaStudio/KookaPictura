@@ -18,6 +18,7 @@
 
 #include "api/document_api.h"
 #include "color_picker_dialog.h"
+#include "document_command.h"
 #include "fill_layer_editor.h"
 #include "command_ids.h"
 #include "notification_status_bar.h"
@@ -58,6 +59,59 @@ QColor PicturaMainWindow::backgroundColor() const
 {
     return panels_ && panels_->colorState() ? panels_->colorState()->background()
                                             : QColor(Qt::white);
+}
+
+void PicturaMainWindow::quickFill(bool foreground, bool preserve)
+{
+    PictureView* view = activeView();
+    if (!view) {
+        return;
+    }
+    const QColor color = foreground ? foregroundColor() : backgroundColor();
+    const bool filled = runDocumentCommand(this, *view, tr("Fill"), [&] {
+        edit_fill(*view, uint32_t(color.rgba()), -1, QStringLiteral("normal"), 100, preserve);
+    });
+    if (filled) {
+        refresh();
+        CommandParams command;
+        command.values.insert(QStringLiteral("contents"), QStringLiteral("color"));
+        command.values.insert(QStringLiteral("color"), static_cast<double>(uint32_t(color.rgba())));
+        command.values.insert(QStringLiteral("pattern"), -1);
+        command.values.insert(QStringLiteral("mode"), QStringLiteral("normal"));
+        command.values.insert(QStringLiteral("opacity"), 100);
+        command.values.insert(QStringLiteral("preserveTransparency"), preserve);
+        commandRegistry()->recordCommand(command_ids::EditFill, command);
+    } else if (edit_refused_for_memory()) {
+        statusBar()->showMessage(fillMemoryRefusalMessage(), 6000);
+    }
+}
+
+void PicturaMainWindow::rebuildQuickFillShortcuts()
+{
+    const auto old = findChildren<QShortcut*>(QStringLiteral("quickFillShortcut"), Qt::FindDirectChildrenOnly);
+    qDeleteAll(old);
+    for (const Qt::KeyboardModifier colorModifier : {Qt::AltModifier, Qt::ControlModifier}) {
+        for (const bool preserve : {false, true}) {
+            Qt::KeyboardModifiers modifiers = colorModifier;
+            if (preserve) {
+                modifiers |= Qt::ShiftModifier;
+            }
+            const QKeySequence sequence(modifiers | Qt::Key_Backspace);
+            if (!commandRegistry()->commandForShortcut(sequence).isEmpty()) {
+                continue;
+            }
+            auto* shortcut = new QShortcut(sequence, this);
+            shortcut->setObjectName(QStringLiteral("quickFillShortcut"));
+            shortcut->setAutoRepeat(false);
+            shortcut->setEnabled(!isTextInput(QApplication::focusWidget()));
+            connect(qApp, &QApplication::focusChanged, shortcut,
+                    [shortcut](QWidget*, QWidget* now) { shortcut->setEnabled(!isTextInput(now)); });
+            connect(shortcut, &QShortcut::activated, this, [this, colorModifier, preserve]() {
+                quickFill(colorModifier == Qt::AltModifier, preserve);
+            });
+        }
+    }
+
 }
 
 void PicturaMainWindow::togglePanel(const QString& objectName)
@@ -294,6 +348,8 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
                     }
                 }
             });
+
+    rebuildQuickFillShortcuts();
 
     // A Space pan is a key-held override; if the key-up is missed because the
     // canvas loses focus or the window deactivates, it would otherwise stick and

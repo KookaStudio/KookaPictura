@@ -367,8 +367,16 @@ void KeyboardShortcutsTest::workspaceKeysAreRefused()
     QVERIFY(dialog.selectRowForTest(kOpen));
     for (const auto& [key, mods] : {std::pair{Qt::Key_X, Qt::NoModifier},
                                     std::pair{Qt::Key_BracketLeft, Qt::NoModifier},
-                                    std::pair{Qt::Key_F1, Qt::ShiftModifier}}) {
+                                    std::pair{Qt::Key_F1, Qt::ShiftModifier},
+                                    std::pair{Qt::Key_Backspace, Qt::AltModifier},
+                                    std::pair{Qt::Key_Backspace, Qt::ControlModifier}}) {
         type(dialog, key, mods);
+        QVERIFY(dialog.infoTextForTest().contains(QStringLiteral("workspace")));
+        QVERIFY(!dialog.buttonForTest(QStringLiteral("shortcutsAccept"))->isEnabled());
+    }
+    for (const auto mods : {Qt::AltModifier | Qt::ShiftModifier,
+                            Qt::ControlModifier | Qt::ShiftModifier}) {
+        type(dialog, Qt::Key_Backspace, mods);
         QVERIFY(dialog.infoTextForTest().contains(QStringLiteral("workspace")));
         QVERIFY(!dialog.buttonForTest(QStringLiteral("shortcutsAccept"))->isEnabled());
     }
@@ -433,6 +441,41 @@ void KeyboardShortcutsTest::staleOverrideKeepsKeyUnambiguous()
         plainL = plainL || shortcut->key() == QKeySequence(QStringLiteral("L"));
     }
     QVERIFY(plainL);
+    window.reset();
+    state.shortcuts = {{kOpen, {QStringLiteral("Alt+Backspace")}}};
+    QVERIFY(pictura::savePreferences(pictura::loadPreferences(), state));
+    window = pictura::test::makeMainWindow();
+    owners = 0;
+    for (const QShortcut* shortcut : window->findChildren<QShortcut*>()) {
+        owners += shortcut->key() == QKeySequence(QStringLiteral("Alt+Backspace")) ? 1 : 0;
+    }
+    for (const QAction* action : window->findChildren<QAction*>()) {
+        owners += action->shortcuts().contains(QKeySequence(QStringLiteral("Alt+Backspace"))) ? 1 : 0;
+    }
+    QCOMPARE(owners, 1);
+    QCOMPARE(window->registry()->action(kOpen)->shortcuts(), keys({"Alt+Backspace"}));
+    int seen = 0;
+    QTimer timer;
+    timer.setInterval(5);
+    QObject::connect(&timer, &QTimer::timeout, [&]() {
+        auto* dialog = qobject_cast<KeyboardShortcutsDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        timer.stop();
+        ++seen;
+        QVERIFY(dialog->selectRowForTest(kOpen));
+        click(*dialog, "shortcutsDelete");
+        click(*dialog, "shortcutsOk");
+    });
+    timer.start();
+    QVERIFY(window->registry()->dispatch(QString::fromLatin1(pictura::command_ids::EditKeyboardShortcuts)));
+    QCOMPARE(seen, 1);
+    QCOMPARE(window->registry()->action(kOpen)->shortcuts().size(), 0);
+    owners = 0;
+    for (const QShortcut* shortcut : window->findChildren<QShortcut*>()) {
+        owners += shortcut->key() == QKeySequence(QStringLiteral("Alt+Backspace")) ? 1 : 0;
+    }
+    QCOMPARE(owners, 1);
+    window.reset();
     state.shortcuts.clear();
     QVERIFY(pictura::savePreferences(pictura::loadPreferences(), state));
 }

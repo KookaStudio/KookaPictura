@@ -195,6 +195,10 @@ const QList<WorkspaceKey>& workspaceKeys()
         {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Previous Document Window")},
         {QKeySequence(Qt::Key_Delete), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Delete / Clear")},
         {QKeySequence(Qt::Key_Backspace), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Delete / Clear")},
+        {QKeySequence(Qt::ALT | Qt::Key_Backspace), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Fill with Foreground Color")},
+        {QKeySequence(Qt::CTRL | Qt::Key_Backspace), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Fill with Background Color")},
+        {QKeySequence(Qt::ALT | Qt::SHIFT | Qt::Key_Backspace), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Fill with Foreground Color, Preserve Transparency")},
+        {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Backspace), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Fill with Background Color, Preserve Transparency")},
         {QKeySequence(Qt::SHIFT | Qt::Key_F1), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Darker Interface")},
         {QKeySequence(Qt::SHIFT | Qt::Key_F2), QT_TRANSLATE_NOOP("pictura::KeyboardShortcutsDialog", "Lighter Interface")},
     };

@@ -243,6 +243,20 @@ bool PicturaMainWindow::dispatchCommandKey(QKeyEvent* event)
             return true;
         }
     }
+    // A top-level floating document forwards keys the canvas did not claim.
+    if (event->key() == Qt::Key_Backspace && !isTextInput(QApplication::focusWidget())
+        && (mods == Qt::AltModifier || mods == Qt::ControlModifier
+            || mods == (Qt::AltModifier | Qt::ShiftModifier)
+            || mods == (Qt::ControlModifier | Qt::ShiftModifier))) {
+        if (!commandRegistry()->commandForShortcut(QKeySequence(mods | Qt::Key_Backspace)).isEmpty()) {
+            return false;
+        }
+        if (!event->isAutoRepeat()) {
+            quickFill(mods.testFlag(Qt::AltModifier), mods.testFlag(Qt::ShiftModifier));
+        }
+        event->accept();
+        return true;
+    }
     // CS6: Delete / Backspace clear a selection, else delete the selected
     // layer(s), once no tool has claimed the key.
     if (!event->isAutoRepeat() && mods == Qt::NoModifier
