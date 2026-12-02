@@ -843,6 +843,21 @@ impl Stroke {
         true
     }
 
+    /// Sample the composite as it was at press time, including where the
+    /// active layer gains pixels during the stroke.
+    pub fn set_mixer_canvas_source(
+        &mut self,
+        source: impl Fn(PsdRect) -> RgbaImage + Send + Sync + 'static,
+    ) {
+        if let Some(PerDab {
+            engine: DabEngine::Mixer(mixer),
+            ..
+        }) = self.per_dab.as_mut()
+        {
+            mixer.canvas_source = Some(Box::new(source));
+        }
+    }
+
     /// Replace the Mixer load with a tip-local sampled image.
     pub fn set_mixer_sampled_load(&mut self, load: RgbaImage, solid: bool) {
         if let Some(PerDab {

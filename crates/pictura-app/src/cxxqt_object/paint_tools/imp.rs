@@ -133,10 +133,22 @@ pub(super) fn begin_mixer_brush(
         }
     });
     begin(view, "Mixer Brush Tool", cfg, |doc, path, view| {
-        let sampled = sample_all
-            .then(|| sampled_surface(doc, path, view))
-            .flatten();
-        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, sampled).ok()?;
+        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, None).ok()?;
+        if sample_all && options.wet > 0.0 {
+            if super::super::picture::stored_is_current(doc, view) {
+                let snapshot = doc.composite.buffer().clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    surface_from_composite_rect(&snapshot, rect)
+                });
+            } else {
+                let snapshot = doc.clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    pictura_paint::stamp::surface_from_composite(
+                        &pictura_render::composite_region(&snapshot, rect),
+                    )
+                });
+            }
+        }
         if let Some(load) = load_image {
             stroke.set_mixer_sampled_load(load, false);
         }

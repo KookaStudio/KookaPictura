@@ -35,7 +35,7 @@ private slots:
     void shortcutCollision();
     void shortcutScope();
 private:
-    pictura::test::ScopedStateHome stateHome_;
+    std::unique_ptr<pictura::test::ScopedStateHome> stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
     pictura::PictureView* view_ = nullptr;
     pictura::ToolController* tools_ = nullptr;
@@ -44,7 +44,8 @@ private:
 
 void MixerBrushTest::init()
 {
-    QVERIFY(stateHome_.isValid());
+    stateHome_ = std::make_unique<pictura::test::ScopedStateHome>();
+    QVERIFY(stateHome_->isValid());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_);
     QVERIFY(window_->newDocument(QStringLiteral("Mixer shortcuts"), 40, 40,
@@ -69,6 +70,7 @@ void MixerBrushTest::cleanup()
             window_->closeDocument(window_->activeDocumentIndex(), false);
     }
     window_.reset();
+    stateHome_.reset();
 }
 
 namespace {
@@ -217,6 +219,7 @@ void MixerBrushTest::sampleAllLayers()
     const auto layer = f.view->add_layer_in(QString());
     QVERIFY(!layer.isEmpty());
     f.view->set_active_layer(layer);
+    QCOMPARE(f.view->active_layer_path(), layer);
     auto* mixer = f.tools->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush);
     QVERIFY(mixer);
     auto options = mixer->get();
@@ -225,7 +228,9 @@ void MixerBrushTest::sampleAllLayers()
     options.reservoir = Qt::red;
     options.sampleAllLayers = true;
     mixer->set(options);
+    const int history = f.view->history_index();
     clickAt(f.canvas, QPointF(20, 20));
+    QVERIFY(f.committedOnce(history, "Mixer Brush Tool"));
     const QColor on = QColor::fromRgba(f.view->sample_argb(20, 20));
     QVERIFY(on.blue() > on.red());
     QVERIFY(f.view->undo());
@@ -233,6 +238,7 @@ void MixerBrushTest::sampleAllLayers()
     options.reservoir = Qt::red;
     mixer->set(options);
     clickAt(f.canvas, QPointF(20, 20));
+    QVERIFY(f.committedOnce(history, "Mixer Brush Tool"));
     const QColor off = QColor::fromRgba(f.view->sample_argb(20, 20));
     QVERIFY(off.red() > on.red());
 }

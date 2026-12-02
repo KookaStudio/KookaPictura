@@ -50,7 +50,10 @@ impl Stroke {
                 DabEngine::Replace(replacer) => {
                     replacer.dab(&mut per.pixels, &cfg, x, y, cfg.color)
                 }
-                DabEngine::Mixer(mixer) => mixer.dab_tangent(&mut per.pixels, &cfg, x, y, tangent),
+                DabEngine::Mixer(mixer) => {
+                    mixer.canvas_origin = (self.rect.left, self.rect.top);
+                    mixer.dab_tangent(&mut per.pixels, &cfg, x, y, tangent)
+                }
                 DabEngine::ArtHistory(brush) => brush.dab(&mut per.pixels, &cfg, x, y),
                 DabEngine::BackgroundErase(eraser) => {
                     eraser.dab_with_input(&mut per.pixels, &cfg, x, y, cfg.color, self.last_input)
