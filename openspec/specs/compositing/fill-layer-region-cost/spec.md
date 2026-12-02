@@ -1,7 +1,7 @@
 # compositing/fill-layer-region-cost Specification
 
 ## Purpose
-TBD - created by archiving change fill-layer-region-cost. Update Purpose after archive.
+The cost contract for compositing fill and adjustment layers: work bounded to the composited region, with byte-identical output across banded, region, and whole-canvas composites.
 
 ## Requirements
 
