@@ -17,6 +17,7 @@ mod composite_plan;
 mod content_routes;
 mod content_transitions;
 pub(crate) mod effect_preparation;
+mod fill_compositing;
 mod gradient_fill;
 pub(crate) mod layer_effects;
 mod native_depth;
