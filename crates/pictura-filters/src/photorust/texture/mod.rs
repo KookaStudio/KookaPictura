@@ -763,6 +763,22 @@ pub fn craquelure(pixmap: &mut Pixmap, spacing: u32, depth: u32, brightness: u32
         // its value's distance over its slope. None of it in the light:
         // faded rather than gone, its contours break up into specks.
         if dark <= 0.0 {
+            return courses;
+        }
+        let (left, right) = (x.saturating_sub(1), (x + 1).min(width - 1));
+        let gx = (noise[y * width + right] - noise[y * width + left])
+            / (right - left).max(1) as f32;
+        let gy = (noise[down * width + x] - noise[up * width + x])
+            / (down - up).max(1) as f32;
+        let slope = (gx * gx + gy * gy).sqrt().max(1e-4);
+        let level = noise[i] / CRACK_CONTOUR;
+        let contour = (level - level.round()).abs() * CRACK_CONTOUR / slope;
+        let along = open(value_noise(xf, yf, cell * CRACK_DASH, 83) + CRACK_CRUMPLE_GAP_EASE);
+        let crumpled = if along > 0.0 {
+            contour / along / dark
+        } else {
+            f32::MAX
+        };
         courses.min(crumpled)
     }) else {
         return;
