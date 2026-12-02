@@ -27,6 +27,7 @@
 #include <memory>
 #include <utility>
 
+class QKeyEvent;
 class QMenu;
 class QTimer;
 
@@ -221,6 +222,8 @@ public:
     ToolId activeTool() const { return active_; }
     bool cloneOverlayPendingForTest() const;
     void setActiveTool(ToolId id);
+    bool filterMixerNumericShortcut(QKeyEvent* key);
+    void resetMixerNumericShortcut() { mixerDigitTime_.invalidate(); }
 
     // A modal tool session's history changed; the frame re-evaluates the
     // Undo/Redo command enabled state.
@@ -661,6 +664,9 @@ signals:
     void commandRequested(const QString& id);
 
 private:
+    QElapsedTimer mixerDigitTime_;
+    int mixerFirstDigit_ = -1;
+    Qt::KeyboardModifiers mixerDigitModifiers_ = Qt::NoModifier;
     void applyToolPolicy();
     void refreshCloneOverlay();
     static bool isSelectionTool(ToolId id);
