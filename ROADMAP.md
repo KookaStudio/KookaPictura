@@ -807,7 +807,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       readouts (#636). `crates/pictura-app/cpp/preferences_performance.cpp`.
 - [ ] AT-SPI2 and `QAccessible`, high contrast, colour-blind and reduced-motion
       support (#507)
-- [ ] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
+- [x] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)
 - [x] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
 
