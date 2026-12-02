@@ -149,9 +149,8 @@ fn staged_preview(
     let composite = pictura_render::FilterProxy::render_staged_smart(&mut doc, path, budget)?;
     doc.layers = pictura_core::LayerStack::default();
     doc.composite.replace(composite).ok()?;
-    pictura_render::FilterProxy::new(&doc, None, region, scale)?
-        .render("", &[], false)
-        .ok()
+    let reduced = pictura_render::FilterProxy::new(&doc, None, region, scale)?.into_document();
+    Some(reduced.composite.buffer().clone())
 }
 
 fn crop(image: &PixelBuffer, source: PsdRect, region: PsdRect, scale: f64) -> Option<PixelBuffer> {
