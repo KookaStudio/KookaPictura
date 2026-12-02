@@ -166,6 +166,7 @@ void TypePathEditTest::init()
     QVERIFY(group);
     pictura::PenOptions o = group->get();
     o.mode = 1;
+    o.pathAllLayers = false;
     group->set(o);
 }
 
@@ -215,11 +216,26 @@ void TypePathEditTest::directSelectionDragsHandle()
 {
     Fixture f(*window_, seed(), QStringLiteral("pictura_type_path_handle"));
     QVERIFY2(f.ok(), "fixture");
-    const QString path = addType(f, QStringLiteral("Handle"), kLine);
+    const QString path = addType(f, QStringLiteral("Handle"),
+                                 QStringLiteral("40 160 140 80 240 160 340 160"));
+    pictura::ShapeSpec box{};
+    box.boxed = true;
+    box.x0 = 120;
+    box.x1 = 160;
+    box.y0 = 60;
+    box.y1 = 95;
+    QVERIFY(!pictura::shape_add_layer(*f.view, box, 0xff2244aau).isEmpty());
+    window_->selectLayerPath(path);
+    auto* pen = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen);
+    QVERIFY(pen);
+    auto options = pen->get();
+    options.pathAllLayers = true;
+    pen->set(options);
     window_->setActiveTool(pictura::ToolId::DirectSelection);
     f.drag({QPointF(40, 160)});
     const int base = f.view->history_index();
-    dragFrom(f, QPointF(140, 160), QPointF(140, 100));
+    dragFrom(f, QPointF(140, 80), QPointF(140, 100));
+    QCOMPARE(window_->layerAnchor(), path);
     QVERIFY2(f.committedOnce(base, "Drag Direction Point"), "one Drag Direction Point state");
     const std::vector<Segment> moved = segments(f, path);
     QCOMPARE(int(moved.size()), 1);
