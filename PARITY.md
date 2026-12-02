@@ -363,7 +363,7 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 | P-CLR-04 | Lab colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
 | P-CLR-05 | Indexed colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
 | P-CLR-06 | Bitmap colour mode | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
-| P-CLR-07 | Duotone colour mode | Y | Y | Y | Missing | in-scope | — | none | No duotone conversion or Options dialog | #553 |
+| P-CLR-07 | Duotone colour mode | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/duotone_options_dialog.cpp; crates/pictura-render/src/document_ops/mode/duotone.rs | automated:tst_duotone_options::duotoneSeparationsUndo | One to four inks, curves, display overprints, .ADO, mode-8 PSD/PSB and Multichannel spot plates. Display and interpolation are approximate. Info ink percentages, print separations and proprietary ink libraries remain. | #553 |
 | P-CLR-08 | Multichannel colour mode | Y | Y | Y | Partial | in-scope | crates/pictura-render/src/document_ops/mode/multichannel.rs; crates/pictura-codec/src/multichannel.rs | none | 8/16-bit conversion and PSD/PSB plates; spot preview approximate; arbitrary rotation and perspective crop unavailable | #554 |
 | P-CLR-09 | 8-bit per channel | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | — |
 | P-CLR-10 | 16-bit per channel | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | — |
@@ -526,6 +526,7 @@ the current checkout, use the generated report above.
 | 2026-12-02 | 180438c1e | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
 | 2026-12-02 | e7acb5b1d | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
 | 2026-12-02 | 504822bec | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | 4ad7fd0f2 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
