@@ -1,6 +1,6 @@
 # Sony calibration coverage
 
-Issue #1525 lists 90 unseeded bodies. Snapshot from the [raw.pixls.us catalog](https://raw.pixls.us/json/getrepository.php) on 2026-12-02. The counts below are ARW files with a CC0 declaration. Multiple entries may depict the same scene. Every row below is currently uncovered.
+Issue #1525 lists 90 unseeded bodies. Snapshot from the [raw.pixls.us catalog](https://raw.pixls.us/json/getrepository.php) on 2026-12-02. The counts below are ARW files with a CC0 declaration. Multiple entries may depict the same scene. One of the requested bodies is covered by this change. The remaining 89 are uncovered.
 
 | Issue model | CC0 catalog IDs | Status |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Issue #1525 lists 90 unseeded bodies. Snapshot from the [raw.pixls.us catalog](h
 | ILCE-6000 | 1971 | Only one eligible catalog file |
 | ILCE-6001 | 5145 | Only one eligible catalog file |
 | ILCE-6100 | 3837 | Only one eligible catalog file |
-| ILCE-6300 | 783, 979 | Independent pilot pair, colour checks pending |
+| ILCE-6300 | 783, 979 | Qualified approximate JPEG fit |
 | ILCE-6400A | 7826, 7895 | ID 7895 reports Vivid profile |
 | ILCE-6500 | 1989, 1990 | Check scene independence |
 | ILCE-6600 | 3590 | Only one eligible catalog file |
@@ -97,7 +97,7 @@ Issue #1525 lists 90 unseeded bodies. Snapshot from the [raw.pixls.us catalog](h
 
 Among the 90 bodies, 18 have at least two CC0 entries, 63 have one, and nine have none. These counts describe the catalog snapshot. They do not measure sensor or colour support.
 
-- ILCE-6300 catalog IDs 783 and 979 show different scenes and dates. Both report a standard look and sRGB. Their credits are recorded in the pilot manifest. Raw hashes match the catalog. Colour and clipping checks remain open.
+- ILCE-6300 catalog IDs 783 and 979 show different scenes and dates. Both report a standard look and sRGB. Their credits are recorded in the pilot manifest. Raw hashes match the catalog. The fit passed on 512 training blocks and 519 holdout blocks. Holdout median chroma error was 1.06, p90 4.01 and spread 6.48. The resulting matrices use illuminants 9 and 24. Both files developed with the generated row, with as-shot temperatures of 5517 K and 6063 K.
 - ILCE-7M2 IDs 851 and 967 match their catalog hashes. ID 851 reports uncalibrated colour space. ID 967 reports Portrait creative style. Both are refused by this JPEG workflow. The ColorChecker captures 967 and 968 alone do not form independent scenes.
 - ILCE-1 entries 4465–4467 describe the full-frame encoding variants of a shooting setup. Independence is unverified.
 

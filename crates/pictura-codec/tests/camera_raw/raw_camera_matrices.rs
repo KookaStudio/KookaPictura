@@ -277,6 +277,9 @@ fn known_sony_models_take_fitted_matrices() {
         sony("ILCE-7M3").color_matrix,
         sony("ILCE-7RM3").color_matrix
     );
+    let jpeg_fit = sony("ILCE-6300");
+    assert_eq!(jpeg_fit.calibration_illuminant, [Some(9), Some(24)]);
+    assert!(jpeg_fit.color_matrix.iter().all(Option::is_some));
     assert_eq!(sony("UNLISTED-SONY").color_matrix, [None, None]);
 }
 

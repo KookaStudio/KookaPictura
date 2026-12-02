@@ -6,8 +6,8 @@ The generated table SHALL retain the pinned rawtoaces Sony bodies and aliases. L
 
 #### Scenario: Sony models get both matrices [sony_matrices_lookup]
 
-- **WHEN** synthetic ARWs name the seeded Sony bodies, aliases, and a model absent from the table
-- **THEN** the seeded bodies keep both measured illuminants, alias and distinct-model relationships hold, and the unknown body has no matrix
+- **WHEN** synthetic ARWs name the seeded Sony bodies, aliases, the ILCE-6300, and a model absent from the table
+- **THEN** the seeded bodies keep both measured illuminants, alias and distinct-model relationships hold, the ILCE-6300 takes the qualified approximate matrices under illuminants 9 and 24, and the unknown body has no matrix
 
 #### Scenario: A known camera's ARW decodes [arw_known_camera_decodes]
 
