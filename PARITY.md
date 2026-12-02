@@ -398,7 +398,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-03 | File > Automate > Batch | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/batch_runner.cpp; crates/pictura-app/cpp/panels/files_panel.cpp | none | Bridge source reads the Files panel selection or current folder; the Import source remains | #1406 |
 | P-AUT-04 | Image Processor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/image_processor_run.cpp | none | Bounded folder and plain Open Files sources, three output formats, transient first-Raw settings and scratch rotation actions; broader modes and action commands remain | #619 |
 | P-AUT-05 | Conditional Mode Change | Y | Y | Y | Partial | in-scope | crates/pictura-script/src/player.rs; crates/pictura-app/cpp/frame_commands.cpp | none | Pictura-native conditional actions; Duotone and Adobe event interchange remain | #619 |
-| P-AUT-06 | PDF Presentation | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/pdf_presentation_run.cpp | none | Ordered multipage PDF from PNG/JPEG and simple open documents; slideshow controls and broader sources remain | #619 |
+| P-AUT-06 | PDF Presentation | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/pdf_presentation_run.cpp | none | Ordered multipage PDF and full-screen presentations with page timing and standard transitions from PNG/JPEG and simple open documents. Looping and broader sources remain | #619 |
 | P-AUT-07 | Contact Sheet II | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/contact_sheet_run.cpp | none | Bounded PNG/JPEG folder sources, grid, captions and layered or flattened pages; Bridge remains | #619 |
 | P-AUT-08 | Picture Package | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/picture_package.cpp | none | Pictura layouts and PNG/JPEG files; Adobe presets, active document and Bridge sources remain | #619 |
 | P-AUT-09 | Photomerge | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/photomerge_dialog.cpp | none | Approximate projections, overlap alignment and layered masks for PNG/JPEG; Adobe algorithm parity unverified | #619 |
@@ -528,6 +528,8 @@ the current checkout, use the generated report above.
 | 2026-12-02 | e7acb5b1d | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
 | 2026-12-02 | 504822bec | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | 4ad7fd0f2 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | 966d30b24 | 225/353 (63.7%) | 226/370 (61.1%) | 28.0 | 230/379 (60.7%) |
+| 2026-12-02 | 774ae16de | 225/353 (63.7%) | 226/370 (61.1%) | 28.0 | 230/379 (60.7%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
