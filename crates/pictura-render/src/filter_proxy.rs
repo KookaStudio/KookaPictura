@@ -17,6 +17,9 @@ use rayon::prelude::*;
 use crate::composite_route::{content_route, ContentRoute};
 use crate::document_ops::for_each_layer;
 
+mod cold_source;
+pub use cold_source::{ColdSmartSource, PreparedSmartSource};
+
 pub struct FilterProxy {
     doc: Document,
     selection: Option<Coverage>,
@@ -89,62 +92,33 @@ impl FilterProxy {
         })
     }
 
-    fn smart_preview_allowed(
+    fn smart_preview_room(
         doc: &Document,
         path: &str,
         region: PsdRect,
         budget: usize,
-        stage: bool,
-    ) -> bool {
-        let Some(layer) = crate::resolve_path(doc, path) else {
-            return false;
-        };
-        let Some(object) = layer.smart_object() else {
-            return false;
-        };
-        let retained = if stage {
-            let Some(source) = crate::layer_source::embedded_source_if_ready(object) else {
-                return false;
-            };
-            source.data.len()
-        } else {
-            let Some(source) = crate::layer_source::filtered_source_if_ready(layer, doc) else {
-                return false;
-            };
-            source.buffer.data.len()
-        };
-        let Some(region) = region.clip_to(doc.width, doc.height) else {
-            return false;
-        };
+    ) -> Option<usize> {
+        let region = region.clip_to(doc.width, doc.height)?;
         let mut layer_count = 0usize;
         let mut count = doc.layers.clone();
         crate::document_ops::for_each_layer(&mut count, &mut |_| {
             layer_count = layer_count.saturating_add(1);
         });
-        let Some(per_pixel) = layer_count.checked_mul(64).and_then(|n| n.checked_add(256)) else {
-            return false;
-        };
-        let Some(estimate) = (region.width() as usize)
+        let per_pixel = layer_count.checked_mul(64)?.checked_add(256)?;
+        let estimate = (region.width() as usize)
             .checked_mul(region.height() as usize)
-            .and_then(|pixels| pixels.checked_mul(per_pixel))
-            .and_then(|bytes| bytes.checked_add(retained))
-        else {
-            return false;
-        };
-        if estimate > budget.min(crate::layer_source::source_budget()) {
-            return false;
-        }
+            .and_then(|pixels| pixels.checked_mul(per_pixel))?;
+        let room = budget
+            .min(crate::layer_source::source_budget())
+            .checked_sub(estimate)?;
         let mut candidate = doc.clone();
-        let Some(target) = crate::resolve_path_mut(&mut candidate, path) else {
-            return false;
-        };
+        let target = crate::resolve_path_mut(&mut candidate, path)?;
         pictura_codec::retire_layer_content(target);
-        Self::reduces_faithfully(&candidate)
+        Self::reduces_faithfully(&candidate).then_some(room)
     }
 
-    /// Check the full-document estimate before staging a new chain.
-    pub fn smart_stage_allowed(doc: &Document, path: &str, budget: usize) -> bool {
-        Self::smart_preview_allowed(
+    fn smart_stage_room(doc: &Document, path: &str, budget: usize) -> Option<usize> {
+        Self::smart_preview_room(
             doc,
             path,
             PsdRect {
@@ -154,8 +128,24 @@ impl FilterProxy {
                 right: doc.width as i32,
             },
             budget,
-            true,
         )
+    }
+
+    /// Check the full-document estimate before staging a new chain.
+    pub fn smart_stage_allowed(doc: &Document, path: &str, budget: usize) -> bool {
+        crate::resolve_path(doc, path)
+            .and_then(|layer| layer.smart_object())
+            .and_then(crate::layer_source::embedded_source_if_ready)
+            .is_some_and(|source| {
+                Self::smart_stage_room(doc, path, budget)
+                    .is_some_and(|room| source.data.len() <= room)
+            })
+    }
+
+    /// Prepare a detached decoder job after the normal staging admission.
+    pub fn cold_smart_source(doc: &Document, path: &str, budget: usize) -> Option<ColdSmartSource> {
+        let object = crate::resolve_path(doc, path)?.smart_object()?;
+        ColdSmartSource::new(object, Self::smart_stage_room(doc, path, budget)?)
     }
 
     /// Check the input region before sampling a warm cached chain.
@@ -165,7 +155,12 @@ impl FilterProxy {
         region: PsdRect,
         budget: usize,
     ) -> bool {
-        Self::smart_preview_allowed(doc, path, region, budget, false)
+        crate::resolve_path(doc, path)
+            .and_then(|layer| crate::layer_source::filtered_source_if_ready(layer, doc))
+            .is_some_and(|cached| {
+                Self::smart_preview_room(doc, path, region, budget)
+                    .is_some_and(|room| cached.buffer.data.len() <= room)
+            })
     }
 
     /// Stage a chain from a retained decoded source without another cache lookup.
@@ -181,6 +176,21 @@ impl FilterProxy {
         let object = crate::resolve_path(doc, path)?.smart_object()?;
         let source = crate::layer_source::embedded_source_if_ready(object)?;
         render_staged_with_source(doc, path, &source, unfiltered_prefix)
+    }
+
+    /// Stage against a privately decoded and reserved source. Admission can
+    /// change while the decoder is on the worker.
+    pub fn render_staged_prepared_smart(
+        doc: &mut Document,
+        path: &str,
+        budget: usize,
+        unfiltered_prefix: bool,
+        prepared: &PreparedSmartSource<'_>,
+    ) -> Option<PixelBuffer> {
+        let object = crate::resolve_path(doc, path)?.smart_object()?;
+        let room = Self::smart_stage_room(doc, path, budget)?;
+        let source = prepared.for_object(object, room)?;
+        render_staged_with_source(doc, path, source, unfiltered_prefix)
     }
 
     /// Filter a reduced copy of an already-rendered, unmasked Smart Filter

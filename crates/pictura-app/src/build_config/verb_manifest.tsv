@@ -462,6 +462,7 @@ free	filter_exact_preview_poll	filter_exact_preview_poll	api/filters_bridge.h	pi
 free	filter_exact_preview_set_delay	filter_exact_preview_set_delay	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_exact_preview_start	filter_exact_preview_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_gallery_preview	filter_gallery_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_gallery_preview_with_source	filter_gallery_preview_with_source	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_has_last	filter_has_last	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_kind_positional	filter_kind_positional	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_kind_supported	filter_kind_supported	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
@@ -478,6 +479,9 @@ free	filter_preview_section	filter_preview_section	api/filters_bridge.h	pictura_
 free	filter_proxy_composite	filter_proxy_composite	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_section_image	filter_section_image	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_set_commit_panic_for_test	filter_set_commit_panic_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
+free	filter_smart_preview_cancel	filter_smart_preview_cancel	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_smart_preview_force_cold	filter_smart_preview_force_cold	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_smart_preview_pending	filter_smart_preview_pending	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_stack_commit_start	filter_stack_commit_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_stack_preview	filter_stack_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_target_empty	filter_target_empty	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h

@@ -2,9 +2,24 @@
 
 use pictura_codec::FilterStep;
 use pictura_core::{Document, FilterMask, PixelBuffer, PsdRect};
+use pictura_render::{ColdSmartSource, FilterProxy, PreparedSmartSource};
 
 use super::super::state::PictureViewRust;
 use super::canvas_proxy::pre_preview_sources;
+use super::smart_source_job::Target;
+
+enum Preview {
+    Image(PixelBuffer),
+    Prepare(ColdSmartSource),
+}
+
+enum Source<'a> {
+    ReadyOnly,
+    Worker {
+        prepared: Option<&'a PreparedSmartSource<'static>>,
+        force_cold: bool,
+    },
+}
 
 pub(super) fn smart_proxy_buffer(
     rust: &PictureViewRust,
@@ -13,9 +28,15 @@ pub(super) fn smart_proxy_buffer(
     region: PsdRect,
     scale: f64,
 ) -> Option<PixelBuffer> {
-    smart_proxy_with_budget(rust, steps, gallery, region, scale, usize::MAX)
+    if let Preview::Image(buffer) =
+        build_preview(rust, steps, gallery, region, scale, usize::MAX, Source::ReadyOnly)?
+    {
+        return Some(buffer);
+    }
+    None
 }
 
+#[cfg(test)]
 pub(super) fn smart_proxy_with_budget(
     rust: &PictureViewRust,
     steps: &[FilterStep],
@@ -24,6 +45,52 @@ pub(super) fn smart_proxy_with_budget(
     scale: f64,
     budget: usize,
 ) -> Option<PixelBuffer> {
+    if let Preview::Image(buffer) =
+        build_preview(rust, steps, gallery, region, scale, budget, Source::ReadyOnly)?
+    {
+        return Some(buffer);
+    }
+    None
+}
+
+pub(super) fn smart_proxy_with_worker(
+    rust: &mut PictureViewRust,
+    steps: &[FilterStep],
+    gallery: bool,
+    region: PsdRect,
+    scale: f64,
+) -> Option<PixelBuffer> {
+    let Some(target) = Target::current(rust) else {
+        rust.filter_jobs.smart_source.discard();
+        return None;
+    };
+    let prepared = rust.filter_jobs.smart_source.source(&target);
+    let mode = Source::Worker {
+        prepared: prepared.as_deref(),
+        force_cold: rust.filter_jobs.smart_source.force_cold,
+    };
+    match build_preview(rust, steps, gallery, region, scale, usize::MAX, mode) {
+        Some(Preview::Image(buffer)) => Some(buffer),
+        Some(Preview::Prepare(job)) => {
+            rust.filter_jobs.smart_source.request(target, job);
+            None
+        }
+        None => {
+            rust.filter_jobs.smart_source.discard();
+            None
+        }
+    }
+}
+
+fn build_preview(
+    rust: &PictureViewRust,
+    steps: &[FilterStep],
+    gallery: bool,
+    region: PsdRect,
+    scale: f64,
+    budget: usize,
+    mode: Source<'_>,
+) -> Option<Preview> {
     if budget == 0 || rust.modal_transform_blocks_edit() || rust.document_job_pending() {
         return None;
     }
@@ -55,7 +122,8 @@ pub(super) fn smart_proxy_with_budget(
     } else {
         Some(pictura_render::smart_filter_record(steps, gallery)?)
     };
-    if editing.is_none() && rust.session.selection.is_none() {
+    let skip_warm = matches!(mode, Source::Worker { force_cold: true, .. });
+    if !skip_warm && editing.is_none() && rust.session.selection.is_none() {
         let filters = steps
             .iter()
             .map(|step| {
@@ -86,13 +154,13 @@ pub(super) fn smart_proxy_with_budget(
         let aligned = (scale == 1.0 || expanded == region) && (expanded == whole || local);
         if aligned
             && sampling_is_bounded(expanded, expanded, scale)
-            && pictura_render::FilterProxy::smart_cached_allowed(&source, path, expanded, budget)
+            && FilterProxy::smart_cached_allowed(&source, path, expanded, budget)
         {
-            if let Some(image) = pictura_render::FilterProxy::render_cached_smart(
+            if let Some(image) = FilterProxy::render_cached_smart(
                 &source, path, expanded, scale, &filters, false, budget,
             ) {
                 if let Some(cropped) = crop(&image, expanded, region, scale) {
-                    return Some(cropped);
+                    return Some(Preview::Image(cropped));
                 }
             }
         }
@@ -103,11 +171,20 @@ pub(super) fn smart_proxy_with_budget(
         bottom: source.height as i32,
         right: source.width as i32,
     };
-    if !sampling_is_bounded(whole, region, scale)
-        || !pictura_render::FilterProxy::smart_stage_allowed(&source, path, budget)
-    {
+    if !sampling_is_bounded(whole, region, scale) {
         return None;
     }
+    let prepared = if !skip_warm && FilterProxy::smart_stage_allowed(&source, path, budget) {
+        None
+    } else {
+        match mode {
+            Source::ReadyOnly => return None,
+            Source::Worker { prepared: Some(source), .. } => Some(source),
+            Source::Worker { prepared: None, .. } => {
+                return FilterProxy::cold_smart_source(&source, path, budget).map(Preview::Prepare);
+            }
+        }
+    };
     let mut staged = source;
     let selection = if editing.is_none() {
         rust.session.selection.as_ref().map(|s| FilterMask {
@@ -136,7 +213,8 @@ pub(super) fn smart_proxy_with_budget(
             }
         }
     });
-    staged_preview(staged, path, region, scale, budget, editing.is_some())
+    staged_preview(staged, path, region, scale, budget, editing.is_some(), prepared)
+        .map(Preview::Image)
 }
 
 fn staged_preview(
@@ -146,16 +224,16 @@ fn staged_preview(
     scale: f64,
     budget: usize,
     unfiltered_prefix: bool,
+    prepared: Option<&PreparedSmartSource<'static>>,
 ) -> Option<PixelBuffer> {
-    let composite = pictura_render::FilterProxy::render_staged_smart(
-        &mut doc,
-        path,
-        budget,
-        unfiltered_prefix,
-    )?;
+    let composite = if let Some(source) = prepared {
+        FilterProxy::render_staged_prepared_smart(&mut doc, path, budget, unfiltered_prefix, source)
+    } else {
+        FilterProxy::render_staged_smart(&mut doc, path, budget, unfiltered_prefix)
+    }?;
     doc.layers = pictura_core::LayerStack::default();
     doc.composite.replace(composite).ok()?;
-    let reduced = pictura_render::FilterProxy::new(&doc, None, region, scale)?.into_document();
+    let reduced = FilterProxy::new(&doc, None, region, scale)?.into_document();
     Some(reduced.composite.buffer().clone())
 }
 

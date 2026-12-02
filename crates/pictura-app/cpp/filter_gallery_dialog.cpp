@@ -115,16 +115,15 @@ public:
 
     QImage image;
     QRectF target;
-    bool unavailable = false;
+    QString status;
 
 protected:
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        if (unavailable) {
-            painter.drawText(visibleRegion().boundingRect(), Qt::AlignCenter,
-                             QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+        if (!status.isEmpty()) {
+            painter.drawText(visibleRegion().boundingRect(), Qt::AlignCenter, status);
         } else {
             painter.drawImage(target, image);
         }
@@ -194,6 +193,12 @@ FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, con
     previewTimer_ = new QTimer(this);
     previewTimer_->setSingleShot(true);
     previewTimer_->setInterval(kPreviewDelayMs);
+    connect(this, &QDialog::finished, this, [this] {
+        previewTimer_->stop();
+        if (view_) {
+            filter_smart_preview_cancel(*view_);
+        }
+    });
     connect(previewTimer_, &QTimer::timeout, this, &FilterGalleryDialog::runPreview);
 
     auto* body = new QHBoxLayout(this);
@@ -611,6 +616,12 @@ void FilterGalleryDialog::previewScrolled()
 void FilterGalleryDialog::runPreview()
 {
     if (!view_ || !view_->has_document()) {
+        if (view_) {
+            filter_smart_preview_cancel(*view_);
+        }
+        previewCanvas_->image = QImage();
+        previewCanvas_->status = QCoreApplication::translate("PicturaUi", "Preview unavailable");
+        previewCanvas_->update();
         return;
     }
     QStringList kinds;
@@ -629,20 +640,33 @@ void FilterGalleryDialog::runPreview()
         return;
     }
     const double scale = previewScale();
-    const QImage image = filter_gallery_preview(*view_, kinds, params, region.x(), region.y(),
-                                                region.width(), region.height(), scale);
+    const QImage image = filter_gallery_preview_with_source(
+        *view_, kinds, params, region.x(), region.y(), region.width(), region.height(), scale);
     if (image.isNull()) {
         previewCanvas_->image = QImage();
-        previewCanvas_->unavailable = true;
+        if (filter_smart_preview_pending(*view_)) {
+            previewCanvas_->status = QCoreApplication::translate("DocumentCommand", "Working…");
+            previewTimer_->start();
+        } else {
+            previewCanvas_->status =
+                QCoreApplication::translate("PicturaUi", "Preview unavailable");
+        }
         previewCanvas_->update();
         return;
     }
     previewCanvas_->image = image;
-    previewCanvas_->unavailable = false;
+    previewCanvas_->status.clear();
     previewRegion_ = region;
     previewScale_ = scale;
     previewDirty_ = false;
     layoutPreview();
+}
+
+FilterGalleryDialog::~FilterGalleryDialog()
+{
+    if (view_) {
+        filter_smart_preview_cancel(*view_);
+    }
 }
 
 // The document rect under the pane's viewport, clipped to the document.

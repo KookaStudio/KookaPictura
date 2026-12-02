@@ -391,6 +391,10 @@ pub(super) fn decode_payload(so: &SmartObject) -> Option<Document> {
 
 /// The decoded document's stored merged source, or its composited layers.
 pub(super) fn merged_source(embedded: &Document) -> Option<PixelBuffer> {
+    stored_merged_source(embedded).or_else(|| Some(crate::composite_rgba(embedded)))
+}
+
+pub(crate) fn stored_merged_source(embedded: &Document) -> Option<PixelBuffer> {
     let comp = embedded.composite.buffer();
     let usable = comp.width > 0
         && comp.height > 0
@@ -405,7 +409,7 @@ pub(super) fn merged_source(embedded: &Document) -> Option<PixelBuffer> {
             comp.clone()
         })
     } else {
-        Some(crate::composite_rgba(embedded))
+        None
     }
 }
 
@@ -489,6 +493,9 @@ fn ready_buffer(key: Key) -> Option<Arc<PixelBuffer>> {
 
 /// A ready cached chain only. A miss or in-flight build never starts work.
 pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<CachedBuffer> {
+    if !ready_source_key_allowed(layer.smart_object()?) {
+        return None;
+    }
     let (rect, hash) = filtered_source_key(layer, doc)?;
     let buffer = ready_buffer(Key::new(Kind::Filtered, hash))?;
     Some(CachedBuffer {
@@ -500,7 +507,15 @@ pub(crate) fn filtered_source_if_ready(layer: &Layer, doc: &Document) -> Option<
 }
 
 pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuffer>> {
+    if !ready_source_key_allowed(so) {
+        return None;
+    }
     ready_buffer(Key::new(Kind::Embedded, key::embedded_key(so)))
+}
+
+fn ready_source_key_allowed(so: &SmartObject) -> bool {
+    // Hashing an unstamped tiled payload would materialize it on the caller's thread.
+    so.payload_digest != 0 || !so.payload_plane().is_some_and(pictura_core::Plane::is_tiled)
 }
 
 pub(crate) fn source_budget() -> usize {

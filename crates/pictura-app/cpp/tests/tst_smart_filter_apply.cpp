@@ -47,6 +47,8 @@ private slots:
     void shearPaneMatchesCommitWithExistingChain();
     void shearCanvasReplacesOriginalTransparency();
     void smartPreviewBudgetFallback();
+    void galleryRefreshesAfterColdSource();
+    void shearRefreshesAfterColdSource();
     void excludedFiltersDisabledOnSmartObject();
     void previewCancelRestoresSmartObject();
     void undoRemovesSmartFilter();
@@ -379,6 +381,90 @@ void SmartFilterApplyTest::smartPreviewBudgetFallback()
     QCOMPARE(pane->text(), QCoreApplication::translate("PicturaUi", "Preview unavailable"));
     dialog.reject();
     QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void SmartFilterApplyTest::galleryRefreshesAfterColdSource()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("cold-gallery.png")));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const QImage original = view->image();
+    const int history = view->history_index();
+    const QString kind = QStringLiteral("colored-pencil-rgb");
+    const QStringList kinds{kind};
+    const QList<double> values{4, 8, 25, 1, 12, 34, 56};
+    const QImage warm = pictura::filter_gallery_preview(
+        *view, kinds, values, 0, 0, original.width(), original.height(), 1.0);
+    QVERIFY(!warm.isNull());
+
+    pictura::filter_smart_preview_force_cold(*view, true);
+    pictura::FilterGalleryDialog dialog(view);
+    dialog.setEffects({{kind, values, true}});
+    const QImage starting = pictura::filter_gallery_preview_with_source(
+        *view, kinds, values, 0, 0, original.width(), original.height(), 1.0);
+    QVERIFY(starting.isNull());
+    QVERIFY(pictura::filter_smart_preview_pending(*view));
+    dialog.show();
+    QTRY_VERIFY(!dialog.previewImage().isNull());
+    QCOMPARE(dialog.previewRegion(), QRect(0, 0, original.width(), original.height()));
+    QCOMPARE(dialog.previewImage().convertToFormat(QImage::Format_ARGB32),
+             warm.convertToFormat(QImage::Format_ARGB32));
+    dialog.reject();
+    QVERIFY(!pictura::filter_smart_preview_pending(*view));
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void SmartFilterApplyTest::shearRefreshesAfterColdSource()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("cold-shear.png")));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const QImage original = view->image();
+    const int history = view->history_index();
+    const QString kind = QStringLiteral("shear");
+    const auto* spec = pictura::filterCommandForKind(kind);
+    QVERIFY(spec);
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    pictura::FilterPreviewView previewView;
+    previewView.canvas = canvas;
+    pictura::FilterPreviewDialog dialog(view, *spec, previewView);
+    auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
+    QVERIFY(pane);
+    QList<double> values = dialog.values();
+    values[2] = 0.5;
+    values[4] = -0.5;
+    const QImage warm = pictura::filter_proxy_composite(*view, kind, values, 320);
+    QVERIFY(!warm.isNull());
+    QList<double> initial = values;
+    initial[2] = -0.5;
+    initial[4] = 0.5;
+    pictura::filter_smart_preview_force_cold(*view, true);
+    dialog.applyInitial(initial);
+    QVERIFY(pane->pixmap().isNull());
+    QVERIFY(!canvas->filterPreviewShownForTest());
+    QVERIFY(pictura::filter_smart_preview_pending(*view));
+    dialog.applyInitial(values);
+    dialog.show();
+    QTRY_VERIFY(!pane->pixmap().isNull());
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    const auto shown = pane->pixmap().toImage();
+    QCOMPARE(shown.convertToFormat(QImage::Format_ARGB32),
+             warm.scaled(shown.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                 .convertToFormat(QImage::Format_ARGB32));
+    dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
+    QCOMPARE(view->image(), original);
     QCOMPARE(view->history_index(), history);
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
 }

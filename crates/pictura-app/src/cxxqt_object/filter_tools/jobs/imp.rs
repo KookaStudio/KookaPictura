@@ -29,6 +29,7 @@ use std::thread::JoinHandle;
 pub(in crate::cxxqt_object) struct FilterJobs {
     preview: Option<ExactPreview>,
     commit: Option<CommitJob>,
+    pub(in crate::cxxqt_object::filter_tools) smart_source: super::super::smart_source_job::SmartSourceJob,
     pub(in crate::cxxqt_object) commit_status: OpStatus,
     panic_for_test: i32,
     /// Test seam: hold a finished exact preview before handing it over.

@@ -288,6 +288,7 @@ FilterPreviewDialog::~FilterPreviewDialog()
         clearProxy();
     }
     if (view_) {
+        filter_smart_preview_cancel(*view_);
         filter_canvas_proxy_release(*view_);
     }
 }
@@ -342,9 +343,12 @@ void FilterPreviewDialog::runPreview()
     if (spec_.previewBelow && filter_target_smart(*view_)) {
         const QImage pane = filter_proxy_composite(*view_, spec_.kind, current, kProxySize);
         clearProxy();
+        setColdSourcePending(pane.isNull() && filter_smart_preview_pending(*view_));
         if (pane.isNull()) {
             thumbnail_->clear();
-            thumbnail_->setText(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+            thumbnail_->setText(coldSourcePending_
+                ? QCoreApplication::translate("DocumentCommand", "Working…")
+                : QCoreApplication::translate("PicturaUi", "Preview unavailable"));
             return;
         }
         const QSize target = thumbnail_->size().expandedTo(thumbnail_->minimumSize());
@@ -362,6 +366,10 @@ void FilterPreviewDialog::runPreview()
             }
         }
         return;
+    }
+    if (coldSourcePending_) {
+        filter_smart_preview_cancel(*view_);
+        setColdSourcePending(false);
     }
     if (previewsOnProxy() && showProxy()) {
         // The canvas shows the copy as a draft at once; the pane shows its own
@@ -501,6 +509,14 @@ void FilterPreviewDialog::prepareExactPreview()
 
 void FilterPreviewDialog::pollExactPreview()
 {
+    if (coldSourcePending_) {
+        if (view_ && view_->has_document()) {
+            runPreview();
+        } else {
+            discardPreview();
+        }
+        return;
+    }
     if (!view_) {
         return;
     }
@@ -544,6 +560,19 @@ void FilterPreviewDialog::cancelExactPreview()
     }
 }
 
+void FilterPreviewDialog::setColdSourcePending(bool pending)
+{
+    if (pending == coldSourcePending_) {
+        return;
+    }
+    coldSourcePending_ = pending;
+    if (pending) {
+        exactTimer_->start();
+    } else {
+        exactTimer_->stop();
+    }
+}
+
 void FilterPreviewDialog::updatePaneSection()
 {
     sectionImage_ = QImage();
@@ -570,6 +599,10 @@ void FilterPreviewDialog::discardPreview()
     previewTimer_->stop();
     clearProxy();
     cancelExactPreview();
+    setColdSourcePending(false);
+    if (view_) {
+        filter_smart_preview_cancel(*view_);
+    }
     sectionImage_ = QImage();
     if (previewShown_ && view_) {
         filter_preview_cancel(*view_);
@@ -588,19 +621,29 @@ void FilterPreviewDialog::updateThumbnail()
     }
     const QSize target = thumbnail_->size().expandedTo(thumbnail_->minimumSize());
     if (spec_.previewBelow) {
+        if (coldSourcePending_) {
+            runPreview();
+            return;
+        }
         // CS6's Shear shows the whole picture under the inputs: a small copy of
         // the document with the active layer filtered, so a drag stays
         // responsive and the other layers are not filtered with it.
         QImage shown;
         if (view_ && view_->has_document()) {
             shown = filter_proxy_composite(*view_, spec_.kind, values(), kProxySize);
+            if (shown.isNull() && filter_smart_preview_pending(*view_)) {
+                clearProxy();
+                setColdSourcePending(true);
+            }
         }
         if (!shown.isNull()) {
             thumbnail_->setPixmap(QPixmap::fromImage(shown).scaled(
                 target, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         } else {
             thumbnail_->clear();
-            thumbnail_->setText(QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+            thumbnail_->setText(coldSourcePending_
+                ? QCoreApplication::translate("DocumentCommand", "Working…")
+                : QCoreApplication::translate("PicturaUi", "Preview unavailable"));
         }
         return;
     }

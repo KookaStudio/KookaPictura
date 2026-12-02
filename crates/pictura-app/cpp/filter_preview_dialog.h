@@ -96,6 +96,7 @@ private:
     void prepareExactPreview();
     void pollExactPreview();
     void cancelExactPreview();
+    void setColdSourcePending(bool pending);
     // The tail of runPreview: filter the live layer/selection synchronously.
     void runSynchronousPreview(const QList<double>& values);
     // The pane's section filtered off the document while the canvas shows
@@ -114,7 +115,7 @@ protected:
 
 private:
     QList<double> hiddenValues_;
-    PictureView* view_ = nullptr;
+    QPointer<PictureView> view_;
     const FilterCommandSpec spec_;
     FilterParamControls* controls_ = nullptr;
     QCheckBox* preview_ = nullptr;
@@ -140,6 +141,7 @@ private:
     QProgressBar* exactBusy_ = nullptr;
     // A started exact request whose picture has not landed yet.
     bool exactPending_ = false;
+    bool coldSourcePending_ = false;
     QRectF previewVisible_;
     double canvasZoom_ = 1.0;
     // A small pre-preview picture for a bottom pane (Shear): the document with

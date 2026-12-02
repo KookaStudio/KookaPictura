@@ -214,7 +214,7 @@ pub use smart_filter::{
 pub mod locks;
 
 mod filter_proxy;
-pub use filter_proxy::{FilterProxy, MaskExtremes};
+pub use filter_proxy::{ColdSmartSource, FilterProxy, MaskExtremes, PreparedSmartSource};
 
 #[cfg(feature = "gpu")]
 mod gpu_filter;
