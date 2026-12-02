@@ -14,6 +14,9 @@
 #include <QtGui/QImage>
 #include <QtWidgets/QProgressDialog>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QSpinBox>
 #include <QtCore/QTimer>
 
 class PdfPresentationTest : public QObject {
@@ -21,6 +24,9 @@ class PdfPresentationTest : public QObject {
 private slots:
     void opensWithoutDocument();
     void reorderAndDuplicate();
+    void presentationControls();
+    void presentationSavesSelectedFields();
+    void invalidPresentationSettingsPreserveDestination();
     void openDocument();
     void reopensPages();
     void resourceLimits();
@@ -85,10 +91,120 @@ void PdfPresentationTest::reorderAndDuplicate()
     QFile file(target); QVERIFY(file.open(QIODevice::ReadOnly));
     const auto pdf = file.readAll();
     QVERIFY(pdf.contains("/Count 3"));
+    QVERIFY(!pdf.contains("/PageMode"));
+    QVERIFY(!pdf.contains("/Dur "));
+    QVERIFY(!pdf.contains("/Trans "));
+
     const auto bFirst = pdf.indexOf("/MediaBox [0 0 2 1]");
     const auto aMiddle = pdf.indexOf("/MediaBox [0 0 1 1]");
     const auto bLast = pdf.indexOf("/MediaBox [0 0 2 1]", bFirst + 1);
     QVERIFY(bFirst >= 0 && bFirst < aMiddle && aMiddle < bLast);
+}
+
+void PdfPresentationTest::presentationControls()
+{
+    pictura::PdfPresentationDialog dialog({}, {});
+    auto* output = dialog.findChild<QComboBox*>(QStringLiteral("presentationOutput"));
+    auto* advance = dialog.findChild<QCheckBox*>(QStringLiteral("presentationTimedAdvance"));
+    auto* seconds = dialog.findChild<QSpinBox*>(QStringLiteral("presentationAdvanceSeconds"));
+    auto* transition = dialog.findChild<QComboBox*>(QStringLiteral("presentationTransition"));
+    QVERIFY(output && advance && seconds && transition);
+    QCOMPARE(output->currentIndex(), 0);
+    QVERIFY(!advance->isEnabled());
+    QVERIFY(!seconds->isEnabled());
+    QVERIFY(!transition->isEnabled());
+    QVERIFY(!dialog.presentationOptions().slideshow);
+
+    output->setCurrentIndex(1);
+    QVERIFY(dialog.presentationOptions().slideshow);
+    QVERIFY(advance->isEnabled());
+    QVERIFY(!advance->isChecked());
+    QVERIFY(!seconds->isEnabled());
+    QVERIFY(transition->isEnabled());
+    QCOMPARE(seconds->value(), 5);
+    QCOMPARE(seconds->minimum(), 1);
+    QCOMPARE(seconds->maximum(), 300);
+    QCOMPARE(transition->currentIndex(), 0);
+    QCOMPARE(transition->count(), 5);
+
+    advance->setChecked(true);
+    QVERIFY(seconds->isEnabled());
+    QCOMPARE(dialog.presentationOptions().advance_seconds, 5);
+    output->setCurrentIndex(0);
+    QVERIFY(!advance->isEnabled());
+    QVERIFY(!seconds->isEnabled());
+    QVERIFY(!transition->isEnabled());
+    QVERIFY(!dialog.presentationOptions().slideshow);
+}
+
+void PdfPresentationTest::presentationSavesSelectedFields()
+{
+    pictura::test::ScopedStateHome state;
+    auto frame = pictura::test::makeMainWindow();
+    pictura::PictureView context;
+    QTemporaryDir dir;
+    const auto source = imageFile(dir, QStringLiteral("slide.png"), QSize(2, 1), Qt::red);
+    QVERIFY(!source.isEmpty());
+    pictura::PdfPresentationDialog dialog({}, {});
+    dialog.addFiles({source, source});
+    auto* output = dialog.findChild<QComboBox*>(QStringLiteral("presentationOutput"));
+    auto* advance = dialog.findChild<QCheckBox*>(QStringLiteral("presentationTimedAdvance"));
+    auto* seconds = dialog.findChild<QSpinBox*>(QStringLiteral("presentationAdvanceSeconds"));
+    auto* transition = dialog.findChild<QComboBox*>(QStringLiteral("presentationTransition"));
+    QVERIFY(output && advance && seconds && transition);
+    output->setCurrentIndex(1);
+    advance->setChecked(true);
+    seconds->setValue(7);
+    transition->setCurrentIndex(2);
+    auto config = dialog.presentationOptions();
+
+    QString error;
+    QFile timed(dir.filePath(QStringLiteral("timed.pdf")));
+    QVERIFY2(pictura::runPdfPresentation(*frame, context, dialog.sources(), timed.fileName(),
+        &error, &config), qPrintable(error));
+    QVERIFY(timed.open(QIODevice::ReadOnly));
+    const auto timedPdf = timed.readAll();
+    QVERIFY(timedPdf.contains("/PageMode /FullScreen"));
+    QCOMPARE(timedPdf.count("/Dur 7/Trans <</Type /Trans/S /Wipe/D 1/Di 0>>"), qsizetype(2));
+
+    advance->setChecked(false);
+    transition->setCurrentIndex(0);
+    config = dialog.presentationOptions();
+    QFile manual(dir.filePath(QStringLiteral("manual.pdf")));
+    QVERIFY2(pictura::runPdfPresentation(*frame, context, dialog.sources(), manual.fileName(),
+        &error, &config), qPrintable(error));
+    QVERIFY(manual.open(QIODevice::ReadOnly));
+    const auto manualPdf = manual.readAll();
+    QVERIFY(manualPdf.contains("/PageMode /FullScreen"));
+    QVERIFY(!manualPdf.contains("/Dur "));
+    QCOMPARE(manualPdf.count("/Trans <</Type /Trans/S /R>>"), qsizetype(2));
+}
+
+void PdfPresentationTest::invalidPresentationSettingsPreserveDestination()
+{
+    pictura::test::ScopedStateHome state;
+    auto frame = pictura::test::makeMainWindow();
+    pictura::PictureView context;
+    QTemporaryDir dir;
+    const auto source = imageFile(dir, QStringLiteral("slide.png"), QSize(2, 1), Qt::red);
+    QVERIFY(!source.isEmpty());
+    QFile destination(dir.filePath(QStringLiteral("existing.pdf")));
+    QVERIFY(destination.open(QIODevice::WriteOnly));
+    QCOMPARE(destination.write("existing"), qint64(8));
+    destination.close();
+
+    const pictura::PdfPresentationConfig invalidOptions[] = {
+        {true, -1, 0}, {true, 301, 0}, {true, 0, 99},
+    };
+    for (const auto& config : invalidOptions) {
+        QString error;
+        QVERIFY(!pictura::runPdfPresentation(*frame, context,
+            {{QStringLiteral("slide"), source, nullptr}}, destination.fileName(), &error, &config));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(destination.open(QIODevice::ReadOnly));
+        QCOMPARE(destination.readAll(), QByteArray("existing"));
+        destination.close();
+    }
 }
 
 void PdfPresentationTest::openDocument()

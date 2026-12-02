@@ -17,6 +17,8 @@ class QSpinBox;
 
 namespace pictura {
 
+struct PdfPresentationConfig;
+
 struct PresentationSource {
     QString label;
     QString path;
@@ -29,6 +31,7 @@ public:
     explicit PdfPresentationDialog(const QList<PresentationSource>& openDocuments,
                                    const QString& startFolder, QWidget* parent = nullptr);
     QList<PresentationSource> sources() const;
+    PdfPresentationConfig presentationOptions() const;
     void addFiles(const QStringList& paths);
     void addOpenDocuments();
 
@@ -39,6 +42,10 @@ private:
     QList<PresentationSource> entries_;
     QString startFolder_;
     QListWidget* files_ = nullptr;
+    QComboBox* output_ = nullptr;
+    QCheckBox* timedAdvance_ = nullptr;
+    QSpinBox* advanceSeconds_ = nullptr;
+    QComboBox* transition_ = nullptr;
 };
 
 QStringList contactSheetFiles(const QString& folder, QString* error);

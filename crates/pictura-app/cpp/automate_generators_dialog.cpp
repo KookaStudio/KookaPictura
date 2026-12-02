@@ -1,4 +1,5 @@
 #include "automate_generators_dialog.h"
+#include "api/engine_bridge.h"
 #include "dialogs.h"
 
 #include <QtCore/QDir>
@@ -13,6 +14,7 @@
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QFontComboBox>
 #include <QtWidgets/QFormLayout>
+#include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
@@ -54,6 +56,37 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
     buttons->addStretch();
     row->addLayout(buttons);
     layout->addLayout(row);
+    auto* outputForm = new QFormLayout;
+    output_ = new QComboBox(this);
+    output_->setObjectName(QStringLiteral("presentationOutput"));
+    output_->addItems({tr("Multi-Page Document"), tr("Presentation")});
+    outputForm->addRow(tr("Output"), output_);
+    layout->addLayout(outputForm);
+
+    auto* presentation = new QGroupBox(tr("Presentation Options"), this);
+    auto* presentationForm = new QFormLayout(presentation);
+    timedAdvance_ = new QCheckBox(tr("Advance Every"), presentation);
+    timedAdvance_->setObjectName(QStringLiteral("presentationTimedAdvance"));
+    advanceSeconds_ = new QSpinBox(presentation);
+    advanceSeconds_->setObjectName(QStringLiteral("presentationAdvanceSeconds"));
+    advanceSeconds_->setAccessibleName(tr("Advance interval"));
+    advanceSeconds_->setRange(1, 300);
+    advanceSeconds_->setValue(5);
+    advanceSeconds_->setSuffix(tr(" seconds"));
+    presentationForm->addRow(timedAdvance_, advanceSeconds_);
+    transition_ = new QComboBox(presentation);
+    transition_->setObjectName(QStringLiteral("presentationTransition"));
+    transition_->addItems({tr("None"), tr("Dissolve"), tr("Wipe Left to Right"),
+                           tr("Vertical Blinds"), tr("Box In")});
+    presentationForm->addRow(tr("Transition"), transition_);
+    layout->addWidget(presentation);
+
+    presentation->setEnabled(false);
+    advanceSeconds_->setEnabled(false);
+    connect(output_, &QComboBox::currentIndexChanged, presentation,
+            [presentation](int index) { presentation->setEnabled(index == 1); });
+    connect(timedAdvance_, &QCheckBox::toggled, advanceSeconds_, &QWidget::setEnabled);
+
     auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     layout->addWidget(actions);
     connect(browse, &QPushButton::clicked, this, [this] {
@@ -73,6 +106,13 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
         }
         accept();
     });
+}
+
+PdfPresentationConfig PdfPresentationDialog::presentationOptions() const
+{
+    if (output_->currentIndex() != 1) return {};
+    return {true, timedAdvance_->isChecked() ? advanceSeconds_->value() : 0,
+            transition_->currentIndex()};
 }
 
 void PdfPresentationDialog::appendSource(const PresentationSource& source)

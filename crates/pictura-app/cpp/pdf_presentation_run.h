@@ -7,5 +7,5 @@ class PicturaMainWindow;
 
 bool runPdfPresentation(PicturaMainWindow& frame, PictureView& colorContext,
                         const QList<PresentationSource>& sources, const QString& destination,
-                        QString* error);
+                        QString* error, const PdfPresentationConfig* config = nullptr);
 }

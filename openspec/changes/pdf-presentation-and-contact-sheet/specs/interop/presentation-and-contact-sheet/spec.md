@@ -48,7 +48,7 @@ The application SHALL accept PNG and JPEG files no larger than 32 MiB and RGB or
 - **THEN** its governor reservation is held while its source and page are live and is released on completion, failure or cancellation
 
 ### Requirement: Ordinary multipage PDF output
-The application SHALL produce a generic multipage PDF and SHALL reopen its pages through the normal rasterizing import path. Slideshow and Presentation options are outside this partial slice and SHALL remain tracked as incomplete.
+The application SHALL produce a generic multipage PDF and SHALL reopen its pages through the normal rasterizing import path. Multi-Page Document SHALL remain the default and SHALL emit no slideshow catalog or page entries.
 
 #### Scenario: Multipage PDF reopens
 - **WHEN** the user saves a multipage presentation and opens its PDF
@@ -72,6 +72,27 @@ The application SHALL produce a generic multipage PDF and SHALL reopen its pages
 - **GIVEN** an existing PDF destination and an encoding operation in progress
 - **WHEN** cancellation is requested during a page encode
 - **THEN** the job stops after that encode, before committing, and preserves the existing destination
+
+### Requirement: Full-screen PDF presentation
+The dialog SHALL provide a Presentation output mode with manual or timed advance and transition selection. Presentation SHALL request full-screen opening and use native PDF page duration and transition entries. The default SHALL be manual advance. Enabling timed advance SHALL offer a default of 5 seconds and accept whole seconds from 1 through 300. Transition SHALL default to None and offer Dissolve, Wipe Left to Right, Vertical Blinds, and Box In. Animated effects SHALL request one second. Loop After Last Page remains pending. Playback depends on the viewer.
+
+#### Scenario: PDF presentation controls follow the selected output mode [pdf_presentation_controls]
+- **WHEN** the dialog opens and the user switches between Multi-Page Document and Presentation
+- **THEN** timing and transition controls are enabled only for Presentation, and the interval is editable only with timed advance enabled
+- **AND** defaults are manual advance, 5 seconds when enabled, and the None transition
+
+#### Scenario: Presentation saves native PDF fields [pdf_presentation_fields]
+- **WHEN** the user exports a Presentation with timed advance and an animated transition
+- **THEN** the catalog requests full-screen opening and each page records the chosen delay and transition
+- **AND** manual advance omits page duration and None requests immediate replacement
+
+#### Scenario: Invalid presentation options preserve the destination [pdf_presentation_invalid]
+- **WHEN** the worker receives an invalid advance interval or unknown transition code
+- **THEN** it refuses the request before replacing the destination
+
+#### Scenario: PDF viewer plays a timed transition [pdf_presentation_playback]
+- **WHEN** the user opens a timed Presentation in a reader that honors full-screen and page-presentation settings
+- **THEN** the reader can open the document in full screen and advance with the selected transition and delay
 
 ### Requirement: Contact sheet source and document settings
 Contact Sheet II SHALL accept a folder and SHALL provide document width, height, resolution, mode and Flatten All Layers controls.

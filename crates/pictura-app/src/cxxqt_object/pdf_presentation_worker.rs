@@ -7,7 +7,7 @@ use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use pictura_codec::pdf::{PdfEnv, PdfOptions};
+use pictura_codec::pdf::{PdfEnv, PdfOptions, PdfPresentationOptions};
 use pictura_core::Document;
 
 use super::job::write_pages;
@@ -55,15 +55,29 @@ pub(super) struct PdfPresentationWorker {
 impl PdfPresentationWorker {
     #[cfg(test)]
     pub(super) fn start(path: String, count: usize) -> Self {
-        Self::start_sources(path, vec![String::new(); count], Vec::new(), pictura_codec::Policy::Preserve)
+        Self::start_sources(path, vec![String::new(); count], Vec::new(), pictura_codec::Policy::Preserve, None)
     }
 
-    pub(super) fn start_sources(path: String, sources: Vec<String>, protected_paths: Vec<String>, policy: pictura_codec::Policy) -> Self {
-        Self::start_sources_on(path, sources, protected_paths, policy, pictura_core::memory::governor())
+    pub(super) fn start_sources(
+        path: String,
+        sources: Vec<String>,
+        protected_paths: Vec<String>,
+        policy: pictura_codec::Policy,
+        presentation: Option<PdfPresentationOptions>,
+    ) -> Self {
+        Self::start_sources_on(
+            path, sources, protected_paths, policy, presentation, pictura_core::memory::governor(),
+        )
     }
 
-    fn start_sources_on(path: String, sources: Vec<String>, protected_paths: Vec<String>, policy: pictura_codec::Policy,
-                        governor: &'static pictura_core::memory::Governor) -> Self {
+    fn start_sources_on(
+        path: String,
+        sources: Vec<String>,
+        protected_paths: Vec<String>,
+        policy: pictura_codec::Policy,
+        presentation: Option<PdfPresentationOptions>,
+        governor: &'static pictura_core::memory::Governor,
+    ) -> Self {
         let cancelled = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(AtomicU32::new(0));
         let current = Arc::new(AtomicU32::new(u32::MAX));
@@ -86,7 +100,7 @@ impl PdfPresentationWorker {
             let file_hold = RefCell::new(None::<pictura_core::memory::Reservation<'static>>);
             let page_hold = RefCell::new(None::<pictura_core::memory::Reservation<'static>>);
             let pending = RefCell::new(None::<(Vec<u8>, String)>);
-            write_pages(&path, &protected, count, &PdfOptions::default(), &env, &worker_cancel,
+            write_pages(&path, &protected, count, &PdfOptions::default(), presentation, &env, &worker_cancel,
                 |index| {
                     worker_current.store(index as u32, Ordering::Release);
                     if sources[index].is_empty() {
@@ -218,7 +232,7 @@ mod tests {
         let output = std::env::temp_dir().join(format!("pictura-pdf-worker-output-{}.pdf", std::process::id()));
         std::fs::write(&source, pictura_codec::encode_png_rgba(&[90, 40, 20, 255], 1, 1).unwrap()).unwrap();
         let mut job = PdfPresentationWorker::start_sources(output.to_string_lossy().into_owned(),
-            vec![source.to_string_lossy().into_owned()], Vec::new(), pictura_codec::Policy::Preserve);
+            vec![source.to_string_lossy().into_owned()], Vec::new(), pictura_codec::Policy::Preserve, None);
         while job.running() {
             match job.request() {
                 Some(Request::Admission(_)) => { assert!(job.reply(Reply::Admission(true))); }
@@ -238,7 +252,7 @@ mod tests {
             let governor: &'static pictura_core::memory::Governor = Box::leak(Box::new(pictura_core::memory::Governor::new(Default::default())));
             let path = std::env::temp_dir().join(format!("pictura-pdf-reservation-{}-{cancel}.pdf", std::process::id()));
             let mut job = PdfPresentationWorker::start_sources_on(path.to_string_lossy().into_owned(),
-                vec![String::new()], Vec::new(), pictura_codec::Policy::Preserve, governor);
+                vec![String::new()], Vec::new(), pictura_codec::Policy::Preserve, None, governor);
             let amount = 128 * 1024 * 1024 + 64;
             while job.running() {
                 match job.request() {

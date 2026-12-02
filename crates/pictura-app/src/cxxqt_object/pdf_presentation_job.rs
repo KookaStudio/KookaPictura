@@ -3,7 +3,7 @@
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use pictura_codec::pdf::{PdfEnv, PdfOptions, PdfPagesStream};
+use pictura_codec::pdf::{PdfEnv, PdfOptions, PdfPagesStream, PdfPresentationOptions};
 use pictura_core::Document;
 
 use super::super::helpers::safe_io;
@@ -16,6 +16,7 @@ pub(super) fn write_pages(
     protected: &super::alias::ProtectedInputs,
     count: usize,
     options: &PdfOptions,
+    presentation: Option<PdfPresentationOptions>,
     env: &PdfEnv<'_>,
     cancelled: &AtomicBool,
     mut estimate: impl FnMut(usize) -> io::Result<[u64; 4]>,
@@ -36,7 +37,10 @@ pub(super) fn write_pages(
     check_cancel()?;
     protected.check(std::path::Path::new(path))?;
     safe_io::write_atomically_checked(path, false, |out| {
-        let mut writer = PdfPagesStream::new(out, options)?;
+        let mut writer = match presentation {
+            Some(presentation) => PdfPagesStream::new_presentation(out, options, presentation)?,
+            None => PdfPagesStream::new(out, options)?,
+        };
         for index in 0..count {
             check_cancel()?;
             let needed = checked_peak(&estimate(index)?)
@@ -81,7 +85,7 @@ mod tests {
         assert_eq!(checked_peak(&[u64::MAX, 1]), None);
         let path = std::env::temp_dir().join(format!("pictura-pdf-admission-{}", std::process::id()));
         let loads = Cell::new(0);
-        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &PdfOptions::default(), &env(),
+        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &PdfOptions::default(), None, &env(),
             &AtomicBool::new(false), |_| Ok([100, 0, 0, 0]), |_| false, |_| {
                 loads.set(loads.get() + 1);
                 Ok(Document::new(1, 1, ColorMode::Rgb, BitDepth::Eight))
@@ -90,7 +94,7 @@ mod tests {
         assert_eq!(loads.get(), 0);
         assert!(!path.exists());
         let admitted = Cell::new(false);
-        let overflow = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &PdfOptions::default(), &env(),
+        let overflow = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &PdfOptions::default(), None, &env(),
             &AtomicBool::new(false), |_| Ok([u64::MAX, 1, 0, 0]),
             |_| { admitted.set(true); true }, |_| {
                 loads.set(loads.get() + 1);
@@ -115,7 +119,7 @@ mod tests {
             live_text: None, proof: None, editing_doc: None };
         let options = PdfOptions { compression: pictura_codec::pdf::Compression::Jpeg,
             ..PdfOptions::default() };
-        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &options, &env,
+        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 1, &options, None, &env,
             &cancelled, |_| Ok([100, 0, 0, 0]), |_| true, |_| {
                 Ok(Document::new(1, 1, ColorMode::Rgb, BitDepth::Eight))
             }, |_| {});
@@ -127,7 +131,7 @@ mod tests {
     fn estimates_and_loads_each_page_in_sequence() {
         let path = std::env::temp_dir().join(format!("pictura-pdf-sequence-{}", std::process::id()));
         let events = std::cell::RefCell::new(Vec::new());
-        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 2, &PdfOptions::default(), &env(),
+        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 2, &PdfOptions::default(), None, &env(),
             &AtomicBool::new(false), |index| { events.borrow_mut().push(("estimate", index)); Ok([100, 0, 0, 0]) },
             |_| true, |index| {
                 events.borrow_mut().push(("load", index));
@@ -145,7 +149,7 @@ mod tests {
         std::fs::write(&path, b"original").unwrap();
         let loads = Cell::new(0);
         for count in [0, 501] {
-            let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), count, &PdfOptions::default(), &env(),
+            let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), count, &PdfOptions::default(), None, &env(),
                 &AtomicBool::new(false), |_| Ok([100, 0, 0, 0]), |_| true, |_| {
                     loads.set(loads.get() + 1);
                     Ok(Document::new(1, 1, ColorMode::Rgb, BitDepth::Eight))
@@ -153,7 +157,7 @@ mod tests {
             assert!(result.is_err());
         }
         assert_eq!(loads.get(), 0);
-        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 2, &PdfOptions::default(), &env(),
+        let result = write_pages(path.to_str().unwrap(), &super::super::alias::ProtectedInputs::empty(), 2, &PdfOptions::default(), None, &env(),
             &AtomicBool::new(false), |_| Ok([100, 0, 0, 0]), |_| true, |index| {
                 if index == 1 { return Err(io::Error::other("unreadable")); }
                 Ok(Document::new(1, 1, ColorMode::Rgb, BitDepth::Eight))
@@ -171,7 +175,7 @@ mod tests {
         let output = dir.join("output.pdf");
         std::fs::write(&source, b"source").unwrap();
         let protected = super::super::alias::ProtectedInputs::new(&[source.to_string_lossy().into_owned()]).unwrap();
-        let result = write_pages(output.to_str().unwrap(), &protected, 1, &PdfOptions::default(), &env(),
+        let result = write_pages(output.to_str().unwrap(), &protected, 1, &PdfOptions::default(), None, &env(),
             &AtomicBool::new(false), |_| Ok([100, 0, 0, 0]), |_| true, |_| {
                 std::fs::hard_link(&source, &output)?;
                 Ok(Document::new(1, 1, ColorMode::Rgb, BitDepth::Eight))

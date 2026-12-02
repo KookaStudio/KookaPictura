@@ -39,9 +39,22 @@ pub mod ffi {
     }
 
     #[namespace = "pictura"]
+    struct PdfPresentationConfig {
+        slideshow: bool,
+        advance_seconds: i32,
+        transition: i32,
+    }
+
+    #[namespace = "pictura"]
     extern "Rust" {
         type PdfPresentationBridge;
-        fn pdf_presentation_start(path: &QString, paths: &QStringList, protected: &QStringList, context: &PictureView) -> Box<PdfPresentationBridge>;
+        fn pdf_presentation_start(
+            path: &QString,
+            paths: &QStringList,
+            protected: &QStringList,
+            context: &PictureView,
+            config: &PdfPresentationConfig,
+        ) -> Box<PdfPresentationBridge>;
         fn pdf_presentation_running(job: &PdfPresentationBridge) -> bool;
         fn pdf_presentation_progress(job: &PdfPresentationBridge) -> u32;
         fn pdf_presentation_current(job: &PdfPresentationBridge) -> i32;

@@ -5,22 +5,34 @@ use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
 type FileId = (u64, u64);
-#[cfg(not(unix))]
+#[cfg(windows)]
+use windows_file_identity::FileId;
+#[cfg(not(any(unix, windows)))]
 type FileId = ();
 
+#[cfg(unix)]
 fn file_id(path: &Path) -> io::Result<Option<FileId>> {
+    use std::os::unix::fs::MetadataExt as _;
     match std::fs::metadata(path) {
-        #[cfg(unix)]
-        Ok(metadata) => {
-            use std::os::unix::fs::MetadataExt;
-            Ok(Some((metadata.dev(), metadata.ino())))
-        }
-        #[cfg(not(unix))]
-        Ok(_) => Ok(None),
+        Ok(metadata) => Ok(Some((metadata.dev(), metadata.ino()))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
+
+#[cfg(windows)]
+fn file_id(path: &Path) -> io::Result<Option<FileId>> {
+    windows_file_identity::file_id(path)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn file_id(_path: &Path) -> io::Result<Option<FileId>> {
+    Ok(None)
+}
+
+#[cfg(windows)]
+#[path = "pdf_presentation_file_id_windows.rs"]
+mod windows_file_identity;
 
 fn resolved(path: &Path) -> io::Result<PathBuf> {
     match std::fs::canonicalize(path) {
@@ -105,6 +117,10 @@ mod tests {
         std::fs::hard_link(&source, &late).unwrap();
         assert!(protected.check(&late).is_err());
         assert_eq!(std::fs::read(&source).unwrap(), b"source bytes");
+        let moved = dir.join("moved.png");
+        std::fs::rename(&source, &moved).unwrap();
+        assert!(protected.check(&hard).is_err());
+        assert_eq!(std::fs::read(moved).unwrap(), b"source bytes");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

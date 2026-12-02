@@ -39,7 +39,7 @@ pub use options::{
 pub use pictura_color::Intent as PdfIntent;
 pub use pictura_color::Profile as PdfProfile;
 pub use presets::{builtin_preset, BUILTIN_PRESETS};
-pub use pages_stream::PdfPagesStream;
+pub use pages_stream::{PdfPageTransition, PdfPagesStream, PdfPresentationOptions};
 pub use print::{write_print_pdf, PrintImage, PrintPage};
 pub use read::{editing_psd, embedded_psd, photoshop_psd, EditingPsd};
 pub use text::{LiveText, PdfFont, PdfGlyph, PdfText, TextPolicy};

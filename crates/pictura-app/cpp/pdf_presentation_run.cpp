@@ -16,7 +16,7 @@ namespace pictura {
 
 bool runPdfPresentation(PicturaMainWindow& frame, PictureView& colorContext,
                         const QList<PresentationSource>& sources, const QString& destination,
-                        QString* error)
+                        QString* error, const PdfPresentationConfig* config)
 {
     if (error) error->clear();
     if (sources.isEmpty() || sources.size() > 500 || destination.isEmpty()) {
@@ -30,7 +30,9 @@ bool runPdfPresentation(PicturaMainWindow& frame, PictureView& colorContext,
         paths.append(source.path);
         if (source.view) protectedPaths.append(document_api::filePath(*source.view));
     }
-    auto job = pdf_presentation_start(destination, paths, protectedPaths, colorContext);
+    const PdfPresentationConfig defaults{};
+    auto job = pdf_presentation_start(destination, paths, protectedPaths, colorContext,
+                                      config ? *config : defaults);
     QProgressDialog progress(QObject::tr("Creating PDF presentation…"), QObject::tr("Cancel"), 0, 1000, &frame);
     progress.setObjectName(QStringLiteral("pdfPresentationProgress"));
     progress.setWindowModality(Qt::WindowModal);
@@ -98,7 +100,8 @@ void PicturaMainWindow::showPdfPresentation()
     PictureView* context = activeView();
     if (!context) context = &scratch;
     QString error;
-    if (!runPdfPresentation(*this, *context, dialog.sources(), destination, &error)) {
+    const auto config = dialog.presentationOptions();
+    if (!runPdfPresentation(*this, *context, dialog.sources(), destination, &error, &config)) {
         if (error.contains(QLatin1String("cancelled"), Qt::CaseInsensitive))
             statusBar()->showMessage(tr("PDF presentation cancelled."), 5000);
         else

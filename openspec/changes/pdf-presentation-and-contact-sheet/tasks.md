@@ -2,9 +2,9 @@
 
 ## 1. Resolve scoped decisions
 
-Ordinary multipage PDF and folder-based contact-sheet work can proceed independently. Resolve each question before implementing its affected behavior; retain incomplete branches and report partial coverage until finished.
+Both PDF output modes share the admitted streaming writer. Loop After Last Page and Bridge intake remain tracked under #619.
 
-- [ ] Track slideshow Output/Presentation options, defaults, timing, transitions and viewer-independent metadata as pending follow-up scope under #619.
+- [x] Resolve full-screen presentation, timed advance and transitions using the Adobe guide and ISO 32000-1. Keep Loop After Last Page pending under #619.
 - [ ] Track the documented Bridge source and its relationship to the Bridge non-goal as pending follow-up scope under #619.
 - [ ] Implement the stated Pictura contact-sheet defaults, supported modes, folder ordering, geometry and failure semantics; compare to CS6 evidence when available and track unverified parity.
 - [ ] Confirm the existing PDF writer and document pipeline support each affected option and bounded resource use; document any dependency decision before adding one.
@@ -24,12 +24,14 @@ Ordinary multipage PDF and folder-based contact-sheet work can proceed independe
 ## 3. Implementation
 
 - [ ] Wire both command catalogue rows, handlers, document-modal dialogs, and test/build registrations without changing other Automate commands.
-- [ ] Implement source collection and ordered, duplicate-preserving ordinary PDF output with the specified practical limits, held page reservations, explicit refusals, safe writes, progress and cancellation.
+- [ ] Implement source collection and ordered, duplicate-preserving PDF output in both modes with the specified practical limits, held page reservations, explicit refusals, safe writes, progress and cancellation.
 - [ ] Implement sheet creation, page overflow, document mode/resolution, grid geometry, rotation, captions and flattening, with source lifecycle and error handling.
 - [ ] After all code is complete, build once under the CPU-budget wrapper; fix and rebuild only when code changes. Run appropriate tests and repository checks under the documented wrappers.
-- [ ] Review and update ROADMAP.md and PARITY.md together for shipped coverage; update STATE and parity-gap documentation only with required docs authorization. Track slideshow and Bridge as explicitly incomplete under #619; archive this partial-slice change in the shipping PR and list any manual rows in its body.
+- [ ] Review and update ROADMAP.md and PARITY.md together for shipped coverage; update STATE and parity-gap documentation only with required docs authorization. Track Loop After Last Page and Bridge as explicitly incomplete under #619; archive this partial-slice change in the shipping PR and list any manual rows in its body.
 
 ## Contact-sheet bounded subset
 
 - [ ] Enforce the PNG/JPEG, byte, dimension, input, cell, page and layer limits with checked estimates and retain page and source reservations until publication or discard.
 - [ ] Add source-byte binding, dimension mismatch, reservation refusal, cancellation and reservation-lifetime regression checks.
+
+- [ ] Wire and test full-screen PDF presentation controls and native metadata. Verify the standard fields automatically and include the manual PDF playback check.

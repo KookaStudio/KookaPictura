@@ -7,10 +7,10 @@ Issue #619 tracks the remaining Automate commands. PDF Presentation and Contact 
 ## What Changes
 
 - Enable both File > Automate commands and provide their document-modal dialogs.
-- Build an ordinary generic multi-page PDF from chosen files and open documents, retaining list order and duplicates. Slideshow and its Presentation options remain pending outside this implementation slice.
+- Build an ordinary generic multi-page PDF from chosen files and open documents, retaining list order and duplicates. Offer a Presentation output mode with full-screen opening, optional timed advance and standard page transitions.
 - Build contact-sheet documents from a folder, with document dimensions, resolution and mode; grid, placement, spacing, best-fit rotation, filename captions and flattening controls.
 - Provide progress, cancellation, input and output errors, and atomic output where possible. Do not alter source documents.
-- **Scoped decisions:** Ordinary multipage PDF and folder contact-sheet behavior can be implemented independently. Exact slideshow timing and transitions and the mapping of the documented Bridge source to the project's Bridge non-goal remain pending for those branches. Defaults, supported modes, ordering, limits and failure semantics not stated in the docs need evidence or an owner decision before the affected behavior is implemented. Slideshow and Bridge remain explicitly unimplemented follow-up scope; report both commands as partial until those branches are resolved and shipped.
+- **Scoped decisions:** Loop After Last Page remains pending because ordinary PDF presentation entries have no portable document-level loop setting. Bridge input remains pending under the project’s Adobe Bridge non-goal. Both commands retain partial coverage.
 
 ## Capabilities
 
@@ -26,6 +26,6 @@ None.
 
 - `crates/pictura-script/src/command_catalogue/entries.rs`, catalogue golden files, and `crates/pictura-app/cpp/frame_commands.cpp`: command availability and handlers.
 - Qt dialogs, source loading, progress and document creation in `crates/pictura-app`; explicitly register new C++ sources and Qt Test suites in their CMake fragments.
-- PDF codec: `crates/pictura-codec/src/pdf/mod.rs::write_pdf_pages` already writes ordered flattened pages; its existing path does not by itself establish slideshow support. Document rendering and type/layer creation are needed for sheets.
+- PDF codec: `crates/pictura-codec/src/pdf/mod.rs::write_pdf_pages` already writes ordered flattened pages; the incremental writer will carry presentation fields into the catalog and page objects. Document rendering and type/layer creation are needed for sheets.
 - Update ROADMAP.md and PARITY.md together when coverage ships; inspect the parity gap register and STATE at the milestone, subject to the docs-change authorization rule.
 - No new dependency is proposed; determine whether existing PDF machinery supports every resolved presentation option before committing to that constraint.

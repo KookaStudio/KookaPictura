@@ -4,6 +4,8 @@ use std::io;
 
 use cxx_qt::{CxxQtType};
 use cxx_qt_lib::{QString, QStringList};
+use pictura_codec::pdf::{PdfPageTransition, PdfPresentationOptions};
+use super::pdf_export::ffi::PdfPresentationConfig;
 use super::qobject::PictureView;
 
 #[path = "pdf_presentation_alias.rs"]
@@ -26,10 +28,49 @@ pub struct PdfPresentationBridge {
     expected: Option<(usize, u32, u32, u64)>,
 }
 
-pub(super) fn pdf_presentation_start(path: &QString, paths: &QStringList, protected: &QStringList, context: &PictureView) -> Box<PdfPresentationBridge> {
+fn presentation_options(config: &PdfPresentationConfig) -> Result<Option<PdfPresentationOptions>, &'static str> {
+    if !config.slideshow {
+        return Ok(None);
+    }
+    let advance_seconds = match config.advance_seconds {
+        0 => None,
+        1..=300 => Some(config.advance_seconds as u16),
+        _ => return Err("PDF presentation advance interval must be between 1 and 300 seconds"),
+    };
+    let transition = match config.transition {
+        0 => PdfPageTransition::None,
+        1 => PdfPageTransition::Dissolve,
+        2 => PdfPageTransition::WipeLeftToRight,
+        3 => PdfPageTransition::VerticalBlinds,
+        4 => PdfPageTransition::BoxIn,
+        _ => return Err("Unknown PDF presentation transition"),
+    };
+    Ok(Some(PdfPresentationOptions { advance_seconds, transition }))
+}
+
+pub(super) fn pdf_presentation_start(
+    path: &QString,
+    paths: &QStringList,
+    protected: &QStringList,
+    context: &PictureView,
+    config: &PdfPresentationConfig,
+) -> Box<PdfPresentationBridge> {
+    let presentation = match presentation_options(config) {
+        Ok(presentation) => presentation,
+        Err(error) => {
+            return Box::new(PdfPresentationBridge {
+                worker: None,
+                pending: None,
+                error: error.to_string(),
+                expected: None,
+            });
+        }
+    };
     let sources = super::helpers::list_of_strings(paths);
     let protected = super::helpers::list_of_strings(protected);
-    let worker = PdfPresentationWorker::start_sources(path.to_string(), sources, protected, context.rust().color_policy);
+    let worker = PdfPresentationWorker::start_sources(
+        path.to_string(), sources, protected, context.rust().color_policy, presentation,
+    );
     Box::new(PdfPresentationBridge { worker: Some(worker), pending: None, error: String::new(), expected: None })
 }
 
