@@ -136,9 +136,9 @@ fn rewrite_packet_preserves_raw_previews_and_unknown_tags() {
     let (from, old) = Tiff::parse(&before).unwrap();
     let (to, new) = Tiff::parse(&after).unwrap();
     let raw = |tiff: &Tiff, at| {
-        tiff.raw_ifd_entries(at)
-            .unwrap()
-            .chunks_exact(12)
+        let (entries, _) = tiff.raw_ifd_entries(at).unwrap().as_chunks::<12>();
+        entries
+            .iter()
             .find(|bytes| bytes[..2] == 65000u16.to_le_bytes())
             .unwrap()
             .to_vec()
