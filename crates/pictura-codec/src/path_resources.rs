@@ -40,13 +40,17 @@ fn vector_path(subpaths: Vec<Subpath>) -> VectorPath {
 
 fn initial_fill(data: &[u8]) -> Option<Option<bool>> {
     let mut records = data.chunks_exact(26);
-    if !records.remainder().is_empty() { return None; }
+    if !records.remainder().is_empty() {
+        return None;
+    }
     let mut initial = None;
     while let Some(record) = records.next() {
         match u16::from_be_bytes([record[0], record[1]]) {
             0 | 3 => {
                 let count = u16::from_be_bytes([record[2], record[3]]) as usize;
-                for _ in 0..count { records.next()?; }
+                for _ in 0..count {
+                    records.next()?;
+                }
             }
             8 => match u16::from_be_bytes([record[2], record[3]]) {
                 0 => initial = Some(false),
@@ -74,7 +78,9 @@ fn decode_paths(section: &[u8], width: u32, height: u32) -> (VectorPath, Vec<Nam
         let Some(subpaths) = decode_path_records(&resource.data, width, height) else {
             continue;
         };
-        let Some(initial) = initial_fill(&resource.data) else { continue };
+        let Some(initial) = initial_fill(&resource.data) else {
+            continue;
+        };
         let mut path = vector_path(subpaths);
         path.initial_fill = initial;
         path.fill_rule = if crate::path_rules::applies(&rules, &resources, resource) {
@@ -85,7 +91,10 @@ fn decode_paths(section: &[u8], width: u32, height: u32) -> (VectorPath, Vec<Nam
         if resource.id == WORK_PATH {
             work = path;
         } else {
-            saved.push(NamedPath { name: resource.name.clone(), path });
+            saved.push(NamedPath {
+                name: resource.name.clone(),
+                path,
+            });
         }
     }
     (work, saved)
@@ -178,26 +187,42 @@ fn matches_document(doc: &Document, section: &[u8]) -> bool {
     };
     same_path(&work, &doc.work_path)
         && saved.len() == doc.saved_paths.len()
-        && saved.iter().zip(&doc.saved_paths).all(|(a, b)| a.name == b.name && same_path(&a.path, &b.path))
+        && saved
+            .iter()
+            .zip(&doc.saved_paths)
+            .all(|(a, b)| a.name == b.name && same_path(&a.path, &b.path))
 }
 
 /// Refuse path rewrites that standard PSD records cannot faithfully represent.
 pub(crate) fn validate_for_write(doc: &Document) -> Result<(), crate::PsdError> {
-    if matches_document(doc, &doc.image_resources) { return Ok(()); }
+    if matches_document(doc, &doc.image_resources) {
+        return Ok(());
+    }
     let valid = |v: f64, extent: u32| {
         let n = (v / f64::from(extent) * 16_777_216.0).round();
-        extent != 0 && v.is_finite() && v / f64::from(extent) >= -16.0
-            && v / f64::from(extent) < 16.0 && n >= -268_435_456.0 && n < 268_435_456.0
+        extent != 0
+            && v.is_finite()
+            && v / f64::from(extent) >= -16.0
+            && v / f64::from(extent) < 16.0
+            && n >= -268_435_456.0
+            && n < 268_435_456.0
     };
-    for path in std::iter::once(&doc.work_path).chain(doc.saved_paths.iter().map(|named| &named.path)) {
+    for path in
+        std::iter::once(&doc.work_path).chain(doc.saved_paths.iter().map(|named| &named.path))
+    {
         for subpath in &path.subpaths {
             if subpath.points.len() > u16::MAX as usize {
                 return Err(crate::PsdError::Invalid("too many path knots".into()));
             }
             for point in &subpath.points {
-                for (x, y) in [Some(point.anchor), point.in_handle, point.out_handle].into_iter().flatten() {
+                for (x, y) in [Some(point.anchor), point.in_handle, point.out_handle]
+                    .into_iter()
+                    .flatten()
+                {
                     if !valid(x, doc.width) || !valid(y, doc.height) {
-                        return Err(crate::PsdError::Invalid("path coordinate outside the PSD range".into()));
+                        return Err(crate::PsdError::Invalid(
+                            "path coordinate outside the PSD range".into(),
+                        ));
                     }
                 }
             }
@@ -232,7 +257,10 @@ pub(crate) fn with_document_paths(doc: &Document, section: Vec<u8>) -> Vec<u8> {
         let mut out = Vec::new();
         encode_standard_path_records(&path.subpaths, doc.width, doc.height, &mut out);
         if let Some(initial) = path.initial_fill {
-            out.splice(26..26, [0, 8, 0, u8::from(initial)].into_iter().chain([0; 22]));
+            out.splice(
+                26..26,
+                [0, 8, 0, u8::from(initial)].into_iter().chain([0; 22]),
+            );
         }
         out
     };
@@ -253,7 +281,9 @@ pub(crate) fn with_document_paths(doc: &Document, section: Vec<u8>) -> Vec<u8> {
             }
             kept.push(frame_image_resource(id, &named.name, &data));
         }
-        if let Some(marker) = crate::path_rules::marker(&marked) { kept.push(marker); }
+        if let Some(marker) = crate::path_rules::marker(&marked) {
+            kept.push(marker);
+        }
     }
     if !same_clip {
         if let Some(clip) = &doc.clipping_path {
@@ -358,7 +388,12 @@ mod tests {
 
     fn nested_path() -> VectorPath {
         let rect = |left, top, right, bottom| Subpath {
-            points: vec![corner(left, top), corner(right, top), corner(right, bottom), corner(left, bottom)],
+            points: vec![
+                corner(left, top),
+                corner(right, top),
+                corner(right, bottom),
+                corner(left, bottom),
+            ],
             closed: true,
         };
         let mut path = vector_path(vec![rect(1.0, 1.0, 9.0, 9.0), rect(3.0, 3.0, 7.0, 7.0)]);
@@ -371,12 +406,25 @@ mod tests {
         let mut doc = Document::new(10, 10, ColorMode::Rgb, BitDepth::Eight);
         doc.work_path = nested_path();
         // Old Pictura reused vector-mask-style length-record padding.
-        for marker in [pictura_core::VectorFillRule::EvenOdd, pictura_core::VectorFillRule::NonZero] {
+        for marker in [
+            pictura_core::VectorFillRule::EvenOdd,
+            pictura_core::VectorFillRule::NonZero,
+        ] {
             let mut old = Vec::new();
-            crate::vector_mask::encode_path_records(&doc.work_path.subpaths, 10, 10, marker, &mut old);
-            doc.image_resources = encode_image_resources(&[frame_image_resource(WORK_PATH, "", &old)]).into();
+            crate::vector_mask::encode_path_records(
+                &doc.work_path.subpaths,
+                10,
+                10,
+                marker,
+                &mut old,
+            );
+            doc.image_resources =
+                encode_image_resources(&[frame_image_resource(WORK_PATH, "", &old)]).into();
             resolve_paths(&mut doc);
-            assert_eq!(pictura_core::shape::path_coverage(&doc.work_path, 10, 10)[55], 0);
+            assert_eq!(
+                pictura_core::shape::path_coverage(&doc.work_path, 10, 10)[55],
+                0
+            );
         }
         let saved = crate::write_psd(&doc).unwrap();
         let back = crate::read_psd(&saved).unwrap();
@@ -384,7 +432,10 @@ mod tests {
         assert_eq!(coverage[5 * 10 + 5], 0);
         assert_eq!(coverage[2 * 10 + 2], 255);
         let reopened = crate::read_psd(&crate::write_psd(&back).unwrap()).unwrap();
-        assert_eq!(pictura_core::shape::path_coverage(&reopened.work_path, 10, 10), coverage);
+        assert_eq!(
+            pictura_core::shape::path_coverage(&reopened.work_path, 10, 10),
+            coverage
+        );
         let mut edited = back;
         edited.work_path.subpaths[0].points[0].anchor.0 += 0.1;
         let section = with_document_paths(&edited, edited.image_resources.to_vec());
@@ -396,7 +447,10 @@ mod tests {
     #[test]
     fn clipping_fill_does_not_change_path_rule() {
         let mut doc = Document::new(10, 10, ColorMode::Rgb, BitDepth::Eight);
-        doc.saved_paths.push(NamedPath { name: "Nested".into(), path: nested_path() });
+        doc.saved_paths.push(NamedPath {
+            name: "Nested".into(),
+            path: nested_path(),
+        });
         let section = with_document_paths(&doc, Vec::new());
         let coverage = |fill: u16| {
             let mut resource = vec![6, b'N', b'e', b's', b't', b'e', b'd'];
@@ -439,8 +493,14 @@ mod tests {
         doc.work_path = nested_path();
         doc.work_path.fill_rule = pictura_core::VectorFillRule::NonZero;
         let back = crate::read_psd(&crate::write_psd(&doc).unwrap()).unwrap();
-        assert_eq!(back.work_path.fill_rule, pictura_core::VectorFillRule::NonZero);
-        assert_eq!(pictura_core::shape::path_coverage(&back.work_path, 10, 10)[55], 255);
+        assert_eq!(
+            back.work_path.fill_rule,
+            pictura_core::VectorFillRule::NonZero
+        );
+        assert_eq!(
+            pictura_core::shape::path_coverage(&back.work_path, 10, 10)[55],
+            255
+        );
         let resources = decode_section(&back.image_resources).0;
         let path = resources.iter().find(|r| r.id == WORK_PATH).unwrap();
         assert_eq!(&path.data[2..26], &[0; 24]);
@@ -455,8 +515,16 @@ mod tests {
         doc.work_path.fill_rule = pictura_core::VectorFillRule::NonZero;
         let back = crate::read_psd(&crate::write_psd(&doc).unwrap()).unwrap();
         let resources = decode_section(&back.image_resources).0;
-        let marker = resources.iter().find(|r| crate::path_rules::is_owned(r)).unwrap().clone();
-        let without = resources.iter().filter(|r| !crate::path_rules::is_owned(r)).cloned().collect::<Vec<_>>();
+        let marker = resources
+            .iter()
+            .find(|r| crate::path_rules::is_owned(r))
+            .unwrap()
+            .clone();
+        let without = resources
+            .iter()
+            .filter(|r| !crate::path_rules::is_owned(r))
+            .cloned()
+            .collect::<Vec<_>>();
         let mut changed = without.clone();
         let index = changed.iter().position(|r| r.id == WORK_PATH).unwrap();
         let mut data = changed[index].data.clone();
@@ -474,11 +542,20 @@ mod tests {
         let (ambiguous, _) = decode_paths(&encode_image_resources(&duplicate), 10, 10);
         assert_eq!(ambiguous.fill_rule, pictura_core::VectorFillRule::EvenOdd);
         let mut duplicate_path = resources.clone();
-        duplicate_path.push(resources.iter().find(|r| r.id == WORK_PATH).unwrap().clone());
+        duplicate_path.push(
+            resources
+                .iter()
+                .find(|r| r.id == WORK_PATH)
+                .unwrap()
+                .clone(),
+        );
         let (ambiguous, _) = decode_paths(&encode_image_resources(&duplicate_path), 10, 10);
         assert_eq!(ambiguous.fill_rule, pictura_core::VectorFillRule::EvenOdd);
         let mut duplicate_entry = resources.clone();
-        let at = duplicate_entry.iter().position(crate::path_rules::is_owned).unwrap();
+        let at = duplicate_entry
+            .iter()
+            .position(crate::path_rules::is_owned)
+            .unwrap();
         let mut data = marker.data.clone();
         data[6..8].copy_from_slice(&2u16.to_be_bytes());
         data.extend_from_within(8..42);
@@ -494,43 +571,85 @@ mod tests {
         nonzero.fill_rule = pictura_core::VectorFillRule::NonZero;
         let mut evenodd = nonzero.clone();
         evenodd.fill_rule = pictura_core::VectorFillRule::EvenOdd;
-        doc.saved_paths = vec![NamedPath { name: "B".into(), path: evenodd }];
+        doc.saved_paths = vec![NamedPath {
+            name: "B".into(),
+            path: evenodd,
+        }];
         let mut imported = crate::read_psd(&crate::write_psd(&doc).unwrap()).unwrap();
         let stamped = crate::write_versioned(&imported, false, None, "test", false).unwrap();
         imported = crate::read_psd(&stamped.bytes).unwrap();
         assert!(crate::document_version(&imported).stamp.is_some());
-        assert_eq!(imported.saved_paths[0].path.fill_rule, pictura_core::VectorFillRule::EvenOdd);
-        imported.saved_paths.insert(0, NamedPath { name: "A".into(), path: nonzero });
+        assert_eq!(
+            imported.saved_paths[0].path.fill_rule,
+            pictura_core::VectorFillRule::EvenOdd
+        );
+        imported.saved_paths.insert(
+            0,
+            NamedPath {
+                name: "A".into(),
+                path: nonzero,
+            },
+        );
         let stamped = crate::write_versioned(&imported, false, None, "test", false).unwrap();
         let mut read = crate::read_psd(&stamped.bytes).unwrap();
-        assert_eq!(read.saved_paths[0].path.fill_rule, pictura_core::VectorFillRule::NonZero);
-        assert_eq!(read.saved_paths[1].path.fill_rule, pictura_core::VectorFillRule::EvenOdd);
+        assert_eq!(
+            read.saved_paths[0].path.fill_rule,
+            pictura_core::VectorFillRule::NonZero
+        );
+        assert_eq!(
+            read.saved_paths[1].path.fill_rule,
+            pictura_core::VectorFillRule::EvenOdd
+        );
         read.saved_paths.swap(0, 1);
         read.saved_paths[1].name = "Renamed".into();
         let mut read = crate::read_psd(&crate::write_psd(&read).unwrap()).unwrap();
-        assert_eq!(read.saved_paths[0].path.fill_rule, pictura_core::VectorFillRule::EvenOdd);
-        assert_eq!(read.saved_paths[1].path.fill_rule, pictura_core::VectorFillRule::NonZero);
+        assert_eq!(
+            read.saved_paths[0].path.fill_rule,
+            pictura_core::VectorFillRule::EvenOdd
+        );
+        assert_eq!(
+            read.saved_paths[1].path.fill_rule,
+            pictura_core::VectorFillRule::NonZero
+        );
         read.saved_paths[1].path.subpaths[0].points[0].anchor.0 += 0.25;
         let mut copy = read.saved_paths[1].clone();
         copy.name = "Copy".into();
         read.saved_paths.push(copy);
         let mut read = crate::read_psd(&crate::write_psd(&read).unwrap()).unwrap();
         assert_eq!(read.saved_paths.len(), 3);
-        assert_eq!(read.saved_paths[1].path.fill_rule, pictura_core::VectorFillRule::NonZero);
-        assert_eq!(read.saved_paths[2].path.fill_rule, pictura_core::VectorFillRule::NonZero);
+        assert_eq!(
+            read.saved_paths[1].path.fill_rule,
+            pictura_core::VectorFillRule::NonZero
+        );
+        assert_eq!(
+            read.saved_paths[2].path.fill_rule,
+            pictura_core::VectorFillRule::NonZero
+        );
         read.saved_paths.truncate(1);
         let read = crate::read_psd(&crate::write_psd(&read).unwrap()).unwrap();
         assert_eq!(read.saved_paths.len(), 1);
-        assert_eq!(read.saved_paths[0].path.fill_rule, pictura_core::VectorFillRule::EvenOdd);
-        assert!(decode_section(&read.image_resources).0.iter().any(|r| r.id == 1057));
-        assert!(!decode_section(&read.image_resources).0.iter().any(crate::path_rules::is_owned));
+        assert_eq!(
+            read.saved_paths[0].path.fill_rule,
+            pictura_core::VectorFillRule::EvenOdd
+        );
+        assert!(decode_section(&read.image_resources)
+            .0
+            .iter()
+            .any(|r| r.id == 1057));
+        assert!(!decode_section(&read.image_resources)
+            .0
+            .iter()
+            .any(crate::path_rules::is_owned));
     }
 
     #[test]
     fn initial_fill_zero_survives_other_path_edits() {
         let mut doc = Document::new(100, 100, ColorMode::Rgb, BitDepth::Eight);
         doc.work_path.initial_fill = Some(false);
-        doc.saved_paths.push(NamedPath { name: "One".into(), path: triangle() });
+        doc.saved_paths.push(NamedPath {
+            name: "One".into(),
+            path: triangle(),
+        });
         let bytes = crate::write_psd(&doc).unwrap();
         let mut read = crate::read_psd(&bytes).unwrap();
         assert_eq!(read.work_path.initial_fill, Some(false));

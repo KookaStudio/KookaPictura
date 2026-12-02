@@ -15,7 +15,7 @@ use cxx_qt_lib::{QImage, QString};
 use ffi::ShapeSpec;
 use pictura_codec::LiveShape;
 use pictura_core::path::{MirrorAxis, Subpath, VectorPath};
-use pictura_core::shape::{self, Arrowheads, ShapeKind, ShapeOptions, CUSTOM_SHAPE_NAMES};
+use pictura_core::shape::{self, Arrowheads, ShapeKind, ShapeOptions};
 use pictura_core::{Layer, PsdRect};
 use pictura_paint::bucket::{self, BucketPaint};
 use pictura_paint::{Alpha, PaintMode};
@@ -393,8 +393,9 @@ pub(super) fn shape_add_layer(
         let (width, height) = (doc.width, doc.height);
         if let Some(layer) = pictura_render::resolve_path_mut(doc, &created) {
             if kind == ShapeKind::CustomShape {
-                pictura_render::set_layer_shape_paths_with_rule(layer, &subpaths, width, height,
-                    rule);
+                pictura_render::set_layer_shape_paths_with_rule(
+                    layer, &subpaths, width, height, rule,
+                );
             } else if subpaths.len() > 1 {
                 pictura_render::set_layer_shape_paths(layer, &subpaths, width, height);
             }
@@ -554,12 +555,21 @@ pub(super) fn shape_add_path(mut view: Pin<&mut PictureView>, spec: &ShapeSpec) 
     let Some((kind, subpaths, rule)) = outlines(spec) else {
         return false;
     };
-    if !shape_target_accepts_rule(&view, if rule == pictura_core::VectorFillRule::EvenOdd { 0 } else { 1 }) {
+    if !shape_target_accepts_rule(
+        &view,
+        if rule == pictura_core::VectorFillRule::EvenOdd {
+            0
+        } else {
+            1
+        },
+    ) {
         return false;
     }
     super::super::paths::begin_drawing(view.as_mut());
     let added = super::super::paths::edit(view.as_mut(), |p| {
-        if p.subpaths.is_empty() { p.fill_rule = rule; }
+        if p.subpaths.is_empty() {
+            p.fill_rule = rule;
+        }
         for path in subpaths {
             p.add_subpath(path);
         }
@@ -601,8 +611,12 @@ pub(super) fn shape_fill_pixels(
         if !t.is_mask {
             // A layer target is the document: rasterize and fill the shape's
             // own box, not a document-sized mask (#1185).
-            let (bounds, mut mask) =
-                shape::paths_coverage_box_with_rule(&subpaths, t.document_size.0, t.document_size.1, rule)?;
+            let (bounds, mut mask) = shape::paths_coverage_box_with_rule(
+                &subpaths,
+                t.document_size.0,
+                t.document_size.1,
+                rule,
+            )?;
             harden(&mut mask);
             paint_timing::record("shape_coverage", t0.elapsed());
             return bucket::fill_within(
@@ -617,7 +631,8 @@ pub(super) fn shape_fill_pixels(
                 Alpha::Blend,
             );
         }
-        let mut mask = shape::paths_coverage_with_rule(&subpaths, t.document_size.0, t.document_size.1, rule);
+        let mut mask =
+            shape::paths_coverage_with_rule(&subpaths, t.document_size.0, t.document_size.1, rule);
         harden(&mut mask);
         paint_timing::record("shape_coverage", t0.elapsed());
         bucket::fill(
@@ -633,29 +648,6 @@ pub(super) fn shape_fill_pixels(
     });
     paint_timing::report();
     applied
-}
-
-pub(super) fn shape_custom_count() -> i32 {
-    CUSTOM_SHAPE_NAMES.len() as i32
-}
-
-pub(super) fn shape_custom_name(index: i32) -> QString {
-    usize::try_from(index)
-        .ok()
-        .and_then(|i| CUSTOM_SHAPE_NAMES.get(i))
-        .map_or_else(QString::default, |name| QString::from(*name))
-}
-
-pub(super) fn shape_custom_preview(index: i32, size: i32) -> QImage {
-    let (Ok(index), Ok(side)) = (usize::try_from(index), u32::try_from(size)) else {
-        return QImage::default();
-    };
-    let coverage = shape::custom_shape_preview(index, side);
-    if coverage.is_empty() {
-        return QImage::default();
-    }
-    let rgba = coverage.iter().flat_map(|&a| [0, 0, 0, a]).collect();
-    rgba_image(rgba, size, size)
 }
 
 fn ensure_shape_pattern(doc: &mut pictura_core::Document, payload: &str) -> bool {
@@ -933,7 +925,9 @@ pub(super) fn shape_set_active_stroke_style(
 }
 
 pub(super) fn shape_target_accepts_rule(view: &PictureView, rule: i32) -> bool {
-    let Some(path) = super::super::paths::path(view) else { return false };
+    let Some(path) = super::super::paths::path(view) else {
+        return false;
+    };
     let desired = match rule {
         0 => pictura_core::VectorFillRule::EvenOdd,
         1 => pictura_core::VectorFillRule::NonZero,
@@ -943,10 +937,16 @@ pub(super) fn shape_target_accepts_rule(view: &PictureView, rule: i32) -> bool {
         return false;
     }
     if let Some(target) = super::super::paths::layer_target(view.rust()) {
-        let Some(doc) = view.rust().session.doc.as_ref() else { return false };
-        let Some(layer) = pictura_render::resolve_path(doc, &target) else { return false };
+        let Some(doc) = view.rust().session.doc.as_ref() else {
+            return false;
+        };
+        let Some(layer) = pictura_render::resolve_path(doc, &target) else {
+            return false;
+        };
         if layer.vector_mask.is_some()
-            && (!super::super::paths::custom_shape::mask_supports_shape(layer) || path.fill_rule != desired) {
+            && (!super::super::paths::custom_shape::mask_supports_shape(layer)
+                || path.fill_rule != desired)
+        {
             return false;
         }
     }
@@ -955,23 +955,39 @@ pub(super) fn shape_target_accepts_rule(view: &PictureView, rule: i32) -> bool {
 
 pub(super) fn shape_target_can_combine(view: &PictureView, path_mode: bool) -> bool {
     if path_mode {
-        let Some(path) = super::super::paths::path(view) else { return false };
+        let Some(path) = super::super::paths::path(view) else {
+            return false;
+        };
         if path.initial_fill == Some(true)
-            || (!path.subpaths.is_empty() && path.fill_rule != pictura_core::VectorFillRule::EvenOdd) {
+            || (!path.subpaths.is_empty()
+                && path.fill_rule != pictura_core::VectorFillRule::EvenOdd)
+        {
             return false;
         }
         if let Some(target) = super::super::paths::layer_target(view.rust()) {
-            let Some(doc) = view.rust().session.doc.as_ref() else { return false };
-            let Some(layer) = pictura_render::resolve_path(doc, &target) else { return false };
-            if layer.vector_mask.is_some() && !super::super::paths::custom_shape::mask_supports_shape(layer) {
+            let Some(doc) = view.rust().session.doc.as_ref() else {
+                return false;
+            };
+            let Some(layer) = pictura_render::resolve_path(doc, &target) else {
+                return false;
+            };
+            if layer.vector_mask.is_some()
+                && !super::super::paths::custom_shape::mask_supports_shape(layer)
+            {
                 return false;
             }
         }
         return true;
     }
-    let Some((_, layer)) = active_shape(view) else { return true };
+    let Some((_, layer)) = active_shape(view) else {
+        return true;
+    };
     super::super::paths::custom_shape::mask_supports_shape(layer)
-        && layer.vector_mask.as_ref().is_some_and(|mask| mask.subpaths.iter().all(|sp| sp.fill_rule == pictura_core::VectorFillRule::EvenOdd))
+        && layer.vector_mask.as_ref().is_some_and(|mask| {
+            mask.subpaths
+                .iter()
+                .all(|sp| sp.fill_rule == pictura_core::VectorFillRule::EvenOdd)
+        })
 }
 
 pub(super) fn shape_active_outline(view: &PictureView) -> Vec<f64> {

@@ -81,9 +81,13 @@ pub fn decode_vector_mask_paths(data: &[u8], width: u32, height: u32) -> Option<
 
 /// Read initial-fill state without interpreting it as a winding rule.
 pub fn vector_mask_initial_fill(data: &[u8]) -> Option<bool> {
-    if u32::from_be_bytes(data.get(..4)?.try_into().ok()?) != 3 { return None; }
+    if u32::from_be_bytes(data.get(..4)?.try_into().ok()?) != 3 {
+        return None;
+    }
     let mut records = data.get(8..)?.chunks_exact(RECORD);
-    if !records.remainder().is_empty() { return None; }
+    if !records.remainder().is_empty() {
+        return None;
+    }
     let mut initial = false;
     while let Some(record) = records.next() {
         match u16::from_be_bytes([record[0], record[1]]) {
@@ -91,7 +95,9 @@ pub fn vector_mask_initial_fill(data: &[u8]) -> Option<bool> {
                 let count = u16::from_be_bytes([record[2], record[3]]) as usize;
                 for _ in 0..count {
                     let knot = records.next()?;
-                    if !matches!(u16::from_be_bytes([knot[0], knot[1]]), 1 | 2 | 4 | 5) { return None; }
+                    if !matches!(u16::from_be_bytes([knot[0], knot[1]]), 1 | 2 | 4 | 5) {
+                        return None;
+                    }
                 }
             }
             6 | 7 => {}

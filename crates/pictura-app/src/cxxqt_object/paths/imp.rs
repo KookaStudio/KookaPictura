@@ -126,7 +126,11 @@ pub(in crate::cxxqt_object) fn path(view: &PictureView) -> Option<VectorPath> {
         return Some(path);
     }
     if let Some(mask) = &layer.vector_mask {
-        path.fill_rule = if mask.subpaths.iter().any(|sp| sp.fill_rule == pictura_core::VectorFillRule::NonZero) {
+        path.fill_rule = if mask
+            .subpaths
+            .iter()
+            .any(|sp| sp.fill_rule == pictura_core::VectorFillRule::NonZero)
+        {
             pictura_core::VectorFillRule::NonZero
         } else {
             pictura_core::VectorFillRule::EvenOdd

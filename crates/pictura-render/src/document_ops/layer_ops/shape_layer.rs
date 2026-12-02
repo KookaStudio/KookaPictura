@@ -233,7 +233,12 @@ mod tests {
         let inner = outline_in_box(options, (4.0, 4.0, 4.0, 4.0)).unwrap();
         let name = add_shape_layer(&mut doc, "", [0, 0, 0, 255], "Shape", &outer, None);
         let layer = super::super::paths::resolve_path_mut(&mut doc, &name).unwrap();
-        let clip = PsdRect { top: 0, left: 0, bottom: 16, right: 16 };
+        let clip = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 16,
+            right: 16,
+        };
         for (rule, center) in [(VectorFillRule::EvenOdd, 0), (VectorFillRule::NonZero, 255)] {
             set_layer_shape_paths_with_rule(layer, &[outer.clone(), inner.clone()], 16, 16, rule);
             assert_eq!(shape_coverage(layer, clip, 5, 5), center);

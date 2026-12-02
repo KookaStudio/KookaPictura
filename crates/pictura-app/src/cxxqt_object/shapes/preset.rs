@@ -1,27 +1,43 @@
+use super::super::helpers_composite::rgba_image;
 use super::ffi::ShapeSpec;
+use cxx_qt_lib::{QImage, QString};
 use pictura_codec::preset_library::{decode, Format, Kind, Payload, Shape, ShapeMetadata};
 use pictura_core::path::Subpath;
-use pictura_core::shape::{self, ShapeKind};
+use pictura_core::shape::{self, ShapeKind, CUSTOM_SHAPE_NAMES};
 use pictura_core::VectorFillRule;
 
 fn parsed_custom(bytes: &[u8]) -> Option<(Shape, VectorFillRule, Option<ShapeMetadata>)> {
-    let row = decode(Kind::CustomShapes, Format::Native, bytes).ok()?.library.entries.into_iter().next()?;
-    let Payload::Shape(shape) = row.payload else { return None };
+    let row = decode(Kind::CustomShapes, Format::Native, bytes)
+        .ok()?
+        .library
+        .entries
+        .into_iter()
+        .next()?;
+    let Payload::Shape(shape) = row.payload else {
+        return None;
+    };
     shape.fill_rule()?;
     let metadata = ShapeMetadata::decode(&row.opaque);
-    if row.opaque.starts_with(b"KPSH") && metadata.is_none() { return None; }
+    if row.opaque.starts_with(b"KPSH") && metadata.is_none() {
+        return None;
+    }
     let rule = metadata.map_or(VectorFillRule::EvenOdd, |value| value.rule);
     Some((shape, rule, metadata))
 }
 
 pub(super) fn shape_custom_size(preset: &[u8]) -> Vec<f64> {
-    parsed_custom(preset).and_then(|(_, _, metadata)| metadata)
+    parsed_custom(preset)
+        .and_then(|(_, _, metadata)| metadata)
         .map_or_else(Vec::new, |meta| vec![meta.width, meta.height])
 }
 
 pub(super) fn shape_custom_rule(spec: &ShapeSpec) -> i32 {
-    if spec.kind != 5 { return 0; }
-    if spec.custom_preset.is_empty() { return if spec.custom < 0 { -1 } else { 0 }; }
+    if spec.kind != 5 {
+        return 0;
+    }
+    if spec.custom_preset.is_empty() {
+        return if spec.custom < 0 { -1 } else { 0 };
+    }
     match parsed_custom(&spec.custom_preset) {
         Some((_, VectorFillRule::EvenOdd, _)) => 0,
         Some((_, VectorFillRule::NonZero, _)) => 1,
@@ -31,8 +47,11 @@ pub(super) fn shape_custom_rule(spec: &ShapeSpec) -> i32 {
 
 pub(super) fn drawn_outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath>, VectorFillRule)> {
     if spec.kind != 5 || spec.custom_preset.is_empty() {
-        if spec.kind == 5 && spec.custom < 0 { return None; }
-        return super::imp::outline(spec).map(|(kind, path)| (kind, vec![path], VectorFillRule::EvenOdd));
+        if spec.kind == 5 && spec.custom < 0 {
+            return None;
+        }
+        return super::imp::outline(spec)
+            .map(|(kind, path)| (kind, vec![path], VectorFillRule::EvenOdd));
     }
     let (preset, rule, metadata) = parsed_custom(&spec.custom_preset)?;
     let [top, left, bottom, right] = preset.bounds;
@@ -75,3 +94,25 @@ pub(super) fn drawn_outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath
     Some((ShapeKind::CustomShape, paths, rule))
 }
 
+pub(super) fn shape_custom_count() -> i32 {
+    CUSTOM_SHAPE_NAMES.len() as i32
+}
+
+pub(super) fn shape_custom_name(index: i32) -> QString {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| CUSTOM_SHAPE_NAMES.get(i))
+        .map_or_else(QString::default, |name| QString::from(*name))
+}
+
+pub(super) fn shape_custom_preview(index: i32, size: i32) -> QImage {
+    let (Ok(index), Ok(side)) = (usize::try_from(index), u32::try_from(size)) else {
+        return QImage::default();
+    };
+    let coverage = shape::custom_shape_preview(index, side);
+    if coverage.is_empty() {
+        return QImage::default();
+    }
+    let rgba = coverage.iter().flat_map(|&a| [0, 0, 0, a]).collect();
+    rgba_image(rgba, size, size)
+}

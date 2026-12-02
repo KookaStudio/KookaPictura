@@ -991,10 +991,21 @@ mod tests {
         let mut path = VectorPath::default();
         rect_path(&mut path, (0.0, 0.0, 8.0, 8.0), false);
         rect_path(&mut path, (2.0, 2.0, 6.0, 6.0), false);
-        for (rule, center) in [(crate::VectorFillRule::EvenOdd, 0), (crate::VectorFillRule::NonZero, 255)] {
+        for (rule, center) in [
+            (crate::VectorFillRule::EvenOdd, 0),
+            (crate::VectorFillRule::NonZero, 255),
+        ] {
             let full = paths_coverage_with_rule(&path.subpaths, 8, 8, rule);
             let (bounds, boxed) = paths_coverage_box_with_rule(&path.subpaths, 8, 8, rule).unwrap();
-            assert_eq!(bounds, PsdRect { top: 0, left: 0, bottom: 8, right: 8 });
+            assert_eq!(
+                bounds,
+                PsdRect {
+                    top: 0,
+                    left: 0,
+                    bottom: 8,
+                    right: 8
+                }
+            );
             assert_eq!(full, boxed);
             assert_eq!(full[4 * 8 + 4], center);
             assert_eq!(full[8], 255);

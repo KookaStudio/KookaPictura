@@ -259,8 +259,12 @@ pub struct VectorPath {
 
 impl Default for VectorPath {
     fn default() -> Self {
-        Self { subpaths: Vec::new(), fill_rule: crate::VectorFillRule::NonZero,
-               initial_fill: None, editing: None }
+        Self {
+            subpaths: Vec::new(),
+            fill_rule: crate::VectorFillRule::NonZero,
+            initial_fill: None,
+            editing: None,
+        }
     }
 }
 
