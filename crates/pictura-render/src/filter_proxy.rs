@@ -89,45 +89,91 @@ impl FilterProxy {
         })
     }
 
-    fn smart_preview_allowed(doc: &Document, path: &str, region: PsdRect, budget: usize, stage: bool) -> bool {
-        let Some(layer) = crate::resolve_path(doc, path) else { return false; };
-        let Some(object) = layer.smart_object() else { return false; };
+    fn smart_preview_allowed(
+        doc: &Document,
+        path: &str,
+        region: PsdRect,
+        budget: usize,
+        stage: bool,
+    ) -> bool {
+        let Some(layer) = crate::resolve_path(doc, path) else {
+            return false;
+        };
+        let Some(object) = layer.smart_object() else {
+            return false;
+        };
         let retained = if stage {
-            let Some(source) = crate::layer_source::embedded_source_if_ready(object) else { return false; };
+            let Some(source) = crate::layer_source::embedded_source_if_ready(object) else {
+                return false;
+            };
             source.data.len()
         } else {
-            let Some(source) = crate::layer_source::filtered_source_if_ready(layer, doc) else { return false; };
+            let Some(source) = crate::layer_source::filtered_source_if_ready(layer, doc) else {
+                return false;
+            };
             source.buffer.data.len()
         };
-        let Some(region) = region.clip_to(doc.width, doc.height) else { return false; };
+        let Some(region) = region.clip_to(doc.width, doc.height) else {
+            return false;
+        };
         let mut layer_count = 0usize;
         let mut count = doc.layers.clone();
         crate::document_ops::for_each_layer(&mut count, &mut |_| {
             layer_count = layer_count.saturating_add(1);
         });
-        let Some(per_pixel) = layer_count.checked_mul(64).and_then(|n| n.checked_add(256)) else { return false; };
-        let Some(estimate) = (region.width() as usize).checked_mul(region.height() as usize)
+        let Some(per_pixel) = layer_count.checked_mul(64).and_then(|n| n.checked_add(256)) else {
+            return false;
+        };
+        let Some(estimate) = (region.width() as usize)
+            .checked_mul(region.height() as usize)
             .and_then(|pixels| pixels.checked_mul(per_pixel))
-            .and_then(|bytes| bytes.checked_add(retained)) else { return false; };
-        if estimate > budget.min(crate::layer_source::source_budget()) { return false; }
+            .and_then(|bytes| bytes.checked_add(retained))
+        else {
+            return false;
+        };
+        if estimate > budget.min(crate::layer_source::source_budget()) {
+            return false;
+        }
         let mut candidate = doc.clone();
-        let Some(target) = crate::resolve_path_mut(&mut candidate, path) else { return false; };
+        let Some(target) = crate::resolve_path_mut(&mut candidate, path) else {
+            return false;
+        };
         pictura_codec::retire_layer_content(target);
         Self::reduces_faithfully(&candidate)
     }
 
     /// Check the full-document estimate before staging a new chain.
     pub fn smart_stage_allowed(doc: &Document, path: &str, budget: usize) -> bool {
-        Self::smart_preview_allowed(doc, path, PsdRect { top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32 }, budget, true)
+        Self::smart_preview_allowed(
+            doc,
+            path,
+            PsdRect {
+                top: 0,
+                left: 0,
+                bottom: doc.height as i32,
+                right: doc.width as i32,
+            },
+            budget,
+            true,
+        )
     }
 
     /// Check the input region before sampling a warm cached chain.
-    pub fn smart_cached_allowed(doc: &Document, path: &str, region: PsdRect, budget: usize) -> bool {
+    pub fn smart_cached_allowed(
+        doc: &Document,
+        path: &str,
+        region: PsdRect,
+        budget: usize,
+    ) -> bool {
         Self::smart_preview_allowed(doc, path, region, budget, false)
     }
 
     /// Stage a chain from a retained decoded source without another cache lookup.
-    pub fn render_staged_smart(doc: &mut Document, path: &str, budget: usize) -> Option<PixelBuffer> {
+    pub fn render_staged_smart(
+        doc: &mut Document,
+        path: &str,
+        budget: usize,
+    ) -> Option<PixelBuffer> {
         if !Self::smart_stage_allowed(doc, path, budget) {
             return None;
         }
@@ -154,23 +200,40 @@ impl FilterProxy {
         let object = layer.smart_object()?;
         if !object.smart_filters_enabled
             || object.stack_mode.is_some()
-            || object.filter_mask.as_ref().is_some_and(|_| object.filter_mask_enabled)
-            || object.smart_filters.iter().any(|f| f.enabled && crate::decode_smart_filter(f).is_none())
+            || object
+                .filter_mask
+                .as_ref()
+                .is_some_and(|_| object.filter_mask_enabled)
+            || object
+                .smart_filters
+                .iter()
+                .any(|f| f.enabled && crate::decode_smart_filter(f).is_none())
         {
             return None;
         }
         let cached = crate::layer_source::filtered_source_if_ready(layer, doc)?;
         let region = region.clip_to(doc.width, doc.height)?;
-        let scale = if scale.is_finite() && scale > 0.0 { scale.min(1.0) } else { 1.0 };
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale.min(1.0)
+        } else {
+            1.0
+        };
         let map = Map { region, scale };
         let mut proxy = Self::new(doc, None, region, scale)?;
         let target = crate::resolve_path_mut(&mut proxy.doc, path)?;
         let mut channels = Vec::new();
         let mut bounds = None;
         for (index, id) in [0, 1, 2, -1].into_iter().enumerate() {
-            let (rect, samples) = map.plane(&cached.buffer.data, index * cached.buffer.height as usize, cached.rect)?;
+            let (rect, samples) = map.plane(
+                &cached.buffer.data,
+                index * cached.buffer.height as usize,
+                cached.rect,
+            )?;
             bounds = Some(rect);
-            channels.push(pictura_core::Channel { id, data: samples.into() });
+            channels.push(pictura_core::Channel {
+                id,
+                data: samples.into(),
+            });
         }
         pictura_codec::retire_layer_content(target);
         target.rect = bounds?;
@@ -310,17 +373,10 @@ pub(crate) fn render_staged_with_source(
     let object = layer.smart_object()?;
     let rect = layer.rect.clip_to(doc.width, doc.height)?;
     let base = crate::smart_source::scale_smart_source(source, layer.rect, rect)?;
-    let filtered = crate::apply_smart_filter_chain(
-        &base,
-        &object.smart_filters,
-        object.smart_filters_enabled,
-    );
-    let filtered = crate::smart_filter::mix_filter_mask(
-        &base,
-        filtered,
-        object,
-        [rect.left, rect.top],
-    );
+    let filtered =
+        crate::apply_smart_filter_chain(&base, &object.smart_filters, object.smart_filters_enabled);
+    let filtered =
+        crate::smart_filter::mix_filter_mask(&base, filtered, object, [rect.left, rect.top]);
     let channels = crate::type_channels::type_channels(&filtered);
     let target = crate::resolve_path_mut(doc, path)?;
     pictura_codec::retire_layer_content(target);

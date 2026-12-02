@@ -30,56 +30,104 @@ pub(super) fn smart_proxy_with_budget(
     let (source, _) = pre_preview_sources(rust)?;
     let path = rust.layer_target.single()?;
     let region = region.clip_to(source.width, source.height)?;
-    let scale = if scale.is_finite() && scale > 0.0 { scale.min(1.0) } else { 1.0 };
-    let editing = rust.smart_filter_edit.as_ref().filter(|(p, _)| p == path).map(|(_, i)| *i);
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale.min(1.0)
+    } else {
+        1.0
+    };
+    let editing = rust
+        .smart_filter_edit
+        .as_ref()
+        .filter(|(p, _)| p == path)
+        .map(|(_, i)| *i);
     let layer = pictura_render::resolve_path(&source, path)?;
     let object = layer.smart_object()?;
     let end = editing.unwrap_or(object.smart_filters.len());
-    if end > object.smart_filters.len() || object.smart_filters[..end].iter().any(|f| f.enabled && pictura_render::decode_smart_filter(f).is_none()) {
+    if end > object.smart_filters.len()
+        || object.smart_filters[..end]
+            .iter()
+            .any(|f| f.enabled && pictura_render::decode_smart_filter(f).is_none())
+    {
         return None;
     }
-    let record = if steps.is_empty() { None } else { Some(pictura_render::smart_filter_record(steps, gallery)?) };
+    let record = if steps.is_empty() {
+        None
+    } else {
+        Some(pictura_render::smart_filter_record(steps, gallery)?)
+    };
     if editing.is_none() && rust.session.selection.is_none() {
-        let filters = steps.iter().map(|step| {
-            let slots = pictura_filters::catalogue::scale_pixel_params(&step.kind, &step.slots, scale);
-            super::super::filter_map::filter_from_kind_params(&step.kind, &slots)
-        }).collect::<Option<Vec<_>>>()?;
-        let apron = filters.iter().map(|filter| filter.preview_apron()).fold(0i32, i32::saturating_add);
+        let filters = steps
+            .iter()
+            .map(|step| {
+                let slots =
+                    pictura_filters::catalogue::scale_pixel_params(&step.kind, &step.slots, scale);
+                super::super::filter_map::filter_from_kind_params(&step.kind, &slots)
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let apron = filters
+            .iter()
+            .map(|filter| filter.preview_apron())
+            .fold(0i32, i32::saturating_add);
         let expanded = PsdRect {
             top: region.top.saturating_sub(apron),
             left: region.left.saturating_sub(apron),
             bottom: region.bottom.saturating_add(apron),
             right: region.right.saturating_add(apron),
-        }.clip_to(source.width, source.height)?;
-        let whole = PsdRect { top: 0, left: 0, bottom: source.height as i32, right: source.width as i32 };
+        }
+        .clip_to(source.width, source.height)?;
+        let whole = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: source.height as i32,
+            right: source.width as i32,
+        };
         // Spatially anchored or seeded filters need whole-layer coordinates.
         let local = steps.iter().all(|step| step.kind == "gaussian-blur");
         let aligned = (scale == 1.0 || expanded == region) && (expanded == whole || local);
-        if aligned && sampling_is_bounded(expanded, expanded, scale)
-            && pictura_render::FilterProxy::smart_cached_allowed(&source, path, expanded, budget) {
-            if let Some(image) = pictura_render::FilterProxy::render_cached_smart(&source, path, expanded, scale, &filters, false, budget) {
+        if aligned
+            && sampling_is_bounded(expanded, expanded, scale)
+            && pictura_render::FilterProxy::smart_cached_allowed(&source, path, expanded, budget)
+        {
+            if let Some(image) = pictura_render::FilterProxy::render_cached_smart(
+                &source, path, expanded, scale, &filters, false, budget,
+            ) {
                 if let Some(cropped) = crop(&image, expanded, region, scale) {
                     return Some(cropped);
                 }
             }
         }
     }
-    let whole = PsdRect { top: 0, left: 0, bottom: source.height as i32, right: source.width as i32 };
+    let whole = PsdRect {
+        top: 0,
+        left: 0,
+        bottom: source.height as i32,
+        right: source.width as i32,
+    };
     if !sampling_is_bounded(whole, region, scale)
-        || !pictura_render::FilterProxy::smart_stage_allowed(&source, path, budget) {
+        || !pictura_render::FilterProxy::smart_stage_allowed(&source, path, budget)
+    {
         return None;
     }
     let mut staged = source;
     let selection = if editing.is_none() {
         rust.session.selection.as_ref().map(|s| FilterMask {
-            rect: PsdRect { top: 0, left: 0, bottom: s.height as i32, right: s.width as i32 },
+            rect: PsdRect {
+                top: 0,
+                left: 0,
+                bottom: s.height as i32,
+                right: s.width as i32,
+            },
             data: s.data.clone(),
         })
-    } else { None };
+    } else {
+        None
+    };
     let target = pictura_render::resolve_path_mut(&mut staged, path)?;
     pictura_codec::edit_layer(target, |parts| {
         let so = parts.smart_object.as_mut().expect("smart target");
-        if let Some(index) = editing { so.smart_filters.truncate(index); }
+        if let Some(index) = editing {
+            so.smart_filters.truncate(index);
+        }
         if let Some(record) = record {
             so.smart_filters.push(record);
             if so.filter_mask.is_none() && selection.is_some() {
@@ -91,11 +139,19 @@ pub(super) fn smart_proxy_with_budget(
     staged_preview(staged, path, region, scale, budget)
 }
 
-fn staged_preview(mut doc: Document, path: &str, region: PsdRect, scale: f64, budget: usize) -> Option<PixelBuffer> {
+fn staged_preview(
+    mut doc: Document,
+    path: &str,
+    region: PsdRect,
+    scale: f64,
+    budget: usize,
+) -> Option<PixelBuffer> {
     let composite = pictura_render::FilterProxy::render_staged_smart(&mut doc, path, budget)?;
     doc.layers = pictura_core::LayerStack::default();
     doc.composite.replace(composite).ok()?;
-    pictura_render::FilterProxy::new(&doc, None, region, scale)?.render("", &[], false).ok()
+    pictura_render::FilterProxy::new(&doc, None, region, scale)?
+        .render("", &[], false)
+        .ok()
 }
 
 fn crop(image: &PixelBuffer, source: PsdRect, region: PsdRect, scale: f64) -> Option<PixelBuffer> {
@@ -103,7 +159,9 @@ fn crop(image: &PixelBuffer, source: PsdRect, region: PsdRect, scale: f64) -> Op
     let y = ((region.top - source.top) as f64 * scale).round() as usize;
     let w = ((region.right - source.left) as f64 * scale).round() as usize - x;
     let h = ((region.bottom - source.top) as f64 * scale).round() as usize - y;
-    if w == 0 || h == 0 || x + w > image.width as usize || y + h > image.height as usize { return None; }
+    if w == 0 || h == 0 || x + w > image.width as usize || y + h > image.height as usize {
+        return None;
+    }
     let mut out = PixelBuffer::new(w as u32, h as u32, image.channels);
     let source_plane = image.pixel_count();
     let dest_plane = out.pixel_count();
