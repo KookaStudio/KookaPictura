@@ -132,28 +132,42 @@ Canon PowerShot S90). Such matrices are approximate by construction.
 
 ### Requirement: The matrix table seeds Sony bodies
 
-The generated table SHALL include every Sony body rawtoaces-data publishes
-sensitivities for at the pinned commit (ILCE-7M3, ILCE-7M4, ILCE-7RM2,
-ILCE-7RM3, ILCE-7RM4, ILCE-7SM2, ILCE-7SM3, ILCE-7CM2, ILCE-9, ILCE-6400 and
-DSC-RX100M4) under make `SONY`, with rawtoaces-data's same-sensor aliases
-(ILCE-7RM3A with the ILCE-7RM3, ILCE-7RM4A and ILCE-7RM5 with the
-ILCE-7RM4). Other Sony bodies SHALL keep no matrices. An ARW's as-shot
-neutral SHALL come from the multipliers of `codec/vendor-raw-containers`.
+The generated table SHALL retain the pinned rawtoaces Sony bodies and aliases. Lawfully reusable camera-specific measured calibration SHALL take precedence over a JPEG fit. A Sony JPEG fit SHALL be labelled approximate and admitted only with per-file provenance and successful validation on an independent capture from the same model. Detectable creative processing, unsuitable clipped or low-colour samples and a failing holdout SHALL keep a fit out of the table. An ARW's as-shot neutral SHALL come from the multipliers of `codec/vendor-raw-containers`. Sony models without a qualified source SHALL keep no matrices. The issue's model inventory SHALL record uncovered bodies.
 
 #### Scenario: Sony models get both matrices [sony_matrices_lookup]
 
-- **WHEN** synthetic ARWs name make `SONY` and each of the 11 seeded models, the three aliases, and `ILCE-1`
-- **THEN** each seeded model has both matrices with illuminants 17 and 21, each alias equals its body, the ILCE-7M3 differs from the ILCE-7RM3, and the ILCE-1 has none
+- **WHEN** synthetic ARWs name the seeded Sony bodies, aliases, the ILCE-6300, and a model absent from the table
+- **THEN** the seeded bodies keep both measured illuminants, alias and distinct-model relationships hold, the ILCE-6300 takes the qualified approximate matrices under illuminants 9 and 24, and the unknown body has no matrix
 
 #### Scenario: A known camera's ARW decodes [arw_known_camera_decodes]
 
-- **WHEN** a synthetic `ILCE-7M3` ARW with multipliers (2272, 1024, 1024, 1800) is decoded with `decode_raw_source`
-- **THEN** its neutral is (1024/2272, 1, 1024/1800), it decodes, and its as-shot white balance equals `as_shot_transform` of its colour tags and lies between 2000 K and 12000 K
+- **WHEN** a synthetic seeded ARW records valid as-shot multipliers
+- **THEN** it develops using the recorded neutral and produces a temperature in 2000 K to 12000 K
 
 #### Scenario: Real ARW files take colour [arw_colour_corpus]
 
-- **WHEN** `PICTURA_RAW_CORPUS` names a directory of user-supplied `.ARW` files
-- **THEN** each readable file from a table camera decodes with `decode_raw_source` and reports an as-shot temperature between 2000 K and 12000 K, and each other readable file is refused as unsupported camera colour
+- **WHEN** `PICTURA_RAW_CORPUS` names a directory of user-supplied ARWs
+- **THEN** readable files with one or two matrices develop and give a plausible as-shot temperature, and readable files without a matrix are refused as unsupported camera colour
+
+#### Scenario: A JPEG fit qualifies only after holdout validation [sony_fit_holdout]
+
+- **WHEN** a qualified training capture yields an acceptable fit
+- **THEN** the fit is rejected if the independent held-out capture exceeds the fixed error thresholds or lacks adequate usable colour
+
+#### Scenario: Unsuitable or unlicensed input does not produce a fit [sony_fit_input]
+
+- **WHEN** the local manifest is over its limit, lacks per-file evidence or repeats a capture, or a sample shows detectable creative processing or insufficient unclipped blocks
+- **THEN** the tool refuses the invalid input or records a rejection before emitting matrices
+
+#### Scenario: Measured calibration takes precedence [sony_source_priority]
+
+- **WHEN** the matrix generator receives candidates for a Sony body
+- **THEN** a measured entry takes precedence and an incomplete JPEG fit cannot become a shipped row
+
+#### Scenario: Independent captures and coverage are reviewed [sony_corpus_review]
+
+- **WHEN** the explicitly bounded calibration batch is prepared
+- **THEN** each used file's license and capture independence are checked, and every issue model is accounted for as covered or uncovered
 
 ### Requirement: Panasonic bodies take spectral or camera-JPEG matrices
 

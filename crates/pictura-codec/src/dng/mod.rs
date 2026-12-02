@@ -42,6 +42,7 @@ mod raf_sr;
 mod raf_superccd;
 mod rw2;
 mod rw2_decode;
+mod sony_camera_jpeg_matrices;
 mod tiff;
 mod vendor;
 mod write;

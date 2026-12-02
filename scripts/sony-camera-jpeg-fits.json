@@ -1,0 +1,93 @@
+[
+  {
+    "make": "SONY",
+    "model": "ILCE-6300",
+    "sample": "ILCE-6300-783.ARW",
+    "train": {
+      "sample": "ILCE-6300-783.ARW",
+      "url": "https://raw.pixls.us/getfile.php/783/nice/Sony%20-%20ILCE-6300%20-%2012bit%2012bit%20compressed%20%283:2%29.ARW",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "David Lang (ARW Artist tag), raw.pixls.us catalog ID 783",
+      "sha256": "cb4d97c2691762545e6c9f7cbe3f7ecd8fffb7cebe9e8a5add5dd58ab2c86f6a",
+      "scene": "Round brick tower under a blue sky",
+      "date": "2016:09:27 10:51:44",
+      "jpeg_sha256": "9061d0283eeb2729b9834fe487ecca2970b3ca6d98970da99447a44dac3d14e3",
+      "settings": {
+        "Sony:CreativeStyle": "Standard",
+        "Sony:ColorMode": "Standard",
+        "Sony:PictureEffect": "Off",
+        "Sony:PictureEffect2": "Off",
+        "Sony:PictureProfile": "Gamma Still - Standard/Neutral (PP2)",
+        "Sony:Contrast": 0,
+        "Sony:Saturation": 0,
+        "ExifIFD:Contrast": "Normal",
+        "ExifIFD:Saturation": "Normal",
+        "ExifIFD:ColorSpace": "sRGB"
+      },
+      "preview_metadata": {}
+    },
+    "holdout": {
+      "sample": "ILCE-6300-979.ARW",
+      "url": "https://raw.pixls.us/getfile.php/979/nice/Sony%20-%20ILCE-6300%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit": "Lior Segev (ARW Artist tag), raw.pixls.us catalog ID 979",
+      "sha256": "d96dc154ed8811d52548dab52d32f9e25a654b574ce702325fae47c86e2a624a",
+      "scene": "Concrete rooftop with solar water heaters",
+      "date": "2017:01:26 07:33:13",
+      "jpeg_sha256": "7e721ab9db4a620b13cfdfe4a27ef97484e12c63edd71638a5f7310c5838f0e1",
+      "settings": {
+        "Sony:CreativeStyle": "Standard",
+        "Sony:ColorMode": "Standard",
+        "Sony:PictureEffect": "Off",
+        "Sony:PictureEffect2": "Off",
+        "Sony:PictureProfile": "Gamma Still - Standard/Neutral (PP2)",
+        "Sony:Contrast": 0,
+        "Sony:Saturation": 0,
+        "ExifIFD:Contrast": "Normal",
+        "ExifIFD:Saturation": "Normal",
+        "ExifIFD:ColorSpace": "sRGB"
+      },
+      "preview_metadata": {}
+    },
+    "training_metrics": {
+      "blocks": 512,
+      "median_de": 1.230879797289673,
+      "p90_de": 5.934520228790629,
+      "chroma_spread": 13.04465749287189
+    },
+    "holdout_metrics": {
+      "blocks": 519,
+      "median_de": 1.0640478115537015,
+      "p90_de": 4.0147815585333095,
+      "chroma_spread": 6.482798748638763
+    },
+    "illuminants": [
+      9,
+      24
+    ],
+    "matrices": [
+      [
+        0.8395,
+        -0.3367,
+        -0.0755,
+        0.0306,
+        0.8944,
+        0.083,
+        0.0662,
+        0.0281,
+        0.5027
+      ],
+      [
+        1.0944,
+        -0.5937,
+        -0.0123,
+        -0.0544,
+        0.9488,
+        0.2444,
+        0.0491,
+        -0.0057,
+        0.6953
+      ]
+    ]
+  }
+]
