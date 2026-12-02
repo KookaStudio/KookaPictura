@@ -29,8 +29,8 @@ pub fn smart_filter_record(steps: &[FilterStep], gallery: bool) -> Option<SmartF
 
 /// Append `filter` to the embedded Smart Object at `path`.
 ///
-/// When the object has no filter mask and `selection` is given, the selection
-/// becomes the mask and the mask is enabled; an existing mask is kept. Returns
+/// The first filter initializes the shared mask from the selection or white
+/// coverage. A selection can also initialize a maskless stack. Returns
 /// `false` without mutating for a target that fails
 /// [`crate::can_replace_smart_object_contents`] or a codec refusal (a legacy
 /// placed layer).
@@ -46,21 +46,7 @@ pub fn apply_smart_filter(
     let Some(layer) = resolve_path_mut(doc, path) else {
         return false;
     };
-    if pictura_codec::append_smart_filter(layer, filter).is_err() {
-        return false;
-    }
-    let Some(so) = layer.smart_object() else {
-        return false;
-    };
-    if so.filter_mask.is_none() {
-        if let Some(mask) = selection {
-            pictura_codec::edit_layer(layer, |parts| {
-                parts.smart_object.as_mut().expect("checked").filter_mask = Some(mask);
-            });
-            let _ = pictura_codec::set_filter_mask_enabled(layer, true);
-        }
-    }
-    true
+    pictura_codec::append_smart_filter(layer, filter, selection).is_ok()
 }
 
 /// The pixels a filter inserted at `upto` in the chain of the embedded Smart
@@ -195,19 +181,51 @@ mod tests {
 
     #[test]
     fn selection_becomes_mask() {
-        let mut doc = smart_doc();
-        assert!(apply_smart_filter(
-            &mut doc,
-            "0",
-            blur(2.0),
-            Some(left_half())
-        ));
-        let so = so(&doc);
-        assert!(so.filter_mask_enabled);
-        assert_eq!(
-            so.filter_mask.as_ref().unwrap().data.to_vec(),
-            left_half().data.to_vec()
-        );
+        use pictura_core::{CrsSettings, PicturaRawSettings};
+        use pictura_filters::LensCorrectionParams;
+
+        let apply: [fn(&mut Document, Option<FilterMask>) -> bool; 3] = [
+            |doc, mask| apply_smart_filter(doc, "0", blur(2.0), mask),
+            |doc, mask| {
+                let params = LensCorrectionParams {
+                    vignette_amount: -100.0,
+                    ..Default::default()
+                };
+                crate::apply_lens_correction(doc, "0", &params.to_slots(), mask)
+            },
+            |doc, mask| {
+                let settings = PicturaRawSettings {
+                    basic: CrsSettings {
+                        exposure: Some(1.0),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+                crate::apply_pictura_raw(doc, "0", &settings, mask)
+            },
+        ];
+        let plain = smart_doc();
+        let unfiltered = crate::composite_rgba(&plain);
+        for apply_filter in apply {
+            let mut selected = plain.clone();
+            let mut full = plain.clone();
+            assert!(apply_filter(&mut selected, Some(left_half())));
+            assert!(apply_filter(&mut full, None));
+            assert!(so(&selected).filter_mask_enabled);
+            assert_eq!(so(&selected).filter_mask.as_ref(), Some(&left_half()));
+            let filtered = crate::composite_rgba(&full);
+            let masked = crate::composite_rgba(&selected);
+            assert_ne!(masked.data, unfiltered.data);
+            assert_ne!(masked.data, filtered.data);
+            for i in 0..masked.data.len() {
+                let expected = if i % 8 < 4 {
+                    filtered.data[i]
+                } else {
+                    unfiltered.data[i]
+                };
+                assert_eq!(masked.data[i], expected, "composite sample {i}");
+            }
+        }
     }
 
     #[test]
@@ -229,10 +247,57 @@ mod tests {
     }
 
     #[test]
-    fn no_selection_no_mask() {
+    fn first_filter_white_mask_round_trips() {
+        let mut doc = smart_doc();
+        let unfiltered = crate::composite_rgba(&doc);
+        assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
+        let object = so(&doc);
+        let mask = object.filter_mask.as_ref().expect("white mask");
+        assert!(object.filter_mask_enabled);
+        assert!(object.filter_mask_extend_with_white);
+        assert_eq!(mask.data.to_vec(), vec![255]);
+        assert_eq!(crate::smart_filter::mask_value(object, -1, 0), 1.0);
+        assert_eq!(crate::smart_filter::mask_value(object, 0, 0), 1.0);
+        assert_eq!(crate::smart_filter::mask_value(object, 7, 7), 1.0);
+        let filtered = crate::composite_rgba(&doc);
+        assert_ne!(filtered.data, unfiltered.data);
+
+        for write in [pictura_codec::write_psd, pictura_codec::write_psb] {
+            let back = pictura_codec::read_psd(&write(&doc).expect("writes")).expect("reopens");
+            let reopened = so(&back);
+            assert_eq!(reopened.filter_mask.as_ref(), Some(mask));
+            assert!(reopened.filter_mask_enabled);
+            assert!(reopened.filter_mask_extend_with_white);
+            assert_eq!(crate::composite_rgba(&back).data, filtered.data);
+        }
+        assert!(crate::delete_smart_filter_mask(&mut doc, "0"));
+        assert_eq!(crate::composite_rgba(&doc).data, filtered.data);
+    }
+
+    #[test]
+    fn append_without_selection_keeps_deleted_mask_absent() {
         let mut doc = smart_doc();
         assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
+        assert!(crate::delete_smart_filter_mask(&mut doc, "0"));
+        assert!(apply_smart_filter(&mut doc, "0", blur(1.0), None));
+        assert_eq!(so(&doc).smart_filters.len(), 2);
         assert!(so(&doc).filter_mask.is_none());
+    }
+
+    #[test]
+    fn added_selection_mask_stays_black_outside_coverage() {
+        let mut doc = smart_doc();
+        assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
+        assert!(crate::delete_smart_filter_mask(&mut doc, "0"));
+        assert!(crate::add_smart_filter_mask(&mut doc, "0", Some(left_half())));
+        let back = pictura_codec::read_psd(&pictura_codec::write_psd(&doc).expect("writes"))
+            .expect("reopens");
+        for object in [so(&doc), so(&back)] {
+            assert_eq!(crate::smart_filter::mask_value(object, 3, 0), 1.0);
+            assert_eq!(crate::smart_filter::mask_value(object, 4, 0), 0.0);
+            assert_eq!(crate::smart_filter::mask_value(object, -1, 0), 0.0);
+            assert_eq!(crate::smart_filter::mask_value(object, 8, 0), 0.0);
+        }
     }
 
     #[test]

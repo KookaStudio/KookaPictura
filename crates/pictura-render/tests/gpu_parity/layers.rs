@@ -335,7 +335,7 @@ fn raster_sources_match_cpu() {
     pictura_codec::edit_layer(filtered.as_mut(), |parts| {
         parts.smart_object = Some(embedded_object())
     });
-    pictura_codec::attach_lens_correction_filter(&mut filtered, &lens_slots())
+    pictura_codec::attach_lens_correction_filter(&mut filtered, &lens_slots(), None)
         .expect("lens filter");
     pictura_codec::edit_layer(&mut filtered, |parts| {
         let so = parts.smart_object.as_mut().expect("smart object");

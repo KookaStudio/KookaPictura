@@ -226,8 +226,9 @@ pub mod document_ops;
 pub use document_ops::{
     add_gradient_fill, add_group, add_group_full, add_group_in, add_layer, add_layer_full,
     add_layer_in, add_layer_mask, add_layer_mask_converting_background, add_raster_layer_from_rgba,
-    add_shape_layer, add_slice, add_smart_filter, add_solid_fill, add_vector_mask, align_layers,
-    any_effects_visible, apply_auto_align, apply_auto_blend, apply_layer_comp, apply_layer_mask,
+    add_shape_layer, add_slice, add_smart_filter, add_smart_filter_mask, add_solid_fill,
+    add_vector_mask, align_layers, any_effects_visible, apply_auto_align, apply_auto_blend,
+    apply_layer_comp, apply_layer_mask,
     apply_lens_correction, apply_pictura_raw, apply_pictura_raw_destructive, apply_visibility,
     arrange_path, arrange_path_index, background_from_layer, builtin_pattern,
     builtin_pattern_by_id, builtin_pattern_id, can_add_smart_filter, can_align,

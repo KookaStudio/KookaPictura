@@ -657,6 +657,7 @@ void LayersPanel::refresh()
             group.depth = row.depth + 1;
             group.name = QStringLiteral("Smart Filters");
             group.kind = QStringLiteral("smart-filters");
+            group.thumbnail = layer_smart_filter_mask_thumbnail(*view_, row.path, thumbSize);
             group.visible = layer_smart_filters_enabled(*view_, row.path);
             group.expandable = false;
             group.childCount = count;

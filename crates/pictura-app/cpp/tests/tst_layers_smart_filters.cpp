@@ -17,6 +17,7 @@
 #include "pictura_raw_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/layers_panel_internal.h"
+#include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
@@ -53,6 +54,8 @@ private slots:
     void smartFiltersGroupMenu();
     void smartFilterRowMenu();
     void deleteFilterMaskFollowsTheMask();
+    void addFilterMaskRestoresWhiteAndUndoes();
+    void addFilterMaskUsesSelection();
     void editSmartFilterIsGatedOnKind();
     void editSmartFilterRequestsTheDialog();
     void menuTogglesAndClearsFilters();
@@ -206,6 +209,9 @@ void LayersSmartFiltersTest::smartFiltersGroupMenu()
     const QString path = filteredSmartObject();
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
+    view->set_active_layer(path);
+    QVERIFY(pictura::apply_filter_params(*view, QStringLiteral("gaussian-blur"), {2.0}));
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 2);
     pictura::LayersPanel* panel =
         window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
     QVERIFY(panel);
@@ -252,11 +258,55 @@ void LayersSmartFiltersTest::deleteFilterMaskFollowsTheMask()
     panel->setView(view);
     panel->refresh();
 
-    // The camera-raw filter carries no filter mask, so the item is disabled.
+    const QString group = path + QStringLiteral("/@sf");
+    QVERIFY(pictura::layer_has_smart_filter_mask(*view, path));
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
     QVERIFY(!pictura::layer_has_smart_filter_mask(*view, path));
-    QVERIFY(!panel->smartFilterMenuEnabledForTest(path + QStringLiteral("/@sf"),
-                                                  QStringLiteral("Delete Filter Mask")));
+    QCOMPARE(panel->smartFiltersGroupMenuTextsForTest(group),
+             QStringList({QStringLiteral("Disable Smart Filters"),
+                          QStringLiteral("Add Filter Mask"),
+                          QStringLiteral("Clear Smart Filters")}));
+    QVERIFY(panel->smartFilterMenuEnabledForTest(group, QStringLiteral("Add Filter Mask")));
     QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LayersSmartFiltersTest::addFilterMaskRestoresWhiteAndUndoes()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel);
+    panel->setView(view);
+    panel->refresh();
+    const QString group = path + QStringLiteral("/@sf");
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Add Filter Mask")));
+    const QImage thumbnail = pictura::layer_smart_filter_mask_thumbnail(*view, group, 24);
+    QVERIFY(!thumbnail.isNull());
+    QCOMPARE(thumbnail.pixelColor(12, 12), QColor(Qt::white));
+    QVERIFY(view->undo());
+    QVERIFY(!pictura::layer_has_smart_filter_mask(*view, path));
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void LayersSmartFiltersTest::addFilterMaskUsesSelection()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel);
+    panel->setView(view);
+    panel->refresh();
+    const QString group = path + QStringLiteral("/@sf");
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    view->select_rect(0, 0, 32, 64, QStringLiteral("new"), 0.0);
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Add Filter Mask")));
+    const QImage thumbnail = pictura::layer_smart_filter_mask_thumbnail(*view, group, 24);
+    QVERIFY(!thumbnail.isNull());
+    QCOMPARE(thumbnail.pixelColor(6, 12), QColor(Qt::white));
+    QCOMPARE(thumbnail.pixelColor(18, 12), QColor(Qt::black));
 }
 
 void LayersSmartFiltersTest::editSmartFilterIsGatedOnKind()

@@ -391,10 +391,12 @@ void LayersPanel::populateSmartFiltersGroupMenu(QMenu& menu, const QString& path
         }
     });
 
-    QAction* mask = menu.addAction(tr("Delete Filter Mask"));
-    mask->setEnabled(view_ && layer_has_smart_filter_mask(*view_, base));
-    connect(mask, &QAction::triggered, this, [this, base] {
-        if (view_ && delete_layer_smart_filter_mask(*view_, base)) {
+    const bool hasMask = view_ && layer_has_smart_filter_mask(*view_, base);
+    QAction* mask = menu.addAction(hasMask ? tr("Delete Filter Mask") : tr("Add Filter Mask"));
+    mask->setEnabled(view_ && layer_has_smart_filters(*view_, base));
+    connect(mask, &QAction::triggered, this, [this, base, hasMask] {
+        if (view_ && (hasMask ? delete_layer_smart_filter_mask(*view_, base)
+                              : add_layer_smart_filter_mask(*view_, base))) {
             refresh();
         }
     });

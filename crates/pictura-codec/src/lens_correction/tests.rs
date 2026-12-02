@@ -155,7 +155,7 @@ fn missing_keys_decode_to_the_opening_slots() {
 fn attach_records_the_filter() {
     let slots = slots();
     let mut layer = embedded_layer();
-    attach_lens_correction_filter(&mut layer, &slots).expect("attaches");
+    attach_lens_correction_filter(&mut layer, &slots, None).expect("attaches");
 
     let so = layer.smart_object().expect("smart object");
     assert_eq!(so.smart_filters.len(), 1);
@@ -212,7 +212,7 @@ fn reattaching_keeps_unmodeled_keys() {
     });
 
     let new_slots = slots();
-    attach_lens_correction_filter(&mut layer, &new_slots).expect("re-attaches");
+    attach_lens_correction_filter(&mut layer, &new_slots, None).expect("re-attaches");
 
     let back = read_back(layer);
     let so = back.layers[0].smart_object().expect("smart object");
@@ -268,7 +268,7 @@ fn a_foreign_filter_id_is_left_alone() {
         })
     });
 
-    attach_lens_correction_filter(&mut layer, &DEFAULT_SLOTS).expect("attaches");
+    attach_lens_correction_filter(&mut layer, &DEFAULT_SLOTS, None).expect("attaches");
 
     let back = read_back(layer);
     let so = back.layers[0].smart_object().expect("smart object");

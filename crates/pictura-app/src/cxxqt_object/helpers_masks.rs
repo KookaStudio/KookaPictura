@@ -1,6 +1,6 @@
 use super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
 use cxx_qt_lib::QImage;
-use pictura_core::{LayerMask, PsdRect, VectorMask};
+use pictura_core::{LayerMask, Plane, PsdRect, VectorMask};
 
 /// CS6's hidden-area grey in a vector-mask thumbnail. `ponytail:` matched by
 /// eye; no oracle pins the value.
@@ -105,33 +105,46 @@ pub(super) fn mask_thumbnail_positioned(
     doc_height: u32,
     size: u32,
 ) -> Option<QImage> {
+    positioned_coverage_thumbnail(
+        mask.rect,
+        mask.data.as_ref(),
+        if mask.data.is_none() { 255 } else { mask.default_color },
+        doc_width,
+        doc_height,
+        size,
+    )
+}
+
+pub(super) fn positioned_coverage_thumbnail(
+    rect: PsdRect,
+    data: Option<&Plane<u8>>,
+    outside: u8,
+    doc_width: u32,
+    doc_height: u32,
+    size: u32,
+) -> Option<QImage> {
     if doc_width == 0 || doc_height == 0 || size == 0 {
         return None;
     }
-    let width = i64::from(mask.rect.right) - i64::from(mask.rect.left);
-    let height = i64::from(mask.rect.bottom) - i64::from(mask.rect.top);
+    let width = i64::from(rect.right) - i64::from(rect.left);
+    let height = i64::from(rect.bottom) - i64::from(rect.top);
     if width < 0 || height < 0 {
         return None;
     }
-    if let Some(data) = &mask.data {
+    if let Some(data) = data {
         if u64::try_from(data.len()).ok()? != (width as u64).checked_mul(height as u64)? {
             return None;
         }
     }
     let (tw, th) = aspect_thumbnail_extent(doc_width, doc_height, size);
-    let left = (mask.rect.left as f64 * tw as f64 / doc_width as f64).round() as i64;
-    let top = (mask.rect.top as f64 * th as f64 / doc_height as f64).round() as i64;
+    let left = (rect.left as f64 * tw as f64 / doc_width as f64).round() as i64;
+    let top = (rect.top as f64 * th as f64 / doc_height as f64).round() as i64;
     let dw = (width as f64 * tw as f64 / doc_width as f64)
         .round()
         .max(1.0) as i64;
     let dh = (height as f64 * th as f64 / doc_height as f64)
         .round()
         .max(1.0) as i64;
-    let outside = if mask.data.is_none() {
-        255
-    } else {
-        mask.default_color
-    };
     let mut rgba = vec![0; tw as usize * th as usize * 4];
     for y in 0..th {
         for x in 0..tw {
@@ -146,9 +159,7 @@ pub(super) fn mask_thumbnail_positioned(
                     .min(width as u64 - 1);
                 let sy = (((i64::from(y) - top) as u64 * height as u64) / dh as u64)
                     .min(height as u64 - 1);
-                mask.data
-                    .as_ref()
-                    .and_then(|data| data.sample((sy * width as u64 + sx) as usize))
+                data.and_then(|data| data.sample((sy * width as u64 + sx) as usize))
                     .unwrap_or(outside)
             } else {
                 outside
