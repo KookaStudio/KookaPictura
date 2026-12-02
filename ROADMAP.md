@@ -454,7 +454,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Complete `.pat` library interchange (#599)
 - [x] Color-picker gamut and web alerts, and the picker preference (#600)
 - [ ] Color Libraries (PANTONE) (#600)
-- [ ] The HUD colour picker (#601)
+- [x] The HUD colour picker has Hue Strip and Hue Wheel, momentary axis locking
+      and image sampling on the painting canvas (#601).
 - [x] The HDR colour picker at 32 bpc (#602)
 - [x] The out-of-gamut triangle and CMYK to working space (#604)
 - [ ] The 16/32-bit picker fields (#604)
