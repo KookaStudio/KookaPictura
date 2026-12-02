@@ -481,7 +481,9 @@ fn bounded_load(load: RgbaImage) -> RgbaImage {
                 top: (i64::from(y) * i64::from(load.height) / i64::from(height)) as i32,
                 bottom: (i64::from(y + 1) * i64::from(load.height) / i64::from(height)) as i32,
             };
-            data.push(average_under(rect, |_, _| 1.0, |x, y| load.get(x, y)).unwrap_or([0, 0, 0, 0]));
+            data.push(
+                average_under(rect, |_, _| 1.0, |x, y| load.get(x, y)).unwrap_or([0, 0, 0, 0]),
+            );
         }
     }
     RgbaImage {

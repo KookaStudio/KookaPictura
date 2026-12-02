@@ -143,9 +143,9 @@ pub(super) fn begin_mixer_brush(
             } else {
                 let snapshot = doc.clone();
                 stroke.set_mixer_canvas_source(move |rect| {
-                    pictura_paint::stamp::surface_from_composite(
-                        &pictura_render::composite_region(&snapshot, rect),
-                    )
+                    pictura_paint::stamp::surface_from_composite(&pictura_render::composite_region(
+                        &snapshot, rect,
+                    ))
                 });
             }
         }
