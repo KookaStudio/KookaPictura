@@ -186,7 +186,7 @@ void LensBlurDialogTest::rejectRestoresPixels()
     QVERIFY(canvas);
     pictura::FilterPreviewView presentation;
     presentation.canvas = canvas;
-    pictura::FilterPreviewDialog dialog(view, lensBlurSpec(), nullptr, presentation);
+    pictura::FilterPreviewDialog dialog(view, lensBlurSpec(), presentation);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     QTRY_VERIFY2(canvas->filterPreviewShownForTest(), "the canvas preview did not run");
