@@ -7,5 +7,5 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Build the optimized app, run focused Rust and Qt tests and verify the package in the assigned lane.
+- [x] 2.1 Build the optimized app, run focused Rust and Qt tests and verify the package in the assigned lane.
 - [ ] 2.2 Perform the graphical canvas smoke from the test plan.
