@@ -60,6 +60,29 @@ inline Entry rawBytes(quint16 tag, const QByteArray& values)
     return {tag, 1, quint32(values.size()), values};
 }
 
+inline quint32 appendIfd(QByteArray& out, QList<Entry> entries)
+{
+    const quint32 ifdAt = quint32(out.size());
+    std::sort(entries.begin(), entries.end(),
+              [](const Entry& a, const Entry& b) { return a.tag < b.tag; });
+    quint32 blobAt = ifdAt + 2 + quint32(entries.size()) * 12 + 4;
+    QByteArray table = le16(quint16(entries.size()));
+    QByteArray blobs;
+    for (const Entry& entry : entries) {
+        table += le16(entry.tag) + le16(entry.type) + le32(entry.count);
+        if (entry.bytes.size() <= 4) {
+            table += entry.bytes + QByteArray(4 - entry.bytes.size(), '\0');
+        } else {
+            table += le32(blobAt);
+            blobAt += quint32(entry.bytes.size());
+            blobs += entry.bytes;
+        }
+    }
+    table += le32(0);
+    out += table + blobs;
+    return ifdAt;
+}
+
 } // namespace raw_fixture_detail
 
 inline QByteArray rawDng(int width, int height, bool withColour)
@@ -102,28 +125,36 @@ inline QByteArray rawDng(int width, int height, bool withColour)
         }
         entries.append({50721, 10, 9, bytes});
     }
-    std::sort(entries.begin(), entries.end(),
-              [](const Entry& a, const Entry& b) { return a.tag < b.tag; });
-
     QByteArray out("II", 2);
     out += le16(42);
     out += le32(ifdAt);
     out += samples;
-    quint32 blobAt = ifdAt + 2 + quint32(entries.size()) * 12 + 4;
-    QByteArray table = le16(quint16(entries.size()));
-    QByteArray blobs;
-    for (const Entry& entry : entries) {
-        table += le16(entry.tag) + le16(entry.type) + le32(entry.count);
-        if (entry.bytes.size() <= 4) {
-            table += entry.bytes + QByteArray(4 - entry.bytes.size(), '\0');
-        } else {
-            table += le32(blobAt);
-            blobAt += quint32(entry.bytes.size());
-            blobs += entry.bytes;
+    appendIfd(out, entries);
+    return out;
+}
+
+inline QByteArray rawOrf(int width, int height)
+{
+    using namespace raw_fixture_detail;
+    QByteArray out("IIRO\0\0\0\0", 8);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            out += le16(quint16(8000 + x * 40000 / width + y * 9000 / height));
         }
     }
-    table += le32(0);
-    return out + table + blobs;
+    QByteArray note("OLYMPUS\0II\x03\0", 12);
+    appendIfd(note, {shorts(0x1011, {256, 0, 0, 0, 256, 0, 0, 0, 256}),
+                     shorts(0x1017, {256}), shorts(0x1018, {256})});
+    const quint32 exif = appendIfd(out, {
+        rawBytes(37500, note), rawBytes(0xa302, QByteArray("\x02\0\x02\0\0\x01\x01\x02", 8)),
+    });
+    const quint32 first = appendIfd(out, {
+        longs(256, {quint32(width)}), longs(257, {quint32(height)}), shorts(258, {16}),
+        shorts(259, {1}), longs(273, {8}), longs(278, {quint32(height)}),
+        longs(279, {quint32(width * height * 2)}), longs(34665, {exif}),
+    });
+    out.replace(4, 4, le32(first));
+    return out;
 }
 
 } // namespace pictura::test
