@@ -51,9 +51,15 @@ pub(super) fn smart_proxy_with_budget(
     scale: f64,
     budget: usize,
 ) -> Option<PixelBuffer> {
-    if let Preview::Image(buffer) =
-        build_preview(rust, steps, gallery, region, scale, budget, Source::default())?
-    {
+    if let Preview::Image(buffer) = build_preview(
+        rust,
+        steps,
+        gallery,
+        region,
+        scale,
+        budget,
+        Source::default(),
+    )? {
         return Some(buffer);
     }
     None
@@ -217,8 +223,16 @@ fn build_preview(
             }
         }
     });
-    staged_preview(staged, path, region, scale, budget, editing.is_some(), prepared)
-        .map(Preview::Image)
+    staged_preview(
+        staged,
+        path,
+        region,
+        scale,
+        budget,
+        editing.is_some(),
+        prepared,
+    )
+    .map(Preview::Image)
 }
 
 fn staged_preview(

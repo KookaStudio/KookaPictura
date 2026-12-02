@@ -533,7 +533,11 @@ fn gallery_preview(
         };
         let output = if use_worker {
             super::smart_proxy::smart_proxy_with_worker(
-                &mut view.as_mut().rust_mut(), &steps, true, region, scale,
+                &mut view.as_mut().rust_mut(),
+                &steps,
+                true,
+                region,
+                scale,
             )
         } else {
             canvas_proxy::smart_proxy_buffer(view.rust(), &steps, true, region, scale)

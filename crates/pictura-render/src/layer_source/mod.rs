@@ -515,7 +515,10 @@ pub(crate) fn embedded_source_if_ready(so: &SmartObject) -> Option<Arc<PixelBuff
 
 fn ready_source_key_allowed(so: &SmartObject) -> bool {
     // Hashing an unstamped tiled payload would materialize it on the caller's thread.
-    so.payload_digest != 0 || !so.payload_plane().is_some_and(pictura_core::Plane::is_tiled)
+    so.payload_digest != 0
+        || !so
+            .payload_plane()
+            .is_some_and(pictura_core::Plane::is_tiled)
 }
 
 pub(crate) fn source_budget() -> usize {

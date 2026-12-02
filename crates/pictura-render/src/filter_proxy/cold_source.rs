@@ -35,7 +35,11 @@ impl ColdSmartSource {
             return None;
         }
         let payload_id = payload.ident();
-        Some(Self { payload: payload.clone(), payload_id, part })
+        Some(Self {
+            payload: payload.clone(),
+            payload_id,
+            part,
+        })
     }
 
     pub fn decode(self) -> Option<PreparedSmartSource<'static>> {
@@ -112,7 +116,12 @@ mod tests {
             let object = source(&doc, psb);
             let budget = MAX_DECODE_BYTES;
             let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
-                rect: pictura_core::PsdRect { top: 0, left: 0, bottom: 16, right: 16 },
+                rect: pictura_core::PsdRect {
+                    top: 0,
+                    left: 0,
+                    bottom: 16,
+                    right: 16,
+                },
                 smart_object: Some(object),
                 ..Default::default()
             });
@@ -131,7 +140,10 @@ mod tests {
         assert!(ColdSmartSource::new(&object, MAX_DECODE_BYTES).is_none());
         object.stack_mode = None;
         object.set_payload(b"8BPS invalid".to_vec());
-        assert!(ColdSmartSource::new(&object, MAX_DECODE_BYTES).unwrap().decode().is_none());
+        assert!(ColdSmartSource::new(&object, MAX_DECODE_BYTES)
+            .unwrap()
+            .decode()
+            .is_none());
 
         let mut hidden_merge = crate::tests::doc(
             16,
@@ -147,12 +159,21 @@ mod tests {
         );
         hidden_merge.composite.set_merged_output(false);
         let object = source(&hidden_merge, false);
-        assert!(ColdSmartSource::new(&object, MAX_DECODE_BYTES).unwrap().decode().is_none());
+        assert!(ColdSmartSource::new(&object, MAX_DECODE_BYTES)
+            .unwrap()
+            .decode()
+            .is_none());
 
-        let compressed = source(&Document::new(256, 256, ColorMode::Rgb, BitDepth::Eight), false);
+        let compressed = source(
+            &Document::new(256, 256, ColorMode::Rgb, BitDepth::Eight),
+            false,
+        );
         let encoded = compressed.payload().unwrap().len();
         assert!(encoded < 256 * 256 * 3);
-        assert!(ColdSmartSource::new(&compressed, encoded * 8).unwrap().decode().is_none());
+        assert!(ColdSmartSource::new(&compressed, encoded * 8)
+            .unwrap()
+            .decode()
+            .is_none());
 
         let mut oversized = SmartObject::default();
         oversized.kind = SmartObjectKind::Embedded;
@@ -163,15 +184,29 @@ mod tests {
             ..Default::default()
         });
         let host = crate::tests::doc(16, 16, vec![layer]);
-        let payload = host.layers[0].smart_object().unwrap().payload_plane().unwrap();
+        let payload = host.layers[0]
+            .smart_object()
+            .unwrap()
+            .payload_plane()
+            .unwrap();
         assert!(payload.is_tiled());
         assert!(!payload.is_mirrored());
-        assert!(!FilterProxy::smart_stage_allowed(&host, "0", MAX_DECODE_BYTES));
+        assert!(!FilterProxy::smart_stage_allowed(
+            &host,
+            "0",
+            MAX_DECODE_BYTES
+        ));
         assert!(!FilterProxy::smart_cached_allowed(
-            &host, "0", crate::tests::full(16, 16), MAX_DECODE_BYTES,
+            &host,
+            "0",
+            crate::tests::full(16, 16),
+            MAX_DECODE_BYTES,
         ));
         assert!(FilterProxy::cold_smart_source(&host, "0", MAX_DECODE_BYTES).is_none());
-        assert!(!payload.is_mirrored(), "a refused tiled payload was materialized");
+        assert!(
+            !payload.is_mirrored(),
+            "a refused tiled payload was materialized"
+        );
     }
 
     #[test]
@@ -186,14 +221,21 @@ mod tests {
         let allowance = 512 * 1024;
         let working = allowance / 8 * 7;
         let resident = 16 * 16 * 3;
-        let object = source(&Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight), false);
+        let object = source(
+            &Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight),
+            false,
+        );
         let governor = Governor::new(HostPaths::default());
         let _reset = Reset;
         set_host_for_test(Some(HostReading {
             available: Some((256 * 1024 * 1024 + working + resident) as u64),
             ..Default::default()
         }));
-        let decode = || ColdSmartSource::new(&object, allowance).unwrap().decode_with(&governor);
+        let decode = || {
+            ColdSmartSource::new(&object, allowance)
+                .unwrap()
+                .decode_with(&governor)
+        };
         let first = decode().expect("room for one decode and its retained source");
         assert_eq!(governor.reserved(), resident as u64);
         assert!(decode().is_none());

@@ -722,12 +722,22 @@ fn wait_for_cold_preview(
     let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         if let Some(buffer) = super::super::smart_proxy::smart_proxy_with_worker(
-            rust, steps, gallery, preview_rect(), 1.0,
+            rust,
+            steps,
+            gallery,
+            preview_rect(),
+            1.0,
         ) {
             return buffer;
         }
-        assert!(rust.filter_jobs.smart_source.pending(), "preparation refused");
-        assert!(std::time::Instant::now() < until, "preparation did not finish");
+        assert!(
+            rust.filter_jobs.smart_source.pending(),
+            "preparation refused"
+        );
+        assert!(
+            std::time::Instant::now() < until,
+            "preparation did not finish"
+        );
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
@@ -741,10 +751,18 @@ fn cold_gallery_preview_matches_warm() {
     let expected = chain_preview(&rust, &steps, true);
     rust.filter_jobs.smart_source.force_cold = true;
     assert!(super::super::smart_proxy::smart_proxy_with_worker(
-        &mut rust, &steps, true, preview_rect(), 1.0,
-    ).is_none());
+        &mut rust,
+        &steps,
+        true,
+        preview_rect(),
+        1.0,
+    )
+    .is_none());
     assert!(rust.filter_jobs.smart_source.pending());
-    assert_eq!(wait_for_cold_preview(&mut rust, &steps, true).data, expected.data);
+    assert_eq!(
+        wait_for_cold_preview(&mut rust, &steps, true).data,
+        expected.data
+    );
     assert_eq!(filters(&rust), before);
     assert_eq!(rust.session.content_revision, revision);
     assert!(rust.session.live.filter_preview().is_none());
@@ -762,7 +780,11 @@ fn cold_gallery_uses_live_preview_baseline() {
     assert_ne!(temporary_filters, original);
     // The live plane gets its first identity after the baseline was captured.
     let _ = rust.session.doc.as_ref().unwrap().layers[0]
-        .smart_object().unwrap().payload_plane().unwrap().ident();
+        .smart_object()
+        .unwrap()
+        .payload_plane()
+        .unwrap()
+        .ident();
     rust.filter_jobs.smart_source.force_cold = true;
     let shown = wait_for_cold_preview(&mut rust, &preview, true);
     assert_eq!(shown.data, expected.data);
@@ -786,9 +808,17 @@ fn cold_shear_uses_latest_candidate() {
     let before = filters(&rust);
     rust.filter_jobs.smart_source.force_cold = true;
     assert!(super::super::smart_proxy::smart_proxy_with_worker(
-        &mut rust, &initial, false, preview_rect(), 1.0,
-    ).is_none());
-    assert_eq!(wait_for_cold_preview(&mut rust, &current, false).data, expected.data);
+        &mut rust,
+        &initial,
+        false,
+        preview_rect(),
+        1.0,
+    )
+    .is_none());
+    assert_eq!(
+        wait_for_cold_preview(&mut rust, &current, false).data,
+        expected.data
+    );
     rust.filter_jobs.smart_source.discard();
     assert_eq!(filters(&rust), before);
     assert!(rust.session.live.filter_preview().is_none());
