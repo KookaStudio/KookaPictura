@@ -1,8 +1,8 @@
 # The View menu
 
-The View menu changes how the picture is displayed, not the picture itself:
-proof colours, zoom, screen mode, rulers, guides, the Show extras and tool
-hints. The Show extras are explained with screenshots below.
+The View menu controls proof colours, zoom, screen mode, rulers, guides,
+the Show extras and tool hints. It also lets you set the document's pixel
+aspect ratio. The Show extras are explained with screenshots below.
 
 The screenshots below are captured from Kooka Pictura. They show the canvas with one extra switched on at a time.
 
@@ -17,6 +17,23 @@ profiles.
 | Working CMYK | `—` | Uses the working CMYK space as the proof condition. |  |
 | Working Gray | `—` | Uses the working grey space as the proof condition. |  |
 | Custom | `—` | Opens the custom proof setup dialog. |  |
+
+**Gamut Warning** (`Ctrl+Shift+Y`) marks canvas colours that the active proof
+profile cannot reproduce, even with Proof Colors off. Change the warning
+colour and opacity in **Preferences ▸ Transparency & Gamut**.
+
+## Pixel Aspect Ratio
+
+Choose **View ▸ Pixel Aspect Ratio** to assign square pixels, a video preset,
+or a custom width-to-height ratio. PSD and PSB save the ratio with the document.
+Assigning a ratio leaves the pixel dimensions and values intact.
+
+| Command | Shortcut | What it does | More |
+|---|---|---|---|
+| Custom Ratio… | `—` | Names a ratio and assigns it to the active document. |  |
+| Delete Preset… | `—` | Removes a named preset. Documents keep their assigned ratios. |  |
+| Reset Presets… | `—` | Restores the built-in presets and lets you keep the custom presets. |  |
+| Pixel Aspect Ratio Correction | `—` | Toggles corrected display in the active window for a non-square document. |  |
 
 ## Zoom, screen mode and guides
 
@@ -85,7 +102,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 
 - **View ▸ Proof Setup ▸ Color Blindness ▸ Protanopia-type**
 - **View ▸ Proof Setup ▸ Color Blindness ▸ Deuteranopia-type**
-- **View ▸ Gamut Warning**
 - **View ▸ Snap**
 - **View ▸ Snap To ▸ Guides**
 - **View ▸ Snap To ▸ Grid**
@@ -168,6 +184,10 @@ view.proof.setup.color.blindness.protanopia.type
 view.proof.setup.color.blindness.deuteranopia.type
 view.proof.colors
 view.gamut.warning
+view.pixel.aspect.ratio.custom.ratio
+view.pixel.aspect.ratio.delete.preset
+view.pixel.aspect.ratio.reset.presets
+view.pixel.aspect.ratio.correction
 view.quickMask
 view.quickCompare
 view.zoomIn
