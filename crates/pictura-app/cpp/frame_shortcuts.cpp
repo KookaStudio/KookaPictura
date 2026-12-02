@@ -20,9 +20,11 @@ void PicturaMainWindow::registerShortcutHandlers()
 // overrides up as they are created.
 void PicturaMainWindow::applyShortcutOverrides(const Preferences& prefs)
 {
+    // The flag first: the bindings below derive View > 100% from it, so the
+    // registry matches the stored choice even when prefs.shortcuts lacks the move.
+    setLegacyChannelShortcuts(prefs.legacyChannelShortcuts);
     applyShortcutBindings(prefs.shortcuts, prefs.toolShortcuts);
     shortcutSetName_ = shortcutSetExists(prefs.shortcutSet) ? prefs.shortcutSet : QString();
-    setLegacyChannelShortcuts(prefs.legacyChannelShortcuts);
 }
 
 // Every command and tool goes back to its catalogue default, then the
@@ -53,6 +55,23 @@ void PicturaMainWindow::applyShortcutBindings(const CommandShortcutOverrides& co
         }
         commandRegistry()->setShortcuts(legacy ? contentAwareScale : it.key(), bindings);
     }
+    if (legacyChannelShortcuts_) {
+        // The legacy 100% move is derived from the flag, not read from a set.
+        ShortcutBindings all;
+        ShortcutBindings defaults;
+        for (const CommandInfo& info : commandRegistry()->describe()) {
+            all.insert(info.id, commandRegistry()->shortcuts(info.id));
+            defaults.insert(info.id, commandRegistry()->defaultShortcuts(info.id));
+        }
+        ShortcutBindings moved = all;
+        if (applyLegacyActualPixels(&moved, true, defaults)) {
+            for (auto it = moved.cbegin(); it != moved.cend(); ++it) {
+                if (it.value() != all.value(it.key())) {
+                    commandRegistry()->setShortcuts(it.key(), it.value());
+                }
+            }
+        }
+    }
     resetToolShortcuts();
     for (auto it = tools.cbegin(); it != tools.cend(); ++it) {
         for (ToolId id : allToolIds()) {
@@ -72,6 +91,29 @@ void PicturaMainWindow::applyShortcutBindings(const CommandShortcutOverrides& co
     }
 }
 
+namespace {
+
+constexpr int kMaxShortcutSetName = 64;
+
+// "<base> shortcuts", then "<base> shortcuts 2" and so on, the first that is
+// valid and unused. The base is truncated, never the suffix, to stay within
+// the name limit.
+QString uniqueShortcutSetName(const QString& base)
+{
+    for (int n = 1;; ++n) {
+        const QString suffix = n == 1 ? QCoreApplication::translate("pictura::ShortcutSets", " shortcuts")
+                                      : QCoreApplication::translate("pictura::ShortcutSets", " shortcuts %1").arg(n);
+        const QString name =
+            (base.trimmed().left(qMax(0, kMaxShortcutSetName - int(suffix.size()))).trimmed() + suffix)
+                .trimmed();
+        if (shortcutSetNameError(name).isEmpty() && !shortcutSetExists(name)) {
+            return name;
+        }
+    }
+}
+
+} // namespace
+
 // The live bindings as a set named after the workspace, unless they match the
 // active set, which the workspace then just names.
 QString PicturaMainWindow::captureShortcutSet(const QString& workspaceName)
@@ -80,9 +122,18 @@ QString PicturaMainWindow::captureShortcutSet(const QString& workspaceName)
         panels_ && panels_->actionsPanel() ? panels_->actionsPanel()->shadowedCommandIds()
                                            : QSet<QString>();
     ShortcutSet live;
-    const QHash<QString, QList<QKeySequence>> overrides = commandRegistry()->shortcutOverrides();
-    for (auto it = overrides.cbegin(); it != overrides.cend(); ++it) {
-        if (shadowed.contains(it.key())) {
+    // The legacy 100% move is not part of a set: undo it before diffing.
+    ShortcutBindings current;
+    ShortcutBindings defaults;
+    for (const CommandInfo& info : commandRegistry()->describe()) {
+        current.insert(info.id, commandRegistry()->shortcuts(info.id));
+        defaults.insert(info.id, commandRegistry()->defaultShortcuts(info.id));
+    }
+    if (legacyChannelShortcuts_) {
+        applyLegacyActualPixels(&current, false, defaults);
+    }
+    for (auto it = current.cbegin(); it != current.cend(); ++it) {
+        if (shadowed.contains(it.key()) || it.value() == defaults.value(it.key())) {
             continue;
         }
         QStringList bindings;
@@ -102,12 +153,22 @@ QString PicturaMainWindow::captureShortcutSet(const QString& workspaceName)
     if (live.commands == active.commands && live.tools == active.tools) {
         return shortcutSetName_;
     }
-    QString name = workspaceName.trimmed().left(64).trimmed();
+    QString name = workspaceName.trimmed().left(kMaxShortcutSetName).trimmed();
     if (!shortcutSetNameError(name).isEmpty()) {
-        name += tr(" shortcuts");
+        name = uniqueShortcutSetName(name);
+    } else if (shortcutSetExists(name) && name != shortcutSetName_
+               && QMessageBox::question(
+                      this, tr("Replace Shortcut Set"),
+                      tr("A shortcut set named \"%1\" already exists. Replace it with this workspace's shortcuts?")
+                          .arg(name))
+                   != QMessageBox::Yes) {
+        name = uniqueShortcutSetName(name);
     }
     live.name = name;
-    if (!saveShortcutSet(live)) {
+    QString error;
+    if (!saveShortcutSet(live, &error)) {
+        statusBar()->showMessage(
+            tr("The shortcut set \"%1\" could not be saved: %2").arg(name, error), 8000);
         return shortcutSetName_;
     }
     shortcutSetName_ = name;

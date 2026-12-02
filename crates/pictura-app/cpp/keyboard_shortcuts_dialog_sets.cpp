@@ -105,8 +105,13 @@ KeyboardShortcutsDialog::Snapshot KeyboardShortcutsDialog::snapshotForSet(const 
 ShortcutSet KeyboardShortcutsDialog::sparse(const Snapshot& snapshot) const
 {
     const Snapshot defaults = snapshotForSet(QString());
+    // The 100% move belongs to the legacy option, never to a saved set.
+    ShortcutBindings commands = snapshot.commands;
+    if (snapshot.legacy) {
+        applyLegacyActualPixels(&commands, false, defaults.commands);
+    }
     ShortcutSet set;
-    for (auto it = snapshot.commands.cbegin(); it != snapshot.commands.cend(); ++it) {
+    for (auto it = commands.cbegin(); it != commands.cend(); ++it) {
         if (it.value() != defaults.commands.value(it.key())) {
             QStringList texts;
             for (const QKeySequence& binding : it.value()) {
@@ -144,7 +149,7 @@ void KeyboardShortcutsDialog::populateSetCombo()
 
 void KeyboardShortcutsDialog::refreshSetCombo()
 {
-    const int index = setCombo_->currentIndex();
+    const int index = setCombo_->findData(activeSet_);
     if (index >= 0) {
         const QString label =
             activeSet_.isEmpty() ? defaultShortcutSetLabel() : activeSet_;
@@ -159,14 +164,21 @@ void KeyboardShortcutsDialog::setActiveSet(const QString& name)
 {
     activeSet_ = shortcutSetExists(name) ? name : QString();
     baseline_ = snapshotForSet(activeSet_);
+    if (working_.legacy) {
+        applyLegacyActualPixels(&baseline_.commands, true, snapshotForSet(QString()).commands);
+    }
     populateSetCombo();
 }
 
 void KeyboardShortcutsDialog::setLegacyChannelShortcuts(bool on)
 {
     working_.legacy = on;
+    if (on) {
+        applyLegacyActualPixels(&baseline_.commands, true, snapshotForSet(QString()).commands);
+    }
     const QSignalBlocker blocker(legacyCheck_);
     legacyCheck_->setChecked(on);
+    refreshSetCombo();
 }
 
 bool KeyboardShortcutsDialog::legacyChannelShortcuts() const { return working_.legacy; }
@@ -198,6 +210,9 @@ void KeyboardShortcutsDialog::loadSet(const QString& name)
     const bool legacy = working_.legacy;
     working_ = snapshotForSet(name);
     working_.legacy = legacy;
+    if (legacy) {
+        applyLegacyActualPixels(&working_.commands, true, snapshotForSet(QString()).commands);
+    }
     baseline_ = working_;
     activeSet_ = name;
     undoStack_.clear();

@@ -1,5 +1,6 @@
 #include "shortcut_sets.h"
 
+#include "command_ids.h"
 #include "protected_output.h"
 
 #include <QtCore/QCoreApplication>
@@ -208,6 +209,38 @@ QString summarizeShortcutsHtml(const QString& setName,
     }
     html += QStringLiteral("</body></html>\n");
     return html;
+}
+
+bool applyLegacyActualPixels(ShortcutBindings* commands, bool legacy,
+                             const ShortcutBindings& defaults)
+{
+    const QString id = QString::fromLatin1(command_ids::ViewActualPixels);
+    const QKeySequence actual(Qt::CTRL | Qt::Key_1);
+    const QKeySequence moved(Qt::CTRL | Qt::ALT | Qt::Key_0);
+    const QKeySequence from = legacy ? actual : moved;
+    const QKeySequence to = legacy ? moved : actual;
+    if (!commands->value(id).contains(from)) {
+        return false;
+    }
+    for (auto it = commands->begin(); it != commands->end(); ++it) {
+        if (it.key() != id) {
+            it.value().removeAll(to);
+        }
+    }
+    QList<QKeySequence>& own = (*commands)[id];
+    own.removeAll(to);
+    own.replace(own.indexOf(from), to);
+    if (!legacy) {
+        for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) {
+            if (it.key() != id && it.value().contains(moved)) {
+                QList<QKeySequence>& other = (*commands)[it.key()];
+                if (!other.contains(moved)) {
+                    other << moved;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace pictura

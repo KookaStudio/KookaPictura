@@ -2,9 +2,11 @@
 
 #include "preferences.h"
 
+#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtGui/QKeySequence>
 
 namespace pictura {
 
@@ -29,6 +31,15 @@ bool deleteShortcutSet(const QString& name);
 // Empty when `name` may be saved; otherwise the reason it may not.
 QString shortcutSetNameError(const QString& name);
 QString defaultShortcutSetLabel();
+
+using ShortcutBindings = QHash<QString, QList<QKeySequence>>;
+// Use Legacy Channel Shortcuts moves View > 100% from Ctrl+1 to Ctrl+Alt+0,
+// taking the key from whoever held it. The move belongs to the legacy flag,
+// not to a set. With `legacy` true, derive it (a no-op when 100% does not hold
+// Ctrl+1); with false, undo it, handing Ctrl+Alt+0 back to every command in
+// `defaults` that lost it. Returns true when a binding changed.
+bool applyLegacyActualPixels(ShortcutBindings* commands, bool legacy,
+                             const ShortcutBindings& defaults);
 
 struct ShortcutSummaryRow {
     QString group;
