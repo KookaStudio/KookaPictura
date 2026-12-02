@@ -201,6 +201,7 @@ void TypePathEditTest::directSelectionDragsAnchor()
     const QRectF rectBefore = layerRect(f, path);
     window_->setActiveTool(pictura::ToolId::DirectSelection);
     QVERIFY(pictura::path_target_is_type(*f.view));
+    QVERIFY(pictura::path_selection_target_editable(*f.view));
     const int base = f.view->history_index();
     dragFrom(f, QPointF(340, 160), QPointF(340, 220));
     QVERIFY2(f.committedOnce(base, "Drag Anchor Point"), "one Drag Anchor Point state");

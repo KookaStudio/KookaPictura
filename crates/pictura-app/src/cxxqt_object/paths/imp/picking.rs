@@ -54,9 +54,13 @@ pub(in crate::cxxqt_object::paths) fn path_selection_target_editable(view: &Pict
     };
     layer_target(rust).is_none_or(|target| {
         pictura_render::resolve_path(doc, &target).is_some_and(|layer| {
-            eligible(doc, &target, layer)
-                && (layer_type_path(layer).is_some()
-                    || super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height))
+            if layer_type_path(layer).is_some() {
+                pictura_render::is_visible_in_panel(doc, &target)
+                    && !pictura_core::layer_move_locked(layer)
+            } else {
+                eligible(doc, &target, layer)
+                    && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
+            }
         })
     })
 }

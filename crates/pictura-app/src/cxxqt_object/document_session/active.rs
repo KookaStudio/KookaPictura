@@ -58,7 +58,7 @@ pub(in crate::cxxqt_object) enum PathRestore {
     /// A shape layer's outline, which lives in the layer.
     Layer {
         target: String,
-        layer: pictura_core::Layer,
+        layer: Box<pictura_core::Layer>,
     },
     /// A path-type layer as the gesture found it: re-setting its path re-sets
     /// its text and pixels too.

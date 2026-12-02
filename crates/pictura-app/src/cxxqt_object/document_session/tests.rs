@@ -518,7 +518,7 @@ fn a_shape_path_abort_requests_a_rebuild() {
         .live
         .set_path(crate::cxxqt_object::document_session::PathRestore::Layer {
             target: "0".into(),
-            layer: backup,
+            layer: Box::new(backup),
         });
     assert!(view.has_active_session(), "the gesture is live");
     let original_name = view.session.doc.as_ref().unwrap().layers[0].name.clone();

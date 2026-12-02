@@ -541,7 +541,7 @@ impl PictureViewRust {
                     .cloned()
                     .map(|layer| super::super::document_session::PathRestore::Layer {
                         target,
-                        layer,
+                        layer: Box::new(layer),
                     })
             });
             match backup {

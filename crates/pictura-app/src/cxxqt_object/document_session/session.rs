@@ -872,7 +872,7 @@ impl PictureViewRust {
                 }
                 PathRestore::Layer { target, layer } => {
                     if let Some(current) = pictura_render::resolve_path_mut(doc, &target) {
-                        *current = layer;
+                        *current = *layer;
                     }
                     Presentation::rebuild(Rebuild::Sync)
                 }

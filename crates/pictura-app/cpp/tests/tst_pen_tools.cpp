@@ -337,7 +337,10 @@ void PenToolsTest::penAutoAddDelete()
     QCOMPARE(points(f, 0), 4);
 
     // Off, the same click starts a new subpath.
-    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set({false, false, 2.0, false, 1});
+    auto options = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->get();
+    options.autoAddDelete = false;
+    options.mode = 1;
+    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set(options);
     click(f, QPointF(30, 10));
     QCOMPARE(pictura::path_subpath_count(*f.view), 2);
     f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set({});
@@ -381,9 +384,13 @@ void PenToolsTest::freeformPenTool()
     for (int i = 0; i <= 80; ++i) {
         wave.append(QPointF(10 + i, 80 + 3 * std::sin(i / 4.0)));
     }
-    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set({true, false, 0.5, false, 1});
+    auto options = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->get();
+    options.mode = 1;
+    options.curveFit = 0.5;
+    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set(options);
     f.drag(wave);
-    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set({true, false, 10.0, false, 1});
+    options.curveFit = 10.0;
+    f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen)->set(options);
     f.drag(wave);
     QVERIFY2(!pictura::path_subpath_closed(*f.view, 1), "an open stroke closed");
     QVERIFY2(points(f, 1) > points(f, 2), "Curve Fit did not simplify");

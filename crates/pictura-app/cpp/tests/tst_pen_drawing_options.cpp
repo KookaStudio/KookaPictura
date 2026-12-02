@@ -11,12 +11,14 @@
 #include "qt_test_support.h"
 #include "selftest_paint_fixture.h"
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
@@ -98,19 +100,37 @@ bool chooseSolid(pictura::PicturaMainWindow& window, const char* button, const c
     QAction* solid = menuAction(window, button, action);
     if (!solid || !solid->isEnabled()) return false;
     bool picked = false;
+    const auto belongsToWindow = [&window](QWidget* widget) {
+        for (QWidget* parent = widget; parent; parent = parent->parentWidget()) {
+            if (parent == &window) return true;
+        }
+        return false;
+    };
     QTimer timer;
+    QElapsedTimer elapsed;
     timer.setInterval(5);
     QObject::connect(&timer, &QTimer::timeout, &window, [&]() {
-        auto* dialog = qobject_cast<pictura::ColorPickerDialog*>(QApplication::activeModalWidget());
-        if (!dialog) return;
-        auto* picker = dialog->findChild<pictura::ColorPicker*>();
-        if (!picker) { timer.stop(); dialog->reject(); return; }
-        picker->setColor(color);
-        picked = true;
-        timer.stop();
-        dialog->accept();
+        for (auto* widget : QApplication::allWidgets()) {
+            auto* dialog = qobject_cast<pictura::ColorPickerDialog*>(widget);
+            if (!dialog || !dialog->isVisible() || !belongsToWindow(dialog)) continue;
+            auto* picker = dialog->findChild<pictura::ColorPicker*>();
+            if (!picker) { timer.stop(); dialog->reject(); return; }
+            picker->setColor(color);
+            picked = true;
+            timer.stop();
+            dialog->accept();
+            return;
+        }
+        if (elapsed.elapsed() >= 5000) {
+            timer.stop();
+            for (auto* widget : QApplication::allWidgets()) {
+                auto* dialog = qobject_cast<QDialog*>(widget);
+                if (dialog && dialog->isVisible() && belongsToWindow(dialog)) dialog->reject();
+            }
+        }
     });
     pictura::ColorPickerDialog::setPickerPreference(0);
+    elapsed.start();
     timer.start();
     solid->trigger();
     timer.stop();
