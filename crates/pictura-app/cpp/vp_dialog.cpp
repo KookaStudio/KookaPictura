@@ -1,4 +1,5 @@
 #include "vp_dialog.h"
+#include "filter_workspace_profile.h"
 #include <QtCore/QCoreApplication>
 #include "dialogs.h"
 #include "frame.h"
@@ -289,8 +290,11 @@ void VanishingPointDialog::toolChanged(int tool)
 {
     // A floating selection drops when a tool other than Marquee or
     // Transform takes over.
-    if (ready_ && tool != Marquee && tool != Transform && vp_drop_float()) {
-        canvas_->refreshAll();
+    if (ready_ && tool != Marquee && tool != Transform) {
+        FilterWorkspaceStage profile("vp-drop-float");
+        const bool changed = vp_drop_float();
+        profile.finish();
+        if (changed) { canvas_->refreshAll(); }
     }
     canvas_->setMode(static_cast<VpCanvas::Mode>(tool));
     options_->showFor(tool);

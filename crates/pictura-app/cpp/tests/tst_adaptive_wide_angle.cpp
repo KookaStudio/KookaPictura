@@ -4,6 +4,7 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QSysInfo>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
@@ -33,6 +34,7 @@
 
 #include "qt_test_support.h"
 #include "filter_preview_watchdog.h"
+#include "filter_workspace_profile.h"
 
 using pictura::AdaptiveWideAngleDialog;
 using pictura::AwaCanvas;
@@ -165,6 +167,7 @@ private slots:
     void saveAndLoadConstraints();
     void flyoutUsesTheAppFileDialogs();
     void detailDrawsConstraints();
+    void profileDenseConstraintStages();
     void smartObjectAttachesASmartFilter();
     void smartFilterSurvivesSaveAndReopen();
 

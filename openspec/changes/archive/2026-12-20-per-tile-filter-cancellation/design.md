@@ -47,3 +47,59 @@ Deterministic tests use a test-only, token-keyed one-shot hook at an actual canc
 GUI preview tests use an independently timed watchdog and a test-only thread-safe hold identifier/release function, so a regression that blocks Qt's event loop cannot hang the suite. Hold identifiers remain unique and valid for concurrent, repeated release after the view or job is removed; release is idempotent and never accesses a destroyed QObject. Cancellation assertions include removal of the canvas preview overlay.
 
 For the ignored engine profile, an opt-in profiling probe observes entry and exit of a named work stage without pausing its computation, and the profiling thread requests cancellation while that stage is active and timestamps the request. The harness bounds completion with a channel timeout; it reports the observed join time as an upper bound and never treats an unavailable stage as a pass. UI-triggered timing is measured separately.
+
+### Specialized workspace stage measurements
+
+The opt-in `PICTURA_PROFILE_FILTER_WORKSPACES` trace records the elapsed
+nanoseconds of a real operation on its executing thread. Each record identifies
+the stage and a relevant count where available. The merge record names the base
+and dirty patch byte counts, the allocated output byte count, and whether the
+copy completed, failed or was cancelled. These counts describe image buffers.
+Peak process RSS requires a separate measurement.
+Trace logging occurs after measuring the stage, and runs with tracing disabled
+remain suitable for cancellation timing. Trace timers do not pause, cancel or
+schedule work.
+
+Use the GUI scenarios to exercise dense Adaptive Wide Angle constraints
+(overlay assembly, viewport paint, Detail paint, and file save/load) and a
+deep Vanishing Point family (grid lookup and conversion, grid paint, hit and
+cycle, plane drag, marquee/Transform and Brush/Stamp input, eyedropper, float
+drop, stroke release and full-frame dirty-patch merge). Because Qt services
+interleaved paints and requests, counts vary with coalescing. Confirm required
+stages appeared, retain the counts, discard one warmup, then record three
+independent runs. Use the same dimensions, plane depth, constraints, brush
+settings and patch limits when comparing runs. Use a representative native
+display and log platform and hardware with results.
+
+A synchronous operation's elapsed time is evidence about UI occupation. It
+provides no cancel-request timestamp or worker exit timestamp. Keep the 100 ms
+worker and restored-UI checks in the existing cancellation plan. Any unmeasured
+stages, unavailable backend or failed threshold still leave #945 open.
+
+Run the Qt Test driver directly from a built tree so it inherits the native
+display environment. The CTest registrations select the offscreen backend.
+
+```sh
+PICTURA_PROFILE_FILTER_WORKSPACES=1 path/to/tst_driver_filters --suite tst_adaptive_wide_angle profileDenseConstraintStages -maxwarnings 0
+PICTURA_PROFILE_FILTER_WORKSPACES=1 path/to/tst_driver_filters --suite tst_vanishing_point_retouch profileWorkspaceStages -maxwarnings 0
+```
+
+The AWA fixture uses a 1600 × 1200 RGB8 document with Preview off and 128
+horizontal constraints. Retain the `awa-viewport-constraints`,
+`awa-detail-overlay`, `awa-detail-draw`, `awa-constraint-save`, and
+`awa-constraint-load` records. For the overlay records use the samples
+whose count is 128.
+
+The VP fixture uses a 6000 × 4000 RGB8 document with 32 related planes and
+one root, a 24 px grid, a 120 × 120 floating selection with Heal On, and
+96 px Brush and 32 px Stamp strokes. Retain the `vp-grid-prepare` (nonzero
+count), `vp-grid-draw` (count 33), `vp-plane-hit`, `vp-plane-cycle`,
+`vp-plane-press`, `vp-plane-drag`, `vp-select-plane`, `vp-tool-press`,
+`vp-tool-drag`, `vp-tool-release`, `vp-eyedropper`, `vp-drop-float`,
+`vp-preview-merge`, and `vp-preview-publish` records. The tool value uses
+the workspace's existing order (2 Marquee, 3 Stamp, 4 Brush, 5 Transform).
+For merge, retain the input and output sizes, and use the dirty patch sizes to
+compare equivalent completed copies. Report failed and cancelled copies
+separately. A completed copy may still be superseded before publication. For repeated events retain the per-run maximum as
+well as the sample count. Record CPU model, logical threads, RAM, Qt
+version, QPA platform and device pixel ratio.
