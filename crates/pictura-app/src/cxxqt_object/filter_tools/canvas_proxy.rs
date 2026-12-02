@@ -99,7 +99,12 @@ pub(in crate::cxxqt_object) fn pane_buffer(
     let filter = crate::cxxqt_object::filter_map::filter_from_kind_params(kind, params);
     if super::smart_apply::on_smart_object(rust) {
         let doc = rust.session.doc.as_ref()?;
-        let region = PsdRect { top: 0, left: 0, bottom: doc.height as i32, right: doc.width as i32 };
+        let region = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: doc.height as i32,
+            right: doc.width as i32,
+        };
         let scale = f64::from(max_edge) / f64::from(doc.width.max(doc.height).max(1));
         let steps = [super::smart_apply::step(kind, params)?];
         let buffer = smart_proxy_buffer(rust, &steps, false, region, scale)?;

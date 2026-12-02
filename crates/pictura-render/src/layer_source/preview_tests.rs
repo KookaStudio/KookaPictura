@@ -21,13 +21,20 @@ fn smart_preview_cache_budget() {
     });
     pictura_codec::attach_lens_correction_filter(
         &mut layer,
-        &[1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0],
-    ).unwrap();
+        &[
+            1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0,
+        ],
+    )
+    .unwrap();
     let document = doc(4, 4, vec![layer]);
     let layer = &document.layers[0];
     let before = cache_len();
     assert!(filtered_source_if_ready(layer, &document).is_none());
-    assert_eq!(cache_len(), before, "a cold probe never schedules or builds");
+    assert_eq!(
+        cache_len(),
+        before,
+        "a cold probe never schedules or builds"
+    );
     let (region, hash) = filtered_source_key(layer, &document).unwrap();
     let key = Key::new(Kind::Filtered, hash);
     let pixels = Arc::new(PixelBuffer::new(4, 4, 4));
@@ -41,7 +48,9 @@ fn smart_preview_cache_budget() {
     assert_eq!(cache_len(), 0, "an evicted probe never rebuilds");
     set_budget_for_test(1);
     let _reset = BudgetReset;
-    let _ = lookup(key, || Artifact::Buffer(Arc::new(PixelBuffer::new(4, 4, 4))));
+    let _ = lookup(key, || {
+        Artifact::Buffer(Arc::new(PixelBuffer::new(4, 4, 4)))
+    });
     assert!(filtered_source_if_ready(layer, &document).is_none());
 }
 
@@ -56,10 +65,14 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
         smart_object: Some(object),
         ..Default::default()
     });
-    let filter = crate::smart_filter_record(&[pictura_codec::FilterStep {
-        kind: "gaussian-blur".to_string(),
-        slots: vec![0.1],
-    }], false).unwrap();
+    let filter = crate::smart_filter_record(
+        &[pictura_codec::FilterStep {
+            kind: "gaussian-blur".to_string(),
+            slots: vec![0.1],
+        }],
+        false,
+    )
+    .unwrap();
     pictura_codec::append_smart_filter(&mut layer, filter).unwrap();
     let mut document = doc(4, 4, vec![layer]);
     let mut source = PixelBuffer::new(4, 4, 4);
@@ -78,5 +91,9 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
         .expect("the pinned source is sufficient");
     assert_eq!(output.data[0], 200);
     assert_eq!(output.data[48], 255);
-    assert_eq!(cache_len(), 0, "staging must not look up or rebuild the evicted source");
+    assert_eq!(
+        cache_len(),
+        0,
+        "staging must not look up or rebuild the evicted source"
+    );
 }
