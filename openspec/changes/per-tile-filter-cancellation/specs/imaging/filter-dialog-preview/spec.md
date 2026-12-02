@@ -57,7 +57,7 @@ on cancellation.
 - **WHEN** OK is pressed after the exact picture for the same values is ready
 - **THEN** the commit installs the layer the worker filtered and records one history state
 
-#### Scenario: A layer-mask target previews on a worker [fdp_full_zoom_mask]
+#### Scenario: Full-zoom preview on a layer-mask target [fdp_full_zoom_mask]
 
 - **WHEN** a whole-layer filter preview over more than 4 MP at 100% zoom targets a layer mask
 - **THEN** the dialog previews the mask on a worker, remains responsive, and Cancel restores the mask exactly

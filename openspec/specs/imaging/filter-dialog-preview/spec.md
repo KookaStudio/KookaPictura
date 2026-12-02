@@ -205,7 +205,7 @@ keep the mask-sized synchronous preview path even at 100% and above.
 - **WHEN** OK is pressed after the exact picture for the same values is ready
 - **THEN** the commit installs the layer the worker filtered and records one history state
 
-#### Scenario: A layer-mask target keeps the synchronous preview [fdp_full_zoom_mask]
+#### Scenario: Full-zoom preview on a layer-mask target [fdp_full_zoom_mask]
 
 - **WHEN** a whole-layer filter preview over more than 4 MP at 100% zoom targets a layer mask
 - **THEN** the dialog previews the mask synchronously on the mask-sized plane and Cancel restores the mask exactly
