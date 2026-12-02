@@ -295,6 +295,7 @@ private:
 PresetManager::PresetManager(PresetStore& store, PresetType initialType, QWidget* parent)
     : QDialog(parent), store_(store)
 {
+    setObjectName(QStringLiteral("presetManagerDialog"));
     setWindowTitle(tr("Preset Manager"));
     resize(610, 420);
     auto* layout = new QVBoxLayout(this);
@@ -396,16 +397,16 @@ void PresetManager::changeDisplay()
     model_->setDisplay(mode != 0, !grid || type() != PresetType::Swatches, mode == 5);
 }
 
-void PresetManager::pickImport(bool replace)
+void PresetManager::pickImport(bool replace, bool offerSaveFirst)
 {
     const auto path = QFileDialog::getOpenFileName(this, tr("Open Preset Library"),
                                                   presetLibraryFolder(type()), presetFileFilter(type(), false));
     if (!path.isEmpty()) {
-        importFile(path, replace);
+        importFile(path, replace, offerSaveFirst);
     }
 }
 
-void PresetManager::importFile(QString path, bool replace)
+void PresetManager::importFile(QString path, bool replace, bool offerSaveFirst)
 {
     cancelImport();
     const auto kind = type();
@@ -413,10 +414,10 @@ void PresetManager::importFile(QString path, bool replace)
     importType_ = kind;
     importRequest_ = request;
     const QPointer<PresetManager> dialog(this);
-    QThreadPool::globalInstance()->start([dialog, kind, request, path = std::move(path), replace] {
+    QThreadPool::globalInstance()->start([dialog, kind, request, path = std::move(path), replace, offerSaveFirst] {
         auto report = readPresetFile(path, kind);
         QMetaObject::invokeMethod(QCoreApplication::instance(),
-            [dialog, kind, request, replace, report = std::move(report)] {
+            [dialog, kind, request, replace, offerSaveFirst, report = std::move(report)] {
                 if (!dialog || dialog->type() != kind || !dialog->store_.isCurrentImport(kind, request)) {
                     return;
                 }
@@ -431,6 +432,14 @@ void PresetManager::importFile(QString path, bool replace)
                 }
                 if (!dialog || dialog->type() != kind || !dialog->store_.isCurrentImport(kind, request)) return;
                 if (!replace && report.rows.isEmpty()) return;
+                if (kind == PresetType::Swatches && replace && offerSaveFirst
+                    && !dialog->confirmSwatchReplacement(request)) {
+                    return;
+                }
+                if (!dialog || dialog->type() != kind
+                    || !dialog->store_.isCurrentImport(kind, request)) {
+                    return;
+                }
                 auto rows = replace ? PresetRows{} : dialog->store_.rows(kind);
                 for (auto row : report.rows) {
                     row.id = 0;
@@ -460,12 +469,67 @@ void PresetManager::cancelImport()
     }
 }
 
+QString PresetManager::pickFormattedSave(const QString& format)
+{
+    QFileDialog chooser(this, tr("Save Swatches"), presetLibraryFolder(PresetType::Swatches),
+                        tr("Adobe Swatches (*.%1)").arg(format));
+    chooser.setAcceptMode(QFileDialog::AcceptSave);
+    chooser.setFileMode(QFileDialog::AnyFile);
+    chooser.setDefaultSuffix(format);
+    if (runDialog(chooser, this) != QDialog::Accepted) {
+        return {};
+    }
+    const QString path = chooser.selectedFiles().value(0);
+    if (QFileInfo(path).suffix().compare(format, Qt::CaseInsensitive) != 0) {
+        failure(this, tr("Choose a filename ending in .%1.").arg(format));
+        return {};
+    }
+    return path;
+}
+
+bool PresetManager::confirmSwatchReplacement(quint64 request)
+{
+    const auto kind = PresetType::Swatches;
+    if (store_.rows(kind).isEmpty()) {
+        return true;
+    }
+    const auto choice = QMessageBox::question(this, tr("Replace Swatches"),
+        tr("Save the current swatches before replacing them?"),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (!store_.isCurrentImport(kind, request)) {
+        return false;
+    }
+    if (choice == QMessageBox::Discard) {
+        return true;
+    }
+    if (choice != QMessageBox::Save) {
+        return false;
+    }
+    const auto rows = store_.rows(kind);
+    const QString path = pickFormattedSave(QStringLiteral("aco"));
+    if (path.isEmpty() || !store_.isCurrentImport(kind, request)) {
+        return false;
+    }
+    QString error;
+    if (!savePresetFile(path, kind, rows, &error)) {
+        failure(this, error);
+        return false;
+    }
+    return true;
+}
+
 void PresetManager::saveSet(const QString& format)
 {
     const auto kind = type();
+    if (!format.isEmpty()) {
+        const QString path = pickFormattedSave(format);
+        if (!path.isEmpty()) {
+            exportFile(path, false);
+        }
+        return;
+    }
     QString filter;
-    const auto filters = format.isEmpty() ? presetFileFilter(kind, true)
-                                          : tr("Adobe Swatches (*.%1)").arg(format);
+    const auto filters = presetFileFilter(kind, true);
     auto path = QFileDialog::getSaveFileName(this, tr("Save Preset Set"), presetLibraryFolder(kind),
                                              filters, &filter);
     if (path.isEmpty()) {
@@ -483,12 +547,12 @@ void PresetManager::saveSet(const QString& format)
     exportFile(std::move(path));
 }
 
-void PresetManager::exportFile(QString path)
+void PresetManager::exportFile(QString path, bool selectionOnly)
 {
     const auto kind = type();
     auto rows = store_.rows(kind);
     const auto indices = list_->selectionModel()->selectedIndexes();
-    if (!indices.isEmpty()) {
+    if (selectionOnly && !indices.isEmpty()) {
         QSet<quint64> ids;
         for (const auto& index : indices) {
             ids.insert(index.data(Qt::UserRole).toULongLong());
@@ -544,7 +608,7 @@ void PresetManager::runLibraryAction(const QString& action)
     if (action == QStringLiteral("swatches.load")) {
         pickImport(false);
     } else if (action == QStringLiteral("swatches.replace")) {
-        pickImport(true);
+        pickImport(true, true);
     } else if (action == QStringLiteral("swatches.save")) {
         saveSet(QStringLiteral("aco"));
     } else if (action == QStringLiteral("swatches.exchange")) {
@@ -564,7 +628,7 @@ void PresetManager::runLibraryAction(const QString& action)
     } else if (action.startsWith(QStringLiteral("append:"))) {
         importFile(action.mid(7), false);
     } else if (action.startsWith(QStringLiteral("replace:"))) {
-        importFile(action.mid(8), true);
+        importFile(action.mid(8), true, type() == PresetType::Swatches);
     }
 }
 

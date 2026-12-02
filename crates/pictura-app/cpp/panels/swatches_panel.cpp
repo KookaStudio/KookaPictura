@@ -3,14 +3,19 @@
 #include "color_panel.h"
 #include "preset_manager.h"
 #include "preset_store.h"
+#include "session.h"
 
 #include <QtCore/QEvent>
+#include <QtCore/QFileInfo>
 #include <QtCore/QScopedValueRollback>
 #include <QtGui/QAction>
 #include <QtGui/QHelpEvent>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QPaintEvent>
 #include <QtGui/QPainter>
 #include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QScrollArea>
@@ -19,6 +24,7 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 
 namespace pictura {
@@ -28,6 +34,22 @@ namespace {
 constexpr int kCell = 17;
 constexpr int kGap = 1;
 constexpr int kMargin = 2;
+
+using DisplayMode = SwatchGrid::DisplayMode;
+constexpr std::array<const char*, 5> kDisplayActions{
+    "swatches.display.text",
+    "swatches.display.smallThumbnail",
+    "swatches.display.largeThumbnail",
+    "swatches.display.smallList",
+    "swatches.display.largeList",
+};
+
+int displayIndex(const QString& action)
+{
+    const auto found = std::find_if(kDisplayActions.cbegin(), kDisplayActions.cend(),
+                                   [&action](const char* id) { return action == QLatin1String(id); });
+    return found == kDisplayActions.cend() ? -1 : int(found - kDisplayActions.cbegin());
+}
 
 const QColor kMarkOuter(0x1e, 0x1e, 0x1e);
 const QColor kMarkInner(0xff, 0xff, 0xff);
@@ -88,8 +110,16 @@ QList<Swatch> SwatchGrid::defaultSwatches()
 
 void SwatchGrid::setSwatches(QList<Swatch> swatches)
 {
+    const quint64 selectedId = current_ >= 0 ? swatches_.at(current_).presetId : 0;
     swatches_ = std::move(swatches);
     current_ = -1;
+    if (selectedId != 0) {
+        const auto selected = std::find_if(swatches_.cbegin(), swatches_.cend(),
+            [selectedId](const Swatch& swatch) { return swatch.presetId == selectedId; });
+        if (selected != swatches_.cend()) {
+            current_ = int(selected - swatches_.cbegin());
+        }
+    }
     updateGeometry();
     update();
     emit countChanged();
@@ -127,6 +157,39 @@ bool SwatchGrid::removeSwatch(int index)
     return true;
 }
 
+void SwatchGrid::renameSwatch(int index, const QString& name)
+{
+    if (index >= 0 && index < swatches_.size()) {
+        swatches_[index].name = name;
+        update(cellRect(index));
+    }
+}
+
+void SwatchGrid::setDisplayMode(DisplayMode mode)
+{
+    if (displayMode_ != mode) {
+        displayMode_ = mode;
+        updateGeometry();
+        update();
+    }
+}
+
+bool SwatchGrid::gridLayout() const
+{
+    return displayMode_ == DisplayMode::SmallThumbnail || displayMode_ == DisplayMode::LargeThumbnail;
+}
+
+int SwatchGrid::cellSide() const
+{
+    return displayMode_ == DisplayMode::LargeThumbnail || displayMode_ == DisplayMode::LargeList
+        ? 30 : kCell;
+}
+
+int SwatchGrid::rowHeight() const
+{
+    return gridLayout() ? cellSide() : qMax(cellSide(), fontMetrics().height() + 4);
+}
+
 QString SwatchGrid::nextSwatchName() const
 {
     const QString prefix = tr("Swatch ");
@@ -146,8 +209,11 @@ QString SwatchGrid::nextSwatchName() const
 
 int SwatchGrid::columnsForWidth(int width) const
 {
+    if (!gridLayout()) {
+        return 1;
+    }
     const int usable = width - kMargin * 2 + kGap;
-    return qMax(1, usable / (kCell + kGap));
+    return qMax(1, usable / (cellSide() + kGap));
 }
 
 int SwatchGrid::columns() const { return columnsForWidth(width()); }
@@ -156,25 +222,30 @@ int SwatchGrid::heightFor(int width) const
 {
     const int across = columnsForWidth(width);
     const int rows = (int(swatches_.size()) + across - 1) / across;
-    return kMargin * 2 + rows * (kCell + kGap);
+    return kMargin * 2 + rows * (rowHeight() + kGap);
 }
 
 QSize SwatchGrid::sizeHint() const
 {
-    return QSize(kMargin * 2 + kCell * 8 + kGap * 7, heightFor(width()));
+    return QSize(kMargin * 2 + cellSide() * 8 + kGap * 7, heightFor(width()));
 }
 
 QSize SwatchGrid::minimumSizeHint() const
 {
-    return QSize(kMargin * 2 + kCell, heightFor(width()));
+    return QSize(kMargin * 2 + cellSide(), heightFor(width()));
 }
 
 QRect SwatchGrid::cellRect(int index) const
 {
     const int across = columns();
-    const int column = index % across;
     const int row = index / across;
-    return QRect(kMargin + column * (kCell + kGap), kMargin + row * (kCell + kGap), kCell, kCell);
+    const int top = kMargin + row * (rowHeight() + kGap);
+    if (!gridLayout()) {
+        return QRect(kMargin, top, qMax(0, width() - 2 * kMargin), rowHeight());
+    }
+    const int column = index % across;
+    const int side = cellSide();
+    return QRect(kMargin + column * (side + kGap), top, side, side);
 }
 
 int SwatchGrid::indexAt(const QPoint& pos) const
@@ -183,8 +254,8 @@ int SwatchGrid::indexAt(const QPoint& pos) const
         return -1;
     }
     const int across = columns();
-    const int column = (pos.x() - kMargin) / (kCell + kGap);
-    const int row = (pos.y() - kMargin) / (kCell + kGap);
+    const int column = gridLayout() ? (pos.x() - kMargin) / (cellSide() + kGap) : 0;
+    const int row = (pos.y() - kMargin) / (rowHeight() + kGap);
     if (pos.x() < kMargin || pos.y() < kMargin || column >= across) {
         return -1;
     }
@@ -205,20 +276,43 @@ void SwatchGrid::resizeEvent(QResizeEvent* event)
 
 void SwatchGrid::paintEvent(QPaintEvent* event)
 {
-    Q_UNUSED(event)
     QPainter painter(this);
-    for (int i = 0; i < swatches_.size(); ++i) {
+    const int pitch = rowHeight() + kGap;
+    const int across = columns();
+    const int first = qMax(0, (event->rect().top() - kMargin) / pitch) * across;
+    const int pastLast = qMin(int(swatches_.size()),
+        ((event->rect().bottom() - kMargin) / pitch + 1) * across);
+    for (int i = first; i < pastLast; ++i) {
         const QRect cell = cellRect(i);
-        painter.fillRect(cell, swatches_.at(i).color);
-        painter.setPen(QPen(QColor(0, 0, 0, 90), 1));
-        painter.drawRect(cell.adjusted(0, 0, -1, -1));
-    }
-    if (current_ >= 0 && current_ < swatches_.size()) {
-        const QRect cell = cellRect(current_);
-        painter.setPen(QPen(kMarkOuter, 1));
-        painter.drawRect(cell.adjusted(0, 0, -1, -1));
-        painter.setPen(QPen(kMarkInner, 1));
-        painter.drawRect(cell.adjusted(1, 1, -2, -2));
+        const Swatch& swatch = swatches_.at(i);
+        const bool current = i == current_;
+        if (gridLayout()) {
+            painter.fillRect(cell, swatch.color);
+            painter.setPen(QPen(QColor(0, 0, 0, 90), 1));
+            painter.drawRect(cell.adjusted(0, 0, -1, -1));
+            if (current) {
+                painter.setPen(QPen(kMarkOuter, 1));
+                painter.drawRect(cell.adjusted(0, 0, -1, -1));
+                painter.setPen(QPen(kMarkInner, 1));
+                painter.drawRect(cell.adjusted(1, 1, -2, -2));
+            }
+            continue;
+        }
+        if (current) {
+            painter.fillRect(cell, palette().highlight());
+        }
+        QRect text = cell.adjusted(4, 0, -4, 0);
+        if (displayMode_ != DisplayMode::TextOnly) {
+            const int chip = cellSide() - 4;
+            const QRect colorRect(text.left(), cell.top() + (cell.height() - chip) / 2, chip, chip);
+            painter.fillRect(colorRect, swatch.color);
+            painter.setPen(QPen(QColor(0, 0, 0, 90), 1));
+            painter.drawRect(colorRect.adjusted(0, 0, -1, -1));
+            text.setLeft(colorRect.right() + 6);
+        }
+        painter.setPen(current ? palette().highlightedText().color() : palette().text().color());
+        painter.drawText(text, Qt::AlignVCenter | Qt::TextSingleLine,
+                         fontMetrics().elidedText(swatch.name, Qt::ElideRight, qMax(0, text.width())));
     }
 }
 
@@ -248,6 +342,16 @@ void SwatchGrid::mousePressEvent(QMouseEvent* event)
     }
 }
 
+void SwatchGrid::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    const int index = indexAt(event->position().toPoint());
+    if (index >= 0 && event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
+        emit renameSwatchRequested(index);
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+
 bool SwatchGrid::event(QEvent* event)
 {
     if (event->type() == QEvent::ToolTip) {
@@ -273,6 +377,7 @@ SwatchesPanel::SwatchesPanel(ColorState* state, QWidget* parent)
     root->setSpacing(0);
 
     grid_ = new SwatchGrid(this);
+    grid_->setDisplayMode(DisplayMode(qBound(0, loadSession().swatchesDisplayMode, 4)));
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("swatchScroll"));
     scroll->setWidget(grid_);
@@ -309,6 +414,7 @@ SwatchesPanel::SwatchesPanel(ColorState* state, QWidget* parent)
     connect(deleteButton_, &QToolButton::clicked, this, &SwatchesPanel::deleteCurrentSwatch);
     connect(grid_, &SwatchGrid::newSwatchRequested, this,
             &SwatchesPanel::addSwatchFromForeground);
+    connect(grid_, &SwatchGrid::renameSwatchRequested, this, &SwatchesPanel::renameSwatch);
     connect(grid_, &SwatchGrid::currentChanged, this,
             [this](int index) { deleteButton_->setEnabled(index >= 0); });
     deleteButton_->setEnabled(grid_->current() >= 0);
@@ -318,8 +424,8 @@ SwatchesPanel::SwatchesPanel(ColorState* state, QWidget* parent)
         connect(grid_, &SwatchGrid::backgroundPicked, state_, &ColorState::setBackground);
     }
 
-    setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(this, &QWidget::customContextMenuRequested, this, &SwatchesPanel::showContextMenu);
+    grid_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(grid_, &QWidget::customContextMenuRequested, this, &SwatchesPanel::showContextMenu);
 }
 
 void SwatchesPanel::addSwatchFromForeground()
@@ -381,9 +487,88 @@ void SwatchesPanel::refreshPresetGrid()
     grid_->setSwatches(std::move(colors));
 }
 
+void SwatchesPanel::setDisplayMode(DisplayMode mode)
+{
+    if (grid_->displayMode() == mode) {
+        return;
+    }
+    grid_->setDisplayMode(mode);
+    auto session = loadSession();
+    session.swatchesDisplayMode = int(mode);
+    saveSession(session);
+}
+
+void SwatchesPanel::renameSwatch(int index)
+{
+    if (index < 0 || index >= grid_->swatches().size()) {
+        return;
+    }
+    const Swatch selected = grid_->swatches().at(index);
+    bool accepted = false;
+    const QString name = QInputDialog::getText(this, tr("Rename Swatch"), tr("Name:"),
+        QLineEdit::Normal, selected.name, &accepted).trimmed();
+    if (!accepted || name.isEmpty() || name == selected.name) {
+        return;
+    }
+    if (!presets_) {
+        grid_->renameSwatch(index, name);
+        return;
+    }
+    auto rows = presets_->rows(PresetType::Swatches);
+    const auto row = std::find_if(rows.begin(), rows.end(), [&selected](const PresetRow& entry) {
+        return selected.presetId != 0 && entry.id == selected.presetId;
+    });
+    if (row == rows.end()) {
+        return;
+    }
+    row->name = name;
+    QString error;
+    if (!presets_->replace(PresetType::Swatches, std::move(rows), &error)) {
+        QMessageBox::warning(this, tr("Swatches"), error);
+    }
+}
+
 void SwatchesPanel::runPresetCommand(const QString& action)
 {
+    if (const int index = displayIndex(action); index >= 0) {
+        setDisplayMode(DisplayMode(index));
+        return;
+    }
     openPresetManager(window(), PresetType::Swatches, action);
+}
+
+void SwatchesPanel::updatePanelMenu(QMenu* menu)
+{
+    for (QAction* action : menu->findChildren<QAction*>()) {
+        const int index = displayIndex(action->data().toString());
+        if (index >= 0) {
+            action->setChecked(DisplayMode(index) == grid_->displayMode());
+        }
+    }
+
+    for (QAction* action : menu->actions()) {
+        if (action->property("swatchesLibrary").toBool()) {
+            menu->removeAction(action);
+            if (auto* submenu = action->menu()) {
+                submenu->deleteLater();
+            } else {
+                action->deleteLater();
+            }
+        }
+    }
+    const auto files = discoveredPresetFiles(PresetType::Swatches);
+    if (!files.isEmpty()) {
+        QAction* separator = menu->addSeparator();
+        separator->setProperty("swatchesLibrary", true);
+    }
+    for (const QString& file : files) {
+        QMenu* library = menu->addMenu(QFileInfo(file).completeBaseName());
+        library->menuAction()->setProperty("swatchesLibrary", true);
+        library->addAction(tr("Append"), this,
+                           [this, file] { runPresetCommand(QStringLiteral("append:") + file); });
+        library->addAction(tr("Replace"), this,
+                           [this, file] { runPresetCommand(QStringLiteral("replace:") + file); });
+    }
 }
 
 void SwatchesPanel::showContextMenu(const QPoint& at)
@@ -391,13 +576,35 @@ void SwatchesPanel::showContextMenu(const QPoint& at)
     QMenu menu(this);
     QAction* add = menu.addAction(tr("New Swatch"));
     connect(add, &QAction::triggered, this, &SwatchesPanel::addSwatchFromForeground);
+    const int target = grid_->indexAt(at);
+    const quint64 targetId = target >= 0 ? grid_->swatches().at(target).presetId : 0;
+    QAction* rename = menu.addAction(tr("Rename Swatch…"));
+    rename->setEnabled(target >= 0);
+    connect(rename, &QAction::triggered, this, [this, target, targetId] {
+        if (targetId == 0) {
+            renameSwatch(target);
+            return;
+        }
+        const auto& swatches = grid_->swatches();
+        const auto item = std::find_if(swatches.cbegin(), swatches.cend(),
+            [targetId](const Swatch& swatch) { return swatch.presetId == targetId; });
+        if (item != swatches.cend()) {
+            renameSwatch(int(item - swatches.cbegin()));
+        }
+    });
     QAction* remove = menu.addAction(tr("Delete Swatch"));
     remove->setEnabled(grid_->current() >= 0);
     connect(remove, &QAction::triggered, this, &SwatchesPanel::deleteCurrentSwatch);
     menu.addSeparator();
     QAction* reset = menu.addAction(tr("Reset Swatches"));
-    connect(reset, &QAction::triggered, this, &SwatchesPanel::resetSwatches);
-    menu.exec(mapToGlobal(at));
+    connect(reset, &QAction::triggered, this, [this] {
+        if (presets_) {
+            runPresetCommand(QStringLiteral("swatches.reset"));
+        } else {
+            resetSwatches();
+        }
+    });
+    menu.exec(grid_->mapToGlobal(at));
 }
 
 } // namespace pictura

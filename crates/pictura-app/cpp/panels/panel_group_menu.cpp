@@ -22,8 +22,6 @@
 #include <functional>
 #include "swatches_panel.h"
 #include "tool_presets_panel.h"
-#include "preset_store.h"
-#include <QtCore/QFileInfo>
 
 namespace pictura {
 
@@ -155,17 +153,17 @@ const QHash<QString, QList<MenuRow>>& panelMenuTable()
          {
              dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "New Swatch…"))),
              sub(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Display")), true),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small Thumbnail"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large Thumbnail"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small List"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large List"))),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Text Only")), QStringLiteral("swatches.display.text")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small Thumbnail")), QStringLiteral("swatches.display.smallThumbnail")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large Thumbnail")), QStringLiteral("swatches.display.largeThumbnail")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small List")), QStringLiteral("swatches.display.smallList")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large List")), QStringLiteral("swatches.display.largeList")),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Preset Manager…")), QStringLiteral("swatches.manager"), true),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Load Swatches…")), QStringLiteral("swatches.load")),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Save Swatches…")), QStringLiteral("swatches.save")),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Save Swatches For Exchange…")), QStringLiteral("swatches.exchange")),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Replace Swatches…")), QStringLiteral("swatches.replace")),
              imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Reset Swatches")), QStringLiteral("swatches.reset")),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "(libraries list)")), true),
          }},
         {QStringLiteral("toolPresetsPanel"),
          {
@@ -608,13 +606,6 @@ void PanelGroup::updateHeaderMenu()
     populatePanelMenu(headerMenu_, panel,
                       [this](const QString& id) { runPanelPreference(id); },
                       owningHost() ? owningHost()->commands() : nullptr);
-    if (auto* swatches = qobject_cast<SwatchesPanel*>(tabs_->currentWidget())) {
-        for (const auto& file : discoveredPresetFiles(PresetType::Swatches)) {
-            auto* library = headerMenu_->addMenu(QFileInfo(file).completeBaseName());
-            library->addAction(tr("Append"), swatches, [swatches, file] { swatches->runPresetCommand(QStringLiteral("append:") + file); });
-            library->addAction(tr("Replace"), swatches, [swatches, file] { swatches->runPresetCommand(QStringLiteral("replace:") + file); });
-        }
-    }
     QObject::connect(headerMenu_, &QMenu::aboutToShow, headerMenu_, [this, panel] {
         menuModifiersValid_ = false;
         // The menu is built once; re-read every command's state so a document
