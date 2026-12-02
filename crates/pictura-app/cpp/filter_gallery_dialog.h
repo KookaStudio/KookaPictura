@@ -5,6 +5,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QPair>
 #include <QtCore/QPoint>
+#include <QtCore/QPointer>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
 #include <QtCore/QString>
@@ -53,6 +54,7 @@ public:
 
     explicit FilterGalleryDialog(PictureView* view, QWidget* parent = nullptr,
                                  const QColor& background = Qt::white);
+    ~FilterGalleryDialog() override;
 
     // The gallery's filters by category, in CS6 order. A gallery filter with no
     // engine kernel yet is left out.
