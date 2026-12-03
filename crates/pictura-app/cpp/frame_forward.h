@@ -67,6 +67,7 @@ class PlaceholderPanel;
 class AdjustmentsPanel;
 class PreferencesDialog;
 class PropertiesPanel;
+class ScriptHost;
 class SearchBar;
 struct SearchEntry;
 class SystemInfoDialog;
