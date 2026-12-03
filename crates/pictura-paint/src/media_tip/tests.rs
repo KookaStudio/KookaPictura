@@ -38,11 +38,9 @@ fn erodible_wear_advances_with_contact() {
             .iter()
             .find(|c| c.id == -1)
             .unwrap();
+        let (rows, _) = alpha.data.as_slice().as_chunks::<240>();
         let mark = |x: usize| {
-            alpha
-                .data
-                .as_slice()
-                .chunks_exact(240)
+            rows.iter()
                 .map(|row| row[x - 10..x + 10].iter().filter(|&&a| a > 0).count())
                 .sum::<usize>()
         };
