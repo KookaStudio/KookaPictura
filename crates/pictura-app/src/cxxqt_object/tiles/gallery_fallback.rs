@@ -10,7 +10,7 @@ impl PictureViewRust {
     pub(in crate::cxxqt_object) fn ready_gallery_crop(
         &self,
         rect: PsdRect,
-    ) -> Option<PyramidLevel> {
+    ) -> Option<(PyramidLevel, f64)> {
         if self.smart_filter_edit.is_some()
             || self.has_active_session()
             || self.session.pending_previews.any()
@@ -42,7 +42,7 @@ impl PictureViewRust {
             if !keys.is_empty() && keys.iter().all(|&key| cache.contains(key)) {
                 let (pixels, missing) = cache.crop(source, level, crop);
                 debug_assert!(missing.is_empty());
-                return Some(pixels);
+                return Some((pixels, 1.0 / f64::from(step)));
             }
         }
         None
@@ -85,7 +85,8 @@ mod tests {
         refuses_without_building(&view);
         let pixels: Arc<[u8]> = vec![255; 8 * 8 * 4].into();
         view.tiles.cache.borrow_mut().insert(key, pixels.clone());
-        let crop = view.ready_gallery_crop(rect).expect("current crop");
+        let (crop, scale) = view.ready_gallery_crop(rect).expect("current crop");
+        assert_eq!(scale, 1.0);
         assert_eq!((crop.width(), crop.height()), (8, 8));
         view.tiles.cache.borrow_mut().damage(source, rect);
         refuses_without_building(&view);
