@@ -158,7 +158,11 @@ The dialog is a **static lookup table** per book: an ordered list of `(ink_numbe
 
 ### HUD
 
-A transient, canvas-anchored raster overlay. **Hue Strip** maps vertical position to hue, **Hue Wheel** maps angle to hue, and a field sets saturation and value. Space holds the last adjusted component while the pointer changes the other. Releasing the invoking button sets the foreground and closes the overlay.
+Kooka Pictura anchors the raster HUD to the canvas. The shortcut opens it, and motion and release of the invoking button leave the colour unchanged. A left click or drag previews a pick and applies it to the foreground on left release. The HUD stays open for further picks.
+
+The top-right control switches between **Hue Strip**, which maps vertical position to hue, and **Hue Wheel**, which maps angle to hue. Both modes use a field for saturation and value. Space holds the last adjusted component during a left pick, and re-pressing Alt or Option lets that pick sample the image.
+
+Left-click outside or right-click inside to dismiss. Right-click outside to dismiss and open the ordinary brush preset menu with the same click. Escape, focus or grab loss, document rebinding, and tool changes discard any pending pick. Completed foreground picks remain applied.
 
 ### HDR
 
@@ -227,7 +231,7 @@ The modal dialog uses Qt Widgets for its keyboard and numeric controls. The HUD 
 4. Given an out-of-gamut RGB color, the alert triangle's swatch equals the closest CMYK value for the current CMYK working space (same result as `CLR-001`).
 5. Given the `Color Libraries` dialog with a chosen book, typing an ink number selects the matching patch and accepting it sets a spot color.
 6. Given a 32-bpc document, the foreground box opens the HDR picker; entering 32-bit RGB values and an intensity yields the matching float color, and preview swatches follow `Preview Stop Size` / `Relative to Document`.
-7. Given a painting tool on a software or hardware-backed canvas, `Shift+Alt+RMB` shows the HUD. Dragging picks hue and shade. Releasing the button commits the foreground and closes the HUD.
+7. Given a painting tool on a software or hardware-backed canvas, `Shift+Alt+RMB` opens the HUD without changing the foreground. Left clicks and drags apply hue and shade while keeping it open. The top-right control switches modes. A left click outside or right click inside closes the HUD. A right click outside closes it and opens the brush preset menu.
 8. Given an image open, moving the pointer over the document from the picker turns it into the Eyedropper and clicking samples a color into the dialog.
 9. Given a color added via **Add To Swatches**, it appears in the Swatches panel and persists across restart via preferences (`CLR-003`).
 10. Given the hex field, pasting `#aabbcc` or `0xAABBCC` sets the same color, and `#123` expands as shorthand.
