@@ -35,7 +35,11 @@ impl MediaTip {
         match self {
             Self::Erodible(tip) => Self::Erodible(ErodibleTip {
                 softness: tip.softness.min(100),
-                wear: if tip.wear.is_finite() { tip.wear.clamp(0.0, 1.0) } else { 0.0 },
+                wear: if tip.wear.is_finite() {
+                    tip.wear.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                },
                 ..tip
             }),
             Self::Airbrush(tip) => Self::Airbrush(AirbrushTip {
@@ -74,7 +78,10 @@ pub(crate) enum MediaDab {
 impl MediaDab {
     pub(crate) fn new(tip: MediaTip, wear: f32, pressure: f32, hardness: u8, seed: u64) -> Self {
         match tip {
-            MediaTip::Erodible(tip) => Self::Erodible { shape: tip.shape, wear },
+            MediaTip::Erodible(tip) => Self::Erodible {
+                shape: tip.shape,
+                wear,
+            },
             MediaTip::Airbrush(tip) => Self::Airbrush(spray(tip, pressure, hardness, seed)),
         }
     }
@@ -105,8 +112,10 @@ impl MediaDab {
             }
             Self::Airbrush(mask) => {
                 let sample = |v: f32| ((v * 0.5 + 0.5) * SPRAY_EDGE as f32) as usize;
-                f32::from(mask[sample(y).min(SPRAY_EDGE - 1) * SPRAY_EDGE
-                    + sample(x).min(SPRAY_EDGE - 1)]) / 255.0
+                f32::from(
+                    mask[sample(y).min(SPRAY_EDGE - 1) * SPRAY_EDGE
+                        + sample(x).min(SPRAY_EDGE - 1)],
+                ) / 255.0
             }
         }
     }

@@ -35,15 +35,24 @@ pub(super) fn selection_brush_valid(view: &PictureView) -> bool {
 
 pub(super) fn selection_brush_preset(view: &PictureView, name: &QString) -> Vec<u8> {
     let rust = view.rust();
-    let Some(rect) = bounds(rust) else { return Vec::new() };
-    let (Some(doc), Some(selection)) = (rust.session.doc.as_ref(), rust.session.selection.as_ref()) else {
+    let Some(rect) = bounds(rust) else {
+        return Vec::new();
+    };
+    let (Some(doc), Some(selection)) = (rust.session.doc.as_ref(), rust.session.selection.as_ref())
+    else {
         return Vec::new();
     };
     let pixels = rect.width() as u64 * rect.height() as u64;
     if !crate::cxxqt_object::helpers::memory_gate::admit_resident(pixels * 16).admitted() {
         return Vec::new();
     }
-    capture(doc, selection, rust.layer_target.single(), rect, &name.to_string())
+    capture(
+        doc,
+        selection,
+        rust.layer_target.single(),
+        rect,
+        &name.to_string(),
+    )
 }
 
 fn capture(
@@ -58,8 +67,11 @@ fn capture(
         return Vec::new();
     }
     let unmasked = path
-        .filter(|path| pictura_render::resolve_path(doc, path)
-            .and_then(|layer| layer.mask.as_ref()).is_some_and(|mask| !mask.disabled))
+        .filter(|path| {
+            pictura_render::resolve_path(doc, path)
+                .and_then(|layer| layer.mask.as_ref())
+                .is_some_and(|mask| !mask.disabled)
+        })
         .map(|path| {
             let mut snapshot = doc.clone();
             if let Some(mask) = pictura_render::resolve_path_mut(&mut snapshot, path)
@@ -73,14 +85,16 @@ fn capture(
     let pixels = pictura_render::composite_region(doc, rect);
     let pixels = pictura_codec::buffer_to_srgb(doc, &pixels);
     let count = pixels.pixel_count();
-    let [red, green, blue, alpha] = std::array::from_fn(|channel| {
-        &pixels.data[channel * count..(channel + 1) * count]
-    });
+    let [red, green, blue, alpha] =
+        std::array::from_fn(|channel| &pixels.data[channel * count..(channel + 1) * count]);
     let mut coverage = vec![0; count];
     selection.coverage().read_rect(rect, &mut coverage);
     for (i, sample) in coverage.iter_mut().enumerate() {
-        let gray = (2126 * u32::from(red[i]) + 7152 * u32::from(green[i])
-            + 722 * u32::from(blue[i]) + 5000) / 10000;
+        let gray = (2126 * u32::from(red[i])
+            + 7152 * u32::from(green[i])
+            + 722 * u32::from(blue[i])
+            + 5000)
+            / 10000;
         let product = (255 - gray) * u32::from(alpha[i]) * u32::from(*sample);
         *sample = ((product + 32_512) / 65_025) as u8;
     }
@@ -90,12 +104,20 @@ fn capture(
         coverage,
         settings: ActionDescriptor {
             name: String::new(),
-            class: ActionClass { name: String::new(), id: ActionKey::Code(*b"Brsh") },
+            class: ActionClass {
+                name: String::new(),
+                id: ActionKey::Code(*b"Brsh"),
+            },
             items: Vec::new(),
         },
     };
     encode_native(&Library {
         kind: Kind::Brushes,
-        entries: vec![Preset { name: name.into(), payload: Payload::Brush(brush), opaque: Vec::new() }],
-    }).unwrap_or_default()
+        entries: vec![Preset {
+            name: name.into(),
+            payload: Payload::Brush(brush),
+            opaque: Vec::new(),
+        }],
+    })
+    .unwrap_or_default()
 }

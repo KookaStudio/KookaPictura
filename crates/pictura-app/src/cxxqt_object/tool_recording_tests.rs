@@ -331,17 +331,38 @@ fn sampled_brush_is_not_recorded_as_a_replayable_paint_stroke() {
 fn procedural_brush_tips_are_not_recorded_as_round() {
     use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
     let tips = [
-        MediaTip::Erodible(ErodibleTip { shape: ErodibleShape::Point, softness: 80, wear: 0.1 }),
-        MediaTip::Airbrush(AirbrushTip { distortion: 0, granularity: 20, spatter_size: 20, spatter_amount: 50 }),
+        MediaTip::Erodible(ErodibleTip {
+            shape: ErodibleShape::Point,
+            softness: 80,
+            wear: 0.1,
+        }),
+        MediaTip::Airbrush(AirbrushTip {
+            distortion: 0,
+            granularity: 20,
+            spatter_size: 20,
+            spatter_amount: 50,
+        }),
     ];
     for media_tip in tips {
         let sink = install(true);
-        let cfg = StrokeConfig { media_tip: Some(media_tip), ..brush_config() };
-        tool_recording::begin("Brush", &cfg, tool_recording::brush_recording_kind(false, &cfg));
+        let cfg = StrokeConfig {
+            media_tip: Some(media_tip),
+            ..brush_config()
+        };
+        tool_recording::begin(
+            "Brush",
+            &cfg,
+            tool_recording::brush_recording_kind(false, &cfg),
+        );
         tool_recording::sample(4.0, 4.0, 1.0);
         tool_recording::finish(true);
         assert!(sink.borrow().steps.is_empty());
-        assert_eq!(sink.borrow().refused, [ToolStrokeError::ReplayUnsupported { tool: "Brush".into() }]);
+        assert_eq!(
+            sink.borrow().refused,
+            [ToolStrokeError::ReplayUnsupported {
+                tool: "Brush".into()
+            }]
+        );
         reset();
     }
 }

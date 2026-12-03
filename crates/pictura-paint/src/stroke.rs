@@ -2,10 +2,10 @@
 
 use crate::art_history::{layer_local, ArtHistoryBrush, ArtHistoryOptions};
 use crate::bristle::BristleDab;
-use crate::media_tip::{MediaDab, MediaTip};
 use crate::eraser::{BackgroundEraseOptions, BackgroundEraser};
 use crate::focus::{FocusBrush, FocusOptions};
 use crate::healing::RgbaImage;
+use crate::media_tip::{MediaDab, MediaTip};
 use crate::mixer::{MixerBrush, MixerOptions};
 use crate::replace::{dab_bounds, ColorReplacer, ReplaceOptions};
 use crate::smudge::{SmudgeBrush, SmudgeOptions};
@@ -635,9 +635,18 @@ impl Stroke {
                     dab.bristle_seed,
                 )
             });
-            let media = eff_cfg.media_tip.filter(|_| sampled_tip.is_none()).map(|tip| {
-                MediaDab::new(tip, *tip_wear, dab.pressure, eff_cfg.hardness, dab.bristle_seed)
-            });
+            let media = eff_cfg
+                .media_tip
+                .filter(|_| sampled_tip.is_none())
+                .map(|tip| {
+                    MediaDab::new(
+                        tip,
+                        *tip_wear,
+                        dab.pressure,
+                        eff_cfg.hardness,
+                        dab.bristle_seed,
+                    )
+                });
             let y0 = ((dab.y - radius).floor() as i32).max(0);
             let y1 = ((dab.y + radius).ceil() as i32).min(h as i32 - 1);
             if y1 < y0 {

@@ -15,7 +15,6 @@ use ffi::{PaintDynamics, PaintTip};
 use pictura_core::{BitDepth, Channel, ColorMode, Document, PsdRect};
 use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
 use pictura_paint::bristle::{BristleShape, BristleTip};
-use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::bucket::{self, BucketSource};
 use pictura_paint::dynamics::{
     ColorDynamics, Control, Dynamics, PoseDynamics, ScatterDynamics, ShapeDynamics,
@@ -25,6 +24,7 @@ use pictura_paint::eraser::{
     begin_erase, ensure_alpha, magic_erase, BackgroundEraseOptions, EraserMode,
 };
 use pictura_paint::focus::{Focus, FocusOptions, RetouchMode};
+use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::mixer::MixerOptions;
 use pictura_paint::replace::{Limits, ReplaceMode, ReplaceOptions, Sampling};
 use pictura_paint::smudge::SmudgeOptions;
@@ -939,7 +939,9 @@ pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
     let live = &view.rust().session.live;
     live.stroke_session()
         .and_then(|session| {
-            session.stroke.as_ref()
+            session
+                .stroke
+                .as_ref()
                 .or_else(|| session.mask_stroke.as_ref().map(|mask| &mask.stroke))
                 .or_else(|| session.quick_mask.as_ref().map(|mask| &mask.stroke))
         })

@@ -115,8 +115,14 @@ impl StrokeConfig {
             roundness_jitter: self.roundness_jitter.min(100),
             grain: self.grain.min(100),
             dynamics: self.dynamics.sanitized(),
-            bristle: self.bristle.filter(|_| self.media_tip.is_none()).map(bristle::BristleTip::sanitized),
-            media_tip: self.media_tip.filter(|_| !self.square).map(media_tip::MediaTip::sanitized),
+            bristle: self
+                .bristle
+                .filter(|_| self.media_tip.is_none())
+                .map(bristle::BristleTip::sanitized),
+            media_tip: self
+                .media_tip
+                .filter(|_| !self.square)
+                .map(media_tip::MediaTip::sanitized),
             ..*self
         }
     }
