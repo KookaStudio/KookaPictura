@@ -1,7 +1,9 @@
 # tools/pen-option-popovers Specification
 
 ## Purpose
-TBD - created by archiving change pen-option-popovers. Update Purpose after archive.
+Expose Pen and Freeform Pen appearance, path commands, and display settings in
+compact popovers. The controls follow the current drawing mode and editable
+target, and supported component spacing and stacking edits can be undone.
 
 ## Requirements
 
