@@ -330,9 +330,11 @@ void AdaptiveWideAngleTest::profileDenseConstraintStages()
     const QString saved = dir_.filePath(QStringLiteral("dense-roundtrip.pwac"));
     QVERIFY(dialog->saveConstraintsTo(saved));
     QVERIFY(pictura::awa_remove(0));
-    QCOMPARE(pictura::awa_constraint_count(), lineCount - 1);
+    canvas->refreshAll();
+    QTRY_COMPARE_WITH_TIMEOUT(pictura::awa_constraint_count(), lineCount - 1, 10000);
     QVERIFY(dialog->loadConstraintsFrom(saved));
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->viewPending(), 10000);
+    QCOMPARE(pictura::awa_constraint_count(), lineCount);
     QCOMPARE(QString(pictura::awa_constraints_text()), records);
     dialog->reject();
     QCOMPARE(view->image(), original);
