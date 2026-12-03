@@ -89,7 +89,6 @@ auto stageJpeg2000Options(PictureView* view, int formatId, const SaveFormatOptio
         }
     });
 }
-
 QString nativeAdmissionMessage(int admission, const QString& action)
 {
     switch (admission) {
@@ -99,7 +98,6 @@ QString nativeAdmissionMessage(int admission, const QString& action)
     default: return {};
     }
 }
-
 thread_local bool saveActiveOrigin = false;
 
 struct SaveActiveOrigin {
@@ -119,7 +117,6 @@ QString destinationKey(const QString& path)
     return key;
 #endif
 }
-
 QJsonObject saveParameters(const QString& path, bool fromSave)
 {
     QJsonObject values{{QStringLiteral("in"), path}};
@@ -128,7 +125,6 @@ QJsonObject saveParameters(const QString& path, bool fromSave)
     }
     return values;
 }
-
 bool pcxNeedsConversion(PictureView& view)
 {
     const QString mode = pictura::image_mode(view);
@@ -137,7 +133,6 @@ bool pcxNeedsConversion(PictureView& view)
         || view.document_depth_bits() != 8 || pictura::default_save_embed_profile(view, false)
         || pictura::pcx_requires_white_matte(view);
 }
-
 bool startNativeSave(PictureView& view, const QString& path, std::optional<bool> includeMerged,
                      int formatId)
 {
@@ -145,14 +140,12 @@ bool startNativeSave(PictureView& view, const QString& path, std::optional<bool>
         ? pictura::native_compatibility_save_start(view, path, formatId, false, *includeMerged)
         : document_api::saveStart(view, path, formatId);
 }
-
 } // namespace
 
 bool saveActiveInProgress()
 {
     return saveActiveOrigin;
 }
-
 bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
 {
     SaveActiveOrigin origin;
@@ -279,7 +272,6 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
     }
     return saved;
 }
-
 bool ImportSaveCoordinator::canStartNativeSave(PictureView* view, const QString& destination)
 {
     const bool conflict = backgroundSaves_.contains(view)

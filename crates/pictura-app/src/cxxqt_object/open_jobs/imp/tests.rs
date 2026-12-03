@@ -862,6 +862,34 @@ fn jpeg2000_gray16_profile_policies() {
     assert!(convert.source.original_profile().is_some());
     assert_eq!(native_values(&preserve, -1), native_values(&convert, -1));
     assert_eq!(native_values(&preserve, 0), native_values(&off, 0));
+
+    let marker = b"<x:xmpmeta>gray-profile-conversion</x:xmpmeta>";
+    let mut tagged = gray.to_vec();
+    let at = tagged.windows(4).position(|v| v == b"jp2c").unwrap() - 4;
+    let mut uuid = Vec::new();
+    uuid.extend_from_slice(&((24 + marker.len()) as u32).to_be_bytes());
+    uuid.extend_from_slice(b"uuid");
+    uuid.extend_from_slice(&[
+        0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf,
+        0xac,
+    ]);
+    uuid.extend_from_slice(marker);
+    tagged.splice(at..at, uuid);
+    let converted = open_jpeg2000_fixture(&tagged, Policy::Convert);
+    assert!(pictura_codec::decode_image_resources(&converted)
+        .iter()
+        .any(|r| r.id == pictura_codec::XMP_METADATA && r.data == marker));
+    let path = temp_path("jp2");
+    let settings = pictura_codec::SaveOptions {
+        jpeg2000_explicit: true,
+        jpeg2000_xmp: true,
+        ..Default::default()
+    };
+    pictura_codec::save_document(pictura_codec::SaveKind::Jp2, &converted, &settings, &path)
+        .unwrap();
+    let saved = std::fs::read(&path).unwrap();
+    std::fs::remove_file(path).ok();
+    assert!(saved.windows(marker.len()).any(|v| v == marker));
 }
 
 #[test]

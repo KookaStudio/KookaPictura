@@ -92,6 +92,7 @@ fn gray_to_rgb(
         ]);
     }
     let mut converted = Document::from_rgba(name, doc.width, doc.height, &rgba);
+    converted.image_resources = doc.image_resources.clone();
     if high {
         converted.depth = BitDepth::Sixteen;
         let mut flattened = Vec::with_capacity(n * (3 + usize::from(alpha.is_some())));
