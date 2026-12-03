@@ -649,7 +649,8 @@ void OptionsBar::buildShapeAppearance(QWidget* page, QHBoxLayout* layout,
             return action;
         };
         auto* none = tile(QStringLiteral("None"), tr("No Color"), swatchIcon(false, Qt::white));
-        auto* paletteMode = tile(QStringLiteral("Palette"), tr("Solid Color"), swatchIcon(true, Qt::gray), false);
+        auto* paletteMode = tile(QStringLiteral("Palette"), tr("Solid Color"),
+                                 swatchIcon(true, panel->palette().color(QPalette::Mid)), false);
         auto* gradient = tile(QStringLiteral("Gradient"), tr("Gradient..."), appearanceIcon(true, 2, {}));
         auto* pattern = tile(QStringLiteral("Pattern"), tr("Pattern..."), appearanceIcon(true, 3, {}));
         sources->addStretch();
