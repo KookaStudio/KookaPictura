@@ -538,6 +538,9 @@ free	fade_opacity	fade_opacity	api/filters_bridge.h	pictura_app/src/cxxqt_object
 free	fade_preview	fade_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/fade.cxxqt.h
 free	filter_canvas_proxy	filter_canvas_proxy	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_canvas_proxy_release	filter_canvas_proxy_release	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_cancel_profile_arm_for_test	filter_cancel_profile_arm_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
+free	filter_cancel_profile_clear_for_test	filter_cancel_profile_clear_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
+free	filter_cancel_profile_sample_for_test	filter_cancel_profile_sample_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_commit_cancel	filter_commit_cancel	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_commit_checkpoint_reached_by_id_for_test	filter_commit_checkpoint_reached_by_id_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_commit_finish	filter_commit_finish	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
@@ -752,6 +755,7 @@ free	vp_plane_edge_nodes	vp_plane_edge_nodes	api/filters_bridge.h	pictura_app/sr
 free	vp_plane_grid_lines	vp_plane_grid_lines	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_plane_validity	vp_plane_validity	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_preview_busy	vp_preview_busy	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
+free	vp_preview_capture_pending_for_test	vp_preview_capture_pending_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_preview_failed	vp_preview_failed	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_preview_hold_for_test	vp_preview_hold_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
 free	vp_preview_hold_reached_for_test	vp_preview_hold_reached_for_test	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/vanishing_point.cxxqt.h
