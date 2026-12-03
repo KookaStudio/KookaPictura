@@ -1,11 +1,11 @@
 # Feature parity tracker
 
-Assessed: 2026-12-02
-Pictura commit: c65598f57
+Assessed: 2026-12-03
+Pictura commit: be60b0ae5
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes bounded cold Smart Object previews in Filter Gallery and Shear, plus bounded interactive Gallery approximations and independently seeded thumbnails (#1003), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -315,7 +315,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-12 | Video family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:2/2 | #344 |
 | P-FLT-13 | Other family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:5/5 | #364 |
 | P-FLT-14 | Artistic family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src; crates/pictura-app/cpp | none | members:15/15; kernels are approximations | #597 |
-| P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Bounded Gallery and Shear previews can prepare eligible cold embedded PSD/PSB sources with a stored merge. Gallery uses ready tiles for a labelled current-image fallback and seeds thumbnails independently. Candidate previews can still be unavailable. | FILT-11 |
+| P-FLT-15 | Filter Gallery | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Bounded Gallery and Shear previews can prepare eligible cold embedded PSD/PSB sources with a stored merge. Gallery approximates the selected stack on a ready whole-image mip of an eligible sole opaque Smart Object. Other ready display pixels may provide a labelled current-image fallback. Thumbnails seed independently. | FILT-11 |
 | P-FLT-16 | Liquify | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-17 | Oil Paint | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | — | — |
 | P-FLT-18 | Adaptive Wide Angle | Y | Y | Y | Partial | in-scope | crates/pictura-filters/src | none | Panorama correction remains (needs Photomerge) | #1698 |
@@ -532,9 +532,12 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-12-03 | be60b0ae5 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
 | 2026-12-02 | c65598f57 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
 | 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b82203931 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
+| 2026-12-02 | f9245ff70 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | a9919f647 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
