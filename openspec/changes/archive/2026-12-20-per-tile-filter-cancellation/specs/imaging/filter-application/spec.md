@@ -54,6 +54,18 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** a scoped measurement reaches a checkpoint after actual work in a named Adaptive Wide Angle or Vanishing Point worker stage
 - **THEN** it SHALL record the cancellation request, worker termination observation and restored presentation, and verify that the cancelled operation did not commit document state
 
+#### Scenario: A Vanishing Point float drop preserves the exact edit and Undo [filter_vp_float_drop_exact]
+- **WHEN** a tool switch puts down a floating selection with Heal enabled
+- **THEN** the worker SHALL keep the existing Heal footprint, border samples and ordered solve, and the workspace SHALL publish pixels and exactly one drop undo step together before enabling the new tool
+
+#### Scenario: Vanishing Point implicit float compositing uses the same worker [filter_vp_float_drop_implicit]
+- **WHEN** Deselect, replacement Paste, an off-float Marquee press, Alt-cloning a float or a Brush or Stamp press composites an existing float
+- **THEN** the workspace SHALL use the same staged operation, retain accepted pointer moves and release until a pending gesture can continue, and preserve each action's existing float, pixel and undo semantics
+
+#### Scenario: Cancelling or superseding a Vanishing Point float edit discards its staged state [filter_vp_float_drop_cancel]
+- **WHEN** Escape, Cancel, close or a changed document identity invalidates a pending float operation
+- **THEN** the operation SHALL stop at a work boundary, and its pixels, planes, float, or undo step SHALL NOT be published into the document or any replacement workspace
+
 #### Scenario: Cancellation interrupts staged masked output [filter_masked_output_cancel]
 - **WHEN** a scoped filter commit measurement has written part of the output under selection coverage or has begun transferring a retained layer mask
 - **THEN** it SHALL cancel at that work boundary, record cancellation-to-termination and cancellation-to-recovery durations, and leave the document, mask, selection, history and dirty state unchanged

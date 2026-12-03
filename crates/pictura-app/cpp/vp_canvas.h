@@ -32,6 +32,7 @@
 
 #include <functional>
 #include <list>
+#include <optional>
 
 namespace pictura {
 
@@ -78,6 +79,8 @@ public:
     void pausePreviewTakeForTest(bool pause) { pausePreviewTake_ = pause; }
     void cancelPreview();
     void flushPendingDelete(bool refresh = true);
+    void suspendFloatEdit();
+    void completeFloatEdit(bool gestureStarted);
 
     static QColor validityColor(int validity);
 
@@ -90,6 +93,8 @@ public:
     std::function<void(const QColor&)> colourPicked;
     // Something to tell the user on the help line.
     std::function<void(const QString&)> notice;
+    std::function<bool(const QPointF&, Qt::KeyboardModifiers, bool)> floatGestureRequested;
+    std::function<void()> floatInputReplayed;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -128,6 +133,28 @@ private:
     // Start a Marquee, Transform, Stamp or Brush gesture; false over nothing.
     bool beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModifiers modifiers);
     void addCorner(const QPointF& document);
+    bool deferFloatGesture(Mode mode, const QPointF& point, Qt::KeyboardModifiers modifiers);
+    void moveToolGesture(const QPointF& point, bool shift);
+    void releaseToolGesture();
+    void replayFloatInput();
+
+    struct FloatPress {
+        Mode mode;
+        QPointF point;
+        Qt::KeyboardModifiers modifiers;
+    };
+
+    struct FloatInput {
+        QPointF point;
+        bool shift;
+        bool released;
+    };
+
+    bool floatEditPending_ = false;
+    bool replayingFloatInput_ = false;
+    std::optional<FloatPress> floatPress_;
+    QList<FloatInput> floatInput_;
+
 
     QImage view_;
     VpPreviewMerge previewMerge_;

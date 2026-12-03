@@ -12,6 +12,8 @@
 
 - [x] 1.6 Add opt-in stage-active cancellation and recovery cases for AWA, Vanishing Point and masked output.
 
+- [x] 1.7 Stage all Vanishing Point float composites behind one cancellable worker transition and test exact output, implicit continuations, cancellation and staleness.
+
 ## 2. Cancellation
 
 - [ ] 2.1 Propagate cancellation ownership through preview, commit, and matching-preview handoff; verify the worker lifecycle tests.

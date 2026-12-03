@@ -196,6 +196,23 @@ impl PixelStep {
         }
     }
 
+    pub(super) fn capture_cancellable(canvas: &Canvas, rect: Rect) -> Option<Self> {
+        let rect = rect.intersect(canvas.bounds());
+        let job = crate::cancel::current();
+        let stride = rect.width().checked_mul(4)?;
+        let mut bytes = Vec::with_capacity(stride.checked_mul(rect.height())?);
+        for y in rect.y0..rect.y1 {
+            let from = canvas.index(rect.x0, y)?;
+            for chunk in canvas.rgba[from..from + stride].chunks(4096) {
+                if crate::cancel::cancelled(job.as_ref()) {
+                    return None;
+                }
+                bytes.extend_from_slice(chunk);
+            }
+        }
+        Some(Self::from_bytes(rect, bytes))
+    }
+
     pub fn from_bytes(rect: Rect, bytes: Vec<u8>) -> Self {
         PixelStep {
             rect,

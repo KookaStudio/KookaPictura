@@ -8,17 +8,21 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_core::Coverage;
 use pictura_render::{Clip, PasteMode};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use ffi::PasteKind;
 
-pub(super) static CLIPBOARD: Mutex<Option<Clip>> = Mutex::new(None);
+static CLIPBOARD: Mutex<Option<Arc<Clip>>> = Mutex::new(None);
 
 pub(super) fn store(clip: Clip) {
-    *CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner()) = Some(clip);
+    *CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(clip));
 }
 
 pub(super) fn stored() -> Option<Clip> {
+    clipboard_snapshot().as_deref().cloned()
+}
+
+pub(in crate::cxxqt_object) fn clipboard_snapshot() -> Option<Arc<Clip>> {
     CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 

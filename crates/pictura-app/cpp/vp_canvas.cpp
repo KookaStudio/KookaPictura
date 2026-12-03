@@ -52,7 +52,7 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     setMinimumSize(320, 240);
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
-        if (!previewActive_) { return; }
+        if (!previewActive_ || floatEditPending_) { return; }
         advancePlanes();
         if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
             const FilterWorkspaceStage profile("vp-preview-capture", 1);
@@ -152,6 +152,10 @@ void VpCanvas::syncView()
 void VpCanvas::cancelPreview()
 {
     previewActive_ = false;
+    floatEditPending_ = false;
+    replayingFloatInput_ = false;
+    floatPress_.reset();
+    floatInput_.clear();
     planesPending_ = false;
     pendingDelete_ = -1;
     retirePlanes(std::move(pendingPlanes_));
@@ -523,6 +527,7 @@ bool VpCanvas::beginToolGesture(Mode mode, const QPointF& doc, Qt::KeyboardModif
 
 void VpCanvas::mousePressEvent(QMouseEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) { return; }
     setFocus(Qt::MouseFocusReason);
     const QPointF pos = event->position();
     const Mode mode = event->button() == Qt::MiddleButton ? Mode::Hand : effectiveMode();
@@ -577,6 +582,9 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::Transform:
     case Mode::Stamp:
     case Mode::Brush:
+        if (deferFloatGesture(mode, doc, event->modifiers())) {
+            return;
+        }
         if (beginToolGesture(mode, doc, event->modifiers())) {
             drag_ = Drag::Tool;
             dragMode_ = mode;
@@ -590,7 +598,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
 
 void VpCanvas::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (planesPending_) { return; }
+    if (planesPending_ || floatEditPending_ || replayingFloatInput_) { return; }
     if (effectiveMode() == Mode::Marquee && event->button() == Qt::LeftButton) {
         const QPointF doc = toDocument(event->position());
         FilterWorkspaceStage profile("vp-select-plane");
@@ -609,6 +617,12 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     hovering_ = true;
     const QPointF doc = toDocument(pos);
     const bool shift = event->modifiers() & Qt::ShiftModifier;
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (floatPress_ || replayingFloatInput_) {
+            floatInput_.append(FloatInput{doc, shift, false});
+        }
+        return;
+    }
     switch (drag_) {
     case Drag::Pan:
         offset_ = panOffset_ + (pos - pressWidget_);
@@ -621,23 +635,9 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
         changed();
         return;
     }
-    case Drag::Tool: {
-        FilterWorkspaceStage profile("vp-tool-drag", static_cast<int>(dragMode_), "tool");
-        switch (dragMode_) {
-        case Mode::Marquee:
-            vp_marquee_drag(doc.x(), doc.y(), shift);
-            break;
-        case Mode::Transform:
-            vp_transform_drag(doc.x(), doc.y(), shift);
-            break;
-        default:
-            vp_stroke_drag(doc.x(), doc.y());
-            break;
-        }
-        profile.finish();
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+    case Drag::Tool:
+        moveToolGesture(doc, shift);
         return;
-    }
     case Drag::None:
         if (!pending_.isEmpty()) {
             update();
@@ -646,16 +646,19 @@ void VpCanvas::mouseMoveEvent(QMouseEvent* event)
     }
 }
 
-void VpCanvas::mouseReleaseEvent(QMouseEvent*)
+void VpCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->button() == Qt::LeftButton && (floatPress_ || replayingFloatInput_)) {
+            floatInput_.append(FloatInput{{}, false, true});
+        }
+        return;
+    }
     if (drag_ == Drag::Plane) {
         vp_drag_end();
         changed();
     } else if (drag_ == Drag::Tool) {
-        FilterWorkspaceStage profile("vp-tool-release", static_cast<int>(dragMode_), "tool");
-        vp_gesture_release();
-        profile.finish();
-        changed(dragMode_ != Mode::Brush && dragMode_ != Mode::Stamp);
+        releaseToolGesture();
     }
     drag_ = Drag::None;
     updateCursor();
@@ -663,6 +666,7 @@ void VpCanvas::mouseReleaseEvent(QMouseEvent*)
 
 void VpCanvas::wheelEvent(QWheelEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) { return; }
     const QPoint delta = event->angleDelta();
     if (event->modifiers() & Qt::ControlModifier) {
         zoomAbout(zoom_ * (delta.y() > 0 ? 1.25 : 0.8), event->position());
@@ -676,6 +680,10 @@ void VpCanvas::wheelEvent(QWheelEvent* event)
 
 void VpCanvas::keyPressEvent(QKeyEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Space:
         if (!event->isAutoRepeat()) {
@@ -718,6 +726,11 @@ void VpCanvas::keyPressEvent(QKeyEvent* event)
 
 void VpCanvas::keyReleaseEvent(QKeyEvent* event)
 {
+    if (floatEditPending_ || replayingFloatInput_) {
+        if (event->key() == Qt::Key_Space) { spaceHeld_ = false; }
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
     if (event->isAutoRepeat()) {
         QWidget::keyReleaseEvent(event);
         return;

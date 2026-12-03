@@ -13,6 +13,7 @@
 // export are not offered.
 
 #include <QtCore/QList>
+#include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtWidgets/QDialog>
 
@@ -42,7 +43,7 @@ public:
 
     // Whether the session opened over the active layer.
     bool ready() const { return ready_ || opening_; }
-    bool sessionReady() const { return ready_; }
+    bool sessionReady() const { return ready_ && floatEdit_ == FloatEdit::None; }
     // Restore a committed slot (Last Filter Settings): the planes the edit
     // was made from, with Render Grids on. False when it is no longer kept.
     bool load(const QList<double>& values);
@@ -74,6 +75,11 @@ private:
     void updateZoomLabel();
     void finish(bool keep);
     void toolChanged(int tool);
+    void applyTool(int tool);
+    bool applyPasteResult(int result, bool refresh = true);
+    enum class FloatEdit { None, ToolChange, Deselect, Paste, Marquee, Stroke };
+    bool beginFloatEdit(FloatEdit edit, const QPointF& point = {}, Qt::KeyboardModifiers mods = {});
+    void completeFloatEdit(int result);
     void setWorking(bool working);
     void pollLifecycle();
 
@@ -81,6 +87,7 @@ private:
     bool ownsLifecycle_ = false;
     bool opening_ = false;
     bool finishing_ = false;
+    FloatEdit floatEdit_ = FloatEdit::None;
     bool openingSettings_ = false;
     bool ready_ = false;
     bool finished_ = false;

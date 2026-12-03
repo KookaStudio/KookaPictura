@@ -16,6 +16,9 @@ use super::super::document_supported;
 use super::super::jobs::{workspace_preview_checkpoint, workspace_preview_hold};
 use super::lifecycle::{self, Finish, Open, Poll, Stamp};
 
+mod float_edit;
+pub(super) use float_edit::{vp_float_edit_poll, vp_float_edit_start};
+
 /// ponytail: the eight most recent edits stay in memory for the process; a
 /// Last Filter that names an older one is refused.
 pub(super) const KEPT: usize = 8;
@@ -205,6 +208,7 @@ fn begin_workspace(view: &PictureView, preset: Option<Arc<VpPlanes>>) -> bool {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .ready_to_start()
+        || !float_edit::idle()
         || SESSION.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     {
         return false;
@@ -331,6 +335,7 @@ pub(super) fn vp_finish_poll(mut view: Pin<&mut PictureView>) -> i32 {
 }
 
 pub(super) fn vp_lifecycle_cancel() {
+    float_edit::cancel();
     lifecycle::OPEN
         .lock()
         .unwrap_or_else(|e| e.into_inner())

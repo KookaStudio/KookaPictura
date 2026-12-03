@@ -140,10 +140,11 @@ end-to-end dispatch, recovery, and document-state assertions.
 | AWA solve | `awa-solve/awa-fine` and `awa-solve/awa-solve` | Load the dense constraint set with Preview on |
 | AWA view and Detail | `awa-viewport/awa-workspace-band` and `awa-detail/awa-workspace-band` | Repaint viewport and move pointer after a displayed warp |
 | AWA geometry and inverse hit | `awa-viewport/awa-geometry` `awa-hit/awa-inverse` and `awa-selection/awa-selection` | Rebuild dense constraints, request inverse mapping and request selection near a constraint |
-| VP synchronous | Each of `vp-grid-prepare`, `vp-grid-draw`, `vp-plane-hit`, `vp-plane-cycle`, `vp-plane-press`, `vp-plane-drag`, `vp-select-plane`, `vp-eyedropper`, `vp-drop-float`, `vp-preview-capture`, `vp-preview-publish` | Present deep plane family, plane edit, retouch, and dirty preview |
+| VP synchronous | Each of `vp-grid-prepare`, `vp-grid-draw`, `vp-plane-hit`, `vp-plane-cycle`, `vp-plane-press`, `vp-plane-drag`, `vp-select-plane`, `vp-eyedropper`, `vp-preview-capture`, `vp-preview-publish` | Present deep plane family, plane edit, retouch, and dirty preview |
 | VP synchronous tools | `vp-tool-press`, `vp-tool-drag`, `vp-tool-release` for Marquee, Stamp, Brush and Transform | Tool gesture in a ready dialog; identify tool on each sample |
 | VP open | `vp-open/vp-layer-source` and `vp-open/vp-backdrop-band` | Open a layered fixture and pack source/composite backdrop |
 | VP dirty preview and accept | `vp-preview/vp-snapshot-copy`, `vp-preview/vp-view` `vp-finish/vp-grid-lines` and `vp-finish/vp-map-root` | Dirty preview copy/compose and accept with Render Grids. Use 144 related planes for the ancestry checkpoint. |
+| VP float drop | `vp-float-edit/vp-heal-sweep` | Switch tools on the same fully prepared 120 × 120 Heal On float. The actual solver supplies the positive-work checkpoint. |
 | VP patch merge | `vp-preview-merge` | Cancel after a copied block in the dirty merge worker |
 | Selection output | `filter-commit/mask-blend` | Commit over a feathered selection, after staged output rows |
 | Layer-mask target | `filter-commit/mask-target-convert` and `filter-commit/mask-target-write` | Apply to a partial retained mask; run independent conversion and writeback cases |
@@ -174,3 +175,42 @@ The ordinary AWA layer-source route shares color planes. The AWA source
 checkpoint applies to Smart Object source materialization. A synchronous
 stage never measures in-flight cancellation. The retained-mask cases are
 distinct from Quick Mask and do not supply timing evidence for it.
+
+### Staged Vanishing Point float compositing
+
+The native fixture on `a72b0f126` queued Escape during the tool switch and
+observed about 118 ms before dispatch and 159–162 ms to recovered input and
+paint. The GUI thread ran family mapping, the cropped pixel undo capture,
+rasterization and three ordered 300-sweep Heal solves under the session lock.
+The ensuing whole-frame invalidation schedules bounded preview capture.
+
+Use the existing Vanishing Point lifecycle slot pattern for one mutually
+exclusive float operation. Move the workspace session and its edit stamp into
+the worker without copying its entire canvas on the GUI thread. Keep displaying
+the last workspace frame while the worker is pending. Cancel, Escape and
+document close keep their existing meaning. The worker's cancellable float
+composite uses the same projected footprint, undo crop, one-pixel border,
+Gauss–Seidel order and rounding. The owned editor may be discarded on
+cancellation, including after a partial write. Publish its completed session
+as a unit only while the matching slot, document stamp and token remain
+current, then resume preview scheduling. The preview retains the existing
+full-frame dirty rule where required by the float state change.
+
+Tool switch, Deselect, Paste over a float, off-float Marquee and Alt-copy
+run the existing editor action on that worker. Capture the requested clipboard
+pixels before starting the replacement. Brush and Stamp with a restored float
+first stage the exact drop and then resume the existing stroke press. A
+plain drag on the float and setup with no float still use the ordinary path.
+The GUI admits a pending pointer gesture only once, buffers its movement and
+release in order, and resumes it after a successful install. Conflicting
+workspace commands wait while the editor is detached. Acceptance continues
+through the existing, separately cancellable finish path. Undo and redo retain
+the prior action semantics, including the drop Undo step and the separately
+recorded resumed gesture, where present. Cancel clears deferred input and no
+worker touches the live document.
+
+The former synchronous `vp-drop-float` trace marks submission after this
+change. The native cancellation fixture keeps the same document, planes,
+120 × 120 float and Heal On setting and observes cancellation during
+`vp-heal-sweep` on the actual drop worker. Report worker and restored UI times
+under the existing 100 ms limits.

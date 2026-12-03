@@ -66,6 +66,27 @@ impl Clip {
         }
         out
     }
+
+    /// Take the same packed pixels in bounded chunks for a detached paste.
+    pub fn masked_rgba_cancellable(&self, job: &pictura_core::job::JobProgress) -> Option<Vec<u8>> {
+        let mut out = Vec::with_capacity(self.rgba.len());
+        for (index, chunk) in self.rgba.chunks(4096).enumerate() {
+            if job.cancelled() {
+                return None;
+            }
+            let start = out.len();
+            out.extend_from_slice(chunk);
+            for (px, &coverage) in out[start..]
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(self.mask.iter().skip(index * 1024))
+            {
+                px[3] = scale(px[3], coverage);
+            }
+        }
+        (!job.cancelled()).then_some(out)
+    }
 }
 
 /// How a paste uses the selection in place when it happens.

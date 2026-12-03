@@ -137,6 +137,10 @@ private slots:
     void planePresentationBatchesAndCoalesces();
     void profileWorkspaceStages();
     void profileStageCancellation();
+    void stagedFloatToolSwitchKeepsUndo();
+    void stagedFloatImplicitEdits_data();
+    void stagedFloatImplicitEdits();
+    void stagedFloatCancelAndStaleResults();
 
 private:
     pictura::PictureView* fresh(const QString& name);
@@ -753,9 +757,9 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
     QVERIFY(moved[0] > corners[0] && moved[1] > corners[1]);
 
     dialog.selectTool(VanishingPointDialog::Brush);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady() && !canvas->planesPendingForTest()
+                                 && !canvas->previewPending(), kProfileFullFrameSetupMs);
     QVERIFY(!pictura::vp_has_float());
-    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(),
-                             kProfileFullFrameSetupMs);
     dialog.options()->setColour(Qt::blue);
     auto* brush = dialog.findChild<QSpinBox*>(QStringLiteral("vpBrushDiameter"));
     QVERIFY(brush);
@@ -796,6 +800,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
     const bool worker = parts.size() == 2;
     const bool opening = scope == "vp-open";
     const bool finishing = scope == "vp-finish";
+    const bool dropping = scope == "vp-float-edit";
     const bool toolStage = stage.startsWith("vp-tool-");
     bool validTool = false;
     const int tool = qEnvironmentVariableIntValue("PICTURA_FILTER_CANCEL_TOOL", &validTool);
@@ -834,7 +839,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
         canvas->refreshAll();
         QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(), 20000);
 
-        if (stage == "vp-drop-float" || (toolStage && tool == VanishingPointDialog::Transform)) {
+        if (dropping || (toolStage && tool == VanishingPointDialog::Transform)) {
             clipColour(120, 120, Qt::red);
             QVERIFY(dialog.paste());
             auto* heal = dialog.findChild<QComboBox*>(QStringLiteral("vpMarqueeHeal"));
@@ -853,7 +858,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
             QVERIFY(rustProbe.arm(scope, stage));
         } else {
             qint64 minimumCount = 0;
-            if (stage == "vp-grid-prepare" || stage == "vp-drop-float" || stage == "vp-preview-capture") {
+            if (stage == "vp-grid-prepare" || stage == "vp-preview-capture") {
                 minimumCount = 1;
             } else if (stage == "vp-grid-draw") {
                 minimumCount = kProfileDepth + 1;
@@ -884,7 +889,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
         } else if (stage == "vp-eyedropper") {
             dialog.selectTool(VanishingPointDialog::Eyedropper);
             click(canvas, centre);
-        } else if (stage == "vp-drop-float") {
+        } else if (dropping) {
             dialog.selectTool(VanishingPointDialog::Brush);
         } else if (toolStage && tool != VanishingPointDialog::Brush) {
             dialog.selectTool(tool);
@@ -915,6 +920,8 @@ void VanishingPointRetouchTest::profileStageCancellation()
     QCOMPARE(pictura::test::profileSelectionBytes(*view), selection);
     QVERIFY(window_->closeActiveDocument(false));
 }
+
+#include "tst_vanishing_point_float_edit_cases.inc"
 
 PICTURA_QT_TEST_MAIN(VanishingPointRetouchTest)
 #include "tst_vanishing_point_retouch.moc"

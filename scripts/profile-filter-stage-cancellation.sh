@@ -45,9 +45,9 @@ for stage in \
 done
 for stage in \
     vp-grid-prepare vp-grid-draw vp-plane-hit vp-plane-cycle vp-plane-press vp-plane-drag \
-    vp-select-plane vp-eyedropper vp-drop-float vp-preview-capture vp-preview-publish vp-preview-merge \
+    vp-select-plane vp-eyedropper vp-preview-capture vp-preview-publish vp-preview-merge \
     vp-open/vp-layer-source vp-open/vp-backdrop-band vp-preview/vp-snapshot-copy \
-    vp-preview/vp-view vp-finish/vp-grid-lines vp-finish/vp-map-root; do
+    vp-preview/vp-view vp-finish/vp-grid-lines vp-finish/vp-map-root vp-float-edit/vp-heal-sweep; do
     run_case tst_vanishing_point_retouch profileStageCancellation "$stage"
 done
 for stage in vp-tool-press vp-tool-drag vp-tool-release; do
