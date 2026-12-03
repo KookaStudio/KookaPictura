@@ -289,7 +289,14 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("bristleDensity"), 60},
                      {QStringLiteral("bristleLength"), 61},
                      {QStringLiteral("bristleThickness"), 62},
-                     {QStringLiteral("bristleStiffness"), 63}}},
+                     {QStringLiteral("bristleStiffness"), 63},
+                     {QStringLiteral("mediaTip"), 0},
+                     {QStringLiteral("erodibleShape"), 1},
+                     {QStringLiteral("erodibleSoftness"), 42},
+                     {QStringLiteral("sprayDistortion"), 43},
+                     {QStringLiteral("sprayGranularity"), 44},
+                     {QStringLiteral("spraySpatterSize"), 45},
+                     {QStringLiteral("spraySpatterAmount"), 46}}},
         {"selection",
          QJsonObject{{QStringLiteral("combineMode"), 1},
                      {QStringLiteral("marqueeStyle"), 1},
@@ -1116,6 +1123,13 @@ void ToolOptionsPersistenceTest::outOfRangeEntriesClamp_data()
     add(QStringLiteral("brush"), QStringLiteral("spacing"), 0, 1);
     add(QStringLiteral("brush"), QStringLiteral("tipAngle"), 999, 180);
     add(QStringLiteral("brush"), QStringLiteral("bristleShape"), 9, 5);
+    add(QStringLiteral("brush"), QStringLiteral("mediaTip"), 9, 2);
+    add(QStringLiteral("brush"), QStringLiteral("erodibleShape"), 9, 2);
+    add(QStringLiteral("brush"), QStringLiteral("erodibleSoftness"), -1, 0);
+    add(QStringLiteral("brush"), QStringLiteral("sprayDistortion"), 101, 100);
+    add(QStringLiteral("brush"), QStringLiteral("sprayGranularity"), -1, 0);
+    add(QStringLiteral("brush"), QStringLiteral("spraySpatterSize"), 101, 100);
+    add(QStringLiteral("brush"), QStringLiteral("spraySpatterAmount"), -1, 0);
     add(QStringLiteral("brush"), QStringLiteral("scatter"), 99999, 1000);
     add(QStringLiteral("brush"), QStringLiteral("count"), 99, 16);
     add(QStringLiteral("brush"), QStringLiteral("angleJitter"), 999, 180);
