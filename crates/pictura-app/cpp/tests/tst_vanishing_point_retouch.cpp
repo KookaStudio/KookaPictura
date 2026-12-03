@@ -654,7 +654,26 @@ void VanishingPointRetouchTest::bracketsChangeDiameter()
 namespace {
 
 constexpr int kProfileDepth = 32;
+constexpr int kProfileInitialSetupMs = 40000;
 constexpr double kProfileRoot[] = {1200, 700, 4200, 700, 4200, 3300, 1200, 3300};
+
+bool waitForProfileInitialFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
+{
+    // At native cadence, copying 96 MB in 64 KiB steps every 16 ms takes about 23 s.
+    // Advance only initial capture in setup. Timed stages use the native event cadence.
+    QTimer captureTimer;
+    captureTimer.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&captureTimer, &QTimer::timeout, &captureTimer, [&dialog] {
+        if (dialog.sessionReady() && pictura::vp_preview_capture_pending_for_test()) {
+            pictura::vp_preview_poll();
+        }
+    });
+    captureTimer.start(2);
+    return QTest::qWaitFor([&] {
+        return dialog.sessionReady() && !canvas.previewPending() && !canvas.planesPendingForTest()
+               && !canvas.previewImage().isNull() && !pictura::vp_preview_busy();
+    }, kProfileInitialSetupMs);
+}
 
 void installProfilePlanes(VpCanvas& canvas, int depth = kProfileDepth)
 {
@@ -696,9 +715,7 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
     VanishingPointDialog dialog(view, QStringLiteral("Vanishing Point profile"));
     VpCanvas* canvas = dialog.canvas();
     dialog.show();
-    QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady() && !canvas->previewPending()
-                                 && !canvas->planesPendingForTest() && !canvas->previewImage().isNull(),
-                             20000);
+    QVERIFY(waitForProfileInitialFrame(dialog, *canvas));
 
     installProfilePlanes(*canvas);
     QCOMPARE(canvas->displayedPlaneCountForTest(), kProfileDepth + 1);
@@ -805,9 +822,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
     std::unique_ptr<pictura::FilterWorkspaceCancellation> uiProbe;
     const QPointF centre(2700, 2000);
     if (!opening) {
-        QTRY_VERIFY_WITH_TIMEOUT(dialog.sessionReady() && !canvas->previewPending()
-                                     && !canvas->planesPendingForTest() && !canvas->previewImage().isNull(),
-                                 20000);
+        QVERIFY(waitForProfileInitialFrame(dialog, *canvas));
         const int depth = stage == "vp-map-root" ? 144 : kProfileDepth;
         installProfilePlanes(*canvas, depth);
         QCOMPARE(canvas->displayedPlaneCountForTest(), depth + 1);
