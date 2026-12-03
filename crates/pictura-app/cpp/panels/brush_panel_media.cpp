@@ -45,8 +45,11 @@ void BrushPanel::buildMediaTips(QWidget* page, QVBoxLayout* layout)
     });
     const auto valueControl = [this](QWidget* parent, QVBoxLayout* column, const QString& label,
                                      const char* name, int BrushMediaOptions::*member) {
-        auto* field = new NumericField(label,
-            numericConfig(0, 100, 1, 0, QStringLiteral("%"), true, QString::fromLatin1(name)), parent);
+        NumericFieldConfig config;
+        config.suffix = QStringLiteral("%");
+        config.popup = true;
+        config.objectName = QString::fromLatin1(name);
+        auto* field = new NumericField(label, config, parent);
         column->addWidget(field);
         connect(field, &NumericField::valueChanged, this, [this, member](double value) {
             if (paint_) {
