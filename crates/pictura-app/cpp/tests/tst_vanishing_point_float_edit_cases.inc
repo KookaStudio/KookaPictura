@@ -157,8 +157,9 @@ void VanishingPointRetouchTest::stagedFloatCancelAndStaleResults()
         auto* view = window_->activeView();
         QVERIFY(view);
         const QImage original = view->image();
-        const int history = view->history_count();
-        const bool dirty = view->is_dirty();
+        int expectedHistory = view->history_count();
+        bool expectedDirty = view->is_dirty();
+        QByteArray expectedSelection = pictura::test::profileSelectionBytes(*view);
         pictura::filter_preview_hold_for_test(*view, true);
         const auto id = pictura::filter_preview_hold_id_for_test(*view);
         pictura::test::WorkerWatchdog watchdog([id] {
@@ -170,10 +171,16 @@ void VanishingPointRetouchTest::stagedFloatCancelAndStaleResults()
         QVERIFY(!dialog->sessionReady());
         if (invalidate) {
             QVERIFY(view->select_rect(5, 6, 40, 50, QStringLiteral("new"), 0));
+            QCOMPARE(view->history_count(), expectedHistory + 1);
+            QCOMPARE(view->history_label(view->history_index()), QStringLiteral("Selection"));
+            expectedHistory = view->history_count();
+            expectedDirty = view->is_dirty();
+            const QByteArray selection = pictura::test::profileSelectionBytes(*view);
+            QVERIFY(selection != expectedSelection);
+            expectedSelection = selection;
         } else {
             QTest::keyClick(dialog.get(), Qt::Key_Escape);
         }
-        const QByteArray selection = pictura::test::profileSelectionBytes(*view);
         pictura::filter_preview_hold_for_test(*view, false);
         QTRY_VERIFY_WITH_TIMEOUT(!dialog->isVisible() && pictura::vp_lifecycle_reap(), 10000);
         watchdog.stop();
@@ -181,9 +188,9 @@ void VanishingPointRetouchTest::stagedFloatCancelAndStaleResults()
         QCOMPARE(dialog->result(), int(QDialog::Rejected));
         QVERIFY(dialog->committed().isEmpty());
         QCOMPARE(view->image(), original);
-        QCOMPARE(view->history_count(), history);
-        QCOMPARE(view->is_dirty(), dirty);
-        QCOMPARE(pictura::test::profileSelectionBytes(*view), selection);
+        QCOMPARE(view->history_count(), expectedHistory);
+        QCOMPARE(view->is_dirty(), expectedDirty);
+        QCOMPARE(pictura::test::profileSelectionBytes(*view), expectedSelection);
         VanishingPointDialog replacement(view, QStringLiteral("Replacement"));
         replacement.show();
         QTRY_VERIFY_WITH_TIMEOUT(replacement.sessionReady(), 10000);
