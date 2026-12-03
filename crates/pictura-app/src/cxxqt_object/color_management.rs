@@ -141,6 +141,8 @@ pub mod ffi {
         /// The default Embed Color Profile choice for `native` (PSD/PSB).
         fn default_save_embed_profile(view: &PictureView, native: bool) -> bool;
 
+        fn pcx_requires_white_matte(view: Pin<&mut PictureView>) -> bool;
+
         /// A built-in profile's ICC bytes: 0 sRGB, 1 Adobe RGB, 2 ProPhoto RGB.
         fn builtin_profile_icc(index: i32) -> Vec<u8>;
 

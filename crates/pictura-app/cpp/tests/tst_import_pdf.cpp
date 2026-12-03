@@ -296,6 +296,7 @@ private slots:
     void openAsIsLive();
     void openAsForcesFormat();
     void openAsPict();
+    void openAsPcx();
     void openAsReportsMismatch();
     void openAsReportsCorruptDecode();
     void openFiltersListPdfEps();
@@ -1184,6 +1185,18 @@ void ImportPdfTest::openAsPict()
     QVERIFY(!window->openAsPath(notPict, filter));
     QCOMPARE(status(*window),
              QStringLiteral("Could not open photo.png: format mismatch or damaged file."));
+}
+
+void ImportPdfTest::openAsPcx()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/pcx_rgb.pcx");
+    QVERIFY(!fixture.isEmpty());
+    const int filter = int(openAsFileFilters().indexOf(QStringLiteral("PCX (*.PCX)")));
+    QVERIFY(filter >= 0);
+    QVERIFY(window_->openAsPath(fixture, filter));
+    QCOMPARE(window_->activeView()->document_width(), 2);
+    QCOMPARE(window_->activeView()->document_height(), 2);
+    QVERIFY(openFileFilters().first().contains(QStringLiteral("*.PCX")));
 }
 
 // open_as_mismatch

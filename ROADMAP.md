@@ -44,7 +44,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   8/16/32-bit, with raw, RLE and ZIP compression, preserving blocks the engine
   does not model. `crates/pictura-codec/src/read.rs`,
   `crates/pictura-codec/src/write.rs`.
-- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, and PDF
+- [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, and PDF
   and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
 - [x] **Multi-file selection in File > Place**, with one Free Transform session
   per file and a summary for files that could not be placed (#755).
@@ -107,7 +107,10 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] PICT read and write (#1503). Bitmap-only PICT v1/v2 (PackBits, DirectBits
   and QuickTime JPEG read; 16/32-bit PackBits and JPEG write); QuickDraw vector
   records are skipped and a vector-only picture is refused.
-- [ ] IFF, PCX and SGI read and write (#1504, #1505, #1506)
+- [x] PCX read and Save As (#1505): indexed, grayscale and RGB layouts, with
+  retained indexed/gray samples, lossless low-bit output where representable,
+  and white compositing for transparency. Ambiguous 8-bit fourth planes are refused.
+- [ ] IFF and SGI read and write (#1504, #1506)
 - [ ] OpenEXR, JPEG 2000, HEIC/HEIF and AVIF read and write (#1507, #1508, #1509, #1510)
 - [ ] SVG import (#1511)
 - [ ] Content Credentials (#1512)

@@ -11,7 +11,7 @@ The codec SHALL expose `pictura_codec::probe_image(bytes: &[u8], budget:
 ImageBudget) -> Result<ImageProbe, ImportError>`. It SHALL parse the declared
 format, width, height, and bit depth from
 the container header of common raster images (PNG, JPEG, GIF, BMP, TIFF, WebP,
-and PICT). The probe SHALL be pure and Qt-free: it MUST NOT decode pixel data,
+PICT, and PCX). The probe SHALL be pure and Qt-free: it MUST NOT decode pixel data,
 MUST NOT depend on a decoder, and MUST NOT allocate from the declared
 dimensions. `ImageBudget` SHALL carry a maximum dimension and a maximum
 estimated allocation in bytes. The probe SHALL return `Err(ImportError)` —
@@ -26,7 +26,7 @@ decoded allocation.
 
 #### Scenario: A recognized header yields declared metadata
 
-- **WHEN** `probe_image` is called on a valid PNG, JPEG, GIF, BMP, TIFF, WebP, or PICT header
+- **WHEN** `probe_image` is called on a valid PNG, JPEG, GIF, BMP, TIFF, WebP, PICT, or PCX header
 - **THEN** it returns `Ok(ImageProbe)` with that format and the header's declared width, height, and bit depth
 
 #### Scenario: A PICT header is recognized [image-import-pict]
@@ -53,6 +53,11 @@ decoded allocation.
 
 - **WHEN** `probe_image` is called on a recognized container truncated before its dimensions are readable
 - **THEN** it returns `Err(ImportError)` and does not panic
+
+#### Scenario: A PCX header is recognized [image-import-pcx]
+
+- **WHEN** a valid PCX header is probed
+- **THEN** the probe returns the declared dimensions and PCX format under the image budget
 
 ### Requirement: Engine builds an RGB/8-bit document from packed RGBA8888
 
@@ -124,10 +129,10 @@ return an empty string without mutating the document.
 
 The application SHALL decode a supported raster file to packed RGBA8888 using
 Qt (`QImage`/`QImageReader`/`QImage::fromData` or their cxx-qt binding) and SHALL
-NOT pass a Qt type into the engine. The engine SHALL decode WebP and PICT
-natively (see the WebP and PICT requirements), so the Qt decoder is
-authoritative for every format except WebP and PICT. Qt's runtime decoders are
-the authoritative format allow-list for the non-WebP, non-PICT formats;
+NOT pass a Qt type into the engine. The engine SHALL decode WebP, PICT and PCX
+natively (see the WebP, PICT and PCX requirements), so the Qt decoder is
+authoritative for every format except WebP, PICT and PCX. Qt's runtime decoders are
+the authoritative format allow-list for the non-WebP, non-PICT, non-PCX formats;
 consulting `QImageReader::supportedImageFormats()` is optional. The header probe
 is a fast-path guard only: it can pre-empt a recognized header that exceeds the
 budget, but a container the probe does not recognize SHALL still be attempted
@@ -175,6 +180,11 @@ placeholder.
 
 - **WHEN** a multi-frame GIF, APNG, or WebP is decoded
 - **THEN** only frame 0 is imported
+
+#### Scenario: A PCX file decodes without Qt [image-import-pcx-decode]
+
+- **WHEN** the decode edge is given a PCX file
+- **THEN** the engine PCX decoder supplies the packed RGBA8888 pixels and Qt is not asked to decode it
 
 ### Requirement: Open imports supported raster images as a new document
 
