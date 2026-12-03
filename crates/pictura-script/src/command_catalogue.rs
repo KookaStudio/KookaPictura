@@ -349,6 +349,8 @@ mod tests {
         let expected: std::collections::BTreeSet<&str> = [
             "edit.preferences.3d",
             "file.scripts.statistics",
+            "image.analysis.record.measurements",
+            "image.analysis.select.data.points.custom",
             "image.analysis.set.measurement.scale.custom",
             "image.analysis.set.measurement.scale.default",
             "layer.rasterize.3d",
