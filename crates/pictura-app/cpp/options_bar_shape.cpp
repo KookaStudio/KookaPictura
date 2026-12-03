@@ -9,11 +9,6 @@
 // on `shapeOptionsChanged` (an edit on another page, or the active shape layer
 // mirrored by the tool).
 //
-// ponytail: Fill and Stroke are None or a solid colour (Gradient and Pattern
-// are listed but disabled), the stroke is solid only (Dashed / Dotted
-// disabled), widths are pixels rather than points, and the path operation /
-// alignment / arrangement menus are disabled stubs.
-
 #include "options_bar.h"
 #include <QtCore/QCoreApplication>
 #include "preset_store.h"
@@ -22,6 +17,7 @@
 #include "gradient_fill_dialog.h"
 #include "icons.h"
 #include "panels/numeric_field.h"
+#include "panels/swatches_panel.h"
 #include "pattern_fill_dialog.h"
 
 #include "api/layers_bridge.h"
@@ -35,6 +31,7 @@
 #include <QtGui/QActionGroup>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -45,19 +42,59 @@
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QRadioButton>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QStyleOptionComboBox>
+#include <QtWidgets/QStylePainter>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidgetAction>
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <memory>
 #include <vector>
 
 namespace pictura {
 
 namespace {
+
+class StrokeStyleButton final : public QToolButton {
+public:
+    using QToolButton::QToolButton;
+
+    QSize sizeHint() const override
+    {
+        QStyleOptionComboBox option;
+        option.initFrom(this);
+        return style()->sizeFromContents(QStyle::CT_ComboBox, &option, iconSize(), this);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QStylePainter painter(this);
+        QStyleOptionComboBox option;
+        option.initFrom(this);
+        option.currentIcon = icon();
+        option.iconSize = iconSize();
+        if (isDown()) option.state |= QStyle::State_Sunken;
+        painter.drawComplexControl(QStyle::CC_ComboBox, option);
+        painter.drawControl(QStyle::CE_ComboBoxLabel, option);
+    }
+};
+
+QIcon strokeLineIcon(const QPalette& palette, int kind)
+{
+    QPixmap pixmap(46, 14);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    const Qt::PenStyle styles[] = {Qt::SolidLine, Qt::DashLine, Qt::DotLine};
+    painter.setPen(QPen(palette.color(QPalette::ButtonText), 1.5, styles[qBound(0, kind, 2)]));
+    painter.drawLine(1, 7, pixmap.width() - 2, 7);
+    return QIcon(pixmap);
+}
 
 // A Fill / Stroke swatch: the colour, or white with a red slash for None.
 QIcon swatchIcon(bool on, const QColor& color)
@@ -111,11 +148,12 @@ QIcon appearanceIcon(bool on, int kind, const QColor& color)
 // aligned bars, and stacked squares.
 QIcon shapePathMenuIcon(int which)
 {
-    const QColor ink(0xd0, 0xd0, 0xd0);
+    const QColor ink = QApplication::palette().color(QPalette::ButtonText);
     QPixmap pixmap(18, 18);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
-    painter.setPen(QPen(ink, 1.2));
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (which == 0) {
         painter.drawRect(2, 2, 9, 9);
         painter.drawRect(7, 7, 9, 9);
@@ -123,10 +161,23 @@ QIcon shapePathMenuIcon(int which)
         painter.drawLine(2, 2, 2, 16);
         painter.fillRect(4, 4, 10, 3, ink);
         painter.fillRect(4, 10, 6, 3, ink);
+    } else if (which == 2) {
+        painter.drawLine(2, 8, 9, 12);
+        painter.drawLine(9, 12, 16, 8);
+        painter.drawLine(2, 12, 9, 16);
+        painter.drawLine(9, 16, 16, 12);
+        const QPointF diamond[] = {{2, 5}, {9, 1}, {16, 5}, {9, 9}};
+        painter.drawPolygon(diamond, 4);
+    } else if (which == 3) {
+        painter.drawRoundedRect(QRectF(3, 3, 12, 12), 1.5, 1.5);
     } else {
-        painter.drawRect(5, 1, 10, 7);
-        painter.drawRect(3, 5, 10, 7);
-        painter.drawRect(1, 9, 10, 7);
+        if (which == 5) {
+            painter.translate(18, 0);
+            painter.rotate(90);
+        }
+        painter.drawLine(1, 3, 1, 15);
+        painter.drawLine(17, 3, 17, 15);
+        painter.drawRoundedRect(QRectF(6, 4, 6, 10), 1, 1);
     }
     return QIcon(pixmap);
 }
@@ -198,7 +249,7 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
                                    page);
     auto* link = new QToolButton(page);
     link->setObjectName(QStringLiteral("optionsShapeLinkSize"));
-    link->setIcon(icon(QStringLiteral("layers.link")));
+    link->setIcon(icon(QStringLiteral("layers.link2")));
     link->setCheckable(true);
     link->setToolTip(QCoreApplication::translate("PicturaUi", "Link shape width and height"));
     auto* height = new NumericField(QCoreApplication::translate("PicturaUi", "H:"),
@@ -483,7 +534,7 @@ void OptionsBar::buildPathShapeControls(ToolId id, QWidget* page, QHBoxLayout* l
         QStringLiteral(" px"), false, QStringLiteral("optionsShapeWidth")), group);
     auto* link = new QToolButton(group);
     link->setObjectName(QStringLiteral("optionsShapeLinkSize"));
-    link->setIcon(icon(QStringLiteral("layers.link")));
+    link->setIcon(icon(QStringLiteral("layers.link2")));
     link->setCheckable(true);
     auto* height = new NumericField(tr("H:"), numericConfig(0.01, 300000, 1, 2,
         QStringLiteral(" px"), false, QStringLiteral("optionsShapeHeight")), group);
@@ -576,19 +627,113 @@ void OptionsBar::buildShapeAppearance(QWidget* page, QHBoxLayout* layout,
         button->setPopupMode(QToolButton::InstantPopup);
         button->setIconSize(QSize(22, 16));
         auto* menu = new QMenu(button);
-        QAction* none = menu->addAction(QCoreApplication::translate("PicturaUi", "No Color"));
-        none->setObjectName(button->objectName() + QStringLiteral("None"));
-        QAction* solid = menu->addAction(QCoreApplication::translate("PicturaUi", "Solid Color..."));
-        solid->setObjectName(button->objectName() + QStringLiteral("Solid"));
-        QAction* gradient = menu->addAction(QCoreApplication::translate("PicturaUi", "Gradient..."));
-        gradient->setObjectName(button->objectName() + QStringLiteral("Gradient"));
-        QAction* pattern = menu->addAction(QCoreApplication::translate("PicturaUi", "Pattern..."));
-        pattern->setObjectName(button->objectName() + QStringLiteral("Pattern"));
+        button->setAccessibleName(label->text());
+        button->setToolTip(label->text());
+        auto* panel = new QWidget(menu);
+        panel->setMinimumWidth(254);
+        auto* contents = new QVBoxLayout(panel);
+        auto* sources = new QHBoxLayout;
+        contents->addLayout(sources);
+        const auto tile = [button, panel, menu, sources](const QString& name, const QString& text,
+                                                          const QIcon& glyph, bool closes = true) {
+            auto* action = new QAction(glyph, text, menu);
+            action->setObjectName(button->objectName() + name);
+            auto* item = new QToolButton(panel);
+            item->setDefaultAction(action);
+            item->setObjectName(action->objectName() + QStringLiteral("Tile"));
+            item->setIconSize(QSize(22, 16));
+            item->setToolTip(text);
+            item->setAccessibleName(text);
+            sources->addWidget(item);
+            if (closes) QObject::connect(action, &QAction::triggered, menu, &QMenu::close);
+            return action;
+        };
+        auto* none = tile(QStringLiteral("None"), tr("No Color"), swatchIcon(false, Qt::white));
+        auto* paletteMode = tile(QStringLiteral("Palette"), tr("Solid Color"), swatchIcon(true, Qt::gray), false);
+        auto* gradient = tile(QStringLiteral("Gradient"), tr("Gradient..."), appearanceIcon(true, 2, {}));
+        auto* pattern = tile(QStringLiteral("Pattern"), tr("Pattern..."), appearanceIcon(true, 3, {}));
+        sources->addStretch();
+        auto* solid = tile(QStringLiteral("Solid"), tr("Choose Color..."), icon(QStringLiteral("tool.eyedropper")));
+        if (solid->icon().isNull()) solid->setIcon(swatchIcon(true, QColor(0x33, 0x80, 0xcf)));
+        auto* palette = new QWidget(panel);
+        auto* paletteLayout = new QVBoxLayout(palette);
+        paletteLayout->setContentsMargins(0, 0, 0, 0);
+        contents->addWidget(palette);
+        auto* recentLabel = new QLabel(tr("Recent Colors"), palette);
+        auto* recent = new SwatchGrid(palette);
+        paletteLayout->addWidget(recentLabel);
+        paletteLayout->addWidget(recent);
+        auto* scroll = new QScrollArea(palette);
+        scroll->setWidgetResizable(true);
+        scroll->setMinimumHeight(155);
+        auto* groups = new QWidget(scroll);
+        auto* groupLayout = new QVBoxLayout(groups);
+        const auto addGroup = [groups, groupLayout](const QString& title, const QList<Swatch>& colors,
+                                                     bool expanded) {
+            auto* heading = new QToolButton(groups);
+            heading->setText(title);
+            heading->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            heading->setCheckable(true);
+            heading->setChecked(expanded);
+            heading->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+            auto* grid = new SwatchGrid(groups);
+            grid->setSwatches(colors);
+            grid->setVisible(expanded);
+            QObject::connect(heading, &QToolButton::toggled, grid, [grid, heading](bool open) {
+                grid->setVisible(open);
+                heading->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+            });
+            groupLayout->addWidget(heading);
+            groupLayout->addWidget(grid);
+            return grid;
+        };
+        const auto swatches = SwatchGrid::defaultSwatches();
+        const qsizetype band = swatches.size() / 4;
+        const auto plainSwatches = [](std::initializer_list<QColor> colors) {
+            QList<Swatch> list;
+            for (const QColor& color : colors) list.push_back({color, color.name()});
+            return list;
+        };
+        QList<SwatchGrid*> grids{recent};
+        grids.push_back(addGroup(tr("RGB"), plainSwatches({Qt::red, Qt::green, Qt::blue}), false));
+        grids.push_back(addGroup(tr("CMYK"), plainSwatches({Qt::cyan, Qt::magenta, Qt::yellow, Qt::black}), false));
+        grids.push_back(addGroup(tr("Grayscale"), swatches.sliced(band * 3, band), false));
+        grids.push_back(addGroup(tr("Light"), swatches.sliced(band, band), false));
+        grids.push_back(addGroup(tr("Pure"), swatches.sliced(0, band), true));
+        grids.push_back(addGroup(tr("Dark"), swatches.sliced(band * 2, band), false));
+        groupLayout->addStretch();
+        scroll->setWidget(groups);
+        paletteLayout->addWidget(scroll);
+        addForm(menu, panel);
         button->setMenu(menu);
+        const auto applySolid = [this, fill, update](const QColor& picked) {
+            recentShapeColors_.removeAll(picked);
+            recentShapeColors_.prepend(picked);
+            if (recentShapeColors_.size() > 12) recentShapeColors_.removeLast();
+            update([fill, picked](ShapeOptions& o) {
+                (fill ? o.fillEnabled : o.strokeEnabled) = true;
+                (fill ? o.fillKind : o.strokeKind) = 1;
+                (fill ? o.fillColor : o.strokeColor) = picked;
+            });
+        };
+        connect(menu, &QMenu::aboutToShow, panel, [this, recent, recentLabel]() {
+            QList<Swatch> swatches;
+            for (const QColor& color : recentShapeColors_) swatches.push_back({color, color.name()});
+            recent->setSwatches(swatches);
+            recent->setVisible(!swatches.isEmpty());
+            recentLabel->setVisible(!swatches.isEmpty());
+        });
+        connect(paletteMode, &QAction::triggered, palette, [palette]() { palette->show(); });
+        for (auto* grid : grids) {
+            connect(grid, &SwatchGrid::foregroundPicked, menu, [menu, applySolid](const QColor& picked) {
+                menu->close();
+                applySolid(picked);
+            });
+        }
         connect(none, &QAction::triggered, this, [update, fill]() {
             update([fill](ShapeOptions& o) { (fill ? o.fillEnabled : o.strokeEnabled) = false; });
         });
-        connect(solid, &QAction::triggered, this, [this, update, fill, button, current, read, unchanged]() {
+        connect(solid, &QAction::triggered, this, [this, fill, button, current, read, unchanged, applySolid]() {
             PictureView* target = read && controller_ ? controller_->view() : nullptr;
             const auto validTarget = unchanged(target);
             const ShapeOptions o = current();
@@ -603,17 +748,7 @@ void OptionsBar::buildShapeAppearance(QWidget* page, QHBoxLayout* layout,
             if (!picked.isValid() || !validTarget()) {
                 return;
             }
-            update([fill, picked](ShapeOptions& s) {
-                if (fill) {
-                    s.fillEnabled = true;
-                    s.fillKind = 1;
-                    s.fillColor = picked;
-                } else {
-                    s.strokeEnabled = true;
-                    s.strokeKind = 1;
-                    s.strokeColor = picked;
-                }
-            });
+            applySolid(picked);
         });
         connect(gradient, &QAction::triggered, this, [this, update, fill, button, current, read, unchanged]() {
             PictureView* target = read && controller_ ? controller_->view() : nullptr;
@@ -687,36 +822,58 @@ void OptionsBar::buildShapeAppearance(QWidget* page, QHBoxLayout* layout,
     connect(strokeWidth, &NumericField::valueChanged, this,
             [update](double v) { update([v](ShapeOptions& o) { o.strokeWidth = v; }); });
 
-    auto* type = new QToolButton(page);
+    auto* type = new StrokeStyleButton(page);
     type->setObjectName(QStringLiteral("optionsShapeStrokeType"));
-    type->setText(QStringLiteral("——"));
-    type->setToolTip(QCoreApplication::translate("PicturaUi", "Set shape stroke type"));
+    type->setIconSize(QSize(46, 14));
+    type->setAccessibleName(tr("Stroke Options"));
+    type->setToolTip(tr("Stroke Options"));
     type->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(type);
     auto* form = new QWidget(menu);
-    auto* grid = new QFormLayout(form);
-    auto* line = new QComboBox(form);
+    auto* body = new QVBoxLayout(form);
+    form->setMinimumWidth(218);
+    body->addWidget(new QLabel(tr("Stroke Options"), form));
+    auto* line = new QListWidget(form);
     line->setObjectName(QStringLiteral("optionsShapeStrokeLine"));
-    line->addItems({QCoreApplication::translate("PicturaUi", "Solid"), QCoreApplication::translate("PicturaUi", "Dashed"), QCoreApplication::translate("PicturaUi", "Dotted")});
+    line->setIconSize(QSize(46, 14));
+    line->setFixedHeight(94);
+    const QStringList styles = {tr("Solid"), tr("Dashed"), tr("Dotted")};
+    for (int i = 0; i < styles.size(); ++i) {
+        auto* item = new QListWidgetItem(strokeLineIcon(form->palette(), i), styles.at(i), line);
+        item->setSizeHint(QSize(160, 28));
+    }
+    body->addWidget(line);
+    auto* grid = new QFormLayout;
+    body->addLayout(grid);
     auto* align = new QComboBox(form);
     align->setObjectName(QStringLiteral("optionsShapeStrokeAlign"));
     align->addItems({QCoreApplication::translate("PicturaUi", "Inside"), QCoreApplication::translate("PicturaUi", "Center"), QCoreApplication::translate("PicturaUi", "Outside")});
-    grid->addRow(QCoreApplication::translate("PicturaUi", "Line:"), line);
     grid->addRow(QCoreApplication::translate("PicturaUi", "Align:"), align);
+    auto* caps = new QComboBox(form);
+    caps->setObjectName(QStringLiteral("optionsShapeStrokeCaps"));
+    caps->addItems({tr("Butt"), tr("Round"), tr("Square")});
+    auto* corners = new QComboBox(form);
+    corners->setObjectName(QStringLiteral("optionsShapeStrokeCorners"));
+    corners->addItems({tr("Miter"), tr("Round"), tr("Bevel")});
+    caps->setEnabled(false);
+    corners->setEnabled(false);
+    grid->addRow(tr("Caps"), caps);
+    grid->addRow(tr("Corners"), corners);
     addForm(menu, form);
     type->setMenu(menu);
     layout->addWidget(type);
     connect(align, &QComboBox::currentIndexChanged, this,
             [update](int i) { update([i](ShapeOptions& o) { o.strokeAlign = i; }); });
-    connect(line, &QComboBox::currentIndexChanged, this,
-            [update](int i) { update([i](ShapeOptions& o) { o.strokeLine = i; }); });
+    connect(line, &QListWidget::currentRowChanged, this,
+            [update](int i) { if (i >= 0) update([i](ShapeOptions& o) { o.strokeLine = i; }); });
     syncs.push_back([strokeWidth, type, align, line, read](const ShapeOptions& o) {
         const bool activeShape = bool(read) && o.activeWidth > 0.0 && o.activeHeight > 0.0;
         strokeWidth->setEnabled(!activeShape || o.strokeEnabled);
         type->setEnabled(!activeShape || o.strokeEnabled);
         strokeWidth->setValue(o.strokeWidth);
         align->setCurrentIndex(o.strokeAlign);
-        line->setCurrentIndex(o.strokeLine);
+        line->setCurrentRow(o.strokeLine);
+        type->setIcon(strokeLineIcon(type->palette(), o.strokeLine));
     });
 }
 

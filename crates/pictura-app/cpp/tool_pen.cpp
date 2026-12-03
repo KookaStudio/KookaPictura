@@ -706,6 +706,8 @@ private:
         // The Pen group draws the Work Path, never a shape layer's outline.
         path_set_layer_target(*v, false);
         ImageView::PathOverlay overlay = workPathOverlay(*v, -1);
+        overlay.lineColor = pen_->get().pathLineColor;
+        overlay.lineWidth = pen_->get().pathLineWidth;
         const int editing = path_editing_subpath(*v);
         PathPointView last;
         const bool hasLast = editing >= 0

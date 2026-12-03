@@ -5,7 +5,7 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
     components: &[i32],
     mode: i32,
 ) -> bool {
-    if !(0..=11).contains(&mode) || !super::picking::path_selection_target_editable(&view) {
+    if !(0..=17).contains(&mode) || !super::picking::path_selection_target_editable(&view) {
         return false;
     }
     let Some(mut indices) = components
@@ -20,6 +20,11 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
     let Some(path) = path(&view) else {
         return false;
     };
+    if (12..=15).contains(&mode) {
+        return reorder_components(view, &indices, mode);
+    }
+    let spacing = mode >= 16;
+    let horizontal = matches!(mode, 0..=2 | 6 | 8 | 9 | 16);
     let Some(mut bounds) = indices
         .into_iter()
         .map(|i| path.subpath_bounds(i).map(|bounds| (i, bounds)))
@@ -31,10 +36,10 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
         return false;
     }
     let value = |b: (f64, f64, f64, f64)| match mode {
-        0 | 8 => b.0,
+        0 | 8 | 16 => b.0,
         1 | 6 => (b.0 + b.2) * 0.5,
         2 | 9 => b.2,
-        3 | 10 => b.1,
+        3 | 10 | 17 => b.1,
         4 | 7 => (b.1 + b.3) * 0.5,
         _ => b.3,
     };
@@ -69,11 +74,27 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
         _ => first,
     };
     let count = bounds.len();
+    let end = |b: (f64, f64, f64, f64)| if horizontal { b.2 } else { b.3 };
+    let size = |b| end(b) - value(b);
+    let mut next = first;
+    let gap = if spacing {
+        let span_end = bounds
+            .iter()
+            .map(|&(_, b)| end(b))
+            .fold(f64::NEG_INFINITY, f64::max);
+        (span_end - first - bounds.iter().map(|&(_, b)| size(b)).sum::<f64>()) / (count - 1) as f64
+    } else {
+        0.0
+    };
     let moves: Vec<_> = bounds
         .iter()
         .enumerate()
         .map(|(n, &(i, b))| {
-            let desired = if mode >= 6 {
+            let desired = if spacing {
+                let desired = next;
+                next += size(b) + gap;
+                desired
+            } else if mode >= 6 {
                 first + (last - first) * n as f64 / (count - 1) as f64
             } else {
                 target
@@ -84,7 +105,6 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
     if moves.iter().all(|&(_, delta)| delta == 0.0) {
         return false;
     }
-    let horizontal = matches!(mode, 0..=2 | 6 | 8 | 9);
     let changed = edit(view.as_mut(), |path| {
         for (i, delta) in moves {
             let (dx, dy) = if horizontal {
@@ -107,6 +127,46 @@ pub(in crate::cxxqt_object::paths) fn path_arrange_components(
         );
     }
     changed
+}
+
+fn reorder_components(mut view: Pin<&mut PictureView>, indices: &[usize], mode: i32) -> bool {
+    let Some(path) = path(&view) else {
+        return false;
+    };
+    let count = path.subpaths.len();
+    if indices.is_empty() || indices.last().is_some_and(|&index| index >= count) {
+        return false;
+    }
+    let mut order: Vec<_> = (0..count).collect();
+    let selected = |index| indices.binary_search(&index).is_ok();
+    match mode {
+        12 => order.sort_by_key(|&index| selected(index)),
+        13 => {
+            for i in (0..count.saturating_sub(1)).rev() {
+                if selected(order[i]) && !selected(order[i + 1]) {
+                    order.swap(i, i + 1);
+                }
+            }
+        }
+        14 => {
+            for i in 1..count {
+                if selected(order[i]) && !selected(order[i - 1]) {
+                    order.swap(i, i - 1);
+                }
+            }
+        }
+        15 => order.sort_by_key(|&index| !selected(index)),
+        _ => return false,
+    }
+    if order.iter().copied().eq(0..count) {
+        return false;
+    }
+    let paths = order.iter().map(|&i| path.subpaths[i].clone()).collect();
+    if edit(view.as_mut(), |path| path.subpaths = paths).is_none() {
+        return false;
+    }
+    commit(view, "Reorder Path Components");
+    true
 }
 
 pub(in crate::cxxqt_object::paths) fn path_align_edges(

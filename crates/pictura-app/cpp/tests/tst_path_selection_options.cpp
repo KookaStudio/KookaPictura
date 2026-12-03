@@ -91,6 +91,7 @@ private slots:
     void shapeControls();
     void focusedLayerCommands();
     void arrangementAndDisplay();
+    void spacingAndStacking();
     void layerEligibility();
     void targetChangeCancelsGestureAndTransform();
     void liveShapeRetarget();
@@ -337,6 +338,46 @@ void PathSelectionOptionsTest::arrangementAndDisplay()
     before = f.view->history_index();
     box->setChecked(!box->isChecked());
     QCOMPARE(f.view->history_index(), before);
+}
+
+void PathSelectionOptionsTest::spacingAndStacking()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("component_spacing_stacking"));
+    QVERIFY(f.ok());
+    const QString shape = addShape(f, 5, 10, 15, 20);
+    QVERIFY(!shape.isEmpty());
+    window->selectLayerPath(shape);
+    rust::Vec<double> paths;
+    rectangle(paths, 5, 10, 15, 20);
+    rectangle(paths, 25, 30, 45, 40);
+    rectangle(paths, 75, 50, 85, 60);
+    QVERIFY(pictura::shape_replace_active_outline(*f.view, {paths.data(), paths.size()}));
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    click(f, {10, 15});
+    click(f, {35, 35}, Qt::ShiftModifier);
+    click(f, {80, 55}, Qt::ShiftModifier);
+    auto* spacing = pathAction(f, "optionsPathArrangement", "optionsPathArrange16");
+    QVERIFY(spacing && spacing->isEnabled());
+    int before = f.view->history_index();
+    spacing->trigger();
+    QCOMPARE(f.view->history_index(), before + 1);
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(35, 30)));
+    QVERIFY(f.view->undo());
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(25, 30)));
+
+    click(f, {10, 15});
+    auto* front = pathAction(f, "optionsPathStack", "optionsPathStack0");
+    QVERIFY(front && front->isEnabled());
+    before = f.view->history_index();
+    front->trigger();
+    QCOMPARE(f.view->history_index(), before + 1);
+    QVERIFY(maskPointNear(anchor(f, 2, 0), QPointF(5, 10)));
+    QVERIFY(f.view->undo());
+    QVERIFY(maskPointNear(anchor(f, 0, 0), QPointF(5, 10)));
 }
 
 void PathSelectionOptionsTest::layerEligibility()

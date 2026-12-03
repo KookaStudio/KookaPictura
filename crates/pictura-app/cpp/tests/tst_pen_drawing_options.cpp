@@ -5,6 +5,8 @@
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
 #include "commands.h"
+#include "icons.h"
+#include "panels/swatches_panel.h"
 #include "color_picker_dialog.h"
 #include "panels/numeric_field.h"
 #include "panels/paths_panel.h"
@@ -14,6 +16,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -21,6 +24,7 @@
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QToolButton>
 
@@ -176,6 +180,9 @@ bool selectPathRow(Fixture& f, int target)
 class PenDrawingOptionsTest : public QObject {
     Q_OBJECT
 private slots:
+    void appearancePopovers();
+    void pathCommandPopovers();
+    void pathDisplayPopover();
     void penShapeAppearanceOptions();
     void freeformShapeAppearanceOptions();
     void penComponentHandoff();
@@ -191,6 +198,80 @@ private slots:
 private:
     pictura::test::ScopedStateHome stateHome_;
 };
+
+void PenDrawingOptionsTest::appearancePopovers()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_appearance_popovers"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    for (const char* name : {"optionsShapeFill", "optionsShapeStroke"}) {
+        auto* button = visible<QToolButton>(*window, name);
+        QVERIFY(button && button->menu());
+        QVERIFY(button->menu()->findChild<pictura::SwatchGrid*>());
+        for (const char* source : {"None", "Solid", "Gradient", "Pattern"}) {
+            QVERIFY(button->menu()->findChild<QToolButton*>(QString::fromLatin1(name)
+                + QString::fromLatin1(source) + QStringLiteral("Tile")));
+        }
+    }
+    auto* stroke = visible<QToolButton>(*window, "optionsShapeStrokeType");
+    QVERIFY(stroke && stroke->menu() && !stroke->icon().isNull());
+    auto* samples = stroke->menu()->findChild<QListWidget*>("optionsShapeStrokeLine");
+    QVERIFY(samples);
+    QCOMPARE(samples->count(), 3);
+    auto* link = visible<QToolButton>(*window, "optionsShapeLinkSize");
+    QVERIFY(link);
+    QCOMPARE(link->icon().pixmap(24).toImage(),
+             pictura::icon(QStringLiteral("layers.link2")).pixmap(24).toImage());
+}
+
+void PenDrawingOptionsTest::pathCommandPopovers()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_path_popovers"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* operations = visible<QToolButton>(*window, "optionsPenPathOperations");
+    auto* align = visible<QToolButton>(*window, "optionsPenPathArrangement");
+    auto* stack = visible<QToolButton>(*window, "optionsPenPathStack");
+    QVERIFY(operations && operations->menu() && align && align->menu() && stack && stack->menu());
+    QCOMPARE(operations->menu()->findChildren<QAction*>(QRegularExpression("optionsPenOperation[0-4]")).size(), 5);
+    QVERIFY(align->menu()->findChild<QComboBox*>("optionsPathAlignTo"));
+    auto* front = menuAction(*window, "optionsPenPathStack", "optionsPathStack0");
+    QVERIFY(front && !front->isEnabled());
+}
+
+void PenDrawingOptionsTest::pathDisplayPopover()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_path_display"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* gear = visible<QToolButton>(*window, "optionsPenSettings");
+    QVERIFY(gear && gear->menu());
+    auto* sample = gear->menu()->findChild<QLabel*>("optionsPathLineSample");
+    auto* width = gear->menu()->findChild<pictura::NumericField*>("optionsPathLineWidth");
+    auto* rubber = gear->menu()->findChild<QCheckBox*>("optionsPenRubberBand");
+    QVERIFY(sample && width && rubber);
+    const auto before = sample->pixmap().toImage();
+    width->setValue(3.0);
+    QVERIFY(QMetaObject::invokeMethod(width, "valueChanged", Q_ARG(double, 3.0)));
+    rubber->click();
+    QVERIFY(rubber->isChecked());
+    QVERIFY(sample->pixmap().toImage() != before);
+}
 
 void PenDrawingOptionsTest::penShapeAppearanceOptions()
 {

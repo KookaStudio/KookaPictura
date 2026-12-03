@@ -711,12 +711,13 @@ int ToolController::pathSelectedComponentCount() const
 
 bool ToolController::arrangeSelectedPathComponents(int operation)
 {
-    const int minimum = operation >= 6 ? 3 : 2;
+    const bool stacking = operation >= 12 && operation <= 15;
+    const int minimum = stacking ? 1 : (operation >= 6 ? 3 : 2);
     if (pathSelectedComponentCount() < minimum) {
         return false;
     }
     const QList<int> components = pathTransformSelection(false);
-    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, true);
+    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, !stacking);
     return path_arrange_components(*view(), {components.constData(), size_t(components.size())},
                                    operation);
 }

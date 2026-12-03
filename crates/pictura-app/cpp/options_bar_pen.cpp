@@ -12,11 +12,15 @@
 
 #include <QtCore/QPointer>
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QPainter>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QWidgetAction>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QGridLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
@@ -26,6 +30,125 @@
 #include <vector>
 
 namespace pictura {
+
+namespace {
+
+QMenu* optionsMenu(QWidget* page, QHBoxLayout* layout, const QString& name,
+                   const QString& label, const QIcon& glyph)
+{
+    auto* button = new QToolButton(page);
+    button->setObjectName(name);
+    button->setIcon(glyph);
+    button->setToolTip(label);
+    button->setAccessibleName(label);
+    button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(button);
+    button->setMenu(menu);
+    layout->addWidget(button);
+    return menu;
+}
+
+void addMenuPanel(QMenu* menu, QWidget* panel)
+{
+    auto* action = new QWidgetAction(menu);
+    action->setDefaultWidget(panel);
+    menu->addAction(action);
+}
+
+} // namespace
+
+void OptionsBar::buildPathDisplayMenu(QWidget* page, QHBoxLayout* layout, bool drawing)
+{
+    const auto title = tr("Path Options");
+    auto* menu = optionsMenu(page, layout,
+        drawing ? QStringLiteral("optionsPenSettings") : QStringLiteral("optionsPathDisplay"),
+        title, icon(QStringLiteral("view.options")));
+    auto* panel = new QWidget(menu);
+    auto* grid = new QGridLayout(panel);
+    grid->addWidget(new QLabel(title, panel), 0, 0, 1, 2);
+    auto* sample = new QLabel(panel);
+    sample->setObjectName(QStringLiteral("optionsPathLineSample"));
+    sample->setFrameShape(QFrame::StyledPanel);
+    grid->addWidget(sample, 1, 0, 2, 1);
+    auto* width = new NumericField(tr("Thickness"),
+        numericConfig(0.5, 3.0, 0.5, 1, QStringLiteral(" px"), true,
+                      QStringLiteral("optionsPathLineWidth")), panel);
+    grid->addWidget(width, 1, 1);
+    auto* color = new QToolButton(panel);
+    color->setObjectName(QStringLiteral("optionsPathLineColor"));
+    color->setAccessibleName(tr("Path Color"));
+    color->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    color->setPopupMode(QToolButton::InstantPopup);
+    auto* colors = new QMenu(color);
+    auto* reset = colors->addAction(tr("Default"));
+    auto* custom = colors->addAction(tr("Choose Color..."));
+    color->setMenu(colors);
+    grid->addWidget(color, 2, 1);
+    auto* toggle = new QCheckBox(drawing
+        ? QCoreApplication::translate("PicturaUi", "Rubber Band") : tr("Show Bounding Box"), panel);
+    toggle->setObjectName(drawing ? QStringLiteral("optionsPenRubberBand")
+                                  : QStringLiteral("optionsPathBoundingBoxToggle"));
+    if (!drawing) {
+        auto* box = new QAction(toggle->text(), menu);
+        box->setObjectName(QStringLiteral("optionsPathShowBoundingBox"));
+        box->setCheckable(true);
+        connect(box, &QAction::toggled, toggle, &QCheckBox::setChecked);
+        connect(toggle, &QCheckBox::toggled, box, &QAction::setChecked);
+        const auto syncBox = [this, box]() {
+            const QSignalBlocker block(box);
+            box->setChecked(controller_ && pen_->get().showBoundingBox);
+        };
+        syncBox();
+        if (controller_) connect(controller_, &ToolController::penOptionsChanged, box, syncBox);
+    }
+    grid->addWidget(toggle, 3, 0, 1, 2);
+    addMenuPanel(menu, panel);
+
+    const auto edit = [this](auto change) {
+        if (!controller_) return;
+        PenOptions o = pen_->get();
+        change(o);
+        pen_->set(o);
+    };
+    connect(width, &NumericField::valueChanged, panel, [edit](double value) {
+        edit([value](PenOptions& o) { o.pathLineWidth = value; });
+    });
+    connect(toggle, &QCheckBox::toggled, panel, [drawing, edit](bool checked) {
+        edit([drawing, checked](PenOptions& o) {
+            (drawing ? o.rubberBand : o.showBoundingBox) = checked;
+        });
+    });
+    connect(reset, &QAction::triggered, panel, [edit]() {
+        edit([](PenOptions& o) { o.pathLineColor = PenOptions{}.pathLineColor; });
+    });
+    connect(custom, &QAction::triggered, panel, [this, page, menu, edit]() {
+        if (!controller_) return;
+        menu->close();
+        const QColor picked = QColorDialog::getColor(pen_->get().pathLineColor, page, tr("Path Color"));
+        if (picked.isValid()) edit([picked](PenOptions& o) { o.pathLineColor = picked; });
+    });
+
+    const auto sync = [this, sample, width, color, toggle, drawing]() {
+        const PenOptions o = controller_ ? pen_->get() : PenOptions{};
+        const QSignalBlocker blockWidth(width), blockToggle(toggle);
+        width->setValue(o.pathLineWidth);
+        toggle->setChecked(drawing ? o.rubberBand : o.showBoundingBox);
+        QPixmap preview(42, 34);
+        preview.fill(Qt::transparent);
+        QPainter painter(&preview);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(o.pathLineColor, o.pathLineWidth));
+        painter.drawLine(4, 17, 38, 17);
+        painter.end();
+        sample->setPixmap(preview);
+        QPixmap swatch(14, 14);
+        swatch.fill(o.pathLineColor);
+        color->setIcon(QIcon(swatch));
+        color->setText(o.pathLineColor == PenOptions{}.pathLineColor ? tr("Default") : tr("Custom"));
+    };
+    sync();
+    if (controller_) connect(controller_, &ToolController::penOptionsChanged, panel, sync);
+}
 
 // The Pen and Freeform Pen bars: Mode (Shape / Path / Pixels). The Pen adds
 // Auto Add/Delete (on) and Rubber Band (off; CS6 keeps it in a pop-up); the
@@ -64,13 +187,14 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             });
         }
     }
+    QCheckBox* drawAlignEdges = nullptr;
     if (!selectionTool) {
         buildPathShapeControls(id, page, layout);
         buildPenComponentCommands(id, page, layout);
         auto* edges = new QCheckBox(tr("Align Edges"), page);
         edges->setObjectName(QStringLiteral("optionsPenAlignEdges"));
         edges->setToolTip(tr("Snap straight edges when drawing a new shape"));
-        layout->addWidget(edges);
+        drawAlignEdges = edges;
         connect(edges, &QCheckBox::toggled, page, [this](bool on) {
             if (controller_) {
                 ShapeOptions o = shape_->get();
@@ -127,30 +251,9 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             operations->setMenu(menu);
             layout->addWidget(operations);
 
-            auto* arrange = new QToolButton(page);
-            arrange->setObjectName(QStringLiteral("optionsPathArrangement"));
-            arrange->setText(tr("Align and Distribute"));
-            arrange->setToolButtonStyle(Qt::ToolButtonTextOnly);
-            arrange->setPopupMode(QToolButton::InstantPopup);
-            auto* arrangeMenu = new QMenu(arrange);
-            const QStringList labels = {tr("Align Left"), tr("Align Horizontal Centers"),
-                tr("Align Right"), tr("Align Top"), tr("Align Vertical Centers"),
-                tr("Align Bottom"), tr("Distribute Horizontal Centers"), tr("Distribute Vertical Centers"),
-                tr("Distribute Left Edges"), tr("Distribute Right Edges"),
-                tr("Distribute Top Edges"), tr("Distribute Bottom Edges")};
-            for (int i = 0; i < labels.size(); ++i) {
-                if (i == 6) {
-                    arrangeMenu->addSeparator();
-                }
-                auto* action = arrangeMenu->addAction(labels[i]);
-                action->setObjectName(QStringLiteral("optionsPathArrange%1").arg(i));
-                connect(arrangeMenu, &QMenu::aboutToShow, action, [this, action, i]() {
-                    action->setEnabled(controller_ && controller_->pathSelectedComponentCount() >= (i < 6 ? 2 : 3));
-                });
-                connect(action, &QAction::triggered, page, [this, i]() {
-                    if (controller_) controller_->arrangeSelectedPathComponents(i);
-                });
-            }
+            auto* arrangeMenu = optionsMenu(page, layout, QStringLiteral("optionsPathArrangement"),
+                                               tr("Align and Distribute"), shapePathMenuIcon(1));
+            addPathArrangementPanel(arrangeMenu);
             arrangeMenu->addSeparator();
             auto* edges = arrangeMenu->addAction(tr("Align Edges"));
             edges->setObjectName(QStringLiteral("optionsPathAlignEdges"));
@@ -161,86 +264,33 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             connect(edges, &QAction::triggered, page, [this]() {
                 if (controller_) controller_->alignSelectedPathEdges();
             });
-            arrange->setMenu(arrangeMenu);
-            layout->addWidget(arrange);
+            auto* stack = optionsMenu(page, layout, QStringLiteral("optionsPathStack"),
+                                      tr("Path Stacking"), shapePathMenuIcon(2));
+            addPathStackActions(stack);
         }
-        auto* display = new QToolButton(page);
-        display->setObjectName(QStringLiteral("optionsPathDisplay"));
-        display->setIcon(icon(QStringLiteral("view.options")));
-        display->setToolTip(tr("Path Options"));
-        display->setAccessibleName(tr("Path Options"));
-        display->setPopupMode(QToolButton::InstantPopup);
-        auto* displayMenu = new QMenu(display);
-        auto* box = displayMenu->addAction(tr("Show Bounding Box"));
-        box->setObjectName(QStringLiteral("optionsPathShowBoundingBox"));
-        box->setCheckable(true);
-        connect(box, &QAction::toggled, page, [update](bool on) {
-            update([on](PenOptions& o) { o.showBoundingBox = on; });
-        });
-        auto* color = new QToolButton(displayMenu);
-        color->setObjectName(QStringLiteral("optionsPathLineColor"));
-        color->setText(tr("Path Color..."));
-        color->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        auto* colorAction = new QWidgetAction(displayMenu);
-        colorAction->setDefaultWidget(color);
-        displayMenu->addAction(colorAction);
-        connect(color, &QToolButton::clicked, page, [this, page, update]() {
-            if (!controller_) return;
-            const QColor picked = QColorDialog::getColor(pen_->get().pathLineColor, page, tr("Path Color"));
-            if (picked.isValid()) update([picked](PenOptions& o) { o.pathLineColor = picked; });
-        });
-        auto* width = new NumericField(tr("Thickness:"),
-            numericConfig(0.5, 3.0, 0.5, 1, QStringLiteral(" px"), false,
-                          QStringLiteral("optionsPathLineWidth")), displayMenu);
-        auto* widthAction = new QWidgetAction(displayMenu);
-        widthAction->setDefaultWidget(width);
-        displayMenu->addAction(widthAction);
-        connect(width, &NumericField::valueChanged, page, [update](double v) {
-            update([v](PenOptions& o) { o.pathLineWidth = v; });
-        });
-        display->setMenu(displayMenu);
-        layout->addWidget(display);
-        const auto sync = [this, scope, constrain, box, width]() {
+        buildPathDisplayMenu(page, layout, false);
+        const auto sync = [this, scope, constrain]() {
             const PenOptions o = controller_ ? pen_->get() : PenOptions{};
-            const QSignalBlocker a(scope), b(constrain), c(box), d(width);
+            const QSignalBlocker a(scope), b(constrain);
             scope->setCurrentIndex(o.pathAllLayers ? 1 : 0);
             constrain->setChecked(o.constrainPathDragging);
-            box->setChecked(o.showBoundingBox);
-            width->setValue(o.pathLineWidth);
         };
         sync();
         if (controller_) connect(controller_, &ToolController::penOptionsChanged, page, sync);
     } else if (id == ToolId::Pen) {
+        buildPathDisplayMenu(page, layout, true);
         auto* autoAdd = new QCheckBox(QCoreApplication::translate("PicturaUi", "Auto Add/Delete"), page);
         autoAdd->setObjectName(QStringLiteral("optionsPenAutoAddDelete"));
         autoAdd->setChecked(initial.autoAddDelete);
         layout->addWidget(autoAdd);
         connect(autoAdd, &QCheckBox::toggled, this,
                 [update](bool on) { update([on](PenOptions& o) { o.autoAddDelete = on; }); });
-        auto* rubber = new QCheckBox(QCoreApplication::translate("PicturaUi", "Rubber Band"), page);
-        rubber->setObjectName(QStringLiteral("optionsPenRubberBand"));
-        rubber->setChecked(initial.rubberBand);
-        auto* gear = new QToolButton(page);
-        gear->setIcon(icon(QStringLiteral("view.options")));
-        gear->setToolTip(tr("Pen Options"));
-        gear->setAccessibleName(tr("Pen Options"));
-        gear->setObjectName(QStringLiteral("optionsPenSettings"));
-        gear->setPopupMode(QToolButton::InstantPopup);
-        auto* settings = new QMenu(gear);
-        auto* rubberAction = new QWidgetAction(settings);
-        rubberAction->setDefaultWidget(rubber);
-        settings->addAction(rubberAction);
-        gear->setMenu(settings);
-        layout->addWidget(gear);
         if (controller_) {
-            connect(controller_, &ToolController::penOptionsChanged, page, [this, rubber, autoAdd]() {
-                const QSignalBlocker a(rubber), b(autoAdd);
-                rubber->setChecked(pen_->get().rubberBand);
+            connect(controller_, &ToolController::penOptionsChanged, page, [this, autoAdd]() {
+                const QSignalBlocker block(autoAdd);
                 autoAdd->setChecked(pen_->get().autoAddDelete);
             });
         }
-        connect(rubber, &QCheckBox::toggled, this,
-                [update](bool on) { update([on](PenOptions& o) { o.rubberBand = on; }); });
     } else {
         auto* fit = new NumericField(
             QCoreApplication::translate("PicturaUi", "Curve Fit:"),
@@ -302,8 +352,76 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             });
         }
     }
+    if (drawAlignEdges) layout->addWidget(drawAlignEdges);
     layout->addStretch(1);
     return page;
+}
+
+void OptionsBar::addPathArrangementPanel(QMenu* menu)
+{
+    auto* panel = new QWidget(menu);
+    auto* grid = new QGridLayout(panel);
+    grid->addWidget(new QLabel(tr("Align"), panel), 0, 0, 1, 6);
+    grid->addWidget(new QLabel(tr("Distribute"), panel), 2, 0, 1, 6);
+    grid->addWidget(new QLabel(tr("Distribute Spacing"), panel), 4, 0, 1, 4);
+    grid->addWidget(new QLabel(tr("Align To"), panel), 4, 4, 1, 2);
+    const QStringList labels = {tr("Align Left"), tr("Align Horizontal Centers"), tr("Align Right"),
+        tr("Align Top"), tr("Align Vertical Centers"), tr("Align Bottom"),
+        tr("Distribute Horizontal Centers"), tr("Distribute Vertical Centers"),
+        tr("Distribute Left Edges"), tr("Distribute Right Edges"),
+        tr("Distribute Top Edges"), tr("Distribute Bottom Edges"),
+        tr("Horizontal Spacing"), tr("Vertical Spacing")};
+    const char* const icons[] = {"layer.alignLeft", "layer.alignHorizontalCenter", "layer.alignRight",
+        "layer.alignTop", "layer.alignVerticalCenter", "layer.alignBottom",
+        "layer.distributeHorizontalCenter", "layer.distributeVerticalCenter",
+        "layer.distributeLeft", "layer.distributeRight", "layer.distributeTop",
+        "layer.distributeBottom"};
+    const int operations[] = {0, 1, 2, 3, 4, 5, 8, 6, 9, 10, 7, 11, 16, 17};
+    for (int item = 0; item < labels.size(); ++item) {
+        const int operation = operations[item];
+        const bool spacing = operation >= 16;
+        const QIcon glyph = spacing ? shapePathMenuIcon(4 + operation - 16)
+                                    : icon(QString::fromLatin1(icons[operation]));
+        auto* action = new QAction(glyph, labels.at(spacing ? 12 + operation - 16 : operation), menu);
+        action->setObjectName(QStringLiteral("optionsPathArrange%1").arg(operation));
+        auto* button = new QToolButton(panel);
+        button->setDefaultAction(action);
+        button->setToolTip(action->text());
+        button->setAccessibleName(action->text());
+        grid->addWidget(button, 1 + 2 * (item / 6), item % 6);
+        connect(menu, &QMenu::aboutToShow, action, [this, action, operation]() {
+            action->setEnabled(controller_ && controller_->pathSelectedComponentCount()
+                >= (operation < 6 ? 2 : 3));
+        });
+        connect(action, &QAction::triggered, menu, [this, menu, operation]() {
+            menu->close();
+            if (controller_) controller_->arrangeSelectedPathComponents(operation);
+        });
+    }
+    auto* alignTo = new QComboBox(panel);
+    alignTo->setObjectName(QStringLiteral("optionsPathAlignTo"));
+    alignTo->addItem(tr("Selection"));
+    alignTo->setAccessibleName(tr("Align To"));
+    grid->addWidget(alignTo, 5, 4, 1, 2);
+    addMenuPanel(menu, panel);
+}
+
+void OptionsBar::addPathStackActions(QMenu* menu)
+{
+    const QStringList labels = {tr("Bring Shape To Front"), tr("Bring Shape Forward"),
+                                tr("Send Shape Backward"), tr("Send Shape To Back")};
+    for (int i = 0; i < labels.size(); ++i) {
+        auto* action = menu->addAction(shapePathMenuIcon(2), labels.at(i));
+        action->setObjectName(QStringLiteral("optionsPathStack%1").arg(i));
+        connect(menu, &QMenu::aboutToShow, action, [this, action]() {
+            const auto* view = controller_ ? controller_->view() : nullptr;
+            const int count = controller_ ? controller_->pathSelectedComponentCount() : 0;
+            action->setEnabled(view && count > 0 && count < path_subpath_count(*view));
+        });
+        connect(action, &QAction::triggered, menu, [this, i]() {
+            if (controller_) controller_->arrangeSelectedPathComponents(12 + i);
+        });
+    }
 }
 
 void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout)
@@ -372,19 +490,21 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
             controller_->mergeShapeComponents();
         }
     };
-    const auto addMenu = [page, layout](const QString& name, const QString& label, int glyph) {
-        auto* button = new QToolButton(page);
-        button->setObjectName(name);
-        button->setIcon(shapePathMenuIcon(glyph));
-        button->setToolTip(label);
-        button->setAccessibleName(label);
-        button->setPopupMode(QToolButton::InstantPopup);
-        auto* menu = new QMenu(button);
-        button->setMenu(menu);
-        layout->addWidget(button);
-        return menu;
-    };
-    auto* operations = addMenu(QStringLiteral("optionsPenPathOperations"), tr("Path Operations"), 0);
+    auto* operations = optionsMenu(page, layout, QStringLiteral("optionsPenPathOperations"),
+                                   tr("Path Operations"), shapePathMenuIcon(0));
+    const QStringList labels = {tr("New Layer"), tr("Combine Shapes"), tr("Subtract Front Shape"),
+                                tr("Intersect Shape Areas"), tr("Exclude Overlapping Shapes")};
+    for (int i = 0; i < labels.size(); ++i) {
+        auto* action = operations->addAction(shapePathMenuIcon(i == 0 ? 3 : 0), labels.at(i));
+        action->setObjectName(QStringLiteral("optionsPenOperation%1").arg(i));
+        if (i == 0) {
+            action->setCheckable(true);
+            action->setChecked(true);
+        }
+        // Pen currently publishes a new shape layer; boolean drawing is handled by the Shape tools.
+        action->setEnabled(false);
+    }
+    operations->addSeparator();
     auto* merge = operations->addAction(tr("Merge Shape Components"));
     merge->setObjectName(QStringLiteral("optionsPenMergeShapeComponents"));
     merge->setToolTip(tr("Switch to Path Selection and merge overlapping components"));
@@ -392,12 +512,21 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
     connect(operations, &QMenu::aboutToShow, page,
             [target, merge]() { merge->setEnabled(target().components >= 2); });
 
-    auto* arrangement = addMenu(QStringLiteral("optionsPenPathArrangement"), tr("Align and Distribute"), 1);
+    auto* arrangement = optionsMenu(page, layout, QStringLiteral("optionsPenPathArrangement"),
+                                    tr("Align and Distribute"), shapePathMenuIcon(1));
+    addPathArrangementPanel(arrangement);
     auto* select = arrangement->addAction(tr("Select Components to Align or Distribute"));
     select->setObjectName(QStringLiteral("optionsPenSelectComponents"));
     connect(select, &QAction::triggered, page, [handoff]() { handoff(false); });
     connect(arrangement, &QMenu::aboutToShow, page,
             [target, select]() { select->setEnabled(target().components > 0); });
+    auto* stack = optionsMenu(page, layout, QStringLiteral("optionsPenPathStack"),
+                              tr("Path Stacking"), shapePathMenuIcon(2));
+    addPathStackActions(stack);
+    auto* selectStack = stack->addAction(tr("Select Components to Arrange"));
+    connect(selectStack, &QAction::triggered, page, [handoff]() { handoff(false); });
+    connect(stack, &QMenu::aboutToShow, page,
+            [target, selectStack]() { selectStack->setEnabled(target().components > 0); });
 }
 
 } // namespace pictura

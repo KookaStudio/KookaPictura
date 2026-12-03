@@ -673,10 +673,10 @@ void ShapeToolsTest::optionsBar()
 
     // Dashed and Dotted are live.
     auto* type = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeStrokeType"));
-    auto* line = type->menu()->findChild<QComboBox*>(QStringLiteral("optionsShapeStrokeLine"));
+    auto* line = type->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeStrokeLine"));
     QVERIFY(line != nullptr && line->isEnabled());
     QCOMPARE(line->count(), 3);
-    line->setCurrentIndex(1);
+    line->setCurrentRow(1);
     QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().strokeLine, 1);
 }
 
