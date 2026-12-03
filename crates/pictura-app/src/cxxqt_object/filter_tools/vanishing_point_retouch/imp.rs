@@ -121,7 +121,9 @@ pub(super) fn vp_has_stamp_source() -> bool {
 }
 
 pub(super) fn vp_stroke_press(brush: bool, x: f64, y: f64) -> bool {
-    with_session(false, |s| !s.editor.has_float() && s.editor.stroke_press(brush, (x, y)))
+    with_session(false, |s| {
+        !s.editor.has_float() && s.editor.stroke_press(brush, (x, y))
+    })
 }
 
 pub(super) fn vp_stroke_drag(x: f64, y: f64) {
