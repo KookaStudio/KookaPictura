@@ -273,6 +273,9 @@ free	save_format_code	save_format_code	api/engine_bridge.h	pictura_app/src/cxxqt
 free	save_format_flags	save_format_flags	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_id_for_source_name	save_format_id_for_source_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	save_format_id_for_suffix	save_format_id_for_suffix	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	script_document_state	script_document_state	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	script_helper_child	script_helper_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	script_publish	script_publish	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	set_color_settings	set_color_settings	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_hdr_preview_options	set_hdr_preview_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_open_policy_override	set_open_policy_override	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h

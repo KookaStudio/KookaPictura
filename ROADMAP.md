@@ -710,7 +710,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] The remaining Automate commands: Image Processor, Conditional Mode
       Change, PDF Presentation, Contact Sheet II, Picture Package, Photomerge
       and Web Photo Gallery (#619)
-- [ ] A scripting host, DOM, ActionManager and notifiers on QuickJS (#620)
+- [x] An isolated QuickJS host with an active-layer DOM, Hide action, and
+      approved Open and New notifiers (#620, first stage).
+- [ ] Broader scripting DOM, Action Manager events, and JSX compatibility (#620)
 - [ ] A script console, sandbox limits, a security prompt, and the progress
       bridge (#621)
 - [x] Variables and data-driven graphics (#622)

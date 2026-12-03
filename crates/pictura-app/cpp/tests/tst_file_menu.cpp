@@ -1,5 +1,5 @@
 // File > Browse… (the Linux Bridge replacement), its menu position, target,
-// side effects, and the disabled File > Scripts > Browse… row.
+// side effects, and the separate File > Scripts > Browse… row.
 
 #include <QtTest/QtTest>
 
@@ -32,7 +32,7 @@ private slots:
     void browseOpensTheDocumentFolder();
     void browseWithoutAPathOpensHome();
     void browseLeavesDocumentsUnchanged();
-    void scriptsBrowseIsDisabled();
+    void scriptsBrowseIsEnabled();
 
 private:
     QMenu* fileMenu() const;
@@ -176,12 +176,12 @@ void FileMenuTest::browseLeavesDocumentsUnchanged()
     QCOMPARE(view->history_count(), history);
 }
 
-void FileMenuTest::scriptsBrowseIsDisabled()
+void FileMenuTest::scriptsBrowseIsEnabled()
 {
     QAction* action = window_->registry()->action(QStringLiteral("file.scripts.browse"));
     QVERIFY(action != nullptr);
     QCOMPARE(action->text(), QStringLiteral("Browse…"));
-    QVERIFY(!action->isEnabled());
+    QVERIFY(action->isEnabled());
 }
 
 PICTURA_QT_TEST_MAIN(FileMenuTest)

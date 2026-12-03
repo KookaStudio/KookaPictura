@@ -77,6 +77,9 @@
 
 int main(int argc, char* argv[])
 {
+    if (argc == 2 && std::strcmp(argv[1], "--script-helper") == 0) {
+        return pictura::script_helper_child();
+    }
     if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
         std::puts("Kooka Pictura " PICTURA_VERSION);
         return 0;

@@ -70,6 +70,7 @@ mod proofing;
 mod quick_mask;
 mod save_format;
 mod scratch_rollback;
+pub(crate) mod script_host;
 mod selection_move;
 mod shape_coords;
 mod shapes;
@@ -325,7 +326,6 @@ pub mod qobject {
         /// `"pixel"`/`"group"`/`"adjustment"`/`"background"` for layer `i`, or empty.
         #[qinvokable]
         fn layer_kind(&self, i: i32) -> QString;
-
         /// Visibility flag of layer `i` (false when out of range).
         #[qinvokable]
         fn layer_visible(&self, i: i32) -> bool;
