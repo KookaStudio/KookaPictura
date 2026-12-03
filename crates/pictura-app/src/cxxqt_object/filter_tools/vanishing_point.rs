@@ -17,6 +17,14 @@ pub(in crate::cxxqt_object) use imp::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
+    #[namespace = "pictura"]
+    enum VpFloatEdit {
+        Drop,
+        Deselect,
+        Paste,
+        MarqueePress,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qimage.h");
         type QImage = cxx_qt_lib::QImage;
@@ -39,6 +47,17 @@ pub mod ffi {
         fn vp_finish_poll(view: Pin<&mut PictureView>) -> i32;
         fn vp_lifecycle_cancel();
         fn vp_lifecycle_reap() -> bool;
+
+        fn vp_float_edit_start(
+            view: &PictureView,
+            action: VpFloatEdit,
+            x: f64,
+            y: f64,
+            alt: bool,
+            ctrl: bool,
+        ) -> bool;
+        /// -2 pending, -1 refused or stale, 0/1/2 otherwise (the action's result).
+        fn vp_float_edit_poll(view: &PictureView) -> i32;
 
         /// Replace the session's planes with those kept edit `id` was made
         /// from (Last Filter Settings). False when it is no longer kept or

@@ -778,3 +778,37 @@ fn vp_finish_float_matches_and_cancels() {
         assert!(result.is_none());
     }
 }
+
+
+#[test]
+fn vp_staged_float_drop_matches_output_and_history() {
+    fn fixture(mode: HealMode) -> VpEditor {
+        let mut editor = editor_on(
+            planes_with(square_on()),
+            layer(|x, y| [(x % 251) as u8, (y % 253) as u8, 40, 200]),
+        );
+        editor.paste(solid(80, 60, WHITE)).unwrap();
+        let marquee = &mut editor.retouch_mut().unwrap().marquee;
+        marquee.feather = 8.0;
+        marquee.opacity = 0.6;
+        marquee.heal = mode;
+        editor
+    }
+
+    for mode in [HealMode::Off, HealMode::Luminance, HealMode::On] {
+        let mut expected = fixture(mode);
+        assert!(expected.drop_float());
+        let mut staged = fixture(mode);
+        let token = pictura_core::job::JobProgress::new();
+        assert!(pictura_core::job::scope(&token, || staged.drop_float()));
+        assert!(!staged.has_float());
+        assert_eq!(staged.changed_patch(), expected.changed_patch());
+
+        assert!(expected.undo() && staged.undo());
+        assert!(staged.has_float());
+        assert_eq!(staged.changed_patch(), expected.changed_patch());
+        assert!(expected.redo() && staged.redo());
+        assert!(!staged.has_float());
+        assert_eq!(staged.changed_patch(), expected.changed_patch());
+    }
+}

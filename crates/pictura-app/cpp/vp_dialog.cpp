@@ -27,7 +27,9 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <utility>
 
+#include "api/engine_bridge.h"
 #include "api/filters_bridge.h"
 
 namespace pictura {
@@ -215,8 +217,12 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     });
     shortcut(QKeySequence(Qt::CTRL | Qt::Key_V), [this] { paste(); });
     shortcut(QKeySequence(Qt::CTRL | Qt::Key_D), [this] {
-        vp_deselect();
-        canvas_->refreshAll();
+        if (vp_has_float()) {
+            beginFloatEdit(FloatEdit::Deselect);
+        } else {
+            vp_deselect();
+            canvas_->refreshAll();
+        }
     });
     shortcut(QKeySequence(Qt::CTRL | Qt::Key_T), [this] {
         if (vp_has_float()) {
@@ -238,6 +244,15 @@ VanishingPointDialog::VanishingPointDialog(PictureView* view, const QString& doc
     options_->mirrored = [this](bool horizontal) {
         vp_mirror(horizontal);
         canvas_->refreshAll();
+    };
+    canvas_->floatGestureRequested = [this](const QPointF& point, Qt::KeyboardModifiers mods, bool marquee) {
+        return beginFloatEdit(marquee ? FloatEdit::Marquee : FloatEdit::Stroke, point, mods);
+    };
+    canvas_->floatInputReplayed = [this] {
+        if (floatEdit_ == FloatEdit::Marquee || floatEdit_ == FloatEdit::Stroke) {
+            floatEdit_ = FloatEdit::None;
+            setWorking(false);
+        }
     };
     canvas_->planesChanged = [this] { syncOptions(); };
     canvas_->planeCreated = [this] { selectTool(EditPlane); };
@@ -264,7 +279,7 @@ VanishingPointDialog::~VanishingPointDialog()
 
 bool VanishingPointDialog::load(const QList<double>& values)
 {
-    if (!ready_ || values.size() != 1 || !vp_load(static_cast<int>(std::lround(values.at(0))))) {
+    if (!sessionReady() || values.size() != 1 || !vp_load(static_cast<int>(std::lround(values.at(0))))) {
         return false;
     }
     renderGrids_->setChecked(true);
@@ -281,6 +296,7 @@ int VanishingPointDialog::tool() const
 
 void VanishingPointDialog::selectTool(int tool)
 {
+    if (floatEdit_ != FloatEdit::None) { return; }
     if (QAbstractButton* button = tools_->button(tool)) {
         button->setChecked(true);
     }
@@ -288,15 +304,18 @@ void VanishingPointDialog::selectTool(int tool)
 
 void VanishingPointDialog::toolChanged(int tool)
 {
-    // A floating selection drops when a tool other than Marquee or
-    // Transform takes over.
-    if (ready_ && tool != Marquee && tool != Transform) {
-        const bool checkingFloat = FilterWorkspaceCancellation::armed() || FilterWorkspaceStage::enabled();
-        FilterWorkspaceStage profile("vp-drop-float", checkingFloat && vp_has_float() ? 1 : 0);
-        const bool changed = vp_drop_float();
-        profile.finish();
-        if (changed) { canvas_->refreshAll(); }
+    if (floatEdit_ != FloatEdit::None) { return; }
+    // A floating selection drops when a tool other than Marquee or Transform takes over.
+    if (ready_ && tool != Marquee && tool != Transform && vp_has_float()) {
+        const FilterWorkspaceStage profile("vp-drop-float", 1);
+        if (!beginFloatEdit(FloatEdit::ToolChange)) { reject(); }
+        return;
     }
+    applyTool(tool);
+}
+
+void VanishingPointDialog::applyTool(int tool)
+{
     canvas_->setMode(static_cast<VpCanvas::Mode>(tool));
     options_->showFor(tool);
     for (const VpToolInfo& info : kTools) {
@@ -308,16 +327,23 @@ void VanishingPointDialog::toolChanged(int tool)
 
 bool VanishingPointDialog::paste()
 {
-    if (!ready_) {
-        return false;
-    }
+    if (!sessionReady()) { return false; }
     if (auto* frame = qobject_cast<PicturaMainWindow*>(parentWidget())) {
         frame->importSystemClipboard();
     }
-    switch (vp_paste_clipboard()) {
+    if (vp_has_float()) {
+        if (!clipboard_has_contents()) { return applyPasteResult(2); }
+        return beginFloatEdit(FloatEdit::Paste);
+    }
+    return applyPasteResult(vp_paste_clipboard());
+}
+
+bool VanishingPointDialog::applyPasteResult(int result, bool refresh)
+{
+    switch (result) {
     case 0:
         selectTool(Marquee);
-        canvas_->refreshAll();
+        if (refresh) { canvas_->refreshAll(); }
         return true;
     case 1:
         help_->setText(QCoreApplication::translate("PicturaUi", "Create a plane before pasting."));
@@ -326,6 +352,41 @@ bool VanishingPointDialog::paste()
         help_->setText(QCoreApplication::translate("PicturaUi", "There is nothing on the clipboard to paste."));
         return false;
     }
+}
+
+bool VanishingPointDialog::beginFloatEdit(FloatEdit edit, const QPointF& point,
+                                           Qt::KeyboardModifiers mods)
+{
+    if (!sessionReady() || !view_) { return false; }
+    auto action = VpFloatEdit::Drop;
+    switch (edit) {
+    case FloatEdit::Deselect: action = VpFloatEdit::Deselect; break;
+    case FloatEdit::Paste: action = VpFloatEdit::Paste; break;
+    case FloatEdit::Marquee: action = VpFloatEdit::MarqueePress; break;
+    default: break;
+    }
+    if (!vp_float_edit_start(*view_, action, point.x(), point.y(),
+                             mods.testFlag(Qt::AltModifier), mods.testFlag(Qt::ControlModifier))) {
+        return false;
+    }
+    floatEdit_ = edit;
+    canvas_->suspendFloatEdit();
+    setWorking(true);
+    QTimer::singleShot(0, this, [this] { pollLifecycle(); });
+    return true;
+}
+
+void VanishingPointDialog::completeFloatEdit(int result)
+{
+    if (floatEdit_ == FloatEdit::Marquee || floatEdit_ == FloatEdit::Stroke) {
+        canvas_->completeFloatEdit(result != 0);
+        return;
+    }
+    const FloatEdit edit = std::exchange(floatEdit_, FloatEdit::None);
+    if (edit == FloatEdit::ToolChange) { applyTool(tool()); }
+    if (edit == FloatEdit::Paste) { applyPasteResult(result, false); }
+    canvas_->completeFloatEdit(false);
+    setWorking(false);
 }
 
 void VanishingPointDialog::syncOptions()
@@ -359,7 +420,10 @@ void VanishingPointDialog::setWorking(bool working)
 {
     const auto widgets = findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
     for (QWidget* widget : widgets) {
-        if (widget != cancel_ && widget != help_) { widget->setEnabled(!working); }
+        if (widget != cancel_ && widget != help_
+            && (widget != canvas_ || floatEdit_ == FloatEdit::None)) {
+            widget->setEnabled(!working);
+        }
     }
     for (QShortcut* shortcut : findChildren<QShortcut*>()) { shortcut->setEnabled(!working); }
     if (!working) { syncOptions(); }
@@ -383,6 +447,14 @@ void VanishingPointDialog::pollLifecycle()
         selectTool(vp_plane_count() > 0 ? EditPlane : CreatePlane);
         setWorking(false);
         updateZoomLabel();
+    } else if (floatEdit_ != FloatEdit::None) {
+        const int result = vp_float_edit_poll(*view_);
+        if (result == -2) {
+            QTimer::singleShot(16, this, [this] { pollLifecycle(); });
+            return;
+        }
+        if (result < 0) { reject(); return; }
+        completeFloatEdit(result);
     } else if (finishing_) {
         const int result = vp_finish_poll(*view_);
         if (result == -2) {
@@ -418,13 +490,14 @@ void VanishingPointDialog::finish(bool keep)
     ready_ = false;
     opening_ = false;
     finishing_ = false;
+    floatEdit_ = FloatEdit::None;
     finished_ = true;
     reapVpPreview();
 }
 
 void VanishingPointDialog::accept()
 {
-    if (ready_ && !finishing_) {
+    if (sessionReady() && !finishing_) {
         finish(true);
         if (finished_) { QDialog::reject(); }
     }
