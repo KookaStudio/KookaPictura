@@ -131,6 +131,9 @@ fn layer_mask_coverage(doc: &Document, path: &str, rect: PsdRect) -> Option<Plan
             }
             *value = super::mask_domain::stored(mask, x as i32, y as i32);
         }
+        if let Some(job) = &job {
+            pictura_core::job::profile::checkpoint(job, "mask-target-convert", (y + 1) as u64);
+        }
     }
     Some(out)
 }
@@ -234,6 +237,13 @@ pub fn write_mask_back(
             if pending.write(x, y, row[x as usize]).is_none() {
                 return false;
             }
+        }
+        if let Some(job) = &job {
+            pictura_core::job::profile::checkpoint(
+                job,
+                "mask-target-write",
+                (y - region.top + 1) as u64,
+            );
         }
     }
     if job.as_ref().is_some_and(|job| job.cancelled()) {

@@ -10,6 +10,8 @@
 - [x] 1.4 Add opt-in workspace stage traces and deterministic Qt exercises for Adaptive Wide Angle and Vanishing Point.
 - [ ] 1.5 Collect representative native measurements for the specialized workspace scenarios.
 
+- [x] 1.6 Add opt-in stage-active cancellation and recovery cases for AWA, Vanishing Point and masked output.
+
 ## 2. Cancellation
 
 - [ ] 2.1 Propagate cancellation ownership through preview, commit, and matching-preview handoff; verify the worker lifecycle tests.

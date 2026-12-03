@@ -54,7 +54,12 @@ VpCanvas::VpCanvas(QWidget* parent) : QWidget(parent)
     connect(timer, &QTimer::timeout, this, [this] {
         if (!previewActive_) { return; }
         advancePlanes();
-        vp_preview_poll();
+        if (FilterWorkspaceCancellation::armed() && vp_preview_capture_pending_for_test()) {
+            const FilterWorkspaceStage profile("vp-preview-capture", 1);
+            vp_preview_poll();
+        } else {
+            vp_preview_poll();
+        }
         if ((!planesPending_ || nextPlane_ == planeCount_) && previewMerge_.finished()) {
             bool failed = false;
             QImage merged = previewMerge_.take(&failed);

@@ -46,6 +46,18 @@ Long filter computations SHALL observe a cancellation token at bounded tile or e
 - **WHEN** an opt-in profile exercises a deep plane family, plane interaction and live retouch, and displays a dirty preview update
 - **THEN** the profile SHALL report distinct durations for grid lookup and preparation, grid drawing, plane and retouch input, and worker preview merge, with the merge outcome and image-buffer sizes
 
+#### Scenario: Cancellation is submitted during a synchronous workspace stage [filter_workspace_queued_cancel]
+- **WHEN** a scoped measurement queues Cancel during a synchronous Adaptive Wide Angle or Vanishing Point workspace operation
+- **THEN** it SHALL record submission, Qt dispatch and recovery after restored painting and input dispatch, including time spent waiting for the UI thread, and SHALL report no in-flight worker-cancellation result for that operation
+
+#### Scenario: Cancellation is requested at an active workspace worker checkpoint [filter_workspace_worker_cancel]
+- **WHEN** a scoped measurement reaches a checkpoint after actual work in a named Adaptive Wide Angle or Vanishing Point worker stage
+- **THEN** it SHALL record the cancellation request, worker termination observation and restored presentation, and verify that the cancelled operation did not commit document state
+
+#### Scenario: Cancellation interrupts staged masked output [filter_masked_output_cancel]
+- **WHEN** a scoped filter commit measurement has written part of the output under selection coverage or has begun transferring a retained layer mask
+- **THEN** it SHALL cancel at that work boundary, record cancellation-to-termination and cancellation-to-recovery durations, and leave the document, mask, selection, history and dirty state unchanged
+
 #### Scenario: Collect workspace measurements on representative hardware [filter_workspace_native]
 - **WHEN** the workspace profiles run on a representative native display
 - **THEN** the evidence SHALL identify the fixture, machine and platform and report repeated stage measurements separately from worker cancellation and UI restoration evidence

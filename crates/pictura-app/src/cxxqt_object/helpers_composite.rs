@@ -880,6 +880,9 @@ pub(super) fn write_job_rgba_bytes(buffer: &PixelBuffer, rgba: &mut [u8]) -> Opt
             return None;
         }
         rgba_run(buffer, run * PIXELS_PER_CHUNK, out.as_chunks_mut::<4>().0);
+        if let Some(job) = &job {
+            pictura_core::job::profile::checkpoint(job, "vp-layer-source", (run + 1) as u64);
+        }
     }
     Some(())
 }

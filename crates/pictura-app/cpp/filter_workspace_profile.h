@@ -1,9 +1,41 @@
 #pragma once
 
+#include <QtCore/QByteArray>
 #include <QtCore/QDebug>
 #include <QtCore/QElapsedTimer>
 
+#include <atomic>
+#include <memory>
+
+class QDialog;
+
 namespace pictura {
+
+class FilterWorkspaceCancellation {
+public:
+    FilterWorkspaceCancellation(const QByteArray& stage, QDialog& dialog, int tool = -1,
+                                qint64 minimumCount = 0);
+    FilterWorkspaceCancellation(const FilterWorkspaceCancellation&) = delete;
+    FilterWorkspaceCancellation& operator=(const FilterWorkspaceCancellation&) = delete;
+    ~FilterWorkspaceCancellation();
+
+    struct Sample {
+        qint64 elapsed = -1;
+        qint64 dispatch = -1;
+        qint64 work = 0;
+    };
+
+    Sample sample() const;
+    static bool armed();
+    static void requestUiStage(const char* stage, qint64 work);
+    static void requestMerge(std::atomic_bool& flag, qint64 copiedBytes);
+
+    struct State;
+
+private:
+    std::shared_ptr<State> state_;
+};
+
 
 class FilterWorkspaceStage {
 public:
@@ -11,13 +43,15 @@ public:
         : name_(name), unit_(unit), count_(count)
     {
         if (enabled()) { timer_.start(); }
+        if (FilterWorkspaceCancellation::armed()) {
+            FilterWorkspaceCancellation::requestUiStage(name, count);
+        }
     }
 
     FilterWorkspaceStage(const char* name, qint64 baseBytes, qint64 patchBytes)
-        : FilterWorkspaceStage(name)
+        : name_(name), unit_("count"), count_(0), baseBytes_(baseBytes), patchBytes_(patchBytes)
     {
-        baseBytes_ = baseBytes;
-        patchBytes_ = patchBytes;
+        if (enabled()) { timer_.start(); }
     }
 
     FilterWorkspaceStage(const FilterWorkspaceStage&) = delete;
