@@ -7,6 +7,7 @@ use crate::cxxqt_object::qobject::PictureView;
 use crate::cxxqt_object::script_host::{script_document_state, script_publish};
 use gpu_probe::*;
 use logging::*;
+use pictura_script::script_host::run_helper as script_helper_child;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -73,8 +74,4 @@ pub mod ffi {
         fn history_log_take_notice() -> QString;
         fn history_log_stall_for_test(stalled: bool);
     }
-}
-
-fn script_helper_child() -> i32 {
-    pictura_script::script_host::run_helper()
 }

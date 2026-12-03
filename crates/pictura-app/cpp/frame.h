@@ -42,11 +42,8 @@ bool saveActiveInProgress();
 // name is matched exactly; an unknown name returns an empty array.
 QJsonArray workspacePresets(const QString& name);
 
-// The CS6-shaped application frame: menu bar, tabbed document area, status bar,
-// and dock areas. Owns the UI and the open documents; each document's state
+// Owns the application chrome and open documents. Each document's state
 // lives in its own cxx-qt PictureView.
-class ScriptHost;
-
 class PicturaMainWindow : public QMainWindow {
     Q_OBJECT
 public:
