@@ -19,6 +19,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/filter_commands.cpp
     crates/pictura-app/cpp/filter_commands.h
     crates/pictura-app/cpp/filter_commit.cpp
+    crates/pictura-app/cpp/filter_workspace_profile.cpp
     crates/pictura-app/cpp/filter_commit.h
     crates/pictura-app/cpp/filter_gallery_dialog.cpp
     crates/pictura-app/cpp/filter_gallery_dialog.h

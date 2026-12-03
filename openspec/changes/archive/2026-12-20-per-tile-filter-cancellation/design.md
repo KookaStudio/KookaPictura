@@ -103,3 +103,74 @@ compare equivalent completed copies. Report failed and cancelled copies
 separately. A completed copy may still be superseded before publication. For repeated events retain the per-run maximum as
 well as the sample count. Record CPU model, logical threads, RAM, Qt
 version, QPA platform and device pixel ratio.
+
+### Stage-active cancellation and recovery
+
+A dedicated, opt-in case arms one named stage in an isolated test process.
+For synchronous workspace stages, the stage scope queues Escape on the dialog
+while that scope is active. The pending event can run after the UI call
+returns. Clock request-to-handler, then wait for the previous document's
+canvas to repaint and a benign posted input to reach it. This measurement
+includes the synchronous Qt dispatch delay and has no worker number. File I/O
+already in progress and an already-publishing UI operation may finish before
+Escape. The fixture asserts preserved live document state when the workspace
+closes; it cannot promise rollback of a settings file after Save.
+
+For worker stages, bind the probe to the intended worker token before the work
+starts. The named checkpoint must prove positive completed work. Timestamp
+and signal the real token at that checkpoint without holding the worker;
+independently observe job exit and schedule the normal GUI cleanup.
+A completion observed by join/reap is an upper bound and worker function
+return is a separate observation. For the C++ preview merge, use the existing
+per-block cancel flag after a full copy chunk. For a selection, sample inside
+writeback after a blended row. Layer-mask source conversion (when conversion
+is required) and retained-mask writeback are separately named stages.
+An unavailable checkpoint, unobserved cancellation, skipped fixture,
+stale result or out-of-budget measured recovery fails the evidence.
+
+Use `per-tile-filter-cancellation` as the active change. Native samples still
+need one warmup, three recorded repetitions and the hardware/backend fields
+from the existing procedure. Record stage-owned timing independently from
+end-to-end dispatch, recovery, and document-state assertions.
+
+| Case | Named stage or positive-work checkpoint | Trigger |
+| --- | --- | --- |
+| AWA synchronous | Each of `awa-viewport-constraints`, `awa-detail-overlay`, `awa-detail-draw`, `awa-constraint-save`, `awa-constraint-load` | Dense constraint load, pointer move or settings operation in a separate dialog |
+| AWA source | `awa-viewport/awa-source` | Open on an embedded Smart Object and pack the resolved source |
+| AWA solve | `awa-solve/awa-fine` and `awa-solve/awa-solve` | Load the dense constraint set with Preview on |
+| AWA view and Detail | `awa-viewport/awa-workspace-band` and `awa-detail/awa-workspace-band` | Repaint viewport and move pointer after a displayed warp |
+| AWA geometry and inverse hit | `awa-viewport/awa-geometry` `awa-hit/awa-inverse` and `awa-selection/awa-selection` | Rebuild dense constraints, request inverse mapping and request selection near a constraint |
+| VP synchronous | Each of `vp-grid-prepare`, `vp-grid-draw`, `vp-plane-hit`, `vp-plane-cycle`, `vp-plane-press`, `vp-plane-drag`, `vp-select-plane`, `vp-eyedropper`, `vp-drop-float`, `vp-preview-capture`, `vp-preview-publish` | Present deep plane family, plane edit, retouch, and dirty preview |
+| VP synchronous tools | `vp-tool-press`, `vp-tool-drag`, `vp-tool-release` for Marquee, Stamp, Brush and Transform | Tool gesture in a ready dialog; identify tool on each sample |
+| VP open | `vp-open/vp-layer-source` and `vp-open/vp-backdrop-band` | Open a layered fixture and pack source/composite backdrop |
+| VP dirty preview and accept | `vp-preview/vp-snapshot-copy`, `vp-preview/vp-view` `vp-finish/vp-grid-lines` and `vp-finish/vp-map-root` | Dirty preview copy/compose and accept with Render Grids. Use 144 related planes for the ancestry checkpoint. |
+| VP patch merge | `vp-preview-merge` | Cancel after a copied block in the dirty merge worker |
+| Selection output | `filter-commit/mask-blend` | Commit over a feathered selection, after staged output rows |
+| Layer-mask target | `filter-commit/mask-target-convert` and `filter-commit/mask-target-write` | Apply to a partial retained mask; run independent conversion and writeback cases |
+
+For each row, record the named stage and the positive-work count where
+applicable. A missed named stage is a failed profile, even if opening or
+cancelling the dialog separately succeeds. The native procedure runs each
+case four times per backend (one warmup and three measured samples).
+
+Run the complete stage-active matrix with the native display environment
+and an existing optimized, test-enabled build:
+
+```sh
+QT_QPA_PLATFORM=xcb bash scripts/profile-filter-stage-cancellation.sh path/to/tst_driver_filters path/to/945-native-evidence
+```
+
+Set `QT_QPA_PLATFORM` to the actual native backend. The script runs only
+tests, starts a separate process for each repetition, keeps each exit status
+and log, and continues collecting evidence if an individual case fails.
+In the worker rows, the probe itself requests cancellation at the checkpoint.
+The ensuing Qt Escape is cleanup where the dialog is still open. If the
+workspace already rejected due to worker refusal, the dispatch field is
+`-1` and the paint/input sample still has to pass. Time attributed to the
+observed worker exit can include the polling delay or background retirement.
+The 100 ms check includes that conservative upper bound.
+
+The ordinary AWA layer-source route shares color planes. The AWA source
+checkpoint applies to Smart Object source materialization. A synchronous
+stage never measures in-flight cancellation. The retained-mask cases are
+distinct from Quick Mask and do not supply timing evidence for it.

@@ -408,11 +408,20 @@ impl Scheduler {
                     Task::Render(_) => 3,
                     Task::Selection { .. } => 4,
                 };
+                let profile_scope = match &task {
+                    Task::Solve { .. } => "awa-solve",
+                    Task::Hit { .. } => "awa-hit",
+                    Task::Selection { .. } => "awa-selection",
+                    Task::Render(request) if request.surface == Surface::Detail => "awa-detail",
+                    Task::Render(_) => "awa-viewport",
+                };
+                let profile = pictura_core::job::profile::worker(profile_scope, &token);
                 let hold = self.hold.clone();
                 let guard = hold.as_ref().map(|hold| hold.worker());
                 match std::thread::Builder::new()
                     .name("awa-workspace".into())
                     .spawn(move || {
+                        let _profile = profile;
                         let _guard = guard;
                         let output =
                             pictura_core::job::scope(&worker_token, || run(task, &worker_token));

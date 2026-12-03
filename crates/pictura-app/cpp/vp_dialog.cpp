@@ -291,7 +291,8 @@ void VanishingPointDialog::toolChanged(int tool)
     // A floating selection drops when a tool other than Marquee or
     // Transform takes over.
     if (ready_ && tool != Marquee && tool != Transform) {
-        FilterWorkspaceStage profile("vp-drop-float");
+        const bool checkingFloat = FilterWorkspaceCancellation::armed() || FilterWorkspaceStage::enabled();
+        FilterWorkspaceStage profile("vp-drop-float", checkingFloat && vp_has_float() ? 1 : 0);
         const bool changed = vp_drop_float();
         profile.finish();
         if (changed) { canvas_->refreshAll(); }

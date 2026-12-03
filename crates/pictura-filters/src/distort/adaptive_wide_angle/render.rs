@@ -149,6 +149,13 @@ impl AwaSource {
                         [0; 4]
                     });
                 }
+                if let Some(job) = &job {
+                    pictura_core::job::profile::checkpoint(
+                        job,
+                        "awa-workspace-band",
+                        (j + 1) as u64,
+                    );
+                }
                 Some(())
             })
     }
@@ -360,6 +367,13 @@ impl AwaWarp {
                     } else {
                         premultiplied(source.sample(*s))
                     });
+                }
+                if let Some(job) = &job {
+                    pictura_core::job::profile::checkpoint(
+                        job,
+                        "awa-workspace-band",
+                        (b + 1) as u64,
+                    );
                 }
                 Some(())
             })

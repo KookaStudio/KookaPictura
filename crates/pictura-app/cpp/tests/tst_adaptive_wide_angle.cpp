@@ -35,6 +35,7 @@
 #include "qt_test_support.h"
 #include "filter_preview_watchdog.h"
 #include "filter_workspace_profile.h"
+#include "filter_stage_cancel_test.h"
 
 using pictura::AdaptiveWideAngleDialog;
 using pictura::AwaCanvas;
@@ -168,6 +169,7 @@ private slots:
     void flyoutUsesTheAppFileDialogs();
     void detailDrawsConstraints();
     void profileDenseConstraintStages();
+    void profileStageCancellation();
     void smartObjectAttachesASmartFilter();
     void smartFilterSurvivesSaveAndReopen();
 

@@ -65,6 +65,9 @@ pub mod ffi {
         fn filter_commit_running(view: &PictureView) -> bool;
         fn filter_commit_cancel(view: Pin<&mut PictureView>);
         fn filter_commit_progress(view: &PictureView) -> i32;
+        fn filter_cancel_profile_arm_for_test(scope: &QString, stage: &QString) -> bool;
+        fn filter_cancel_profile_sample_for_test() -> Vec<i64>;
+        fn filter_cancel_profile_clear_for_test();
         fn filter_commit_hold_for_test(view: Pin<&mut PictureView>, hold: bool);
         fn filter_commit_hold_id_for_test(view: &PictureView) -> u64;
         fn filter_commit_checkpoint_reached_by_id_for_test(id: u64) -> bool;

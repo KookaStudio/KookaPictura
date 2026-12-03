@@ -27,6 +27,7 @@
 #include "filter_preview_dialog.h"
 #include "filter_commit.h"
 #include "filter_cancel_profile_test.h"
+#include "filter_stage_cancel_test.h"
 #include "frame.h"
 #include "lens_flare_dialog.h"
 #include "picture_frame_dialog.h"
@@ -54,6 +55,7 @@ private slots:
     void specialized_preview_refreshes_after_source_change();
     void lighting_and_blur_gallery_cancel_workspace_preview();
     void profile_commit_cancellation();
+    void profile_masked_output_cancellation();
     void gallery_preview_cancels_and_supersedes();
     void gallery_preview_discards_stale_result();
     void gallery_sampling_and_thumbnails_are_cancellable();
@@ -743,6 +745,73 @@ void FilterCancelTest::lighting_and_blur_gallery_cancel_workspace_preview()
 void FilterCancelTest::profile_commit_cancellation()
 {
     pictura::test::profileFilterCommitCancellation();
+}
+
+void FilterCancelTest::profile_masked_output_cancellation()
+{
+    const QByteArray stage = qgetenv("PICTURA_FILTER_CANCEL_STAGE");
+    if (stage.isEmpty()) { QSKIP("Set PICTURA_FILTER_CANCEL_STAGE to a masked-output stage"); }
+    const bool layerMask = stage == "mask-target-convert" || stage == "mask-target-write";
+    QVERIFY(stage == "mask-blend" || layerMask);
+
+    pictura::test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1100, 800);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    QVERIFY(window->newDocument(QStringLiteral("Masked output cancellation"), 6000, 4000,
+                                QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    QVERIFY(window->imageView());
+    QVERIFY(view->select_rect(500, 300, 4500, 3100, QStringLiteral("new"), 32.0));
+    const auto path = QStringLiteral("0");
+    if (layerMask) {
+        QVERIFY(pictura::layer_mask_add_path(*view, path, QStringLiteral("reveal-selection")));
+        view->deselect();
+        QVERIFY(pictura::mask_edit_target_set(*view, path));
+        QVERIFY(view->translate_layer(71, 53));
+    }
+
+    const QByteArray selection = pictura::test::profileSelectionBytes(*view);
+    const QByteArray mask = layerMask ? pictura::filter_mask_bytes_for_test(*view, path) : QByteArray();
+    if (layerMask) { QVERIFY(!mask.isEmpty()); }
+    const QImage original = view->image();
+    const int history = view->history_count();
+    const bool dirty = view->is_dirty();
+    pictura::test::reportFilterStagePlatform(stage, *window->imageView());
+    qInfo().noquote() << "6000x4000 RGB8 Add Noise amount=25 seed=42 selection feather=32"
+                      << "layer-mask target" << layerMask;
+
+    pictura::test::FilterStageWorkerProbe probe;
+    QVERIFY(probe.arm("filter-commit", stage));
+    const auto label = QStringLiteral("Masked output cancellation");
+    const bool applied = pictura::runFilterCommit(window.get(), view, label, [&] {
+        return pictura::filter_commit_start(*view, QStringLiteral("add-noise"), {25.0, 0.0, 0.0, 42.0}, label);
+    });
+    const auto ended = probe.sample();
+    QVERIFY(ended.work > 0 && ended.bodyReturn >= 0);
+    QVERIFY(!applied);
+    QVERIFY(!pictura::filter_commit_running(*view));
+
+    pictura::test::FilterRecoveryPaint recovery(*window->imageView(), [&] {
+        return probe.sample().elapsed;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(recovery.restored() >= 0, 20000);
+    qInfo().noquote() << "filter cancellation" << stage << "completed_work" << ended.work
+                      << "worker_body_return_ns" << ended.bodyReturn
+                      << "worker_exit_observed_ns" << ended.elapsed
+                      << "restored_paint_and_input_ns" << recovery.restored();
+    QVERIFY(ended.bodyReturn <= ended.elapsed);
+    QVERIFY(ended.elapsed <= pictura::test::kFilterCancellationLimit);
+    QVERIFY(recovery.restored() <= pictura::test::kFilterCancellationLimit);
+    QCOMPARE(view->image(), original);
+    QCOMPARE(view->history_count(), history);
+    QCOMPARE(view->is_dirty(), dirty);
+    QCOMPARE(pictura::test::profileSelectionBytes(*view), selection);
+    if (layerMask) { QCOMPARE(pictura::filter_mask_bytes_for_test(*view, path), mask); }
 }
 
 void FilterCancelTest::shear_preview_runs_on_worker()

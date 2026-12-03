@@ -127,7 +127,11 @@ bool VpPreviewMerge::start(const QImage& base, const QImage& patch, const QRect&
                             const uchar* src = source.constScanLine(y);
                             uchar* dst = out.scanLine(y);
                             for (int x = 0; x < bytes && !state->cancelled.load(); x += 4096) {
-                                std::memcpy(dst + x, src + x, static_cast<size_t>(std::min(4096, bytes - x)));
+                                const int count = std::min(4096, bytes - x);
+                                std::memcpy(dst + x, src + x, static_cast<size_t>(count));
+                                if (y == 0 && x == 0 && FilterWorkspaceCancellation::armed()) {
+                                    FilterWorkspaceCancellation::requestMerge(state->cancelled, count);
+                                }
                                 if (holdWorker.load(std::memory_order_acquire)) {
                                     workerHeld.store(true, std::memory_order_release);
                                     while (holdWorker.load(std::memory_order_acquire)) { std::this_thread::yield(); }
