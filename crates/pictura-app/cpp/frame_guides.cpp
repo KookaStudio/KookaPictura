@@ -14,6 +14,9 @@ namespace pictura {
 void PicturaMainWindow::loadGuideSession(const SessionState& state, const Preferences& prefs)
 {
     rulersVisible_ = state.rulersVisible;
+    gamutWarning_ = state.gamutWarning;
+    gamutWarningRgb_ = qBound(0, prefs.gamutWarningRgb, 0xffffff);
+    gamutWarningOpacity_ = qBound(0, prefs.gamutWarningOpacity, 100);
     freePan_ = state.freePan;
     snapCanvasToWorkspace_ = state.snapCanvasToWorkspace;
     if (prefs.rulerUnit >= 0 && prefs.rulerUnit < kRulerUnitCount) {

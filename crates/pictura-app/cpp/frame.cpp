@@ -345,9 +345,6 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     proofSimulatePaper_ = state.proofSimulatePaper;
     proofSimulateBlack_ = state.proofSimulateBlack;
     proofColors_ = state.proofColors;
-    gamutWarning_ = state.gamutWarning;
-    gamutWarningRgb_ = qBound(0, prefs.gamutWarningRgb, 0xffffff);
-    gamutWarningOpacity_ = qBound(0, prefs.gamutWarningOpacity, 100);
     // The family drives the theme chrome built below, so resolve it before the menu bar (and its theme toggle icon) is built.
     themeFamily_ = prefs.themeFamily == 1 ? 1 : 0;
     // The application font and every chrome metric built below read the scale,
