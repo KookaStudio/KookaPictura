@@ -10,4 +10,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the planned Qt cases and OpenSpec checks.
+- [x] 3.1 Run the planned Qt cases and OpenSpec checks.
