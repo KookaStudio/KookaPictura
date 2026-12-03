@@ -2,18 +2,23 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QTreeView>
 
+#include <algorithm>
 #include <functional>
 
 #include "command_ids.h"
@@ -23,7 +28,6 @@
 #include "filter_gallery_dialog.h"
 #include "panels/color_panel.h"
 #include <QtCore/QTemporaryDir>
-#include <QtWidgets/QDoubleSpinBox>
 #include "frame.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"
@@ -53,6 +57,8 @@ private slots:
     void smartPreviewBudgetFallback();
     void galleryRefreshesAfterColdSource();
     void galleryMenuShowsBakedCropAndThumbnails();
+    void galleryMenuUpdatesLargeProxy();
+    void galleryReadyProxyAppliesOrderedStack();
     void galleryThumbnailsRetryAfterDisplaySettles();
     void galleryReeditRefusesBakedCrop();
     void galleryThumbnailsClearWhenSourceChanges();
@@ -516,6 +522,128 @@ void SmartFilterApplyTest::galleryMenuShowsBakedCropAndThumbnails()
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
 }
 
+static bool openGalleryProxyFixture(pictura::PicturaMainWindow& window,
+                                    const QString& file, const QSize& size)
+{
+    QImage pattern(size, QImage::Format_RGB32);
+    for (int y = 0; y < size.height(); ++y) {
+        auto* row = reinterpret_cast<QRgb*>(pattern.scanLine(y));
+        for (int x = 0; x < size.width(); ++x) {
+            row[x] = qRgb(x * 255 / size.width(), y * 255 / size.height(),
+                          ((x / 32 + y / 32) % 2) * 255);
+        }
+    }
+    if (!pattern.save(file) || !window.openDocumentAtPath(file)) {
+        return false;
+    }
+    auto* view = window.activeView();
+    return view->convert_to_smart_object(view->active_layer_path());
+}
+
+void SmartFilterApplyTest::galleryMenuUpdatesLargeProxy()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(openGalleryProxyFixture(*window_, dir.filePath(QStringLiteral("proxy-menu.png")),
+                                   QSize(1600, 1200)));
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const auto path = view->active_layer_path();
+    const int history = view->history_index();
+    const int historyCount = view->history_count();
+    QVERIFY(!view->canvas_display_image(2, 0, 0, 400, 300).isNull());
+    QTRY_VERIFY(!pictura::filter_gallery_ready_display_crop(*view, 0, 0, 1600, 1200).isNull());
+
+    auto* action = window_->registry()->action(QString::fromLatin1(
+        pictura::command_ids::FilterFilterGallery));
+    QVERIFY(action && action->isEnabled());
+    bool exercised = false;
+    QTimer::singleShot(0, window_.get(), [&] {
+        auto* dialog = window_->findChild<pictura::FilterGalleryDialog*>(
+            QStringLiteral("filterGallery"));
+        QVERIFY(dialog);
+        const auto close = qScopeGuard([dialog] { dialog->reject(); });
+        auto* zoom = dialog->findChild<QComboBox*>(QStringLiteral("galleryZoom"));
+        auto* pane = dialog->findChild<QScrollArea*>(QStringLiteral("galleryPreview"));
+        auto* cutout = dialog->findChild<QToolButton*>(QStringLiteral("galleryThumb:cutout"));
+        QVERIFY(zoom && pane && cutout);
+        const auto setZoom = [zoom](const QString& value) {
+            zoom->setEditText(value);
+            return QMetaObject::invokeMethod(zoom->lineEdit(), "editingFinished");
+        };
+        dialog->setEffects({{QStringLiteral("colored-pencil-rgb"), {4, 8, 25, 1, 255, 255, 255}, true}});
+        QVERIFY(setZoom(QStringLiteral("21.9%")));
+        const QString approximate = QCoreApplication::translate("PicturaUi", "Approximate preview");
+        QTRY_COMPARE(dialog->previewStatus(), approximate);
+        QTRY_VERIFY(!cutout->icon().isNull());
+        const QRect sample = QRect(QPoint(), pane->viewport()->size()).adjusted(35, 40, -35, -50);
+        QVERIFY(!sample.isEmpty());
+        const auto painted = [pane, sample] {
+            return pane->viewport()->grab(sample).toImage();
+        };
+
+        const QImage before = painted();
+        QTest::mouseClick(cutout, Qt::LeftButton);
+        QTRY_VERIFY(painted() != before);
+        const QImage afterCutout = painted();
+        const auto controls = dialog->findChildren<QDoubleSpinBox*>();
+        const auto levels = std::find_if(controls.cbegin(), controls.cend(), [](auto* control) {
+            return control->minimum() == 2.0 && control->maximum() == 8.0;
+        });
+        QVERIFY(levels != controls.cend());
+        (*levels)->setValue(8.0);
+        QTRY_VERIFY(painted() != afterCutout);
+        const QImage fixedMip = dialog->previewImage();
+        QVERIFY(!fixedMip.isNull());
+        QVERIFY(fixedMip.width() <= 512 && fixedMip.height() <= 512);
+
+        QVERIFY(setZoom(QStringLiteral("100%")));
+        QTest::qWait(250);
+        QCOMPARE(dialog->previewStatus(), approximate);
+        QCOMPARE(dialog->previewImage(), fixedMip);
+        QCOMPARE(dialog->previewRegion(), QRect(0, 0, 1600, 1200));
+        auto* bar = pane->horizontalScrollBar();
+        QVERIFY(bar->maximum() >= 96);
+        bar->setValue(0);
+        const QRect patch(112, 40, 40, 40);
+        QVERIFY(pane->viewport()->rect().contains(patch));
+        const QImage beforePan = pane->viewport()->grab(patch).toImage();
+        bar->setValue(96);
+        QTest::qWait(250);
+        QCOMPARE(pane->viewport()->grab(patch.translated(-96, 0)).toImage(), beforePan);
+        QCOMPARE(dialog->previewImage(), fixedMip);
+        QVERIFY(dialog->bakedPreviewImage().isNull());
+        exercised = true;
+    });
+    action->trigger();
+
+    QVERIFY(exercised);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(view->history_count(), historyCount);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+}
+
+void SmartFilterApplyTest::galleryReadyProxyAppliesOrderedStack()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(openGalleryProxyFixture(*window_, dir.filePath(QStringLiteral("proxy-order.png")),
+                                   QSize(320, 240)));
+    auto* view = window_->activeView();
+    QVERIFY(!view->canvas_display_image(0, 0, 0, 320, 240).isNull());
+    QTRY_VERIFY(!pictura::filter_gallery_ready_display_crop(*view, 0, 0, 320, 240).isNull());
+    const QString cutout = QStringLiteral("cutout");
+    const QString edges = QStringLiteral("find-edges");
+    const QList<double> values{4, 4, 2};
+    const QImage ab = pictura::filter_gallery_preview_ready(*view, {cutout, edges}, values);
+    const QImage ba = pictura::filter_gallery_preview_ready(*view, {edges, cutout}, values);
+    const QImage onlyCutout = pictura::filter_gallery_preview_ready(*view, {cutout}, values);
+    QVERIFY(!ab.isNull() && !ba.isNull() && !onlyCutout.isNull());
+    QCOMPARE(ab.size(), QSize(320, 240));
+    QVERIFY(ab != ba);
+    QVERIFY(ab != onlyCutout);
+}
+
 void SmartFilterApplyTest::galleryThumbnailsRetryAfterDisplaySettles()
 {
     QTemporaryDir dir;
@@ -549,8 +677,10 @@ void SmartFilterApplyTest::galleryThumbnailsRetryAfterDisplaySettles()
     QVERIFY(!pictura::filter_gallery_ready_display_crop(view, 0, 0, 1600, 1200).isNull());
     QVERIFY(QMetaObject::invokeMethod(&view, "pyramid_settled"));
     QTRY_VERIFY(!thumb->icon().isNull());
-    QTRY_VERIFY(!dialog.bakedPreviewImage().isNull());
-    QVERIFY(dialog.previewImage().isNull());
+    QTRY_COMPARE(dialog.previewStatus(),
+                 QCoreApplication::translate("PicturaUi", "Approximate preview"));
+    QVERIFY(!dialog.previewImage().isNull());
+    QVERIFY(dialog.bakedPreviewImage().isNull());
     QVERIFY(!pictura::filter_smart_preview_pending(view));
 }
 

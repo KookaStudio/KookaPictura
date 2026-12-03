@@ -584,7 +584,7 @@ pub(super) fn filter_gallery_ready_display_crop(
         right: x.saturating_add(w.max(0)),
     };
     rust.ready_gallery_crop(rect)
-        .map_or_else(QImage::default, |crop| level_display_image(&crop))
+        .map_or_else(QImage::default, |(crop, _)| level_display_image(&crop))
 }
 
 pub(super) fn filter_smart_preview_pending(view: &PictureView) -> bool {

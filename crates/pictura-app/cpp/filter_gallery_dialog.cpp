@@ -131,7 +131,7 @@ protected:
             return;
         }
         QRect label = visibleRegion().boundingRect();
-        if (baked) {
+        if (!image.isNull()) {
             const int height = fontMetrics().boundingRect(
                 label, Qt::TextWordWrap, status).height() + 12;
             label.setTop(qMax(label.top(), label.bottom() - height));
@@ -680,6 +680,7 @@ void FilterGalleryDialog::runPreview()
         return;
     }
     const double scale = previewScale();
+    QRect renderedRegion = region;
     previewCanvas_->baked = false;
     previewCanvas_->image = filter_gallery_preview_with_source(
         *view_, kinds, params, region.x(), region.y(), region.width(), region.height(), scale);
@@ -690,18 +691,25 @@ void FilterGalleryDialog::runPreview()
         previewCanvas_->status = QCoreApplication::translate("DocumentCommand", "Working…");
         previewTimer_->start();
     } else {
-        previewCanvas_->image = filter_gallery_ready_display_crop(
-            *view_, region.x(), region.y(), region.width(), region.height());
-        previewCanvas_->baked = !previewCanvas_->image.isNull();
-        previewWaitingForDisplay_ = !previewCanvas_->baked;
-        previewCanvas_->status = previewCanvas_->baked
-            ? QCoreApplication::translate("PicturaUi", "Preview unavailable — showing the current image")
-            : QCoreApplication::translate("PicturaUi", "Preview unavailable");
+        previewCanvas_->image = filter_gallery_preview_ready(*view_, kinds, params);
+        if (!previewCanvas_->image.isNull()) {
+            previewCanvas_->status = QCoreApplication::translate("PicturaUi", "Approximate preview");
+            renderedRegion = QRect(QPoint(), documentSize());
+            previewDirty_ = false;
+        } else {
+            previewCanvas_->image = filter_gallery_ready_display_crop(
+                *view_, region.x(), region.y(), region.width(), region.height());
+            previewCanvas_->baked = !previewCanvas_->image.isNull();
+            previewWaitingForDisplay_ = true;
+            previewCanvas_->status = previewCanvas_->baked
+                ? QCoreApplication::translate("PicturaUi", "Preview unavailable — showing the current image")
+                : QCoreApplication::translate("PicturaUi", "Preview unavailable");
+        }
     }
     if (!previewCanvas_->image.isNull() && thumbnailSample_.isNull()) {
         scheduleThumbnail();
     }
-    previewRegion_ = region;
+    previewRegion_ = renderedRegion;
     previewScale_ = scale;
     layoutPreview();
 }

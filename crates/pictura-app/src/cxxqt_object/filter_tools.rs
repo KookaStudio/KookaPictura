@@ -21,6 +21,7 @@ pub(super) use depth_gate::depth_refusal;
 pub(super) use depth_gate::document_supported;
 use depth_gate::filter_document_takes;
 pub(super) use depth_gate::lens_supported;
+pub(crate) use gallery_ready::filter_gallery_preview_ready;
 pub(crate) use imp::*;
 pub(super) use vanishing_point_file::saved_planes;
 pub(super) use vanishing_point_file::store_planes;
@@ -29,6 +30,7 @@ pub(super) mod adaptive_wide_angle;
 mod canvas_proxy;
 mod depth_gate;
 pub(super) mod displace_maps;
+mod gallery_ready;
 mod imp;
 pub(super) mod jobs;
 pub(super) mod lens_blur_depths;
@@ -254,6 +256,13 @@ pub mod ffi {
             w: i32,
             h: i32,
             scale: f64,
+        ) -> QImage;
+
+        /// Approximate the pending Gallery stack on a ready whole-image mip of a sole target.
+        fn filter_gallery_preview_ready(
+            view: &PictureView,
+            kinds: &QStringList,
+            params: &QList_f64,
         ) -> QImage;
 
         /// Copy current display pixels without synthesizing or queuing tiles.

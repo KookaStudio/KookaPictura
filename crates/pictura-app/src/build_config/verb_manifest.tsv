@@ -462,6 +462,7 @@ free	filter_exact_preview_poll	filter_exact_preview_poll	api/filters_bridge.h	pi
 free	filter_exact_preview_set_delay	filter_exact_preview_set_delay	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_exact_preview_start	filter_exact_preview_start	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/jobs.cxxqt.h
 free	filter_gallery_preview	filter_gallery_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
+free	filter_gallery_preview_ready	filter_gallery_preview_ready	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_gallery_preview_with_source	filter_gallery_preview_with_source	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_gallery_ready_display_crop	filter_gallery_ready_display_crop	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	filter_has_last	filter_has_last	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h

@@ -120,14 +120,14 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp) -> Option<PixelBuffer> {
                 .map(|()| out)
                 .ok()
         }
-        SmartFilterOp::Filters(filters) => apply_filters(base, &filters),
+        SmartFilterOp::Filters(filters) => apply_smart_filter_steps(base, &filters),
     }
 }
 
 /// `filters` applied in order to `base` through the destructive path on a
 /// scratch layer, so the alpha handling matches a destructive apply. CPU only:
 /// the composite is a golden oracle, and GPU is an accelerator.
-fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
+pub fn apply_smart_filter_steps(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
     let (w, h) = (base.width as usize, base.height as usize);
     let plane = w * h;
     if base.channels != 4 || base.data.len() != 4 * plane {

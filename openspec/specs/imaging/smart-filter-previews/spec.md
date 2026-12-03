@@ -7,7 +7,7 @@ Define how Filter Gallery and Shear preview a pending effect on an existing Smar
 
 ### Requirement: Smart Filter chain previews
 
-For a supported Smart Filter chain that can be rendered within the preview memory budget, the Filter Gallery canvas and the Shear below-input pane SHALL preview the pending effect on the active Smart Object after its existing enabled chain, respecting the filter mask and layer compositing. A cold filtered-chain entry MAY be staged when the decoded source is ready and the preview meets admission limits. For a cold embedded PSD or PSB with usable stored merged pixels and no active stack mode, the preview SHALL prepare the original source on a worker when both decode and staging fit their bounds. A refused, failed or over-budget request SHALL NOT trigger unbounded allocation or build display tiles; it MAY use an already-rendered display crop, otherwise it SHALL clear and indicate that the preview is unavailable. Requests SHALL discard superseded and cancelled source preparations and rerender using the latest controls. Retained sources SHALL remain charged to the process memory governor until discarded. The admitted scope excludes visible layer effects, live type and other nonfaithful layer routes. An enabled unknown record SHALL retain an already-rendered baked fallback without claiming that the pending effect was rendered, or indicate that the preview is unavailable if no such crop exists; disabled unknown records SHALL NOT block a supported chain, and re-editing SHALL consider only the retained prefix. Re-editing SHALL preview the replacement after the filters below it and omit filters above it. For a warm supported unmasked chain, Shear MAY use a reduced whole-layer approximation within the sampling and allocation admission limits; cropped previews with insufficient filter context MAY differ from the full-resolution composite. Previewing and cancellation SHALL leave the document and history unchanged.
+For a supported Smart Filter chain that can be rendered within the preview memory budget, the Filter Gallery canvas and the Shear below-input pane SHALL preview the pending effect on the active Smart Object after its existing enabled chain, respecting the filter mask and layer compositing. A cold filtered-chain entry MAY be staged when the decoded source is ready and the preview meets admission limits. For a cold embedded PSD or PSB with usable stored merged pixels and no active stack mode, the preview SHALL prepare the original source on a worker when both decode and staging fit their bounds. A refused, failed or over-budget request SHALL NOT trigger unbounded allocation or build display tiles; it MAY use an already-rendered display crop or an eligible bounded Gallery approximation. When neither is available, it SHALL clear and indicate that the preview is unavailable. Requests SHALL discard superseded and cancelled source preparations and rerender using the latest controls. Retained sources SHALL remain charged to the process memory governor until discarded. The admitted scope excludes visible layer effects, live type and other nonfaithful layer routes. An enabled unknown record SHALL retain an already-rendered baked fallback without claiming that the pending effect was rendered, or indicate that the preview is unavailable if no such crop exists; disabled unknown records SHALL NOT block a supported chain, and re-editing SHALL consider only the retained prefix. Re-editing SHALL preview the replacement after the filters below it and omit filters above it. For a warm supported unmasked chain, Shear MAY use a reduced whole-layer approximation within the sampling and allocation admission limits; cropped previews with insufficient filter context MAY differ from the full-resolution composite. Previewing and cancellation SHALL leave the document and history unchanged.
 
 #### Scenario: Gallery previews a new stack over a chain
 
@@ -47,7 +47,7 @@ For a supported Smart Filter chain that can be rendered within the preview memor
 #### Scenario: Cold or oversized chain avoids an unbounded build
 
 - **WHEN** the decoded source cannot be prepared within the bounded decode, or staging exceeds its budget
-- **THEN** the preview uses only an already-rendered display crop without recomposition, or clearly indicates an unavailable preview, leaving the document unchanged
+- **THEN** the preview uses only already-rendered display pixels for a current-image crop or eligible Gallery approximation, or clearly indicates an unavailable preview. No display tiles are built and the document remains unchanged
 
 #### Scenario: Unsupported records preserve baked fallback
 
@@ -86,12 +86,27 @@ For a supported Smart Filter chain that can be rendered within the preview memor
 
 ### Requirement: Gallery distinguishes ready display fallback from filtered previews
 
-Filter Gallery SHALL keep its catalog thumbnails independent of main candidate admission. If the exact thumbnail seed is unavailable, the Gallery MAY filter a bounded sample of ready current display pixels to illustrate each effect. It SHALL retry seeding when an allowed source arrives. For a new Smart Filter request whose candidate cannot be rendered, the Gallery MAY show an already-rendered current image only with an explicit unavailable status. A baked fallback SHALL use ready, non-stale tiles without starting a tile build. A baked image containing a re-edited or pending effect SHALL NOT stand in for the required preview prefix. Closing or changing source SHALL discard the old thumbnail work.
+Filter Gallery SHALL keep its catalog thumbnails independent of main candidate admission. If the exact thumbnail seed is unavailable, the Gallery MAY filter a bounded sample of ready current display pixels to illustrate each effect. It SHALL retry seeding when an allowed source arrives. For a new Smart Filter request whose staged candidate cannot be rendered, the Gallery SHALL preview the selected visible effects in order on a bounded whole-image mip of ready pixels when they represent only the active Smart Object. The pane SHALL identify this preview as approximate. The Gallery MAY show other eligible already-rendered current pixels only with an explicit unavailable status. A baked fallback SHALL use ready, non-stale tiles without starting a tile build. A baked image containing a re-edited or pending effect SHALL NOT stand in for the required preview prefix. Closing or changing source SHALL discard the old thumbnail work.
 
 #### Scenario: Oversized new Smart Filter keeps the Gallery informative [gallery-ready-fallback]
 
-- **WHEN** a 1600×1200 Smart Object with Gaussian Blur opens Filter > Filter Gallery at a 21.9% fit and the current display is already ready
+- **WHEN** an oversized new Smart Filter request has ready display pixels that include other visible layers or cannot safely approximate the affected layer
 - **THEN** the Gallery shows the current image with a preview-unavailable label, renders filtered catalog thumbnails, and leaves the document and history unchanged
+
+#### Scenario: Oversized Gallery responds to the selected effect and its controls [gallery-interactive-proxy]
+
+- **WHEN** the sole visible document-sized opaque Smart Object with Gaussian Blur opens Filter > Filter Gallery at 21.9% on a 1600×1200 document, and the user selects Cutout and changes its options
+- **THEN** both changes update the main viewport pixels, panning and zooming within the approximation keep filter positions anchored, the preview is labelled approximate, and cancelling leaves the document and history unchanged
+
+#### Scenario: Approximate preview uses the ordered visible stack within budget [gallery-proxy-stack]
+
+- **WHEN** an eligible ready crop previews several supported effects, and the user reorders or hides an effect
+- **THEN** the approximation reflects only the visible effects in order, within the preview bounds
+
+#### Scenario: The ready approximation respects source and work admission [gallery-proxy-admission]
+
+- **WHEN** an oversized request has a selection, masks or blend modifiers, an enabled unsupported Smart Filter record, or exceeds the bounded proxy work allowance
+- **THEN** a filtered approximation is unavailable and any shown ready current image carries the unavailable status
 
 #### Scenario: Raster and admitted Smart Objects show actual previews [gallery-actual-previews]
 
