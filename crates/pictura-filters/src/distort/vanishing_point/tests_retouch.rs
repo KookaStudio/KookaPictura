@@ -779,7 +779,6 @@ fn vp_finish_float_matches_and_cancels() {
     }
 }
 
-
 #[test]
 fn vp_staged_float_drop_matches_output_and_history() {
     fn fixture(mode: HealMode) -> VpEditor {
