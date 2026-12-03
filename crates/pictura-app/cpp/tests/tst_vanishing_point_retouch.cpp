@@ -654,13 +654,13 @@ void VanishingPointRetouchTest::bracketsChangeDiameter()
 namespace {
 
 constexpr int kProfileDepth = 32;
-constexpr int kProfileInitialSetupMs = 40000;
+constexpr int kProfileFullFrameSetupMs = 40000;
 constexpr double kProfileRoot[] = {1200, 700, 4200, 700, 4200, 3300, 1200, 3300};
 
-bool waitForProfileInitialFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
+bool waitForProfileSetupFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
 {
     // At native cadence, copying 96 MB in 64 KiB steps every 16 ms takes about 23 s.
-    // Advance only initial capture in setup. Timed stages use the native event cadence.
+    // Advance capture only while setting up a fixture. Timed stages use the native event cadence.
     QTimer captureTimer;
     captureTimer.setTimerType(Qt::PreciseTimer);
     QObject::connect(&captureTimer, &QTimer::timeout, &captureTimer, [&dialog] {
@@ -672,7 +672,7 @@ bool waitForProfileInitialFrame(VanishingPointDialog& dialog, VpCanvas& canvas)
     return QTest::qWaitFor([&] {
         return dialog.sessionReady() && !canvas.previewPending() && !canvas.planesPendingForTest()
                && !canvas.previewImage().isNull() && !pictura::vp_preview_busy();
-    }, kProfileInitialSetupMs);
+    }, kProfileFullFrameSetupMs);
 }
 
 void installProfilePlanes(VpCanvas& canvas, int depth = kProfileDepth)
@@ -715,7 +715,7 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
     VanishingPointDialog dialog(view, QStringLiteral("Vanishing Point profile"));
     VpCanvas* canvas = dialog.canvas();
     dialog.show();
-    QVERIFY(waitForProfileInitialFrame(dialog, *canvas));
+    QVERIFY(waitForProfileSetupFrame(dialog, *canvas));
 
     installProfilePlanes(*canvas);
     QCOMPARE(canvas->displayedPlaneCountForTest(), kProfileDepth + 1);
@@ -736,13 +736,14 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest(), 20000);
     clipColour(120, 120, Qt::red);
     QVERIFY(dialog.paste());
-    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(), 20000);
     QVERIFY(pictura::vp_has_float());
     auto* heal = dialog.findChild<QComboBox*>(QStringLiteral("vpMarqueeHeal"));
     QVERIFY(heal);
     heal->setCurrentIndex(2);
     dialog.selectTool(VanishingPointDialog::Transform);
-    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(), 20000);
+    canvas->refreshAll();
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(),
+                             kProfileFullFrameSetupMs);
     const auto corners = pictura::vp_float_corners();
     QCOMPARE(corners.size(), size_t(8));
     const QPointF floatCentre((corners[0] + corners[4]) / 2, (corners[1] + corners[5]) / 2);
@@ -753,6 +754,8 @@ void VanishingPointRetouchTest::profileWorkspaceStages()
 
     dialog.selectTool(VanishingPointDialog::Brush);
     QVERIFY(!pictura::vp_has_float());
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(),
+                             kProfileFullFrameSetupMs);
     dialog.options()->setColour(Qt::blue);
     auto* brush = dialog.findChild<QSpinBox*>(QStringLiteral("vpBrushDiameter"));
     QVERIFY(brush);
@@ -805,7 +808,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
     auto* view = window_->activeView();
     QVERIFY(view);
-    if (opening) { QVERIFY(view->add_layer(0) >= 0); }
+    if (opening) { QCOMPARE(view->duplicate_layer(0), 1); }
     const QImage original = view->image();
     const int history = view->history_count();
     const bool dirty = view->is_dirty();
@@ -821,8 +824,9 @@ void VanishingPointRetouchTest::profileStageCancellation()
 
     std::unique_ptr<pictura::FilterWorkspaceCancellation> uiProbe;
     const QPointF centre(2700, 2000);
+    QPointF toolStart = centre;
     if (!opening) {
-        QVERIFY(waitForProfileInitialFrame(dialog, *canvas));
+        QVERIFY(waitForProfileSetupFrame(dialog, *canvas));
         const int depth = stage == "vp-map-root" ? 144 : kProfileDepth;
         installProfilePlanes(*canvas, depth);
         QCOMPARE(canvas->displayedPlaneCountForTest(), depth + 1);
@@ -836,8 +840,14 @@ void VanishingPointRetouchTest::profileStageCancellation()
             auto* heal = dialog.findChild<QComboBox*>(QStringLiteral("vpMarqueeHeal"));
             QVERIFY(heal);
             heal->setCurrentIndex(2);
-            QTRY_VERIFY_WITH_TIMEOUT(!canvas->planesPendingForTest() && !canvas->previewPending(), 20000);
+            canvas->refreshAll();
+            QVERIFY(waitForProfileSetupFrame(dialog, *canvas));
             QVERIFY(pictura::vp_has_float());
+            if (toolStage) {
+                const auto corners = pictura::vp_float_corners();
+                QCOMPARE(corners.size(), size_t(8));
+                toolStart = QPointF((corners[0] + corners[4]) / 2, (corners[1] + corners[5]) / 2);
+            }
         }
         if (worker) {
             QVERIFY(rustProbe.arm(scope, stage));
@@ -881,7 +891,7 @@ void VanishingPointRetouchTest::profileStageCancellation()
             if (tool == VanishingPointDialog::Stamp) {
                 QVERIFY(pictura::vp_stamp_source(2200, 2000));
             }
-            drag(canvas, centre, centre + QPointF(180, 90));
+            drag(canvas, toolStart, toolStart + QPointF(180, 90));
         } else {
             dialog.selectTool(VanishingPointDialog::Brush);
             dialog.options()->setColour(Qt::blue);

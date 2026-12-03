@@ -132,9 +132,24 @@ inline void measureWorkspaceRecovery(const QByteArray& stage, QDialog& dialog, Q
         if (!recovery) { recovery = std::make_unique<FilterRecoveryPaint>(canvas, clock); }
     });
     poll.start();
-    QTRY_VERIFY_WITH_TIMEOUT(recovery && recovery->restored() >= 0
-                                 && (!worker || exitObserved >= 0), 20000);
+    const bool recovered = QTest::qWaitFor([&] {
+        return recovery && recovery->restored() >= 0 && (!worker || exitObserved >= 0);
+    }, 20000);
     poll.stop();
+    if (!recovered) {
+        const auto rust = !uiProbe ? FilterStageWorkerProbe::sample() : FilterStageWorkerProbe::Sample{};
+        const auto ui = uiProbe ? uiProbe->sample() : FilterWorkspaceCancellation::Sample{};
+        qWarning().noquote() << "filter stage recovery timed out:" << stage
+                             << "completed work" << (uiProbe ? ui.work : rust.work)
+                             << "request elapsed ns" << (uiProbe ? ui.elapsed : rust.elapsed)
+                             << "worker body return ns" << rust.bodyReturn
+                             << "dialog visible" << dialog.isVisible()
+                             << "Escape dispatch ns" << (uiProbe ? ui.dispatch : dispatched)
+                             << "worker exit ns" << exitObserved
+                             << "document recovery started" << bool(recovery)
+                             << "restored paint and input ns" << (recovery ? recovery->restored() : -1);
+    }
+    QVERIFY(recovered);
     QCOMPARE(dialog.result(), int(QDialog::Rejected));
     const auto ui = uiProbe ? uiProbe->sample() : FilterWorkspaceCancellation::Sample{};
     const auto rust = !uiProbe ? FilterStageWorkerProbe::sample() : FilterStageWorkerProbe::Sample{};
