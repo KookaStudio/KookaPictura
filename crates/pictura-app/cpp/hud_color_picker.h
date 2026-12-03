@@ -4,6 +4,8 @@
 #include <QtGui/QColor>
 #include <QtWidgets/QWidget>
 
+class QToolButton;
+
 namespace pictura {
 
 class ImageView;
@@ -27,16 +29,24 @@ protected:
 
 private:
     enum class Axis { Hue, Shade };
+    enum class PointerUse { None, Opening, Picking, Mode, Dismissal };
+
     bool start(const QMouseEvent& event);
+    bool routePress(bool canvasTarget, QMouseEvent& event);
+    bool routeMove(QMouseEvent& event);
+    bool routeRelease(QMouseEvent& event);
     bool routeKey(QKeyEvent& event);
     void updateCandidate(const QPointF& point, Qt::KeyboardModifiers mods);
     void readColor(const QColor& color);
-    void end(bool commit);
+    void commitCandidate();
+    void setMode(bool wheel);
+    void clearPointer();
 
     ImageView& canvas_;
     ToolController& tools_;
+    QToolButton* modeButton_ = nullptr;
     Qt::MouseButton button_ = Qt::NoButton;
-    QPointF lastPoint_;
+    PointerUse pointerUse_ = PointerUse::None;
     QColor candidate_;
     float hue_ = 0.0f;
     float saturation_ = 0.0f;

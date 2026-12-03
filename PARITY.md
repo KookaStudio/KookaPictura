@@ -373,7 +373,7 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 | P-CLR-17 | Colour Settings | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | .csf save/load, Gray/Spot working spaces, and installed-profile discovery remain | #569 |
 | P-CLR-18 | Colour picker and gamut alerts | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #600 |
 | P-CLR-19 | Colour Libraries (PANTONE) | Y | Y | Y | Missing | in-scope | — | none | Disabled in the picker | #600 |
-| P-CLR-20 | HUD colour picker | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/hud_color_picker.cpp | automated:tst_color_picker::hudGestureCommitsForeground | Persistent Qt raster overlay with left picks and an on-HUD mode switch. Wayland/XCB device checks in the change test plan | #601 |
+| P-CLR-20 | HUD colour picker | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/hud_color_picker.cpp | automated:tst_color_picker::hudGestureCommitsForeground, tst_color_picker::hudDismissalRoutesBrushMenu | Persistent Qt raster overlay with left picks and an on-HUD mode switch. Wayland/XCB device checks in the change test plan | #601 |
 | P-CLR-21 | HDR colour picker | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/hdr_color_picker.cpp | none | Float picker and swatch conversion ship; native float Brush painting remains | #602 |
 | P-CLR-22 | 16/32-bit picker fields | Y | Y | Y | Missing | in-scope | — | none | No depth-aware fields | #604 |
 | P-CLR-23 | ACO and ASE swatch libraries | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src | none | Preset Manager imports and exports; the Swatches panel libraries, rename, and display modes remain | #605 |

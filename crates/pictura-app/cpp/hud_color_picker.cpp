@@ -1,5 +1,6 @@
 #include "hud_color_picker.h"
 
+#include "icons.h"
 #include "image_view.h"
 #include "preferences.h"
 #include "tools.h"
@@ -9,6 +10,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QToolButton>
 
 #include <cmath>
 
@@ -18,7 +20,10 @@ namespace {
 constexpr int margin = 10;
 constexpr int stripWidth = 24;
 constexpr int pickerWidth = 234;
-constexpr int pickerHeight = 156;
+constexpr int pickerHeight = 178;
+constexpr int controlSize = 22;
+constexpr int controlTop = 4;
+constexpr int fieldTop = controlTop + controlSize + 4;
 constexpr qreal tau = 6.283185307179586;
 
 bool matchesGesture(const QMouseEvent& event)
@@ -49,6 +54,12 @@ void paintHueStops(QGradient& gradient)
     }
 }
 
+bool consume(QEvent& event)
+{
+    event.accept();
+    return true;
+}
+
 void marker(QPainter& painter, const QPointF& position)
 {
     painter.setBrush(Qt::NoBrush);
@@ -67,67 +78,105 @@ HudColorPicker::HudColorPicker(ImageView& canvas, ToolController& tools)
 {
     setObjectName(QStringLiteral("hudColorPicker"));
     setFocusPolicy(Qt::NoFocus);
-    setAttribute(Qt::WA_TransparentForMouseEvents);
-    canvas_.installEventFilter(this);
+    setCursor(Qt::ArrowCursor);
+
+    modeButton_ = new QToolButton(this);
+    modeButton_->setObjectName(QStringLiteral("hudPickerMode"));
+    modeButton_->setFixedSize(controlSize, controlSize);
+    modeButton_->setIconSize(QSize(14, 14));
+    modeButton_->setFocusPolicy(Qt::NoFocus);
+    modeButton_->setAutoRaise(true);
+    connect(modeButton_, &QToolButton::clicked, this, [this] {
+        setMode(!wheel_);
+        const auto before = loadPreferences();
+        auto after = before;
+        after.hudColorPicker = wheel_ ? 1 : 0;
+        savePreferences(before, after);
+    });
+    connect(&tools_, &ToolController::colorsChanged, this, [this] {
+        if (active_ && pointerUse_ != PointerUse::Picking) {
+            readColor(tools_.foreground());
+            update();
+        }
+    });
+    qApp->installEventFilter(this);
     hide();
 }
 
 HudColorPicker::~HudColorPicker()
 {
-    if (active_ && qApp) {
+    if (qApp) {
         qApp->removeEventFilter(this);
     }
 }
 
 void HudColorPicker::cancel()
 {
-    end(false);
+    if (!active_) {
+        return;
+    }
+    if (pointerUse_ == PointerUse::Mode) {
+        modeButton_->setDown(false);
+    }
+    // Keep ownership of any trailing release after the widget is hidden.
+    if (pointerUse_ != PointerUse::None) {
+        pointerUse_ = PointerUse::Dismissal;
+    }
+    active_ = false;
+    hide();
 }
 
 bool HudColorPicker::start(const QMouseEvent& event)
 {
-    if (!matchesGesture(event) || event.buttons() != event.button()
-        || !tools_.hudColorPickerAvailable()) {
+    if (!tools_.hudColorPickerAvailable()) {
         return false;
     }
-
     const QSize size = QSize(pickerWidth, pickerHeight).boundedTo(canvas_.size());
     if (size.width() < 90 || size.height() < 68) {
         return false;
     }
-    const QPointF point = canvas_.mapFromGlobal(event.globalPosition());
-    const QPoint anchor = point.toPoint();
+    const QPoint anchor = canvas_.mapFromGlobal(event.globalPosition()).toPoint();
     const QPoint topLeft(
         qBound(0, anchor.x() - margin, canvas_.width() - size.width()),
         qBound(0, anchor.y() - margin, canvas_.height() - size.height()));
     setGeometry(QRect(topLeft, size));
-    wheel_ = loadPreferences().hudColorPicker == 1;
-    button_ = event.button();
-    lastPoint_ = point;
+    modeButton_->move(width() - margin - controlSize, controlTop);
+    setMode(loadPreferences().hudColorPicker == 1);
     hue_ = 0.0f;
     readColor(tools_.foreground());
     lastAxis_ = Axis::Shade;
     spaceHeld_ = false;
     altReady_ = false;
-    suppressContextMenu_ = true;
     active_ = true;
-    qApp->installEventFilter(this);
     show();
     raise();
     return true;
 }
 
+void HudColorPicker::setMode(bool wheel)
+{
+    wheel_ = wheel;
+    const QString action = wheel ? tr("Show Hue Strip") : tr("Show Hue Wheel");
+    const QString glyph = wheel ? QStringLiteral("panel.columnsTwo")
+                                : QStringLiteral("window.panels.color");
+    modeButton_->setIcon(pictura::icon(glyph));
+    modeButton_->setToolTip(action);
+    modeButton_->setAccessibleName(action);
+    update();
+}
+
 QRect HudColorPicker::hueRect() const
 {
-    const int diameter = qMin(width() / 3, height() - 2 * margin);
+    const int available = height() - fieldTop - margin;
+    const int diameter = qMin(width() / 3, available);
     const int w = wheel_ ? diameter : stripWidth;
-    const int h = wheel_ ? diameter : height() - 2 * margin;
-    return QRect(width() - margin - w, (height() - h) / 2, w, h);
+    const int h = wheel_ ? diameter : available;
+    return QRect(width() - margin - w, fieldTop + (available - h) / 2, w, h);
 }
 
 QRect HudColorPicker::shadeRect() const
 {
-    return QRect(margin, margin, hueRect().left() - 2 * margin, height() - 2 * margin);
+    return QRect(margin, fieldTop, hueRect().left() - 2 * margin, height() - fieldTop - margin);
 }
 
 void HudColorPicker::readColor(const QColor& color)
@@ -148,16 +197,10 @@ void HudColorPicker::updateCandidate(const QPointF& point, Qt::KeyboardModifiers
         const QColor sampled = tools_.sampleHudColor(canvas_.widgetToImage(point));
         if (sampled.isValid()) {
             readColor(sampled);
-            lastPoint_ = point;
             update();
         }
         return;
     }
-    if (point == lastPoint_) {
-        return;
-    }
-    lastPoint_ = point;
-
     const QPointF local = point - pos();
     const QRect shade = shadeRect();
     const QRect hue = hueRect();
@@ -188,17 +231,20 @@ void HudColorPicker::updateCandidate(const QPointF& point, Qt::KeyboardModifiers
     update();
 }
 
-void HudColorPicker::end(bool commit)
+void HudColorPicker::commitCandidate()
 {
-    if (!active_) {
-        return;
-    }
-    active_ = false;
-    qApp->removeEventFilter(this);
-    hide();
-    if (commit && candidate_.rgba() != tools_.foreground().rgba()) {
+    if (candidate_.rgba() != tools_.foreground().rgba()) {
         tools_.setForeground(candidate_);
     }
+}
+
+void HudColorPicker::clearPointer()
+{
+    if (pointerUse_ == PointerUse::Mode) {
+        modeButton_->setDown(false);
+    }
+    pointerUse_ = PointerUse::None;
+    button_ = Qt::NoButton;
 }
 
 bool HudColorPicker::routeKey(QKeyEvent& event)
@@ -227,89 +273,152 @@ bool HudColorPicker::routeKey(QKeyEvent& event)
     return true;
 }
 
-bool HudColorPicker::eventFilter(QObject* watched, QEvent* event)
+bool HudColorPicker::routePress(bool canvasTarget, QMouseEvent& event)
 {
-    const auto* widget = qobject_cast<const QWidget*>(watched);
-    const bool sameWindow = widget && widget->window() == canvas_.window();
-    const bool canvasTarget = watched == &canvas_;
-    if (active_ && sameWindow) {
-        switch (event->type()) {
-        case QEvent::ShortcutOverride:
-        case QEvent::KeyPress:
-        case QEvent::KeyRelease:
-            return routeKey(*static_cast<QKeyEvent*>(event));
-        case QEvent::WindowDeactivate:
-            cancel();
-            return false;
-        default:
-            break;
-        }
+    const auto button = event.button();
+    if (button_ != Qt::NoButton && button != button_ && event.buttons().testFlag(button_)) {
+        return consume(event);
     }
-    if (!canvasTarget && !(active_ && sameWindow)) {
+    clearPointer();
+    if (button == Qt::RightButton) {
+        suppressContextMenu_ = false;
+    }
+    if (canvasTarget && event.buttons() == button && matchesGesture(event)
+        && (active_ || start(event))) {
+        button_ = button;
+        pointerUse_ = PointerUse::Opening;
+        suppressContextMenu_ = button == Qt::RightButton;
+        return consume(event);
+    }
+    if (!active_) {
         return false;
     }
-    switch (event->type()) {
-    case QEvent::MouseButtonDblClick:
-    case QEvent::MouseButtonPress: {
-        if (active_) {
-            event->accept();
-            return true;
+
+    const QPointF local = mapFromGlobal(event.globalPosition());
+    const bool inside = QRectF(rect()).contains(local);
+    if (button == Qt::RightButton) {
+        if (inside) {
+            button_ = button;
+            pointerUse_ = PointerUse::Dismissal;
+            suppressContextMenu_ = true;
         }
-        button_ = Qt::NoButton;
-        suppressContextMenu_ = false;
-        if (canvasTarget && start(*static_cast<QMouseEvent*>(event))) {
-            event->accept();
-            return true;
-        }
-        break;
-    }
-    case QEvent::MouseMove: {
-        if (!active_) {
-            break;
-        }
-        auto& mouse = *static_cast<QMouseEvent*>(event);
-        if (mouse.buttons().testFlag(button_)) {
-            updateCandidate(canvas_.mapFromGlobal(mouse.globalPosition()), mouse.modifiers());
-        } else {
+        if (event.modifiers() == Qt::NoModifier) {
             cancel();
         }
-        event->accept();
-        return true;
+        return inside ? consume(event) : false;
     }
-    case QEvent::MouseButtonRelease: {
-        auto& mouse = *static_cast<QMouseEvent*>(event);
-        if (button_ != Qt::NoButton && mouse.button() == button_) {
-            if (active_) {
-                updateCandidate(canvas_.mapFromGlobal(mouse.globalPosition()), mouse.modifiers());
-            }
-            button_ = Qt::NoButton;
-            end(true);
-            event->accept();
-            return true;
-        }
-        if (active_) {
-            event->accept();
-            return true;
-        }
-        break;
+    if (button != Qt::LeftButton) {
+        return inside ? consume(event) : false;
     }
+
+    button_ = button;
+    if (!inside) {
+        pointerUse_ = PointerUse::Dismissal;
+        cancel();
+    } else if (QRectF(modeButton_->geometry()).contains(local)) {
+        pointerUse_ = PointerUse::Mode;
+        modeButton_->setDown(true);
+    } else {
+        pointerUse_ = PointerUse::Picking;
+        altReady_ = false;
+        readColor(tools_.foreground());
+        updateCandidate(canvas_.mapFromGlobal(event.globalPosition()), event.modifiers());
+    }
+    return consume(event);
+}
+
+bool HudColorPicker::routeMove(QMouseEvent& event)
+{
+    if (button_ != Qt::NoButton && event.buttons().testFlag(button_)) {
+        if (active_ && pointerUse_ == PointerUse::Picking) {
+            updateCandidate(canvas_.mapFromGlobal(event.globalPosition()), event.modifiers());
+        } else if (pointerUse_ == PointerUse::Mode) {
+            const QPointF local = modeButton_->mapFromGlobal(event.globalPosition());
+            modeButton_->setDown(QRectF(modeButton_->rect()).contains(local));
+        }
+        return consume(event);
+    }
+    if (pointerUse_ == PointerUse::Picking) {
+        readColor(tools_.foreground());
+        update();
+    }
+    // A move with no held button can follow a release delivered elsewhere.
+    if (pointerUse_ != PointerUse::None) {
+        clearPointer();
+    }
+    if (active_ && QRectF(rect()).contains(mapFromGlobal(event.globalPosition()))) {
+        return consume(event);
+    }
+    return false;
+}
+
+bool HudColorPicker::routeRelease(QMouseEvent& event)
+{
+    if (button_ == Qt::NoButton || event.button() != button_) {
+        return active_ && QRectF(rect()).contains(mapFromGlobal(event.globalPosition()))
+            ? consume(event) : false;
+    }
+
+    const bool mode = active_ && pointerUse_ == PointerUse::Mode;
+    const bool pick = active_ && pointerUse_ == PointerUse::Picking;
+    if (pick) {
+        updateCandidate(canvas_.mapFromGlobal(event.globalPosition()), event.modifiers());
+    }
+    clearPointer();
+    if (pick) {
+        commitCandidate();
+    } else if (mode && QRectF(modeButton_->rect()).contains(
+                           modeButton_->mapFromGlobal(event.globalPosition()))) {
+        modeButton_->click();
+    }
+    return consume(event);
+}
+
+bool HudColorPicker::eventFilter(QObject* watched, QEvent* event)
+{
+    const bool canvasTarget = watched == &canvas_;
+    if (!canvasTarget && !active_ && button_ == Qt::NoButton && !suppressContextMenu_) {
+        return false;
+    }
+    const auto* widget = qobject_cast<const QWidget*>(watched);
+    if (!widget || widget->window() != canvas_.window()) {
+        return false;
+    }
+
+    switch (event->type()) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+        return routePress(canvasTarget, *static_cast<QMouseEvent*>(event));
+    case QEvent::MouseMove:
+        return routeMove(*static_cast<QMouseEvent*>(event));
+    case QEvent::MouseButtonRelease:
+        return routeRelease(*static_cast<QMouseEvent*>(event));
+    case QEvent::ShortcutOverride:
+    case QEvent::KeyPress:
+    case QEvent::KeyRelease:
+        return active_ && routeKey(*static_cast<QKeyEvent*>(event));
     case QEvent::Wheel:
-        if (active_) {
-            event->accept();
-            return true;
+        if (active_ && (button_ != Qt::NoButton || widget == this || isAncestorOf(widget))) {
+            return consume(*event);
         }
         break;
     case QEvent::ContextMenu:
-        if (active_ || (suppressContextMenu_
-                       && static_cast<QContextMenuEvent*>(event)->reason() == QContextMenuEvent::Mouse)) {
-            event->accept();
-            return true;
+        if ((active_ || suppressContextMenu_) && (canvasTarget || canvas_.isAncestorOf(widget))
+            && static_cast<QContextMenuEvent*>(event)->reason() == QContextMenuEvent::Mouse) {
+            return consume(*event);
         }
         break;
+    case QEvent::WindowDeactivate:
+        cancel();
+        break;
     case QEvent::FocusOut:
-    case QEvent::UngrabMouse:
     case QEvent::Hide:
         if (canvasTarget) {
+            cancel();
+        }
+        break;
+    case QEvent::UngrabMouse:
+        if (button_ != Qt::NoButton && (canvasTarget || widget == this || isAncestorOf(widget))) {
             cancel();
         }
         break;
