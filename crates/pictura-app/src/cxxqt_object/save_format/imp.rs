@@ -89,8 +89,15 @@ fn parse_save_options(kind: i32, json: &str) -> SaveSettings {
     let dcs = root.get("dcs").cloned().unwrap_or_default();
     options.dcs_version = int(&dcs, "version", 2) as u8;
     options.dcs_preview = int(&dcs, "preview", 2) as u8;
-    let copy_only = matches!(pictura_codec::SaveKind::from_code(kind), Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)) && boolean(&jp2, "copyOnly", false);
-    let save_once = matches!(pictura_codec::SaveKind::from_code(kind), Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)) && !copy_only && boolean(&jp2, "saveOnce", false);
+    let copy_only = matches!(
+        pictura_codec::SaveKind::from_code(kind),
+        Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)
+    ) && boolean(&jp2, "copyOnly", false);
+    let save_once = matches!(
+        pictura_codec::SaveKind::from_code(kind),
+        Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)
+    ) && !copy_only
+        && boolean(&jp2, "saveOnce", false);
     SaveSettings {
         kind,
         options: options.with_defaults(),
@@ -386,13 +393,22 @@ mod tests {
         assert!(!defaults.jpeg2000_explicit);
         assert!(defaults.jpeg2000_lossless && defaults.jpeg2000_transparency);
         assert!(!defaults.jpeg2000_xmp && !defaults.jpeg2000_exif);
-        let copy = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"copyOnly":true,"embedProfile":false}}"#);
+        let copy = parse_save_options(
+            pictura_codec::SaveKind::Jp2.code(),
+            r#"{"jpeg2000":{"copyOnly":true,"embedProfile":false}}"#,
+        );
         assert!(copy.copy_only);
         assert_eq!(copy.transient_embed_profile, Some(false));
-        let once = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"saveOnce":true,"embedProfile":true}}"#);
+        let once = parse_save_options(
+            pictura_codec::SaveKind::Jp2.code(),
+            r#"{"jpeg2000":{"saveOnce":true,"embedProfile":true}}"#,
+        );
         assert!(once.save_once && !once.copy_only);
         assert_eq!(once.transient_embed_profile, Some(true));
-        let ordinary = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"embedProfile":true}}"#);
+        let ordinary = parse_save_options(
+            pictura_codec::SaveKind::Jp2.code(),
+            r#"{"jpeg2000":{"embedProfile":true}}"#,
+        );
         assert!(!ordinary.copy_only);
         assert_eq!(ordinary.transient_embed_profile, None);
         assert!(!parse_save_options(4, r#"{"jpeg2000":{"copyOnly":true}}"#).copy_only);

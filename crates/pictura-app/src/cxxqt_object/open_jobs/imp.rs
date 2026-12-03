@@ -320,9 +320,9 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         jpeg2000::open(&bytes, &name, policy, options)?
     } else {
         let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
-            Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
-                Some(pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?)
-            }
+            Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => Some(
+                pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?,
+            ),
             _ => None,
         };
         let (rgba, width, height, native) = if let Some(image) = pcx {
