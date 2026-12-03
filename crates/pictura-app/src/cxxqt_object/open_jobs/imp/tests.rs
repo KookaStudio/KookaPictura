@@ -701,3 +701,68 @@ fn save_over_source_with_backed_tiles() {
     std::fs::remove_file(path).ok();
     std::fs::remove_file(eager_path).ok();
 }
+
+#[test]
+fn pcx_open_save_preserves_duplicate_palette_indices() {
+    let mut bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/pcx_indexed.pcx"
+    ))
+    .to_vec();
+    let palette = bytes.len() - 768;
+    bytes.copy_within(palette..palette + 3, palette + 3);
+    let input = temp_path("pcx");
+    let output = temp_path("pcx");
+    std::fs::write(&input, bytes).unwrap();
+    let opened =
+        decode_image(input.to_str().unwrap(), false, &|_, _| {}).expect("open indexed PCX");
+    assert_eq!(opened.doc.source.mode(), Some(ColorMode::Indexed));
+    let source = opened.doc.source.planes().as_ref().unwrap();
+    assert_eq!(source.samples.narrow_to_u8(), [0, 1, 2, 3]);
+    pictura_codec::save_document(
+        pictura_codec::SaveKind::Pcx,
+        &opened.doc,
+        &pictura_codec::SaveOptions::default(),
+        &output,
+    )
+    .unwrap();
+    let saved = std::fs::read(&output).unwrap();
+    let decoded = pictura_codec::decode_pcx(&saved, pictura_codec::ImageBudget::default()).unwrap();
+    match decoded.native.unwrap() {
+        pictura_codec::PcxNative::Indexed { indices, .. } => assert_eq!(indices, [0, 1, 2, 3]),
+        _ => panic!("expected indexed output"),
+    }
+    std::fs::remove_file(input).ok();
+    std::fs::remove_file(output).ok();
+}
+
+#[test]
+fn pcx_open_save_preserves_grayscale() {
+    let mut bytes = vec![0u8; 128];
+    bytes[0] = 10;
+    bytes[1] = 5;
+    bytes[2] = 1;
+    bytes[3] = 8;
+    bytes[8] = 1;
+    bytes[65] = 1;
+    bytes[66] = 2;
+    bytes[68] = 2;
+    bytes.extend_from_slice(&[10, 20]);
+    let input = temp_path("pcx");
+    let output = temp_path("pcx");
+    std::fs::write(&input, bytes).unwrap();
+    let opened =
+        decode_image(input.to_str().unwrap(), false, &|_, _| {}).expect("open grayscale PCX");
+    assert_eq!(opened.doc.source.mode(), Some(ColorMode::Grayscale));
+    pictura_codec::save_document(
+        pictura_codec::SaveKind::Pcx,
+        &opened.doc,
+        &pictura_codec::SaveOptions::default(),
+        &output,
+    )
+    .unwrap();
+    let saved = std::fs::read(&output).unwrap();
+    assert_eq!((saved[3], saved[65], saved[68]), (8, 1, 2));
+    std::fs::remove_file(input).ok();
+    std::fs::remove_file(output).ok();
+}

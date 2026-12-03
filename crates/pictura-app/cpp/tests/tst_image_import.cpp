@@ -98,6 +98,12 @@ private slots:
     void pngOff();
     void untagged();
     void pictOpens();
+    void pcxOpensAndPlaces();
+    void pcxIndexedOpenSave();
+    void pcxFourthPlaneRefused();
+    void unprobedFormatOpens();
+    void badImageRefused();
+    void firstFrameOnly();
     void malformedProfileIgnored();
     void placeConvertsProfile();
     void profileNotice();
@@ -267,6 +273,110 @@ void ImageImportTest::pictOpens()
     QVERIFY(view);
     QCOMPARE(view->document_width(), 4);
     QCOMPARE(view->document_height(), 3);
+    closeActive();
+}
+
+void ImageImportTest::pcxOpensAndPlaces()
+{
+    QByteArray bytes(128, '\0');
+    bytes[0] = 10;
+    bytes[1] = 5;
+    bytes[2] = 1;
+    bytes[3] = 8;
+    bytes[8] = 1;
+    bytes[65] = 3;
+    bytes[66] = 2;
+    bytes.append(QByteArray::fromHex("c1ff0000c1ff0000"));
+    const QString path = dir_.filePath(QStringLiteral("rgb.pcx"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), qint64(bytes.size()));
+    file.close();
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->document_width(), 2);
+    QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    closeActive();
+    QVERIFY(newFilled(Qt::white, false));
+    auto* host = window_->activeView();
+    QVERIFY(!host->place_image(path).isEmpty());
+    QCOMPARE(host->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    closeActive();
+}
+
+void ImageImportTest::pcxIndexedOpenSave()
+{
+    const QString source = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/pcx_indexed.pcx");
+    QVERIFY(!source.isEmpty());
+    QVERIFY(window_->openImagePath(source));
+    const QString output = dir_.filePath(QStringLiteral("indexed-roundtrip.pcx"));
+    QVERIFY(window_->saveActiveAsWithOptions(output));
+    QFile file(output);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray bytes = file.readAll();
+    QVERIFY(bytes.size() >= 128);
+    QCOMPARE(quint8(bytes[3]), quint8(8));
+    QCOMPARE(quint8(bytes[65]), quint8(1));
+    closeActive();
+    QVERIFY(window_->openImagePath(output));
+    QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    closeActive();
+}
+
+void ImageImportTest::pcxFourthPlaneRefused()
+{
+    QByteArray bytes(128, '\0');
+    bytes[0] = 10;
+    bytes[1] = 5;
+    bytes[2] = 1;
+    bytes[3] = 8;
+    bytes[8] = 1;
+    bytes[65] = 4;
+    bytes[66] = 2;
+    bytes.append(QByteArray::fromHex("0102030405060708"));
+    const QString path = dir_.filePath(QStringLiteral("ambiguous.pcx"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), qint64(bytes.size()));
+    file.close();
+    QVERIFY(!window_->openImagePath(path));
+}
+
+void ImageImportTest::unprobedFormatOpens()
+{
+    const QString path = dir_.filePath(QStringLiteral("unprobed.ppm"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray bytes = QByteArrayLiteral("P3\n1 1\n255\n18 52 86\n");
+    QCOMPARE(file.write(bytes), qint64(bytes.size()));
+    file.close();
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0x123456u);
+    closeActive();
+}
+
+void ImageImportTest::badImageRefused()
+{
+    const QString path = dir_.filePath(QStringLiteral("bad-image.dat"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write("not an image"), qint64(12));
+    file.close();
+    QVERIFY(!window_->openImagePath(path));
+}
+
+void ImageImportTest::firstFrameOnly()
+{
+    const QString path = dir_.filePath(QStringLiteral("two-frames.gif"));
+    const QByteArray bytes = QByteArray::fromHex(
+        "47494638396101000100810000ff000000000000000000000021ff0b4e45545343415045322e30"
+        "030100000021f904000a0000002c0000000001000100000804000104040021f904010a000100"
+        "2c0000000001000100810000ff000000000000000000080400010404003b");
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), qint64(bytes.size()));
+    file.close();
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
     closeActive();
 }
 

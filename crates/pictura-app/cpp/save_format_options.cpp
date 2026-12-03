@@ -64,6 +64,8 @@ const QVector<SaveFormatRow>& saveFormatRows()
         {14, SaveFormatKind::Pict, QStringLiteral("pict"),
          QT_TRANSLATE_NOOP("PicturaFiles", "PICT File"),
          QStringLiteral(" (*.PCT *.PIC *.PICT)"), QStringLiteral(".pct")},
+        {15, SaveFormatKind::Pcx, QStringLiteral("pcx"),
+         QT_TRANSLATE_NOOP("PicturaFiles", "PCX"), QStringLiteral(" (*.PCX)"), QStringLiteral(".pcx")},
     };
     return rows;
 }

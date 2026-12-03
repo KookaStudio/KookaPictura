@@ -239,3 +239,31 @@ fn default_budget_values_are_documented() {
     assert_eq!(budget.max_dimension, 30_000);
     assert_eq!(budget.max_alloc_bytes, 2 * 1024 * 1024 * 1024);
 }
+
+#[test]
+fn recognizes_a_pcx_header() {
+    let mut bytes = vec![0u8; 128];
+    bytes[0] = 10;
+    bytes[1] = 5;
+    bytes[2] = 1;
+    bytes[3] = 8;
+    bytes[4..6].copy_from_slice(&5u16.to_le_bytes());
+    bytes[6..8].copy_from_slice(&7u16.to_le_bytes());
+    bytes[8..10].copy_from_slice(&14u16.to_le_bytes());
+    bytes[10..12].copy_from_slice(&26u16.to_le_bytes());
+    bytes[65] = 3;
+    bytes[66..68].copy_from_slice(&10u16.to_le_bytes());
+    let probe = probe_image(&bytes, ImageBudget::default()).expect("PCX header");
+    assert_eq!(
+        (probe.format, probe.width, probe.height, probe.bit_depth),
+        (ImageFormat::Pcx, 10, 20, 8)
+    );
+    let budget = ImageBudget {
+        max_dimension: 19,
+        ..Default::default()
+    };
+    assert!(matches!(
+        probe_image(&bytes, budget),
+        Err(ImportError::DimensionLimit { .. })
+    ));
+}

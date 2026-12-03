@@ -2325,7 +2325,26 @@ def engine_data() -> bytes:
     return EngineData.frombytes(text).tobytes()
 
 
+def pcx_rgb_fixture() -> bytes:
+    image = Image.new("RGB", (2, 2))
+    image.putdata([(255, 0, 0), (0, 255, 0), (0, 0, 255), (10, 20, 30)])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PCX")
+    return buffer.getvalue()
+
+
+def pcx_indexed_fixture() -> bytes:
+    image = Image.new("P", (2, 2))
+    image.putpalette([255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30] + [0] * 756)
+    image.putdata([0, 1, 2, 3])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PCX")
+    return buffer.getvalue()
+
+
 FIXTURES = {
+    "pcx_rgb.pcx": pcx_rgb_fixture,
+    "pcx_indexed.pcx": pcx_indexed_fixture,
     "two_layers.psd": two_layers,
     "knockout.psd": knockout,
     "knockout_group.psd": knockout_group,
