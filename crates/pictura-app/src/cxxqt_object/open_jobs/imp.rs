@@ -109,12 +109,22 @@ impl ImportSpec {
 
 /// Apply a decoded document to a view on the GUI thread.
 pub(in crate::cxxqt_object) fn apply_opened(rust: &mut PictureViewRust, opened: OpenedDocument) {
+    let jpeg2000 = matches!(opened.source_format.as_str(), "jp2" | "j2k");
     rust.replace_document(
         Some(opened.doc),
         opened.history,
         opened.target,
         opened.pdf_password,
     );
+    rust.jpeg2000_native_current = jpeg2000
+        && rust.session.doc.as_ref().is_some_and(|doc| {
+            (doc.source.depth() == Some(BitDepth::Sixteen) && doc.source.planes().is_some())
+                || doc.source.jpeg2000_indexed().is_some()
+        });
+    if rust.jpeg2000_native_current {
+        rust.jpeg2000_native_history_ids
+            .extend(rust.session.history.current_id());
+    }
     rust.hdr_merged_current = rust.session.doc.as_ref().is_some_and(|doc| {
         pictura_render::supports_hdr_scene(doc)
             && doc.composite.merged_output()
@@ -176,6 +186,7 @@ pub(super) fn open_options(policy: Policy) -> pictura_codec::OpenOptions {
     }
 }
 
+mod jpeg2000;
 mod native;
 use native::{decode_native, OPEN_REFUSED_FOR_MEMORY};
 pub(in crate::cxxqt_object) use native::{decode_psd, open_budget, open_refused_for_memory};
@@ -305,68 +316,73 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         super::super::helpers::safe_io::import_file_limit(),
     )?;
     progress(25, "Decoding");
-    let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
-        Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
-            Some(pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?)
-        }
-        _ => None,
-    };
-    let (rgba, width, height, native) = if let Some(image) = pcx {
-        (image.rgba, image.width, image.height, image.native)
+    let mut doc = if pictura_codec::is_jpeg2000(&bytes) {
+        jpeg2000::open(&bytes, &name, policy, options)?
     } else {
-        let (rgba, width, height) = decode_import(&bytes)?;
-        (rgba, width, height, None)
+        let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
+            Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
+                Some(pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?)
+            }
+            _ => None,
+        };
+        let (rgba, width, height, native) = if let Some(image) = pcx {
+            (image.rgba, image.width, image.height, image.native)
+        } else {
+            let (rgba, width, height) = decode_import(&bytes)?;
+            (rgba, width, height, None)
+        };
+        let mut doc = Document::from_rgba(&name, width, height, &rgba);
+        apply_raster_profile(&mut doc, &bytes, policy, options);
+        finalize_import(&mut doc, &rgba);
+        if let Some(native) = native {
+            let (mode, palette, samples, color_count) = match native {
+                pictura_codec::PcxNative::Indexed {
+                    indices,
+                    palette,
+                    color_count,
+                } => (
+                    ColorMode::Indexed,
+                    Some(*palette),
+                    indices,
+                    Some(color_count),
+                ),
+                pictura_codec::PcxNative::Grayscale { samples } => {
+                    (ColorMode::Grayscale, None, samples, None)
+                }
+            };
+            let samples = Samples::U8(samples.into());
+            let rect = PsdRect {
+                top: 0,
+                left: 0,
+                bottom: height as i32,
+                right: width as i32,
+            };
+            if let Some(layer) = doc.layers.last_mut() {
+                layer.source_channels = Some(SourceChannels::new(
+                    BitDepth::Eight,
+                    rect,
+                    vec![(0, samples.clone())],
+                ));
+            }
+            doc.source.set_encoding(Some(mode), palette).ok()?;
+            doc.source
+                .set_native(
+                    None,
+                    Some(SourcePlanes {
+                        depth: BitDepth::Eight,
+                        width,
+                        height,
+                        samples,
+                    }),
+                )
+                .ok()?;
+            if mode == ColorMode::Indexed {
+                pictura_codec::set_indexed_metadata(&mut doc, color_count, None);
+            }
+        }
+        doc
     };
     progress(70, "Compositing");
-    let mut doc = Document::from_rgba(&name, width, height, &rgba);
-    apply_raster_profile(&mut doc, &bytes, policy, options);
-    finalize_import(&mut doc, &rgba);
-    if let Some(native) = native {
-        let (mode, palette, samples, color_count) = match native {
-            pictura_codec::PcxNative::Indexed {
-                indices,
-                palette,
-                color_count,
-            } => (
-                ColorMode::Indexed,
-                Some(*palette),
-                indices,
-                Some(color_count),
-            ),
-            pictura_codec::PcxNative::Grayscale { samples } => {
-                (ColorMode::Grayscale, None, samples, None)
-            }
-        };
-        let samples = Samples::U8(samples.into());
-        let rect = PsdRect {
-            top: 0,
-            left: 0,
-            bottom: height as i32,
-            right: width as i32,
-        };
-        if let Some(layer) = doc.layers.last_mut() {
-            layer.source_channels = Some(SourceChannels::new(
-                BitDepth::Eight,
-                rect,
-                vec![(0, samples.clone())],
-            ));
-        }
-        doc.source.set_encoding(Some(mode), palette).ok()?;
-        doc.source
-            .set_native(
-                None,
-                Some(SourcePlanes {
-                    depth: BitDepth::Eight,
-                    width,
-                    height,
-                    samples,
-                }),
-            )
-            .ok()?;
-        if mode == ColorMode::Indexed {
-            pictura_codec::set_indexed_metadata(&mut doc, color_count, None);
-        }
-    }
     if let Some(section) = pictura_codec::raster_image_resources(&bytes) {
         doc.image_resources = section.into();
     }
@@ -380,7 +396,15 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
         history,
         target,
         path: OpenedPath::Set(Some(path.to_string())),
-        source_format: format_for_path(path),
+        source_format: if pictura_codec::is_jpeg2000(&bytes) {
+            if bytes.starts_with(&[0xff, 0x4f]) {
+                "j2k".to_string()
+            } else {
+                "jp2".to_string()
+            }
+        } else {
+            format_for_path(path)
+        },
         pdf_password: None,
         compatibility: NativeCompatibility::default(),
     })

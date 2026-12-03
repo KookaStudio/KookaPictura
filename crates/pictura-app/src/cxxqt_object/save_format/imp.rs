@@ -11,6 +11,9 @@ use pictura_codec::{ColorReduction, Dither, PaletteOptions};
 pub(in crate::cxxqt_object) struct SaveSettings {
     pub kind: i32,
     pub options: pictura_codec::SaveOptions,
+    pub copy_only: bool,
+    pub save_once: bool,
+    pub transient_embed_profile: Option<bool>,
 }
 
 fn int(value: &serde_json::Value, key: &str, default: i32) -> i32 {
@@ -32,6 +35,17 @@ fn parse_save_options(kind: i32, json: &str) -> SaveSettings {
         };
     };
     let mut options = pictura_codec::SaveOptions::default().with_defaults();
+    options.jpeg2000_explicit = root.get("jpeg2000").is_some_and(|v| v.is_object());
+    let jp2 = root.get("jpeg2000").cloned().unwrap_or_default();
+    options.jpeg2000_lossless = boolean(&jp2, "lossless", true);
+    options.jpeg2000_quality = int(&jp2, "quality", 50).clamp(0, 100) as u8;
+    options.jpeg2000_target_kib = int(&jp2, "targetKiB", 0).max(0) as u32;
+    options.jpeg2000_wavelet = int(&jp2, "wavelet", 0).clamp(0, 2) as u8;
+    options.jpeg2000_tile_size = int(&jp2, "tileSize", 0).clamp(0, 32768) as u32;
+    options.jpeg2000_progression = int(&jp2, "progression", 0).clamp(0, 5) as u8;
+    options.jpeg2000_xmp = boolean(&jp2, "xmp", false);
+    options.jpeg2000_exif = boolean(&jp2, "exif", false);
+    options.jpeg2000_transparency = boolean(&jp2, "transparency", true);
     let png = root.get("png").cloned().unwrap_or_default();
     options.png_compression = (int(&png, "compression", 0) as u32 * 9 / 100) as u8;
     options.png_interlace = int(&png, "interlace", 0) != 0;
@@ -75,14 +89,41 @@ fn parse_save_options(kind: i32, json: &str) -> SaveSettings {
     let dcs = root.get("dcs").cloned().unwrap_or_default();
     options.dcs_version = int(&dcs, "version", 2) as u8;
     options.dcs_preview = int(&dcs, "preview", 2) as u8;
+    let copy_only = matches!(pictura_codec::SaveKind::from_code(kind), Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)) && boolean(&jp2, "copyOnly", false);
+    let save_once = matches!(pictura_codec::SaveKind::from_code(kind), Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)) && !copy_only && boolean(&jp2, "saveOnce", false);
     SaveSettings {
         kind,
         options: options.with_defaults(),
+        copy_only,
+        save_once,
+        transient_embed_profile: (copy_only || save_once)
+            .then(|| jp2.get("embedProfile").and_then(|v| v.as_bool()))
+            .flatten(),
     }
 }
 
 pub fn set_save_options(mut view: Pin<&mut PictureView>, kind: i32, json: &str) {
-    view.as_mut().rust_mut().save_options = Some(parse_save_options(kind, json));
+    if kind == 0
+        && serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .and_then(|root| {
+                root.get("jpeg2000")
+                    .and_then(|v| v.get("copyOnly"))
+                    .and_then(|v| v.as_bool())
+            })
+            == Some(true)
+    {
+        view.as_mut().rust_mut().save_transient_options = None;
+        return;
+    }
+    let settings = parse_save_options(kind, json);
+    let mut rust = view.as_mut().rust_mut();
+    if settings.copy_only || settings.save_once {
+        rust.save_transient_options = Some(settings);
+    } else {
+        rust.save_transient_options = None;
+        rust.save_options = Some(settings);
+    }
 }
 
 /// The options the Qt-boundary encoder honors for the next raster save. `-1`
@@ -319,6 +360,42 @@ mod tests {
         assert!(!options.optimized);
         assert!(!options.progressive);
         assert_eq!(options.matte, -1);
+    }
+
+    #[test]
+    fn jpeg2000_save_options_parse_dialog_json() {
+        let settings = parse_save_options(
+            pictura_codec::SaveKind::Jp2.code(),
+            r#"{"jpeg2000":{"lossless":false,"quality":31,"targetKiB":256,"wavelet":2,"tileSize":128,"progression":4,"xmp":true,"exif":true,"transparency":false}}"#,
+        );
+        let o = settings.options;
+        assert!(o.jpeg2000_explicit);
+        assert!(!o.jpeg2000_lossless);
+        assert_eq!((o.jpeg2000_quality, o.jpeg2000_target_kib), (31, 256));
+        assert_eq!(
+            (
+                o.jpeg2000_wavelet,
+                o.jpeg2000_tile_size,
+                o.jpeg2000_progression
+            ),
+            (2, 128, 4)
+        );
+        assert!(o.jpeg2000_xmp && o.jpeg2000_exif);
+        assert!(!o.jpeg2000_transparency);
+        let defaults = parse_save_options(pictura_codec::SaveKind::Jp2.code(), "{}").options;
+        assert!(!defaults.jpeg2000_explicit);
+        assert!(defaults.jpeg2000_lossless && defaults.jpeg2000_transparency);
+        assert!(!defaults.jpeg2000_xmp && !defaults.jpeg2000_exif);
+        let copy = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"copyOnly":true,"embedProfile":false}}"#);
+        assert!(copy.copy_only);
+        assert_eq!(copy.transient_embed_profile, Some(false));
+        let once = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"saveOnce":true,"embedProfile":true}}"#);
+        assert!(once.save_once && !once.copy_only);
+        assert_eq!(once.transient_embed_profile, Some(true));
+        let ordinary = parse_save_options(pictura_codec::SaveKind::Jp2.code(), r#"{"jpeg2000":{"embedProfile":true}}"#);
+        assert!(!ordinary.copy_only);
+        assert_eq!(ordinary.transient_embed_profile, None);
+        assert!(!parse_save_options(4, r#"{"jpeg2000":{"copyOnly":true}}"#).copy_only);
     }
 
     #[test]

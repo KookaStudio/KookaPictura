@@ -737,6 +737,8 @@ impl PictureViewRust {
             .map(crate::cxxqt_object::tiles::quick_compare::Baseline::new);
         self.session.install(doc, history, pdf_password);
         self.hdr_merged_current = false;
+        self.jpeg2000_native_current = false;
+        self.jpeg2000_native_history_ids.clear();
         self.hdr_merged_history_ids.clear();
         self.session
             .history
@@ -802,6 +804,7 @@ impl PictureViewRust {
         self.save_embed_profile = None;
         self.save_raster_options = None;
         self.save_options = None;
+        self.save_transient_options = None;
         self.filter_jobs.cancel_all();
         self.auto_blend.cancel();
         self.auto_align.cancel();

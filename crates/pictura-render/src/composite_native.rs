@@ -441,10 +441,15 @@ fn refresh_native_composite_inner(doc: &mut Document, restore: bool) -> bool {
             return false;
         }
         bytes[..cut].copy_from_slice(&native.to_bytes()[..cut]);
-        if doc.mode == ColorMode::Rgb && doc.composite.signed_merged_alpha() {
+        if matches!(doc.mode, ColorMode::Rgb | ColorMode::Grayscale)
+            && doc.composite.signed_merged_alpha()
+        {
             let alpha_end = cut + plane * sample_size;
             if bytes.len() >= alpha_end {
-                bytes[cut..alpha_end].copy_from_slice(&native.to_bytes()[cut..alpha_end]);
+                let alpha_start = 3 * plane * sample_size;
+                bytes[cut..alpha_end].copy_from_slice(
+                    &native.to_bytes()[alpha_start..alpha_start + plane * sample_size],
+                );
             }
         }
         doc.source
@@ -473,11 +478,16 @@ fn refresh_native_composite_inner(doc: &mut Document, restore: bool) -> bool {
                 data: narrowed.into(),
             }
         } else {
+            let mut data = narrowed[..plane].to_vec();
+            let alpha = doc.mode == ColorMode::Grayscale && doc.composite.signed_merged_alpha();
+            if alpha {
+                data.extend_from_slice(&narrowed[3 * plane..4 * plane]);
+            }
             PixelBuffer {
                 width: doc.width,
                 height: doc.height,
-                channels: color_channels as u8,
-                data: narrowed[..plane].to_vec().into(),
+                channels: color_channels as u8 + u8::from(alpha),
+                data: data.into(),
             }
         })
         .expect("valid composite");

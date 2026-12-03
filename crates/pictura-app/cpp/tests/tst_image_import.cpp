@@ -4,6 +4,14 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QScopeGuard>
+#include <QtNetwork/QLocalSocket>
+#include <QtCore/QProcess>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QImageReader>
@@ -12,7 +20,9 @@
 
 #include "color_settings_dialog.h"
 #include "frame.h"
+#include "save_format_options.h"
 
+#include "api/document_api.h"
 #include "api/paint_bridge.h"
 #include "api/engine_bridge.h"
 
@@ -104,6 +114,15 @@ private slots:
     void unprobedFormatOpens();
     void badImageRefused();
     void firstFrameOnly();
+    void jpeg2000SaveAndOpen();
+    void firstFrameIsImported();
+    void jpeg2000NativeEntryPoints();
+    void jpeg2000HeadlessOpen();
+    void jpeg2000Aliases();
+    void jpeg2000NativeSaveAfterEdit();
+    void jpeg2000SelectedFormatWins();
+    void jpeg2000RawMetadataNotice();
+    void jpeg2000RawAlphaCancel();
     void malformedProfileIgnored();
     void placeConvertsProfile();
     void profileNotice();
@@ -126,6 +145,8 @@ void ImageImportTest::initTestCase()
     QVERIFY(dir_.isValid());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_);
+    window_->setProfileDialogForTest([](bool, bool&) { return true; });
+    window_->setSaveFormatDialogForTest([](pictura::SaveFormatKind, pictura::SaveFormatOptions&) { return true; });
 }
 
 pictura::PictureView* ImageImportTest::newFilled(const QColor& color, bool adobe)
@@ -377,6 +398,230 @@ void ImageImportTest::firstFrameOnly()
     file.close();
     QVERIFY(window_->openImagePath(path));
     QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    closeActive();
+}
+
+void ImageImportTest::jpeg2000SaveAndOpen()
+{
+    for (const char* suffix : {"jp2", "j2k"}) {
+        const QString ext = QString::fromLatin1(suffix);
+        const int id = pictura::saveFormatIdForSuffix(ext);
+        QVERIFY(id >= 0);
+        const int filter = pictura::saveFormatFilterIndexForId(id);
+        QVERIFY(filter >= 0);
+        const auto kind = pictura::saveFormatKindForFilter(filter);
+        pictura::PictureView* view = newFilled(QColor(30, 120, 220), false);
+        QVERIFY(view);
+        const QString path = dir_.filePath(QStringLiteral("roundtrip.") + ext);
+        QVERIFY(window_->saveActiveAsWithOptions(path, kind));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray bytes = file.readAll();
+        QVERIFY(ext == QStringLiteral("jp2") ? bytes.startsWith(QByteArray::fromHex("0000000c6a5020200d0a870a"))
+                                              : bytes.startsWith(QByteArray::fromHex("ff4f")));
+        closeActive();
+        QVERIFY(window_->openImagePath(path));
+        QCOMPARE(window_->activeView()->document_width(), 8);
+        QCOMPARE(window_->activeView()->document_height(), 8);
+        QCOMPARE(window_->activeView()->sample_argb(2, 2) & 0xFFFFFFu, QColor(30, 120, 220).rgba() & 0xFFFFFFu);
+        closeActive();
+    }
+}
+
+void ImageImportTest::firstFrameIsImported()
+{
+    const QString path = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/two-frames.gif");
+    QVERIFY(!path.isEmpty());
+    QVERIFY(window_->openImagePath(path));
+    QCOMPARE(window_->activeView()->sample_argb(0, 0) & 0xFFFFFFu, 0xFF0000u);
+    closeActive();
+}
+
+void ImageImportTest::jpeg2000NativeEntryPoints()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2");
+    QVERIFY(!fixture.isEmpty());
+    setPolicy(0);
+    QVERIFY(window_->openImagePath(fixture));
+    pictura::PictureView* view = window_->activeView();
+    QCOMPARE(pictura::document_api::documentDepthBits(*view), 16);
+    QCOMPARE(QString(pictura::document_api::documentMode(*view)), QStringLiteral("rgb"));
+    closeActive();
+    view = newFilled(Qt::white, false);
+    QVERIFY(view);
+    QVERIFY(!view->place_image(fixture).isEmpty());
+    QCOMPARE(pictura::document_api::documentDepthBits(*view), 8);
+    const QColor placed = QColor::fromRgba(view->sample_argb(7, 7));
+    QVERIFY(qAbs(placed.red() - 241) <= 3);
+    QVERIFY(qAbs(placed.green() - 242) <= 3);
+    QVERIFY(qAbs(placed.blue() - 245) <= 3);
+    QCOMPARE(placed.alpha(), 255);
+    closeActive();
+}
+
+void ImageImportTest::jpeg2000Aliases()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2");
+    QVERIFY(!fixture.isEmpty());
+    for (const char* suffix : {"jp2", "jpf", "jpx", "jpm"}) {
+        const QString path = dir_.filePath(QStringLiteral("alias.") + QString::fromLatin1(suffix));
+        QVERIFY(QFile::copy(fixture, path));
+        QVERIFY(window_->openImagePath(path));
+        QCOMPARE(pictura::document_api::documentDepthBits(*window_->activeView()), 16);
+        QCOMPARE(QString(pictura::document_api::documentMode(*window_->activeView())), QStringLiteral("rgb"));
+        closeActive();
+    }
+}
+
+void ImageImportTest::jpeg2000HeadlessOpen()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2");
+    QVERIFY(!fixture.isEmpty());
+    QTemporaryDir isolated;
+    QVERIFY(isolated.isValid());
+    const QString socket = isolated.filePath(QStringLiteral("control.sock"));
+    QProcess process;
+    const auto stop = qScopeGuard([&process] { if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); } });
+    process.start(QString::fromUtf8(PICTURA_TEST_EXECUTABLE),
+                  {QStringLiteral("--headless"), QStringLiteral("--control"),
+                   QStringLiteral("--control-tier"), QStringLiteral("edit"),
+                   QStringLiteral("--control-root"), QFileInfo(fixture).absolutePath(),
+                   QStringLiteral("--control-approval"), QStringLiteral("allow-all"),
+                   QStringLiteral("--state-home"), isolated.path(),
+                   QStringLiteral("--control-socket"), socket});
+    QVERIFY(process.waitForStarted());
+    QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(socket + QStringLiteral(".token")), 30000);
+    QFile tokenFile(socket + QStringLiteral(".token"));
+    QVERIFY(tokenFile.open(QIODevice::ReadOnly));
+    const QString token = QString::fromLatin1(tokenFile.readAll().trimmed());
+    QLocalSocket client;
+    client.connectToServer(socket);
+    QVERIFY(client.waitForConnected(10000));
+    const auto call = [&](int id, const QString& method, const QJsonObject& params) {
+        const QJsonObject request{{QStringLiteral("id"), id}, {QStringLiteral("method"), method},
+                                  {QStringLiteral("params"), params}, {QStringLiteral("token"), token}};
+        client.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
+        client.flush();
+        if (!client.canReadLine() && !client.waitForReadyRead(30000)) return QJsonObject{};
+        return QJsonDocument::fromJson(client.readLine()).object();
+    };
+    const auto opened = call(1, QStringLiteral("document"),
+                             {{QStringLiteral("op"), QStringLiteral("open")},
+                              {QStringLiteral("path"), QFileInfo(fixture).canonicalFilePath()}});
+    QVERIFY2(opened.value(QStringLiteral("ok")).toBool(), QJsonDocument(opened).toJson(QJsonDocument::Compact).constData());
+    const auto status = call(2, QStringLiteral("status"), {});
+    QVERIFY(status.value(QStringLiteral("ok")).toBool());
+    const auto docs = status.value(QStringLiteral("result")).toObject().value(QStringLiteral("documents_info")).toArray();
+    QCOMPARE(docs.size(), 1);
+    QCOMPARE(docs[0].toObject().value(QStringLiteral("depth")).toInt(), 16);
+    QCOMPARE(docs[0].toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("rgb"));
+}
+
+void ImageImportTest::jpeg2000NativeSaveAfterEdit()
+{
+    const QString oracle = QStandardPaths::findExecutable(QStringLiteral("opj_decompress"));
+    if (oracle.isEmpty()) QSKIP("OpenJPEG's opj_decompress is not installed");
+    setPolicy(0);
+    window_->setWarningDriverForTest([](const QString&, const QString&) { return true; });
+    const QStringList fixtures = {
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/gray-alpha16.jp2"),
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2"),
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16-hidden.jp2"),
+    };
+    for (const QString& fixture : fixtures) {
+        QVERIFY(!fixture.isEmpty());
+        QVERIFY(window_->openImagePath(fixture));
+        pictura::PictureView* view = window_->activeView();
+        QCOMPARE(pictura::document_api::documentDepthBits(*view), 16);
+        const QString mode = pictura::document_api::documentMode(*view);
+        if (fixture.endsWith(QStringLiteral("rgba16-hidden.jp2"))) {
+            QVERIFY(view->set_layer_opacity(0, 128));
+            QVERIFY(view->undo());
+        }
+        QVERIFY(view->set_layer_name(0, QStringLiteral("Renamed")));
+        const QString saved = dir_.filePath(QStringLiteral("after-") + QFileInfo(fixture).fileName());
+        QVERIFY(window_->saveActiveAsWithOptions(saved, pictura::SaveFormatKind::Jp2));
+        const QString before = saved + QStringLiteral("-before.pnm");
+        const QString after = saved + QStringLiteral("-after.pnm");
+        QCOMPARE(QProcess::execute(oracle, {QStringLiteral("-i"), fixture, QStringLiteral("-o"), before}), 0);
+        QCOMPARE(QProcess::execute(oracle, {QStringLiteral("-i"), saved, QStringLiteral("-o"), after}), 0);
+        QFile first(before), second(after);
+        QVERIFY(first.open(QIODevice::ReadOnly));
+        QVERIFY(second.open(QIODevice::ReadOnly));
+        QCOMPARE(first.readAll(), second.readAll());
+        closeActive();
+        QVERIFY(window_->openImagePath(saved));
+        QCOMPARE(pictura::document_api::documentDepthBits(*window_->activeView()), 16);
+        QCOMPARE(QString(pictura::document_api::documentMode(*window_->activeView())), mode);
+        closeActive();
+    }
+    window_->setWarningDriverForTest(nullptr);
+}
+
+void ImageImportTest::jpeg2000SelectedFormatWins()
+{
+    pictura::PictureView* view = newFilled(Qt::white, false);
+    QVERIFY(view);
+    window_->setWarningDriverForTest([](const QString&, const QString&) { return true; });
+    for (const auto& pair : {qMakePair(QStringLiteral("selected.j2k"), pictura::SaveFormatKind::Jp2),
+                             qMakePair(QStringLiteral("selected.jp2"), pictura::SaveFormatKind::J2k)}) {
+        const QString output = dir_.filePath(pair.first);
+        QVERIFY(window_->saveActiveAsWithOptions(output, pair.second));
+        QFile file(output); QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray bytes = file.readAll();
+        QVERIFY(pair.second == pictura::SaveFormatKind::Jp2 ? bytes.startsWith(QByteArray::fromHex("0000000c6a5020200d0a870a")) : bytes.startsWith(QByteArray::fromHex("ff4f")));
+    }
+    const QString suffix = dir_.filePath(QStringLiteral("suffix.j2k"));
+    QVERIFY(view->save(suffix));
+    QFile raw(suffix); QVERIFY(raw.open(QIODevice::ReadOnly));
+    QVERIFY(raw.readAll().startsWith(QByteArray::fromHex("ff4f")));
+    window_->setWarningDriverForTest(nullptr);
+    closeActive();
+}
+
+void ImageImportTest::jpeg2000RawMetadataNotice()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/indexed16.jp2");
+    QVERIFY(!fixture.isEmpty());
+    QVERIFY(window_->openImagePath(fixture));
+    QString message;
+    window_->setWarningDriverForTest([&message](const QString&, const QString& text) { message = text; return false; });
+    const QString target = dir_.filePath(QStringLiteral("cancel-indexed.j2k"));
+    QVERIFY(!window_->saveActiveAsWithOptions(target, pictura::SaveFormatKind::J2k));
+    QVERIFY(message.contains(QStringLiteral("palette"), Qt::CaseInsensitive));
+    QVERIFY(!QFile::exists(target));
+    window_->setWarningDriverForTest(nullptr);
+    closeActive();
+
+    const QString profiled = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16-icc.jp2");
+    QVERIFY(!profiled.isEmpty());
+    setPolicy(1);
+    QVERIFY(window_->openImagePath(profiled));
+    message.clear();
+    window_->setWarningDriverForTest([&message](const QString&, const QString& text) {
+        if (!text.contains(QStringLiteral("profile"), Qt::CaseInsensitive)) return true;
+        message = text;
+        return false;
+    });
+    QVERIFY(!window_->saveActiveAsWithOptions(target, pictura::SaveFormatKind::J2k));
+    QVERIFY(message.contains(QStringLiteral("profile"), Qt::CaseInsensitive));
+    QVERIFY(!QFile::exists(target));
+    window_->setWarningDriverForTest(nullptr);
+    closeActive();
+}
+
+void ImageImportTest::jpeg2000RawAlphaCancel()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2");
+    QVERIFY(!fixture.isEmpty());
+    QVERIFY(window_->openImagePath(fixture));
+    QString message;
+    window_->setWarningDriverForTest([&message](const QString&, const QString& text) { message = text; return false; });
+    const QString target = dir_.filePath(QStringLiteral("cancel-alpha.j2k"));
+    QVERIFY(!window_->saveActiveAsWithOptions(target, pictura::SaveFormatKind::J2k));
+    QVERIFY(message.contains(QStringLiteral("transparen"), Qt::CaseInsensitive));
+    QVERIFY(!QFile::exists(target));
+    window_->setWarningDriverForTest(nullptr);
     closeActive();
 }
 

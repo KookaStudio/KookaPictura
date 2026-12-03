@@ -230,6 +230,8 @@ fn extension(kind: SaveKind) -> &'static str {
         SaveKind::Pict => "pct",
         SaveKind::Pcx => "pcx",
         SaveKind::Jpeg => "jpg",
+        SaveKind::Jp2 => "jp2",
+        SaveKind::J2k => "j2k",
     }
 }
 

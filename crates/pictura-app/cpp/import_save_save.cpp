@@ -21,6 +21,7 @@
 #include "gif_options_dialog.h"
 #include "indexed_color_dialog.h"
 #include "jpeg_options_dialog.h"
+#include "jpeg2000_options_dialog.h"
 #include "memory_refusal.h"
 #include "pict_options_dialog.h"
 #include "png_options_dialog.h"
@@ -34,6 +35,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QFileInfo>
+#include <QtCore/QPointer>
 #include <QtCore/QDir>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
@@ -57,6 +59,36 @@ namespace {
 constexpr int kMemoryAdmission = 1;
 constexpr int kScratchAdmission = 2;
 constexpr int kScratchFullAdmission = 3;
+
+QString saveOptionsKey(SaveFormatKind kind)
+{
+    return kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k
+        ? QStringLiteral("jpeg2000") : saveFormatKey(kind);
+}
+
+auto stageJpeg2000Options(PictureView* view, int formatId, const SaveFormatOptions* options,
+                          std::optional<bool> embedProfile, bool copy)
+{
+    const QPointer<PictureView> target(options ? view : nullptr);
+    if (target) {
+        QJsonObject root = saveFormatOptionsToJson(*options);
+        const auto key = QStringLiteral("jpeg2000");
+        QJsonObject transient = root.value(key).toObject();
+        transient.insert(copy ? QStringLiteral("copyOnly") : QStringLiteral("saveOnce"), true);
+        if (embedProfile) transient.insert(QStringLiteral("embedProfile"), *embedProfile);
+        root.insert(key, transient);
+        const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+        const auto kind = saveFormatKindForFilter(saveFormatFilterIndexForId(formatId));
+        pictura::set_save_options(*target, static_cast<int>(kind),
+                                 ::rust::Str(json.constData(), static_cast<size_t>(json.size())));
+    }
+    return qScopeGuard([target] {
+        if (target) {
+            pictura::set_save_options(*target, 0,
+                ::rust::Str(R"({"jpeg2000":{"copyOnly":true}})"));
+        }
+    });
+}
 
 QString nativeAdmissionMessage(int admission, const QString& action)
 {
@@ -229,7 +261,8 @@ bool ImportSaveCoordinator::saveActive(bool interactive, bool backgroundAllowed)
             return false;
         }
     }
-    if (view && kind != SaveFormatKind::None) {
+    if (view && kind != SaveFormatKind::None && kind != SaveFormatKind::Jp2
+        && kind != SaveFormatKind::J2k) {
         applySaveRasterOptions(*view, kind, saveFormatOptionsFromJson(saveFormatOptions_));
     }
     std::optional<bool> includeMerged;
@@ -425,7 +458,9 @@ bool ImportSaveCoordinator::applySaveResult(PictureView* view, const QString& pa
 }
 
 bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAllowed,
-                                         std::optional<bool> includeMerged, int formatId)
+                                         std::optional<bool> includeMerged, int formatId,
+                                         const SaveFormatOptions* jpeg2000,
+                                         std::optional<bool> jpeg2000Embed)
 {
     PictureView* view = documents_.activeView();
     if (!view || path.isEmpty() || !pictura::compatibility_reason(*view).isEmpty()) {
@@ -446,6 +481,8 @@ bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAll
     int outcome = 0;
     quint32 code = 0;
     int admission = 0;
+    const auto transientSettings =
+        stageJpeg2000Options(view, formatId, native ? nullptr : jpeg2000, jpeg2000Embed, false);
     if (native) {
         runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
                    [view, path, includeMerged, formatId, &code, &admission] {
@@ -467,6 +504,13 @@ bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAll
     } else {
         outcome = document_api::save(*view, path, formatId) ? 1 : 0;
     }
+    if (jpeg2000 && outcome == 1) {
+        const auto kind = saveFormatKindForFilter(saveFormatFilterIndexForId(formatId));
+        lastSaveKinds_.insert(view, kind);
+        rememberSaveFormatOptions(kind, *jpeg2000);
+        applySaveRasterOptions(*view, kind, *jpeg2000);
+        if (jpeg2000Embed) pictura::set_save_embed_profile(*view, *jpeg2000Embed);
+    }
     if (!applySaveResult(view, path, outcome, false, code, native, admission)) {
         return false;
     }
@@ -475,7 +519,7 @@ bool ImportSaveCoordinator::saveActiveAs(const QString& path, bool backgroundAll
         // Preserve the format options for action and Batch playback.
         const SaveFormatKind kind =
             lastSaveKinds_.value(view, saveFormatKindForSuffix(QFileInfo(path).suffix()));
-        const QString key = saveFormatKey(kind);
+        const QString key = saveOptionsKey(kind);
         if (!key.isEmpty()) {
             step.insert(QStringLiteral("options"),
                         saveFormatOptionsToJson(saveFormatOptionsFromJson(saveFormatOptions_))
@@ -515,11 +559,14 @@ std::optional<bool> ImportSaveCoordinator::chooseMergedImage(const QString& path
 }
 
 bool ImportSaveCoordinator::confirmSaveProfile(const QString& path, const PictureView& view,
-                                               std::optional<bool>& choice)
+                                               std::optional<bool>& choice, SaveFormatKind kind)
 {
     const QString suffix = QFileInfo(path).suffix().toLower();
-    const bool native = saveFormatIsNativeSuffix(suffix);
-    if (!saveFormatOffersProfile(suffix)) {
+    const int selected = saveFormatIdForKind(kind);
+    const bool native = selected >= 0 ? saveFormatHasFlag(selected, kSaveFormatNative)
+                                      : saveFormatIsNativeSuffix(suffix);
+    if (!(selected >= 0 ? saveFormatHasFlag(selected, kSaveFormatOffersProfile)
+                        : saveFormatOffersProfile(suffix))) {
         return true;
     }
     const bool initial = pictura::default_save_embed_profile(view, native);
@@ -561,6 +608,37 @@ bool ImportSaveCoordinator::confirmFeatureWarning(const QString& path, PictureVi
                        QMessageBox::Save | QMessageBox::Cancel, dialogParent_);
     dialog.setTextFormat(Qt::PlainText);
     return dialog.exec() == QMessageBox::Save;
+}
+
+bool ImportSaveCoordinator::confirmJpeg2000Options(PictureView& view, SaveFormatKind kind,
+                                                        std::optional<bool>& embed, SaveFormatOptions& options)
+{
+    options = saveFormatOptionsFromJson(saveFormatOptions_);
+    const bool jp2 = kind == SaveFormatKind::Jp2;
+    const bool initial = pictura::default_save_embed_profile(view, false);
+    const auto flags = jp2 ? 0 : pictura::jpeg2000_raw_loss_flags(view);
+    // The existing dialog hooks let unrelated save tests bypass real modals.
+    if (saveFormatDialogForTest_) {
+        if (!jp2 && flags && warningDriverForTest_) {
+            QStringList losses;
+            if (flags & 1) losses << tr("The palette will be expanded to colors.");
+            if (flags & 2) losses << tr("Transparency will be flattened against white.");
+            if (flags & 4) losses << tr("The color profile will not be embedded.");
+            if (!warningDriverForTest_(tr("JPEG 2000 Options"), losses.join(QLatin1Char('\n')))) return false;
+        }
+        if (!saveFormatDialogForTest_(kind, options)) return false;
+        if (jp2) {
+            bool selected = initial;
+            if (profileDialogForTest_ && !profileDialogForTest_(initial, selected)) return false;
+            embed = selected;
+        }
+        return true;
+    }
+    Jpeg2000OptionsDialog dialog(&view, jp2, initial, flags, dialogParent_, options.jpeg2000);
+    if (dialog.exec() != QDialog::Accepted) return false;
+    if (jp2) embed = dialog.embedProfile();
+    options.jpeg2000 = dialog.options();
+    return true;
 }
 
 bool ImportSaveCoordinator::saveCopyWithDialog()
@@ -631,13 +709,25 @@ bool ImportSaveCoordinator::saveCopyAsWithOptions(const QString& path, SaveForma
         kind = saveFormatKindForSuffix(QFileInfo(path).suffix());
     }
     std::optional<bool> embed;
-    if (!confirmFeatureWarning(path, *view, tr("Save a Copy"))
-        || !promptSaveFormatOptions(path, hint) || !confirmSaveProfile(path, *view, embed)) {
+    const bool jpeg2000 = kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k;
+    const QPointer<PictureView> target(view);
+    const auto targetChanged = [&] { return jpeg2000 && (!target || documents_.activeView() != target.data()); };
+    if (!confirmFeatureWarning(path, *view, tr("Save a Copy")) || targetChanged()) return false;
+    SaveFormatOptions jpeg2000Options;
+    if (jpeg2000 ? !confirmJpeg2000Options(*view, kind, embed, jpeg2000Options)
+                 : (!promptSaveFormatOptions(path, hint) || !confirmSaveProfile(path, *view, embed, kind))) {
         return false;
     }
+    if (targetChanged()) return false;
     const auto includeMerged = chooseMergedImage(path, *view);
-    if (!includeMerged.has_value()) {
+    if (!includeMerged.has_value() || targetChanged()) {
         return false;
+    }
+    if (jpeg2000) {
+        const bool saved = saveCopyAs(path, includeMerged, saveFormatIdForKind(kind),
+                                      &jpeg2000Options, embed);
+        if (saved) rememberSaveFormatOptions(kind, jpeg2000Options);
+        return saved;
     }
     if (embed.has_value()) {
         pictura::set_save_embed_profile(*view, *embed);
@@ -646,7 +736,8 @@ bool ImportSaveCoordinator::saveCopyAsWithOptions(const QString& path, SaveForma
 }
 
 bool ImportSaveCoordinator::saveCopyAs(const QString& path, std::optional<bool> includeMerged,
-                                      int formatId)
+                                      int formatId, const SaveFormatOptions* jpeg2000,
+                                      std::optional<bool> copyEmbed)
 {
     const int index = documents_.activeIndex();
     PictureView* view = documents_.viewAt(index);
@@ -662,6 +753,8 @@ bool ImportSaveCoordinator::saveCopyAs(const QString& path, std::optional<bool> 
     const QString name = QFileInfo(path).fileName();
     const bool native = formatId == -1 ? saveRunsOnWorker(path)
                                        : saveFormatHasFlag(formatId, kSaveFormatNative);
+    const auto transientSettings =
+        stageJpeg2000Options(view, formatId, native ? nullptr : jpeg2000, copyEmbed, true);
     NativeSaveResult result{};
     const bool saved = native
         ? runBusyJob(dialogParent_, name, tr("Saving %1…").arg(name),
@@ -737,13 +830,17 @@ bool ImportSaveCoordinator::saveActiveAtPath(const QString& path, const QJsonObj
     if (kind != SaveFormatKind::None) {
         // A step's own options overlay the remembered ones for this save only.
         QJsonObject root = saveFormatOptions_;
-        const QString key = saveFormatKey(kind);
+        const QString key = saveOptionsKey(kind);
         QJsonObject format = root.value(key).toObject();
         for (auto it = stepOptions.begin(); it != stepOptions.end(); ++it) {
             format.insert(it.key(), it.value());
         }
         root.insert(key, format);
-        applySaveRasterOptions(*view, kind, saveFormatOptionsFromJson(root));
+        const SaveFormatOptions options = saveFormatOptionsFromJson(root);
+        if (kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k) {
+            return saveActiveAs(path, false, std::nullopt, saveFormatIdForKind(kind), &options);
+        }
+        applySaveRasterOptions(*view, kind, options);
         lastSaveKinds_.insert(view, kind);
     }
     return saveActiveAs(path, false, std::nullopt, saveFormatIdForKind(kind));
@@ -794,6 +891,9 @@ bool ImportSaveCoordinator::saveActiveAsWithOptions(const QString& path, SaveFor
     if (kind == SaveFormatKind::None) {
         kind = saveFormatKindForSuffix(QFileInfo(path).suffix());
     }
+    const bool jpeg2000 = kind == SaveFormatKind::Jp2 || kind == SaveFormatKind::J2k;
+    const QPointer<PictureView> target(view);
+    const auto targetChanged = [&] { return jpeg2000 && (!target || documents_.activeView() != target.data()); };
     // The warning must run before the GIF options prompt: a cancelled save
     // leaves the document and any previous file untouched.
     const auto warn = [this](const QString& title, const QString& text) {
@@ -805,7 +905,7 @@ bool ImportSaveCoordinator::saveActiveAsWithOptions(const QString& path, SaveFor
         dialog.setTextFormat(Qt::PlainText);
         return dialog.exec() == QMessageBox::Save;
     };
-    if (!confirmFeatureWarning(path, *view, QCoreApplication::translate("PicturaFiles", "Save As"))) {
+    if (!confirmFeatureWarning(path, *view, QCoreApplication::translate("PicturaFiles", "Save As")) || targetChanged()) {
         return false;
     }
     if (kind == SaveFormatKind::Dcs) {
@@ -823,16 +923,20 @@ bool ImportSaveCoordinator::saveActiveAsWithOptions(const QString& path, SaveFor
             }
         }
     }
-    if (!promptSaveFormatOptions(path, kind)) {
-        return false;
-    }
     std::optional<bool> embed;
-    if (!confirmSaveProfile(path, *view, embed)) {
+    SaveFormatOptions jpeg2000Options;
+    if (jpeg2000 ? !confirmJpeg2000Options(*view, kind, embed, jpeg2000Options)
+                 : (!promptSaveFormatOptions(path, kind) || !confirmSaveProfile(path, *view, embed, kind))) {
         return false;
     }
+    if (targetChanged()) return false;
     const auto includeMerged = chooseMergedImage(path, *view);
-    if (!includeMerged.has_value()) {
+    if (!includeMerged.has_value() || targetChanged()) {
         return false;
+    }
+    if (jpeg2000) {
+        return saveActiveAs(path, backgroundAllowed, includeMerged, saveFormatIdForKind(kind),
+                            &jpeg2000Options, embed);
     }
     if (embed.has_value()) {
         pictura::set_save_embed_profile(*view, *embed);
@@ -1056,7 +1160,7 @@ bool ImportSaveCoordinator::runSaveFormatDialog(SaveFormatKind kind,
 void ImportSaveCoordinator::rememberSaveFormatOptions(
     SaveFormatKind kind, const SaveFormatOptions& options)
 {
-    const QString key = saveFormatKey(kind);
+    const QString key = saveOptionsKey(kind);
     if (key.isEmpty()) {
         return;
     }

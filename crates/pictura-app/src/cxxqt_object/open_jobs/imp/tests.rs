@@ -766,3 +766,135 @@ fn pcx_open_save_preserves_grayscale() {
     std::fs::remove_file(input).ok();
     std::fs::remove_file(output).ok();
 }
+
+fn open_jpeg2000_fixture(bytes: &[u8], policy: Policy) -> Document {
+    let path = temp_path("jp2");
+    std::fs::write(&path, bytes).expect("write fixture");
+    let opened = decode_image_with_policy(path.to_str().unwrap(), policy, false, &|_, _| {})
+        .expect("open JPEG 2000");
+    std::fs::remove_file(path).expect("remove fixture");
+    opened.doc
+}
+
+fn native_values(doc: &Document, id: i16) -> Vec<u16> {
+    let store = doc.layers.last().unwrap().source_channels.as_ref().unwrap();
+    let (_, Samples::U16(values)) = store.planes.iter().find(|(cid, _)| *cid == id).unwrap() else {
+        panic!("expected a native 16-bit channel");
+    };
+    values.to_vec()
+}
+
+#[test]
+fn jpeg2000_gray16_alpha_import() {
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/gray-alpha16.jp2"
+    ));
+    let doc = open_jpeg2000_fixture(bytes, Policy::Preserve);
+    assert_eq!(doc.document_color_mode(), ColorMode::Grayscale);
+    assert_eq!(doc.document_bit_depth(), BitDepth::Sixteen);
+    assert_eq!(&native_values(&doc, 0)[..2], &[123, 1100]);
+    assert_eq!(&native_values(&doc, -1)[..2], &[124, 1101]);
+}
+
+#[test]
+fn jpeg2000_rgba16_import() {
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2"
+    ));
+    let doc = open_jpeg2000_fixture(bytes, Policy::Preserve);
+    assert_eq!(doc.document_color_mode(), ColorMode::Rgb);
+    assert_eq!(doc.document_bit_depth(), BitDepth::Sixteen);
+    assert_eq!(&native_values(&doc, 0)[..2], &[123, 1100]);
+    assert_eq!(&native_values(&doc, -1)[..2], &[124, 1101]);
+}
+
+#[test]
+fn jpeg2000_raw16_import() {
+    let gray = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/gray16.j2k"
+    ));
+    let rgb = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/rgb16.j2k"
+    ));
+    for (bytes, mode) in [
+        (&gray[..], ColorMode::Grayscale),
+        (&rgb[..], ColorMode::Rgb),
+    ] {
+        let doc = open_jpeg2000_fixture(bytes, Policy::Preserve);
+        assert_eq!(doc.document_color_mode(), mode);
+        assert_eq!(doc.document_bit_depth(), BitDepth::Sixteen);
+        assert_eq!(&native_values(&doc, 0)[..2], &[123, 1100]);
+    }
+}
+
+#[test]
+fn jpeg2000_profile_policy() {
+    let rgb = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/rgba16-icc.jp2"
+    ));
+    let preserved = open_jpeg2000_fixture(rgb, Policy::Preserve);
+    assert!(preserved.source.working_profile().is_some());
+    assert_eq!(preserved.document_bit_depth(), BitDepth::Sixteen);
+    let ignored = open_jpeg2000_fixture(rgb, Policy::Off);
+    assert!(ignored.source.working_profile().is_none());
+    assert_eq!(native_values(&ignored, -1), native_values(&preserved, -1));
+}
+
+#[test]
+fn jpeg2000_gray16_profile_policies() {
+    let gray = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/gray-alpha16-icc.jp2"
+    ));
+    let preserve = open_jpeg2000_fixture(gray, Policy::Preserve);
+    let off = open_jpeg2000_fixture(gray, Policy::Off);
+    let convert = open_jpeg2000_fixture(gray, Policy::Convert);
+    assert_eq!(preserve.document_color_mode(), ColorMode::Grayscale);
+    assert_eq!(off.document_color_mode(), ColorMode::Grayscale);
+    assert_eq!(convert.document_color_mode(), ColorMode::Rgb);
+    assert_eq!(convert.document_bit_depth(), BitDepth::Sixteen);
+    assert!(preserve.source.working_profile().is_some());
+    assert!(convert.source.original_profile().is_some());
+    assert_eq!(native_values(&preserve, -1), native_values(&convert, -1));
+    assert_eq!(native_values(&preserve, 0), native_values(&off, 0));
+}
+
+#[test]
+fn jpeg2000_headless_import() {
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/rgba16.jp2"
+    ));
+    let doc = open_jpeg2000_fixture(bytes, Policy::Preserve);
+    assert_eq!(
+        (doc.width, doc.height, doc.document_bit_depth()),
+        (8, 8, BitDepth::Sixteen)
+    );
+    assert_eq!(&native_values(&doc, -1)[..2], &[124, 1101]);
+}
+
+#[test]
+fn jpeg2000_indexed_profile_off_keeps_palette() {
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/indexed300-icc.jp2"
+    ));
+    let doc = open_jpeg2000_fixture(bytes, Policy::Off);
+    assert!(doc.source.working_profile().is_none());
+    let path = temp_path("jp2");
+    pictura_codec::save_document(
+        pictura_codec::SaveKind::Jp2,
+        &doc,
+        &pictura_codec::SaveOptions::default(),
+        &path,
+    )
+    .expect("save untagged JP2");
+    let saved = std::fs::read(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert!(saved.windows(4).any(|window| window == b"pclr"));
+}

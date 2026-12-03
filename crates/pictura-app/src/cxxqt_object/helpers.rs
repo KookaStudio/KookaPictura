@@ -642,6 +642,9 @@ pub(super) fn move_preview_region(
 /// recognize is still handed to Qt and capped afterwards.
 pub(super) fn decode_import(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
     let budget = pictura_codec::ImageBudget::default();
+    if pictura_codec::is_jpeg2000(bytes) {
+        return pictura_codec::decode_jpeg2000(bytes, budget);
+    }
     let native = match pictura_codec::probe_image(bytes, budget) {
         Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
             let image = pictura_codec::decode_pcx(bytes, budget).ok()?;

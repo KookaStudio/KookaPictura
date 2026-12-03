@@ -250,7 +250,7 @@ pub(super) fn preview_image(view: &PictureView, max_side: i32) -> cxx_qt_lib::QI
         return cxx_qt_lib::QImage::default();
     };
     let painting = rust.session.live.stroke().is_some();
-    let side = u32::try_from(max_side).unwrap_or(0);
+    let side = u32::try_from(max_side).unwrap_or(0).max(1);
     match crate::cxxqt_object::picture::preview_display(doc, painting, side) {
         // SAFETY: a level is exactly width*height premultiplied RGBA8888 bytes.
         Some(level) => unsafe {
@@ -261,12 +261,13 @@ pub(super) fn preview_image(view: &PictureView, max_side: i32) -> cxx_qt_lib::QI
                 cxx_qt_lib::QImageFormat::Format_RGBA8888_Premultiplied,
             )
         },
-        None => {
+        None if doc.width.max(doc.height) < side.saturating_mul(2) => {
             let whole = crate::cxxqt_object::picture::whole(doc);
             premultiplied_display_image(&crate::cxxqt_object::tiles::display_region(
                 doc, whole, painting,
             ))
         }
+        None => cxx_qt_lib::QImage::default(),
     }
 }
 

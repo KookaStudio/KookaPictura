@@ -15,6 +15,15 @@ pub(crate) fn space_format(profile: &Profile) -> Result<(PixelFormat, usize), Co
     }
 }
 
+pub(crate) fn space_format_16(profile: &Profile) -> Result<(PixelFormat, usize), ColorError> {
+    match profile.0.color_space() {
+        ColorSpaceSignature::GrayData => Ok((PixelFormat::GRAY_16, 1)),
+        ColorSpaceSignature::RgbData => Ok((PixelFormat::RGB_16, 3)),
+        ColorSpaceSignature::CmykData => Ok((PixelFormat::CMYK_16, 4)),
+        other => Err(ColorError::Unsupported(format!("colour space {other:?}"))),
+    }
+}
+
 /// [`crate::convert_space`] held open: the transform is built once and applied
 /// to any number of pixels. A caller converting one colour per mouse move (the
 /// colour picker) keeps one of these instead of rebuilding the transform for
@@ -78,6 +87,32 @@ mod tests {
         let mut out = vec![0u8; out_channels];
         transform.transform_pixels(data, &mut out);
         out
+    }
+
+    #[test]
+    fn gray16_to_rgb16_preserves_low_bytes() {
+        let gray = Profile::gray_gamma22();
+        let rgb = Profile::srgb();
+        let input = [39940u16, 40080, 1100, 1101, 40001];
+        let converted =
+            crate::convert_space_16(&gray, &rgb, &input, Intent::RelativeColorimetric, false)
+                .expect("convert Gray16 to RGB16");
+        let reference: Transform<u16, [u16; 3]> = Transform::new_flags(
+            &gray.0,
+            PixelFormat::GRAY_16,
+            &rgb.0,
+            PixelFormat::RGB_16,
+            Intent::RelativeColorimetric.to_lcms(),
+            Flags::default(),
+        )
+        .expect("independent lcms transform");
+        let mut expected = vec![[0u16; 3]; input.len()];
+        reference.transform_pixels(&input, &mut expected);
+        assert_eq!(
+            converted,
+            expected.into_iter().flatten().collect::<Vec<_>>()
+        );
+        assert_ne!(&converted[..3], &converted[3..6]);
     }
 
     #[test]
