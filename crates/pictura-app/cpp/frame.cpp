@@ -1,4 +1,5 @@
 #include "frame_quick_compare.h"
+#include "script_host.h"
 #include "frame_includes.h"
 #include <QtWidgets/QProgressBar>
 #include "file_info_dialog.h"
@@ -8,6 +9,7 @@
 #include "panel_host.h"
 #include "panels/actions_engine_bridge.h"
 #include "panels/actions_panel.h"
+#include "shortcut_set_controller.h"
 #include "panels/color_panel.h"
 #include "panels/layers_panel.h"
 #include "api/document_bridge.h"
@@ -176,7 +178,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         std::move(menuRuntime), this);
 
     auto* colorState = new ColorState(this);
-    auto* actionsEngine = new ActionsEngineBridge(new ActionsEngine(this), this);
+    auto* actionsModel = new ActionsEngine(this);
+    auto* actionsEngine = new ActionsEngineBridge(actionsModel, this);
+    scriptHost_ = new ScriptHost(*this, *actionsModel);
     PanelHost::Hooks panelHooks;
     panelHooks.saveSession = [this]() { saveSession(); };
     panelHooks.interfaceOptionsRequested = [this]() {
@@ -222,6 +226,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
             optionsBar_->setActiveWorkspace(name);
         }
     };
+    panelHooks.captureShortcutSet = [this](const QString& ws) { return shortcutSets_->capture(ws); };
+    panelHooks.applyShortcutSet = [this](const QString& set) { shortcutSets_->applyByName(set); };
     panels_ = std::make_unique<PanelHost>(this, documents_.get(), menu_->commands(), colorState,
                                           actionsEngine, std::move(panelHooks));
     connect(panels_.get(), &PanelHost::layerEditTargetChanged, this, [this](bool mask) {
@@ -282,6 +288,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         if (menu_) {
             menu_->commands()->recordCommand(id, CommandParams{values});
         }
+    };
+    saveHooks.openCommitted = [this](PictureView* view) {
+        scriptHost_->queueEvent(QStringLiteral("open"), view);
     };
     saveHooks.reserveRecording = [actionsEngine](const QString& id, const QJsonObject& values) {
         return actionsEngine->reserveCommand(id, values);
@@ -371,6 +380,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         ensureUpdateChecker(*this, prefs.checkForUpdatesOnLaunch);
     }
     menu_->buildMenus(menuBar());
+    if (auto* scripts = registry()->menu({QStringLiteral("File"), QStringLiteral("Scripts")})) {
+        scriptHost_->populateMenu(*scripts);
+    }
     const QList<PanelGroup*> stagedGroups = panels_->buildPanels(state, prefs);
     // The Layers row menu's Edit / Replace / Export Contents actions run through
     // the frame, so this is wired here where the panel exists (registerHandlers
@@ -675,6 +687,7 @@ bool PicturaMainWindow::newDocument(const QString& name, int width, int height,
         return false;
     }
     addDocument(view, QString());
+    scriptHost_->queueEvent(QStringLiteral("new"), view);
     return true;
 }
 

@@ -5,7 +5,7 @@ Pictura commit: c65598f57
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 227 | 79 | 42 | 4 | 352 | 64.5% | 8 |
-| CS6 Standard, in scope | 227 | 79 | 36 | 2 | 344 | 66.0% | 8 |
-| CS6 Extended | 228 | 79 | 58 | 4 | 369 | 61.8% | 23 |
-| CS6 Extended, in scope | 228 | 79 | 37 | 2 | 346 | 65.9% | 23 |
-| CC 28.0 | 232 | 81 | 61 | 4 | 378 | 61.4% | 20 |
-| CC 28.0, in scope | 232 | 81 | 43 | 2 | 358 | 64.8% | 20 |
+| CS6 Standard | 227 | 80 | 41 | 4 | 352 | 64.5% | 8 |
+| CS6 Standard, in scope | 227 | 80 | 35 | 2 | 344 | 66.0% | 8 |
+| CS6 Extended | 228 | 80 | 57 | 4 | 369 | 61.8% | 23 |
+| CS6 Extended, in scope | 228 | 80 | 36 | 2 | 346 | 65.9% | 23 |
+| CC 28.0 | 232 | 82 | 60 | 4 | 378 | 61.4% | 20 |
+| CC 28.0, in scope | 232 | 82 | 42 | 2 | 358 | 64.8% | 20 |
 
 ## Baselines
 
@@ -423,7 +423,7 @@ Source list: File > Automate, Scripts, Actions, and plug-in capabilities.
 | P-AUT-09 | Photomerge | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
 | P-AUT-10 | Web Photo Gallery | Y | Y | Y | Missing | in-scope | — | none | Not implemented | #619 |
 | P-AUT-11 | Create Droplet | Y | Y | Y | Missing | in-scope | — | none | No droplet format or launcher | #617 |
-| P-AUT-12 | Scripting host and DOM | Y | Y | Y | Missing | in-scope | — | none | No QuickJS host or DOM | #620 |
+| P-AUT-12 | Scripting host and DOM | Y | Y | Y | Partial | in-scope | crates/pictura-script/src/script_host.rs; crates/pictura-app/cpp/script_host.cpp | manual:portable helper and DOM smoke | Isolated QuickJS for Browse and installed scripts, active-layer DOM edits, Hide Action Manager operation, and approved Open/New notifiers; broader API and JSX compatibility remain | #620 |
 | P-AUT-13 | Script console, sandbox, and security prompt | Y | Y | Y | Missing | in-scope | — | none | No script console | #621 |
 | P-AUT-14 | ExtendScript and JSX compatibility | Y | Y | Y | Missing | non-goal | — | none | Adobe-specific object model | non-goal:feasibility:79 |
 | P-AUT-15 | Variables and data-driven graphics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #622 |
@@ -485,14 +485,14 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-02 | Menu customization and enablement matrix | Y | Y | Y | Missing | in-scope | — | none | Edit > Menus, Show All Menu Items, and the enablement matrix remain | UI-5 |
 | P-SHELL-03 | Type menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_type.cpp | none | Work path, convert to shape, find/replace, and the option rows ship; Google Fonts (#1442) and Check Spelling (#1443) stay open | #502 |
 | P-SHELL-04 | View menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_view.cpp | none | Show/Extras, grid, pixel grid, layer edges, target path, lock/clear slices, 200%, and print size ship; Gamut Warning, Pixel Aspect Ratio, and Snap To (#305) remain | #503 |
-| P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, and Statistics ship; the remaining Automate and Scripts leaves stay with #617, #619, #620, and #630 | #504 |
+| P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, Statistics and Scripts > Browse ship; the remaining Automate and Scripts leaves stay with #617, #619, and #630 | #504 |
 | P-SHELL-06 | Status bar readouts and options | Y | Y | Y | Missing | in-scope | — | none | Status bar readouts and options popup remain | UI-1 |
 | P-SHELL-07 | Active layer name in the title bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/document_window.cpp; crates/pictura-app/cpp/frame.cpp | none | Multi-selection uses the anchor; title punctuation is approximate | #498 |
 | P-SHELL-08 | Window Arrange: Float, Tile, Cascade, Match, New Window | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #500 |
 | P-SHELL-09 | Document tabs and tear-out/floating windows | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #317 |
 | P-SHELL-10 | Open-document list in the Window menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_window_arrange.cpp | none | The open-document list at the bottom of the Window menu | #923 |
 | P-SHELL-11 | Workspaces | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Essentials, Painting, Photography, and Typography | — |
-| P-SHELL-12 | Keyboard shortcuts editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Shortcut sets, save/load, workspace assignment, Summarize HTML, and legacy channel shortcuts remain | UI-12 |
+| P-SHELL-12 | Keyboard shortcuts editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Panel Menus scope and the Menus tab (#501) remain | UI-12 |
 | P-SHELL-13 | Accessibility | Y | Y | Y | Missing | in-scope | — | none | AT-SPI2, QAccessible, high contrast, colour-blind, and reduced-motion support remain | UI-11 |
 | P-SHELL-14 | Edition gating (Standard and Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #650 |
 | P-SHELL-15 | Dark UI and icon set | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -522,7 +522,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 
 - **Cross-cutting depth (SYS-2, #490):** bit-depth and colour-mode availability gating is unenforced across filters and adjustments; P-IMG rows and P-FLT rows carry the individual ceilings.
 - **Painting depth (SYS-4, #492; SYS-5, #493):** brush Texture and Dual Brush, sampled/erodible tips, and Define Brush Preset remain; P-TOOL-75 and P-TOOL-76.
-- **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and the scripting host remain; P-AUT-04 through P-AUT-13.
+- **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and additional scripting APIs remain; P-AUT-04 through P-AUT-13.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.
 - **Extended-only (non-goal:feasibility:72):** 3D layers, the 3D panel, 3D file import, and the ten 3D tools are missing; P-LAY-40, P-PAN-26, and the P-TOOL 3D rows.
 
@@ -538,6 +538,8 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | 87f2fd7e5 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
+| 2026-12-02 | f15897903 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | b8a82d877 | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | 604f1bba8 | 223/352 (63.4%) | 224/369 (60.7%) | 28.0 | 228/378 (60.3%) |
 | 2026-11-30 | 9b11465b8 | 222/352 (63.1%) | 223/369 (60.4%) | 28.0 | 227/378 (60.1%) |

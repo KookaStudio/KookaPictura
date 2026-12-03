@@ -49,9 +49,11 @@ public:
     // Row index of the active layer's mask channel, or -1 when it has none.
     int maskRowIndexForTest() const;
     void toggleChannelForTest(int index);
-    // Toggle the row whose published shortcut ends in `digit` (`Ctrl+2`…).
+    // Toggle the row whose published shortcut is `label` (`Ctrl+2`, `Ctrl+~`).
     // Returns whether a row matched; a non-working row is consumed but inert.
-    bool toggleChannelForShortcut(int digit);
+    bool toggleChannelForShortcut(const QString& label);
+    // Use Legacy Channel Shortcuts: relabel the rows with CS3's keys.
+    void setLegacyChannelShortcuts(bool legacy);
     void selectChannelForTest(int index);
     // Hover the row at `index` with `mods` held and return the viewport cursor's
     // shape; also drives the Ctrl select-all overlay.
@@ -138,6 +140,7 @@ private:
     QLabel* ctrlOverlay_ = nullptr;
     QList<Row> rows_;
     QString mode_;
+    bool legacyShortcuts_ = false;
     int alphaCount_ = -1;
     bool storedPlates_ = false;
     QStringList alphaNames_;

@@ -4,6 +4,7 @@
 
 #include <QtCore/QCoreApplication>
 #include "frame_includes.h"
+#include "shortcut_set_controller.h"
 #include "export_as_dialog.h"
 #include "export_layers_dialog.h"
 #include "layer_comps_export.h"
@@ -26,6 +27,7 @@
 #include "load_layers_dialog.h"
 #include "merge_to_hdr_dialog.h"
 #include "memory_refusal.h"
+#include "script_host.h"
 #include "statistics_dialog.h"
 
 #include "api/engine_bridge.h"
@@ -241,6 +243,9 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
     }
     registry.setHandler(command_ids::FileScriptsLoadFilesIntoStack,
                         [this]() { showLoadLayersDialog(*this); });
+    registry.setHandler(QStringLiteral("file.scripts.browse"), [this] { scriptHost_->browse(); });
+    registry.setHandler(QStringLiteral("file.scripts.script.events.manager"),
+                        [this] { scriptHost_->showEvents(); });
     registry.setHandler(command_ids::FileScriptsStatistics,
                         [this]() { showStatisticsDialog(*this); });
     // File > Print… and Print One Copy (WF-013).
@@ -449,7 +454,7 @@ void PicturaMainWindow::registerFrameCommands(CommandRegistry& registry)
 
     registerPreferenceHandlers();
     registerUpdateHandlers(*this);
-    registerShortcutHandlers();
+    shortcutSets_->registerHandlers(registry);
     registerGuideHandlers();
     registerViewHandlers();
     registerProofHandlers();

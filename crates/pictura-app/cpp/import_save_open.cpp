@@ -193,7 +193,11 @@ void ImportSaveCoordinator::finishLoadedDocument(int index)
         hooks_.showStatus(notice, 0);
     }
     alertMissingFonts(view);
+    QPointer<PictureView> opened(view);
     finishOpen(token, OpenOutcome::Opened);
+    if (opened && hooks_.openCommitted) {
+        hooks_.openCommitted(opened.data());
+    }
 }
 
 void ImportSaveCoordinator::waitForOpensForTest()

@@ -13,6 +13,7 @@ pub mod error;
 pub mod library;
 pub mod player;
 pub mod recorder;
+pub mod script_host;
 pub mod tool_catalogue;
 
 pub use action::{

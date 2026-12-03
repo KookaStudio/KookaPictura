@@ -713,7 +713,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] The remaining Automate commands: Image Processor, Conditional Mode
       Change, PDF Presentation, Contact Sheet II, Picture Package, Photomerge
       and Web Photo Gallery (#619)
-- [ ] A scripting host, DOM, ActionManager and notifiers on QuickJS (#620)
+- [x] An isolated QuickJS host with an active-layer DOM, Hide action, and
+      approved Open and New notifiers (#620, first stage).
+- [ ] Broader scripting DOM, Action Manager events, and JSX compatibility (#620)
 - [ ] A script console, sandbox limits, a security prompt, and the progress
       bridge (#621)
 - [x] Variables and data-driven graphics (#622)
@@ -810,7 +812,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       readouts (#636). `crates/pictura-app/cpp/preferences_performance.cpp`.
 - [ ] AT-SPI2 and `QAccessible`, high contrast, colour-blind and reduced-motion
       support (#507)
-- [ ] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
+- [x] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)
 - [x] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
 
@@ -885,7 +887,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       and spill to checksummed scratch volumes under the memory ceiling, with
       Scratch Sizes and Efficiency in `status` (#1217).
       `crates/pictura-core/src/scratch.rs`, `crates/pictura-core/src/memory/eviction.rs`.
-- [ ] A tile job scheduler with cancellation (#944)
+- [x] Tile job batching reports progress and stops at block boundaries in the
+      staged Free Transform resampler (#944)
 - [ ] Per-tile filter cancellation (#945)
 - [ ] Global bit-depth and colour-mode availability gating (#490)
 

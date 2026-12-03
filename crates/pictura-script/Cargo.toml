@@ -20,3 +20,9 @@ thiserror.workspace = true
 # conditionals, per-command JSON).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Embedded JavaScript VM for the isolated helper. No loader or native modules.
+rquickjs = "=0.15.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

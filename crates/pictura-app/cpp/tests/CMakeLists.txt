@@ -26,6 +26,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_history_log
     tst_file_info
     tst_file_menu
+    tst_scripting_host
     tst_gpu_backend
     tst_offthread_jobs
     tst_panel_host
@@ -42,6 +43,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_selftest_report
     tst_dialog_chrome
     tst_keyboard_shortcuts
+    tst_shortcut_sets
     tst_search_bar
     tst_native_menu_bar
     tst_untrusted_input
@@ -538,6 +540,8 @@ foreach(test_name IN LISTS PICTURA_QT_TESTS)
 endforeach()
 
 add_dependencies(tst_driver_shell pictura)
+set_property(TEST tst_scripting_host APPEND PROPERTY ENVIRONMENT
+    "PICTURA_SCRIPT_TEST_EXECUTABLE=$<TARGET_FILE:pictura>")
 add_dependencies(tst_driver_ui pictura)
 add_dependencies(tst_driver_preferences pictura)
 set_property(TEST tst_update_preferences APPEND PROPERTY ENVIRONMENT

@@ -1,13 +1,15 @@
 //! The tiled resampler (#1290) against the dense one it replaced.
 
 use pictura_core::memory::eviction::{self, run_pass};
-use pictura_core::{Plane, PsdRect, Residency, Sample, TileSample};
+use pictura_core::{Plane, PsdRect, Residency, Sample, TileSample, TILE};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use super::kernel::Interpolation;
 use super::paths::resolve_path;
 use super::transform::{
-    integer_bbox, resample_plane, solve_homography, transform_layer_with, LayerTransform, PlaneMap,
-    QuadMap,
+    integer_bbox, resample_plane, solve_homography, transform_layer_with, transform_layer_with_map,
+    LayerTransform, PlaneMap, QuadMap,
 };
 use super::transform_oracle::{dense_resample_plane, dense_resample_typed};
 use super::transform_tiled::{resample, Source};
@@ -210,6 +212,76 @@ fn a_solid_layer_scales_into_uniform_tiles() {
             c.data.allocated_bytes()
         );
     }
+}
+
+struct CancelDuringBlock {
+    inner: QuadMap,
+    job: Arc<pictura_core::job::JobProgress>,
+    samples: Arc<AtomicUsize>,
+}
+
+impl PlaneMap for CancelDuringBlock {
+    fn forward(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        self.inner.forward(x, y)
+    }
+
+    fn inverse(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        if self.samples.fetch_add(1, Ordering::Relaxed) == 0 {
+            self.job.cancel();
+        }
+        self.inner.inverse(x, y)
+    }
+
+    fn for_rect(&self, rect: PsdRect) -> Self {
+        Self {
+            inner: self.inner.for_rect(rect),
+            job: Arc::clone(&self.job),
+            samples: Arc::clone(&self.samples),
+        }
+    }
+}
+
+#[test]
+fn cancelled_transform_stops_after_the_current_block() {
+    let (width, height) = (2 * TILE as u32, 4);
+    let rgba = [90, 160, 30, 255].repeat((width * height) as usize);
+    let mut doc = pictura_core::Document::from_rgba("cancelled", width, height, &rgba);
+    let layer = resolve_path(&doc, "0").expect("layer");
+    let original_rect = layer.rect;
+    let original_channels = layer.channels().to_vec();
+    let job = pictura_core::job::JobProgress::new();
+    let samples = Arc::new(AtomicUsize::new(0));
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+
+    let applied = pool.install(|| {
+        pictura_core::job::scope(&job, || {
+            transform_layer_with_map(
+                &mut doc,
+                "0",
+                |rect| {
+                    let source = corners(rect);
+                    let dest = source.map(|(x, y)| (x + 2.0, y));
+                    Some(CancelDuringBlock {
+                        inner: solve_homography(source, dest)?,
+                        job: Arc::clone(&job),
+                        samples: Arc::clone(&samples),
+                    })
+                },
+                false,
+                Interpolation::Bilinear,
+            )
+        })
+    });
+
+    assert!(!applied);
+    assert_eq!(samples.load(Ordering::Relaxed), TILE * height as usize);
+    assert_eq!(job.permille(), 0);
+    let layer = resolve_path(&doc, "0").expect("layer");
+    assert_eq!(layer.rect, original_rect);
+    assert_eq!(layer.channels(), original_channels.as_slice());
 }
 
 #[test]

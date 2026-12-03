@@ -42,8 +42,7 @@ bool saveActiveInProgress();
 // name is matched exactly; an unknown name returns an empty array.
 QJsonArray workspacePresets(const QString& name);
 
-// The CS6-shaped application frame: menu bar, tabbed document area, status bar,
-// and dock areas. Owns the UI and the open documents; each document's state
+// Owns the application chrome and open documents. Each document's state
 // lives in its own cxx-qt PictureView.
 class PicturaMainWindow : public QMainWindow {
     Q_OBJECT
@@ -142,7 +141,8 @@ public:
     // Applies a workspace-shaped column spec through the re-group-capable path.
     void applyWorkspaceLayoutForTest(const QJsonArray& columns);
     // Workspace controller test hooks; all bypass the modal dialogs.
-    bool createWorkspaceForTest(const QString& name);
+    bool createWorkspaceForTest(const QString& name, bool captureShortcuts = false);
+    const ShortcutSetController& shortcutSetsForTest() const { return *shortcutSets_; }
     bool deleteWorkspaceForTest(const QString& name);
     QString workspaceNameErrorForTest(const QString& name) const;
     void switchWorkspaceForTest(const QString& name);
@@ -558,9 +558,11 @@ private:
     ScreenMode nextScreenMode(bool forward) const;
     void togglePanelsHidden();
     std::unique_ptr<DocumentRegistry> documents_;
+    ScriptHost* scriptHost_ = nullptr;
     std::unique_ptr<MenuRegistrar> menu_;
     std::unique_ptr<PanelHost> panels_;
     std::unique_ptr<ImportSaveCoordinator> importSave_;
+    std::unique_ptr<ShortcutSetController> shortcutSets_;
     BatchHost* batch_ = nullptr;
     // Disconnected in the destructor: the focusChanged handler must not run
     // while the window's children are being torn down.
@@ -707,10 +709,8 @@ private:
     // frame_preferences.cpp: the Edit > Preferences leaves.
     void registerPreferenceHandlers();
     // Command and tool shortcut overrides (frame_shortcuts.cpp).
-    void registerShortcutHandlers();
     void applyShortcutOverrides(const Preferences& prefs);
     void rebuildToolShortcuts();
-    void showKeyboardShortcuts();
     QList<QShortcut*> toolKeyShortcuts_;
     // frame_search.cpp: Help > Search (Shift+Space), the overlay it opens, and
     // the status-bar hint that names its binding.

@@ -4,6 +4,16 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Keyboard shortcut sets, #508** (archived OpenSpec change
+  `keyboard-shortcut-sets`, capability `ui/keyboard-shortcut-sets`). Edit >
+  Keyboard Shortcuts has a Set menu with Save Set, Save Set As and Delete Set
+  over JSON files in `<config>/shortcuts`, a "(modified)" marker, Summarize to
+  HTML, and Use Legacy Channel Shortcuts (CS3 mapping; View > 100% moves to
+  Ctrl+Alt+0). New Workspace can capture the active set, saving unsaved
+  bindings under the workspace's name, and switching to it applies the set. The
+  settings backup and the startup profile reset carry the sets. Panel Menus
+  and the Menus tab (#501) and keys that switch user workspaces remain.
+  Evidence: `tst_shortcut_sets`, `tst_settings_backup`, `tst_preferences_reset`.
 - **Windows Debug Toolset build, #1676** (archived OpenSpec change
   `msvc-debug-toolset`, capability `ui/debug-toolset`). Live procfs and sysfs
   readings, tick rate and page size are acquired only on Linux. Pictura Metrics shows `n/a`

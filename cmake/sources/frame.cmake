@@ -17,6 +17,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/frame_chrome.cpp
     crates/pictura-app/cpp/frame_batch.cpp
     crates/pictura-app/cpp/frame_color.cpp
+    crates/pictura-app/cpp/script_host.cpp
+    crates/pictura-app/cpp/script_host.h
     crates/pictura-app/cpp/frame_commands.cpp
     crates/pictura-app/cpp/frame_guides.cpp
     crates/pictura-app/cpp/frame_import.cpp

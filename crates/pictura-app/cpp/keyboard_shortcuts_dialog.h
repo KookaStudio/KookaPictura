@@ -6,6 +6,7 @@
 #include <QtGui/QKeySequence>
 #include <QtWidgets/QDialog>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QPushButton;
@@ -15,6 +16,8 @@ class QTreeWidgetItem;
 namespace pictura {
 
 class CommandRegistry;
+struct CommandInfo;
+struct ShortcutSet;
 class ShortcutCaptureField;
 
 // A key the workspace itself owns (frame_build.cpp, frame.cpp,
@@ -37,8 +40,11 @@ const QList<WorkspaceKey>& workspaceKeys();
 // Conflicts are checked across both lists: a tool letter also owns its
 // Shift+letter (the cycle key), so a menu command taking either removes the
 // letter from that tool group, and the reverse.
-// ponytail: one implicit user set over the defaults; Panel Menus, named sets,
-// Summarize, legacy channel keys, and the Menus tab are shown disabled.
+// Named sets (shortcut_sets.h) are chosen from the Set menu; the working
+// bindings are "modified" while they differ from the defaults overlaid with the
+// active set. Save Set and Delete Set write to disk at once, even if the dialog
+// is cancelled later; Cancel restores only the active set and the bindings.
+// ponytail: Panel Menus and the Menus tab are shown disabled.
 class KeyboardShortcutsDialog : public QDialog {
     Q_OBJECT
 
@@ -61,11 +67,23 @@ public:
     QWidget* captureFieldForTest() const;
     QPushButton* buttonForTest(const QString& objectName) const;
     QString infoTextForTest() const;
+    QComboBox* setComboForTest() const { return setCombo_; }
+    QCheckBox* legacyCheckForTest() const { return legacyCheck_; }
+    QString setLabelForTest() const;
+
+    // The set whose bindings the working copy is measured against; a set with
+    // no file is Photoshop Defaults. Leaves the working bindings alone.
+    void setActiveSet(const QString& name);
+    QString activeSet() const { return activeSet_; }
+    // Reflects the stored choice without moving any binding.
+    void setLegacyChannelShortcuts(bool on);
+    bool legacyChannelShortcuts() const;
 
 private:
     struct Snapshot {
         QHash<QString, QList<QKeySequence>> commands;
         QHash<int, QChar> tools;
+        bool legacy = false;
     };
     struct Pending {
         QString key;
@@ -104,9 +122,26 @@ private:
     void deleteShortcut();
     void applyAndAccept();
 
+    // Named sets and the legacy channel option (keyboard_shortcuts_dialog_sets.cpp).
+    static QString panelGroupName(const CommandInfo& info);
+    Snapshot snapshotForSet(const QString& name) const;
+    ShortcutSet sparse(const Snapshot& snapshot) const;
+    bool modified() const;
+    void populateSetCombo();
+    void refreshSetCombo();
+    void chooseSet(int index);
+    void loadSet(const QString& name);
+    bool saveSet();
+    bool saveSetAs();
+    void deleteSet();
+    void summarize();
+    void toggleLegacy(bool on);
+
     CommandRegistry* registry_ = nullptr;
     Scope scope_ = Scope::ApplicationMenus;
     Snapshot working_;
+    Snapshot baseline_;
+    QString activeSet_;
     QList<Snapshot> undoStack_;
     Pending pending_;
     // A row added by Add Shortcut that holds no binding yet.
@@ -117,6 +152,11 @@ private:
     ShortcutCaptureField* capture_ = nullptr;
     QLabel* infoIcon_ = nullptr;
     QLabel* infoText_ = nullptr;
+    QComboBox* setCombo_ = nullptr;
+    QPushButton* saveSetButton_ = nullptr;
+    QPushButton* saveAsButton_ = nullptr;
+    QPushButton* deleteSetButton_ = nullptr;
+    QCheckBox* legacyCheck_ = nullptr;
     QPushButton* acceptButton_ = nullptr;
     QPushButton* undoButton_ = nullptr;
     QPushButton* defaultButton_ = nullptr;
