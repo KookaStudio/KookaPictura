@@ -598,6 +598,7 @@ void SmartFilterApplyTest::galleryMenuUpdatesLargeProxy()
         QVERIFY(fixedMip.width() <= 512 && fixedMip.height() <= 512);
 
         QVERIFY(setZoom(QStringLiteral("100%")));
+        // Let the debounced zoom refresh run. Reusing the proxy emits no new-image signal.
         QTest::qWait(250);
         QCOMPARE(dialog->previewStatus(), approximate);
         QCOMPARE(dialog->previewImage(), fixedMip);
@@ -609,6 +610,7 @@ void SmartFilterApplyTest::galleryMenuUpdatesLargeProxy()
         QVERIFY(pane->viewport()->rect().contains(patch));
         const QImage beforePan = pane->viewport()->grab(patch).toImage();
         bar->setValue(96);
+        // Check the retained pixels after a debounce interval. A cache hit emits no refresh signal.
         QTest::qWait(250);
         QCOMPARE(pane->viewport()->grab(patch.translated(-96, 0)).toImage(), beforePan);
         QCOMPARE(dialog->previewImage(), fixedMip);

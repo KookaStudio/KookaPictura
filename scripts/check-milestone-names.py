@@ -112,10 +112,8 @@ def violations(text: str):
 
 def scan(root: Path, paths: list[Path]) -> int:
     bad = 0
-    for path in sorted((ROOT / "crates").rglob("*")):
-        if path.suffix not in (".rs", ".cpp", ".h"):
-            continue
-        if path.relative_to(ROOT).as_posix() in EXEMPT:
+    for path in paths:
+        if path.relative_to(root).as_posix() in EXEMPT:
             continue
         try:
             text = path.read_text()
