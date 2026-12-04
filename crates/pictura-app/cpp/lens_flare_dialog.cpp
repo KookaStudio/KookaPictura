@@ -137,9 +137,14 @@ private:
     QPointF center_{0.5, 0.5};
 };
 
+bool LensFlareDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
 LensFlareDialog::LensFlareDialog(PictureView* view, const FilterCommandSpec& spec,
                                  QWidget* parent)
-    : QDialog(parent), view_(view), spec_(spec)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
     const FilterParamSpec& brightness = spec_.params.at(kBrightness);
@@ -300,7 +305,7 @@ void LensFlareDialog::valuesChanged(bool canvas)
             filter_thumbnail(proxyRgba_, proxy_.width(), proxy_.height(), spec_.kind, current, 1.0);
         pad_->setImage(flared.isNull() ? proxy_ : flared);
     }
-    if (!canvas || !shownOnce_ || !preview_->isChecked() || !view_ || !view_->has_document()) {
+    if (!canvas || !shownOnce_ || !preview_->isChecked() || !hasOriginalDocument()) {
         return;
     }
     if (filter_preview(*view_, spec_.kind, current)) {
@@ -310,7 +315,7 @@ void LensFlareDialog::valuesChanged(bool canvas)
 
 void LensFlareDialog::discardPreview()
 {
-    if (previewShown_ && view_) {
+    if (previewShown_ && hasOriginalDocument()) {
         filter_preview_cancel(*view_);
         previewShown_ = false;
     }
@@ -336,7 +341,7 @@ bool LensFlareDialog::get(PictureView* view, const FilterCommandSpec& spec,
 {
     LensFlareDialog dialog(view, spec, parent);
     dialog.setValues(initial);
-    if (runDialog(dialog, parent) != QDialog::Accepted) {
+    if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;
     }
     *out = dialog.values();

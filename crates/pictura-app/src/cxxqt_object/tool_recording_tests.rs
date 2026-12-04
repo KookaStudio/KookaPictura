@@ -227,6 +227,63 @@ fn a_recorded_brush_stroke_replays_the_same_geometry_and_history() {
 }
 
 #[test]
+fn hdr_recorded_brush_modes_refuse_mask_and_quick_mask() {
+    for (tool, mode) in [("Brush", PaintMode::Behind), ("Pencil", PaintMode::Clear)] {
+        for quick_mask in [false, true] {
+            let mut target = view();
+            if quick_mask {
+                target.session.quick_mask.active = true;
+            } else {
+                let doc = target.session.doc.as_mut().expect("document");
+                assert!(pictura_render::add_layer_mask(
+                    doc,
+                    "0",
+                    pictura_render::LayerMaskKind::RevealAll,
+                    None,
+                ));
+                target.mask_edit_target = Some("0".to_string());
+            }
+            let config = StrokeConfig {
+                mode,
+                ..brush_config()
+            };
+            // Clear already refuses transparency-locked mask coverage at 8 bits.
+            let normal = brush_config();
+            assert!(target.begin_paint(normal, tool));
+            let _ = target.cancel_stroke();
+            if mode == PaintMode::Behind {
+                assert!(target.begin_paint(config, tool));
+                let _ = target.cancel_stroke();
+            }
+            target.session.doc.as_mut().expect("document").depth = BitDepth::ThirtyTwo;
+            assert!(target.begin_paint(normal, tool));
+            let _ = target.cancel_stroke();
+            let mask = target.session.doc.as_ref().unwrap().layers[0].mask.clone();
+            let quick_before = target.quick_mask_coverage(8, 20);
+            let history = target.session.history.count();
+            let step = ToolStrokeStep {
+                version: TOOL_STROKE_FORMAT_VERSION,
+                tool: tool.to_string(),
+                kind: ToolStrokeKind::Paint,
+                settings: config,
+                samples: samples(),
+            };
+            assert!(
+                !target.begin_paint(config, tool),
+                "{tool}, quick mask: {quick_mask}"
+            );
+            assert!(matches!(
+                tool_recording::replay_tool_stroke(&mut target, &step),
+                Err(ToolStrokeError::ReplayRefused { .. })
+            ));
+            assert_eq!(target.session.history.count(), history);
+            assert_eq!(target.session.doc.as_ref().unwrap().layers[0].mask, mask);
+            assert_eq!(target.quick_mask_coverage(8, 20), quick_before);
+        }
+    }
+}
+
+#[test]
 fn settings_are_captured_at_stroke_start() {
     let sink = install(true);
     let captured = brush_config();

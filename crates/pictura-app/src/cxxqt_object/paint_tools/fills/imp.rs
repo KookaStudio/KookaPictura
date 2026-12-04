@@ -145,6 +145,16 @@ pub(super) fn draw_gradient(
     x1: f64,
     y1: f64,
 ) -> bool {
+    if view.rust().session.doc.as_ref().is_some_and(|doc| {
+        matches!(
+            doc.document_color_mode(),
+            pictura_core::ColorMode::Bitmap | pictura_core::ColorMode::Indexed
+        ) || (super::super::super::helpers::effective_document_depth(doc)
+            == pictura_core::BitDepth::ThirtyTwo
+            && matches!(mode.to_string().as_str(), "behind" | "clear"))
+    }) {
+        return false;
+    }
     let text = stops.to_string();
     // A stored ramp is the user's edited gradient; otherwise the preset is
     // built per drag so "Foreground to Background" means the colours as they
@@ -290,6 +300,13 @@ fn bucket_fill_with_tile(
     contiguous: bool,
     all_layers: bool,
 ) -> bool {
+    if view.rust().session.doc.as_ref().is_some_and(|doc| {
+        doc.document_color_mode() == pictura_core::ColorMode::Bitmap
+            || super::super::super::helpers::effective_document_depth(doc)
+                == pictura_core::BitDepth::ThirtyTwo
+    }) {
+        return false;
+    }
     let foreground = rgba_from_argb(foreground);
     let mode = paint_mode_from(&mode.to_string());
     let opacity = opacity.clamp(0, 100) as f32 / 100.0;

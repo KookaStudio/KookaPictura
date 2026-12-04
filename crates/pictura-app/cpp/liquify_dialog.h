@@ -15,6 +15,7 @@
 // OK rather than previewed live.
 
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
@@ -95,7 +96,9 @@ private:
     void updateZoomLabel();
     void finish(bool keep);
 
-    PictureView* view_ = nullptr;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     bool ready_ = false;
     bool finished_ = false;
     int meshId_ = 0;

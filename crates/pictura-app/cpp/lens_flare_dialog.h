@@ -7,6 +7,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtCore/QPointF>
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
@@ -53,7 +54,9 @@ private:
     void valuesChanged(bool canvas);
     void discardPreview();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     const FilterCommandSpec spec_;
     FlareCenterPad* pad_ = nullptr;
     QSpinBox* brightness_ = nullptr;

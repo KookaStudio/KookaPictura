@@ -14,6 +14,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtGui/QImage>
 #include <QtWidgets/QDialog>
 
@@ -152,7 +153,9 @@ private:
     bool interacting() const;
     void render();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     const FilterCommandSpec spec_;
     struct Effect {
         QList<BlurGalleryPin> pins;

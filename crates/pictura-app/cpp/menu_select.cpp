@@ -7,6 +7,7 @@
 #include "panel_host.h"
 #include "tools.h"
 
+#include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/selection_bridge.h"
 
@@ -20,6 +21,7 @@
 #include "replace_color_dialog.h"
 #include "refine_edge_dialog.h"
 
+#include <QtCore/QPointer>
 #include <QtCore/QPointF>
 #include <QtCore/QRectF>
 #include <QtWidgets/QInputDialog>
@@ -164,6 +166,14 @@ void MenuRegistrar::registerSelectHandlers()
             return activeView() && activeView()->has_document() && activeView()->has_selection();
         });
     }
+    for (const char* id : {command_ids::SelectGrow, command_ids::SelectSimilar}) {
+        commands_->setEnabledProvider(id, [this]() {
+            PictureView* view = activeView();
+            return view && view->has_document() && view->has_selection()
+                && view->document_depth_bits() != 32
+                && image_mode(*view) != QStringLiteral("bitmap");
+        });
+    }
     commands_->setEnabledProvider(command_ids::SelectReselect, [this]() {
         return activeView() && activeView()->has_document()
             && activeView()->has_deselected_selection();
@@ -197,9 +207,12 @@ void MenuRegistrar::registerSelectHandlers()
         auto* dialog = new ColorRangeDialog(view, tools_, dialogParent());
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         colorRangeDialog_ = dialog;
-        connect(dialog, &QDialog::finished, this, [this, dialog, view](int result) {
-            if (result == QDialog::Accepted && activeView() == view) {
-                color_range_apply(*view, dialog->range(), dialog->samplesString(),
+        const QPointer<PictureView> origin(view);
+        const auto generation = view->document_generation();
+        connect(dialog, &QDialog::finished, this, [this, dialog, origin, generation](int result) {
+            if (result == QDialog::Accepted && origin && activeView() == origin
+                && origin->document_generation() == generation && color_range_available(*origin)) {
+                color_range_apply(*origin, dialog->range(), dialog->samplesString(),
                                   dialog->fuzziness(), dialog->localized(),
                                   dialog->localizedRange(), dialog->inverted());
             }

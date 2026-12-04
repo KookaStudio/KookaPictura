@@ -894,7 +894,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Tile job batching reports progress and stops at block boundaries in the
       staged Free Transform resampler (#944)
 - [ ] Per-tile filter cancellation (#945)
-- [ ] Global bit-depth and colour-mode availability gating (#490)
+- [x] Global bit-depth and colour-mode availability gating for confirmed rules (#490)
 
 ## Development workflow
 

@@ -1,4 +1,5 @@
 #include "adjustment_dialog.h"
+#include "frame.h"
 #include "panels/curves_controls.h"
 
 #include "adjustment_presets.h"
@@ -65,10 +66,30 @@ QByteArray bytes(const ::rust::Vec<std::uint8_t>& v)
 
 } // namespace
 
+bool AdjustmentDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
+bool AdjustmentDialog::hasActiveOrigin() const
+{
+    if (!hasOriginalDocument()) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return !frame || frame->activeView() == view_;
+}
+
+PictureView* AdjustmentDialog::pictureView() const
+{
+    return hasActiveOrigin() ? view_.data() : nullptr;
+}
+
 AdjustmentDialog::AdjustmentDialog(PictureView* view, const QByteArray& block,
                                    const QRect& visible, QWidget* parent)
     : QDialog(parent)
     , view_(view)
+    , documentGeneration_(view ? view->document_generation() : 0)
     , block_(block)
     , visible_(visible)
 {
@@ -132,6 +153,7 @@ AdjustmentDialog::AdjustmentDialog(PictureView* view, const QByteArray& block,
                                    const QRect& visible, const QString& title, QWidget* parent)
     : QDialog(parent)
     , view_(view)
+    , documentGeneration_(view ? view->document_generation() : 0)
     , block_(block)
     , visible_(visible)
     , title_(title)
@@ -514,7 +536,7 @@ void AdjustmentDialog::setPreviewSuspended(bool suspended)
 
 void AdjustmentDialog::preview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     if (image_adjust_preview_start(*view_, slice(block_))) {
@@ -530,7 +552,8 @@ void AdjustmentDialog::preview()
 
 void AdjustmentDialog::pollPreview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
+        previewPollTimer_->stop();
         return;
     }
     if (image_adjust_preview_poll(*view_)) {
@@ -549,7 +572,7 @@ void AdjustmentDialog::cancelPreview()
     if (previewPollTimer_) {
         previewPollTimer_->stop();
     }
-    if (view_) {
+    if (hasOriginalDocument()) {
         image_adjust_preview_cancel(*view_);
     }
     previewing_ = false;
@@ -568,7 +591,7 @@ void AdjustmentDialog::setUpPreviewTimers()
 
 QColor AdjustmentDialog::originalColorAt(const QPoint& pos)
 {
-    if (!view_ || pos.x() < 0 || pos.y() < 0 || pos.x() >= view_->document_width()
+    if (!hasActiveOrigin() || pos.x() < 0 || pos.y() < 0 || pos.x() >= view_->document_width()
         || pos.y() >= view_->document_height()) {
         return {};
     }
@@ -595,17 +618,22 @@ void AdjustmentDialog::setPreviewArea(const QRect& visible)
 void AdjustmentDialog::accept()
 {
     // The commit re-applies to the whole layer from the pre-preview pixels.
+    const bool mayApply = hasActiveOrigin();
     cancelPreview();
-    if (view_ && runBusyJob(this, title_,
+    if (!mayApply) {
+        QDialog::reject();
+        return;
+    }
+    if (runBusyJob(this, title_,
                            tr("Applying %1…").arg(title_),
-                           [this] { return image_adjust_apply_start(*view_, slice(block_), title_); },
-                           [this] { return filter_commit_running(*view_); },
-                           [this] { return filter_commit_finish(*view_); })) {
+                           [this] { return hasOriginalDocument() && image_adjust_apply_start(*view_, slice(block_), title_); },
+                           [this] { return hasOriginalDocument() && filter_commit_running(*view_); },
+                           [this] { return hasOriginalDocument() && filter_commit_finish(*view_); })) {
         previewing_ = false;
         QDialog::accept();
         return;
     }
-    if (view_) {
+    if (hasOriginalDocument()) {
         const auto status = OperationStatus(filter_commit_status(*view_));
         if (status != OperationStatus::Cancelled) {
             const QString reason = filter_last_error(*view_);

@@ -310,6 +310,12 @@ fn begin_brush_tip(
     pressure_opacity: bool,
     sampled: Option<pictura_paint::stroke::SampledTip>,
 ) -> bool {
+    if view.rust().session.doc.as_ref().is_some_and(|doc| {
+        super::super::helpers::effective_document_depth(doc) == pictura_core::BitDepth::ThirtyTwo
+            && matches!(mode.to_string().as_str(), "behind" | "clear")
+    }) {
+        return false;
+    }
     let mut cfg = stamp_config(tip, opacity, flow, mode);
     cfg.color = rgba_from_argb(foreground);
     cfg.background = rgba_from_argb(background);
@@ -414,6 +420,14 @@ pub(super) fn begin_history_brush(
     })
 }
 
+fn restricted_depth(view: &PictureView, sixteen: bool) -> bool {
+    view.rust().session.doc.as_ref().is_some_and(|doc| {
+        let depth = super::super::helpers::effective_document_depth(doc);
+        depth == pictura_core::BitDepth::ThirtyTwo
+            || (sixteen && depth == pictura_core::BitDepth::Sixteen)
+    })
+}
+
 pub(super) fn begin_art_history_brush(
     view: Pin<&mut PictureView>,
     tip: &PaintTip,
@@ -422,6 +436,9 @@ pub(super) fn begin_art_history_brush(
     area: i32,
     tolerance: i32,
 ) -> bool {
+    if restricted_depth(&view, true) {
+        return false;
+    }
     let cfg = StrokeConfig {
         opacity: opacity.clamp(0, 100) as u8,
         ..tip_config(tip)
@@ -528,6 +545,9 @@ pub(super) fn begin_background_eraser(
     size_control: i32,
     tolerance_control: i32,
 ) -> bool {
+    if restricted_depth(&view, false) {
+        return false;
+    }
     let cfg = StrokeConfig {
         color: rgba_from_argb(foreground),
         background: rgba_from_argb(background),
@@ -585,6 +605,9 @@ pub(super) fn begin_focus(
     sample_all: bool,
     protect_detail: bool,
 ) -> bool {
+    if restricted_depth(&view, true) {
+        return false;
+    }
     let options = FocusOptions {
         focus: if sharpen { Focus::Sharpen } else { Focus::Blur },
         strength: strength.clamp(0, 100) as f32 / 100.0,
@@ -610,6 +633,9 @@ pub(super) fn begin_smudge(
     sample_all: bool,
     finger_painting: bool,
 ) -> bool {
+    if restricted_depth(&view, true) {
+        return false;
+    }
     let options = SmudgeOptions {
         strength: strength.clamp(0, 100) as f32 / 100.0,
         mode: RetouchMode::from_i32(mode).unwrap_or_default(),
@@ -638,6 +664,9 @@ pub(super) fn begin_tone(
     vibrance: bool,
     airbrush: bool,
 ) -> bool {
+    if restricted_depth(&view, false) {
+        return false;
+    }
     let (tone, label) = match tool {
         1 => (Tone::Burn, "Burn"),
         2 => (Tone::Sponge, "Sponge"),
@@ -771,6 +800,9 @@ pub(super) fn magic_erase_at(
     opacity: i32,
     background: u32,
 ) -> bool {
+    if restricted_depth(&view, false) {
+        return false;
+    }
     let fade_capture = crate::cxxqt_object::fade::capture(view.rust());
     let (path, stored, job) = {
         let rust = view.rust();

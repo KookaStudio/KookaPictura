@@ -1,4 +1,5 @@
 #include "liquify_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 #include "api/layers_api.h"
 #include "dialogs.h"
@@ -38,7 +39,7 @@ namespace {
 constexpr int kSizeSliderMaximum = 1500;
 constexpr int kMaxBrush = 15000;
 
-struct ToolInfo {
+struct LiquifyToolInfo {
     LiquifyDialog::Tool tool;
     const char* name;
     Qt::Key key;
@@ -47,7 +48,7 @@ struct ToolInfo {
 
 // CS6's column order and shortcuts. Mirror takes X so M can load the last
 // mesh, the spec's reading of CS6's conflicting key tables.
-const ToolInfo kTools[] = {
+const LiquifyToolInfo kTools[] = {
     {LiquifyDialog::ForwardWarp, "Forward Warp Tool", Qt::Key_W, false},
     {LiquifyDialog::Reconstruct, "Reconstruct Tool", Qt::Key_R, false},
     {LiquifyDialog::Twirl, "Twirl Clockwise Tool", Qt::Key_C, true},
@@ -178,8 +179,18 @@ QIcon toolIcon(int tool, const QColor& ink)
 
 } // namespace
 
+bool LiquifyDialog::hasActiveOrigin() const
+{
+    if (!view_ || !view_->has_document() || view_->document_generation() != documentGeneration_) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return (!frame || frame->activeView() == view_)
+        && filter_document_takes(*view_, QStringLiteral("liquify"));
+}
+
 LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWidget* parent)
-    : QDialog(parent), view_(view), documentName_(documentName)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), documentName_(documentName)
 {
     setObjectName(QStringLiteral("liquifyDialog"));
     ready_ = view_ && liquify_begin(*view_);
@@ -189,7 +200,7 @@ LiquifyDialog::LiquifyDialog(PictureView* view, const QString& documentName, QWi
     tools_->setExclusive(true);
     auto* column = new QVBoxLayout;
     column->setSpacing(2);
-    for (const ToolInfo& info : kTools) {
+    for (const LiquifyToolInfo& info : kTools) {
         if (info.tool == Hand || info.tool == Twirl) {
             column->addSpacing(6); // CS6 rules the column after Reconstruct and Thaw
         }
@@ -627,8 +638,8 @@ void LiquifyDialog::backdropChanged(bool refetch)
         return;
     }
     if (refetch || backdrop_.isNull()) {
-        backdrop_ = view_ ? liquify_backdrop(*view_, backdropUse_->currentData().toString())
-                          : QImage();
+        backdrop_ = hasActiveOrigin() ? liquify_backdrop(*view_, backdropUse_->currentData().toString())
+                                      : QImage();
     }
     const auto mode = static_cast<LiquifyCanvas::BackdropMode>(backdropMode_->currentIndex());
     canvas_->setBackdrop(backdrop_, mode, backdropOpacity_->value() / 100.0);
@@ -689,6 +700,11 @@ void LiquifyDialog::finish(bool keep)
 
 void LiquifyDialog::accept()
 {
+    if (!hasActiveOrigin()) {
+        finish(false);
+        QDialog::reject();
+        return;
+    }
     finish(true);
     QDialog::accept();
 }

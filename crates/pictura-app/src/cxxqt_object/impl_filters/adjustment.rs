@@ -8,6 +8,13 @@ use cxx_qt_lib::QString;
 
 impl qobject::PictureView {
     pub fn add_adjustment(mut self: Pin<&mut Self>, kind: &QString) -> bool {
+        if !crate::cxxqt_object::image_adjust::adjustment_permitted(
+            self.rust(),
+            &kind.to_string(),
+            true,
+        ) {
+            return false;
+        }
         if self.rust().modal_transform_blocks_edit() {
             return false;
         }

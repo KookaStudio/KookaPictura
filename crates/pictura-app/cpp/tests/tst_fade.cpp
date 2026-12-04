@@ -330,7 +330,14 @@ void FadeTest::hdrDisablesRestrictedModes()
     QVERIFY(pictura::create_document(*view, 32, 32, QStringLiteral("rgb"), 32, 0xffffffu, false,
                                      72.0, false));
     QCOMPARE(view->document_depth_bits(), 32);
-    QVERIFY(pictura::image_adjust_direct(*view, QStringLiteral("invert")));
+    const auto exposure = pictura::image_adjustment_default(QStringLiteral("exposure"), 0,
+                                                            0xffffffu, false);
+    QVERIFY(exposure.size() > 0);
+    const auto darker = pictura::image_adjustment_set(
+        {exposure.data(), exposure.size()}, QStringLiteral("exposure"), -1.0, false);
+    QVERIFY(darker.size() > 0);
+    QVERIFY(pictura::image_adjust_apply(*view, {darker.data(), darker.size()}, QStringLiteral("Exposure")));
+    QVERIFY(pictura::fade_available(*view));
 
     bool checked = false;
     QVERIFY(withDialog([&](pictura::FadeDialog* dialog) {

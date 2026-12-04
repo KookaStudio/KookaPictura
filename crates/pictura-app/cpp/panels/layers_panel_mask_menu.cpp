@@ -15,6 +15,7 @@
 #include "refine_edge_dialog.h"
 #include "preferences.h"
 
+#include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/selection_bridge.h"
 
@@ -46,7 +47,8 @@ void LayersPanel::updateSelectiveColorAvailability()
 
 bool LayersPanel::canCreateAdjustment(const QString& kind) const
 {
-    return view_ && (!adjustmentRequiresCompositeChannel(kind) || !channels_
+    return view_ && adjustment_document_takes(*view_, kind, true)
+        && (!adjustmentRequiresCompositeChannel(kind) || !channels_
                      || channels_->isCompositeChannelActive(view_));
 }
 
@@ -58,6 +60,9 @@ void LayersPanel::addAdjustmentMenuAction(QMenu* menu, const AdjustmentKind& ent
     if (adjustmentRequiresCompositeChannel(kind)) {
         selectiveColorAction_ = action;
     }
+    connect(menu, &QMenu::aboutToShow, action, [this, action, kind] {
+        action->setEnabled(canCreateAdjustment(kind));
+    });
     connect(action, &QAction::triggered, this, [this, kind] {
         if (canCreateAdjustment(kind)) {
             view_->add_adjustment(kind);

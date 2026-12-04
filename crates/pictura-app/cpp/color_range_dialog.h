@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
 #include <QtCore/QString>
@@ -36,7 +37,7 @@ public:
     ~ColorRangeDialog() override;
 
     // 0 Sampled Colors … 10 Shadows, 11 Out Of Gamut (the engine's numbering).
-    PictureView* view() const { return view_; }
+    PictureView* view() const;
     int range() const;
     QColor sampledColor() const;
     QString samplesString() const;
@@ -81,7 +82,10 @@ private:
     static QString selectNameFor(int index);
     static int indexForSelectName(const QString& name);
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     ToolController* tools_ = nullptr;
     QVector<Sample> samples_;
     PickMode mode_ = PickMode::Replace;

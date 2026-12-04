@@ -113,9 +113,14 @@ void BlurGalleryDialog::Field::setEnabled(bool on)
     slider->setEnabled(on);
 }
 
+bool BlurGalleryDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
 BlurGalleryDialog::BlurGalleryDialog(PictureView* view, const FilterCommandSpec& spec,
                                      QWidget* parent)
-    : QDialog(parent), view_(view), spec_(spec), active_(modeForKind(spec.kind))
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec), active_(modeForKind(spec.kind))
 {
     setWindowTitle(spec.label);
     setObjectName(QStringLiteral("blurGalleryDialog"));
@@ -818,7 +823,7 @@ BlurGalleryPin BlurGalleryDialog::defaultPin(BlurGalleryMode mode) const
         // The owner's opening screenshot (at 100 %): a short stroke right
         // from the centre with blur shapes about half its length.
         const double width =
-            view_ && view_->has_document() ? double(view_->document_width()) : 830.0;
+            hasOriginalDocument() ? double(view_->document_width()) : 830.0;
         pin.points = {QPointF(0.5, 0.5), QPointF(0.58, 0.5)};
         pin.speeds[0] = pin.speeds[1] = qRound(0.04 * width);
         return pin;
@@ -842,7 +847,7 @@ BlurGalleryPin BlurGalleryDialog::defaultPin(BlurGalleryMode mode) const
     // The owner's screenshot opens on an outline proportioned like the
     // picture; 15 px is CS6's Iris default (unverified).
     pin.blur = 15.0;
-    if (view_ && view_->has_document() && view_->document_width() > 0
+    if (hasOriginalDocument() && view_->document_width() > 0
         && view_->document_height() > 0) {
         pin.radii.setHeight(pin.radii.width() * double(view_->document_height())
                             / double(view_->document_width()));
@@ -1027,7 +1032,7 @@ void BlurGalleryDialog::scheduleRender()
 
 BlurGalleryDialog::~BlurGalleryDialog()
 {
-    if (view_) {
+    if (hasOriginalDocument()) {
         filter_canvas_proxy_release(*view_);
     }
 }
@@ -1048,6 +1053,9 @@ bool BlurGalleryDialog::interacting() const
 void BlurGalleryDialog::render()
 {
     renderPending_ = false;
+    if (!hasOriginalDocument()) {
+        return;
+    }
     if (proxy_.isNull()) {
         canvas_->setImage(QImage());
         return;
@@ -1081,7 +1089,7 @@ bool BlurGalleryDialog::get(PictureView* view, const FilterCommandSpec& spec,
 {
     BlurGalleryDialog dialog(view, spec, parent);
     dialog.setValues(initial);
-    if (runDialog(dialog, parent) != QDialog::Accepted) {
+    if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;
     }
     // OK while a path is being placed keeps the stops pinned so far.
