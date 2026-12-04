@@ -242,7 +242,14 @@ cost = "cheap"
 phase = "parallel"
 command = '''
 python3 scripts/check-parity.py --self-check &&
-  python3 scripts/check-parity.py
+  if [ "$GATE_PLACEMENT" = ci-guards ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      printf 'Checked Pictura revision `%s`\n\n' "$(git rev-parse HEAD)"
+      python3 scripts/check-parity.py --report
+    } >> "$GITHUB_STEP_SUMMARY"
+  else
+    python3 scripts/check-parity.py
+  fi
 '''
 script = "scripts/check-parity.py"
 local_fast = true

@@ -8,6 +8,7 @@ import argparse
 import copy
 import re
 import sys
+import tomllib
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
@@ -586,7 +587,6 @@ def baseline_history(history: list[dict[str, str]]) -> list[str]:
 
 def gate_wiring_present(verify_fast: str, guards: str, manifest: str = "") -> list[str]:
     if "gate_manifest.py run" in verify_fast and "gate_manifest.py run ci-guards" in guards:
-        import tomllib
         rows = tomllib.loads(manifest).get("check", [])
         parity = next((row for row in rows if row.get("id") == "parity"), {})
         if (all(parity.get(key) for key in ("local_fast", "local_full", "docs_only", "ci_guards"))
@@ -615,10 +615,15 @@ def inventory_only(text: str, sections: list[dict]) -> list[str]:
     return errors
 
 
-def report_wiring_present(guards: str) -> list[str]:
-    expected = ("pull_request:", "branches: [master]", "git rev-parse HEAD",
-                "scripts/check-parity.py --report", '>> "$GITHUB_STEP_SUMMARY"')
-    return [f"guards parity report: missing {part}" for part in expected if part not in guards]
+def report_wiring_present(guards: str, manifest: str) -> list[str]:
+    errors = [f"guards parity report: missing {part}"
+              for part in ("pull_request:", "branches: [master]", "gate_manifest.py run ci-guards")
+              if part not in guards]
+    checks = tomllib.loads(manifest).get("check", [])
+    command = next((row.get("command", "") for row in checks if row.get("id") == "parity"), "")
+    tokens = ("git rev-parse HEAD", "scripts/check-parity.py --report", '>> "$GITHUB_STEP_SUMMARY"')
+    errors.extend(f"parity gate report: missing {token}" for token in tokens if token not in command)
+    return errors
 
 
 def check(text: str, rows: list[Row], root: Path = ROOT) -> list[str]:
@@ -651,11 +656,12 @@ def check(text: str, rows: list[Row], root: Path = ROOT) -> list[str]:
     history, history_errors = parse_history(text)
     errors += history_errors + baseline_history(history)
     guards = (root / ".github/workflows/guards.yml").read_text(encoding="utf-8")
-    errors += report_wiring_present(guards)
+    manifest = (root / "scripts/checks.toml").read_text(encoding="utf-8")
+    errors += report_wiring_present(guards, manifest)
     errors += gate_wiring_present(
         (root / "scripts/verify-fast.sh").read_text(encoding="utf-8"),
         guards,
-        (root / "scripts/checks.toml").read_text(encoding="utf-8"),
+        manifest,
     )
     return errors
 
@@ -789,7 +795,7 @@ def self_check() -> list[str]:
         errors.append("self-check: a valid largest-gaps section was rejected")
     if not largest_gaps_present("P-FAKE-99 #1", rows):
         errors.append("self-check: an unknown largest-gap row was accepted")
-    if not report_wiring_present(""):
+    if not report_wiring_present("", ""):
         errors.append("self-check: missing report wiring was accepted")
     if not gate_wiring_present("", ""):
         errors.append("self-check: missing gate wiring was accepted")
