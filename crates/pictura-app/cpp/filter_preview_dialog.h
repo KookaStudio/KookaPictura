@@ -77,6 +77,7 @@ private:
     // Show or hide the non-blocking warning the current kind and values ask
     // for (Maximum/Minimum above a 100 px radius).
     void updateWarning();
+    bool hasOriginalDocument() const;
     void runPreview();
     void discardPreview();
     void updateThumbnail();
@@ -114,7 +115,8 @@ protected:
 
 private:
     QList<double> hiddenValues_;
-    PictureView* view_ = nullptr;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     const FilterCommandSpec spec_;
     FilterParamControls* controls_ = nullptr;
     QCheckBox* preview_ = nullptr;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtWidgets/QDialog>
@@ -30,7 +31,8 @@ public:
     // (the target itself) is implicit; `sources` holds only real documents.
     struct Source {
         QString name;
-        PictureView* view = nullptr;
+        QPointer<PictureView> view;
+        quint64 generation = 0;
     };
 
     MatchColorDialog(PictureView* view, ImageView* canvas, const QList<Source>& sources,
@@ -56,7 +58,11 @@ private:
     void saveStatistics();
     void loadStatistics();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    bool hasActiveOrigin() const;
+    bool hasValidSource() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     ImageView* canvas_ = nullptr;
     QList<Source> sources_;
 

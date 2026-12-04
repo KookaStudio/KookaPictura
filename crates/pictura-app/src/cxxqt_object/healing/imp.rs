@@ -9,6 +9,10 @@ use pictura_paint::healing::{
     PatchOptions, Transfer,
 };
 
+fn native_healing_available(doc: &pictura_core::Document) -> bool {
+    crate::cxxqt_object::helpers::effective_document_depth(doc) == pictura_core::BitDepth::Eight
+}
+
 pub(super) fn healing_begin(mut view: Pin<&mut PictureView>, diameter: i32, hardness: i32) -> bool {
     view.as_mut().rust_mut().begin_heal(diameter, hardness)
 }
@@ -28,6 +32,9 @@ impl super::super::state::PictureViewRust {
             let Some(doc) = rust.session.doc.as_ref() else {
                 return false;
             };
+            if !native_healing_available(doc) {
+                return false;
+            }
             let Some(path) = rust.layer_target.single() else {
                 return false;
             };
@@ -82,6 +89,9 @@ pub(super) fn healing_commit(
         let Some(doc) = rust.session.doc.as_mut() else {
             return false;
         };
+        if !native_healing_available(doc) {
+            return false;
+        }
         match stroke.commit(doc, heal_mode, source, transfer) {
             Ok(outcome) => outcome,
             Err(_) => return false,
@@ -125,6 +135,9 @@ pub(super) fn healing_commit_transformed(
         let Some(doc) = rust.session.doc.as_mut() else {
             return false;
         };
+        if !native_healing_available(doc) {
+            return false;
+        }
         let transform = pictura_paint::stamp::SourceTransform {
             scale_x: scale_x as f32,
             scale_y: scale_y as f32,
@@ -185,6 +198,9 @@ pub(super) fn patch_selection(
         ) else {
             return false;
         };
+        if !native_healing_available(doc) {
+            return false;
+        }
         match patch_layer(doc, path, &selection.coverage(), options) {
             Ok(Some(dirty)) => dirty,
             _ => return false,
@@ -218,6 +234,9 @@ pub(super) fn content_aware_move(
         ) else {
             return false;
         };
+        if !native_healing_available(doc) {
+            return false;
+        }
         match move_layer(doc, path, &selection.coverage(), options) {
             Ok(Some(dirty)) => {
                 *selection = selection.translate(dx, dy);
@@ -254,6 +273,9 @@ pub(super) fn red_eye(
         else {
             return false;
         };
+        if !native_healing_available(doc) {
+            return false;
+        }
         let (pupil, darken) = (pupil.clamp(0, 100) as u32, darken.clamp(0, 100) as u32);
         match red_eye_layer(doc, path, rect, pupil, darken) {
             Ok(Some(dirty)) => dirty,

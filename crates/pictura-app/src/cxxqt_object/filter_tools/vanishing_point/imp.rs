@@ -422,10 +422,11 @@ mod tests {
             .set_encoding(Some(ColorMode::Cmyk), None)
             .expect("valid source encoding");
         assert!(depth_refusal("adaptive-wide-angle", Some(&converted)).is_some());
-        for ok in [&rgb8, &gray8, &rgb16, &gray16, &read16] {
+        // Source depth without retained planes is a notice, not the current depth.
+        for ok in [&rgb8, &gray8, &rgb16, &gray16, &read16, &read32] {
             assert!(depth_refusal("lens-correction", Some(ok)).is_none());
         }
-        for refused in [&rgb32, &cmyk8, &lab8, &read32, &converted] {
+        for refused in [&rgb32, &cmyk8, &lab8, &converted] {
             let reason = depth_refusal("lens-correction", Some(refused)).unwrap();
             assert!(reason.contains("8- or 16-bit"), "{reason}");
         }

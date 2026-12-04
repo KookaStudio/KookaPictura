@@ -162,8 +162,13 @@ QList<FilterGalleryDialog::Category> FilterGalleryDialog::categories()
     return result;
 }
 
+bool FilterGalleryDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
 FilterGalleryDialog::FilterGalleryDialog(PictureView* view, QWidget* parent, const QColor& background)
-    : QDialog(parent), view_(view), paperColor_(background)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), paperColor_(background)
 {
     setObjectName(QStringLiteral("filterGallery"));
     setWindowTitle(QStringLiteral("Filter Gallery"));
@@ -604,7 +609,7 @@ void FilterGalleryDialog::previewScrolled()
 
 void FilterGalleryDialog::runPreview()
 {
-    if (!view_ || !view_->has_document()) {
+    if (!hasOriginalDocument()) {
         return;
     }
     QStringList kinds;
@@ -715,7 +720,7 @@ void FilterGalleryDialog::layoutPreview()
 
 QSize FilterGalleryDialog::documentSize() const
 {
-    return view_ && view_->has_document() ? QSize(view_->document_width(), view_->document_height())
+    return hasOriginalDocument() ? QSize(view_->document_width(), view_->document_height())
                                           : QSize();
 }
 
@@ -892,6 +897,9 @@ void FilterGalleryDialog::renderNextThumbnail()
 FilterGalleryDialog::CommitResult FilterGalleryDialog::commit()
 {
     previewTimer_->stop();
+    if (!hasOriginalDocument()) {
+        return CommitResult::Refused;
+    }
     QStringList kinds;
     QList<double> params;
     for (const Effect& effect : effects_) {

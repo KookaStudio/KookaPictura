@@ -111,6 +111,18 @@ bool toolAllowedForDocument(ToolId id, const PictureView* view)
     if (!view || !view->has_document()) {
         return true;
     }
+    const QString mode = image_mode(*view);
+    const int depth = view->document_depth_bits();
+    if ((id == ToolId::Gradient && (mode == QStringLiteral("bitmap") || mode == QStringLiteral("indexed")))
+        || (id == ToolId::PaintBucket && (mode == QStringLiteral("bitmap") || depth == 32))
+        || (id == ToolId::MagicWand && (mode == QStringLiteral("bitmap") || depth == 32))
+        || (id == ToolId::MagneticLasso && depth == 32)
+        || (id == ToolId::ArtHistoryBrush && depth >= 16)
+        || (depth == 32 && (id == ToolId::SpotHealingBrush || id == ToolId::HealingBrush
+                            || id == ToolId::RedEye || id == ToolId::Patch
+                            || id == ToolId::MagicEraser || id == ToolId::BackgroundEraser))) {
+        return false;
+    }
     if (id == ToolId::ColorReplacement) {
         return color_replacement_available(image_mode(*view));
     }

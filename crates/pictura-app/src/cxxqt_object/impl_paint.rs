@@ -399,6 +399,12 @@ impl PictureViewRust {
     /// coverage when a mask is the edit target. False without a document, a
     /// layer target, or when another session owns the slot.
     pub(super) fn begin_paint(&mut self, cfg: StrokeConfig, label: &str) -> bool {
+        if self.session.doc.as_ref().is_some_and(|doc| {
+            super::helpers::effective_document_depth(doc) == pictura_core::BitDepth::ThirtyTwo
+                && matches!(cfg.mode, PaintMode::Behind | PaintMode::Clear)
+        }) {
+            return false;
+        }
         if self.session.quick_mask.active {
             return self.begin_quick_mask_paint(cfg, label);
         }

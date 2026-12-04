@@ -79,13 +79,8 @@ void MenuRegistrar::wireImageAdjustments()
                                : commandIdForPath({QStringLiteral("Image"),
                                                    QStringLiteral("Adjustments"), entry.title});
         commands_->setImplemented(id, true);
-        const bool shadowsHighlights = kind == QLatin1String("shadows-highlights");
-        const auto entryReady = [this, ready, shadowsHighlights]() {
-            if (!ready()) {
-                return false;
-            }
-            const int depth = image_depth_bits(*activeView());
-            return !shadowsHighlights || depth == 8 || depth == 16;
+        const auto entryReady = [this, ready, kind]() {
+            return ready() && adjustment_document_takes(*activeView(), kind, false);
         };
         const bool needsComposite = entry.image != QLatin1String("root")
                                     && compositeOnly.contains(entry.title);
@@ -158,7 +153,9 @@ void MenuRegistrar::wireImageAdjustments()
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, ready);
+        commands_->setEnabledProvider(id, [this, ready]() {
+            return ready() && adjustment_document_takes(*activeView(), QStringLiteral("hdr-toning"), false);
+        });
     }
 
     // Replace Color is dialog-only and non-modal, so its eyedropper can reach
@@ -192,7 +189,9 @@ void MenuRegistrar::wireImageAdjustments()
             });
             dialog->show();
         });
-        commands_->setEnabledProvider(id, ready);
+        commands_->setEnabledProvider(id, [this, ready]() {
+            return ready() && adjustment_document_takes(*activeView(), QStringLiteral("replace-color"), false);
+        });
     }
 
     // Match Color matches the active layer's statistics to another open
@@ -227,6 +226,7 @@ void MenuRegistrar::wireImageAdjustments()
         commands_->setEnabledProvider(id, [this, compositeRgb]() {
             PictureView* view = activeView();
             return view && filter_target_ready(*view) && !filter_target_smart(*view)
+                && adjustment_document_takes(*view, QStringLiteral("match-color"), false)
                 && document_api::documentMode(*view) == QStringLiteral("rgb")
                 && compositeRgb();
         });
@@ -260,7 +260,8 @@ void MenuRegistrar::wireLayerAdjustments()
             }
         });
         commands_->setEnabledProvider(id, [this, ready, kind]() {
-            return ready() && adjustmentChannelAvailable(kind, activeView(), panels_);
+            return ready() && adjustment_document_takes(*activeView(), kind, true)
+                && adjustmentChannelAvailable(kind, activeView(), panels_);
         });
     }
 }

@@ -1,4 +1,5 @@
 #include "hdr_toning_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 
 #include "dialogs.h"
@@ -78,9 +79,24 @@ HdrToningControls::Values presetValues(const Preset& p)
 
 } // namespace
 
+bool HdrToningDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
+bool HdrToningDialog::hasActiveOrigin() const
+{
+    if (!hasOriginalDocument()) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return !frame || frame->activeView() == view_;
+}
+
 HdrToningDialog::HdrToningDialog(PictureView* view, const QRect& visible, QWidget* parent)
     : QDialog(parent)
     , view_(view)
+    , documentGeneration_(view ? view->document_generation() : 0)
     , visible_(visible)
 {
     setObjectName(QStringLiteral("hdrToningDialog"));
@@ -184,7 +200,7 @@ void HdrToningDialog::edited()
 
 void HdrToningDialog::preview()
 {
-    if (!view_) {
+    if (!hasActiveOrigin()) {
         return;
     }
     const auto values = controls_->values();
@@ -198,7 +214,7 @@ void HdrToningDialog::preview()
 
 void HdrToningDialog::cancelPreview()
 {
-    if (view_ && previewing_) {
+    if (hasOriginalDocument() && previewing_) {
         filter_preview_cancel(*view_);
     }
     previewing_ = false;
@@ -208,7 +224,7 @@ void HdrToningDialog::accept()
 {
     settle_->stop();
     const auto values = controls_->values();
-    if (view_
+    if (hasActiveOrigin()
         && hdr_toning_apply(*view_, values.radius, values.strength, values.gamma, values.exposure,
                             values.detail, values.shadow, values.highlight, values.vibrance,
                             values.saturation, QStringLiteral("HDR Toning"))) {

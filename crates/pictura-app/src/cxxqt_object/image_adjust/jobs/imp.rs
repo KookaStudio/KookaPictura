@@ -347,6 +347,10 @@ pub(super) fn image_adjust_preview_start(mut view: Pin<&mut PictureView>, block:
     let Some(adjustment) = decode(block) else {
         return false;
     };
+    let kind = adjustment.kind().map_or("", |kind| kind.name());
+    if !super::super::adjustment_permitted(view.rust(), kind, false) {
+        return false;
+    }
     {
         let mut rust = view.as_mut().rust_mut();
         preview_start(&mut rust, adjustment)
@@ -403,6 +407,10 @@ pub(super) fn image_adjust_apply_start(
         rust.filter_jobs.commit_status = pictura_error::ErrorCode::InvalidArg.status();
         return false;
     };
+    let kind = adjustment.kind().map_or("", |kind| kind.name());
+    if !super::super::adjustment_permitted(view.rust(), kind, false) {
+        return false;
+    }
     if crate::cxxqt_object::helpers::mask_editing(view.rust()) {
         let label = label.to_string();
         return super::super::run(view, adjustment, None, Some(label.as_str()));

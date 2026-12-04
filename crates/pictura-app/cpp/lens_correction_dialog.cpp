@@ -1,4 +1,5 @@
 #include "lens_correction_dialog.h"
+#include "frame.h"
 #include <QtCore/QCoreApplication>
 #include "color_picker_dialog.h"
 #include "dialogs.h"
@@ -36,7 +37,7 @@ namespace {
 constexpr int kSlots =
     LensAutoPanel::kSlots + LensCustomPanel::kSlots + LensAutoPanel::kProfileSlots;
 
-struct ToolInfo {
+struct LensToolInfo {
     LensCorrectionDialog::Tool tool;
     const char* icon;
     const char* name;
@@ -44,7 +45,7 @@ struct ToolInfo {
     Qt::Key key;
 };
 
-const ToolInfo kTools[] = {
+const LensToolInfo kTools[] = {
     {LensCorrectionDialog::RemoveDistortion, "options.warp", "Remove Distortion Tool",
      "Drag towards or away from center to correct distortion.", Qt::Key_D},
     {LensCorrectionDialog::Straighten, "crop.straighten", "Straighten Tool",
@@ -64,8 +65,18 @@ QString orDashes(const QString& text)
 
 } // namespace
 
+bool LensCorrectionDialog::hasActiveOrigin() const
+{
+    if (!view_ || !view_->has_document() || view_->document_generation() != documentGeneration_) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return (!frame || frame->activeView() == view_)
+        && filter_document_takes(*view_, QStringLiteral("lens-correction"));
+}
+
 LensCorrectionDialog::LensCorrectionDialog(PictureView* view, QWidget* parent)
-    : QDialog(parent), view_(view)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0)
 {
     setObjectName(QStringLiteral("lcDialog"));
     ready_ = view_ && lc_begin(*view_);
@@ -75,7 +86,7 @@ LensCorrectionDialog::LensCorrectionDialog(PictureView* view, QWidget* parent)
     tools_->setExclusive(true);
     auto* column = new QVBoxLayout;
     column->setSpacing(2);
-    for (const ToolInfo& info : kTools) {
+    for (const LensToolInfo& info : kTools) {
         if (info.tool == Hand) {
             column->addSpacing(6); // CS6 rules the column before Hand
         }
@@ -282,7 +293,7 @@ QString LensCorrectionDialog::helpText() const
 
 void LensCorrectionDialog::showToolHelp()
 {
-    for (const ToolInfo& info : kTools) {
+    for (const LensToolInfo& info : kTools) {
         if (info.tool == tool()) {
             help_->setText(QString::fromLatin1(info.hint));
         }
@@ -347,6 +358,11 @@ void LensCorrectionDialog::finish(bool keep)
 
 void LensCorrectionDialog::accept()
 {
+    if (!hasActiveOrigin()) {
+        finish(false);
+        QDialog::reject();
+        return;
+    }
     finish(true);
     QDialog::accept();
 }

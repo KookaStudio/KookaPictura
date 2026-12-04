@@ -4,6 +4,7 @@
 #include "channels_panel.h"
 #include "icons.h"
 
+#include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 
 #include <QtCore/QSize>
@@ -95,12 +96,21 @@ void AdjustmentsPanel::setChannelsPanel(ChannelsPanel* channels)
 void AdjustmentsPanel::updateSelectiveColorAvailability()
 {
     if (selectiveColorButton_) {
-        selectiveColorButton_->setEnabled(view_ && (!channels_ || channels_->isCompositeChannelActive(view_)));
+        selectiveColorButton_->setEnabled(view_
+            && adjustment_document_takes(*view_, QStringLiteral("selective-color"), true)
+            && (!channels_ || channels_->isCompositeChannelActive(view_)));
     }
 }
 
 void AdjustmentsPanel::refresh()
 {
+    for (const AdjustmentKind& entry : adjustmentCatalogue()) {
+        if (!entry.fill && entry.layer) {
+            if (QToolButton* button = buttonByIdForTest(entry.kind)) {
+                button->setEnabled(view_ && adjustment_document_takes(*view_, entry.kind, true));
+            }
+        }
+    }
     updateSelectiveColorAvailability();
     const quint64 generation = view_ ? view_->document_generation() : 0;
     if (view_ == patternView_ && generation == patternGeneration_) {

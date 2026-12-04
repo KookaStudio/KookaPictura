@@ -4,6 +4,7 @@
 // "Match Color" state while Cancel restores the layer exactly.
 
 #include "match_color_dialog.h"
+#include "frame.h"
 
 #include "api/layers_api.h"
 
@@ -59,10 +60,27 @@ QList<double> statsList(const ::rust::Vec<double>& values)
 
 } // namespace
 
+bool MatchColorDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
+bool MatchColorDialog::hasActiveOrigin() const
+{
+    if (!hasOriginalDocument()) {
+        return false;
+    }
+    auto* frame = parentWidget() ? qobject_cast<PicturaMainWindow*>(parentWidget()->window()) : nullptr;
+    return !frame || frame->activeView() == view_;
+}
+
 MatchColorDialog::MatchColorDialog(PictureView* view, ImageView* canvas,
                                    const QList<Source>& sources, QWidget* parent)
-    : QDialog(parent), view_(view), canvas_(canvas), sources_(sources)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), canvas_(canvas), sources_(sources)
 {
+    for (Source& source : sources_) {
+        source.generation = source.view ? source.view->document_generation() : 0;
+    }
     setObjectName(QStringLiteral("matchColorDialog"));
     setWindowTitle(tr("Match Color"));
     buildUi();
@@ -237,13 +255,28 @@ void MatchColorDialog::buildUi()
     rebuildLayerCombo();
 }
 
+bool MatchColorDialog::hasValidSource() const
+{
+    const int index = sourceCombo_->currentIndex();
+    if (index == kNoneSource || index == kLoadedSource) {
+        return true;
+    }
+    const int sourceIndex = index - kLoadedSource - 1;
+    if (sourceIndex < 0 || sourceIndex >= sources_.size()) {
+        return false;
+    }
+    const Source& source = sources_.at(sourceIndex);
+    return source.view && source.view->has_document()
+        && source.view->document_generation() == source.generation;
+}
+
 void MatchColorDialog::rebuildLayerCombo()
 {
     const QSignalBlocker block(layerCombo_);
     layerCombo_->clear();
     layerPaths_.clear();
     layerCombo_->setEnabled(sourceCombo_->currentIndex() >= kLoadedSource + 1);
-    if (!layerCombo_->isEnabled()) {
+    if (!layerCombo_->isEnabled() || !hasValidSource()) {
         return;
     }
     PictureView* source = sources_.at(sourceCombo_->currentIndex() - kLoadedSource - 1).view;
@@ -265,7 +298,7 @@ void MatchColorDialog::rebuildLayerCombo()
 
 void MatchColorDialog::recomputeStats()
 {
-    if (!view_) {
+    if (!hasActiveOrigin() || !hasValidSource()) {
         targetStats_.clear();
         sourceStats_.clear();
         return;
@@ -301,7 +334,7 @@ void MatchColorDialog::recomputeStats()
 
 void MatchColorDialog::applyPreview()
 {
-    if (!view_ || targetStats_.isEmpty() || sourceStats_.isEmpty()) {
+    if (!hasActiveOrigin() || !hasValidSource() || targetStats_.isEmpty() || sourceStats_.isEmpty()) {
         cancelPreview();
         return;
     }
@@ -321,7 +354,7 @@ void MatchColorDialog::applyPreview()
 
 void MatchColorDialog::cancelPreview()
 {
-    if (view_ && previewing_) {
+    if (hasOriginalDocument() && previewing_) {
         filter_preview_cancel(*view_);
     }
     previewing_ = false;
@@ -367,7 +400,12 @@ void MatchColorDialog::loadStatistics()
 void MatchColorDialog::accept()
 {
     // The commit re-applies to the whole layer from the pre-preview pixels.
-    if (view_ && !targetStats_.isEmpty() && !sourceStats_.isEmpty()
+    if (!hasActiveOrigin() || !hasValidSource()) {
+        cancelPreview();
+        QDialog::reject();
+        return;
+    }
+    if (!targetStats_.isEmpty() && !sourceStats_.isEmpty()
         && image_match_color_apply(*view_, targetStats_, sourceStats_,
                                    ignoreSelection_->isChecked(), neutralize_->isChecked(),
                                    luminanceSpin_->value(), intensitySpin_->value(),

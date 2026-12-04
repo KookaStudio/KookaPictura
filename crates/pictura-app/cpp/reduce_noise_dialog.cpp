@@ -24,9 +24,14 @@ const int kPadSize = 250;
 
 } // namespace
 
+bool ReduceNoiseDialog::hasOriginalDocument() const
+{
+    return view_ && view_->has_document() && view_->document_generation() == documentGeneration_;
+}
+
 ReduceNoiseDialog::ReduceNoiseDialog(PictureView* view, const FilterCommandSpec& spec,
                                      QWidget* parent)
-    : QDialog(parent), view_(view), spec_(spec)
+    : QDialog(parent), view_(view), documentGeneration_(view ? view->document_generation() : 0), spec_(spec)
 {
     setWindowTitle(spec.label);
 
@@ -215,7 +220,7 @@ void ReduceNoiseDialog::renderPad()
 void ReduceNoiseDialog::valuesChanged(bool canvas)
 {
     renderPad();
-    if (!canvas || !shownOnce_ || !preview_->isChecked() || !view_ || !view_->has_document()) {
+    if (!canvas || !shownOnce_ || !preview_->isChecked() || !hasOriginalDocument()) {
         return;
     }
     if (filter_preview(*view_, spec_.kind, values())) {
@@ -225,7 +230,7 @@ void ReduceNoiseDialog::valuesChanged(bool canvas)
 
 void ReduceNoiseDialog::discardPreview()
 {
-    if (previewShown_ && view_) {
+    if (previewShown_ && hasOriginalDocument()) {
         filter_preview_cancel(*view_);
         previewShown_ = false;
     }
@@ -250,7 +255,7 @@ bool ReduceNoiseDialog::get(PictureView* view, const FilterCommandSpec& spec,
 {
     ReduceNoiseDialog dialog(view, spec, parent);
     dialog.setValues(initial);
-    if (runDialog(dialog, parent) != QDialog::Accepted) {
+    if (runDialog(dialog, parent) != QDialog::Accepted || !dialog.hasOriginalDocument()) {
         return false;
     }
     *out = dialog.values();

@@ -9,6 +9,7 @@
 // Rust session renders them.
 
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtWidgets/QDialog>
 
 class QButtonGroup;
@@ -69,7 +70,9 @@ private:
     void pickGridColor();
     void finish(bool keep);
 
-    PictureView* view_ = nullptr;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     bool ready_ = false;
     bool finished_ = false;
     QList<double> committed_;

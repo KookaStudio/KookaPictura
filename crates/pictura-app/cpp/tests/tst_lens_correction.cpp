@@ -158,6 +158,7 @@ private slots:
     void smartObjectStoresItsSettings();
     void rasterLayerStaysDestructive();
     void smartObjectRefusesOffTheGate();
+    void staleDialogDoesNotSaveSettings();
 
 private:
     std::unique_ptr<LensCorrectionDialog> showDialog();
@@ -221,10 +222,10 @@ void LensCorrectionTest::menuFollowsDepthAndMode()
         window_->closeActiveDocument(false);
         return enabled;
     };
-    // 8- and 16-bit RGB and Grayscale take it; 32-bit, CMYK, and Lab do not.
+    // 16-bit is Adobe-eligible but its native pixel store cannot be filtered by the byte engine.
     QCOMPARE(enabledAfter([](pictura::PictureView&) { return true; }), 1);
     QCOMPARE(enabledAfter([](pictura::PictureView& v) { return pictura::convert_image_depth(v, 16); }),
-             1);
+             0);
     QCOMPARE(enabledAfter([](pictura::PictureView& v) { return pictura::convert_image_depth(v, 32); }),
              0);
     for (const char* mode : {"grayscale", "cmyk", "lab"}) {
@@ -666,11 +667,14 @@ void LensCorrectionTest::lastFilterRefusesOffSixteenBit()
     });
     window_->registry()->dispatch(pictura::commandIdForPath(kPath));
     QCOMPARE(filter_last_kind(*view), QStringLiteral("lens-correction"));
-    // 16-bit still takes it; 32-bit does not, on any path.
+    // The Adobe 16-bit rule permits it, but native pixel stores are protected.
     QVERIFY(pictura::convert_image_depth(*view, 16));
     const int at16 = view->history_count();
-    window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FilterLastFilter));
-    QCOMPARE(view->history_count(), at16 + 1);
+    window_->registry()->refresh();
+    QVERIFY(!window_->registry()->action(QString::fromLatin1(pictura::command_ids::FilterLastFilter))->isEnabled());
+    QVERIFY(!pictura::apply_filter_params(*view, QStringLiteral("lens-correction"), filter_last_params(*view)));
+    QVERIFY(filter_last_error(*view).contains(QStringLiteral("native high-depth")));
+    QCOMPARE(view->history_count(), at16);
     QVERIFY(pictura::convert_image_depth(*view, 32));
     const int history = view->history_count();
     bool opened = false;
@@ -684,6 +688,7 @@ void LensCorrectionTest::lastFilterRefusesOffSixteenBit()
         QString::fromLatin1(pictura::command_ids::FilterLastFilterSettings));
     QVERIFY(!opened);
     window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::FilterLastFilter));
+    QVERIFY(!pictura::apply_filter_params(*view, QStringLiteral("lens-correction"), filter_last_params(*view)));
     QCOMPARE(view->history_count(), history);
     QVERIFY(filter_last_error(*view).contains(QStringLiteral("8- or 16-bit")));
     QVERIFY(window_->closeActiveDocument(false));
@@ -782,6 +787,34 @@ void LensCorrectionTest::smartObjectRefusesOffTheGate()
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), count);
     QVERIFY(filter_last_error(*view).contains(QStringLiteral("8- or 16-bit")));
     QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LensCorrectionTest::staleDialogDoesNotSaveSettings()
+{
+    pictura::PictureView view;
+    QVERIFY(view.new_document(32, 32, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    {
+        LensCorrectionDialog baseline(&view);
+        QVERIFY(baseline.ready());
+        box(&baseline, "lcDistortion")->setValue(17);
+        baseline.accept();
+        QCOMPARE(baseline.result(), int(QDialog::Accepted));
+    }
+    const auto previous = pictura::lc_previous();
+    QVERIFY(!previous.empty());
+    {
+        LensCorrectionDialog stale(&view);
+        QVERIFY(stale.ready());
+        box(&stale, "lcDistortion")->setValue(41);
+        QVERIFY(view.new_document(32, 32, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+        stale.accept();
+        QCOMPARE(stale.result(), int(QDialog::Rejected));
+    }
+    const auto after = pictura::lc_previous();
+    QCOMPARE(after.size(), previous.size());
+    for (size_t i = 0; i < previous.size(); ++i) {
+        QCOMPARE(after[i], previous[i]);
+    }
 }
 
 PICTURA_QT_TEST_MAIN(LensCorrectionTest)

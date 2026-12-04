@@ -382,6 +382,7 @@ qinvokable	set_step_with_dialog	set_step_with_dialog	api/engine_bridge.h	pictura
 qinvokable	set_windows_platform	set_windows_platform	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qinvokable	snapshot	snapshot	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qsignal	changed	changed	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
+free	adjustment_document_takes	adjustment_document_takes	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	apply_filter_params	apply_filter_params	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	apply_filter_stack	apply_filter_stack	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	apply_image_read	apply_image_read	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_apply_image.cxxqt.h

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtCore/QRect>
 #include <QtWidgets/QDialog>
 
@@ -39,7 +40,10 @@ private:
     void preview();
     void cancelPreview();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     QRect visible_;
     bool previewing_ = false;
     bool loading_ = false;

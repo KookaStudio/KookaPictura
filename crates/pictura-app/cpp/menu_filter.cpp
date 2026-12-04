@@ -12,6 +12,7 @@
 #include <QtCore/QDebug>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
+#include <QtCore/QPointer>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QStatusBar>
@@ -245,7 +246,8 @@ void MenuRegistrar::reportFilterRefusal(PictureView* view)
 void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
 {
     PictureView* view = activeView();
-    if (!view || !filter_target_ready(*view) || refuseEmptyBlur(view, spec, dialogParent())) {
+    if (!view || !filter_target_ready(*view) || !filter_document_takes(*view, spec.kind)
+        || refuseEmptyBlur(view, spec, dialogParent())) {
         return;
     }
     if (spec.params.isEmpty()) {
@@ -268,8 +270,15 @@ void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
         const QColor bg = tools_ ? tools_->background() : QColor(Qt::white);
         initial = {4, 8, 25, 1, double(bg.red()), double(bg.green()), double(bg.blue())};
     }
+    QPointer<PictureView> origin(view);
+    const auto generation = view->document_generation();
     if (runFilterDialog(view, spec, previewViewFor(activeDocumentCanvases()), initial,
                         &values, &kind, activeDocumentName(), dialogParent())) {
+        if (!origin || origin->document_generation() != generation || activeView() != origin
+            || !filter_document_takes(*origin, kind)) {
+            if (origin && origin->document_generation() == generation) filter_preview_cancel(*origin);
+            return;
+        }
         if (commitFilter(dialogParent(), view, activeDocumentCanvases(), kind, values)) {
             refresh();
             commands_->recordCommand(commandIdForPath(spec.path), filterParams(kind, values));
@@ -296,9 +305,12 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
     if (index < layer_smart_filter_count(*view, path) - 1) {
         noteStackedSmartFilterEdit(dialogParent());
     }
-    if (!smart_filter_edit_begin(*view, path, index)) {
+    if (!filter_document_takes(*view, editKind == 4 ? QStringLiteral("cutout") : kinds.first())
+        || !smart_filter_edit_begin(*view, path, index)) {
         return;
     }
+    QPointer<PictureView> origin(view);
+    const auto generation = view->document_generation();
     if (editKind == 4) {
         QList<FilterGalleryDialog::Effect> effects;
         int at = 0;
@@ -310,6 +322,8 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
         FilterGalleryDialog dialog(view, dialogParent(), tools_ ? tools_->background() : QColor(Qt::white));
         dialog.setEffects(effects);
         if (runDialog(dialog, dialogParent()) == QDialog::Accepted
+            && origin && origin->document_generation() == generation && activeView() == origin
+            && filter_document_takes(*origin, QStringLiteral("cutout"))
             && dialog.commit() == FilterGalleryDialog::CommitResult::Refused) {
             reportFilterRefusal(view);
         }
@@ -318,11 +332,13 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
         QString kind;
         if (runFilterDialog(view, *spec, previewViewFor(activeDocumentCanvases()), params, &values,
                             &kind, activeDocumentName(), dialogParent())
+            && origin && origin->document_generation() == generation && activeView() == origin
+            && filter_document_takes(*origin, kind)
             && !commitFilter(dialogParent(), view, activeDocumentCanvases(), kind, values)) {
             reportFilterRefusal(view);
         }
     }
-    smart_filter_edit_end(*view);
+    if (origin && origin->document_generation() == generation) smart_filter_edit_end(*origin);
     refresh();
 }
 
@@ -369,11 +385,16 @@ void MenuRegistrar::wireFilterMenu()
     commands_->setImplemented(gallery, true);
     commands_->setHandler(gallery, [this, gallery]() {
         PictureView* view = activeView();
-        if (!view || !filter_target_ready(*view)) {
+        if (!view || !filter_target_ready(*view)
+            || !filter_document_takes(*view, QStringLiteral("cutout"))) {
             return;
         }
+        QPointer<PictureView> origin(view);
+        const auto generation = view->document_generation();
         FilterGalleryDialog dialog(view, dialogParent(), tools_ ? tools_->background() : QColor(Qt::white));
-        if (runDialog(dialog, dialogParent()) != QDialog::Accepted) {
+        if (runDialog(dialog, dialogParent()) != QDialog::Accepted
+            || !origin || origin->document_generation() != generation || activeView() != origin
+            || !filter_document_takes(*origin, QStringLiteral("cutout"))) {
             return;
         }
         switch (dialog.commit()) {
@@ -390,7 +411,8 @@ void MenuRegistrar::wireFilterMenu()
     });
     commands_->setEnabledProvider(gallery, [this]() {
         PictureView* view = activeView();
-        return view && filter_target_ready(*view);
+        return view && filter_target_ready(*view)
+            && filter_document_takes(*view, QStringLiteral("cutout"));
     });
     commands_->setExecutor(gallery, [this](const CommandParams& params) {
         PictureView* view = activeView();
@@ -434,7 +456,8 @@ void MenuRegistrar::wireFilterMenu()
     });
     commands_->setEnabledProvider(command_ids::FilterLastFilter, [this]() {
         PictureView* view = activeView();
-        return view && view->has_document() && filter_has_last(*view) && filter_target_ready(*view);
+        return view && view->has_document() && filter_has_last(*view) && filter_target_ready(*view)
+            && filter_document_takes(*view, filter_last_kind(*view));
     });
     commands_->setLabelProvider(command_ids::FilterLastFilter, [this]() {
         PictureView* view = activeView();
@@ -473,8 +496,15 @@ void MenuRegistrar::wireFilterMenu()
         }
         QList<double> values;
         QString kind;
+        QPointer<PictureView> origin(view);
+        const auto generation = view->document_generation();
         if (runFilterDialog(view, *spec, previewViewFor(activeDocumentCanvases()), filter_last_params(*view),
                             &values, &kind, activeDocumentName(), dialogParent())) {
+            if (!origin || origin->document_generation() != generation || activeView() != origin
+                || !filter_document_takes(*origin, kind)) {
+                if (origin && origin->document_generation() == generation) filter_preview_cancel(*origin);
+                return;
+            }
             if (commitFilter(dialogParent(), view, activeDocumentCanvases(), kind, values)) {
                 refresh();
                 commands_->recordCommand(command_ids::FilterLastFilterSettings,
@@ -490,7 +520,7 @@ void MenuRegistrar::wireFilterMenu()
             return false;
         }
         const FilterCommandSpec* spec = filterCommandForKind(filter_last_kind(*view));
-        return spec && !spec->params.isEmpty();
+        return spec && !spec->params.isEmpty() && filter_document_takes(*view, spec->kind);
     });
     commands_->setExecutor(command_ids::FilterLastFilterSettings,
                            [this](const CommandParams& params) {

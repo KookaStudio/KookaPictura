@@ -2,6 +2,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtCore/QPair>
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
@@ -124,7 +125,9 @@ private:
     double fitZoom() const;
     void renderNextThumbnail();
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     QColor paperColor_;
     QList<Effect> effects_;
     int selected_ = 0;

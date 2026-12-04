@@ -74,6 +74,7 @@ private slots:
     void showBackdropLaysOtherLayersOverOrUnder();
     void aSelectionConfinesThePreviewAndCommitToItsBounds();
     void aNonRectangularSelectionProcessesItsBoundingBox();
+    void staleOrClosedOriginIsRefused();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -772,6 +773,35 @@ void LiquifyDialogTest::aNonRectangularSelectionProcessesItsBoundingBox()
     QVERIFY2(outsideShapeChanged,
              "the bounding box is processed, not the selection's shape");
     view->deselect();
+}
+
+void LiquifyDialogTest::staleOrClosedOriginIsRefused()
+{
+    auto view = std::make_unique<pictura::PictureView>();
+    QVERIFY(view->new_document(160, 120, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    {
+        LiquifyDialog dialog(view.get(), QStringLiteral("Origin"));
+        QVERIFY(dialog.ready());
+        dialog.canvas()->strokeForTest(kDrag);
+        QVERIFY(view->new_document(160, 120, QStringLiteral("rgb"), 8, QStringLiteral("white")));
+        auto* show = dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowBackdrop"));
+        QVERIFY(show);
+        show->setChecked(true);
+        dialog.accept();
+        QCOMPARE(dialog.result(), int(QDialog::Rejected));
+        QCOMPARE(dialog.meshId(), 0);
+    }
+    {
+        LiquifyDialog dialog(view.get(), QStringLiteral("Origin"));
+        QVERIFY(dialog.ready());
+        view.reset();
+        auto* show = dialog.findChild<QCheckBox*>(QStringLiteral("liquifyShowBackdrop"));
+        QVERIFY(show);
+        show->setChecked(true);
+        dialog.accept();
+        QCOMPARE(dialog.result(), int(QDialog::Rejected));
+        QCOMPARE(dialog.meshId(), 0);
+    }
 }
 
 PICTURA_QT_TEST_MAIN(LiquifyDialogTest)

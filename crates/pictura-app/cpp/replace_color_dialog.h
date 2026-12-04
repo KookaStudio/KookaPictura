@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
 #include <QtCore/QString>
@@ -37,7 +38,7 @@ public:
                        QWidget* parent = nullptr);
     ~ReplaceColorDialog() override;
 
-    PictureView* view() const { return view_; }
+    PictureView* view() const;
     // Take the composite colour at document `imagePos` (the canvas sampler's entry).
     void sampleAt(const QPointF& imagePos);
     QString samplesString() const;
@@ -72,7 +73,10 @@ private:
     // Set Hue / Saturation / Lightness so the sampled colour becomes `result`.
     void pickResult(const QColor& result);
 
-    PictureView* view_ = nullptr;
+    bool hasOriginalDocument() const;
+    bool hasActiveOrigin() const;
+    QPointer<PictureView> view_;
+    quint64 documentGeneration_ = 0;
     ToolController* tools_ = nullptr;
     ImageView* canvas_ = nullptr;
     QVector<Sample> samples_;

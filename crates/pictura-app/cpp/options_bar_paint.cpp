@@ -1,3 +1,4 @@
+#include <QtGui/QStandardItemModel>
 // The options bars of the tools ported from photorust's healing and paint
 // families: Red Eye, Color Replacement, and Mixer Brush. Part of OptionsBar;
 // split from options_bar.cpp along the page seam.
@@ -252,6 +253,20 @@ void OptionsBar::refreshDocumentFacts()
         return;
     }
     colorReplaceDepth_ = depth;
+    for (const auto& name : {QStringLiteral("optionsBrushMode"), QStringLiteral("optionsGradientMode")}) {
+        for (auto* combo : findChildren<QComboBox*>(name)) {
+            auto* model = qobject_cast<QStandardItemModel*>(combo->model());
+            if (!model) {
+                continue;
+            }
+            for (int i = 0; i < combo->count(); ++i) {
+                const QString mode = combo->itemData(i).toString();
+                if (auto* item = model->item(i)) {
+                    item->setEnabled(depth != 32 || (mode != QStringLiteral("behind") && mode != QStringLiteral("clear")));
+                }
+            }
+        }
+    }
     if (!colorReplaceMode_ || !colorReplace_) {
         return;
     }
