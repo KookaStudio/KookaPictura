@@ -38,6 +38,9 @@ void ToolController::bindCanvas(ImageView* canvas)
         setActiveTool(ToolId::Move);
     }
     if (canvas_ == canvas) {
+        if (boundView_ != view()) {
+            cancelHudColorPicker();
+        }
         refreshPuppetWarpBinding();
         boundView_ = view();
         if (puppetWarpActive()) {
@@ -67,6 +70,7 @@ void ToolController::bindCanvas(ImageView* canvas)
     if (!canvas_) {
         return;
     }
+    bindHudColorPicker();
     connect(canvas_, &ImageView::mousePressed, this, &ToolController::handlePressed);
     connect(canvas_, &ImageView::mouseDoubleClicked, this, [this](const QPointF& pos, int mods, bool* handled) {
         if (puppetWarpActive()) {

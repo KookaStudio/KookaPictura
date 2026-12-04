@@ -78,6 +78,7 @@ fields! {
     "color" / "gamutWarningRgb": i32 = 0x80_80_80;
     "color" / "gamutWarningOpacity": i32 = 100;
     "general" / "pickerChoice": i32 = 0;
+    "general" / "hudColorPicker": i32 = 0;
     "general" / "imageInterpolation": String = "bicubic".into();
     "general" / "useShiftKeyForToolSwitch": bool = true;
     "general" / "zoomResizesWindows": bool = false;
@@ -269,7 +270,7 @@ fn normalize(key: &str, value: Json) -> Result<Json, String> {
         "colorPolicy" | "cmykPolicy" | "nativeSaveCompatibility" => Json::from(bounded(0..=2, 0)),
         "flickPanning" => Json::from(bounded(0..=2, 0)),
         "renderIntent" => Json::from(bounded(0..=3, 1)),
-        "pickerChoice" | "rawSettingsStore" => Json::from(bounded(0..=1, 0)),
+        "pickerChoice" | "hudColorPicker" | "rawSettingsStore" => Json::from(bounded(0..=1, 0)),
         "imageInterpolation" => Json::from(
             value
                 .as_str()
