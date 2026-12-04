@@ -68,6 +68,9 @@ struct SessionState {
     bool proofSimulatePaper = false;
     bool proofSimulateBlack = false;
     bool proofColors = false;
+    bool gamutWarning = false;
+    bool pixelAspectPresetsSet = false;
+    QJsonObject pixelAspectPresets;
     // The last Save Adobe PDF settings as canonical `.joboptions` text, minus
     // the passwords (empty until the first PDF save).
     QString pdfOptions;

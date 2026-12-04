@@ -58,6 +58,8 @@ void PicturaMainWindow::registerPreferenceHandlers()
                           [this]() { showPreferences(PreferencesDialog::kInterface); });
     commandRegistry()->setHandler(command_ids::EditPreferencesPerformance,
                           [this]() { showPreferences(PreferencesDialog::kPerformance); });
+    commandRegistry()->setHandler(command_ids::EditPreferencesTransparencyGamut,
+                          [this]() { showPreferences(PreferencesDialog::kTransparencyGamut); });
     commandRegistry()->setHandler(command_ids::EditPreferencesUnits,
                           [this]() { showPreferences(PreferencesDialog::kUnits); });
     commandRegistry()->setHandler(command_ids::EditPreferencesGuides,
@@ -77,6 +79,20 @@ void PicturaMainWindow::showPreferences(const QString& page)
 {
     if (!preferencesDialog_) {
         preferencesDialog_ = new PreferencesDialog(this);
+        connect(preferencesDialog_, &PreferencesDialog::gamutWarningAppearanceChanged, this,
+                [this](int rgb, int opacity) {
+                    const auto before = loadPreferences();
+                    auto after = before;
+                    after.gamutWarningRgb = rgb;
+                    after.gamutWarningOpacity = opacity;
+                    if (savePreferences(before, after)) {
+                        gamutWarningRgb_ = rgb;
+                        gamutWarningOpacity_ = opacity;
+                        refreshProofState();
+                    }
+                    preferencesDialog_->setGamutWarningAppearance(
+                        gamutWarningRgb_, gamutWarningOpacity_);
+                });
         preferencesDialog_->setHistoryLogSettings(historyLog_);
         connect(preferencesDialog_, &PreferencesDialog::historyLogChanged, this,
                 [this](const HistoryLogSettings& settings) {
@@ -336,6 +352,7 @@ void PicturaMainWindow::showPreferences(const QString& page)
                     saveSession();
                 });
     }
+    preferencesDialog_->setGamutWarningAppearance(gamutWarningRgb_, gamutWarningOpacity_);
     preferencesDialog_->openOn(page);
 }
 

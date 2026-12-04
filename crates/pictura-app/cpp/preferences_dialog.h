@@ -38,6 +38,7 @@ public:
     static const QString kInterface;
     static const QString kFileHandling;
     static const QString kPerformance;
+    static const QString kTransparencyGamut;
     static const QString kUnits;
     static const QString kGuides;
     static const QString kType;
@@ -71,6 +72,7 @@ public:
     void setPickerChoice(int choice);
     int pickerChoice() const;
     void setGpuCompute(bool on);
+    void setGamutWarningAppearance(int rgb, int opacity);
     // Memory Usage, in percent of the host's memory (#1211).
     void setMemoryUsagePercent(int percent);
     void setGpuComputeEnabled(bool on);
@@ -143,6 +145,7 @@ signals:
     void guideAppearanceChanged(const QColor& color, bool dashed);
     void gridSettingsChanged(const QColor& color, int style, int unit, double every,
                              int subdivisions);
+    void gamutWarningAppearanceChanged(int rgb, int opacity);
     void rulerUnitChanged(int unit);
     void traditionalPointsChanged(bool on);
     void columnSizeChanged(double widthInches, double gutterInches);
@@ -210,6 +213,11 @@ private:
     QDoubleSpinBox* gridEvery_ = nullptr;
     QSpinBox* gridSubdivisions_ = nullptr;
     ColorSwatchWidget* gridSwatch_ = nullptr;
+    QWidget* buildGamutWarningPage();
+    ColorSwatchWidget* gamutColor_ = nullptr;
+    QSpinBox* gamutOpacity_ = nullptr;
+    int savedGamutRgb_ = 0x808080;
+    int savedGamutOpacity_ = 100;
     QColor gridColorValue_{0xc0, 0xc0, 0xc0};
     double columnWidthInches_ = 2.5;
     double columnGutterInches_ = 1.0 / 6.0;

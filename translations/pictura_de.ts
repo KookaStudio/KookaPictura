@@ -740,6 +740,10 @@ GPU-Treiber: %5</translation>
         <translation>Benutzerdefiniert</translation>
     </message>
     <message>
+        <source>Custom Ratio…</source>
+        <translation>Benutzerdefiniertes Verhältnis…</translation>
+    </message>
+    <message>
         <source>Custom…</source>
         <translation>Benutzerdefiniert…</translation>
     </message>
@@ -822,6 +826,10 @@ GPU-Treiber: %5</translation>
     <message>
         <source>Delete Layers</source>
         <translation>Ebenen löschen</translation>
+    </message>
+    <message>
+        <source>Delete Preset…</source>
+        <translation>Vorgabe löschen…</translation>
     </message>
     <message>
         <source>Delete Workspace…</source>
@@ -2008,6 +2016,14 @@ GPU-Treiber: %5</translation>
         <translation>Zusammenziehen</translation>
     </message>
     <message>
+        <source>Pixel Aspect Ratio</source>
+        <translation>Pixel-Seitenverhältnis</translation>
+    </message>
+    <message>
+        <source>Pixel Aspect Ratio Correction</source>
+        <translation>Pixel-Seitenverhältnis korrigieren</translation>
+    </message>
+    <message>
         <source>Pixel Grid</source>
         <translation>Pixelraster</translation>
     </message>
@@ -2234,6 +2250,10 @@ GPU-Treiber: %5</translation>
     <message>
         <source>Reset Paragraph</source>
         <translation>Absatz zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Reset Presets…</source>
+        <translation>Vorgaben zurücksetzen…</translation>
     </message>
     <message>
         <source>Reset Transform</source>

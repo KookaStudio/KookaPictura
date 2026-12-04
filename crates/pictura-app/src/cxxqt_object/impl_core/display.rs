@@ -99,7 +99,11 @@ impl PictureViewRust {
         }
         let mut data = crop.data().to_vec();
         if source != TileSource::Mask {
+            let gamut_mask = self.canvas_gamut_mask(&data);
             self.proof_rgba(&mut data);
+            if let Some(mask) = gamut_mask {
+                self.gamut_warning.apply(&mut data, &mask);
+            }
         }
         (
             level_display_image_data(data, crop.width() as i32, crop.height() as i32),

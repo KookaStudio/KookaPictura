@@ -1,6 +1,8 @@
 #include <QtTest/QtTest>
 
+#include "api/document_api.h"
 #include "api/document_bridge.h"
+#include "api/proofing_bridge.h"
 #include "commands.h"
 #include "control_server.h"
 #include "control_test_client.h"
@@ -132,6 +134,7 @@ private slots:
     void restrictsIncompleteResources();
     void readOnlyRejectsEditsAndSaves();
     void usesOriginalCompositeForCompatibility();
+    void gamutWarningSkipsCompatibilityPreview();
     void refreshesAccessOnReplacement();
     void writesFlattenedCompatibilityCopy();
     void refusesUnsafeCompatibilityCopies();
@@ -423,6 +426,28 @@ void DocumentVersionPolicyTest::usesOriginalCompositeForCompatibility()
     QVERIFY(!install(stamp() + versionInfo(false), QStringLiteral("no-composite.psd")).isEmpty());
     QVERIFY(!pictura::compatibility_preview_available(*window_->activeView()));
     QVERIFY(window_->activeView()->open_notice().contains(QStringLiteral("preview")));
+}
+
+void DocumentVersionPolicyTest::gamutWarningSkipsCompatibilityPreview()
+{
+    const auto source = dir_->filePath(QStringLiteral("green.png"));
+    QImage green(4, 4, QImage::Format_RGB32);
+    green.fill(Qt::green);
+    QVERIFY(green.save(source));
+    QVERIFY(window_->openDocumentAtPath(source, false));
+    auto* view = window_->activeView();
+    QVERIFY(view);
+    const auto base = dir_->filePath(QStringLiteral("editable.psd"));
+    QVERIFY(pictura::document_api::saveCopy(*view, base));
+    const auto path = dir_->filePath(QStringLiteral("compatibility-gamut.psd"));
+    QVERIFY(writeFile(path, withResources(readFile(base), stamp() + versionInfo())));
+    QVERIFY(window_->openDocumentAtPath(path, false));
+    view = window_->activeView();
+    QVERIFY(view && pictura::compatibility_preview_available(*view));
+    const QImage before = view->canvas_display_image(0, 0, 0, 4, 4);
+    QCOMPARE(before.pixelColor(1, 1), QColor(Qt::green));
+    pictura::set_gamut_warning(*view, true, 0x808080, 100);
+    QCOMPARE(view->canvas_display_image(0, 0, 0, 4, 4), before);
 }
 
 void DocumentVersionPolicyTest::refreshesAccessOnReplacement()

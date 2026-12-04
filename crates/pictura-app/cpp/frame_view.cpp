@@ -47,6 +47,7 @@ void PicturaMainWindow::loadViewSession(const SessionState& state)
     extras_ = state.extras;
     extrasMembers_ = state.extrasMembersSet ? state.extrasMembers : defaultExtrasMembers();
     lockSlices_ = state.lockSlices;
+    loadPixelAspectPresets(state);
     gridColor_ = state.gridColor;
     gridStyle_ = state.gridStyle;
     gridUnit_ = state.gridUnit;
@@ -191,6 +192,7 @@ void PicturaMainWindow::refreshViewOverlays()
         }
         PictureView* view = window->doc->view;
         ImageView* canvas = window->canvas;
+        canvas->setPixelAspectRatio(pictura::pixel_aspect_ratio(*view));
         applyGridState(*window);
         if (!view->has_document()) {
             canvas->clearSliceOverlay();
@@ -385,6 +387,7 @@ void PicturaMainWindow::refreshDocumentSelection(DocEntry& doc)
 void PicturaMainWindow::registerViewHandlers()
 {
     registerHdrPreviewHandler();
+    registerPixelAspectHandlers();
     CommandRegistry* registry = commandRegistry();
     if (!registry) {
         return;

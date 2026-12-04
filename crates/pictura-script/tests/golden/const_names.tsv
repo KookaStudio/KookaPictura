@@ -63,6 +63,7 @@ EditPreferencesInterface	edit.preferences.interface
 EditPreferencesPerformance	edit.preferences.performance
 EditPreferencesUnits	edit.preferences.unitsRulers
 EditPreferencesGuides	edit.preferences.guidesGridSlices
+EditPreferencesTransparencyGamut	edit.preferences.transparency..gamut
 EditPreferencesType	edit.preferences.type
 EditPreferencesAgentControl	edit.preferences.agentControl
 EditAssignProfile	edit.assignProfile
@@ -237,6 +238,11 @@ ViewProofSetupWorkingCmyk	view.proof.setup.working.cmyk
 ViewProofSetupWorkingGray	view.proof.setup.working.gray
 ViewProofSetupCustom	view.proof.setup.custom
 ViewProofColors	view.proof.colors
+ViewGamutWarning	view.gamut.warning
+ViewPixelAspectCustom	view.pixel.aspect.ratio.custom.ratio
+ViewPixelAspectDelete	view.pixel.aspect.ratio.delete.preset
+ViewPixelAspectReset	view.pixel.aspect.ratio.reset.presets
+ViewPixelAspectCorrection	view.pixel.aspect.ratio.correction
 ViewRulers	view.rulers
 ViewShowGuides	view.show.guides
 ViewShowSmartGuides	view.show.smartGuides

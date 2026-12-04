@@ -52,8 +52,7 @@ void ImageView::paintTypeOverlay(QPainter& painter)
     if (!o.active) {
         return;
     }
-    const QTransform toWidget = QTransform::fromScale(zoom_, zoom_)
-        * QTransform::fromTranslate(offset_.x(), offset_.y());
+    const QTransform toWidget = imageToUnrotated();
     const QTransform toDevice = toWidget * viewRotation();
     painter.save();
     painter.setClipping(false);

@@ -150,9 +150,10 @@ pub use icc::{
 };
 pub use image_resources::{
     alpha_names, append_channel_display_info, channel_selected_areas, decode_image_resources,
-    display_info, document_resolution, encode_image_resources, frame_image_resource,
-    masked_display_info, remove_channel_display_info, set_alpha_names, set_channel_selected_areas,
-    set_display_info, set_document_resolution, set_recovery_resources, set_vanishing_point_data,
+    display_info, document_pixel_aspect_ratio, document_resolution, encode_image_resources,
+    frame_image_resource, masked_display_info, remove_channel_display_info, set_alpha_names,
+    set_channel_selected_areas, set_display_info, set_document_pixel_aspect_ratio,
+    set_document_resolution, set_recovery_resources, set_vanishing_point_data,
     spot_channel_indices, vanishing_point_data, ChannelDisplayInfo, ImageResource, Resolution,
     ALPHA_NAMES_PASCAL, ALPHA_NAMES_UNICODE, DISPLAY_INFO, EXIF_DATA_1, EXIF_DATA_3, ICC_PROFILE,
     IPTC_NAA, MASKED_AREAS_MODE, RESOLUTION_INFO, SELECTED_AREAS_MODE, SPOT_CHANNEL_MODE,

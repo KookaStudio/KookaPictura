@@ -15,6 +15,7 @@
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
+#include <QtWidgets/QDialogButtonBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFormLayout>
@@ -35,6 +36,7 @@ const QString PreferencesDialog::kGeneral = QStringLiteral("General");
 const QString PreferencesDialog::kInterface = QStringLiteral("Interface");
 const QString PreferencesDialog::kFileHandling = QStringLiteral("File Handling");
 const QString PreferencesDialog::kPerformance = QStringLiteral("Performance");
+const QString PreferencesDialog::kTransparencyGamut = QStringLiteral("Transparency & Gamut");
 const QString PreferencesDialog::kUnits = QStringLiteral("Units & Rulers");
 const QString PreferencesDialog::kGuides = QStringLiteral("Guides, Grid, & Slices");
 const QString PreferencesDialog::kType = QStringLiteral("Type");
@@ -88,7 +90,8 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     stack_->setObjectName(QStringLiteral("preferencesStack"));
     layout->addWidget(stack_, 1);
 
-    realPages_ = {kGeneral, kInterface, kFileHandling, kPerformance, kUnits, kGuides, kType};
+    realPages_ = {kGeneral, kInterface, kFileHandling, kPerformance, kTransparencyGamut,
+                  kUnits, kGuides, kType};
 
     // General: the app's theme brightness and family, and Zoom Resizes Windows.
     auto* generalPage = new QWidget(this);
@@ -314,6 +317,7 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     });
 
     stack_->addWidget(buildPerformancePage());
+    stack_->addWidget(buildGamutWarningPage());
     stack_->addWidget(buildUnitsPage());
     stack_->addWidget(buildGuidesPage());
 
@@ -366,6 +370,48 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
             label->setTextFormat(Qt::PlainText);
         }
     }
+}
+
+QWidget* PreferencesDialog::buildGamutWarningPage()
+{
+    auto* page = new QWidget(this);
+    auto* form = new QFormLayout(page);
+    gamutColor_ = swatch(QColor::fromRgb(savedGamutRgb_), page);
+    gamutColor_->setObjectName(QStringLiteral("preferencesGamutWarningColor"));
+    gamutColor_->setAccessibleName(tr("Gamut warning colour"));
+    connect(gamutColor_, &QPushButton::clicked, this, [this] {
+        const QColor color = QColorDialog::getColor(gamutColor_->color(), this,
+                                                     tr("Gamut Warning Colour"));
+        if (color.isValid()) {
+            gamutColor_->setColor(color);
+        }
+    });
+    gamutOpacity_ = new QSpinBox(page);
+    gamutOpacity_->setObjectName(QStringLiteral("preferencesGamutWarningOpacity"));
+    gamutOpacity_->setRange(0, 100);
+    gamutOpacity_->setValue(savedGamutOpacity_);
+    gamutOpacity_->setSuffix(QStringLiteral("%"));
+    form->addRow(tr("Gamut warning colour"), gamutColor_);
+    form->addRow(tr("Warning opacity"), gamutOpacity_);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Cancel, page);
+    buttons->setObjectName(QStringLiteral("gamutAppearanceButtons"));
+    form->addRow(buttons);
+    connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this] {
+        const int rgb = int(gamutColor_->color().rgb() & 0xffffff);
+        emit gamutWarningAppearanceChanged(rgb, gamutOpacity_->value());
+    });
+    connect(buttons, &QDialogButtonBox::rejected, this, [this] {
+        setGamutWarningAppearance(savedGamutRgb_, savedGamutOpacity_);
+    });
+    return page;
+}
+
+void PreferencesDialog::setGamutWarningAppearance(int rgb, int opacity)
+{
+    savedGamutRgb_ = rgb;
+    savedGamutOpacity_ = opacity;
+    gamutColor_->setColor(QColor::fromRgb(rgb));
+    gamutOpacity_->setValue(opacity);
 }
 
 void PreferencesDialog::setLanguageChoices(const QString& savedChoice)

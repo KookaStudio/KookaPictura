@@ -73,7 +73,7 @@ void ImageView::paintAnnotations(QPainter& painter)
         && !rulerShown_) {
         return;
     }
-    const auto toWidget = [this](const QPointF& p) { return p * zoom_ + offset_; };
+    const auto toWidget = [this](const QPointF& p) { return imageToUnrotated().map(p); };
     painter.save();
     painter.setTransform(viewRotation());
     painter.setClipping(false);

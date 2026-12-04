@@ -23,16 +23,7 @@ void PicturaMainWindow::registerProofHandlers()
 {
     const auto select = [this](int device) {
         proofDevice_ = qBound(0, device, 4);
-        for (const DocEntry* entry : documents_->docs()) {
-            if (entry && entry->view) {
-                applyProofState(entry->view);
-            }
-        }
-        if (commandRegistry()) {
-            commandRegistry()->refresh();
-        }
-        refresh();
-        updateWindowTitle();
+        refreshProofState();
         saveSession();
     };
     commandRegistry()->setHandler(command_ids::ViewProofSetupWorkingCmyk,
@@ -44,6 +35,17 @@ void PicturaMainWindow::registerProofHandlers()
     commandRegistry()->setHandler(command_ids::ViewProofColors,
                                   [this]() { setProofColors(!proofColors_); });
 
+    commandRegistry()->setHandler(command_ids::ViewGamutWarning, [this]() {
+        PictureView* view = activeView();
+        if (view && view->has_document()) {
+            gamutWarning_ = !gamutWarning_;
+            refreshProofState();
+            saveSession();
+        }
+    });
+    commandRegistry()->setCheckedProvider(command_ids::ViewGamutWarning,
+                                          [this]() { return gamutWarning_; });
+
     commandRegistry()->setCheckedProvider(command_ids::ViewProofSetupWorkingCmyk,
                                           [this]() { return proofDevice_ == 0; });
     commandRegistry()->setCheckedProvider(command_ids::ViewProofSetupWorkingGray,
@@ -52,7 +54,8 @@ void PicturaMainWindow::registerProofHandlers()
                                           [this]() { return proofColors_; });
     for (const char* id : {command_ids::ViewProofSetupWorkingCmyk,
                            command_ids::ViewProofSetupWorkingGray,
-                           command_ids::ViewProofSetupCustom, command_ids::ViewProofColors}) {
+                           command_ids::ViewProofSetupCustom, command_ids::ViewProofColors,
+                           command_ids::ViewGamutWarning}) {
         commandRegistry()->setEnabledProvider(id, [this]() {
             PictureView* view = activeView();
             return view && view->has_document();
@@ -68,6 +71,7 @@ void PicturaMainWindow::applyProofState(PictureView* view)
     pictura::set_proof_setup(*view, proofDevice_, proofIntent_, proofBpc_,
                              proofSimulatePaper_, proofSimulateBlack_);
     pictura::set_proof_colors(*view, proofColors_);
+    pictura::set_gamut_warning(*view, gamutWarning_, gamutWarningRgb_, gamutWarningOpacity_);
 }
 
 void PicturaMainWindow::showProofSetupCustom()
@@ -88,33 +92,27 @@ void PicturaMainWindow::showProofSetupCustom()
     proofBpc_ = out.bpc;
     proofSimulatePaper_ = out.simulatePaper;
     proofSimulateBlack_ = out.simulateBlack;
-    for (const DocEntry* entry : documents_->docs()) {
-        if (entry && entry->view) {
-            applyProofState(entry->view);
-        }
-    }
-    if (commandRegistry()) {
-        commandRegistry()->refresh();
-    }
-    refresh();
-    updateWindowTitle();
+    refreshProofState();
     saveSession();
 }
 
 void PicturaMainWindow::setProofColors(bool on)
 {
     proofColors_ = on;
+    refreshProofState();
+    saveSession();
+}
+
+void PicturaMainWindow::refreshProofState()
+{
     for (const DocEntry* entry : documents_->docs()) {
         if (entry && entry->view) {
             applyProofState(entry->view);
+            forEachCanvas(*entry, [](ImageView* canvas) { canvas->update(); });
         }
-    }
-    if (commandRegistry()) {
-        commandRegistry()->refresh();
     }
     refresh();
     updateWindowTitle();
-    saveSession();
 }
 
 QString PicturaMainWindow::proofSetupName() const

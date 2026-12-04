@@ -66,7 +66,7 @@ void ImageView::paintGuides(QPainter& painter)
     const QRectF frame = viewRect();
     const auto draw = [&](const GuideLine& guide) {
         if (guide.vertical) {
-            const double x = std::floor(guide.position * zoom_ + offset_.x()) + 0.5;
+            const double x = std::floor(guide.position * horizontalZoom() + offset_.x()) + 0.5;
             painter.drawLine(QPointF(x, frame.top()), QPointF(x, frame.bottom()));
         } else {
             const double y = std::floor(guide.position * zoom_ + offset_.y()) + 0.5;

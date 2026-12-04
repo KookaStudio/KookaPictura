@@ -91,6 +91,7 @@ void PicturaMainWindow::setupCanvas(DocWindow& window)
         window.canvas->installEventFilter(fileDropRouter_);
     }
     if (view->has_document()) {
+        window.canvas->setPixelAspectRatio(pictura::pixel_aspect_ratio(*view));
         window.canvas->setDocument(QSize(view->document_width(), view->document_height()));
         window.canvas->setProperty(kFrameRevisionKey, quint64(pictura::frame_revision(*view)));
     } else {

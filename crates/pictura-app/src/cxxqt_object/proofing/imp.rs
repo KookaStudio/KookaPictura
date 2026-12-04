@@ -110,6 +110,8 @@ pub(super) fn set_proof_setup(
     if next != rust.proof {
         rust.proof = next;
         rust.proof_preview.borrow_mut().take();
+        rust.gamut_check.take();
+        rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
     }
 }
 
@@ -119,6 +121,7 @@ pub(super) fn set_proof_colors(mut view: Pin<&mut PictureView>, on: bool) -> boo
         return false;
     }
     rust.proof.colors = on;
+    rust.canvas_revision = rust.canvas_revision.wrapping_add(1);
     true
 }
 

@@ -597,18 +597,15 @@ private:
     QLabel* sizeLabel_ = nullptr;
     QProgressBar* backgroundSaveProgress_ = nullptr;
     ToolHintBar* hintBar_ = nullptr;
-    // The rule between the GPU readout and the hint strip; hidden with the strip.
     QFrame* hintSeparator_ = nullptr;
     QLabel* backendLabel_ = nullptr;
     QLabel* actionLabel_ = nullptr;
-    // The rule before the action label; hidden with the label.
     QFrame* actionSeparator_ = nullptr;
     QToolButton* statusOptionsButton_ = nullptr;
     QAction* hdrExposureAction_ = nullptr;
     QSlider* hdrExposureSlider_ = nullptr;
     QString statusReadout_ = QStringLiteral("sizes");
-    // Scratch Sizes and Efficiency go stale without an event: this refreshes
-    // them while one is shown (#636).
+    // Scratch Sizes and Efficiency need a timer when shown (#636).
     QTimer* statusReadoutTimer_ = nullptr;
     EfficiencyMeter efficiency_;
     bool hintsVisible_ = true;
@@ -633,6 +630,9 @@ private:
     bool proofSimulatePaper_ = false;
     bool proofSimulateBlack_ = false;
     bool proofColors_ = false;
+    bool gamutWarning_ = false;
+    int gamutWarningRgb_ = 0x808080;
+    int gamutWarningOpacity_ = 100;
     bool blackPointCompensation_ = true;
     bool useDither_ = true;
     bool askMismatchOpen_ = false;
@@ -655,15 +655,10 @@ private:
     bool armBirdsEyeShortcut();
     void applyFlickPanning();
     bool updateChecksEnabled_ = true;
-    // Set while a Hand pan is fanned out to the other windows, so the fan-out
-    // never echoes.
     ScreenMode screenMode_ = ScreenMode::Standard;
     int canvasColorIndex_ = 0;
-    // The chrome reveal Tab toggles while in Full Screen Mode (the panel
-    // columns and the menu bar); transient, so leaving the mode restores the
-    // Standard-mode chrome unchanged.
+    // Tab reveals the columns and menu bar temporarily in Full Screen Mode.
     bool fullScreenChromeShown_ = false;
-    // The coordinator owns crash recovery and autosave state.
     void connectRecoveryPreferences(PreferencesDialog* dialog);
     // Frame-owned chrome/settings commands, registered through MenuRegistrar's
     // callback so the menu translation units never name PicturaMainWindow.
@@ -674,14 +669,14 @@ private:
     void registerGuideHandlers();
     void registerProofHandlers();
     void applyProofState(PictureView* view);
+    void refreshProofState();
     void showProofSetupCustom();
     void setProofColors(bool on);
     QString proofSetupName() const;
     void loadGuideSession(const SessionState& state, const Preferences& prefs);
     void loadTypePreferences(const Preferences& prefs);
     void prepareCanvasGuides(const DocWindow& window);
-    // Give the active document's other windows its guides; the tools keep the
-    // active canvas's guides.
+    // Share guides across the document's windows while tools use the active canvas.
     void syncSiblingGuides();
     void applyGuideViewState();
     void connectGuidePreferences(PreferencesDialog* dialog);
@@ -696,6 +691,13 @@ private:
     void refreshViewOverlays();
     void wireViewStateSignals();
     void registerViewHandlers();
+    void registerPixelAspectHandlers();
+    void installPixelAspectPresetMenu();
+    void loadPixelAspectPresets(const SessionState& state);
+    void showCustomPixelAspect();
+    void deletePixelAspectPreset();
+    void resetPixelAspectPresets();
+    QJsonObject pixelAspectPresets_;
     void registerHdrPreviewHandler();
     void showHdrPreviewOptions();
     void buildHdrStatus(QStatusBar* bar, QMenu* menu, QActionGroup* group);
@@ -706,14 +708,12 @@ private:
     bool pathToolActive() const;
     // Units & Rulers: from the preferences page or a ruler's context menu.
     void setRulerUnit(RulerUnit unit);
-    // frame_preferences.cpp: the Edit > Preferences leaves.
     void registerPreferenceHandlers();
     // Command and tool shortcut overrides (frame_shortcuts.cpp).
     void applyShortcutOverrides(const Preferences& prefs);
     void rebuildToolShortcuts();
     QList<QShortcut*> toolKeyShortcuts_;
-    // frame_search.cpp: Help > Search (Shift+Space), the overlay it opens, and
-    // the status-bar hint that names its binding.
+    // Help > Search (Shift+Space) and its status-bar binding hint.
     void registerSearchHandlers();
     void openSearch();
     void runSearchEntry(const SearchEntry& entry);

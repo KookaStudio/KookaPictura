@@ -383,6 +383,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     if (auto* scripts = registry()->menu({QStringLiteral("File"), QStringLiteral("Scripts")})) {
         scriptHost_->populateMenu(*scripts);
     }
+    installPixelAspectPresetMenu();
     const QList<PanelGroup*> stagedGroups = panels_->buildPanels(state, prefs);
     // The Layers row menu's Edit / Replace / Export Contents actions run through
     // the frame, so this is wired here where the panel exists (registerHandlers

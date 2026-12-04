@@ -12,6 +12,9 @@ use pictura_core::Document;
 
 use crate::common::Reader;
 
+mod pixel_aspect;
+pub use pixel_aspect::{document_pixel_aspect_ratio, set_document_pixel_aspect_ratio};
+
 /// The ICC profile resource id.
 pub const ICC_PROFILE: u16 = 1039;
 /// The XMP metadata resource id.
@@ -497,49 +500,61 @@ pub(crate) fn decode_section(section: &[u8]) -> (Vec<ImageResource>, usize) {
     let mut reader = Reader::new(section);
     let mut out = Vec::new();
     let mut consumed = 0;
-    while reader.remaining() >= 4 {
-        let start = reader.pos;
-        let Ok(signature) = reader.take(4) else {
-            break;
-        };
-        if !SIGNATURES.iter().any(|s| s.as_slice() == signature) {
-            break;
-        }
-        let Ok(id) = reader.u16() else {
-            break;
-        };
-        let Ok(name_len) = reader.u8() else {
-            break;
-        };
-        let name_len = name_len as usize;
-        let Ok(raw_name) = reader.take(name_len) else {
-            break;
-        };
-        if !(name_len + 1).is_multiple_of(2) && reader.take(1).is_err() {
-            break;
-        }
-        let name = String::from_utf8_lossy(raw_name)
+    while let Some(record) = read_resource(&mut reader) {
+        let name = String::from_utf8_lossy(record.raw_name)
             .trim_end_matches('\0')
             .to_string();
-        let Ok(size) = reader.u32() else {
-            break;
-        };
-        let size = size as usize;
-        let Ok(data) = reader.take(size) else {
-            break;
-        };
-        if !size.is_multiple_of(2) && reader.take(1).is_err() {
-            break;
-        }
         out.push(ImageResource {
-            id,
+            id: record.id,
             name,
-            data: data.to_vec(),
-            raw: reader.data[start..reader.pos].to_vec(),
+            data: record.data.to_vec(),
+            raw: record.raw.to_vec(),
         });
         consumed = reader.pos;
     }
     (out, consumed)
+}
+
+struct ResourceRecord<'a> {
+    id: u16,
+    raw_name: &'a [u8],
+    data: &'a [u8],
+    raw: &'a [u8],
+}
+
+fn read_resource<'a>(reader: &mut Reader<'a>) -> Option<ResourceRecord<'a>> {
+    let start = reader.pos;
+    let signature = reader.take(4).ok()?;
+    if !SIGNATURES.iter().any(|s| s.as_slice() == signature) {
+        return None;
+    }
+    let id = reader.u16().ok()?;
+    let name_len = usize::from(reader.u8().ok()?);
+    let raw_name = reader.take(name_len).ok()?;
+    if !(name_len + 1).is_multiple_of(2) {
+        reader.take(1).ok()?;
+    }
+    let size = reader.u32().ok()? as usize;
+    let data = reader.take(size).ok()?;
+    if !size.is_multiple_of(2) {
+        reader.take(1).ok()?;
+    }
+    Some(ResourceRecord {
+        id,
+        raw_name,
+        data,
+        raw: &reader.data[start..reader.pos],
+    })
+}
+
+fn image_resource_data(section: &[u8], id: u16) -> Option<&[u8]> {
+    let mut reader = Reader::new(section);
+    while let Some(record) = read_resource(&mut reader) {
+        if record.id == id {
+            return Some(record.data);
+        }
+    }
+    None
 }
 
 /// Re-serialize typed records into an image-resource section by concatenating

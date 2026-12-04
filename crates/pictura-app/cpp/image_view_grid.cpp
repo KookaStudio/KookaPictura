@@ -150,8 +150,7 @@ void ImageView::paintTargetPathOverlay(QPainter& painter)
     if (!targetPathVisible_ || targetPathOverlay_.curve.isEmpty()) {
         return;
     }
-    const QTransform toWidget = QTransform::fromScale(zoom_, zoom_)
-        * QTransform::fromTranslate(offset_.x(), offset_.y());
+    const QTransform toWidget = imageToUnrotated();
     painter.save();
     painter.setTransform(viewRotation());
     painter.setClipping(false);
@@ -179,8 +178,7 @@ void ImageView::paintLayerEdges(QPainter& painter)
     if (!layerEdgesVisible_ || edges.isNull()) {
         return;
     }
-    const QTransform toWidget = QTransform::fromScale(zoom_, zoom_)
-        * QTransform::fromTranslate(offset_.x(), offset_.y());
+    const QTransform toWidget = imageToUnrotated();
     painter.save();
     painter.setTransform(viewRotation());
     painter.setClipping(false);
@@ -197,7 +195,7 @@ void ImageView::paintGrid(QPainter& painter)
         || zoom_ <= 0.0) {
         return;
     }
-    const QRectF docRect(offset_.x(), offset_.y(), docSize_.width() * zoom_,
+    const QRectF docRect(offset_.x(), offset_.y(), docSize_.width() * horizontalZoom(),
                          docSize_.height() * zoom_);
     const QRectF visible = viewRect().intersected(docRect);
     if (visible.isEmpty()) {
@@ -207,11 +205,11 @@ void ImageView::paintGrid(QPainter& painter)
     painter.setTransform(viewRotation());
     painter.setClipping(false);
     painter.setClipRect(docRect);
-    const auto xToWidget = [this](double x) { return x * zoom_ + offset_.x(); };
+    const auto xToWidget = [this](double x) { return x * horizontalZoom() + offset_.x(); };
     const auto yToWidget = [this](double y) { return y * zoom_ + offset_.y(); };
-    const double left = (visible.left() - offset_.x()) / zoom_;
+    const double left = (visible.left() - offset_.x()) / horizontalZoom();
     const double top = (visible.top() - offset_.y()) / zoom_;
-    const double right = (visible.right() - offset_.x()) / zoom_;
+    const double right = (visible.right() - offset_.x()) / horizontalZoom();
     const double bottom = (visible.bottom() - offset_.y()) / zoom_;
     const Qt::PenStyle style = gridStyle_ == 1 ? Qt::DashLine
         : gridStyle_ == 2 ? Qt::DotLine : Qt::SolidLine;
@@ -223,7 +221,7 @@ void ImageView::paintGrid(QPainter& painter)
     const auto first = [](double value, double step) {
         return std::floor(value / step) * step;
     };
-    if (minorX * zoom_ >= 2.0) {
+    if (minorX * horizontalZoom() >= 2.0) {
         painter.setPen(QPen(minor, 0, style));
         for (double x = first(left, minorX); x <= right; x += minorX) {
             painter.drawLine(QPointF(xToWidget(x), yToWidget(top)),
@@ -238,7 +236,7 @@ void ImageView::paintGrid(QPainter& painter)
         }
     }
     painter.setPen(QPen(gridColor_, 0, style));
-    if (gridEveryX_ * zoom_ >= 1.0) {
+    if (gridEveryX_ * horizontalZoom() >= 1.0) {
         for (double x = first(left, gridEveryX_); x <= right; x += gridEveryX_) {
             painter.drawLine(QPointF(xToWidget(x), yToWidget(top)),
                              QPointF(xToWidget(x), yToWidget(bottom)));
@@ -258,7 +256,7 @@ void ImageView::paintPixelGrid(QPainter& painter)
     if (!pixelGridVisible_ || zoom_ <= 5.0 || docSize_.isEmpty()) {
         return;
     }
-    const QRectF docRect(offset_.x(), offset_.y(), docSize_.width() * zoom_,
+    const QRectF docRect(offset_.x(), offset_.y(), docSize_.width() * horizontalZoom(),
                          docSize_.height() * zoom_);
     const QRectF visible = viewRect().intersected(docRect);
     if (visible.isEmpty()) {
@@ -268,11 +266,11 @@ void ImageView::paintPixelGrid(QPainter& painter)
     painter.setTransform(viewRotation());
     painter.setClipping(false);
     painter.setClipRect(docRect);
-    const auto xToWidget = [this](double x) { return x * zoom_ + offset_.x(); };
+    const auto xToWidget = [this](double x) { return x * horizontalZoom() + offset_.x(); };
     const auto yToWidget = [this](double y) { return y * zoom_ + offset_.y(); };
-    const double left = (visible.left() - offset_.x()) / zoom_;
+    const double left = (visible.left() - offset_.x()) / horizontalZoom();
     const double top = (visible.top() - offset_.y()) / zoom_;
-    const double right = (visible.right() - offset_.x()) / zoom_;
+    const double right = (visible.right() - offset_.x()) / horizontalZoom();
     const double bottom = (visible.bottom() - offset_.y()) / zoom_;
     painter.setPen(QPen(QColor(90, 90, 90, 110), 0));
     for (int x = int(std::ceil(left)); x <= int(std::floor(right)); ++x) {

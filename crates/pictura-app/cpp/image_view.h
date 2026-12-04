@@ -163,6 +163,10 @@ public:
     // crop is the full resolution, so size-only callers use documentSize().
     QImage image() const;
     QSize documentSize() const { return docSize_; }
+    QSizeF displayDocumentSize() const;
+    void setPixelAspectRatio(double ratio);
+    void setPixelAspectCorrection(bool on);
+    bool pixelAspectCorrection() const { return correctPixelAspect_; }
     bool hasDocument() const { return !docSize_.isEmpty(); }
 
     // Zoom about a cursor position so the point under the cursor stays put.
@@ -184,6 +188,7 @@ public:
     void setOffset(const QPointF& offset);
 
     double zoom() const { return zoom_; }
+    double horizontalZoom() const { return zoom_ * pixelAspectScale(); }
     QPointF offset() const { return offset_; }
 
     // The document-space rectangle currently visible in the viewport (empty
@@ -744,6 +749,9 @@ public:
     void setRotation(double degrees);
     // The widget-from-view transform (identity at 0°).
     QTransform viewRotation() const;
+    QTransform imageToUnrotated() const;
+    double pixelAspectScale() const;
+    void applyPixelAspectChange(double oldScale);
     // The widget rect in the view frame (its bounding box when rotated).
     QRectF viewRect() const;
     // The compass the Rotate View tool shows while dragging.
@@ -999,6 +1007,8 @@ private:
     const QImage& channelImage(const QImage& source, qint64 key);
     QColor canvasColor_{Theme::workspaceColor()};
     double zoom_ = 1.0;
+    double pixelAspectRatio_ = 1.0;
+    bool correctPixelAspect_ = true;
     QPointF offset_;
     double rotation_ = 0.0;
     bool compassVisible_ = false;

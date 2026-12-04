@@ -146,9 +146,7 @@ QRect ImageView::antsUpdateRect() const
     }
     // The painter maps image coordinates through viewRotation() after the
     // offset/zoom, so build the same widget-space box before clipping.
-    const QRectF scaled(imageBounds.x() * zoom_ + offset_.x(),
-                        imageBounds.y() * zoom_ + offset_.y(),
-                        imageBounds.width() * zoom_, imageBounds.height() * zoom_);
+    const QRectF scaled = imageToUnrotated().mapRect(imageBounds);
     const QRectF widget = viewRotation().mapRect(scaled);
     return widget.adjusted(-2.0, -2.0, 2.0, 2.0)
         .toAlignedRect()
@@ -162,8 +160,7 @@ void ImageView::paintMoveOutline(QPainter& painter)
     }
     painter.save();
     painter.setClipping(false);
-    painter.setTransform(QTransform::fromScale(zoom_, zoom_)
-                         * QTransform::fromTranslate(offset_.x(), offset_.y()) * viewRotation());
+    painter.setTransform(imageToUnrotated() * viewRotation());
     // The selection's marching ants: white under an animated black dash.
     const QRectF box = moveOutline_.translated(moveDelta_);
     painter.setBrush(Qt::NoBrush);

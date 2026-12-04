@@ -31,7 +31,7 @@ double speed(const QPointF& velocity)
 
 double ImageView::birdsEyeZoom() const
 {
-    const QRectF bounds = viewRotation().mapRect(QRectF(QPointF(), QSizeF(docSize_)));
+    const QRectF bounds = viewRotation().mapRect(QRectF(QPointF(), displayDocumentSize()));
     if (bounds.isEmpty() || size().isEmpty()) {
         return zoom_;
     }
@@ -71,7 +71,7 @@ bool ImageView::beginBirdsEye(const QMouseEvent& event)
     birdPointerCaptured_ = true;
     birdsEye_ = BirdsEye{birdsEyeZoom(), {}, {}};
     birdsEye_->fitOffset = QPointF(width() / 2.0, height() / 2.0)
-        - QPointF(docSize_.width(), docSize_.height()) * (birdsEye_->fitZoom / 2.0);
+        - QPointF(displayDocumentSize().width(), docSize_.height()) * (birdsEye_->fitZoom / 2.0);
     moveBirdsEye(event.position());
     return true;
 }
@@ -82,11 +82,13 @@ void ImageView::moveBirdsEye(const QPointF& pos)
         return;
     }
     const QPointF inView = viewRotation().inverted().map(pos);
-    const QPointF doc = (inView - birdsEye_->fitOffset) / birdsEye_->fitZoom;
+    const QPointF fit = (inView - birdsEye_->fitOffset) / birdsEye_->fitZoom;
+    const QPointF doc(fit.x() / pixelAspectScale(), fit.y());
     const QPointF bounded(std::clamp(doc.x(), 0.0, double(docSize_.width())),
                           std::clamp(doc.y(), 0.0, double(docSize_.height())));
-    const QPointF desired = QPointF(width() / 2.0, height() / 2.0) - bounded * zoom_;
-    const OffsetRange range = offsetRangeFor(QSizeF(docSize_), zoom_, QSizeF(size()), freePan_,
+    const QPointF desired = QPointF(width() / 2.0, height() / 2.0)
+        - QPointF(bounded.x() * horizontalZoom(), bounded.y() * zoom_);
+    const OffsetRange range = offsetRangeFor(displayDocumentSize(), zoom_, QSizeF(size()), freePan_,
                                              kCanvasRevealMarginPx, snapToWorkspace_);
     birdsEye_->destination = QPointF(std::clamp(desired.x(), range.minX, range.maxX),
                                      std::clamp(desired.y(), range.minY, range.maxY));

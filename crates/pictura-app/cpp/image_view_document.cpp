@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace pictura {
 
@@ -290,14 +291,67 @@ void ImageView::setImage(const QImage& image)
     applyInitialView();
 }
 
+double ImageView::pixelAspectScale() const
+{
+    if (!correctPixelAspect_ || pixelAspectRatio_ == 1.0) {
+        return 1.0;
+    }
+    // Leave room for pan offsets and integer paint/scroll ranges at maximum zoom.
+    const double maxWidth = std::numeric_limits<int>::max() / 2.0;
+    const double maxScale = maxWidth / (std::max(1, docSize_.width()) * kMaxZoom);
+    return std::clamp(pixelAspectRatio_, 1e-6, maxScale);
+}
+
+QSizeF ImageView::displayDocumentSize() const
+{
+    return QSizeF(docSize_.width() * pixelAspectScale(), docSize_.height());
+}
+
+QTransform ImageView::imageToUnrotated() const
+{
+    return QTransform::fromScale(horizontalZoom(), zoom_)
+        * QTransform::fromTranslate(offset_.x(), offset_.y());
+}
+
+void ImageView::setPixelAspectRatio(double ratio)
+{
+    if (pixelAspectRatio_ == ratio) {
+        return;
+    }
+    const double oldScale = pixelAspectScale();
+    pixelAspectRatio_ = std::isfinite(ratio) && ratio > 0.0 ? ratio : 1.0;
+    applyPixelAspectChange(oldScale);
+}
+
+void ImageView::setPixelAspectCorrection(bool on)
+{
+    const double oldScale = pixelAspectScale();
+    correctPixelAspect_ = on;
+    applyPixelAspectChange(oldScale);
+}
+
+void ImageView::applyPixelAspectChange(double oldScale)
+{
+    const double newScale = pixelAspectScale();
+    if (oldScale == newScale || docSize_.isEmpty()) {
+        return;
+    }
+    cancelHandNavigation();
+    const double middle = width() / 2.0;
+    offset_.setX(middle - (middle - offset_.x()) * newScale / oldScale);
+    clampOffset();
+    emit viewChanged();
+    update();
+}
+
 void ImageView::applyInitialView()
 {
     if (docSize_.isEmpty()) {
         return;
     }
-    if (docSize_.width() > width() || docSize_.height() > height()) {
-        const double fit = std::min(double(width()) / docSize_.width(),
-                                    double(height()) / docSize_.height())
+    const QSizeF display = displayDocumentSize();
+    if (display.width() > width() || display.height() > height()) {
+        const double fit = std::min(width() / display.width(), height() / display.height())
                            * 0.95;
         zoom_ = std::clamp(fit, kMinZoom, kMaxZoom);
     } else {
@@ -319,16 +373,12 @@ QRectF ImageView::viewportDocumentRect() const
     if (docSize_.isEmpty() || zoom_ <= 0.0) {
         return QRectF();
     }
-    const QRectF view = viewRect();
-    const QPointF tl = (view.topLeft() - offset_) / zoom_;
-    const QPointF br = (view.bottomRight() - offset_) / zoom_;
-    return QRectF(QPointF(std::min(tl.x(), br.x()), std::min(tl.y(), br.y())),
-                  QPointF(std::max(tl.x(), br.x()), std::max(tl.y(), br.y())));
+    return imageToUnrotated().inverted().mapRect(viewRect());
 }
 
 void ImageView::centreImage()
 {
-    offset_ = QPointF((width() - docSize_.width() * zoom_) / 2.0,
+    offset_ = QPointF((width() - docSize_.width() * horizontalZoom()) / 2.0,
                       (height() - docSize_.height() * zoom_) / 2.0);
     clampOffset();
 }
@@ -340,7 +390,7 @@ void ImageView::clampOffset()
         return;
     }
     const OffsetRange range = offsetRangeFor(
-        QSizeF(docSize_.width(), docSize_.height()), zoom_, QSizeF(width(), height()), freePan_,
+        displayDocumentSize(), zoom_, QSizeF(width(), height()), freePan_,
         kCanvasRevealMarginPx, snapToWorkspace_);
     offset_.setX(std::clamp(offset_.x(), range.minX, range.maxX));
     offset_.setY(std::clamp(offset_.y(), range.minY, range.maxY));
@@ -498,11 +548,13 @@ void ImageView::fitOnScreen()
         return;
     }
     timing.changed();
-    const double fit = std::min(double(width()) / docSize_.width(),
-                                double(height()) / docSize_.height())
-                       * 0.95;
+    const QSizeF display = displayDocumentSize();
+    const QSizeF bounds = pixelAspectScale() == 1.0
+        ? display
+        : viewRotation().mapRect(QRectF(QPointF(), display)).size();
+    const double fit = std::min(width() / bounds.width(), height() / bounds.height()) * 0.95;
     zoom_ = std::clamp(fit, kMinZoom, kMaxZoom);
-    offset_ = QPointF((width() - docSize_.width() * zoom_) / 2.0,
+    offset_ = QPointF((width() - docSize_.width() * horizontalZoom()) / 2.0,
                       (height() - docSize_.height() * zoom_) / 2.0);
     clampOffset();
     emit zoomChanged(zoom_);
@@ -522,7 +574,7 @@ void ImageView::actualPixels()
     zoom_ = 1.0;
     offset_ = docSize_.isEmpty()
                   ? QPointF()
-                  : QPointF((width() - docSize_.width()) / 2.0,
+                  : QPointF((width() - displayDocumentSize().width()) / 2.0,
                             (height() - docSize_.height()) / 2.0);
     clampOffset();
     emit zoomChanged(zoom_);

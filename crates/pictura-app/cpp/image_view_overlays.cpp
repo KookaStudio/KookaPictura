@@ -429,7 +429,7 @@ QRectF ImageView::cropCanvasImageRect() const
 
 QPolygonF ImageView::cropBoxWidgetForTest() const
 {
-    const auto toWidget = [this](const QPointF& p) { return p * zoom_ + offset_; };
+    const auto toWidget = [this](const QPointF& p) { return imageToUnrotated().map(p); };
     QPolygonF poly;
     if (!cropBox_.isNull()) {
         poly << toWidget(cropBox_.topLeft()) << toWidget(cropBox_.topRight())
@@ -616,24 +616,26 @@ void ImageView::paintBrushOutline(QPainter& painter)
     painter.setTransform(viewRotation());
     painter.setClipping(false);
     const double diameter = brushOutlineDeviceDiameter();
-    const QPointF raw = brushOutlineImagePos_ * zoom_ + offset_;
+    const QPointF raw = imageToUnrotated().map(brushOutlineImagePos_);
     const QPointF centre(std::round(raw.x()), std::round(raw.y()));
     const double radius = diameter / 2.0;
+    const double xRadius =
+        std::max(1.0, std::round(brushOutlineDiameter_ * horizontalZoom())) / 2.0;
     // The cosmetic pen is one device pixel; the halo is the same so the
     // white ring stays one device pixel outside the black one at any DPR.
     const double halo = 1.0 / devicePixelRatioF();
-    const auto outline = [&painter, centre, square = brushOutlineSquare_](double r) {
+    const auto outline = [&painter, centre, square = brushOutlineSquare_](double rx, double ry) {
         if (square) {
-            painter.drawRect(QRectF(centre.x() - r, centre.y() - r, 2.0 * r, 2.0 * r));
+            painter.drawRect(QRectF(centre.x() - rx, centre.y() - ry, 2.0 * rx, 2.0 * ry));
         } else {
-            painter.drawEllipse(centre, r, r);
+            painter.drawEllipse(centre, rx, ry);
         }
     };
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(Qt::white, 0));
-    outline(radius + halo);
+    outline(xRadius + halo, radius + halo);
     painter.setPen(QPen(Qt::black, 0));
-    outline(radius);
+    outline(xRadius, radius);
     if (brushOutlineHotspot_) {
         // Use the unrounded pointer position so the marker maps to the dab.
         const double arm = std::min(4.0, std::max(0.0, radius - halo));
@@ -663,7 +665,7 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
         && cropBox_.isNull() && cropStraightenLine_.isNull() && !samplingRingActive_) {
         return;
     }
-    const auto toWidget = [this](const QPointF& p) { return p * zoom_ + offset_; };
+    const auto toWidget = [this](const QPointF& p) { return imageToUnrotated().map(p); };
     painter.save();
     painter.setTransform(viewRotation());
     painter.setClipping(false);

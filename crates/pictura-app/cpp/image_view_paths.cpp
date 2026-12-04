@@ -52,8 +52,7 @@ void ImageView::paintPathOverlay(QPainter& painter)
     if (!pathOverlayVisible_ || (o.curve.isEmpty() && o.anchors.isEmpty() && o.preview.isEmpty())) {
         return;
     }
-    const QTransform toWidget = QTransform::fromScale(zoom_, zoom_)
-        * QTransform::fromTranslate(offset_.x(), offset_.y());
+    const QTransform toWidget = imageToUnrotated();
     const QColor blue(0x2c, 0x6f, 0xd6);
     painter.save();
     painter.setTransform(viewRotation());
