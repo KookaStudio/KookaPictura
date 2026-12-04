@@ -4,6 +4,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
+#include <QtGui/QImage>
 
 #include <algorithm>
 #include <functional>
@@ -149,10 +150,81 @@ struct BrushDynamics {
     }
 };
 
+struct BrushMediaOptions {
+    int kind = 0;
+    int shape = 0;
+    int softness = 25;
+    double wear = 0.0;
+    int distortion = 0;
+    int granularity = 30;
+    int spatterSize = 20;
+    int spatterAmount = 50;
+};
+
 class PaintOptions : public ToolOptions {
 public:
     const QByteArray& sampledPreset() const { return sampledPreset_; }
-    void setSampledPreset(QByteArray value) { sampledPreset_ = std::move(value); }
+    int sampledSize() const { return sampledSize_; }
+    const QImage& sampledPreview() const { return sampledPreview_; }
+    const BrushMediaOptions& media() const { return media_; }
+
+    void setSampledPreset(QByteArray value, int sampleSize = 0, QImage preview = {})
+    {
+        if (sampledPreset_.isEmpty() && value.isEmpty()) {
+            return;
+        }
+        sampledPreset_ = std::move(value);
+        sampledSize_ = sampledPreset_.isEmpty() ? 0 : std::clamp(sampleSize, 1, 5000);
+        sampledPreview_ = std::move(preview);
+        if (!sampledPreset_.isEmpty()) {
+            media_.kind = 0;
+            media_.wear = 0.0;
+            bristleEnabled_ = false;
+        }
+        if (tipChanged) {
+            tipChanged();
+        }
+    }
+
+    void setMedia(BrushMediaOptions media)
+    {
+        media.kind = std::clamp(media.kind, 0, 2);
+        media.shape = std::clamp(media.shape, 0, 2);
+        media.softness = std::clamp(media.softness, 0, 100);
+        media.wear = media.kind == media_.kind && media.shape == media_.shape ? media_.wear : 0.0;
+        media.distortion = std::clamp(media.distortion, 0, 100);
+        media.granularity = std::clamp(media.granularity, 0, 100);
+        media.spatterSize = std::clamp(media.spatterSize, 0, 100);
+        media.spatterAmount = std::clamp(media.spatterAmount, 0, 100);
+        if (media.kind == media_.kind && media.shape == media_.shape
+            && media.softness == media_.softness && media.distortion == media_.distortion
+            && media.granularity == media_.granularity && media.spatterSize == media_.spatterSize
+            && media.spatterAmount == media_.spatterAmount) {
+            return;
+        }
+        media_ = media;
+        if (media.kind != 0) {
+            sampledPreset_.clear();
+            sampledPreview_ = QImage();
+            sampledSize_ = 0;
+            bristleEnabled_ = false;
+        }
+        if (tipChanged) {
+            tipChanged();
+        }
+    }
+
+    void setErodibleWear(double wear)
+    {
+        if (media_.kind != 1) {
+            return;
+        }
+        const int before = int(media_.wear * 100);
+        media_.wear = std::clamp(wear, 0.0, 1.0);
+        if (tipChanged && before != int(media_.wear * 100)) {
+            tipChanged();
+        }
+    }
     int size() const { return size_; }
     void setSize(int size)
     {
@@ -375,6 +447,13 @@ public:
     {
         if (on != bristleEnabled_) {
             bristleEnabled_ = on;
+            if (on) {
+                media_.kind = 0;
+                media_.wear = 0.0;
+                sampledPreset_.clear();
+                sampledPreview_ = QImage();
+                sampledSize_ = 0;
+            }
             if (tipChanged) {
                 tipChanged();
             }
@@ -470,6 +549,10 @@ public:
         bristleLength_ = std::clamp(other.bristleLength_, 0, 100);
         bristleThickness_ = std::clamp(other.bristleThickness_, 0, 100);
         bristleStiffness_ = std::clamp(other.bristleStiffness_, 0, 100);
+        media_ = other.media_;
+        sampledPreset_ = other.sampledPreset_;
+        sampledPreview_ = other.sampledPreview_;
+        sampledSize_ = other.sampledSize_;
     }
 
     std::function<void(int)> sizeChanged;
@@ -478,6 +561,9 @@ public:
 
 private:
     QByteArray sampledPreset_;
+    QImage sampledPreview_;
+    int sampledSize_ = 0;
+    BrushMediaOptions media_;
     int size_ = 12;
     int hardness_ = 100;
     int grain_ = 0;

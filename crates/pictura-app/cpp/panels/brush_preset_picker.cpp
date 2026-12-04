@@ -19,6 +19,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QSlider>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QVBoxLayout>
 
@@ -184,7 +185,7 @@ PaintTip tipOf(const Preset& p)
                     p.scatter, p.count,    p.sizeJitter, p.angleJitter, p.roundnessJitter,
                     p.grain,   p.wetEdges, paintDynamics(BrushDynamics{}), p.bristle,
                     p.bristleShape, p.bristleDensity, p.bristleLength, p.bristleThickness,
-                    p.bristleStiffness};
+                    p.bristleStiffness, {}};
 }
 
 } // namespace
@@ -246,6 +247,16 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     hardnessSlider_->setRange(0, 100);
     top->setColumnStretch(1, 1);
     outer->addLayout(top);
+    sampleSize_ = new QPushButton(tr("Use Sample Size"), this);
+    sampleSize_->setObjectName(QStringLiteral("brushPickerSampleSize"));
+    outer->addWidget(sampleSize_);
+    sampleSize_->hide();
+    connect(sampleSize_, &QPushButton::clicked, this, [this] {
+        if (paint_ && paint_->sampledSize() > 0) {
+            paint_->setSize(paint_->sampledSize());
+            sync();
+        }
+    });
 
     eraserControls_ = new QWidget(this);
     auto* controls = new QGridLayout(eraserControls_);
@@ -445,10 +456,13 @@ void BrushPresetPicker::applyLibraryRow(int index)
         paint_->setGrain(0);
         paint_->setWetEdges(false);
         paint_->setBristleEnabled(false);
-        paint_->setSampledPreset(row.native);
+        paint_->setSampledPreset(row.native,
+                                 values.value(QStringLiteral("sampleSize")).toInt(paint_->size()),
+                                 row.preview);
     }
     current_->setText(row.name);
     grid_->setCurrentRow(index);
+    sync();
 }
 
 void BrushPresetPicker::applyPreset(int index)
@@ -458,6 +472,9 @@ void BrushPresetPicker::applyPreset(int index)
     }
     const Preset& p = kPresets[index];
     paint_->setSampledPreset({});
+    auto media = paint_->media();
+    media.kind = 0;
+    paint_->setMedia(media);
     paint_->setSize(p.size);
     paint_->setHardness(p.hardness);
     paint_->setRoundness(p.roundness);
@@ -553,6 +570,11 @@ void BrushPresetPicker::sync()
     }
     hardness_->setValue(paint_->hardness());
     hardnessSlider_->setValue(paint_->hardness());
+    const bool sampled = paint_->sampledSize() > 0;
+    const bool editableHardness = !sampled && !paint_->bristleEnabled() && paint_->media().kind != 1;
+    hardness_->setEnabled(editableHardness);
+    hardnessSlider_->setEnabled(editableHardness);
+    sampleSize_->setVisible(sampled);
     updating_ = false;
 
     // The tip at a size that fits the preview, crossed at its centre as CS6's is.
@@ -561,7 +583,13 @@ void BrushPresetPicker::sync()
     pm.fill(Qt::transparent);
     {
         QPainter painter(&pm);
-        painter.drawPixmap(0, 0, tipIcon(paintTip(*paint_), edge));
+        if (sampled && !paint_->sampledPreview().isNull()) {
+            const QPixmap sample = QPixmap::fromImage(paint_->sampledPreview()).scaled(
+                edge - 4, edge - 4, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            painter.drawPixmap((edge - sample.width()) / 2, (edge - sample.height()) / 2, sample);
+        } else {
+            painter.drawPixmap(0, 0, tipIcon(paintTip(*paint_), edge));
+        }
         painter.setPen(QPen(QColor(0x80, 0x80, 0x80), 1));
         painter.drawLine(edge / 2, 2, edge / 2, edge - 2);
         painter.drawLine(2, edge / 2, edge - 2, edge / 2);

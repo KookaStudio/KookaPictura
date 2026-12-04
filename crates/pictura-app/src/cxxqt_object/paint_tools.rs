@@ -84,6 +84,18 @@ pub mod ffi {
         lock_dual: bool,
     }
 
+    #[namespace = "pictura"]
+    struct PaintMediaTip {
+        kind: i32,
+        shape: i32,
+        softness: i32,
+        wear: f64,
+        distortion: i32,
+        granularity: i32,
+        spatter_size: i32,
+        spatter_amount: i32,
+    }
+
     /// The brush tip every paint tool here shares: the Brush panel's Brush Tip
     /// Shape. `diameter` 1–5000 px, `hardness` and `roundness` 0–100 %,
     /// `angle` −180–180°, `spacing` a percentage of the diameter. The
@@ -111,6 +123,7 @@ pub mod ffi {
         bristle_length: i32,
         bristle_thickness: i32,
         bristle_stiffness: i32,
+        media: PaintMediaTip,
     }
 
     unsafe extern "C++" {
@@ -452,6 +465,8 @@ pub mod ffi {
 
         /// A white stroke with `tip` along an S-curve on transparency, packed
         /// RGBA8888 `width` × `height`: the Brush panel's stroke preview.
+        fn brush_erodible_wear(view: &PictureView) -> f64;
+
         fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8>;
 
         /// One white step of `tip` (its dynamics included) centred on an

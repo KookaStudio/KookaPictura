@@ -466,8 +466,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Brush Texture and Dual Brush; the Control model, Shape Dynamics,
       Scattering, Color Dynamics, Transfer, Brush Pose, and per-set padlocks
       ship (#492)
-- [ ] Sampled, erodible and airbrush tips, and Define Brush Preset
-      (#493)
+- [x] Define Brush Preset, sampled coverage and Use Sample Size; erodible
+      wear and shaping, and pressure-sensitive airbrush tips (#493)
 
 ## Camera raw
 

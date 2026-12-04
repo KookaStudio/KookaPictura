@@ -32,11 +32,14 @@ inline PaintDynamics paintDynamics(const BrushDynamics& d)
 inline PaintTip paintTip(const PaintOptions& paint)
 {
     const BrushDynamics& d = paint.dynamics();
+    const BrushMediaOptions& media = paint.media();
     return PaintTip{paint.size(), paint.hardness(), paint.roundness(), paint.angle(),
                     paint.spacing(), d.scatter, d.count, d.sizeJitter, d.angleJitter,
                     d.roundnessJitter, paint.grain(), paint.wetEdges(), paintDynamics(d),
                     paint.bristleEnabled(), paint.bristleShape(), paint.bristleDensity(),
-                    paint.bristleLength(), paint.bristleThickness(), paint.bristleStiffness()};
+                    paint.bristleLength(), paint.bristleThickness(), paint.bristleStiffness(),
+                    {media.kind, media.shape, media.softness, media.wear, media.distortion,
+                     media.granularity, media.spatterSize, media.spatterAmount}};
 }
 
 } // namespace pictura

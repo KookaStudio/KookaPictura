@@ -13,6 +13,7 @@ class QLabel;
 class QComboBox;
 class QListWidget;
 class QSlider;
+class QPushButton;
 class QSpinBox;
 
 namespace pictura {
@@ -35,7 +36,7 @@ int positionOf(int size);
 // count, jitters) — written into the controller every paint tool reads.
 // Thumbnails are painted by the engine (`brush_dab_preview`), so they cannot
 // drift from what the brush lays down.
-// ponytail: no cog menu (New Brush Preset, libraries), no Use Sample Size, and
+// ponytail: no cog menu (New Brush Preset, libraries), and
 // the sampled-image tips (chalk, charcoal, spatter, grass) are approximated
 // with scatter and jitter, as photorust does.
 class BrushPresetPicker : public QWidget {
@@ -80,6 +81,7 @@ private:
     PaintOptions* paint_ = nullptr;
     bool updating_ = false;
     QLabel* preview_ = nullptr;
+    QPushButton* sampleSize_ = nullptr;
     QSpinBox* size_ = nullptr;
     QSlider* sizeSlider_ = nullptr;
     QSpinBox* hardness_ = nullptr;

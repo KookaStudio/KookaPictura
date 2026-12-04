@@ -289,7 +289,14 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("bristleDensity"), 60},
                      {QStringLiteral("bristleLength"), 61},
                      {QStringLiteral("bristleThickness"), 62},
-                     {QStringLiteral("bristleStiffness"), 63}}},
+                     {QStringLiteral("bristleStiffness"), 63},
+                     {QStringLiteral("mediaTip"), 0},
+                     {QStringLiteral("erodibleShape"), 1},
+                     {QStringLiteral("erodibleSoftness"), 42},
+                     {QStringLiteral("sprayDistortion"), 43},
+                     {QStringLiteral("sprayGranularity"), 44},
+                     {QStringLiteral("spraySpatterSize"), 45},
+                     {QStringLiteral("spraySpatterAmount"), 46}}},
         {"selection",
          QJsonObject{{QStringLiteral("combineMode"), 1},
                      {QStringLiteral("marqueeStyle"), 1},
@@ -354,6 +361,13 @@ QJsonObject optionDefaults()
 {
     pictura::ToolController tools;
     return pictura::toolOptionsToJson(tools);
+}
+
+QJsonObject sprayBrushRow(QJsonObject brush)
+{
+    brush.insert(QStringLiteral("bristleEnabled"), false);
+    brush.insert(QStringLiteral("mediaTip"), 2);
+    return brush;
 }
 
 QJsonObject mergedOptionRows()
@@ -444,6 +458,7 @@ private slots:
     void roundTripTableIsComplete();
     void everyToolOptionsKeyRoundTrips_data();
     void everyToolOptionsKeyRoundTrips();
+    void everyToolOptionsKeySurvivesARestart_data();
     void everyToolOptionsKeySurvivesARestart();
     void wrongTypeEntriesRestoreDefaults_data();
     void wrongTypeEntriesRestoreDefaults();
@@ -858,11 +873,14 @@ void ToolOptionsPersistenceTest::roundTripTableIsComplete()
                  qPrintable(key + QStringLiteral("\nrow: ") + actualFields.join(QStringLiteral(", "))
                             + QStringLiteral("\nemitted: ")
                             + expectedFields.join(QStringLiteral(", "))));
+        const QJsonObject alternate = key == QStringLiteral("brush") ? sprayBrushRow(row.values)
+                                                                     : QJsonObject{};
         for (const QString& field : actualFields) {
             const QJsonValue value = row.values.value(field);
-            QVERIFY2(value != group.value(field),
+            QVERIFY2(value != group.value(field)
+                         || (alternate.contains(field) && alternate.value(field) != group.value(field)),
                      qPrintable(key + QLatin1Char('/') + field
-                                + QStringLiteral(": row value equals the default")));
+                                + QStringLiteral(": no row tests a non-default value")));
             if (isColorField(field)) {
                 QVERIFY2(isCanonicalColor(value),
                          qPrintable(key + QLatin1Char('/') + field
@@ -877,7 +895,11 @@ void ToolOptionsPersistenceTest::everyToolOptionsKeyRoundTrips_data()
     QTest::addColumn<QString>("key");
     QTest::addColumn<QJsonObject>("values");
     for (const OptionRow& row : optionRows()) {
-        QTest::newRow(row.key) << optionKey(row) << row.values;
+        const QString key = optionKey(row);
+        QTest::newRow(row.key) << key << row.values;
+        if (key == QStringLiteral("brush")) {
+            QTest::newRow("brush-spray") << key << sprayBrushRow(row.values);
+        }
     }
 }
 
@@ -900,9 +922,20 @@ void ToolOptionsPersistenceTest::everyToolOptionsKeyRoundTrips()
     QVERIFY2(restoredDiff.isEmpty(), qPrintable(key + QStringLiteral(": ") + restoredDiff));
 }
 
+void ToolOptionsPersistenceTest::everyToolOptionsKeySurvivesARestart_data()
+{
+    QTest::addColumn<QJsonObject>("expected");
+    QJsonObject values = mergedOptionRows();
+    QTest::newRow("bristle") << values;
+    const QString key = QStringLiteral("brush");
+    values.insert(key, sprayBrushRow(values.value(key).toObject()));
+    QTest::newRow("spray") << values;
+}
+
 void ToolOptionsPersistenceTest::everyToolOptionsKeySurvivesARestart()
 {
     using namespace pictura;
+    QFETCH(QJsonObject, expected);
 
     struct ResetStore {
         ~ResetStore()
@@ -917,7 +950,6 @@ void ToolOptionsPersistenceTest::everyToolOptionsKeySurvivesARestart()
         }
     } resetStore;
 
-    const QJsonObject expected = mergedOptionRows();
     {
         auto window = test::makeMainWindow();
         auto* tools = window->findChild<ToolController*>();
@@ -1116,6 +1148,13 @@ void ToolOptionsPersistenceTest::outOfRangeEntriesClamp_data()
     add(QStringLiteral("brush"), QStringLiteral("spacing"), 0, 1);
     add(QStringLiteral("brush"), QStringLiteral("tipAngle"), 999, 180);
     add(QStringLiteral("brush"), QStringLiteral("bristleShape"), 9, 5);
+    add(QStringLiteral("brush"), QStringLiteral("mediaTip"), 9, 2);
+    add(QStringLiteral("brush"), QStringLiteral("erodibleShape"), 9, 2);
+    add(QStringLiteral("brush"), QStringLiteral("erodibleSoftness"), -1, 0);
+    add(QStringLiteral("brush"), QStringLiteral("sprayDistortion"), 101, 100);
+    add(QStringLiteral("brush"), QStringLiteral("sprayGranularity"), -1, 0);
+    add(QStringLiteral("brush"), QStringLiteral("spraySpatterSize"), 101, 100);
+    add(QStringLiteral("brush"), QStringLiteral("spraySpatterAmount"), -1, 0);
     add(QStringLiteral("brush"), QStringLiteral("scatter"), 99999, 1000);
     add(QStringLiteral("brush"), QStringLiteral("count"), 99, 16);
     add(QStringLiteral("brush"), QStringLiteral("angleJitter"), 999, 180);
