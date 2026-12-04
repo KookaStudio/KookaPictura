@@ -157,6 +157,7 @@ set(PICTURA_QT_TEST_DRIVER_selection
     tst_selection_save_load
 )
 set(PICTURA_QT_TEST_DRIVER_paint
+    tst_mixer_brush
     tst_paint_api
     tst_color_replacement
     tst_options_bars_parity

@@ -273,8 +273,7 @@ impl BristleDab {
         best
     }
 
-    #[cfg(test)]
-    pub fn tracks(&self) -> &[BristleTrack] {
+    pub(crate) fn tracks(&self) -> &[BristleTrack] {
         &self.tracks
     }
 }

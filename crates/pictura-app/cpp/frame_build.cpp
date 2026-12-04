@@ -453,6 +453,7 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
     });
 
     connect(tools_, &ToolController::activeToolChanged, this, [this](ToolId id) {
+        tools_->resetMixerNumericShortcut();
         if (auto* panel = panels_->layersPanel()) {
             panel->clearOpacityShortcut();
         }
@@ -766,6 +767,19 @@ void PicturaMainWindow::installWorkspaceOpenGesture()
 
 bool PicturaMainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    if (auto* canvas = qobject_cast<ImageView*>(watched);
+        canvas && documents_ && tools_ && canvas == imageView()
+        && tools_->activeTool() == ToolId::MixerBrush) {
+        if (event->type() == QEvent::FocusOut || event->type() == QEvent::MouseButtonPress) {
+            tools_->resetMixerNumericShortcut();
+        } else if (canvas->hasFocus() && !QApplication::activePopupWidget()
+                   && !QApplication::activeModalWidget()
+                   && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+            if (tools_->filterMixerNumericShortcut(static_cast<QKeyEvent*>(event))) {
+                return true;
+            }
+        }
+    }
     if (auto* canvas = qobject_cast<ImageView*>(watched);
         canvas && documents_ && panels_ && tools_ && canvas == imageView()
         && tools_->activeTool() == ToolId::Move) {
