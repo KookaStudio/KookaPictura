@@ -1,10 +1,11 @@
 use super::*;
 
 use super::super::filter_tools::smart_apply;
+use super::super::helpers_masks::positioned_coverage_thumbnail;
 use crate::cxxqt_object::edit::{structural, Edit};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QList, QString, QStringList};
+use cxx_qt_lib::{QImage, QList, QString, QStringList};
 use pictura_core::{Document, SmartFilter, SmartObject};
 
 /// The real layer path behind a synthetic smart-filter row path (`"0/@sf"` or
@@ -342,6 +343,53 @@ pub(super) fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QStri
     })
 }
 
+pub(super) fn layer_smart_filter_mask_thumbnail(
+    view: &PictureView,
+    layer_path: &QString,
+    size: i32,
+) -> QImage {
+    let image = (|| {
+        let doc = view.rust().session.doc.as_ref()?;
+        let object = smart_object(doc, &layer_path.to_string())?;
+        let mask = object.filter_mask.as_ref()?;
+        positioned_coverage_thumbnail(
+            mask.rect,
+            Some(&mask.data),
+            if object.filter_mask_extend_with_white {
+                255
+            } else {
+                0
+            },
+            doc.width,
+            doc.height,
+            size.clamp(0, 64) as u32,
+        )
+    })();
+    image.unwrap_or_default()
+}
+
+pub(super) fn add_layer_smart_filter_mask(
+    mut view: Pin<&mut PictureView>,
+    layer_path: &QString,
+) -> bool {
+    let path = layer_path.to_string();
+    let path = base_path(&path);
+    let mut rust = view.as_mut().rust_mut();
+    let selection = smart_apply::selection_mask(&rust);
+    let Some(doc) = rust.session.doc.as_mut() else {
+        return false;
+    };
+    if !pictura_render::add_smart_filter_mask(doc, path, selection) {
+        return false;
+    }
+    let region = pictura_render::damage::influence(doc, path);
+    view.as_mut().edit("Add Filter Mask", |_| match region {
+        Some(rect) => Edit::regions(vec![rect], true),
+        None => Edit::Full,
+    });
+    true
+}
+
 pub(super) fn delete_layer_smart_filter_mask(
     mut view: Pin<&mut PictureView>,
     layer_path: &QString,
@@ -423,7 +471,7 @@ mod tests {
             },
             ..Default::default()
         };
-        pictura_codec::attach_pictura_raw_filter(layer, &settings).expect("attach filter");
+        pictura_codec::attach_pictura_raw_filter(layer, &settings, None).expect("attach filter");
         doc
     }
 

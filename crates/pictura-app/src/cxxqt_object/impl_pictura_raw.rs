@@ -71,11 +71,12 @@ impl qobject::PictureView {
         let path = path.to_string();
         let applied = {
             let mut rust = self.as_mut().rust_mut();
+            let mask = super::filter_tools::smart_apply::selection_mask(&rust);
             let Some(doc) = rust.session.doc.as_mut() else {
                 return false;
             };
             if pictura_render::can_replace_smart_object_contents(doc, &path) {
-                pictura_render::apply_pictura_raw(doc, &path, &settings)
+                pictura_render::apply_pictura_raw(doc, &path, &settings, mask)
             } else {
                 pictura_render::apply_pictura_raw_destructive(doc, &path, &settings)
             }

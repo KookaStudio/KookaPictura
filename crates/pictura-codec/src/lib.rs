@@ -222,9 +222,9 @@ pub use save::{
     FLAG_RASTER,
 };
 pub use smart_filter::{
-    append_smart_filter, attach_smart_filter, clear_smart_filters, delete_smart_filter,
-    reorder_smart_filters, replace_smart_filter, set_camera_raw_option, set_filter_mask_enabled,
-    set_smart_filter_enabled, set_smart_filters_enabled,
+    add_filter_mask, append_smart_filter, attach_smart_filter, clear_smart_filters,
+    delete_smart_filter, reorder_smart_filters, replace_smart_filter, set_camera_raw_option,
+    set_filter_mask_enabled, set_smart_filter_enabled, set_smart_filters_enabled,
 };
 pub use smart_object::{
     layer_references_smart_source, remove_linked_source, replace_embedded_payload,

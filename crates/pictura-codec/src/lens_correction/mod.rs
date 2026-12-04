@@ -6,7 +6,7 @@
 //! Keys this codec does not model are preserved by the generic smart-filter
 //! attach.
 
-use pictura_core::{Layer, SmartFilter};
+use pictura_core::{FilterMask, Layer, SmartFilter};
 
 use crate::descriptor::{self, get_object_item, DescValue};
 
@@ -94,6 +94,7 @@ pub fn decode_lens_correction_slots(options: &[u8]) -> Vec<f64> {
 pub fn attach_lens_correction_filter(
     layer: &mut Layer,
     slots: &[f64],
+    selection: Option<FilterMask>,
 ) -> Result<(), crate::PsdError> {
     let options = descriptor::write_descriptor(&encode_lens_correction_fltr(slots));
     crate::attach_smart_filter(
@@ -104,5 +105,6 @@ pub fn attach_lens_correction_filter(
             enabled: true,
             options: options.into(),
         },
+        selection,
     )
 }

@@ -448,7 +448,7 @@ fn smart_filter_region_matches_the_full_slice() {
     let slots = [
         1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0,
     ];
-    pictura_codec::attach_lens_correction_filter(&mut filtered, &slots).expect("attaches");
+    pictura_codec::attach_lens_correction_filter(&mut filtered, &slots, None).expect("attaches");
     let d = doc(
         80,
         80,
@@ -562,7 +562,7 @@ fn banded_equals_whole_with_object_layers() {
     let slots = [
         1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0,
     ];
-    pictura_codec::attach_lens_correction_filter(&mut filtered, &slots).expect("attaches");
+    pictura_codec::attach_lens_correction_filter(&mut filtered, &slots, None).expect("attaches");
     let d = doc(
         100,
         300,

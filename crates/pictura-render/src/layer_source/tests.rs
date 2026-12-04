@@ -75,7 +75,8 @@ fn smart_layer(rect: pictura_core::PsdRect) -> Layer {
 
 fn filtered_layer(rect: pictura_core::PsdRect) -> Layer {
     let mut layer = smart_layer(rect);
-    pictura_codec::attach_lens_correction_filter(&mut layer, &lens_slots()).expect("attaches");
+    pictura_codec::attach_lens_correction_filter(&mut layer, &lens_slots(), None)
+        .expect("attaches");
     layer
 }
 

@@ -13,7 +13,7 @@
 //! adapter (`pictura_raw` for the Camera Raw `Fltr`, `lens_correction`,
 //! `pictura_filter`).
 
-use pictura_core::{Layer, LayerParts, SmartFilter, SmartObjectKind};
+use pictura_core::{FilterMask, Layer, LayerParts, PsdRect, SmartFilter, SmartObjectKind};
 
 use crate::common::Reader;
 use crate::descriptor::{self, get_object_item, get_object_item_mut, set_object_item, DescValue};
@@ -610,18 +610,29 @@ fn set_smart_filters_enabled_parts(layer: &mut LayerParts, enabled: bool) -> Res
     Ok(())
 }
 
-/// Enable or disable the filter mask on `layer`.
+/// Update the filter mask's enabled flag and optional exterior coverage.
 ///
 /// A preserved `SoLd`/`SoLE` descriptor's `filterFX.filterMaskEnable` is
 /// rewritten in place; the typed view is synced in both cases. Without a
 /// preserved block (or before a `filterFX` exists) only the typed view changes
 /// and the writer authors the flag with the block.
-fn set_filter_mask_enabled_parts(layer: &mut LayerParts, enabled: bool) -> Result<(), PsdError> {
+fn set_filter_mask_flags(
+    layer: &mut LayerParts,
+    enabled: bool,
+    extend_with_white: Option<bool>,
+) -> Result<(), PsdError> {
     let mut edit = Edit::open(layer)?;
     if edit.has_preserved() {
         let mut wrote = false;
         if let Some(filter_fx) = edit.fx_mut() {
             set_object_item(filter_fx, b"filterMaskEnable", DescValue::Bool(enabled));
+            if let Some(extend) = extend_with_white {
+                set_object_item(
+                    filter_fx,
+                    b"filterMaskExtendWithWhite",
+                    DescValue::Bool(extend),
+                );
+            }
             wrote = true;
         }
         if wrote {
@@ -630,6 +641,9 @@ fn set_filter_mask_enabled_parts(layer: &mut LayerParts, enabled: bool) -> Resul
     }
     if let Some(so) = layer.smart_object.as_mut() {
         so.filter_mask_enabled = enabled;
+        if let Some(extend) = extend_with_white {
+            so.filter_mask_extend_with_white = extend;
+        }
     }
     Ok(())
 }
@@ -646,15 +660,88 @@ fn set_filter_mask_enabled_parts(layer: &mut LayerParts, enabled: bool) -> Resul
 /// 3. Anything else is refused without mutating: a layer with no smart object,
 ///    a non-embedded object, or a legacy `plLd`/`PlLd` placed layer (no `SoLd`
 ///    to carry a filter and the writer does not author one beside it).
-pub fn attach_smart_filter(layer: &mut Layer, filter: SmartFilter) -> Result<(), PsdError> {
-    crate::stage_content::try_edit_layer(layer, |parts| attach(parts, filter, true))
+pub fn attach_smart_filter(
+    layer: &mut Layer,
+    filter: SmartFilter,
+    selection: Option<FilterMask>,
+) -> Result<(), PsdError> {
+    crate::stage_content::try_edit_layer(layer, |parts| {
+        attach_with_mask(parts, filter, true, selection)
+    })
 }
 
 /// As [`attach_smart_filter`], but always appends a new entry, even when one
 /// with the same `filter_id` exists, to both the preserved `filterFXList` and
 /// the typed `smart_filters`, so their indices stay aligned.
-pub fn append_smart_filter(layer: &mut Layer, filter: SmartFilter) -> Result<(), PsdError> {
-    crate::stage_content::try_edit_layer(layer, |parts| attach(parts, filter, false))
+pub fn append_smart_filter(
+    layer: &mut Layer,
+    filter: SmartFilter,
+    selection: Option<FilterMask>,
+) -> Result<(), PsdError> {
+    crate::stage_content::try_edit_layer(layer, |parts| {
+        attach_with_mask(parts, filter, false, selection)
+    })
+}
+
+fn attach_with_mask(
+    layer: &mut LayerParts,
+    filter: SmartFilter,
+    replace: bool,
+    selection: Option<FilterMask>,
+) -> Result<(), PsdError> {
+    let initialize_mask = layer.smart_object.as_ref().is_some_and(|object| {
+        let replaces_filter = replace
+            && object
+                .smart_filters
+                .iter()
+                .any(|f| f.filter_id == filter.filter_id);
+        object.filter_mask.is_none()
+            && !replaces_filter
+            && (object.smart_filters.is_empty() || selection.is_some())
+    });
+    attach(layer, filter, replace)?;
+    if initialize_mask {
+        install_filter_mask(layer, selection)?;
+    }
+    Ok(())
+}
+
+fn install_filter_mask(
+    layer: &mut LayerParts,
+    selection: Option<FilterMask>,
+) -> Result<(), PsdError> {
+    let white = selection.is_none();
+    let mask = selection.unwrap_or_else(|| FilterMask {
+        rect: PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 1,
+            right: 1,
+        },
+        data: vec![255].into(),
+    });
+    set_filter_mask_flags(layer, true, Some(white))?;
+    let object = layer
+        .smart_object
+        .as_mut()
+        .ok_or_else(|| malformed("layer has no smart object"))?;
+    object.filter_mask = Some(mask);
+    Ok(())
+}
+
+/// Add an enabled mask to an existing maskless stack, using white coverage
+/// whenever no selection has been supplied.
+pub fn add_filter_mask(layer: &mut Layer, selection: Option<FilterMask>) -> Result<(), PsdError> {
+    crate::stage_content::try_edit_layer(layer, |parts| {
+        if !parts
+            .smart_object
+            .as_ref()
+            .is_some_and(|object| object.filter_mask.is_none() && !object.smart_filters.is_empty())
+        {
+            return Err(malformed("layer has no maskless smart filter stack"));
+        }
+        install_filter_mask(parts, selection)
+    })
 }
 
 /// The shared attach; `replace` merges into a same-id entry instead of
@@ -807,9 +894,7 @@ pub fn set_smart_filters_enabled(layer: &mut Layer, enabled: bool) -> Result<(),
 }
 
 pub fn set_filter_mask_enabled(layer: &mut Layer, enabled: bool) -> Result<(), PsdError> {
-    crate::stage_content::try_edit_layer(layer, |parts| {
-        set_filter_mask_enabled_parts(parts, enabled)
-    })
+    crate::stage_content::try_edit_layer(layer, |parts| set_filter_mask_flags(parts, enabled, None))
 }
 
 pub fn replace_smart_filter(

@@ -522,11 +522,7 @@ pub(crate) fn composited_source(
         RasterRoute::SmartFiltered => {
             let so = layer.smart_object()?;
             let filtered = filtered_source(layer, doc)?;
-            let has_mask = so
-                .filter_mask
-                .as_ref()
-                .is_some_and(|_| so.filter_mask_enabled);
-            if !has_mask {
+            if !crate::smart_filter::filter_mask_limits_coverage(so) {
                 return Some(filtered);
             }
             let mut hasher = DefaultHasher::new();
