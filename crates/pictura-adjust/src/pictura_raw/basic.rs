@@ -2,10 +2,11 @@
 //! WB (temperature/tint) -> exposure -> contrast -> highlights/shadows/whites/
 //! blacks -> clarity -> vibrance -> saturation.
 
-use pictura_core::CrsSettings;
+use pictura_core::{CrsSettings, LightParams};
 
 use crate::color::skin_bump;
-use crate::common::{hermite_eval, hsl_to_rgb, linear_to_srgb, rgb_to_hsl, srgb_to_linear};
+use crate::common::{hsl_to_rgb, rgb_to_hsl};
+use crate::light::LightKernel;
 
 use super::{box_blur, Planes};
 
@@ -46,40 +47,17 @@ pub(crate) fn apply(p: &mut Planes, s: &CrsSettings) {
         }
     }
 
-    if exposure != 0.0 {
-        // Linear-light gain in EV stops, like the shipped Exposure kernel.
-        let gain = 2f64.powf(exposure);
-        for plane in [&mut *r, &mut *g, &mut *b] {
-            for x in plane.iter_mut() {
-                *x = (linear_to_srgb(srgb_to_linear(*x as f64) * gain)).clamp(0.0, 1.0) as f32;
-            }
-        }
-    }
-
-    if contrast != 0.0 {
-        // Monotone S-curve about mid-grey; the reference's contrast curve is closed.
-        let c = contrast / 100.0;
-        let (xs, ys, ms) = ([0.0, 0.5, 1.0], [0.0, 0.5, 1.0], [1.0, 1.0 + c, 1.0]);
-        for plane in [&mut *r, &mut *g, &mut *b] {
-            for x in plane.iter_mut() {
-                *x = hermite_eval(&xs, &ys, &ms, *x as f64).clamp(0.0, 1.0) as f32;
-            }
-        }
-    }
-
-    if highlights != 0.0 || shadows != 0.0 || whites != 0.0 || blacks != 0.0 {
-        // ponytail: weighted tone-band lifts, not PV2012's closed curves.
-        let (hi, sh) = ((highlights / 100.0) as f32, (shadows / 100.0) as f32);
-        let (wh, bl) = ((whites / 100.0) as f32, (blacks / 100.0) as f32);
+    let light = LightKernel::new(&LightParams {
+        exposure,
+        contrast,
+        highlights,
+        shadows,
+        whites,
+        blacks,
+    });
+    if !light.is_identity() {
         for i in 0..n {
-            let y = ((r[i] + g[i] + b[i]) / 3.0).clamp(0.0, 1.0);
-            let adj = hi * 0.5 * y * y
-                + sh * 0.5 * (1.0 - y) * (1.0 - y)
-                + wh * 0.25 * y
-                + bl * 0.25 * (1.0 - y);
-            r[i] = (r[i] + adj).clamp(0.0, 1.0);
-            g[i] = (g[i] + adj).clamp(0.0, 1.0);
-            b[i] = (b[i] + adj).clamp(0.0, 1.0);
+            [r[i], g[i], b[i]] = light.pixel([r[i], g[i], b[i]]);
         }
     }
 

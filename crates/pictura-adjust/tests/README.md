@@ -30,6 +30,7 @@ recorded below. No test is `#[ignore]`d.
 | `PhotoFilter` | — | **no** | — | No faithful IM operator. |
 | `Vibrance` | — | **no** | — | No faithful IM operator. |
 | `ColorBalance` | — | **no** | — | No faithful IM operator. |
+| `Light` | — | **no** | — | Linear-light exposure, then luma-weighted tone bands; no IM operator. |
 | `Auto` | — | **no** | — | Closed Auto Color Correction solver. |
 | `Invert` | `-negate` | yes | 0 | Identical `M - v` per channel. |
 | `Posterize` | — | **no** | — | IM `-posterize` bins on an adjacent quantization level; observed max delta 85. |

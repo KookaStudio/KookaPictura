@@ -167,10 +167,16 @@ const MAPPING: &[Mapping] = &[
         tolerance: 0,
         note: "arbitrary .cube trilinear sample; no IM operator",
     },
+    Mapping {
+        adjustment: "Light",
+        im: None,
+        tolerance: 0,
+        note: "linear-light exposure then luma-weighted tone bands; no IM operator",
+    },
 ];
 
 /// Adjustments the table marks as having no faithful ImageMagick equivalent.
-const NO_EQUIVALENT: [&str; 17] = [
+const NO_EQUIVALENT: [&str; 18] = [
     "BlackWhite",
     "PhotoFilter",
     "GradientMap",
@@ -180,6 +186,7 @@ const NO_EQUIVALENT: [&str; 17] = [
     "ColorBalance",
     "SelectiveColor",
     "ColorLookup",
+    "Light",
     "Auto",
     "Curves",
     "Exposure",
@@ -413,8 +420,8 @@ fn oracle_negate_matches_expected_bytes() {
 fn mapping_marks_no_equivalent_operators() {
     assert_eq!(
         MAPPING.len(),
-        20,
-        "one row per classified variant (18 destructive + GradientFill + PatternFill)"
+        21,
+        "one row per classified variant (19 destructive + GradientFill + PatternFill)"
     );
     let none: Vec<&str> = MAPPING
         .iter()

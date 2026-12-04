@@ -132,10 +132,10 @@ compositing an unsupported adjustment may error or drop its bytes.
 ### Requirement: Additional adjustment-layer kinds
 
 The New Adjustment Layer menu, the Layers panel New Fill / Adjustment menu, and
-the adjustment-layer creation path SHALL support all sixteen CS6 adjustment
-kinds: Brightness/Contrast, Levels, Curves, Exposure, Vibrance, Hue/Saturation,
+the adjustment-layer creation path SHALL support the sixteen CS6 adjustment
+kinds and the Light adjustment, seventeen in all: Brightness/Contrast, Levels, Curves, Exposure, Vibrance, Hue/Saturation,
 Color Balance, Black & White, Photo Filter, Channel Mixer, Color Lookup, Invert,
-Posterize, Threshold, Gradient Map, and Selective Color. Each creates a
+Posterize, Threshold, Gradient Map, Selective Color, and Light. Each creates a
 non-destructive adjustment layer whose block carries that kind's declared
 new-layer default and whose display name matches the menu entry. The Layers panel
 creation menu SHALL additionally offer the Solid Color…, Gradient…, and Pattern…
@@ -152,7 +152,7 @@ resolves to the `None` preset index, the same preset the dialog opens on.
 
 #### Scenario: Every supported kind creates a named layer
 
-- **WHEN** each of the sixteen supported adjustment kinds is requested
+- **WHEN** each of the seventeen supported adjustment kinds is requested
 - **THEN** a layer carrying that kind's adjustment block is added with the matching display name
 
 #### Scenario: Unknown kind is refused
@@ -169,7 +169,7 @@ resolves to the `None` preset index, the same preset the dialog opens on.
 
 - **WHEN** the Layers panel New Fill / Adjustment menu is opened
 - **THEN** it lists the Solid Color…, Gradient…, and Pattern… fill entries and
-  all sixteen adjustment kinds, for nineteen entries total, and choosing an
+  all seventeen adjustment kinds, for twenty entries total, and choosing an
   adjustment kind adds that layer
 
 #### Scenario: A new Color Lookup layer names its preset [adjust_layer_color_lookup_preset]

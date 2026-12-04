@@ -45,7 +45,7 @@ pub fn be_i16(d: &[u8], at: usize) -> Option<i16> {
     Some(be_u16(d, at)? as i16)
 }
 
-fn be_f32(d: &[u8], at: usize) -> Option<f32> {
+pub(crate) fn be_f32(d: &[u8], at: usize) -> Option<f32> {
     let s = d.get(at..at + 4)?;
     Some(f32::from_be_bytes([s[0], s[1], s[2], s[3]]))
 }

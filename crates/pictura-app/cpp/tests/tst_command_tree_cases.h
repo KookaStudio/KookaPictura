@@ -243,7 +243,7 @@ inline void imageAdjustmentsFollowCatalogue(pictura::PicturaMainWindow& window)
             last = at;
         }
     }
-    QCOMPARE(wired, 22);
+    QCOMPARE(wired, 23);
 }
 
 inline void panelCommandAbsentFromMenuBar(pictura::PicturaMainWindow& window)

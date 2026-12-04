@@ -279,6 +279,7 @@ impl Layer {
                 | b"curv"
                 | b"selc"
                 | b"clrL"
+                | b"PkLt"
                 | b"SoCo"
                 | b"GdFl"
                 | b"PtFl"

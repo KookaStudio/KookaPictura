@@ -617,3 +617,25 @@ fn curves_non_rgb_cpu_fallback() {
         }
     }
 }
+
+/// Light has no GPU route (#1517): the planner declines a non-neutral Light
+/// layer, and the CPU composite applies it.
+#[test]
+fn gpu_declines_light_layer() {
+    let light = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        adjustment: Some(pictura_codec::encode_light(&pictura_core::LightParams {
+            exposure: 1.0,
+            shadows: 40.0,
+            ..Default::default()
+        })),
+        ..Default::default()
+    });
+    let baseline = crate::composite_rgba(&doc_layers(vec![red_pixels()]));
+    let doc = doc_layers(vec![red_pixels(), light]);
+    assert_eq!(reason(check_supported(&doc)), "UnsupportedAdjustment");
+    assert_ne!(
+        crate::composite_rgba(&doc).data,
+        baseline.data,
+        "the CPU composite applies Light"
+    );
+}

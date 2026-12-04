@@ -126,6 +126,11 @@
       "slug": "chart-column",
       "match": "good"
     },
+    "adjustments.light": {
+      "kind": "lucide",
+      "slug": "sun",
+      "match": "good"
+    },
     "adjustments.pattern": {
       "kind": "lucide",
       "slug": "grid-3x3",

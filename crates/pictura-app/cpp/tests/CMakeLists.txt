@@ -320,6 +320,7 @@ set(PICTURA_QT_TEST_DRIVER_imaging
     tst_calculations
     tst_match_color
     tst_image_adjustments
+    tst_light_adjustment
     tst_levels_canvas_controls
     tst_auto_correction
     tst_curves_controls

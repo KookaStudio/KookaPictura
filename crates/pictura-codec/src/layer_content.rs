@@ -8,6 +8,7 @@ pub mod curves;
 pub mod defaults;
 pub mod fill;
 pub mod gradient_map;
+pub mod light;
 pub mod selective_color;
 
 use pictura_core::{Adjustment, AdjustmentData, FillContent};
@@ -31,6 +32,7 @@ pub use fill::{
     pattern_params_from_desc_with_link,
 };
 pub use gradient_map::{encode_gradient_map, gradient_map_dither};
+pub use light::{decode_light, encode_light};
 pub use selective_color::encode_selective_color;
 
 pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
@@ -47,6 +49,7 @@ pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
         b"levl" => basic::decode_levels(d),
         b"hue2" | b"hue " => basic::decode_hue_saturation(d),
         b"expA" => basic::decode_exposure(d),
+        b"PkLt" => light::decode_light(d),
         b"phfl" => basic::decode_photo_filter(d),
         b"vibA" => basic::decode_vibrance(d),
         b"shdH" => basic::decode_shadows_highlights(d),

@@ -157,6 +157,7 @@ pub fn retire_layer_content(layer: &mut Layer) {
                 | b"curv"
                 | b"selc"
                 | b"clrL"
+                | b"PkLt"
                 | b"SoCo"
                 | b"GdFl"
                 | b"PtFl"

@@ -145,6 +145,43 @@ impl Default for ChannelMixerParams {
     }
 }
 
+/// The Light adjustment (#1517): the Camera Raw Basic panel's Light group.
+/// Exposure is in stops (`-5..=5`); the other five are `-100..=100`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct LightParams {
+    pub exposure: f64,
+    pub contrast: f64,
+    pub highlights: f64,
+    pub shadows: f64,
+    pub whites: f64,
+    pub blacks: f64,
+}
+
+impl LightParams {
+    /// The six values in control order, as stored in the `PkLt` block.
+    pub const fn values(&self) -> [f64; 6] {
+        [
+            self.exposure,
+            self.contrast,
+            self.highlights,
+            self.shadows,
+            self.whites,
+            self.blacks,
+        ]
+    }
+
+    pub const fn from_values(v: [f64; 6]) -> Self {
+        Self {
+            exposure: v[0],
+            contrast: v[1],
+            highlights: v[2],
+            shadows: v[3],
+            whites: v[4],
+            blacks: v[5],
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct VibranceParams {
     pub vibrance: i16,
@@ -435,6 +472,9 @@ pub enum Adjustment {
     /// Color Lookup (`clrL`): samples a parsed 3-D lookup, or is a no-op when
     /// [`ColorLookupParams::lookup`] is `None`.
     ColorLookup(ColorLookupParams),
+    /// Light (`PkLt`, project-owned): Exposure, Contrast and the four tone
+    /// bands, rendered by the kernel shared with Pictura Raw's Basic stage.
+    Light(LightParams),
     /// Image > Adjustments > Replace Color (#164): an HSL shift feathered by
     /// each pixel's colour match to the sampled colours. Dialog-only, so it
     /// has no PSD encoding; native-depth apply refuses it.

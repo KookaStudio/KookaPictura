@@ -42,6 +42,7 @@ correction.
 | Invert | Flip every colour to its opposite |
 | Selective Color | Change a colour range's makeup |
 | Shadows/Highlights | Lift dark areas and recover bright ones. See [Shadows/Highlights](adjustments-shadows-highlights.md) |
+| Light | Set Exposure, Contrast, Highlights, Shadows, Whites and Blacks in one place, as in Camera Raw |
 | HDR Toning | Give a high-dynamic-range look |
 | Gradient Map | Map tone to a colour gradient |
 | Match Color | Match the colour of another image |

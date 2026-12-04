@@ -219,6 +219,22 @@ fn layout(data: &AdjustmentData, adjustment: &Adjustment, cmyk: bool) -> Option<
                 slider("gamma", "Gamma Correction", F32(10), (0.01, 9.99), 1.0),
             ],
         ),
+        Adjustment::Light(_) => {
+            let band = |key, label, at| {
+                with_decimals(slider(key, label, F32(at), (-100.0, 100.0), 0.0), 0)
+            };
+            plain(
+                "Light",
+                vec![
+                    slider("exposure", "Exposure", F32(2), (-5.0, 5.0), 0.0),
+                    band("contrast", "Contrast", 6),
+                    band("highlights", "Highlights", 10),
+                    band("shadows", "Shadows", 14),
+                    band("whites", "Whites", 18),
+                    band("blacks", "Blacks", 22),
+                ],
+            )
+        }
         Adjustment::Vibrance(_) => plain(
             "Vibrance",
             vec![

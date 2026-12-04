@@ -5,9 +5,10 @@ use crate::{Adjustment, AutoKind, FillContent};
 
 macro_rules! adjustment_kinds {
     ($($variant:ident),+ $(,)?) => {
-        /// Every catalogue kind in CS6 order: three fills, sixteen adjustment
-        /// layers, Shadows/Highlights as a dialog-only entry, and five
-        /// direct-only commands. Invert is both direct and a layer.
+        /// Every catalogue kind in menu order: three fills, sixteen CS6
+        /// adjustment layers, Shadows/Highlights as a dialog-only entry, the
+        /// CC Light layer, and five direct-only commands. Invert is both direct
+        /// and a layer.
         ///
         /// Replace Color and Match Color stay outside the catalogue.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +43,7 @@ adjustment_kinds! {
     GradientMap,
     SelectiveColor,
     ShadowsHighlights,
+    Light,
     Desaturate,
     Equalize,
     AutoTone,
@@ -72,6 +74,7 @@ impl AdjustmentKind {
             Self::Threshold => "threshold",
             Self::GradientMap => "gradient-map",
             Self::SelectiveColor => "selective-color",
+            Self::Light => "light",
             Self::ShadowsHighlights => "shadows-highlights",
             Self::Desaturate => "desaturate",
             Self::Equalize => "equalize",
@@ -124,6 +127,7 @@ impl Adjustment {
             Self::Equalize => AdjustmentKind::Equalize,
             Self::GradientMap(_) => AdjustmentKind::GradientMap,
             Self::ColorLookup(_) => AdjustmentKind::ColorLookup,
+            Self::Light(_) => AdjustmentKind::Light,
             Self::ReplaceColor(_) | Self::MatchColor(_) => return None,
         })
     }
@@ -179,7 +183,7 @@ mod tests {
                 kind.name()
             );
         }
-        assert_eq!(AdjustmentKind::ALL.len(), 25);
+        assert_eq!(AdjustmentKind::ALL.len(), 26);
         assert_eq!(AdjustmentKind::from_name("match-color"), None);
         assert_eq!(
             AdjustmentKind::ALL.iter().filter(|k| k.is_fill()).count(),

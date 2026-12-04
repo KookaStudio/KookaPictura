@@ -114,6 +114,7 @@ editable.
 | Threshold | `—` | Adds an editable adjustment layer for Threshold. | [Guide](adjustment-layers.md) |
 | Gradient Map | `—` | Adds an editable adjustment layer for Gradient Map. | [Guide](adjustment-layers.md) |
 | Selective Color | `—` | Adds an editable adjustment layer for Selective Color. | [Guide](adjustment-layers.md) |
+| Light | `—` | Adds an editable adjustment layer for Light. | [Guide](adjustment-layers.md) |
 
 ## Layer Mask
 
@@ -359,6 +360,7 @@ layer.new.adjustment.layer.posterize
 layer.new.adjustment.layer.threshold
 layer.new.adjustment.layer.gradient.map
 layer.new.adjustment.layer.selective.color
+layer.new.adjustment.layer.light
 layer.contentOptions
 layer.mask.revealAll
 layer.mask.hideAll

@@ -6,9 +6,9 @@ use pictura_codec::layer_content::defaults::{
     black_white_dialog, brightness_contrast_dialog, brightness_contrast_layer,
     channel_mixer_dialog, color_balance_dialog, color_lookup_dialog, curves_dialog,
     exposure_dialog, gradient_map_dialog, gradient_map_layer, hue_saturation_dialog,
-    hue_saturation_layer, invert_layer, levels_dialog, photo_filter_dialog, photo_filter_layer,
-    posterize_dialog, selective_color_dialog, shadows_highlights_dialog, threshold_dialog,
-    vibrance_dialog, Defaults,
+    hue_saturation_layer, invert_layer, levels_dialog, light_dialog, photo_filter_dialog,
+    photo_filter_layer, posterize_dialog, selective_color_dialog, shadows_highlights_dialog,
+    threshold_dialog, vibrance_dialog, Defaults,
 };
 use pictura_core::{
     direct_auto_color, direct_auto_contrast, direct_auto_tone, direct_desaturate, direct_equalize,
@@ -308,6 +308,16 @@ pub const ADJUSTMENT_CATALOGUE: &[AdjustmentEntry] = &[
         direct: None,
         gpu: GpuRoute::None,
     },
+    // CC's Light layer (#1517), after the CS6 dialogs so their order holds.
+    dialog(
+        AdjustmentKind::Light,
+        "Light",
+        "adjustments.light",
+        "Light",
+        light_dialog,
+        Some(light_dialog),
+        GpuRoute::None,
+    ),
     direct(
         AdjustmentKind::Desaturate,
         "Desaturate",
@@ -362,8 +372,8 @@ mod tests {
     use super::*;
     use crate::adjustment_editor;
 
-    /// Image > Adjustments' dialog entries in CS6 menu order.
-    const DIALOG_ORDER: [&str; 16] = [
+    /// Image > Adjustments' dialog entries: CS6 menu order, then Light.
+    const DIALOG_ORDER: [&str; 17] = [
         "brightness-contrast",
         "levels",
         "curves",
@@ -380,6 +390,7 @@ mod tests {
         "gradient-map",
         "selective-color",
         "shadows-highlights",
+        "light",
     ];
 
     #[test]
@@ -462,6 +473,7 @@ mod tests {
                 "threshold",
                 "gradient-map",
                 "selective-color",
+                "light",
             ]
         );
         for entry in layers {

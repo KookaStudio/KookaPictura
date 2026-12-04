@@ -120,6 +120,11 @@ pub fn exposure_dialog(_ctx: Defaults) -> AdjustmentData {
     exposure_neutral()
 }
 
+/// Light opens, and a new Light layer starts, with all six controls at 0.
+pub fn light_dialog(_ctx: Defaults) -> AdjustmentData {
+    super::encode_light(&pictura_core::LightParams::default())
+}
+
 pub fn vibrance_dialog(_ctx: Defaults) -> AdjustmentData {
     descriptor(
         *b"vibA",

@@ -16,6 +16,7 @@ pub use auto_fit::{AutoHistogram, AutoTransfer};
 mod color;
 mod common;
 mod hdr_toning;
+mod light;
 mod lut;
 mod match_color;
 mod native;
@@ -48,7 +49,7 @@ pub use types::{
     AdjustError, Adjustment, AutoKind, BlackWhiteParams, BrightnessContrastParams,
     ChannelMixerParams, ColorBalanceMode, ColorBalanceParams, ColorLookupKind, ColorLookupParams,
     CurvesParams, ExposureParams, GradientFillParams, GradientKind, GradientMapParams,
-    GradientStop, HueRange, HueSaturationParams, LevelsChannel, LevelsParams, Lut3d, OpacityStop,
-    PatternFillParams, PhotoFilterParams, SelectiveColorMethod, SelectiveColorParams,
+    GradientStop, HueRange, HueSaturationParams, LevelsChannel, LevelsParams, LightParams, Lut3d,
+    OpacityStop, PatternFillParams, PhotoFilterParams, SelectiveColorMethod, SelectiveColorParams,
     SelectiveRange, ShadowsHighlightsOptions, ShadowsHighlightsParams, VibranceParams,
 };
