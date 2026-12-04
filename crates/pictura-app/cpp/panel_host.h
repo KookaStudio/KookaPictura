@@ -89,6 +89,11 @@ public:
         std::function<QString(const QString&)> captureShortcutSet;
         // Switching to a workspace that captured a set applies it.
         std::function<void(const QString&)> applyShortcutSet;
+        // The menu set counterparts of the two above.
+        std::function<QString(const QString&)> captureMenuSet;
+        std::function<void(const QString&)> applyMenuSet;
+        // Applies the menu customization to a panel flyout as it opens.
+        std::function<void(QMenu*)> prepareMenu;
     };
 
     PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistry* commands,
@@ -101,6 +106,18 @@ public:
     QWidget* workspaceWidget() const;
     QSplitter* centerSplitter() const { return centerSplitter_; }
     CommandRegistry* commands() const { return commands_; }
+    void applyMenuSet(const QString& name) const
+    {
+        if (hooks_.applyMenuSet) {
+            hooks_.applyMenuSet(name);
+        }
+    }
+    void prepareCustomMenu(QMenu* menu) const
+    {
+        if (hooks_.prepareMenu) {
+            hooks_.prepareMenu(menu);
+        }
+    }
     ColorState* colorState() const { return colorState_; }
     ActionsEngineBridge* actionsEngine() const { return actionsEngine_; }
 
@@ -192,7 +209,8 @@ public:
     void snapshotActiveWorkspace();
     void switchWorkspace(const QString& name);
     void resetWorkspace();
-    bool createWorkspace(const QString& name, bool captureShortcuts = false);
+    bool createWorkspace(const QString& name, bool captureShortcuts = false,
+                         bool captureMenus = false);
     bool deleteWorkspace(const QString& name);
     QString workspaceNameError(const QString& name) const;
     QString activeWorkspace() const;

@@ -1,7 +1,8 @@
 #include "frame_includes.h"
+#include "frame_set_hooks.h"
+#include "keyboard_shortcuts_dialog.h"
 #include "panels/actions_panel.h"
 #include "panels/channels_panel.h"
-#include "shortcut_set_controller.h"
 
 #include <QtGui/QShortcut>
 
@@ -34,9 +35,38 @@ void PicturaMainWindow::applyShortcutOverrides(const Preferences& prefs)
     shortcutHooks.showMessage = [this](const QString& message, int ms) {
         statusBar()->showMessage(message, ms);
     };
+    shortcutHooks.setUpMenus = [this](KeyboardShortcutsDialog& dialog) {
+        menuSets_->setUpTab(*dialog.menusTab());
+    };
+    shortcutHooks.finishMenus = [this](KeyboardShortcutsDialog& dialog, bool accepted) {
+        if (accepted) {
+            menuSets_->accept(*dialog.menusTab());
+        } else {
+            menuSets_->reject();
+        }
+    };
     shortcutSets_ = std::make_unique<ShortcutSetController>(commandRegistry(), std::move(shortcutHooks));
 
     shortcutSets_->applyPreferences(prefs);
+
+    MenuSetController::Hooks menuHooks;
+    menuHooks.dialogParent = this;
+    menuHooks.saveSession = [this]() { saveSession(); };
+    menuHooks.showMessage = [this](const QString& message, int ms) {
+        statusBar()->showMessage(message, ms);
+    };
+    menuSets_ = std::make_unique<MenuSetController>(commandRegistry(), std::move(menuHooks));
+    menuSets_->applyPreferences(prefs);
+}
+
+void addSetHooks(PanelHost::Hooks& hooks, const std::unique_ptr<ShortcutSetController>& shortcuts,
+                 const std::unique_ptr<MenuSetController>& menus)
+{
+    hooks.captureShortcutSet = [&shortcuts](const QString& ws) { return shortcuts->capture(ws); };
+    hooks.applyShortcutSet = [&shortcuts](const QString& set) { shortcuts->applyByName(set); };
+    hooks.captureMenuSet = [&menus](const QString& ws) { return menus->capture(ws); };
+    hooks.applyMenuSet = [&menus](const QString& set) { menus->applyByName(set); };
+    hooks.prepareMenu = [&menus](QMenu* menu) { menus->prepareMenu(menu); };
 }
 
 // One plain and one Shift shortcut per distinct slot letter; the toolbox

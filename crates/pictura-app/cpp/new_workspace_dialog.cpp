@@ -33,8 +33,6 @@ NewWorkspaceDialog::NewWorkspaceDialog(QWidget* parent)
     captureLayout->addWidget(shortcuts_);
     menus_ = new QCheckBox(tr("Menus"), capture);
     menus_->setObjectName(QStringLiteral("newWorkspaceCaptureMenus"));
-    menus_->setEnabled(false);
-    menus_->setToolTip(tr("Menu customization is not available yet."));
     captureLayout->addWidget(menus_);
     layout->addWidget(capture);
 
@@ -48,6 +46,8 @@ NewWorkspaceDialog::NewWorkspaceDialog(QWidget* parent)
 QString NewWorkspaceDialog::name() const { return name_->text(); }
 
 bool NewWorkspaceDialog::capturesShortcuts() const { return shortcuts_->isChecked(); }
+
+bool NewWorkspaceDialog::capturesMenus() const { return menus_->isChecked(); }
 
 } // namespace pictura
 
