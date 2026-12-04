@@ -4,6 +4,18 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Light adjustment layer, #1517** (OpenSpec change `light-adjustment-layer`,
+  capability `imaging/light-adjustment`). `Adjustment::Light(LightParams)`
+  carries the Camera Raw Light group: Exposure (−5…+5 EV), Contrast,
+  Highlights, Shadows, Whites, Blacks (−100…+100). `pictura-adjust/src/light.rs`
+  holds `LightKernel`, the per-pixel kernel Pictura Raw's Basic stage now calls,
+  kept in `f32` so Pictura Raw stays byte-identical; 8-bit `apply` and
+  native-depth `apply_native` both use it. The catalogue row sits after
+  Shadows/Highlights (Image > Adjustments, New Adjustment Layer, panel tile and
+  menu, Properties page); no GPU route, so the compositor declines it. PSD:
+  project-owned `PkLt` (`u16` version 1 + six BE `f32`), unknown to Photoshop.
+  ponytail: the tone curves are approximations. `tst_light_adjustment`,
+  `pictura-adjust` `tests/light.rs`.
 - **Keyboard shortcut sets, #508** (archived OpenSpec change
   `keyboard-shortcut-sets`, capability `ui/keyboard-shortcut-sets`). Edit >
   Keyboard Shortcuts has a Set menu with Save Set, Save Set As and Delete Set
