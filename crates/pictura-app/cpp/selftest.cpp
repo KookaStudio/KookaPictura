@@ -3408,9 +3408,8 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             QCoreApplication::processEvents();
         }
 
-        // m41_prefs (125): the Preferences dialog exposes exactly General,
-        // Interface, and Performance, opens from the command path and from
-        // Interface Options…, and its checkboxes drive and persist.
+        // Preferences opens from the command path and Interface Options.
+        // Its checkboxes apply and persist.
         pictura::PreferencesDialog* prefs = nullptr;
         bool prefsPages = false;
         bool prefsOpen = false;
@@ -3437,7 +3436,8 @@ int runSelfTest(QApplication& app, bool headless, const QString& psdPath,
             && prefs->pagesForTest()
                    == QStringList({QStringLiteral("General"), QStringLiteral("Interface"),
                                    QStringLiteral("File Handling"),
-                                   QStringLiteral("Performance"), QStringLiteral("Units & Rulers"),
+                                   QStringLiteral("Performance"), QStringLiteral("Transparency & Gamut"),
+                                   QStringLiteral("Units & Rulers"),
                                    QStringLiteral("Guides, Grid, & Slices"),
                                    QStringLiteral("Type"), QStringLiteral("Updates")});
         prefsOpen = openedGeneral && openedInterface;

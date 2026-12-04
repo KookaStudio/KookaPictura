@@ -369,6 +369,9 @@ void PicturaMainWindow::saveSession()
     state.proofSimulatePaper = proofSimulatePaper_;
     state.proofSimulateBlack = proofSimulateBlack_;
     state.proofColors = proofColors_;
+    state.gamutWarning = gamutWarning_;
+    state.pixelAspectPresetsSet = true;
+    state.pixelAspectPresets = pixelAspectPresets_;
     if (tools_ && tools_->optionsFor<CropOptions>(ToolId::Crop)) {
         const CropOptions* crop = tools_->optionsFor<CropOptions>(ToolId::Crop);
         state.cropClassicMode = crop->classicMode();

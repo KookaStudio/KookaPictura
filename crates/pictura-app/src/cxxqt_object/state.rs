@@ -4,7 +4,7 @@ use crate::layer_target::LayerTarget;
 use cxx_qt_lib::QImage;
 use pictura_core::PsdRect;
 use pictura_render::CanvasDamage;
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 
 /// A selection mask's `(Plane::ident, width)`: equal keys hold equal masks.
 pub(super) type MaskKey = (u64, u32);
@@ -55,6 +55,8 @@ pub struct PictureViewRust {
     pub(super) proof: super::proofing::ProofState,
     /// The cached proofing transform for `proof`, rebuilt when the setup changes.
     pub(super) proof_preview: ProofCache,
+    pub(super) gamut_warning: super::proofing::GamutWarning,
+    pub(super) gamut_check: OnceCell<Option<pictura_color::GamutCheck>>,
     /// The encoded committed selection outline and the selection revision it
     /// was built for. `None` until the outline is first requested.
     pub(super) selection_contour_cache: RefCell<Option<(u64, Vec<i32>)>>,
@@ -287,6 +289,8 @@ impl Default for PictureViewRust {
             vector_place_result: VectorPlaceResult::Pending,
             proof: Default::default(),
             proof_preview: RefCell::new(None),
+            gamut_warning: Default::default(),
+            gamut_check: OnceCell::new(),
             selection_contour_cache: RefCell::new(None),
             selection_contour_computes: Cell::new(0),
             selection_bounds_cache: Cell::new(None),

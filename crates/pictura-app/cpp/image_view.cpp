@@ -129,7 +129,7 @@ bool ImageView::workspaceSnapLocked() const
     if (!snapToWorkspace_ || docSize_.isEmpty() || zoom_ <= 0.0) {
         return false;
     }
-    return docSize_.width() * zoom_ <= width() && docSize_.height() * zoom_ <= height();
+    return docSize_.width() * horizontalZoom() <= width() && docSize_.height() * zoom_ <= height();
 }
 
 void ImageView::setSpacePan(bool on)
@@ -342,12 +342,13 @@ void ImageView::clearDragSizeHint()
 
 QPointF ImageView::widgetToImage(const QPointF& widgetPos) const
 {
-    return (viewRotation().inverted().map(widgetPos) - offset_) / zoom_;
+    const QPointF viewPos = viewRotation().inverted().map(widgetPos) - offset_;
+    return QPointF(viewPos.x() / horizontalZoom(), viewPos.y() / zoom_);
 }
 
 QPointF ImageView::imageToWidget(const QPointF& imagePos) const
 {
-    return viewRotation().map(imagePos * zoom_ + offset_);
+    return viewRotation().map(imageToUnrotated().map(imagePos));
 }
 
 void ImageView::setPresentCacheEnabledForTest(bool enabled)
@@ -403,7 +404,7 @@ int ImageView::presentLevel() const
     // preview patched, whatever the zoom would otherwise select: only that
     // level carries the in-progress pixels, and the commit's level-0 rebuild
     // hands the zoom-selected level back.
-    int level = presentLevelForZoom(zoom_, levels);
+    int level = presentLevelForZoom(std::max(zoom_, horizontalZoom()), levels);
     if (levelProvider_.previewLevel) {
         const int previewLevel = levelProvider_.previewLevel();
         if (previewLevel > 0 && previewLevel < levels) {
@@ -482,8 +483,8 @@ void ImageView::paintEvent(QPaintEvent* event)
 
     // Checkerboard in screen space, anchored to the document origin and
     // clipped to the document rect so it never spills onto the canvas.
-    const QRectF docRect(offset_.x() + canvasDoc.x() * zoom_, offset_.y() + canvasDoc.y() * zoom_,
-                         canvasDoc.width() * zoom_, canvasDoc.height() * zoom_);
+    const QTransform toView = imageToUnrotated();
+    const QRectF docRect = toView.mapRect(canvasDoc);
     // One integer device rect for the document, rounded the way fillRect rounds,
     // so the checkerboard and the cached base share an exact boundary. Without
     // this the floor-sized present cache fell a pixel short at the right/bottom
@@ -498,7 +499,7 @@ void ImageView::paintEvent(QPaintEvent* event)
     }
 
     painter.translate(offset_);
-    painter.scale(zoom_, zoom_);
+    painter.scale(horizontalZoom(), zoom_);
     // Crop the document content (base, preview, overlays) to the image rect.
     // The brush ring below is drawn outside this scope so it can render past
     // the document edge while staying inside the canvas widget.
@@ -507,7 +508,8 @@ void ImageView::paintEvent(QPaintEvent* event)
     painter.setClipRect(docClip);
 
     // Sampled like the canvas, so a preview does not change the image's quality.
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, smoothSamplingForZoom(zoom_));
+    const bool smooth = smoothSamplingForZoom(zoom_) || smoothSamplingForZoom(horizontalZoom());
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, smooth);
     const bool basePatch = movePreviewActive_ && moveBasePos_.has_value();
     if (filterPreviewReplacesComposite_ && !filterPreview_.isNull()) {
         presentCacheRebuiltLastPaint_ = false;
@@ -545,7 +547,7 @@ void ImageView::paintEvent(QPaintEvent* event)
         painter.setTransform(rotation);
         painter.setRenderHint(QPainter::SmoothPixmapTransform,
                               rotation_ != 0.0 || cropStraighten_ != 0.0
-                                  || smoothSamplingForZoom(zoom_));
+                                  || smooth);
         // Clip to the (possibly expanded) canvas before composing the straighten
         // rotation: the clip must stay axis-aligned in the view frame.
         painter.setClipRect(docDevice);
@@ -553,7 +555,7 @@ void ImageView::paintEvent(QPaintEvent* event)
         // the box stays axis-aligned; composed into the view transform.
         if (straightening) {
             QTransform about;
-            const QPointF c = cropStraightenPivot_ * zoom_ + offset_;
+            const QPointF c = toView.map(cropStraightenPivot_);
             about.translate(c.x(), c.y());
             about.rotate(cropStraighten_);
             about.translate(-c.x(), -c.y());
@@ -562,23 +564,19 @@ void ImageView::paintEvent(QPaintEvent* event)
         // A Modern content pan draws doc point p at offset + (p + c) * zoom, so
         // every draw below shifts with the content: the level crop for the
         // content actually on screen, never the whole document.
-        const QPointF docOrigin = offset_ + cropContentOffset_ * zoom_;
+        const auto targetRect = [&toView, this](const QRectF& rect) {
+            return toView.mapRect(rect.translated(cropContentOffset_));
+        };
         if (singleChannel() >= 0 && crop) {
-            const QRectF target(docOrigin.x() + cropDoc.x() * zoom_,
-                                docOrigin.y() + cropDoc.y() * zoom_, cropDoc.width() * zoom_,
-                                cropDoc.height() * zoom_);
+            const QRectF target = targetRect(cropDoc);
             painter.drawImage(target, channelImage(*crop, crop->cacheKey()));
             frameTiming.drawSamples(presentCache_.samples, sourceRect, target, painter);
         } else if (singleChannel() >= 0 && !image_.isNull()) {
             const QRectF visible = presentVisibleRect();
-            painter.drawImage(QRectF(docOrigin.x() + visible.x() * zoom_,
-                                     docOrigin.y() + visible.y() * zoom_, visible.width() * zoom_,
-                                     visible.height() * zoom_),
-                              channelImage(image_, image_.cacheKey()), visible);
+            painter.drawImage(targetRect(visible), channelImage(image_, image_.cacheKey()),
+                              visible);
         } else if (crop) {
-            const QRectF target(docOrigin.x() + cropDoc.x() * zoom_,
-                                docOrigin.y() + cropDoc.y() * zoom_, cropDoc.width() * zoom_,
-                                cropDoc.height() * zoom_);
+            const QRectF target = targetRect(cropDoc);
             painter.drawImage(target, *crop);
             frameTiming.drawSamples(presentCache_.samples, sourceRect, target, painter);
         } else {
@@ -587,9 +585,7 @@ void ImageView::paintEvent(QPaintEvent* event)
             // source rect bounds per-paint sampling to the viewport.
             const QRectF visible = presentVisibleRect();
             if (!visible.isEmpty() && !image_.isNull()) {
-                const QRectF target(docOrigin.x() + visible.x() * zoom_,
-                                    docOrigin.y() + visible.y() * zoom_,
-                                    visible.width() * zoom_, visible.height() * zoom_);
+                const QRectF target = targetRect(visible);
                 painter.drawImage(target, image_, visible);
             } else if (!visible.isEmpty() && levelProvider_.crop) {
                 // A document canvas: level 0, cropped to what is on screen.
@@ -597,9 +593,7 @@ void ImageView::paintEvent(QPaintEvent* event)
                 const qint64 fallbackGather = frameTiming.beginGather();
                 auto part = cropForPaint(0, area);
                 frameTiming.endGather(fallbackGather);
-                const QRectF target(docOrigin.x() + area.x() * zoom_,
-                                    docOrigin.y() + area.y() * zoom_,
-                                    area.width() * zoom_, area.height() * zoom_);
+                const QRectF target = targetRect(area);
                 painter.drawImage(target, part.image);
                 if (!part.image.isNull()) {
                     frameTiming.drawSamples(part.samples, area, target, painter);
@@ -632,7 +626,7 @@ void ImageView::paintEvent(QPaintEvent* event)
             const qreal bleed = 1.0 / std::max(zoom_, 1e-6);
             const QRectF patch(QPointF(*moveBasePos_), QSizeF(moveBase_.size()) * moveScale_);
             const QRectF grown = patch.adjusted(-bleed, -bleed, bleed, bleed);
-            const QRectF device(offset_ + grown.topLeft() * zoom_, grown.size() * zoom_);
+            const QRectF device = toView.mapRect(grown);
             painter.save();
             painter.resetTransform();
             painter.setBrushOrigin(docDevice.topLeft());

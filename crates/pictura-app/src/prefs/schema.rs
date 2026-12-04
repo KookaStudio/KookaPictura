@@ -75,6 +75,8 @@ fields! {
     "color" / "askMissingOpen": bool = false;
     "color" / "textGammaEnabled": bool = true;
     "color" / "textGamma": f64 = 1.45;
+    "color" / "gamutWarningRgb": i32 = 0x80_80_80;
+    "color" / "gamutWarningOpacity": i32 = 100;
     "general" / "pickerChoice": i32 = 0;
     "general" / "imageInterpolation": String = "bicubic".into();
     "general" / "useShiftKeyForToolSwitch": bool = true;
