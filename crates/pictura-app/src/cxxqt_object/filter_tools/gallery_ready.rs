@@ -17,10 +17,15 @@ pub(crate) fn filter_gallery_preview_ready(
     kinds: &QStringList,
     params: &QList<f64>,
 ) -> QImage {
-    ready_buffer(view, kinds, params).map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
+    ready_buffer(view, kinds, params)
+        .map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
 }
 
-fn ready_buffer(view: &PictureView, kinds: &QStringList, params: &QList<f64>) -> Option<PixelBuffer> {
+fn ready_buffer(
+    view: &PictureView,
+    kinds: &QStringList,
+    params: &QList<f64>,
+) -> Option<PixelBuffer> {
     let rust = view.rust();
     let doc = rust.session.doc.as_ref()?;
     let path = rust.layer_target.single()?;
@@ -93,7 +98,9 @@ fn gallery_proxy_target(doc: &Document, path: &str, has_selection: bool) -> Opti
     }
     let object = target.smart_object()?;
     if object.kind != SmartObjectKind::Embedded
-        || object.payload_plane().is_none_or(|payload| payload.is_empty())
+        || object
+            .payload_plane()
+            .is_none_or(|payload| payload.is_empty())
         || !object.smart_filters_enabled
         || object.stack_mode.is_some()
         || (object.filter_mask_enabled && object.filter_mask.is_some())
