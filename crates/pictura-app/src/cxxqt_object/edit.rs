@@ -298,6 +298,7 @@ impl PictureViewRust {
             Edit::Regions { .. } | Edit::Full | Edit::Structural { .. } | Edit::Record
         ) {
             self.hdr_merged_current = false;
+            self.jpeg2000_native_current = false;
         }
         let hint = if pending {
             None
@@ -332,6 +333,10 @@ impl PictureViewRust {
                 } else {
                     self.session
                         .capture_move_without_bookkeeping(&target, label, hint.as_deref());
+                }
+                if self.jpeg2000_native_current {
+                    self.jpeg2000_native_history_ids
+                        .extend(self.session.history.current_id());
                 }
                 if self.hdr_merged_current {
                     self.hdr_merged_history_ids

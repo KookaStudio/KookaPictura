@@ -111,7 +111,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   retained indexed/gray samples, lossless low-bit output where representable,
   and white compositing for transparency. Ambiguous 8-bit fourth planes are refused.
 - [ ] IFF and SGI read and write (#1504, #1506)
-- [ ] OpenEXR, JPEG 2000, HEIC/HEIF and AVIF read and write (#1507, #1508, #1509, #1510)
+- [x] Standalone JPEG 2000 JP2 and J2K (#1508). Supports 8/16-bit Gray/RGB, JP2 alpha and indexed palettes, matching ICC profiles, configurable compression and tiling, and a zoomable pyramid preview in Save As and Save a Copy. Raw J2K flattens alpha and omits palette and profile metadata.
+- [ ] OpenEXR, HEIC/HEIF and AVIF read and write (#1507, #1509, #1510)
 - [ ] SVG import (#1511)
 - [ ] Content Credentials (#1512)
 - [ ] Adobe interoperability for editable Photoshop PDFs (#1513)

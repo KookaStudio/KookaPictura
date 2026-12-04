@@ -47,6 +47,11 @@ pub mod illustrator;
 mod image_resources;
 mod indexed_metadata;
 mod iptc;
+mod jpeg2000;
+pub use jpeg2000::{
+    decode as decode_jpeg2000, decode_document as decode_jpeg2000_document,
+    encode as encode_jpeg2000, is_jpeg2000,
+};
 mod layer_comps;
 pub mod layer_content;
 mod layer_content_budget;

@@ -173,6 +173,7 @@ pub struct PictureViewRust {
     pub(super) save_raster_options: Option<super::save_format::SaveRasterOptions>,
     /// Typed Save As kind and options for the engine writers.
     pub(super) save_options: Option<super::save_format::SaveSettings>,
+    pub(super) save_transient_options: Option<super::save_format::SaveSettings>,
     /// The GIF palette settings the next GIF save of this document uses.
     pub(super) save_gif_options: Option<super::save_format::SaveGifOptions>,
     /// Outstanding display damage; the canvas redraws the region `take` reports.
@@ -183,6 +184,8 @@ pub struct PictureViewRust {
     /// the damage account before `image` reads it.
     pub(super) canvas_revision: u64,
     pub(super) hdr_merged_current: bool,
+    pub(super) jpeg2000_native_current: bool,
+    pub(super) jpeg2000_native_history_ids: Vec<u64>,
     pub(super) hdr_merged_history_ids: Vec<u64>,
     pub(super) hdr_preview_draft: Option<(u64, pictura_codec::hdr_preview::PreviewOptions)>,
     /// Bumped when the level-0 frame is rebuilt whole **or the canvas display
@@ -348,10 +351,13 @@ impl Default for PictureViewRust {
             save_embed_profile: None,
             save_raster_options: None,
             save_options: None,
+            save_transient_options: None,
             save_gif_options: None,
             damage: CanvasDamage::default(),
             canvas_revision: 0,
             hdr_merged_current: false,
+            jpeg2000_native_current: false,
+            jpeg2000_native_history_ids: Vec::new(),
             hdr_merged_history_ids: Vec::new(),
             hdr_preview_draft: None,
             frame_revision: 0,

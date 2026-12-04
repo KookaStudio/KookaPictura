@@ -45,6 +45,8 @@ pub enum SaveKind {
     Cineon,
     Pict,
     Pcx,
+    Jp2,
+    J2k,
 }
 
 impl SaveKind {
@@ -62,6 +64,8 @@ impl SaveKind {
             10 => Self::Cineon,
             11 => Self::Pict,
             12 => Self::Pcx,
+            13 => Self::Jp2,
+            14 => Self::J2k,
             _ => return None,
         })
     }
@@ -80,6 +84,8 @@ impl SaveKind {
             Self::Cineon => 10,
             Self::Pict => 11,
             Self::Pcx => 12,
+            Self::Jp2 => 13,
+            Self::J2k => 14,
         }
     }
 }
@@ -87,6 +93,16 @@ impl SaveKind {
 /// The typed Save As options shared by the C++ dialogs and the writers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveOptions {
+    pub jpeg2000_explicit: bool,
+    pub jpeg2000_lossless: bool,
+    pub jpeg2000_quality: u8,
+    pub jpeg2000_target_kib: u32,
+    pub jpeg2000_wavelet: u8,
+    pub jpeg2000_tile_size: u32,
+    pub jpeg2000_progression: u8,
+    pub jpeg2000_xmp: bool,
+    pub jpeg2000_exif: bool,
+    pub jpeg2000_transparency: bool,
     pub png_compression: u8,
     pub png_interlace: bool,
     pub bmp_os2: bool,
@@ -123,13 +139,23 @@ pub struct SaveOptions {
     /// PICT compression: 0 None, 1 JPEG Low, 2 JPEG Medium, 3 JPEG High,
     /// 4 JPEG Maximum.
     pub pict_compression: u8,
-    /// The working RGB profile to embed in a TIFF; `None` writes no profile.
+    /// The working Gray or RGB profile to embed in TIFF or JP2; `None` writes no profile.
     pub icc: Option<Vec<u8>>,
 }
 
 impl Default for SaveOptions {
     fn default() -> Self {
         Self {
+            jpeg2000_explicit: false,
+            jpeg2000_lossless: true,
+            jpeg2000_quality: 50,
+            jpeg2000_target_kib: 0,
+            jpeg2000_wavelet: 0,
+            jpeg2000_tile_size: 0,
+            jpeg2000_progression: 0,
+            jpeg2000_xmp: false,
+            jpeg2000_exif: false,
+            jpeg2000_transparency: true,
             png_compression: 0,
             png_interlace: false,
             bmp_os2: false,
@@ -445,8 +471,16 @@ pub fn save_document_with_jpeg_guarded(
                 .as_ref()
                 .map(|_| crate::indexed_metadata(doc).0),
         )?,
+        SaveKind::Jp2 | SaveKind::J2k => crate::jpeg2000::encode_document(
+            doc,
+            &raster,
+            options.icc.as_deref(),
+            kind == SaveKind::Jp2,
+            &options,
+        )
+        .ok_or_else(|| PsdError::Unsupported("JPEG 2000 encoding failed".into()))?,
         SaveKind::Dcs => {
-            return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write)
+            return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write);
         }
         SaveKind::Jpeg => return Err(PsdError::Unsupported("JPEG stays on Qt".into())),
         SaveKind::Png | SaveKind::Tga | SaveKind::Cineon => {
@@ -475,7 +509,9 @@ pub fn streams(kind: SaveKind, doc: &Document, options: &SaveOptions) -> bool {
         | SaveKind::Dcs
         | SaveKind::Jpeg
         | SaveKind::Pict
-        | SaveKind::Pcx => false,
+        | SaveKind::Pcx
+        | SaveKind::Jp2
+        | SaveKind::J2k => false,
     }
 }
 

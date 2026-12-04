@@ -83,6 +83,7 @@ free	indexed_color_table	indexed_color_table	api/document_bridge.h	pictura_app/s
 free	indexed_color_table_minimum	indexed_color_table_minimum	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	indexed_exact_available	indexed_exact_available	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	indexed_exact_available_with_options	indexed_exact_available_with_options	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
+free	jpeg2000_raw_loss_flags	jpeg2000_raw_loss_flags	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	load_files_into_stack	load_files_into_stack	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	move_composite_pending	move_composite_pending	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	move_composite_set_delay	move_composite_set_delay	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h

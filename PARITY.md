@@ -57,7 +57,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-19 | PCX read and write | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/pcx/; crates/pictura-codec/src/save/pcx.rs | none | Indexed and grayscale data retained on Open; low-bit, VGA and RGB output; compatibility rules for historical palettes and planar variants are not verified Photoshop parity; ambiguous 8-bit fourth planes are refused | — |
 | P-FMT-20 | SGI read and write | Y | Y | Y | Missing | in-scope | — | none | Legacy Adobe format | #1506 |
 | P-FMT-21 | OpenEXR read and write | Y | Y | Y | Missing | in-scope | — | none | No EXR codec | #1507 |
-| P-FMT-22 | JPEG 2000 file read and write | Y | Y | Y | Missing | in-scope | — | none | JPEG 2000 exists only inside the PDF writer | #1508 |
+| P-FMT-22 | JPEG 2000 file read and write | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src/jpeg2000; crates/pictura-app/src/cxxqt_object | none | JP2/J2K unsigned 8/16-bit Gray/RGB, JP2 alpha, indexed palettes, matching Gray/RGB ICC, configurable compression, tiling and packet order, JP2 metadata choices and zoomable pyramid preview; other colour spaces, subsampled/nonzero-origin geometry and JPX/JPM are refused | #1508 |
 | P-FMT-23 | HEIC/HEIF read and write | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:1; src:6 | #1509 |
 | P-FMT-24 | AVIF read and write | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:1; src:6 | #1510 |
 | P-FMT-25 | DICOM read and analysis | N/A | Y | Y | Missing | non-goal | — | none | edition:Extended-only; DICOM is an intentional non-goal | non-goal:feasibility:74 |

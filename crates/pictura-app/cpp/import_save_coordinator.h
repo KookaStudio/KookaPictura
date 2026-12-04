@@ -102,7 +102,9 @@ public:
     // Save / close.
     bool saveActive(bool interactive = true, bool backgroundAllowed = false);
     bool saveActiveAs(const QString& path, bool backgroundAllowed = false,
-                      std::optional<bool> includeMerged = std::nullopt, int formatId = -1);
+                      std::optional<bool> includeMerged = std::nullopt, int formatId = -1,
+                      const SaveFormatOptions* jpeg2000 = nullptr,
+                      std::optional<bool> jpeg2000Embed = std::nullopt);
     // Save a known path with the remembered options for its suffix (no dialog):
     // the path used by the control server and recorded-command replay. A
     // recorded Save As step's `stepOptions` overlay the remembered options for
@@ -119,10 +121,13 @@ public:
     void acknowledgeSaveResolution(PictureView* view);
     bool saveCopyWithDialog();
     bool saveCopyAs(const QString& path, std::optional<bool> includeMerged = std::nullopt,
-                    int formatId = -1);
+                    int formatId = -1, const SaveFormatOptions* jpeg2000 = nullptr,
+                    std::optional<bool> copyEmbed = std::nullopt);
     bool saveCopyAsWithOptions(const QString& path,
                                SaveFormatKind hint = SaveFormatKind::None);
     bool confirmFeatureWarning(const QString& path, PictureView& view, const QString& title);
+    bool confirmJpeg2000Options(PictureView& view, SaveFormatKind kind,
+                                std::optional<bool>& embed, SaveFormatOptions& options);
     bool promptSaveFormatOptions(const QString& path,
                                  SaveFormatKind hint = SaveFormatKind::None);
     bool runSaveFormatDialog(SaveFormatKind kind, SaveFormatOptions& options);
@@ -225,7 +230,7 @@ private:
     enum class NativeSaveCompatibility { Always, Ask, Never };
     std::optional<bool> chooseMergedImage(const QString& path, const PictureView& view);
     bool confirmSaveProfile(const QString& path, const PictureView& view,
-                            std::optional<bool>& embed);
+                            std::optional<bool>& embed, SaveFormatKind kind);
     // A PDF probe that has no tab yet. `token` is the open the caller waits on;
     // `password` is the one already accepted, if any.
     struct PdfProbe {

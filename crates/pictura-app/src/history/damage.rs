@@ -93,6 +93,7 @@ fn placed(tile: &planes::TileDelta, origin: PsdRect, reach: i32) -> PsdRect {
 pub(super) fn display_differs(a: &Document, b: &Document) -> bool {
     (a.width, a.height, a.mode, a.depth) != (b.width, b.height, b.mode, b.depth)
         || a.source.working_profile() != b.source.working_profile()
+        || a.source.jpeg2000_indexed() != b.source.jpeg2000_indexed()
 }
 
 /// Where a change of layer metadata (opacity, blend, visibility, position,

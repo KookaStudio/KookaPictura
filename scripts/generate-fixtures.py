@@ -12,6 +12,13 @@ Regenerate with:  python3 scripts/generate-fixtures.py
 
 from __future__ import annotations
 
+import sys
+if sys.argv[1:] == ["--jpeg2000"]:
+    import runpy
+    from pathlib import Path
+    runpy.run_path(str(Path(__file__).with_name("generate-jpeg2000-fixtures.py")), run_name="__main__")
+    raise SystemExit(0)
+
 import io
 import struct
 from pathlib import Path

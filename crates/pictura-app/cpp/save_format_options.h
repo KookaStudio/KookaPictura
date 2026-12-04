@@ -23,6 +23,8 @@ enum class SaveFormatKind {
     Cineon = 10,
     Pict = 11,
     Pcx = 12,
+    Jp2 = 13,
+    J2k = 14,
 };
 
 // The options kind for a path suffix (without the dot, any case); None for a
@@ -47,7 +49,7 @@ constexpr quint32 kSaveFormatRaster = 1u << 2;
 constexpr quint32 kSaveFormatKeepsLayers = 1u << 3;
 constexpr quint32 kSaveFormatOffersProfile = 1u << 4;
 
-// The 14 Save As formats in display order; "All Formats" is not a row.
+// The Save As formats in display order; "All Formats" is not a row.
 const QVector<SaveFormatRow>& saveFormatRows();
 
 // A catalog ordinal for a typed suffix (alias-only, so `.dcs` is unknown) or a
@@ -74,6 +76,18 @@ SaveFormatKind saveFormatKindForFilter(int filterIndex);
 // The session-store key for a kind ("jpeg"/"png"/...), or empty.
 QString saveFormatKey(SaveFormatKind kind);
 
+struct Jpeg2000Options {
+    bool lossless = true;
+    int quality = 50;
+    int targetKiB = 0;
+    int wavelet = 0;      // Automatic, reversible 5/3, irreversible 9/7
+    int tileSize = 0;     // 0 automatic, 1 whole image
+    int progression = 0; // Automatic, RLCP, RPCL, PCRL, CPRL, LRCP
+    bool xmp = false;
+    bool exif = false;
+    bool transparency = true;
+};
+
 // The remembered per-format settings. One flat value; the session store keeps
 // one object per format and this struct is the union of their fields.
 struct SaveFormatOptions {
@@ -83,6 +97,8 @@ struct SaveFormatOptions {
     int jpegScans = 3;         // progressive scan count (shown, not honored)
     int jpegMatte = -1;        // packed 0xRRGGBB, -1 = None
     bool jpegPreview = true;
+
+    Jpeg2000Options jpeg2000;
 
     // PNG Options.
     int pngCompression = 0;    // 0 None/Fast ... 100 Smallest/Slow

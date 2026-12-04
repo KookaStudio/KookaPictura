@@ -17,6 +17,7 @@ fn pixel_layout_supported(doc: &Document) -> bool {
         && doc.source.planes().is_none()
         && doc.source.original_profile().is_none()
         && doc.source.working_profile().is_none()
+        && doc.source.jpeg2000_indexed().is_none()
         && doc.source.mode().is_none_or(|mode| mode == ColorMode::Rgb)
         && !doc.layers.is_empty()
 }

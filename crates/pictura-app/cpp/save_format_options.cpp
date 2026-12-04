@@ -66,6 +66,12 @@ const QVector<SaveFormatRow>& saveFormatRows()
          QStringLiteral(" (*.PCT *.PIC *.PICT)"), QStringLiteral(".pct")},
         {15, SaveFormatKind::Pcx, QStringLiteral("pcx"),
          QT_TRANSLATE_NOOP("PicturaFiles", "PCX"), QStringLiteral(" (*.PCX)"), QStringLiteral(".pcx")},
+        {16, SaveFormatKind::Jp2, QStringLiteral("jp2"),
+         QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000"), QStringLiteral(" (*.JP2 *.JPF *.JPX *.JPM)"),
+         QStringLiteral(".jp2")},
+        {17, SaveFormatKind::J2k, QStringLiteral("j2k"),
+         QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000 Codestream"), QStringLiteral(" (*.J2K *.J2C *.JPC)"),
+         QStringLiteral(".j2k")},
     };
     return rows;
 }
@@ -235,8 +241,21 @@ QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& options)
     pict.insert(QStringLiteral("resolution"), options.pictResolution);
     pict.insert(QStringLiteral("compression"), options.pictCompression);
 
+    const auto& j2k = options.jpeg2000;
+    const QJsonObject jpeg2000{
+        {QStringLiteral("lossless"), j2k.lossless},
+        {QStringLiteral("quality"), j2k.quality},
+        {QStringLiteral("targetKiB"), j2k.targetKiB},
+        {QStringLiteral("wavelet"), j2k.wavelet},
+        {QStringLiteral("tileSize"), j2k.tileSize},
+        {QStringLiteral("progression"), j2k.progression},
+        {QStringLiteral("xmp"), j2k.xmp},
+        {QStringLiteral("exif"), j2k.exif},
+        {QStringLiteral("transparency"), j2k.transparency},
+    };
     QJsonObject root;
     root.insert(QStringLiteral("jpeg"), jpeg);
+    root.insert(QStringLiteral("jpeg2000"), jpeg2000);
     root.insert(QStringLiteral("png"), png);
     root.insert(QStringLiteral("bmp"), bmp);
     root.insert(QStringLiteral("tiff"), tiff);
@@ -259,6 +278,18 @@ SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
     options.jpegScans = clamped(jpeg.value(QStringLiteral("scans")).toInt(options.jpegScans), 1, 100);
     options.jpegMatte = jpeg.value(QStringLiteral("matte")).toInt(options.jpegMatte);
     options.jpegPreview = jpeg.value(QStringLiteral("preview")).toBool(options.jpegPreview);
+
+    const QJsonObject j2k = root.value(QStringLiteral("jpeg2000")).toObject();
+    auto& j = options.jpeg2000;
+    j.lossless = j2k.value(QStringLiteral("lossless")).toBool(j.lossless);
+    j.quality = clamped(j2k.value(QStringLiteral("quality")).toInt(j.quality), 0, 100);
+    j.targetKiB = clamped(j2k.value(QStringLiteral("targetKiB")).toInt(j.targetKiB), 0, 1048576);
+    j.wavelet = clamped(j2k.value(QStringLiteral("wavelet")).toInt(j.wavelet), 0, 2);
+    j.tileSize = j2k.value(QStringLiteral("tileSize")).toInt(j.tileSize);
+    j.progression = clamped(j2k.value(QStringLiteral("progression")).toInt(j.progression), 0, 5);
+    j.xmp = j2k.value(QStringLiteral("xmp")).toBool(j.xmp);
+    j.exif = j2k.value(QStringLiteral("exif")).toBool(j.exif);
+    j.transparency = j2k.value(QStringLiteral("transparency")).toBool(j.transparency);
 
     const QJsonObject png = root.value(QStringLiteral("png")).toObject();
     options.pngCompression = clamped(png.value(QStringLiteral("compression")).toInt(options.pngCompression), 0, 100);

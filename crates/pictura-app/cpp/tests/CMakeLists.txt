@@ -120,6 +120,7 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_save_options
     tst_psd_compatibility
     tst_save_format_options
+    tst_jpeg2000_options
     tst_save_format_catalog
     tst_batch_dialog
     tst_batch_run
@@ -543,6 +544,7 @@ foreach(test_name IN LISTS PICTURA_QT_TESTS)
     endif()
 endforeach()
 
+add_dependencies(tst_driver_io pictura)
 add_dependencies(tst_driver_shell pictura)
 set_property(TEST tst_scripting_host APPEND PROPERTY ENVIRONMENT
     "PICTURA_SCRIPT_TEST_EXECUTABLE=$<TARGET_FILE:pictura>")
@@ -560,6 +562,8 @@ set_source_files_properties(tst_structured_logging.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_LOGGING_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_ui_localization.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_APP=\"$<TARGET_FILE:pictura>\"")
+set_source_files_properties(tst_image_import.cpp PROPERTIES
+    COMPILE_DEFINITIONS "PICTURA_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_source_files_properties(tst_preferences_store.cpp PROPERTIES
     COMPILE_DEFINITIONS "PICTURA_TEST_EXECUTABLE=\"$<TARGET_FILE:pictura>\"")
 set_tests_properties(tst_ui_localization PROPERTIES TIMEOUT 240)

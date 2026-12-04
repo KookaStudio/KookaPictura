@@ -129,14 +129,13 @@ return an empty string without mutating the document.
 
 The application SHALL decode a supported raster file to packed RGBA8888 using
 Qt (`QImage`/`QImageReader`/`QImage::fromData` or their cxx-qt binding) and SHALL
-NOT pass a Qt type into the engine. The engine SHALL decode WebP, PICT and PCX
-natively (see the WebP, PICT and PCX requirements), so the Qt decoder is
-authoritative for every format except WebP, PICT and PCX. Qt's runtime decoders are
-the authoritative format allow-list for the non-WebP, non-PICT, non-PCX formats;
+NOT pass a Qt type into the engine. The engine SHALL decode WebP, PICT, PCX and
+JPEG 2000 natively, so Qt's runtime decoders are the authoritative format
+allow-list for the other formats;
 consulting `QImageReader::supportedImageFormats()` is optional. The header probe
 is a fast-path guard only: it can pre-empt a recognized header that exceeds the
 budget, but a container the probe does not recognize SHALL still be attempted
-through Qt. The decode edge SHALL refuse — returning failure without
+through Qt unless the native JPEG 2000 signature is recognized. The decode edge SHALL refuse — returning failure without
 constructing engine structures — when the file is missing or unreadable, when
 neither the engine nor Qt can decode it, when a *recognized* header probe
 refuses it, or when the actual decoded allocation (`decoded width * height * 4`)
@@ -158,7 +157,7 @@ placeholder.
 
 #### Scenario: A Qt-decodable container unknown to the probe is imported
 
-- **WHEN** the decode edge is given a valid image whose container the probe does not recognize but Qt can decode
+- **WHEN** the decode edge is given a valid image whose container the probe and native JPEG 2000 detector do not recognize but Qt can decode
 - **THEN** Qt decodes it, the actual decoded allocation is capped, and the import succeeds
 
 #### Scenario: An undecodable file is refused

@@ -97,6 +97,11 @@ impl PictureViewRust {
         let cancelled = self.cancel_active_sessions_report_only();
         let t = Instant::now();
         let restored = self.session.restore(&mut self.layer_target, step, legacy)?;
+        self.jpeg2000_native_current = self
+            .session
+            .history
+            .current_id()
+            .is_some_and(|id| self.jpeg2000_native_history_ids.contains(&id));
         self.hdr_merged_current = self
             .session
             .history

@@ -79,6 +79,12 @@ QByteArray expectedSignature(const QString& name)
     if (name == QStringLiteral("eps") || name == QStringLiteral("dcs")) {
         return QByteArrayLiteral("%!");
     }
+    if (name == QStringLiteral("jp2")) {
+        return QByteArray::fromHex(QByteArrayLiteral("0000000c6a5020200d0a870a"));
+    }
+    if (name == QStringLiteral("j2k")) {
+        return QByteArray::fromHex(QByteArrayLiteral("ff4f"));
+    }
     if (name == QStringLiteral("webp")) {
         return QByteArrayLiteral("RIFF");
     }
@@ -136,7 +142,7 @@ pictura::PictureView* SaveFormatCatalogTest::newView(const QString& background)
 void SaveFormatCatalogTest::everyDisplayedFormatResolvesItsPathAndKind()
 {
     const QVector<pictura::SaveFormatRow>& rows = pictura::saveFormatRows();
-    QCOMPARE(static_cast<int>(rows.size()), 16);
+    QCOMPARE(static_cast<int>(rows.size()), 18);
     for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
         const pictura::SaveFormatRow& row = rows.at(i);
         QCOMPARE(row.id, i);
@@ -196,7 +202,7 @@ void SaveFormatCatalogTest::profilePromptFollowsTheCatalog()
     for (const pictura::SaveFormatRow& row : pictura::saveFormatRows()) {
         const bool expected = row.name == QStringLiteral("psd")
             || row.name == QStringLiteral("psb") || row.name == QStringLiteral("jpeg")
-            || row.name == QStringLiteral("tiff");
+            || row.name == QStringLiteral("tiff") || row.name == QStringLiteral("jp2");
         QCOMPARE(pictura::saveFormatOffersProfile(row.canonicalSuffix.mid(1)), expected);
     }
 

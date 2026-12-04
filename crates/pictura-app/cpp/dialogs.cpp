@@ -259,7 +259,7 @@ QStringList saveFileFilters()
     }
     filters.append(QCoreApplication::translate("PicturaFiles", "All Formats")
                    + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.TIF *.TIFF "
-                                    "*.WEBP *.BMP *.PDF *.PDP *.GIF *.EPS *.RAW *.TGA *.VDA *.ICB "
+                                    "*.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.BMP *.PDF *.PDP *.GIF *.EPS *.RAW *.TGA *.VDA *.ICB "
                                     "*.VST *.CIN *.PCT *.PIC *.PICT *.PCX)"));
     return filters;
 }
@@ -268,14 +268,15 @@ QStringList openFileFilters()
 {
     return {
         QCoreApplication::translate("PicturaFiles", "All Formats") + QStringLiteral(" (*.PSD *.PSB *.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP "
-                       "*.TIF *.TIFF *.WEBP *.PDF *.PDP *.AI *.EPS *.EPSF *.PS *.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF *.PCT *.PIC *.PICT *.PCX)"),
+                       "*.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PDF *.PDP *.AI *.EPS *.EPSF *.PS *.DNG *.CR2 *.CR3 *.NEF *.ARW *.ORF *.ORI *.RW2 *.RWL *.RAW *.RAF *.PCT *.PIC *.PICT *.PCX)"),
         QCoreApplication::translate("PicturaFiles", "Photoshop") + QStringLiteral(" (*.PSD)"),
         QCoreApplication::translate("PicturaFiles", "Photoshop Large Format") + QStringLiteral(" (*.PSB)"),
-        QCoreApplication::translate("PicturaFiles", "Images") + QStringLiteral(" (*.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP *.TIF *.TIFF *.WEBP *.PCT *.PIC *.PICT *.PCX)"),
+        QCoreApplication::translate("PicturaFiles", "Images") + QStringLiteral(" (*.PNG *.JPG *.JPEG *.JPE *.GIF *.BMP *.TIF *.TIFF *.WEBP *.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC *.PCT *.PIC *.PICT *.PCX)"),
         QCoreApplication::translate("PicturaFiles", "PNG") + QStringLiteral(" (*.PNG)"),
         QCoreApplication::translate("PicturaFiles", "JPEG") + QStringLiteral(" (*.JPG *.JPEG *.JPE)"),
         QCoreApplication::translate("PicturaFiles", "TIFF") + QStringLiteral(" (*.TIF *.TIFF)"),
         QCoreApplication::translate("PicturaFiles", "WebP") + QStringLiteral(" (*.WEBP)"),
+        QCoreApplication::translate("PicturaFiles", "JPEG 2000") + QStringLiteral(" (*.JP2 *.JPF *.JPX *.JPM *.J2K *.J2C *.JPC)"),
         QCoreApplication::translate("PicturaFiles", "GIF") + QStringLiteral(" (*.GIF)"),
         QCoreApplication::translate("PicturaFiles", "BMP") + QStringLiteral(" (*.BMP)"),
         QCoreApplication::translate("PicturaFiles", "PICT") + QStringLiteral(" (*.PCT *.PIC *.PICT)"),

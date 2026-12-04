@@ -419,6 +419,57 @@ pub fn convert_space(
     Ok(out)
 }
 
+/// Convert native 16-bit interleaved samples between Gray, RGB or CMYK profiles.
+/// Alpha is carried separately by callers.
+pub fn convert_space_16(
+    src: &Profile,
+    dst: &Profile,
+    data: &[u16],
+    intent: Intent,
+    black_point_compensation: bool,
+) -> Result<Vec<u16>, ColorError> {
+    let (in_format, in_channels) = space::space_format_16(src)?;
+    let (out_format, out_channels) = space::space_format_16(dst)?;
+    if !data.len().is_multiple_of(in_channels) {
+        return Err(ColorError::Unsupported("incomplete 16-bit pixel".into()));
+    }
+    let pixels = data.len() / in_channels;
+    let out_samples = pixels
+        .checked_mul(out_channels)
+        .ok_or_else(|| ColorError::Unsupported("image dimensions overflow".into()))?;
+    let mut flags = Flags::default();
+    if black_point_compensation {
+        flags = flags | Flags::BLACKPOINT_COMPENSATION;
+    }
+    let transform: Transform<u8, u8> = Transform::new_flags(
+        &src.0,
+        in_format,
+        &dst.0,
+        out_format,
+        intent.to_lcms(),
+        flags,
+    )
+    .map_err(|e| ColorError::Unsupported(e.to_string()))?;
+    let input: Vec<u8> = data
+        .iter()
+        .flat_map(|sample| sample.to_ne_bytes())
+        .collect();
+    let mut output =
+        vec![
+            0u8;
+            out_samples
+                .checked_mul(2)
+                .ok_or_else(|| ColorError::Unsupported("image dimensions overflow".into()))?
+        ];
+    transform.transform_pixels(&input, &mut output);
+    Ok(output
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|sample| u16::from_ne_bytes(*sample))
+        .collect())
+}
+
 /// Retag: returns the same pixels with a new profile attached (no transform).
 pub fn assign(data: &[u8], profile: Profile) -> (Vec<u8>, Profile) {
     (data.to_vec(), profile)

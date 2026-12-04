@@ -89,7 +89,22 @@ pub(in crate::cxxqt_object) fn raster_save_cost(
     } else {
         let quantizes = kind == pictura_codec::SaveKind::Gif
             || (kind == pictura_codec::SaveKind::Bmp && options.bmp_depth <= 8);
+        let jpeg2000 = if matches!(
+            kind,
+            pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k
+        ) {
+            64 * n
+                + doc
+                    .source
+                    .jpeg2000_indexed()
+                    .as_ref()
+                    .map_or(0, |bytes| bytes.len() as u64)
+                    * 2
+        } else {
+            0
+        };
         base + whole_raster_bytes(doc)
+            + jpeg2000
             + encoded_bound(kind, n)
             + if quantizes { QUANTIZE_BYTES * n } else { 0 }
     };
@@ -272,5 +287,23 @@ mod tests {
         set_scratch_available_for_test(-1);
         assert!(tiff_admitted, "the streamed TIFF fits");
         assert!(!gif_admitted && recorded, "GIF is refused as memory");
+    }
+    #[test]
+    fn jpeg2000_retained_source_is_charged_at_save() {
+        let input = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../pictura-codec/tests/fixtures/jpeg2000/indexed300.jp2"
+        ));
+        let mut doc = pictura_codec::decode_jpeg2000_document(
+            input,
+            "budget",
+            pictura_codec::ImageBudget::default(),
+        )
+        .expect("indexed JP2");
+        let options = pictura_codec::SaveOptions::default();
+        let with = raster_save_cost(&doc, pictura_codec::SaveKind::Jp2, &options).working;
+        doc.source.set_jpeg2000_indexed(None);
+        let without = raster_save_cost(&doc, pictura_codec::SaveKind::Jp2, &options).working;
+        assert_eq!(with - without, 2 * input.len() as u64);
     }
 }

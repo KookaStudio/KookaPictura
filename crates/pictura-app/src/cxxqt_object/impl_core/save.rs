@@ -274,7 +274,27 @@ impl qobject::PictureView {
         path: &str,
         commit: bool,
     ) -> bool {
-        let settings = self.rust().save_options.clone();
+        let matches_transient =
+            self.rust()
+                .save_transient_options
+                .as_ref()
+                .is_some_and(|settings| {
+                    settings.kind == kind.code()
+                        && if commit {
+                            settings.save_once
+                        } else {
+                            settings.copy_only
+                        }
+                });
+        let pending = if matches_transient {
+            self.as_mut().rust_mut().save_transient_options.take()
+        } else {
+            None
+        };
+        let transient_embed_profile = pending
+            .as_ref()
+            .and_then(|settings| settings.transient_embed_profile);
+        let settings = pending.or_else(|| self.rust().save_options.clone());
         let mut options = match settings {
             Some(settings) if settings.kind == kind.code() => settings.options,
             _ => {
@@ -292,14 +312,23 @@ impl qobject::PictureView {
                 options
             }
         };
-        let embed_tiff = if kind == pictura_codec::SaveKind::Tiff {
+        let embed_profile = if matches!(
+            kind,
+            pictura_codec::SaveKind::Tiff | pictura_codec::SaveKind::Jp2
+        ) {
             let rust = self.rust();
-            rust.save_embed_profile
+            transient_embed_profile
+                .or(rust.save_embed_profile)
                 .unwrap_or_else(|| super::super::color_management::save_embed_default(rust, false))
         } else {
             false
         };
-        let dirty = self.rust().session.dirty && !self.rust().hdr_merged_current;
+        let native_current = self.rust().jpeg2000_native_current
+            && matches!(
+                kind,
+                pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k
+            );
+        let dirty = self.rust().session.dirty && !self.rust().hdr_merged_current && !native_current;
         let mut rust = self.as_mut().rust_mut();
         let Some(doc_ref) = rust.session.doc.as_ref() else {
             return false;
@@ -342,15 +371,29 @@ impl qobject::PictureView {
                 | pictura_codec::SaveKind::Pict
                 | pictura_codec::SaveKind::Pcx
         ) && source_mode == ColorMode::Rgb;
-        doc.composite
-            .replace(save_composite(&doc, srgb))
-            .expect("valid composite");
-        if embed_tiff {
+        if !native_current {
+            doc.composite
+                .replace(save_composite(&doc, srgb))
+                .expect("valid composite");
+        }
+        if embed_profile {
             let mode = doc.source.mode().unwrap_or(doc.mode);
             options.icc = match mode {
-                ColorMode::Cmyk => {
+                ColorMode::Cmyk if kind == pictura_codec::SaveKind::Tiff => {
                     pictura_codec::document_cmyk_profile(&doc).map(|profile| profile.to_icc())
                 }
+                ColorMode::Grayscale if kind == pictura_codec::SaveKind::Jp2 => doc
+                    .source
+                    .working_profile()
+                    .as_ref()
+                    .map(|profile| profile.to_vec()),
+                ColorMode::Indexed if kind == pictura_codec::SaveKind::Jp2 => Some(
+                    doc.source
+                        .working_profile()
+                        .clone()
+                        .unwrap_or_else(|| pictura_codec::Profile::srgb().to_icc().into())
+                        .to_vec(),
+                ),
                 ColorMode::Rgb => Some(
                     doc.source
                         .working_profile()

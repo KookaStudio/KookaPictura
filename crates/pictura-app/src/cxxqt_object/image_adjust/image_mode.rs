@@ -33,6 +33,9 @@ pub mod ffi {
         /// without a document.
         fn image_mode(view: &PictureView) -> QString;
 
+        /// Metadata and transparency a raw JPEG 2000 codestream cannot carry.
+        fn jpeg2000_raw_loss_flags(view: &PictureView) -> u8;
+
         /// The document's bits per channel as the user sees it (1 for Bitmap);
         /// 0 without a document.
         fn image_depth_bits(view: &PictureView) -> i32;
