@@ -33,7 +33,8 @@ catalogue with generated `ALL` in both directions.
 
 The catalogue SHALL cover:
 
-- the sixteen dialog adjustments;
+- the seventeen dialog adjustments: the sixteen CS6 dialogs in CS6 order,
+  then the Light adjustment;
 - the six direct commands: Invert, Desaturate and Equalize under Image >
   Adjustments plus Auto Tone, Auto Contrast and Auto Color at the Image root;
 - the three fill layers, Solid Color, Gradient and Pattern.
@@ -54,15 +55,16 @@ dialogs and no adjustment layer. They SHALL stay outside the catalogue.
 #### Scenario: Catalogue covers every kind once [adjust_catalogue_complete]
 
 - **WHEN** the catalogue is enumerated
-- **THEN** every kind id appears exactly once. The dialog entries are the sixteen
-  Image > Adjustments dialogs in CS6 order, with Color Lookup after Channel Mixer.
+- **THEN** every kind id appears exactly once. The dialog entries are the seventeen
+  Image > Adjustments dialogs: the sixteen in CS6 order, with Color Lookup after
+  Channel Mixer, then Light.
   Each dialog kind has a default adjustment block.
 
 #### Scenario: Layer entries exclude Shadows/Highlights [adjust_catalogue_layer_rows]
 
 - **WHEN** the New Adjustment Layer entries are listed in catalogue order
 - **THEN** they are the sixteen CS6 layer adjustments with Color Lookup and Invert
-  and without Shadows/Highlights, and only Invert lacks an ellipsis
+  and without Shadows/Highlights, then Light, for seventeen entries, and only Invert lacks an ellipsis
 
 #### Scenario: Catalogue entries resolve to commands [adjust_catalogue_commands]
 
@@ -99,7 +101,7 @@ The mapping from a decoded adjustment block to its kind SHALL have one
 implementation, used by both the shell's layer rows and the preset store.
 
 The control server's adjustment kind list SHALL be the catalogue's dialog
-entries, sixteen kinds including Color Lookup and Shadows/Highlights, not a
+entries, seventeen kinds including Color Lookup, Shadows/Highlights and Light, not a
 hand-written subset. Every listed kind SHALL have a non-empty parameter page.
 
 #### Scenario: Every dialog default is the catalogue's [adjust_facts_dialog_default]
@@ -146,8 +148,8 @@ hand-written subset. Every listed kind SHALL have a non-empty parameter page.
 #### Scenario: The control server lists every dialog kind [adjust_catalogue_control_kinds]
 
 - **WHEN** the control server's adjustment kinds are listed
-- **THEN** they are the catalogue's sixteen dialog entries by name, including
-  Color Lookup and Shadows/Highlights, and every listed kind has a non-empty
+- **THEN** they are the catalogue's seventeen dialog entries by name, including
+  Color Lookup, Shadows/Highlights and Light, and every listed kind has a non-empty
   parameter page
 
 #### Scenario: GPU parity follows the catalogue rows [adjust_facts_gpu_parity_rows]

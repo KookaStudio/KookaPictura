@@ -156,6 +156,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "image.adjustments.gradient.map",
         "image.adjustments.selective.color",
         "image.adjustments.shadowshighlights",
+        "image.adjustments.light",
         "image.adjustments.hdr.toning",
         "image.adjustments.match.color",
         "image.adjustments.replace.color",

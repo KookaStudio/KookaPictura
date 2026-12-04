@@ -46,6 +46,7 @@ adjustments are available as adjustment layers, which stay editable; see
 | Gradient Map | `—` | Maps the tones to a gradient. | [Guide](adjustments.md) |
 | Selective Color | `—` | Changes the amount of ink in a colour range. | [Guide](adjustments.md) |
 | Shadows/Highlights | `—` | Lifts shadows or recovers highlights. | [Guide](adjustments-shadows-highlights.md) |
+| Light | `—` | Sets Exposure, Contrast, Highlights, Shadows, Whites and Blacks. | [Guide](adjustments.md) |
 | HDR Toning | `—` | Maps a high dynamic range image into a normal range. | [Guide](adjustments.md) |
 | Desaturate | `Shift+Ctrl+U` | Removes colour without changing the colour mode. | [Guide](adjustments.md) |
 | Match Color | `—` | Matches the colour of another image or selection. | [Guide](adjustments.md) |
@@ -143,6 +144,7 @@ image.adjustments.threshold
 image.adjustments.gradient.map
 image.adjustments.selective.color
 image.adjustments.shadowshighlights
+image.adjustments.light
 image.adjustments.hdr.toning
 image.adjustments.desaturate
 image.adjustments.match.color

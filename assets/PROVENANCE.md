@@ -42,6 +42,8 @@ here.
   (**ISC**); `link.github.svg` and `link.discord.svg` are the GitHub and Discord
   marks from **simple-icons v15** (**CC0-1.0**). They are the top-right chrome
   actions: the theme toggle and the GitHub/Discord links.
+- `adjustments.light.svg` (the Adjustments panel's Light tile) is a copy of
+  `theme.sun.svg`, the same **lucide-static v1.50.0** `sun` glyph (**ISC**).
 
 ## UI chrome artwork (`assets/ui`)
 

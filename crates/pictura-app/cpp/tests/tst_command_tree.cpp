@@ -723,7 +723,8 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Photo Filter"),        QStringLiteral("Channel Mixer"),
         QStringLiteral("Color Lookup"),        QStringLiteral("Invert"),
         QStringLiteral("Posterize"),           QStringLiteral("Threshold"),
-        QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color")};
+        QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color"),
+        QStringLiteral("Light")};
     for (const QString& name : leaves) {
         QAction* action = registry->action(pictura::commandIdForPath(
             {QStringLiteral("Layer"), QStringLiteral("New Adjustment Layer"), name}));
@@ -753,8 +754,8 @@ void CommandTreeTest::layerAdjustmentMenu()
                  qPrintable(gone));
     }
 
-    // The Adjustments panel lists the same sixteen kinds in CS6 panel order,
-    // then the two trailing toggles.
+    // The Adjustments panel lists the same seventeen kinds (CS6 panel order,
+    // then Light), then the two trailing toggles.
     pictura::PanelColumn* column = window_->panelColumn();
     QVERIFY(column != nullptr);
     const QStringList expectedPanel = {
@@ -766,6 +767,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         QStringLiteral("Color Lookup"),        QStringLiteral("Invert"),
         QStringLiteral("Posterize"),           QStringLiteral("Threshold"),
         QStringLiteral("Gradient Map"),        QStringLiteral("Selective Color"),
+        QStringLiteral("Light"),
         QStringLiteral("Add Mask by Default"), QStringLiteral("Clip to Layer")};
     QCOMPARE(column->widgetMenuTextsForTest(QStringLiteral("adjustmentsPanel")), expectedPanel);
 }

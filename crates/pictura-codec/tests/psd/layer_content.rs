@@ -75,7 +75,7 @@ fn adjustment_candidates_preserve_raw_bytes() {
     for key in [
         *b"levl", *b"curv", *b"brit", *b"expA", *b"vibA", *b"hue2", *b"hue ", *b"blwh", *b"phfl",
         *b"blnc", *b"mixr", *b"grdm", *b"gdrm", *b"invr", *b"nvrt", *b"post", *b"thrs", *b"selc",
-        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2",
+        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt",
     ] {
         let original = block(&key, vec![0, 0, 231, 19, 11, 0]);
         let doc = document(layer(Some(original.clone()), Vec::new()));
@@ -273,7 +273,7 @@ fn adjustment_decoders_preserve_parameter_contract() {
         }
     }
     for key in [
-        b"expA", b"vibA", b"blwh", b"phfl", b"grdm", b"blnc", b"mixr", b"curv", b"selc",
+        b"expA", b"vibA", b"blwh", b"phfl", b"grdm", b"blnc", b"mixr", b"curv", b"selc", b"PkLt",
     ] {
         assert!(
             decode_adjustment(&block(key, vec![255; 5])).is_none(),
@@ -702,5 +702,46 @@ fn curves_trailer_fallback_and_source_preservation() {
     for serialized in [write_psd(&doc).unwrap(), write_psb(&doc).unwrap()] {
         let reopened = read_psd(&serialized).unwrap();
         assert_eq!(reopened.layers[0].adjustment(), Some(&extended));
+    }
+}
+
+#[test]
+fn light_block_round_trips() {
+    let params = pictura_core::LightParams {
+        exposure: -2.25,
+        contrast: 40.0,
+        highlights: -75.0,
+        shadows: 60.0,
+        whites: 15.0,
+        blacks: -5.0,
+    };
+    let encoded = pictura_codec::encode_light(&params);
+    let doc = document(layer(Some(encoded.clone()), Vec::new()));
+    for bytes in [write_psd(&doc).unwrap(), write_psb(&doc).unwrap()] {
+        let back = read_psd(&bytes).unwrap();
+        let block = back.layers[0]
+            .adjustment()
+            .expect("the Light block survives");
+        assert_eq!(block.key, *b"PkLt");
+        assert_eq!(block, &encoded);
+        assert_eq!(decode_adjustment(block), Some(Adjustment::Light(params)));
+    }
+}
+
+#[test]
+fn light_malformed_block_is_preserved() {
+    let mut version_two = pictura_codec::encode_light(&pictura_core::LightParams::default())
+        .data
+        .to_vec();
+    version_two[1] = 2;
+    // Even lengths: the writer pads every block to an even size.
+    let truncated = version_two[..10].to_vec();
+    for bytes in [version_two, truncated] {
+        let original = block(b"PkLt", bytes);
+        assert_eq!(decode_adjustment(&original), None, "undecodable");
+        let doc = document(layer(Some(original.clone()), Vec::new()));
+        let back = read_psd(&write_psd(&doc).unwrap()).unwrap();
+        assert_eq!(back.layers[0].adjustment(), Some(&original));
+        assert_eq!(back.layers[0].kind(), LayerKind::Adjustment);
     }
 }
