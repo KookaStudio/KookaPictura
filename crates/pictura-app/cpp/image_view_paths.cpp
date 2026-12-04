@@ -45,6 +45,17 @@ void ImageView::setPathOverlayVisible(bool on)
     }
 }
 
+int ImageView::pathOverlayAnchorCountForTest() const
+{
+    return int(pathOverlay_.anchors.size() + pathOverlay_.secondaryAnchors.size());
+}
+
+int ImageView::pathOverlaySelectedAnchorCountForTest() const
+{
+    return pathOverlay_.anchorsSolid ? int(pathOverlay_.anchors.size())
+                                    : int(pathOverlay_.selectedAnchors.size());
+}
+
 // Drawn in widget space so lines and glyphs keep their screen size at any zoom.
 void ImageView::paintPathOverlay(QPainter& painter)
 {

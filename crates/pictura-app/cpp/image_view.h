@@ -611,17 +611,10 @@ public:
     bool samplersVisibleForTest() const { return samplersVisible_; }
     void setSlicesVisible(bool on);
     bool slicesVisibleForTest() const { return slicesVisible_; }
-    int pathOverlayAnchorCountForTest() const
-    {
-        return int(pathOverlay_.anchors.size() + pathOverlay_.secondaryAnchors.size());
-    }
+    int pathOverlayAnchorCountForTest() const;
     bool pathOverlayHasPreviewForTest() const { return !pathOverlay_.preview.isEmpty(); }
     bool pathOverlayAnchorsSolidForTest() const { return pathOverlay_.anchorsSolid; }
-    int pathOverlaySelectedAnchorCountForTest() const
-    {
-        return pathOverlay_.anchorsSolid ? int(pathOverlay_.anchors.size())
-                                        : int(pathOverlay_.selectedAnchors.size());
-    }
+    int pathOverlaySelectedAnchorCountForTest() const;
     QList<QPointF> pathOverlaySelectedAnchorPositionsForTest() const
     {
         if (pathOverlay_.anchorsSolid) {
