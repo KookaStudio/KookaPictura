@@ -1,7 +1,7 @@
 name: pr-conventions
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize]
 
 concurrency:
@@ -43,5 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Use the target revision’s commitlint configuration.
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6.2.1
