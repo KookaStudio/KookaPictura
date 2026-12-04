@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
-"""Validate PARITY.md against its own rows, sources, examples, and gates.
+"""Validate the parity inventory and render coverage or assessment snapshots."""
 
-Run from the repository root: python3 scripts/check-parity.py [--self-check]
-"""
+
 from __future__ import annotations
 
+import argparse
 import copy
 import re
 import sys
-from dataclasses import dataclass
+import tomllib
+from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PARITY = ROOT / "PARITY.md"
-README = ROOT / "README.md"
-ROADMAP = ROOT / "ROADMAP.md"
-GAPS = ROOT / "docs/dev/doc-code-parity-gaps.md"
-VERIFY_FAST = ROOT / "scripts/verify-fast.sh"
-GUARDS = ROOT / ".github/workflows/guards.yml"
 
 STATUSES = {"Complete", "Partial", "Missing", "Unknown"}
 SCOPES = {"in-scope", "non-goal"}
-BASELINES = (("CS6 Standard", "s"), ("CS6 Extended", "e"), ("CC 28.0", "cc"))
+CC_VERSION = "28.0"
+BASELINES = (("CS6 Standard", "s"), ("CS6 Extended", "e"), (f"CC {CC_VERSION}", "cc"))
 EXAMPLE_KINDS = (
     "complete workflow",
     "partial implementation",
@@ -135,11 +132,7 @@ def parse_categories(text: str) -> dict[str, dict[str, str]]:
     for cells in parse_table(body):
         if len(cells) != 4:
             continue
-        categories[cells[0]] = {
-            "CS6 Standard": cells[1],
-            "CS6 Extended": cells[2],
-            "CC 28.0": cells[3],
-        }
+        categories[cells[0]] = {label: cell for (label, _), cell in zip(BASELINES, cells[1:])}
     return categories
 
 
@@ -154,24 +147,17 @@ def parse_examples(text: str) -> list[dict[str, str]]:
     return examples
 
 
-def parse_history(text: str) -> list[dict[str, str]]:
-    sections = parse_sections(text)
-    body = section_body(sections, "Baseline history")
+def parse_history(text: str) -> tuple[list[dict[str, str]], list[str]]:
+    body = section_body(parse_sections(text), "Baseline history")
+    fields = ("date", "commit", "cs6s", "cs6e", "cc_version", "cc")
     history = []
+    errors = []
     for cells in parse_table(body):
-        if len(cells) != 6:
+        if len(cells) != len(fields):
+            errors.append(f"baseline history: malformed row {cells[0]!r}")
             continue
-        history.append(
-            {
-                "date": cells[0],
-                "commit": cells[1],
-                "cs6s": cells[2],
-                "cs6e": cells[3],
-                "cc_version": cells[4],
-                "cc": cells[5],
-            }
-        )
-    return history
+        history.append(dict(zip(fields, cells)))
+    return history, errors
 
 
 def parse_sources(text: str) -> int:
@@ -182,18 +168,14 @@ def parse_sources(text: str) -> int:
 
 def baseline_header(header: dict[str, str], baseline_body: str) -> list[str]:
     errors = []
-    required = ("Assessed", "Pictura commit", "CS6 baseline", "CC baseline")
+    required = ("CS6 baseline", "CC baseline")
     for key in required:
         if not header.get(key):
             errors.append(f"baseline header: missing {key}")
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", header.get("Assessed", "")):
-        errors.append("baseline header: Assessed is not YYYY-MM-DD")
-    if not re.fullmatch(r"[0-9a-f]{7,40}", header.get("Pictura commit", "")):
-        errors.append("baseline header: Pictura commit is not a hex commit")
     if "13.0" not in header.get("CS6 baseline", ""):
         errors.append("baseline header: CS6 baseline is not CS6 13.0")
-    if "28.0" not in header.get("CC baseline", "") or "2026" not in header.get("CC baseline", ""):
-        errors.append("baseline header: CC baseline is not Photoshop 28.0 (2026)")
+    if CC_VERSION not in header.get("CC baseline", "") or "2026" not in header.get("CC baseline", ""):
+        errors.append(f"baseline header: CC baseline is not Photoshop {CC_VERSION} (2026)")
     if not re.search(r"src:\d+", baseline_body):
         errors.append("baseline header: the baseline section does not cite a source")
     return errors
@@ -396,6 +378,36 @@ def expected_categories(rows: list[Row]) -> dict[str, dict[str, str]]:
     return expected
 
 
+def markdown_row(*cells: str | int) -> str:
+    return "| " + " | ".join(map(str, cells)) + " |"
+
+
+def render_report(rows: list[Row]) -> str:
+    lines = [
+        "## Feature coverage", "",
+        "These totals measure feature coverage. Behavioral or pixel parity requires separate verification.",
+        "", "## Headline", "",
+        "| Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for label, totals in expected_headline(rows).items():
+        lines.append(markdown_row(
+            label, totals["complete"], totals["partial"], totals["missing"], totals["unknown"],
+            totals["denominator"], totals["coverage"], totals["excluded"],
+        ))
+    lines.extend(["", "## Category summary", "",
+                  markdown_row("Category", *(label for label, _ in BASELINES)),
+                  "|---|---|---|---|"])
+    for category, totals in expected_categories(rows).items():
+        lines.append(markdown_row(category, *totals.values()))
+    lines.extend(["", "## Non-goals excluded from in-scope totals", ""])
+    for label, key in BASELINES:
+        excluded = [f"`{row.id}`" for row in rows
+                    if row.scope == "non-goal" and getattr(row, key) == "Y"]
+        lines.append(f"- **{label}** — " + (", ".join(excluded) if excluded else "None"))
+    return "\n".join(lines) + "\n"
+
+
 def totals_reconcile(
     rows: list[Row],
     headline: dict[str, dict],
@@ -523,37 +535,58 @@ def largest_gaps_present(text: str, rows: list[Row]) -> list[str]:
     return errors
 
 
-def baseline_history(
-    history: list[dict[str, str]], assessed: str, commit: str, headline: dict[str, dict]
-) -> list[str]:
+def snapshot_metadata(assessed: str, commit: str) -> list[str]:
     errors = []
+    try:
+        valid_date = date.fromisoformat(assessed).isoformat() == assessed
+    except ValueError:
+        valid_date = False
+    if not valid_date:
+        errors.append(f"invalid assessment date {assessed!r}, expected YYYY-MM-DD")
+    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        errors.append(f"invalid assessed Pictura commit {commit!r}, expected a hex commit")
+    return errors
+
+
+def snapshot_row(rows: list[Row], assessed: str, commit: str) -> str:
+    totals = expected_headline(rows)
+    scores = []
+    for label, _ in BASELINES:
+        values = totals[label]
+        scores.append(f"{values['complete']}/{values['denominator']} ({values['coverage']})")
+    return markdown_row(assessed, commit, scores[0], scores[1], CC_VERSION, scores[2])
+
+
+def snapshot_score_valid(value: str) -> bool:
+    match = re.fullmatch(r"([0-9]+)/([0-9]+) \((.+)\)", value)
+    if match is None:
+        return False
+    complete, denominator = map(int, match.group(1, 2))
+    return complete <= denominator and match[3] == pct(complete, denominator)
+
+
+def baseline_history(history: list[dict[str, str]]) -> list[str]:
     if not history:
         return ["baseline history: table is empty"]
-    if history[0].get("date") != assessed:
-        errors.append("baseline history: first row is not the current assessment date")
-    if history[0].get("commit") != commit:
-        errors.append("baseline history: first row is not the current Pictura commit")
-    for label, field in (("CS6 Standard", "cs6s"), ("CS6 Extended", "cs6e"), ("CC 28.0", "cc")):
-        values = headline.get(label)
-        if values is None:
-            errors.append(f"baseline history: headline is missing {label}")
-            continue
-        expected = f"{values['complete']}/{values['denominator']} ({values['coverage']})"
-        if history[0].get(field) != expected:
-            errors.append(
-                f"baseline history: {field} is {history[0].get(field)!r}, expected {expected!r}"
-            )
-    if "28.0" not in history[0].get("cc_version", ""):
-        errors.append("baseline history: CC version is not 28.0")
-    assessments = [(row.get("date"), row.get("commit")) for row in history]
-    if len(assessments) != len(set(assessments)):
-        errors.append("baseline history: duplicate date and Pictura commit")
+    errors = []
+    seen = set()
+    for entry in history:
+        commit, version = entry["commit"], entry["cc_version"]
+        prefix = f"baseline history ({entry['date']} {commit})"
+        errors.extend(f"{prefix}: {error}" for error in snapshot_metadata(entry["date"], commit))
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+            errors.append(f"{prefix}: invalid CC version {version!r}")
+        for field in ("cs6s", "cs6e", "cc"):
+            if not snapshot_score_valid(entry[field]):
+                errors.append(f"{prefix}: invalid {field} score {entry[field]!r}")
+        if (commit, version) in seen:
+            errors.append(f"{prefix}: duplicate assessed commit and CC version {version}")
+        seen.add((commit, version))
     return errors
 
 
 def gate_wiring_present(verify_fast: str, guards: str, manifest: str = "") -> list[str]:
     if "gate_manifest.py run" in verify_fast and "gate_manifest.py run ci-guards" in guards:
-        import tomllib
         rows = tomllib.loads(manifest).get("check", [])
         parity = next((row for row in rows if row.get("id") == "parity"), {})
         if (all(parity.get(key) for key in ("local_fast", "local_full", "docs_only", "ci_guards"))
@@ -573,15 +606,36 @@ def gate_wiring_present(verify_fast: str, guards: str, manifest: str = "") -> li
     return errors
 
 
-def check(root: Path = ROOT) -> list[str]:
-    text = (root / "PARITY.md").read_text(encoding="utf-8")
+def inventory_only(text: str, sections: list[dict]) -> list[str]:
+    errors = [f"inventory: {section['title']} belongs in the generated report"
+              for section in sections if section["title"] in {"Headline", "Category summary"}]
+    for prefix in ("Assessed:", "Pictura commit:", "Coverage includes "):
+        if re.search(rf"^{re.escape(prefix)}", text, re.MULTILINE):
+            errors.append(f"inventory: remove the live {prefix.strip()!r} field")
+    return errors
+
+
+def report_wiring_present(guards: str, manifest: str) -> list[str]:
+    errors = [f"guards parity report: missing {part}"
+              for part in ("pull_request:", "branches: [master]", "gate_manifest.py run ci-guards")
+              if part not in guards]
+    checks = tomllib.loads(manifest).get("check", [])
+    command = next((row.get("command", "") for row in checks if row.get("id") == "parity"), "")
+    tokens = ("git rev-parse HEAD", "scripts/check-parity.py --report", '>> "$GITHUB_STEP_SUMMARY"')
+    errors.extend(f"parity gate report: missing {token}" for token in tokens if token not in command)
+    return errors
+
+
+def check(text: str, rows: list[Row], root: Path = ROOT) -> list[str]:
     sections = parse_sections(text)
     header = {
         key: header_value(text, key)
-        for key in ("Assessed", "Pictura commit", "CS6 baseline", "CC baseline")
+        for key in ("CS6 baseline", "CC baseline")
     }
-    rows, errors = parse_feature_rows(text)
-    errors += baseline_header(header, section_body(sections, "Baselines"))
+    errors = baseline_header(header, section_body(sections, "Baselines"))
+    errors += inventory_only(text, sections)
+    if not rows:
+        errors.append("inventory: no capability rows")
     errors += links_present(
         (root / "README.md").read_text(encoding="utf-8"),
         (root / "ROADMAP.md").read_text(encoding="utf-8"),
@@ -597,23 +651,73 @@ def check(root: Path = ROOT) -> list[str]:
         errors += non_complete_tracks(row, gaps_text)
         errors += conflict_applicability(row)
         errors += token_errors(row, sources)
-    headline = parse_headline(text)
-    categories = parse_categories(text)
+    errors += examples_present(parse_examples(text), rows, sources, gaps_text)
+    errors += largest_gaps_present(section_body(sections, "Largest remaining gaps"), rows)
+    history, history_errors = parse_history(text)
+    errors += history_errors + baseline_history(history)
+    guards = (root / ".github/workflows/guards.yml").read_text(encoding="utf-8")
+    manifest = (root / "scripts/checks.toml").read_text(encoding="utf-8")
+    errors += report_wiring_present(guards, manifest)
+    errors += gate_wiring_present(
+        (root / "scripts/verify-fast.sh").read_text(encoding="utf-8"),
+        guards,
+        manifest,
+    )
+    return errors
+
+
+def report_self_check(rows: list[Row]) -> list[str]:
+    errors = []
+    report = render_report(rows)
+    headline, categories = parse_headline(report), parse_categories(report)
     errors += totals_reconcile(rows, headline, categories)
     errors += partial_zero_credit(rows, headline)
     errors += in_scope_separate(rows, headline)
     errors += zero_denominator(rows, headline)
-    errors += rounding_rule()
-    errors += examples_present(parse_examples(text), rows, sources, gaps_text)
-    errors += largest_gaps_present(section_body(sections, "Largest remaining gaps"), rows)
-    errors += baseline_history(
-        parse_history(text), header["Assessed"], header["Pictura commit"], headline
-    )
-    errors += gate_wiring_present(
-        (root / "scripts/verify-fast.sh").read_text(encoding="utf-8"),
-        (root / ".github/workflows/guards.yml").read_text(encoding="utf-8"),
-        (root / "scripts/checks.toml").read_text(encoding="utf-8"),
-    )
+    if headline.get("CS6 Standard", {}).get("coverage") != "33.3%":
+        errors.append("self-check: Partial earned completion credit")
+    if headline.get("CS6 Standard, in scope", {}).get("coverage") != "50.0%":
+        errors.append("self-check: the in-scope report counted a non-goal")
+    if "`P-T-04`" not in report:
+        errors.append("self-check: generated report omits the excluded non-goal")
+    merged = [replace(row, status="Complete") if row.id in {"P-T-02", "P-T-03"} else row
+              for row in rows]
+    live = parse_headline(render_report(merged))
+    if live["CS6 Standard"]["complete"] != 2 or live[f"CC {CC_VERSION}"]["complete"] != 3:
+        errors.append("self-check: generated report omitted an independent capability edit")
+    for fragment in ("## Headline", "## Category summary", "Coverage includes a feature",
+                     "Assessed: 2026-11-20", "Pictura commit: 98c0b292"):
+        if not inventory_only(fragment, parse_sections(fragment)):
+            errors.append(f"self-check: a live report field was accepted: {fragment}")
+    return errors
+
+
+def snapshot_self_check(rows: list[Row]) -> list[str]:
+    errors = []
+    first = snapshot_row(rows, "2026-11-20", "98c0b292")
+    updated = [replace(row, status="Complete") if row.id == "P-T-02" else row for row in rows]
+    second = snapshot_row(updated, "2026-11-20", "89c8ba95")
+    if "1/3 (33.3%)" not in first or "2/3 (66.7%)" not in second:
+        errors.append("self-check: assessment row does not reflect its checkout")
+    header = "## Baseline history\n| Date | Commit | S | E | CC version | CC |\n"
+    history, parse_errors = parse_history(header + first + "\n" + second)
+    errors += parse_errors + baseline_history(history)
+    if not baseline_history([]):
+        errors.append("self-check: an empty baseline history was accepted")
+    if len(history) != 2:
+        return errors + ["self-check: generated snapshot rows failed to parse"]
+    duplicate = dict(history[0], date="2026-11-21")
+    if not baseline_history([history[0], duplicate]):
+        errors.append("self-check: duplicate commit and CC version accepted")
+    for fields in ({"date": "2026-02-31"}, {"commit": "HEAD"}, {"cc_version": "?"},
+                   {"cs6s": "0/0 (0.0%)"}, {"cs6e": "4/3 (133.3%)"}):
+        if not baseline_history([dict(history[0], **fields)]):
+            errors.append(f"self-check: an invalid snapshot was accepted: {fields}")
+    if baseline_history([dict(history[0], cc_version="27.0", cs6s="0/0 (—)")]):
+        errors.append("self-check: a historical version or empty assessment was rejected")
+    _, malformed = parse_history(header + "| incomplete |")
+    if not malformed:
+        errors.append("self-check: a malformed history row was accepted")
     return errors
 
 
@@ -626,17 +730,14 @@ def self_check() -> list[str]:
     ]
     errors: list[str] = []
     headline = expected_headline(rows)
-    categories = expected_categories(rows)
-    errors += totals_reconcile(rows, headline, categories)
+    errors += report_self_check(rows)
+    errors += snapshot_self_check(rows)
     bad = copy.deepcopy(headline)
     bad["CS6 Standard"]["coverage"] = "100.0%"
-    if not totals_reconcile(rows, bad, categories):
+    if not totals_reconcile(rows, bad, expected_categories(rows)):
         errors.append("self-check: a wrong total was accepted")
-    errors += partial_zero_credit(rows, headline)
-    errors += in_scope_separate(rows, headline)
-    errors += zero_denominator(rows, headline)
     zero_rows = [Row("P-T-05", "Standard absent", "N/A", "Y", "Y", "Complete", "in-scope", "crates/pictura-core/src", "none", "edition:Extended-only", "—", "Test")]
-    zero_headline = expected_headline(zero_rows)
+    zero_headline = parse_headline(render_report(zero_rows))
     errors += zero_denominator(zero_rows, zero_headline)
     bad_zero = copy.deepcopy(zero_headline)
     bad_zero["CS6 Standard"]["coverage"] = "0.0%"
@@ -670,8 +771,6 @@ def self_check() -> list[str]:
     if not links_present("[PARITY.md](docs/PARITY.md)", "[PARITY.md](PARITY.md)"):
         errors.append("self-check: a broken link target was accepted")
     header = {
-        "Assessed": "2026-11-20",
-        "Pictura commit": "98c0b292",
         "CS6 baseline": "Photoshop CS6 13.0",
         "CC baseline": "Photoshop 28.0 (2026)",
     }
@@ -696,36 +795,8 @@ def self_check() -> list[str]:
         errors.append("self-check: a valid largest-gaps section was rejected")
     if not largest_gaps_present("P-FAKE-99 #1", rows):
         errors.append("self-check: an unknown largest-gap row was accepted")
-    history_row = {
-        "date": "2026-11-20",
-        "commit": "98c0b292",
-        "cs6s": (
-            f"{headline['CS6 Standard']['complete']}/{headline['CS6 Standard']['denominator']}"
-            f" ({headline['CS6 Standard']['coverage']})"
-        ),
-        "cs6e": (
-            f"{headline['CS6 Extended']['complete']}/{headline['CS6 Extended']['denominator']}"
-            f" ({headline['CS6 Extended']['coverage']})"
-        ),
-        "cc_version": "28.0",
-        "cc": (
-            f"{headline['CC 28.0']['complete']}/{headline['CC 28.0']['denominator']}"
-            f" ({headline['CC 28.0']['coverage']})"
-        ),
-    }
-    if not baseline_history([], "2026-11-20", "98c0b292", headline):
-        errors.append("self-check: an empty baseline history was accepted")
-    if baseline_history([history_row], "2026-11-20", "98c0b292", headline):
-        errors.append("self-check: a valid baseline history was rejected")
-    same_day = dict(history_row, commit="89c8ba95")
-    if baseline_history([history_row, same_day], "2026-11-20", "98c0b292", headline):
-        errors.append("self-check: distinct assessments on the same date were rejected")
-    if not baseline_history([history_row, history_row], "2026-11-20", "98c0b292", headline):
-        errors.append("self-check: a duplicate assessment was accepted")
-    bad_history = dict(history_row)
-    bad_history["cs6s"] = "0/0 (0.0%)"
-    if not baseline_history([bad_history], "2026-11-20", "98c0b292", headline):
-        errors.append("self-check: a wrong history count was accepted")
+    if not report_wiring_present("", ""):
+        errors.append("self-check: missing report wiring was accepted")
     if not gate_wiring_present("", ""):
         errors.append("self-check: missing gate wiring was accepted")
     good_wiring = 'echo "== parity =="\ncheck-parity.py\nstart_check parity parity_check'
@@ -745,7 +816,14 @@ def self_check() -> list[str]:
 
 
 def main() -> int:
-    if "--self-check" in sys.argv[1:]:
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--self-check", action="store_true", help="run the built-in regression checks")
+    modes.add_argument("--report", action="store_true", help="print current coverage as Markdown")
+    modes.add_argument("--snapshot", nargs=2, metavar=("DATE", "COMMIT"),
+                       help="print one baseline history row for the assessed checkout")
+    args = parser.parse_args()
+    if args.self_check:
         errors = self_check()
         if errors:
             print("\n".join(errors))
@@ -754,15 +832,24 @@ def main() -> int:
         print("check-parity self-check: PASS")
         return 0
     try:
-        errors = check()
-    except FileNotFoundError as error:
-        print(f"check-parity: {error}")
+        text = (ROOT / "PARITY.md").read_text(encoding="utf-8")
+        rows, errors = parse_feature_rows(text)
+        errors += check(text, rows)
+    except OSError as error:
+        print(f"check-parity: {error}", file=sys.stderr)
         return 1
+    if args.snapshot:
+        errors += snapshot_metadata(*args.snapshot)
     if errors:
-        print("\n".join(errors))
-        print("check-parity: FAILED")
+        print("\n".join(errors), file=sys.stderr)
+        print("check-parity: FAILED", file=sys.stderr)
         return 1
-    print("check-parity: OK")
+    if args.report:
+        print(render_report(rows), end="")
+    elif args.snapshot:
+        print(snapshot_row(rows, *args.snapshot))
+    else:
+        print("check-parity: OK")
     return 0
 
 

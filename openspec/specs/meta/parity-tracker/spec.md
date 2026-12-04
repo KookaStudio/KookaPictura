@@ -46,7 +46,7 @@ not required to name a gap-register row or GitHub issue.
 
 The tracker SHALL assess three baselines: Photoshop CS6 Standard, Photoshop CS6
 Extended, and the Photoshop CC desktop release named by the assessment. It SHALL
-record each baseline's exact version or edition and the assessment date.
+record each baseline's exact version or edition and preserve assessment dates in the baseline history.
 CS6 Standard SHALL exclude the Extended-only feature groups; CS6 Extended SHALL
 include them; video and the Timeline SHALL remain in CS6 Standard. The CC
 baseline SHALL be derived from the CS6 inventory by removing features Adobe
@@ -60,8 +60,8 @@ baseline section SHALL cite the Adobe source that names the CC release.
 
 - **WHEN** a reader opens the tracker's baseline section
 - **THEN** each of CS6 Standard, CS6 Extended, and CC names its version or
-  edition and the assessment date, the tracker records the assessed Pictura
-  commit, and the CC baseline cites the Adobe source that names the release
+  edition, the CC baseline cites the Adobe source that names the release, and
+  the baseline history records assessment dates and assessed Pictura commits
 
 #### Scenario: CS6 Standard excludes only Extended-only groups [pt_cs6_editions]
 
@@ -89,17 +89,22 @@ baseline section SHALL cite the Adobe source that names the CC release.
 
 ### Requirement: The tracker preserves baseline history
 
-The tracker SHALL keep a baseline-history table with one row per assessment,
-recording the assessment date, the assessed Pictura commit, the CS6 Standard and
-CS6 Extended counts, the CC version, and the CC counts. A new Photoshop major
-SHALL add a row rather than erase the previous assessment.
+The tracker SHALL preserve all recorded assessments and add snapshots only for
+a release or explicit assessment. Each snapshot SHALL record the assessment
+date, the assessed Pictura commit, the CS6 Standard and Extended counts, and
+the CC version and counts. The same assessed commit and CC version SHALL appear
+at most once. A new Photoshop major SHALL add a snapshot while preserving the
+previous baseline's entries.
 
 #### Scenario: A new assessment appends history [pt_baseline_history]
 
-- **WHEN** a reader opens the baseline-history table after a new assessment
-- **THEN** it contains one row per assessment with the date, Pictura commit,
-  CS6 Standard and CS6 Extended counts, CC version, and CC counts, and the
-  previous row is still present
+- **WHEN** a release or explicit assessment is recorded
+- **THEN** the checker can generate the new row from the assessed checkout's inventory and the previous snapshots remain valid even as current coverage changes
+
+#### Scenario: Invalid snapshots fail validation [pt_snapshot_validation]
+
+- **WHEN** a snapshot repeats an assessed commit and CC version, has malformed metadata, or gives a percentage inconsistent with its own counts
+- **THEN** the checker exits non-zero and names the problem
 
 ### Requirement: One inventory at a documented granularity
 
@@ -275,30 +280,26 @@ sources.
 
 ### Requirement: Maintenance and arithmetic check
 
-A pull request that ships or removes a feature SHALL update the affected tracker
-rows and totals in the same pull request that updates `ROADMAP.md`. Row IDs SHALL
-be stable: an existing row keeps its ID, and a new capability receives a new ID
-rather than renumbering the inventory. A new Photoshop major SHALL trigger a new
-frozen baseline and assessment rather than silent edits to the old one. The
-repository SHALL provide `scripts/check-parity.py`, a standard-library-only
-checker that parses the Markdown tables, recomputes every baseline and category
-total, and validates unique IDs, applicability and status values, N/A reasons,
-evidence paths, `src:<n>`/`members:<n>/<n>`/`conflict:<src>` tokens, in-scope
-tracking links resolved to gap-register rows, issues, or `follow-up:` notes, and
-automated test references. The checker SHALL provide a self-check fixture suite and SHALL run in
-both the docs-only fast path and the parallel check batch of
-`scripts/verify-fast.sh`, and in the guards CI workflow.
+A pull request that ships or removes a feature SHALL update its capability rows
+in the same pull request that updates `ROADMAP.md`. Row IDs SHALL stay stable.
+A new Photoshop major SHALL trigger a new frozen baseline and assessment. The
+standard-library-only `scripts/check-parity.py` SHALL validate the Markdown
+inventory, unique IDs, applicability and scope, N/A reasons, evidence paths,
+source and member tokens, tracking links, and automated test references. Its
+self-check SHALL run with the checker in the docs-only fast path, the parallel
+batch of `scripts/verify-fast.sh`, and the guards CI workflow. The checker SHALL
+reject a committed live headline, category summary, rolling coverage paragraph,
+or live assessment metadata in the inventory.
 
 #### Scenario: The update rule is stated [pt_update_rule]
 
 - **WHEN** a feature ships or is removed
-- **THEN** the tracker states that the affected rows and totals change in the
-  same pull request as the roadmap update
+- **THEN** the tracker and contributor rules direct the author to edit the affected capability rows and roadmap together
 
 #### Scenario: Arithmetic drift fails the check [pt_drift]
 
-- **WHEN** a headline or category total in `PARITY.md` does not match the rows
-- **THEN** `scripts/check-parity.py` exits non-zero and names the mismatch
+- **WHEN** a contributor adds back a hand-maintained report table, rolling coverage paragraph, or live assessment header
+- **THEN** the checker exits non-zero and identifies the field
 
 #### Scenario: Duplicate IDs fail the check [pt_duplicate_id]
 
@@ -321,3 +322,22 @@ both the docs-only fast path and the parallel check batch of
   check batch, or the guards CI workflow runs
 - **THEN** the path runs `scripts/check-parity.py --self-check` and
   `scripts/check-parity.py`, and a failure fails the gate
+
+### Requirement: Render reports from the checked tree
+
+The checker SHALL render the headline and category summaries from the validated
+capability rows when asked for a report. It SHALL retain the existing counting
+rules, show the full-product and in-scope totals, and identify excluded non-goals.
+The guards workflow SHALL publish the report from the checked tree to the job
+summary for pull requests and pushes to master. The report SHALL identify the
+checked revision.
+
+#### Scenario: Independent capability edits combine [pt_combined_report]
+
+- **WHEN** changes to distinct capability rows merge
+- **THEN** the rendered totals include both changes and the inventory needs no edit to shared counts or assessment history
+
+#### Scenario: CI shows the checked report [pt_ci_report]
+
+- **WHEN** guards pass on a pull request or push to master
+- **THEN** the job summary shows the checked revision, headline, and category summaries using the same renderer available locally
