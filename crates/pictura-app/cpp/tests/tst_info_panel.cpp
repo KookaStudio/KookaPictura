@@ -105,6 +105,7 @@ private slots:
     void cmykReadoutFollowsProfile();
     void colourAndDocumentSizeUseNumericLocale();
     void rulerAngleAndLengthUseNumericLocale();
+    void rtlRulerMeasurement();
     void positionAndSizeUseNumericLocale();
     void customScaleUsesNumericLocale();
 
@@ -568,6 +569,23 @@ void InfoPanelTest::rulerAngleAndLengthUseNumericLocale()
     panel_->refresh();
     QCOMPARE(panel_->rulerTextForTest(), locale.negativeSign() + QStringLiteral("90,0°  10,0"));
     QCOMPARE(panel_->sizeTextForTest(), QStringLiteral("0 × 10"));
+}
+
+void InfoPanelTest::rtlRulerMeasurement()
+{
+    const auto oldDirection = qApp->layoutDirection();
+    const auto restore = qScopeGuard([&] { qApp->setLayoutDirection(oldDirection); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    const pictura::test::ScopedDefaultLocale numbers{QLocale(QLocale::Finnish)};
+    openDocument(QStringLiteral("RTL ruler"));
+    QVERIFY(panel_ && view_);
+    panel_->setRulerMode(true);
+    const auto restoreMode = qScopeGuard([this] { panel_->setRulerMode(false); });
+    pictura::set_ruler(*view_, 2.0, 3.0, 2.0, 13.0, false);
+    panel_->refresh();
+    const QString text = panel_->rulerTextForTest();
+    QVERIFY(text.contains(QChar(0x2066) + QLocale(QLocale::Finnish).negativeSign() + QStringLiteral("90,0°") + QChar(0x2069)));
+    QVERIFY(text.contains(QChar(0x2066) + QStringLiteral("10,0") + QChar(0x2069)));
 }
 
 void InfoPanelTest::positionAndSizeUseNumericLocale()

@@ -333,12 +333,9 @@ int main(int argc, char* argv[])
 
     if (selfTest) {
         QLocale::setDefault(QLocale::c());
-        app.setLayoutDirection(Qt::LeftToRight);
     }
     const QString startupUiLanguage = selfTest ? QStringLiteral("en") : pictura::loadPreferences().uiLanguage;
-    auto translator = selfTest
-        ? std::unique_ptr<QTranslator>{}
-        : pictura::installUiTranslation(startupUiLanguage);
+    auto translator = pictura::installStartupUiTranslation(startupUiLanguage, selfTest);
     pictura::PicturaMainWindow frame(nullptr, !selfTest && !headless, startupUiLanguage);
     // Crash recovery runs only for an interactive launch: the self-test, a
     // headless run, and control mode must neither write snapshots nor raise the

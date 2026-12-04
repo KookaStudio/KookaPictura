@@ -17829,4 +17829,11 @@ Adobe, Photoshop und Camera Raw sind Marken von Adobe Inc.; Kooka Pictura ist ni
         <translation>Pixel-Ersatz</translation>
     </message>
 </context>
+<context>
+    <name>MergeToHdrDialog</name>
+    <message>
+        <source>%1 (%2 EV100)</source>
+        <translation>%1 (%2 EV100)</translation>
+    </message>
+</context>
 </TS>

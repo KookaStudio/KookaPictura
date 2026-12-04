@@ -10,6 +10,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
@@ -174,6 +175,7 @@ private slots:
     void aFailedSaveLeavesTheDocumentUntouched();
     void nativeSaveDistinguishesCodecAndIoErrors();
     void nativeSavePanicBeforeRenameCleansUp();
+    void rtlNativeSaveFailureDisplaysIsolatedName();
     void nativeSavePanicAfterRenameProtectsDocument();
     void nativeSaveCopyPanicAfterRename();
     void anEditDuringSaveLeavesTheDocumentModified();
@@ -957,6 +959,21 @@ void OffthreadJobsTest::nativeSavePanicBeforeRenameCleansUp()
     QVERIFY(window_->isDocumentDirty(0));
     QCOMPARE(pictura::recovery_status(*view), recovery);
     QCOMPARE(QDir(dir_.path()).entryList({QStringLiteral("*.tmp")}, QDir::Files), temps);
+}
+
+void OffthreadJobsTest::rtlNativeSaveFailureDisplaysIsolatedName()
+{
+    const auto old = qApp->layoutDirection();
+    const auto restore = qScopeGuard([&] { qApp->setLayoutDirection(old); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    auto* view = newDoc(32, 32);
+    QVERIFY(view);
+    const QString name = QStringLiteral("abc-שלום.psd");
+    const QString path = dir_.filePath(name);
+    pictura::save_set_fault_for_test(*view, 3);
+    QVERIFY(!window_->saveActiveAs(path));
+    QVERIFY(window_->statusBar()->currentMessage().contains(QChar(0x2068) + name + QChar(0x2069)));
+    QVERIFY(!QFileInfo::exists(path));
 }
 
 void OffthreadJobsTest::nativeSavePanicAfterRenameProtectsDocument()
