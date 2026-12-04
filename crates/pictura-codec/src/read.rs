@@ -143,6 +143,7 @@ fn read_psd_with_image_policy(
 pub(crate) fn resolve_document_resources(doc: &mut Document) {
     crate::path_resources::resolve_paths(doc);
     crate::guide_resources::resolve_guides(doc);
+    crate::slice_resources::resolve(doc);
     crate::variable_resources::resolve(doc);
     crate::layer_comps::resolve(doc);
     crate::global_light::resolve_global_light(doc);

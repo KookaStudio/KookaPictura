@@ -20,6 +20,17 @@ pub fn web_safe_palette() -> Vec<[u8; 3]> {
 
 /// Reduce RGBA8888 to an indexed image as `options` describe.
 pub fn quantize(rgba: &[u8], width: u32, height: u32, options: PaletteOptions) -> Indexed {
+    quantize_with_web_snap(rgba, width, height, options, 0)
+}
+
+/// Like `quantize`, with tolerance for rounding generated colours to the web palette.
+pub fn quantize_with_web_snap(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    options: PaletteOptions,
+    web_snap: u8,
+) -> Indexed {
     let n = (width as usize) * (height as usize);
     let colors = usize::from(options.colors.clamp(2, 256));
     let (rgb, transparent) = laid_over(rgba, n, options);
@@ -42,6 +53,27 @@ pub fn quantize(rgba: &[u8], width: u32, height: u32, options: PaletteOptions) -
     // The fixed palettes ignore the table size, as CS6's do; only the 256
     // entries a table holds bound them.
     palette.truncate(256 - usize::from(has_clear));
+    if web_snap > 0
+        && matches!(
+            options.reduction,
+            ColorReduction::Adaptive | ColorReduction::Selective | ColorReduction::Perceptual
+        )
+    {
+        for color in &mut palette {
+            let nearest = color.map(|channel| ((u16::from(channel) + 25) / 51 * 51) as u8);
+            let error = color
+                .iter()
+                .zip(nearest)
+                .map(|(channel, target)| channel.abs_diff(target))
+                .max()
+                .unwrap_or(0);
+            if u16::from(error) * 100 <= u16::from(web_snap.min(100)) * 25 {
+                *color = nearest;
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        palette.retain(|color| seen.insert(*color));
+    }
     let indices = map_pixels(&rgb, &transparent, width as usize, &palette, options);
     let mut out: Vec<[u8; 4]> = palette.iter().map(|c| [c[0], c[1], c[2], 255]).collect();
     if has_clear {
@@ -197,6 +229,18 @@ pub fn quantize_locked(
     options: PaletteOptions,
     locked: &[[u8; 3]],
 ) -> Indexed {
+    quantize_locked_with_web_snap(rgba, width, height, options, locked, 0)
+}
+
+/// Like `quantize_locked`, with web snapping applied only to generated colours.
+pub fn quantize_locked_with_web_snap(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    options: PaletteOptions,
+    locked: &[[u8; 3]],
+    web_snap: u8,
+) -> Indexed {
     let clear_pixels = options.transparency
         && rgba
             .as_chunks::<4>()
@@ -214,7 +258,7 @@ pub fn quantize_locked(
     let mut reduced = options;
     reduced.transparency = has_clear;
     reduced.colors = opaque_budget.min(256) as u16;
-    let base = quantize(rgba, width, height, reduced);
+    let base = quantize_with_web_snap(rgba, width, height, reduced, web_snap);
     let clear = base
         .palette
         .iter()
@@ -783,5 +827,32 @@ mod tests {
             .palette
             .iter()
             .all(|c| c[3] == 0 || (c[0] == c[1] && c[1] == c[2])));
+    }
+}
+
+#[cfg(test)]
+mod web_snap_tests {
+    use super::*;
+
+    #[test]
+    fn web_snap_respects_locked_and_clear_entries() {
+        let options = PaletteOptions {
+            reduction: ColorReduction::Adaptive,
+            colors: 8,
+            dither: Dither::None,
+            amount: 0,
+            transparency: true,
+            mapped_transparency: false,
+            matte: [255; 3],
+        };
+        let pixels = [52, 97, 150, 255, 0, 0, 0, 0];
+        let normal = quantize(&pixels, 2, 1, options);
+        assert!(normal.palette.contains(&[52, 97, 150, 255]));
+        let locked = [[11, 12, 13]];
+        let snapped = quantize_locked_with_web_snap(&pixels, 2, 1, options, &locked, 100);
+        assert!(snapped.palette.contains(&[11, 12, 13, 255]));
+        assert!(snapped.palette.contains(&[51, 102, 153, 255]));
+        assert_eq!(snapped.transparent_index(), Some(snapped.indices[1]));
+        assert!(!snapped.palette.contains(&[52, 97, 150, 255]));
     }
 }

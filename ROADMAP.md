@@ -115,7 +115,9 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [ ] SVG import (#1511)
 - [ ] Content Credentials (#1512)
 - [ ] Adobe interoperability for editable Photoshop PDFs (#1513)
-- [ ] The remaining Save for Web output settings (#1514)
+- [x] Save for Web exports selected slices with per-slice settings and linked
+      indexed palettes, PSD slice names and links, Web Snap, ACO colour tables,
+      and reusable HTML, Slices, Background, and Saving Files settings (#1514).
 
 ## Layers
 

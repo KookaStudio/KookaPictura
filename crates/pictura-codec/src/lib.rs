@@ -52,6 +52,7 @@ pub mod layer_content;
 mod layer_content_budget;
 mod multichannel;
 mod normalize_content;
+mod slice_resources;
 pub use normalize_content::{edit_layer, layer_from_parts, retire_layer_content};
 mod source_content;
 mod stage_content;
@@ -246,10 +247,12 @@ pub use vector_mask::{
 pub use web::{
     embed_web_metadata, encode_act, encode_gif, encode_wbmp, indexed_document_exact_fits,
     pack_indexed, palette_delete, palette_edit, palette_map_transparency, palette_sort, parse_act,
-    quantize, quantize_custom, quantize_document_indexed, quantize_locked, sfw_metadata,
-    slice_html, unpack_indexed, web_safe_palette, ColorReduction, ColorTable, Dither, Indexed,
-    MetadataLevel, PaletteOptions, PaletteSort, SliceCell, SliceHtmlOptions, SliceLayout,
-    WebMetadata,
+    quantize, quantize_custom, quantize_document_indexed, quantize_locked,
+    quantize_locked_with_web_snap, quantize_with_web_snap, sfw_metadata, slice_html,
+    slice_html_with_settings, slice_needs_spacer, unpack_indexed, web_document_copyright,
+    web_document_title, web_safe_palette, ColorReduction, ColorTable, Dither, HtmlOutputSettings,
+    Indexed, MetadataLevel, PaletteOptions, PaletteSort, SliceCell, SliceHtmlMetadata,
+    SliceHtmlOptions, SliceLayout, WebMetadata,
 };
 pub use webp::{decode_webp, encode_webp, encode_webp_lossy};
 pub use write::{
