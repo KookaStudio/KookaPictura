@@ -20,6 +20,7 @@ void ShortcutSetController::registerHandlers(CommandRegistry& registry)
 {
     registry.setHandler(command_ids::EditKeyboardShortcuts, [this]() { showDialog(); });
     registry.setHandler(command_ids::WindowWorkspaceKeyboardShortcuts, [this]() { showDialog(); });
+    registry.setHandler(command_ids::EditMenus, [this]() { showDialog(true); });
 }
 
 // Runs before the menus and the toolbox are built, so both pick the
@@ -203,12 +204,22 @@ void ShortcutSetController::setLegacy(bool on)
     hooks_.setChannelsLegacy(on);
 }
 
-void ShortcutSetController::showDialog()
+void ShortcutSetController::showDialog(bool menus)
 {
     KeyboardShortcutsDialog dialog(commands_, hooks_.dialogParent);
     dialog.setActiveSet(name_);
     dialog.setLegacyChannelShortcuts(legacy_);
-    if (dialog.exec() != QDialog::Accepted) {
+    if (hooks_.setUpMenus) {
+        hooks_.setUpMenus(dialog);
+    }
+    if (menus) {
+        dialog.showMenusTab();
+    }
+    const bool accepted = dialog.exec() == QDialog::Accepted;
+    if (hooks_.finishMenus) {
+        hooks_.finishMenus(dialog, accepted);
+    }
+    if (!accepted) {
         return;
     }
     name_ = dialog.activeSet();

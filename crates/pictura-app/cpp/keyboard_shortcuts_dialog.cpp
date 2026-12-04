@@ -1,4 +1,5 @@
 #include "keyboard_shortcuts_dialog.h"
+#include "menus_tab.h"
 #include <QtCore/QCoreApplication>
 
 #include "commands.h"
@@ -222,12 +223,13 @@ KeyboardShortcutsDialog::KeyboardShortcutsDialog(CommandRegistry* registry, QWid
     }
 
     auto* root = new QHBoxLayout(this);
-    auto* tabs = new QTabWidget(this);
-    auto* page = new QWidget(tabs);
-    tabs->addTab(page, tr("Keyboard Shortcuts"));
-    tabs->addTab(new QWidget(tabs), tr("Menus"));
-    tabs->setTabEnabled(1, false);
-    root->addWidget(tabs, 1);
+    tabs_ = new QTabWidget(this);
+    tabs_->setObjectName(QStringLiteral("shortcutsTabs"));
+    auto* page = new QWidget(tabs_);
+    tabs_->addTab(page, tr("Keyboard Shortcuts"));
+    menusTab_ = new MenusTab(registry_, tabs_);
+    tabs_->addTab(menusTab_, tr("Menus"));
+    root->addWidget(tabs_, 1);
 
     auto* side = new QVBoxLayout;
     auto* ok = new QPushButton(tr("OK"), this);

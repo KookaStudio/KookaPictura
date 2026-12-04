@@ -101,7 +101,7 @@ edit.colorSettings	Edit/Color Settings…	Color Settings…	Shift+Ctrl+K	1	0
 edit.assignProfile	Edit/Assign Profile…	Assign Profile…		1	0
 edit.convertProfile	Edit/Convert to Profile…	Convert to Profile…		1	0
 edit.keyboardShortcuts	Edit/Keyboard Shortcuts…	Keyboard Shortcuts…	Alt+Shift+Ctrl+K	1	0
-edit.menus	Edit/Menus…	Menus…		0	0
+edit.menus	Edit/Menus…	Menus…	Alt+Shift+Ctrl+M	1	0
 edit.preferences.general	Edit/Preferences/General	General	Ctrl+K	1	0
 edit.preferences.interface	Edit/Preferences/Interface	Interface		1	0
 edit.preferences.file.handling	Edit/Preferences/File Handling	File Handling		0	0

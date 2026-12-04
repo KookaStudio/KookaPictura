@@ -8,6 +8,7 @@
 #include "panel_host.h"
 #include "history_panel.h"
 #include "layers_panel.h"
+#include "menu_customization.h"
 #include "paragraph_panel.h"
 #include "properties_panel.h"
 
@@ -72,7 +73,7 @@ MenuRow chkKid(const QString& label, const QString& action)
     return row;
 }
 
-const QList<MenuRow>& rowsForPanel(const QString& panel)
+const QHash<QString, QList<MenuRow>>& panelMenuTable()
 {
     static const QHash<QString, QList<MenuRow>> table = {
         {QStringLiteral("layersPanel"),
@@ -362,9 +363,14 @@ const QList<MenuRow>& rowsForPanel(const QString& panel)
              dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Disable Mask"))),
          }},
     };
+    return table;
+}
+
+const QList<MenuRow>& rowsForPanel(const QString& panel)
+{
     static const QList<MenuRow> empty;
-    const auto it = table.find(panel);
-    return it == table.end() ? empty : it.value();
+    const auto it = panelMenuTable().find(panel);
+    return it == panelMenuTable().end() ? empty : it.value();
 }
 
 QString panelCommandId(const QString& panel, const QString& action)
@@ -442,6 +448,7 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
                        CommandRegistry* registry)
 {
     QMenu* submenu = nullptr;
+    QString submenuLabel;
     for (const MenuRow& row : rowsForPanel(panelName)) {
         const QString label = QCoreApplication::translate("PicturaUi", row.label.toUtf8().constData());
         if (row.depth == 0) {
@@ -450,6 +457,7 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
                 menu->addSeparator();
             }
             if (row.submenu) {
+                submenuLabel = row.label;
                 submenu = menu->addMenu(label);
                 submenu->menuAction()->setEnabled(false);
                 submenu->menuAction()->setToolTip(
@@ -491,6 +499,8 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
                 QObject::connect(action, &QAction::triggered, menu,
                                  [registry, command]() { registry->dispatch(command); });
             }
+            action->setProperty(MenuCustomization::kMenuKeyProperty,
+                                panelMenuKey(panelName, {row.label}));
             continue;
         }
         if (!submenu) {
@@ -531,6 +541,8 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
             QObject::connect(action, &QAction::triggered, menu,
                              [registry, command]() { registry->dispatch(command); });
         }
+        action->setProperty(MenuCustomization::kMenuKeyProperty,
+                            panelMenuKey(panelName, {submenuLabel, row.label}));
     }
     // M47: every live per-widget menu also closes the active tab and the whole
     // group. Only the live menu (with a dispatcher) carries them; the read-only
@@ -548,6 +560,27 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
     }
 }
 } // namespace
+
+QList<PanelMenuEntry> panelMenuEntries()
+{
+    QStringList panels = panelMenuTable().keys();
+    panels.sort();
+    QList<PanelMenuEntry> entries;
+    for (const QString& panel : panels) {
+        QString submenuLabel;
+        for (const MenuRow& row : rowsForPanel(panel)) {
+            if (row.depth == 0) {
+                submenuLabel = row.submenu ? row.label : QString();
+                if (!row.submenu) {
+                    entries.append({panel, {row.label}});
+                }
+            } else if (!submenuLabel.isEmpty()) {
+                entries.append({panel, {submenuLabel, row.label}});
+            }
+        }
+    }
+    return entries;
+}
 
 void PanelGroup::updateHeaderMenu()
 {
@@ -617,6 +650,9 @@ void PanelGroup::updateHeaderMenu()
             hook(headerMenu_);
         } else if (auto* actions = qobject_cast<ActionsPanel*>(tabs_->currentWidget())) {
             actions->updatePanelMenu(headerMenu_);
+        }
+        if (PanelHost* host = owningHost()) {
+            host->prepareCustomMenu(headerMenu_);
         }
     });
     headerButton_->setMenu(headerMenu_);

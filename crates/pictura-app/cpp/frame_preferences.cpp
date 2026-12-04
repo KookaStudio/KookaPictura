@@ -2,6 +2,7 @@
 // frame.cpp / menu_registrar.cpp to keep them within their size budgets.
 
 #include "frame_includes.h"
+#include "menu_set_controller.h"
 #include "panels/character_panel.h"
 #include "panels/paragraph_panel.h"
 #include "agent_control.h"
@@ -161,6 +162,7 @@ void PicturaMainWindow::showPreferences(const QString& page)
         });
         preferencesDialog_->setShiftKeyForToolSwitch(useShiftKeyForToolSwitch_);
         preferencesDialog_->setOpenDocumentsAsTabs(openDocumentsAsTabs_);
+        preferencesDialog_->setShowMenuColors(menuSets_->customization().showColours());
         preferencesDialog_->setFloatingDocumentDocking(floatingDocumentDocking_);
         preferencesDialog_->setZoomResizesWindows(zoomResizesWindows_);
         preferencesDialog_->setFlickPanning(flickPanning_, gpuCompute_ && gpuAvailable_);
@@ -249,6 +251,11 @@ void PicturaMainWindow::showPreferences(const QString& page)
                     if (toolbox_) {
                         toolbox_->setShiftKeyForToolSwitch(on);
                     }
+                    saveSession();
+                });
+        connect(preferencesDialog_, &PreferencesDialog::showMenuColorsChanged, this,
+                [this](bool on) {
+                    menuSets_->setShowColours(on);
                     saveSession();
                 });
         connect(preferencesDialog_, &PreferencesDialog::openDocumentsAsTabsChanged, this,

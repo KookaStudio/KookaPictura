@@ -122,7 +122,8 @@ QJsonObject shortcutChanges(const QMap<QString, Value>& before,
 void mergeFields(QJsonObject& values, const QJsonObject& patch, bool removeNulls)
 {
     for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
-        if (it.key() == QStringLiteral("shortcuts") || it.key() == QStringLiteral("toolShortcuts")) {
+        if (it.key() == QStringLiteral("shortcuts") || it.key() == QStringLiteral("toolShortcuts")
+            || it.key() == QStringLiteral("menuItems")) {
             auto map = values.value(it.key()).toObject();
             const auto updates = it->toObject();
             for (auto binding = updates.constBegin(); binding != updates.constEnd(); ++binding) {

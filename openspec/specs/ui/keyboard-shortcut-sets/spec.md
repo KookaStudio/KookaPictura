@@ -123,11 +123,11 @@ With Use Legacy Channel Shortcuts on, the Channels panel SHALL label the composi
 
 ### Requirement: Workspaces capture a shortcut set
 
-The New Workspace dialog SHALL offer to capture keyboard shortcuts, with Menus shown disabled. A workspace that captured shortcuts SHALL apply its set when switched to. Capturing with unsaved bindings SHALL save them as a set named after the workspace; if an unrelated set already has that name the user SHALL be asked to replace it, and answering No SHALL save under "<name> shortcuts", then "<name> shortcuts 2" and so on, every name within the 64-character limit with the base truncated rather than the suffix. A failed save SHALL be reported and SHALL NOT make a set active. A missing captured set SHALL leave Photoshop Defaults active and report it once. The workspace store SHALL keep the captured set name and omit it when nothing was captured.
+The New Workspace dialog SHALL offer to capture keyboard shortcuts and menus. A workspace that captured shortcuts SHALL apply its set when switched to. Capturing with unsaved bindings SHALL save them as a set named after the workspace; if an unrelated set already has that name the user SHALL be asked to replace it, and answering No SHALL save under "<name> shortcuts", then "<name> shortcuts 2" and so on, every name within the 64-character limit with the base truncated rather than the suffix. A failed save SHALL be reported and SHALL NOT make a set active. A missing captured set SHALL leave Photoshop Defaults active and report it once. The workspace store SHALL keep the captured set name and omit it when nothing was captured.
 
 #### Scenario: Dialog offers capture [kss_ws_dialog]
 - **WHEN** New Workspace is invoked
-- **THEN** the dialog has a name field, a Keyboard Shortcuts checkbox, and a disabled Menus checkbox
+- **THEN** the dialog has a name field and enabled Keyboard Shortcuts and Menus checkboxes
 
 #### Scenario: Capture references the active set [kss_ws_capture]
 - **WHEN** a workspace is created capturing shortcuts while a saved, unchanged set is active

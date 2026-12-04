@@ -118,6 +118,9 @@ fields! {
     "keyboard" / "toolShortcuts": BTreeMap<String, String> = BTreeMap::new();
     "keyboard" / "shortcutSet": String = String::new();
     "keyboard" / "legacyChannelShortcuts": bool = false;
+    "interface" / "showMenuColors": bool = true;
+    "menus" / "menuSet": String = String::new();
+    "menus" / "menuItems": BTreeMap<String, String> = BTreeMap::new();
 }
 
 pub(super) fn version(table: &Table) -> Result<i64, String> {
@@ -342,7 +345,7 @@ fn legacy_values_inner(legacy: &Map<String, Json>, import: bool) -> Map<String, 
                     })
                     .collect(),
             ),
-            ("toolShortcuts", Json::Object(entries)) => Json::Object(
+            ("toolShortcuts" | "menuItems", Json::Object(entries)) => Json::Object(
                 entries
                     .iter()
                     .filter(|(_, value)| value.is_string())
@@ -376,7 +379,7 @@ pub(super) fn apply(
     merge_shortcuts: bool,
 ) -> Result<(), String> {
     for (key, value) in patch {
-        if merge_shortcuts && matches!(key.as_str(), "shortcuts" | "toolShortcuts") {
+        if merge_shortcuts && matches!(key.as_str(), "shortcuts" | "toolShortcuts" | "menuItems") {
             let changes = value
                 .as_object()
                 .ok_or_else(|| format!("{key} must be an object"))?;

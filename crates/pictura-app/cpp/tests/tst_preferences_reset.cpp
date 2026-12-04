@@ -11,6 +11,7 @@
 #include "profile_startup.h"
 #include "session.h"
 #include "settings_backup.h"
+#include "menu_sets.h"
 #include "shortcut_sets.h"
 #include "workspace_store.h"
 #include "prefs_test_support.h"
@@ -75,6 +76,7 @@ private slots:
     void startupFlagCancelKeepsProfile();
     void startupFlagConfirmRestoresFactoryProfile();
     void resetClearsShortcutSets();
+    void resetClearsMenuSets();
     void resetRefusesBusyProfileOrWriteFailure();
     void interruptedResetRecoversBeforeLoad();
     void concurrentInterruptedResetRecoverySerializes();
@@ -163,6 +165,24 @@ void PreferencesResetTest::resetClearsShortcutSets()
     QVERIFY2(profile, qPrintable(problem));
     QVERIFY(shortcutSetNames().isEmpty());
     QVERIFY(!QFileInfo::exists(shortcutSetDirectory()));
+}
+
+// [mc_reset]
+void PreferencesResetTest::resetClearsMenuSets()
+{
+    QVERIFY(writeProfileFile(preferencesFilePath(), kDark));
+    MenuSet set;
+    set.name = QStringLiteral("Lean");
+    set.items.insert(QStringLiteral("app:edit.copy"), {false, QString()});
+    QVERIFY(saveMenuSet(set));
+    QVERIFY(menuSetExists(set.name));
+
+    answerReset(QMessageBox::Ok);
+    QString problem;
+    auto profile = prepareProfile({QStringLiteral("--reset-preferences")}, true, &problem);
+    QVERIFY2(profile, qPrintable(problem));
+    QVERIFY(menuSetNames().isEmpty());
+    QVERIFY(!QFileInfo::exists(menuSetDirectory()));
 }
 
 void PreferencesResetTest::resetRefusesBusyProfileOrWriteFailure()

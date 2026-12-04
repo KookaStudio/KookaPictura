@@ -72,6 +72,13 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/type_text_edit.cpp
     crates/pictura-app/cpp/value_input_enter.cpp
     crates/pictura-app/cpp/value_input_enter.h
+    crates/pictura-app/cpp/menu_customization.cpp
+    crates/pictura-app/cpp/menu_customization.h
+    crates/pictura-app/cpp/menu_set_controller.cpp
+    crates/pictura-app/cpp/menu_set_controller.h
+    crates/pictura-app/cpp/menu_sets.cpp
+    crates/pictura-app/cpp/menu_sets.h
+    crates/pictura-app/cpp/frame_set_hooks.h
     crates/pictura-app/cpp/shortcut_set_controller.cpp
     crates/pictura-app/cpp/shortcut_set_controller.h
     crates/pictura-app/cpp/shortcut_sets.cpp

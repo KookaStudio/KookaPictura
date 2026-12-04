@@ -63,6 +63,7 @@ inline constexpr char EditTransformRotate90Ccw[] = "edit.transform.rotate90ccw";
 inline constexpr char EditTransformFlipHorizontal[] = "edit.transform.flipHorizontal";
 inline constexpr char EditTransformFlipVertical[] = "edit.transform.flipVertical";
 inline constexpr char EditKeyboardShortcuts[] = "edit.keyboardShortcuts";
+inline constexpr char EditMenus[] = "edit.menus";
 inline constexpr char EditPreferencesGeneral[] = "edit.preferences.general";
 inline constexpr char EditPreferencesInterface[] = "edit.preferences.interface";
 inline constexpr char EditPreferencesPerformance[] = "edit.preferences.performance";

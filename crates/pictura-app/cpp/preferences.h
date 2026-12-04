@@ -11,6 +11,8 @@ inline const QList<int> kAutoSaveMinuteChoices = {5, 10, 15, 30, 60};
 
 using CommandShortcutOverrides = QMap<QString, QStringList>;
 using ToolShortcutOverrides = QMap<QString, QString>;
+// Menu item key -> "<visible 0|1>:<colour>", sparse over the active menu set.
+using MenuItemOverrides = QMap<QString, QString>;
 
 struct HistoryLogSettings {
     bool enabled = false;

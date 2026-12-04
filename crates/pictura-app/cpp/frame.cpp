@@ -9,7 +9,7 @@
 #include "panel_host.h"
 #include "panels/actions_engine_bridge.h"
 #include "panels/actions_panel.h"
-#include "shortcut_set_controller.h"
+#include "frame_set_hooks.h"
 #include "panels/color_panel.h"
 #include "panels/layers_panel.h"
 #include "api/document_bridge.h"
@@ -226,8 +226,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
             optionsBar_->setActiveWorkspace(name);
         }
     };
-    panelHooks.captureShortcutSet = [this](const QString& ws) { return shortcutSets_->capture(ws); };
-    panelHooks.applyShortcutSet = [this](const QString& set) { shortcutSets_->applyByName(set); };
+    addSetHooks(panelHooks, shortcutSets_, menuSets_);
     panels_ = std::make_unique<PanelHost>(this, documents_.get(), menu_->commands(), colorState,
                                           actionsEngine, std::move(panelHooks));
     connect(panels_.get(), &PanelHost::layerEditTargetChanged, this, [this](bool mask) {
@@ -380,6 +379,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         ensureUpdateChecker(*this, prefs.checkForUpdatesOnLaunch);
     }
     menu_->buildMenus(menuBar());
+    menuSets_->attachMenuBar(menuBar());
     if (auto* scripts = registry()->menu({QStringLiteral("File"), QStringLiteral("Scripts")})) {
         scriptHost_->populateMenu(*scripts);
     }

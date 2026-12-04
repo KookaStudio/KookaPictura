@@ -130,19 +130,18 @@ public:
     int panelColumnCountForTest() const { return columnCount(); }
     QString panelColumnSideForTest(int index) const;
     bool newColumnDropForTest(const QString& panelName, const QString& side);
-    // M44 W5: drop a panel beside an existing column; the new column lands
-    // immediately adjacent to the anchor.
+    // Drops a panel into a new column immediately beside the anchor's column (M44 W5).
     bool newColumnBesideForTest(const QString& panelName, const QString& anchorPanel);
     bool dropIntoGroupForTest(const QString& panelName, const QString& targetPanel, int index = 1);
     bool dropBoundaryForTest(const QString& panelName, const QString& targetPanel, bool above);
-    // M43 Phase C test hook: re-runs the real startup restore path so a saved
-    // layout can be applied and re-applied without a second frame.
+    // Re-runs the real startup restore path, so a layout re-applies without a second frame.
     void applyPanelSessionForTest(const SessionState& state);
     // Applies a workspace-shaped column spec through the re-group-capable path.
     void applyWorkspaceLayoutForTest(const QJsonArray& columns);
     // Workspace controller test hooks; all bypass the modal dialogs.
-    bool createWorkspaceForTest(const QString& name, bool captureShortcuts = false);
+    bool createWorkspaceForTest(const QString& name, bool shortcuts = false, bool menus = false);
     const ShortcutSetController& shortcutSetsForTest() const { return *shortcutSets_; }
+    MenuSetController& menuSetsForTest() { return *menuSets_; }
     bool deleteWorkspaceForTest(const QString& name);
     QString workspaceNameErrorForTest(const QString& name) const;
     void switchWorkspaceForTest(const QString& name);
@@ -563,6 +562,7 @@ private:
     std::unique_ptr<PanelHost> panels_;
     std::unique_ptr<ImportSaveCoordinator> importSave_;
     std::unique_ptr<ShortcutSetController> shortcutSets_;
+    std::unique_ptr<MenuSetController> menuSets_;
     BatchHost* batch_ = nullptr;
     // Disconnected in the destructor: the focusChanged handler must not run
     // while the window's children are being torn down.

@@ -23,6 +23,15 @@ namespace pictura {
 
 class PanelHost;
 
+// One static flyout row of a panel menu, as the Menus tab lists it: the
+// panel's object name and the untranslated labels (a submenu child has two).
+struct PanelMenuEntry {
+    QString panel;
+    QStringList labels;
+};
+// Every panel's static rows, panels in object-name order.
+QList<PanelMenuEntry> panelMenuEntries();
+
 // One CS6 panel group: a top-tab QTabWidget whose tab text is the panel title.
 // There is deliberately no group-title label; the tabs are the group chrome.
 // A group can roll up to its tab bar (`Minimize`) or shrink to a row of panel

@@ -12,6 +12,7 @@ class QWidget;
 namespace pictura {
 
 class CommandRegistry;
+class KeyboardShortcutsDialog;
 
 // Owns the active keyboard shortcut set, the Use Legacy Channel Shortcuts flag
 // and the set-capture/apply logic, so the main window only forwards to it. It
@@ -29,6 +30,10 @@ public:
         std::function<void()> refreshToolShortcuts;
         std::function<void()> saveSession;
         std::function<void(const QString&, int)> showMessage;
+        // The dialog's Menus tab belongs to the menu sets: set it up before
+        // the dialog runs and hand it back after (accepted or not).
+        std::function<void(KeyboardShortcutsDialog&)> setUpMenus;
+        std::function<void(KeyboardShortcutsDialog&, bool)> finishMenus;
     };
 
     ShortcutSetController(CommandRegistry* commands, Hooks hooks);
@@ -37,7 +42,8 @@ public:
     const QString& name() const { return name_; }
     bool legacyChannelShortcuts() const { return legacy_; }
 
-    // Edit > Keyboard Shortcuts and Window > Workspace > Keyboard Shortcuts.
+    // Edit > Keyboard Shortcuts, Edit > Menus and Window > Workspace >
+    // Keyboard Shortcuts & Menus.
     void registerHandlers(CommandRegistry& registry);
     // Restores the stored flag, bindings and set name before the menus are built.
     void applyPreferences(const Preferences& prefs);
@@ -45,8 +51,8 @@ public:
     // match the active set) and returns the name the workspace remembers.
     QString capture(const QString& workspaceName);
     void applyByName(const QString& name);
-    // Edit > Keyboard Shortcuts.
-    void showDialog();
+    // Edit > Keyboard Shortcuts, or Edit > Menus on the Menus tab.
+    void showDialog(bool menus = false);
 
 private:
     void applyBindings(const CommandShortcutOverrides& commands, const ToolShortcutOverrides& tools);

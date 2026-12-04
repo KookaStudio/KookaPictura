@@ -9,6 +9,7 @@
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QTabWidget;
 class QPushButton;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -16,6 +17,7 @@ class QTreeWidgetItem;
 namespace pictura {
 
 class CommandRegistry;
+class MenusTab;
 struct CommandInfo;
 struct ShortcutSet;
 class ShortcutCaptureField;
@@ -44,7 +46,8 @@ const QList<WorkspaceKey>& workspaceKeys();
 // bindings are "modified" while they differ from the defaults overlaid with the
 // active set. Save Set and Delete Set write to disk at once, even if the dialog
 // is cancelled later; Cancel restores only the active set and the bindings.
-// ponytail: Panel Menus and the Menus tab are shown disabled.
+// The Menus tab (menus_tab.h) customizes menu visibility and colour.
+// ponytail: the Panel Menus shortcut scope is shown disabled.
 class KeyboardShortcutsDialog : public QDialog {
     Q_OBJECT
 
@@ -52,6 +55,11 @@ public:
     enum class Scope { ApplicationMenus, Tools };
 
     explicit KeyboardShortcutsDialog(CommandRegistry* registry, QWidget* parent = nullptr);
+
+    MenusTab* menusTab() const { return menusTab_; }
+    // Edit > Menus opens the dialog on the Menus tab.
+    void showMenusTab();
+    bool menusTabCurrent() const;
 
     // Test hooks. A row key is a command id (Application Menus) or a tool
     // name such as "move" (Tools); `binding` picks one of a command's rows.
@@ -147,6 +155,8 @@ private:
     // A row added by Add Shortcut that holds no binding yet.
     QString addingKey_;
 
+    QTabWidget* tabs_ = nullptr;
+    MenusTab* menusTab_ = nullptr;
     QComboBox* scopeCombo_ = nullptr;
     QTreeWidget* tree_ = nullptr;
     ShortcutCaptureField* capture_ = nullptr;

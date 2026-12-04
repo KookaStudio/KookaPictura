@@ -63,6 +63,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("EditTransformFlipHorizontal", "edit.transform.flipHorizontal"),
     ("EditTransformFlipVertical", "edit.transform.flipVertical"),
     ("EditKeyboardShortcuts", "edit.keyboardShortcuts"),
+    ("EditMenus", "edit.menus"),
     ("EditPreferencesGeneral", "edit.preferences.general"),
     ("EditPreferencesInterface", "edit.preferences.interface"),
     ("EditPreferencesPerformance", "edit.preferences.performance"),

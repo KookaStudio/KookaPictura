@@ -55,6 +55,7 @@ public:
 
     void setShiftKeyForToolSwitch(bool on);
     void setOpenDocumentsAsTabs(bool on);
+    void setShowMenuColors(bool on);
     void setFloatingDocumentDocking(bool on);
     // General: Zoom Resizes Windows.
     void setZoomResizesWindows(bool on);
@@ -124,6 +125,7 @@ signals:
     void languageRestartRequested();
     void useShiftKeyForToolSwitchChanged(bool on);
     void openDocumentsAsTabsChanged(bool on);
+    void showMenuColorsChanged(bool on);
     void floatingDocumentDockingChanged(bool on);
     void zoomResizesWindowsChanged(bool on);
     void flickPanningChanged(int mode);

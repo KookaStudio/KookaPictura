@@ -1,4 +1,5 @@
 #include "keyboard_shortcuts_dialog.h"
+#include "menus_tab.h"
 
 #include "command_ids.h"
 #include "commands.h"
@@ -9,6 +10,7 @@
 
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QTabWidget>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
@@ -159,6 +161,10 @@ void KeyboardShortcutsDialog::refreshSetCombo()
 }
 
 QString KeyboardShortcutsDialog::setLabelForTest() const { return setCombo_->currentText(); }
+
+void KeyboardShortcutsDialog::showMenusTab() { tabs_->setCurrentWidget(menusTab_); }
+
+bool KeyboardShortcutsDialog::menusTabCurrent() const { return tabs_->currentWidget() == menusTab_; }
 
 void KeyboardShortcutsDialog::setActiveSet(const QString& name)
 {
