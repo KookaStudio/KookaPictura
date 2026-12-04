@@ -143,6 +143,7 @@ image.adjustments.threshold	Image/Adjustments/Threshold	Threshold		0	0
 image.adjustments.gradient.map	Image/Adjustments/Gradient Map	Gradient Map		0	0
 image.adjustments.selective.color	Image/Adjustments/Selective Color	Selective Color		0	0
 image.adjustments.shadowshighlights	Image/Adjustments/Shadows/Highlights	Shadows/Highlights		0	0
+image.adjustments.light	Image/Adjustments/Light	Light		0	0
 image.adjustments.hdr.toning	Image/Adjustments/HDR Toning	HDR Toning		0	0
 image.adjustments.desaturate	Image/Adjustments/Desaturate	Desaturate	Shift+Ctrl+U	0	0
 image.adjustments.match.color	Image/Adjustments/Match Color	Match Color		0	0
@@ -222,6 +223,7 @@ layer.new.adjustment.layer.posterize	Layer/New Adjustment Layer/Posterize	Poster
 layer.new.adjustment.layer.threshold	Layer/New Adjustment Layer/Threshold	Threshold		0	0
 layer.new.adjustment.layer.gradient.map	Layer/New Adjustment Layer/Gradient Map	Gradient Map		0	0
 layer.new.adjustment.layer.selective.color	Layer/New Adjustment Layer/Selective Color	Selective Color		0	0
+layer.new.adjustment.layer.light	Layer/New Adjustment Layer/Light	Light		0	0
 layer.contentOptions	Layer/Layer Content Options…	Layer Content Options…		1	0
 layer.mask.revealAll	Layer/Layer Mask/Reveal All	Reveal All		1	0
 layer.mask.hideAll	Layer/Layer Mask/Hide All	Hide All		1	0

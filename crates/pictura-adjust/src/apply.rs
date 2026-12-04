@@ -107,6 +107,7 @@ pub fn apply_with_coverage_in_mode(
         }
         Adjustment::GradientMap(p) => gradient_map(p, buf, n),
         Adjustment::ColorLookup(p) => crate::lut::apply_color_lookup(p, buf),
+        Adjustment::Light(p) => crate::light::light(p, buf, n),
         Adjustment::ReplaceColor(p) => replace_color(p, buf, n),
         Adjustment::MatchColor(p) => match_color(p, buf, n),
     }

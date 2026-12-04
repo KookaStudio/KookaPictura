@@ -66,7 +66,7 @@ void MenuRegistrar::wireImageAdjustments()
         QStringLiteral("Black & White"), QStringLiteral("Photo Filter"),
         QStringLiteral("Channel Mixer"), QStringLiteral("Color Lookup"),
         QStringLiteral("Gradient Map"), QStringLiteral("Selective Color"),
-        QStringLiteral("Desaturate")};
+        QStringLiteral("Light"),           QStringLiteral("Desaturate")};
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
         if (entry.image.isEmpty()) {
             continue;

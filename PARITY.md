@@ -1,11 +1,11 @@
 # Feature parity tracker
 
-Assessed: 2026-12-02
-Pictura commit: c65598f57
+Assessed: 2026-12-04
+Pictura commit: 9ac0e4ca3
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes Gamut Warning and pixel aspect ratio in View (#503), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes the Light adjustment layer (#1517), Gamut Warning and pixel aspect ratio in View (#503), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -17,8 +17,8 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 | CS6 Standard, in scope | 228 | 80 | 34 | 2 | 344 | 66.3% | 8 |
 | CS6 Extended | 229 | 80 | 56 | 4 | 369 | 62.1% | 23 |
 | CS6 Extended, in scope | 229 | 80 | 35 | 2 | 346 | 66.2% | 23 |
-| CC 28.0 | 233 | 82 | 59 | 4 | 378 | 61.6% | 20 |
-| CC 28.0, in scope | 233 | 82 | 41 | 2 | 358 | 65.1% | 20 |
+| CC 28.0 | 234 | 82 | 58 | 4 | 378 | 61.9% | 20 |
+| CC 28.0, in scope | 234 | 82 | 40 | 2 | 358 | 65.4% | 20 |
 
 ## Baselines
 
@@ -44,7 +44,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
 | Tools & painting | 46/72 (63.9%) | 47/83 (56.6%) | 47/73 (64.4%) |
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
-| Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 34/64 (53.1%) |
+| Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 35/64 (54.7%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
 | Color & bit depth | 17/29 (58.6%) | 17/29 (58.6%) | 17/29 (58.6%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
@@ -341,7 +341,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-38 | Quick Compare | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/image_view_compare.cpp | none | post-CS6:src:4; split and Single views against the opened state, toolbox and View entry points, compare bars (#1515) | — |
 | P-FLT-39 | Enhance Edge and AI Assisted Editor | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-40 | Clarity and Dehaze adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1516 |
-| P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1517 |
+| P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Complete | in-scope | crates/pictura-adjust/src/light.rs; crates/pictura-codec/src/layer_content/light.rs | none | post-CS6:src:4; the Camera Raw Light group (Exposure, Contrast, Highlights, Shadows, Whites, Blacks) as an editable layer and an Image > Adjustments dialog at 8, 16 and 32 bits on the CPU, sharing Pictura Raw's tone kernel; the tone curves are approximated; saved under a project-owned key Photoshop does not read (#1517) | — |
 
 ### Type & vector
 
@@ -532,6 +532,7 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-12-04 | 9ac0e4ca3 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 234/378 (61.9%) |
 | 2026-12-02 | c65598f57 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 233/378 (61.6%) |
 | 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b82203931 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |

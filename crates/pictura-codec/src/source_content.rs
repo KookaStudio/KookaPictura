@@ -44,6 +44,7 @@ pub(crate) fn adjustment(layer: &Layer) -> Result<Option<AdjustmentData>, PsdErr
         Adjustment::Curves(p) => layer_content::curves::encode_curves_params(p, None),
         Adjustment::SelectiveColor(p) => crate::encode_selective_color(p.method, &p.ranges),
         Adjustment::GradientMap(p) => crate::encode_gradient_map(p, false),
+        Adjustment::Light(p) => crate::encode_light(p),
         Adjustment::ShadowsHighlights(p) => {
             if p.local.is_some() {
                 crate::encode_shadows_highlights_local(*p).ok_or_else(unsupported)?

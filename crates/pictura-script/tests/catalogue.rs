@@ -157,7 +157,7 @@ fn default_catalogue_shape_is_stable() {
         .lines()
         .filter(|line| !line.is_empty())
         .count();
-    assert_eq!(catalogue.len(), 704);
+    assert_eq!(catalogue.len(), 706);
     assert_eq!(
         catalogue.iter().filter(|spec| spec.implemented).count(),
         implemented

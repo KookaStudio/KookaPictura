@@ -480,6 +480,7 @@ pub(super) fn inline_params(adjustment: &Adjustment) -> Option<(u32, i32, i32, i
         | Adjustment::PhotoFilter(_)
         | Adjustment::ChannelMixer(_)
         | Adjustment::ColorLookup(_)
+        | Adjustment::Light(_)
         | Adjustment::ShadowsHighlights(_)
         | Adjustment::SelectiveColor(_)
         | Adjustment::GradientMap(_)

@@ -188,9 +188,10 @@ void ControlEditingTest::adjustmentsListEveryDialogKind()
             expected << entry.kind;
         }
     }
-    QCOMPARE(expected.size(), 16);
+    QCOMPARE(expected.size(), 17);
     QVERIFY(expected.contains(QStringLiteral("color-lookup")));
     QVERIFY(expected.contains(QStringLiteral("shadows-highlights")));
+    QVERIFY(expected.contains(QStringLiteral("light")));
 
     const QJsonArray adjustments = call(QStringLiteral("list_adjustments"))
                                        .value(QStringLiteral("result")).toObject()

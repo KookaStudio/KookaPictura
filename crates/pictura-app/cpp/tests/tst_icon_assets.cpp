@@ -39,6 +39,7 @@ private slots:
     void pathGlyphsResolve();
     void infoGlyphsResolve();
     void adjustmentsGlyphsResolve();
+    void lightIconResolves();
     void actionsGlyphsResolve();
     void optionsGlyphsResolve();
     void characterStylesGlyphResolves();
@@ -158,6 +159,7 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
         QStringLiteral("adjustments.threshold"),
         QStringLiteral("adjustments.gradient-map"),
         QStringLiteral("adjustments.selective-color"),
+        QStringLiteral("adjustments.light"),
     };
     for (const QString& id : ids) {
         const QIcon icon = pictura::icon(id);
@@ -165,6 +167,19 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
         QVERIFY2(!icon.pixmap(16, 16).isNull(),
                  qPrintable(id + QStringLiteral(" renders at 16px")));
     }
+}
+
+// The Light tile reuses the vendored Lucide sun glyph (#1517); the map entry
+// itself is guarded by scripts/check-icon-provenance.py.
+void IconAssetsTest::lightIconResolves()
+{
+    pictura::Theme::apply(pictura::Theme::kDefaultLevel);
+    const QIcon light = pictura::icon(QStringLiteral("adjustments.light"));
+    QVERIFY(!light.isNull());
+    const QImage rendered = light.pixmap(24, 24).toImage();
+    QVERIFY(!rendered.isNull());
+    QVERIFY(qAlpha(strongestPixel(rendered)) > 0);
+    QCOMPARE(rendered, pictura::icon(QStringLiteral("theme.sun")).pixmap(24, 24).toImage());
 }
 
 void IconAssetsTest::optionsGlyphsResolve()
