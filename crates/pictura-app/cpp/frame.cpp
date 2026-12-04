@@ -256,10 +256,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         if (menu_) {
             menu_->updateAlignControls();
         }
-        if (tools_) {
-            tools_->syncTransformControls();
-            tools_->refreshPathSelectionContext();
-        }
+        if (tools_) { tools_->syncTransformControls(); tools_->refreshPathSelectionContext(); }
         // A new active layer changes the Target Path and the Layer Edges box,
         // even before the next document edit.
         if (const DocWindow* window = documents_->activeWindow()) {
