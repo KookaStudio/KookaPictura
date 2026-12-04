@@ -435,7 +435,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] A Light adjustment layer (#1517): the Camera Raw Light group as an
       editable layer and Image > Adjustments dialog at every depth on the CPU,
       sharing Pictura Raw's approximated tone kernel, saved under a
-      project-owned key; a GPU route remains
+      project-owned key; a GPU route remains ([#1724](https://github.com/KookaStudio/KookaPictura/issues/1724))
 
 ## Colour and painting
 
