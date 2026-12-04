@@ -214,6 +214,8 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
     makeCheckbox(QStringLiteral("enableFloatingDocumentDocking"),
                  tr("Enable Floating Document Window Docking"), interfacePage)
         ->setChecked(true);
+    makeCheckbox(QStringLiteral("showMenuColors"), tr("Show Menu Colors"), interfacePage)
+        ->setChecked(true);
     auto* uiScaleRow = new QWidget(interfacePage);
     auto* uiScaleLayout = new QHBoxLayout(uiScaleRow);
     uiScaleLayout->addWidget(new QLabel(tr("UI Size"), uiScaleRow));
@@ -456,6 +458,8 @@ QCheckBox* PreferencesDialog::makeCheckbox(const QString& key, const QString& la
             emit openDocumentsAsTabsChanged(on);
         } else if (key == QStringLiteral("enableFloatingDocumentDocking")) {
             emit floatingDocumentDockingChanged(on);
+        } else if (key == QStringLiteral("showMenuColors")) {
+            emit showMenuColorsChanged(on);
         } else if (key == QStringLiteral("zoomResizesWindows")) {
             emit zoomResizesWindowsChanged(on);
         } else if (key == QStringLiteral("autoCollapseIconic")) {
@@ -504,6 +508,13 @@ void PreferencesDialog::setOpenDocumentsAsTabs(bool on)
 void PreferencesDialog::setFloatingDocumentDocking(bool on)
 {
     if (QCheckBox* box = checkbox(QStringLiteral("enableFloatingDocumentDocking"))) {
+        box->setChecked(on);
+    }
+}
+
+void PreferencesDialog::setShowMenuColors(bool on)
+{
+    if (QCheckBox* box = checkbox(QStringLiteral("showMenuColors"))) {
         box->setChecked(on);
     }
 }

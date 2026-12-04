@@ -752,6 +752,9 @@ void PanelHost::switchWorkspace(const QString& name)
     if (record.capturesShortcuts && hooks_.applyShortcutSet) {
         hooks_.applyShortcutSet(record.shortcutSet);
     }
+    if (record.capturesMenus && hooks_.applyMenuSet) {
+        hooks_.applyMenuSet(record.menuSet);
+    }
     if (commands_) {
         commands_->refresh();
     }
@@ -803,7 +806,7 @@ QString PanelHost::workspaceNameError(const QString& name) const
     return QString();
 }
 
-bool PanelHost::createWorkspace(const QString& name, bool captureShortcuts)
+bool PanelHost::createWorkspace(const QString& name, bool captureShortcuts, bool captureMenus)
 {
     if (!workspaceNameError(name).isEmpty()) {
         return false;
@@ -836,6 +839,10 @@ bool PanelHost::createWorkspace(const QString& name, bool captureShortcuts)
     if (captureShortcuts && hooks_.captureShortcutSet) {
         record.capturesShortcuts = true;
         record.shortcutSet = hooks_.captureShortcutSet(trimmed);
+    }
+    if (captureMenus && hooks_.captureMenuSet) {
+        record.capturesMenus = true;
+        record.menuSet = hooks_.captureMenuSet(trimmed);
     }
     workspaceStore_.workspaces.append(record);
     workspaceStore_.activeWorkspace = trimmed;

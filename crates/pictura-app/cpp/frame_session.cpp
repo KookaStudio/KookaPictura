@@ -1,5 +1,6 @@
 #include <QtCore/QRect>
 #include "frame_includes.h"
+#include "menu_set_controller.h"
 #include "shortcut_set_controller.h"
 #include "panels/layers_panel.h"
 #include "panels/panel_column.h"
@@ -176,9 +177,10 @@ void PicturaMainWindow::applyWorkspaceLayoutForTest(const QJsonArray& columns)
     }
 }
 
-bool PicturaMainWindow::createWorkspaceForTest(const QString& name, bool captureShortcuts)
+bool PicturaMainWindow::createWorkspaceForTest(const QString& name, bool captureShortcuts,
+                                               bool captureMenus)
 {
-    return panels_ && panels_->createWorkspace(name, captureShortcuts);
+    return panels_ && panels_->createWorkspace(name, captureShortcuts, captureMenus);
 }
 
 bool PicturaMainWindow::deleteWorkspaceForTest(const QString& name)
@@ -324,6 +326,9 @@ void PicturaMainWindow::saveSession()
     }
     prefs.shortcutSet = shortcutSets_->name();
     prefs.legacyChannelShortcuts = shortcutSets_->legacyChannelShortcuts();
+    prefs.menuSet = menuSets_->name();
+    prefs.showMenuColors = menuSets_->customization().showColours();
+    prefs.menuItems = menuItemsToPreferences(menuSets_->items());
     prefs.toolShortcuts.clear();
     const QMap<ToolId, QChar> toolOverrides = toolShortcutOverrides();
     for (auto it = toolOverrides.cbegin(); it != toolOverrides.cend(); ++it) {

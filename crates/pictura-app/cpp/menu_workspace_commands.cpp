@@ -31,8 +31,13 @@ void MenuRegistrar::wireWorkspaceCommands()
         const QString command = QString::fromLatin1(preset.command);
         const QString name = QString::fromLatin1(preset.name);
         commands_->setHandler(command, [this, name]() {
-            if (panels_) {
-                panels_->switchWorkspace(name);
+            if (!panels_) {
+                return;
+            }
+            panels_->switchWorkspace(name);
+            // CS6 Help: Essentials shows every hidden menu item again.
+            if (name == QStringLiteral("Essentials")) {
+                panels_->applyMenuSet(QString());
             }
         });
         commands_->setCheckedProvider(command, [this, name]() {
@@ -61,7 +66,7 @@ void MenuRegistrar::wireWorkspaceCommands()
             QMessageBox::warning(dialogParent(), tr("New Workspace"), error);
             return;
         }
-        panels_->createWorkspace(name, dialog.capturesShortcuts());
+        panels_->createWorkspace(name, dialog.capturesShortcuts(), dialog.capturesMenus());
     });
 
     commands_->setHandler(command_ids::WindowWorkspaceDelete, [this]() {

@@ -8,8 +8,7 @@ class QLineEdit;
 namespace pictura {
 
 // Window > Workspace > New Workspace: the name and what the workspace captures
-// besides panel locations. Menus capture is shown disabled until menu
-// customization exists (#501).
+// besides panel locations: keyboard shortcuts and menus.
 class NewWorkspaceDialog : public QDialog {
     Q_OBJECT
 
@@ -18,6 +17,7 @@ public:
 
     QString name() const;
     bool capturesShortcuts() const;
+    bool capturesMenus() const;
 
 private:
     QLineEdit* name_ = nullptr;

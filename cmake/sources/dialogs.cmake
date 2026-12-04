@@ -33,6 +33,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/justification_dialog.h
     crates/pictura-app/cpp/keyboard_shortcuts_dialog.cpp
     crates/pictura-app/cpp/keyboard_shortcuts_dialog_sets.cpp
+    crates/pictura-app/cpp/menus_tab.cpp
+    crates/pictura-app/cpp/menus_tab.h
     crates/pictura-app/cpp/new_workspace_dialog.cpp
     crates/pictura-app/cpp/new_workspace_dialog.h
     crates/pictura-app/cpp/keyboard_shortcuts_dialog.h

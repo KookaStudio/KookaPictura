@@ -141,8 +141,10 @@ public:
     // Applies a workspace-shaped column spec through the re-group-capable path.
     void applyWorkspaceLayoutForTest(const QJsonArray& columns);
     // Workspace controller test hooks; all bypass the modal dialogs.
-    bool createWorkspaceForTest(const QString& name, bool captureShortcuts = false);
+    bool createWorkspaceForTest(const QString& name, bool captureShortcuts = false,
+                                bool captureMenus = false);
     const ShortcutSetController& shortcutSetsForTest() const { return *shortcutSets_; }
+    MenuSetController& menuSetsForTest() { return *menuSets_; }
     bool deleteWorkspaceForTest(const QString& name);
     QString workspaceNameErrorForTest(const QString& name) const;
     void switchWorkspaceForTest(const QString& name);
@@ -563,6 +565,7 @@ private:
     std::unique_ptr<PanelHost> panels_;
     std::unique_ptr<ImportSaveCoordinator> importSave_;
     std::unique_ptr<ShortcutSetController> shortcutSets_;
+    std::unique_ptr<MenuSetController> menuSets_;
     BatchHost* batch_ = nullptr;
     // Disconnected in the destructor: the focusChanged handler must not run
     // while the window's children are being torn down.
