@@ -261,10 +261,10 @@ non-trivial changes and works from the CLI, with or without an agent** (the
     self-test only shrinks and retired exit codes are never reused (see
     Verification).
 12. **Roadmap and parity.** A pull request that ships or removes a feature
-    updates `ROADMAP.md` and `PARITY.md` in the same change: shipped items get
-    ticked, every remaining `[ ]` item links the GitHub issue that tracks it,
-    and the parity rows, headline, category totals, and baseline history move
-    together.
+    updates the affected capability rows in `PARITY.md` and `ROADMAP.md` in
+    the same change. Tick shipped items and link every remaining `[ ]` item to
+    its GitHub issue. Guards generate the headline and category totals from the
+    rows. Add a baseline history snapshot for a release or explicit assessment.
 
 ## Anti-patterns
 

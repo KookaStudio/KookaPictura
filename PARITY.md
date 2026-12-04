@@ -1,24 +1,16 @@
 # Feature parity tracker
 
-Assessed: 2026-12-04
-Pictura commit: 9ac0e4ca3
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes the Light adjustment layer (#1517), Gamut Warning and pixel aspect ratio in View (#503), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
-
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
-## Headline
+## Current coverage
 
-| Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
-|---|---|---|---|---|---|---|---|
-| CS6 Standard | 228 | 80 | 40 | 4 | 352 | 64.8% | 8 |
-| CS6 Standard, in scope | 228 | 80 | 34 | 2 | 344 | 66.3% | 8 |
-| CS6 Extended | 229 | 80 | 56 | 4 | 369 | 62.1% | 23 |
-| CS6 Extended, in scope | 229 | 80 | 35 | 2 | 346 | 66.2% | 23 |
-| CC 28.0 | 234 | 82 | 58 | 4 | 378 | 61.9% | 20 |
-| CC 28.0, in scope | 234 | 82 | 40 | 2 | 358 | 65.4% | 20 |
+Run `python3 scripts/check-parity.py --report` for the headline and category
+totals from this checkout. GitHub Actions also publishes the report in the
+[guards run summary for master](https://github.com/KookaStudio/KookaPictura/actions/workflows/guards.yml?query=branch%3Amaster)
+and in each pull request's guards run.
 
 ## Baselines
 
@@ -35,20 +27,6 @@ One row is one named capability from the category source list. Dialog controls a
 For each baseline, coverage = 100 × Complete / (Complete + Partial + Missing + Unknown). An `N/A` applicability leaves the denominator. Partial, Missing, and Unknown earn no completion credit. The full-product score includes intentional non-goals; the in-scope score excludes only `Scope: non-goal` rows and shows its own denominator. Percentages are one decimal place, rounded half up, and always show the integer numerator and denominator. A zero denominator displays `—`.
 
 Coverage is not behavioural or pixel parity with Photoshop. Every Complete row names implementation evidence; verification is a separate `Check` value and may be `none`. Approximate or modelled behaviour is named in `Notes`. A disputed baseline presence is `Y` + `Unknown` + a `conflict:<src>` note and is never `N/A`.
-
-## Category summary
-
-| Category | CS6 Standard | CS6 Extended | CC 28.0 |
-|---|---|---|---|
-| Files & interchange | 29/40 (72.5%) | 29/42 (69.0%) | 30/46 (65.2%) |
-| Layers & compositing | 32/38 (84.2%) | 32/39 (82.1%) | 32/39 (82.1%) |
-| Tools & painting | 46/72 (63.9%) | 47/83 (56.6%) | 47/73 (64.4%) |
-| Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
-| Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 35/64 (54.7%) |
-| Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
-| Color & bit depth | 17/29 (58.6%) | 17/29 (58.6%) | 17/29 (58.6%) |
-| Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
-| Shell, panels & preferences | 33/60 (55.0%) | 33/63 (52.4%) | 33/62 (53.2%) |
 
 ## Feature rows
 
@@ -530,6 +508,9 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 ## Baseline history
 
+These snapshots record past assessments of specific Pictura commits. For
+the current checkout, use the generated report above.
+
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
 | 2026-12-04 | 9ac0e4ca3 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 234/378 (61.9%) |
@@ -575,10 +556,15 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 ## Update procedure
 
-- A feature ship or removal updates the affected row, the headline, the category row, and the history in the same pull request that updates `ROADMAP.md`.
-- Row IDs are stable. A new capability receives a new ID; existing rows are never renumbered.
-- Preserve each assessment in the history, including distinct assessed commits on the same date. A new Photoshop major adds a new frozen CC baseline.
-- The baseline is re-frozen at each assessment; the date and Pictura commit above are part of the record.
+- Update the affected capability rows and `ROADMAP.md` together in the same
+  pull request when a feature ships or is removed. Guards calculate the report
+  from the rows in the checked tree.
+- Keep existing row IDs stable and assign a new ID to each new capability.
+- Add a history row for a release or explicit assessment. From the assessed
+  checkout, run `python3 scripts/check-parity.py --snapshot YYYY-MM-DD "$(git rev-parse HEAD)"`
+  with the assessment date and copy its output into the table. Preserve earlier
+  snapshots, including assessments of distinct commits on the same day.
+- A new Photoshop major adds a frozen CC baseline and an assessment.
 
 ## Sources
 
