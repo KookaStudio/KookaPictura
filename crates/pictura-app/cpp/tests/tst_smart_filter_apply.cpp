@@ -6,6 +6,7 @@
 #include <QtGui/QAction>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QTreeView>
@@ -20,6 +21,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtWidgets/QDoubleSpinBox>
 #include "frame.h"
+#include "image_view.h"
 #include "panels/layers_panel.h"
 #include "session.h"
 #include "preferences.h"
@@ -40,6 +42,11 @@ private slots:
     void filterMenuAppendsSmartFilter();
     void selectionBecomesFilterMask();
     void filterGalleryAddsOneEntry();
+    void galleryPreviewMatchesCommitWithExistingChain();
+    void galleryReeditPreviewOmitsLaterFilters();
+    void shearPaneMatchesCommitWithExistingChain();
+    void shearCanvasReplacesOriginalTransparency();
+    void smartPreviewBudgetFallback();
     void excludedFiltersDisabledOnSmartObject();
     void previewCancelRestoresSmartObject();
     void undoRemovesSmartFilter();
@@ -56,6 +63,7 @@ private:
     // A new document whose active layer is an embedded Smart Object; returns
     // its layer path.
     QString smartObject(const QString& name);
+    QString patternedSmartObject(const QString& file, int side = 64);
     bool applyGaussianBlur(double radius);
     bool applyEmboss();
     pictura::LayersPanel* panelOn(pictura::PictureView* view, const QString& path);
@@ -90,6 +98,29 @@ QString SmartFilterApplyTest::smartObject(const QString& name)
     pictura::PictureView* view = window_->activeView();
     const QString path = view->add_solid_fill(0xff808080u);
     if (!view->rasterize_fill_content(path) || !view->convert_to_smart_object(path)) {
+        return {};
+    }
+    view->set_active_layer(path);
+    return path;
+}
+
+QString SmartFilterApplyTest::patternedSmartObject(const QString& file, int side)
+{
+    QImage pattern(side, side, QImage::Format_RGB32);
+    for (int y = 0; y < pattern.height(); ++y) {
+        for (int x = 0; x < pattern.width(); ++x) {
+            pattern.setPixelColor(x, y, ((x / 8 + y / 12) % 2 == 0)
+                                           ? QColor(242, 167, 49) : QColor(17, 58, 146));
+        }
+    }
+    if (!pattern.save(file) || !window_->openDocumentAtPath(file)) {
+        return {};
+    }
+    auto* view = window_->activeView();
+    view->select_rect(0, 0, pattern.width(), pattern.height(), QStringLiteral("new"), 0.0);
+    const QString path = view->layer_via_copy(view->active_layer_path());
+    view->deselect();
+    if (path.isEmpty() || !view->convert_to_smart_object(path)) {
         return {};
     }
     view->set_active_layer(path);
@@ -171,6 +202,185 @@ void SmartFilterApplyTest::filterGalleryAddsOneEntry()
     QVERIFY(pictura::apply_filter_stack(*view, kinds, QList<double>{1.0, 2.0}));
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Filter Gallery"));
+}
+
+void SmartFilterApplyTest::galleryPreviewMatchesCommitWithExistingChain()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("gallery.png")));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QImage original = view->image();
+    QVERIFY(applyGaussianBlur(2.0));
+    const QImage before = view->image();
+    QVERIFY(before != original);
+    const int history = view->history_index();
+    const QStringList kinds{QStringLiteral("colored-pencil-rgb")};
+    const QList<double> values{4, 8, 25, 1, 12, 34, 56};
+    const QImage preview = pictura::filter_gallery_preview(
+        *view, kinds, values, 0, 0, before.width(), before.height(), 1.0);
+    QVERIFY(!preview.isNull());
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+
+    QVERIFY(pictura::apply_filter_stack(*view, kinds, values));
+    const QImage committed = view->image();
+    QVERIFY(committed != before);
+    QCOMPARE(preview.convertToFormat(QImage::Format_ARGB32),
+             committed.convertToFormat(QImage::Format_ARGB32));
+}
+
+void SmartFilterApplyTest::galleryReeditPreviewOmitsLaterFilters()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("gallery-edit.png")));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    const QStringList kinds{QStringLiteral("colored-pencil-rgb")};
+    const QList<double> values{4, 8, 25, 1, 12, 34, 56};
+    QVERIFY(applyGaussianBlur(2.0));
+    QVERIFY(pictura::apply_filter_stack(*view, kinds, values));
+    const QImage throughEdited = view->image();
+    QVERIFY(applyGaussianBlur(5.0));
+    const QImage complete = view->image();
+    QVERIFY(complete != throughEdited);
+    const int history = view->history_index();
+    QVERIFY(pictura::smart_filter_edit_begin(*view, path, 1));
+    const QImage preview = pictura::filter_gallery_preview(
+        *view, kinds, values, 0, 0, complete.width(), complete.height(), 1.0);
+    pictura::smart_filter_edit_end(*view);
+    QVERIFY(!preview.isNull());
+    QCOMPARE(preview.convertToFormat(QImage::Format_ARGB32),
+             throughEdited.convertToFormat(QImage::Format_ARGB32));
+    QCOMPARE(view->image(), complete);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 3);
+}
+
+void SmartFilterApplyTest::shearPaneMatchesCommitWithExistingChain()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("shear.png")));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const QImage before = view->image();
+    const int history = view->history_index();
+    const QString kind = QStringLiteral("shear");
+    const auto* spec = pictura::filterCommandForKind(kind);
+    QVERIFY(spec);
+    pictura::FilterPreviewDialog dialog(view, *spec);
+    QList<double> values = dialog.values();
+    values[2] = -0.5;
+    values[4] = 0.5;
+    dialog.applyInitial(values);
+    auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
+    QVERIFY(pane);
+    const QImage preview = pane->pixmap().toImage();
+    QVERIFY(!preview.isNull());
+    dialog.reject();
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QVERIFY(pictura::apply_filter_params(*view, kind, values));
+    const QImage committed = view->image();
+    QVERIFY(committed != before);
+    QCOMPARE(preview.convertToFormat(QImage::Format_ARGB32),
+             committed.scaled(preview.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                 .convertToFormat(QImage::Format_ARGB32));
+}
+
+void SmartFilterApplyTest::shearCanvasReplacesOriginalTransparency()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("transparent-shear.png"));
+    QImage pattern(64, 64, QImage::Format_ARGB32);
+    pattern.fill(Qt::transparent);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 20; ++x) {
+            pattern.setPixelColor(x, y, QColor(225, 85, 23));
+        }
+    }
+    QVERIFY(pattern.save(file) && window_->openDocumentAtPath(file));
+    auto* view = window_->activeView();
+    const int original = view->active_layer_path().toInt();
+    view->select_rect(0, 0, 64, 64, QStringLiteral("new"), 0.0);
+    const QString path = view->layer_via_copy(view->active_layer_path());
+    QVERIFY(!path.isEmpty());
+    view->deselect();
+    QVERIFY(view->convert_to_smart_object(path));
+    view->set_layer_visible(original, false);
+    view->set_active_layer(path);
+    QVERIFY(applyGaussianBlur(2.0));
+
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    canvas->setZoom(1.0, QPointF(canvas->width() / 2.0, canvas->height() / 2.0));
+    const QImage originalComposite = view->image();
+    const QImage originalCanvas = canvas->grab().toImage();
+    const QString kind = QStringLiteral("shear");
+    const auto* spec = pictura::filterCommandForKind(kind);
+    QVERIFY(spec);
+    pictura::FilterPreviewView previewView;
+    previewView.canvas = canvas;
+    pictura::FilterPreviewDialog dialog(view, *spec, previewView);
+    QList<double> values = dialog.values();
+    values[2] = 0.5;
+    values[4] = 0.5;
+    dialog.applyInitial(values);
+    dialog.show();
+    QTRY_VERIFY(canvas->filterPreviewShownForTest());
+    const QImage previewCanvas = canvas->grab().toImage();
+    QCOMPARE(view->image(), originalComposite);
+    dialog.reject();
+    QVERIFY(!canvas->filterPreviewShownForTest());
+    QVERIFY(pictura::apply_filter_params(*view, kind, values));
+    const QImage committedComposite = view->image();
+    const QImage committedCanvas = canvas->grab().toImage();
+    const auto at = [](const QImage& image, const QPointF& point) {
+        return image.pixelColor((point * image.devicePixelRatio()).toPoint());
+    };
+    const QPoint source(10, 32);
+    QVERIFY(originalComposite.pixelColor(source).alpha() > 200);
+    QVERIFY(committedComposite.pixelColor(source).alpha() < 8);
+    const QPointF sample = canvas->imageToWidget(QPointF(source) + QPointF(0.5, 0.5));
+    QVERIFY(canvas->rect().contains(sample.toPoint()));
+    QVERIFY(at(originalCanvas, sample) != at(committedCanvas, sample));
+    QCOMPARE(at(previewCanvas, sample), at(committedCanvas, sample));
+}
+
+void SmartFilterApplyTest::smartPreviewBudgetFallback()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    // A 320 px whole-picture proxy cannot sample this source within its
+    // input-area cap, even with the original Smart Filter already rendered.
+    const QString path = patternedSmartObject(dir.filePath(QStringLiteral("budget.png")), 1344);
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    const QImage before = view->image();
+    const int history = view->history_index();
+    const auto* spec = pictura::filterCommandForKind(QStringLiteral("shear"));
+    QVERIFY(spec);
+    pictura::FilterPreviewDialog dialog(view, *spec);
+    auto* pane = dialog.findChild<QLabel*>(QStringLiteral("filterThumbnail"));
+    QVERIFY(pane);
+    QList<double> values = dialog.values();
+    values[2] = -0.5;
+    values[4] = 0.5;
+    dialog.applyInitial(values);
+    QVERIFY(pane->pixmap().isNull());
+    QCOMPARE(pane->text(), QCoreApplication::translate("PicturaUi", "Preview unavailable"));
+    dialog.reject();
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
 }
 
 void SmartFilterApplyTest::excludedFiltersDisabledOnSmartObject()

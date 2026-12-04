@@ -208,7 +208,7 @@ pub(crate) fn apply_masked_chain(
     mix_filter_mask(base, filtered, so, origin)
 }
 
-fn mix_filter_mask(
+pub(crate) fn mix_filter_mask(
     base: &PixelBuffer,
     mut filtered: PixelBuffer,
     so: &SmartObject,

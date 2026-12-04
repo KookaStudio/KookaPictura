@@ -59,7 +59,7 @@ pub(in crate::cxxqt_object) fn smart_refusal(kind: &str, rust: &PictureViewRust)
 /// Wide Angle's kept constraint set moves into the step's resources (its id
 /// slot is written as 0: a stored record outlives the session's sets);
 /// `None` when that set is no longer kept.
-fn step(kind: &str, params: &[f64]) -> Option<FilterStep> {
+pub(super) fn step(kind: &str, params: &[f64]) -> Option<FilterStep> {
     let mut slots = if params.is_empty() {
         catalogue::descriptor(kind).map_or_else(Vec::new, |spec| spec.defaults())
     } else {
