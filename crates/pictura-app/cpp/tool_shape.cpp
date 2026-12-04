@@ -569,13 +569,17 @@ private:
         PictureView* v = ctx.view();
         ImageView::PathOverlay overlay;
         if (v && v->has_document()) {
-            const bool pathMode = shape_->get().mode == 1;
+            const int mode = shape_->get().mode;
+            const bool pathMode = mode == 1;
             path_set_layer_target(*v, !pathMode);
             if (pathMode) {
                 overlay = workPathOverlay(*v, -2);
             } else if (path_target_is_layer(*v)) {
                 overlay = workPathOverlay(*v, -1);
                 overlay.handles.clear();
+            }
+            if (mode == 0 && paths_active(*v) == -2) {
+                appendSelectedShapeOverlays(overlay, *v);
             }
         }
         overlay.preview = outline;

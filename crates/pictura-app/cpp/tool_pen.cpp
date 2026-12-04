@@ -51,12 +51,10 @@ bool readPoint(const PictureView& v, int sp, int pt, PathPointView& out)
     return true;
 }
 
-} // namespace
-
-ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
+ImageView::PathOverlay decodePathOverlay(const ::rust::Vec<double>& fields, int pointsOf,
+                                        bool showHandles)
 {
     ImageView::PathOverlay overlay;
-    const auto fields = path_overlay_points(v);
     size_t field = 0;
     for (int sp = 0; field < fields.size(); ++sp) {
         const auto count = qsizetype(fields[field++]);
@@ -72,10 +70,10 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
         if (pointsOf == -1 || pointsOf == sp) {
             for (const PathPointView& p : points) {
                 overlay.anchors.append(p.anchor);
-                if (p.hasIn) {
+                if (showHandles && p.hasIn) {
                     overlay.handles.append(QLineF(p.anchor, p.in));
                 }
-                if (p.hasOut) {
+                if (showHandles && p.hasOut) {
                     overlay.handles.append(QLineF(p.anchor, p.out));
                 }
             }
@@ -90,6 +88,20 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
         }
     }
     return overlay;
+}
+
+} // namespace
+
+ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
+{
+    return decodePathOverlay(path_overlay_points(v), pointsOf, true);
+}
+
+void appendSelectedShapeOverlays(ImageView::PathOverlay& overlay, const PictureView& view)
+{
+    auto other = decodePathOverlay(path_secondary_shape_overlay_points(view), -1, false);
+    overlay.curve.addPath(other.curve);
+    overlay.secondaryAnchors = std::move(other.anchors);
 }
 
 namespace {

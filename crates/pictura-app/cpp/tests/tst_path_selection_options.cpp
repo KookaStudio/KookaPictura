@@ -3,6 +3,7 @@
 #include "api/layers_bridge.h"
 #include "commands.h"
 #include "api/transform_bridge.h"
+#include "panels/layers_panel.h"
 #include "panels/numeric_field.h"
 #include "panels/paths_panel.h"
 #include "qt_test_support.h"
@@ -86,7 +87,9 @@ class PathSelectionOptionsTest : public QObject {
     Q_OBJECT
 private slots:
     void canvasTargets();
+    void selectedShapeOverlays();
     void pathsRowRouting();
+    void pathOperationMenu();
     void openLineHitPrecedence();
     void shapeControls();
     void focusedLayerCommands();
@@ -129,9 +132,85 @@ void PathSelectionOptionsTest::canvasTargets()
     QCOMPARE(window->layerAnchor(), lower);
     QVERIFY(window->selectedLayerPaths().contains(lower));
     QVERIFY(window->selectedLayerPaths().contains(upper));
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 8);
     click(f, {15, 15});
     QCOMPARE(window->layerAnchor(), lower);
     QCOMPARE(window->selectedLayerPaths(), QStringList{lower});
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+}
+
+void PathSelectionOptionsTest::selectedShapeOverlays()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("multiple_shape_overlays"));
+    QVERIFY(f.ok());
+    const QString lower = addShape(f, 10, 10, 35, 35);
+    const QString upper = addShape(f, 60, 60, 85, 85);
+    QVERIFY(!lower.isEmpty() && !upper.isEmpty());
+    auto* layers = window->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(layers);
+    window->selectLayerPath(lower);
+    window->setActiveTool(pictura::ToolId::Rectangle);
+    const int history = f.view->history_index();
+    layers->selectPaths({lower, upper}, lower);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 8);
+    QVERIFY(f.canvas->pathOverlayCurveBoundsForTest().contains(QPointF(84, 84)));
+    layers->selectPaths({lower}, lower);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+    QCOMPARE(f.view->history_index(), history);
+
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    click(f, {22, 22});
+    layers->selectPaths({lower, upper}, lower);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 8);
+    QCOMPARE(f.canvas->pathOverlaySelectedAnchorCountForTest(), 4);
+    QVERIFY(f.canvas->pathOverlayCurveBoundsForTest().contains(QPointF(84, 84)));
+    QCOMPARE(window->layerAnchor(), lower);
+
+    window->setActiveTool(pictura::ToolId::DirectSelection);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 8);
+    QCOMPARE(f.canvas->pathOverlaySelectedAnchorCountForTest(), 0);
+    layers->selectPaths({lower}, lower);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+    QVERIFY(!f.canvas->pathOverlayCurveBoundsForTest().contains(QPointF(84, 84)));
+    QCOMPARE(f.view->history_index(), history);
+
+    layers->selectPaths({lower, upper}, lower);
+    f.view->set_layers_visible({upper}, false);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+    f.view->set_layers_visible({upper}, true);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 8);
+    f.view->set_layers_lock({upper}, QStringLiteral("position"), true);
+    QCOMPARE(f.canvas->pathOverlayAnchorCountForTest(), 4);
+}
+
+void PathSelectionOptionsTest::pathOperationMenu()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    auto* button = window->findChild<QToolButton*>(QStringLiteral("optionsPathOperations"));
+    QVERIFY(button && button->menu());
+    QVERIFY(!button->icon().isNull());
+    const auto actions = button->menu()->actions();
+    const QStringList labels{QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    QCOMPARE(actions.size(), 7);
+    for (qsizetype i = 0; i < labels.size(); ++i) {
+        QCOMPARE(actions[i]->text(), labels[i]);
+        QVERIFY(!actions[i]->icon().isNull());
+        QVERIFY(!actions[i]->isEnabled());
+    }
+    QVERIFY(actions[5]->isSeparator());
+    auto* merge = actions[6];
+    QCOMPARE(merge->text(), QStringLiteral("Merge Shape Components"));
+    QVERIFY(!merge->icon().isNull());
+    QVERIFY(QMetaObject::invokeMethod(button->menu(), "aboutToShow"));
+    QVERIFY(!merge->isEnabled());
 }
 
 void PathSelectionOptionsTest::pathsRowRouting()
@@ -164,11 +243,15 @@ void PathSelectionOptionsTest::pathsRowRouting()
     list->setCurrentRow(row);
     QCOMPARE(pictura::paths_active(*f.view), saved);
     window->setActiveTool(pictura::ToolId::PathSelection);
-    pictura::set_layer_target(*f.view, {lower, upper}, lower);
+    auto* layers = window->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(layers);
+    layers->selectPaths({lower, upper}, lower);
     QCOMPARE(window->layerAnchor(), lower);
     QCOMPARE(window->selectedLayerPaths().size(), 2);
     QCOMPARE(pictura::paths_active(*f.view), saved);
     QVERIFY(!pictura::path_target_is_layer(*f.view));
+    QVERIFY(f.canvas->pathOverlayCurveBoundsForTest().contains(QPointF(25, 25)));
+    QVERIFY(!f.canvas->pathOverlayCurveBoundsForTest().contains(QPointF(70, 70)));
     const QPointF original = anchor(f, 0, 0);
     const int before = f.view->history_index();
     QTest::mousePress(f.canvas, Qt::LeftButton, Qt::NoModifier,

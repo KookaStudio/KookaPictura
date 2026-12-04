@@ -3,8 +3,8 @@ use super::*;
 mod picking;
 mod selection_ops;
 pub(super) use picking::{
-    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
-    path_selection_target_editable,
+    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer,
+    path_secondary_shape_overlay_points, path_selection_hit, path_selection_target_editable,
 };
 pub(in crate::cxxqt_object) use selection_ops::snap_subpath_edges;
 pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
@@ -330,14 +330,18 @@ pub(super) fn path_overlay_points(view: &PictureView) -> Vec<f64> {
         return Vec::new();
     };
     let mut fields = Vec::new();
-    for subpath in &path.subpaths {
+    append_overlay_points(&mut fields, &path.subpaths);
+    fields
+}
+
+fn append_overlay_points(fields: &mut Vec<f64>, subpaths: &[pictura_core::path::Subpath]) {
+    for subpath in subpaths {
         fields.extend([
             subpath.points.len() as f64,
             f64::from(u8::from(subpath.closed)),
         ]);
         fields.extend(subpath.points.iter().flat_map(point_fields));
     }
-    fields
 }
 
 pub(super) fn path_target_outline(view: &PictureView) -> Vec<f64> {

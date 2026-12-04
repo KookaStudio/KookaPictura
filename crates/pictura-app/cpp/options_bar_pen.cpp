@@ -13,6 +13,8 @@
 #include <QtCore/QPointer>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QColorDialog>
 #include <QtWidgets/QWidgetAction>
@@ -32,6 +34,62 @@
 namespace pictura {
 
 namespace {
+
+enum class PathOperation { NewLayer, Combine, Subtract, Intersect, Exclude, Merge };
+
+QIcon pathOperationGlyph(PathOperation operation)
+{
+    const QColor ink = QApplication::palette().color(QPalette::ButtonText);
+    QPixmap pixmap(28, 18);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QPen stroke(ink, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(stroke);
+    painter.translate(10, 0);
+    if (operation == PathOperation::NewLayer) {
+        painter.drawRoundedRect(QRectF(4, 4, 10, 10), 1.0, 1.0);
+    } else {
+        QPainterPath back, front;
+        back.addRect(QRectF(2, 2, 10, 10));
+        front.addRect(QRectF(6, 6, 10, 10));
+        QPainterPath result = back.united(front);
+        if (operation == PathOperation::Subtract) {
+            result = back.subtracted(front);
+        } else if (operation == PathOperation::Intersect) {
+            result = back.intersected(front);
+        } else if (operation == PathOperation::Exclude) {
+            result = result.subtracted(back.intersected(front));
+        }
+        QColor fill = ink;
+        fill.setAlphaF(0.35);
+        painter.fillPath(result, fill);
+        if (operation != PathOperation::Combine && operation != PathOperation::Merge) {
+            painter.setPen(QPen(fill, 1.3));
+            painter.drawPath(back);
+            painter.drawPath(front);
+            painter.setPen(stroke);
+        }
+        painter.drawPath(result);
+        if (operation == PathOperation::Merge) {
+            painter.drawLine(QPointF(6, 9), QPointF(12, 9));
+            painter.drawLine(QPointF(9, 6), QPointF(9, 12));
+        }
+    }
+    painter.end();
+    QIcon icon(pixmap);
+    // A styled Qt menu uses the icon's On state for a checked row with an icon.
+    if (operation != PathOperation::Merge) {
+        QPainter checked(&pixmap);
+        checked.setRenderHint(QPainter::Antialiasing);
+        checked.setPen(stroke);
+        const QPointF tick[] = {{1, 9}, {4, 12}, {9, 6}};
+        checked.drawPolyline(tick, 3);
+        checked.end();
+        icon.addPixmap(pixmap, QIcon::Normal, QIcon::On);
+    }
+    return icon;
+}
 
 QMenu* optionsMenu(QWidget* page, QHBoxLayout* layout, const QString& name,
                    const QString& label, const QIcon& glyph)
@@ -56,6 +114,30 @@ void addMenuPanel(QMenu* menu, QWidget* panel)
 }
 
 } // namespace
+
+QList<QAction*> addDrawingPathOperations(QMenu& menu)
+{
+    menu.setObjectName(QStringLiteral("pathOperationsMenu"));
+    const QStringList labels{
+        QCoreApplication::translate("PicturaUi", "New Layer"),
+        QCoreApplication::translate("PicturaUi", "Combine Shapes"),
+        QCoreApplication::translate("PicturaUi", "Subtract Front Shape"),
+        QCoreApplication::translate("PicturaUi", "Intersect Shape Areas"),
+        QCoreApplication::translate("PicturaUi", "Exclude Overlapping Shapes"),
+    };
+    QList<QAction*> actions;
+    for (int i = 0; i < labels.size(); ++i) {
+        actions.append(menu.addAction(pathOperationGlyph(static_cast<PathOperation>(i)), labels[i]));
+    }
+    return actions;
+}
+
+QAction* addMergeShapeComponents(QMenu& menu)
+{
+    menu.addSeparator();
+    return menu.addAction(pathOperationGlyph(PathOperation::Merge),
+        QCoreApplication::translate("PicturaUi", "Merge Shape Components"));
+}
 
 void OptionsBar::buildPathDisplayMenu(QWidget* page, QHBoxLayout* layout, bool drawing)
 {
@@ -233,24 +315,22 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
         });
         if (id == ToolId::PathSelection) {
             buildPathShapeControls(id, page, layout);
-            auto* operations = new QToolButton(page);
-            operations->setObjectName(QStringLiteral("optionsPathOperations"));
-            operations->setText(tr("Path Operations"));
-            operations->setToolButtonStyle(Qt::ToolButtonTextOnly);
-            operations->setPopupMode(QToolButton::InstantPopup);
-            auto* menu = new QMenu(operations);
-            auto* merge = menu->addAction(tr("Merge Shape Components"));
+            auto* menu = optionsMenu(page, layout, QStringLiteral("optionsPathOperations"),
+                                     tr("Path Operations"), shapePathMenuIcon(0));
+            const auto operations = addDrawingPathOperations(*menu);
+            for (auto* operation : operations) {
+                operation->setEnabled(false);
+            }
+            auto* merge = addMergeShapeComponents(*menu);
             merge->setObjectName(QStringLiteral("optionsMergeShapeComponents"));
             connect(menu, &QMenu::aboutToShow, page, [this, merge]() {
                 const auto* view = controller_ ? controller_->view() : nullptr;
-                merge->setEnabled(view && path_subpath_count(*view) >= 2);
+                merge->setEnabled(view && path_selection_target_editable(*view)
+                    && path_subpath_count(*view) >= 2);
             });
             connect(merge, &QAction::triggered, page, [this]() {
                 if (controller_) controller_->mergeShapeComponents();
             });
-            operations->setMenu(menu);
-            layout->addWidget(operations);
-
             auto* arrangeMenu = optionsMenu(page, layout, QStringLiteral("optionsPathArrangement"),
                                                tr("Align and Distribute"), shapePathMenuIcon(1));
             addPathArrangementPanel(arrangeMenu);
@@ -492,10 +572,9 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
     };
     auto* operations = optionsMenu(page, layout, QStringLiteral("optionsPenPathOperations"),
                                    tr("Path Operations"), shapePathMenuIcon(0));
-    const QStringList labels = {tr("New Layer"), tr("Combine Shapes"), tr("Subtract Front Shape"),
-                                tr("Intersect Shape Areas"), tr("Exclude Overlapping Shapes")};
-    for (int i = 0; i < labels.size(); ++i) {
-        auto* action = operations->addAction(shapePathMenuIcon(i == 0 ? 3 : 0), labels.at(i));
+    const auto drawingActions = addDrawingPathOperations(*operations);
+    for (int i = 0; i < drawingActions.size(); ++i) {
+        auto* action = drawingActions.at(i);
         action->setObjectName(QStringLiteral("optionsPenOperation%1").arg(i));
         if (i == 0) {
             action->setCheckable(true);
@@ -504,8 +583,7 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
         // Pen currently publishes a new shape layer; boolean drawing is handled by the Shape tools.
         action->setEnabled(false);
     }
-    operations->addSeparator();
-    auto* merge = operations->addAction(tr("Merge Shape Components"));
+    auto* merge = addMergeShapeComponents(*operations);
     merge->setObjectName(QStringLiteral("optionsPenMergeShapeComponents"));
     merge->setToolTip(tr("Switch to Path Selection and merge overlapping components"));
     connect(merge, &QAction::triggered, page, [handoff]() { handoff(true); });

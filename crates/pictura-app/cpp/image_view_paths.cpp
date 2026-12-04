@@ -29,7 +29,7 @@ void showWorkPathOverlay(ImageView& canvas, PictureView* view)
 
 void ImageView::clearPathOverlay()
 {
-    if (pathOverlay_.curve.isEmpty() && pathOverlay_.anchors.isEmpty()
+    if (pathOverlay_.curve.isEmpty() && pathOverlay_.anchors.isEmpty() && pathOverlay_.secondaryAnchors.isEmpty()
         && pathOverlay_.preview.isEmpty()) {
         return;
     }
@@ -49,7 +49,8 @@ void ImageView::setPathOverlayVisible(bool on)
 void ImageView::paintPathOverlay(QPainter& painter)
 {
     const PathOverlay& o = pathOverlay_;
-    if (!pathOverlayVisible_ || (o.curve.isEmpty() && o.anchors.isEmpty() && o.preview.isEmpty())) {
+    if (!pathOverlayVisible_ || (o.curve.isEmpty() && o.anchors.isEmpty() && o.secondaryAnchors.isEmpty()
+                                 && o.preview.isEmpty())) {
         return;
     }
     const QTransform toWidget = imageToUnrotated();
@@ -85,6 +86,11 @@ void ImageView::paintPathOverlay(QPainter& painter)
     // Hollow squares, the active anchor (or a selected component's every
     // anchor) solid, as CS6 draws them.
     painter.setPen(QPen(blue, 1.2));
+    painter.setBrush(Qt::white);
+    for (const QPointF& anchor : o.secondaryAnchors) {
+        const QPointF p = toWidget.map(anchor);
+        painter.drawRect(QRectF(p.x() - 2.5, p.y() - 2.5, 5.0, 5.0));
+    }
     for (int i = 0; i < o.anchors.size(); ++i) {
         const QPointF p = toWidget.map(o.anchors.at(i));
         painter.setBrush(o.anchorsSolid || i == o.activeAnchor || o.selectedAnchors.contains(i) ? QBrush(blue)

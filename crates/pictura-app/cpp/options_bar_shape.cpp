@@ -168,8 +168,6 @@ QIcon shapePathMenuIcon(int which)
         painter.drawLine(9, 16, 16, 12);
         const QPointF diamond[] = {{2, 5}, {9, 1}, {16, 5}, {9, 9}};
         painter.drawPolygon(diamond, 4);
-    } else if (which == 3) {
-        painter.drawRoundedRect(QRectF(3, 3, 12, 12), 1.5, 1.5);
     } else {
         if (which == 5) {
             painter.translate(18, 0);
@@ -294,36 +292,23 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
     auto* pathOpsMenu = new QMenu(pathOps);
     auto* pathOpsGroup = new QActionGroup(pathOpsMenu);
     pathOpsGroup->setExclusive(true);
-    const QStringList operations = {
-        QCoreApplication::translate("PicturaUi", "New Shape"),
-        QCoreApplication::translate("PicturaUi", "Combine Shapes"),
-        QCoreApplication::translate("PicturaUi", "Subtract From Shape Area"),
-        QCoreApplication::translate("PicturaUi", "Intersect Shape Areas"),
-        QCoreApplication::translate("PicturaUi", "Exclude Overlapping Shape Areas"),
-    };
-    QList<QAction*> operationActions;
-    for (int i = 0; i < operations.size(); ++i) {
-        QAction* action = pathOpsMenu->addAction(operations[i]);
+    const auto operationActions = addDrawingPathOperations(*pathOpsMenu);
+    for (int i = 0; i < operationActions.size(); ++i) {
+        QAction* action = operationActions.at(i);
         action->setObjectName(QStringLiteral("optionsShapePathOperations%1").arg(i));
         action->setCheckable(true);
         action->setData(i);
         pathOpsGroup->addAction(action);
-        operationActions.push_back(action);
         connect(action, &QAction::triggered, this,
                 [update, i]() { update([i](ShapeOptions& o) { o.pathOperation = i; }); });
     }
+    addMergeShapeComponents(*pathOpsMenu)->setEnabled(false);
     pathOps->setMenu(pathOpsMenu);
     layout->addWidget(pathOps);
     layout->addWidget(disabledMenuButton(page, 1, QStringLiteral("optionsShapePathAlignment"),
                                          QCoreApplication::translate("PicturaUi", "Path alignment")));
     layout->addWidget(disabledMenuButton(page, 2, QStringLiteral("optionsShapePathArrangement"),
                                          QCoreApplication::translate("PicturaUi", "Path arrangement")));
-    syncs->push_back([operationActions](const ShapeOptions& o) {
-        if (QAction* action = operationActions.value(o.pathOperation)) {
-            action->setChecked(true);
-        }
-    });
-
     layout->addWidget(id == ToolId::Line ? buildArrowheadsButton(page, initial, update)
                                          : buildShapeGeometryButton(id, page, update, *syncs));
 
@@ -410,7 +395,7 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
         [alignEdges](const ShapeOptions& o) { alignEdges->setChecked(o.alignEdges); });
     layout->addStretch(1);
 
-    const auto syncAll = [this, page, syncs]() {
+    const auto syncAll = [this, page, syncs, operationActions]() {
         const ShapeOptions o = controller_ ? shape_->get() : ShapeOptions{};
         std::vector<std::unique_ptr<QSignalBlocker>> blocks;
         for (QObject* child : page->findChildren<QObject*>()) {
@@ -418,6 +403,11 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
         }
         for (const auto& sync : *syncs) {
             sync(o);
+        }
+        // The exclusive action group tracks the check through QAction's signals.
+        blocks.clear();
+        if (auto* operation = operationActions.value(o.pathOperation)) {
+            operation->setChecked(true);
         }
     };
     syncAll();

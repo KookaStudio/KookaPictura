@@ -223,7 +223,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Transform Path and Transform Points submenus (#530); projective and warp maps transform Bézier control points as an approximation.
 - [x] Magnetic Pen (#531)
 - [x] Merge Shape Components normalizes overlapping contours in the active path (#532)
-- [x] Path Selection canvas picking, shape controls, component alignment, equal edge spacing, stacking, and path display options (#532)
+- [x] Path Selection canvas picking, outlines for selected shape layers, shape controls, operation menu icons, component alignment, equal edge spacing, stacking, and path display options (#532)
 - [ ] Editable per-component overlap modes and Adobe-specific constraint behavior (#542)
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
       Windows, Resize Windows To Fit, and the Zoom Resizes Windows preference

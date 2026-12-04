@@ -8,6 +8,7 @@
 
 #include "tools.h"
 
+class QAction;
 class QButtonGroup;
 class QComboBox;
 class QStackedWidget;
@@ -21,6 +22,8 @@ class QToolButton;
 namespace pictura {
 
 QIcon shapePathMenuIcon(int glyph);
+QList<QAction*> addDrawingPathOperations(QMenu& menu);
+QAction* addMergeShapeComponents(QMenu& menu);
 
 class ToolController;
 class BrushPresetPicker;

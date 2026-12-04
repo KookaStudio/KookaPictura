@@ -16,7 +16,6 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -238,12 +237,33 @@ void PenDrawingOptionsTest::pathCommandPopovers()
     QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     Fixture f(*window, seed(), QStringLiteral("pen_path_popovers"));
     QVERIFY(f.ok());
+    for (auto tool : {pictura::ToolId::Pen, pictura::ToolId::FreeformPen}) {
+        window->setActiveTool(tool);
+        auto* button = visible<QToolButton>(*window, "optionsPenPathOperations");
+        QVERIFY(button && button->menu() && !button->icon().isNull());
+        const auto actions = button->menu()->actions();
+        const QStringList labels{QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+            QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+            QStringLiteral("Exclude Overlapping Shapes")};
+        QCOMPARE(actions.size(), 7);
+        QList<QImage> glyphs;
+        for (qsizetype i = 0; i < labels.size(); ++i) {
+            QCOMPARE(actions[i]->text(), labels[i]);
+            QCOMPARE(actions[i]->isChecked(), i == 0);
+            QVERIFY(!actions[i]->isEnabled());
+            const QImage glyph = actions[i]->icon().pixmap(18).toImage();
+            QVERIFY(!glyph.isNull() && !glyphs.contains(glyph));
+            glyphs.append(glyph);
+        }
+        QVERIFY(actions[5]->isSeparator());
+        QCOMPARE(actions[6]->text(), QStringLiteral("Merge Shape Components"));
+        const QImage merge = actions[6]->icon().pixmap(18).toImage();
+        QVERIFY(!merge.isNull() && !glyphs.contains(merge));
+    }
     window->setActiveTool(pictura::ToolId::Pen);
-    auto* operations = visible<QToolButton>(*window, "optionsPenPathOperations");
     auto* align = visible<QToolButton>(*window, "optionsPenPathArrangement");
     auto* stack = visible<QToolButton>(*window, "optionsPenPathStack");
-    QVERIFY(operations && operations->menu() && align && align->menu() && stack && stack->menu());
-    QCOMPARE(operations->menu()->findChildren<QAction*>(QRegularExpression("optionsPenOperation[0-4]")).size(), 5);
+    QVERIFY(align && align->menu() && stack && stack->menu());
     QVERIFY(align->menu()->findChild<QComboBox*>("optionsPathAlignTo"));
     auto* front = menuAction(*window, "optionsPenPathStack", "optionsPathStack0");
     QVERIFY(front && !front->isEnabled());

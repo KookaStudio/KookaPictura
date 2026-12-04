@@ -44,6 +44,37 @@ fn eligible(doc: &Document, target: &str, layer: &pictura_core::Layer) -> bool {
         && !pictura_core::layer_pixel_locked(layer)
 }
 
+pub(in crate::cxxqt_object::paths) fn path_secondary_shape_overlay_points(
+    view: &PictureView,
+) -> Vec<f64> {
+    let rust = view.rust();
+    let selected = rust.layer_target.selected();
+    if !rust.path_on_layer || selected.len() < 2 {
+        return Vec::new();
+    }
+    let Some(doc) = rust.session.doc.as_ref() else {
+        return Vec::new();
+    };
+    let focused = layer_target(rust);
+    let mut fields = Vec::new();
+    for target in selected {
+        if focused.as_deref() == Some(target.as_str()) {
+            continue;
+        }
+        let Some(layer) = pictura_render::resolve_path(doc, target).filter(|layer| {
+            pictura_render::is_shape_layer(layer)
+                && eligible(doc, target, layer)
+                && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
+        }) else {
+            continue;
+        };
+        if let Some(paths) = pictura_render::layer_shape_paths(layer, doc.width, doc.height) {
+            append_overlay_points(&mut fields, &paths);
+        }
+    }
+    fields
+}
+
 pub(in crate::cxxqt_object::paths) fn path_selection_target_editable(view: &PictureView) -> bool {
     let rust = view.rust();
     if rust.session.read_only() {

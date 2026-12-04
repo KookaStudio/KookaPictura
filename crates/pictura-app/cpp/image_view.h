@@ -561,6 +561,7 @@ public:
     struct PathOverlay {
         QPainterPath curve;
         QList<QPointF> anchors;
+        QList<QPointF> secondaryAnchors;
         int activeAnchor = -1;
         bool anchorsSolid = false;
         QList<int> selectedAnchors;
@@ -610,7 +611,10 @@ public:
     bool samplersVisibleForTest() const { return samplersVisible_; }
     void setSlicesVisible(bool on);
     bool slicesVisibleForTest() const { return slicesVisible_; }
-    int pathOverlayAnchorCountForTest() const { return int(pathOverlay_.anchors.size()); }
+    int pathOverlayAnchorCountForTest() const
+    {
+        return int(pathOverlay_.anchors.size() + pathOverlay_.secondaryAnchors.size());
+    }
     bool pathOverlayHasPreviewForTest() const { return !pathOverlay_.preview.isEmpty(); }
     bool pathOverlayAnchorsSolidForTest() const { return pathOverlay_.anchorsSolid; }
     int pathOverlaySelectedAnchorCountForTest() const

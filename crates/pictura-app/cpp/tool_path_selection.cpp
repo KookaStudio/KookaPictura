@@ -651,6 +651,7 @@ private:
             }
         }
         addMarkers(overlay, *v, zoom(ctx));
+        appendSelectedShapeOverlays(overlay, *v);
         canvas->setPathOverlay(overlay);
     }
 
@@ -685,7 +686,8 @@ private:
 void ToolController::refreshPathSelectionContext()
 {
     if (active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection
-        || active_ == ToolId::Pen || active_ == ToolId::FreeformPen) {
+        || active_ == ToolId::Pen || active_ == ToolId::FreeformPen
+        || toolInfo(active_).group == toolInfo(ToolId::Rectangle).group) {
         if (ToolHandler* handler = registry_.forTool(active_)) {
             handler->onDocumentRefreshed(*this);
         }

@@ -575,6 +575,8 @@ void ShapeToolsTest::lineAndCustomShape()
 void ShapeToolsTest::optionsBar()
 {
     pictura::PicturaMainWindow& frame = *window_;
+    frame.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&frame));
     QImage seed(100, 100, QImage::Format_RGB32);
     seed.fill(Qt::white);
     Fixture f(frame, seed, QStringLiteral("pictura_shape_bar_seed"));
@@ -592,7 +594,31 @@ void ShapeToolsTest::optionsBar()
     }
     auto* pathOps = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapePathOperations"));
     QVERIFY(pathOps && pathOps->isEnabled());
-    QCOMPARE(pathOps->menu()->actions().size(), 5);
+    const auto operations = pathOps->menu()->actions();
+    const QStringList labels{QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    QCOMPARE(operations.size(), labels.size() + 2);
+    QList<QImage> glyphs;
+    for (qsizetype i = 0; i < labels.size(); ++i) {
+        QCOMPARE(operations[i]->text(), labels[i]);
+        const QImage glyph = operations[i]->icon().pixmap(18).toImage();
+        QVERIFY(!glyph.isNull() && !glyphs.contains(glyph));
+        glyphs.append(glyph);
+    }
+    QVERIFY(operations[5]->isSeparator());
+    QCOMPARE(operations[6]->text(), QStringLiteral("Merge Shape Components"));
+    QVERIFY(!operations[6]->icon().isNull());
+    QVERIFY(!operations[6]->isEnabled());
+    operations[1]->trigger();
+    QVERIFY(operations[1]->isChecked());
+    QVERIFY(!operations[0]->isChecked());
+    operations[1]->trigger();
+    QVERIFY(operations[1]->isChecked());
+    const auto combine = operations[1]->icon();
+    QVERIFY(combine.pixmap(28, 18, QIcon::Normal, QIcon::On).toImage()
+            != combine.pixmap(28, 18, QIcon::Normal, QIcon::Off).toImage());
+    operations[0]->trigger();
     for (const char* name : {"optionsShapePathAlignment", "optionsShapePathArrangement"}) {
         auto* stub = visibleChild<QToolButton>(frame, QString::fromLatin1(name));
         QVERIFY2(stub && !stub->isEnabled(), name);

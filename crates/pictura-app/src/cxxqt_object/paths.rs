@@ -90,6 +90,9 @@ pub mod ffi {
         /// One row per subpath: point count, closed flag, then packed path_point rows.
         fn path_overlay_points(view: &PictureView) -> Vec<f64>;
 
+        /// Packed overlay points for selected shape layers beyond the focused target.
+        fn path_secondary_shape_overlay_points(view: &PictureView) -> Vec<f64>;
+
         /// The subpath the Pen is extending, or -1 between drawing sessions.
         fn path_editing_subpath(view: &PictureView) -> i32;
 
