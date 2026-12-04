@@ -4,6 +4,20 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Menu customization, #501** (archived OpenSpec change `menu-customization`,
+  capability `ui/menu-customization`). Edit > Menus (Alt+Shift+Ctrl+M) opens
+  the Menus tab of the Keyboard Shortcuts and Menus dialog (`menus_tab.cpp`):
+  Application and Panel Menus items can be hidden or coloured. Items are keyed
+  `app:<command id>` and `panel:<panel>/<untranslated label>`; menu sets are
+  JSON in `<config>/menus`. `MenuCustomization` prepares each menu on
+  aboutToShow: it hides keyed items (a window stand-in keeps a hidden
+  command's shortcut live), hides all-hidden submenus, appends Show All Menu
+  Items, reveals on Ctrl, and tints coloured rows after the menu paints
+  (Show Menu Colors in Interface preferences). Workspaces capture a menu set;
+  Essentials restores defaults; backup and reset carry the sets. The
+  enablement matrix is the follow-up (branch `feat/501-menu-enablement-matrix`).
+  Evidence: `tst_menu_customization`, `tst_settings_backup`,
+  `tst_preferences_reset`.
 - **Light adjustment layer, #1517** (OpenSpec change `light-adjustment-layer`,
   capability `imaging/light-adjustment`). `Adjustment::Light(LightParams)`
   carries the Camera Raw Light group: Exposure (−5…+5 EV), Contrast,
@@ -23,8 +37,8 @@ Snapshot for resuming after a context break. Update after each milestone.
   HTML, and Use Legacy Channel Shortcuts (CS3 mapping; View > 100% moves to
   Ctrl+Alt+0). New Workspace can capture the active set, saving unsaved
   bindings under the workspace's name, and switching to it applies the set. The
-  settings backup and the startup profile reset carry the sets. Panel Menus
-  and the Menus tab (#501) and keys that switch user workspaces remain.
+  settings backup and the startup profile reset carry the sets. The Panel
+  Menus shortcut scope and keys that switch user workspaces remain.
   Evidence: `tst_shortcut_sets`, `tst_settings_backup`, `tst_preferences_reset`.
 - **Windows Debug Toolset build, #1676** (archived OpenSpec change
   `msvc-debug-toolset`, capability `ui/debug-toolset`). Live procfs and sysfs
