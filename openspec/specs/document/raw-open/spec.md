@@ -70,7 +70,10 @@ taken as absolute, except that a record whose `crs:WhiteBalance` is "As Shot"
 SHALL keep the as-shot Temperature and Tint. The record SHALL come from the
 preferred store (`document/raw-settings-storage`), else the other store (the
 database record named by the file's content hash, or the `<stem>.xmp`
-sidecar), else the DNG's embedded XMP.
+sidecar), else the DNG's embedded XMP. When Ignore Sidecar ".XMP" Files is enabled,
+a DNG SHALL read its embedded Camera Raw settings first, then the matching
+Camera Raw database record, with its sidecar excluded. The preference SHALL
+only affect DNG documents.
 
 #### Scenario: As-shot seeds the white balance [raw_open_seed_as_shot]
 
@@ -101,6 +104,16 @@ sidecar), else the DNG's embedded XMP.
 
 - **WHEN** the sidecar sets `crs:WhiteBalance="As Shot"` and `crs:Temperature="9000"`
 - **THEN** the seed's Temperature is the rounded as-shot temperature
+
+#### Scenario: Ignore DNG sidecars prefers embedded settings [dng_ignore_sidecar_seed]
+
+- **WHEN** a DNG has different embedded, sidecar and database Develop settings and Ignore Sidecar ".XMP" Files is enabled
+- **THEN** the embedded settings seed the dialog; if their packet lacks Camera Raw settings, the matching database record is used and the sidecar is skipped
+
+#### Scenario: An existing sidecar remains available after embedded settings are saved [dng_reopen_competing_sidecar]
+
+- **WHEN** embedded settings are saved on a DNG with a competing preferred sidecar, then the DNG is reopened with Ignore Sidecar off and on
+- **THEN** the unchanged sidecar wins with the preference off and the newly saved embedded settings win with it on
 
 ### Requirement: White balance is absolute for a raw source
 

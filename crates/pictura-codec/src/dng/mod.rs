@@ -59,7 +59,10 @@ use levels::{Area, Levels};
 pub use linear::{read_linear_dng, LinearDng};
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{raw_exif, read_raw, sniff_raw, sniff_raw_prefix, RawFormat};
-pub use write::{read_original_raw, write_dng, DngCompatibility, DngPixels, DngRgb8, DngWrite};
+pub use write::{
+    dng_preview_update_edge, read_original_raw, rewrite_dng, write_dng, DngCompatibility,
+    DngPixels, DngRgb8, DngWrite,
+};
 
 const NEW_SUBFILE_TYPE: u16 = 254;
 const IMAGE_WIDTH: u16 = 256;

@@ -78,6 +78,11 @@ void PicturaMainWindow::connectRecoveryPreferences(PreferencesDialog* dialog)
                                 importSave_->autoSaveMinutes());
     dialog->setNativeSaveCompatibility(importSave_->nativeSaveCompatibility());
     dialog->setRawSettingsStore(importSave_->rawSettingsStore());
+    dialog->setRawIgnoreDngSidecar(importSave_->rawIgnoreDngSidecar());
+    connect(dialog, &PreferencesDialog::rawIgnoreDngSidecarChanged, this, [this](bool on) {
+        importSave_->setRawIgnoreDngSidecar(on);
+        saveSession();
+    });
     connect(dialog, &PreferencesDialog::rawSettingsStoreChanged, this, [this](int store) {
         importSave_->setRawSettingsStore(store);
         saveSession();

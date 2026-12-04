@@ -103,6 +103,21 @@ int RawSaveOptionsDialog::preview() const { return preview_->currentIndex(); }
 bool RawSaveOptionsDialog::embedOriginal() const { return embedOriginal_->isChecked(); }
 bool RawSaveOptionsDialog::linear() const { return linear_->isChecked(); }
 
+QString runRawSettingsUpdate(QWidget* parent, PictureView* view, const QString& settings,
+                             RawSettingsAction action)
+{
+    const QString title = QObject::tr("Camera Raw Settings");
+    if (!view || !raw_start_settings_update(*view, settings, static_cast<int>(action))) {
+        return QStringLiteral("error:") + QObject::tr("a raw update could not be started");
+    }
+    runCancellableJob(
+        parent, title, QObject::tr("Updating Camera Raw file…"),
+        [] { return true; }, [view] { return raw_save_dng_running(*view); },
+        [view] { return raw_save_dng_progress(*view); },
+        [view] { raw_save_dng_cancel(*view); }, [] { return true; });
+    return raw_save_dng_finish(*view);
+}
+
 QString runRawSaveImage(QWidget* parent, PictureView* view, const QString& settings,
                         const std::function<bool(QDialog&)>& runDialog)
 {

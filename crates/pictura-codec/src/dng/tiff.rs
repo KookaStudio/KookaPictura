@@ -35,7 +35,7 @@ impl Order {
 pub(super) struct Entry {
     pub tag: u16,
     typ: u16,
-    count: usize,
+    pub(super) count: usize,
     /// Absolute position of the value bytes, inline or not.
     pub at: usize,
 }
@@ -197,6 +197,26 @@ impl<'a> Tiff<'a> {
         let raw = self.slice(at, count).ok()?;
         let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
         Some(String::from_utf8_lossy(&raw[..end]).trim().to_string())
+    }
+
+    pub(super) fn is_big(&self) -> bool {
+        self.big
+    }
+
+    /// The original directory entries, including types the typed reader skips.
+    pub(super) fn raw_ifd_entries(&self, offset: u64) -> Result<&'a [u8], PsdError> {
+        let at = usize::try_from(offset).map_err(|_| PsdError::Truncated)?;
+        let (count, prefix, entry) = if self.big {
+            (
+                usize::try_from(self.u64_at(at)?).map_err(|_| PsdError::Truncated)?,
+                8,
+                20,
+            )
+        } else {
+            (usize::from(self.u16_at(at)?), 2, 12)
+        };
+        let len = count.checked_mul(entry).ok_or(PsdError::Truncated)?;
+        self.slice(at.checked_add(prefix).ok_or(PsdError::Truncated)?, len)
     }
 
     pub fn ifd(&self, offset: u64) -> Result<Ifd, PsdError> {

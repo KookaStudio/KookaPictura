@@ -88,6 +88,11 @@ impl DngRequest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::cxxqt_object) enum DngOutcome {
     Written,
+    Rewritten {
+        key: String,
+        size: u64,
+        packet: Option<Vec<u8>>,
+    },
     Cancelled,
 }
 
@@ -100,16 +105,21 @@ pub(in crate::cxxqt_object) struct DngJob {
 
 impl DngJob {
     pub(super) fn start(request: DngRequest, budget: ImageBudget) -> Self {
+        Self::spawn(move |progress, cancelled| save_dng(&request, &budget, progress, cancelled))
+    }
+
+    pub(super) fn spawn(
+        run: impl FnOnce(&(dyn Fn(i32) + Sync), &(dyn Fn() -> bool + Sync)) -> Result<DngOutcome, String>
+            + Send
+            + 'static,
+    ) -> Self {
         let progress = Arc::new(AtomicI32::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
         let (p, c) = (progress.clone(), cancel.clone());
         let handle = std::thread::spawn(move || {
-            save_dng(
-                &request,
-                &budget,
-                &|v| p.store(v, Ordering::Relaxed),
-                &|| c.load(Ordering::Relaxed),
-            )
+            run(&|v| p.store(v, Ordering::Relaxed), &|| {
+                c.load(Ordering::Relaxed)
+            })
         });
         Self {
             handle,
@@ -151,7 +161,7 @@ fn same_file(source: &Path, target: &Path) -> bool {
     }
 }
 
-fn rgb8(width: usize, height: usize, rgb: &[u16]) -> (usize, usize, Vec<u8>) {
+pub(super) fn rgb8(width: usize, height: usize, rgb: &[u16]) -> (usize, usize, Vec<u8>) {
     (width, height, rgb.iter().map(|&v| to8(v)).collect())
 }
 
@@ -429,6 +439,16 @@ pub fn raw_save_dng_finish(mut view: Pin<&mut PictureView>) -> QString {
     let status = match job.map(|job| job.handle.join()) {
         None => "error:no save is running".to_string(),
         Some(Ok(Ok(DngOutcome::Written))) => "ok".to_string(),
+        Some(Ok(Ok(DngOutcome::Rewritten { key, size, packet }))) => {
+            if let Some(pending) = view.as_mut().rust_mut().pending_raw.as_mut() {
+                pending.key = key;
+                pending.info.file_size = size;
+                if packet.is_some() {
+                    pending.record = packet;
+                }
+            }
+            "ok".to_string()
+        }
         Some(Ok(Ok(DngOutcome::Cancelled))) => "cancelled".to_string(),
         Some(Ok(Err(reason))) => format!("error:{reason}"),
         Some(Err(_)) => "error:the save stopped unexpectedly".to_string(),

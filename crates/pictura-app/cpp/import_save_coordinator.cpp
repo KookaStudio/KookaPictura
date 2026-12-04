@@ -62,6 +62,7 @@ void ImportSaveCoordinator::saveState(SessionState& state, Preferences& prefs) c
     prefs.autoSaveMinutes = autoSaveMinutes_;
     prefs.nativeSaveCompatibility = nativeSaveCompatibility();
     prefs.rawSettingsStore = rawSettingsStore_;
+    prefs.rawIgnoreDngSidecar = rawIgnoreDngSidecar_;
 }
 
 void ImportSaveCoordinator::loadState(const SessionState& state, const Preferences& prefs)
@@ -74,6 +75,7 @@ void ImportSaveCoordinator::loadState(const SessionState& state, const Preferenc
     autoSaveMinutes_ = prefs.autoSaveMinutes;
     setNativeSaveCompatibility(prefs.nativeSaveCompatibility);
     setRawSettingsStore(prefs.rawSettingsStore);
+    setRawIgnoreDngSidecar(prefs.rawIgnoreDngSidecar);
 }
 
 void ImportSaveCoordinator::setNativeSaveCompatibility(int choice)

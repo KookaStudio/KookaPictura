@@ -561,7 +561,7 @@ quint64 ImportSaveCoordinator::startOpenRawPath(const QString& path, bool intera
     // over the raw file. The raw file is still the recent entry.
     documents_.addLoadingDocument(view, QString(), QFileInfo(path).fileName(), token, path,
                                   OpenKind::Raster);
-    open_raw_start(*view, path, rawSettingsStore_);
+    open_raw_start(*view, path, rawSettingsStore_, rawIgnoreDngSidecar_);
     return token;
 }
 
@@ -580,18 +580,29 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
                                 AcrAsShot{raw_as_shot_temperature(*view), raw_as_shot_tint(*view)},
                                 settings, dialogParent_);
         dialog.setDialogRunner([this](QDialog& nested) { return runImportDialog(nested); });
-        // The open's busy cursor must not cover the dialog.
-        QApplication::setOverrideCursor(Qt::ArrowCursor);
-        const bool accepted = runImportDialog(dialog);
-        QApplication::restoreOverrideCursor();
-        if (accepted || dialog.saveOnlyRequested()) {
-            saveRawSettings(view, token, name, dialog.settingsText(), !accepted);
+        const bool dng = raw_source_is_dng(*view);
+        for (;;) {
+            // The open's busy cursor must not cover the dialog.
+            QApplication::setOverrideCursor(Qt::ArrowCursor);
+            const bool accepted = runImportDialog(dialog);
+            QApplication::restoreOverrideCursor();
+            const bool saveOnly = dialog.takeSaveOnlyRequest();
+            if (accepted || saveOnly) {
+                if (dng) {
+                    if (!dialog.embedSettings()) {
+                        continue;
+                    }
+                } else {
+                    saveRawSettings(view, token, name, dialog.settingsText(), saveOnly);
+                }
+            }
+            if (!accepted) {
+                cancelOpen(indexOfView(view));
+                return;
+            }
+            settings = dialog.settingsText();
+            break;
         }
-        if (!accepted) {
-            cancelOpen(indexOfView(view));
-            return;
-        }
-        settings = dialog.settingsText();
     }
     open_raw_develop_start(*view, settings);
 }

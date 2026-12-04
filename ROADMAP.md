@@ -624,12 +624,12 @@ gaps are the CS6 Extended 3D object and camera tools.
       Raw dialog save every tab's settings as `crs:` XMP in a per-user Camera
       Raw database keyed by the file's content hash or in a `<name>.xmp`
       sidecar (Preferences ▸ File Handling), falling back to the database on a
-      read-only folder; unknown keys are kept and the raw file is never
-      written (#401, #632).
+      read-only folder. The external stores preserve unknown keys and leave
+      vendor raw files unchanged (#401, #632).
       `crates/pictura-codec/src/pictura_raw/xmp.rs`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open/store.rs`.
-- [ ] Export Settings To XMP, settings inside existing DNGs and Update DNG
-      Previews (#1484)
+- [x] Export Settings To XMP, settings inside existing DNGs and Update DNG
+      Previews (#1484). File Handling can skip a DNG's `.xmp` sidecar.
 - [ ] JPEG, TIFF and PSD from Save Options, file-naming templates (#633)
 - [ ] ACR Workflow Options, ACR preferences, batch raw processing, and Purge
       Camera Raw (#633)

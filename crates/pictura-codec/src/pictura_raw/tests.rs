@@ -767,3 +767,53 @@ fn replace_keeps_position_flag_and_blend_options() {
     );
     assert!(get_object_item(entry, b"blendOptions").is_some());
 }
+
+#[test]
+fn raw_xmp_merge_preserves_unknown_and_unrelated_properties() {
+    let base = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" dc:creator="Original" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:DestinationProperty="keep" crs:Sharpness="70" crs:Exposure2012="-1.00"/></rdf:RDF></x:xmpmeta>"#;
+    let source = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Unknown="&amp;future" crs:Exposure2012="+0.75"><crs:UnknownSeq><rdf:Seq><rdf:li>Keep this</rdf:li></rdf:Seq></crs:UnknownSeq></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    let bytes = crate::merge_raw_xmp(source.as_bytes(), Some(base.as_bytes())).unwrap();
+    let packet = std::str::from_utf8(&bytes).unwrap();
+    assert!(packet.contains(r#"dc:creator="Original""#));
+    assert!(packet.contains(r#"crs:DestinationProperty="keep""#));
+    assert!(packet.contains(r#"crs:Sharpness="70""#));
+    assert!(packet.contains(r#"crs:Unknown="&amp;future""#));
+    assert!(packet.contains(
+        "<crs:UnknownSeq><rdf:Seq><rdf:li>Keep this</rdf:li></rdf:Seq></crs:UnknownSeq>"
+    ));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&bytes).basic.exposure,
+        Some(0.75)
+    );
+}
+
+#[test]
+fn raw_xmp_supports_an_aliased_camera_raw_namespace() {
+    let source = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:acr="http://ns.adobe.com/camera-raw-settings/1.0/" acr:Exposure2012="+0.75"><acr:Future><rdf:Description acr:Kind="Unmodelled"/></acr:Future></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    assert!(crate::raw_xmp_has_settings(source.as_bytes()));
+    let mut settings = crate::pictura_raw_from_xmp(source.as_bytes());
+    assert_eq!(settings.basic.exposure, Some(0.75));
+    settings.basic.exposure = Some(1.0);
+    let saved = crate::pictura_raw_to_xmp(Some(source.as_bytes()), &settings).unwrap();
+    let saved_text = std::str::from_utf8(&saved).unwrap();
+    assert!(
+        saved_text.contains(r#"<acr:Future><rdf:Description acr:Kind="Unmodelled"/></acr:Future>"#)
+    );
+    assert!(!saved_text.contains("acr:Exposure2012"));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&saved).basic.exposure,
+        Some(1.0)
+    );
+
+    let destination = source
+        .replace("+0.75", "-0.50")
+        .replace("Unmodelled", "Old");
+    let merged = crate::merge_raw_xmp(source.as_bytes(), Some(destination.as_bytes())).unwrap();
+    let merged_text = std::str::from_utf8(&merged).unwrap();
+    assert!(!merged_text.contains("-0.50"));
+    assert!(merged_text.contains(r#"<rdf:Description acr:Kind="Unmodelled"/>"#));
+    assert_eq!(
+        crate::pictura_raw_from_xmp(&merged).basic.exposure,
+        Some(0.75)
+    );
+}

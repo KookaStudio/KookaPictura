@@ -13,6 +13,12 @@ namespace pictura {
 
 class PictureView;
 
+enum class RawSettingsAction { Embed, Export, UpdatePreviews };
+
+// Runs an in-place settings command and returns the raw worker status.
+QString runRawSettingsUpdate(QWidget* parent, PictureView* view, const QString& settings,
+                             RawSettingsAction action);
+
 // Save Options for a raw open's Save Image (#402): the destination folder and
 // file name, and the DNG options Compatibility, JPEG Preview, Embed Original
 // Raw File and Convert to Linear Image.
