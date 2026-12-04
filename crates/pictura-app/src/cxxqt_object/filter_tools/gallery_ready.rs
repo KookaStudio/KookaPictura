@@ -43,7 +43,12 @@ fn ready_buffer(
     let (crop, scale) = rust.ready_gallery_crop(whole)?;
     let pixels = crop.width() as usize * crop.height() as usize;
     if !gallery_proxy_work_allowed(pixels, count)
-        || crop.data().chunks_exact(4).any(|pixel| pixel[3] != 255)
+        || crop
+            .data()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] != 255)
         || kinds_list.iter().any(|kind| {
             let kind = kind.to_string();
             !catalogue::descriptor(&kind).is_some_and(|spec| spec.gallery.is_some())
