@@ -241,7 +241,11 @@ pub fn probe_tiff_profile(bytes: &[u8]) -> ProfileProbe {
 
 /// Probe a raster container by its signature.
 pub fn probe_raster_profile(bytes: &[u8]) -> ProfileProbe {
-    if bytes.starts_with(&[0xFF, 0xD8]) {
+    if crate::jpeg2000::is_jpeg2000(bytes) {
+        crate::jpeg2000::embedded_profile(bytes)
+            .map(ProfileProbe::from_bytes)
+            .unwrap_or_default()
+    } else if bytes.starts_with(&[0xFF, 0xD8]) {
         probe_jpeg_profile(bytes)
     } else if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
         probe_png_profile(bytes)

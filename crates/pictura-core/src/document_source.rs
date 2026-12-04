@@ -24,6 +24,7 @@ pub struct SourceState {
     multichannel_plates: bool,
     original_profile: Option<Plane<u8>>,
     working_profile: Option<Plane<u8>>,
+    jpeg2000_indexed: Option<Plane<u8>>,
 }
 
 impl SourceState {
@@ -103,6 +104,14 @@ impl SourceState {
     pub fn working_profile(&self) -> &Option<Plane<u8>> {
         &self.working_profile
     }
+    /// Original validated indexed JPEG 2000 bytes, shared across snapshots.
+    pub fn jpeg2000_indexed(&self) -> &Option<Plane<u8>> {
+        &self.jpeg2000_indexed
+    }
+
+    pub fn set_jpeg2000_indexed(&mut self, data: Option<Plane<u8>>) {
+        self.jpeg2000_indexed = data;
+    }
 
     /// Mode and palette form one representation; neither is published alone.
     pub fn set_encoding(
@@ -169,6 +178,9 @@ impl SourceState {
         self.original_profile = profile;
     }
     pub fn set_working_profile(&mut self, profile: Option<Plane<u8>>) {
+        if self.working_profile != profile {
+            self.jpeg2000_indexed = None;
+        }
         self.working_profile = profile;
     }
 }

@@ -13,6 +13,66 @@ use pictura_codec::{ColorReduction, Dither, PaletteOptions, PatternPixels};
 use pictura_core::{BitDepth, ColorMode, Document};
 use pictura_render::{BitmapMethod, HalftoneScreen, HalftoneShape};
 
+pub fn jpeg2000_raw_loss_flags(view: &PictureView) -> u8 {
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return 0;
+    };
+    let mut flags = 0;
+    if doc.source.mode() == Some(ColorMode::Indexed) || doc.source.jpeg2000_indexed().is_some() {
+        flags |= 1;
+    }
+    if doc.source.working_profile().is_some() {
+        flags |= 4;
+    }
+    if doc.composite.signed_merged_alpha() || jpeg2000_picture_has_transparency(doc, view.rust()) {
+        flags |= 2;
+    }
+    flags
+}
+
+fn jpeg2000_picture_has_transparency(doc: &Document, view: &PictureViewRust) -> bool {
+    use crate::cxxqt_object::picture::picture_region;
+    use pictura_core::PsdRect;
+
+    const TILE: u32 = 256;
+    const MAX_TILES: usize = 16;
+    let mut checked = 0;
+    if doc.source.depth().unwrap_or(doc.depth) != BitDepth::Eight
+        && matches!(doc.composite.channels, 2 | 4)
+    {
+        return true;
+    }
+    for y in (0..doc.height).step_by(TILE as usize) {
+        for x in (0..doc.width).step_by(TILE as usize) {
+            if checked == MAX_TILES {
+                return true;
+            }
+            checked += 1;
+            let pixels = picture_region(
+                doc,
+                view,
+                PsdRect {
+                    top: y as i32,
+                    left: x as i32,
+                    bottom: (y + TILE).min(doc.height) as i32,
+                    right: (x + TILE).min(doc.width) as i32,
+                },
+            );
+            let plane = pixels.width as usize * pixels.height as usize;
+            let channels = pixels.channels as usize;
+            if (channels == 2 || channels == 4)
+                && pixels
+                    .data
+                    .get((channels - 1) * plane..channels * plane)
+                    .is_some_and(|alpha| alpha.iter().any(|&a| a != 255))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 pub(super) const HISTORY_LABEL: &str = "Convert Mode";
 
 pub(super) fn mode_from_name(name: &str) -> Option<ColorMode> {

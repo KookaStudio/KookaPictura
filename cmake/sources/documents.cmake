@@ -48,6 +48,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/gif_options_dialog.h
     crates/pictura-app/cpp/import_pdf_dialog.cpp
     crates/pictura-app/cpp/import_pdf_dialog.h
+    crates/pictura-app/cpp/jpeg2000_options_dialog.cpp
+    crates/pictura-app/cpp/jpeg2000_options_dialog.h
     crates/pictura-app/cpp/jpeg_options_dialog.cpp
     crates/pictura-app/cpp/jpeg_options_dialog.h
     crates/pictura-app/cpp/load_layers_dialog.cpp
