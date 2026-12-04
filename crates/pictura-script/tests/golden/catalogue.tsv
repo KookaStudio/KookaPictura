@@ -107,7 +107,7 @@ edit.preferences.interface	Edit/Preferences/Interface	Interface		1	0
 edit.preferences.file.handling	Edit/Preferences/File Handling	File Handling		0	0
 edit.preferences.performance	Edit/Preferences/Performance	Performance		1	0
 edit.preferences.cursors	Edit/Preferences/Cursors	Cursors		0	0
-edit.preferences.transparency..gamut	Edit/Preferences/Transparency & Gamut	Transparency & Gamut		0	0
+edit.preferences.transparency..gamut	Edit/Preferences/Transparency & Gamut	Transparency & Gamut		1	0
 edit.preferences.unitsRulers	Edit/Preferences/Units & Rulers	Units & Rulers		1	0
 edit.preferences.guidesGridSlices	Edit/Preferences/Guides, Grid, & Slices	Guides, Grid, & Slices		1	0
 edit.preferences.plug.ins	Edit/Preferences/Plug-ins	Plug-ins		0	0
@@ -520,7 +520,11 @@ view.proof.setup.color.blindness.protanopia.type	View/Proof Setup/Color Blindnes
 view.proof.setup.color.blindness.deuteranopia.type	View/Proof Setup/Color Blindness/Deuteranopia-type	Deuteranopia-type		0	0
 view.proof.colors	View/Proof Colors	Proof Colors	Ctrl+Y	1	1
 view.hdr.preview	View/32-Bit Preview Options…	32-Bit Preview Options…		1	0
-view.gamut.warning	View/Gamut Warning	Gamut Warning	Shift+Ctrl+Y	0	0
+view.gamut.warning	View/Gamut Warning	Gamut Warning	Shift+Ctrl+Y	1	1
+view.pixel.aspect.ratio.custom.ratio	View/Pixel Aspect Ratio/Custom Ratio…	Custom Ratio…		1	0
+view.pixel.aspect.ratio.delete.preset	View/Pixel Aspect Ratio/Delete Preset…	Delete Preset…		1	0
+view.pixel.aspect.ratio.reset.presets	View/Pixel Aspect Ratio/Reset Presets…	Reset Presets…		1	0
+view.pixel.aspect.ratio.correction	View/Pixel Aspect Ratio Correction	Pixel Aspect Ratio Correction		1	1
 view.quickMask	View/Quick Mask Mode	Quick Mask Mode	Q	1	1
 view.quickCompare	View/Quick Compare	Quick Compare		1	1
 view.zoomIn	View/Zoom In	Zoom In	Ctrl++	1	0

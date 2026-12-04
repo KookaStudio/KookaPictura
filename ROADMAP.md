@@ -777,8 +777,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Browse and install Google Fonts from the Type menu (#1442)
 - [x] View ▸ Show/Extras, Show Extra Options, Grid, Pixel Grid, Layer Edges,
       Target Path, Lock/Clear Slices, 200% and Print Size (#503)
-- [ ] The remaining View menu items: Gamut Warning and Pixel Aspect Ratio
-      (#503); Snap To (#305)
+- [x] View ▸ Gamut Warning, pixel aspect ratio presets and per-view correction (#503)
+- [ ] View ▸ Snap To (#305)
 - [x] File ▸ Scripts ▸ Load Files into Stack: the Load Layers dialog, one
       native-size layer per file on a new canvas, Auto-Align, and the embedded
       smart-object option (#1277)

@@ -1,11 +1,11 @@
 # Feature parity tracker
 
 Assessed: 2026-12-04
-Pictura commit: 1f5846064
+Pictura commit: 9ac0e4ca3
 CS6 baseline: Adobe Photoshop CS6 13.0 (2012), Standard and Extended
 CC baseline: Adobe Photoshop 28.0 (November 2026 release; LTS 27.11.1)
 
-Coverage includes the Light adjustment layer (#1517), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
+Coverage includes the Light adjustment layer (#1517), Gamut Warning and pixel aspect ratio in View (#503), keyboard shortcut sets, Summarize HTML, legacy channel shortcuts, and workspace-captured sets (#508), the active layer in document titles (#498), quick fill (#524), approximate Background Eraser edge extraction and tablet controls (#549), Colored Pencil background-swatch paper (#597), type path editing (#1684), Bird's Eye View and Flick Panning (#534), #599 pattern authoring and approximate scripted fills, the #558 HDR merge workflow, #577 Selective Color channel gating, #523 numeric opacity and fill shortcuts, #528 Content-Aware Scale, #536 Eyedropper gestures and individual sampler readouts, #520 Navigator proxy colour, zoom area, and zoom controls, the #264 Blend If editor for supported layers, #695 Advanced Blending toggles, #693 Photoshop CC `lmfx` repeated layer effects, #1515 Quick Compare, #1519 Dynamic Text on shapes and paths, and #1683 Dynamic Text Block.
 
 This tracker measures feature coverage against a frozen Photoshop baseline. It does not claim behavioural or pixel parity. The canonical gap register remains [docs/dev/doc-code-parity-gaps.md](docs/dev/doc-code-parity-gaps.md); this tracker aggregates it rather than replacing it.
 
@@ -13,12 +13,12 @@ This tracker measures feature coverage against a frozen Photoshop baseline. It d
 
 | Baseline | Complete | Partial | Missing | Unknown | Denominator | Coverage | Excluded non-goals |
 |---|---|---|---|---|---|---|---|
-| CS6 Standard | 227 | 80 | 41 | 4 | 352 | 64.5% | 8 |
-| CS6 Standard, in scope | 227 | 80 | 35 | 2 | 344 | 66.0% | 8 |
-| CS6 Extended | 228 | 80 | 57 | 4 | 369 | 61.8% | 23 |
-| CS6 Extended, in scope | 228 | 80 | 36 | 2 | 346 | 65.9% | 23 |
-| CC 28.0 | 233 | 82 | 59 | 4 | 378 | 61.6% | 20 |
-| CC 28.0, in scope | 233 | 82 | 41 | 2 | 358 | 65.1% | 20 |
+| CS6 Standard | 228 | 80 | 40 | 4 | 352 | 64.8% | 8 |
+| CS6 Standard, in scope | 228 | 80 | 34 | 2 | 344 | 66.3% | 8 |
+| CS6 Extended | 229 | 80 | 56 | 4 | 369 | 62.1% | 23 |
+| CS6 Extended, in scope | 229 | 80 | 35 | 2 | 346 | 66.2% | 23 |
+| CC 28.0 | 234 | 82 | 58 | 4 | 378 | 61.9% | 20 |
+| CC 28.0, in scope | 234 | 82 | 40 | 2 | 358 | 65.4% | 20 |
 
 ## Baselines
 
@@ -46,7 +46,7 @@ Coverage is not behavioural or pixel parity with Photoshop. Every Complete row n
 | Selections & masking | 18/22 (81.8%) | 18/22 (81.8%) | 18/22 (81.8%) |
 | Adjustments & filters | 33/55 (60.0%) | 33/55 (60.0%) | 35/64 (54.7%) |
 | Type & vector | 17/17 (100.0%) | 17/17 (100.0%) | 19/20 (95.0%) |
-| Color & bit depth | 16/29 (55.2%) | 16/29 (55.2%) | 16/29 (55.2%) |
+| Color & bit depth | 17/29 (58.6%) | 17/29 (58.6%) | 17/29 (58.6%) |
 | Automation & extensibility | 3/19 (15.8%) | 3/19 (15.8%) | 3/23 (13.0%) |
 | Shell, panels & preferences | 33/60 (55.0%) | 33/63 (52.4%) | 33/62 (53.2%) |
 
@@ -404,7 +404,7 @@ Source list: Image > Mode, Color Settings, picker, and swatch capabilities.
 | P-CLR-26 | Pattern Overlay Snap To Origin and Texture sub-options | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Snap To Origin and Texture remain | #606 |
 | P-CLR-27 | ICC colour management | Y | Y | Y | Complete | in-scope | crates/pictura-color/src | none | — | — |
 | P-CLR-28 | 32-bit preview options | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_hdr.cpp | none | Preview controls and Pictura PSD/PSB persistence ship; Adobe resource interoperability remains unverified | #570 |
-| P-CLR-29 | Proof Setup and Gamut Warning | Y | Y | Y | Missing | in-scope | — | none | View menu stubs | #503 |
+| P-CLR-29 | Proof Setup and Gamut Warning | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_proof.cpp; crates/pictura-app/src/cxxqt_object/proofing/gamut.rs | none | Little CMS classifies display-sRGB samples for the canvas warning; warning colour and opacity are configurable | — |
 
 ### Automation & extensibility
 
@@ -484,8 +484,8 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-01 | Application frame | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame.cpp | none | — | — |
 | P-SHELL-02 | Menu customization and enablement matrix | Y | Y | Y | Missing | in-scope | — | none | Edit > Menus, Show All Menu Items, and the enablement matrix remain | UI-5 |
 | P-SHELL-03 | Type menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_type.cpp | none | Work path, convert to shape, find/replace, and the option rows ship; Google Fonts (#1442) and Check Spelling (#1443) stay open | #502 |
-| P-SHELL-04 | View menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_view.cpp | none | Show/Extras, grid, pixel grid, layer edges, target path, lock/clear slices, 200%, and print size ship; Gamut Warning, Pixel Aspect Ratio, and Snap To (#305) remain | #503 |
-| P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, Statistics and Scripts > Browse ship; the remaining Automate and Scripts leaves stay with #617, #619, and #630 | #504 |
+| P-SHELL-04 | View menu controls | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_view.cpp; crates/pictura-app/cpp/frame_pixel_aspect.cpp | none | Show/Extras, grid, edges, paths, slices, 200%, Print Size, Gamut Warning, and per-view Pixel Aspect Ratio Correction ship; Snap To remains | #305 |
+| P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, and Statistics ship; the remaining Automate and Scripts leaves stay with #617, #619, #620, and #630 | #504 |
 | P-SHELL-06 | Status bar readouts and options | Y | Y | Y | Missing | in-scope | — | none | Status bar readouts and options popup remain | UI-1 |
 | P-SHELL-07 | Active layer name in the title bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/document_window.cpp; crates/pictura-app/cpp/frame.cpp | none | Multi-selection uses the anchor; title punctuation is approximate | #498 |
 | P-SHELL-08 | Window Arrange: Float, Tile, Cascade, Match, New Window | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #500 |
@@ -532,10 +532,11 @@ Canvas Size supports picas and columns and gates extension fill on the Backgroun
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
-| 2026-12-04 | 1f5846064 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 233/378 (61.6%) |
-| 2026-12-02 | c65598f57 | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
+| 2026-12-04 | 9ac0e4ca3 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 234/378 (61.9%) |
+| 2026-12-02 | c65598f57 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 233/378 (61.6%) |
 | 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b82203931 | 226/352 (64.2%) | 227/369 (61.5%) | 28.0 | 231/378 (61.1%) |
+| 2026-12-02 | 180438c1e | 227/352 (64.5%) | 228/369 (61.8%) | 28.0 | 232/378 (61.4%) |
 | 2026-12-02 | 48bbf0d16 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |
 | 2026-12-02 | b21ef348f | 224/352 (63.6%) | 225/369 (61.0%) | 28.0 | 229/378 (60.6%) |
 | 2026-12-01 | c71b576e7 | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |

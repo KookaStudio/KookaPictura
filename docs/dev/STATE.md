@@ -35,6 +35,13 @@ Snapshot for resuming after a context break. Update after each milestone.
   with MSVC, deployed Qt, built both packages, and passed the staged, portable
   and installed smoke checks. [Windows diagnostic](https://github.com/KookaStudio/KookaPictura/actions/runs/46890909367/job/143494439390)
 
+- **Gamut Warning and Pixel Aspect Ratio, #503** (OpenSpec change
+  `view-gamut-and-pixel-aspect`). View highlights display-sRGB samples
+  outside the active proof device using Little CMS, with colour and opacity
+  in Preferences and a session-persisted toggle. View also assigns named
+  ratios, records changes as document metadata in PSD/PSB resource 1064,
+  and corrects canvas geometry per window. Snap To remains #305.
+
 - **Quick fill, #524** (OpenSpec change `quick-fill`, capability
   `ui/quick-fill`). Alt+Backspace fills with the foreground swatch and
   Ctrl+Backspace fills with the background swatch. Shift preserves
@@ -544,8 +551,9 @@ Snapshot for resuming after a context break. Update after each milestone.
   grid and pixel grid, layer edges, the persistent target path, Selection Edges
   scope, color-sampler gating, Lock/Clear Slices, and View > 200% / Print Size
   are wired, persisted and applied to every canvas. Tests: `tst_view_menu`, the
-  shared self-test, and the amended Qt suites. Remaining View items: Gamut
-  Warning, Pixel Aspect Ratio, Snap To (#305) and 32-bit Preview Options (#570).
+  shared self-test, and the amended Qt suites. Gamut Warning and Pixel Aspect
+  Ratio shipped in the later #503 follow-up. Snap To remains #305. The 32-bit
+  Preview Options shipped in #570.
 - **DNG output — #402 implemented** (OpenSpec change `dng-output`,
   archived; new capabilities `codec/dng-writer` and
   `document/raw-save-image`, requirements added to `codec/dng-raw-reader` and

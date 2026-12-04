@@ -26,6 +26,31 @@ pub(super) fn document_ppi_per_cm(view: &PictureView) -> bool {
     resolution(view).is_some_and(|r| r.per_cm)
 }
 
+pub(super) fn pixel_aspect_ratio(view: &PictureView) -> f64 {
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .map_or(1.0, pictura_codec::document_pixel_aspect_ratio)
+}
+
+pub(super) fn assign_pixel_aspect_ratio(mut view: Pin<&mut PictureView>, ratio: f64) -> bool {
+    if !(0.01..=100.0).contains(&ratio) || view.rust().modal_transform_blocks_edit() {
+        return false;
+    }
+    let edit = view.as_mut().edit("Pixel Aspect Ratio", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        if pictura_codec::set_document_pixel_aspect_ratio(doc, ratio) {
+            Edit::Meta
+        } else {
+            Edit::None
+        }
+    });
+    matches!(edit, Edit::Meta)
+}
+
 fn has_canvas_background(doc: &pictura_core::Document) -> bool {
     doc.layers
         .iter()

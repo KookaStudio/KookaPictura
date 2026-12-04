@@ -740,6 +740,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Mukautettu</translation>
     </message>
     <message>
+        <source>Custom Ratio…</source>
+        <translation>Mukautettu kuvasuhde…</translation>
+    </message>
+    <message>
         <source>Custom…</source>
         <translation>Mukautettu…</translation>
     </message>
@@ -822,6 +826,10 @@ Näytönohjaimen ajuri: %5</translation>
     <message>
         <source>Delete Layers</source>
         <translation>Poista tasot</translation>
+    </message>
+    <message>
+        <source>Delete Preset…</source>
+        <translation>Poista esiasetus…</translation>
     </message>
     <message>
         <source>Delete Workspace…</source>
@@ -2008,6 +2016,14 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Nipistä</translation>
     </message>
     <message>
+        <source>Pixel Aspect Ratio</source>
+        <translation>Pikselin kuvasuhde</translation>
+    </message>
+    <message>
+        <source>Pixel Aspect Ratio Correction</source>
+        <translation>Pikselin kuvasuhteen korjaus</translation>
+    </message>
+    <message>
         <source>Pixel Grid</source>
         <translation>Pikseliruudukko</translation>
     </message>
@@ -2234,6 +2250,10 @@ Näytönohjaimen ajuri: %5</translation>
     <message>
         <source>Reset Paragraph</source>
         <translation>Palauta kappaleasetukset</translation>
+    </message>
+    <message>
+        <source>Reset Presets…</source>
+        <translation>Nollaa esiasetukset…</translation>
     </message>
     <message>
         <source>Reset Transform</source>

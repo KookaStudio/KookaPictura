@@ -80,7 +80,7 @@ void ImageView::paintSmartGuides(QPainter& painter)
     const QRectF frame = viewRect();
     for (const SmartGuideLine& line : smartGuideLines_) {
         if (line.vertical) {
-            const double x = std::floor(line.position * zoom_ + offset_.x()) + 0.5;
+            const double x = std::floor(line.position * horizontalZoom() + offset_.x()) + 0.5;
             painter.drawLine(QPointF(x, frame.top()), QPointF(x, frame.bottom()));
         } else {
             const double y = std::floor(line.position * zoom_ + offset_.y()) + 0.5;
