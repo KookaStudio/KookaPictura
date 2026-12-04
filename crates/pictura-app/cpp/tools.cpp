@@ -364,6 +364,7 @@ void ToolController::setActiveTool(ToolId id)
         emit activeToolChanged(active_);
         return;
     }
+    cancelHudColorPicker();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
     registry_.forTool(ToolId::Eyedropper)->onSessionCancelled(*this);
@@ -473,6 +474,7 @@ void ToolController::notifyToolSessionChanged()
 
 void ToolController::onSessionCancelled()
 {
+    cancelHudColorPicker();
     discardPuppetWarp();
     cancelSingleLineMarquee();
     temporarySampling_ = false;
@@ -618,6 +620,7 @@ void ToolController::emitSelectionCommitted() { emit selectionCommitted(); }
 
 void ToolController::unbindCanvas()
 {
+    unbindHudColorPicker();
     outlinePointerInside_ = false;
     if (!canvas_) {
         return;

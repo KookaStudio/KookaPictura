@@ -188,6 +188,7 @@ private:
     QLabel* languageStatus_ = nullptr;
     QPushButton* languageRestart_ = nullptr;
     QComboBox* pickerChoice_ = nullptr;
+    QComboBox* hudColorPicker_ = nullptr;
     QComboBox* flickPanning_ = nullptr;
     QComboBox* imageInterpolation_ = nullptr;
     QComboBox* autoSaveMinutes_ = nullptr;

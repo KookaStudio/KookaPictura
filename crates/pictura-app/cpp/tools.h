@@ -7,6 +7,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QRect>
 #include <QtCore/QString>
 #include <QtCore/Qt>
@@ -32,6 +33,7 @@ class QTimer;
 
 namespace pictura {
 
+class HudColorPicker;
 class ImageView;
 class PuppetWarpEditor;
 class PictureView;
@@ -217,6 +219,7 @@ class ToolController : public QObject, public ToolServices {
 
 public:
     explicit ToolController(QObject* parent = nullptr);
+    ~ToolController() override;
 
     ToolId activeTool() const { return active_; }
     bool cloneOverlayPendingForTest() const;
@@ -714,6 +717,14 @@ private:
     PuppetWarpEditor* puppetWarp_ = nullptr;
     bool puppetWarpCommitting_ = false;
     ToolRegistry registry_;
+    friend class HudColorPicker;
+    void bindHudColorPicker();
+    void unbindHudColorPicker();
+    void cancelHudColorPicker();
+    bool hudColorPickerAvailable() const;
+    QColor sampleHudColor(const QPointF& point) const;
+    QPointer<HudColorPicker> hudColorPicker_;
+
     ImageView* canvas_ = nullptr;
     QPointF clonePointer_;
     bool clonePointerValid_ = false;

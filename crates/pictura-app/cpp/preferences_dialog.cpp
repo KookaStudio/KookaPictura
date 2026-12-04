@@ -147,6 +147,18 @@ PreferencesDialog::PreferencesDialog(QWidget* parent)
         emit pickerChoiceChanged(pickerChoice_->itemData(index).toInt());
     });
 
+    hudColorPicker_ = new QComboBox(generalPage);
+    hudColorPicker_->setObjectName(QStringLiteral("preferencesHudColorPicker"));
+    hudColorPicker_->addItems({tr("Hue Strip"), tr("Hue Wheel")});
+    hudColorPicker_->setCurrentIndex(loadPreferences().hudColorPicker);
+    generalForm->addRow(tr("HUD Color Picker"), hudColorPicker_);
+    connect(hudColorPicker_, &QComboBox::currentIndexChanged, this, [](int index) {
+        const auto before = loadPreferences();
+        auto after = before;
+        after.hudColorPicker = index;
+        savePreferences(before, after);
+    });
+
     imageInterpolation_ = new QComboBox(generalPage);
     imageInterpolation_->setObjectName(QStringLiteral("preferencesImageInterpolation"));
     imageInterpolation_->addItem(tr("Nearest Neighbor"), QStringLiteral("nearest"));
@@ -688,9 +700,11 @@ void PreferencesDialog::showPage(const QString& page)
 
 void PreferencesDialog::openOn(const QString& page)
 {
-    const QSignalBlocker block(imageInterpolation_);
-    imageInterpolation_->setCurrentIndex(
-        imageInterpolation_->findData(loadPreferences().imageInterpolation));
+    const QSignalBlocker interpolationBlock(imageInterpolation_);
+    const QSignalBlocker hudBlock(hudColorPicker_);
+    const auto current = loadPreferences();
+    imageInterpolation_->setCurrentIndex(imageInterpolation_->findData(current.imageInterpolation));
+    hudColorPicker_->setCurrentIndex(current.hudColorPicker);
     showPage(page);
     show();
     raise();
