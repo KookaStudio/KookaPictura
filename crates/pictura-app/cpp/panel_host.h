@@ -45,6 +45,7 @@ class ImageView;
 class InfoPanel;
 class LayerCompsPanel;
 class LayersPanel;
+class MeasurementLogPanel;
 class NavigatorPanel;
 class NotesPanel;
 class PanelColumn;
@@ -145,6 +146,7 @@ public:
     ChannelsPanel* channelsPanel() const { return channelsPanel_; }
     PathsPanel* pathsPanel() const { return pathsPanel_; }
     LayerCompsPanel* layerCompsPanel() const { return layerCompsPanel_; }
+    MeasurementLogPanel* measurementLogPanel() const { return measurementLogPanel_; }
     ActionsPanel* actionsPanel() const { return actionsPanel_; }
     BrushPanel* brushPanel() const { return brushPanel_; }
     CloneSourcePanel* cloneSourcePanel() const { return cloneSourcePanel_; }
@@ -314,6 +316,7 @@ private:
     ChannelsPanel* channelsPanel_ = nullptr;
     PathsPanel* pathsPanel_ = nullptr;
     LayerCompsPanel* layerCompsPanel_ = nullptr;
+    MeasurementLogPanel* measurementLogPanel_ = nullptr;
     ActionsPanel* actionsPanel_ = nullptr;
     PlaceholderPanel* stylesPanel_ = nullptr;
     BrushPanel* brushPanel_ = nullptr;
