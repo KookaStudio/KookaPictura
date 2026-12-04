@@ -634,7 +634,8 @@ void ShortcutSetsTest::newWorkspaceDialogOffersCapture()
         auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("newWorkspaceName"));
         auto* shortcuts = dialog->findChild<QCheckBox*>(QStringLiteral("newWorkspaceCaptureShortcuts"));
         auto* menus = dialog->findChild<QCheckBox*>(QStringLiteral("newWorkspaceCaptureMenus"));
-        if (!name || !shortcuts || !menus || shortcuts->isChecked() || menus->isEnabled()) {
+        if (!name || !shortcuts || !menus || shortcuts->isChecked() || !menus->isEnabled()
+            || menus->isChecked()) {
             seen = false;
         } else {
             name->setText(QStringLiteral("Shots"));

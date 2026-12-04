@@ -19,6 +19,9 @@ struct WorkspaceRecord {
     // Photoshop Defaults); one that did not leaves the shortcuts alone.
     bool capturesShortcuts = false;
     QString shortcutSet;
+    // The same for a captured menu set.
+    bool capturesMenus = false;
+    QString menuSet;
 };
 
 // Versioned store of named workspaces and the active workspace, independent of

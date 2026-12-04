@@ -106,7 +106,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "edit.assignProfile", path: &["Edit", "Assign Profile…"], label: "Assign Profile…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.convertProfile", path: &["Edit", "Convert to Profile…"], label: "Convert to Profile…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.keyboardShortcuts", path: &["Edit", "Keyboard Shortcuts…"], label: "Keyboard Shortcuts…", shortcut: "Alt+Shift+Ctrl+K", implemented: true, checkable: false },
-    CommandSpec { id: "edit.menus", path: &["Edit", "Menus…"], label: "Menus…", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "edit.menus", path: &["Edit", "Menus…"], label: "Menus…", shortcut: "Alt+Shift+Ctrl+M", implemented: true, checkable: false },
     CommandSpec { id: "edit.preferences.general", path: &["Edit", "Preferences", "General"], label: "General", shortcut: "Ctrl+K", implemented: true, checkable: false },
     CommandSpec { id: "edit.preferences.interface", path: &["Edit", "Preferences", "Interface"], label: "Interface", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "edit.preferences.file.handling", path: &["Edit", "Preferences", "File Handling"], label: "File Handling", shortcut: "", implemented: false, checkable: false },

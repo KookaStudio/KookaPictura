@@ -7,6 +7,7 @@
 #include "dialogs.h"
 #include "preset_store.h"
 #include "session.h"
+#include "menu_sets.h"
 #include "shortcut_sets.h"
 #include "workspace_store.h"
 
@@ -241,6 +242,8 @@ QJsonObject collectPresets()
                    collectFileEntries(pdfPresetsDirectory(), QStringLiteral("*.joboptions")));
     presets.insert(QStringLiteral("shortcutSets"),
                    collectFileEntries(shortcutSetDirectory(), QStringLiteral("*.shortcuts.json")));
+    presets.insert(QStringLiteral("menuSets"),
+                   collectFileEntries(menuSetDirectory(), QStringLiteral("*.menus.json")));
 
     QJsonObject palette;
     QByteArray bytes;
@@ -438,7 +441,9 @@ bool sanitizePresets(QJsonObject* presets, QString* error)
         || !sanitizePresetCategory(presets, QStringLiteral("pdf"),
                                    QStringLiteral(".joboptions"), error)
         || !sanitizePresetCategory(presets, QStringLiteral("shortcutSets"),
-                                   QStringLiteral(".shortcuts.json"), error)) {
+                                   QStringLiteral(".shortcuts.json"), error)
+        || !sanitizePresetCategory(presets, QStringLiteral("menuSets"),
+                                   QStringLiteral(".menus.json"), error)) {
         return false;
     }
     if (presets->contains(QStringLiteral("actionsPalette"))) {
@@ -619,7 +624,9 @@ bool applyPresets(const QJsonObject& presets, QString* error)
                                   QStringLiteral("*.joboptions"), error)
         || !replacePresetCategory(presets, QStringLiteral("shortcutSets"),
                                   shortcutSetDirectory(), QStringLiteral("*.shortcuts.json"),
-                                  error)) {
+                                  error)
+        || !replacePresetCategory(presets, QStringLiteral("menuSets"), menuSetDirectory(),
+                                  QStringLiteral("*.menus.json"), error)) {
         return false;
     }
     if (presets.contains(QStringLiteral("actionsPalette"))) {

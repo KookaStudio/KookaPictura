@@ -769,8 +769,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       floating windows on Wayland, and the tab and header context menus (#317)
 - [x] The full document label in the tab tooltip (#917)
 - [x] The open-document list at the bottom of the Window menu (#923)
-- [ ] Menu customization: Edit ▸ Menus, Show All Menu Items, and the
-      enablement matrix (#501)
+- [x] Menu customization: Edit ▸ Menus, hidden and coloured items, Show All
+      Menu Items, menu sets, and workspace capture (#501)
+- [ ] The per-command menu enablement matrix (#501)
 - [x] The Type menu: work path, convert to shape, find and replace, and the
       remaining option rows (#502)
 - [ ] Check Spelling with a bundled dictionary (#1443)

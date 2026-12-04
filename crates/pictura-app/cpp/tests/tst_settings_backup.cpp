@@ -21,6 +21,7 @@
 #include <QtCore/QScopeGuard>
 #include "session.h"
 #include "settings_backup.h"
+#include "menu_sets.h"
 #include "shortcut_sets.h"
 #include "preset_store.h"
 #include "workspace_store.h"
@@ -156,6 +157,7 @@ private slots:
     void corruptPendingIsQuarantined();
     void roundTripRestoresEveryStore();
     void shortcutSetsRoundTrip();
+    void menuSetsRoundTrip();
     void frameStagesImportAndRequestsRestart();
     void currentPresetListsRoundTrip();
     void currentPresetListsAbsent();
@@ -624,6 +626,37 @@ void SettingsBackupTest::shortcutSetsRoundTrip()
     hostile.insert(QStringLiteral("presets"), hostilePresets);
     QVERIFY(writeJson(backupPath(), hostile));
     QVERIFY(!pictura::stageSettingsImport(backupPath(), nullptr));
+}
+
+// [mc_backup]
+void SettingsBackupTest::menuSetsRoundTrip()
+{
+    pictura::MenuSet set;
+    set.name = QStringLiteral("Lean / one");
+    set.items.insert(QStringLiteral("app:edit.copy"), {false, QStringLiteral("red")});
+    QVERIFY(pictura::saveMenuSet(set));
+
+    const QJsonObject backup = pictura::collectSettingsBackup();
+    QVERIFY(pictura::writeSettingsBackup(backupPath(), backup, nullptr));
+    QVERIFY(pictura::deleteMenuSet(set.name));
+    QVERIFY(pictura::menuSetNames().isEmpty());
+
+    QVERIFY(pictura::stageSettingsImport(backupPath(), nullptr));
+    QVERIFY(pictura::applyPendingSettingsImport(nullptr));
+    pictura::MenuSet restored;
+    QVERIFY(pictura::loadMenuSet(set.name, &restored));
+    QCOMPARE(restored.items, set.items);
+
+    // A backup written before menu sets existed imports and keeps the sets.
+    QJsonObject legacy = backup;
+    QJsonObject presets = legacy.value(QStringLiteral("presets")).toObject();
+    presets.remove(QStringLiteral("menuSets"));
+    legacy.insert(QStringLiteral("presets"), presets);
+    QVERIFY(writeJson(backupPath(), legacy));
+    QString error;
+    QVERIFY2(pictura::stageSettingsImport(backupPath(), &error), qPrintable(error));
+    QVERIFY(pictura::applyPendingSettingsImport(nullptr));
+    QVERIFY(pictura::menuSetExists(set.name));
 }
 
 void SettingsBackupTest::currentPresetListsRoundTrip()
