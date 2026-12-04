@@ -21,4 +21,4 @@
 
 - [x] 4.1 `ROADMAP.md` tick (#1517) and `PARITY.md` `P-FLT-41` row and totals
 - [x] 4.2 `docs/dev/STATE.md` entry
-- [ ] 4.3 Build once, run the gates, archive the change
+- [x] 4.3 Build once, run the gates, archive the change

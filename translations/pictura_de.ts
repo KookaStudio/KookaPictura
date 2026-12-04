@@ -2864,6 +2864,10 @@ GPU-Treiber: %5</translation>
         <translation>Dynamik</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation>Licht</translation>
+    </message>
+    <message>
         <source>Video</source>
         <translation>Video</translation>
     </message>

@@ -2864,6 +2864,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Värikkyys</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation>Valo</translation>
+    </message>
+    <message>
         <source>Video</source>
         <translation>Video</translation>
     </message>
