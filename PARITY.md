@@ -460,7 +460,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PREF-10 | Type preferences | Y | Y | Y | Missing | in-scope | — | none | Pane absent | UI-9 |
 | P-PREF-11 | 3D preferences | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-SHELL-01 | Application frame | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame.cpp | none | — | — |
-| P-SHELL-02 | Menu customization and enablement matrix | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/menu_customization.cpp; crates/pictura-app/cpp/menus_tab.cpp | none | Edit > Menus, hidden and coloured items, Show All Menu Items, menu sets, and workspace capture ship; the enablement matrix remains | #501 |
+| P-SHELL-02 | Menu customization and enablement matrix | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_customization.cpp; crates/pictura-app/cpp/menus_tab.cpp; crates/pictura-script/src/command_catalogue/enablement.rs | none | Edit > Menus, hidden and coloured items, Show All Menu Items, menu sets, and workspace capture ship; the enablement matrix follows the Help's 16- and 32-bit filter, adjustment, and selection lists and approximates the rest | #501 |
 | P-SHELL-03 | Type menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_type.cpp | none | Work path, convert to shape, find/replace, and the option rows ship; Google Fonts (#1442) and Check Spelling (#1443) stay open | #502 |
 | P-SHELL-04 | View menu controls | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_view.cpp; crates/pictura-app/cpp/frame_pixel_aspect.cpp | none | Show/Extras, grid, edges, paths, slices, 200%, Print Size, Gamut Warning, and per-view Pixel Aspect Ratio Correction ship; Snap To remains | #305 |
 | P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, and Statistics ship; the remaining Automate and Scripts leaves stay with #617, #619, #620, and #630 | #504 |
@@ -513,6 +513,7 @@ the current checkout, use the generated report above.
 
 | Date | Pictura commit | CS6 Standard | CS6 Extended | CC version | CC |
 |---|---|---|---|---|---|
+| 2026-12-04 | c55b4c03 | 229/352 (65.1%) | 230/369 (62.3%) | 28.0 | 235/378 (62.2%) |
 | 2026-12-04 | 9ac0e4ca3 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 234/378 (61.9%) |
 | 2026-12-02 | c65598f57 | 228/352 (64.8%) | 229/369 (62.1%) | 28.0 | 233/378 (61.6%) |
 | 2026-12-02 | ccd797f8e | 225/352 (63.9%) | 226/369 (61.2%) | 28.0 | 230/378 (60.8%) |

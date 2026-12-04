@@ -2,18 +2,27 @@ use super::super::engine_tables::ffi::CommandSpecRow;
 use cxx_qt_lib::{QString, QStringList};
 use pictura_core::Edition;
 use pictura_script::command_catalogue as catalogue;
+use pictura_script::command_catalogue::enablement;
 
 pub(crate) fn command_catalogue() -> Vec<CommandSpecRow> {
     catalogue::command_catalogue()
         .iter()
-        .map(|spec| CommandSpecRow {
-            id: QString::from(spec.id),
-            path: spec.path.iter().map(|part| QString::from(*part)).collect(),
-            label: QString::from(spec.label),
-            shortcut: QString::from(spec.shortcut),
-            implemented: spec.implemented,
-            checkable: spec.checkable,
-            extended_only: catalogue::command_edition(spec.id) == Edition::Extended,
+        .map(|spec| {
+            let requires = enablement::requires(spec.id).unwrap_or(enablement::NONE);
+            CommandSpecRow {
+                id: QString::from(spec.id),
+                path: spec.path.iter().map(|part| QString::from(*part)).collect(),
+                label: QString::from(spec.label),
+                shortcut: QString::from(spec.shortcut),
+                implemented: spec.implemented,
+                checkable: spec.checkable,
+                extended_only: catalogue::command_edition(spec.id) == Edition::Extended,
+                requires_document: requires.document,
+                requires_modes: requires.modes,
+                requires_depths: requires.depths,
+                requires_selection: requires.selection,
+                requires_min_layers: requires.min_layers,
+            }
         })
         .collect()
 }

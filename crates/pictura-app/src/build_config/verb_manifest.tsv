@@ -40,6 +40,7 @@ free	document_job_status	document_job_status	api/document_bridge.h	pictura_app/s
 free	document_op_result	document_op_result	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	document_ppi	document_ppi	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_size.cxxqt.h
 free	document_ppi_per_cm	document_ppi_per_cm	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_size.cxxqt.h
+free	enablement_state	enablement_state	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	encode_indexed_act	encode_indexed_act	api/document_bridge.h	pictura_app/src/cxxqt_object/image_adjust/image_mode.cxxqt.h
 free	frame_capture_generation	frame_capture_generation	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_history/purge.cxxqt.h
 free	frame_capture_record	frame_capture_record	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_history/purge.cxxqt.h

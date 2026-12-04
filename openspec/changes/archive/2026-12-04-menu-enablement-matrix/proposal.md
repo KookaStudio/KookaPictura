@@ -6,7 +6,7 @@ Menu greying is wired one command at a time: about 196 of 558 implemented comman
 
 ## What Changes
 
-- A declarative enablement matrix covers every implemented command. It holds requirements over document presence, colour mode, bit depth, selection, active layer kind and layer count.
+- A declarative enablement matrix covers every catalogue command. It holds requirements over document presence, colour mode, bit depth, selection and layer count, sourced from the CS6 Help where it states them.
 - The registry ANDs the matrix with the existing per-command providers and reads the document state once per menu refresh.
 
 ## Capabilities

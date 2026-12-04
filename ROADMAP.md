@@ -773,7 +773,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The open-document list at the bottom of the Window menu (#923)
 - [x] Menu customization: Edit ▸ Menus, hidden and coloured items, Show All
       Menu Items, menu sets, and workspace capture (#501)
-- [ ] The per-command menu enablement matrix (#501)
+- [x] The per-command menu enablement matrix (#501)
 - [x] The Type menu: work path, convert to shape, find and replace, and the
       remaining option rows (#502)
 - [ ] Check Spelling with a bundled dictionary (#1443)

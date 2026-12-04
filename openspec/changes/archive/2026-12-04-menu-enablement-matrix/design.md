@@ -12,17 +12,19 @@
 
 ## Decisions
 
-- **Table.** `pictura-script/src/command_catalogue/enablement.rs` maps each implemented command id to a `Requires` record:
-  - `document`, plus a `not_read_only` flag
+- **Table.** `pictura-script/src/command_catalogue/enablement.rs` maps each catalogue command id to a `Requires` record:
+  - `document`
   - `modes`: a bitmask over Bitmap, Grayscale, Duotone, Indexed, RGB, CMYK, Lab and Multichannel
-  - `depths`: 8, 16 and 32
+  - `depths`: 1, 8, 16 and 32
   - `selection`
-  - `layer`: any, pixel, text, shape, smart object, adjustment or fill, or not the background
   - `min_layers`
   - `source`: `Help`, when the CS6 Help states the rule, or `Approximated`
+
+  Rows name shared constants (`DOC`, `FILTER_16`, `ADJUST_32`, …) so a rule is written once. No row needs an active layer kind or a read-only test, so the record carries neither; the per-command providers keep that finer state.
+- **Every catalogue command.** The table covers the whole catalogue, not only rows marked implemented, because several commands are switched on at runtime with `setImplemented`.
 - **No missing rows.** Commands that work without a document (New, Open, Preferences, workspace and window commands) carry an explicit `Requires::NONE`.
-- **Evaluation.** The table is exposed over the existing cxx bridge. `CommandRegistry::refresh()` builds one `EnablementContext` snapshot from the active view and ANDs `requires.satisfied(ctx)` with the existing provider.
-- **Filters.** Filter rows derive mode and depth sets from the filter table where it already declares them.
+- **Evaluation.** `CommandSpecRow` carries the row over the existing bridge. One bridge call, `enablement_state(view)`, returns the active document's state as the same bits. `CommandRegistry::refresh()` asks its state provider once and ANDs the row with the existing provider. A registry without a state provider skips the matrix, so standalone registry tests are unaffected.
+- **Sources.** The 16-bit and 32-bit filter lists come from `docs/06-filters/filters-overview.md` (the Help's lists, transcribed). The 32-bit adjustment, adjustment-layer and selection lists come from the 32-bpc availability matrix in `docs/04-image-ops/32-bit-hdr.md`. Pictura's own filter entries (Last Filter, Convert for Smart Filters, Pictura Raw, Digimarc) are approximated.
 - **Verification.**
   - Rust tests check that every implemented catalogue id has exactly one row, that no row names an unknown id, and that the Help-sourced cases hold.
   - A Qt test opens documents in representative states and checks greying through the real registry.

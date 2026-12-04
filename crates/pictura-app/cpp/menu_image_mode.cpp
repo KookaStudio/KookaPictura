@@ -73,6 +73,17 @@ QString depthCommandId(int bits)
 // entry staying enabled as a no-op. Ported from photorust's Mode submenu.
 void MenuRegistrar::wireImageModeMenu()
 {
+    // The menu enablement matrix reads the document's mode, depth, selection
+    // and layer count from one snapshot per refresh.
+    commands_->setDocumentStateProvider([this]() {
+        PictureView* view = activeView();
+        if (!view) {
+            return CommandDocumentState{};
+        }
+        const EnablementState state = enablement_state(*view);
+        return CommandDocumentState{true, state.mode, state.depth, state.selection,
+                                    int(state.layers)};
+    });
     const std::pair<const char*, const char*> modes[] = {
         {command_ids::ImageModeBitmap, "bitmap"}, {command_ids::ImageModeGrayscale, "grayscale"},
         {command_ids::ImageModeIndexed, "indexed"}, {command_ids::ImageModeRgb, "rgb"},
