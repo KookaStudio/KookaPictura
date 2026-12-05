@@ -152,6 +152,7 @@ private:
     void buildMeasurementScaleMenu();
     void reloadMeasurementScalePresets();
     void openMeasurementScaleDialog();
+    void installDocumentStateProvider();
     void wireImageModeMenu();
     void wireImageAdjustments();
     void wireLayerAdjustments();

@@ -58,7 +58,7 @@ const SELECTION_16: Requires = Requires {
     selection: true,
     ..DOC_16
 };
-const SELECTION_32: Requires = Requires {
+const NEEDS_SELECTION: Requires = Requires {
     selection: true,
     source: Source::Help,
     ..DOC
@@ -445,15 +445,15 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("type.load.default.type.styles", DOC),
     ("type.save.default.type.styles", DOC),
     ("select.all", DOC),
-    ("select.deselect", SELECTION_32),
+    ("select.deselect", NEEDS_SELECTION),
     ("select.reselect", DOC),
-    ("select.inverse", SELECTION_32),
+    ("select.inverse", NEEDS_SELECTION),
     ("select.allLayers", DOC),
     ("select.deselectLayers", DOC),
     ("select.similarLayers", DOC),
     ("select.color.range", DOC_16),
     ("select.refine.edge", DOC_16),
-    ("select.modify.border", SELECTION_32),
+    ("select.modify.border", NEEDS_SELECTION),
     ("select.modify.smooth", SELECTION_16),
     ("select.modify.expand", SELECTION_16),
     ("select.modify.contract", SELECTION_16),

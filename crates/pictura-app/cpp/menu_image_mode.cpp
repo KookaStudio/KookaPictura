@@ -68,13 +68,11 @@ QString depthCommandId(int bits)
 
 } // namespace
 
-// Image > Mode. Each entry is checked for the document's mode / depth and
-// enabled when the engine can convert to it (the IMG-004 matrix), the checked
-// entry staying enabled as a no-op. Ported from photorust's Mode submenu.
-void MenuRegistrar::wireImageModeMenu()
+// The menu enablement matrix reads the document's mode, depth, selection and
+// layer count from one snapshot per refresh. It gates every command, so it is
+// installed once by registerHandlers(), not by any one menu's wiring.
+void MenuRegistrar::installDocumentStateProvider()
 {
-    // The menu enablement matrix reads the document's mode, depth, selection
-    // and layer count from one snapshot per refresh.
     commands_->setDocumentStateProvider([this]() {
         PictureView* view = activeView();
         if (!view) {
@@ -84,6 +82,13 @@ void MenuRegistrar::wireImageModeMenu()
         return CommandDocumentState{true, state.mode, state.depth, state.selection,
                                     int(state.layers)};
     });
+}
+
+// Image > Mode. Each entry is checked for the document's mode / depth and
+// enabled when the engine can convert to it (the IMG-004 matrix), the checked
+// entry staying enabled as a no-op. Ported from photorust's Mode submenu.
+void MenuRegistrar::wireImageModeMenu()
+{
     const std::pair<const char*, const char*> modes[] = {
         {command_ids::ImageModeBitmap, "bitmap"}, {command_ids::ImageModeGrayscale, "grayscale"},
         {command_ids::ImageModeIndexed, "indexed"}, {command_ids::ImageModeRgb, "rgb"},
