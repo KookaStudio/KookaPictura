@@ -2,7 +2,9 @@
 
 ## Purpose
 A context tool hint bar in the status bar with hint sources and pressed-key highlighting.
+
 ## Requirements
+
 ### Requirement: Context tool hint bar in the status bar
 
 The bottom status bar SHALL host a hint bar for the active tool instead of a flat
@@ -58,13 +60,12 @@ highlight SHALL clear when the key is released.
 
 ### Requirement: Footer direction chevrons
 
-The footer bar's direction pseudo-buttons SHALL use the Lucide chevron icons
-(up, down, left, right) tinted the same colour as the other pseudo-button text,
-in place of hand-painted chevrons. The chevrons SHALL remain part of the arrow
-keycap cluster.
+The footer bar's direction pseudo-buttons SHALL use the bundled disclosure
+chevrons, oriented up, down, left, and right and tinted the same colour as the
+other pseudo-button text. The chevrons SHALL remain part of the arrow keycap
+cluster.
 
-#### Scenario: Direction buttons use Lucide chevrons [uth_chevron_icons]
+#### Scenario: Direction buttons use bundled chevrons [uth_chevron_icons]
 
 - **WHEN** the footer shows the arrow-key direction cluster
-- **THEN** each direction uses a Lucide chevron icon tinted like the other pseudo-button text
-
+- **THEN** each direction uses the corresponding bundled chevron tinted like the other pseudo-button text

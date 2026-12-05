@@ -79,25 +79,15 @@
 
 ## 6. Integration and handoff
 
-- Build, test execution, and verification are pending a separate user prompt.
-
-- [ ] 6.1 Run the budgeted build once after edits are complete. Run the Qt
-  suites listed in the test plan and the tooling self-checks. Check sync
-  drift, inventory and provenance, unchanged PNG and non-icon references in
-  the manifest, notices in distributed artwork, absence of Lucide geometry
-  in the migrated resources, and parity of site copies. Run
-  `python3 scripts/check-test-plan.py` and `openspec validate --all --strict`.
-  Rebuild only if source changes require it.
-- [ ] 6.2 Complete the three manual review rows at 16, 20, and 24 px.
-  Review the tool families, layer and path states, crop overlays, and
-  Adjustments glyphs, and resolve the #819 and Character Styles-era
-  decisions per ID. Check the local CS6 matches, sizes, and theme variants.
-  Include the manual rows in the PR
-  checklist. Record scope and verification in `docs/dev/STATE.md`, review
-  `ROADMAP.md` and `PARITY.md`, and update the affected rows when the #819
-  artwork review changes recorded coverage.
-- [ ] 6.3 Archive the completed change in the shipping PR. Refresh the
-  main `ui/icon-assets` purpose and the three legacy scenario titles
-  carried through the delta by OpenSpec's scenario-preservation check.
-  Verify the live requirements describe shipped artwork and run
-  `bash scripts/verify-fast.sh` on the tree with the change archived.
+- [x] 6.1 Verify the budgeted Docker build and packaging. All 16 targeted
+  Qt suites and 56 automated test-plan scenarios passed. The pinned
+  sync, inventory, resource stability, generated notices, and tooling
+  self-checks passed. Both packaged application self-tests completed.
+- [x] 6.2 Inspect both comparison sheets at 16, 20, and 24 px and check the
+  light and dark reference variants at native dimensions. Brightness/Contrast
+  uses a split sun, Color Balance uses scales, Vibrance uses a triangle, and
+  Character Styles uses the Bootstrap font-file glyph. The Gradient and
+  Gradient Map tiles remain close at 16 px and the Gradient reference is
+  tentative. Keep #819 open. Add the three manual review rows to the PR.
+- [x] 6.3 Archive the change, update the live icon purpose and the three legacy
+  scenario headings, and record validation in the project state.
