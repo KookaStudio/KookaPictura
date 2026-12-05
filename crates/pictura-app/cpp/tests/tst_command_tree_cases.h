@@ -1,12 +1,18 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QHash>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtGui/QAction>
+#include <QtGui/QImage>
 #include <QtTest/QtTest>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
+#include <QtWidgets/QTabBar>
+#include <QtWidgets/QToolButton>
 
 #include <functional>
 
@@ -15,6 +21,10 @@
 #include "frame.h"
 #include "api/engine_bridge.h"
 #include "api/layers_api.h"
+#include "icons.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
+#include "theme.h"
 
 namespace pictura::test {
 
@@ -332,6 +342,96 @@ inline void undoLabelTracksHistory(pictura::PicturaMainWindow& window)
         QString::fromLatin1(pictura::command_ids::EditUndo))->text();
     QVERIFY(after != before);
     view->undo();
+}
+
+inline void panelCornerSurvivesElision(PicturaMainWindow& window)
+{
+    auto* column = window.columnForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(column);
+    column->setRailMode(false);
+    column->ensureGroupVisibleForTest(QStringLiteral("layersPanel"));
+    auto* group = column->groupForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(group && group->tabBar() && group->headerMenuButtonForTest());
+    auto* bar = group->tabBar();
+    auto* corner = group->headerMenuButtonForTest();
+    const int minWidth = column->minimumWidth();
+    const int maxWidth = column->maximumWidth();
+    const int tab = bar->currentIndex();
+    QVERIFY(tab >= 0);
+    const QString original = bar->tabText(tab);
+    const auto restore = qScopeGuard([&] {
+        bar->setTabText(tab, original);
+        column->setMinimumWidth(minWidth);
+        column->setMaximumWidth(maxWidth);
+    });
+    const QString longTitle = original.repeated(20);
+    bar->setTabText(tab, longTitle);
+    column->setFixedWidth(minWidth);
+    QCoreApplication::processEvents();
+    QCOMPARE(bar->elideMode(), Qt::ElideRight);
+    QVERIFY(bar->tabRect(tab).width() < bar->fontMetrics().horizontalAdvance(longTitle));
+    const QRect cornerInHeader(corner->mapTo(group->headerCornerForTest(), QPoint()), corner->size());
+    QVERIFY(corner->isVisible());
+    QVERIFY(group->headerCornerForTest()->rect().contains(cornerInHeader));
+    QVERIFY(group->headerMenuAtRightForTest());
+}
+
+inline void panelGroupChrome(PicturaMainWindow& window)
+{
+    pictura::PanelColumn* column =
+        window.columnForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(column != nullptr);
+    column->setRailMode(false);
+    column->showPanel(QStringLiteral("layersPanel"), true);
+    QCoreApplication::processEvents();
+    pictura::PanelGroup* group = column->groupForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(group != nullptr);
+    const QString title = group->titleForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(!title.isEmpty());
+
+    // Normal-mode tabs are iconless; the icon is retained for the iconic strip.
+    QVERIFY2(!group->tabHasIconForTest(title), "normal tab carries no icon");
+    QVERIFY2(!group->titleIconForTest(title).isNull(), "panel icon retained for iconic mode");
+    group->setCollapsedToIconsForTest(true);
+    QCoreApplication::processEvents();
+    QVERIFY2(!group->iconicIconForTest(QStringLiteral("layersPanel")).isNull(),
+             "iconic strip shows the panel icon");
+    group->setCollapsedToIconsForTest(false);
+    QCoreApplication::processEvents();
+
+    // The corner action button draws the bundled `panel.menu` glyph, not text,
+    // and keeps a right margin.
+    QToolButton* corner = group->headerMenuButtonForTest();
+    QVERIFY(corner != nullptr);
+    QVERIFY2(!corner->icon().isNull(), "corner glyph resolves");
+    QVERIFY2(corner->text().isEmpty(), "corner shows the glyph, not a character");
+    QVERIFY2(corner->icon().pixmap(16, 16).toImage()
+                 == pictura::icon(QStringLiteral("panel.menu")).pixmap(16, 16).toImage(),
+             "corner uses panel.menu");
+    QVERIFY2(group->headerCornerRightMarginForTest() > 0, "corner keeps a right margin");
+
+    // The header band paints the inactive-tab surface behind the corner.
+    QWidget* band = group->headerBandForTest();
+    QWidget* cornerWidget = group->headerCornerForTest();
+    QVERIFY(band != nullptr && cornerWidget != nullptr);
+    QVERIFY(band->height() > 0);
+    const QImage image = group->grab().toImage();
+    const qreal dpr = image.devicePixelRatio();
+    const QPoint gap = band->mapTo(group, QPoint(cornerWidget->x() + 2, 2));
+    const QColor gapColour =
+        image.pixelColor(int(gap.x() * dpr + 0.5), int(gap.y() * dpr + 0.5));
+    QCOMPARE(gapColour.rgba(), QColor(QStringLiteral("#363636")).rgba());
+
+    // The column header sits on the group-header shade with a one-step-darker
+    // bottom rule; the container keeps side rules only.
+    const QString sheet = qApp->styleSheet();
+    const QString baseHex = QStringLiteral("#363636");
+    const QString headerRuleHex =
+        pictura::Theme::shade(QColor(baseHex), -1).name(QColor::HexRgb);
+    QVERIFY2(sheet.contains(QStringLiteral("QWidget#panelColumnHeader { background: ")
+                            + baseHex + QStringLiteral("; border: 0; border-bottom: 1px solid ")
+                            + headerRuleHex + QStringLiteral("; }")),
+             "column header uses the group-header shade and a darker bottom rule");
 }
 
 } // namespace pictura::test
