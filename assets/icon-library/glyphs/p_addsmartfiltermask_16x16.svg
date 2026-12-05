@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <clipPath id="badge-gap">
+      <path d="M0 0h24v24H0Z M14.45 12.95v8.15h8.15v-8.15Z" clip-rule="evenodd" />
+    </clipPath>
+  </defs>
+  <defs>
+    <linearGradient id="rear" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.21" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.5" />
+    </linearGradient>
+  </defs>
+  <defs>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.77" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.27" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#badge-gap)">
+    <circle cx="9.05" cy="12.99" r="5.91" fill="url(#rear)" stroke="currentColor" stroke-width="1.16" stroke-opacity="0.47" />
+    <circle cx="13.18" cy="9.52" r="5.65" fill="url(#front)" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.87" />
+  </g>
+  <path d="M16.09 13.68h4.89c.5 0 .91.4.91.91v4.89c0 .5-.41.91-.91.91h-4.89c-.51 0-.91-.41-.91-.91v-4.89c0-.51.4-.91.91-.91Zm1.89 1.35v1.45h-1.46v1.11h1.46v1.45h1.11v-1.45h1.45v-1.11h-1.45v-1.45Z" fill-rule="evenodd" />
+</svg>

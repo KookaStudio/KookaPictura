@@ -5,9 +5,11 @@ import argparse
 from base64 import b64encode
 import html
 import json
+import os
 import re
 from pathlib import Path
 
+from icon_catalog import APP_MAP, SOL_CATALOG, icon_asset
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,6 +21,8 @@ def self_check():
     assert safe_relative('/tmp/example.png') is None
     assert svg_markup('<svg xmlns="x"><path d="M0 0"/></svg>') == '<svg xmlns="x"><path d="M0 0"/></svg>'
     assert svg_markup('<svg><script>alert(1)</script></svg>') == ''
+    preview = glyph_preview('<svg data-pictura-preserve-paint="true"><path fill="#000000"/></svg>')
+    assert 'fixed-paint' in preview and '--art-light' in preview
     return True
 
 
@@ -42,6 +46,14 @@ def glyph_preview(source):
     markup = svg_markup(source)
     if not markup:
         return '<span class="absent">No reference</span>'
+    if 'data-pictura-preserve-paint="true"' in markup:
+        dark = b64encode(markup.replace("currentColor", "#fff").encode("utf-8")).decode("ascii")
+        light = b64encode(markup.replace("currentColor", "#2b2b2b").encode("utf-8")).decode("ascii")
+        return (
+            '<span class="glyph fixed-paint" aria-hidden="true" '
+            f'style="--art:url(data:image/svg+xml;base64,{dark});'
+            f'--art-light:url(data:image/svg+xml;base64,{light})"></span>'
+        )
     svg_data = b64encode(markup.encode("utf-8")).decode("ascii")
     return (
         '<span class="glyph" aria-hidden="true" '
@@ -67,48 +79,83 @@ def main():
         if not args.photoshop_output:
             parser.error('--photoshop-output is required with --local')
         render_photoshop(local_map, args.photoshop_output)
-    elif args.source:
-        render_bootstrap(args.source, args.output)
     else:
-        parser.error('provide --source or --local')
+        render_app(args.source, args.output)
 
 
-def render_bootstrap(source, output):
-    map_path = ROOT / 'assets/icons/bootstrap-map.json'
+def render_app(source, output):
+    map_path = ROOT / APP_MAP
     if not map_path.is_file():
         raise SystemExit(f'missing mapping: {map_path}')
     mapping = json.loads(map_path.read_text())
+    entries = mapping['entries']
+    has_upstream = any(source_kind(entry)[1] for entry in entries.values())
+    if has_upstream and source is None:
+        raise SystemExit('provide --source for the Bootstrap artwork previews')
     legacy = json.loads((ROOT / 'assets/icon-comparison/lucide.json').read_text())['entries']
     legacy_map = json.loads((ROOT / 'assets/icons/lucide-map.json').read_text())['entries']
+    catalog = output.with_name('sol-icon-catalog.html')
     rows = []
-    for path in sorted((ROOT / 'assets/icons').glob('*.svg')):
-        ident = path.stem
-        entry = mapping['entries'][ident]
-        current = path.read_text()
+    for ident, entry in sorted(entries.items()):
+        current = (ROOT / icon_asset(ident, entries)).read_text()
         kind, slug = source_kind(entry)
-        upstream = read_bootstrap_svg(source, slug) if slug else ''
+        upstream = read_bootstrap_svg(source, slug) if has_upstream else None
         old = legacy.get(ident, '')
         old_record = legacy_map.get(ident, {})
         old_source = old_record.get('kind', '')
         if old_slug := old_record.get('slug'):
             old_source = f'{old_source}:{old_slug}'
-        searchable = f'{ident} {entry["source"]} {old_source}'
+        notes = entry.get('notes', '')
+        glyph = entry.get('glyph', '')
+        searchable = f'{ident} {entry["source"]} {old_source} {glyph} {notes}'
+        glyph_link = f'{catalog.name}#{glyph}' if glyph else ''
         rows.append(row_html(ident, searchable, kind, current, upstream, old,
-                             entry['source'], old_source))
-    info = mapping.get('bootstrap', {})
-    title = 'Bootstrap Icons vs Pictura'
-    meta = f"{len(rows)} icons | Bootstrap {info.get('version','unknown')} | {html.escape(info.get('commit',''))}"
-    document = comparison_page(title, meta, rows, 'bootstrap')
+                             entry['source'], old_source, notes, glyph, glyph_link))
+    mode = 'bootstrap' if has_upstream else 'app'
+    document = comparison_page('Pictura icon comparison', f'{len(rows)} icons',
+                               rows, mode, catalog.name)
     output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(document, encoding="utf-8")
+    render_catalog(entries, catalog, output.name)
+
+
+def render_catalog(entries, output, app_comparison):
+    bindings = {}
+    for icon_id, record in sorted(entries.items()):
+        if glyph := record.get('glyph'):
+            bindings.setdefault(glyph, []).append(icon_id)
+    rows = []
+    for file in sorted((ROOT / SOL_CATALOG).glob('*.svg')):
+        glyph = file.stem
+        mapped = bindings.get(glyph, [])
+        names = ', '.join(mapped)
+        used = 'mapped' if mapped else 'available'
+        search = f'{glyph} {names}'.lower()
+        url = attr(Path(os.path.relpath(file, output.parent)).as_posix())
+        has_color = re.search(
+            r'(?:fill|stroke|stop-color)\s*[:=]\s*["\']?\s*(?:#|rgba?\()',
+            file.read_text(encoding="utf-8"),
+        )
+        style = '' if has_color else ' mono'
+        target = html.escape(names) if mapped else '<span class="absent">Available</span>'
+        rows.append(
+            f'<tr id="{attr(glyph)}" data-kind="{used}" data-search="{attr(search)}">'
+            f'<td><code>{html.escape(glyph)}</code></td>'
+            f'<td><a href="{url}"><img class="catalog-glyph{style}" src="{url}" '
+            f'alt="{attr(glyph)}" loading="lazy"></a></td><td>{target}</td></tr>'
+        )
+    meta = f'{len(rows)} glyphs · {len(bindings)} mapped'
+    document = comparison_page('Sol icon catalog', meta, rows, 'catalog', app_comparison)
     output.write_text(document, encoding="utf-8")
 
 
 def render_photoshop(mapping, output):
     data = json.loads(mapping.read_text())
+    entries = json.loads((ROOT / APP_MAP).read_text())['entries']
     legacy = json.loads((ROOT / 'assets/icon-comparison/lucide.json').read_text())['entries']
     rows = []
-    for path in sorted((ROOT / 'assets/icons').glob('*.svg')):
-        ident = path.stem
+    for ident in sorted(entries):
+        path = ROOT / icon_asset(ident, entries)
         old = legacy.get(ident, '')
         match = data.get('entries', {}).get(ident)
         confidence = match.get('confidence', 'high') if isinstance(match, dict) else 'high'
@@ -155,6 +202,8 @@ def source_kind(entry):
         return 'bootstrap', source.split(':', 1)[1]
     if source.startswith('customized-bootstrap:'):
         return 'customized', source.split(':', 1)[1]
+    if source.startswith('simple-icons:'):
+        return 'simple-icons', ''
     return 'original', ''
 
 
@@ -169,14 +218,18 @@ def attr(value):
     return html.escape(value, quote=True)
 
 
-def row_html(ident, searchable, kind, current, upstream, old, source, old_source):
+def row_html(ident, searchable, kind, current, upstream, old, source, old_source, notes, glyph, glyph_link):
     previous = f'<small>{html.escape(old_source)}</small>' if old_source else ''
+    upstream_cell = f'<td class="svg">{glyph_preview(upstream)}</td>' if upstream is not None else ''
+    detail = f'<small>{html.escape(notes)}</small>' if notes else ''
+    if glyph_link:
+        detail += f'<small><a href="{attr(glyph_link)}">{html.escape(glyph)}</a></small>'
     return (f'<tr data-search="{attr(searchable.lower())}" data-kind="{kind}"><td><code>{html.escape(ident)}</code></td>'
-            f'<td class="svg">{glyph_preview(current)}</td><td class="svg">{glyph_preview(upstream)}</td>'
-            f'<td class="svg">{glyph_preview(old)}{previous}</td><td>{html.escape(source)}</td></tr>')
+            f'<td class="svg">{glyph_preview(current)}</td>{upstream_cell}'
+            f'<td class="svg">{glyph_preview(old)}{previous}</td><td>{html.escape(source)}{detail}</td></tr>')
 
 
-def comparison_page(title, meta, rows, mode):
+def comparison_page(title, meta, rows, mode, related=None):
     licenses = ''
     controls = (
         '<input id="q" type="search" aria-label="Filter icons" placeholder="Filter icons">'
@@ -186,21 +239,36 @@ def comparison_page(title, meta, rows, mode):
     )
     if mode == 'photoshop':
         headings = '<th>ID</th><th>Migrated Pictura</th><th>Previous Pictura</th><th>CS6 PNG</th><th>Match</th>'
-    else:
+    elif mode == 'catalog':
         controls += (
-            '<label>Provenance <select id="kind"><option value="all">All</option>'
-            '<option>bootstrap</option><option>customized</option><option>original</option>'
-            '</select></label>'
+            '<label>Usage <select id="kind"><option value="all">All glyphs</option>'
+            '<option value="mapped">Mapped to app</option>'
+            '<option value="available">Available</option></select></label>'
         )
+        licenses = '<a href="LICENSES/Kooka-Pictura-Icons-MIT.txt">Pictura icon MIT</a>'
+        headings = '<th>Sol glyph</th><th>Artwork</th><th>App icon IDs</th>'
+    else:
         licenses = (
-            '<a href="LICENSES/Bootstrap-Icons-MIT.txt">Bootstrap MIT</a> · '
             '<a href="LICENSES/Kooka-Pictura-Icons-MIT.txt">Pictura icon MIT</a> · '
             '<a href="LICENSES/Lucide.txt">Legacy Lucide licenses</a>'
         )
+        upstream_heading = ''
+        if mode == 'bootstrap':
+            controls += (
+                '<label>Provenance <select id="kind"><option value="all">All</option>'
+                '<option>bootstrap</option><option>customized</option><option>original</option>'
+                '<option>simple-icons</option>'
+                '</select></label>'
+            )
+            licenses = '<a href="LICENSES/Bootstrap-Icons-MIT.txt">Bootstrap MIT</a> · ' + licenses
+            upstream_heading = '<th>Bootstrap source</th>'
         headings = (
-            '<th>ID</th><th>Migrated Pictura</th><th>Bootstrap source</th>'
+            f'<th>ID</th><th>Migrated Pictura</th>{upstream_heading}'
             '<th>Previous Pictura</th><th>Provenance</th>'
         )
+    if related:
+        label = 'App icon comparison' if mode == 'catalog' else 'Sol icon catalog'
+        controls += f'<a href="{attr(related)}">{label}</a>'
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -226,7 +294,11 @@ def comparison_page(title, meta, rows, mode):
   .svg {{ min-width: 62px; }}
   .glyph {{ display: block; width: var(--size); height: var(--size); background: var(--icon);
             opacity: .8; mask: var(--art) center / contain no-repeat; }}
+  .glyph.fixed-paint {{ mask: none; background: var(--art) center / contain no-repeat; }}
+  .light .glyph.fixed-paint {{ background-image: var(--art-light); }}
   .ps {{ display: block; width: auto; height: auto; }}
+  .catalog-glyph {{ display: block; width: var(--size); height: var(--size); object-fit: contain; }}
+  body:not(.light) .catalog-glyph.mono {{ filter: invert(1); }}
   small {{ display: block; max-width: 220px; overflow-wrap: anywhere; }}
   a {{ color: var(--link); }}
 </style>

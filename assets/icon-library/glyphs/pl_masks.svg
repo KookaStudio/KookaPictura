@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="plate" x2="0%" y2="100%">
+      <stop stop-color="currentColor" stop-opacity="0.84" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.49" />
+    </linearGradient>
+  </defs>
+  <path d="M3.6 6.1h16.8c.65 0 1.05.47 1.05 1.03v9.74c0 .56-.4 1.03-1.05 1.03H3.6c-.65 0-1.05-.47-1.05-1.03V7.13c0-.56.4-1.03 1.05-1.03z M12 7.85a4.15 4.15 0 1 0 0 8.3 4.15 4.15 0 0 0 0-8.3z" fill-rule="evenodd" fill="url(#plate)" />
+  <rect x="2.55" y="6.1" width="18.9" height="11.8" fill="none" stroke="currentColor" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round" rx="1.05" />
+</svg>

@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <rect width="4" height="12" x="6" y="1" rx="1" />
-    <path d="M1.5 14a.5.5 0 0 0 0 1zm13 1a.5.5 0 0 0 0-1zm-13 0h13v-1h-13z" />
-  </g>
+  <path fill="currentColor" opacity="0.88" d="M 3.15,18.824 A 0.675,0.675 0 0 0 2.475,19.5 0.675,0.675 0 0 0 3.15,20.176 H 20.85 A 0.675,0.675 0 0 0 21.525,19.5 0.675,0.675 0 0 0 20.85,18.824 Z" />
+  <rect x="5.5" y="4.7" width="5" height="12.9" rx="0.42" fill="currentColor" opacity="1" />
+  <rect x="13.65" y="9.7" width="4.85" height="7.9" rx="0.42" fill="currentColor" opacity="0.76" />
 </svg>

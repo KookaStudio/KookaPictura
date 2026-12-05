@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3" />
-  </g>
+  <circle cx="5.55" cy="12" r="1.58" fill="currentColor" />
+  <circle cx="12" cy="12" r="1.58" fill="currentColor" />
+  <circle cx="18.45" cy="12" r="1.58" fill="currentColor" />
 </svg>

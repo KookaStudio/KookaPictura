@@ -1,6 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3 13l1.5-5 5.2-5.2 3.5 3.5-5.2 5.2L3 13zm0 0 3-3" transform="translate(1 0)" />
-    <path d="M1.5 3.1h3.2M3.1 1.5v3.2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.645" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.235" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(2 0) translate(0.0652694611 -0.0461077844) scale(0.9101796407)">
+    <path d="M7.9 7.5 13.2 4l6.5 6.3-3.4 5.6L3.4 20.8z M13.5 4.3 16.5 1.6l6 6-2.8 2.8z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 16.525,0.602 13.523,3.303 13.287,3.074 7.293,7.031 2.713,20.568 3.658,21.479 16.791,16.49 20.115,11.01 23.525,7.6 Z m -0.051,1.998 5,5 -1.732,1.732 -5.174,-5.018 z m -3.369,2.332 5.639,5.545 -2.934,4.834 L 4.578,19.578 8.506,7.969 Z" />
+    <path fill="currentColor" d="m 11.199,12.426 a 0.575,0.575 0 0 0 -0.406,0.168 l -7.5,7.5 a 0.575,0.575 0 0 0 0,0.812 0.575,0.575 0 0 0 0.814,0 l 7.5,-7.5 a 0.575,0.575 0 0 0 0,-0.812 0.575,0.575 0 0 0 -0.408,-0.168 z" />
+    <path fill="currentColor" d="m 12.199,10.15 c -1.126,0 -2.049,0.923 -2.049,2.049 0,1.126 0.923,2.051 2.049,2.051 1.126,0 2.051,-0.925 2.051,-2.051 0,-1.126 -0.925,-2.049 -2.051,-2.049 z m 0,1.1 c 0.531,0 0.951,0.418 0.951,0.949 0,0.531 -0.42,0.951 -0.951,0.951 -0.531,0 -0.949,-0.42 -0.949,-0.951 0,-0.531 0.418,-0.949 0.949,-0.949 z" />
+    <path fill="currentColor" opacity="0.579" d="m 16.979,3.514 a 0.4,0.4 0 0 0 -0.566,0.008 0.4,0.4 0 0 0 0.01,0.566 L 19.621,7.188 a 0.4,0.4 0 0 0 0.566,-0.01 0.4,0.4 0 0 0 -0.01,-0.564 z" />
   </g>
+  <path transform="translate(-2.1 0)" d="M3.35 4.15h4.25m-2.125-2.125v4.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
 </svg>

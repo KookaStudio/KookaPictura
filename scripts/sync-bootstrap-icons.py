@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce the checked-in Bootstrap artwork from the pinned npm release."""
+"""Synchronize desktop icon derivatives and provenance."""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +9,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from icon_catalog import APP_MAP, ICON_DIR, icon_asset, resource_icons
 
 ROOT = Path(__file__).resolve().parents[1]
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -37,9 +39,20 @@ def self_check() -> None:
         "    <file>icons/first.svg</file>\n"
         "    <file>cursors/brush.svg</file>\n  </qresource>\n</RCC>\n"
     )
-    assert resource_manifest(manifest, {"first", "second"}) == manifest
+    entries = {"first": {"source": "original"}, "second": {"source": "original"}}
+    assert resource_manifest(manifest, entries) == manifest
+    entries = {
+        "first": {"source": "original", "glyph": "plus"},
+        "second": {"source": "original", "glyph": "plus", "asset": "first"},
+    }
+    aliased = manifest.replace(
+        '<file>icons/second.svg</file>',
+        '<file alias="icons/second.svg">icons/first.svg</file>',
+    )
+    assert resource_manifest(manifest, entries) == aliased
+    assert resource_manifest(aliased, entries) == aliased
     try:
-        resource_manifest(manifest, {"second", "missing"})
+        resource_manifest(manifest, {"second": {}, "missing": {}})
     except ValueError:
         pass
     else:
@@ -69,25 +82,28 @@ def normalize(source: str, color: str = "currentColor") -> str:
     return ET.tostring(svg, encoding="unicode") + "\n"
 
 
-def resource_manifest(manifest: str, ids: set[str]) -> str:
+def resource_manifest(manifest: str, entries: dict) -> str:
     # Keep the existing positions of the PNGs and SVGs and the unrelated
     # resource lines, whose serialize order is part of the checked-in file.
-    prefix = "icons/"
-    svg_paths = [
-        item.text for block in ET.fromstring(manifest).findall("qresource")
-        if block.get("prefix") == "/"
-        for item in block.findall("file")
-        if item.text and item.text.startswith(prefix) and item.text.endswith(".svg")
-    ]
-    expected = {f"{prefix}{icon_id}.svg" for icon_id in ids}
-    if len(set(svg_paths)) != len(svg_paths) or set(svg_paths) != expected:
+    ids = [icon_id for icon_id, _ in resource_icons(ET.fromstring(manifest))]
+    if len(set(ids)) != len(ids) or set(ids) != entries.keys():
         raise ValueError("Qt SVG resource inventory differs from the fixed icon IDs")
-    pending = iter(svg_paths)
-    return re.sub(
-        r"(?m)^(\s*<file>)icons/[^<]+\.svg(</file>)$",
-        lambda match: f"{match[1]}{next(pending)}{match[2]}",
+    def binding(match):
+        public = match[2] or match[3]
+        icon_id = public.removeprefix("icons/").removesuffix(".svg")
+        # A QRC path is relative to assets/pictura.qrc.
+        source = icon_asset(icon_id, entries).relative_to("assets").as_posix()
+        alias = f' alias="{public}"' if source != public else ""
+        return f"{match[1]}<file{alias}>{source}</file>"
+
+    updated, count = re.subn(
+        r'(?m)^([ \t]*)<file(?: alias="(icons/[^"]+\.svg)")?>(icons/[^<]+\.svg)</file>$',
+        binding,
         manifest,
     )
+    if count != len(ids):
+        raise ValueError("Qt SVG resources must each occupy one file entry")
+    return updated
 
 
 def drift(outputs: dict[Path, bytes]) -> list[Path]:
@@ -102,20 +118,31 @@ def provenance_markdown(artwork: dict) -> str:
     lines = [
         "# Icon provenance and rename map",
         "",
-        "Generated from `assets/icons/bootstrap-map.json` by "
+        "Generated from `assets/icons/app-map.json` by "
         "`scripts/sync-bootstrap-icons.py`.",
         "",
-        "## Upstream and local artwork",
+        "## Icon artwork",
         "",
-        f"- Bootstrap Icons {pin['version']} from commit `{pin['commit']}`. "
-        "The MIT terms are in `LICENSES/Bootstrap-Icons-MIT.txt`.",
-        f"- Pinned npm archive SHA-256 `{pin['sha256']}`.",
-        "- Stock and adapted artwork retain their upstream slugs. Original SVG "
-        "drawings are attributed in `assets/PROVENANCE.md`.",
-        "- Stock artwork is scaled from a native 16-unit grid to a 24-unit viewBox. "
-        "The Qt loader supplies tint at render time.",
+    ]
+    if counts["bootstrap"] or counts["customized-bootstrap"]:
+        lines += [
+            f"- Bootstrap Icons {pin['version']} from commit `{pin['commit']}`. "
+            "The MIT terms are in `LICENSES/Bootstrap-Icons-MIT.txt`.",
+            f"- Pinned npm archive SHA-256 `{pin['sha256']}`.",
+            "- Stock and adapted artwork retain their upstream slugs.",
+        ]
+    lines += [
+        "- Project SVG drawings are attributed in `assets/PROVENANCE.md` and "
+        "licensed under `LICENSES/Kooka-Pictura-Icons-MIT.txt`.",
+    ]
+    if counts["simple-icons"]:
+        lines.append("- Brand glyphs from Simple Icons v15 are recorded under CC0-1.0.")
+    lines += [
+        "- The Qt loader supplies tint at render time.",
+        "- Sol source glyphs are in `assets/icon-library/glyphs/`. Shared render "
+        "assets keep each app ID through Qt resource aliases.",
         "- The website copies the corresponding desktop SVGs. The stylesheet "
-        "uses the same down-chevron geometry with fixed color variants.",
+        "uses the desktop Down geometry with fixed color variants.",
         "- The pre-migration icons are in `assets/icon-comparison/lucide.json`, with "
         "`assets/icons/lucide-map.json` and `LICENSES/Lucide.txt` as historical references.",
         "",
@@ -123,10 +150,11 @@ def provenance_markdown(artwork: dict) -> str:
         "",
     ]
     lines.extend(f"- `{kind}` · {count}" for kind, count in sorted(counts.items()))
-    lines.extend(["", "| Pictura ID | Source | Notes |", "|---|---|---|"])
+    lines.extend(["", "| Pictura ID | Source | Sol glyph | Shared asset | Notes |", "|---|---|---|---|---|"])
     for icon_id, record in sorted(entries.items()):
         notes = record.get("notes", "").replace("|", r"\|")
-        lines.append(f"| `{icon_id}` | `{record['source']}` | {notes} |")
+        lines.append(f"| `{icon_id}` | `{record['source']}` | {record.get('glyph', '')} | "
+                     f"{record.get('asset', '')} | {notes} |")
     return "\n".join(lines) + "\n"
 
 
@@ -140,15 +168,17 @@ def main() -> int:
         self_check()
         print("sync-bootstrap-icons: self-check OK")
         return 0
-    if args.source is None:
-        parser.error("--source is required")
-    icons = ROOT / "assets/icons"
+    icons = ROOT / ICON_DIR
     try:
-        artwork = json.loads((icons / "bootstrap-map.json").read_text(encoding="utf-8"))
-        version = json.loads((args.source.parent / "package.json").read_text(encoding="utf-8"))
-        if version["name"] != "bootstrap-icons" or version["version"] != artwork["bootstrap"]["version"]:
-            raise ValueError("source directory does not belong to the pinned Bootstrap Icons version")
+        artwork = json.loads((ROOT / APP_MAP).read_text(encoding="utf-8"))
         entries = artwork["entries"]
+        if any(record["source"].startswith(("bootstrap:", "customized-bootstrap:"))
+               for record in entries.values()):
+            if args.source is None:
+                parser.error("--source is required for Bootstrap-derived icons")
+            version = json.loads((args.source.parent / "package.json").read_text(encoding="utf-8"))
+            if version["name"] != "bootstrap-icons" or version["version"] != artwork["bootstrap"]["version"]:
+                raise ValueError("source directory does not belong to the pinned Bootstrap Icons version")
         outputs = {}
         for icon_id, record in entries.items():
             kind, _, slug = record["source"].partition(":")
@@ -159,15 +189,16 @@ def main() -> int:
                 for base in [slug, *record.get("sources", [])]:
                     if not (args.source / f"{base}.svg").is_file():
                         raise ValueError(f"{icon_id}: missing upstream source {base}")
-        source = (args.source / "chevron-down.svg").read_text(encoding="utf-8")
+        down = ROOT / icon_asset("chevron.down", entries)
+        source = outputs[down].decode("utf-8") if down in outputs else down.read_text(encoding="utf-8")
         for suffix, color in (("", "#e0e0e0"), ("-light", "#2b2b2b"), ("-disabled", "#808080")):
             path = ROOT / f"assets/ui/select-chevron{suffix}.svg"
-            outputs[path] = normalize(source, color).encode()
+            outputs[path] = source.replace("currentColor", color).encode()
         qrc = ROOT / "assets/pictura.qrc"
-        outputs[qrc] = resource_manifest(qrc.read_text(encoding="utf-8"), set(entries)).encode()
+        outputs[qrc] = resource_manifest(qrc.read_text(encoding="utf-8"), entries).encode()
         outputs[ROOT / "docs/dev/icon-provenance.md"] = provenance_markdown(artwork).encode()
         for site_file in sorted((ROOT / "site/icons").glob("*.svg")):
-            desktop_file = icons / site_file.name
+            desktop_file = ROOT / icon_asset(site_file.stem, entries)
             outputs[site_file] = (
                 outputs[desktop_file] if desktop_file in outputs else desktop_file.read_bytes()
             )

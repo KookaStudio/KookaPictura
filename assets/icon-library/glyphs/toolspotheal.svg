@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="pad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset=".31" stop-color="currentColor" stop-opacity=".68" />
+      <stop offset=".36" stop-color="currentColor" stop-opacity=".96" />
+      <stop offset=".64" stop-color="currentColor" stop-opacity=".96" />
+      <stop offset=".69" stop-color="currentColor" stop-opacity=".68" />
+    </linearGradient>
+  </defs>
+  <path d="M11 7.7a6.05 6.05 0 1 0-5.62 10.36" stroke="currentColor" stroke-width="1.25" stroke-dasharray="1.5 1.35" />
+  <g transform="translate(5.15 1.7) scale(.85)">
+    <g transform="rotate(-47 12 12)">
+      <path d="M6.9 7.65h10.2a4.35 4.35 0 0 1 0 8.7H6.9a4.35 4.35 0 0 1 0-8.7Zm.35 1.63a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06Zm-2.4 2.2a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06Zm2.4 2.21a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06Zm9.5-4.41a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06Zm2.4 2.2a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06Zm-2.4 2.21a.53.53 0 1 0 0 1.06.53.53 0 0 0 0-1.06ZM10.4 9.9a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm2.77-.65a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm-1.17 2.1a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm2 1.3a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm-3.57.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm1.9 1.23a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Z" fill="url(#pad)" fill-rule="evenodd" />
+    </g>
+  </g>
+</svg>

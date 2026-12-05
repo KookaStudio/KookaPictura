@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="dialogShade" x2="0%" y2="100%">
+      <stop stop-color="currentColor" stop-opacity="0.5" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.18" />
+    </linearGradient>
+  </defs>
+  <rect x="3.2" y="3.2" width="17.6" height="17.6" rx=".36" fill="url(#dialogShade)" stroke="currentColor" stroke-width="1.45" />
+  <path d="M3.75 3.8h16.5v3.35H3.75Z" fill="currentColor" fill-opacity=".27" />
+  <path d="M3.45 7.37h17.1" stroke="currentColor" stroke-width="1.2" stroke-opacity=".83" />
+</svg>

@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 3v6a2 2 0 0 0 2 2h6m-2.5-2.5L12 11l-2.5 2.5" />
-  </g>
+  <path fill="currentColor" opacity="0.97" d="M 4.75,8.625 A 0.725,0.725 0 0 0 4.025,9.35 v 6.25 l -0.562,-0.562 a 0.725,0.725 0 0 0 -1.025,0 0.725,0.725 0 0 0 0,1.025 l 1.801,1.801 a 0.725,0.725 0 0 0 0.301,0 0.725,0.725 0 0 0 0.211,0.211 0.725,0.725 0 0 0 0.211,-0.211 0.725,0.725 0 0 0 0.301,0 L 7.062,16.062 a 0.725,0.725 0 0 0 0,-1.025 0.725,0.725 0 0 0 -1.025,0 l -0.562,0.562 v -5.525 H 8.15 A 0.725,0.725 0 0 0 8.875,9.35 0.725,0.725 0 0 0 8.15,8.625 Z" />
+  <rect x="11" y="8.3" width="9.3" height="9.3" rx="0.54" fill="currentColor" opacity="0.86" />
 </svg>

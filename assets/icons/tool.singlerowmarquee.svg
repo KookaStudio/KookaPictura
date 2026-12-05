@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M2 6h12v4H2z" stroke-dasharray="1.45 1.65" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <g transform="translate(-1.5294117647 -3.5294117647) scale(1.1274509804)">
+    <path fill="currentColor" d="M 1.801,8.9 V 15.1 H 5.25 v -1.5 H 3.301 V 10.4 H 5.25 V 8.9 Z m 6.449,0 v 1.5 h 2.301 V 8.9 Z m 5.199,0 V 10.4 H 15.75 V 8.9 Z m 5.301,0 v 1.5 h 1.949 v 3.199 H 18.75 v 1.5 h 3.449 V 8.9 Z M 8.25,13.6 v 1.5 h 2.301 v -1.5 z m 5.199,0 v 1.5 H 15.75 v -1.5 z" />
   </g>
 </svg>

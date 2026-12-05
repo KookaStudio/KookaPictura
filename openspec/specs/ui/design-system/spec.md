@@ -367,12 +367,12 @@ same disabled treatment, and the same rendered height, declared once in the
 global stylesheet. The numeric field, the editable combo box's inner editor, and
 the options-bar workspace switcher SHALL resolve to that same definition. Input, editable-input, and select
 text SHALL use a single shared size one pixel under the application default, so
-no input family member disagrees. The down/up arrow SHALL use the migrated
-single-chevron geometry. The numeric field's arrow and spin-box arrows SHALL
+no input family member disagrees. The down/up arrows SHALL use the bundled
+Sol Down and Up geometry. The numeric field's arrow and spin-box arrows SHALL
 be tinted at render time. The select's drop-down SHALL use the same geometry
 in the family's foreground colour, with a dimmed disabled variant. The select's drop-down cell
-SHALL be flat and SHALL reserve the value's trailing space so the chevron never
-overlaps the value. Spin-box arrows SHALL use the same chevron.
+SHALL be flat and SHALL reserve the value's trailing space so the arrow never
+overlaps the value. Spin-box arrows SHALL use the same geometry.
 
 #### Scenario: One input surface [ds_input_family_surface]
 
@@ -397,14 +397,15 @@ overlaps the value. Spin-box arrows SHALL use the same chevron.
 
 - **WHEN** a combo box and the workspace switcher are shown
 - **THEN** both draw the shared input surface, a flat drop-down cell that reserves
-  the value's trailing space, and the same dropdown chevron in the family
+  the value's trailing space, and the same dropdown arrow in the family
   foreground colour
 
 #### Scenario: The chevron follows the family [ds_input_family_chevron]
 
 - **WHEN** the theme family changes
 - **THEN** every select and spin-box arrow is drawn in the new family's
-  foreground colour, up and down pointing as the control requires
+  foreground colour, with fixed-color copies sharing the bundled Down
+  alpha mask and the Up icon pointing in the opposite direction
 
 ### Requirement: Checkbox tick
 

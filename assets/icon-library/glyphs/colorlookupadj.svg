@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <rect x="3.8" y="3.8" width="4.95" height="4.95" rx=".24" fill="#eef0f1" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="9.3" y="3.8" width="4.95" height="4.95" rx=".24" fill="#cdd1d3" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="14.8" y="3.8" width="4.95" height="4.95" rx=".24" fill="#aeb6ba" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="3.8" y="9.3" width="4.95" height="4.95" rx=".24" fill="#949da2" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="9.3" y="9.3" width="4.95" height="4.95" rx=".24" fill="#7c858b" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="14.8" y="9.3" width="4.95" height="4.95" rx=".24" fill="#646e73" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="3.8" y="14.8" width="4.95" height="4.95" rx=".24" fill="#525b60" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="9.3" y="14.8" width="4.95" height="4.95" rx=".24" fill="#3c4248" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+  <rect x="14.8" y="14.8" width="4.95" height="4.95" rx=".24" fill="#25282d" stroke="currentColor" stroke-opacity=".22" stroke-width=".34" />
+</svg>

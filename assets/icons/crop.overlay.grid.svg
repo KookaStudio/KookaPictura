@@ -1,6 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2" y="2" width="12" height="12" rx="0.8" />
-    <path d="M5 2v12m3-12v12m3-12v12M2 5h12m-12 3h12m-12 3h12" />
-  </g>
+  <defs>
+    <linearGradient x1="0" x2="0" y1="0" y2="1" id="panel">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.46" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.24" />
+    </linearGradient>
+  </defs>
+  <path fill="currentColor" d="m 2.58,3.561 c -0.581,0 -1.07,0.489 -1.07,1.07 V 19.369 c 0,0.581 0.489,1.07 1.07,1.07 H 21.42 c 0.581,0 1.07,-0.489 1.07,-1.07 V 4.631 c 0,-0.581 -0.489,-1.07 -1.07,-1.07 z M 2.891,4.939 h 18.219 V 19.061 H 2.891 Z" />
+  <rect x="3.9" y="5.95" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="9.6" y="5.95" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="15.3" y="5.95" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="3.9" y="9.2" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="9.6" y="9.2" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="15.3" y="9.2" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="3.9" y="12.45" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="9.6" y="12.45" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="15.3" y="12.45" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="3.9" y="15.7" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="9.6" y="15.7" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
+  <rect x="15.3" y="15.7" width="4.8" height="2.35" rx="0.18" fill="url(#panel)" />
 </svg>

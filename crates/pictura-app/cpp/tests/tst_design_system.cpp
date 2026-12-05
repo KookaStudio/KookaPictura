@@ -687,6 +687,7 @@ void DesignSystemTest::inputChevronsFollowTheme()
     }
 
     QImage mask;
+    QImage toolbarMask;
     for (const auto& [resource, color] : {
              std::pair{dark, QColor(QStringLiteral("#e0e0e0"))},
              std::pair{light, QColor(QStringLiteral("#2b2b2b"))},
@@ -694,11 +695,12 @@ void DesignSystemTest::inputChevronsFollowTheme()
          }) {
         QSvgRenderer renderer(resource);
         QVERIFY(renderer.isValid());
-        QImage image(48, 48, QImage::Format_ARGB32);
-        image.fill(Qt::transparent);
-        QPainter painter(&image);
+        QPixmap pixmap(48, 48);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
         renderer.render(&painter);
         painter.end();
+        const QImage image = pixmap.toImage();
         bool hasTint = false;
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
@@ -709,6 +711,13 @@ void DesignSystemTest::inputChevronsFollowTheme()
         const QImage alpha = image.convertToFormat(QImage::Format_Alpha8);
         if (mask.isNull()) {
             mask = alpha;
+            // Toolbar icons apply a uniform tint at 80% opacity.
+            QPainter tint(&pixmap);
+            tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tint.setOpacity(0.8);
+            tint.fillRect(pixmap.rect(), Qt::white);
+            tint.end();
+            toolbarMask = pixmap.toImage().convertToFormat(QImage::Format_Alpha8);
         } else {
             QCOMPARE(alpha, mask);
         }
@@ -716,6 +725,9 @@ void DesignSystemTest::inputChevronsFollowTheme()
     const QImage up = pictura::icon(QStringLiteral("chevron.up")).pixmap(24, 24).toImage();
     const QImage down = pictura::icon(QStringLiteral("chevron.down")).pixmap(24, 24).toImage();
     QVERIFY(!up.isNull() && !down.isNull() && up != down);
+    const QIcon toolbarDown = pictura::icon(QStringLiteral("chevron.down"), QColor(Qt::white));
+    QCOMPARE(toolbarDown.pixmap(48, 48).toImage().convertToFormat(QImage::Format_Alpha8),
+             toolbarMask);
 }
 
 #include "qt_test_support.h"

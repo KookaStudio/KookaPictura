@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M1 0a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5v-1H2v-1h4v-1H4v-1h2v-1H2v-1h4V9H4V8h2V7H2V6h4V2h1v4h1V4h1v2h1V2h1v4h1V4h1v2h1V2h1v4h1V1a1 1 0 0 0-1-1z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.601" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.229" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-1.4963325183 -3.4963325183) scale(1.1246943765)">
+    <path d="M2.5 6.8h19v10.4h-19z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 1.775,6.074 V 17.926 H 22.225 V 6.074 Z M 3.225,7.525 H 20.775 V 16.475 H 3.225 Z" />
+    <path fill="currentColor" d="M 8.65,11.475 A 0.525,0.525 0 0 0 8.125,12 v 5 A 0.525,0.525 0 0 0 8.65,17.525 0.525,0.525 0 0 0 9.176,17 V 12 A 0.525,0.525 0 0 0 8.65,11.475 Z m 6.699,0 A 0.525,0.525 0 0 0 14.824,12 v 5 a 0.525,0.525 0 0 0 0.525,0.525 A 0.525,0.525 0 0 0 15.875,17 V 12 A 0.525,0.525 0 0 0 15.35,11.475 Z M 5.25,13.375 A 0.525,0.525 0 0 0 4.725,13.9 V 17 A 0.525,0.525 0 0 0 5.25,17.525 0.525,0.525 0 0 0 5.775,17 V 13.9 A 0.525,0.525 0 0 0 5.25,13.375 Z m 6.75,0 a 0.525,0.525 0 0 0 -0.525,0.525 V 17 A 0.525,0.525 0 0 0 12,17.525 0.525,0.525 0 0 0 12.525,17 V 13.9 A 0.525,0.525 0 0 0 12,13.375 Z m 6.75,0 a 0.525,0.525 0 0 0 -0.525,0.525 V 17 A 0.525,0.525 0 0 0 18.75,17.525 0.525,0.525 0 0 0 19.275,17 V 13.9 A 0.525,0.525 0 0 0 18.75,13.375 Z" />
+    <path fill="currentColor" opacity="0.685" d="M 4.551,8.68 A 0.32,0.32 0 0 0 4.23,9 0.32,0.32 0 0 0 4.551,9.32 H 19.449 A 0.32,0.32 0 0 0 19.77,9 0.32,0.32 0 0 0 19.449,8.68 Z" />
   </g>
 </svg>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)">
-    <path d="M6.4 12.4H2.6a.9.9 0 0 1-.9-.9V5.8a.9.9 0 0 1 .9-.9h2L5.9 3h3.8l1.2 1.9h2a.9.9 0 0 1 .9.9v1.4M3.55 6.7h1.4" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="10.9" cy="10.7" r="3.35" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="10.9" cy="10.7" r="1.85" fill="currentColor" fill-opacity=".52" />
-  </g>
+  <path d="M3.9 6.28h3.36l1.42-2.19h5.07l1.55 2.19h3.72c.83 0 1.5.68 1.5 1.51v4.56a5.33 5.33 0 0 0-8.28 3.92H3.9c-.82 0-1.51-.66-1.51-1.51V7.79c0-.83.69-1.51 1.51-1.51Z M11.27 8.67a2.78 2.78 0 1 0 0 5.56 2.78 2.78 0 1 0 0-5.56Z M4.12 7.95v1.13h2.57V7.95Z" fill="currentColor" fill-rule="evenodd" opacity=".92" />
+  <circle cx="11.27" cy="11.45" r="1.64" fill="currentColor" opacity="0.92" />
+  <circle cx="17.55" cy="16.78" r="4.14" fill="currentColor" fill-opacity="0.18" />
+  <path fill="currentColor" d="m 17.551,11.93 c -2.67,0 -4.852,2.179 -4.852,4.85 0,2.67 2.181,4.852 4.852,4.852 2.67,0 4.85,-2.181 4.85,-4.852 0,-2.67 -2.179,-4.85 -4.85,-4.85 z m 0,1.42 c 1.903,0 3.43,1.527 3.43,3.43 0,1.903 -1.527,3.432 -3.43,3.432 -1.903,0 -3.432,-1.529 -3.432,-3.432 0,-1.903 1.529,-3.43 3.432,-3.43 z" />
+  <path d="M17.55 13.18a3.6 3.6 0 0 1 0 7.2Z" fill="currentColor" opacity="0.46" />
 </svg>

@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2" y="4" width="12" height="8" rx="0.9" />
-    <path d="M3 5h2v6H3z" fill="currentColor" stroke="none" fill-opacity="0.2" />
-    <path d="M5 5h2v6H5z" fill="currentColor" stroke="none" fill-opacity="0.42" />
-    <path d="M7 5h2v6H7z" fill="currentColor" stroke="none" fill-opacity="0.64" />
-    <path d="M9 5h2v6H9z" fill="currentColor" stroke="none" fill-opacity="0.82" />
-    <path d="M11 5h2v6h-2z" fill="currentColor" stroke="none" fill-opacity="1" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="1" y2="0" id="ramp">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.12" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="1" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-2.1538461538 -4.1538461538) scale(1.1794871795)">
+    <path d="M3 5.55h18v12.9H3z" fill="url(#ramp)" />
+    <path fill="currentColor" d="M 2.25,4.801 V 19.199 h 19.5 V 4.801 Z m 1.5,1.5 h 16.5 V 17.699 H 3.75 Z" />
   </g>
 </svg>

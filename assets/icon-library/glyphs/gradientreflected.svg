@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="reflected-ramp" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".04" />
+      <stop offset=".5" stop-color="currentColor" stop-opacity=".90" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
+    </linearGradient>
+  </defs>
+  <rect x="3.5" y="3.5" width="17" height="17" rx=".9" fill="url(#reflected-ramp)" />
+</svg>

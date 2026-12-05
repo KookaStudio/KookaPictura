@@ -1,5 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M0 1.5A1.5 1.5 0 0 1 1.5 0h13A1.5 1.5 0 0 1 16 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 0 14.5zM1.5 1a.5.5 0 0 0-.5.5V5h4V1zM5 6H1v4h4zm1 4h4V6H6zm-1 1H1v3.5a.5.5 0 0 0 .5.5H5zm1 0v4h4v-4zm5 0v4h3.5a.5.5 0 0 0 .5-.5V11zm0-1h4V6h-4zm0-5h4V1.5a.5.5 0 0 0-.5-.5H11zm-1 0V1H6v4z" />
-  </g>
+  <path d="M3.38 5.6h17.24v12.8H3.38Z M7 6.65h1.54v3.2h2.7v-3.2h1.54v2.14h2.68V6.65H17v3.92h2.3v1.52H17v1.97h2.3v1.52H17v1.77h-1.54v-1.77h-2.68v1.77h-1.54v-1.77h-2.7v1.77H7v-1.77H4.7v-1.52H7v-3.79H4.7V8.75H7Z M8.54 11.37h2.7v2.69h-2.7Zm4.24-1.06h2.68v3.75h-2.68Z" fill="currentColor" fill-rule="evenodd" />
 </svg>

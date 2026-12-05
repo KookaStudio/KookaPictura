@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9q-.13 0-.25.031A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.714.82-1z" />
-    <path d="M9 5.5a3 3 0 0 0-2.83 4h1.098A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.535a4 4 0 0 1-.82 1H12a3 3 0 1 0 0-6z" />
-  </g>
+  <path d="M7.45 10.35V7.55a4.55 4.55 0 0 1 9.1 0v2.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M7.45 13.65v2.8a4.55 4.55 0 0 0 9.1 0v-2.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path fill="currentColor" d="M 12,6.824 A 1.025,1.025 0 0 0 10.975,7.85 V 16.15 A 1.025,1.025 0 0 0 12,17.176 1.025,1.025 0 0 0 13.025,16.15 V 7.85 A 1.025,1.025 0 0 0 12,6.824 Z" />
+  <path fill="currentColor" opacity=".48" d="M 10.051,9.801 A 0.3,0.3 0 0 0 9.75,10.1 v 3.801 a 0.3,0.3 0 0 0 0.301,0.299 0.3,0.3 0 0 0 0.299,-0.299 V 10.1 A 0.3,0.3 0 0 0 10.051,9.801 Z m 3.898,0 a 0.3,0.3 0 0 0 -0.299,0.299 v 3.801 A 0.3,0.3 0 0 0 13.949,14.199 0.3,0.3 0 0 0 14.25,13.9 V 10.1 A 0.3,0.3 0 0 0 13.949,9.801 Z" />
 </svg>

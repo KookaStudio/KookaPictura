@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 2 14 6.5l-2.3 7H4.3L2 6.5z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.475" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.215" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-1.2057416268 -3.2057416268) scale(1.1004784689)">
+    <path d="M7.35 4.6h9.3l4.8 7.4-4.8 7.4h-9.3L2.55 12z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 6.902,3.775 1.566,12 6.902,20.225 H 17.098 L 22.434,12 17.098,3.775 Z M 7.799,5.426 H 16.201 L 20.467,12 16.201,18.574 H 7.799 L 3.533,12 Z" />
   </g>
 </svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M4.17 10.57a7.3 7.3 0 1 1 1.14 9.18" fill="none" stroke="currentColor" stroke-width="1.51" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="M3.46 6.63v5.02h5.13l-2.2-2.12Z" fill="currentColor" />
+  <path d="M13.55 18.3a5.13 5.13 0 0 0 1.52-5.77" fill="none" stroke="currentColor" stroke-width=".74" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".4" />
+  <circle cx="10.55" cy="14.25" r=".89" fill="currentColor" opacity=".8" />
+  <path d="M16.45 3.45h5.22l.4.4v3.87l-.4.4h-5.22l-.4-.4V3.85Z" fill="currentColor" stroke="currentColor" stroke-width=".88" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" fill-opacity=".18" />
+  <path d="M16.05 5.22h-.93l-1.45-1v3.2l1.45-1h.93Z" fill="currentColor" />
+  <path d="M17.65 5.05h2.85m-2.85 1.6h1.36" fill="none" stroke="currentColor" stroke-width=".57" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".78" />
+</svg>

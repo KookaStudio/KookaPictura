@@ -1,17 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <defs>
-    <linearGradient id="posterize-chrome" x1="0%" y1="0%" x2="94%" y2="100%">
-      <stop offset="0" stop-color="currentColor" stop-opacity=".27" />
-      <stop offset=".23" stop-color="currentColor" stop-opacity=".86" />
-      <stop offset=".34" stop-color="currentColor" stop-opacity=".94" />
-      <stop offset=".35" stop-color="currentColor" stop-opacity=".24" />
-      <stop offset=".55" stop-color="currentColor" stop-opacity=".40" />
-      <stop offset=".56" stop-color="currentColor" stop-opacity=".96" />
-      <stop offset=".74" stop-color="currentColor" stop-opacity=".67" />
-      <stop offset="1" stop-color="currentColor" stop-opacity=".29" />
-    </linearGradient>
-  </defs>
-  <g transform="scale(1.5)">
-    <rect x="2.25" y="3.25" width="11.5" height="9.5" rx=".7" fill="url(#posterize-chrome)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-  </g>
+  <rect x="3.5" y="3.5" width="17" height="17" rx="1" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M4.5 9.5v-5h7.5z" fill="currentColor" opacity=".2" />
+  <path d="M4.5 9.5 12 4.5h7.5L4.5 14.5z" fill="currentColor" opacity=".42" />
+  <path d="m4.5 14.5 15-10v5l-15 10z" fill="currentColor" opacity=".63" />
+  <path d="m4.5 19.5 15-10v10z" fill="currentColor" opacity=".86" />
 </svg>

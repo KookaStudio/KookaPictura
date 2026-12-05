@@ -10,6 +10,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
+from icon_catalog import APP_MAP, ICON_DIR, SOL_CATALOG, catalog_id, icon_asset, resource_icons
+
 ROOT = Path(__file__).resolve().parents[1]
 SVG_NS = "{http://www.w3.org/2000/svg}"
 ELEMENTS = {
@@ -23,7 +25,10 @@ ATTRIBUTES = {
     "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "width", "height",
     "id", "offset", "stop-color", "stop-opacity",
 }
-SOURCE = re.compile(r"(?:customized-)?bootstrap:[a-z0-9]+(?:-[a-z0-9]+)*")
+PRESERVE_PAINT = "data-pictura-preserve-paint"
+FIXED_PAINT = {"tool.pathselection": ("fill", "#000000"), "tab.close": ("stroke", "#dc2a2a")}
+
+SOURCE = re.compile(r"(?:(?:customized-)?bootstrap|simple-icons):[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 def self_check() -> None:
@@ -32,6 +37,19 @@ def self_check() -> None:
         '<g fill="currentColor" transform="scale(1.5)"><path d="M1 1h14v14H1z"/></g></svg>'
     )
     assert not svg_errors(stock)
+    tool = stock.replace('viewBox="0 0 24 24"', 'viewBox="0 0 24 20"')
+    assert not svg_errors(tool, "tool.fixture")
+    accent = tool.replace('fill="none"', f'fill="none" {PRESERVE_PAINT}="true"', 1)
+    accent = accent.replace('fill="currentColor"', 'fill="#000000"')
+    assert not svg_errors(accent, "tool.pathselection")
+    assert svg_errors(accent, "tool.fixture")
+    assert svg_errors(accent.replace('#000000', '#101010'), "tool.pathselection")
+    red = stock.replace('fill="none"', f'fill="none" {PRESERVE_PAINT}="true"', 1)
+    red = red.replace('fill="currentColor"', 'stroke="#dc2a2a"')
+    assert not svg_errors(red, "tab.close")
+    assert svg_errors(red, "file.close")
+    assert svg_errors(stock, "tool.fixture")
+    assert svg_errors(tool, "layers.fixture")
     stroke = stock.replace(
         'fill="currentColor"', 'stroke="currentColor" stroke-width="1" '
         'stroke-linecap="round" stroke-linejoin="round"',
@@ -57,13 +75,33 @@ def self_check() -> None:
     ):
         assert svg_errors(bad), bad
     records = {"tool.fixture": {"source": "bootstrap:brush-fill"}}
-    assert not inventory_errors(records, set(records), list(records))
-    for disk, resources in ((set(), list(records)), (set(records), []),
-                            (set(records), list(records) * 2),
-                            (set(records) | {"orphan"}, list(records)),
-                            (set(records), [*records, "orphan"])):
+    fixture = [("tool.fixture", "icons/tool.fixture.svg")]
+    assert not inventory_errors(records, set(records), fixture)
+    for disk, resources in ((set(), fixture), (set(records), []),
+                            (set(records), fixture * 2),
+                            (set(records) | {"orphan"}, fixture),
+                            (set(records), [*fixture, ("orphan", "icons/orphan.svg")])):
         assert inventory_errors(records, disk, resources)
-    assert inventory_errors({"tool.fixture": {"source": "bootstrap:"}}, set(records), list(records))
+    assert inventory_errors({"tool.fixture": {"source": "bootstrap:"}}, set(records), fixture)
+    shared = {
+        "actions.plus": {"source": "original", "glyph": "plus"},
+        "layers.plus": {"source": "original", "glyph": "plus", "asset": "actions.plus"},
+    }
+    aliases = [(name, "icons/actions.plus.svg") for name in shared]
+    assert not inventory_errors(shared, {"actions.plus"}, aliases, {"plus"})
+    shared_tool = {"actions.plus": shared["actions.plus"], "tool.plus": shared["layers.plus"]}
+    tool_aliases = [("actions.plus", "icons/actions.plus.svg"), ("tool.plus", "icons/actions.plus.svg")]
+    assert inventory_errors(shared_tool, {"actions.plus"}, tool_aliases, {"plus"}) == [
+        "tool.plus: shared asset must use the same canvas size",
+    ]
+    assert inventory_errors(shared, {"actions.plus"}, aliases)
+    assert inventory_errors(
+        shared, {"actions.plus"}, [aliases[0], ("layers.plus", "icons/layers.plus.svg")], {"plus"}
+    )
+    assert not catalog_svg_errors("plus", stock)
+    assert catalog_svg_errors("f0001", stock)
+    assert catalog_svg_errors("cr_eyedropper", stock)
+    assert catalog_svg_errors("plus", stock.replace("<path", '<image href="https://example.test/a.png"'))
     try:
         json.loads('{"tool.fixture": 1, "tool.fixture": 2}', object_pairs_hook=unique_object)
     except ValueError:
@@ -75,11 +113,11 @@ def self_check() -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         paths = {
-            "LICENSES/Bootstrap-Icons-MIT.txt": "The MIT License\nThe Bootstrap Authors\n",
+            "LICENSES/Kooka-Pictura-Icons-MIT.txt": "The MIT License\nKooka Pictura contributors\n",
             "LICENSES/Lucide.txt": "ISC License\nMIT License\n",
-            "NOTICE.md": "Bootstrap Icons\nLucide\n",
-            "THIRD-PARTY-LICENSES": "Bootstrap Icons\nLucide\n",
-            "site/icons/LICENSE.txt": "The MIT License\nThe Bootstrap Authors\n",
+            "NOTICE.md": "Kooka Pictura artwork under MIT\nLucide\nSimple Icons CC0-1.0\n",
+            "THIRD-PARTY-LICENSES": "Kooka Pictura artwork under MIT\nLucide\nSimple Icons CC0-1.0\n",
+            "site/icons/LICENSE.txt": "The MIT License\nKooka Pictura contributors\n",
             "site/index.html": '<i style="mask-image:url(./icons/tool.fixture.svg)"></i>',
             "site/icons/tool.fixture.svg": stock,
             "assets/icons/tool.fixture.svg": stock,
@@ -90,14 +128,20 @@ def self_check() -> None:
             path = root / address
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-        assert not attribution_errors(root)
-        assert not website_errors(root)
+        brands = {"tool.fixture": {"source": "simple-icons:github", "license": "CC0-1.0"}}
+        assert not inventory_errors(brands, set(brands), fixture)
+        assert inventory_errors(
+            {"tool.fixture": {"source": "simple-icons:github"}}, set(brands), fixture
+        )
+        assert not attribution_errors(root, brands)
+        assert attribution_errors(root, records)
+        assert not website_errors(root, brands)
         (root / "site/icons/tool.fixture.svg").write_text("stale", encoding="utf-8")
-        assert website_errors(root) == ["website icon differs from desktop: tool.fixture.svg"]
+        assert website_errors(root, brands) == ["website icon differs from desktop: tool.fixture.svg"]
         (root / "site/icons/tool.fixture.svg").unlink()
-        assert website_errors(root) == ["website icon URL is missing: tool.fixture.svg"]
+        assert website_errors(root, brands) == ["website icon URL is missing: tool.fixture.svg"]
         (root / "site/icons/LICENSE.txt").unlink()
-        assert attribution_errors(root)
+        assert attribution_errors(root, brands)
 
 
 def unique_object(items: list[tuple]) -> dict:
@@ -109,32 +153,90 @@ def unique_object(items: list[tuple]) -> dict:
     return result
 
 
-def inventory_errors(entries: dict, files: set[str], resources: list[str]) -> list[str]:
+def inventory_errors(entries: dict, files: set[str], resources: list[tuple[str, str]],
+                     glyphs: set[str] | frozenset[str] = frozenset()) -> list[str]:
     errors = []
-    for label, recorded in (("disk", files), ("Qt manifest", set(resources))):
-        errors.extend(f"{label} icon with no map entry: {icon_id}"
-                      for icon_id in sorted(recorded - entries.keys()))
-        errors.extend(f"map icon missing from {label}: {icon_id}"
-                      for icon_id in sorted(entries.keys() - recorded))
+    ids = [icon_id for icon_id, _ in resources]
+    errors.extend(f"Qt manifest icon with no map entry: {icon_id}"
+                  for icon_id in sorted(set(ids) - entries.keys()))
+    errors.extend(f"map icon missing from Qt manifest: {icon_id}"
+                  for icon_id in sorted(entries.keys() - set(ids)))
     errors.extend(f"duplicate icon in Qt manifest: {icon_id}"
-                  for icon_id, count in sorted(Counter(resources).items()) if count > 1)
+                  for icon_id, count in sorted(Counter(ids).items()) if count > 1)
+    assets = {}
     for icon_id, record in sorted(entries.items()):
         source = record.get("source", "") if isinstance(record, dict) else ""
         if not isinstance(source, str) or (source != "original" and not SOURCE.fullmatch(source)):
-            errors.append(f"{icon_id}: invalid Bootstrap provenance {source!r}")
+            errors.append(f"{icon_id}: invalid icon provenance {source!r}")
+        elif source.startswith("simple-icons:") and record.get("license") != "CC0-1.0":
+            errors.append(f"{icon_id}: missing Simple Icons CC0-1.0 provenance")
+        try:
+            asset = icon_asset(icon_id, entries)
+        except ValueError as error:
+            errors.append(str(error))
+            continue
+        assets[icon_id] = asset
+        glyph = record.get("glyph")
+        if glyph is not None and (not isinstance(glyph, str) or not catalog_id(glyph) or glyph not in glyphs):
+            errors.append(f"{icon_id}: unknown Sol catalog glyph {glyph!r}")
+        if "asset" in record:
+            canonical = entries.get(asset.stem)
+            if render_viewbox(icon_id) != render_viewbox(asset.stem):
+                errors.append(f"{icon_id}: shared asset must use the same canvas size")
+            if (not isinstance(canonical, dict) or "asset" in canonical
+                    or not glyph or canonical.get("glyph") != glyph):
+                errors.append(f"{icon_id}: shared asset must name a direct binding of the same Sol glyph")
+    expected_files = {asset.stem for asset in assets.values()}
+    errors.extend(f"disk icon with no map binding: {name}" for name in sorted(files - expected_files))
+    errors.extend(f"render asset missing from disk: {name}" for name in sorted(expected_files - files))
+    for icon_id, source in resources:
+        if icon_id in assets and assets[icon_id].relative_to("assets").as_posix() != source:
+            errors.append(f"{icon_id}: Qt source differs from its app mapping")
     return errors
 
 
-def svg_errors(xml: str) -> list[str]:
+def catalog_svg_errors(name: str, xml: str) -> list[str]:
+    if not catalog_id(name):
+        return ["expected a named non-cursor Sol glyph"]
     try:
         root = ET.fromstring(xml)
     except ET.ParseError as error:
         return [f"invalid SVG: {error}"]
-    if root.tag != f"{SVG_NS}svg" or root.get("viewBox") != "0 0 24 24":
+    if root.tag != f"{SVG_NS}svg" or root.get("viewBox", "").split() != ["0", "0", "24", "24"]:
         return ["expected the 24-unit SVG root"]
+    errors = []
+    for element in root.iter():
+        tag = element.tag.rsplit("}", 1)[-1]
+        if tag in {"image", "feImage", "script", "foreignObject", "text", "style"}:
+            errors.append(f"unsupported catalog element: {tag}")
+        for key, value in element.attrib.items():
+            attribute = key.rsplit("}", 1)[-1]
+            urls = re.findall(r"url\(([^)]*)\)", value, re.IGNORECASE)
+            if (attribute.lower().startswith("on")
+                    or (attribute == "href" and not value.startswith("#"))
+                    or any(not url.strip(" \"'").startswith("#") for url in urls)):
+                errors.append(f"external resource or event attribute: {attribute}")
+    return errors
+
+
+def render_viewbox(icon_id: str) -> str:
+    return "0 0 24 20" if icon_id.startswith("tool.") else "0 0 24 24"
+
+
+def svg_errors(xml: str, icon_id: str = "") -> list[str]:
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError as error:
+        return [f"invalid SVG: {error}"]
+    viewbox = render_viewbox(icon_id)
+    if root.tag != f"{SVG_NS}svg" or root.get("viewBox") != viewbox:
+        return [f"expected SVG root with viewBox=\"{viewbox}\""]
     errors = []
     if "width" in root.attrib or "height" in root.attrib or root.get("fill") != "none":
         errors.append('SVG root must be dimensionless and use fill="none"')
+    fixed_paint = FIXED_PAINT.get(icon_id) if root.get(PRESERVE_PAINT) == "true" else None
+    if PRESERVE_PAINT in root.attrib and fixed_paint is None:
+        errors.append("unexpected fixed SVG paint marker")
     local_gradients = {
         f"url(#{identifier})"
         for definitions in root.findall(f"{SVG_NS}defs")
@@ -146,13 +248,17 @@ def svg_errors(xml: str) -> list[str]:
     def check_element(element, stroke, scale):
         if element.tag not in {f"{SVG_NS}{name}" for name in ELEMENTS}:
             errors.append(f"unsupported element: {element.tag.rsplit('}', 1)[-1]}")
-        if ((element.text or "").strip() or (element.tail or "").strip()
-                or set(element.attrib) - ATTRIBUTES):
+        unsupported = set(element.attrib) - ATTRIBUTES
+        if element is root:
+            unsupported.discard(PRESERVE_PAINT)
+        if (element.text or "").strip() or (element.tail or "").strip() or unsupported:
             errors.append("unsupported SVG text or attribute")
-        if element.get("fill", "none") not in {"none", "currentColor"} | local_gradients:
-            errors.append("fill must be none, currentColor, or a local alpha gradient")
-        if element.get("stroke", "none") not in {"none", "currentColor"}:
-            errors.append("stroke must be none or currentColor")
+        fill = element.get("fill", "none")
+        if fill not in {"none", "currentColor"} | local_gradients and ("fill", fill) != fixed_paint:
+            errors.append("unapproved SVG fill")
+        color = element.get("stroke", "none")
+        if color not in {"none", "currentColor"} and ("stroke", color) != fixed_paint:
+            errors.append("unapproved SVG stroke color")
         if element.tag == f"{SVG_NS}stop" and element.get("stop-color") != "currentColor":
             errors.append("gradient stops must use currentColor")
         transform = element.get("transform", "")
@@ -177,24 +283,44 @@ def svg_errors(xml: str) -> list[str]:
     return errors
 
 
-def attribution_errors(root: Path) -> list[str]:
+def attribution_errors(root: Path, entries: dict) -> list[str]:
     errors = []
-    for address, phrases in {
-        "LICENSES/Bootstrap-Icons-MIT.txt": ("The MIT License", "The Bootstrap Authors"),
+    notices = {
+        "LICENSES/Kooka-Pictura-Icons-MIT.txt": ("The MIT License", "Kooka Pictura contributors"),
         "LICENSES/Lucide.txt": ("ISC", "MIT"),
-        "NOTICE.md": ("Bootstrap Icons", "Lucide"),
-        "THIRD-PARTY-LICENSES": ("Bootstrap Icons", "Lucide"),
-    }.items():
+        "NOTICE.md": ("Kooka Pictura", "MIT", "Lucide"),
+        "THIRD-PARTY-LICENSES": ("Kooka Pictura", "MIT", "Lucide"),
+    }
+    if any(isinstance(entry, dict) and str(entry.get("source", "")).startswith("simple-icons:")
+           for entry in entries.values()):
+        for address in ("NOTICE.md", "THIRD-PARTY-LICENSES"):
+            notices[address] += ("Simple Icons", "CC0-1.0")
+    bootstrap_license = root / "LICENSES/Bootstrap-Icons-MIT.txt"
+    bootstrap_ids = {
+        icon_id for icon_id, entry in entries.items()
+        if isinstance(entry, dict) and isinstance(entry.get("source"), str)
+        and entry["source"].startswith(("bootstrap:", "customized-bootstrap:"))
+    }
+    if bootstrap_ids:
+        notices["LICENSES/Bootstrap-Icons-MIT.txt"] = ("The MIT License", "The Bootstrap Authors")
+        for address in ("NOTICE.md", "THIRD-PARTY-LICENSES"):
+            notices[address] += ("Bootstrap Icons",)
+    if any(path.stem in bootstrap_ids for path in (root / "site/icons").glob("*.svg")):
+        site_bootstrap = root / "site/icons/Bootstrap-Icons-MIT.txt"
+        if (not site_bootstrap.is_file() or not bootstrap_license.is_file()
+                or site_bootstrap.read_bytes() != bootstrap_license.read_bytes()):
+            errors.append("website Bootstrap MIT text is missing or differs")
+    for address, phrases in notices.items():
         file = root / address
         if not file.is_file() or any(
             phrase not in file.read_text(encoding="utf-8") for phrase in phrases
         ):
             errors.append(f"missing attribution in {address}")
-    license_path = root / "LICENSES/Bootstrap-Icons-MIT.txt"
+    license_path = root / "LICENSES/Kooka-Pictura-Icons-MIT.txt"
     site_license = root / "site/icons/LICENSE.txt"
     if (not site_license.is_file() or not license_path.is_file()
             or site_license.read_bytes() != license_path.read_bytes()):
-        errors.append("website Bootstrap MIT text is missing or differs")
+        errors.append("website project MIT text is missing or differs")
     legacy_map = root / "assets/icons/lucide-map.json"
     legacy_art = root / "assets/icon-comparison/lucide.json"
     if not legacy_map.is_file() or not legacy_art.is_file():
@@ -206,7 +332,7 @@ def attribution_errors(root: Path) -> list[str]:
     return errors
 
 
-def website_errors(root: Path) -> list[str]:
+def website_errors(root: Path, entries: dict) -> list[str]:
     site = root / "site"
     errors = []
     referenced = set(re.findall(
@@ -216,7 +342,10 @@ def website_errors(root: Path) -> list[str]:
         if not (site / "icons" / name).is_file():
             errors.append(f"website icon URL is missing: {name}")
     for file in sorted((site / "icons").glob("*.svg")):
-        desktop = root / "assets/icons" / file.name
+        if file.stem not in entries:
+            errors.append(f"website icon has no app mapping: {file.name}")
+            continue
+        desktop = root / icon_asset(file.stem, entries)
         if not desktop.is_file() or file.read_bytes() != desktop.read_bytes():
             errors.append(f"website icon differs from desktop: {file.name}")
     return errors
@@ -230,24 +359,28 @@ def main() -> int:
         self_check()
         print("icon provenance: self-check OK")
         return 0
-    icons = ROOT / "assets/icons"
+    icons = ROOT / ICON_DIR
     try:
-        doc = json.loads((icons / "bootstrap-map.json").read_text(encoding="utf-8"),
+        doc = json.loads((ROOT / APP_MAP).read_text(encoding="utf-8"),
                          object_pairs_hook=unique_object)
         files = {path.stem: path for path in icons.glob("*.svg")}
         qrc = ET.parse(ROOT / "assets/pictura.qrc")
-        resources = [Path(file.text).stem for block in qrc.findall("qresource")
-                     if block.get("prefix") == "/" for file in block.findall("file")
-                     if file.text and file.text.startswith("icons/") and file.text.endswith(".svg")]
-        errors = inventory_errors(doc["entries"], set(files), resources)
+        resources = resource_icons(qrc.getroot())
+        catalog = {path.stem: path for path in (ROOT / SOL_CATALOG).glob("*.svg")}
+        errors = inventory_errors(doc["entries"], set(files), resources, set(catalog))
+        if any((file.text or "").startswith("icon-library/") for file in qrc.iter("file")):
+            errors.append("Sol source catalog entries must not be bundled as Qt resources")
         pin = doc["bootstrap"]
         if not re.fullmatch(r"[a-f0-9]{40}", pin["commit"]) or not pin["version"]:
             errors.append("Bootstrap source must specify a version and commit")
         for icon_id, path in sorted(files.items()):
             errors.extend(f"{icon_id}: {error}"
-                          for error in svg_errors(path.read_text(encoding="utf-8")))
-        errors.extend(attribution_errors(ROOT))
-        errors.extend(website_errors(ROOT))
+                          for error in svg_errors(path.read_text(encoding="utf-8"), icon_id))
+        for glyph, path in sorted(catalog.items()):
+            errors.extend(f"catalog {glyph}: {error}"
+                          for error in catalog_svg_errors(glyph, path.read_text(encoding="utf-8")))
+        errors.extend(attribution_errors(ROOT, doc["entries"]))
+        errors.extend(website_errors(ROOT, doc["entries"]))
     except (OSError, KeyError, ValueError, ET.ParseError) as error:
         errors = [str(error)]
     if errors:
@@ -255,7 +388,7 @@ def main() -> int:
         for error in errors:
             print(f"  {error}", file=sys.stderr)
         return 1
-    print(f"icon provenance: OK ({len(files)} bundled SVGs)")
+    print(f"icon provenance: OK ({len(resources)} app IDs, {len(files)} render SVGs)")
     return 0
 
 

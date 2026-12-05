@@ -31,20 +31,16 @@ Rust crates. The resolved dependency licenses are listed in
 
 ## Icon assets
 
-The desktop SVG icons and their website copies use **Bootstrap Icons** 1.13.2
-under the MIT License and independently authored artwork. The fixed-color
-Qt dropdown chevrons also use Bootstrap artwork.
-[`LICENSES/Bootstrap-Icons-MIT.txt`](LICENSES/Bootstrap-Icons-MIT.txt) ·
-[`assets/icons/bootstrap-map.json`](assets/icons/bootstrap-map.json) ·
-[`docs/dev/icon-provenance.md`](docs/dev/icon-provenance.md)
-
-The hand-drawn eyedropper family is Kooka Pictura artwork under the
+The project-authored desktop and website SVG icons and the fixed-color Qt
+dropdown arrows use the
 [MIT License](LICENSES/Kooka-Pictura-Icons-MIT.txt).
+[`assets/icons/app-map.json`](assets/icons/app-map.json) ·
+[`docs/dev/icon-provenance.md`](docs/dev/icon-provenance.md)
 
 The previous icon artwork is retained for comparison. It contains Lucide
 1.50.0 artwork under the ISC License and a Feather-derived subset under the
-MIT License. The archived GitHub and Discord marks are from Simple Icons v15
-under CC0-1.0.
+MIT License. The GitHub and Discord marks used by the app and preserved in
+the comparison come from Simple Icons v15 under CC0-1.0.
 [`LICENSES/Lucide.txt`](LICENSES/Lucide.txt) ·
 [`assets/icons/lucide-map.json`](assets/icons/lucide-map.json)
 

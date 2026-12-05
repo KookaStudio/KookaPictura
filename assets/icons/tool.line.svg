@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m3 13 10-10" />
-    <circle cx="3" cy="13" r="1" fill="currentColor" stroke="none" />
-    <circle cx="13" cy="3" r="1" fill="currentColor" stroke="none" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.889" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.351" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-0.6315789474 -2.6315789474) scale(1.0526315789)">
+    <path fill="url(#shade)" opacity="1" d="m 19.801,2.975 a 1.225,1.225 0 0 0 -0.867,0.359 L 3.334,18.934 a 1.225,1.225 0 0 0 0,1.732 1.225,1.225 0 0 0 1.732,0 L 20.666,5.066 a 1.225,1.225 0 0 0 0,-1.732 1.225,1.225 0 0 0 -0.865,-0.359 z" />
+    <path fill="currentColor" opacity="0.694" d="m 15.609,7.91 -8.75,8.75 a 0.34,0.34 0 0 0 0,0.48 0.34,0.34 0 0 0 0.48,0 l 8.75,-8.75 a 0.34,0.34 0 0 0 0,-0.48 0.34,0.34 0 0 0 -0.48,0 z" />
   </g>
 </svg>

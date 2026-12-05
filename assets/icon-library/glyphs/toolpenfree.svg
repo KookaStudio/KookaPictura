@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity="0.645" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.235" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(3 5) scale(.83)">
+    <path d="M7.9 7.5 13.2 4l6.5 6.3-3.4 5.6L3.4 20.8z M13.5 4.3 16.5 1.6l6 6-2.8 2.8z" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" fill="url(#shade)" />
+    <path d="m3.7 20.5 7.5-7.5" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" />
+    <circle cx="12.2" cy="12.2" r="1.5" stroke="currentColor" stroke-width="1.1" />
+    <path d="m16.7 3.8 3.2 3.1" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" opacity="0.579" />
+  </g>
+  <path d="M4 20c-4-4 5-9 4-13C7.6 5 5.4 4 3.1 3" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" opacity="1" stroke-dasharray=".1 2.75" />
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <g transform="translate(24 0) scale(-1 1)">
+    <defs>
+      <linearGradient id="low" x2="100%" y2="0%">
+        <stop stop-color="currentColor" stop-opacity="0.13" />
+        <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+      </linearGradient>
+      <clipPath id="lower">
+        <path d="M3.5 5.1v13.8h17z" />
+      </clipPath>
+      <clipPath id="upper">
+        <path d="M3.5 5.1h17v13.8z" />
+      </clipPath>
+    </defs>
+    <rect x="3.5" y="5.1" width="17" height="13.8" rx=".45" fill="url(#low)" clip-path="url(#lower)" />
+    <circle cx="12" cy="12" r="5.3" clip-path="url(#upper)" />
+    <path d="M3.5 5.1h17v13.8h-17z M12 6.7a5.3 5.3 0 1 0 0 10.6 5.3 5.3 0 0 0 0-10.6z" fill-rule="evenodd" clip-path="url(#lower)" />
+    <rect x="3.5" y="5.1" width="17" height="13.8" fill="none" stroke="currentColor" stroke-width="1.23" stroke-linecap="round" stroke-linejoin="round" rx=".45" />
+  </g>
+</svg>

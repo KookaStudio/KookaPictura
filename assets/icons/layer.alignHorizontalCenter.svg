@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M8 1a.5.5 0 0 1 .5.5V6h-1V1.5A.5.5 0 0 1 8 1m0 14a.5.5 0 0 1-.5-.5V10h1v4.5a.5.5 0 0 1-.5.5M2 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
-  </g>
+  <path fill="currentColor" opacity="0.64" d="M 12,2 A 0.6,0.6 0 0 0 11.4,2.6 V 21.4 A 0.6,0.6 0 0 0 12,22 0.6,0.6 0 0 0 12.6,21.4 V 2.6 A 0.6,0.6 0 0 0 12,2 Z" />
+  <rect x="8" y="5.6" width="8" height="4.8" rx="0.45" fill="currentColor" opacity="1" />
+  <rect x="4.9" y="13.3" width="14.2" height="4.9" rx="0.45" fill="currentColor" opacity="0.82" />
 </svg>

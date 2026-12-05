@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)">
-    <rect x="2.5" y="2.5" width="11" height="11" rx="0.75" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M3 3h10L3 13zM5.45 10.55a3.6 3.6 0 0 1 5.1-5.1zM10.55 5.45a3.6 3.6 0 0 1-5.1 5.1z" fill="currentColor" fill-rule="evenodd" />
+  <defs>
+    <linearGradient x2="100%" y2="0%" id="low">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.13" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(24 0) scale(-1 1)">
+    <path d="M3.5 5.1v13.8h17Z" fill="url(#low)" />
+    <path d="M7.885 8.66A5.3 5.3 0 0 1 16.115 15.34Z" fill="currentColor" />
+    <path d="M3.5 5.1v13.8h17Z M7.885 8.66A5.3 5.3 0 0 0 16.115 15.34Z" fill="currentColor" fill-rule="evenodd" />
+    <path fill="currentColor" d="m 3.949,4.484 c -0.579,0 -1.064,0.487 -1.064,1.066 V 18.449 c 0,0.579 0.485,1.066 1.064,1.066 H 20.051 c 0.579,0 1.064,-0.487 1.064,-1.066 V 5.551 c 0,-0.579 -0.485,-1.066 -1.064,-1.066 z M 4.115,5.715 H 19.885 V 18.285 H 4.115 Z" />
   </g>
 </svg>

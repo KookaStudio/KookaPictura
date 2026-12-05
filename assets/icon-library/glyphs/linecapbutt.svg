@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="strokeBody" x2="0%" y2="100%">
+      <stop stop-color="currentColor" stop-opacity="0.64" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.21" />
+    </linearGradient>
+  </defs>
+  <path d="M3.5 6.82h12v10.36h-12Z" fill="url(#strokeBody)" />
+  <path d="M3.5 12h12" fill="none" stroke="currentColor" stroke-width="1.30" stroke-linecap="round" stroke-linejoin="round" opacity="0.52" />
+  <path d="M15.5 5.2v13.6" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 1.7" />
+  <rect x="14.43" y="10.93" width="2.14" height="2.14" rx=".15" />
+</svg>

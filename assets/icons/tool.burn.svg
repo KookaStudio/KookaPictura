@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5 12.5 3.3 9.8c-.4-.8.6-1.4 1.2-.7l1.3 1.1V5.1c0-1.4 1.7-1.4 1.7 0v3.5l1.1-.7c1.2-.4 3.8 0 3.7 2.4l-.6 3.2H6z" />
-    <path d="M6 2v1m-2-.1.8.7m4-.7-.8.7" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <g transform="translate(-2.6994750656 -4.3221784777) scale(1.2073490814)">
+    <path d="M2.65 12.35C2.72 7.98 5.57 4.12 10.1 4.12c3.52 0 6.32 1.99 8.53 4.32l3.05 3.19v7.99h-1.91l-1.14-1.79h-7.94c-4.23 0-7.39-1.38-7.91-4.2l2.54-.09c.4 1.27 1.37 1.84 2.82 1.64 1.42-.2 2.48-1.33 2.48-2.84 0-1.65-1.15-2.81-2.76-2.81-1.51 0-2.64 1.03-2.72 2.83Z" fill="currentColor" />
   </g>
 </svg>

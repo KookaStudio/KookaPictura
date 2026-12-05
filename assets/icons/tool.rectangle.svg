@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <g transform="scale(1.5)" fill="currentColor">
-    <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.475" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.215" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-2.7989276139 -4.7989276139) scale(1.2332439678)">
+    <path d="M3.5 5.4h17v13.2h-17z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 2.676,4.574 V 19.426 H 21.324 V 4.574 Z M 4.324,6.225 H 19.676 V 17.775 H 4.324 Z" />
   </g>
 </svg>
