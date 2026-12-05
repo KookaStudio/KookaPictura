@@ -47,7 +47,7 @@ void TabSpinner::paintEvent(QPaintEvent* event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     if (hovered_) {
-        const QIcon close = icon(QStringLiteral("panel.close"));
+        const QIcon close = icon(QStringLiteral("tab.close"));
         const int side = qMin(width(), height());
         painter.drawPixmap((width() - side) / 2, (height() - side) / 2,
                            close.pixmap(side, side));
@@ -115,7 +115,7 @@ TabCloseButton::TabCloseButton(QWidget* parent)
     : QToolButton(parent)
 {
     setObjectName(QStringLiteral("tabCloseButton"));
-    setIcon(pictura::icon(QStringLiteral("panel.close")));
+    setIcon(pictura::icon(QStringLiteral("tab.close")));
     setIconSize(QSize(12, 12));
     setFixedSize(16, 16);
     setAutoRaise(true);

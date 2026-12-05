@@ -1,19 +1,7 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-sun-moon"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M12 2v2" />
-  <path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715" />
-  <path d="M16 12a4 4 0 0 0-4-4" />
-  <path d="m19 5-1.256 1.256" />
-  <path d="M20 12h2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="translate(24 0) scale(-1 1)">
+    <path fill="currentColor" opacity="0.94" d="M 4.75,3.49 C 4.064,3.49 3.49,4.064 3.49,4.75 v 14.5 c 0,0.686 0.574,1.26 1.26,1.26 h 14.5 c 0.686,0 1.26,-0.574 1.26,-1.26 V 4.75 c 0,-0.686 -0.574,-1.26 -1.26,-1.26 z M 4.91,4.91 H 19.09 V 19.09 H 4.91 Z" />
+    <path d="M4.65 4.65H19.35V19.35ZM14.35 6.15V8.13H12.37V9.74H14.35V11.72H15.96V9.74H17.94V8.13H15.96V6.15Z" fill="currentColor" fill-rule="evenodd" />
+    <path d="M7.23 16.18H11.95" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.89" />
+  </g>
 </svg>

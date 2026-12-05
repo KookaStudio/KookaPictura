@@ -1,19 +1,3 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-grid-3x3"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M3 9h18" />
-  <path d="M3 15h18" />
-  <path d="M9 3v18" />
-  <path d="M15 3v18" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M3.38 5.6h17.24v12.8H3.38Z M7 6.65h1.54v3.2h2.7v-3.2h1.54v2.14h2.68V6.65H17v3.92h2.3v1.52H17v1.97h2.3v1.52H17v1.77h-1.54v-1.77h-2.68v1.77h-1.54v-1.77h-2.7v1.77H7v-1.77H4.7v-1.52H7v-3.79H4.7V8.75H7Z M8.54 11.37h2.7v2.69h-2.7Zm4.24-1.06h2.68v3.75h-2.68Z" fill="currentColor" fill-rule="evenodd" />
 </svg>

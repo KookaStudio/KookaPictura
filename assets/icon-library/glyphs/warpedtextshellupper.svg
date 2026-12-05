@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="depth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.09" />
+      <stop offset="0.53" stop-color="currentColor" stop-opacity="0.19" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.49" />
+    </linearGradient>
+  </defs>
+  <path d="M3.07 9.65Q12 1.9 20.93 9.65L18.72 19H5.28Z" fill="url(#depth)" stroke="currentColor" stroke-width="1.26" stroke-linejoin="round" />
+  <path d="M3.82 12.38Q12 7 20.18 12.38M4.54 15.86Q12 13 19.46 15.86M8.9 6.15 9.71 19M15.1 6.15 14.29 19" fill="none" stroke="currentColor" stroke-width="0.79" stroke-linecap="round" stroke-linejoin="round" opacity="0.63" />
+</svg>

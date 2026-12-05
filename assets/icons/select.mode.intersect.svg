@@ -1,25 +1,4 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-squares-intersect"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M10 22a2 2 0 0 1-2-2" />
-  <path d="M14 2a2 2 0 0 1 2 2" />
-  <path d="M16 22h-2" />
-  <path d="M2 10V8" />
-  <path d="M2 4a2 2 0 0 1 2-2" />
-  <path d="M20 8a2 2 0 0 1 2 2" />
-  <path d="M22 14v2" />
-  <path d="M22 20a2 2 0 0 1-2 2" />
-  <path d="M4 16a2 2 0 0 1-2-2" />
-  <path d="M8 10a2 2 0 0 1 2-2h5a1 1 0 0 1 1 1v5a2 2 0 0 1-2 2H9a1 1 0 0 1-1-1z" />
-  <path d="M8 2h2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path fill="currentColor" opacity=".5" d="M 4,3.275 A 0.725,0.725 0 0 0 3.275,4 V 15 A 0.725,0.725 0 0 0 4,15.725 H 8.275 V 20 A 0.725,0.725 0 0 0 9,20.725 H 20 A 0.725,0.725 0 0 0 20.725,20 V 9 A 0.725,0.725 0 0 0 20,8.275 H 15.725 V 4 A 0.725,0.725 0 0 0 15,3.275 Z M 4.725,4.725 H 14.275 V 8.275 H 9 A 0.725,0.725 0 0 0 8.275,9 v 5.275 H 4.725 Z m 5,5 H 14.275 V 14.275 H 9.725 Z m 6,0 h 3.551 V 19.275 H 9.725 V 15.725 H 15 A 0.725,0.725 0 0 0 15.725,15 Z" />
+  <path d="M9 9h6v6H9z" fill="currentColor" />
 </svg>

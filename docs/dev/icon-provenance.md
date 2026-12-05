@@ -1,276 +1,276 @@
 # Icon provenance and rename map
 
-Generated from `assets/icons/lucide-map.json` by the vendoring tool. Do
-not edit by hand; change the JSON and regenerate.
+Generated from `assets/icons/app-map.json` by `scripts/sync-bootstrap-icons.py`.
 
-## Upstream
+## Icon artwork
 
-- **Lucide** 1.50.0 — https://github.com/lucide-icons/lucide
-- Icons: `https://github.com/lucide-icons/lucide/tree/v1.50.0/icons`
-- License: **ISC**, with a subset derived from Feather under **MIT**;
-  full text in `LICENSES/Lucide.txt`.
-- Style contract: `viewBox="0 0 24 24"`, `fill="none"`,
-  `stroke="currentColor"`, `stroke-width="2"`, round caps/joins.
-  Colour is applied at render time (the loader tints by alpha), so the
-  vendored files carry no baked colour. Internal shading uses alpha
-  gradients / `stroke-opacity`.
+- Project SVG drawings are attributed in `assets/PROVENANCE.md` and licensed under `LICENSES/Kooka-Pictura-Icons-MIT.txt`.
+- Brand glyphs from Simple Icons v15 are recorded under CC0-1.0.
+- The Qt loader supplies tint at render time.
+- Sol source glyphs are in `assets/icon-library/glyphs/`. Shared render assets keep each app ID through Qt resource aliases.
+- The website copies the corresponding desktop SVGs. The stylesheet uses the desktop Down geometry with fixed color variants.
+- The pre-migration icons are in `assets/icon-comparison/lucide.json`, with `assets/icons/lucide-map.json` and `LICENSES/Lucide.txt` as historical references.
 
-## Summary (238 icons)
+## Inventory (256 icons)
 
-- Lucide-derived: **143**
-- Custom (Lucide-style): **80**
-- Note / deferred: **3**
-- Out of scope (3D tools, file unchanged): **10**
-- Brand marks (simple-icons): **2**
+- `original` · 254
+- `simple-icons` · 2
 
-## Rename map
-
-`source` is `lucide:<slug>` for vendored icons, `custom` for
-hand-authored assets, `simple-icons:<slug>` for brand marks, or the note for
-deferred entries.
-
-| Pictura id | source | match | notes |
-|---|---|---|---|
-| `count.newGroup` | lucide:folder-plus | good |  |
-| `crop.apply` | lucide:check | good |  |
-| `crop.cancel` | lucide:ban | good |  |
-| `crop.cog` | lucide:settings | good |  |
-| `crop.overlay.ruleOfThirds` | custom (base: square) | custom | square with guides at thirds |
-| `crop.overlay.grid` | custom (base: square) | custom | square with a six-by-six grid |
-| `crop.overlay.diagonal` | custom (base: square) | custom | square with both diagonals |
-| `crop.overlay.triangle` | custom (base: square) | custom | square with diagonals and top-corner fans to the bottom centre, as the Triangle overlay draws |
-| `crop.overlay.goldenRatio` | custom (base: square) | custom | square with guides at the golden-ratio fractions |
-| `crop.overlay.goldenSpiral` | custom (base: square) | custom | square with a golden spiral about its centre |
-| `crop.swap` | lucide:arrow-left-right | good |  |
-| `edit.redo` | lucide:redo-2 | good |  |
-| `edit.stepBackward` | lucide:step-back | good |  |
-| `edit.stepForward` | lucide:step-forward | good |  |
-| `edit.undo` | lucide:undo-2 | good |  |
-| `ellipsis` | lucide:ellipsis | exact | the Move options bar's three-dots menu |
-| `file.close` | lucide:file-x | approximate |  |
-| `file.closeAll` | lucide:files | approximate |  |
-| `file.exit` | lucide:log-out | good |  |
-| `file.new` | lucide:file-plus | good |  |
-| `file.open` | lucide:folder-open | good |  |
-| `file.revert` | lucide:file-clock | good |  |
-| `file.save` | lucide:save | exact |  |
-| `file.saveAs` | lucide:save-all | approximate |  |
-| `help.about` | lucide:circle-question-mark | good |  |
-| `history.snapshot` | lucide:camera | good |  |
-| `image.crop` | lucide:crop | exact |  |
-| `image.flipHorizontal` | lucide:triangles-centerline-dashed-vertical | good | shared with flipVertical |
-| `image.flipVertical` | lucide:triangles-centerline-dashed-vertical | good | shared with flipHorizontal |
-| `image.rotate180` | custom (base: rotate-cw-square) | custom | rotate-cw-square with an added arrow in the bottom-right corner |
-| `image.rotate90ccw` | lucide:rotate-ccw-square | good |  |
-| `image.rotate90cw` | lucide:rotate-cw-square | good |  |
-| `info.bounds` | lucide:scan | good |  |
-| `info.crosshair` | custom | custom | same as the existing crosshair readout glyph |
-| `info.protractor` | lucide:angle | good |  |
-| `layer.alignBottom` | lucide:align-end-horizontal | good |  |
-| `layer.alignHorizontalCenter` | lucide:align-center-vertical | good |  |
-| `layer.alignLeft` | lucide:align-start-vertical | good |  |
-| `layer.alignRight` | lucide:align-end-vertical | good |  |
-| `layer.alignTop` | lucide:align-start-horizontal | good |  |
-| `layer.alignVerticalCenter` | lucide:align-center-horizontal | good |  |
-| `layer.distributeBottom` | lucide:align-vertical-distribute-end | good |  |
-| `layer.distributeHorizontalCenter` | lucide:align-horizontal-distribute-center | good |  |
-| `layer.distributeLeft` | lucide:align-horizontal-distribute-start | good |  |
-| `layer.distributeRight` | lucide:align-horizontal-distribute-end | good |  |
-| `layer.distributeTop` | lucide:align-vertical-distribute-start | good |  |
-| `layer.distributeVerticalCenter` | lucide:align-vertical-distribute-center | good |  |
-| `layers.clipMask` | lucide:corner-left-down | approximate |  |
-| `layers.delete` | lucide:trash | exact |  |
-| `layers.disclosureDown` | lucide:chevron-down | exact |  |
-| `layers.disclosureRight` | lucide:chevron-right | exact |  |
-| `layers.eyeOff` | lucide:eye-off | exact |  |
-| `layers.eyeOn` | lucide:eye | exact |  |
-| `layers.fillAdjustment` | custom | custom | mirror of layers.kindAdjustment, rotated 45 degrees |
-| `layers.filterOff` | lucide:toggle-left | good |  |
-| `layers.filterOn` | custom (base: toggle-right) | custom | toggle with the knob filled (on state) |
-| `layers.fx` | custom | custom | lowercase letters "fx" |
-| `layers.group` | lucide:folder | good |  |
-| `layers.kindAdjustment` | custom | custom | Lucide-style contrast glyph |
-| `layers.kindBackground` | note | — | mis-spec/bug: this is not actually a background layer; follow-up needed |
-| `layers.kindGroup` | note | — | there is no kindGroup concept; file kept as-is |
-| `layers.kindPixel` | lucide:image | good |  |
-| `layers.kindShape` | lucide:vector-square | good |  |
-| `layers.kindSmartObject` | custom (base: file) | custom | Lucide file with a filled square in the bottom-left |
-| `layers.kindType` | lucide:type | exact |  |
-| `layers.link` | lucide:link | exact |  |
-| `layers.link2` | lucide:link-2 | exact |  |
-| `layers.lockAll` | lucide:lock-keyhole | good |  |
-| `layers.lockAlpha` | custom | custom | Lucide-style checkerboard |
-| `layers.lockNesting` | note | — | not used; file kept as-is |
-| `layers.lockPaint` | custom (base: brush) | custom | brush with the top and bottom sections filled |
-| `layers.lockPosition` | lucide:move | approximate |  |
-| `layers.mask` | custom | custom | 4:3 rectangle with a dashed circle inside |
-| `layers.newLayer` | lucide:square-plus | good |  |
-| `layers.reset` | lucide:rotate-ccw | good |  |
-| `layers.search` | lucide:search | exact |  |
-| `layers.unlink2` | lucide:unlink-2 | exact |  |
-| `options.warp` | custom | custom | Free Transform warp-mode toggle; a warped 3x3 grid, drawn on the 24x24 Lucide grid |
-| `panel.close` | lucide:x | exact |  |
-| `panel.columnsOne` | lucide:chevrons-left | good |  |
-| `panel.columnsTwo` | lucide:chevrons-right | good |  |
-| `panel.menu` | lucide:menu | exact |  |
-| `path.delete` | lucide:trash | exact |  |
-| `path.fill` | lucide:paint-bucket | good |  |
-| `path.loadSelection` | custom | custom | dashed 4:3 rectangle |
-| `path.makeWorkPath` | lucide:workflow | approximate |  |
-| `path.newPath` | lucide:pen-tool | good |  |
-| `path.stroke` | lucide:pen-line | good |  |
-| `path.thumbnail` | lucide:frame | good |  |
-| `select.all` | lucide:square-dashed | good |  |
-| `select.deselect` | lucide:square-dashed-x | good |  |
-| `select.mode.add` | lucide:squares-unite | good |  |
-| `select.mode.intersect` | lucide:squares-intersect | good |  |
-| `select.mode.new` | lucide:square | good |  |
-| `select.mode.subtract` | lucide:squares-subtract | good |  |
-| `tool.addanchorpoint` | custom (base: pen-tool) | custom | pen-tool rotated 90 ccw with a plus symbol in the top-left |
-| `tool.arthistorybrush` | custom (base: brush) | custom | brush with a squiggle line behind it |
-| `tool.backgrounderaser` | custom (base: eraser) | custom | eraser with a scissor symbol in the top-left |
-| `tool.blur` | custom (base: droplet) | custom | filled droplet |
-| `tool.brush` | custom (base: brush) | custom | brush with all except the middle section filled |
-| `tool.burn` | custom (base: hand-helping) | custom | pinching hand pointing left |
-| `tool.camerapan` | out-of-scope | — | 3D camera tool, non-scope; file unchanged |
-| `tool.cameraroll` | out-of-scope | — | 3D camera tool, non-scope; file unchanged |
-| `tool.camerarotate` | out-of-scope | — | 3D camera tool, non-scope; file unchanged |
-| `tool.camerawalk` | out-of-scope | — | 3D camera tool, non-scope; file unchanged |
-| `tool.camerazoom` | out-of-scope | — | 3D camera tool, non-scope; file unchanged |
-| `tool.clonestamp` | lucide:stamp | good |  |
-| `tool.colorreplacement` | custom (base: brush) | custom | brush with a square and a bidirectional corner arrow in the top-left |
-| `tool.colorsampler` | custom (base: pipette) | custom | pipette base, top bulb filled, crosshair in the top-left |
-| `tool.contentawaremove` | lucide:shuffle | good |  |
-| `tool.convertpoint` | custom | custom | an angle from the top-left opening 30 degrees to the right |
-| `tool.count` | custom | custom | the numerals "123", playfully placed |
-| `tool.crop` | lucide:crop | exact |  |
-| `tool.customshape` | custom | custom | soft 5-pointed star |
-| `tool.deleteanchorpoint` | custom (base: pen-tool) | custom | pen-tool rotated 90 ccw with a minus symbol |
-| `tool.directselection` | custom | custom | filled mouse pointer, left edge vertical, right edge 45 degrees |
-| `tool.dodge` | custom | custom | circle with a line leaving it, pointing to the bottom-left at 45 degrees |
-| `tool.ellipse` | custom | custom | ellipse with a 50% alpha fill |
-| `tool.ellipticalmarquee` | lucide:circle-dashed | good |  |
-| `tool.eraser` | lucide:eraser | exact |  |
-| `tool.eyedropper` | custom (base: pipette) | custom | pipette base with the top bulb fully filled |
-| `tool.freeformpen` | custom (base: pen-tool) | custom | pen-tool rotated 90 ccw with a short dashed line to the top-right |
-| `tool.gradient` | custom | custom | 4:3 rectangle with an alpha-gradient fill |
-| `tool.hand` | lucide:hand | exact |  |
-| `tool.healingbrush` | custom (base: bandage) | custom | bandage rotated 45 ccw |
-| `tool.historybrush` | custom (base: brush) | custom | brush with an undo glyph behind it |
-| `tool.horizontaltype` | lucide:type | exact |  |
-| `tool.horizontaltypemask` | custom (base: type) | custom | dashed type |
-| `tool.lasso` | lucide:lasso | exact |  |
-| `tool.line` | custom | custom | 45-degree line from bottom-left to top-right |
-| `tool.magiceraser` | custom | custom | eraser with small plus symbols around it |
-| `tool.magicwand` | lucide:wand-sparkles | good |  |
-| `tool.magneticlasso` | custom (base: lasso) | custom | sharp-angled lasso with a magnet on the right |
-| `tool.marquee` | lucide:square-dashed | good |  |
-| `tool.mixerbrush` | custom (base: brush) | custom | brush with a drop in the top-left |
-| `tool.move` | lucide:move | exact |  |
-| `tool.note` | custom | custom | sticky-note with horizontal lines inside |
-| `tool.objectpan` | out-of-scope | — | 3D object tool, non-scope; file unchanged |
-| `tool.objectroll` | out-of-scope | — | 3D object tool, non-scope; file unchanged |
-| `tool.objectrotate` | out-of-scope | — | 3D object tool, non-scope; file unchanged |
-| `tool.objectscale` | out-of-scope | — | 3D object tool, non-scope; file unchanged |
-| `tool.objectslide` | out-of-scope | — | 3D object tool, non-scope; file unchanged |
-| `tool.paintbucket` | lucide:paint-bucket | exact |  |
-| `tool.patch` | custom | custom | rectangle with three lines leaving it on each edge |
-| `tool.pathselection` | custom | custom | like direct selection but without the fill |
-| `tool.patternstamp` | custom (base: stamp) | custom | stamp with a 3x3 checker icon in the top-left |
-| `tool.pen` | custom (base: pen-tool) | custom | pen-tool rotated 90 ccw |
-| `tool.pencil` | lucide:pencil | exact |  |
-| `tool.perspectivecrop` | lucide:vector-polygon | good |  |
-| `tool.polygon` | lucide:pentagon | good |  |
-| `tool.polygonallasso` | custom (base: lasso) | custom | sharp pacman lasso (bottom-left corner kept) |
-| `tool.quickselection` | custom (base: brush) | custom | zoomed-in brush with a dashed area on the left |
-| `tool.rectangle` | custom | custom | 4:3 rectangle with a 50% fill |
-| `tool.redeye` | custom | custom | eye with a plus in the top-left |
-| `tool.rotateview` | lucide:repeat-2 | good |  |
-| `tool.roundedrectangle` | lucide:squircle | good |  |
-| `tool.ruler` | lucide:ruler | exact |  |
-| `tool.sharpen` | lucide:triangle | approximate |  |
-| `tool.slice` | lucide:slice | exact |  |
-| `tool.sliceselect` | custom | custom | slice with a plus in the bottom-right |
-| `tool.smudge` | custom (base: pointer) | custom | finger pointing to the bottom-left at about 90 degrees |
-| `tool.sponge` | custom | custom | sponge glyph (no Lucide equivalent) |
-| `tool.spothealingbrush` | custom (base: bandage) | custom | bandage with a dashed circle behind it |
-| `tool.verticaltype` | custom (base: type) | custom | type glyph with a thin down arrow on its left |
-| `tool.verticaltypemask` | custom (base: type) | custom | dashed type glyph with a thin down arrow on its left |
-| `tool.zoom` | custom (base: search) | custom | search glyph with a 50% fill |
-| `view.actualPixels` | lucide:scan | approximate | shared with info.bounds |
-| `view.fitOnScreen` | lucide:fullscreen | good |  |
-| `view.options` | lucide:sliders-horizontal | good |  |
-| `view.screenMode.full` | custom | custom | 4:3 rectangle with small corner arrows |
-| `view.screenMode.fullWithMenuBar` | lucide:panel-top | approximate |  |
-| `view.screenMode.standard` | custom (base: panel-top) | custom | two stacked panel-tops |
-| `view.zoomIn` | lucide:zoom-in | exact |  |
-| `view.zoomOut` | lucide:zoom-out | exact |  |
-| `window.panels.actions` | lucide:play | good |  |
-| `window.panels.adjustments` | custom | custom | typical contrast glyph rotated 45 degrees |
-| `window.panels.brushes` | custom (base: brush) | custom | brush |
-| `window.panels.channels` | custom | custom | three evenly overlapping circles with varying fill |
-| `window.panels.character` | lucide:a-large-small | approximate |  |
-| `window.panels.cloneSource` | custom (base: stamp) | custom | stamp with a small list in the top-left |
-| `window.panels.color` | lucide:palette | good |  |
-| `window.panels.glyphs` | lucide:omega | approximate |  |
-| `window.panels.gradients` | custom | custom | 4:3 rectangle with an alpha-gradient fill |
-| `window.panels.histogram` | custom | custom | audio-lines, bottom-aligned |
-| `window.panels.history` | lucide:rotate-ccw-clock | good |  |
-| `window.panels.info` | lucide:info | exact |  |
-| `window.panels.layers` | lucide:layers | exact |  |
-| `window.panels.navigator` | lucide:ship-wheel | good |  |
-| `window.panels.notes` | custom | custom | same custom sticky-note as tool.note |
-| `window.panels.paragraph` | lucide:pilcrow | exact |  |
-| `window.panels.paths` | lucide:spline | good |  |
-| `window.panels.patterns` | lucide:grid-3x3 | approximate |  |
-| `window.panels.properties` | lucide:settings-2 | approximate |  |
-| `window.panels.swatches` | lucide:swatch-book | exact |  |
-| `window.panels.tools` | lucide:wrench | good |  |
-
-## Cursors
-
-`assets/cursors/` (77 SVGs) is unchanged by this change; a follow-up
-issue covers moving it to a Lucide-style or CC0 cursor set.
-| `adjustments.solid-color` | lucide:circle-dot | good |  |
-| `adjustments.gradient` | custom (base: tool.gradient) | custom | 4:3 rectangle with an alpha-gradient fill (same source as tool.gradient) |
-| `adjustments.pattern` | lucide:grid-3x3 | approximate |  |
-| `adjustments.brightness-contrast` | custom (base: contrast) | custom | contrast circle with sun rays in the top-right |
-| `adjustments.levels` | lucide:chart-column | good |  |
-| `adjustments.curves` | lucide:chart-spline | good |  |
-| `adjustments.exposure` | lucide:sun-moon | good |  |
-| `adjustments.vibrance` | custom | custom | three wavy arcs radiating from the centre |
-| `adjustments.hue-saturation` | lucide:palette | good |  |
-| `adjustments.color-balance` | custom | custom | three overlapping circles |
-| `adjustments.black-white` | lucide:contrast | exact |  |
-| `adjustments.photo-filter` | lucide:camera | good |  |
-| `adjustments.channel-mixer` | lucide:sliders-horizontal | good |  |
-| `adjustments.color-lookup` | lucide:box | good |  |
-| `adjustments.invert` | lucide:image-minus | good |  |
-| `adjustments.posterize` | lucide:rows-4 | good |  |
-| `adjustments.threshold` | lucide:square-split-horizontal | good |  |
-| `adjustments.gradient-map` | custom (base: tool.gradient) | custom | gradient rectangle, mirrored horizontally |
-| `adjustments.selective-color` | lucide:pipette | good |  |
-| `actions.delete` | lucide:trash | exact |  |
-| `actions.modalOff` | custom (base: panel-top) | custom | dialog box with a diagonal slash for the off state |
-| `actions.modalOn` | lucide:panel-top | good |  |
-| `actions.modalPartial` | custom (base: panel-top) | custom | dialog box with a filled centre block for the partial state |
-| `actions.newAction` | lucide:square-plus | exact |  |
-| `actions.newSet` | lucide:folder-plus | exact |  |
-| `actions.play` | lucide:play | exact |  |
-| `actions.record` | lucide:circle-dot | exact |  |
-| `actions.stop` | lucide:square | exact |  |
-| `chevron.down` | lucide:chevron-down | exact |  |
-| `chevron.up` | lucide:chevron-up | exact |  |
-| `crop.straighten` | custom | custom | spirit level: a bar with a centred bubble vial, the Crop Straighten toggle |
-| `link.discord` | simple-icons:discord | brand | simple-icons v15, CC0-1.0; a filled brand mark |
-| `link.github` | simple-icons:github | brand | simple-icons v15, CC0-1.0; a filled brand mark |
-| `options.warpText` | custom | custom | Type tools' Warp Text button; a T standing on an arc, drawn on the 24x24 Lucide grid |
-| `options.airbrush` | lucide:spray-can | good |  |
-| `options.pressureOpacity` | custom | custom | brush tip over a circle with a partial inner arc, for pressure controlling opacity |
-| `options.pressureSize` | custom | custom | brush tip over concentric circles, for pressure controlling size |
-| `panel.rightClose` | lucide:panel-right-close | exact |  |
-| `panel.rightOpen` | lucide:panel-right-open | exact |  |
-| `theme.moon` | lucide:moon | good |  |
-| `theme.sun` | lucide:sun | good |  |
-| `tool.createplane` | custom | custom | a perspective plane: a trapezoid ruled with one line each way (Vanishing Point Create Plane) |
-| `window.panels.characterStyles` | lucide:a-large-small | approximate |  |
+| Pictura ID | Source | Sol glyph | Shared asset | Notes |
+|---|---|---|---|---|
+| `actions.delete` | `original` | delete |  |  |
+| `actions.modalOff` | `original` | slotdialogred |  |  |
+| `actions.modalOn` | `original` | slotdialog |  |  |
+| `actions.modalPartial` | `original` |  |  |  |
+| `actions.newAction` | `original` | plus |  |  |
+| `actions.newSet` | `original` | newfolder |  |  |
+| `actions.play` | `original` | compnext |  |  |
+| `actions.record` | `original` | record |  |  |
+| `actions.stop` | `original` | stop |  |  |
+| `adjustments.black-white` | `original` | blackandwhiteadj |  |  |
+| `adjustments.brightness-contrast` | `original` | brightnessadj |  |  |
+| `adjustments.channel-mixer` | `original` | channelmixeradj |  |  |
+| `adjustments.color-balance` | `original` | colorbalanceadj |  |  |
+| `adjustments.color-lookup` | `original` | colorlookupadj |  |  |
+| `adjustments.curves` | `original` | curvesadj |  |  |
+| `adjustments.exposure` | `original` | exposureadj |  |  |
+| `adjustments.gradient` | `original` | gradientlinear |  |  |
+| `adjustments.gradient-map` | `original` |  |  |  |
+| `adjustments.hue-saturation` | `original` | huesatadj |  |  |
+| `adjustments.invert` | `original` | invertadj |  |  |
+| `adjustments.levels` | `original` | levelsadj |  |  |
+| `adjustments.light` | `original` | lightbulb |  |  |
+| `adjustments.pattern` | `original` | contentgeneratorpattern |  |  |
+| `adjustments.photo-filter` | `original` | color2gray |  |  |
+| `adjustments.posterize` | `original` | p_adjustposterize_32x32 |  |  |
+| `adjustments.selective-color` | `original` | p_adjustselectivecolor_32x32 |  |  |
+| `adjustments.solid-color` | `original` | contentgeneratorsolidcolor |  |  |
+| `adjustments.threshold` | `original` | p_adjustthreshold_32x32 |  |  |
+| `adjustments.vibrance` | `original` | vibranceadj |  |  |
+| `chevron.down` | `original` | down |  |  |
+| `chevron.up` | `original` | up |  |  |
+| `count.newGroup` | `original` | newfolder | actions.newSet |  |
+| `crop.apply` | `original` | smallok |  |  |
+| `crop.cancel` | `original` | cancel |  |  |
+| `crop.cog` | `original` | smallgear |  |  |
+| `crop.overlay.diagonal` | `original` |  |  |  |
+| `crop.overlay.goldenRatio` | `original` |  |  |  |
+| `crop.overlay.goldenSpiral` | `original` |  |  |  |
+| `crop.overlay.grid` | `original` | sp_aballingrid |  |  |
+| `crop.overlay.ruleOfThirds` | `original` |  |  |  |
+| `crop.overlay.triangle` | `original` |  |  |  |
+| `crop.straighten` | `original` | croplevel |  |  |
+| `crop.swap` | `original` | fbswapper |  |  |
+| `curves.blackPoint` | `original` | toolblackpoint |  | Hand-drawn eyedropper with a low-opacity liquid fill for the black point. |
+| `curves.clipping` | `original` | histogramwarning |  |  |
+| `curves.grayPoint` | `original` | toolgraypoint |  | Hand-drawn eyedropper with a theme-tinted alpha gradient for the gray point. |
+| `curves.smooth` | `original` | smooth |  |  |
+| `curves.target` | `original` | scrubbyhoriz |  |  |
+| `curves.whitePoint` | `original` | toolwhitepoint |  | Hand-drawn eyedropper with an opaque liquid fill for the white point. |
+| `edit.redo` | `original` |  |  |  |
+| `edit.stepBackward` | `original` | timerewind |  |  |
+| `edit.stepForward` | `original` | timerewind-forward |  | Sol study glyph TIMEREWIND mirrored as the forward counterpart. |
+| `edit.undo` | `original` |  |  |  |
+| `ellipsis` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `file.close` | `original` | p_tabclose |  |  |
+| `file.closeAll` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `file.exit` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `file.new` | `original` | newdoc |  |  |
+| `file.open` | `original` | slotfolderopen |  |  |
+| `file.revert` | `original` | resettoprev |  |  |
+| `file.save` | `original` | save |  |  |
+| `file.saveAs` | `original` | saveas |  |  |
+| `file.scripts.layer.comps.to.files` | `original` |  |  |  |
+| `file.scripts.layer.comps.to.pdf` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `help.about` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `history.snapshot` | `original` | snapshot |  |  |
+| `image.crop` | `original` | toolcrop |  |  |
+| `image.flipHorizontal` | `original` | flipvert |  |  |
+| `image.flipVertical` | `original` | fliphorz |  |  |
+| `image.rotate180` | `original` |  |  |  |
+| `image.rotate90ccw` | `original` | rotateccw |  |  |
+| `image.rotate90cw` | `original` | rotatecw |  |  |
+| `info.bounds` | `original` | infowh |  |  |
+| `info.crosshair` | `original` |  |  |  |
+| `info.protractor` | `original` | transformrotate |  |  |
+| `layer.alignBottom` | `original` | alignedgebottom |  |  |
+| `layer.alignHorizontalCenter` | `original` | aligncenter |  |  |
+| `layer.alignLeft` | `original` | alignedgeleft |  |  |
+| `layer.alignRight` | `original` | alignedgeright |  |  |
+| `layer.alignTop` | `original` | alignedgetop |  |  |
+| `layer.alignVerticalCenter` | `original` | alignvcenter |  |  |
+| `layer.distributeBottom` | `original` | distributeedgebottom |  |  |
+| `layer.distributeHorizontalCenter` | `original` | distributecenter |  |  |
+| `layer.distributeLeft` | `original` | distributeedgeleft |  |  |
+| `layer.distributeRight` | `original` | distributeedgeright |  |  |
+| `layer.distributeTop` | `original` | distributeedgetop |  |  |
+| `layer.distributeVerticalCenter` | `original` | distributevcenter |  |  |
+| `layercomps.warning` | `original` | warningicon |  |  |
+| `layers.blend-if` | `original` |  |  |  |
+| `layers.clipMask` | `original` | clipadjustment |  |  |
+| `layers.delete` | `original` | delete | actions.delete |  |
+| `layers.disclosureDown` | `original` | popuparrowdown |  |  |
+| `layers.disclosureRight` | `original` | popuparrowright |  |  |
+| `layers.eyeOff` | `original` | slotnoeyeball |  |  |
+| `layers.eyeOn` | `original` | p_visible |  |  |
+| `layers.fillAdjustment` | `original` | adjustment |  |  |
+| `layers.filterOff` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `layers.filterOn` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `layers.fx` | `original` | addfx |  |  |
+| `layers.group` | `original` | newfolder | actions.newSet |  |
+| `layers.kindAdjustment` | `original` | adjustment | layers.fillAdjustment |  |
+| `layers.kindBackground` | `original` | slotvectormask | layers.kindShape | Compatibility artwork identical to layers.kindShape. |
+| `layers.kindGroup` | `original` | slotfolder |  |  |
+| `layers.kindPixel` | `original` | filteringlayerbitmap |  |  |
+| `layers.kindShape` | `original` | slotvectormask |  |  |
+| `layers.kindSmartObject` | `original` | filteringlayersmartobject |  |  |
+| `layers.kindType` | `original` | filteringlayertext |  |  |
+| `layers.link` | `original` | slotlink |  |  |
+| `layers.link2` | `original` | biglinkicon |  |  |
+| `layers.lockAll` | `original` | biglockallicon |  |  |
+| `layers.lockAlpha` | `original` |  |  |  |
+| `layers.lockNesting` | `original` |  |  |  |
+| `layers.lockPaint` | `original` | slotbrush |  |  |
+| `layers.lockPosition` | `original` | layerlockmove |  |  |
+| `layers.mask` | `original` | addmask |  |  |
+| `layers.newLayer` | `original` | plus | actions.newAction |  |
+| `layers.reset` | `original` | reset |  |  |
+| `layers.search` | `original` | filteringlayersearch |  |  |
+| `layers.unlink2` | `original` | biglinkicon-disabled |  |  |
+| `link.discord` | `simple-icons:discord` |  |  | Simple Icons v15 brand path, restored from the legacy comparison. |
+| `link.github` | `simple-icons:github` |  |  | Simple Icons v15 brand path, restored from the legacy comparison. |
+| `options.airbrush` | `original` | airbrushmode |  |  |
+| `options.dynamicText` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `options.pressureOpacity` | `original` | toolpenpressureopacity |  |  |
+| `options.pressureSize` | `original` | toolpenpressure |  |  |
+| `options.warp` | `original` | warpmodetoggle |  |  |
+| `options.warpText` | `original` | textwarp |  |  |
+| `panel.close` | `original` | p_tabclose | file.close |  |
+| `panel.columnsOne` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `panel.columnsTwo` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `panel.menu` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `panel.rightClose` | `original` |  |  |  |
+| `panel.rightOpen` | `original` |  |  |  |
+| `path.delete` | `original` | delete | actions.delete |  |
+| `path.fill` | `original` | fillpath |  |  |
+| `path.loadSelection` | `original` | loadpath |  |  |
+| `path.makeWorkPath` | `original` | workpath |  |  |
+| `path.newPath` | `original` | vectornewshape |  |  |
+| `path.stroke` | `original` | strokepath |  |  |
+| `path.thumbnail` | `original` | workpath | path.makeWorkPath |  |
+| `select.all` | `original` | loadpath | path.loadSelection |  |
+| `select.deselect` | `original` |  |  |  |
+| `select.mode.add` | `original` | marqueeadd |  |  |
+| `select.mode.intersect` | `original` | marqueeintersect |  |  |
+| `select.mode.new` | `original` | marqueenormal |  | Sol-style Marquee Normal tile with a shaded single selection. |
+| `select.mode.subtract` | `original` | marqueesubtract |  |  |
+| `tab.close` | `original` | p_tabclose_r |  |  |
+| `theme.moon` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `theme.sun` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `tool.addanchorpoint` | `original` | toolanchoradd |  |  |
+| `tool.arthistorybrush` | `original` | toolhistoryart |  |  |
+| `tool.backgrounderaser` | `original` | tooleraseback |  |  |
+| `tool.blur` | `original` | toolblur |  |  |
+| `tool.brush` | `original` | toolbrush |  |  |
+| `tool.burn` | `original` | toolburn |  |  |
+| `tool.camerapan` | `original` | tool3dcamerapan |  |  |
+| `tool.cameraroll` | `original` | tool3dcameraorbit |  |  |
+| `tool.camerarotate` | `original` | tool3dcamerarotate |  |  |
+| `tool.camerawalk` | `original` | tool3dcamerawalk |  |  |
+| `tool.camerazoom` | `original` | tool3dcamerazoom |  |  |
+| `tool.clonestamp` | `original` | toolstampclone |  |  |
+| `tool.colorreplacement` | `original` | toolcolorrepbrush |  |  |
+| `tool.colorsampler` | `original` | toolsampler |  | Hand-drawn eyedropper with a separate sampling target. |
+| `tool.contentawaremove` | `original` | toolrecompose |  |  |
+| `tool.convertpoint` | `original` | toolconvert |  |  |
+| `tool.count` | `original` | toolcount |  |  |
+| `tool.createplane` | `original` |  |  |  |
+| `tool.crop` | `original` | toolcrop |  |  |
+| `tool.customshape` | `original` | toolcustomshape |  |  |
+| `tool.deleteanchorpoint` | `original` | toolanchordel |  |  |
+| `tool.directselection` | `original` | tooldirectselect |  |  |
+| `tool.dodge` | `original` | tooldodge |  |  |
+| `tool.ellipse` | `original` | toolellipse |  |  |
+| `tool.ellipticalmarquee` | `original` | toolmarqueeellipse |  |  |
+| `tool.eraser` | `original` | toolerase |  |  |
+| `tool.eyedropper` | `original` | tooleyedropper |  | Hand-drawn eyedropper with a beveled collar and a narrow glass chamber. |
+| `tool.freeformpen` | `original` | toolfreepen |  |  |
+| `tool.gradient` | `original` | toolgradient |  |  |
+| `tool.hand` | `original` | toolhand |  |  |
+| `tool.healingbrush` | `original` | toolstampmagic |  |  |
+| `tool.historybrush` | `original` | toolhistory |  |  |
+| `tool.horizontaltype` | `original` | tooltypehoriz |  |  |
+| `tool.horizontaltypemask` | `original` | tooltypehorizmask |  |  |
+| `tool.lasso` | `original` | toollasso |  |  |
+| `tool.line` | `original` | toolline |  |  |
+| `tool.magiceraser` | `original` | toolerasemagic |  |  |
+| `tool.magicwand` | `original` | toolwand |  |  |
+| `tool.magneticlasso` | `original` | toollassomag |  |  |
+| `tool.marquee` | `original` | toolmarqueerect |  |  |
+| `tool.mixerbrush` | `original` | toolwetbrush |  |  |
+| `tool.move` | `original` | toolmove |  |  |
+| `tool.note` | `original` | toolnote |  |  |
+| `tool.objectpan` | `original` | tool3dmeshpan |  |  |
+| `tool.objectroll` | `original` | tool3dmeshorbit |  |  |
+| `tool.objectrotate` | `original` | tool3dmeshrotate |  |  |
+| `tool.objectscale` | `original` | tool3dmeshzoom |  |  |
+| `tool.objectslide` | `original` | tool3dmeshwalk |  |  |
+| `tool.paintbucket` | `original` | toolbucket |  |  |
+| `tool.patch` | `original` | toolpatch |  |  |
+| `tool.pathselection` | `original` | tooldirectselect |  | Direct Selection outline with a black fill and theme-colored edge. |
+| `tool.patternstamp` | `original` | toolstamppattern |  |  |
+| `tool.pen` | `original` | toolpen |  |  |
+| `tool.pencil` | `original` | toolpencil |  |  |
+| `tool.perspectivecrop` | `original` | toolcropperspective |  |  |
+| `tool.polygon` | `original` | toolpolygon |  |  |
+| `tool.polygonallasso` | `original` | toollassopoly |  |  |
+| `tool.quickselection` | `original` | quickselect |  |  |
+| `tool.rectangle` | `original` | toolrect |  |  |
+| `tool.redeye` | `original` | toolredeye |  |  |
+| `tool.rotateview` | `original` | toolrotateview |  |  |
+| `tool.roundedrectangle` | `original` | toolroundedrect |  |  |
+| `tool.ruler` | `original` | toolmeasure |  |  |
+| `tool.sharpen` | `original` | toolsharpen |  |  |
+| `tool.singlecolumnmarquee` | `original` | toolmarqueecol |  |  |
+| `tool.singlerowmarquee` | `original` | toolmarqueerow |  |  |
+| `tool.slice` | `original` | toolslice |  |  |
+| `tool.sliceselect` | `original` | toolsliceselect |  |  |
+| `tool.smudge` | `original` | toolsmudge |  |  |
+| `tool.sponge` | `original` | toolsponge |  |  |
+| `tool.spothealingbrush` | `original` | toolspotheal |  |  |
+| `tool.verticaltype` | `original` | tooltypevert |  |  |
+| `tool.verticaltypemask` | `original` | tooltypevertmask |  |  |
+| `tool.zoom` | `original` | toolzoom |  |  |
+| `view.actualPixels` | `original` |  |  |  |
+| `view.fitOnScreen` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `view.options` | `original` |  |  | Hand-drawn Sol-style project glyph. |
+| `view.quickCompare` | `original` |  |  |  |
+| `view.screenMode.full` | `original` | fullscreen |  |  |
+| `view.screenMode.fullWithMenuBar` | `original` | fullscreenmenu |  |  |
+| `view.screenMode.standard` | `original` | standardscreen |  |  |
+| `view.zoomIn` | `original` | zoomin |  |  |
+| `view.zoomOut` | `original` | zoomout |  |  |
+| `window.panels.actions` | `original` | pl_actions |  |  |
+| `window.panels.adjustments` | `original` | pl_adjustment |  |  |
+| `window.panels.brushes` | `original` | pl_brushes |  |  |
+| `window.panels.channels` | `original` | pl_channels |  |  |
+| `window.panels.character` | `original` | pl_character |  |  |
+| `window.panels.characterStyles` | `original` | pl_characterstyles |  |  |
+| `window.panels.cloneSource` | `original` | pl_clonesource |  |  |
+| `window.panels.color` | `original` | pl_color |  |  |
+| `window.panels.glyphs` | `original` | swash |  |  |
+| `window.panels.gradients` | `original` | gradientlinear | adjustments.gradient |  |
+| `window.panels.histogram` | `original` | pl_histogram |  |  |
+| `window.panels.history` | `original` | pl_history |  |  |
+| `window.panels.info` | `original` | pl_info |  |  |
+| `window.panels.layer.comps` | `original` | pl_layercomps |  |  |
+| `window.panels.layers` | `original` | pl_layers |  |  |
+| `window.panels.navigator` | `original` | pl_navigator |  |  |
+| `window.panels.notes` | `original` | pl_notes |  |  |
+| `window.panels.paragraph` | `original` | pl_paragraph |  |  |
+| `window.panels.paths` | `original` | pl_paths |  |  |
+| `window.panels.patterns` | `original` |  |  | Hand-drawn woven pattern tile based on the panel reference. |
+| `window.panels.properties` | `original` | pl_properties |  |  |
+| `window.panels.swatches` | `original` | pl_swatches |  |  |
+| `window.panels.tool.presets` | `original` | pl_toolpresets |  |  |
+| `window.panels.tools` | `original` | pl_toolpresets | window.panels.tool.presets |  |

@@ -7,6 +7,7 @@
 
 #include "api/transform_api.h"
 #include "frame.h"
+#include "icons.h"
 #include "image_view.h"
 #include "options_bar.h"
 #include "panels/brush_preset_picker.h"
@@ -38,6 +39,7 @@ private slots:
     void toolIconSeparatorOnEveryPage();
     void moveControlsAndAlignToCanvas();
     void moveAutoSelectPicksTheTopmostLayer();
+    void moveAutoSelectPicksTheAncestorGroup();
     void moveCtrlClickAutoSelects();
     void moveCtrlClickSuppressesAutoSelect();
     void moveCtrlClickFollowsGroupMode();
@@ -172,6 +174,8 @@ void OptionsBarsParityTest::moveControlsAndAlignToCanvas()
     QVERIFY(!autoSelectOn->isChecked());
     QVERIFY(!autoSelect->isEnabled());
     QVERIFY2(!menuButton->icon().isNull(), "the menu button uses the ellipsis icon");
+    QCOMPARE(menuButton->icon().pixmap(16, 16).toImage(),
+             pictura::icon(QStringLiteral("ellipsis")).pixmap(16, 16).toImage());
     QVERIFY(menuButton->text().isEmpty());
     QVERIFY(menuAction(menuButton, QStringLiteral("moveMenuAlignLeft")));
     QVERIFY(menuAction(menuButton, QStringLiteral("moveMenuDistributeTop")));
@@ -242,6 +246,21 @@ void OptionsBarsParityTest::moveAutoSelectPicksTheTopmostLayer()
     canvas->mousePressed(QPointF(10, 8), Qt::LeftButton, 0);
     canvas->mouseReleased(QPointF(10, 8));
     QCOMPARE(view->active_layer_path(), QStringLiteral("0"));
+}
+
+void OptionsBarsParityTest::moveAutoSelectPicksTheAncestorGroup()
+{
+    const QString copy = ctrlFixture(QStringLiteral("AutoSelectGroup"), true, 0);
+    QVERIFY(!copy.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    const QString inner = view->group_layers(QStringList{copy});
+    QVERIFY(!inner.isEmpty());
+    const QString outer = view->group_layers(QStringList{inner});
+    QVERIFY(!outer.isEmpty());
+    view->set_active_layer(QStringLiteral("0"));
+    window_->imageView()->mousePressed(QPointF(10, 8), Qt::LeftButton, 0);
+    window_->imageView()->mouseReleased(QPointF(10, 8));
+    QCOMPARE(view->active_layer_path(), outer);
 }
 
 // mca_ctrl_click_selects

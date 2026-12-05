@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="tool3ddropmaterial-pour" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".19" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".45" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(.03 2.64) scale(.67)">
+    <path d="M3.05 5.32h10.34v10.47H3.05Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" fill-opacity=".11" />
+    <path d="M3.69 5.97h2.26v2.25H3.69Zm4.53 0h2.26v2.25H8.22ZM5.95 8.22h2.27v2.28H5.95Zm4.53 0h2.26v2.28h-2.26ZM3.69 10.5h2.26v2.25H3.69Zm4.53 0h2.26v2.25H8.22Zm-2.27 2.25h2.27v2.3H5.95Zm4.53 0h2.26v2.3h-2.26Z" fill="currentColor" opacity=".64" />
+  </g>
+  <path d="M7.1 13.41 13.2 7.31h1.02l5.9 5.88-5.77 5.8h-2.02l-5.23-5.24Z" fill="url(#tool3ddropmaterial-pour)" stroke="currentColor" stroke-width="1.21" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="M7.57 13.46h12.29m-8.19-2.1V6.84a2.3 2.3 0 0 1 4.6 0v2.62" fill="none" stroke="currentColor" stroke-width=".95" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="M20.2 15.49c-.89 1.23-1.58 2.29-1.58 3.1a1.58 1.58 0 1 0 3.16 0c0-.81-.69-1.87-1.58-3.1Z" fill="currentColor" stroke="currentColor" stroke-width=".86" stroke-linecap="round" stroke-linejoin="round" fill-opacity=".66" />
+  <path d="m9.35 15.09 2.68 2.66a1.25 1.25 0 0 0 1.8 0" fill="none" stroke="currentColor" stroke-width=".62" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".45" />
+</svg>

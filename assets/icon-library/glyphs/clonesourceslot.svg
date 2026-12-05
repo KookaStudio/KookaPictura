@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <g transform="translate(0 1.8)">
+    <rect x="3.1" y="5.3" width="1.55" height="1.5" rx="0.28" opacity="0.9" />
+    <rect x="5.5" y="5.3" width="3.8" height="1.5" rx="0.25" opacity="0.85" />
+    <rect x="3.1" y="8.15" width="1.55" height="1.5" rx="0.28" opacity="0.82" />
+    <rect x="5.5" y="8.15" width="3.15" height="1.5" rx="0.25" opacity="0.77" />
+    <rect x="3.1" y="11" width="1.55" height="1.5" rx="0.28" opacity="0.7" />
+    <rect x="5.5" y="11" width="2.1" height="1.5" rx="0.25" opacity="0.68" />
+    <path d="M11.25 4.1Q11.4 2.95 12.62 2.95H15.75Q17.05 2.95 17.12 4.15Q17.23 5.2 16.22 6.2L15.82 7.85Q15.51 9.16 16.54 9.95L17.4 10.6H11.03L11.88 9.96Q12.91 9.15 12.59 7.85L12.19 6.2Q11.1 5.15 11.25 4.1Z" />
+    <path d="M8.25 11.4H20.15L21.05 14.8H7.35Z" opacity=".93" />
+    <rect x="7.35" y="15.78" width="13.7" height="1.9" rx="0.5" opacity="0.67" />
+  </g>
+</svg>

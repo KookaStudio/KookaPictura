@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 4h14v11l-3.5 4H3Z"/>
-  <path d="M17 15h-3.5v4"/>
-  <path d="M6 8.5h8M6 12h8M6 15.5h5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.617" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.293" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-0.16 -2.2106666667) scale(1.0133333333)">
+    <path d="M4.6 3.4h14.8v12.3l-5 5H4.6z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 3.875,2.676 V 21.426 H 14.701 L 20.125,16 V 2.676 Z M 5.324,4.125 H 18.676 v 11.275 l -4.576,4.574 H 5.324 Z" />
+    <path fill="currentColor" d="m 13.725,15.025 v 5.674 A 0.675,0.675 0 0 0 14.4,21.375 0.675,0.675 0 0 0 15.074,20.699 V 16.375 h 4.326 a 0.675,0.675 0 0 0 0.674,-0.676 0.675,0.675 0 0 0 -0.674,-0.674 z" />
+    <path fill="currentColor" d="M 7.801,7.211 A 0.59,0.59 0 0 0 7.211,7.801 0.59,0.59 0 0 0 7.801,8.391 H 16.199 A 0.59,0.59 0 0 0 16.789,7.801 0.59,0.59 0 0 0 16.199,7.211 Z m 0,3.35 a 0.59,0.59 0 0 0 -0.59,0.59 0.59,0.59 0 0 0 0.59,0.59 h 8.398 a 0.59,0.59 0 0 0 0.59,-0.59 0.59,0.59 0 0 0 -0.59,-0.59 z m 0,3.35 A 0.59,0.59 0 0 0 7.211,14.5 0.59,0.59 0 0 0 7.801,15.09 H 12.051 A 0.59,0.59 0 0 0 12.641,14.5 0.59,0.59 0 0 0 12.051,13.91 Z" />
+    <path fill="currentColor" opacity="0.596" d="M 6.5,4.98 A 0.32,0.32 0 0 0 6.18,5.301 0.32,0.32 0 0 0 6.5,5.619 H 17.25 A 0.32,0.32 0 0 0 17.57,5.301 0.32,0.32 0 0 0 17.25,4.98 Z" />
+  </g>
 </svg>

@@ -1,4 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M12 2v4M12 18v4M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4"/>
-  <circle cx="12" cy="12" r="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <radialGradient cx="50%" cy="38%" r="66%" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.489" />
+      <stop offset=".28" stop-color="currentColor" stop-opacity="0.529" />
+      <stop offset=".61" stop-color="currentColor" stop-opacity="0.74" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.914" />
+    </radialGradient>
+  </defs>
+  <path d="M3.25 4.55h17.5L12 21Z" fill="url(#shade)" />
+  <path fill="currentColor" opacity="0.813" d="M 3.25,4.16 A 0.39,0.39 0 0 0 2.906,4.732 l 8.75,16.451 a 0.39,0.39 0 0 0 0.688,0 l 8.75,-16.451 A 0.39,0.39 0 0 0 20.75,4.16 Z M 3.898,4.939 H 20.102 L 12,20.17 Z" />
 </svg>

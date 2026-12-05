@@ -1,16 +1,7 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-camera"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" />
-  <circle cx="12" cy="13" r="3" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M3.9 6.28h3.36l1.42-2.19h5.07l1.55 2.19h3.72c.83 0 1.5.68 1.5 1.51v4.56a5.33 5.33 0 0 0-8.28 3.92H3.9c-.82 0-1.51-.66-1.51-1.51V7.79c0-.83.69-1.51 1.51-1.51Z M11.27 8.67a2.78 2.78 0 1 0 0 5.56 2.78 2.78 0 1 0 0-5.56Z M4.12 7.95v1.13h2.57V7.95Z" fill="currentColor" fill-rule="evenodd" opacity=".92" />
+  <circle cx="11.27" cy="11.45" r="1.64" fill="currentColor" opacity="0.92" />
+  <circle cx="17.55" cy="16.78" r="4.14" fill="currentColor" fill-opacity="0.18" />
+  <path fill="currentColor" d="m 17.551,11.93 c -2.67,0 -4.852,2.179 -4.852,4.85 0,2.67 2.181,4.852 4.852,4.852 2.67,0 4.85,-2.181 4.85,-4.852 0,-2.67 -2.179,-4.85 -4.85,-4.85 z m 0,1.42 c 1.903,0 3.43,1.527 3.43,3.43 0,1.903 -1.527,3.432 -3.43,3.432 -1.903,0 -3.432,-1.529 -3.432,-3.432 0,-1.903 1.529,-3.43 3.432,-3.43 z" />
+  <path d="M17.55 13.18a3.6 3.6 0 0 1 0 7.2Z" fill="currentColor" opacity="0.46" />
 </svg>

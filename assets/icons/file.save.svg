@@ -1,17 +1,13 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-save"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-  <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
-  <path d="M7 3v4a1 1 0 0 0 1 1h7" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient x1="0" x2="0" y1="0" y2="1" id="drawer">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.17" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.03" />
+    </linearGradient>
+  </defs>
+  <rect x="3.35" y="14.45" width="17.3" height="5.55" rx="0.9" fill="url(#drawer)" />
+  <path fill="currentColor" d="m 4.25,13.699 c -0.901,0 -1.65,0.749 -1.65,1.65 v 3.75 C 2.6,20.001 3.349,20.75 4.25,20.75 h 15.5 c 0.901,0 1.65,-0.749 1.65,-1.65 v -3.75 c 0,-0.901 -0.749,-1.65 -1.65,-1.65 z m 0,1.5 h 15.5 c 0.096,0 0.15,0.054 0.15,0.15 v 3.75 c 0,0.096 -0.054,0.15 -0.15,0.15 H 4.25 c -0.096,0 -0.15,-0.054 -0.15,-0.15 v -3.75 c 0,-0.096 0.054,-0.15 0.15,-0.15 z" />
+  <path fill="currentColor" d="M 10.801,2.875 A 1.025,1.025 0 0 0 9.775,3.9 V 10.533 L 7.533,8.234 A 1.025,1.025 0 0 0 6.084,8.217 1.025,1.025 0 0 0 6.066,9.666 l 4,4.1 a 1.025,1.025 0 0 0 0.734,0.309 1.025,1.025 0 0 0 0.732,-0.309 l 4,-4.1 a 1.025,1.025 0 0 0 -0.018,-1.449 1.025,1.025 0 0 0 -1.449,0.018 l -2.242,2.299 V 3.9 A 1.025,1.025 0 0 0 10.801,2.875 Z" />
+  <path fill="currentColor" opacity=".58" d="M 6,17 A 0.45,0.45 0 0 0 5.551,17.449 0.45,0.45 0 0 0 6,17.9 H 9.1 A 0.45,0.45 0 0 0 9.551,17.449 0.45,0.45 0 0 0 9.1,17 Z" />
+  <circle cx="18.25" cy="17.35" r="0.67" fill="currentColor" />
 </svg>

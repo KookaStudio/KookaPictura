@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <rect x="3.35" y="4.35" width="17.3" height="15.3" rx="0.75" fill="none" stroke="currentColor" stroke-width="1.52" />
+  <path d="M4 8.2h16M4 12h16M4 15.8h16" fill="none" stroke="currentColor" stroke-width="0.82" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" />
+  <rect x="5.15" y="6.919999999999999" width="2.4" height="2.56" rx="0.53" opacity="0.88" />
+  <rect x="7.94" y="6.919999999999999" width="2.4" height="2.56" rx="0.53" opacity="0.72" />
+  <rect x="14.7" y="6.919999999999999" width="2.4" height="2.56" rx="0.53" opacity="0.95" />
+  <rect x="17.4" y="6.919999999999999" width="2.4" height="2.56" rx="0.53" opacity="0.74" />
+  <rect x="6.85" y="10.72" width="2.4" height="2.56" rx="0.53" opacity="0.78" />
+  <rect x="9.63" y="10.72" width="2.4" height="2.56" rx="0.53" opacity="0.98" />
+  <rect x="12.47" y="10.72" width="2.4" height="2.56" rx="0.53" opacity="0.85" />
+  <rect x="17.4" y="10.72" width="2.4" height="2.56" rx="0.53" opacity="0.62" />
+  <rect x="5.15" y="14.520000000000001" width="2.4" height="2.56" rx="0.53" opacity="0.9" />
+  <rect x="7.95" y="14.520000000000001" width="2.4" height="2.56" rx="0.53" opacity="0.77" />
+  <rect x="10.75" y="14.520000000000001" width="2.4" height="2.56" rx="0.53" opacity="0.93" />
+  <rect x="13.55" y="14.520000000000001" width="2.4" height="2.56" rx="0.53" opacity="0.68" />
+  <path d="M3 19.65h18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

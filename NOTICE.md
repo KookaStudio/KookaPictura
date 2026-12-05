@@ -31,15 +31,18 @@ Rust crates. The resolved dependency licenses are listed in
 
 ## Icon assets
 
-The application icons under `assets/icons/` are derived from the **Lucide**
-icon set (<https://lucide.dev>), vendored from `lucide-static` 1.50.0, or are
-independently authored in the same 24×24 line style. Lucide is licensed under
-the **ISC License**, with a subset derived from the **Feather** project under
-the **MIT License**; the full text is in
-[`LICENSES/Lucide.txt`](LICENSES/Lucide.txt). Per-icon provenance (Lucide slug
-or custom) is recorded in
-[`docs/dev/icon-provenance.md`](docs/dev/icon-provenance.md) and
-`assets/icons/lucide-map.json`.
+The project-authored desktop and website SVG icons and the fixed-color Qt
+dropdown arrows use the
+[MIT License](LICENSES/Kooka-Pictura-Icons-MIT.txt).
+[`assets/icons/app-map.json`](assets/icons/app-map.json) ·
+[`docs/dev/icon-provenance.md`](docs/dev/icon-provenance.md)
+
+The previous icon artwork is retained for comparison. It contains Lucide
+1.50.0 artwork under the ISC License and a Feather-derived subset under the
+MIT License. The GitHub and Discord marks used by the app and preserved in
+the comparison come from Simple Icons v15 under CC0-1.0.
+[`LICENSES/Lucide.txt`](LICENSES/Lucide.txt) ·
+[`assets/icons/lucide-map.json`](assets/icons/lucide-map.json)
 
 ## Ported code
 

@@ -1,22 +1,17 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-vector-polygon"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="m12.828 4.813 5.344 2.375" />
-  <path d="m15.769 18.153 3.461-8.306" />
-  <path d="m5.687 14.074 7.625 4.852" />
-  <path d="M9.772 5.579 5.228 11.42" />
-  <circle cx="11" cy="4" r="2" />
-  <circle cx="15" cy="20" r="2" />
-  <circle cx="20" cy="8" r="2" />
-  <circle cx="4" cy="13" r="2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.547" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.223" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-1.4866071429 -3.6279761905) scale(1.130952381)">
+    <path d="M4.6 4.95l14.65 2.1v10L4.6 19.15z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 3.85,4.084 V 20.016 L 20,17.699 V 6.4 Z m 1.5,1.732 L 18.5,7.699 V 16.4 L 5.35,18.285 Z" />
+    <path fill="currentColor" d="M 9.5,5.275 A 0.425,0.425 0 0 0 9.074,5.699 V 9.373 L 4.619,9.176 a 0.425,0.425 0 0 0 -0.443,0.406 0.425,0.425 0 0 0 0.406,0.443 l 4.492,0.199 v 3.596 L 4.58,14.025 A 0.425,0.425 0 0 0 4.176,14.469 0.425,0.425 0 0 0 4.619,14.875 l 4.455,-0.203 v 3.729 A 0.425,0.425 0 0 0 9.5,18.824 0.425,0.425 0 0 0 9.926,18.4 v -3.768 l 4.299,-0.197 v 3.215 a 0.425,0.425 0 0 0 0.426,0.424 0.425,0.425 0 0 0 0.424,-0.424 v -3.254 l 4.195,-0.191 a 0.425,0.425 0 0 0 0.404,-0.445 0.425,0.425 0 0 0 -0.443,-0.404 l -4.156,0.189 v -3.055 l 4.156,0.184 A 0.425,0.425 0 0 0 19.674,10.27 0.425,0.425 0 0 0 19.27,9.826 L 15.074,9.641 V 6.4 A 0.425,0.425 0 0 0 14.65,5.975 0.425,0.425 0 0 0 14.225,6.4 V 9.602 L 9.926,9.412 V 5.699 A 0.425,0.425 0 0 0 9.5,5.275 Z m 0.426,4.986 4.299,0.191 v 3.131 L 9.926,13.781 Z" />
+    <rect x="3.3" y="3.65" width="2.6" height="2.6" rx=".3" fill="currentColor" />
+    <rect x="17.95" y="5.75" width="2.6" height="2.6" rx=".3" fill="currentColor" />
+    <rect x="17.95" y="15.75" width="2.6" height="2.6" rx=".3" fill="currentColor" />
+    <rect x="3.3" y="17.85" width="2.6" height="2.6" rx=".3" fill="currentColor" />
+  </g>
 </svg>

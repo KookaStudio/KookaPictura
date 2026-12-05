@@ -1,16 +1,5 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-search"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <circle cx="13.8" cy="9.6" r="5.95" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M9.5 13.75 5.55 17.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path fill="currentColor" opacity="0.68" d="m 15.205,5.852 a 0.5,0.5 0 0 0 -0.645,0.295 0.5,0.5 0 0 0 0.295,0.643 c 0.809,0.3 1.449,0.934 1.758,1.74 A 0.5,0.5 0 0 0 17.258,8.816 0.5,0.5 0 0 0 17.547,8.172 C 17.136,7.098 16.283,6.252 15.205,5.852 Z" />
 </svg>

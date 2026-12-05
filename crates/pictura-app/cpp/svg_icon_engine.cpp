@@ -1,5 +1,6 @@
 #include "svg_icon_engine.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QFile>
 #include <QtGui/QPainter>
 #include <QtGui/QPalette>
@@ -36,7 +37,17 @@ QPixmap SvgIconEngine::render(const QSize& pixelSize, QIcon::Mode mode) const
     QPixmap pixmap(pixelSize);
     pixmap.fill(Qt::transparent);
 
-    QSvgRenderer renderer(resourcePath_);
+    QByteArray svg;
+    if (QFile input(resourcePath_); input.open(QIODevice::ReadOnly)) {
+        svg = input.readAll();
+    }
+    const QColor tint = colorFor(mode);
+    const bool preservePaint = !color_.isValid()
+        && svg.contains("data-pictura-preserve-paint=\"true\"");
+    if (preservePaint) {
+        svg.replace("currentColor", tint.name(QColor::HexRgb).toUtf8());
+    }
+    QSvgRenderer renderer(svg);
     QPainter painter(&pixmap);
     // Fit the SVG inside the canvas preserving its aspect ratio (letterboxed and
     // centred), so a square icon is never squashed into a non-square canvas.
@@ -52,9 +63,15 @@ QPixmap SvgIconEngine::render(const QSize& pixelSize, QIcon::Mode mode) const
     // SourceIn keeps the rendered alpha and replaces the colour, so alpha
     // gradients in the source become gradients of the tint. The whole set sits
     // at 80% opacity so it reads a touch softer against the chrome.
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.setOpacity(0.8);
-    painter.fillRect(pixmap.rect(), colorFor(mode));
+    constexpr qreal opacity = 0.8;
+    if (preservePaint) {
+        painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        painter.fillRect(pixmap.rect(), QColor::fromRgbF(0, 0, 0, opacity));
+    } else {
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.setOpacity(opacity);
+        painter.fillRect(pixmap.rect(), tint);
+    }
     painter.end();
     return pixmap;
 }

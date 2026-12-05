@@ -4,8 +4,10 @@
 #include <QtCore/QCoreApplication>
 #include <QtGui/QIcon>
 #include <QtGui/QImage>
+#include <QtGui/QPainter>
 #include <QtGui/QPalette>
 #include <QtGui/QPixmap>
+#include <QtSvg/QSvgRenderer>
 #include <QtWidgets/QApplication>
 
 #include <array>
@@ -26,6 +28,7 @@
 #include <QtWidgets/QWidget>
 
 #include "panels/color_swatch_widget.h"
+#include "icons.h"
 #include "panels/curve_widget.h"
 #include "panels/histogram_panel.h"
 #include "panels/navigator_panel.h"
@@ -37,6 +40,15 @@ using pictura::Theme;
 using pictura::ThemeToken;
 
 namespace {
+
+QString declaration(const QString& sheet, const QString& selector)
+{
+    const qsizetype start = sheet.indexOf(selector);
+    if (start < 0) {
+        return {};
+    }
+    return sheet.mid(start, sheet.indexOf(QLatin1Char('}'), start) - start);
+}
 
 QColor tokenColor(int level, const QString& key)
 {
@@ -121,6 +133,8 @@ private slots:
     void contrastShadeFollowsFamily();
     void numericFieldArrowIsInset();
     void inputsShareOneHeight();
+    void inputFamilySharesSurfaceAndFont();
+    void inputChevronsFollowTheme();
 };
 
 void DesignSystemTest::initTestCase()
@@ -625,6 +639,95 @@ void DesignSystemTest::inputsShareOneHeight()
                             .arg(lineEdit)
                             .arg(comboBox)
                             .arg(spinBox)));
+}
+
+void DesignSystemTest::inputFamilySharesSurfaceAndFont()
+{
+    const int level = Theme::kDefaultLevel;
+    const QString sheet = Theme::styleSheet(Theme::ThemeFamily::Dark, level);
+    const QString selector = QStringLiteral(
+        "QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit { ");
+    const QString shared = declaration(sheet, selector);
+    QVERIFY(shared.contains(tokenColor(level, QStringLiteral("surface-input")).name()));
+    QVERIFY(shared.contains(tokenColor(level, QStringLiteral("border-input")).name()));
+    QVERIFY(sheet.contains(QStringLiteral("QLineEdit:hover, QSpinBox:hover")));
+    QVERIFY(sheet.contains(QStringLiteral("QLineEdit:focus, QSpinBox:focus")));
+    QVERIFY(sheet.contains(QStringLiteral("QLineEdit:disabled, QSpinBox:disabled")));
+    const QString inner = declaration(sheet, QStringLiteral("QComboBox QLineEdit { "));
+    QVERIFY(inner.contains(QStringLiteral("border: 0")));
+
+    const int fontPixels = QApplication::font().pixelSize();
+    const QString inputFont = QStringLiteral("font-size: %1px")
+                                  .arg((fontPixels > 0 ? fontPixels : 12) - 1);
+    QVERIFY(shared.contains(inputFont));
+    QVERIFY(inner.contains(inputFont));
+    QVERIFY(declaration(sheet, QStringLiteral("QToolButton#workspaceSwitcher { "))
+                .contains(inputFont));
+}
+
+void DesignSystemTest::inputChevronsFollowTheme()
+{
+    const QString dark = QStringLiteral(":/ui/select-chevron.svg");
+    const QString light = QStringLiteral(":/ui/select-chevron-light.svg");
+    const QString disabled = QStringLiteral(":/ui/select-chevron-disabled.svg");
+    for (const auto& [family, resource] : {
+             std::pair{Theme::ThemeFamily::Dark, dark},
+             std::pair{Theme::ThemeFamily::Light, light},
+         }) {
+        const QString sheet = Theme::styleSheet(family, Theme::kDefaultLevel);
+        for (const QString& selector : {QStringLiteral("QComboBox::down-arrow { "),
+                                        QStringLiteral("QToolButton#workspaceSwitcher::menu-indicator { ")}) {
+            QVERIFY(declaration(sheet, selector).contains(resource));
+        }
+        QVERIFY(declaration(sheet, QStringLiteral("QComboBox::down-arrow:disabled { "))
+                    .contains(disabled));
+        const QString cell = declaration(sheet, QStringLiteral("QComboBox::drop-down { "));
+        QVERIFY(cell.contains(QStringLiteral("background: transparent")));
+        QVERIFY(cell.contains(QStringLiteral("width: 18px")));
+    }
+
+    QImage mask;
+    QImage toolbarMask;
+    for (const auto& [resource, color] : {
+             std::pair{dark, QColor(QStringLiteral("#e0e0e0"))},
+             std::pair{light, QColor(QStringLiteral("#2b2b2b"))},
+             std::pair{disabled, QColor(QStringLiteral("#808080"))},
+         }) {
+        QSvgRenderer renderer(resource);
+        QVERIFY(renderer.isValid());
+        QPixmap pixmap(48, 48);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        renderer.render(&painter);
+        painter.end();
+        const QImage image = pixmap.toImage();
+        bool hasTint = false;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                hasTint |= image.pixelColor(x, y) == color;
+            }
+        }
+        QVERIFY2(hasTint, qPrintable(resource));
+        const QImage alpha = image.convertToFormat(QImage::Format_Alpha8);
+        if (mask.isNull()) {
+            mask = alpha;
+            // Toolbar icons apply a uniform tint at 80% opacity.
+            QPainter tint(&pixmap);
+            tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tint.setOpacity(0.8);
+            tint.fillRect(pixmap.rect(), Qt::white);
+            tint.end();
+            toolbarMask = pixmap.toImage().convertToFormat(QImage::Format_Alpha8);
+        } else {
+            QCOMPARE(alpha, mask);
+        }
+    }
+    const QImage up = pictura::icon(QStringLiteral("chevron.up")).pixmap(24, 24).toImage();
+    const QImage down = pictura::icon(QStringLiteral("chevron.down")).pixmap(24, 24).toImage();
+    QVERIFY(!up.isNull() && !down.isNull() && up != down);
+    const QIcon toolbarDown = pictura::icon(QStringLiteral("chevron.down"), QColor(Qt::white));
+    QCOMPARE(toolbarDown.pixmap(48, 48).toImage().convertToFormat(QImage::Format_Alpha8),
+             toolbarMask);
 }
 
 #include "qt_test_support.h"

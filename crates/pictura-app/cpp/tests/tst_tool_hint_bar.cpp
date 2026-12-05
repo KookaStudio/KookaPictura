@@ -2,6 +2,7 @@
 
 #include <QtGui/QColor>
 #include <QtGui/QIcon>
+#include <QtGui/QImage>
 
 #include "icons.h"
 #include "tool_hint_bar.h"
@@ -10,10 +11,10 @@ class ToolHintBarTest : public QObject {
     Q_OBJECT
 
 private slots:
-    void chevronsUseLucideChevronIcons();
+    void directionButtonsUseBundledChevrons();
 };
 
-void ToolHintBarTest::chevronsUseLucideChevronIcons()
+void ToolHintBarTest::directionButtonsUseBundledChevrons()
 {
     pictura::ToolHintBar bar;
     bar.setHints(pictura::toolHintEntries(pictura::ToolId::Move), QString());
@@ -31,8 +32,17 @@ void ToolHintBarTest::chevronsUseLucideChevronIcons()
     QVERIFY2(!bar.chevronFlippedForTest(3), "right is not flipped");
 
     for (int i = 0; i < 4; ++i) {
-        QVERIFY2(!pictura::icon(bar.chevronAssetForTest(i), QColor(255, 255, 255)).isNull(),
-                 "chevron asset resolves in the resource bundle");
+        const QImage glyph = pictura::icon(bar.chevronAssetForTest(i), QColor(Qt::white))
+                                 .pixmap(16, 16).toImage();
+        QVERIFY(!glyph.isNull());
+        bool hasTintedPixel = false;
+        for (int y = 0; y < glyph.height(); ++y) {
+            for (int x = 0; x < glyph.width(); ++x) {
+                const QColor pixel = glyph.pixelColor(x, y);
+                hasTintedPixel |= pixel.alpha() > 0 && pixel.rgb() == QColor(Qt::white).rgb();
+            }
+        }
+        QVERIFY(hasTintedPixel);
     }
 }
 

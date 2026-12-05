@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="diamond-ramp">
+      <stop stop-color="currentColor" stop-opacity=".90" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
+    </linearGradient>
+    <linearGradient id="diamond-ne" href="#diamond-ramp" x1="12" y1="12" x2="16.25" y2="7.75" gradientUnits="userSpaceOnUse" />
+    <linearGradient id="diamond-se" href="#diamond-ramp" x1="12" y1="12" x2="16.25" y2="16.25" gradientUnits="userSpaceOnUse" />
+    <linearGradient id="diamond-sw" href="#diamond-ramp" x1="12" y1="12" x2="7.75" y2="16.25" gradientUnits="userSpaceOnUse" />
+    <linearGradient id="diamond-nw" href="#diamond-ramp" x1="12" y1="12" x2="7.75" y2="7.75" gradientUnits="userSpaceOnUse" />
+  </defs>
+  <g stroke="none">
+    <path d="M12 12V3.5h8.5V12z" fill="url(#diamond-ne)" />
+    <path d="M12 12h8.5v8.5H12z" fill="url(#diamond-se)" />
+    <path d="M12 12v8.5H3.5V12z" fill="url(#diamond-sw)" />
+    <path d="M12 12H3.5V3.5H12z" fill="url(#diamond-nw)" />
+  </g>
+  <rect x="3.5" y="3.5" width="17" height="17" rx=".9" />
+</svg>

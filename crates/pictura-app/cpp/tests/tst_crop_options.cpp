@@ -5,6 +5,7 @@
 #include <QtTest/QtTest>
 
 #include "frame.h"
+#include "icons.h"
 #include "image_view.h"
 #include "panels/numeric_field.h"
 #include "session.h"
@@ -17,9 +18,12 @@
 #include "qt_test_support.h"
 
 #include <QtGui/QKeyEvent>
+#include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QFrame>
+#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QToolButton>
@@ -51,6 +55,8 @@ private slots:
     void overlayMenuShowsIcons();
     void overlayModesRenderDifferently();
     void integerFieldsRejectFractions();
+    void cropButtonsUseBundledIcons();
+    void ratioDefaultsAndUserPresets();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -190,11 +196,19 @@ void CropOptionsTest::ratioFieldsAcceptDecimals()
 
     frame.setActiveTool(pictura::ToolId::Crop);
     auto* width = frame.findChild<pictura::NumericField*>(QStringLiteral("optionsCropWidth"));
-    QVERIFY(width);
+    auto* height = frame.findChild<pictura::NumericField*>(QStringLiteral("optionsCropHeight"));
+    QVERIFY(width && height);
+    frame.imageView()->actualPixels();
+    drag(frame.imageView(), QPointF(30, 30), QPointF(10, 10));
     // A typed decimal is accepted and kept (an integer field only rounds when
     // no decimal was typed).
     typeInto(width, QStringLiteral("2.5"));
+    typeInto(height, QStringLiteral("2"));
     QCOMPARE(width->value(), 2.5);
+    QCOMPARE(height->value(), 2.0);
+    const QRect box = tools->pendingCropRect();
+    QVERIFY(box.isValid());
+    QVERIFY(qAbs(box.width() - 1.25 * box.height()) <= 2.0);
 
     frame.setActiveTool(pictura::ToolId::Move);
     frame.closeDocument(doc, false);
@@ -669,6 +683,18 @@ void CropOptionsTest::cropOptionsPersist()
     QCOMPARE(saved.cropDeletePixels, false);
     QCOMPARE(saved.cropRatio, 1.5);
 
+    auto reopened = pictura::test::makeMainWindow();
+    QVERIFY(reopened);
+    const auto* reopenedTools = reopened->findChild<pictura::ToolController*>();
+    QVERIFY(reopenedTools);
+    const auto* restored = reopenedTools->optionsFor<pictura::CropOptions>(pictura::ToolId::Crop);
+    QVERIFY(restored);
+    QCOMPARE(restored->classicMode(), true);
+    QCOMPARE(restored->gridOverlay(), 2);
+    QCOMPARE(restored->deletePixels(), false);
+    QCOMPARE(restored->ratio(), 1.5);
+    reopened.reset();
+
     // Restore the defaults so the sibling tests are unaffected.
     crop->setClassicMode(false);
     crop->setGridOverlay(0);
@@ -734,6 +760,66 @@ void CropOptionsTest::integerFieldsRejectFractions()
     QVERIFY(fedit);
     QString fraction2 = QStringLiteral("2.5");
     QCOMPARE(fedit->validator()->validate(fraction2, pos), QValidator::Acceptable);
+}
+
+void CropOptionsTest::cropButtonsUseBundledIcons()
+{
+    window_->setActiveTool(pictura::ToolId::Crop);
+    auto* grid = window_->findChild<QToolButton*>(QStringLiteral("optionsCropGrid"));
+    QVERIFY(grid);
+    const auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    const auto* crop = tools->optionsFor<pictura::CropOptions>(pictura::ToolId::Crop);
+    QVERIFY(crop);
+    for (const auto& [name, id] : {
+             std::pair{QStringLiteral("optionsCropSwap"), QStringLiteral("crop.swap")},
+             std::pair{QStringLiteral("optionsCropSpirit"), QStringLiteral("crop.straighten")},
+             std::pair{QStringLiteral("optionsCropGrid"),
+                       pictura::CropOptions::overlayIcon(crop->gridOverlay())},
+             std::pair{QStringLiteral("optionsCropCog"), QStringLiteral("crop.cog")},
+             std::pair{QStringLiteral("optionsCropReset"), QStringLiteral("edit.undo")},
+             std::pair{QStringLiteral("optionsCropCancel"), QStringLiteral("crop.cancel")},
+             std::pair{QStringLiteral("optionsCropCommit"), QStringLiteral("crop.apply")},
+         }) {
+        const auto* button = window_->findChild<QToolButton*>(name);
+        QVERIFY2(button && !button->icon().isNull(), qPrintable(name));
+        QCOMPARE(button->icon().pixmap(18, 18).toImage(),
+                 pictura::icon(id).pixmap(18, 18).toImage());
+    }
+    const auto dividers = grid->parentWidget()->findChildren<QFrame*>(
+        QStringLiteral("optionsToolSeparator"), Qt::FindDirectChildrenOnly);
+    QCOMPARE(dividers.size(), 5);
+    for (const auto* divider : dividers) {
+        QCOMPARE(divider->frameShape(), QFrame::VLine);
+    }
+    window_->setActiveTool(pictura::ToolId::Move);
+}
+
+void CropOptionsTest::ratioDefaultsAndUserPresets()
+{
+    window_->setActiveTool(pictura::ToolId::Crop);
+    auto* ratio = window_->findChild<QComboBox*>(QStringLiteral("optionsCropRatio"));
+    QVERIFY(ratio);
+    QCOMPARE(ratio->itemText(0), QStringLiteral("Ratio"));
+    QCOMPARE(ratio->currentIndex(), 0);
+    QCOMPARE(ratio->currentData().toPointF(), QPointF());
+    const int create = ratio->findText(QStringLiteral("New Crop Preset..."));
+    QVERIFY(create >= 0);
+    const QString name = QStringLiteral("Icon review fixture");
+    QTimer::singleShot(0, ratio, [name] {
+        auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        QVERIFY(dialog);
+        dialog->setTextValue(name);
+        dialog->accept();
+    });
+    ratio->setCurrentIndex(create);
+    QVERIFY(ratio->findText(name) >= 0);
+    const int remove = ratio->findText(QStringLiteral("Delete Crop Preset..."));
+    QVERIFY(remove >= 0);
+    ratio->setCurrentIndex(remove);
+    QCOMPARE(ratio->findText(name), -1);
+    ratio->setCurrentIndex(0);
+    window_->setActiveTool(pictura::ToolId::Move);
 }
 
 PICTURA_QT_TEST_MAIN(CropOptionsTest)

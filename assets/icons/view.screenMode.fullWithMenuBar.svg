@@ -1,16 +1,6 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-panel-top"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M3 9h18" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path fill="currentColor" d="m 4,4.449 c -0.903,0 -1.65,0.748 -1.65,1.65 V 17.9 c 0,0.903 0.748,1.65 1.65,1.65 h 16 c 0.903,0 1.65,-0.748 1.65,-1.65 V 6.1 C 21.65,5.197 20.903,4.449 20,4.449 Z M 4,5.75 h 16 c 0.205,0 0.35,0.144 0.35,0.35 V 17.9 C 20.35,18.106 20.205,18.25 20,18.25 H 4 c -0.205,0 -0.35,-0.144 -0.35,-0.35 V 6.1 C 3.65,5.894 3.795,5.75 4,5.75 Z" />
+  <rect x="3.68" y="5.85" width="16.64" height="3.1" fill="currentColor" opacity="0.7" />
+  <path fill="currentColor" d="m 4,8.725 a 0.375,0.375 0 0 0 -0.375,0.375 0.375,0.375 0 0 0 0.375,0.375 h 16 a 0.375,0.375 0 0 0 0.375,-0.375 0.375,0.375 0 0 0 -0.375,-0.375 z" />
+  <path d="m16.15 6.5h2.7l-1.35 1.3z" fill="currentColor" opacity="0.5" />
 </svg>

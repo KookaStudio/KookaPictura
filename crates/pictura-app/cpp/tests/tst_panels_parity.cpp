@@ -116,6 +116,7 @@ private slots:
     void lockBadgeShrunk();
     void badgeSizesShrunk();
     void kindBadgesHidpi();
+    void shapeKindFilter();
     void maskingBackgroundConvertsIt();
     void thumbnailAdjacencyAndActiveThumb();
     void emptyGroupShowsChevron();
@@ -309,6 +310,35 @@ void PanelsParityTest::kindBadgesHidpi()
     checkKindBadge(smart, QStringLiteral("layers.kindSmartObject"));
     checkKindBadge(shape, QStringLiteral("layers.kindShape"));
     window_->closeDocument(doc, false);
+}
+
+void PanelsParityTest::shapeKindFilter()
+{
+    QVERIFY(setupLayers());
+    QVERIFY(view_->add_adjustment(QStringLiteral("levels")));
+    pictura::ShapeSpec square{};
+    square.kind = 0;
+    square.boxed = true;
+    square.x0 = 2;
+    square.y0 = 2;
+    square.x1 = 8;
+    square.y1 = 8;
+    const QString shape = pictura::shape_add_layer(*view_, square, 0xffff0000u);
+    QVERIFY(!shape.isEmpty());
+    panel_->refresh();
+    panel_->setFilterKindForTest({}, true);
+
+    QToolButton* shapeButton = nullptr;
+    for (auto* button : panel_->findChildren<QToolButton*>()) {
+        const QString key = button->property("kindKey").toString();
+        QVERIFY(key != QLatin1String("background"));
+        if (key == QLatin1String("shape")) {
+            shapeButton = button;
+        }
+    }
+    QVERIFY(shapeButton != nullptr);
+    shapeButton->click();
+    QCOMPARE(panel_->visiblePathsForTest(), QStringList{shape});
 }
 
 void PanelsParityTest::checkKindBadge(const QString& path, const QString& assetId)

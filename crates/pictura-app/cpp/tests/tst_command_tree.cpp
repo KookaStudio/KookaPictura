@@ -65,7 +65,8 @@ private slots:
     void toolboxInteractions();
     void toolboxZoomMenu();
     void widgetmenuButton();
-    void panelGroupChrome();
+    void panelGroupChrome() { pictura::test::panelGroupChrome(*window_); }
+    void panelCornerSurvivesElision() { pictura::test::panelCornerSurvivesElision(*window_); }
     void selfAnchorDock();
     void layerAdjustmentMenu();
     void layerMenuGroupsAndDelete();
@@ -626,64 +627,6 @@ void CommandTreeTest::widgetmenuButton()
     column->triggerFlyoutCloseForTest();
     column->setRailMode(false);
     QCoreApplication::processEvents();
-}
-
-void CommandTreeTest::panelGroupChrome()
-{
-    pictura::PanelColumn* column =
-        window_->columnForPanel(QStringLiteral("layersPanel"));
-    QVERIFY(column != nullptr);
-    column->setRailMode(false);
-    column->showPanel(QStringLiteral("layersPanel"), true);
-    QCoreApplication::processEvents();
-    pictura::PanelGroup* group = column->groupForPanel(QStringLiteral("layersPanel"));
-    QVERIFY(group != nullptr);
-    const QString title = group->titleForPanel(QStringLiteral("layersPanel"));
-    QVERIFY(!title.isEmpty());
-
-    // Normal-mode tabs are iconless; the icon is retained for the iconic strip.
-    QVERIFY2(!group->tabHasIconForTest(title), "normal tab carries no icon");
-    QVERIFY2(!group->titleIconForTest(title).isNull(), "panel icon retained for iconic mode");
-    group->setCollapsedToIconsForTest(true);
-    QCoreApplication::processEvents();
-    QVERIFY2(!group->iconicIconForTest(QStringLiteral("layersPanel")).isNull(),
-             "iconic strip shows the panel icon");
-    group->setCollapsedToIconsForTest(false);
-    QCoreApplication::processEvents();
-
-    // The corner action button draws the bundled `panel.menu` glyph, not text,
-    // and keeps a right margin.
-    QToolButton* corner = group->headerMenuButtonForTest();
-    QVERIFY(corner != nullptr);
-    QVERIFY2(!corner->icon().isNull(), "corner glyph resolves");
-    QVERIFY2(corner->text().isEmpty(), "corner shows the glyph, not a character");
-    QVERIFY2(corner->icon().pixmap(16, 16).toImage()
-                 == pictura::icon(QStringLiteral("panel.menu")).pixmap(16, 16).toImage(),
-             "corner uses panel.menu");
-    QVERIFY2(group->headerCornerRightMarginForTest() > 0, "corner keeps a right margin");
-
-    // The header band paints the inactive-tab surface behind the corner.
-    QWidget* band = group->headerBandForTest();
-    QWidget* cornerWidget = group->headerCornerForTest();
-    QVERIFY(band != nullptr && cornerWidget != nullptr);
-    QVERIFY(band->height() > 0);
-    const QImage image = group->grab().toImage();
-    const qreal dpr = image.devicePixelRatio();
-    const QPoint gap = band->mapTo(group, QPoint(cornerWidget->x() + 2, 2));
-    const QColor gapColour =
-        image.pixelColor(int(gap.x() * dpr + 0.5), int(gap.y() * dpr + 0.5));
-    QCOMPARE(gapColour.rgba(), QColor(QStringLiteral("#363636")).rgba());
-
-    // The column header sits on the group-header shade with a one-step-darker
-    // bottom rule; the container keeps side rules only.
-    const QString sheet = qApp->styleSheet();
-    const QString baseHex = QStringLiteral("#363636");
-    const QString headerRuleHex =
-        pictura::Theme::shade(QColor(baseHex), -1).name(QColor::HexRgb);
-    QVERIFY2(sheet.contains(QStringLiteral("QWidget#panelColumnHeader { background: ")
-                            + baseHex + QStringLiteral("; border: 0; border-bottom: 1px solid ")
-                            + headerRuleHex + QStringLiteral("; }")),
-             "column header uses the group-header shade and a darker bottom rule");
 }
 
 void CommandTreeTest::selfAnchorDock()

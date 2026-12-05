@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity="0.684" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.266" />
+    </linearGradient>
+  </defs>
+  <path d="M4.7 8.1c1.94-2.42 4.45-3.24 7.05-3.46 2.1-.18 4.5-.4 6.5.73 2.95 1.65 3.73 4.8 2.06 8-1.08 2.09-3.9 4.72-7.54 5.76-4.3 1.21-7.8.03-9.17-2.28-1.31-2.2-.92-6.22 1.1-8.75z" stroke="currentColor" stroke-width="1.42" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" fill="url(#shade)" />
+  <circle cx="6.45" cy="11.1" r="0.93" fill="currentColor" opacity="0.95" />
+  <circle cx="8.44" cy="8.35" r="0.63" fill="currentColor" opacity="0.74" />
+  <circle cx="11.35" cy="8.1" r="1" fill="currentColor" opacity="0.95" />
+  <circle cx="14.6" cy="7.48" r="0.65" fill="currentColor" opacity="0.74" />
+  <circle cx="17.65" cy="8.4" r="0.95" fill="currentColor" opacity="0.97" />
+  <circle cx="19" cy="11.15" r="0.59" fill="currentColor" opacity="0.78" />
+  <circle cx="15.55" cy="11.4" r="1.18" fill="currentColor" opacity="0.95" />
+  <circle cx="11.75" cy="11.65" r="0.69" fill="currentColor" opacity="0.79" />
+  <circle cx="9.12" cy="12.25" r="0.95" fill="currentColor" opacity="0.95" />
+  <circle cx="6.45" cy="14.7" r="0.67" fill="currentColor" opacity="0.8" />
+  <circle cx="8.65" cy="16.53" r="0.97" fill="currentColor" opacity="0.95" />
+  <circle cx="11.48" cy="15.2" r="0.93" fill="currentColor" opacity="0.95" />
+  <circle cx="13.8" cy="16.6" r="0.59" fill="currentColor" opacity="0.8" />
+  <circle cx="16.76" cy="14.6" r="0.82" fill="currentColor" opacity="0.92" />
+</svg>

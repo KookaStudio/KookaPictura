@@ -1,18 +1,4 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-eye-off"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-  <path d="m2 2 20 20" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M3 12c.9-1.6 2-2.9 3.2-3.8M11 6.5c4-.4 7.8 1.7 10 5.5-.8 1.3-1.7 2.4-2.8 3.3M3 12c2.6 4.3 6.9 6.2 11 5.2M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path fill="currentColor" d="M 12,8.275 A 0.725,0.725 0 0 0 11.275,9 0.725,0.725 0 0 0 12,9.725 c 1.265,0 2.275,1.01 2.275,2.275 A 0.725,0.725 0 0 0 15,12.725 0.725,0.725 0 0 0 15.725,12 C 15.725,9.951 14.049,8.275 12,8.275 Z M 9,11.275 A 0.725,0.725 0 0 0 8.275,12 c 0,2.049 1.676,3.725 3.725,3.725 A 0.725,0.725 0 0 0 12.725,15 0.725,0.725 0 0 0 12,14.275 C 10.735,14.275 9.725,13.265 9.725,12 A 0.725,0.725 0 0 0 9,11.275 Z" />
 </svg>

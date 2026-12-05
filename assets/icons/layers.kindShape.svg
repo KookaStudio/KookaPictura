@@ -1,22 +1,5 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-vector-square"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M17.055 4.533a24 24 0 00-10.11 0" />
-  <path d="M19.467 17.055a24 24 0 000-10.11" />
-  <path d="M4.533 6.945a24 24 0 000 10.11" />
-  <path d="M6.945 19.467a24 24 0 0010.11 0" />
-  <circle cx="19" cy="19" r="2" />
-  <circle cx="19" cy="5" r="2" />
-  <circle cx="5" cy="19" r="2" />
-  <circle cx="5" cy="5" r="2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M5.2 5.2h13.6v13.6H5.2Z" fill="currentColor" opacity=".23" />
+  <path fill="currentColor" d="M 7,4.51 V 5.891 H 17 V 4.51 Z M 4.51,7 V 17 H 5.891 V 7 Z M 18.109,7 v 10 h 1.381 V 7 Z M 7,18.109 v 1.381 h 10 v -1.381 z" />
+  <path d="M3.4 3.4H7V7H3.4Zm13.6 0h3.6V7H17Zm0 13.6h3.6v3.6H17ZM3.4 17H7v3.6H3.4Z" fill="currentColor" />
 </svg>

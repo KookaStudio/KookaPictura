@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="10.5" cy="13" r="8.5"/>
-  <path d="M22 1 13 10 11.5 13.5 15 12 23 3Z" fill="currentColor" stroke="none"/>
-  <path d="M9 9a4.5 4.5 0 0 0 6 6" fill="none" stroke="currentColor" stroke-width="2.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.853" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.427" />
+    </linearGradient>
+  </defs>
+  <rect x="9.85" y="8.35" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <rect x="7.0" y="11.2" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <rect x="12.7" y="11.2" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <rect x="4.15" y="14.05" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <rect x="9.85" y="14.05" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <rect x="7.0" y="16.9" width="2.85" height="2.85" fill="currentColor" opacity=".58" />
+  <path fill="currentColor" d="m 9.801,5.875 c -4.48,0 -8.125,3.645 -8.125,8.125 10e-8,4.48 3.645,8.125 8.125,8.125 4.48,0 8.125,-3.645 8.125,-8.125 0,-4.48 -3.645,-8.125 -8.125,-8.125 z m 0,1.25 c 3.804,0 6.875,3.071 6.875,6.875 0,3.804 -3.071,6.875 -6.875,6.875 -3.804,0 -6.875,-3.071 -6.875,-6.875 0,-3.804 3.071,-6.875 6.875,-6.875 z" />
+  <path d="M10.35 12.7 18.8 3.7q1.2-1.3 2.55-.08 1.3 1.28 0 2.5l-8.9 8.5-2.7.85z" fill="url(#shade)" />
+  <path fill="currentColor" d="m 20.018,2.391 c -0.636,0.02 -1.213,0.361 -1.688,0.875 l -8.568,9.125 L 9.125,15.334 9.941,16.08 12.785,15.186 21.787,6.586 c 0.513,-0.481 0.854,-1.063 0.854,-1.701 0,-0.639 -0.334,-1.221 -0.842,-1.721 l -0.01,-0.01 -0.01,-0.01 C 21.252,2.668 20.653,2.371 20.018,2.391 Z m 0.039,1.279 c 0.211,-0.007 0.486,0.094 0.852,0.42 0.344,0.345 0.451,0.603 0.451,0.795 0,0.195 -0.093,0.436 -0.447,0.768 l -0.002,0.002 -8.795,8.4 -1.508,0.475 0.33,-1.52 8.33,-8.873 0.002,-0.002 c 0.326,-0.353 0.573,-0.458 0.787,-0.465 z" />
+  <path fill="currentColor" d="m 17.137,4.98 a 0.51,0.51 0 0 0 -0.355,0.158 0.51,0.51 0 0 0 0.018,0.721 l 2.279,2.17 A 0.51,0.51 0 0 0 19.799,8.012 0.51,0.51 0 0 0 19.781,7.291 L 17.502,5.121 a 0.51,0.51 0 0 0 -0.365,-0.141 z m -6.809,7.211 a 0.51,0.51 0 0 0 -0.355,0.164 0.51,0.51 0 0 0 0.033,0.721 l 2.1,1.92 a 0.51,0.51 0 0 0 0.721,-0.031 0.51,0.51 0 0 0 -0.031,-0.721 l -2.102,-1.92 a 0.51,0.51 0 0 0 -0.365,-0.133 z" />
 </svg>

@@ -1,15 +1,4 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-squares-unite"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3a1 1 0 0 0 1 1h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-3a1 1 0 0 0-1-1z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M4 4h11v5h5v11H9v-5H4z" fill="currentColor" fill-opacity="0.51" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round" />
+  <path fill="currentColor" opacity=".55" d="M 9,8.475 A 0.525,0.525 0 0 0 8.475,9 v 6 A 0.525,0.525 0 0 0 9,15.525 h 6 A 0.525,0.525 0 0 0 15.525,15 V 9 A 0.525,0.525 0 0 0 15,8.475 Z M 9.525,9.525 H 14.475 V 14.475 H 9.525 Z" />
 </svg>

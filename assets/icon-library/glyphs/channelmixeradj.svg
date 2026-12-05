@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <clipPath id="top">
+      <circle cx="12" cy="8.65" r="5.85" />
+    </clipPath>
+    <clipPath id="left">
+      <circle cx="8.55" cy="14.5" r="5.85" />
+    </clipPath>
+    <clipPath id="right">
+      <circle cx="15.45" cy="14.5" r="5.85" />
+    </clipPath>
+  </defs>
+  <circle cx="12" cy="8.65" r="5.85" fill="#d9dde1" opacity=".92" />
+  <circle cx="8.55" cy="14.5" r="5.85" fill="#b9c0c6" opacity=".90" />
+  <circle cx="15.45" cy="14.5" r="5.85" fill="#929ca7" opacity=".91" />
+  <g clip-path="url(#top)">
+    <circle cx="8.55" cy="14.5" r="5.85" fill="#727d86" opacity=".88" />
+    <circle cx="15.45" cy="14.5" r="5.85" fill="#68737f" opacity=".90" />
+  </g>
+  <g clip-path="url(#left)">
+    <circle cx="15.45" cy="14.5" r="5.85" fill="#59636e" opacity=".90" />
+  </g>
+  <g clip-path="url(#top)">
+    <g clip-path="url(#left)">
+      <g clip-path="url(#right)">
+        <rect x="2" y="2" width="20" height="20" fill="#24282e" opacity=".96" />
+      </g>
+    </g>
+  </g>
+</svg>

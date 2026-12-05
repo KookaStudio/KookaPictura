@@ -1,0 +1,1037 @@
+{
+  "bootstrap": {
+    "version": "1.13.2",
+    "commit": "afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f",
+    "source": "https://registry.npmjs.org/bootstrap-icons/-/bootstrap-icons-1.13.2.tgz",
+    "sha256": "7b5960145e1ab14a49a117f96a9e5a54a94fdf07f21e302d9e4f88d73dd19f9c",
+    "license": "MIT"
+  },
+  "entries": {
+    "actions.delete": {
+      "source": "original",
+      "glyph": "delete"
+    },
+    "actions.modalOff": {
+      "source": "original",
+      "glyph": "slotdialogred"
+    },
+    "actions.modalOn": {
+      "source": "original",
+      "glyph": "slotdialog"
+    },
+    "actions.modalPartial": {
+      "source": "original"
+    },
+    "actions.newAction": {
+      "source": "original",
+      "glyph": "plus"
+    },
+    "actions.newSet": {
+      "source": "original",
+      "glyph": "newfolder"
+    },
+    "actions.play": {
+      "source": "original",
+      "glyph": "compnext"
+    },
+    "actions.record": {
+      "source": "original",
+      "glyph": "record"
+    },
+    "actions.stop": {
+      "source": "original",
+      "glyph": "stop"
+    },
+    "adjustments.black-white": {
+      "source": "original",
+      "glyph": "blackandwhiteadj"
+    },
+    "adjustments.brightness-contrast": {
+      "source": "original",
+      "glyph": "brightnessadj"
+    },
+    "adjustments.channel-mixer": {
+      "source": "original",
+      "glyph": "channelmixeradj"
+    },
+    "adjustments.color-balance": {
+      "source": "original",
+      "glyph": "colorbalanceadj"
+    },
+    "adjustments.color-lookup": {
+      "source": "original",
+      "glyph": "colorlookupadj"
+    },
+    "adjustments.curves": {
+      "source": "original",
+      "glyph": "curvesadj"
+    },
+    "adjustments.exposure": {
+      "source": "original",
+      "glyph": "exposureadj"
+    },
+    "adjustments.gradient": {
+      "source": "original",
+      "glyph": "gradientlinear"
+    },
+    "adjustments.gradient-map": {
+      "source": "original"
+    },
+    "adjustments.hue-saturation": {
+      "source": "original",
+      "glyph": "huesatadj"
+    },
+    "adjustments.invert": {
+      "source": "original",
+      "glyph": "invertadj"
+    },
+    "adjustments.levels": {
+      "source": "original",
+      "glyph": "levelsadj"
+    },
+    "adjustments.light": {
+      "source": "original",
+      "glyph": "lightbulb"
+    },
+    "adjustments.pattern": {
+      "source": "original",
+      "glyph": "contentgeneratorpattern"
+    },
+    "adjustments.photo-filter": {
+      "source": "original",
+      "glyph": "color2gray"
+    },
+    "adjustments.posterize": {
+      "source": "original",
+      "glyph": "p_adjustposterize_32x32"
+    },
+    "adjustments.selective-color": {
+      "source": "original",
+      "glyph": "p_adjustselectivecolor_32x32"
+    },
+    "adjustments.solid-color": {
+      "source": "original",
+      "glyph": "contentgeneratorsolidcolor"
+    },
+    "adjustments.threshold": {
+      "source": "original",
+      "glyph": "p_adjustthreshold_32x32"
+    },
+    "adjustments.vibrance": {
+      "source": "original",
+      "glyph": "vibranceadj"
+    },
+    "chevron.down": {
+      "source": "original",
+      "glyph": "down"
+    },
+    "chevron.up": {
+      "source": "original",
+      "glyph": "up"
+    },
+    "count.newGroup": {
+      "source": "original",
+      "glyph": "newfolder",
+      "asset": "actions.newSet"
+    },
+    "crop.apply": {
+      "source": "original",
+      "glyph": "smallok"
+    },
+    "crop.cancel": {
+      "source": "original",
+      "glyph": "cancel"
+    },
+    "crop.cog": {
+      "source": "original",
+      "glyph": "smallgear"
+    },
+    "crop.overlay.diagonal": {
+      "source": "original"
+    },
+    "crop.overlay.goldenRatio": {
+      "source": "original"
+    },
+    "crop.overlay.goldenSpiral": {
+      "source": "original"
+    },
+    "crop.overlay.grid": {
+      "source": "original",
+      "glyph": "sp_aballingrid"
+    },
+    "crop.overlay.ruleOfThirds": {
+      "source": "original"
+    },
+    "crop.overlay.triangle": {
+      "source": "original"
+    },
+    "crop.straighten": {
+      "source": "original",
+      "glyph": "croplevel"
+    },
+    "crop.swap": {
+      "source": "original",
+      "glyph": "fbswapper"
+    },
+    "curves.blackPoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a low-opacity liquid fill for the black point.",
+      "glyph": "toolblackpoint"
+    },
+    "curves.clipping": {
+      "source": "original",
+      "glyph": "histogramwarning"
+    },
+    "curves.grayPoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a theme-tinted alpha gradient for the gray point.",
+      "glyph": "toolgraypoint"
+    },
+    "curves.smooth": {
+      "source": "original",
+      "glyph": "smooth"
+    },
+    "curves.target": {
+      "source": "original",
+      "glyph": "scrubbyhoriz"
+    },
+    "curves.whitePoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with an opaque liquid fill for the white point.",
+      "glyph": "toolwhitepoint"
+    },
+    "edit.redo": {
+      "source": "original"
+    },
+    "edit.stepBackward": {
+      "source": "original",
+      "glyph": "timerewind"
+    },
+    "edit.stepForward": {
+      "source": "original",
+      "notes": "Sol study glyph TIMEREWIND mirrored as the forward counterpart.",
+      "glyph": "timerewind-forward"
+    },
+    "edit.undo": {
+      "source": "original"
+    },
+    "ellipsis": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "file.close": {
+      "source": "original",
+      "glyph": "p_tabclose"
+    },
+    "file.closeAll": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "file.exit": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "file.new": {
+      "source": "original",
+      "glyph": "newdoc"
+    },
+    "file.open": {
+      "source": "original",
+      "glyph": "slotfolderopen"
+    },
+    "file.revert": {
+      "source": "original",
+      "glyph": "resettoprev"
+    },
+    "file.save": {
+      "source": "original",
+      "glyph": "save"
+    },
+    "file.saveAs": {
+      "source": "original",
+      "glyph": "saveas"
+    },
+    "file.scripts.layer.comps.to.files": {
+      "source": "original"
+    },
+    "file.scripts.layer.comps.to.pdf": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "help.about": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "history.snapshot": {
+      "source": "original",
+      "glyph": "snapshot"
+    },
+    "image.crop": {
+      "source": "original",
+      "glyph": "toolcrop"
+    },
+    "image.flipHorizontal": {
+      "source": "original",
+      "glyph": "flipvert"
+    },
+    "image.flipVertical": {
+      "source": "original",
+      "glyph": "fliphorz"
+    },
+    "image.rotate180": {
+      "source": "original"
+    },
+    "image.rotate90ccw": {
+      "source": "original",
+      "glyph": "rotateccw"
+    },
+    "image.rotate90cw": {
+      "source": "original",
+      "glyph": "rotatecw"
+    },
+    "info.bounds": {
+      "source": "original",
+      "glyph": "infowh"
+    },
+    "info.crosshair": {
+      "source": "original"
+    },
+    "info.protractor": {
+      "source": "original",
+      "glyph": "transformrotate"
+    },
+    "layer.alignBottom": {
+      "source": "original",
+      "glyph": "alignedgebottom"
+    },
+    "layer.alignHorizontalCenter": {
+      "source": "original",
+      "glyph": "aligncenter"
+    },
+    "layer.alignLeft": {
+      "source": "original",
+      "glyph": "alignedgeleft"
+    },
+    "layer.alignRight": {
+      "source": "original",
+      "glyph": "alignedgeright"
+    },
+    "layer.alignTop": {
+      "source": "original",
+      "glyph": "alignedgetop"
+    },
+    "layer.alignVerticalCenter": {
+      "source": "original",
+      "glyph": "alignvcenter"
+    },
+    "layer.distributeBottom": {
+      "source": "original",
+      "glyph": "distributeedgebottom"
+    },
+    "layer.distributeHorizontalCenter": {
+      "source": "original",
+      "glyph": "distributecenter"
+    },
+    "layer.distributeLeft": {
+      "source": "original",
+      "glyph": "distributeedgeleft"
+    },
+    "layer.distributeRight": {
+      "source": "original",
+      "glyph": "distributeedgeright"
+    },
+    "layer.distributeTop": {
+      "source": "original",
+      "glyph": "distributeedgetop"
+    },
+    "layer.distributeVerticalCenter": {
+      "source": "original",
+      "glyph": "distributevcenter"
+    },
+    "layercomps.warning": {
+      "source": "original",
+      "glyph": "warningicon"
+    },
+    "layers.blend-if": {
+      "source": "original"
+    },
+    "layers.clipMask": {
+      "source": "original",
+      "glyph": "clipadjustment"
+    },
+    "layers.delete": {
+      "source": "original",
+      "glyph": "delete",
+      "asset": "actions.delete"
+    },
+    "layers.disclosureDown": {
+      "source": "original",
+      "glyph": "popuparrowdown"
+    },
+    "layers.disclosureRight": {
+      "source": "original",
+      "glyph": "popuparrowright"
+    },
+    "layers.eyeOff": {
+      "source": "original",
+      "glyph": "slotnoeyeball"
+    },
+    "layers.eyeOn": {
+      "source": "original",
+      "glyph": "p_visible"
+    },
+    "layers.fillAdjustment": {
+      "source": "original",
+      "glyph": "adjustment"
+    },
+    "layers.filterOff": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "layers.filterOn": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "layers.fx": {
+      "source": "original",
+      "glyph": "addfx"
+    },
+    "layers.group": {
+      "source": "original",
+      "glyph": "newfolder",
+      "asset": "actions.newSet"
+    },
+    "layers.kindAdjustment": {
+      "source": "original",
+      "glyph": "adjustment",
+      "asset": "layers.fillAdjustment"
+    },
+    "layers.kindBackground": {
+      "source": "original",
+      "notes": "Compatibility artwork identical to layers.kindShape.",
+      "glyph": "slotvectormask",
+      "asset": "layers.kindShape"
+    },
+    "layers.kindGroup": {
+      "source": "original",
+      "glyph": "slotfolder"
+    },
+    "layers.kindPixel": {
+      "source": "original",
+      "glyph": "filteringlayerbitmap"
+    },
+    "layers.kindShape": {
+      "source": "original",
+      "glyph": "slotvectormask"
+    },
+    "layers.kindSmartObject": {
+      "source": "original",
+      "glyph": "filteringlayersmartobject"
+    },
+    "layers.kindType": {
+      "source": "original",
+      "glyph": "filteringlayertext"
+    },
+    "layers.link": {
+      "source": "original",
+      "glyph": "slotlink"
+    },
+    "layers.link2": {
+      "source": "original",
+      "glyph": "biglinkicon"
+    },
+    "layers.lockAll": {
+      "source": "original",
+      "glyph": "biglockallicon"
+    },
+    "layers.lockAlpha": {
+      "source": "original"
+    },
+    "layers.lockNesting": {
+      "source": "original"
+    },
+    "layers.lockPaint": {
+      "source": "original",
+      "glyph": "slotbrush"
+    },
+    "layers.lockPosition": {
+      "source": "original",
+      "glyph": "layerlockmove"
+    },
+    "layers.mask": {
+      "source": "original",
+      "glyph": "addmask"
+    },
+    "layers.newLayer": {
+      "source": "original",
+      "glyph": "plus",
+      "asset": "actions.newAction"
+    },
+    "layers.reset": {
+      "source": "original",
+      "glyph": "reset"
+    },
+    "layers.search": {
+      "source": "original",
+      "glyph": "filteringlayersearch"
+    },
+    "layers.unlink2": {
+      "source": "original",
+      "glyph": "biglinkicon-disabled"
+    },
+    "link.discord": {
+      "source": "simple-icons:discord",
+      "license": "CC0-1.0",
+      "notes": "Simple Icons v15 brand path, restored from the legacy comparison."
+    },
+    "link.github": {
+      "source": "simple-icons:github",
+      "license": "CC0-1.0",
+      "notes": "Simple Icons v15 brand path, restored from the legacy comparison."
+    },
+    "options.airbrush": {
+      "source": "original",
+      "glyph": "airbrushmode"
+    },
+    "options.dynamicText": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "options.pressureOpacity": {
+      "source": "original",
+      "glyph": "toolpenpressureopacity"
+    },
+    "options.pressureSize": {
+      "source": "original",
+      "glyph": "toolpenpressure"
+    },
+    "options.warp": {
+      "source": "original",
+      "glyph": "warpmodetoggle"
+    },
+    "options.warpText": {
+      "source": "original",
+      "glyph": "textwarp"
+    },
+    "panel.close": {
+      "source": "original",
+      "glyph": "p_tabclose",
+      "asset": "file.close"
+    },
+    "panel.columnsOne": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "panel.columnsTwo": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "panel.menu": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "panel.rightClose": {
+      "source": "original"
+    },
+    "panel.rightOpen": {
+      "source": "original"
+    },
+    "path.delete": {
+      "source": "original",
+      "glyph": "delete",
+      "asset": "actions.delete"
+    },
+    "path.fill": {
+      "source": "original",
+      "glyph": "fillpath"
+    },
+    "path.loadSelection": {
+      "source": "original",
+      "glyph": "loadpath"
+    },
+    "path.makeWorkPath": {
+      "source": "original",
+      "glyph": "workpath"
+    },
+    "path.newPath": {
+      "source": "original",
+      "glyph": "vectornewshape"
+    },
+    "path.stroke": {
+      "source": "original",
+      "glyph": "strokepath"
+    },
+    "path.thumbnail": {
+      "source": "original",
+      "glyph": "workpath",
+      "asset": "path.makeWorkPath"
+    },
+    "select.all": {
+      "source": "original",
+      "glyph": "loadpath",
+      "asset": "path.loadSelection"
+    },
+    "select.deselect": {
+      "source": "original"
+    },
+    "select.mode.add": {
+      "source": "original",
+      "glyph": "marqueeadd"
+    },
+    "select.mode.intersect": {
+      "source": "original",
+      "glyph": "marqueeintersect"
+    },
+    "select.mode.new": {
+      "source": "original",
+      "notes": "Sol-style Marquee Normal tile with a shaded single selection.",
+      "glyph": "marqueenormal"
+    },
+    "select.mode.subtract": {
+      "source": "original",
+      "glyph": "marqueesubtract"
+    },
+    "tab.close": {
+      "source": "original",
+      "glyph": "p_tabclose_r"
+    },
+    "theme.moon": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "theme.sun": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "tool.addanchorpoint": {
+      "source": "original",
+      "glyph": "toolanchoradd"
+    },
+    "tool.arthistorybrush": {
+      "source": "original",
+      "glyph": "toolhistoryart"
+    },
+    "tool.backgrounderaser": {
+      "source": "original",
+      "glyph": "tooleraseback"
+    },
+    "tool.blur": {
+      "source": "original",
+      "glyph": "toolblur"
+    },
+    "tool.brush": {
+      "source": "original",
+      "glyph": "toolbrush"
+    },
+    "tool.burn": {
+      "source": "original",
+      "glyph": "toolburn"
+    },
+    "tool.camerapan": {
+      "source": "original",
+      "glyph": "tool3dcamerapan"
+    },
+    "tool.cameraroll": {
+      "source": "original",
+      "glyph": "tool3dcameraorbit"
+    },
+    "tool.camerarotate": {
+      "source": "original",
+      "glyph": "tool3dcamerarotate"
+    },
+    "tool.camerawalk": {
+      "source": "original",
+      "glyph": "tool3dcamerawalk"
+    },
+    "tool.camerazoom": {
+      "source": "original",
+      "glyph": "tool3dcamerazoom"
+    },
+    "tool.clonestamp": {
+      "source": "original",
+      "glyph": "toolstampclone"
+    },
+    "tool.colorreplacement": {
+      "source": "original",
+      "glyph": "toolcolorrepbrush"
+    },
+    "tool.colorsampler": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a separate sampling target.",
+      "glyph": "toolsampler"
+    },
+    "tool.contentawaremove": {
+      "source": "original",
+      "glyph": "toolrecompose"
+    },
+    "tool.convertpoint": {
+      "source": "original",
+      "glyph": "toolconvert"
+    },
+    "tool.count": {
+      "source": "original",
+      "glyph": "toolcount"
+    },
+    "tool.createplane": {
+      "source": "original"
+    },
+    "tool.crop": {
+      "source": "original",
+      "glyph": "toolcrop"
+    },
+    "tool.customshape": {
+      "source": "original",
+      "glyph": "toolcustomshape"
+    },
+    "tool.deleteanchorpoint": {
+      "source": "original",
+      "glyph": "toolanchordel"
+    },
+    "tool.directselection": {
+      "source": "original",
+      "glyph": "tooldirectselect"
+    },
+    "tool.dodge": {
+      "source": "original",
+      "glyph": "tooldodge"
+    },
+    "tool.ellipse": {
+      "source": "original",
+      "glyph": "toolellipse"
+    },
+    "tool.ellipticalmarquee": {
+      "source": "original",
+      "glyph": "toolmarqueeellipse"
+    },
+    "tool.eraser": {
+      "source": "original",
+      "glyph": "toolerase"
+    },
+    "tool.eyedropper": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a beveled collar and a narrow glass chamber.",
+      "glyph": "tooleyedropper"
+    },
+    "tool.freeformpen": {
+      "source": "original",
+      "glyph": "toolfreepen"
+    },
+    "tool.gradient": {
+      "source": "original",
+      "glyph": "toolgradient"
+    },
+    "tool.hand": {
+      "source": "original",
+      "glyph": "toolhand"
+    },
+    "tool.healingbrush": {
+      "source": "original",
+      "glyph": "toolstampmagic"
+    },
+    "tool.historybrush": {
+      "source": "original",
+      "glyph": "toolhistory"
+    },
+    "tool.horizontaltype": {
+      "source": "original",
+      "glyph": "tooltypehoriz"
+    },
+    "tool.horizontaltypemask": {
+      "source": "original",
+      "glyph": "tooltypehorizmask"
+    },
+    "tool.lasso": {
+      "source": "original",
+      "glyph": "toollasso"
+    },
+    "tool.line": {
+      "source": "original",
+      "glyph": "toolline"
+    },
+    "tool.magiceraser": {
+      "source": "original",
+      "glyph": "toolerasemagic"
+    },
+    "tool.magicwand": {
+      "source": "original",
+      "glyph": "toolwand"
+    },
+    "tool.magneticlasso": {
+      "source": "original",
+      "glyph": "toollassomag"
+    },
+    "tool.marquee": {
+      "source": "original",
+      "glyph": "toolmarqueerect"
+    },
+    "tool.mixerbrush": {
+      "source": "original",
+      "glyph": "toolwetbrush"
+    },
+    "tool.move": {
+      "source": "original",
+      "glyph": "toolmove"
+    },
+    "tool.note": {
+      "source": "original",
+      "glyph": "toolnote"
+    },
+    "tool.objectpan": {
+      "source": "original",
+      "glyph": "tool3dmeshpan"
+    },
+    "tool.objectroll": {
+      "source": "original",
+      "glyph": "tool3dmeshorbit"
+    },
+    "tool.objectrotate": {
+      "source": "original",
+      "glyph": "tool3dmeshrotate"
+    },
+    "tool.objectscale": {
+      "source": "original",
+      "glyph": "tool3dmeshzoom"
+    },
+    "tool.objectslide": {
+      "source": "original",
+      "glyph": "tool3dmeshwalk"
+    },
+    "tool.paintbucket": {
+      "source": "original",
+      "glyph": "toolbucket"
+    },
+    "tool.patch": {
+      "source": "original",
+      "glyph": "toolpatch"
+    },
+    "tool.pathselection": {
+      "source": "original",
+      "glyph": "tooldirectselect",
+      "notes": "Direct Selection outline with a black fill and theme-colored edge."
+    },
+    "tool.patternstamp": {
+      "source": "original",
+      "glyph": "toolstamppattern"
+    },
+    "tool.pen": {
+      "source": "original",
+      "glyph": "toolpen"
+    },
+    "tool.pencil": {
+      "source": "original",
+      "glyph": "toolpencil"
+    },
+    "tool.perspectivecrop": {
+      "source": "original",
+      "glyph": "toolcropperspective"
+    },
+    "tool.polygon": {
+      "source": "original",
+      "glyph": "toolpolygon"
+    },
+    "tool.polygonallasso": {
+      "source": "original",
+      "glyph": "toollassopoly"
+    },
+    "tool.quickselection": {
+      "source": "original",
+      "glyph": "quickselect"
+    },
+    "tool.rectangle": {
+      "source": "original",
+      "glyph": "toolrect"
+    },
+    "tool.redeye": {
+      "source": "original",
+      "glyph": "toolredeye"
+    },
+    "tool.rotateview": {
+      "source": "original",
+      "glyph": "toolrotateview"
+    },
+    "tool.roundedrectangle": {
+      "source": "original",
+      "glyph": "toolroundedrect"
+    },
+    "tool.ruler": {
+      "source": "original",
+      "glyph": "toolmeasure"
+    },
+    "tool.sharpen": {
+      "source": "original",
+      "glyph": "toolsharpen"
+    },
+    "tool.singlecolumnmarquee": {
+      "source": "original",
+      "glyph": "toolmarqueecol"
+    },
+    "tool.singlerowmarquee": {
+      "source": "original",
+      "glyph": "toolmarqueerow"
+    },
+    "tool.slice": {
+      "source": "original",
+      "glyph": "toolslice"
+    },
+    "tool.sliceselect": {
+      "source": "original",
+      "glyph": "toolsliceselect"
+    },
+    "tool.smudge": {
+      "source": "original",
+      "glyph": "toolsmudge"
+    },
+    "tool.sponge": {
+      "source": "original",
+      "glyph": "toolsponge"
+    },
+    "tool.spothealingbrush": {
+      "source": "original",
+      "glyph": "toolspotheal"
+    },
+    "tool.verticaltype": {
+      "source": "original",
+      "glyph": "tooltypevert"
+    },
+    "tool.verticaltypemask": {
+      "source": "original",
+      "glyph": "tooltypevertmask"
+    },
+    "tool.zoom": {
+      "source": "original",
+      "glyph": "toolzoom"
+    },
+    "view.actualPixels": {
+      "source": "original"
+    },
+    "view.fitOnScreen": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "view.options": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "view.quickCompare": {
+      "source": "original"
+    },
+    "view.screenMode.full": {
+      "source": "original",
+      "glyph": "fullscreen"
+    },
+    "view.screenMode.fullWithMenuBar": {
+      "source": "original",
+      "glyph": "fullscreenmenu"
+    },
+    "view.screenMode.standard": {
+      "source": "original",
+      "glyph": "standardscreen"
+    },
+    "view.zoomIn": {
+      "source": "original",
+      "glyph": "zoomin"
+    },
+    "view.zoomOut": {
+      "source": "original",
+      "glyph": "zoomout"
+    },
+    "window.panels.actions": {
+      "source": "original",
+      "glyph": "pl_actions"
+    },
+    "window.panels.adjustments": {
+      "source": "original",
+      "glyph": "pl_adjustment"
+    },
+    "window.panels.brushes": {
+      "source": "original",
+      "glyph": "pl_brushes"
+    },
+    "window.panels.channels": {
+      "source": "original",
+      "glyph": "pl_channels"
+    },
+    "window.panels.character": {
+      "source": "original",
+      "glyph": "pl_character"
+    },
+    "window.panels.characterStyles": {
+      "source": "original",
+      "glyph": "pl_characterstyles"
+    },
+    "window.panels.cloneSource": {
+      "source": "original",
+      "glyph": "pl_clonesource"
+    },
+    "window.panels.color": {
+      "source": "original",
+      "glyph": "pl_color"
+    },
+    "window.panels.glyphs": {
+      "source": "original",
+      "glyph": "swash"
+    },
+    "window.panels.gradients": {
+      "source": "original",
+      "glyph": "gradientlinear",
+      "asset": "adjustments.gradient"
+    },
+    "window.panels.histogram": {
+      "source": "original",
+      "glyph": "pl_histogram"
+    },
+    "window.panels.history": {
+      "source": "original",
+      "glyph": "pl_history"
+    },
+    "window.panels.info": {
+      "source": "original",
+      "glyph": "pl_info"
+    },
+    "window.panels.layer.comps": {
+      "source": "original",
+      "glyph": "pl_layercomps"
+    },
+    "window.panels.layers": {
+      "source": "original",
+      "glyph": "pl_layers"
+    },
+    "window.panels.navigator": {
+      "source": "original",
+      "glyph": "pl_navigator"
+    },
+    "window.panels.notes": {
+      "source": "original",
+      "glyph": "pl_notes"
+    },
+    "window.panels.paragraph": {
+      "source": "original",
+      "glyph": "pl_paragraph"
+    },
+    "window.panels.paths": {
+      "source": "original",
+      "glyph": "pl_paths"
+    },
+    "window.panels.patterns": {
+      "source": "original",
+      "notes": "Hand-drawn woven pattern tile based on the panel reference."
+    },
+    "window.panels.properties": {
+      "source": "original",
+      "glyph": "pl_properties"
+    },
+    "window.panels.swatches": {
+      "source": "original",
+      "glyph": "pl_swatches"
+    },
+    "window.panels.tool.presets": {
+      "source": "original",
+      "glyph": "pl_toolpresets"
+    },
+    "window.panels.tools": {
+      "source": "original",
+      "glyph": "pl_toolpresets",
+      "asset": "window.panels.tool.presets"
+    }
+  }
+}

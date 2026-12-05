@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="tool3dleftrs-rear-side" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".53" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".73" />
+    </linearGradient>
+  </defs>
+  <path d="M4.6 7.85 10.13 3.28l8.87 5.04-5.07 3.85Z" fill="currentColor" fill-opacity=".25" />
+  <path d="m4.6 7.85 9.33 4.32v8.29L4.6 16.23Z" fill="url(#tool3dleftrs-rear-side)" />
+  <path d="m13.93 12.17 5.07-3.85v8.51l-5.07 3.63Z" fill="currentColor" opacity=".16" />
+  <path d="M4.6 7.85 10.13 3.28l8.87 5.04v8.51l-5.07 3.63L4.6 16.23Zm0 0 9.33 4.32L19 8.32m-5.07 3.85v8.29" fill="none" stroke="currentColor" stroke-width="1.36" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="m7.27 6.62 3.02-2.39 5.21 2.97" fill="none" stroke="currentColor" stroke-width=".65" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".63" />
+  <path d="M6.22 10.74v4.22l4.68 2.17" fill="none" stroke="currentColor" stroke-width=".63" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".51" />
+</svg>

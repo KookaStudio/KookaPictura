@@ -1,18 +1,5 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-a-large-small"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16" />
-  <path d="M15.697 14h5.606" />
-  <path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16" />
-  <path d="M3.304 13h6.392" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="m9.2 14.3 4.04-10.65h2.8L21.6 17h-2.72l-1.6-3.88h-5.23l-.45 1.18Zm3.61-3.18h3.64l-1.89-4.64z" fill="currentColor" fill-rule="evenodd" />
+  <path d="M9.8 14.25h2.7v7.45H5.05v-2.3h1.45v.85h4.55V15.7H9.8z" fill="currentColor" opacity="0.62" />
+  <path d="M3 12.35h6.8v6.8H3zm1.35 1.35v4.1h4.1v-4.1z" fill="currentColor" fill-rule="evenodd" />
 </svg>
