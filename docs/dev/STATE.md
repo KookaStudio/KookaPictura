@@ -4,6 +4,17 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Bootstrap icon set, #1735** (archived OpenSpec change `bootstrap-icon-set`,
+  capability `ui/icon-assets`). The 255 bundled SVG IDs use pinned Bootstrap
+  Icons 1.13.2 or project artwork on the existing 24-unit viewBox. The website
+  copies and fixed-color Qt stylesheet chevrons use the same artwork.
+  `assets/icons/bootstrap-map.json` records per-icon provenance and
+  `bootstrap-icon-comparison.html` compares the previous and current designs
+  offline. Docker verified the build from `9ba4bdca2a`, the focused Qt
+  suites, tooling checks, and packaged headless and X11 self-tests. Issue #819
+  remains open for distinguishing the Gradient and Gradient Map tiles at
+  small sizes and reviewing the tentative Gradient reference.
+
 - **Menu enablement matrix, #501** (archived OpenSpec change
   `menu-enablement-matrix`, capability `ui/menu-enablement`).
   `pictura-script/src/command_catalogue/enablement.rs` gives every catalogue
