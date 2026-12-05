@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include <QtCore/QDir>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
 #include <QtGui/QCursor>
@@ -11,6 +12,11 @@
 #include "theme.h"
 
 namespace {
+
+const QStringList kFillAndStrokeIds = {
+    QStringLiteral("file.save"),
+    QStringLiteral("tool.lasso"),
+};
 
 QRgb strongestPixel(const QImage& image)
 {
@@ -43,6 +49,7 @@ private slots:
     void actionsGlyphsResolve();
     void optionsGlyphsResolve();
     void characterStylesGlyphResolves();
+    void allBundledSvgIconsRender();
     void unknownIdIsNull();
     void cursorIsBuiltOnce();
     void explicitColour();
@@ -169,7 +176,7 @@ void IconAssetsTest::adjustmentsGlyphsResolve()
     }
 }
 
-// The Light tile reuses the vendored Lucide sun glyph (#1517); the map entry
+// The Light tile shares the theme's sun glyph (#1517); the map entry
 // itself is guarded by scripts/check-icon-provenance.py.
 void IconAssetsTest::lightIconResolves()
 {
@@ -210,6 +217,20 @@ void IconAssetsTest::characterStylesGlyphResolves()
 void IconAssetsTest::unknownIdIsNull()
 {
     QVERIFY(pictura::icon(QStringLiteral("no.such.icon")).isNull());
+}
+
+void IconAssetsTest::allBundledSvgIconsRender()
+{
+    const QStringList files = QDir(QStringLiteral(":/icons")).entryList(
+        {QStringLiteral("*.svg")}, QDir::Files);
+    QVERIFY(!files.isEmpty());
+    for (const QString& file : files) {
+        const QString id = file.chopped(4);
+        const QIcon icon = pictura::icon(id);
+        QVERIFY2(!icon.isNull(), qPrintable(id));
+        const QImage image = icon.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32);
+        QVERIFY2(!image.isNull() && qAlpha(strongestPixel(image)) > 0, qPrintable(id));
+    }
 }
 
 void IconAssetsTest::cursorIsBuiltOnce()
@@ -255,13 +276,13 @@ void IconAssetsTest::defaultTintIsWhite()
 void IconAssetsTest::disabledTintStaysDimmed()
 {
     pictura::Theme::apply(pictura::Theme::kDefaultLevel);
-    const QImage img = pictura::icon(QStringLiteral("tool.brush"))
-                           .pixmap(48, 48, QIcon::Disabled)
-                           .toImage()
-                           .convertToFormat(QImage::Format_ARGB32);
-    const QRgb strongest = strongestPixel(img);
-    QVERIFY2(qAlpha(strongest) > 0, "icon rendered fully transparent");
-    QCOMPARE(QColor::fromRgb(strongest).rgb(), QColor(0x68, 0x68, 0x68).rgb());
+    for (const QString& id : kFillAndStrokeIds) {
+        const QImage image = pictura::icon(id).pixmap(48, 48, QIcon::Disabled)
+                                 .toImage().convertToFormat(QImage::Format_ARGB32);
+        const QRgb strongest = strongestPixel(image);
+        QVERIFY2(qAlpha(strongest) > 0, qPrintable(id));
+        QCOMPARE(QColor::fromRgb(strongest).rgb(), QColor(0x68, 0x68, 0x68).rgb());
+    }
 }
 
 void IconAssetsTest::lightFamilyTintIsDark()
@@ -279,23 +300,24 @@ void IconAssetsTest::lightFamilyTintIsDark()
 
 void IconAssetsTest::disabledDiffers()
 {
-    const QIcon ic = pictura::icon(QStringLiteral("tool.brush"));
-    const QImage normal = ic.pixmap(32, 32, QIcon::Normal)
-                              .toImage()
-                              .convertToFormat(QImage::Format_ARGB32);
-    const QImage disabled = ic.pixmap(32, 32, QIcon::Disabled)
-                                .toImage()
-                                .convertToFormat(QImage::Format_ARGB32);
-    QVERIFY(!normal.isNull());
-    QVERIFY2(normal != disabled, "disabled icon did not change colour");
+    for (const QString& id : kFillAndStrokeIds) {
+        const QIcon icon = pictura::icon(id);
+        const QImage normal = icon.pixmap(32, 32, QIcon::Normal).toImage();
+        const QImage disabled = icon.pixmap(32, 32, QIcon::Disabled).toImage();
+        QVERIFY(!normal.isNull() && !disabled.isNull());
+        QVERIFY2(normal != disabled, qPrintable(id));
+    }
 }
 
 void IconAssetsTest::hidpiRenders()
 {
-    const QPixmap pm = pictura::icon(QStringLiteral("tool.brush")).pixmap(QSize(16, 16), 2.0);
-    QVERIFY(!pm.isNull());
-    QCOMPARE(pm.width(), 32);
-    QCOMPARE(pm.devicePixelRatio(), 2.0);
+    for (const QString& id : kFillAndStrokeIds) {
+        const QPixmap pixmap = pictura::icon(id).pixmap(QSize(16, 16), 2.0);
+        QVERIFY2(!pixmap.isNull(), qPrintable(id));
+        QCOMPARE(pixmap.size(), QSize(32, 32));
+        QCOMPARE(pixmap.devicePixelRatio(), 2.0);
+        QVERIFY(qAlpha(strongestPixel(pixmap.toImage().convertToFormat(QImage::Format_ARGB32))) > 0);
+    }
 }
 
 void IconAssetsTest::themeChangeRerenders()
@@ -304,14 +326,25 @@ void IconAssetsTest::themeChangeRerenders()
     // `paletteGeneration()` into its cache key so the same QIcon instance
     // re-renders. Icon tints track the brightness-constant icon token, so the
     // generation counter is the observable that the key changed.
-    pictura::Theme::apply(0);
-    const quint64 dark = pictura::Theme::paletteGeneration();
-    const QIcon ic = pictura::icon(QStringLiteral("tool.brush"));
-    QVERIFY(!ic.pixmap(16, 16).isNull());
-    pictura::Theme::apply(3);
-    const quint64 light = pictura::Theme::paletteGeneration();
-    pictura::Theme::apply(pictura::Theme::kDefaultLevel);
-    QVERIFY2(dark != light, "palette generation did not advance on a theme change");
+    using pictura::Theme;
+    Theme::apply(Theme::ThemeFamily::Dark, 0);
+    const quint64 generation = Theme::paletteGeneration();
+    const QIcon icon = pictura::icon(QStringLiteral("file.save"));
+    const auto sample = [&icon] {
+        return strongestPixel(icon.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32));
+    };
+    const QRgb initial = sample();
+    Theme::apply(Theme::ThemeFamily::Dark, 3);
+    const quint64 brighterGeneration = Theme::paletteGeneration();
+    const QRgb brighter = sample();
+    Theme::apply(Theme::ThemeFamily::Light, 3);
+    const QRgb light = sample();
+    Theme::apply(Theme::kDefaultFamily, Theme::kDefaultLevel);
+    QVERIFY(generation != brighterGeneration);
+    QCOMPARE(QColor::fromRgb(initial).rgb(), QColor(Qt::white).rgb());
+    QCOMPARE(brighter, initial);
+    QVERIFY(qAlpha(light) > 0);
+    QCOMPARE(QColor::fromRgb(light).rgb(), QColor(0x2b, 0x2b, 0x2b).rgb());
 }
 
 #include "qt_test_support.h"

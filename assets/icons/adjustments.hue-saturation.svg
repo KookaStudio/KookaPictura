@@ -1,19 +1,10 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-palette"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
-  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
-  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)">
+    <path d="M2 3.25h12v.8H2zm0 8.7h12v.8H2z" fill="currentColor" fill-opacity="0.8" />
+    <path d="M2.5 4.6h2.75v3H2.5zm5.5 0h2.75v3H8z" fill="currentColor" fill-opacity="0.92" />
+    <path d="M5.25 4.6H8v3H5.25zm5.5 0h2.75v3h-2.75z" fill="currentColor" fill-opacity="0.56" />
+    <path d="M2.5 8.4h3.65v3H2.5z" fill="currentColor" />
+    <path d="M6.15 8.4h3.7v3h-3.7z" fill="currentColor" fill-opacity="0.55" />
+    <path d="M9.85 8.4h3.65v3H9.85z" fill="currentColor" fill-opacity="0.2" />
+  </g>
 </svg>

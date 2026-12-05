@@ -3,6 +3,7 @@
 #include "api/paint_bridge.h"
 #include <QtTest/QSignalSpy>
 #include <QtCore/QCoreApplication>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QStringList>
 #include <QtGui/QAction>
 #include <QtGui/QContextMenuEvent>
@@ -13,6 +14,7 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QTabBar>
 #include <QtWidgets/QToolButton>
 
 #include "commands.h"
@@ -66,6 +68,7 @@ private slots:
     void toolboxZoomMenu();
     void widgetmenuButton();
     void panelGroupChrome();
+    void panelCornerSurvivesElision();
     void selfAnchorDock();
     void layerAdjustmentMenu();
     void layerMenuGroupsAndDelete();
@@ -626,6 +629,38 @@ void CommandTreeTest::widgetmenuButton()
     column->triggerFlyoutCloseForTest();
     column->setRailMode(false);
     QCoreApplication::processEvents();
+}
+
+void CommandTreeTest::panelCornerSurvivesElision()
+{
+    auto* column = window_->columnForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(column);
+    column->setRailMode(false);
+    column->ensureGroupVisibleForTest(QStringLiteral("layersPanel"));
+    auto* group = column->groupForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(group && group->tabBar() && group->headerMenuButtonForTest());
+    auto* bar = group->tabBar();
+    auto* corner = group->headerMenuButtonForTest();
+    const int minWidth = column->minimumWidth();
+    const int maxWidth = column->maximumWidth();
+    const int tab = bar->currentIndex();
+    QVERIFY(tab >= 0);
+    const QString original = bar->tabText(tab);
+    const auto restore = qScopeGuard([&] {
+        bar->setTabText(tab, original);
+        column->setMinimumWidth(minWidth);
+        column->setMaximumWidth(maxWidth);
+    });
+    const QString longTitle = original.repeated(20);
+    bar->setTabText(tab, longTitle);
+    column->setFixedWidth(minWidth);
+    QCoreApplication::processEvents();
+    QCOMPARE(bar->elideMode(), Qt::ElideRight);
+    QVERIFY(bar->tabRect(tab).width() < bar->fontMetrics().horizontalAdvance(longTitle));
+    const QRect cornerInHeader(corner->mapTo(group->headerCornerForTest(), QPoint()), corner->size());
+    QVERIFY(corner->isVisible());
+    QVERIFY(group->headerCornerForTest()->rect().contains(cornerInHeader));
+    QVERIFY(group->headerMenuAtRightForTest());
 }
 
 void CommandTreeTest::panelGroupChrome()

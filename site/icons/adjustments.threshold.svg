@@ -1,17 +1,8 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-square-split-horizontal"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M12 2v20" />
-  <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" />
-  <path d="M8 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)">
+    <rect x="2.25" y="3.25" width="11.5" height="9.5" rx=".7" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M3 7.7h1.8V6.6h1.55v-.75H8.2V4.8h1.65V4h3.15v1.3h-1.45v.95H9.9v.9H8.05v1H6.6v.85H4.95v1.1H3z" fill="currentColor" />
+    <path d="M4.6 12v-.75h1.8v-.95h1.8v-.65h1.55v-1h1.6v-.9H13V9.5h-1.85v.9H9.6v.7H7.8v.9z" fill="currentColor" fill-opacity=".62" />
+    <path d="M4.25 6.1h1v.65h-1zm5.55 1.5h1.15v.65H9.8zm2 3.6H13v.75h-1.2zM3 11.1h.9v.9H3z" fill="currentColor" fill-opacity=".46" />
+  </g>
 </svg>

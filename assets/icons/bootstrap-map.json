@@ -1,0 +1,784 @@
+{
+  "bootstrap": {
+    "version": "1.13.2",
+    "commit": "afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f",
+    "source": "https://registry.npmjs.org/bootstrap-icons/-/bootstrap-icons-1.13.2.tgz",
+    "sha256": "7b5960145e1ab14a49a117f96a9e5a54a94fdf07f21e302d9e4f88d73dd19f9c",
+    "license": "MIT"
+  },
+  "entries": {
+    "actions.delete": {
+      "source": "bootstrap:trash"
+    },
+    "actions.modalOff": {
+      "source": "original"
+    },
+    "actions.modalOn": {
+      "source": "bootstrap:window"
+    },
+    "actions.modalPartial": {
+      "source": "original"
+    },
+    "actions.newAction": {
+      "source": "bootstrap:plus-square"
+    },
+    "actions.newSet": {
+      "source": "bootstrap:folder"
+    },
+    "actions.play": {
+      "source": "bootstrap:play-fill"
+    },
+    "actions.record": {
+      "source": "customized-bootstrap:record-circle",
+      "notes": "Uses the filled center of the Bootstrap record glyph, scaled to the stop glyph’s width."
+    },
+    "actions.stop": {
+      "source": "bootstrap:stop-fill"
+    },
+    "adjustments.black-white": {
+      "source": "original"
+    },
+    "adjustments.brightness-contrast": {
+      "source": "original"
+    },
+    "adjustments.channel-mixer": {
+      "source": "original"
+    },
+    "adjustments.color-balance": {
+      "source": "original"
+    },
+    "adjustments.color-lookup": {
+      "source": "original"
+    },
+    "adjustments.curves": {
+      "source": "original"
+    },
+    "adjustments.exposure": {
+      "source": "original"
+    },
+    "adjustments.gradient": {
+      "source": "original"
+    },
+    "adjustments.gradient-map": {
+      "source": "original"
+    },
+    "adjustments.hue-saturation": {
+      "source": "original"
+    },
+    "adjustments.invert": {
+      "source": "original"
+    },
+    "adjustments.levels": {
+      "source": "original"
+    },
+    "adjustments.light": {
+      "source": "bootstrap:sun"
+    },
+    "adjustments.pattern": {
+      "source": "bootstrap:grid-3x3"
+    },
+    "adjustments.photo-filter": {
+      "source": "original"
+    },
+    "adjustments.posterize": {
+      "source": "original"
+    },
+    "adjustments.selective-color": {
+      "source": "original"
+    },
+    "adjustments.solid-color": {
+      "source": "bootstrap:circle-fill"
+    },
+    "adjustments.threshold": {
+      "source": "original"
+    },
+    "adjustments.vibrance": {
+      "source": "original"
+    },
+    "chevron.down": {
+      "source": "bootstrap:chevron-down"
+    },
+    "chevron.up": {
+      "source": "bootstrap:chevron-up"
+    },
+    "count.newGroup": {
+      "source": "bootstrap:folder"
+    },
+    "crop.apply": {
+      "source": "bootstrap:check-lg"
+    },
+    "crop.cancel": {
+      "source": "bootstrap:ban"
+    },
+    "crop.cog": {
+      "source": "bootstrap:gear"
+    },
+    "crop.overlay.diagonal": {
+      "source": "original"
+    },
+    "crop.overlay.goldenRatio": {
+      "source": "original"
+    },
+    "crop.overlay.goldenSpiral": {
+      "source": "original"
+    },
+    "crop.overlay.grid": {
+      "source": "original"
+    },
+    "crop.overlay.ruleOfThirds": {
+      "source": "original"
+    },
+    "crop.overlay.triangle": {
+      "source": "original"
+    },
+    "crop.straighten": {
+      "source": "original"
+    },
+    "crop.swap": {
+      "source": "bootstrap:arrow-left-right"
+    },
+    "curves.blackPoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a low-opacity liquid fill for the black point."
+    },
+    "curves.clipping": {
+      "source": "original"
+    },
+    "curves.grayPoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a theme-tinted alpha gradient for the gray point."
+    },
+    "curves.smooth": {
+      "source": "original"
+    },
+    "curves.target": {
+      "source": "customized-bootstrap:hand-index",
+      "notes": "Left-facing index hand with two scrubby-control triangles."
+    },
+    "curves.whitePoint": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with an opaque liquid fill for the white point."
+    },
+    "edit.redo": {
+      "source": "original"
+    },
+    "edit.stepBackward": {
+      "source": "bootstrap:skip-start"
+    },
+    "edit.stepForward": {
+      "source": "bootstrap:skip-end"
+    },
+    "edit.undo": {
+      "source": "original"
+    },
+    "ellipsis": {
+      "source": "bootstrap:three-dots"
+    },
+    "file.close": {
+      "source": "bootstrap:file-earmark-x"
+    },
+    "file.closeAll": {
+      "source": "bootstrap:files"
+    },
+    "file.exit": {
+      "source": "bootstrap:box-arrow-right"
+    },
+    "file.new": {
+      "source": "bootstrap:file-earmark-plus"
+    },
+    "file.open": {
+      "source": "bootstrap:folder2-open"
+    },
+    "file.revert": {
+      "source": "bootstrap:clock-history"
+    },
+    "file.save": {
+      "source": "bootstrap:floppy"
+    },
+    "file.saveAs": {
+      "source": "bootstrap:floppy2"
+    },
+    "file.scripts.layer.comps.to.files": {
+      "source": "original"
+    },
+    "file.scripts.layer.comps.to.pdf": {
+      "source": "bootstrap:file-earmark-pdf"
+    },
+    "help.about": {
+      "source": "bootstrap:question-circle"
+    },
+    "history.snapshot": {
+      "source": "bootstrap:camera"
+    },
+    "image.crop": {
+      "source": "bootstrap:crop"
+    },
+    "image.flipHorizontal": {
+      "source": "original"
+    },
+    "image.flipVertical": {
+      "source": "original"
+    },
+    "image.rotate180": {
+      "source": "original"
+    },
+    "image.rotate90ccw": {
+      "source": "original"
+    },
+    "image.rotate90cw": {
+      "source": "original"
+    },
+    "info.bounds": {
+      "source": "original"
+    },
+    "info.crosshair": {
+      "source": "original"
+    },
+    "info.protractor": {
+      "source": "original"
+    },
+    "layer.alignBottom": {
+      "source": "bootstrap:align-bottom"
+    },
+    "layer.alignHorizontalCenter": {
+      "source": "bootstrap:align-center"
+    },
+    "layer.alignLeft": {
+      "source": "bootstrap:align-start"
+    },
+    "layer.alignRight": {
+      "source": "bootstrap:align-end"
+    },
+    "layer.alignTop": {
+      "source": "bootstrap:align-top"
+    },
+    "layer.alignVerticalCenter": {
+      "source": "bootstrap:align-middle"
+    },
+    "layer.distributeBottom": {
+      "source": "original"
+    },
+    "layer.distributeHorizontalCenter": {
+      "source": "original"
+    },
+    "layer.distributeLeft": {
+      "source": "original"
+    },
+    "layer.distributeRight": {
+      "source": "original"
+    },
+    "layer.distributeTop": {
+      "source": "original"
+    },
+    "layer.distributeVerticalCenter": {
+      "source": "original"
+    },
+    "layercomps.warning": {
+      "source": "bootstrap:exclamation-triangle"
+    },
+    "layers.blend-if": {
+      "source": "original"
+    },
+    "layers.clipMask": {
+      "source": "original"
+    },
+    "layers.delete": {
+      "source": "bootstrap:trash"
+    },
+    "layers.disclosureDown": {
+      "source": "bootstrap:chevron-down"
+    },
+    "layers.disclosureRight": {
+      "source": "bootstrap:chevron-right"
+    },
+    "layers.eyeOff": {
+      "source": "bootstrap:eye-slash"
+    },
+    "layers.eyeOn": {
+      "source": "bootstrap:eye"
+    },
+    "layers.fillAdjustment": {
+      "source": "customized-bootstrap:circle-half",
+      "notes": "Tilted half-circle for the fill and adjustment menu."
+    },
+    "layers.filterOff": {
+      "source": "bootstrap:toggle-off"
+    },
+    "layers.filterOn": {
+      "source": "bootstrap:toggle-on"
+    },
+    "layers.fx": {
+      "source": "original"
+    },
+    "layers.group": {
+      "source": "bootstrap:folder"
+    },
+    "layers.kindAdjustment": {
+      "source": "bootstrap:circle-half"
+    },
+    "layers.kindBackground": {
+      "source": "bootstrap:card-image"
+    },
+    "layers.kindGroup": {
+      "source": "bootstrap:folder2"
+    },
+    "layers.kindPixel": {
+      "source": "bootstrap:image"
+    },
+    "layers.kindShape": {
+      "source": "bootstrap:bounding-box-circles"
+    },
+    "layers.kindSmartObject": {
+      "source": "original"
+    },
+    "layers.kindType": {
+      "source": "bootstrap:type"
+    },
+    "layers.link": {
+      "source": "bootstrap:link"
+    },
+    "layers.link2": {
+      "source": "bootstrap:link-45deg"
+    },
+    "layers.lockAll": {
+      "source": "bootstrap:lock"
+    },
+    "layers.lockAlpha": {
+      "source": "original"
+    },
+    "layers.lockNesting": {
+      "source": "original"
+    },
+    "layers.lockPaint": {
+      "source": "original"
+    },
+    "layers.lockPosition": {
+      "source": "bootstrap:arrows-move"
+    },
+    "layers.mask": {
+      "source": "original"
+    },
+    "layers.newLayer": {
+      "source": "bootstrap:plus-square"
+    },
+    "layers.reset": {
+      "source": "bootstrap:arrow-counterclockwise"
+    },
+    "layers.search": {
+      "source": "bootstrap:search"
+    },
+    "layers.unlink2": {
+      "source": "original"
+    },
+    "link.discord": {
+      "source": "bootstrap:discord"
+    },
+    "link.github": {
+      "source": "bootstrap:github"
+    },
+    "options.airbrush": {
+      "source": "original"
+    },
+    "options.dynamicText": {
+      "source": "bootstrap:text-wrap"
+    },
+    "options.pressureOpacity": {
+      "source": "original"
+    },
+    "options.pressureSize": {
+      "source": "original"
+    },
+    "options.warp": {
+      "source": "original"
+    },
+    "options.warpText": {
+      "source": "original"
+    },
+    "panel.close": {
+      "source": "bootstrap:x-lg"
+    },
+    "panel.columnsOne": {
+      "source": "bootstrap:chevron-double-left"
+    },
+    "panel.columnsTwo": {
+      "source": "bootstrap:chevron-double-right"
+    },
+    "panel.menu": {
+      "source": "bootstrap:list"
+    },
+    "panel.rightClose": {
+      "source": "original"
+    },
+    "panel.rightOpen": {
+      "source": "original"
+    },
+    "path.delete": {
+      "source": "bootstrap:trash"
+    },
+    "path.fill": {
+      "source": "bootstrap:paint-bucket"
+    },
+    "path.loadSelection": {
+      "source": "bootstrap:dash-square-dotted"
+    },
+    "path.makeWorkPath": {
+      "source": "bootstrap:bezier2"
+    },
+    "path.newPath": {
+      "source": "bootstrap:vector-pen"
+    },
+    "path.stroke": {
+      "source": "bootstrap:pen"
+    },
+    "path.thumbnail": {
+      "source": "bootstrap:bezier"
+    },
+    "select.all": {
+      "source": "bootstrap:dash-square-dotted"
+    },
+    "select.deselect": {
+      "source": "original"
+    },
+    "select.mode.add": {
+      "source": "bootstrap:union"
+    },
+    "select.mode.intersect": {
+      "source": "bootstrap:intersect"
+    },
+    "select.mode.new": {
+      "source": "bootstrap:square"
+    },
+    "select.mode.subtract": {
+      "source": "bootstrap:subtract"
+    },
+    "theme.moon": {
+      "source": "bootstrap:moon"
+    },
+    "theme.sun": {
+      "source": "bootstrap:sun"
+    },
+    "tool.addanchorpoint": {
+      "source": "original"
+    },
+    "tool.arthistorybrush": {
+      "source": "original"
+    },
+    "tool.backgrounderaser": {
+      "source": "original"
+    },
+    "tool.blur": {
+      "source": "bootstrap:droplet-fill"
+    },
+    "tool.brush": {
+      "source": "bootstrap:brush"
+    },
+    "tool.burn": {
+      "source": "original"
+    },
+    "tool.camerapan": {
+      "source": "original"
+    },
+    "tool.cameraroll": {
+      "source": "original"
+    },
+    "tool.camerarotate": {
+      "source": "original"
+    },
+    "tool.camerawalk": {
+      "source": "original"
+    },
+    "tool.camerazoom": {
+      "source": "original"
+    },
+    "tool.clonestamp": {
+      "source": "original"
+    },
+    "tool.colorreplacement": {
+      "source": "original"
+    },
+    "tool.colorsampler": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a separate sampling target."
+    },
+    "tool.contentawaremove": {
+      "source": "bootstrap:shuffle"
+    },
+    "tool.convertpoint": {
+      "source": "original"
+    },
+    "tool.count": {
+      "source": "original"
+    },
+    "tool.createplane": {
+      "source": "original"
+    },
+    "tool.crop": {
+      "source": "bootstrap:crop"
+    },
+    "tool.customshape": {
+      "source": "bootstrap:star"
+    },
+    "tool.deleteanchorpoint": {
+      "source": "original"
+    },
+    "tool.directselection": {
+      "source": "bootstrap:cursor"
+    },
+    "tool.dodge": {
+      "source": "original"
+    },
+    "tool.ellipse": {
+      "source": "original"
+    },
+    "tool.ellipticalmarquee": {
+      "source": "original"
+    },
+    "tool.eraser": {
+      "source": "bootstrap:eraser"
+    },
+    "tool.eyedropper": {
+      "source": "original",
+      "notes": "Hand-drawn eyedropper with a beveled collar and a narrow glass chamber."
+    },
+    "tool.freeformpen": {
+      "source": "original"
+    },
+    "tool.gradient": {
+      "source": "original"
+    },
+    "tool.hand": {
+      "source": "original"
+    },
+    "tool.healingbrush": {
+      "source": "original"
+    },
+    "tool.historybrush": {
+      "source": "original"
+    },
+    "tool.horizontaltype": {
+      "source": "bootstrap:type"
+    },
+    "tool.horizontaltypemask": {
+      "source": "original"
+    },
+    "tool.lasso": {
+      "source": "original"
+    },
+    "tool.line": {
+      "source": "original"
+    },
+    "tool.magiceraser": {
+      "source": "original"
+    },
+    "tool.magicwand": {
+      "source": "bootstrap:magic"
+    },
+    "tool.magneticlasso": {
+      "source": "original"
+    },
+    "tool.marquee": {
+      "source": "bootstrap:dash-square-dotted"
+    },
+    "tool.mixerbrush": {
+      "source": "original"
+    },
+    "tool.move": {
+      "source": "bootstrap:arrows-move"
+    },
+    "tool.note": {
+      "source": "bootstrap:sticky"
+    },
+    "tool.objectpan": {
+      "source": "original"
+    },
+    "tool.objectroll": {
+      "source": "original"
+    },
+    "tool.objectrotate": {
+      "source": "original"
+    },
+    "tool.objectscale": {
+      "source": "original"
+    },
+    "tool.objectslide": {
+      "source": "original"
+    },
+    "tool.paintbucket": {
+      "source": "bootstrap:paint-bucket"
+    },
+    "tool.patch": {
+      "source": "original"
+    },
+    "tool.pathselection": {
+      "source": "bootstrap:cursor-fill"
+    },
+    "tool.patternstamp": {
+      "source": "original"
+    },
+    "tool.pen": {
+      "source": "bootstrap:vector-pen"
+    },
+    "tool.pencil": {
+      "source": "bootstrap:pencil"
+    },
+    "tool.perspectivecrop": {
+      "source": "original"
+    },
+    "tool.polygon": {
+      "source": "original"
+    },
+    "tool.polygonallasso": {
+      "source": "original"
+    },
+    "tool.quickselection": {
+      "source": "original"
+    },
+    "tool.rectangle": {
+      "source": "bootstrap:square"
+    },
+    "tool.redeye": {
+      "source": "original"
+    },
+    "tool.rotateview": {
+      "source": "bootstrap:arrow-repeat"
+    },
+    "tool.roundedrectangle": {
+      "source": "original"
+    },
+    "tool.ruler": {
+      "source": "bootstrap:rulers"
+    },
+    "tool.sharpen": {
+      "source": "bootstrap:triangle"
+    },
+    "tool.singlecolumnmarquee": {
+      "source": "original"
+    },
+    "tool.singlerowmarquee": {
+      "source": "original"
+    },
+    "tool.slice": {
+      "source": "original"
+    },
+    "tool.sliceselect": {
+      "source": "original"
+    },
+    "tool.smudge": {
+      "source": "original"
+    },
+    "tool.sponge": {
+      "source": "original"
+    },
+    "tool.spothealingbrush": {
+      "source": "original"
+    },
+    "tool.verticaltype": {
+      "source": "original"
+    },
+    "tool.verticaltypemask": {
+      "source": "original"
+    },
+    "tool.zoom": {
+      "source": "bootstrap:search"
+    },
+    "view.actualPixels": {
+      "source": "original"
+    },
+    "view.fitOnScreen": {
+      "source": "bootstrap:arrows-fullscreen"
+    },
+    "view.options": {
+      "source": "bootstrap:sliders"
+    },
+    "view.quickCompare": {
+      "source": "original"
+    },
+    "view.screenMode.full": {
+      "source": "bootstrap:fullscreen"
+    },
+    "view.screenMode.fullWithMenuBar": {
+      "source": "bootstrap:window"
+    },
+    "view.screenMode.standard": {
+      "source": "bootstrap:window-stack"
+    },
+    "view.zoomIn": {
+      "source": "bootstrap:zoom-in"
+    },
+    "view.zoomOut": {
+      "source": "bootstrap:zoom-out"
+    },
+    "window.panels.actions": {
+      "source": "bootstrap:play-btn"
+    },
+    "window.panels.adjustments": {
+      "source": "bootstrap:sliders2"
+    },
+    "window.panels.brushes": {
+      "source": "bootstrap:brush"
+    },
+    "window.panels.channels": {
+      "source": "original"
+    },
+    "window.panels.character": {
+      "source": "bootstrap:fonts"
+    },
+    "window.panels.characterStyles": {
+      "source": "bootstrap:file-font"
+    },
+    "window.panels.cloneSource": {
+      "source": "bootstrap:clipboard-plus"
+    },
+    "window.panels.color": {
+      "source": "bootstrap:palette"
+    },
+    "window.panels.glyphs": {
+      "source": "bootstrap:alphabet"
+    },
+    "window.panels.gradients": {
+      "source": "original"
+    },
+    "window.panels.histogram": {
+      "source": "bootstrap:bar-chart-steps"
+    },
+    "window.panels.history": {
+      "source": "bootstrap:clock-history"
+    },
+    "window.panels.info": {
+      "source": "bootstrap:info-circle"
+    },
+    "window.panels.layer.comps": {
+      "source": "bootstrap:collection"
+    },
+    "window.panels.layers": {
+      "source": "bootstrap:layers"
+    },
+    "window.panels.navigator": {
+      "source": "bootstrap:compass"
+    },
+    "window.panels.notes": {
+      "source": "bootstrap:sticky"
+    },
+    "window.panels.paragraph": {
+      "source": "bootstrap:text-paragraph"
+    },
+    "window.panels.paths": {
+      "source": "bootstrap:bezier"
+    },
+    "window.panels.patterns": {
+      "source": "bootstrap:grid-3x3"
+    },
+    "window.panels.properties": {
+      "source": "bootstrap:sliders"
+    },
+    "window.panels.swatches": {
+      "source": "bootstrap:palette2"
+    },
+    "window.panels.tool.presets": {
+      "source": "bootstrap:wrench-adjustable-circle"
+    },
+    "window.panels.tools": {
+      "source": "bootstrap:tools"
+    }
+  }
+}

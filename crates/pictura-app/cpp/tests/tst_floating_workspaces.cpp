@@ -16,6 +16,7 @@
 #include <QtWidgets/QToolButton>
 
 #include "frame.h"
+#include "icons.h"
 #include "panels/panel_column.h"
 #include "panels/panel_group.h"
 #include "session.h"
@@ -538,6 +539,8 @@ void FloatingWorkspacesTest::flyoutCloseButtonPlacement()
     QToolButton* menu = group->headerMenuButtonForTest();
     QVERIFY(close && menu);
     QVERIFY(close->isVisible());
+    QCOMPARE(close->icon().pixmap(16, 16).toImage(),
+             pictura::icon(QStringLiteral("panel.columnsTwo")).pixmap(16, 16).toImage());
     QVERIFY(close->mapTo(group, QPoint(0, 0)).x()
             < menu->mapTo(group, QPoint(0, 0)).x());
     QVERIFY(group->headerCornerWidthForTest() >= 16 + 18 + 18 + 2);

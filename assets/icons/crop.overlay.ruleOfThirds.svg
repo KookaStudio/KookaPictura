@@ -1,17 +1,6 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M9.0 3v18" stroke-width="1" />
-  <path d="M3 9.0h18" stroke-width="1" />
-  <path d="M15.0 3v18" stroke-width="1" />
-  <path d="M3 15.0h18" stroke-width="1" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2" y="2" width="12" height="12" rx="0.8" />
+    <path d="M6 2v12m4-12v12M2 6h12m-12 4h12" />
+  </g>
 </svg>

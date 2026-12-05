@@ -1,4 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M12 2v4M12 18v4M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4"/>
-  <circle cx="12" cy="12" r="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <radialGradient id="vibrance-corners" cx="50%" cy="35%" r="67%">
+      <stop offset="0" stop-color="currentColor" stop-opacity=".38" />
+      <stop offset=".34" stop-color="currentColor" stop-opacity=".45" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".94" />
+    </radialGradient>
+  </defs>
+  <g transform="scale(1.5)">
+    <path d="M2.8 3.1h10.4c.55 0 .85.58.57 1.04L8.57 13c-.25.43-.89.43-1.14 0L2.23 4.14c-.28-.46.02-1.04.57-1.04z" fill="url(#vibrance-corners)" />
+  </g>
 </svg>

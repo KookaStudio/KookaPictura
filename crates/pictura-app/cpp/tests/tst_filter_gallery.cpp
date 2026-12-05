@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include "icons.h"
+
 #include <QtCore/QByteArray>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
@@ -116,6 +118,7 @@ private slots:
     void okCommitsOneHistoryState();
     void effectLayersAddDeleteAndHide();
     void thumbnailsRender();
+    void thumbnailToggleUsesPaneIcons();
     void clickingTheEyeHidesTheEffect();
     void spaceTogglesTheEye();
     void keyboardZoomAndDragPan();
@@ -373,6 +376,25 @@ void FilterGalleryTest::thumbnailsRender()
         // The unfiltered crop is the fallback; the thumbnail must be filtered.
         QVERIFY2(shown != sample, qPrintable(kind));
     }
+}
+
+void FilterGalleryTest::thumbnailToggleUsesPaneIcons()
+{
+    pictura::FilterGalleryDialog dialog(window_->activeView());
+    auto* toggle = dialog.findChild<QToolButton*>(QStringLiteral("galleryToggleThumbnails"));
+    auto* pane = dialog.findChild<QWidget*>(QStringLiteral("galleryThumbnails"));
+    QVERIFY(toggle && pane);
+    const QImage shown = pictura::icon(QStringLiteral("panel.rightClose")).pixmap(16, 16).toImage();
+    const QImage hidden = pictura::icon(QStringLiteral("panel.rightOpen")).pixmap(16, 16).toImage();
+    QVERIFY(!shown.isNull() && !hidden.isNull() && shown != hidden);
+    QVERIFY(!pane->isHidden());
+    QCOMPARE(toggle->icon().pixmap(16, 16).toImage(), shown);
+    toggle->click();
+    QVERIFY(pane->isHidden());
+    QCOMPARE(toggle->icon().pixmap(16, 16).toImage(), hidden);
+    toggle->click();
+    QVERIFY(!pane->isHidden());
+    QCOMPARE(toggle->icon().pixmap(16, 16).toImage(), shown);
 }
 
 void FilterGalleryTest::clickingTheEyeHidesTheEffect()

@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <defs>
-    <linearGradient id="alphaGradientAdjMap" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="currentColor" stop-opacity="0"/>
-      <stop offset="1" stop-color="currentColor" stop-opacity="1"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="4.5" width="20" height="15" rx="2" fill="url(#alphaGradientAdjMap)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)">
+    <rect x="2" y="4" width="12" height="8" rx="1" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M3 5h3v6H3z" fill="currentColor" fill-opacity="0.25" />
+    <path d="M6 5h3v6H6z" fill="currentColor" fill-opacity="0.55" />
+    <path d="M9 5h4v6H9z" fill="currentColor" />
+  </g>
 </svg>

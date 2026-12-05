@@ -1,18 +1,15 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-chart-column"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-  <path d="M18 17V9" />
-  <path d="M13 17V5" />
-  <path d="M8 17v-3" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)">
+    <rect x="1.65" y="10.2" width="1" height="2.8" rx=".25" fill="currentColor" />
+    <rect x="2.95" y="7.6" width="1" height="5.4" rx=".25" fill="currentColor" />
+    <rect x="4.25" y="4.3" width="1" height="8.7" rx=".25" fill="currentColor" />
+    <rect x="5.55" y="6.2" width="1" height="6.8" rx=".25" fill="currentColor" />
+    <rect x="6.85" y="2.8" width="1" height="10.2" rx=".25" fill="currentColor" />
+    <rect x="8.15" y="4.1" width="1" height="8.9" rx=".25" fill="currentColor" />
+    <rect x="9.45" y="7.8" width="1" height="5.2" rx=".25" fill="currentColor" />
+    <rect x="10.75" y="5.7" width="1" height="7.3" rx=".25" fill="currentColor" />
+    <rect x="12.05" y="8.4" width="1" height="4.6" rx=".25" fill="currentColor" />
+    <rect x="13.35" y="10.7" width="1" height="2.3" rx=".25" fill="currentColor" />
+    <path d="M1.65 13.2h12.7v.65H1.65z" fill="currentColor" fill-opacity="0.55" />
+  </g>
 </svg>

@@ -1,11 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <g transform="rotate(-10 4 9)">
-    <path d="M2.9 6.4 4.7 5.1v8.6"/>
-  </g>
-  <g transform="rotate(7 11 9)">
-    <path d="M8.9 7.3a1.8 1.8 0 0 1 3.6 0c0 1.5-1.9 2.4-3.8 4.7h4.1"/>
-  </g>
-  <g transform="rotate(-6 18 9)">
-    <path d="M16 6h2.2a1.4 1.4 0 0 1 0 2.8h-1.4a1.4 1.4 0 0 1 0 2.8H16"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 5h2v7M2 12h4m2-5a2 2 0 1 1 3.5 1.2L8 12h4" />
+    <circle cx="13.7" cy="5" r="0.75" fill="currentColor" stroke="none" />
+    <circle cx="13.7" cy="8" r="0.75" fill="currentColor" stroke="none" />
+    <circle cx="13.7" cy="11" r="0.75" fill="currentColor" stroke="none" />
   </g>
 </svg>

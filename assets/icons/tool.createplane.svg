@@ -1,15 +1,7 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M7 5h10l4 14H3z" />
-  <path d="M12 5v14" />
-  <path d="M5.3 11h13.4" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <g transform="scale(1.5)" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 3h8l2 10H2zM3 8h10M8 3v10" />
+    <circle cx="4" cy="3" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="3" r="0.6" fill="currentColor" stroke="none" />
+  </g>
 </svg>
