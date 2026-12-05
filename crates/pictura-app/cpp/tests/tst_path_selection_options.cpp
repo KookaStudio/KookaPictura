@@ -224,24 +224,45 @@ void PathSelectionOptionsTest::changeAndArrangeOperations()
     pictura::ShapeSpec spec{};
     spec.boxed = true;
     spec.path_operation = 1;
-    spec.x0 = 25; spec.y0 = 15; spec.x1 = 65; spec.y1 = 42;
+    spec.x0 = 25; spec.y0 = 15; spec.x1 = 65; spec.y1 = 85;
     QVERIFY(pictura::shape_append_active_path(*f.view, spec));
     spec.x0 = 50; spec.y0 = 5; spec.x1 = 88; spec.y1 = 40;
     QVERIFY(pictura::shape_append_active_path(*f.view, spec));
     window->setActiveTool(pictura::ToolId::PathSelection);
-    f.drag({{45, 25}});
+    QCOMPARE(pictura::path_subpath_count(*f.view), 3);
+    const QPointF middleEdge(45, 85);
+    QCOMPARE(pictura::path_selection_hit(*f.view, middleEdge.x(), middleEdge.y(),
+                                        8.0 / f.canvas->zoom()), 1);
+    f.drag({middleEdge});
+    QCOMPARE(f.tools->pathSelectedComponentCount(), 1);
     auto* subtract = pathAction(f, "optionsPathOperations", "optionsPathOperation2");
     QVERIFY(subtract && subtract->isEnabled());
     QCOMPARE(f.view->sample_argb(30, 25), 0xffcc2233u);
+
+    const int beforeOperation = f.view->history_index();
     subtract->trigger();
+    QVERIFY(f.committedOnce(beforeOperation, "Path Operation"));
+    QCOMPARE(pictura::path_component_operation(*f.view, 0), 1);
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+    QCOMPARE(pictura::path_component_operation(*f.view, 2), 1);
     QCOMPARE(f.view->sample_argb(30, 25), 0xffffffffu);
     QCOMPARE(f.view->sample_argb(55, 25), 0xffcc2233u);
+
+    const int beforeStacking = f.view->history_index();
     QVERIFY(f.tools->arrangeSelectedPathComponents(12));
+    QVERIFY(f.committedOnce(beforeStacking, "Reorder Path Components"));
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(50, 5)));
+    QVERIFY(maskPointNear(anchor(f, 2, 0), QPointF(25, 15)));
     QCOMPARE(pictura::path_component_operation(*f.view, 2), 2);
     QCOMPARE(f.view->sample_argb(55, 25), 0xffffffffu);
+
     QVERIFY(f.view->undo());
+    QVERIFY(maskPointNear(anchor(f, 1, 0), QPointF(25, 15)));
     QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
     QCOMPARE(f.view->sample_argb(55, 25), 0xffcc2233u);
+    QVERIFY(f.view->undo());
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 1);
+    QCOMPARE(f.view->sample_argb(30, 25), 0xffcc2233u);
 }
 
 void PathSelectionOptionsTest::pathsRowRouting()
