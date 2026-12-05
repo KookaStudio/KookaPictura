@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="ruler" x2="0%" y2="100%">
+      <stop stop-color="currentColor" stop-opacity="0.4" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.13" />
+    </linearGradient>
+  </defs>
+  <rect x="3.35" y="7.65" width="17.3" height="8.7" rx=".45" fill="url(#ruler)" />
+  <path d="M7.05 7.65h13.6v8.7h-3.2m-5.15 0H3.35v-8.7h.75 M6.8 10.1v1.35 m3.4-3.8v1.8 m3.45-1.8v3.4 m3.55-3.4v1.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M4.1 4.25 19.9 19.75" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

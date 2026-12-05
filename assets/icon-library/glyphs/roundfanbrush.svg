@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="ferrule" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity="0.38" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.13" />
+    </linearGradient>
+  </defs>
+  <rect x="2.05" y="9.3" width="4" height="5.4" rx="0.55" opacity="0.77" fill="currentColor" />
+  <rect x="5.4" y="8.35" width="3.8" height="7.3" rx="0.6" stroke="currentColor" stroke-width="1.1" fill="url(#ferrule)" />
+  <path d="M6.85 8.7v6.6" fill="none" stroke="currentColor" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round" opacity=".63" />
+  <defs>
+    <linearGradient id="bristles" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity="0.32" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.1" />
+    </linearGradient>
+  </defs>
+  <path d="M9.1 10.3c3.8-.75 5.5-4.5 10.3-6.4 2.15 1.7 2.75 4.75 2.75 8.1 0 3.3-.6 6.3-2.75 8.1-4.8-1.9-6.5-5.65-10.3-6.4Z" fill="url(#bristles)" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M10.5 11.4c3.25-.7 6.1-2.9 9-3.75m-9 4.35h9.6m-9.6.6c3.25.65 6.1 2.9 9 3.75" fill="none" stroke="currentColor" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.59" />
+</svg>

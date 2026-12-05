@@ -580,7 +580,7 @@ its tool icon, before its other controls, matching the Crop page.
 The Move tool's options bar SHALL offer an `Auto-Select` checkbox, a
 Group/Layer choice that is enabled only while `Auto-Select` is checked
 (unchecked by default), a `Show Transform Controls` checkbox, the align and
-distribute button sets, and a three-dots menu drawn with the Lucide `ellipsis`
+distribute button sets, and a three-dots menu drawn with the bundled `ellipsis`
 icon listing the align and distribute actions plus an `Align To:` choice of
 Selection or Canvas. Choosing `Align To: Canvas` SHALL align to the canvas
 bounds; `Selection` SHALL align to the active selection. While `Auto-Select` is
@@ -643,7 +643,7 @@ ratio and a spirit-level button that toggles a straighten line mode; a grid
 overlay menu button and a settings (cog) menu button; `Delete Cropped Pixels`; a
 reset button; and cancel and apply buttons. There SHALL be no `Content-Aware`
 checkbox: Content-Aware crop is not a CS6 feature. Every icon button (swap-aspect, spirit-level, grid, cog, reset, cancel,
-apply) SHALL use a Lucide SVG icon, not a text glyph. In ratio mode the `W`/`H`
+apply) SHALL display its bundled SVG icon without a text glyph. In ratio mode the `W`/`H`
 fields SHALL show the aspect-ratio values and editing them SHALL set a custom
 ratio; only the `W x H x Resolution` entry SHALL show the pixel width/height and
 a resolution field with a unit. `New Crop Preset...` SHALL add the current ratio
@@ -656,10 +656,10 @@ moves the crop box, a Modern drag repositions the composite behind a fixed box;
 both modes start with the centered preview box. The crop options (mode, grid
 overlay, ratio, and Delete Cropped Pixels) SHALL persist across restarts.
 
-#### Scenario: Crop option buttons use Lucide icons [ltf_crop_icons]
+#### Scenario: Crop option buttons use bundled icons [ltf_crop_icons]
 
 - **WHEN** the Crop options bar is shown
-- **THEN** the swap-aspect, spirit-level, grid, cog, reset, cancel, and apply buttons each carry a Lucide SVG icon and no text glyph
+- **THEN** the swap-aspect, spirit-level, grid, cog, reset, cancel, and apply buttons each carry their bundled SVG icon and no text glyph
 
 #### Scenario: Classic vs Modern drag mode [ltf_crop_mode]
 

@@ -1,16 +1,13 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-crop"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M6 2v14a2 2 0 0 0 2 2h14" />
-  <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.362" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.148" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(1.015625 -0.9387019231) scale(0.9134615385)">
+    <path d="M6.55 6.6h10.9v10.8H6.55z" fill="url(#shade)" />
+    <path fill="currentColor" d="M 6.551,1.574 A 0.925,0.925 0 0 0 5.625,2.5 V 5.625 H 2.6 A 0.925,0.925 0 0 0 1.676,6.551 0.925,0.925 0 0 0 2.6,7.475 H 5.625 V 18.375 h 10.9 v 3.074 A 0.925,0.925 0 0 0 17.449,22.375 0.925,0.925 0 0 0 18.375,21.449 V 18.375 h 3.074 A 0.925,0.925 0 0 0 22.375,17.449 0.925,0.925 0 0 0 21.449,16.525 H 18.375 V 5.625 H 7.475 V 2.5 A 0.925,0.925 0 0 0 6.551,1.574 Z M 7.475,7.475 H 16.525 V 16.525 H 7.475 Z" />
+    <path fill="currentColor" opacity="0.685" d="m 21.164,2.164 -2,2 a 0.475,0.475 0 0 0 0,0.672 0.475,0.475 0 0 0 0.672,0 l 2,-2 a 0.475,0.475 0 0 0 0,-0.672 0.475,0.475 0 0 0 -0.672,0 z m -6.4,6.4 -6.25,6.25 a 0.475,0.475 0 0 0 0,0.672 0.475,0.475 0 0 0 0.672,0 L 15.436,9.236 a 0.475,0.475 0 0 0 0,-0.672 0.475,0.475 0 0 0 -0.672,0 z" />
+  </g>
 </svg>

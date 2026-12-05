@@ -1,18 +1,12 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-zoom-in"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="11" cy="11" r="8" />
-  <line x1="21" x2="16.65" y1="21" y2="16.65" />
-  <line x1="11" x2="11" y1="8" y2="14" />
-  <line x1="8" x2="14" y1="11" y2="11" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient x1="0" y1="0" x2="0" y2="1" id="lens">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.1" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.28" />
+    </linearGradient>
+  </defs>
+  <circle cx="9.8" cy="9.8" r="6.54" fill="url(#lens)" />
+  <path fill="currentColor" d="m 9.801,2.41 c -4.071,0 -7.391,3.319 -7.391,7.391 0,4.071 3.319,7.389 7.391,7.389 4.071,0 7.389,-3.317 7.389,-7.389 0,-4.071 -3.317,-7.391 -7.389,-7.391 z m 0,1.699 c 3.153,0 5.689,2.539 5.689,5.691 0,3.153 -2.537,5.689 -5.689,5.689 -3.153,0 -5.691,-2.537 -5.691,-5.689 0,-3.153 2.539,-5.691 5.691,-5.691 z" />
+  <path fill="currentColor" d="m 14.529,13.465 a 1.065,1.065 0 0 0 -0.752,0.312 1.065,1.065 0 0 0 0,1.506 l 4.08,4.08 a 1.065,1.065 0 0 0 1.506,0 1.065,1.065 0 0 0 0,-1.506 l -4.08,-4.08 a 1.065,1.065 0 0 0 -0.754,-0.312 z" />
+  <path fill="currentColor" d="M 9.801,6.215 A 0.725,0.725 0 0 0 9.074,6.939 V 9.074 H 6.939 A 0.725,0.725 0 0 0 6.215,9.801 0.725,0.725 0 0 0 6.939,10.525 h 2.135 v 2.135 a 0.725,0.725 0 0 0 0.727,0.725 0.725,0.725 0 0 0 0.725,-0.725 v -2.135 h 2.135 a 0.725,0.725 0 0 0 0.725,-0.725 0.725,0.725 0 0 0 -0.725,-0.727 H 10.525 V 6.939 A 0.725,0.725 0 0 0 9.801,6.215 Z" />
 </svg>

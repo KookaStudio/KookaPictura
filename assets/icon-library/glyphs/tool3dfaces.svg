@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="tool3dfaces-top" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".34" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".46" />
+    </linearGradient>
+    <linearGradient id="tool3dfaces-left" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".42" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".55" />
+    </linearGradient>
+    <linearGradient id="tool3dfaces-right" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".64" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".80" />
+    </linearGradient>
+  </defs>
+  <path d="M3.3 7.3 12 2.45l8.7 4.85L12 12.2Z" fill="url(#tool3dfaces-top)" />
+  <path d="M3.3 7.3 12 12.2v9.35L3.3 16.7Z" fill="url(#tool3dfaces-left)" />
+  <path d="M12 12.2l8.7-4.9v9.4L12 21.55Z" fill="url(#tool3dfaces-right)" />
+  <path d="M3.3 7.3 12 2.45l8.7 4.85v9.4L12 21.55 3.3 16.7Z" fill="none" stroke="currentColor" stroke-width="1.06" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".83" />
+  <path d="M3.3 7.3 12 12.2l8.7-4.9M12 12.2v9.35" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".8" />
+  <path d="M5.06 7.3 12 3.47l3.43 1.9" fill="none" stroke="currentColor" stroke-width=".51" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".39" />
+</svg>

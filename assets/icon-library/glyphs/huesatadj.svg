@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sat-ramp">
+      <stop stop-color="currentColor" stop-opacity=".8" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".15" />
+    </linearGradient>
+  </defs>
+  <rect x="3.5" y="4.5" width="17" height="15" rx="1" />
+  <path d="M4.5 12h15v6.5h-15z" fill="url(#sat-ramp)" stroke="none" />
+  <g fill="currentColor" stroke="none">
+    <path d="M5 6h2.5v4H5zm6 0h2.5v4H11zm6 0h2v4h-2z" opacity=".78" />
+    <path d="M8 6h2.5v4H8zm6 0h2.5v4H14z" opacity=".38" />
+  </g>
+</svg>

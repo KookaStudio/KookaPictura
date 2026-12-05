@@ -1,4 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <ellipse cx="12" cy="12" rx="9.5" ry="6.5" fill="currentColor" opacity="0.5" stroke="none"/>
-  <ellipse cx="12" cy="12" rx="9.5" ry="6.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none">
+  <defs>
+    <linearGradient x2="0" y2="1" id="shade">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.475" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.215" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-2.0458015267 -4.0458015267) scale(1.1704834606)">
+    <path d="M21 12c0 3.92-4.03 7.1-9 7.1S3 15.92 3 12s4.03-7.1 9-7.1 9 3.18 9 7.1z" fill="url(#shade)" />
+    <path fill="currentColor" d="m 12,4.074 c -5.322,0 -9.824,3.44 -9.824,7.926 0,4.485 4.502,7.926 9.824,7.926 5.322,0 9.824,-3.44 9.824,-7.926 0,-4.485 -4.502,-7.926 -9.824,-7.926 z m 0,1.65 c 4.618,0 8.176,2.921 8.176,6.275 0,3.355 -3.558,6.275 -8.176,6.275 C 7.382,18.275 3.824,15.355 3.824,12 3.824,8.645 7.382,5.725 12,5.725 Z" />
+  </g>
 </svg>

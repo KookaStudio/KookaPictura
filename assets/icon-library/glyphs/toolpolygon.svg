@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity="0.475" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.215" />
+    </linearGradient>
+  </defs>
+  <path d="M7.35 4.6h9.3l4.8 7.4-4.8 7.4h-9.3L2.55 12z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="1.8" fill="url(#shade)" />
+</svg>

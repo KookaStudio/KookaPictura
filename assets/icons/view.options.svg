@@ -1,23 +1,4 @@
-<!-- @license lucide-static v1.50.0 - ISC -->
-<svg
-  class="lucide lucide-sliders-horizontal"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M10 5H3" />
-  <path d="M12 19H3" />
-  <path d="M14 3v4" />
-  <path d="M16 17v4" />
-  <path d="M21 12h-9" />
-  <path d="M21 19h-5" />
-  <path d="M21 5h-7" />
-  <path d="M8 10v4" />
-  <path d="M8 12H3" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M3.65 5.8h16.7m-16.7 6.2h16.7m-16.7 6.2h16.7" fill="none" stroke="currentColor" stroke-width="1.66" stroke-linecap="round" stroke-linejoin="round" opacity=".62" />
+  <path d="M7 3.9h3.78v3.8H7Zm6.22 6.2H17v3.8h-3.78ZM7 16.3h3.78v3.8H7Z" fill="currentColor" />
 </svg>

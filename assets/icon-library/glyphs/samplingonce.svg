@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <g transform="translate(6.72 1.02) scale(.76)" fill="none">
+    <g transform="translate(-.6 -.6) scale(1.575) rotate(45 8 8)">
+      <path d="M6.98 6.09h2.04v4.12q0 .59-.29 1.03l-.31.59v1.1l-.29.62h-.26l-.29-.62v-1.1l-.31-.59q-.29-.44-.29-1.03Z" fill="currentColor" fill-opacity=".07" />
+      <path d="M6.98 6.09h2.04v4.12q0 .59-.29 1.03l-.31.59v1.1l-.29.62h-.26l-.29-.62v-1.1l-.31-.59q-.29-.44-.29-1.03Z" stroke="currentColor" stroke-width=".75" stroke-linejoin="round" />
+      <path d="M6.16 5.67V2.78c0-1.11.62-1.9 1.55-1.9h.58c.93 0 1.55.79 1.55 1.9v2.89Z" fill="currentColor" fill-opacity=".84" />
+      <path d="m5.52 5.74.31-.38h4.34l.31.38v.85l-.32.3H5.84l-.32-.3Z" fill="currentColor" />
+    </g>
+  </g>
+  <circle cx="7.6" cy="15.9" r="3.98" fill="none" stroke="currentColor" stroke-width="1.25" />
+  <path d="M7.6 10.65v3.18m0 4.14v3.18m-5.25-5.25h3.18m4.14 0h3.18" fill="none" stroke="currentColor" stroke-width="0.94" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+  <circle cx="7.6" cy="15.9" r="0.8" />
+</svg>

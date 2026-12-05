@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="12" cy="10.8" r="11.5">
+      <stop offset="0" stop-color="#585858" />
+      <stop offset=".28" stop-color="#656565" />
+      <stop offset=".61" stop-color="#aaa" />
+      <stop offset="1" stop-color="#e3e3e3" />
+    </radialGradient>
+  </defs>
+  <path d="M3.25 4.55h17.5L12 21Z" fill="url(#shade)" stroke="#c2c2c2" stroke-width=".78" stroke-linejoin="round" />
+</svg>

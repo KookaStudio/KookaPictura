@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <g fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round">
+    <defs>
+      <linearGradient id="halves" x1="0%" x2="100%">
+        <stop offset="0%" stop-color="currentColor" stop-opacity=".27" />
+        <stop offset="50%" stop-color="currentColor" stop-opacity=".27" />
+        <stop offset="50%" stop-color="currentColor" stop-opacity=".65" />
+        <stop offset="100%" stop-color="currentColor" stop-opacity=".65" />
+      </linearGradient>
+    </defs>
+    <rect x="5" y="4" width="14" height="16" rx="0.75" fill="url(#halves)" stroke-width="1.5" />
+  </g>
+</svg>

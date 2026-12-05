@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <clipPath id="body-gap">
+      <path d="M0 0h24v24H0Z M17.55 11.45a5.33 5.33 0 1 0 0 10.66 5.33 5.33 0 1 0 0-10.66Z" clip-rule="evenodd" />
+    </clipPath>
+  </defs>
+  <path d="M3.9 6.28h3.36l1.42-2.19h5.07l1.55 2.19h3.72c.83 0 1.5.68 1.5 1.51v6.97c0 .85-.67 1.51-1.5 1.51H3.9c-.82 0-1.51-.66-1.51-1.51V7.79c0-.83.69-1.51 1.51-1.51Zm7.37 1.82a3.35 3.35 0 1 0 0 6.7 3.35 3.35 0 1 0 0-6.7ZM4.12 7.95v1.13h2.57V7.95Z" fill-rule="evenodd" clip-path="url(#body-gap)" opacity="0.92" />
+  <circle cx="11.27" cy="11.45" r="1.64" opacity="0.92" />
+  <circle cx="17.55" cy="16.78" r="4.14" fill-opacity="0.18" stroke="currentColor" stroke-width="1.42" />
+  <path d="M17.55 13.18a3.6 3.6 0 0 1 0 7.2Z" opacity="0.46" />
+</svg>

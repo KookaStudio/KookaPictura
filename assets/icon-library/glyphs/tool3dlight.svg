@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="tool3dlight-hood" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".20" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".45" />
+    </linearGradient>
+  </defs>
+  <path d="M7.2 20.25h10.07l1.35 1.35H5.85Z" fill="currentColor" stroke="currentColor" stroke-width="1.01" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" fill-opacity=".32" />
+  <path d="m8.86 20.25 1.67-2.54-4.81-4.49a1.75 1.75 0 0 1-.16-2.34l3.9-4.98m2.95 14.35 1.24-2.51a.96.96 0 0 0-.21-1.13l-4.95-4.75 3.02-3.58" fill="none" stroke="currentColor" stroke-width="1.27" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="M9.3 7.64a1.7 1.7 0 1 1 2.17-2.58l1.57 1.33-2.16 2.58Z" fill="currentColor" stroke="currentColor" stroke-width=".97" stroke-linecap="round" stroke-linejoin="round" fill-opacity=".19" />
+  <path d="M11.24 11.91 12.52 6c.41-1.87 1.36-2.34 2.64-2.13l5.74 1.88Z" fill="url(#tool3dlight-hood)" stroke="currentColor" stroke-width="1.14" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <ellipse cx="16.08" cy="8.82" rx="5.74" ry="2.34" transform="rotate(-32.8 16.08 8.82)" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="1.25" />
+  <path d="M15.18 9.64c-.1-.44.21-.92.71-1.24s1.08-.36 1.44-.12" fill="none" stroke="currentColor" stroke-width=".83" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <circle cx="7.31" cy="12.03" r=".67" fill="currentColor" />
+  <circle cx="12.13" cy="17.57" r=".6" fill="currentColor" />
+</svg>

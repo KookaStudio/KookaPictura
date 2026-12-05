@@ -36,8 +36,13 @@ bool LayersFilterProxyModel::rowMatches(const QModelIndex& index) const
                 .contains(filter_.name, Qt::CaseInsensitive)) {
         return false;
     }
-    if (!filter_.kinds.isEmpty() && !filter_.kinds.contains(index.data(KindRole).toString())) {
-        return false;
+    if (!filter_.kinds.isEmpty()) {
+        const QString kind = index.data(LayerRowShapeRole).toBool()
+            ? QStringLiteral("shape")
+            : index.data(KindRole).toString();
+        if (!filter_.kinds.contains(kind)) {
+            return false;
+        }
     }
     if (!filter_.mode.isEmpty() && index.data(BlendRole).toString() != filter_.mode) {
         return false;

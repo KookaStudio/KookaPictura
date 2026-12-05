@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="joinBody" x2="100%" y2="100%">
+      <stop stop-color="currentColor" stop-opacity="0.5" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.32" />
+    </linearGradient>
+  </defs>
+  <path d="M3.84 20v-7.5a8.66 8.66 0 0 1 8.66-8.66H20v9.82h-6.34V20Z" fill="url(#joinBody)" />
+  <path d="M8.75 20V8.75H20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" opacity="0.47" />
+  <rect x="7.6" y="7.6" width="2.3" height="2.3" rx=".14" />
+  <circle cx="8.75" cy="19.7" r=".9" />
+  <circle cx="19.7" cy="8.75" r=".9" />
+</svg>

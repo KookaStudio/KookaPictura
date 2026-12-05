@@ -40,6 +40,30 @@ def reachable(meta: dict) -> set[str]:
     return seen
 
 
+def icon_asset_notices() -> list[str]:
+    project_mit = (ROOT / "LICENSES/Kooka-Pictura-Icons-MIT.txt").read_text(encoding="utf-8")
+    lines = [
+        "Icon assets",
+        "-----------",
+        "",
+        "Per-icon provenance is recorded in assets/icons/app-map.json.",
+        "",
+        "The legacy comparison preserves Lucide 1.50.0 artwork under ISC",
+        "and Feather-derived artwork under MIT. See LICENSES/Lucide.txt",
+        "and assets/icons/lucide-map.json for the archived attribution.",
+        "",
+        "The project-authored desktop and website SVG icons are under MIT.",
+        "",
+        project_mit.rstrip(),
+        "",
+        "The GitHub and Discord marks are from Simple Icons v15 under CC0-1.0.",
+    ]
+    bootstrap_license = ROOT / "LICENSES/Bootstrap-Icons-MIT.txt"
+    if bootstrap_license.is_file():
+        lines += ["", "Bootstrap Icons", "", bootstrap_license.read_text(encoding="utf-8").rstrip()]
+    return lines
+
+
 def main() -> None:
     meta = cargo_metadata()
     workspace = set(meta["workspace_members"])
@@ -79,15 +103,7 @@ def main() -> None:
     )
     lines += [
         "",
-        "Icon assets",
-        "-----------",
-        "",
-        "The icons in assets/icons/ are derived from the Lucide icon set (vendored",
-        "from lucide-static 1.50.0, https://lucide.dev) or are independently",
-        "authored in the same style. Lucide is licensed under the ISC License,",
-        "with a subset derived from the Feather project under the MIT License.",
-        "Full text in LICENSES/Lucide.txt; per-icon provenance in",
-        "docs/dev/icon-provenance.md.",
+        *icon_asset_notices(),
         "",
         "Ported code",
         "-----------",

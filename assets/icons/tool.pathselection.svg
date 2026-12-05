@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5 3 5 18 9 14 11.5 20.5 14 19.5 11.5 13 17.5 13Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" fill="none" data-pictura-preserve-paint="true">
+  <g transform="translate(1.2 -0.9) scale(0.9007848493)">
+    <path d="M6.35 2.45 17.65 14H12.2l2.51 6.7-2.61 1.05-2.52-6.82-3.23 3.8Z" stroke="currentColor" stroke-width="1.77622882" stroke-linecap="round" stroke-linejoin="round" fill="#000000" />
+  </g>
 </svg>

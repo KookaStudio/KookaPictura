@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <g transform="rotate(225 12 12)">
-    <circle cx="12" cy="12" r="10"/>
-    <path d="M12 22a10 10 0 0 1 0-20Z" fill="currentColor" stroke="none"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient x2="65%" y2="100%" id="level">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.94" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.37" />
+    </linearGradient>
+  </defs>
+  <path d="M5.9 17.7A8.3 8.3 0 0 1 17.7 5.9z" fill="url(#level)" />
+  <path fill="currentColor" d="m 12,3.025 c -4.949,0 -8.975,4.026 -8.975,8.975 0,4.949 4.026,8.975 8.975,8.975 4.949,0 8.975,-4.026 8.975,-8.975 C 20.975,7.051 16.949,3.025 12,3.025 Z M 12,4.375 c 4.219,0 7.625,3.406 7.625,7.625 0,4.219 -3.406,7.625 -7.625,7.625 C 7.781,19.625 4.375,16.219 4.375,12 4.375,7.781 7.781,4.375 12,4.375 Z" />
+  <path fill="currentColor" d="M 17.258,5.459 5.459,17.258 a 0.625,0.625 0 0 0 0,0.885 0.625,0.625 0 0 0 0.883,0 L 18.143,6.342 a 0.625,0.625 0 0 0 0,-0.883 0.625,0.625 0 0 0 -0.885,0 z" />
 </svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <clipPath id="badge-gap">
+      <path d="M0 0h24v24H0Z M14.45 12.95v8.15h8.15v-8.15Z" clip-rule="evenodd" />
+    </clipPath>
+  </defs>
+  <path d="M3.2 5.9h16.4v12.2H3.2Z M11.4 8.65a3.35 3.35 0 1 0 0 6.7 3.35 3.35 0 1 0 0-6.7Z" fill-rule="evenodd" clip-path="url(#badge-gap)" opacity="0.85" />
+  <path d="M16.09 13.68h4.89c.5 0 .91.4.91.91v4.89c0 .5-.41.91-.91.91h-4.89c-.51 0-.91-.41-.91-.91v-4.89c0-.51.4-.91.91-.91Zm1.89 1.35v1.45h-1.46v1.11h1.46v1.45h1.11v-1.45h1.45v-1.11h-1.45v-1.45Z" fill-rule="evenodd" />
+</svg>

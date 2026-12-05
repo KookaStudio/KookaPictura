@@ -6,10 +6,9 @@
 
 namespace pictura {
 
-// Renders a bundled SVG icon at the requested size and device pixel ratio,
-// recolouring by the rendered alpha with the active theme's icon tint (or an
-// explicit colour). Folding the theme generation into key() lets QIcon
-// re-render after a brightness change.
+// Renders bundled SVGs at the requested size and device pixel ratio. Default
+// rendering uses the theme tint and preserves approved authored accents.
+// An explicit colour tints the whole glyph. The cache key tracks theme changes.
 class SvgIconEngine : public QIconEngine
 {
 public:

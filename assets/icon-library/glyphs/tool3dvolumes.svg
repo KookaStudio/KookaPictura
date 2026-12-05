@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <radialGradient id="tool3dvolumes-sphere" cx=".35" cy=".29" r=".7">
+      <stop stop-color="currentColor" stop-opacity=".25" />
+      <stop offset=".52" stop-color="currentColor" stop-opacity=".46" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".72" />
+    </radialGradient>
+  </defs>
+  <path d="M3.3 7.3 12 12.2v9.35L3.3 16.7Z" fill="currentColor" opacity=".14" />
+  <path d="M12 12.2l8.7-4.9v9.4L12 21.55Z" fill="currentColor" opacity=".23" />
+  <path d="M3.3 7.3 12 2.45l8.7 4.85v9.4L12 21.55 3.3 16.7Z" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".57" />
+  <path d="M12 2.45v9.46m-8.7 4.79L12 11.91l8.7 4.79" fill="none" stroke="currentColor" stroke-width=".63" stroke-linecap="round" stroke-linejoin="round" opacity=".36" />
+  <circle cx="12" cy="12" r="6.95" fill="url(#tool3dvolumes-sphere)" stroke="currentColor" stroke-opacity=".68" stroke-width=".92" />
+  <path d="M7.05 10.47a5.16 5.16 0 0 1 4.05-3.39" fill="none" stroke="currentColor" stroke-width=".79" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".47" />
+  <path d="M5.3 13.95c1.58 2.66 9.36 4.03 13.03-.42" fill="none" stroke="currentColor" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round" opacity=".26" />
+  <path d="M3.3 7.3 12 12.2l8.7-4.9M12 12.2v9.35" fill="none" stroke="currentColor" stroke-width=".6" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".44" />
+</svg>

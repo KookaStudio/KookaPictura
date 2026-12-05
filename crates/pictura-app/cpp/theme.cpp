@@ -26,7 +26,7 @@ namespace {
 
 // Fusion under the app stylesheet draws a spin box's up/down buttons as dark
 // outlines with no visible arrows. Paint the button cells and draw the arrow as
-// a small Lucide chevron in the widget's foreground colour, tinted at render
+// a small bundled chevron in the widget's foreground colour, tinted at render
 // time (the stylesheet engine cannot tint an SVG). The spin-box and menu-button
 // arrows go through here; the select's chevron is a per-family stylesheet image,
 // but the combo branch keeps a combo tinted if the stylesheet supplies none.

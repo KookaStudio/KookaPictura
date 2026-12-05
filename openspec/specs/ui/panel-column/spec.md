@@ -963,7 +963,7 @@ text SHALL elide rather than push the corner button out, the header SHALL reserv
 the corner button's width, and the column's minimum-width calculation SHALL
 account for the corner button. The corner button SHALL NOT be clipped or pushed
 outside the group header at the minimum width. The corner button SHALL use the
-bundled Lucide `menu` glyph (asset id `panel.menu`) rather than a text character,
+bundled menu glyph (`panel.menu`) without a text character,
 SHALL be vertically centred in the header row, and SHALL keep a right margin from
 the group's right edge.
 
@@ -981,7 +981,7 @@ the group's right edge.
 #### Scenario: The corner button uses the menu glyph [pc_corner_menu_glyph]
 
 - **WHEN** a group header's corner button is shown
-- **THEN** it draws the `panel.menu` Lucide glyph, centred vertically with a
+- **THEN** it draws the bundled `panel.menu` glyph, centred vertically with a
   right margin from the group's right edge
 
 ### Requirement: Panel widget theme and borders
@@ -1525,8 +1525,8 @@ apply unchanged to the drag.
 
 While a group is hosted in a flyout, its header corner SHALL show a close
 control immediately to the left of the per-widget context-menu button. The
-control SHALL use the bundled Lucide `chevrons-right` glyph (asset id
-`panel.columnsTwo`) and SHALL be hidden while the group is docked or hosted in a
+control SHALL use the bundled right-facing double-chevron glyph
+(`panel.columnsTwo`) and SHALL be hidden while the group is docked or hosted in a
 floating overlay. Activating it SHALL hide the flyout and restore the group to
 its column position. This control and clicking a panel icon in the same column
 SHALL be the only user-initiated close paths; clicking elsewhere and pressing

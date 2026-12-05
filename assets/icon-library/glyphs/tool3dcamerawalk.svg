@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="M9.62 6.82v2.51m0 7.02v5.25M2.18 12.85h3.83m7.15 0h3.89" fill="none" stroke="currentColor" stroke-width="1.38" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="m7.58 8.92 2.04-2.1 2.05 2.1M7.16 19.17l2.46 2.43 2.46-2.43M4.19 10.83l-2.01 2.02 2.01 2.02m10.82-4.04 2.04 2.02-2.04 2.02" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" />
+  <path d="M6.35 12.85a3.28 3.28 0 1 1 6.56 0 3.28 3.28 0 0 1-6.56 0Z" fill="currentColor" stroke="currentColor" stroke-width=".99" stroke-linecap="round" stroke-linejoin="round" fill-opacity=".18" />
+  <path d="M8.37 12.87h2.46m-1.21-1.23v2.45" fill="none" stroke="currentColor" stroke-width=".6" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".73" />
+  <path d="M16.45 3.45h5.22l.4.4v3.87l-.4.4h-5.22l-.4-.4V3.85Z" fill="currentColor" stroke="currentColor" stroke-width=".88" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" fill-opacity=".18" />
+  <path d="M16.05 5.22h-.93l-1.45-1v3.2l1.45-1h.93Z" fill="currentColor" />
+  <path d="M17.65 5.05h2.85m-2.85 1.6h1.36" fill="none" stroke="currentColor" stroke-width=".57" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" opacity=".78" />
+</svg>

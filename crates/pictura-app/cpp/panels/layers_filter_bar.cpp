@@ -45,7 +45,7 @@ constexpr KindOption kKinds[] = {
     {"pixel", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Pixel")},
     {"adjustment", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Adjustment")},
     {"group", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Group")},
-    {"background", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Background")},
+    {"shape", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Shape")},
     {"type", QT_TRANSLATE_NOOP("pictura::LayerFilterBar", "Type")},
 };
 
@@ -155,7 +155,7 @@ LayerFilterBar::LayerFilterBar(QWidget* parent)
         if (key == QLatin1String("type")) {
             return QStringLiteral("layers.kindType");
         }
-        return QStringLiteral("layers.kindBackground");
+        return QStringLiteral("layers.kindShape");
     };
     for (size_t i = 0; i < std::size(kKinds); ++i) {
         auto* button = new QToolButton(kindPage);

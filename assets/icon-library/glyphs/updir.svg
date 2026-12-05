@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <defs>
+    <linearGradient id="folder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0.14" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0.36" />
+    </linearGradient>
+  </defs>
+  <path d="M3.1 19.5V7a1.2 1.2 0 0 1 1.2-1.2h4.43l1.95 1.95h9.1a1.12 1.12 0 0 1 1.12 1.13V19.5Z" fill="url(#folder)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+  <path d="M17.42 16.02h-5.6a1.98 1.98 0 0 1-1.98-1.98v-3m-2.15 2.05 2.15-2.15 2.15 2.15" fill="none" stroke="currentColor" stroke-width="1.41" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
