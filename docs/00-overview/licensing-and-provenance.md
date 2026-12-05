@@ -93,7 +93,7 @@ This section is adapted to hold the **asset and dependency policy**.
 | Test-fixture PSD files created by CS6 | Allowed if lawfully owned, but must not be redistributed if they embed Adobe assets. | Copyright in user content vs. embedded presets is a counsel question. |
 | Independent default presets | **Required** for anything shipped. | Independently authored assets. |
 | Ported source code (e.g. PhotoCraft) | **Allowed** from a permissively licensed project, with attribution and its license text. | [PhotoCraft](https://github.com/storytold/photocraft) (MIT OR Apache-2.0, taken under MIT): `Filter > Liquify`, `Filter > Artistic > Palette Knife`, and `Edit > Transform > Warp` (warp styles and Bezier mesh, mesh resampler, Warp mode). The license text is in `LICENSES/photocraft.txt`, the attribution in `NOTICE.md`, and the Warp details in `docs/03-tools/move-and-transform.md`. |
-| Third-party icon sets | **Allowed** with a permissive license and attribution. | The desktop and website use Bootstrap Icons (MIT). The legacy comparison retains Lucide (ISC, with a Feather-derived MIT subset). See `NOTICE.md`, `LICENSES/Bootstrap-Icons-MIT.txt`, `LICENSES/Lucide.txt`, and `docs/dev/icon-provenance.md`. |
+| Third-party icon sets | **Allowed** with a permissive license and attribution. | The desktop and website use project SVGs under MIT. The legacy comparison retains Lucide (ISC, with a Feather-derived MIT subset). See `NOTICE.md`, `LICENSES/Kooka-Pictura-Icons-MIT.txt`, `LICENSES/Lucide.txt`, and `docs/dev/icon-provenance.md`. |
 
 Per-component license obligations (not exhaustive, **needs legal review**):
 

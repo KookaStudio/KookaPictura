@@ -4,6 +4,19 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Sol study artwork, #1735** (archived OpenSpec change `sol-icon-artwork`,
+  capability `ui/icon-assets`). The desktop registers 256 SVG IDs, including
+  the Simple Icons Discord and GitHub marks. The app map binds 217 IDs to
+  the 791-glyph Sol catalog and retains 12 shared render aliases.
+  The 74 toolbar glyphs use 24×20 canvases. Path Selection retains its black
+  fill and document tabs use the red close glyph. The Layer Kind bar offers
+  Shape alongside the other supported kinds, the Light tile has its own
+  bulb, and the stylesheet arrows use the bundled Down geometry. The
+  offline app and catalog comparisons show the shipped artwork. The prior
+  Docker build `fba06515e9b5` passed the 27 automated test-plan scenarios and
+  packaged headless and X11 self-tests. GitHub CI covers the PR revision.
+  Legacy Lucide attribution remains pending #1737.
+
 - **Bootstrap icon set, #1735** (archived OpenSpec change `bootstrap-icon-set`,
   capability `ui/icon-assets`). The 255 bundled SVG IDs use pinned Bootstrap
   Icons 1.13.2 or project artwork on the existing 24-unit viewBox. The website
