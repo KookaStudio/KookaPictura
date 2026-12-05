@@ -4,6 +4,18 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Menu enablement matrix, #501** (archived OpenSpec change
+  `menu-enablement-matrix`, capability `ui/menu-enablement`).
+  `pictura-script/src/command_catalogue/enablement.rs` gives every catalogue
+  command one `Requires` row: document, colour modes, bit depths, selection,
+  minimum layer count, and whether the CS6 Help states it. The Help-sourced
+  rows carry the 16- and 32-bit filter lists, no filters in Bitmap or Indexed,
+  the 32-bit adjustment, adjustment-layer and selection lists, Deselect and
+  Modify needing a selection, and Merge Layers needing two layers; the rest
+  keep today's behaviour as `Approximated`. `CommandRegistry` ANDs the row with
+  each command's provider, reading `enablement_state(view)` once per refresh
+  (`setDocumentStateProvider`, installed in `menu_image_mode.cpp`).
+  Evidence: `pictura-script` enablement tests, `tst_menu_enablement`.
 - **Menu customization, #501** (archived OpenSpec change `menu-customization`,
   capability `ui/menu-customization`). Edit > Menus (Alt+Shift+Ctrl+M) opens
   the Menus tab of the Keyboard Shortcuts and Menus dialog (`menus_tab.cpp`):
@@ -14,8 +26,7 @@ Snapshot for resuming after a context break. Update after each milestone.
   command's shortcut live), hides all-hidden submenus, appends Show All Menu
   Items, reveals on Ctrl, and tints coloured rows after the menu paints
   (Show Menu Colors in Interface preferences). Workspaces capture a menu set;
-  Essentials restores defaults; backup and reset carry the sets. The
-  enablement matrix is the follow-up (branch `feat/501-menu-enablement-matrix`).
+  Essentials restores defaults; backup and reset carry the sets.
   Evidence: `tst_menu_customization`, `tst_settings_backup`,
   `tst_preferences_reset`.
 - **Light adjustment layer, #1517** (OpenSpec change `light-adjustment-layer`,

@@ -45,6 +45,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_keyboard_shortcuts
     tst_shortcut_sets
     tst_menu_customization
+    tst_menu_enablement
     tst_search_bar
     tst_native_menu_bar
     tst_untrusted_input

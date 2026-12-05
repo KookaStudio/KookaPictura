@@ -338,11 +338,7 @@ QAction* CommandRegistry::detachedAction(const QString& id, QObject* parent) con
     auto* action = new QAction(parent);
     action->setText(labelProviders_.contains(id) ? labelProviders_.value(id)()
                                                  : found->displayLabel);
-    bool enabled = found->spec.implemented && hasHandler(id);
-    if (enabledProviders_.contains(id)) {
-        enabled = enabled && enabledProviders_.value(id)();
-    }
-    action->setEnabled(enabled);
+    action->setEnabled(enabled(found->spec, documentState()));
     action->setCheckable(found->spec.checkable);
     if (found->spec.checkable && checkedProviders_.contains(id)) {
         action->setChecked(checkedProviders_.value(id)());
@@ -365,14 +361,7 @@ void CommandRegistry::applyState(QAction* action) const
         return;
     }
     const CommandSpec& spec = found->spec;
-    bool enabled = spec.implemented && hasHandler(spec.id);
-    if (enabledProviders_.contains(spec.id)) {
-        enabled = enabled && enabledProviders_.value(spec.id)();
-    }
-    if (enabled && blockedProvider_ && blockedProvider_(spec)) {
-        enabled = false;
-    }
-    action->setEnabled(enabled);
+    action->setEnabled(enabled(spec, documentState()));
     if (spec.checkable && !action->isCheckable()) {
         action->setCheckable(true);
     }
@@ -517,9 +506,36 @@ QMenu* CommandRegistry::menu(const QStringList& canonicalPath) const
     return menus_.value(canonicalPath.join(QChar(u'\x1f')));
 }
 
+void CommandRegistry::setDocumentStateProvider(std::function<CommandDocumentState()> provider)
+{
+    documentStateProvider_ = std::move(provider);
+}
+
+std::optional<CommandDocumentState> CommandRegistry::documentState() const
+{
+    if (!documentStateProvider_) {
+        return std::nullopt;
+    }
+    return documentStateProvider_();
+}
+
+bool CommandRegistry::enabled(const CommandSpec& spec,
+                              const std::optional<CommandDocumentState>& state) const
+{
+    if (!spec.implemented || !hasHandler(spec.id) || (state && !state->satisfies(spec.needs))) {
+        return false;
+    }
+    const auto provider = enabledProviders_.constFind(spec.id);
+    if (provider != enabledProviders_.constEnd() && !provider.value()()) {
+        return false;
+    }
+    return !(blockedProvider_ && blockedProvider_(spec));
+}
+
 void CommandRegistry::refresh()
 {
     ++refreshCount_;
+    const std::optional<CommandDocumentState> state = documentState();
     for (Entry& entry : entries_) {
         if (!entry.action) {
             continue;
@@ -527,14 +543,7 @@ void CommandRegistry::refresh()
         const CommandSpec& spec = entry.spec;
         const auto start = std::chrono::steady_clock::now();
 
-        bool enabled = spec.implemented && hasHandler(spec.id);
-        if (enabledProviders_.contains(spec.id)) {
-            enabled = enabled && enabledProviders_[spec.id]();
-        }
-        if (enabled && blockedProvider_ && blockedProvider_(spec)) {
-            enabled = false;
-        }
-        entry.action->setEnabled(enabled);
+        entry.action->setEnabled(enabled(spec, state));
 
         if (spec.checkable) {
             const bool checked = checkedProviders_.contains(spec.id) && checkedProviders_[spec.id]();
@@ -617,6 +626,7 @@ QStringList CommandRegistry::topLevelTitles() const
 QList<CommandInfo> CommandRegistry::describe() const
 {
     QList<CommandInfo> infos;
+    const std::optional<CommandDocumentState> state = documentState();
     for (const Entry& entry : entries_) {
         if (entry.spec.id.isEmpty()) {
             continue;
@@ -630,11 +640,7 @@ QList<CommandInfo> CommandRegistry::describe() const
             info.enabled = entry.action->isEnabled();
             info.checked = entry.action->isChecked();
         } else {
-            bool enabled = entry.spec.implemented && hasHandler(entry.spec.id);
-            if (enabledProviders_.contains(entry.spec.id)) {
-                enabled = enabled && enabledProviders_.value(entry.spec.id)();
-            }
-            info.enabled = enabled;
+            info.enabled = enabled(entry.spec, state);
             info.checked = entry.spec.checkable && checkedProviders_.contains(entry.spec.id)
                            && checkedProviders_.value(entry.spec.id)();
         }
@@ -665,6 +671,9 @@ void addDefaultCommands(CommandRegistry& registry)
             row.shortcut.isEmpty() ? QKeySequence() : QKeySequence(row.shortcut);
         spec.implemented = row.implemented;
         spec.checkable = row.checkable;
+        spec.needs = CommandRequires{row.requires_document, row.requires_modes,
+                                        row.requires_depths, row.requires_selection,
+                                        int(row.requires_min_layers)};
         registry.add(spec);
     }
 }

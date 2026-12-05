@@ -146,6 +146,16 @@ pub(super) fn image_mode(view: &PictureView) -> QString {
     QString::from(name)
 }
 
+pub(super) fn enablement_state(view: &PictureView) -> ffi::EnablementState {
+    use pictura_script::command_catalogue::enablement::{depth_bit, mode_bit};
+    ffi::EnablementState {
+        mode: mode_bit(&image_mode(view).to_string()),
+        depth: depth_bit(image_depth_bits(view)),
+        selection: view.has_selection(),
+        layers: view.layer_count(),
+    }
+}
+
 pub(super) fn image_depth_bits(view: &PictureView) -> i32 {
     match view
         .rust()

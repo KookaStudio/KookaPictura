@@ -100,6 +100,12 @@ pub mod ffi {
         implemented: bool,
         checkable: bool,
         extended_only: bool,
+        /// The command's enablement row (pictura-script's `enablement`).
+        requires_document: bool,
+        requires_modes: u8,
+        requires_depths: u8,
+        requires_selection: bool,
+        requires_min_layers: u8,
     }
 
     #[namespace = "pictura"]

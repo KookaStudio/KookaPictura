@@ -151,6 +151,7 @@ void MenuRegistrar::registerHandlers()
     if (registerFrameCommands_) {
         registerFrameCommands_(*commands_);
     }
+    installDocumentStateProvider();
 
     // Image rotate / flip run as a document job; a recorded step names its
     // angle or axis.

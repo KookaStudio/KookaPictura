@@ -2,6 +2,7 @@
 //! this data and a generated header carries the frozen identifiers.
 
 mod const_names;
+pub mod enablement;
 mod entries;
 
 use pictura_core::Edition;

@@ -26,8 +26,22 @@ pub mod ffi {
         type PictureView = super::PictureView;
     }
 
+    /// The active document as the menu enablement matrix reads it: the mode
+    /// and depth as the catalogue's enablement bits (0 without a document).
+    #[namespace = "pictura"]
+    struct EnablementState {
+        mode: u8,
+        depth: u8,
+        selection: bool,
+        layers: i32,
+    }
+
     #[namespace = "pictura"]
     extern "Rust" {
+        /// The menu enablement matrix's snapshot of `view`, read once per
+        /// menu refresh.
+        fn enablement_state(view: &PictureView) -> EnablementState;
+
         /// The document's mode as the user sees it (`bitmap`, `grayscale`,
         /// `duotone`, `indexed`, `rgb`, `cmyk`, `lab`, `multichannel`); empty
         /// without a document.
