@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "api/document_bridge.h"
+#include "api/layers_bridge.h"
 #include "commands.h"
 #include "frame.h"
 
@@ -46,7 +47,7 @@ private Q_SLOTS:
 
 private:
     bool enabled(const char* id) const;
-    pictura::PictureView* open(const QString& mode, int depth);
+    pictura::PictureView* open(const QString& mode, int depth, QString* maskPath = nullptr);
 
     std::unique_ptr<pictura::test::ScopedStateHome> home_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -79,14 +80,32 @@ bool MenuEnablementTest::enabled(const char* id) const
     return action->isEnabled();
 }
 
-pictura::PictureView* MenuEnablementTest::open(const QString& mode, int depth)
+pictura::PictureView* MenuEnablementTest::open(const QString& mode, int depth, QString* maskPath)
 {
+    // Created at 8 bits and converted, as Image > Mode does.
     auto* view = new pictura::PictureView(window_.get());
-    if (!pictura::create_document(*view, 32, 32, mode, depth, 0xffffffu, false, 72.0, false)) {
+    if (!pictura::create_document(*view, 32, 32, mode, 8, 0xffffffu, false, 72.0, false)) {
         delete view;
         return nullptr;
     }
     window_->addDocument(view, QString());
+    QCoreApplication::processEvents();
+    // At 16 and 32 bits a filter edits a layer mask but not native pixels, so
+    // the filter rows are read against a mask target, added before the
+    // conversion as tst_mode_availability does.
+    if (maskPath) {
+        view = window_->activeView();
+        view->add_layer(-1);
+        if (!view->select_rect(2, 2, 6, 6, QStringLiteral("new"), 0.0)
+            || !pictura::layer_mask_add(*view, QStringLiteral("reveal-selection"))) {
+            return nullptr;
+        }
+        *maskPath = pictura::mask_edit_target_get(*view);
+        view->deselect();
+    }
+    if (depth != 8 && !pictura::convert_image_depth(*window_->activeView(), depth)) {
+        return nullptr;
+    }
     QCoreApplication::processEvents();
     return window_->activeView();
 }
@@ -162,24 +181,30 @@ void MenuEnablementTest::stateIsReadOncePerRefresh()
 // [me_filter_32] [me_adjust_32]
 void MenuEnablementTest::thirtyTwoBitGreysFiltersAndAdjustments()
 {
-    QVERIFY(open(QStringLiteral("rgb"), 32));
-    QVERIFY(enabled(kGaussian));
-    QVERIFY(!enabled(kCutout));
-    QVERIFY(!enabled(kMedian));
+    QString mask;
+    pictura::PictureView* view = open(QStringLiteral("rgb"), 32, &mask);
+    QVERIFY(view);
     QVERIFY(enabled(kLevels));
     QVERIFY(enabled(kVibranceLayer));
     QVERIFY(!enabled(kCurves));
     QVERIFY(!enabled(kVibrance));
+    QVERIFY(pictura::mask_edit_target_set(*view, mask));
+    QVERIFY(enabled(kGaussian));
+    QVERIFY(!enabled(kCutout));
+    QVERIFY(!enabled(kMedian));
 }
 
 // [me_filter_16]
 void MenuEnablementTest::sixteenBitGreysEightBitFilters()
 {
-    QVERIFY(open(QStringLiteral("rgb"), 16));
+    QString mask;
+    pictura::PictureView* view = open(QStringLiteral("rgb"), 16, &mask);
+    QVERIFY(view);
+    QVERIFY(enabled(kCurves));
+    QVERIFY(pictura::mask_edit_target_set(*view, mask));
     QVERIFY(enabled(kMedian));
     QVERIFY(!enabled(kCutout));
     QVERIFY(!enabled(pictura::command_ids::FilterFilterGallery));
-    QVERIFY(enabled(kCurves));
 }
 
 // [me_filter_indexed]
