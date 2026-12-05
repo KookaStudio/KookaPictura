@@ -68,6 +68,22 @@ QString depthCommandId(int bits)
 
 } // namespace
 
+// The menu enablement matrix reads the document's mode, depth, selection and
+// layer count from one snapshot per refresh. It gates every command, so it is
+// installed once by registerHandlers(), not by any one menu's wiring.
+void MenuRegistrar::installDocumentStateProvider()
+{
+    commands_->setDocumentStateProvider([this]() {
+        PictureView* view = activeView();
+        if (!view) {
+            return CommandDocumentState{};
+        }
+        const EnablementState state = enablement_state(*view);
+        return CommandDocumentState{true, state.mode, state.depth, state.selection,
+                                    int(state.layers)};
+    });
+}
+
 // Image > Mode. Each entry is checked for the document's mode / depth and
 // enabled when the engine can convert to it (the IMG-004 matrix), the checked
 // entry staying enabled as a no-op. Ported from photorust's Mode submenu.

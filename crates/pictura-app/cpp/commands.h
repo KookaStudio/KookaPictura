@@ -10,6 +10,7 @@
 #include <QtGui/QKeySequence>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "command_ids.h"
@@ -24,6 +25,35 @@ namespace pictura {
 // are the dispatch key and the key for future localization and custom menu
 // sets, so never derive them from labels.
 
+// A command's menu enablement row (pictura-script's `enablement`), in the
+// catalogue's mode and depth bits. The default needs nothing.
+struct CommandRequires {
+    bool document = false;
+    quint8 modes = 0xff;
+    quint8 depths = 0x0f;
+    bool selection = false;
+    int minLayers = 0;
+};
+
+// The active document as an enablement row reads it: `document` is an open
+// tab, loaded or not, and a loading tab has no mode or depth yet (0), so only
+// rows that restrict the mode or depth refuse it.
+struct CommandDocumentState {
+    bool document = false;
+    quint8 mode = 0;
+    quint8 depth = 0;
+    bool selection = false;
+    int layers = 0;
+
+    bool satisfies(const CommandRequires& needs) const
+    {
+        return !needs.document
+            || (document && (needs.modes == 0xff || (needs.modes & mode) != 0)
+                && (needs.depths == 0x0f || (needs.depths & depth) != 0)
+                && (!needs.selection || selection) && layers >= needs.minLayers);
+    }
+};
+
 // One entry of the command table. An entry with an empty `id` is a separator.
 struct CommandSpec {
     QString id;
@@ -32,6 +62,7 @@ struct CommandSpec {
     QKeySequence shortcut;
     bool implemented = false;
     bool checkable = false;
+    CommandRequires needs;
 };
 
 // A read-only snapshot of one command, for `list_commands` and any inspection
@@ -118,6 +149,9 @@ public:
     // A gate over every command: a command it reports blocked is disabled
     // whatever its own provider says (a pending transform locks the Layer menu).
     void setBlockedProvider(std::function<bool(const CommandSpec&)> blocked);
+    // The active document's state for the enablement rows, asked once per
+    // refresh. Without one, the rows are not applied.
+    void setDocumentStateProvider(std::function<CommandDocumentState()> provider);
     // Checked-state provider for a checkable command.
     void setCheckedProvider(const QString& id, std::function<bool()> checked);
     // Dynamic label for `id`; overrides the static label when set.
@@ -177,6 +211,10 @@ Q_SIGNALS:
 
 private:
     bool hasHandler(const QString& id) const;
+    std::optional<CommandDocumentState> documentState() const;
+    // Implemented, handled, the row satisfied by `state`, the provider true,
+    // and not blocked.
+    bool enabled(const CommandSpec& spec, const std::optional<CommandDocumentState>& state) const;
     bool executeRecordedImpl(const QString& id, const CommandParams& params, CommandMode mode,
                              CommandParams* editedOut);
 
@@ -196,6 +234,7 @@ private:
     QString lastError_;
     QHash<QString, std::function<bool()>> enabledProviders_;
     std::function<bool(const CommandSpec&)> blockedProvider_;
+    std::function<CommandDocumentState()> documentStateProvider_;
     QHash<QString, std::function<bool()>> checkedProviders_;
     QHash<QString, std::function<QString()>> labelProviders_;
     QMenuBar* menuBar_ = nullptr;
