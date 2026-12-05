@@ -103,7 +103,12 @@ pub fn resolve_ordered_components(
                 closed: true,
                 points: ring
                     .into_iter()
-                    .map(|[x, y]| PathPoint::corner((x, y)))
+                    .map(|[x, y]| PathPoint {
+                        anchor: (x, y),
+                        in_handle: None,
+                        out_handle: None,
+                        smooth: false,
+                    })
                     .collect(),
             })
             .collect(),

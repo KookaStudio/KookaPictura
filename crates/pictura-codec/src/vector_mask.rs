@@ -310,7 +310,7 @@ pub fn encode_vector_mask_view(subpaths: &[VectorSubpath], width: u32, height: u
             (subpath.operation, 0)
         };
         write_component(
-            out,
+            &mut out,
             operation,
             if explicit { fill.max(1) } else { fill },
             index,
