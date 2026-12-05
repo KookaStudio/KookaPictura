@@ -224,6 +224,7 @@ fn refusals() {
     assert_eq!(type_warp_refusal(&bold), Some(WarpRefusal::FauxBold));
 
     let line = Subpath {
+        operation: Default::default(),
         points: [(0.0, 100.0), (300.0, 100.0), (300.0, 200.0)]
             .map(|anchor| PathPoint {
                 anchor,

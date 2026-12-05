@@ -37,6 +37,7 @@ for key in sorted(psd.image_resources.keys()):
 
 fn subpath(points: &[(f64, f64)], closed: bool) -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: points
             .iter()
             .map(|&anchor| PathPoint {

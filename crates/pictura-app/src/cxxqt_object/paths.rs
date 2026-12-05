@@ -42,6 +42,7 @@ pub mod ffi {
     extern "Rust" {
         /// Point the path calls at the active shape layer's outline (`on`, while the active layer is a shape layer) or always at the Work Path. Off by default; the Pen tools leave it off.
         fn path_set_layer_target(view: Pin<&mut PictureView>, on: bool);
+        fn path_set_selection_focus(view: Pin<&mut PictureView>, on: bool);
         fn path_selection_target_key(view: &PictureView) -> QString;
 
         /// Whether the layer target is on (see `path_set_layer_target`).
@@ -88,6 +89,9 @@ pub mod ffi {
 
         /// One row per subpath: point count, closed flag, then packed path_point rows.
         fn path_overlay_points(view: &PictureView) -> Vec<f64>;
+
+        /// Packed overlay points for selected shape layers beyond the focused target.
+        fn path_secondary_shape_overlay_points(view: &PictureView) -> Vec<f64>;
 
         /// The subpath the Pen is extending, or -1 between drawing sessions.
         fn path_editing_subpath(view: &PictureView) -> i32;
@@ -178,6 +182,41 @@ pub mod ffi {
         /// The subpath (path component) under `(x, y)`: within `radius` of its outline or a lone anchor, else inside a closed one; -1 when none.
         fn path_hit_subpath(view: &PictureView, x: f64, y: f64, radius: f64) -> i32;
 
+        fn path_selection_hit(view: &PictureView, x: f64, y: f64, radius: f64) -> i32;
+        fn path_selection_target_editable(view: &PictureView) -> bool;
+        /// The single selected shape is visible, unlocked and safe to edit.
+        fn path_editable_shape_layer(view: &PictureView) -> bool;
+        fn path_pick_shape_layer(
+            view: &PictureView,
+            x: f64,
+            y: f64,
+            radius: f64,
+            all: bool,
+        ) -> QString;
+        fn path_focus_shape_layer(view: Pin<&mut PictureView>, layer: &QString, extend: bool);
+        fn path_set_drawing_operation(view: Pin<&mut PictureView>, operation: i32);
+        fn path_component_heads(view: &PictureView) -> Vec<i32>;
+        fn path_component_operation(view: &PictureView, index: i32) -> i32;
+        fn path_change_component_operation(
+            view: Pin<&mut PictureView>,
+            components: &[i32],
+            operation: i32,
+        ) -> bool;
+        fn path_arrange_components(
+            view: Pin<&mut PictureView>,
+            components: &[i32],
+            mode: i32,
+        ) -> bool;
+        fn path_align_edges(view: Pin<&mut PictureView>, components: &[i32]) -> bool;
+        fn path_drag_segment(
+            view: Pin<&mut PictureView>,
+            sp: i32,
+            segment: i32,
+            dx: f64,
+            dy: f64,
+            constrained: bool,
+        ) -> bool;
+
         /// Subpath `sp`'s curve bounds as `[left, top, right, bottom]`; empty when out of range or empty.
         fn path_subpath_bounds(view: &PictureView, sp: i32) -> Vec<f64>;
 
@@ -205,6 +244,14 @@ pub mod ffi {
             close: bool,
         ) -> bool;
 
+        /// Stage a Freeform Pen contour for atomic Shape publication.
+        fn path_stage_freeform(
+            view: Pin<&mut PictureView>,
+            points: &[f64],
+            tolerance: f64,
+            close: bool,
+        ) -> bool;
+
         /// As `path_add_freeform`, and when it is the Work Path also save a copy named `name`; still one "Freeform Pen" state.
         fn path_add_freeform_and_save(
             view: Pin<&mut PictureView>,
@@ -224,6 +271,9 @@ pub mod ffi {
             save: bool,
             name: &QString,
         ) -> bool;
+
+        /// Normalize the target's overlapping contours, recording one history state on change.
+        fn path_merge_shape_components(view: Pin<&mut PictureView>) -> bool;
 
         /// The targeted path's subpaths in the flat anchor/handle form; empty when there is no target.
         fn path_target_outline(view: &PictureView) -> Vec<f64>;

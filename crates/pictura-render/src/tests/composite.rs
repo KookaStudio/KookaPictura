@@ -430,6 +430,7 @@ fn pass_through_group_vector_mask() {
     // The mask covers the left half of a 4x4 canvas.
     let mask = || VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

@@ -44,10 +44,15 @@ fn selection(
     if !remainder.is_empty() {
         return None;
     }
-    let components: Vec<usize> = components
+    let mut components: Vec<usize> = components
         .iter()
-        .map(|&i| usize::try_from(i).ok())
-        .collect::<Option<_>>()?;
+        .map(|&i| original.component_range(usize::try_from(i).ok()?))
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    components.sort_unstable();
+    components.dedup();
     let anchors: Vec<(usize, usize)> = anchor_pairs
         .iter()
         .map(|&[sp, pt]| Some((usize::try_from(sp).ok()?, usize::try_from(pt).ok()?)))

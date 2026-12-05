@@ -3,6 +3,7 @@ use pictura_core::{FillContent, LayerBlock, LayerKind, LayerParts, TypeSpec};
 
 fn rectangle() -> pictura_core::path::Subpath {
     pictura_core::path::Subpath {
+        operation: Default::default(),
         closed: true,
         points: [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]
             .into_iter()

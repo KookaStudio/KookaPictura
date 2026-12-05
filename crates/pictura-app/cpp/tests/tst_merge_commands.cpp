@@ -1,6 +1,8 @@
 #include <QtTest/QtTest>
 
 #include "api/layers_api.h"
+#include "api/layers_bridge.h"
+#include "image_view.h"
 
 #include <memory>
 
@@ -11,6 +13,7 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QToolButton>
+#include <QtWidgets/QTreeView>
 
 #include "commands.h"
 #include "frame.h"
@@ -106,6 +109,59 @@ int mergeMenuItems(QMenu* menu)
     return count;
 }
 
+bool makeShape(
+    pictura::PictureView& view, double l, double t, double r, double b, QRgb color)
+{
+    pictura::ShapeSpec spec{};
+    spec.boxed = true;
+    spec.x0 = l;
+    spec.y0 = t;
+    spec.x1 = r;
+    spec.y1 = b;
+    return !pictura::shape_add_layer(view, spec, color).isEmpty();
+}
+
+bool clickShapeRows(pictura::LayersPanel& layers)
+{
+    auto* tree = layers.findChild<QTreeView*>();
+    if (!tree || tree->model()->rowCount() < 2) {
+        return false;
+    }
+    const QRect top = tree->visualRect(tree->model()->index(0, 0));
+    const QRect bottom = tree->visualRect(tree->model()->index(1, 0));
+    if (top.isEmpty() || bottom.isEmpty()) {
+        return false;
+    }
+    QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, top.center());
+    QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::ControlModifier, bottom.center());
+    return layers.targetLayerPaths().size() == 2;
+}
+
+QMenu* showLayersPanelMenu(pictura::PicturaMainWindow& frame)
+{
+    auto* column = frame.columnForPanel(QStringLiteral("layersPanel"));
+    if (!column) {
+        return nullptr;
+    }
+    column->setRailMode(false);
+    column->ensureGroupVisibleForTest(QStringLiteral("layersPanel"));
+    column->showPanel(QStringLiteral("layersPanel"), true);
+    QCoreApplication::processEvents();
+    auto* group = column->groupForPanel(QStringLiteral("layersPanel"));
+    auto* button = group ? group->headerMenuButtonForTest() : nullptr;
+    return button ? button->menu() : nullptr;
+}
+
+QAction* subtractAction(pictura::PicturaMainWindow& frame)
+{
+    auto* button = frame.findChild<QToolButton*>(QStringLiteral("optionsPathOperations"));
+    if (!button || !button->menu()) {
+        return nullptr;
+    }
+    QMetaObject::invokeMethod(button->menu(), "aboutToShow");
+    return button->menu()->findChild<QAction*>(QStringLiteral("optionsPathOperation2"));
+}
+
 } // namespace
 
 class MergeCommandsTest : public QObject {
@@ -115,6 +171,8 @@ private slots:
     void initTestCase();
     void layerMenuContextSensitive();
     void layerMergeSubmenu();
+    void mergeShapesKeepsEditableOperands();
+    void mergeShapesRefusesUnsafeUpperPath();
     void layersPanelContextSensitiveLabel();
     void adjustmentSourceMergesDown();
     void adjustmentAboveBottomMergesLayers();
@@ -636,6 +694,138 @@ void MergeCommandsTest::shortcutFollowsSelection()
     QCOMPARE(pictura::layers_api::rowCount(*view), rowsBefore - 1);
     QCOMPARE(view->history_count(), historyBefore + 1);
 
+    frame.closeDocument(doc, false);
+}
+
+void MergeCommandsTest::mergeShapesKeepsEditableOperands()
+{
+    auto& frame = *window_;
+    QVERIFY(frame.newDocument(QStringLiteral("Merge shapes"), 100, 100,
+                              QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    const int doc = frame.activeDocumentIndex();
+    auto* view = frame.activeView();
+    auto* layers = frame.findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    auto* canvas = frame.imageView();
+    auto* registry = frame.registry();
+    QVERIFY(view && layers && canvas && registry);
+    constexpr QRgb blue = 0xff2244ccu;
+    constexpr QRgb red = 0xffcc3322u;
+    constexpr QRgb white = 0xffffffffu;
+    QVERIFY(makeShape(*view, 5, 5, 50, 60, blue));
+    QVERIFY(makeShape(*view, 30, 25, 75, 80, red));
+    frame.refresh();
+    layers->refresh();
+    auto* menu = showLayersPanelMenu(frame);
+    QVERIFY(menu);
+
+    const auto top = rowAt(*view, 0);
+    const auto bottom = rowAt(*view, 1);
+    const auto before = rowsKey(*view);
+    QCOMPARE(view->sample_argb(15, 15), blue);
+    QCOMPARE(view->sample_argb(35, 40), red);
+    QCOMPARE(view->sample_argb(65, 65), red);
+    QVERIFY(clickShapeRows(*layers));
+    QVERIFY(layers->targetLayerPaths().contains(top.path));
+    QVERIFY(layers->targetLayerPaths().contains(bottom.path));
+
+    frame.setActiveTool(pictura::ToolId::PathSelection);
+    auto* subtract = subtractAction(frame);
+    QVERIFY(subtract && !subtract->isEnabled());
+    registry->refresh();
+    auto* merge = commandMerge(registry);
+    QVERIFY(merge && merge->isEnabled());
+    QCOMPARE(merge->text(), QStringLiteral("Merge Shapes"));
+    QCOMPARE(merge->shortcut(), QKeySequence(QStringLiteral("Ctrl+E")));
+    emit menu->aboutToShow();
+    auto* panelAction = panelMerge(menu);
+    QVERIFY(panelAction && panelAction->isEnabled());
+    QCOMPARE(panelAction->text(), QStringLiteral("Merge Shapes"));
+    const int beforeMerge = view->history_index();
+    frame.activateWindow();
+    QTest::keyClick(&frame, Qt::Key_E, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    if (view->history_index() == beforeMerge) {
+        // Offscreen Qt may not activate the window shortcut.
+        merge->trigger();
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(view->history_index(), beforeMerge + 1);
+    QCOMPARE(view->history_label(beforeMerge + 1), QStringLiteral("Merge Shapes"));
+    QCOMPARE(pictura::layers_api::rowCount(*view), before.size() - 1);
+    const auto result = rowAt(*view, 0);
+    QCOMPARE(result.name, top.name);
+    QVERIFY(pictura::shape_is_shape(*view, result.path));
+    QCOMPARE(layers->targetLayerPaths(), QStringList{result.path});
+    QCOMPARE(pictura::path_subpath_count(*view), 2);
+    QCOMPARE(pictura::path_point_count(*view, 0), 4);
+    QCOMPARE(pictura::path_point_count(*view, 1), 4);
+    QCOMPARE(view->sample_argb(15, 15), red);
+    QCOMPARE(view->sample_argb(35, 40), red);
+    QCOMPARE(view->sample_argb(65, 65), red);
+
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier,
+                      canvas->imageToWidget(QPointF(64, 80)).toPoint());
+    subtract = subtractAction(frame);
+    QVERIFY(subtract && subtract->isEnabled());
+    subtract->trigger();
+    QCOMPARE(view->history_label(view->history_index()), QStringLiteral("Path Operation"));
+    QCOMPARE(pictura::path_component_operation(*view, 0), 1);
+    QCOMPARE(pictura::path_component_operation(*view, 1), 2);
+    QCOMPARE(view->sample_argb(15, 15), red);
+    QCOMPARE(view->sample_argb(35, 40), white);
+    QCOMPARE(view->sample_argb(65, 65), white);
+
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::path_subpath_count(*view), 2);
+    QCOMPARE(view->sample_argb(35, 40), red);
+    QVERIFY(view->undo());
+    QCOMPARE(rowsKey(*view), before);
+    QCOMPARE(view->sample_argb(15, 15), blue);
+    QCOMPARE(view->sample_argb(35, 40), red);
+    QCOMPARE(view->sample_argb(65, 65), red);
+    frame.selectLayerPath(top.path);
+    QCOMPARE(pictura::path_subpath_count(*view), 1);
+    QCOMPARE(pictura::path_point_count(*view, 0), 4);
+    frame.selectLayerPath(bottom.path);
+    QCOMPARE(pictura::path_subpath_count(*view), 1);
+    QCOMPARE(pictura::path_point_count(*view, 0), 4);
+    frame.closeDocument(doc, false);
+}
+
+void MergeCommandsTest::mergeShapesRefusesUnsafeUpperPath()
+{
+    auto& frame = *window_;
+    QVERIFY(frame.newDocument(QStringLiteral("Unsafe shape merge"), 100, 100,
+                              QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    const int doc = frame.activeDocumentIndex();
+    auto* view = frame.activeView();
+    auto* layers = frame.findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && layers);
+    QVERIFY(makeShape(*view, 5, 5, 50, 60, 0xff2244ccu));
+    QVERIFY(makeShape(*view, 30, 25, 75, 80, 0xffcc3322u));
+    pictura::ShapeSpec cutout{};
+    cutout.boxed = true;
+    cutout.x0 = 34;
+    cutout.y0 = 30;
+    cutout.x1 = 46;
+    cutout.y1 = 45;
+    cutout.path_operation = 2;
+    QVERIFY(pictura::shape_append_active_path(*view, cutout));
+    frame.refresh();
+    layers->refresh();
+    QVERIFY(showLayersPanelMenu(frame));
+    QVERIFY(clickShapeRows(*layers));
+    frame.registry()->refresh();
+    auto* merge = commandMerge(frame.registry());
+    QVERIFY(merge);
+    QCOMPARE(merge->text(), QStringLiteral("Merge Shapes"));
+    QVERIFY(!merge->isEnabled());
+    const auto before = rowsKey(*view);
+    const auto history = view->history_index();
+    QVERIFY(view->merge_layers(layers->targetLayerPaths()).isEmpty());
+    QCOMPARE(rowsKey(*view), before);
+    QCOMPARE(view->history_index(), history);
+    QCOMPARE(view->sample_argb(40, 35), 0xff2244ccu);
     frame.closeDocument(doc, false);
 }
 

@@ -115,6 +115,7 @@ fn flat_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
         let [x0, y0, x1, y1] = rect.map(f64::from);
         let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
         let mut decoration = Subpath {
+            operation: Default::default(),
             points: corners.into_iter().map(|p| corner(to_doc(p))).collect(),
             closed: true,
         };
@@ -204,6 +205,7 @@ fn warped_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
     for contour in glyphs.into_iter().chain(decorations) {
         if contour.len() >= 2 {
             out.push(Subpath {
+                operation: Default::default(),
                 points: contour.into_iter().map(corner).collect(),
                 closed: true,
             });
@@ -330,6 +332,7 @@ fn flush(current: &mut Vec<PathPoint>, out: &mut Vec<Subpath>) {
     }
     if current.len() >= 2 {
         out.push(Subpath {
+            operation: Default::default(),
             points: std::mem::take(current),
             closed: true,
         });

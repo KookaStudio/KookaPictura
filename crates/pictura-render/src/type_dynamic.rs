@@ -74,7 +74,11 @@ fn arc_subpath(
             }
         })
         .collect();
-    Subpath { points, closed }
+    Subpath {
+        operation: Default::default(),
+        points,
+        closed,
+    }
 }
 
 /// `spec` with its size fitted to its path when it is dynamic on-path type,

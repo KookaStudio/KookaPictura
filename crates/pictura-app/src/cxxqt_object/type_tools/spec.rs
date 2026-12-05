@@ -122,6 +122,7 @@ pub(super) fn path_from_setting(setting: &TypeSetting) -> Option<TextPath> {
     Some(TextPath {
         kind,
         subpath: pictura_core::path::Subpath {
+            operation: Default::default(),
             points,
             closed: setting.path_closed,
         },

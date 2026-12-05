@@ -272,6 +272,7 @@ QMenu::item:selected { background: ${selection}; color: ${content-on-selection};
 QMenu::item:disabled { color: ${content-disabled-menu}; }
 QMenu::icon { left: 10px; }
 QMenu::indicator { left: 10px; }
+QMenu#pathOperationsMenu { icon-size: 24px; }
 QMenu::separator { background: ${border-subtle}; height: 1px; margin: 4px 6px; }
 
 QToolBar { background: ${surface}; color: ${content}; border: 0; spacing: 2px; padding: 2px; }

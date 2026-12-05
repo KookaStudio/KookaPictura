@@ -111,11 +111,14 @@ pub mod ffi {
         ) -> QString;
 
         /// Path mode: add the outline to the Work Path as a new closed component. False (no state) without a document or for an empty outline.
+        fn shape_append_active_path(view: Pin<&mut PictureView>, spec: &ShapeSpec) -> bool;
+
         fn shape_add_path(view: Pin<&mut PictureView>, spec: &ShapeSpec) -> bool;
 
-        /// Pen Shape mode: a new shape layer above the active layer from the Work Path's components, filled with `foreground` (`0xAARRGGBB`), and a fresh Work Path; records `label` (e.g. "Pen Tool"). Returns its path; empty (no state) without a Work Path.
+        /// Pen Shape mode: a new shape layer above the active layer from the Work Path's components, with the given appearance, and a fresh Work Path; records `label` (e.g. "Pen Tool"). Returns its path; empty (no state) without a Work Path.
         fn shape_add_work_path_layer(
             view: Pin<&mut PictureView>,
+            spec: &ShapeSpec,
             foreground: u32,
             label: &str,
         ) -> QString;

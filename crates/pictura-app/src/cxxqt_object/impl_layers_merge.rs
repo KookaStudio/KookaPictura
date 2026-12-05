@@ -65,15 +65,28 @@ fn merge_scope_paths(
 }
 
 impl qobject::PictureView {
-    /// Merge Down when `paths` names one layer, Merge Layers when it names two
-    /// or more (CS6 shares one command, design D4). Returns the merged node's
+    /// Run the context-sensitive Merge Down, Merge Layers, or Merge Shapes command. Returns the merged node's
     /// path, empty on refusal.
     pub fn merge_layers(mut self: Pin<&mut Self>, paths: &QStringList) -> QString {
         let mut owned = list_of_strings(paths);
         let (scope, label) = if owned.len() == 1 {
             (OwnedScope::Down(owned.remove(0)), "Merge Down")
         } else {
-            (OwnedScope::Selected(owned), "Merge Layers")
+            let shape_selection = owned.len() > 1
+                && self.rust().session.doc.as_ref().is_some_and(|doc| {
+                    owned.iter().all(|path| {
+                        pictura_render::resolve_path(doc, path)
+                            .is_some_and(pictura_render::is_shape_layer)
+                    })
+                });
+            (
+                OwnedScope::Selected(owned),
+                if shape_selection {
+                    "Merge Shapes"
+                } else {
+                    "Merge Layers"
+                },
+            )
         };
         self.as_mut()
             .merge_scope_changed(scope, label)

@@ -174,6 +174,11 @@ void PicturaMainWindow::wireDocument(DocEntry& doc)
         updateTabTitle(indexOfView(view));
         refresh();
     });
+    connect(view, &PictureView::layerVisibilityChanged, this, [this, view]() {
+        if (view == activeView() && tools_) {
+            tools_->refreshPathSelectionContext();
+        }
+    });
     struct ScaleNotice {
         bool invalidated = false;
         bool pending = false;

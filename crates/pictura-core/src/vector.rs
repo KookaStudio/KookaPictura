@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use crate::PsdRect;
+use crate::{path::PathOperation, PsdRect};
 
 /// How a subpath's interior is determined.
 ///
@@ -21,11 +21,13 @@ pub enum VectorFillRule {
 /// One flattened subpath of a vector mask.
 ///
 /// `operation` is the subpath's boolean operation (1 union, 2 not-or, 3
-/// intersect, 0 xor, -1 continuation); it is recorded but not applied.
+/// intersect, 0 xor, -1 continuation). The derived `path_operation`
+/// distinguishes explicit components from legacy shared winding.
 /// `points` are `[x, y]` document-pixel polyline vertices in 1/256-pixel units,
 /// stored as integers so [`crate::Layer`] keeps its `Eq` derive.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VectorSubpath {
+    pub path_operation: PathOperation,
     pub closed: bool,
     pub operation: i16,
     pub fill_rule: VectorFillRule,
@@ -101,6 +103,68 @@ impl std::fmt::Debug for CoverageRows {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Component {
+    operation: PathOperation,
+    has_fill: bool,
+    non_zero: bool,
+}
+
+impl Component {
+    fn contains(self, winding: i32) -> bool {
+        if self.non_zero {
+            winding != 0
+        } else {
+            winding % 2 != 0
+        }
+    }
+}
+
+fn components(subpaths: &[VectorSubpath]) -> (Vec<Component>, Vec<usize>) {
+    let mut groups = Vec::new();
+    let mut indices = Vec::with_capacity(subpaths.len());
+    let mut previous = None;
+    for subpath in subpaths {
+        if subpath.path_operation.starts_component(previous) {
+            groups.push(Component {
+                operation: subpath.path_operation,
+                has_fill: false,
+                non_zero: false,
+            });
+        }
+        let index = groups.len() - 1;
+        indices.push(index);
+        if subpath.closed && subpath.points.len() >= 3 {
+            groups[index].has_fill = true;
+            groups[index].non_zero |= subpath.fill_rule == VectorFillRule::NonZero;
+        }
+        previous = Some(subpath.path_operation);
+    }
+    (groups, indices)
+}
+
+fn evaluate(groups: &[Component], winding: &[i32]) -> bool {
+    let mut inverted = false;
+    for (group, &count) in groups.iter().zip(winding).rev() {
+        if !group.has_fill {
+            continue;
+        }
+        let contains = group.contains(count);
+        match (group.operation, contains) {
+            (PathOperation::Subtract, true) | (PathOperation::Intersect, false) => return inverted,
+            (PathOperation::Exclude, true) => inverted = !inverted,
+            (PathOperation::Combine | PathOperation::Shared | PathOperation::Continue, true) => {
+                return !inverted
+            }
+            _ => {}
+        }
+    }
+    inverted
+}
+
+/// A scanline edge crossing: subpixel x, winding direction, and component.
+type Crossing = (f64, i8, usize);
+
 #[derive(Clone)]
 struct Rows {
     /// The pixel row of `crossings[0]`.
@@ -108,10 +172,9 @@ struct Rows {
     /// The rows any edge can cross, `[first, end)`: a row outside them has no
     /// crossing, whatever the table covers.
     span: (i32, i32),
-    non_zero: bool,
-    /// Per pixel row, each edge crossing the row's centre line: its x (1/256
-    /// px) and direction (+1 downward, -1 upward).
-    crossings: Vec<Vec<(f64, i8)>>,
+    groups: Vec<Component>,
+    /// Per pixel row, each edge crossing the row's centre line.
+    crossings: Vec<Vec<Crossing>>,
 }
 
 /// The pixel row whose centre line a point at `v` (1/256 px) belongs to.
@@ -119,15 +182,18 @@ fn row_of(v: f64) -> i32 {
     ((v - 128.0) / 256.0).ceil() as i32
 }
 
-/// Whether a row's crossings to the right of `cx` mark `(x, y)` inside:
-/// non-zero when any subpath declares it, else even-odd.
-fn scan(crossings: impl Iterator<Item = (f64, i8)>, cx: f64, non_zero: bool) -> bool {
-    let right = crossings.filter(|(px, _)| *px > cx);
-    if non_zero {
-        right.map(|(_, d)| i32::from(d)).sum::<i32>() != 0
-    } else {
-        right.count() % 2 == 1
+/// Whether a row's crossings to the right of `cx` mark the point inside.
+fn scan(crossings: impl Iterator<Item = Crossing>, cx: f64, groups: &[Component]) -> bool {
+    let right = crossings.filter(|(px, _, _)| *px > cx);
+    if let [group] = groups {
+        let winding = right.map(|(_, dir, _)| i32::from(dir)).sum();
+        return group.operation.apply(false, group.contains(winding));
     }
+    let mut winding = vec![0; groups.len()];
+    for (_, dir, group) in right {
+        winding[group] += i32::from(dir);
+    }
+    evaluate(groups, &winding)
 }
 
 impl Rows {
@@ -138,15 +204,13 @@ impl Rows {
     /// in-range rows only; [`VectorMask::inside`] scans the edges directly for
     /// a row outside the table, so the clip bounds the cache, not correctness.
     fn build(subpaths: &[VectorSubpath], clip: PsdRect) -> Rows {
-        let closed: Vec<&VectorSubpath> = subpaths
+        let (groups, indices) = components(subpaths);
+        let closed = subpaths
             .iter()
-            .filter(|s| s.closed && s.points.len() >= 3)
-            .collect();
-        let non_zero = closed
-            .iter()
-            .any(|s| s.fill_rule == VectorFillRule::NonZero);
+            .zip(indices)
+            .filter(|(s, _)| s.closed && s.points.len() >= 3);
         let (mut top, mut bottom) = (i32::MAX, i32::MIN);
-        for s in &closed {
+        for (s, _) in closed.clone() {
             for p in &s.points {
                 top = top.min(row_of(p[1] as f64));
                 bottom = bottom.max(row_of(p[1] as f64));
@@ -161,12 +225,12 @@ impl Rows {
             return Rows {
                 top: 0,
                 span: (top, bottom),
-                non_zero,
+                groups,
                 crossings: Vec::new(),
             };
         }
         let mut crossings = vec![Vec::new(); (hi - lo) as usize];
-        for s in &closed {
+        for (s, group) in closed {
             for i in 0..s.points.len() {
                 let [ax, ay] = s.points[i].map(f64::from);
                 let [bx, by] = s.points[(i + 1) % s.points.len()].map(f64::from);
@@ -177,14 +241,14 @@ impl Rows {
                 for y in row_of(ay.min(by)).max(lo)..row_of(ay.max(by)).min(hi) {
                     let cy = f64::from(y) * 256.0 + 128.0;
                     let x = ax + (cy - ay) * (bx - ax) / (by - ay);
-                    crossings[(y - lo) as usize].push((x, dir));
+                    crossings[(y - lo) as usize].push((x, dir, group));
                 }
             }
         }
         Rows {
             top: lo,
             span: (top, bottom),
-            non_zero,
+            groups,
             crossings,
         }
     }
@@ -198,6 +262,12 @@ const SAMPLE_LINES: i32 = 16;
 /// One pixel row's antialiased coverage, in sample lines (`0..=SAMPLE_LINES`):
 /// a step function of whole-pixel coverage plus the partial pixels at the
 /// edges, so a lookup is two binary searches.
+#[derive(Clone, Copy)]
+struct Edge {
+    points: [f64; 4],
+    group: usize,
+}
+
 #[derive(Clone, Default)]
 struct SmoothRow {
     /// `(x, level)`: from pixel `x` up to the next entry, each pixel is
@@ -210,40 +280,34 @@ struct SmoothRow {
 
 impl SmoothRow {
     /// The row's coverage from `edges`, each `[ax, ay, bx, by]` in 1/256 px.
-    fn build(edges: &[[f64; 4]], non_zero: bool, y: i32) -> SmoothRow {
+    fn build(edges: &[Edge], groups: &[Component], y: i32) -> SmoothRow {
         let mut deltas: Vec<(i32, f32)> = Vec::new();
         let mut partial: Vec<(i32, f32)> = Vec::new();
-        let mut crossings: Vec<(f64, i8)> = Vec::new();
+        let mut crossings: Vec<Crossing> = Vec::new();
+        let mut winding = vec![0; groups.len()];
         // Interval ends in whole pixels, bounded so a crafted path cannot
         // overflow the cast.
         let pixel = |v: f64| (v / 256.0).clamp(-1.0e9, 1.0e9);
         for line in 0..SAMPLE_LINES {
             let cy = (f64::from(y) + (f64::from(line) + 0.5) / f64::from(SAMPLE_LINES)) * 256.0;
             crossings.clear();
-            for &[ax, ay, bx, by] in edges {
+            for &Edge {
+                points: [ax, ay, bx, by],
+                group,
+            } in edges
+            {
                 if (ay < cy) != (by < cy) {
                     let dir: i8 = if by > ay { 1 } else { -1 };
-                    crossings.push((ax + (cy - ay) * (bx - ax) / (by - ay), dir));
+                    crossings.push((ax + (cy - ay) * (bx - ax) / (by - ay), dir, group));
                 }
             }
             crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let (mut winding, mut count) = (0i32, 0usize);
-            for i in 0..crossings.len() {
-                winding += i32::from(crossings[i].1);
-                count += 1;
-                let inside = if non_zero {
-                    winding != 0
-                } else {
-                    count % 2 == 1
-                };
-                let Some(next) = crossings.get(i + 1) else {
-                    break;
-                };
-                if !inside {
-                    continue;
-                }
-                let (a, b) = (pixel(crossings[i].0), pixel(next.0));
-                if b <= a {
+            winding.fill(0);
+            for (crossing, next) in crossings.iter().zip(crossings.iter().skip(1)) {
+                let (x, direction, group) = *crossing;
+                winding[group] += i32::from(direction);
+                let (a, b) = (pixel(x), pixel(next.0));
+                if b <= a || !evaluate(groups, &winding) {
                     continue;
                 }
                 let (ia, ib) = (a.floor(), b.floor());
@@ -304,31 +368,32 @@ struct SmoothRows {
     top: i32,
     /// The pixel rows any edge can touch, `[first, end)`.
     span: (i32, i32),
-    non_zero: bool,
-    /// Every closed subpath's edges, `[ax, ay, bx, by]` in 1/256 px.
-    edges: Vec<[f64; 4]>,
+    groups: Vec<Component>,
+    /// Every closed subpath's edges in 1/256 px.
+    edges: Vec<Edge>,
     rows: Vec<SmoothRow>,
 }
 
 impl SmoothRows {
     fn build(subpaths: &[VectorSubpath], clip: PsdRect) -> SmoothRows {
-        let closed: Vec<&VectorSubpath> = subpaths
+        let (groups, indices) = components(subpaths);
+        let closed = subpaths
             .iter()
-            .filter(|s| s.closed && s.points.len() >= 3)
-            .collect();
-        let non_zero = closed
-            .iter()
-            .any(|s| s.fill_rule == VectorFillRule::NonZero);
+            .zip(indices)
+            .filter(|(s, _)| s.closed && s.points.len() >= 3);
         let mut edges = Vec::new();
         let (mut top, mut bottom) = (f64::MAX, f64::MIN);
-        for s in &closed {
+        for (s, group) in closed {
             for i in 0..s.points.len() {
                 let [ax, ay] = s.points[i].map(f64::from);
                 let [bx, by] = s.points[(i + 1) % s.points.len()].map(f64::from);
                 top = top.min(ay);
                 bottom = bottom.max(ay);
                 if ay != by {
-                    edges.push([ax, ay, bx, by]);
+                    edges.push(Edge {
+                        points: [ax, ay, bx, by],
+                        group,
+                    });
                 }
             }
         }
@@ -343,23 +408,23 @@ impl SmoothRows {
         let lo = span.0.max(clip.top.saturating_sub(1));
         let hi = span.1.min(clip.bottom.saturating_add(1));
         let rows = (lo..hi.max(lo))
-            .map(|y| SmoothRow::build(&Self::edges_near(&edges, y), non_zero, y))
+            .map(|y| SmoothRow::build(&Self::edges_near(&edges, y), &groups, y))
             .collect();
         SmoothRows {
             top: lo,
             span,
-            non_zero,
+            groups,
             edges,
             rows,
         }
     }
 
     /// The edges that reach into pixel row `y`.
-    fn edges_near(edges: &[[f64; 4]], y: i32) -> Vec<[f64; 4]> {
-        let (top, bottom) = (f64::from(y) * 256.0, f64::from(y + 1) * 256.0);
+    fn edges_near(edges: &[Edge], y: i32) -> Vec<Edge> {
+        let (top, bottom) = (f64::from(y) * 256.0, (f64::from(y) + 1.0) * 256.0);
         edges
             .iter()
-            .filter(|e| e[1].min(e[3]) < bottom && e[1].max(e[3]) > top)
+            .filter(|e| e.points[1].min(e.points[3]) < bottom && e.points[1].max(e.points[3]) > top)
             .copied()
             .collect()
     }
@@ -373,7 +438,7 @@ impl SmoothRows {
             .and_then(|i| self.rows.get(i))
         {
             Some(row) => row.level(x),
-            None => SmoothRow::build(&Self::edges_near(&self.edges, y), self.non_zero, y).level(x),
+            None => SmoothRow::build(&Self::edges_near(&self.edges, y), &self.groups, y).level(x),
         }
     }
 }
@@ -451,7 +516,7 @@ impl VectorMask {
             .ok()
             .and_then(|i| rows.crossings.get(i))
         {
-            return scan(row.iter().copied(), cx, rows.non_zero);
+            return scan(row.iter().copied(), cx, &rows.groups);
         }
         // Above or below every edge: nothing to scan. Without this, each pixel
         // of such a row walked the whole flattened path.
@@ -459,7 +524,8 @@ impl VectorMask {
             return false;
         }
         let mut crossings = Vec::new();
-        for s in &self.subpaths {
+        let (_, indices) = components(&self.subpaths);
+        for (s, group) in self.subpaths.iter().zip(indices) {
             if !(s.closed && s.points.len() >= 3) {
                 continue;
             }
@@ -471,10 +537,10 @@ impl VectorMask {
                 }
                 let cy = f64::from(y) * 256.0 + 128.0;
                 let dir: i8 = if by > ay { 1 } else { -1 };
-                crossings.push((ax + (cy - ay) * (bx - ax) / (by - ay), dir));
+                crossings.push((ax + (cy - ay) * (bx - ax) / (by - ay), dir, group));
             }
         }
-        scan(crossings.into_iter(), cx, rows.non_zero)
+        scan(crossings.into_iter(), cx, &rows.groups)
     }
 
     /// Whether the mask has a live closed subpath to sample. An absent,
@@ -504,6 +570,7 @@ mod tests {
     fn rectangle(points: Vec<[i32; 2]>) -> VectorMask {
         VectorMask {
             subpaths: vec![VectorSubpath {
+                path_operation: Default::default(),
                 closed: true,
                 operation: 1,
                 fill_rule: VectorFillRule::EvenOdd,

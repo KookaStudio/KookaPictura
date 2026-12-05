@@ -98,7 +98,8 @@ bool ToolController::canPathTransform(bool points, bool repeat) const
 {
     PictureView* v = view();
     const auto expected = points ? PathTransformContext::Points : PathTransformContext::Components;
-    if (!v || transformPending() || pathTransformContext() != expected) {
+    if (!v || transformPending() || pathTransformContext() != expected
+        || !path_selection_target_editable(*v)) {
         return false;
     }
     const QList<int> selection = pathTransformSelection(points);

@@ -210,6 +210,10 @@ QString transformMemoryRefusalMessage();
 // through the handler registry; the legacy switch covers the rest.
 // The answer to "Apply the transformation?" when a tool switch leaves a pending
 // transform: commit it, stay in it (no switch), or drop it.
+struct ShapeSpec;
+void setShapeSpecAppearance(ShapeSpec& spec, const ShapeOptions& options);
+ShapeOptions readShapeLayerOptions(const PictureView& view, ShapeOptions options);
+
 enum class TransformDecision { Apply, Cancel, DontApply };
 // The answer to "Crop the image?" when a tool switch leaves a pending crop.
 enum class CropDecision { Crop, Cancel, DontCrop };
@@ -477,6 +481,14 @@ public:
     // when the key was taken.
     bool handleCropKey(int key, bool shift);
     bool handleDeletePoint();
+    bool mergeShapeComponents();
+    void refreshPathSelectionContext();
+    bool pathSelectionCanEditShape() const;
+    int pathSelectedComponentCount() const;
+    int selectedPathOperation() const;
+    bool changeSelectedPathOperation(int operation);
+    bool arrangeSelectedPathComponents(int operation);
+    bool alignSelectedPathEdges();
 
     // Free Transform session. `beginFreeTransform` starts a session on `path`
     // and shows its overlay; commit/cancel end it. While a session is active

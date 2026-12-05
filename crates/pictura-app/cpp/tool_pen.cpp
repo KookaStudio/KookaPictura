@@ -51,12 +51,10 @@ bool readPoint(const PictureView& v, int sp, int pt, PathPointView& out)
     return true;
 }
 
-} // namespace
-
-ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
+ImageView::PathOverlay decodePathOverlay(const ::rust::Vec<double>& fields, int pointsOf,
+                                        bool showHandles)
 {
     ImageView::PathOverlay overlay;
-    const auto fields = path_overlay_points(v);
     size_t field = 0;
     for (int sp = 0; field < fields.size(); ++sp) {
         const auto count = qsizetype(fields[field++]);
@@ -72,10 +70,10 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
         if (pointsOf == -1 || pointsOf == sp) {
             for (const PathPointView& p : points) {
                 overlay.anchors.append(p.anchor);
-                if (p.hasIn) {
+                if (showHandles && p.hasIn) {
                     overlay.handles.append(QLineF(p.anchor, p.in));
                 }
-                if (p.hasOut) {
+                if (showHandles && p.hasOut) {
                     overlay.handles.append(QLineF(p.anchor, p.out));
                 }
             }
@@ -92,14 +90,30 @@ ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
     return overlay;
 }
 
+} // namespace
+
+ImageView::PathOverlay workPathOverlay(const PictureView& v, int pointsOf)
+{
+    return decodePathOverlay(path_overlay_points(v), pointsOf, true);
+}
+
+void appendSelectedShapeOverlays(ImageView::PathOverlay& overlay, const PictureView& view)
+{
+    auto other = decodePathOverlay(path_secondary_shape_overlay_points(view), -1, false);
+    overlay.curve.addPath(other.curve);
+    overlay.secondaryAnchors = std::move(other.anchors);
+}
+
 namespace {
 
 class PenToolHandler : public ToolHandler {
 public:
-    PenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen, std::shared_ptr<PaintOptions> paint)
+    PenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen, std::shared_ptr<PaintOptions> paint,
+                   std::shared_ptr<ShapeGroup> shape)
         : id_(id)
         , pen_(std::move(pen))
         , paint_(std::move(paint))
+        , shape_(std::move(shape))
     {
         addOptions(pen_.get());
     }
@@ -165,6 +179,9 @@ public:
     {
         if (magneticActive_ && magneticView_ != ctx.view()) cancelMagnetic(ctx);
         refreshOverlay(ctx);
+        if (isPenDrawingTool()) {
+            emit static_cast<ToolController&>(ctx).pathTransformContextChanged();
+        }
     }
     void onOptionsChanged(ToolServices& ctx) override
     {
@@ -183,7 +200,9 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        path_set_layer_target(*v, false);
+        if (!prepareDrawingTarget(*v, pen_->get().pathOperation)) {
+            return true;
+        }
         path_gesture_begin(*v);
         const double radius = hitRadius(ctx);
         const double x = imagePos.x();
@@ -335,9 +354,19 @@ public:
             const bool close = trail.size() > 2
                 && QLineF(trail.first(), imagePos).length() * zoom(ctx) <= 8.0;
             const ::rust::Slice<const double> points(flat.data(), flat.size());
-            if (isPenDrawingTool() && pen_->get().mode == 1) {
+            const int mode = pen_->get().mode;
+            const int row = paths_active(*v);
+            if (mode == 1) {
                 path_add_freeform_and_save(*v, points, pen_->get().curveFit, close,
                                            paths_next_name(*v));
+            } else if (mode == 0 && !path_target_is_layer(*v) && (row == -2 || row == -1)) {
+                path_gesture_begin(*v);
+                if (path_stage_freeform(*v, points, pen_->get().curveFit, close)
+                    && publishShape(ctx, *v)) {
+                    path_gesture_end(*v);
+                } else {
+                    path_gesture_abort(*v);
+                }
             } else if (path_add_freeform(*v, points, pen_->get().curveFit, close)) {
                 landDrawnPath(ctx, *v);
             }
@@ -413,6 +442,8 @@ private:
         PictureView* v = ctx.view();
         if (!v || !v->has_document()) return true;
         if (!magneticActive_) {
+            magneticOperation_ = pen_->get().pathOperation;
+            if (!prepareDrawingTarget(*v, magneticOperation_)) return true;
             if (!magnetic_pen_begin(*v, pen_->get().magneticContrast)) return true;
             magneticView_ = v;
             magneticActive_ = true;
@@ -518,19 +549,20 @@ private:
         magnetic_end(*v);
         magneticView_ = nullptr;
         magneticActive_ = false;
-        path_set_layer_target(*v, false);
+        if (!prepareDrawingTarget(*v, magneticOperation_)) {
+            cancelMagnetic(ctx);
+            return;
+        }
         path_gesture_begin(*v);
         const auto mode = pen_->get().mode;
         const int active = paths_active(*v);
-        const bool workTarget = active == -1 || active == -2;
+        const bool workTarget = !path_target_is_layer(*v) && (active == -1 || active == -2);
         const bool added = path_add_magnetic(*v, {flat.data(), flat.size()},
             {fastenings.data(), fastenings.size()}, close, mode == 1 || !workTarget,
             paths_next_name(*v));
         bool landed = added;
         if (added && workTarget && mode == 0) {
-            const QString created = shape_add_work_path_layer(*v, ctx.foreground().rgba(), "Freeform Pen");
-            landed = !created.isEmpty();
-            if (landed) ctx.notifyLayerCreated(created);
+            landed = publishShape(ctx, *v);
         } else if (added && workTarget && mode == 2) {
             landed = paths_stroke_magnetic(*v, ctx.foreground().rgba(), paint_ ? paint_->size() : 5,
                 paint_ ? paint_->hardness() : 100, paint_ ? paint_->opacity() : 100,
@@ -612,6 +644,27 @@ private:
         return true;
     }
 
+    bool prepareDrawingTarget(PictureView& view, int operation)
+    {
+        const int mode = pen_->get().mode;
+        if (!isPenDrawingTool() || mode == 2) {
+            path_set_layer_target(view, false);
+            path_set_drawing_operation(view, 0);
+            return true;
+        }
+        const int row = paths_active(view);
+        const bool drawingOnLayer = mode == 0 && operation != 0 && row == -2
+            && path_editable_shape_layer(view);
+        if (path_editing_subpath(view) < 0) {
+            path_set_layer_target(view, drawingOnLayer);
+        }
+        path_set_drawing_operation(view, operation);
+        if (row == -2 && !path_target_is_layer(view)) {
+            return mode == 0 ? operation < 2 : operation != 2 && operation != 3;
+        }
+        return !path_target_is_type(view);
+    }
+
     bool isPenDrawingTool() const { return id_ == ToolId::Pen || id_ == ToolId::FreeformPen; }
 
     // End the subpath being drawn and route it to the options bar's mode.
@@ -629,17 +682,12 @@ private:
     // the active layer. Path mode keeps the Work Path and saves a copy.
     void landDrawnPath(ToolServices& ctx, PictureView& v)
     {
-        if (!isPenDrawingTool() || paths_active(v) != -1) {
+        if (!isPenDrawingTool() || path_target_is_layer(v) || paths_active(v) != -1) {
             return;
         }
         const int mode = pen_->get().mode;
         if (mode == 0) {
-            const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
-            const QString created =
-                shape_add_work_path_layer(v, ctx.foreground().rgba(), label);
-            if (!created.isEmpty()) {
-                ctx.notifyLayerCreated(created);
-            }
+            publishShape(ctx, v);
         } else if (mode == 2) {
             const int size = paint_ ? paint_->size() : 5;
             const int hardness = paint_ ? paint_->hardness() : 100;
@@ -648,6 +696,24 @@ private:
             const int spacing = paint_ ? paint_->spacing() : 25;
             paths_stroke(v, ctx.foreground().rgba(), size, hardness, opacity, flow, spacing);
         }
+    }
+
+    bool publishShape(ToolServices& ctx, PictureView& view)
+    {
+        ShapeOptions appearance = shape_->get();
+        if (path_editable_shape_layer(view)) {
+            appearance = readShapeLayerOptions(view, appearance);
+        }
+        ShapeSpec spec{};
+        setShapeSpecAppearance(spec, appearance);
+        const QColor fill = appearance.fillColor.isValid() ? appearance.fillColor : ctx.foreground();
+        const char* label = id_ == ToolId::Pen ? "Pen Tool" : "Freeform Pen";
+        const QString created = shape_add_work_path_layer(view, spec, fill.rgba(), label);
+        if (created.isEmpty()) {
+            return false;
+        }
+        ctx.notifyLayerCreated(created);
+        return true;
     }
 
     void reset()
@@ -680,6 +746,8 @@ private:
         // The Pen group draws the Work Path, never a shape layer's outline.
         path_set_layer_target(*v, false);
         ImageView::PathOverlay overlay = workPathOverlay(*v, -1);
+        overlay.lineColor = pen_->get().pathLineColor;
+        overlay.lineWidth = pen_->get().pathLineWidth;
         const int editing = path_editing_subpath(*v);
         PathPointView last;
         const bool hasLast = editing >= 0
@@ -710,6 +778,7 @@ private:
     }
 
     bool magneticActive_ = false;
+    int magneticOperation_ = 0;
     bool magneticPressed_ = false;
     bool magneticAltDrag_ = false;
     QPointer<PictureView> magneticView_;
@@ -731,14 +800,16 @@ private:
     QList<QPointF> trail_;
     std::shared_ptr<PenGroup> pen_;
     std::shared_ptr<PaintOptions> paint_;
+    std::shared_ptr<ShapeGroup> shape_;
 };
 
 } // namespace
 
 std::unique_ptr<ToolHandler> makePenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen,
-                                                std::shared_ptr<PaintOptions> paint)
+                                                std::shared_ptr<PaintOptions> paint,
+                                                std::shared_ptr<ShapeGroup> shape)
 {
-    return std::make_unique<PenToolHandler>(id, std::move(pen), std::move(paint));
+    return std::make_unique<PenToolHandler>(id, std::move(pen), std::move(paint), std::move(shape));
 }
 
 } // namespace pictura

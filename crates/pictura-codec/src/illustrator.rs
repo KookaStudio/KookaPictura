@@ -193,7 +193,11 @@ mod tests {
 
     fn path(points: Vec<PathPoint>, closed: bool) -> VectorPath {
         let mut path = VectorPath::default();
-        path.add_subpath(Subpath { points, closed });
+        path.add_subpath(Subpath {
+            operation: Default::default(),
+            points,
+            closed,
+        });
         path
     }
 
@@ -260,6 +264,7 @@ mod tests {
     fn illustrator_pdf_discards_one_point_subpaths_with_n() {
         let mut both = path(vec![corner(0.0, 0.0), corner(50.0, 0.0)], false);
         both.add_subpath(Subpath {
+            operation: Default::default(),
             points: vec![corner(10.0, 10.0)],
             closed: false,
         });
@@ -280,6 +285,7 @@ mod tests {
     fn illustrator_keeps_open_and_closed_subpaths() {
         let mut both = path(vec![corner(0.0, 0.0), corner(50.0, 0.0)], false);
         both.add_subpath(Subpath {
+            operation: Default::default(),
             points: vec![corner(0.0, 50.0), corner(20.0, 50.0), corner(20.0, 70.0)],
             closed: true,
         });

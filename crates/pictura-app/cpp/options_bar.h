@@ -8,6 +8,7 @@
 
 #include "tools.h"
 
+class QAction;
 class QButtonGroup;
 class QComboBox;
 class QStackedWidget;
@@ -19,6 +20,10 @@ class QResizeEvent;
 class QToolButton;
 
 namespace pictura {
+
+QIcon shapePathMenuIcon(int glyph);
+QList<QAction*> addDrawingPathOperations(QMenu& menu);
+QAction* addMergeShapeComponents(QMenu& menu);
 
 class ToolController;
 class BrushPresetPicker;
@@ -160,7 +165,14 @@ private:
     // options_bar_eyedropper.cpp: the Eyedropper's Sample Size / Sample / ring.
     QWidget* buildEyedropperPage(ToolId id);
     void buildShapeAppearance(QWidget* page, QHBoxLayout* layout, const ShapeUpdate& update,
-                              ShapeSyncs& syncs);
+                              ShapeSyncs& syncs,
+                              const std::function<ShapeOptions()>& read = {},
+                              const std::function<bool()>& canEdit = {});
+    void buildPathShapeControls(ToolId id, QWidget* page, QHBoxLayout* layout);
+    void buildPathDisplayMenu(QWidget* page, QHBoxLayout* layout, bool drawing);
+    void addPathArrangementPanel(QMenu* menu);
+    void addPathStackActions(QMenu* menu);
+    void buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);
@@ -199,6 +211,7 @@ private:
     // Show/hide the Perspective Crop Apply/Cancel buttons from the quad state.
     void syncPerspectiveButtons();
 
+    QList<QColor> recentShapeColors_;
     ToolController* controller_ = nullptr;
     QLabel* rulerReadout_ = nullptr;
     QToolButton* rulerStraighten_ = nullptr;

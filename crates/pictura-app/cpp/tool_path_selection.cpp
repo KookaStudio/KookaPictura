@@ -12,9 +12,7 @@
 // type's start and end markers drag along the path; dragging one across the
 // path flips the type (#1684).
 //
-// ponytail: no segment drags or arrow
-// nudges, path operations, alignment, or Constrain Path Dragging; the
-// selection lives in the tool and is dropped on a tool switch.
+// Selection lives in the tool and is dropped on a tool switch.
 
 #include "tool_handler.h"
 
@@ -27,6 +25,7 @@
 #include "api/transform_bridge.h"
 
 #include <QtCore/QLineF>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
 #include <QtGui/QGuiApplication>
 
@@ -70,6 +69,7 @@ public:
     void onActivate(ToolServices& ctx) override
     {
         ctx_ = &ctx;
+        if (PictureView* v = ctx.view()) path_set_selection_focus(*v, true);
         refreshOverlay(ctx);
     }
 
@@ -85,6 +85,7 @@ public:
         if (ImageView* canvas = ctx.canvas()) {
             canvas->clearPathOverlay();
         }
+        if (PictureView* v = ctx.view()) path_set_selection_focus(*v, false);
         ctx_ = nullptr;
     }
 
@@ -105,7 +106,8 @@ public:
     {
         PictureView* v = ctx.view();
         if (v && v->has_document()) {
-            path_set_layer_target(*v, true);
+            path_set_selection_focus(*v, true);
+            path_set_layer_target(*v, paths_active(*v) == -2);
         }
         bool stale = v && selectionView_ && (selectionView_ != v || selectionKey_ != path_selection_target_key(*v));
         if (v && selectionView_ == v && !pressView_
@@ -138,6 +140,7 @@ public:
             rememberSelection(*v);
         }
         refreshOverlay(ctx);
+        emit static_cast<ToolController&>(ctx).pathTransformContextChanged();
     }
 
     void onOptionsChanged(ToolServices& ctx) override { refreshOverlay(ctx); }
@@ -150,7 +153,29 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        path_set_layer_target(*v, true);
+        path_set_layer_target(*v, paths_active(*v) == -2);
+        const double radius = hitRadius(ctx);
+        bool typeHit = false;
+        if (path_target_is_type(*v) && path_selection_target_editable(*v)) {
+            const auto handle = id_ == ToolId::DirectSelection
+                ? path_hit_handle(*v, imagePos.x(), imagePos.y(), radius)
+                : ::rust::Vec<std::int32_t>{};
+            typeHit = (handle.size() == 3 && handle[0] == selected_)
+                || markerAt(ctx, *v, imagePos) >= 0
+                || path_selection_hit(*v, imagePos.x(), imagePos.y(), radius) >= 0;
+        }
+        if (paths_active(*v) == -2 && !typeHit) {
+            const QString hit = path_pick_shape_layer(
+                *v, imagePos.x(), imagePos.y(), radius, pen_->get().pathAllLayers);
+            if (!hit.isEmpty()) {
+                path_focus_shape_layer(*v, hit, mods.testFlag(Qt::ShiftModifier));
+            }
+        }
+        if (!path_selection_target_editable(*v)) {
+            clearSelection();
+            refreshOverlay(ctx);
+            return true;
+        }
         if (selectionView_ && (selectionView_ != v || selectionKey_ != path_selection_target_key(*v))) {
             clearSelection();
         }
@@ -167,7 +192,7 @@ public:
         if (id_ == ToolId::DirectSelection && !alt) {
             pressDirect(ctx, *v, imagePos, mods);
         } else {
-            const int hit = path_hit_subpath(*v, imagePos.x(), imagePos.y(), hitRadius(ctx));
+            const int hit = path_selection_hit(*v, imagePos.x(), imagePos.y(), hitRadius(ctx));
             const bool shift = mods.testFlag(Qt::ShiftModifier);
             if (!shift && hit >= 0 && selectedComponents_.contains(hit)) {
                 replaceOnClick_ = true;
@@ -212,18 +237,28 @@ public:
         if (!moved_ && QLineF(press_, imagePos).length() * zoom(ctx) < 2.0) {
             return;
         }
-        if (!moved_ && (gesture_ == Gesture::Anchor || gesture_ == Gesture::Handle)
+        if (!moved_ && (gesture_ == Gesture::Anchor || gesture_ == Gesture::Handle
+                        || gesture_ == Gesture::Segment)
             && path_target_is_live_shape(*v)) {
             // The prompt is modal: when it closes, the button may be up and
             // the release long gone, so the drag only goes on while held.
+            const QString target = path_selection_target_key(*v);
             bool asked = false;
-            if (!confirmLiveShapeToPath(ctx.canvas(), &asked)) {
+            const bool accepted = confirmLiveShapeToPath(ctx.canvas(), &asked);
+            // A layer or document change can cancel this gesture while the modal prompt is open.
+            if (ctx.view() != v || pressView_ != v || gesture_ == Gesture::None
+                || path_selection_target_key(*v) != target) {
+                return;
+            }
+            if (!accepted) {
+                path_gesture_abort(*v);
                 reset();
                 refreshOverlay(ctx);
                 return;
             }
             path_convert_live_shape(*v);
             if (asked && !QGuiApplication::mouseButtons().testFlag(Qt::LeftButton)) {
+                path_gesture_end(*v);
                 reset();
                 refreshOverlay(ctx);
                 return;
@@ -278,6 +313,10 @@ public:
             }
             break;
         }
+        case Gesture::Segment:
+            moved_ = path_drag_segment(*v, selected_, segment_, imagePos.x() - last_.x(),
+                                       imagePos.y() - last_.y(), constrainSegment_) || moved_;
+            break;
         case Gesture::Marquee:
         case Gesture::None:
             break;
@@ -316,11 +355,24 @@ public:
         refreshOverlay(ctx);
     }
 
+    bool onMergeShapeComponents() override
+    {
+        PictureView* v = ctx_ ? ctx_->view() : nullptr;
+        if (!v || gesture_ != Gesture::None || pressView_ || !path_selection_target_editable(*v)
+            || !path_merge_shape_components(*v)) {
+            return false;
+        }
+        clearSelection();
+        refreshOverlay(*ctx_);
+        return true;
+    }
+
     // Delete / Backspace removes a component selected whole.
     bool onDeletePoint() override
     {
         PictureView* v = ctx_ ? ctx_->view() : nullptr;
-        if (!v || !v->has_document() || !whole_ || gesture_ != Gesture::None) {
+        if (!v || !v->has_document() || !whole_ || gesture_ != Gesture::None
+            || !path_selection_target_editable(*v)) {
             return false;
         }
         const QList<int> components = selectedComponents();
@@ -334,7 +386,7 @@ public:
     }
 
 private:
-    enum class Gesture { None, Component, Anchor, Handle, Marquee, Marker };
+    enum class Gesture { None, Component, Anchor, Handle, Segment, Marquee, Marker };
 
     // How far past the path, in screen pixels, a marker drag flips the type.
     static constexpr double kFlipDistance = 6.0;
@@ -399,8 +451,7 @@ private:
     }
 
     // A handle on the selected component wins over an anchor (the smaller
-    // target); an anchor picks its component and itself; a segment picks
-    // just the component; empty canvas clears the selection.
+    // target). Then pick an anchor or segment before beginning a marquee.
     void pressDirect(ToolServices& ctx, PictureView& v, const QPointF& pos, Qt::KeyboardModifiers mods)
     {
         const double radius = hitRadius(ctx);
@@ -442,8 +493,11 @@ private:
             gesture_ = Gesture::Marquee;
         }
         const ::rust::Vec<double> seg = path_hit_segment(v, pos.x(), pos.y(), radius);
-        if (seg.size() == 3) {
+        if (seg.size() == 3 && !shift && !path_target_is_type(v)) {
             selected_ = int(seg[0]);
+            segment_ = int(seg[1]);
+            constrainSegment_ = pen_->get().constrainPathDragging;
+            gesture_ = Gesture::Segment;
         }
     }
 
@@ -464,6 +518,9 @@ private:
             break;
         case Gesture::Marker:
             path_commit_drag(v, "Edit Type Layer");
+            break;
+        case Gesture::Segment:
+            path_commit_drag(v, "Drag Path Segment");
             break;
         case Gesture::Marquee:
         case Gesture::None:
@@ -502,13 +559,14 @@ private:
 
     void selectMarquee(const PictureView& v, const QRectF& box)
     {
-        for (int sp = 0; sp < path_subpath_count(v); ++sp) {
+        const auto heads = path_component_heads(v);
+        for (int sp = 0; sp < int(heads.size()); ++sp) {
             if (id_ == ToolId::PathSelection) {
                 const auto b = path_subpath_bounds(v, sp);
                 if (b.size() == 4 && box.contains(QPointF(b[0], b[1]))
                     && box.contains(QPointF(b[2], b[3]))) {
-                    selectedComponents_.insert(sp);
-                    selected_ = sp;
+                    selected_ = heads[sp];
+                    selectedComponents_.insert(selected_);
                     whole_ = true;
                 }
             } else {
@@ -545,15 +603,21 @@ private:
             canvas->setPathOverlay({});
             return;
         }
-        path_set_layer_target(*v, true);
+        path_set_layer_target(*v, paths_active(*v) == -2);
         // A shape layer's outline always shows its anchors, as CC draws it.
         const bool multi = !selectedAnchors_.isEmpty() || !selectedComponents_.isEmpty();
+        const auto heads = path_component_heads(*v);
         bool spansComponents = selectedComponents_.size() > 1;
+        for (int sp = 0; sp < int(heads.size()); ++sp) {
+            spansComponents = spansComponents || (heads[sp] != sp && selectedComponents_.contains(heads[sp]));
+        }
         for (const auto& item : selectedAnchors_) {
             spansComponents = spansComponents || item.first != selected_;
         }
         const int pointsOf = spansComponents ? -1 : (selected_ >= 0 ? selected_ : (path_target_is_layer(*v) ? -1 : -2));
         ImageView::PathOverlay overlay = workPathOverlay(*v, pointsOf);
+        overlay.lineColor = pen_->get().pathLineColor;
+        overlay.lineWidth = pen_->get().pathLineWidth;
         if (multi) {
             int index = 0;
             for (int sp = 0; sp < path_subpath_count(*v); ++sp) {
@@ -561,7 +625,8 @@ private:
                     continue;
                 }
                 for (int pt = 0; pt < path_point_count(*v, sp); ++pt, ++index) {
-                    if (selectedComponents_.contains(sp) || selectedAnchors_.contains(qMakePair(sp, pt))) {
+                    if ((sp < int(heads.size()) && selectedComponents_.contains(heads[sp]))
+                        || selectedAnchors_.contains(qMakePair(sp, pt))) {
                         overlay.selectedAnchors.append(index);
                     }
                 }
@@ -592,6 +657,7 @@ private:
             }
         }
         addMarkers(overlay, *v, zoom(ctx));
+        appendSelectedShapeOverlays(overlay, *v);
         canvas->setPathOverlay(overlay);
     }
 
@@ -616,10 +682,96 @@ private:
     int handlePoint_ = -1;
     int handleSide_ = 0;
     int marker_ = -1;
+    int segment_ = -1;
+    bool constrainSegment_ = false;
     std::shared_ptr<PenGroup> pen_;
 };
 
 } // namespace
+
+void ToolController::refreshPathSelectionContext()
+{
+    if (active_ == ToolId::PathSelection || active_ == ToolId::DirectSelection
+        || active_ == ToolId::Pen || active_ == ToolId::FreeformPen
+        || toolInfo(active_).group == toolInfo(ToolId::Rectangle).group) {
+        if (ToolHandler* handler = registry_.forTool(active_)) {
+            handler->onDocumentRefreshed(*this);
+        }
+    }
+}
+
+bool ToolController::pathSelectionCanEditShape() const
+{
+    PictureView* v = view();
+    return active_ == ToolId::PathSelection && v && path_target_is_layer(*v)
+        && path_editable_shape_layer(*v) && !transformSessionActive();
+}
+
+int ToolController::pathSelectedComponentCount() const
+{
+    PictureView* v = view();
+    if (active_ != ToolId::PathSelection || !v || !path_selection_target_editable(*v)
+        || path_target_is_type(*v) || dragging_ || transformSessionActive()) {
+        return 0;
+    }
+    return int(pathTransformSelection(false).size());
+}
+
+int ToolController::selectedPathOperation() const
+{
+    if (pathSelectedComponentCount() == 0) {
+        return -1;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const int operation = path_component_operation(*view(), components.first());
+    return std::all_of(components.begin(), components.end(), [this, operation](int component) {
+        return path_component_operation(*view(), component) == operation;
+    }) ? operation : -1;
+}
+
+bool ToolController::changeSelectedPathOperation(int operation)
+{
+    if (pathSelectedComponentCount() == 0) {
+        return false;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, true);
+    return path_change_component_operation(*view(), {components.constData(), size_t(components.size())},
+                                           operation);
+}
+
+bool ToolController::arrangeSelectedPathComponents(int operation)
+{
+    const bool stacking = operation >= 12 && operation <= 15;
+    const int minimum = stacking ? 1 : (operation >= 6 ? 3 : 2);
+    if (pathSelectedComponentCount() < minimum) {
+        return false;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, !stacking);
+    return path_arrange_components(*view(), {components.constData(), size_t(components.size())},
+                                   operation);
+}
+
+bool ToolController::alignSelectedPathEdges()
+{
+    if (!pathSelectionCanEditShape() || dragging_) {
+        return false;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, true);
+    return path_align_edges(*view(), {components.constData(), size_t(components.size())});
+}
+
+bool ToolController::mergeShapeComponents()
+{
+    if (active_ == ToolId::PathSelection && !transformSessionActive() && !sliceEditingBlocked()) {
+        if (ToolHandler* handler = registry_.forTool(active_)) {
+            return handler->onMergeShapeComponents();
+        }
+    }
+    return false;
+}
 
 std::unique_ptr<ToolHandler> makePathSelectionToolHandler(ToolId id,
                                                           std::shared_ptr<PenGroup> pen)

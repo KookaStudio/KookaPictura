@@ -89,6 +89,7 @@ fn groups_and_masks_match_cpu() {
     let edge = 4 * 256;
     shaped.vector_mask = Some(VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

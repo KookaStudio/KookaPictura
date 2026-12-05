@@ -520,6 +520,7 @@ fn dynamic_text_descriptor_round_trips() {
     use pictura_core::{DynamicPosition, DynamicShape, DynamicText, TextPath, TextPathKind};
 
     let line = Subpath {
+        operation: Default::default(),
         points: [(0.0, 50.0), (200.0, 50.0)]
             .into_iter()
             .map(|anchor| PathPoint {

@@ -68,6 +68,7 @@ fn vector_mask(w: i32, h: i32, invert: bool) -> VectorMask {
     let p = |x: i32, y: i32| [x * 256, y * 256];
     VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

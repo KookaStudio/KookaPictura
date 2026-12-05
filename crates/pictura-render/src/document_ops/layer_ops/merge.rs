@@ -1,10 +1,12 @@
 //! Layer merge and flatten. See `docs/05-layers/merge-and-flatten.md`
 //! and the `layers-panel-management` design D1–D3/D11.
 //!
-//! Every merge reuses [`crate::composite_rgba`] on a scratch `Document` whose
+//! Every raster merge reuses [`crate::composite_rgba`] on a scratch `Document` whose
 //! layers are exactly the inputs in stacking order; the result is the union of
 //! the inputs' content rectangles cropped out of that buffer. There is no
-//! second compositor.
+//! second compositor. All-shape selections keep their editable vector geometry.
+
+mod shape_layers;
 
 use std::collections::HashMap;
 
@@ -124,6 +126,9 @@ fn can_merge_selected(doc: &Document, paths: &[String]) -> bool {
     if selected.len() < 2 {
         return false;
     }
+    if shape_layers::all_shapes(doc, &selected) {
+        return shape_layers::shape_merge_plan(doc, &selected).is_some();
+    }
     let ranks = stack_ranks(doc);
     let rank_of = |path: &str| ranks.get(path).copied().unwrap_or(usize::MAX);
     selected
@@ -231,6 +236,10 @@ fn merge_selected(doc: &mut Document, paths: &[String]) -> Result<MergeOutcome, 
     let selected = selected_paths(doc, &refs, false);
     if selected.len() < 2 {
         return Err(MergeError::NoSelection);
+    }
+
+    if shape_layers::all_shapes(doc, &selected) {
+        return shape_layers::merge_shapes(doc, &selected);
     }
 
     let ranks = stack_ranks(doc);

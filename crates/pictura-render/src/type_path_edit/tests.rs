@@ -14,6 +14,7 @@ fn corner(anchor: (f64, f64)) -> PathPoint {
 
 fn line(points: &[(f64, f64)]) -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: points.iter().copied().map(corner).collect(),
         closed: false,
     }
@@ -21,6 +22,7 @@ fn line(points: &[(f64, f64)]) -> Subpath {
 
 fn rect(left: f64, top: f64, w: f64, h: f64) -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: [
             (left, top),
             (left + w, top),

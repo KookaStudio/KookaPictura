@@ -323,7 +323,11 @@ fn subpath_from_segments(segments: &[[(f64, f64); 4]], closed: bool) -> Subpath 
             });
         }
     }
-    Subpath { points, closed }
+    Subpath {
+        operation: Default::default(),
+        points,
+        closed,
+    }
 }
 
 fn resource_dict(root: &EngineValue) -> Option<&EngineValue> {
@@ -461,6 +465,7 @@ mod tests {
 
     fn rect_subpath(w: f64, h: f64, closed: bool) -> Subpath {
         Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (0.0, 0.0),

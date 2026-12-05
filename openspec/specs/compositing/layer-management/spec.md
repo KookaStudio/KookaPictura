@@ -733,8 +733,7 @@ and MUST NOT depend on the node's name or index.
 The system SHALL provide one selection-dependent merge command bound to `Ctrl+E`.
 With exactly one selected layer the command SHALL be labelled **Merge Down** and
 SHALL perform Merge Down. With two or more selected layers the same command SHALL
-be labelled **Merge Layers** and SHALL perform Merge Layers; it MUST NOT perform
-Merge Down in that state. With no selected layer the command SHALL be disabled
+be labelled **Merge Layers** and SHALL perform Merge Layers unless all selected layers are shape layers. The command SHALL use the separate Merge Shapes behavior for that selection. It MUST NOT perform Merge Down with multiple selected layers. With no selected layer the command SHALL be disabled
 and SHALL read **Merge Layers**. The system SHALL NOT provide a separate
 `Layer > Merge Down` command.
 
@@ -745,7 +744,7 @@ the selected layer. Merge Down SHALL require exactly one selected layer and MUST
 be refused when there is nothing below it. A refused merge MUST leave the
 document unchanged and MUST NOT add a history state.
 
-The command SHALL composite the inputs in stacking order through the document
+The raster merge commands SHALL composite the inputs in stacking order through the document
 compositor over the union of their content rectangles, apply each input's mask
 into the resulting alpha, and replace the inputs with one pixel node. When Merge
 Down's target is itself clipped, the result SHALL keep the target's `clipping`
@@ -763,7 +762,7 @@ were removed. Every merge SHALL recomposite and record exactly one undo state.
 
 The Layers panel merge entry SHALL follow the same label and enablement rules as
 the Layer-menu command: `Merge Down` with one selected layer, `Merge Layers` with
-two or more, and disabled when the current selection cannot merge.
+two or more including a non-shape layer, Merge Shapes for multiple shape layers, and disabled when the current selection cannot merge.
 
 #### Scenario: Merge Down composites two layers
 
@@ -776,7 +775,7 @@ two or more, and disabled when the current selection cannot merge.
 
 #### Scenario: Merge Layers replaces the selection at the topmost position
 
-- **WHEN** more than one layer is selected and `Ctrl+E` runs
+- **WHEN** more than one layer, including a non-shape layer, is selected and `Ctrl+E` runs
 - **THEN** the selected layers are replaced by one pixel layer at the topmost
   selected position whose pixels equal their composite and whose blend mode and
   opacity are `Normal` and `255`
@@ -788,7 +787,7 @@ two or more, and disabled when the current selection cannot merge.
 
 #### Scenario: The merge label follows a multiple selection
 
-- **WHEN** two or more layers are selected and the Layer menu is opened
+- **WHEN** two or more layers, including a non-shape layer, are selected and the Layer menu is opened
 - **THEN** the same merge command reads `Merge Layers` and no separate
   `Merge Down` command is shown
 
@@ -811,13 +810,13 @@ two or more, and disabled when the current selection cannot merge.
 
 #### Scenario: Ctrl+E merges only the selected layers
 
-- **WHEN** two or more layers are selected and `Ctrl+E` runs
+- **WHEN** two or more layers, including a non-shape layer, are selected and `Ctrl+E` runs
 - **THEN** only the selected layers are replaced by one pixel layer and exactly
   one history state is recorded
 
 #### Scenario: A multi-selection cannot run Merge Down
 
-- **WHEN** two or more layers are selected
+- **WHEN** two or more layers, including a non-shape layer, are selected
 - **THEN** the merge command performs Merge Layers, the current row is not merged
   down on its own, and no Merge Down command is dispatchable
 
@@ -825,7 +824,7 @@ two or more, and disabled when the current selection cannot merge.
 
 - **WHEN** the Layers panel menu is opened with exactly one selected layer
 - **THEN** the merge entry reads `Merge Down`, and with two or more selected
-  layers the same entry reads `Merge Layers`
+  layers including a non-shape layer the same entry reads `Merge Layers`
 
 #### Scenario: The Layers panel merge entry is disabled when the merge cannot run
 
@@ -988,3 +987,33 @@ composite unchanged.
 - **THEN** it reports as a shape layer with its outline readable from the `vsms`
   block, Rasterize Shape succeeds, no `vmsk`, `vsms`, or `vscg` block remains,
   and the composite is unchanged
+
+### Requirement: Merge Shapes keeps editable contours
+
+When at least two shape layers are selected, the Layer menu and Layers panel SHALL show **Merge Shapes** on the command bound to Ctrl+E. The command SHALL be available for visible, unlocked sibling shape layers whose path coverage can be represented together without rewriting the shape contours or absorbing an unrelated clipping relationship. It SHALL preserve the original bottom-to-front layer order, each source's editable Bézier contours and internal fill, and the topmost layer's appearance and position. The result SHALL be selected and remain a shape layer. One undo SHALL restore the source layers, their vector masks, and the document pixels.
+
+#### Scenario: Merge Shapes from selected Layers rows [merge_shapes_editable]
+
+- **WHEN** a user selects two overlapping shape layers in the Layers panel and invokes Merge Shapes
+- **THEN** the result is one selected shape layer in the upper source's slot, with the upper appearance and both original components; selecting the front component on the canvas enables Path Operations and Subtract Front Shape removes the overlap
+- **AND** undo restores the original two layers and their masks and appearance
+
+#### Scenario: A legacy hole keeps its source winding [merge_shapes_legacy_group]
+
+- **WHEN** two shapes with compatible rules are merged and either source contains a legacy compound with a hole
+- **THEN** the hole still applies to its own source coverage and the source contours remain editable
+
+#### Scenario: An unsupported ordered input leaves both shapes intact [merge_shapes_unsupported_order]
+
+- **WHEN** a higher source has a path operation that would affect a lower source if evaluated together as a flat sequence
+- **THEN** Merge Shapes is disabled and the source layers and history remain intact
+
+#### Scenario: A lower ordered path preserves its own existing result [merge_shapes_lower_operation]
+
+- **WHEN** a shape layer containing an ordered subtraction is merged with an additive shape above it
+- **THEN** the lower path's editable subtraction remains intact, and the upper source adds its own area after the subtraction
+
+#### Scenario: An eligible mixed selection uses raster merge [merge_shapes_mixed_selection]
+
+- **WHEN** a user merges a shape layer and a raster bottom layer
+- **THEN** the selected layers merge into one raster layer and other shape layers remain editable

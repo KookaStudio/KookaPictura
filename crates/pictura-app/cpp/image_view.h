@@ -561,12 +561,15 @@ public:
     struct PathOverlay {
         QPainterPath curve;
         QList<QPointF> anchors;
+        QList<QPointF> secondaryAnchors;
         int activeAnchor = -1;
         bool anchorsSolid = false;
         QList<int> selectedAnchors;
         QList<QLineF> handles;
         QPainterPath preview;
         QRectF bounds;
+        QColor lineColor{0x2c, 0x6f, 0xd6};
+        double lineWidth = 1.1;
     };
     void setPathOverlay(const PathOverlay& overlay);
     void clearPathOverlay();
@@ -608,14 +611,10 @@ public:
     bool samplersVisibleForTest() const { return samplersVisible_; }
     void setSlicesVisible(bool on);
     bool slicesVisibleForTest() const { return slicesVisible_; }
-    int pathOverlayAnchorCountForTest() const { return int(pathOverlay_.anchors.size()); }
+    int pathOverlayAnchorCountForTest() const;
     bool pathOverlayHasPreviewForTest() const { return !pathOverlay_.preview.isEmpty(); }
     bool pathOverlayAnchorsSolidForTest() const { return pathOverlay_.anchorsSolid; }
-    int pathOverlaySelectedAnchorCountForTest() const
-    {
-        return pathOverlay_.anchorsSolid ? int(pathOverlay_.anchors.size())
-                                        : int(pathOverlay_.selectedAnchors.size());
-    }
+    int pathOverlaySelectedAnchorCountForTest() const;
     QList<QPointF> pathOverlaySelectedAnchorPositionsForTest() const
     {
         if (pathOverlay_.anchorsSolid) {
@@ -629,6 +628,8 @@ public:
         }
         return selected;
     }
+    QColor pathOverlayColorForTest() const { return pathOverlay_.lineColor; }
+    double pathOverlayWidthForTest() const { return pathOverlay_.lineWidth; }
     int pathOverlayActiveAnchorForTest() const { return pathOverlay_.activeAnchor; }
     QRectF pathOverlayBoundsForTest() const { return pathOverlay_.bounds; }
     QRectF pathOverlayCurveBoundsForTest() const { return pathOverlay_.curve.boundingRect(); }

@@ -61,6 +61,10 @@ const QVector<OptionRow>& optionRows()
                      {QStringLiteral("rubberBand"), true},
                      {QStringLiteral("curveFit"), 5.0},
                      {QStringLiteral("showBoundingBox"), true},
+                     {QStringLiteral("pathAllLayers"), true},
+                     {QStringLiteral("constrainPathDragging"), true},
+                     {QStringLiteral("pathLineColor"), QStringLiteral("#ff3aa0cb")},
+                     {QStringLiteral("pathLineWidth"), 2.5},
                      {QStringLiteral("mode"), 2},
                      {QStringLiteral("magnetic"), true},
                      {QStringLiteral("magneticWidth"), 37},
@@ -1091,6 +1095,8 @@ void ToolOptionsPersistenceTest::outOfRangeEntriesClamp_data()
     add(QStringLiteral("shape"), QStringLiteral("fixedWidth"), 0.0, 0.01);
     add(QStringLiteral("shape"), QStringLiteral("fixedHeight"), -5.0, 0.01);
     add(QStringLiteral("pen"), QStringLiteral("curveFit"), 100.0, 10.0);
+    add(QStringLiteral("pen"), QStringLiteral("pathLineWidth"), 0.0, 0.5);
+    add(QStringLiteral("pen"), QStringLiteral("pathLineWidth"), 6.0, 3.0);
     add(QStringLiteral("eyedropper"), QStringLiteral("sampleSize"), 4, 5);
     add(QStringLiteral("eyedropper"), QStringLiteral("sampleSize"), 999, 101);
     add(QStringLiteral("eyedropper"), QStringLiteral("scope"), 9, 4);

@@ -16,6 +16,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTimer>
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QKeyEvent>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -156,6 +157,10 @@ private slots:
     void optionsBar();
     void fillStrokeOptions();
     void pathOperations();
+    void pathOperationsWorkPath();
+    void editableSubtractMovesCutout();
+    void emptyOperationsRetainComponents();
+    void pathOperationModifiers();
     void fillPixelsOptions();
     void geometryOptions();
     void shapeLayerActions();
@@ -575,6 +580,8 @@ void ShapeToolsTest::lineAndCustomShape()
 void ShapeToolsTest::optionsBar()
 {
     pictura::PicturaMainWindow& frame = *window_;
+    frame.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&frame));
     QImage seed(100, 100, QImage::Format_RGB32);
     seed.fill(Qt::white);
     Fixture f(frame, seed, QStringLiteral("pictura_shape_bar_seed"));
@@ -592,7 +599,31 @@ void ShapeToolsTest::optionsBar()
     }
     auto* pathOps = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapePathOperations"));
     QVERIFY(pathOps && pathOps->isEnabled());
-    QCOMPARE(pathOps->menu()->actions().size(), 5);
+    const auto operations = pathOps->menu()->actions();
+    const QStringList labels{QStringLiteral("New Layer"), QStringLiteral("Combine Shapes"),
+        QStringLiteral("Subtract Front Shape"), QStringLiteral("Intersect Shape Areas"),
+        QStringLiteral("Exclude Overlapping Shapes")};
+    QCOMPARE(operations.size(), labels.size() + 2);
+    QList<QImage> glyphs;
+    for (qsizetype i = 0; i < labels.size(); ++i) {
+        QCOMPARE(operations[i]->text(), labels[i]);
+        const QImage glyph = operations[i]->icon().pixmap(18).toImage();
+        QVERIFY(!glyph.isNull() && !glyphs.contains(glyph));
+        glyphs.append(glyph);
+    }
+    QVERIFY(operations[5]->isSeparator());
+    QCOMPARE(operations[6]->text(), QStringLiteral("Merge Shape Components"));
+    QVERIFY(!operations[6]->icon().isNull());
+    QVERIFY(!operations[6]->isEnabled());
+    operations[1]->trigger();
+    QVERIFY(operations[1]->isChecked());
+    QVERIFY(!operations[0]->isChecked());
+    operations[1]->trigger();
+    QVERIFY(operations[1]->isChecked());
+    const auto combine = operations[1]->icon();
+    QVERIFY(combine.pixmap(28, 18, QIcon::Normal, QIcon::On).toImage()
+            != combine.pixmap(28, 18, QIcon::Normal, QIcon::Off).toImage());
+    operations[0]->trigger();
     for (const char* name : {"optionsShapePathAlignment", "optionsShapePathArrangement"}) {
         auto* stub = visibleChild<QToolButton>(frame, QString::fromLatin1(name));
         QVERIFY2(stub && !stub->isEnabled(), name);
@@ -673,10 +704,10 @@ void ShapeToolsTest::optionsBar()
 
     // Dashed and Dotted are live.
     auto* type = visibleChild<QToolButton>(frame, QStringLiteral("optionsShapeStrokeType"));
-    auto* line = type->menu()->findChild<QComboBox*>(QStringLiteral("optionsShapeStrokeLine"));
+    auto* line = type->menu()->findChild<QListWidget*>(QStringLiteral("optionsShapeStrokeLine"));
     QVERIFY(line != nullptr && line->isEnabled());
     QCOMPARE(line->count(), 3);
-    line->setCurrentIndex(1);
+    line->setCurrentRow(1);
     QCOMPARE(f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle)->get().strokeLine, 1);
 }
 
@@ -793,20 +824,147 @@ void ShapeToolsTest::pathOperations()
     draw(QPointF(10, 10), QPointF(30, 30), 1);
     QCOMPARE(f.view->layer_count(), layers + 1);
 
-    // Subtract on the Work Path.
-    mode->setCurrentIndex(1);
-    draw(QPointF(5, 5), QPointF(45, 45), 0);
-    const int points = pictura::path_point_count(*f.view, 0);
-    draw(QPointF(25, 25), QPointF(45, 45), 2);
-    QCOMPARE(pictura::path_subpath_count(*f.view), 1);
-    QVERIFY2(pictura::path_point_count(*f.view, 0) > points, "the difference adds vertices");
-    QVERIFY2(!pictura::workPathOverlay(*f.view, -1).curve.isEmpty(),
-             "the Work Path overlay follows the boolean");
-    // The path-only edit reaches the canvas: cutting away the right half
-    // narrows the overlay's curve with the path.
-    QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest().right(), 45.0);
-    draw(QPointF(25, 0), QPointF(50, 50), 2);
-    QCOMPARE(f.canvas->pathOverlayCurveBoundsForTest().right(), 25.0);
+}
+
+void ShapeToolsTest::pathOperationsWorkPath()
+{
+    auto& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("shape_operations_work_path"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 1;
+    group->set(options);
+    f.drag({{5, 5}, {45, 45}});
+    options.pathOperation = 2;
+    group->set(options);
+    f.drag({{20, 20}, {35, 35}});
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    QCOMPARE(pictura::path_point_count(*f.view, 0), 4);
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+    QVERIFY(pictura::paths_make_selection(*f.view, 0.0, QStringLiteral("new")));
+    QCOMPARE(f.view->selection_coverage(10, 10), 255);
+    QCOMPARE(f.view->selection_coverage(25, 25), 0);
+
+    const int saved = pictura::paths_save_work(*f.view, QStringLiteral("Editable cutout"));
+    QVERIFY(saved >= 0);
+    QVERIFY(pictura::paths_set_active(*f.view, saved));
+    f.drag({{5, 30}, {15, 40}});
+    QCOMPARE(pictura::path_subpath_count(*f.view), 3);
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString file = files.filePath(QStringLiteral("editable-operations.psd"));
+    QVERIFY(frame.saveActiveAs(file));
+    QVERIFY(frame.openDocumentAtPath(file, false));
+    auto* reopened = frame.activeView();
+    QVERIFY(reopened && pictura::paths_set_active(*reopened, saved));
+    QCOMPARE(pictura::path_subpath_count(*reopened), 3);
+    QCOMPARE(pictura::path_component_operation(*reopened, 1), 2);
+    QCOMPARE(pictura::path_component_operation(*reopened, 2), 2);
+    QVERIFY(pictura::paths_make_selection(*reopened, 0.0, QStringLiteral("new")));
+    QCOMPARE(reopened->selection_coverage(25, 25), 0);
+    QCOMPARE(reopened->selection_coverage(10, 35), 0);
+    frame.closeDocument(frame.activeDocumentIndex(), false);
+}
+
+void ShapeToolsTest::editableSubtractMovesCutout()
+{
+    auto& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("editable_shape_cutout"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    f.drag({{5, 5}, {85, 85}});
+    const auto layer = f.view->active_layer_path();
+    auto options = group->get();
+    options.pathOperation = 2;
+    group->set(options);
+    f.drag({{22, 22}, {40, 40}});
+    QCOMPARE(f.view->sample_argb(30, 30), kWhite);
+    frame.setActiveTool(pictura::ToolId::PathSelection);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    const int history = f.view->history_index();
+    f.drag({{30, 30}, {61, 43}, {62, 44}});
+    QCOMPARE(f.view->active_layer_path(), layer);
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+    QCOMPARE(f.view->sample_argb(30, 30), kRed);
+    QCOMPARE(f.view->sample_argb(62, 44), kWhite);
+    QCOMPARE(f.view->sample_argb(10, 10), kRed);
+    QCOMPARE(f.view->history_index(), history + 1);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(30, 30), kWhite);
+    QCOMPARE(f.view->sample_argb(62, 44), kRed);
+}
+
+void ShapeToolsTest::emptyOperationsRetainComponents()
+{
+    auto& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("empty_shape_operations"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    f.drag({{10, 10}, {35, 35}});
+    auto options = group->get();
+    options.pathOperation = 3;
+    group->set(options);
+    f.drag({{65, 65}, {90, 90}});
+    QCOMPARE(f.view->sample_argb(20, 20), kWhite);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(20, 20), kRed);
+
+    options.pathOperation = 2;
+    group->set(options);
+    f.drag({{5, 5}, {50, 50}});
+    QCOMPARE(f.view->sample_argb(20, 20), kWhite);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    frame.setActiveTool(pictura::ToolId::PathSelection);
+    f.drag({{45, 45}});
+    QVERIFY(f.tools->changeSelectedPathOperation(1));
+    QCOMPARE(f.view->sample_argb(20, 20), kRed);
+    QCOMPARE(f.view->sample_argb(45, 45), kRed);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(20, 20), kWhite);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+}
+
+void ShapeToolsTest::pathOperationModifiers()
+{
+    auto& frame = *window_;
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(Qt::white);
+    Fixture f(frame, seed, QStringLiteral("shape_path_operation_modifiers"));
+    QVERIFY(f.ok());
+    const State state(f.tools);
+    frame.setActiveTool(pictura::ToolId::Rectangle);
+    auto* group = f.tools->optionsFor<pictura::ShapeGroup>(pictura::ToolId::Rectangle);
+    auto options = group->get();
+    options.mode = 1;
+    group->set(options);
+    f.drag({{5, 5}, {40, 40}});
+    options.pathOperation = 4;
+    group->set(options);
+    f.drag({{35, 5}, {65, 40}}, Qt::ShiftModifier);
+    f.drag({{15, 15}, {30, 30}}, Qt::AltModifier);
+    f.drag({{10, 10}, {50, 50}}, Qt::ShiftModifier | Qt::AltModifier);
+    QCOMPARE(group->get().pathOperation, 4);
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 1);
+    QCOMPARE(pictura::path_component_operation(*f.view, 2), 2);
+    QCOMPARE(pictura::path_component_operation(*f.view, 3), 3);
+    QVERIFY(pictura::paths_make_selection(*f.view, 0.0, QStringLiteral("new")));
+    QCOMPARE(f.view->selection_coverage(6, 6), 0);
+    QCOMPARE(f.view->selection_coverage(48, 15), 255);
+    QCOMPARE(f.view->selection_coverage(20, 20), 0);
 }
 
 // Fill Pixels Mode, Opacity, and Anti-alias.

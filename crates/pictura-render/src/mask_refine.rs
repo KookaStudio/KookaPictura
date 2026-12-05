@@ -680,6 +680,7 @@ mod tests {
         let p = |x: i32, y: i32| [x * 256, y * 256];
         let mut mask = VectorMask {
             subpaths: vec![VectorSubpath {
+                path_operation: Default::default(),
                 closed: true,
                 operation: 1,
                 fill_rule: VectorFillRule::EvenOdd,
@@ -731,6 +732,7 @@ mod tests {
         let p = |x: i32, y: i32| [x, y];
         let mut path = VectorMask {
             subpaths: vec![VectorSubpath {
+                path_operation: Default::default(),
                 closed: true,
                 operation: 1,
                 fill_rule: VectorFillRule::EvenOdd,
@@ -802,6 +804,7 @@ mod tests {
         let p = |x: i32, y: i32| [x * 256, y * 256];
         let mut mask = VectorMask {
             subpaths: vec![VectorSubpath {
+                path_operation: Default::default(),
                 closed: true,
                 operation: 1,
                 fill_rule: VectorFillRule::EvenOdd,

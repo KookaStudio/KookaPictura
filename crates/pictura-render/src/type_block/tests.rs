@@ -120,6 +120,7 @@ fn block_apply_takes_the_layer_rect() {
     on_path.path = Some(TextPath {
         kind: TextPathKind::OnPath,
         subpath: Subpath {
+            operation: Default::default(),
             points: vec![corner((0.0, 100.0)), corner((400.0, 100.0))],
             closed: false,
         },

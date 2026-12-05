@@ -282,6 +282,7 @@ mod tests {
             smooth: false,
         };
         let square = pictura_core::path::Subpath {
+            operation: Default::default(),
             points: vec![
                 corner(10.0, 10.0),
                 corner(30.0, 10.0),

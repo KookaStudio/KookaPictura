@@ -39,6 +39,7 @@ fn on_line(text: &str, position: DynamicPosition, reverse: bool) -> TypeSpec {
     spec.path = Some(TextPath {
         kind: TextPathKind::OnPath,
         subpath: Subpath {
+            operation: Default::default(),
             points: vec![corner((0.0, 100.0)), corner((400.0, 100.0))],
             closed: false,
         },

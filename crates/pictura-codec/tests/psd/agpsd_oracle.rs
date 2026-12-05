@@ -462,6 +462,7 @@ fn ag_psd_reads_authored_text_path() {
     let path = TextPath {
         kind: TextPathKind::OnPath,
         subpath: Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (10.0, 50.0),

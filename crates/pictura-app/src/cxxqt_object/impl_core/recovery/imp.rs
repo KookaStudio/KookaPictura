@@ -168,6 +168,7 @@ mod tests {
     fn a_snapshot_round_trips_layers_and_the_work_path() {
         let mut doc = Document::from_rgba("Layer 0", 4, 3, &[200u8; 4 * 3 * 4]);
         doc.work_path.add_subpath(Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (1.0, 1.0),

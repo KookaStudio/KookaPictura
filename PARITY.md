@@ -113,7 +113,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-21 | Align and distribute | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-22 | Auto-Align Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Behavioural parity only | #582 |
 | P-LAY-23 | Auto-Blend Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #583 |
-| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
+| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Merge Shapes preserves editable contours and upper appearance for compatible sibling shape layers (#532) | — |
 | P-LAY-25 | Merge Down appearance | Y | Y | Y | Unknown | in-scope | crates/pictura-render/src | none | Register records the result as UNRESOLVED when the target has non-default blend or opacity | #813 |
 | P-LAY-26 | Ctrl+J duplicate-group semantics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #590 |
 | P-LAY-27 | Smart-object stack modes | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #591 |
@@ -178,8 +178,8 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-39 | Dodge | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-40 | Burn | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-41 | Sponge | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-42 | Pen | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-43 | Freeform Pen | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Magnetic edge tracing uses an approximation (#531) | — |
+| P-TOOL-42 | Pen | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Shape appearance, linked dimensions, edge snap, editable Shape and Path operations, and component commands through Path Selection (#532) | — |
+| P-TOOL-43 | Freeform Pen | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Magnetic edge tracing uses an approximation (#531); Freeform and Magnetic Shape share the Pen appearance, snapping, and editable path operations (#532) | — |
 | P-TOOL-44 | Add Anchor Point | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-45 | Delete Anchor Point | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-46 | Convert Point | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
@@ -187,7 +187,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-48 | Vertical Type | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-49 | Horizontal Type Mask | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-50 | Vertical Type Mask | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
-| P-TOOL-51 | Path Selection | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Component multi-selection and path transforms are present (#530); path operations, align/arrange, and constrained dragging remain | TOOL-18 |
+| P-TOOL-51 | Path Selection | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_path_selection.cpp; crates/pictura-select/src/merge_shape_components.rs | none | Component multi-selection and path transforms are present (#530); Merge Shape Components preserves effective fill with polygon approximation (#532); canvas scope, outlines for selected shape layers, target routing, focused shape controls, editable operations, component alignment/distribution/stacking, pixel-edge snapping, overlay settings and approximate constrained segment dragging are present (#532); editable overlap operations on Type Paths remain (#542) | TOOL-18 |
 | P-TOOL-52 | Direct Selection | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Anchor multi-selection and Transform Points Again are present (#530); segment selection and constrained dragging remain | TOOL-18 |
 | P-TOOL-53 | Rectangle | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Gradient/pattern fill and stroke, dashed stroke, path ops, fill-pixels options, snap-to-pixels, and proportional geometry | TOOL-22 |
 | P-TOOL-54 | Rounded Rectangle | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Gradient/pattern fill and stroke, dashed stroke, path ops, fill-pixels options, snap-to-pixels, and proportional geometry | TOOL-22 |

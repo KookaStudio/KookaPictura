@@ -143,7 +143,8 @@ std::unique_ptr<ToolHandler> makeRetouchToolHandler(ToolId id, std::shared_ptr<P
                                                     std::shared_ptr<RetouchGroup> retouch,
                                                     std::shared_ptr<ToneGroup> tone);
 std::unique_ptr<ToolHandler> makePenToolHandler(ToolId id, std::shared_ptr<PenGroup> pen,
-                                                std::shared_ptr<PaintOptions> paint);
+                                                std::shared_ptr<PaintOptions> paint,
+                                                std::shared_ptr<ShapeGroup> shape);
 std::unique_ptr<ToolHandler> makePathSelectionToolHandler(ToolId id,
                                                           std::shared_ptr<PenGroup> pen);
 std::unique_ptr<ToolHandler> makeShapeToolHandler(ToolId id, std::shared_ptr<ShapeGroup> shape);
@@ -328,7 +329,7 @@ ToolController::ToolController(QObject* parent)
     }
     for (ToolId id : {ToolId::Pen, ToolId::FreeformPen, ToolId::AddAnchorPoint,
                       ToolId::DeleteAnchorPoint, ToolId::ConvertPoint}) {
-        registry_.registerTool(id, makePenToolHandler(id, pen, paint));
+        registry_.registerTool(id, makePenToolHandler(id, pen, paint, shape));
     }
     for (ToolId id : {ToolId::PathSelection, ToolId::DirectSelection}) {
         registry_.registerTool(id, makePathSelectionToolHandler(id, pen));

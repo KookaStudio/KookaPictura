@@ -873,10 +873,9 @@ impl PictureViewRust {
                     self.active_path = active;
                     Presentation::notify()
                 }
-                PathRestore::Layer { target, subpaths } => {
-                    let (width, height) = (doc.width, doc.height);
-                    if let Some(layer) = pictura_render::resolve_path_mut(doc, &target) {
-                        pictura_render::set_layer_shape_paths(layer, &subpaths, width, height);
+                PathRestore::Layer { target, layer } => {
+                    if let Some(current) = pictura_render::resolve_path_mut(doc, &target) {
+                        *current = *layer;
                     }
                     Presentation::rebuild(Rebuild::Sync)
                 }

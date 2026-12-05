@@ -8,7 +8,7 @@
 #include "api/layers_bridge.h"
 
 #include <QtGui/QKeyEvent>
-#include <QtWidgets/QCheckBox>
+#include <QtGui/QAction>
 
 #include "qt_test_support.h"
 
@@ -134,7 +134,7 @@ void PathSelectionToolsTest::pathSelectionTool()
     QCOMPARE(anchor(f, 1, 0), QPointF(70, 80));
 
     // Show Bounding Box frames the selected component.
-    auto* box = frame.findChild<QCheckBox*>(QStringLiteral("optionsPathShowBoundingBox"));
+    auto* box = frame.findChild<QAction*>(QStringLiteral("optionsPathShowBoundingBox"));
     QVERIFY2(box && !box->isChecked(), "path selection bar");
     QVERIFY(f.canvas->pathOverlayBoundsForTest().isNull());
     box->setChecked(true);

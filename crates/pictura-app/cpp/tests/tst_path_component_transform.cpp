@@ -339,7 +339,12 @@ void PathComponentTransformTest::availability()
     const QString shape = pictura::shape_add_layer(*f.view, spec, 0xffff0000u);
     QVERIFY(!shape.isEmpty());
     f.frame.selectLayerPath(shape);
+    // The Work Path stays selected until the Paths target is changed.
+    QVERIFY(pictura::paths_set_active(*f.view, -2));
     click(f, {25, 25});
+    QVERIFY(pictura::path_target_is_layer(*f.view));
+    f.frame.registry()->refresh();
+    QVERIFY(scale->isEnabled());
     QVERIFY(f.view->set_layer_lock(shape.toInt(), QStringLiteral("position"), true));
     f.frame.registry()->refresh();
     QVERIFY(!scale->isEnabled());
@@ -601,6 +606,7 @@ void PathComponentTransformTest::targetsAndMetadata()
     const QString layer = pictura::shape_add_layer(*f.view, spec, 0xffff0000u);
     QVERIFY(!layer.isEmpty());
     f.frame.selectLayerPath(layer);
+    QVERIFY(pictura::paths_set_active(*f.view, -2));
     f.frame.setActiveTool(pictura::ToolId::PathSelection);
     click(f, {30, 30});
     QVERIFY(pictura::path_target_is_live_shape(*f.view));

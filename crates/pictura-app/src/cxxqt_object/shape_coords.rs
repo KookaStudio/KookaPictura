@@ -35,6 +35,7 @@ pub(in crate::cxxqt_object) fn decode(coords: &[f64]) -> Option<Vec<Subpath>> {
             }
             let closed = *coords.get(i + 1)? != 0.0;
             current = Some(Subpath {
+                operation: Default::default(),
                 points: Vec::new(),
                 closed,
             });
@@ -56,6 +57,7 @@ pub(in crate::cxxqt_object) fn decode(coords: &[f64]) -> Option<Vec<Subpath>> {
         };
         current
             .get_or_insert_with(|| Subpath {
+                operation: Default::default(),
                 points: Vec::new(),
                 closed: true,
             })
@@ -78,6 +80,7 @@ mod tests {
     fn a_round_trip_keeps_closedness_and_handles() {
         let paths = vec![
             Subpath {
+                operation: Default::default(),
                 points: vec![
                     PathPoint {
                         anchor: (1.0, 2.0),
@@ -95,6 +98,7 @@ mod tests {
                 closed: true,
             },
             Subpath {
+                operation: Default::default(),
                 points: vec![PathPoint {
                     anchor: (9.0, 10.0),
                     in_handle: None,

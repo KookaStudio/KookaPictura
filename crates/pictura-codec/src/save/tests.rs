@@ -34,6 +34,7 @@ fn preview_block(bytes: &[u8]) -> Option<&[u8]> {
 fn triangle() -> VectorPath {
     let mut path = VectorPath::default();
     path.subpaths.push(Subpath {
+        operation: Default::default(),
         points: vec![
             PathPoint {
                 anchor: (1.0, 1.0),

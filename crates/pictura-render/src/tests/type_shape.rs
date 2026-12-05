@@ -26,6 +26,7 @@ fn type_layer() -> (Document, String) {
 
 fn square() -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
             .into_iter()
             .map(|anchor| PathPoint {
