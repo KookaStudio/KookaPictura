@@ -17,7 +17,9 @@ const VERTEX_EPSILON: f64 = 1e-7;
 type Vertex = [f64; 2];
 
 mod compare;
+mod ordered;
 pub use compare::mask_fills_match;
+pub use ordered::resolve_ordered_components;
 
 struct Contour {
     source: usize,
@@ -175,6 +177,7 @@ pub fn merge_shape_components(
                 })
                 .collect();
             replacement.push(Subpath {
+                operation: Default::default(),
                 points,
                 closed: true,
             });

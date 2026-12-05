@@ -16,8 +16,8 @@ mod line;
 
 pub use custom::{custom_shape_kernel, custom_shape_preview, CUSTOM_SHAPE_NAMES};
 
-use crate::path::{PathPoint, Subpath, VectorPath};
-use crate::PsdRect;
+use crate::path::{PathOperation, PathPoint, Subpath, VectorPath};
+use crate::{PsdRect, VectorFillRule, VectorMask, VectorSubpath};
 use rayon::prelude::*;
 
 /// The cubic handle length, as a fraction of the radius, that best fits a
@@ -241,6 +241,7 @@ fn point(
 
 fn closed(points: Vec<PathPoint>) -> Subpath {
     Subpath {
+        operation: Default::default(),
         points,
         closed: true,
     }
@@ -392,6 +393,7 @@ fn unit_polygon(options: ShapeOptions) -> Subpath {
 /// curve exact.
 fn map(subpath: &Subpath, f: impl Fn((f64, f64)) -> (f64, f64)) -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: subpath
             .points
             .iter()
@@ -463,6 +465,48 @@ pub fn coverage(subpath: &Subpath, width: u32, height: u32) -> Vec<u8> {
 /// drawn in the same direction stays filled, an opposite one cuts a hole. Open
 /// subpaths are closed implicitly; one under three points encloses nothing.
 pub fn path_coverage(path: &VectorPath, width: u32, height: u32) -> Vec<u8> {
+    if path
+        .subpaths
+        .iter()
+        .any(|sp| sp.operation != PathOperation::Shared)
+    {
+        let mask = VectorMask {
+            subpaths: path
+                .subpaths
+                .iter()
+                .map(|sp| VectorSubpath {
+                    closed: true,
+                    path_operation: sp.operation,
+                    fill_rule: VectorFillRule::NonZero,
+                    operation: 1,
+                    points: sp
+                        .flatten(COVERAGE_TOLERANCE)
+                        .into_iter()
+                        .map(|(x, y)| [(x * 256.0).round() as i32, (y * 256.0).round() as i32])
+                        .collect(),
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let clip = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: height as i32,
+            right: width as i32,
+        };
+        let sampler = mask.coverage_sampler(clip);
+        let mut out = vec![0; width as usize * height as usize];
+        if width != 0 {
+            out.par_chunks_mut(width as usize)
+                .enumerate()
+                .for_each(|(y, row)| {
+                    for (x, pixel) in row.iter_mut().enumerate() {
+                        *pixel = sampler.level(x as i32, y as i32);
+                    }
+                });
+        }
+        return out;
+    }
     let contours: Vec<_> = path
         .subpaths
         .iter()

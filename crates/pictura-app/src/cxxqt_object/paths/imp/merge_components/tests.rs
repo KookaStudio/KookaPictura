@@ -7,6 +7,7 @@ use pictura_core::{
 
 fn contour(anchors: &[(f64, f64)], closed: bool) -> Subpath {
     Subpath {
+        operation: Default::default(),
         closed,
         points: anchors
             .iter()

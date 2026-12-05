@@ -144,6 +144,7 @@ mod tests {
 
     fn triangle() -> VectorPath {
         vector_path(vec![Subpath {
+            operation: Default::default(),
             points: vec![corner(10.0, 10.0), corner(90.0, 20.0), corner(50.0, 70.0)],
             closed: true,
         }])
@@ -151,6 +152,7 @@ mod tests {
 
     fn curve() -> VectorPath {
         vector_path(vec![Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (20.0, 50.0),
@@ -167,6 +169,64 @@ mod tests {
             ],
             closed: false,
         }])
+    }
+
+    #[test]
+    fn editable_path_operations_round_trip() {
+        use pictura_core::path::PathOperation;
+        use pictura_core::PsdRect;
+
+        let rectangle = |operation, l, t, r, b| Subpath {
+            operation,
+            closed: true,
+            points: vec![corner(l, t), corner(r, t), corner(r, b), corner(l, b)],
+        };
+        let paths = vec![
+            rectangle(PathOperation::Combine, 2.0, 2.0, 24.0, 24.0),
+            rectangle(PathOperation::Continue, 4.0, 4.0, 8.0, 8.0).reversed(),
+            rectangle(PathOperation::Subtract, 10.0, 10.0, 18.0, 18.0),
+            rectangle(PathOperation::Combine, 18.0, 10.0, 28.0, 18.0),
+        ];
+        let mut doc = Document::new(32, 32, ColorMode::Rgb, BitDepth::Eight);
+        doc.work_path = vector_path(paths.clone());
+        doc.saved_paths.push(NamedPath {
+            name: "Editable cutout".into(),
+            path: doc.work_path.clone(),
+        });
+        let bytes = crate::write_psd(&doc).expect("writes paths");
+        let back = crate::read_psd(&bytes).expect("reads paths");
+        assert_eq!(back.work_path, doc.work_path);
+        assert_eq!(back.saved_paths, doc.saved_paths);
+        let selected = pictura_core::shape::path_coverage(&back.saved_paths[0].path, 32, 32);
+        assert_eq!(selected[3 * 32 + 3], 255);
+        assert_eq!(selected[6 * 32 + 6], 0);
+        assert_eq!(selected[12 * 32 + 12], 0);
+        assert_eq!(selected[12 * 32 + 26], 255);
+
+        let encoded = crate::encode_vector_mask(&paths, 32, 32);
+        assert_eq!(
+            crate::decode_vector_mask_paths(&encoded, 32, 32),
+            Some(paths)
+        );
+        let mask = crate::decode_vector_mask(&encoded, 32, 32).expect("decodes the shape mask");
+        let clip = PsdRect {
+            top: 0,
+            left: 0,
+            bottom: 32,
+            right: 32,
+        };
+        assert_eq!(mask.coverage(3, 3, clip), 255);
+        assert_eq!(mask.coverage(6, 6, clip), 0);
+        assert_eq!(mask.coverage(12, 12, clip), 0);
+        assert_eq!(mask.coverage(26, 12, clip), 255);
+        assert!(mask.inside(26, 12, clip));
+        assert!(!mask.inside(12, 12, clip));
+
+        let mask_data = crate::encode_vector_mask_view(&mask.subpaths, 32, 32);
+        let round_trip =
+            crate::decode_vector_mask(&mask_data, 32, 32).expect("decodes flattened mask");
+        assert!(round_trip.inside(26, 12, clip));
+        assert!(!round_trip.inside(12, 12, clip));
     }
 
     #[test]

@@ -23,6 +23,7 @@ fn svg(width: u32, height: u32, nodes: Vec<SvgNode>) -> String {
 
 fn straight_subpath() -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: vec![
             PathPoint {
                 anchor: (0.0, 0.0),
@@ -57,6 +58,7 @@ fn straight_segment_is_a_line() {
 #[test]
 fn curved_closed_subpath_is_cubics_with_z() {
     let subpath = Subpath {
+        operation: Default::default(),
         points: vec![
             PathPoint {
                 anchor: (0.0, 0.0),
@@ -142,6 +144,7 @@ fn opacity_wraps_in_a_group() {
 fn a_vector_mask_becomes_a_clip_path() {
     let mask = VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,
@@ -165,6 +168,7 @@ fn a_vector_mask_becomes_a_clip_path() {
 
 fn closed_square() -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
             .into_iter()
             .map(|anchor| PathPoint {

@@ -200,7 +200,9 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        path_set_layer_target(*v, false);
+        if (!prepareDrawingTarget(*v, pen_->get().pathOperation)) {
+            return true;
+        }
         path_gesture_begin(*v);
         const double radius = hitRadius(ctx);
         const double x = imagePos.x();
@@ -357,7 +359,7 @@ public:
             if (mode == 1) {
                 path_add_freeform_and_save(*v, points, pen_->get().curveFit, close,
                                            paths_next_name(*v));
-            } else if (mode == 0 && (row == -2 || row == -1)) {
+            } else if (mode == 0 && !path_target_is_layer(*v) && (row == -2 || row == -1)) {
                 path_gesture_begin(*v);
                 if (path_stage_freeform(*v, points, pen_->get().curveFit, close)
                     && publishShape(ctx, *v)) {
@@ -440,6 +442,8 @@ private:
         PictureView* v = ctx.view();
         if (!v || !v->has_document()) return true;
         if (!magneticActive_) {
+            magneticOperation_ = pen_->get().pathOperation;
+            if (!prepareDrawingTarget(*v, magneticOperation_)) return true;
             if (!magnetic_pen_begin(*v, pen_->get().magneticContrast)) return true;
             magneticView_ = v;
             magneticActive_ = true;
@@ -545,11 +549,14 @@ private:
         magnetic_end(*v);
         magneticView_ = nullptr;
         magneticActive_ = false;
-        path_set_layer_target(*v, false);
+        if (!prepareDrawingTarget(*v, magneticOperation_)) {
+            cancelMagnetic(ctx);
+            return;
+        }
         path_gesture_begin(*v);
         const auto mode = pen_->get().mode;
         const int active = paths_active(*v);
-        const bool workTarget = active == -1 || active == -2;
+        const bool workTarget = !path_target_is_layer(*v) && (active == -1 || active == -2);
         const bool added = path_add_magnetic(*v, {flat.data(), flat.size()},
             {fastenings.data(), fastenings.size()}, close, mode == 1 || !workTarget,
             paths_next_name(*v));
@@ -637,6 +644,27 @@ private:
         return true;
     }
 
+    bool prepareDrawingTarget(PictureView& view, int operation)
+    {
+        const int mode = pen_->get().mode;
+        if (!isPenDrawingTool() || mode == 2) {
+            path_set_layer_target(view, false);
+            path_set_drawing_operation(view, 0);
+            return true;
+        }
+        const int row = paths_active(view);
+        const bool drawingOnLayer = mode == 0 && operation != 0 && row == -2
+            && path_editable_shape_layer(view);
+        if (path_editing_subpath(view) < 0) {
+            path_set_layer_target(view, drawingOnLayer);
+        }
+        path_set_drawing_operation(view, operation);
+        if (row == -2 && !path_target_is_layer(view)) {
+            return mode == 0 ? operation < 2 : operation != 2 && operation != 3;
+        }
+        return !path_target_is_type(view);
+    }
+
     bool isPenDrawingTool() const { return id_ == ToolId::Pen || id_ == ToolId::FreeformPen; }
 
     // End the subpath being drawn and route it to the options bar's mode.
@@ -654,7 +682,7 @@ private:
     // the active layer. Path mode keeps the Work Path and saves a copy.
     void landDrawnPath(ToolServices& ctx, PictureView& v)
     {
-        if (!isPenDrawingTool() || paths_active(v) != -1) {
+        if (!isPenDrawingTool() || path_target_is_layer(v) || paths_active(v) != -1) {
             return;
         }
         const int mode = pen_->get().mode;
@@ -750,6 +778,7 @@ private:
     }
 
     bool magneticActive_ = false;
+    int magneticOperation_ = 0;
     bool magneticPressed_ = false;
     bool magneticAltDrag_ = false;
     QPointer<PictureView> magneticView_;

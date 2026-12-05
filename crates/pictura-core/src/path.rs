@@ -46,11 +46,96 @@ impl PathPoint {
     }
 }
 
+/// How an editable contour combines with the coverage behind it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PathOperation {
+    /// An unannotated contour. Adjacent shared contours use a single winding rule.
+    #[default]
+    Shared,
+    /// Another contour belonging to the immediately preceding component.
+    Continue,
+    Combine,
+    Subtract,
+    Intersect,
+    Exclude,
+}
+
+impl PathOperation {
+    /// The operation selected by a drawing tool's options (0 starts a new target).
+    pub fn from_option(value: i32) -> Self {
+        match value {
+            2 => Self::Subtract,
+            3 => Self::Intersect,
+            4 => Self::Exclude,
+            _ => Self::Combine,
+        }
+    }
+
+    pub fn option(self) -> i32 {
+        match self {
+            Self::Shared | Self::Continue | Self::Combine => 1,
+            Self::Subtract => 2,
+            Self::Intersect => 3,
+            Self::Exclude => 4,
+        }
+    }
+
+    pub fn starts_component(self, previous: Option<Self>) -> bool {
+        previous.is_none()
+            || match self {
+                Self::Continue => false,
+                Self::Shared => previous != Some(Self::Shared),
+                _ => true,
+            }
+    }
+
+    pub fn apply(self, behind: bool, component: bool) -> bool {
+        match self {
+            Self::Shared | Self::Continue | Self::Combine => behind || component,
+            Self::Subtract => behind && !component,
+            Self::Intersect => behind && component,
+            Self::Exclude => behind ^ component,
+        }
+    }
+}
+
 /// One contiguous run of anchors, open or closed back to its first.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Subpath {
+    pub operation: PathOperation,
     pub points: Vec<PathPoint>,
     pub closed: bool,
+}
+
+/// Preserve the compound winding of unannotated contours when adding an operation.
+pub fn promote_shared_operations(subpaths: &mut [Subpath]) {
+    let mut previous = None;
+    for subpath in subpaths {
+        let operation = subpath.operation;
+        if operation == PathOperation::Shared {
+            subpath.operation = if operation.starts_component(previous) {
+                PathOperation::Combine
+            } else {
+                PathOperation::Continue
+            };
+        }
+        previous = Some(operation);
+    }
+}
+
+pub fn append_component(
+    subpaths: &mut Vec<Subpath>,
+    mut component: Vec<Subpath>,
+    operation: PathOperation,
+) {
+    if let Some((first, rest)) = component.split_first_mut() {
+        promote_shared_operations(subpaths);
+        first.operation = operation;
+        for contour in rest {
+            contour.operation = PathOperation::Continue;
+        }
+        subpaths.extend(component);
+    }
 }
 
 impl Subpath {
@@ -132,6 +217,7 @@ impl Subpath {
             points.reverse();
         }
         Subpath {
+            operation: self.operation,
             points,
             closed: self.closed,
         }
@@ -472,6 +558,22 @@ impl VectorPath {
         true
     }
 
+    /// The contour run belonging to an explicitly grouped component.
+    pub fn component_range(&self, index: usize) -> Option<std::ops::Range<usize>> {
+        self.subpaths.get(index)?;
+        let mut start = index;
+        while start > 0 && self.subpaths[start].operation == PathOperation::Continue {
+            start -= 1;
+        }
+        let end = index
+            + 1
+            + self.subpaths[index + 1..]
+                .iter()
+                .take_while(|path| path.operation == PathOperation::Continue)
+                .count();
+        Some(start..end)
+    }
+
     /// Move a whole subpath (a path component) by `(dx, dy)`.
     pub fn move_subpath(&mut self, sp: usize, dx: f64, dy: f64) -> bool {
         let Some(subpath) = self.subpaths.get_mut(sp) else {
@@ -496,7 +598,14 @@ impl VectorPath {
         if sp >= self.subpaths.len() {
             return false;
         }
-        self.subpaths.remove(sp);
+        let removed = self.subpaths.remove(sp);
+        if removed.operation != PathOperation::Continue {
+            if let Some(next) = self.subpaths.get_mut(sp) {
+                if next.operation == PathOperation::Continue {
+                    next.operation = removed.operation;
+                }
+            }
+        }
         self.editing = match self.editing {
             Some(e) if e == sp => None,
             Some(e) if e > sp => Some(e - 1),

@@ -17,8 +17,6 @@ pub(crate) fn coverage(mask: Option<&VectorMask>, clip: PsdRect, x: i32, y: i32)
     if !mask.has_fill() {
         return 255;
     }
-    // D4: union only. Every closed subpath contributes edges to one fill; if
-    // any declares non-zero, the whole path is sampled non-zero.
     let c = mask.coverage(x, y, clip);
     if mask.invert {
         255 - c
@@ -42,6 +40,7 @@ mod tests {
     fn rect(x0: i32, y0: i32, x1: i32, y1: i32) -> VectorSubpath {
         let p = |x: i32, y: i32| [x * 256, y * 256];
         VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

@@ -14,9 +14,6 @@
 // the options bar, whose edits restyle or resize it. The geometry gear can
 // constrain the proportions, fix the size, or draw from the centre. Ported from photorust's CanvasView shape drag
 // (shapeOutlineFor / paintShapeOverlay / drawShape).
-//
-// ponytail: no gradient / pattern Fill or Stroke, dashed strokes, Proportional
-// geometry, or path operations / alignment / arrangement.
 
 #include "tool_handler.h"
 
@@ -31,12 +28,10 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QLineF>
 #include <QtCore/QObject>
-#include <QtCore/QVector>
 #include <QtGui/QPainterPath>
 
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <memory>
 
 namespace pictura {
@@ -103,69 +98,6 @@ QPainterPath pathFromCoords(const ::rust::Vec<double>& coords)
     return path;
 }
 
-::rust::Vec<double> encodePath(const QPainterPath& path)
-{
-    ::rust::Vec<double> out;
-    int index = 0;
-    while (index < path.elementCount()) {
-        if (path.elementAt(index).type != QPainterPath::MoveToElement) {
-            ++index;
-            continue;
-        }
-        struct Point {
-            QPointF anchor;
-            QPointF in;
-            QPointF out;
-            bool hasIn = false;
-            bool hasOut = false;
-        };
-        QVector<Point> points;
-        const auto start = path.elementAt(index);
-        points.push_back(Point{QPointF(start.x, start.y), {}, {}, false, false});
-        ++index;
-        while (index < path.elementCount()
-               && path.elementAt(index).type != QPainterPath::MoveToElement) {
-            const auto element = path.elementAt(index);
-            if (element.type == QPainterPath::CurveToElement) {
-                if (index + 2 >= path.elementCount()) {
-                    break;
-                }
-                const auto control2 = path.elementAt(index + 1);
-                const auto end = path.elementAt(index + 2);
-                points.last().out = QPointF(element.x, element.y);
-                points.last().hasOut = true;
-                points.push_back(Point{QPointF(end.x, end.y),
-                                       QPointF(control2.x, control2.y), {}, true, false});
-                index += 3;
-                continue;
-            }
-            if (element.type == QPainterPath::LineToElement) {
-                points.push_back(Point{QPointF(element.x, element.y), {}, {}, false, false});
-            }
-            ++index;
-        }
-        const bool closed = points.size() > 2 && points.first().anchor == points.last().anchor;
-        if (closed) {
-            points.pop_back();
-        }
-        out.push_back(std::numeric_limits<double>::quiet_NaN());
-        out.push_back(closed ? 1.0 : 0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        out.push_back(0.0);
-        for (const Point& point : points) {
-            out.push_back(point.anchor.x());
-            out.push_back(point.anchor.y());
-            out.push_back(point.hasIn ? point.in.x() : point.anchor.x());
-            out.push_back(point.hasIn ? point.in.y() : point.anchor.y());
-            out.push_back(point.hasOut ? point.out.x() : point.anchor.x());
-            out.push_back(point.hasOut ? point.out.y() : point.anchor.y());
-        }
-    }
-    return out;
-}
-
 class ShapeToolHandler : public ToolHandler {
 public:
     ShapeToolHandler(ToolId id, std::shared_ptr<ShapeGroup> shape)
@@ -208,13 +140,19 @@ public:
         }
     }
 
-    bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
+    bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
         PictureView* v = ctx.view();
         if (!v || !v->has_document()) {
             return true;
         }
         press_ = imagePos;
+        operationModifier_ = Qt::NoModifier;
+        const int mode = shape_->get().mode;
+        if ((mode == 1 && path_subpath_count(*v) > 0) || (mode == 0 && path_editable_shape_layer(*v))) {
+            const auto operationMods = mods & (Qt::ShiftModifier | Qt::AltModifier);
+            operationModifier_ = operationMods;
+        }
         ctx.setDragging(true);
         return true;
     }
@@ -284,7 +222,15 @@ private:
         spec.smooth_corners = o.smoothCorners;
         spec.smooth_indents = o.smoothIndents;
         setShapeSpecAppearance(spec, o);
-        spec.path_operation = o.pathOperation;
+        if (operationModifier_ == (Qt::ShiftModifier | Qt::AltModifier)) {
+            spec.path_operation = 3;
+        } else if (operationModifier_ == Qt::ShiftModifier) {
+            spec.path_operation = 1;
+        } else if (operationModifier_ == Qt::AltModifier) {
+            spec.path_operation = 2;
+        } else {
+            spec.path_operation = o.pathOperation;
+        }
         spec.snap_to_pixels = o.snapToPixels;
         spec.proportion = o.geometry == 3 && o.proportionHeight > 0.0
                               ? o.proportionWidth / o.proportionHeight
@@ -326,6 +272,7 @@ private:
         spec.y0 = press_.y();
         spec.x1 = end.x();
         spec.y1 = end.y();
+        mods &= ~operationModifier_;
         spec.shift = mods.testFlag(Qt::ShiftModifier) || (boxed() && o.geometry == 1);
         spec.alt = mods.testFlag(Qt::AltModifier) || (boxed() && o.fromCenter);
         return spec;
@@ -388,55 +335,14 @@ private:
         land(ctx, v, spec);
     }
 
-    // Combine the new outline with the target through Qt's path booleans.
-    // False means "no target and Combine", so the caller creates a new layer.
-    bool applyPathOperation(PictureView& v, const ShapeSpec& spec, int op)
-    {
-        const bool pathMode = shape_->get().mode == 1;
-        const ::rust::Vec<double> existing =
-            pathMode ? path_target_outline(v) : shape_active_outline(v);
-        if (existing.empty() && !pathMode && op == 1) {
-            return false;
-        }
-        const QPainterPath before = existing.empty() ? QPainterPath() : pathFromCoords(existing);
-        const QPainterPath drawn = outlinePath(spec);
-        QPainterPath result;
-        switch (op) {
-        case 1:
-            result = before.isEmpty() ? drawn : before.united(drawn);
-            break;
-        case 2:
-            result = before.subtracted(drawn);
-            break;
-        case 3:
-            result = before.intersected(drawn);
-            break;
-        case 4:
-            result = before.subtracted(drawn).united(drawn.subtracted(before));
-            break;
-        default:
-            return false;
-        }
-        const ::rust::Vec<double> coords = encodePath(result);
-        if (coords.empty()) {
-            return true;
-        }
-        const ::rust::Slice<const double> flat(coords.data(), coords.size());
-        return pathMode ? path_replace_target_outline(v, flat)
-                        : shape_replace_active_outline(v, flat);
-    }
-
     bool land(ToolServices& ctx, PictureView& v, const ShapeSpec& spec)
     {
         const std::uint32_t color = fillColor(ctx).rgba();
-        const int operation = shape_->get().pathOperation;
-        if (operation != 0 && shape_->get().mode != 2) {
-            if (applyPathOperation(v, spec, operation)) {
-                syncFromLayer(ctx);
+        if (shape_->get().mode == 0 && spec.path_operation != 0) {
+            if (shape_append_active_path(v, spec)) {
                 return true;
             }
-            if (operation != 1) {
-                syncFromLayer(ctx);
+            if (spec.path_operation != 1 || !shape_active_outline(v).empty()) {
                 return false;
             }
         }
@@ -589,6 +495,7 @@ private:
     const ToolId id_;
     const int kind_;
     QPointF press_;
+    Qt::KeyboardModifiers operationModifier_{};
     CreateShapeValues values_;
     bool dialogSeeded_ = false;
     bool syncing_ = false;

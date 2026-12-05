@@ -347,6 +347,7 @@ fn opaque_pixel_layer(name: &str, size: (u32, u32), rgb: (u8, u8, u8)) -> Layer 
 fn polygon_mask(points: &[(i32, i32)]) -> VectorMask {
     VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

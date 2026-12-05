@@ -79,7 +79,7 @@ pub(super) fn set_type_path(
 }
 
 /// Whether the path calls target a path-type layer's Type Path.
-pub(super) fn path_target_is_type(view: &PictureView) -> bool {
+pub(in crate::cxxqt_object) fn path_target_is_type(view: &PictureView) -> bool {
     let rust = view.rust();
     layer_target(rust).is_some_and(|target| is_type_target(rust, &target))
 }

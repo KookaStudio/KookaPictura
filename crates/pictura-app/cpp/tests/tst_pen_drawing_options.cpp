@@ -181,6 +181,7 @@ class PenDrawingOptionsTest : public QObject {
 private slots:
     void appearancePopovers();
     void pathCommandPopovers();
+    void booleanDrawingPaths();
     void pathDisplayPopover();
     void penShapeAppearanceOptions();
     void freeformShapeAppearanceOptions();
@@ -250,7 +251,7 @@ void PenDrawingOptionsTest::pathCommandPopovers()
         for (qsizetype i = 0; i < labels.size(); ++i) {
             QCOMPARE(actions[i]->text(), labels[i]);
             QCOMPARE(actions[i]->isChecked(), i == 0);
-            QVERIFY(!actions[i]->isEnabled());
+            QVERIFY(actions[i]->isEnabled());
             const QImage glyph = actions[i]->icon().pixmap(18).toImage();
             QVERIFY(!glyph.isNull() && !glyphs.contains(glyph));
             glyphs.append(glyph);
@@ -267,6 +268,45 @@ void PenDrawingOptionsTest::pathCommandPopovers()
     QVERIFY(align->menu()->findChild<QComboBox*>("optionsPathAlignTo"));
     auto* front = menuAction(*window, "optionsPenPathStack", "optionsPathStack0");
     QVERIFY(front && !front->isEnabled());
+}
+
+void PenDrawingOptionsTest::booleanDrawingPaths()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    for (auto tool : {pictura::ToolId::Pen, pictura::ToolId::FreeformPen}) {
+        Fixture f(*window, seed(), QStringLiteral("pen_boolean_drawing_paths"));
+        QVERIFY(f.ok());
+        window->setActiveTool(tool);
+        auto* pen = f.tools->optionsFor<pictura::PenGroup>(tool);
+        auto settings = pen->get();
+        settings.mode = 1;
+        settings.magnetic = false;
+        pen->set(settings);
+        pictura::ShapeSpec spec{};
+        spec.boxed = true;
+        spec.x0 = 5; spec.y0 = 5; spec.x1 = 100; spec.y1 = 100;
+        QVERIFY(pictura::shape_add_path(*f.view, spec));
+        const int row = pictura::paths_save_work(*f.view, QStringLiteral("Pen base"));
+        QVERIFY(row >= 0);
+        QVERIFY(pictura::paths_set_active(*f.view, row));
+        auto* subtract = menuAction(*window, "optionsPenPathOperations", "optionsPenOperation2");
+        QVERIFY(subtract && subtract->isEnabled());
+        subtract->trigger();
+        if (tool == pictura::ToolId::Pen) {
+            drawSquare(f);
+        } else {
+            freeformLoop(f);
+        }
+        QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+        QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+        QVERIFY(pictura::paths_make_selection(*f.view, 0.0, QStringLiteral("new")));
+        QCOMPARE(f.view->selection_coverage(10, 10), 255);
+        QCOMPARE(f.view->selection_coverage(40, 40), 0);
+    }
 }
 
 void PenDrawingOptionsTest::pathDisplayPopover()

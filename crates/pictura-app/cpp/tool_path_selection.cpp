@@ -559,13 +559,14 @@ private:
 
     void selectMarquee(const PictureView& v, const QRectF& box)
     {
-        for (int sp = 0; sp < path_subpath_count(v); ++sp) {
+        const auto heads = path_component_heads(v);
+        for (int sp = 0; sp < int(heads.size()); ++sp) {
             if (id_ == ToolId::PathSelection) {
                 const auto b = path_subpath_bounds(v, sp);
                 if (b.size() == 4 && box.contains(QPointF(b[0], b[1]))
                     && box.contains(QPointF(b[2], b[3]))) {
-                    selectedComponents_.insert(sp);
-                    selected_ = sp;
+                    selected_ = heads[sp];
+                    selectedComponents_.insert(selected_);
                     whole_ = true;
                 }
             } else {
@@ -605,7 +606,11 @@ private:
         path_set_layer_target(*v, paths_active(*v) == -2);
         // A shape layer's outline always shows its anchors, as CC draws it.
         const bool multi = !selectedAnchors_.isEmpty() || !selectedComponents_.isEmpty();
+        const auto heads = path_component_heads(*v);
         bool spansComponents = selectedComponents_.size() > 1;
+        for (int sp = 0; sp < int(heads.size()); ++sp) {
+            spansComponents = spansComponents || (heads[sp] != sp && selectedComponents_.contains(heads[sp]));
+        }
         for (const auto& item : selectedAnchors_) {
             spansComponents = spansComponents || item.first != selected_;
         }
@@ -620,7 +625,8 @@ private:
                     continue;
                 }
                 for (int pt = 0; pt < path_point_count(*v, sp); ++pt, ++index) {
-                    if (selectedComponents_.contains(sp) || selectedAnchors_.contains(qMakePair(sp, pt))) {
+                    if ((sp < int(heads.size()) && selectedComponents_.contains(heads[sp]))
+                        || selectedAnchors_.contains(qMakePair(sp, pt))) {
                         overlay.selectedAnchors.append(index);
                     }
                 }
@@ -709,6 +715,29 @@ int ToolController::pathSelectedComponentCount() const
         return 0;
     }
     return int(pathTransformSelection(false).size());
+}
+
+int ToolController::selectedPathOperation() const
+{
+    if (pathSelectedComponentCount() == 0) {
+        return -1;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const int operation = path_component_operation(*view(), components.first());
+    return std::all_of(components.begin(), components.end(), [this, operation](int component) {
+        return path_component_operation(*view(), component) == operation;
+    }) ? operation : -1;
+}
+
+bool ToolController::changeSelectedPathOperation(int operation)
+{
+    if (pathSelectedComponentCount() == 0) {
+        return false;
+    }
+    const QList<int> components = pathTransformSelection(false);
+    const QScopedValueRollback<bool> keepSelection(pathTransformCommitInProgress_, true);
+    return path_change_component_operation(*view(), {components.constData(), size_t(components.size())},
+                                           operation);
 }
 
 bool ToolController::arrangeSelectedPathComponents(int operation)

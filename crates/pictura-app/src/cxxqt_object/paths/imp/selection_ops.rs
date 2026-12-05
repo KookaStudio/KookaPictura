@@ -133,12 +133,26 @@ fn reorder_components(mut view: Pin<&mut PictureView>, indices: &[usize], mode: 
     let Some(path) = path(&view) else {
         return false;
     };
-    let count = path.subpaths.len();
-    if indices.is_empty() || indices.last().is_some_and(|&index| index >= count) {
+    if indices.is_empty()
+        || indices
+            .last()
+            .is_some_and(|&index| index >= path.subpaths.len())
+    {
         return false;
     }
+    let mut groups = Vec::new();
+    let mut head = 0;
+    while let Some(range) = path.component_range(head) {
+        head = range.end;
+        groups.push(range);
+    }
+    let count = groups.len();
     let mut order: Vec<_> = (0..count).collect();
-    let selected = |index| indices.binary_search(&index).is_ok();
+    let selected = |index: usize| {
+        indices
+            .iter()
+            .any(|contour| groups[index].contains(contour))
+    };
     match mode {
         12 => order.sort_by_key(|&index| selected(index)),
         13 => {
@@ -161,7 +175,10 @@ fn reorder_components(mut view: Pin<&mut PictureView>, indices: &[usize], mode: 
     if order.iter().copied().eq(0..count) {
         return false;
     }
-    let paths = order.iter().map(|&i| path.subpaths[i].clone()).collect();
+    let paths = order
+        .iter()
+        .flat_map(|&i| path.subpaths[groups[i].clone()].iter().cloned())
+        .collect();
     if edit(view.as_mut(), |path| path.subpaths = paths).is_none() {
         return false;
     }

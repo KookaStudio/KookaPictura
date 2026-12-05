@@ -79,10 +79,41 @@ private slots:
     void mergeSavedPathAndLayer();
     void noMergeWithoutOverlap();
     void mergeWholePathWithFocusedContour();
+    void mergesEditableOperations();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
 };
+
+void MergeShapeComponentsTest::mergesEditableOperations()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    Fixture f(*window, seed(), QStringLiteral("merge_editable_shape_operations"));
+    QVERIFY(f.ok());
+    pictura::ShapeSpec spec{};
+    spec.boxed = true;
+    spec.x0 = 4; spec.y0 = 4; spec.x1 = 42; spec.y1 = 42;
+    QVERIFY(!pictura::shape_add_layer(*f.view, spec, 0xffff0000u).isEmpty());
+    spec.path_operation = 2;
+    spec.x0 = 23; spec.y0 = 21; spec.x1 = 50; spec.y1 = 51;
+    QVERIFY(pictura::shape_append_active_path(*f.view, spec));
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    const auto before = outline(*f.view);
+    const auto history = f.view->history_index();
+    auto* merge = mergeAction(*window);
+    QVERIFY(merge && merge->isEnabled());
+    merge->trigger();
+    QVERIFY(f.committedOnce(history, "Merge Shape Components"));
+    QCOMPARE(pictura::path_subpath_count(*f.view), 1);
+    QCOMPARE(f.view->sample_argb(10, 10), 0xffff0000u);
+    QCOMPARE(f.view->sample_argb(30, 30), 0xffffffffu);
+    QVERIFY(f.view->undo());
+    QCOMPARE(pictura::path_subpath_count(*f.view), 2);
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+    QVERIFY(outline(*f.view) == before);
+}
 
 void MergeShapeComponentsTest::mergeWorkPath()
 {

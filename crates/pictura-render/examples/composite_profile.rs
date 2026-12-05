@@ -150,6 +150,7 @@ fn cpu_composite_profile_4000() {
     let p = |x: i32, y: i32| [x * 256, y * 256];
     vector.vector_mask = Some(VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,

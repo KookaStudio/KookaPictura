@@ -222,7 +222,8 @@ gaps are the CS6 Extended 3D object and camera tools.
   `crates/pictura-script/src/command_catalogue/entries.rs`
 - [x] The Transform Path and Transform Points submenus (#530); projective and warp maps transform Bézier control points as an approximation.
 - [x] Magnetic Pen (#531)
-- [x] Merge Shape Components normalizes overlapping contours in the active path (#532)
+- [x] Merge Shape Components resolves overlapping contours and editable operations in the active path (#532)
+- [x] Editable operations for Shape, Pen, and Freeform Pen drawing and existing Path Selection components (#532)
 - [x] Path Selection canvas picking, outlines for selected shape layers, shape controls, operation menu icons, component alignment, equal edge spacing, stacking, and path display options (#532)
 - [ ] Editable per-component overlap modes and Adobe-specific constraint behavior (#542)
 - [x] Hand and Zoom multi-window options: Scroll All Windows, Zoom All
@@ -250,7 +251,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Dynamic text on shapes and paths: Circle, Arch, Bow and On Path (#1519)
 - [x] Dynamic Text block auto-fit (#1683)
 - [x] Edit a type layer's path with Direct and Path Selection (#1684)
-- [ ] Path operations, align and arrange, constrained path dragging, the Target
+- [ ] Type Path operations, align and arrange, constrained path dragging, the Target
       Path toggle, and segment and marquee multi-select (#542)
 - [ ] Slice style and modifiers, Divide, Combine, Duplicate, the Slice Options
       dialog, and slices from guides (#543)
@@ -258,9 +259,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       and the crop shield settings (#544)
 - [ ] `.CSH` libraries, Define Custom Shape, geometry modes, and gradient and
       pattern fill and stroke (#545)
-- [ ] Shape gradient and pattern fill and stroke, dashed stroke, path
-      operations, fill-pixels options, snap-to-pixels, and proportional
-      geometry (#546)
+- [ ] Shape gradient and pattern fill and stroke, dashed stroke, fill-pixels
+      options, snap-to-pixels, and proportional geometry (#546)
 - [x] The full Color Replacement mode list, and disabling it on Bitmap, Indexed
       and Multichannel (#547)
 - [x] Grayscale Sponge, the airbrush toggle, quick keys, and 32-bpc

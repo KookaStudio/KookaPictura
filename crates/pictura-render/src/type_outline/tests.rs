@@ -15,6 +15,7 @@ fn spec(text: &str) -> TypeSpec {
 
 fn line() -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: vec![
             PathPoint {
                 anchor: (50.0, 100.0),
@@ -35,6 +36,7 @@ fn line() -> Subpath {
 
 fn square() -> Subpath {
     Subpath {
+        operation: Default::default(),
         points: [(50.0, 50.0), (350.0, 50.0), (350.0, 250.0), (50.0, 250.0)]
             .into_iter()
             .map(|anchor| PathPoint {

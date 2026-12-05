@@ -1,5 +1,8 @@
 use super::*;
 
+mod path_operations;
+pub(super) use path_operations::{shape_add_path, shape_append_active_path};
+
 use super::super::helpers::{paint_timing, rgba_from_argb};
 use super::super::helpers_composite::{aspect_thumbnail_extent, rgba_image};
 use super::super::paint_tools::fills::{apply, refresh_edit};
@@ -587,23 +590,6 @@ pub(super) fn clipped_above(doc: &pictura_core::Document, path: &str) -> bool {
         },
     };
     siblings.get(index + 1).is_some_and(|layer| layer.clipping)
-}
-
-pub(super) fn shape_add_path(mut view: Pin<&mut PictureView>, spec: &ShapeSpec) -> bool {
-    let Some((kind, subpaths)) = outlines(spec) else {
-        return false;
-    };
-    super::super::paths::begin_drawing(view.as_mut());
-    let added = super::super::paths::edit(view.as_mut(), |p| {
-        for path in subpaths {
-            p.add_subpath(path);
-        }
-    })
-    .is_some();
-    if added {
-        view.as_mut().edit(&label(kind), |_| Edit::Meta);
-    }
-    added
 }
 
 pub(super) fn shape_fill_pixels(

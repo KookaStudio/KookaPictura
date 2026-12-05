@@ -23,7 +23,9 @@ mod clip;
 pub use clip::clip_selection_shape_to_canvas;
 
 mod merge_shape_components;
-pub use merge_shape_components::{mask_fills_match, merge_shape_components};
+pub use merge_shape_components::{
+    mask_fills_match, merge_shape_components, resolve_ordered_components,
+};
 
 mod magnetic;
 pub use magnetic::{EdgeMap, EdgePeak, OwnedTileFetch};
@@ -352,6 +354,7 @@ impl Selection {
             return (Selection::none(width, height), None);
         }
         let subpath = Subpath {
+            operation: Default::default(),
             points: points
                 .iter()
                 .map(|&(x, y)| PathPoint {

@@ -189,6 +189,7 @@ struct PenOptions {
     QColor pathLineColor{0x2c, 0x6f, 0xd6};
     double pathLineWidth = 1.1;
     int mode = 0;
+    int pathOperation = 0;
     bool magnetic = false;
     int magneticWidth = 10;
     int magneticContrast = 20;
@@ -375,6 +376,7 @@ inline PenOptions clampOptions(PenOptions options)
     options.magneticContrast = std::clamp(options.magneticContrast, 1, 100);
     options.magneticFrequency = std::clamp(options.magneticFrequency, 0, 100);
     options.mode = std::clamp(options.mode, 0, 2);
+    options.pathOperation = std::clamp(options.pathOperation, 0, 4);
     return options;
 }
 

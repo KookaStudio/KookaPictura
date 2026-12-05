@@ -538,6 +538,7 @@ fn rasterize_layer_style_keeps_vector_mask() {
     let p = |x: i32, y: i32| [x * 256, y * 256];
     layer.vector_mask = Some(pictura_core::VectorMask {
         subpaths: vec![pictura_core::VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: pictura_core::VectorFillRule::EvenOdd,

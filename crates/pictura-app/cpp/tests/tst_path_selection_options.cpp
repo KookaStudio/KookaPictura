@@ -90,6 +90,7 @@ private slots:
     void selectedShapeOverlays();
     void pathsRowRouting();
     void pathOperationMenu();
+    void changeAndArrangeOperations();
     void openLineHitPrecedence();
     void shapeControls();
     void focusedLayerCommands();
@@ -211,6 +212,36 @@ void PathSelectionOptionsTest::pathOperationMenu()
     QVERIFY(!merge->icon().isNull());
     QVERIFY(QMetaObject::invokeMethod(button->menu(), "aboutToShow"));
     QVERIFY(!merge->isEnabled());
+}
+
+void PathSelectionOptionsTest::changeAndArrangeOperations()
+{
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    Fixture f(*window, seed(), QStringLiteral("change_arrange_path_operations"));
+    QVERIFY(f.ok());
+    QVERIFY(!addShape(f, 5, 5, 40, 40).isEmpty());
+    pictura::ShapeSpec spec{};
+    spec.boxed = true;
+    spec.path_operation = 1;
+    spec.x0 = 25; spec.y0 = 15; spec.x1 = 65; spec.y1 = 42;
+    QVERIFY(pictura::shape_append_active_path(*f.view, spec));
+    spec.x0 = 50; spec.y0 = 5; spec.x1 = 88; spec.y1 = 40;
+    QVERIFY(pictura::shape_append_active_path(*f.view, spec));
+    window->setActiveTool(pictura::ToolId::PathSelection);
+    f.drag({{45, 25}});
+    auto* subtract = pathAction(f, "optionsPathOperations", "optionsPathOperation2");
+    QVERIFY(subtract && subtract->isEnabled());
+    QCOMPARE(f.view->sample_argb(30, 25), 0xffcc2233u);
+    subtract->trigger();
+    QCOMPARE(f.view->sample_argb(30, 25), 0xffffffffu);
+    QCOMPARE(f.view->sample_argb(55, 25), 0xffcc2233u);
+    QVERIFY(f.tools->arrangeSelectedPathComponents(12));
+    QCOMPARE(pictura::path_component_operation(*f.view, 2), 2);
+    QCOMPARE(f.view->sample_argb(55, 25), 0xffffffffu);
+    QVERIFY(f.view->undo());
+    QCOMPARE(pictura::path_component_operation(*f.view, 1), 2);
+    QCOMPARE(f.view->sample_argb(55, 25), 0xffcc2233u);
 }
 
 void PathSelectionOptionsTest::pathsRowRouting()

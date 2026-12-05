@@ -194,6 +194,14 @@ pub mod ffi {
             all: bool,
         ) -> QString;
         fn path_focus_shape_layer(view: Pin<&mut PictureView>, layer: &QString, extend: bool);
+        fn path_set_drawing_operation(view: Pin<&mut PictureView>, operation: i32);
+        fn path_component_heads(view: &PictureView) -> Vec<i32>;
+        fn path_component_operation(view: &PictureView, index: i32) -> i32;
+        fn path_change_component_operation(
+            view: Pin<&mut PictureView>,
+            components: &[i32],
+            operation: i32,
+        ) -> bool;
         fn path_arrange_components(
             view: Pin<&mut PictureView>,
             components: &[i32],

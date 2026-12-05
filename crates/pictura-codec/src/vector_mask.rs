@@ -5,7 +5,7 @@
 //! re-emission; this module only parses and flattens it. A malformed block
 //! leaves the view unset rather than failing the document.
 
-use pictura_core::path::{PathPoint, Subpath};
+use pictura_core::path::{PathOperation, PathPoint, Subpath};
 use pictura_core::{Layer, LayerStack, VectorFillRule, VectorMask, VectorSubpath};
 
 use crate::common::Reader;
@@ -85,11 +85,13 @@ pub(crate) fn decode_path_records(data: &[u8], width: u32, height: u32) -> Optio
     let mut r = Reader::new(data);
     let px = |raw: i32, extent: u32| raw as f64 / FIXED_ONE * extent as f64;
     let mut subpaths = Vec::new();
+    let mut has_operations = false;
     while r.remaining() >= RECORD {
         match r.u16().ok()? {
             selector @ (0 | 3) => {
                 let count = r.u16().ok()? as usize;
-                r.skip(22).ok()?;
+                let (raw, fill, index) = read_component(&mut r)?;
+                has_operations |= explicit_component(raw, fill, index);
                 let mut points = Vec::with_capacity(count);
                 for _ in 0..count {
                     let kind = r.u16().ok()?;
@@ -115,6 +117,7 @@ pub(crate) fn decode_path_records(data: &[u8], width: u32, height: u32) -> Optio
                     });
                 }
                 subpaths.push(Subpath {
+                    operation: decode_operation(raw),
                     points,
                     closed: selector == 0,
                 });
@@ -124,12 +127,88 @@ pub(crate) fn decode_path_records(data: &[u8], width: u32, height: u32) -> Optio
             _ => return None,
         }
     }
+    if !has_operations {
+        for subpath in &mut subpaths {
+            subpath.operation = PathOperation::Shared;
+        }
+    }
     Some(subpaths)
 }
 
+/// Read the native operation, fill rule, and origination index.
+fn read_component(r: &mut Reader<'_>) -> Option<(i16, u16, u32)> {
+    let operation = r.i16().ok()?;
+    let fill = r.u16().ok()?;
+    r.skip(4).ok()?;
+    let index = r.u32().ok()?;
+    r.skip(10).ok()?;
+    Some((operation, fill, index))
+}
+
+// Old app masks and path resources use index 0 and a shared fill. All-zero
+// length records are also valid legacy paths, where 0 is not an explicit XOR.
+fn explicit_component(operation: i16, fill: u16, index: u32) -> bool {
+    index != 0
+        || matches!(operation, -1 | 2 | 3)
+        || operation == 0 && fill != 0
+        || fill == 1 && operation == 1
+}
+
+fn decode_operation(operation: i16) -> PathOperation {
+    match operation {
+        -1 => PathOperation::Continue,
+        0 => PathOperation::Exclude,
+        2 => PathOperation::Subtract,
+        3 => PathOperation::Intersect,
+        _ => PathOperation::Combine,
+    }
+}
+
+fn encode_operation(operation: PathOperation) -> i16 {
+    match operation {
+        PathOperation::Continue => -1,
+        PathOperation::Exclude => 0,
+        PathOperation::Shared | PathOperation::Combine => 1,
+        PathOperation::Subtract => 2,
+        PathOperation::Intersect => 3,
+    }
+}
+
+#[derive(Default)]
+struct ComponentIndex {
+    index: u32,
+    previous: Option<PathOperation>,
+}
+
+impl ComponentIndex {
+    fn next(&mut self, operation: PathOperation) -> (i16, u32) {
+        let start = operation.starts_component(self.previous);
+        if start && self.previous.is_some() {
+            self.index += 1;
+        }
+        let raw = if start && operation == PathOperation::Continue {
+            1
+        } else if start {
+            encode_operation(operation)
+        } else {
+            -1
+        };
+        self.previous = Some(operation);
+        (raw, self.index)
+    }
+}
+
+fn write_component(out: &mut Vec<u8>, operation: i16, fill: u16, index: u32) {
+    out.extend_from_slice(&operation.to_be_bytes());
+    out.extend_from_slice(&fill.to_be_bytes());
+    out.extend_from_slice(&[0u8; 4]);
+    out.extend_from_slice(&index.to_be_bytes());
+    out.extend_from_slice(&[0u8; 10]);
+}
+
 /// Author a version-3 `vmsk` block (no flags) holding `subpaths`: a leading
-/// path-fill-rule record, then per subpath a length record (operation 1,
-/// union) and its knots, linked where the point is smooth. Coordinates are
+/// path-fill-rule record, then per subpath a length record and its knots,
+/// linked where the point is smooth. Coordinates are
 /// 8.24 fractions of the document extent, `(y, x)` as the format orders them.
 pub fn encode_vector_mask(subpaths: &[Subpath], width: u32, height: u32) -> Vec<u8> {
     encode_vector_mask_with_rule(subpaths, width, height, VectorFillRule::EvenOdd)
@@ -165,13 +244,25 @@ pub(crate) fn encode_path_records(
         VectorFillRule::EvenOdd => 0,
         VectorFillRule::NonZero => 2,
     };
+    let explicit = subpaths
+        .iter()
+        .any(|path| path.operation != PathOperation::Shared);
+    let mut components = ComponentIndex::default();
     for subpath in subpaths {
         let selector: u16 = if subpath.closed { 0 } else { 3 };
         out.extend_from_slice(&selector.to_be_bytes());
         out.extend_from_slice(&(subpath.points.len() as u16).to_be_bytes());
-        out.extend_from_slice(&1i16.to_be_bytes());
-        out.extend_from_slice(&fill.to_be_bytes());
-        out.extend_from_slice(&[0u8; 18]);
+        let (operation, index) = if explicit {
+            components.next(subpath.operation)
+        } else {
+            (1, 0)
+        };
+        write_component(
+            out,
+            operation,
+            if explicit { fill.max(1) } else { fill },
+            index,
+        );
         let (linked, unlinked): (u16, u16) = if subpath.closed { (1, 2) } else { (4, 5) };
         for p in &subpath.points {
             let kind = if p.smooth { linked } else { unlinked };
@@ -201,17 +292,29 @@ pub fn encode_vector_mask_view(subpaths: &[VectorSubpath], width: u32, height: u
     out.extend_from_slice(&6u16.to_be_bytes());
     out.extend_from_slice(&[0u8; 24]);
     let fixed = |v: f64, extent: u32| ((v / extent.max(1) as f64) * FIXED_ONE).round() as i32;
+    let explicit = subpaths
+        .iter()
+        .any(|path| path.path_operation != PathOperation::Shared);
+    let mut components = ComponentIndex::default();
     for subpath in subpaths {
         let selector: u16 = if subpath.closed { 0 } else { 3 };
         out.extend_from_slice(&selector.to_be_bytes());
         out.extend_from_slice(&(subpath.points.len() as u16).to_be_bytes());
-        out.extend_from_slice(&subpath.operation.to_be_bytes());
         let fill: u16 = match subpath.fill_rule {
             VectorFillRule::NonZero => 2,
             VectorFillRule::EvenOdd => 0,
         };
-        out.extend_from_slice(&fill.to_be_bytes());
-        out.extend_from_slice(&[0u8; 18]);
+        let (operation, index) = if explicit {
+            components.next(subpath.path_operation)
+        } else {
+            (subpath.operation, 0)
+        };
+        write_component(
+            out,
+            operation,
+            if explicit { fill.max(1) } else { fill },
+            index,
+        );
         let knot: u16 = if subpath.closed { 2 } else { 5 };
         for p in &subpath.points {
             out.extend_from_slice(&knot.to_be_bytes());
@@ -245,15 +348,15 @@ fn decode(data: &[u8], width: u32, height: u32) -> Option<VectorMask> {
         disabled: flags & 0x04 != 0,
         ..Default::default()
     };
+    let mut has_operations = false;
     while r.remaining() >= RECORD {
         let selector = r.u16().ok()?;
         match selector {
             0 | 3 => {
                 let closed = selector == 0;
                 let count = r.u16().ok()? as usize;
-                let operation = r.i16().ok()?;
-                let fill = r.u16().ok()?;
-                r.skip(18).ok()?;
+                let (operation, fill, index) = read_component(&mut r)?;
+                has_operations |= explicit_component(operation, fill, index);
                 let mut knots = Vec::with_capacity(count);
                 for _ in 0..count {
                     if r.remaining() < RECORD {
@@ -274,6 +377,11 @@ fn decode(data: &[u8], width: u32, height: u32) -> Option<VectorMask> {
                 r.skip(22).ok()?;
             }
             _ => return None,
+        }
+    }
+    if has_operations {
+        for subpath in &mut mask.subpaths {
+            subpath.path_operation = decode_operation(subpath.operation);
         }
     }
     Some(mask)
@@ -329,6 +437,7 @@ fn flatten(closed: bool, operation: i16, fill: u16, knots: &[Knot]) -> VectorSub
         }
     }
     VectorSubpath {
+        path_operation: Default::default(),
         closed,
         operation,
         fill_rule,
@@ -561,6 +670,7 @@ mod tests {
     #[test]
     fn view_encoder_preserves_operation_fill_and_vertices() {
         let subpaths = vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 3,
             fill_rule: VectorFillRule::NonZero,

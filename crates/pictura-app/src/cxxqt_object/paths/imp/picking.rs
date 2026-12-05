@@ -34,7 +34,8 @@ pub(in crate::cxxqt_object::paths) fn path_selection_hit(
     radius: f64,
 ) -> i32 {
     path(view)
-        .and_then(|path| hit_subpaths(&path.subpaths, x, y, radius))
+        .and_then(|path| path.component_range(hit_subpaths(&path.subpaths, x, y, radius)?))
+        .map(|range| range.start)
         .map_or(-1, |index| index as i32)
 }
 
@@ -96,7 +97,7 @@ pub(in crate::cxxqt_object::paths) fn path_selection_target_editable(view: &Pict
     })
 }
 
-pub(in crate::cxxqt_object::paths) fn path_editable_shape_layer(view: &PictureView) -> bool {
+pub(in crate::cxxqt_object) fn path_editable_shape_layer(view: &PictureView) -> bool {
     let rust = view.rust();
     if rust.session.read_only() {
         return false;
@@ -177,10 +178,12 @@ mod tests {
             smooth: false,
         };
         let line = pictura_core::path::Subpath {
+            operation: Default::default(),
             points: vec![point(2.0, 5.0), point(8.0, 5.0)],
             closed: false,
         };
         let square = pictura_core::path::Subpath {
+            operation: Default::default(),
             points: vec![
                 point(0.0, 0.0),
                 point(10.0, 0.0),

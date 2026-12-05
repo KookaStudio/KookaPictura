@@ -318,13 +318,27 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
             auto* menu = optionsMenu(page, layout, QStringLiteral("optionsPathOperations"),
                                      tr("Path Operations"), shapePathMenuIcon(0));
             const auto operations = addDrawingPathOperations(*menu);
-            for (auto* operation : operations) {
+            for (int i = 0; i < operations.size(); ++i) {
+                auto* operation = operations.at(i);
+                operation->setObjectName(QStringLiteral("optionsPathOperation%1").arg(i));
                 operation->setEnabled(false);
+                operation->setCheckable(i != 0);
+                if (i != 0) {
+                    connect(operation, &QAction::triggered, page, [this, i]() {
+                        if (controller_) controller_->changeSelectedPathOperation(i);
+                    });
+                }
             }
             auto* merge = addMergeShapeComponents(*menu);
             merge->setObjectName(QStringLiteral("optionsMergeShapeComponents"));
-            connect(menu, &QMenu::aboutToShow, page, [this, merge]() {
+            connect(menu, &QMenu::aboutToShow, page, [this, merge, operations]() {
                 const auto* view = controller_ ? controller_->view() : nullptr;
+                const bool canEdit = controller_ && controller_->pathSelectedComponentCount() > 0;
+                const int current = canEdit ? controller_->selectedPathOperation() : -1;
+                for (int i = 1; i < operations.size(); ++i) {
+                    operations.at(i)->setEnabled(canEdit);
+                    operations.at(i)->setChecked(i == current);
+                }
                 merge->setEnabled(view && path_selection_target_editable(*view)
                     && path_subpath_count(*view) >= 2);
             });
@@ -576,12 +590,25 @@ void OptionsBar::buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout
     for (int i = 0; i < drawingActions.size(); ++i) {
         auto* action = drawingActions.at(i);
         action->setObjectName(QStringLiteral("optionsPenOperation%1").arg(i));
-        if (i == 0) {
-            action->setCheckable(true);
-            action->setChecked(true);
+        action->setCheckable(true);
+        connect(action, &QAction::triggered, page, [this, i]() {
+            if (controller_) {
+                PenOptions options = pen_->get();
+                options.pathOperation = i;
+                pen_->set(options);
+            }
+        });
+    }
+    const auto syncOperations = [this, drawingActions]() {
+        const PenOptions options = pen_->get();
+        for (int i = 0; i < drawingActions.size(); ++i) {
+            drawingActions.at(i)->setChecked(i == options.pathOperation);
+            drawingActions.at(i)->setEnabled(options.mode != 2);
         }
-        // Pen currently publishes a new shape layer; boolean drawing is handled by the Shape tools.
-        action->setEnabled(false);
+    };
+    syncOperations();
+    if (controller_) {
+        connect(controller_, &ToolController::penOptionsChanged, page, syncOperations);
     }
     auto* merge = addMergeShapeComponents(*operations);
     merge->setObjectName(QStringLiteral("optionsPenMergeShapeComponents"));

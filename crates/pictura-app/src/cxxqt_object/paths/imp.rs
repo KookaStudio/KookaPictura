@@ -2,11 +2,17 @@ use super::*;
 
 mod picking;
 mod selection_ops;
+pub(in crate::cxxqt_object) use picking::path_editable_shape_layer;
 pub(super) use picking::{
-    path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer,
-    path_secondary_shape_overlay_points, path_selection_hit, path_selection_target_editable,
+    path_focus_shape_layer, path_pick_shape_layer, path_secondary_shape_overlay_points,
+    path_selection_hit, path_selection_target_editable,
 };
 pub(in crate::cxxqt_object) use selection_ops::snap_subpath_edges;
+mod path_operations;
+pub(super) use path_operations::{
+    path_change_component_operation, path_component_heads, path_component_operation,
+    path_set_drawing_operation,
+};
 pub(super) use selection_ops::{path_align_edges, path_arrange_components, path_drag_segment};
 
 mod merge_components;
@@ -405,12 +411,17 @@ pub(super) fn path_append_corner(
     constrain: bool,
 ) -> bool {
     begin_drawing(view.as_mut());
+    let operation = view.rust().path_drawing_operation;
     edit(view, |p| {
+        let start = p.editing_subpath().is_none();
         let (x, y) = match p.last_anchor() {
             Some(from) => snap(from, (x, y), constrain),
             None => (x, y),
         };
-        p.append_corner(x, y);
+        let (subpath, _) = p.append_corner(x, y);
+        if start {
+            path_operations::set_drawn_component(p, subpath, operation);
+        }
     })
     .is_some()
 }
@@ -703,8 +714,14 @@ pub(super) fn path_stage_freeform(
         .collect();
     let mut view = view;
     begin_drawing(view.as_mut());
+    let operation = view.rust().path_drawing_operation;
     edit(view, |p| {
-        p.add_freeform(&points, tolerance.clamp(0.5, 10.0), close)
+        if !p.add_freeform(&points, tolerance.clamp(0.5, 10.0), close) {
+            return false;
+        }
+        let subpath = p.subpaths.len() - 1;
+        path_operations::set_drawn_component(p, subpath, operation);
+        true
     }) == Some(true)
 }
 
@@ -780,11 +797,14 @@ pub(super) fn path_add_magnetic(
         reduced.extend(part);
     }
     begin_drawing(view.as_mut());
+    let operation = view.rust().path_drawing_operation;
     let added = edit(view.as_mut(), |path| {
         path.finish_editing();
+        let subpath = path.subpaths.len();
         for &(x, y) in &reduced {
             path.append_corner(x, y);
         }
+        path_operations::set_drawn_component(path, subpath, operation);
         if close {
             path.close_active_subpath();
         } else {
@@ -833,12 +853,27 @@ pub(super) fn path_move_subpath(view: Pin<&mut PictureView>, sp: i32, dx: f64, d
     let Some(sp) = index(sp) else {
         return false;
     };
-    drag_target(view, Some((dx, dy)), |p| p.move_subpath(sp, dx, dy)) == Some(true)
+    drag_target(view, Some((dx, dy)), |path| {
+        let Some(range) = path.component_range(sp) else {
+            return false;
+        };
+        for contour in range {
+            path.move_subpath(contour, dx, dy);
+        }
+        true
+    }) == Some(true)
 }
 
 pub(super) fn path_duplicate_subpath(view: Pin<&mut PictureView>, sp: i32) -> i32 {
     index(sp)
-        .and_then(|sp| edit(view, |p| p.duplicate_subpath(sp))?)
+        .and_then(|sp| {
+            edit(view, |path| {
+                let component = path.component_range(sp)?;
+                let start = path.subpaths.len();
+                path.subpaths.extend_from_within(component);
+                Some(start)
+            })?
+        })
         .map_or(-1, |s| s as i32)
 }
 
@@ -862,6 +897,13 @@ pub(super) fn path_remove_subpaths(mut view: Pin<&mut PictureView>, components: 
     if indices.is_empty() || indices.last().is_some_and(|&i| i >= path.subpaths.len()) {
         return false;
     }
+    let mut indices: Vec<_> = indices
+        .into_iter()
+        .filter_map(|index| path.component_range(index))
+        .flatten()
+        .collect();
+    indices.sort_unstable();
+    indices.dedup();
     let removed = edit(view.as_mut(), |path| {
         for &i in indices.iter().rev() {
             path.remove_subpath(i);

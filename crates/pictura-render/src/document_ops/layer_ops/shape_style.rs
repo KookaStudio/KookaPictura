@@ -371,6 +371,7 @@ pub fn resize_shape(
     let scaled: Vec<Subpath> = paths
         .into_iter()
         .map(|s| Subpath {
+            operation: Default::default(),
             points: s
                 .points
                 .into_iter()

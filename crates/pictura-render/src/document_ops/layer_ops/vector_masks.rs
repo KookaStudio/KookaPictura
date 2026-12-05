@@ -176,6 +176,7 @@ fn rect_subpath(rect: PsdRect) -> Subpath {
         smooth: false,
     };
     Subpath {
+        operation: Default::default(),
         points: vec![
             corner(rect.left, rect.top),
             corner(rect.right, rect.top),
@@ -447,6 +448,7 @@ mod tests {
             smooth: false,
         };
         let square = [Subpath {
+            operation: Default::default(),
             points: vec![
                 corner(1.0, 1.0),
                 corner(3.0, 1.0),
@@ -597,6 +599,7 @@ mod tests {
         };
         let data = pictura_codec::encode_vector_mask(
             &[Subpath {
+                operation: Default::default(),
                 points: vec![
                     corner(1.0, 1.0),
                     corner(3.0, 1.0),

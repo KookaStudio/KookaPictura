@@ -1,5 +1,8 @@
 use super::*;
-use pictura_core::{path::Subpath, Layer, VectorFillRule, VectorMask};
+use pictura_core::{
+    path::{PathOperation, Subpath},
+    Layer, VectorFillRule, VectorMask,
+};
 
 const LABEL: &str = "Merge Shape Components";
 const MASK_ROUND_TRIP_TOLERANCE: f64 = 1.0 / 256.0 - 1e-7;
@@ -44,9 +47,7 @@ fn apply_component_merge(rust: &mut PictureViewRust) -> Edit {
     let Some(path) = active_path_mut(doc, rust.active_path) else {
         return Edit::None;
     };
-    let Some(merged) =
-        pictura_select::merge_shape_components(&path.subpaths, VectorFillRule::NonZero, None)
-    else {
+    let Some(merged) = merge_paths(&path.subpaths, VectorFillRule::NonZero, None) else {
         return Edit::None;
     };
     path.subpaths = merged;
@@ -64,17 +65,53 @@ fn merged_layer(layer: &Layer, width: u32, height: u32) -> Option<Layer> {
     let mask = layer.vector_mask.as_ref()?;
     let rule = mask.subpaths.first()?.fill_rule;
     let original = pictura_render::vector_mask_paths(layer, width, height)?;
-    let result = pictura_select::merge_shape_components(&original, rule, Some(&mask.subpaths))?;
+    let ordered = original
+        .iter()
+        .any(|path| path.operation != PathOperation::Shared);
+    let result = merge_paths(&original, rule, Some(&mask.subpaths))?;
     let mut candidate = layer.clone();
     pictura_render::set_layer_shape_paths(&mut candidate, &result, width, height);
     let encoded = candidate.vector_mask.as_ref()?;
     if !mask_round_trip_matches(&result, &original, mask, encoded)
-        || !pictura_select::mask_fills_match(&mask.subpaths, &encoded.subpaths, rule)
+        || (!ordered && !pictura_select::mask_fills_match(&mask.subpaths, &encoded.subpaths, rule))
     {
         return None;
     }
     pictura_render::set_layer_live_shape(&mut candidate, None);
     Some(candidate)
+}
+
+fn merge_paths(
+    original: &[Subpath],
+    rule: VectorFillRule,
+    mask: Option<&[pictura_core::VectorSubpath]>,
+) -> Option<Vec<Subpath>> {
+    if original.len() < 2 {
+        return None;
+    }
+    if original
+        .iter()
+        .all(|path| path.operation == PathOperation::Shared)
+    {
+        return pictura_select::merge_shape_components(original, rule, mask);
+    }
+    let mut result = pictura_select::resolve_ordered_components(original, rule, mask)?;
+    if result.is_empty() {
+        return None;
+    }
+    if mask.is_some() {
+        result.extend(
+            original
+                .iter()
+                .filter(|path| !path.closed)
+                .cloned()
+                .map(|mut path| {
+                    path.operation = PathOperation::Shared;
+                    path
+                }),
+        );
+    }
+    Some(result)
 }
 
 /// The generic editor rewrites path records; refuse masks it cannot reproduce.
@@ -86,11 +123,7 @@ pub(super) fn mask_rewrite_safe(layer: &Layer, width: u32, height: u32) -> bool 
         return false;
     };
     let rule = first.fill_rule;
-    if mask
-        .subpaths
-        .iter()
-        .any(|path| path.operation != 1 || path.fill_rule != rule)
-    {
+    if mask.subpaths.iter().any(|path| path.fill_rule != rule) {
         return false;
     }
     let Some(original) = pictura_render::vector_mask_paths(layer, width, height) else {
@@ -123,6 +156,16 @@ fn mask_round_trip_matches(
         && result.iter().zip(&encoded.subpaths).all(|(path, stored)| {
             if let Some(index) = original.iter().position(|p| p == path) {
                 return stored == &mask.subpaths[index];
+            }
+            if !path.closed {
+                return original
+                    .iter()
+                    .zip(&mask.subpaths)
+                    .any(|(before, original)| {
+                        before.points == path.points
+                            && !before.closed
+                            && original.points == stored.points
+                    });
             }
             stored.closed
                 && stored.points.len() == path.points.len() + 1

@@ -810,11 +810,14 @@ free	path_add_magnetic	path_add_magnetic	api/layers_bridge.h	pictura_app/src/cxx
 free	path_align_edges	path_align_edges	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_append_corner	path_append_corner	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_arrange_components	path_arrange_components	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_change_component_operation	path_change_component_operation	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_close	path_close	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_close_and_save	path_close_and_save	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_commit_anchor	path_commit_anchor	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_commit_convert	path_commit_convert	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_commit_drag	path_commit_drag	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_component_heads	path_component_heads	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_component_operation	path_component_operation	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_convert_live_shape	path_convert_live_shape	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_delete_anchor	path_delete_anchor	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_drag_new_handles	path_drag_new_handles	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
@@ -850,6 +853,7 @@ free	path_selection_hit	path_selection_hit	api/layers_bridge.h	pictura_app/src/c
 free	path_selection_target_editable	path_selection_target_editable	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_selection_target_key	path_selection_target_key	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_set_corner	path_set_corner	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
+free	path_set_drawing_operation	path_set_drawing_operation	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_set_layer_target	path_set_layer_target	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_set_selection_focus	path_set_selection_focus	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_stage_freeform	path_stage_freeform	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
@@ -924,6 +928,7 @@ free	shape_active_style	shape_active_style	api/layers_bridge.h	pictura_app/src/c
 free	shape_add_layer	shape_add_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_add_path	shape_add_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_add_work_path_layer	shape_add_work_path_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
+free	shape_append_active_path	shape_append_active_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_can_paste_attributes	shape_can_paste_attributes	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_copy_attributes	shape_copy_attributes	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h
 free	shape_custom_count	shape_custom_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/shapes.cxxqt.h

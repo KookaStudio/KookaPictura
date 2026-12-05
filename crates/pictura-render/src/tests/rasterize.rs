@@ -425,6 +425,7 @@ fn a_pattern_filled_shape_rasterizes_with_the_document_pattern() {
     };
     let data = pictura_codec::encode_vector_mask(
         &[pictura_core::path::Subpath {
+            operation: Default::default(),
             points: vec![
                 corner(1.0, 1.0),
                 corner(7.0, 1.0),

@@ -589,6 +589,7 @@ mod tests {
 
     fn open_path() -> Subpath {
         Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (0.0, 100.0),
@@ -609,6 +610,7 @@ mod tests {
 
     fn closed_rect(w: f64, h: f64) -> Subpath {
         Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (0.0, 0.0),
@@ -678,6 +680,7 @@ mod tests {
     #[test]
     fn area_text_clips_to_closed_path() {
         let triangle = Subpath {
+            operation: Default::default(),
             points: vec![
                 PathPoint {
                     anchor: (0.0, 0.0),

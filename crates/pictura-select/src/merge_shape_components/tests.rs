@@ -7,6 +7,7 @@ fn rect(x: f64, y: f64, w: f64, h: f64, reverse: bool) -> Subpath {
         points.reverse();
     }
     Subpath {
+        operation: Default::default(),
         points: points
             .into_iter()
             .map(|anchor| PathPoint {

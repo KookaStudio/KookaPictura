@@ -187,6 +187,7 @@ fn mask_alpha_multiplies_raster_and_vector() {
     });
     layer.vector_mask = Some(VectorMask {
         subpaths: vec![VectorSubpath {
+            path_operation: Default::default(),
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,
