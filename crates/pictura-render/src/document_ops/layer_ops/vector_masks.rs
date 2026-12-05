@@ -4,7 +4,7 @@
 //! layer's preserved `vmsk`/`vsms` block, which stays the source of truth.
 
 use pictura_core::path::{PathPoint, Subpath};
-use pictura_core::{Document, Layer, LayerBlock, LayerMask, PsdRect, VectorMask};
+use pictura_core::{Document, Layer, LayerBlock, LayerMask, PsdRect, VectorFillRule, VectorMask};
 
 use super::paths::{resolve_path, resolve_path_mut};
 
@@ -60,6 +60,24 @@ pub(crate) fn effective_key(layer: &Layer) -> Option<&'static [u8; 4]> {
 pub fn vector_mask_paths(layer: &Layer, width: u32, height: u32) -> Option<Vec<Subpath>> {
     let key = effective_key(layer)?;
     pictura_codec::decode_vector_mask_paths(&layer.extra_block(key)?.data, width, height)
+}
+
+/// Editable contours only when the ordinary encoder can reproduce the mask
+/// records without discarding unsupported information. Does not compare flags.
+pub fn editable_vector_mask_paths(
+    layer: &Layer,
+    width: u32,
+    height: u32,
+) -> Option<(Vec<Subpath>, VectorFillRule)> {
+    let mask = layer.vector_mask.as_ref()?;
+    let rule = mask.subpaths.first()?.fill_rule;
+    if mask.subpaths.iter().any(|path| path.fill_rule != rule) {
+        return None;
+    }
+    let block = layer.extra_block(effective_key(layer)?)?;
+    let paths = pictura_codec::decode_vector_mask_paths(&block.data, width, height)?;
+    let canonical = pictura_codec::encode_vector_mask_with_rule(&paths, width, height, rule);
+    (block.data.get(8..) == canonical.get(8..)).then_some((paths, rule))
 }
 
 /// Replace (`Some`) or remove (`None`) the layer's `key` block.

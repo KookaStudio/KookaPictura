@@ -113,7 +113,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-21 | Align and distribute | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-22 | Auto-Align Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Behavioural parity only | #582 |
 | P-LAY-23 | Auto-Blend Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #583 |
-| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
+| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Merge Shapes preserves editable contours and upper appearance for compatible sibling shape layers (#532) | — |
 | P-LAY-25 | Merge Down appearance | Y | Y | Y | Unknown | in-scope | crates/pictura-render/src | none | Register records the result as UNRESOLVED when the target has non-default blend or opacity | #813 |
 | P-LAY-26 | Ctrl+J duplicate-group semantics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #590 |
 | P-LAY-27 | Smart-object stack modes | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #591 |

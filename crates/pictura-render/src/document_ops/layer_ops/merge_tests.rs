@@ -271,6 +271,169 @@ fn merge_down_bakes_an_adjustment_source() {
     assert_eq!(node_interleaved(merged), expected);
 }
 
+mod shape_layers {
+    use super::*;
+    use pictura_core::path::{PathOperation, PathPoint, Subpath};
+
+    fn box_path(bounds: PsdRect, operation: PathOperation) -> Subpath {
+        Subpath {
+            operation,
+            closed: true,
+            points: [
+                (bounds.left, bounds.top),
+                (bounds.right, bounds.top),
+                (bounds.right, bounds.bottom),
+                (bounds.left, bounds.bottom),
+            ]
+            .into_iter()
+            .map(|(x, y)| PathPoint {
+                anchor: (f64::from(x), f64::from(y)),
+                in_handle: None,
+                out_handle: None,
+                smooth: false,
+            })
+            .collect(),
+        }
+    }
+
+    fn two_shapes(lower: &[Subpath], upper: &[Subpath]) -> Document {
+        let white = solid("Base", rect(32, 32), 255, 255, 255, 255);
+        let mut doc = doc_with(32, 32, vec![white]);
+        let back =
+            crate::add_shape_layer(&mut doc, "0", [0, 0, 255, 255], "Lower", &lower[0], None);
+        let front =
+            crate::add_shape_layer(&mut doc, &back, [255, 0, 0, 255], "Upper", &upper[0], None);
+        crate::set_layer_shape_paths(
+            crate::resolve_path_mut(&mut doc, &back).unwrap(),
+            lower,
+            32,
+            32,
+        );
+        crate::set_layer_shape_paths(
+            crate::resolve_path_mut(&mut doc, &front).unwrap(),
+            upper,
+            32,
+            32,
+        );
+        doc
+    }
+
+    fn inputs() -> [String; 2] {
+        // Panel selection order is intentionally front first.
+        ["2".into(), "1".into()]
+    }
+
+    #[test]
+    fn merge_shapes_keeps_legacy_compound_fill() {
+        let shared = PathOperation::Shared;
+        let lower = [
+            box_path(at(2, 2, 22, 22), shared),
+            box_path(at(5, 5, 13, 13), shared),
+        ];
+        let upper = [
+            box_path(at(10, 4, 28, 21), shared),
+            box_path(at(15, 8, 24, 16), shared),
+        ];
+        let mut doc = two_shapes(&lower, &upper);
+        let paths = inputs();
+        assert!(can_merge_scope(&doc, &MergeScope::Selected(&paths)));
+        let result = merge_scope(&mut doc, MergeScope::Selected(&paths)).unwrap();
+        assert_eq!(doc.layers.len(), 2);
+        assert_eq!(result.path, "1");
+        assert_eq!(result.replaced, 2);
+        let merged = crate::resolve_path(&doc, &result.path).unwrap();
+        assert_eq!(crate::shape_fill_color(merged), Some([255, 0, 0, 255]));
+        let contours = crate::layer_shape_paths(merged, 32, 32).unwrap();
+        let geometry: Vec<_> = contours.iter().map(|path| &path.points).collect();
+        let original: Vec<_> = lower
+            .iter()
+            .chain(&upper)
+            .map(|path| &path.points)
+            .collect();
+        assert_eq!(geometry, original);
+        assert_eq!(
+            contours
+                .iter()
+                .map(|path| path.operation)
+                .collect::<Vec<_>>(),
+            [
+                PathOperation::Combine,
+                PathOperation::Continue,
+                PathOperation::Combine,
+                PathOperation::Continue
+            ],
+        );
+        let clip = rect(32, 32);
+        assert_eq!(crate::shape_coverage(merged, clip, 6, 6), 0);
+        assert_eq!(crate::shape_coverage(merged, clip, 11, 6), 255);
+        assert_eq!(crate::shape_coverage(merged, clip, 16, 10), 255);
+        assert_eq!(crate::shape_coverage(merged, clip, 23, 10), 0);
+    }
+
+    #[test]
+    fn merge_shapes_refuses_non_additive_upper_input() {
+        let lower = [box_path(at(2, 2, 25, 25), PathOperation::Combine)];
+        let paths = inputs();
+        for operation in [
+            PathOperation::Subtract,
+            PathOperation::Intersect,
+            PathOperation::Exclude,
+        ] {
+            for first in [false, true] {
+                let mut upper = [
+                    box_path(at(9, 6, 27, 21), PathOperation::Combine),
+                    box_path(at(12, 9, 18, 19), PathOperation::Combine),
+                ];
+                upper[usize::from(!first)].operation = operation;
+                let mut doc = two_shapes(&lower, &upper);
+                let before = doc.clone();
+                assert!(!can_merge_scope(&doc, &MergeScope::Selected(&paths)));
+                assert_eq!(
+                    merge_scope(&mut doc, MergeScope::Selected(&paths)),
+                    Err(MergeError::InvalidTarget)
+                );
+                assert_eq!(doc, before);
+            }
+        }
+    }
+
+    #[test]
+    fn merge_shapes_mixed_selection_still_merges_raster() {
+        let lower = [box_path(at(2, 2, 22, 22), PathOperation::Shared)];
+        let upper = [box_path(at(10, 4, 28, 21), PathOperation::Shared)];
+        let mut doc = two_shapes(&lower, &upper);
+        let paths = ["2".into(), "0".into()];
+        assert!(can_merge_scope(&doc, &MergeScope::Selected(&paths)));
+        let result = merge_scope(&mut doc, MergeScope::Selected(&paths)).unwrap();
+        assert_eq!(doc.layers.len(), 2);
+        let raster = crate::resolve_path(&doc, &result.path).unwrap();
+        assert!(!crate::is_shape_layer(raster));
+        assert!(raster.vector_mask.is_none());
+        assert!(!raster.channels().is_empty());
+        assert!(crate::is_shape_layer(&doc.layers[0]));
+    }
+
+    #[test]
+    fn merge_shapes_preserves_ordered_bottom() {
+        let lower = [
+            box_path(at(2, 2, 22, 22), PathOperation::Combine),
+            box_path(at(6, 6, 16, 16), PathOperation::Subtract),
+        ];
+        let upper = [box_path(at(12, 4, 28, 20), PathOperation::Combine)];
+        let mut doc = two_shapes(&lower, &upper);
+        let result = merge_scope(&mut doc, MergeScope::Selected(&inputs())).unwrap();
+        let merged = crate::resolve_path(&doc, &result.path).unwrap();
+        assert_eq!(
+            &crate::layer_shape_paths(merged, 32, 32).unwrap()[..2],
+            &lower
+        );
+        let clip = rect(32, 32);
+        assert_eq!(crate::shape_coverage(merged, clip, 4, 7), 255);
+        assert_eq!(crate::shape_coverage(merged, clip, 8, 8), 0);
+        assert_eq!(crate::shape_coverage(merged, clip, 13, 8), 255);
+    }
+}
+
 #[test]
 fn merge_layers_lands_topmost_and_resets_blend() {
     let mut a = solid("a", rect(4, 4), 10, 0, 0, 255);

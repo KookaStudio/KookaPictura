@@ -174,6 +174,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   `crates/pictura-render/src/document_ops/layer_ops/shape_layer.rs`
 - [x] **Export Layers To Files — core** (#587)
 - [ ] Export Layers' shared Save As option controls and Targa (#587, #625)
+- [x] Merge Shapes joins compatible selected shape layers as editable operands (#532)
 - [ ] Merge Down's result appearance when the target's blend mode or opacity is
       non-default (#813)
 

@@ -38,6 +38,7 @@
 #include <QtWidgets/QWidget>
 #include <QtWidgets/QWidgetAction>
 
+#include <algorithm>
 #include <utility>
 
 namespace pictura {
@@ -349,16 +350,15 @@ void MenuRegistrar::registerLayerCommands()
             && !selectedLayerPaths().isEmpty();
     });
 
-    // Merge Down and Merge Layers share one id (design D4): one selected layer
-    // merges down, two or more merge the selection, and the label follows the
-    // selection.
+    // Merge Down, Merge Layers, and Merge Shapes share one command and shortcut.
     commands_->setHandler(command_ids::LayerMergeLayers, [this]() {
         PictureView* view = activeView();
         const QStringList paths = selectedLayerPaths();
         if (!view || paths.isEmpty()) {
             return;
         }
-        if (runDocumentCommand(dialogParent(), *view, tr("Merge Layers"),
+        const auto* merge = commands_->action(command_ids::LayerMergeLayers);
+        if (runDocumentCommand(dialogParent(), *view, merge->text(),
                                [view, &paths] { view->merge_layers(paths); })) {
             if (panels_ && panels_->layersPanel()) {
                 panels_->layersPanel()->refresh();
@@ -373,8 +373,14 @@ void MenuRegistrar::registerLayerCommands()
     });
     commands_->setLabelProvider(command_ids::LayerMergeLayers, [this]() {
         PictureView* view = activeView();
+        const QStringList paths = selectedLayerPaths();
+        if (view && paths.size() > 1
+            && std::all_of(paths.begin(), paths.end(),
+                           [view](const QString& path) { return shape_is_shape(*view, path); })) {
+            return QCoreApplication::translate("PicturaCommands", "Merge Shapes");
+        }
         const QString path = layerAnchor();
-        const bool one = selectedLayerPaths().size() == 1;
+        const bool one = paths.size() == 1;
         const bool group = view && !path.isEmpty()
             && pictura::layers_api::rowForPath(*view, path).kind == QLatin1String("group");
         const bool fill = view && !path.isEmpty() && view->layer_is_fill_content(path);
