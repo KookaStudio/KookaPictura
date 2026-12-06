@@ -6,8 +6,6 @@ lives in `crates/`.
 
 ## Start here
 
-- `docs/dev/STATE.md` — resume anchor ("where things are"). Read it first;
-  update it at the end of a milestone.
 - `docs/dev/testing-conventions.md` — how every test layer is built and reports.
   The source of truth for test mechanics; don't restate it, follow it.
 - `DEVELOPING.md` — onboarding: build, architecture, common tasks, OpenSpec CLI.

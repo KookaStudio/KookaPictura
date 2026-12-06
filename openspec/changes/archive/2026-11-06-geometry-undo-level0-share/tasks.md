@@ -41,4 +41,4 @@
 - [x] 5.1 `structural_restore_profile` records the resize and reorder restore
       costs; `solo_mask_profile` compares one core with all cores. The design's
       measurement table holds the results.
-- [x] 5.2 Update `docs/dev/STATE.md` with the change and its numbers.
+- [x] 5.2 Document the change and its numbers.

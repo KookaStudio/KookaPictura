@@ -22,7 +22,6 @@
 
 ## 4. Docs and verification
 
-- [x] 4.1 Remove `CLR-6` from the parity register and record the change in
-  `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 4.1 Remove `CLR-6` from the parity register (`TASK-ALLOWS-DOCS`).
 - [x] 4.2 `openspec validate --all --strict`; `bash scripts/verify-fast.sh`;
   archive the change.

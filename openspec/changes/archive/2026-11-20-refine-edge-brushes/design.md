@@ -149,7 +149,7 @@ on drag when the pointer has moved at least a quarter of the dab radius.
 - Weak estimator → brushing can look subtle: the existing `estimate_coverage`
   only nudges coverage toward mid. The docs' strand-recovery parity criterion
   is not met by this estimator; the change records the geometry/approximation
-  ceiling in `docs/08-selection/refine-edge.md`, `docs/dev/STATE.md`, and the
+  ceiling in `docs/08-selection/refine-edge.md`, and the
   SEL-4 row instead of claiming it.
 - Proxy-resolution overlay → soft outline at high zoom: same accepted ceiling
   as the mask-overlay and filter-preview surfaces; the commit is exact.

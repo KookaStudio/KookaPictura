@@ -7,8 +7,7 @@
   source conflicts
 - [x] 1.2 Add the numbering note to `docs/dev/layers-panel-program.md` (this
   user-requested icon/cursor milestone takes M38; panel anatomy → M39,
-  filtering → M40, management → M41, styles → M42, smart objects → M43) and to
-  `docs/dev/STATE.md`
+  filtering → M40, management → M41, styles → M42, smart objects → M43)
 - [x] 1.3 Write `proposal.md`, `design.md`, this `tasks.md`, and the
   `specs/{application-shell,tool-framework,panel-rail,layers-panel,svg-cursors}`
   deltas
@@ -188,6 +187,6 @@
 
 ## 27. Close-out
 
-- [x] 27.1 Record the M38 result in `docs/dev/STATE.md`
+- [x] 27.1 Record the M38 result
 - [ ] 27.2 Archive the change (`openspec archive m38-icon-cursor-library`) and
   commit — deferred; this task explicitly does not commit

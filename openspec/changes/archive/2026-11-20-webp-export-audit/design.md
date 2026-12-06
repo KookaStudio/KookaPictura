@@ -36,8 +36,7 @@ control surface, and the Save For Web quality slider. The default stays 90.
 
 `docs/10-workflow-io/export-formats.md` lists WebP, its Transparency control,
 Quality for lossy WebP, and the Lossless control. `docs/11-cross-cutting/agent-control.md`
-adds `export_webp` to the Save permission row. `docs/dev/STATE.md` replaces the
-stale lossless-only ceiling with the #807 resolution.
+adds `export_webp` to the Save permission row. This resolves the stale lossless-only ceiling (#807).
 
 ## Risks
 

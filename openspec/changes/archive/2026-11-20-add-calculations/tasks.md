@@ -26,7 +26,7 @@
 ## 5. Documentation and registers
 
 - [x] 5.1 Update `docs/08-selection/channel-based-masking.md`: resolve the Result-default and Selection-combine open questions, record the mask/opacity, preview, and 8-bit narrowing decisions as inferred, mark SEL-013's Calculations behaviour shipped where it applies, and replace the stale `pictura_channels::calc` module-map line with the shipped `pictura-render::calculations` module.
-- [x] 5.2 Flip parity register row SEL-2 to SHIPPED with its evidence and issue link, tick `ROADMAP.md`'s Calculations item, and update `docs/dev/STATE.md`; verify with `bash scripts/guard.sh` and a docs commit carrying `TASK-ALLOWS-DOCS`.
+- [x] 5.2 Flip parity register row SEL-2 to SHIPPED with its evidence and issue link, tick `ROADMAP.md`'s Calculations item; verify with `bash scripts/guard.sh` and a docs commit carrying `TASK-ALLOWS-DOCS`.
 
 ## 6. Integration
 

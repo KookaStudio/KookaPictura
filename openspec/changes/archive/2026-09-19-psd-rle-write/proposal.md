@@ -59,5 +59,5 @@ specified here alongside the composite it shares a section with.
   refreshed `default_document_bytes_are_unchanged` golden.
 - `crates/pictura-codec/tests/oracle.rs`: the psd-tools/ImageMagick oracle must
   still open and decode the RLE output.
-- `docs/dev/psd-support-roadmap.md` and `docs/dev/STATE.md`: G12 moves to
+- `docs/dev/psd-support-roadmap.md`: G12 moves to
   shipped.

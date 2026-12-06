@@ -58,4 +58,4 @@ None.
   - `panels/panel_column.h`, `panels/panel_float.cpp`: a read accessor for the
     existing child-overlay test hook. Panel hosting does not change.
   - `tests/tst_document_float.cpp`: the new cases
-- `docs/dev/doc-code-parity-gaps.md` (UI-14) and `docs/dev/STATE.md`.
+- `docs/dev/doc-code-parity-gaps.md` (UI-14).

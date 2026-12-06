@@ -47,5 +47,5 @@
 - [x] 4.3 `openspec validate m30-canvas-transparency --strict`;
   `openspec validate --all --strict`
 - [x] 4.4 `bash scripts/guard.sh`
-- [x] 4.5 Update `docs/dev/STATE.md` with the M30 result
+- [x] 4.5 Document the M30 result
 - [x] 4.6 Archive the change (`openspec archive m30-canvas-transparency`) and commit

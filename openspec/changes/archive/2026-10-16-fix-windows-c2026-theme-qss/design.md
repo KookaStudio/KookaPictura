@@ -119,7 +119,6 @@ has no net diff against `master`.
    this PR.
 4. Once the Windows job is green, revert the gate/paths; confirm
    `.github/workflows/windows.yml` matches `master`; record the revert.
-5. Update `docs/dev/STATE.md`.
 
 ## Open Questions
 

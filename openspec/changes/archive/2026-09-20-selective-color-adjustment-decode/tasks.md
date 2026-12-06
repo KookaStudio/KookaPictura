@@ -50,4 +50,4 @@
 - [x] 8.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 8.2 `bash scripts/verify-full.sh` and a headless self-test; record counts. Confirm the ag-psd oracle ran (install `ag-psd`) rather than self-skipped, and confirm the fixture is byte-stable across a `scripts/generate-fixtures.py` rerun.
 - [x] 8.3 `openspec validate selective-color-adjustment-decode --strict` and `openspec validate --all --strict`.
-- [x] 8.4 Commit code + openspec + fixture. No `docs/` change is expected; any roadmap/`STATE.md` update stays a separate `TASK-ALLOWS-DOCS` commit.
+- [x] 8.4 Commit code + openspec + fixture. No `docs/` change is expected; any roadmap update stays a separate `TASK-ALLOWS-DOCS` commit.

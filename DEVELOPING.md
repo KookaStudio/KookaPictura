@@ -46,13 +46,15 @@ The documentation corpus has three layers:
 - [`docs/`](docs/README.md) — the long-form behavioral contract: what the
   application is supposed to do. **Read-only unless the task allows docs changes**
   (a `docs/` commit needs `TASK-ALLOWS-DOCS`).
-- [`docs/dev/STATE.md`](docs/dev/STATE.md) — the resume anchor: where things
-  are right now. Read it first, but treat its counts as a snapshot.
+- [`openspec/`](openspec/) — capability specs and the design, task list, and
+  test plan for each change.
 - [`docs/dev/testing-conventions.md`](docs/dev/testing-conventions.md) — how
   every test layer is built and reports; the source of truth for test mechanics.
 
-Where to start: read this file, then `docs/dev/STATE.md`, then the crate that
-owns the behavior you are changing.
+Start with this guide and the crate that owns the behavior you are changing.
+Use [ROADMAP.md](ROADMAP.md) for project status and tracking issues. To resume
+a specific change, read its issue and pull request alongside its OpenSpec
+proposal, design, and test plan.
 
 ## Prerequisites
 
@@ -1107,6 +1109,5 @@ manifest and metainfo on pull requests that change them.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — provenance, asset, and dependency rules.
 - [`docs/README.md`](docs/README.md) — how to read the spec corpus.
 - [`ROADMAP.md`](ROADMAP.md) — what ships, what is planned, what is not.
-- [`docs/dev/STATE.md`](docs/dev/STATE.md) — resume anchor: where things are.
 - [`docs/dev/psd-support-roadmap.md`](docs/dev/psd-support-roadmap.md) — the
   detailed PSD/PSB gap ledger.

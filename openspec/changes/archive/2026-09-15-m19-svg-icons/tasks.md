@@ -42,5 +42,4 @@
 - [x] 7.2 `cmake -S . -B build && cmake --build build`
 - [x] 7.3 fixture and no-argument self-tests exit 0
 - [x] 7.4 `cargo fmt/clippy/test`; `openspec validate --all --strict`; `guard.sh`
-- [x] 7.5 Update `docs/dev/STATE.md` with a `TASK-ALLOWS-DOCS` message
 - [x] 7.6 Archive the change and commit

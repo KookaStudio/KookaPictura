@@ -53,6 +53,6 @@
 - [x] 4.3 Run `openspec validate --all --strict` and
   `python3 scripts/check-test-plan.py`; confirm the change validates and every
   scenario row resolves to a test.
-- [x] 4.4 Update `docs/dev/STATE.md` for the new panel behavior
+- [x] 4.4 Document the new panel behavior
   (`TASK-ALLOWS-DOCS`), archive the change, commit with `(#905)`, and open the
   pull request with the plan's manual rows (none) noted.

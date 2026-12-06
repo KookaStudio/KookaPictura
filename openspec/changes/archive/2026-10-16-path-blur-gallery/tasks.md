@@ -28,7 +28,7 @@
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/06-filters/blur-gallery.md`,
-  `docs/11-cross-cutting/open-questions.md`, and `docs/dev/STATE.md`
+  `docs/11-cross-cutting/open-questions.md`
   (`blur-filters.md` and `filters-overview.md` state only CS6 facts and
   stay as they are).
 

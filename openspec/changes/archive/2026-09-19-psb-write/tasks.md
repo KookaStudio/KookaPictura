@@ -38,7 +38,7 @@
 ## 7. Docs and state
 
 - [ ] 7.1 Update `docs/dev/psd-support-roadmap.md`: move G9/P5 to shipped (PSB write; dimensions to 300 000).
-- [ ] 7.2 Update `docs/dev/STATE.md` with the shipped change and the `write_psb` entry point.
+- [ ] 7.2 Document the shipped change and the `write_psb` entry point.
 - [ ] 7.3 Commit the docs change separately with `TASK-ALLOWS-DOCS`.
 
 ## 8. PSB tagged-block big-key correction

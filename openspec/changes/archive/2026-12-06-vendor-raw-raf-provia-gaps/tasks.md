@@ -6,5 +6,5 @@
 - [x] Fit HS10, X20, S2 Pro and X-T2; add the nine approved proxies
 - [x] Regenerate `camera-jpeg-fits.json` and `fujifilm_camera_jpeg_matrices.rs`
 - [x] Update the RAF colour tests' body and proxy lists
-- [x] Update `PARITY.md`, `ROADMAP.md` and `docs/dev/STATE.md`
+- [x] Update `PARITY.md`, `ROADMAP.md`
 - [x] Open the follow-up for the S100FS, S5000 and DBP for GX680

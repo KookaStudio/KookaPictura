@@ -9,5 +9,5 @@
 - [x] 2.3 `dng/demosaic/mod.rs`: `demosaic`, `DemosaicMethod`, `CameraRgb`, checks and budget
 
 ## 3. Close
-- [x] 3.1 ROADMAP raw lines and STATE.md
+- [x] 3.1 ROADMAP raw lines
 - [x] 3.2 Archive the change

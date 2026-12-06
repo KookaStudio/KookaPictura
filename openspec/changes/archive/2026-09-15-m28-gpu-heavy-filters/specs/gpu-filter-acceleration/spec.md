@@ -81,6 +81,6 @@ least ~10× faster on the GPU than the CPU baseline recorded at ~7.1 s.
 #### Scenario: Surface Blur speedup is recorded
 
 - **WHEN** Surface Blur is timed at 1024×1024 on the GPU and against the CPU
-  baseline and the evidence is recorded in `STATE.md` / the M28 brief
+  baseline and the evidence is recorded in the M28 brief
 - **THEN** the recorded timing shows the GPU completing the filter at least ~10×
   faster than the CPU baseline

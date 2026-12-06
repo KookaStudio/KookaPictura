@@ -21,7 +21,7 @@
 ## 4. Docs and metadata
 
 - [x] 4.1 Update the Help-menu and diagnostics docs to record the shipped surface.
-- [x] 4.2 Update `ROADMAP.md` and `docs/dev/STATE.md`.
+- [x] 4.2 Update `ROADMAP.md`.
 
 ## 5. Gates
 

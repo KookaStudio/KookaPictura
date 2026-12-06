@@ -20,6 +20,6 @@
 ## 4. Close-out
 
 - [x] 4.1 Re-run the 17000² `MemoryMax=2G` cases (`te_cgroup_commit`).
-- [x] 4.2 Docs: `docs/dev/STATE.md`; ROADMAP unchanged (no roadmap item for #1290).
+- [x] 4.2 ROADMAP unchanged (no roadmap item for #1290).
 - [x] 4.3 `openspec validate --all --strict`, `scripts/check-test-plan.py`, one build, `verify-fast`.
 - [x] 4.4 Archive the change in the PR.

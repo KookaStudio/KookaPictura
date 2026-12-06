@@ -21,10 +21,10 @@
 ## 4. Measurement
 
 - [x] 4.1 Lower the `open_psd` heap guard baseline to the new 4250² peak.
-- [x] 4.2 M12 at 12000² and 17000² under `MemoryMax=2G`; record in `docs/dev/STATE.md`.
+- [x] 4.2 M12 at 12000² and 17000² under `MemoryMax=2G`; record.
 
 ## 5. Close-out
 
-- [x] 5.1 `docs/dev/STATE.md`, `ROADMAP.md` if it lists the item.
+- [x] 5.1 `ROADMAP.md` if it lists the item.
 - [x] 5.2 `openspec validate --all --strict`, `check-test-plan.py`, one build, `verify-fast`.
 - [x] 5.3 Archive the change.

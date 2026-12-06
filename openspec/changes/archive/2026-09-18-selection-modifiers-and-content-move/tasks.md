@@ -37,5 +37,5 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Update `docs/dev/STATE.md` with the new behavior, test counts, and the content-move ceilings.
-- [ ] 6.2 Commit the change (no `docs/` edits beyond `STATE.md`, which carries `TASK-ALLOWS-DOCS`).
+- [ ] 6.1 Document the new behavior, test counts, and the content-move ceilings.
+- [ ] 6.2 Commit the change.

@@ -27,7 +27,7 @@ approximated from the strokes and labelled non-parity.
   document, synced on document, tool, and tip changes.
 - New `crates/pictura-app/cpp/tests/tst_brush_tip_preview.cpp` Qt Test suite
   and its `tests/CMakeLists.txt` entry.
-- `docs/dev/STATE.md`: record the feature.
+- Record the feature.
 
 ## Capabilities
 

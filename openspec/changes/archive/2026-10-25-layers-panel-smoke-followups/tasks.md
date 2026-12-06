@@ -44,7 +44,6 @@
 - [x] Add white document-sized masks to the fixture's Invert and Solid Fill rows.
 - [x] Regenerate `assets/layers_panel_smoke.psd`.
 - [x] Update the Layers panel and layer-management docs.
-- [x] Update `docs/dev/STATE.md`.
 
 ## 6. Verification and archive
 

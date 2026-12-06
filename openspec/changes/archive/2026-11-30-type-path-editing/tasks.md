@@ -19,5 +19,5 @@
 
 ## Close-out
 
-- [x] `ROADMAP.md` (#1684 ticked), `PARITY.md` (P-TYP-03 note and tracking; no row or total change), `docs/dev/STATE.md`
+- [x] `ROADMAP.md` (#1684 ticked), `PARITY.md` (P-TYP-03 note and tracking; no row or total change)
 - [x] `openspec validate --all --strict`, `scripts/check-test-plan.py`, then archive the change

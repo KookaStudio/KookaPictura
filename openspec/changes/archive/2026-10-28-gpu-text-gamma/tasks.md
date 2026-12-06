@@ -18,7 +18,7 @@
 
 ## 4. Documentation
 
-- [x] 4.1 Update the stale text-gamma GPU sentence in `docs/dev/STATE.md`; verify the note names the proxied-type GPU path and the proxy-less CPU path
+- [x] 4.1 Update the stale text-gamma GPU sentence; verify the note names the proxied-type GPU path and the proxy-less CPU path
 
 ## 5. Integration verification
 
@@ -28,5 +28,4 @@
 
 ## 6. Delivery
 
-- [x] 6.1 Commit the `docs/dev/STATE.md` update separately with `TASK-ALLOWS-DOCS`
 - [x] 6.2 Archive the change with `openspec archive gpu-text-gamma`; verify only `archive/` remains under `openspec/changes/`

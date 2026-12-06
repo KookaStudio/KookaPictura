@@ -49,5 +49,5 @@ button the panel-group menu already covers.
   default on.
 - `crates/pictura-app/cpp/panels/percent_field.cpp` — centred popup.
 - `crates/pictura-app/cpp/theme.cpp`, a new self-test TU (keeps
-  `selftest.cpp` at its allowance), `docs/dev/STATE.md`.
+  `selftest.cpp` at its allowance).
 - No Rust change; no new dependencies.

@@ -58,4 +58,4 @@ four consumers opacity stops and midpoints.
   `layer_style_pages.cpp`
 - `crates/pictura-app/cpp/tests/tst_fill_tools.cpp`,
   `tst_image_adjustments.cpp`
-- `ROADMAP.md`, `PARITY.md`, `docs/dev/STATE.md`
+- `ROADMAP.md`, `PARITY.md`

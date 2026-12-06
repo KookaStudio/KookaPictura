@@ -78,7 +78,7 @@
 
 - [x] 9.1 Update `ROADMAP.md` for #568/#569/#600/#604/#809; verify the ticked/links rules in `scripts/check-roadmap.py` (or the equivalent guard).
 - [x] 9.2 Update `docs/dev/doc-code-parity-gaps.md` rows IMG-16, IMG-17, CLR-3, CLR-7 and add the #809/raster ICC rows; verify the guard.
-- [x] 9.3 Update `docs/dev/STATE.md` with the bundle summary and ceilings.
+- [x] 9.3 Document the bundle summary and ceilings.
 - [x] 9.4 Run the full gate: `openspec validate --all --strict`, `bash scripts/verify-fast.sh`, and `bash scripts/verify-full.sh`; verify the test report has no missing suites.
 - [x] 9.5 Archive `color-management-bundle` with `openspec archive` and verify `scripts/check-openspec-archived.sh` passes.
 - [x] 9.6 Write the PR body with the manual test-plan rows and the exact issue links; verify the PR template checks.

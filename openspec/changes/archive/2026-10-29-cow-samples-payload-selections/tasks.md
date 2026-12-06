@@ -35,5 +35,5 @@
 - [x] 5.1 Run `bash scripts/verify-fast.sh` and `bash scripts/check-file-size.sh`; also run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, and `cargo test --workspace --doc`; fix any failure
 - [x] 5.2 Run `openspec validate cow-samples-payload-selections --strict` and `python3 scripts/check-test-plan.py`; fix any format finding
 - [x] 5.3 Record the measured before/after capture cost and retained memory for a document with native samples, a smart-object payload, preserved byte blocks, `layer_section_extra`, and a selection in the PR description; add an ignored allocation profile only if the numbers are unclear
-- [x] 5.4 Update `docs/dev/STATE.md` (history retention and Document clone claims) and `ROADMAP.md` if a tracked item is shipped; carry `TASK-ALLOWS-DOCS` in the docs commit and verify `bash scripts/guard.sh` accepts it
+- [x] 5.4 Document history retention and Document clone claims and update `ROADMAP.md` if a tracked item is shipped; carry `TASK-ALLOWS-DOCS` in the docs commit and verify `bash scripts/guard.sh` accepts it
 - [x] 5.5 Archive the change in the same pull request: `openspec archive cow-samples-payload-selections` (or `openspec sync-specs`), then re-run `openspec validate --all --strict`; only `openspec/changes/archive/` may remain

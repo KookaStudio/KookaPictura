@@ -31,7 +31,7 @@ serial CMake via Unix Makefiles, `ld.bfd` linking, `opt-level = 2` applied to al
   `psd-tools` and runs the whole suite. CI gains registry caching, `sccache`
   artifact caching, `lld`, Ninja, and `CARGO_INCREMENTAL=0`.
 - **Docs.** `AGENTS.md` documents the test suite and headless mode; the testing
-  strategy and STATE anchors are refreshed.
+  strategy is refreshed.
 
 ## Capabilities
 
@@ -53,5 +53,5 @@ serial CMake via Unix Makefiles, `ld.bfd` linking, `opt-level = 2` applied to al
 - `scripts/verify-full.sh`, `scripts/verify-fast.sh` — linker, Ninja, headless.
 - `.github/workflows/ci.yml` — three jobs, Qt, caching, nextest, oracles.
 - `AGENTS.md`, `docs/11-cross-cutting/testing-strategy.md`,
-  `docs/01-architecture/build-and-packaging.md`, `docs/dev/STATE.md`.
+  `docs/01-architecture/build-and-packaging.md`.
 - No Rust API, document, codec, compositor, or new-dependency change.

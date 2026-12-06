@@ -99,6 +99,6 @@ content-versioning design the other items do not.
   mid-stroke crop-vs-patched equality test; a histogram-cost check; a decode
   copy/budget check; a self-test check that a stroke on a large document leaves
   the canvas correct and that no per-dab path rebuilds the full image.
-- Docs: `docs/dev/STATE.md` and `docs/dev/canvas-view-spec.md` if the milestone
+- Docs: `docs/dev/canvas-view-spec.md` if the milestone
   close-out requires it; `docs/` changes carry `TASK-ALLOWS-DOCS`.
 - No new dependencies: the work uses `rayon`, `lcms2`, and Qt already present.

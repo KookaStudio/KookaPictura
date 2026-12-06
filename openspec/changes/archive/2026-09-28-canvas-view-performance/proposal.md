@@ -68,7 +68,7 @@ composite fallback row-parallel.
   straight-alpha helpers unchanged); `cpp/image_view.{h,cpp}`,
   `cpp/panels/navigator_panel.cpp`; a new
   `selftest_*.cpp`; `CMakeLists.txt` registration for any new `.cpp`.
-- Docs: `docs/dev/STATE.md`, `docs/dev/canvas-compositing-plan.md`,
+- Docs: `docs/dev/canvas-compositing-plan.md`,
   `docs/dev/canvas-view-spec.md`.
 - Dependency: `rayon` (new direct dependency; justified by the CPU fallback for
   documents past the GPU buffer limits and for unsupported stacks).

@@ -71,6 +71,5 @@ menu model.
   `pictura_raw` (exit 528) retired and `scripts/selftest-budget.txt` lowered.
 - **Dependencies:** none added. **Upstream:** #394 landed (`20e9f695`).
 - **Docs:** `docs/GLOSSARY.md` defines "Pictura Raw" as "the 11 PV2012 Basic
-  controls" and `docs/dev/STATE.md` says the dialog has no tabs/histogram/
-  preview; both go stale and are **deferred** (`docs/` changes need
+  controls"; the glossary update is **deferred** (`docs/` changes need
   `TASK-ALLOWS-DOCS`), not part of this change.

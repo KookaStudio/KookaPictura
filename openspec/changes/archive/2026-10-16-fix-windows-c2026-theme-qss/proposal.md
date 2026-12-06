@@ -32,7 +32,7 @@ Release PR at all.
   release-please-only job `if:`) so the fix is validated on this PR. This is
   scaffolding and is reverted within this change: the final diff leaves
   `.github/workflows/windows.yml` unchanged.
-- Record the fix and the guard in `docs/dev/STATE.md`.
+- Record the fix and the guard.
 
 ## Capabilities
 
@@ -54,7 +54,5 @@ _(none)_
   literal-limit guard, standard-library Python only, no new dependency.
 - `.github/workflows/windows.yml` — temporary PR gate/paths relaxation used to
   validate the fix, reverted within this change (no net diff).
-- `docs/dev/STATE.md` — record the outcome and the guard (commit carries
-  `TASK-ALLOWS-DOCS`).
 - Follow-up (not in this change): the same release-only gate on `appimage.yml`
   remains a latent copy of the feature-CI blind spot.

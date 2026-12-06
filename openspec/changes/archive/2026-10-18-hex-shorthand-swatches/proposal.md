@@ -44,7 +44,7 @@ register row `CLR-6`).
 - `crates/pictura-app/cpp/frame_build.cpp` — register the panel's grid.
 - `crates/pictura-app/cpp/tests/` — new `tst_color_picker`, one new
   `tst_swatches_panel` case, and the CMake test list.
-- `docs/dev/doc-code-parity-gaps.md` and `docs/dev/STATE.md`.
+- `docs/dev/doc-code-parity-gaps.md`.
 - No Rust change; no new dependencies.
 
 ## Ceilings

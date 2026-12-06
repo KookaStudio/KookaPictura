@@ -15,5 +15,5 @@
 
 ## 4. Close
 - [x] 4.1 Follow-up issue for the CR2 white level (#1587)
-- [x] 4.2 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 4.2 ROADMAP, PARITY, PROVENANCE
 - [x] 4.3 Archive the change

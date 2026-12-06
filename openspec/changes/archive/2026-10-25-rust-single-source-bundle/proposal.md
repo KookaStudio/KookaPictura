@@ -106,7 +106,7 @@ Qt widgets stay in C++.
   - The `kToolTable` references in `docs/GLOSSARY.md`,
     `docs/02-ui-ux/search-bar.md` and `docs/dev/refactor-tool-architecture.md`
     follow the move.
-  - `docs/dev/STATE.md` is updated. `docs/dev/doc-code-parity-gaps.md` row CLR-7 (#604)
+  - `docs/dev/doc-code-parity-gaps.md` row CLR-7 (#604)
   narrows to the gamut triangle and the 16/32-bit fields, because CMYK now
   goes through the working profile.
 - Out of scope: #275, #277, #278, #280, #783, #359, the non-layer paint-mode

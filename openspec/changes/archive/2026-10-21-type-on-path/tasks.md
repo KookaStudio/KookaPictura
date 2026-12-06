@@ -29,4 +29,4 @@
 - [x] 5.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`.
 - [x] 5.2 Build the app and run `tst_type_on_path`.
 - [x] 5.3 `openspec validate type-on-path --strict`, then archive the change.
-- [x] 5.4 Tick the roadmap item and record the capability in `docs/dev/STATE.md`.
+- [x] 5.4 Tick the roadmap item and record the capability.

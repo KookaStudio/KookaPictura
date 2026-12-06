@@ -14,8 +14,7 @@
 > user-requested milestone takes the **M38** number, so the layers-panel stages
 > shift by one: panel anatomy → **M39**, filtering/search → **M40**, management
 > operations → **M41**, styles/effects → **M42**, smart objects / vector masks /
-> layer comps → **M43**. `layers-panel-program.md` and `docs/dev/STATE.md` carry
-> the same note.
+> layer comps → **M43**. See `layers-panel-program.md` for the program.
 
 ## 1. Scope
 

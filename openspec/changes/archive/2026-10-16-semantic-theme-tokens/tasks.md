@@ -45,6 +45,5 @@
 
 ## 5. Docs
 
-- [x] 5.1 Record the rename in `docs/dev/STATE.md` (the commit carries
-  `TASK-ALLOWS-DOCS` per the AGENTS.md docs rule); leave the earlier milestone
+- [x] 5.1 Record the rename; leave the earlier milestone
   entries that mention old token names as historical record.

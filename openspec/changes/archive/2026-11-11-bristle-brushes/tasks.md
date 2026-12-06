@@ -25,5 +25,5 @@
 ## 4. Verification and close-out
 
 - [x] 4.1 Run `cargo fmt`, `cargo clippy`, targeted `cargo test`, the Qt suite, file-size, guard, and `openspec validate --all --strict`.
-- [x] 4.2 Update `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md` with `TASK-ALLOWS-DOCS`.
+- [x] 4.2 Update `docs/dev/doc-code-parity-gaps.md` with `TASK-ALLOWS-DOCS`.
 - [x] 4.3 Archive the change with `openspec archive bristle-brushes`.

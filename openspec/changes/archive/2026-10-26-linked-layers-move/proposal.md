@@ -55,4 +55,4 @@ None.
   `impl_layers_select.rs` (link-state query), `cxxqt_object/state.rs`.
 - Tests: new `tst_linked_layers`, Rust unit tests, updated self-test.
 - Docs: `docs/05-layers/layer-management-ui.md`,
-  `docs/02-ui-ux/panels/layers-panel.md`, `docs/dev/STATE.md`.
+  `docs/02-ui-ux/panels/layers-panel.md`.

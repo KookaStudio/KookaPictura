@@ -10,5 +10,5 @@
 - [x] 2.3 `dng/cr2.rs`: the CR2 reader
 
 ## 3. Close
-- [x] 3.1 ROADMAP raw lines and STATE.md
+- [x] 3.1 ROADMAP raw lines
 - [x] 3.2 Archive the change

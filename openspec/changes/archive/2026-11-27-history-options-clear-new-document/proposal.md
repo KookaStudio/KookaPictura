@@ -73,5 +73,4 @@ None.
 - Tests: Rust history/save unit tests and a new Qt Test suite
   `tst_history_options`.
 - Docs (separate `TASK-ALLOWS-DOCS` commit): `ROADMAP.md`, `PARITY.md`,
-  `docs/dev/doc-code-parity-gaps.md` PAN-6, `docs/dev/m42-panel-menus.md`, and
-  `docs/dev/STATE.md`.
+  `docs/dev/doc-code-parity-gaps.md` PAN-6, `docs/dev/m42-panel-menus.md`.

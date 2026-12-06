@@ -21,6 +21,6 @@
 
 ## 4. Docs and integration
 
-- [x] 4.1 Update `docs/03-tools/marquee-selection.md`, `docs/03-tools/lasso-selection.md`, `docs/08-selection/selection-tools-overview.md`, and `docs/dev/STATE.md`; verify the wording matches the new behavior and the docs commit carries `TASK-ALLOWS-DOCS`.
+- [x] 4.1 Update `docs/03-tools/marquee-selection.md`, `docs/03-tools/lasso-selection.md`, `docs/08-selection/selection-tools-overview.md`; verify the wording matches the new behavior and the docs commit carries `TASK-ALLOWS-DOCS`.
 - [x] 4.2 Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `openspec validate --all --strict`, and `TASK_ALLOWS_DOCS=1 bash scripts/verify-fast.sh`; verify they pass.
 - [x] 4.3 Run `openspec archive selection-marquee-feedback`; verify the change moves under `openspec/changes/archive/`.

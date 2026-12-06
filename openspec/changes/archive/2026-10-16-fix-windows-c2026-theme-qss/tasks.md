@@ -42,7 +42,5 @@
 
 ## 4. Record and validate
 
-- [x] 4.1 Update `docs/dev/STATE.md` with the fix, the guard, and the reverted
-  gate. Verify: the resume anchor names the outcome and the guard; the commit
-  carries `TASK-ALLOWS-DOCS`.
+- [x] 4.1 Record the fix, the guard, and the reverted gate.
 - [x] 4.2 Validate the change. Verify: `openspec validate --all --strict` exits 0.

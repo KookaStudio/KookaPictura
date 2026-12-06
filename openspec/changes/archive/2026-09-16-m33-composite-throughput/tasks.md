@@ -8,7 +8,7 @@
   conditions and their per-pixel fallbacks, the fused readback, the
   command-buffer clear with its buffer usage, and the byte-identity arguments for
   each
-- [x] 1.4 Update `docs/dev/canvas-compositing-plan.md` §3 M33 and `docs/dev/STATE.md`
+- [x] 1.4 Update `docs/dev/canvas-compositing-plan.md` §3 M33
   "Next" to the frozen scope (row-wise source/mask, fused readback, GPU-side
   clear, evidence; resident source buffers deferred)
 
@@ -74,7 +74,7 @@
 - [x] 7.2 `openspec validate m33-composite-throughput --strict`;
   `openspec validate --all --strict`
 - [x] 7.3 `bash scripts/guard.sh` (docs carry the `TASK-ALLOWS-DOCS` marker)
-- [x] 7.4 Update `docs/dev/STATE.md` with the M33 result
+- [x] 7.4 Document the M33 result
 - [ ] 7.5 Archive the change (`openspec archive m33-composite-throughput`) and
   commit — deferred: runs after this close-out (the archive/commit step is
   intentionally left to the orchestrator, not part of the verification pass)

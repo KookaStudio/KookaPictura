@@ -48,7 +48,7 @@ for codec decode.
 - `crates/pictura-codec/tests/fixtures/knockout.psd` (generated).
 - `crates/pictura-render/tests/fixtures/knockout_*.rgba` (generated) +
   `crates/pictura-render/tests/oracle/knockout_oracle.rs`.
-- Fixtures README and the roadmap/STATE open-question notes.
+- Fixtures README and the roadmap open-question notes.
 - No new dependency (psd-tools and python3 are existing oracle tools).
 - Ceiling: the reference is psd-tools, not a Photoshop pixel dump; the manual
   Photoshop reopen stays deferred.

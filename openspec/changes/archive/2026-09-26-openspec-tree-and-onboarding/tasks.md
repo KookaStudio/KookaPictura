@@ -21,7 +21,7 @@
 
 - [x] 4.1 Rewrite the 99 flat refs in `docs/GLOSSARY.md`. Verify: `grep -c "openspec/specs/[a-z0-9-]*/spec.md" docs/GLOSSARY.md` prints `0` (nested `openspec/specs/<domain>/<cap>/spec.md` forms remain).
 - [x] 4.2 Update the OpenSpec section of root `AGENTS.md` to the `{domain}/{capability}` layout, the mirrored delta path, and the pinned version.
-- [x] 4.3 Update `docs/dev/STATE.md` — OpenSpec version `1.13.2`, the nested tree, 110 specs.
+- [x] 4.3 Record the OpenSpec version `1.13.2`, the nested tree, 110 specs.
 - [x] 4.4 Update `.serena/memories/` (`core.md`, `task_completion.md`, `suggested_commands.md`) flat paths to the tree. Verify: `grep -rn "openspec/specs/<flat>" .serena/memories/` finds none.
 - [x] 4.5 Commit the `docs/` changes with `TASK-ALLOWS-DOCS` (guard rule 4). Verify: `bash scripts/guard.sh` passes.
 

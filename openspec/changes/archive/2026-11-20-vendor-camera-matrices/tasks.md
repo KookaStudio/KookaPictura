@@ -14,5 +14,5 @@
 - [x] 3.2 `dng/cr2.rs`: as-shot neutral from tag `0x4001`, colour from the table
 
 ## 4. Close
-- [x] 4.1 ROADMAP raw lines and STATE.md
+- [x] 4.1 ROADMAP raw lines
 - [x] 4.2 Archive the change

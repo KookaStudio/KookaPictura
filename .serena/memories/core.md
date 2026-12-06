@@ -15,13 +15,13 @@ Documentation-first reimplementation of **Adobe Photoshop CS6 (v13)** in **Rust 
 ```
 docs/          spec corpus + docs/dev/ working notes (read-only unless the task allows docs)
 openspec/      change proposals (changes/) + canonical capability specs (specs/)
-crates/        engine crates + the app (see crate table in docs/dev/STATE.md)
+crates/        engine crates + the app (see the crate table in DEVELOPING.md)
 scripts/       verification gates + Python oracle tools
 ```
 
-`docs/dev/STATE.md` is the resume anchor ("where things are") — read it first for current work,
-but treat its counts/facts as a snapshot, not durable truth. `docs/dev/testing-conventions.md` is
-the source of truth for how every test layer is built and reports. `AGENTS.md` is the agent guide.
+`ROADMAP.md` indexes shipped and open work. Use the tracking issue, pull request, and
+OpenSpec records to resume a specific change. `docs/dev/testing-conventions.md` is the source
+of truth for how every test layer is built and reports. `AGENTS.md` is the agent guide.
 
 ## Project-wide invariants
 

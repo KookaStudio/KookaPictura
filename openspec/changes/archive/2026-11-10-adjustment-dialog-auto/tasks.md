@@ -23,7 +23,7 @@
 
 - [x] Tick `ROADMAP.md` item for #578
 - [x] Close `ADJ-8` in `docs/dev/doc-code-parity-gaps.md`
-- [x] Record the change in `docs/dev/STATE.md`
+- [x] Record the change
 
 ## Verify
 

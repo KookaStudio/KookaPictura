@@ -85,7 +85,6 @@ session UI state, not a document capability).
   `// ponytail:` note).
 - `crates/pictura-app/cpp/main.cpp` — the `m39_*` self-test steps with fresh
   exit codes.
-- `docs/dev/m39-panel-anatomy.md`, `docs/dev/STATE.md` — the brief and the
-  program status.
+- `docs/dev/m39-panel-anatomy.md` — the brief.
 - No new dependency, no PSD format change, no compositor change. Every mutation
   keeps the M34 composite-then-record convention.

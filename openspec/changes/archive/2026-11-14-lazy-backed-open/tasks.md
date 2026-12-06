@@ -25,10 +25,10 @@
 
 ## 5. Measurement
 
-- [x] 5.1 M12 at 17000², eager and lazy; M24 free and under `MemoryMax=2G`; record in `docs/dev/STATE.md`. Follow-ups #1320 (save estimate), #1321 (first-paint gap).
+- [x] 5.1 M12 at 17000², eager and lazy; M24 free and under `MemoryMax=2G`; record. Follow-ups #1320 (save estimate), #1321 (first-paint gap).
 
 ## 6. Close-out
 
-- [x] 6.1 `docs/dev/STATE.md`, `ROADMAP.md`.
+- [x] 6.1 `ROADMAP.md`.
 - [x] 6.2 `openspec validate --all --strict`, `check-test-plan.py`, one build, `verify-fast`.
 - [x] 6.3 Archive the change.

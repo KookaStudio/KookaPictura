@@ -30,5 +30,5 @@
 ## 5. Docs and state
 
 - [x] 5.1 Update `docs/dev/psd-support-roadmap.md`: move G12 to shipped (RLE write is the default; composite + layer channels/mask), and note the P2.5/P3 wording that the write baseline is now RLE.
-- [x] 5.2 Update `docs/dev/STATE.md` with the shipped change and the new golden baseline.
+- [x] 5.2 Document the shipped change and the new golden baseline.
 - [ ] 5.3 Commit the docs change separately with `TASK-ALLOWS-DOCS`.

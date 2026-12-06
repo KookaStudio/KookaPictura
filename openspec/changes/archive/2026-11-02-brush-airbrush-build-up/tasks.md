@@ -6,5 +6,5 @@
 - [x] UI: Brush options-bar Airbrush toggle, Brush panel Build-up row, two-view sync
 - [x] Shortcut: `ToolController::toggleAirbrush`, `Shift+Alt+P`, stamp bar sync, `workspaceKeys()`
 - [x] Tests: extend the tool-options restart case with the Airbrush flag
-- [x] Docs: parity-gap row TOOL-30, `ROADMAP.md`, `STATE.md`
+- [x] Docs: parity-gap row TOOL-30, `ROADMAP.md`
 - [x] Verify: `openspec validate --all --strict`, test plan, Rust and Qt suites

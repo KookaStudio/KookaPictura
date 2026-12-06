@@ -28,5 +28,5 @@
 
 ## 5. Docs and verification
 
-- [x] 5.1 Parity register TOOL-24 -> SHIPPED; tick the ROADMAP item; update `docs/dev/STATE.md`.
+- [x] 5.1 Parity register TOOL-24 -> SHIPPED; tick the ROADMAP item.
 - [x] 5.2 `openspec validate --all --strict`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, targeted `cargo test`/`ctest`; the full `verify-fast` gate runs in CI.

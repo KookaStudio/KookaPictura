@@ -95,8 +95,7 @@ added (the two new session fields extend the existing store).
 - `assets/icons/panel.columnsOne.svg`, `assets/icons/panel.columnsTwo.svg`, and
   the matching `assets/pictura.qrc` entries (implemented in the asset task; this
   change does not touch assets).
-- `docs/dev/m40-tools-panel.md` — the brief; `docs/dev/STATE.md` — the program
-  status.
+- `docs/dev/m40-tools-panel.md` — the brief.
 - No new dependency, no Rust/bridge/document/compositor change, no PSD format
   change. Every mutation keeps the M34 composite-then-record convention (no
   mutation is added at all).

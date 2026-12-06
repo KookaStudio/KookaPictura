@@ -47,4 +47,4 @@
 - [ ] 6.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`.
 - [ ] 6.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [ ] 6.3 `openspec validate --all --strict`.
-- [ ] 6.4 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md`; commit with `TASK-ALLOWS-DOCS`.
+- [ ] 6.4 Update `docs/dev/psd-support-roadmap.md`; commit with `TASK-ALLOWS-DOCS`.

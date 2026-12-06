@@ -17,5 +17,5 @@
 ## 4. Verification
 
 - [x] 4.1 `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, the Qt suites, `openspec validate --all --strict`, `scripts/verify-fast.sh` (the only failure is the pre-existing local `ramp_Divide.rgba` ImageMagick fixture mismatch, unrelated to this change).
-- [x] 4.2 Update `docs/dev/STATE.md` (docs change; carries `TASK-ALLOWS-DOCS`). No `ROADMAP.md` change: no feature shipped or removed.
+- [x] 4.2 No `ROADMAP.md` change: no feature shipped or removed.
 - [x] 4.3 Archive the change into `openspec/specs/ui/channels-panel` in this pull request.

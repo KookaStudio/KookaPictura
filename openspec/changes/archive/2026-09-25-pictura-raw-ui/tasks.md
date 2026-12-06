@@ -24,7 +24,7 @@
 
 ## 5. Docs and OpenSpec
 
-- [x] 5.1 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md`.
+- [x] 5.1 Update `docs/dev/psd-support-roadmap.md`.
 - [x] 5.2 Add the `pictura-raw` capability delta, proposal, and design under `openspec/changes/pictura-raw-ui/`.
 
 ## 6. Verification

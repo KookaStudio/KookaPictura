@@ -4,7 +4,7 @@
 - **Type:** a user-requested milestone that pairs with M40 (M41 was the
   Preferences dialog in M40's plan; the user asked for the panel column in the
   same breath). It interrupts the Layers-panel program, which shifts by two
-  behind the M40/M41 pair (see `docs/dev/STATE.md`).
+  behind the M40/M41 pair.
 - **Contract:** `docs/02-ui-ux/preferences.md` (`UI-010`, `Use Shift Key For
   Tool Switch` default on, General pane), `docs/02-ui-ux/workspace-and-docks.md`
   (`UI-003`, dock rules), `docs/02-ui-ux/panels/layers-panel.md` (`PAN-001`), and

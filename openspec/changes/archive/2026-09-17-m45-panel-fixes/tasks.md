@@ -97,8 +97,7 @@
 - [x] 5.7 `git status --porcelain` is scoped to this proposal (the M45 code plus
   docs and OpenSpec; no unrelated files); record the capability count stays
   **60** after archive
-- [x] 5.8 Record M45 in `docs/dev/STATE.md` and shift the program line to M46
-  filtering/search, M47 management, M48 styles/effects, M49 smart objects —
-  STATE is handled at close-out
+- [x] 5.8 Record M45 and shift the program line to M46
+  filtering/search, M47 management, M48 styles/effects, M49 smart objects.
 - [ ] 5.9 Archive the change (`openspec archive m45-panel-fixes`) and commit —
   deferred; this task does not commit

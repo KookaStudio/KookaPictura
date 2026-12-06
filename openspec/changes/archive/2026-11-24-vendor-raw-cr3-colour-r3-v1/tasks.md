@@ -12,5 +12,5 @@
 
 ## 3. Close
 - [x] 3.1 Follow-up issue for the R8 Mark II and the bodies without a usable sample
-- [x] 3.2 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 3.2 ROADMAP, PARITY, PROVENANCE
 - [x] 3.3 Archive the change

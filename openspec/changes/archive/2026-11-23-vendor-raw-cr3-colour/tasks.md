@@ -10,5 +10,5 @@
 
 ## 3. Close
 - [x] 3.1 Follow-up issue #1579 for the R3, the PowerShot V1, the R6 Mark III pair and the RP / R50 rows
-- [x] 3.2 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 3.2 ROADMAP, PARITY, PROVENANCE
 - [x] 3.3 Archive the change

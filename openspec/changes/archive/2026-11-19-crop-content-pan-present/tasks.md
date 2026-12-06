@@ -15,7 +15,7 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Remove the crop content pan from the remaining `ponytail:` debt list in `docs/dev/STATE.md`; commit with `TASK-ALLOWS-DOCS` and verify `bash scripts/guard.sh` passes.
+- [x] 3.1 Remove the crop content pan from the remaining `ponytail:` debt list; commit with `TASK-ALLOWS-DOCS` and verify `bash scripts/guard.sh` passes.
 
 ## 4. Verification
 

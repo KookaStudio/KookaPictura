@@ -43,4 +43,4 @@
 - [x] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 7.2 `bash scripts/verify-full.sh` and a headless self-test; record counts. Confirm the ag-psd oracle ran (install `ag-psd`) rather than self-skipped, and confirm the fixture is byte-stable across a `scripts/generate-fixtures.py` rerun.
 - [x] 7.3 `openspec validate curves-adjustment-decode --strict` and `openspec validate --all --strict`.
-- [x] 7.4 Commit. No `docs/` change is expected; any roadmap/`STATE.md` update stays a separate `TASK-ALLOWS-DOCS` commit. Done in this close-out: code + openspec + fixture, then a separate docs commit.
+- [x] 7.4 Commit. No `docs/` change is expected; any roadmap update stays a separate `TASK-ALLOWS-DOCS` commit. Done in this close-out: code + openspec + fixture, then a separate docs commit.

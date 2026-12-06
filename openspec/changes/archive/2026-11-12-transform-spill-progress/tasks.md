@@ -12,6 +12,6 @@
 
 ## 3. Close-out
 
-- [x] 3.1 Docs: `docs/dev/STATE.md`; ROADMAP unchanged (no roadmap item for #1290).
+- [x] 3.1 ROADMAP unchanged (no roadmap item for #1290).
 - [x] 3.2 `openspec validate --all --strict`, `scripts/check-test-plan.py`, one build, `verify-fast`.
 - [x] 3.3 Archive the change in the PR.

@@ -78,6 +78,6 @@ handler appear disabled; no requirement text changes.
 - Tests: new `tst_file_menu` and `tst_statistics`, an Extended/Standard case in
   `tst_edition_gating`, and the test CMake list.
 - Documentation: parity register UI-8, `docs/02-ui-ux/menus.md`,
-  `ROADMAP.md`, and `docs/dev/STATE.md`.
+  `ROADMAP.md`.
 - No new dependency: the merge reuses `load_files_into_stack` and
   `set_smart_object_stack_mode`; the dialog is Qt only.

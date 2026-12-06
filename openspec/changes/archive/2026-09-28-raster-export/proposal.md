@@ -59,7 +59,7 @@ no encode edge at all. This closes the round trip and the two tracking issues
   extraction out of `buffer_to_image`.
 - **Self-test**: one C++ self-test check (append-only exit code) covering the
   export round trip, the format-aware default, and the no-history contract.
-- **Docs**: `docs/dev/STATE.md` record (carries `TASK-ALLOWS-DOCS`). No behavior
+- No behavior
   change to `docs/`; the long-form contract in `save-and-save-as.md` and
   `export-formats.md` is already written.
 - **Dependencies**: none added.

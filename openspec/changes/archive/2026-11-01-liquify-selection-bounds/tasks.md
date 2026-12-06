@@ -58,7 +58,5 @@
   --output-on-failure`.
 - [x] 5.2 Run `python3 scripts/check-test-plan.py` and `openspec validate --all
   --strict`.
-- [x] 5.3 Update `docs/dev/STATE.md` and commit the docs with
-  `TASK-ALLOWS-DOCS`.
 - [x] 5.4 Archive the change with `openspec archive liquify-selection-bounds`
   and confirm `scripts/check-openspec-archived.sh` passes.

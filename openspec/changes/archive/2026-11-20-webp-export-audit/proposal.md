@@ -22,7 +22,7 @@ lossy WebP export, but the merged surface still has gaps:
   value answers `invalid_param` and writes nothing.
 - Widen the Export As Quality control to 0 through 100, matching the engine and
   the control surface.
-- Update the export-format, agent-control, and STATE docs to describe the lossy
+- Update the export-format and agent-control docs to describe the lossy
   path, the Lossless control, and `export_webp`.
 
 ## Capabilities
@@ -40,4 +40,4 @@ lossy WebP export, but the merged surface still has gaps:
 - `crates/pictura-app/cpp/tests/tst_control_editing.cpp`
 - `crates/pictura-app/cpp/tests/tst_export_as.cpp`
 - `docs/10-workflow-io/export-formats.md`, `docs/11-cross-cutting/agent-control.md`,
-  and `docs/dev/STATE.md`
+

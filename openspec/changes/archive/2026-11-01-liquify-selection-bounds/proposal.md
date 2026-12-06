@@ -65,7 +65,7 @@ None.
 - Tests: `crates/pictura-filters/src/distort/liquify/tests.rs`,
   `crates/pictura-app/src/cxxqt_object/filter_tools/liquify/imp.rs`,
   `crates/pictura-app/cpp/tests/tst_liquify_dialog.cpp`.
-- Docs: `docs/dev/STATE.md` only; the behavioural contract already states the
+- The behavioural contract already states the
   rule.
 - No new dependencies, no file-format change (meshes are process-local; Liquify
   is not a smart filter).

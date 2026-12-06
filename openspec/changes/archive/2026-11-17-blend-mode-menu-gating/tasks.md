@@ -97,8 +97,7 @@
   edge case to state the interim disabled-current-mode policy pending #490;
   also correct the stale six-mode Lab lists in
   `crates/pictura-app/src/cxxqt_object/fade.rs`,
-  `docs/06-filters/filters-overview.md`, and `docs/dev/STATE.md` to the
-  documented eight modes;
+  `docs/06-filters/filters-overview.md` to the documented eight modes;
   verify `rg -n '14 modes|14 available|13 unavailable|13 unsupported'
   docs/05-layers/blend-modes.md` returns nothing, the printed list still has 15
   names, and the edge case names #490.

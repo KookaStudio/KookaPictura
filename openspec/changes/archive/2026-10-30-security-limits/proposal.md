@@ -40,6 +40,6 @@ with #844 (`harden-untrusted-input`). Three gaps remain:
 - `pictura-codec`: `profile_probe.rs`, `ghostscript.rs`.
 - `pictura-app`: `control_server.cpp`; `tst_untrusted_input`.
 - Docs: `docs/dev/doc-code-parity-gaps.md` (XC-6),
-  `docs/dev/mcp-agentic-control-plan.md` (path rules), `docs/dev/STATE.md`,
+  `docs/dev/mcp-agentic-control-plan.md` (path rules),
   `ROADMAP.md`.
 - No new dependencies.

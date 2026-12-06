@@ -17,7 +17,7 @@
 ## 3. Ratchet, spec, and docs
 
 - [x] 3.1 Update `bridge_count_within_budget` and `openspec/specs/ui/view-seam-adapters/spec.md` to record the shipped bridge budget of 74 (shrink-only) and keep the `cxxqt_object.rs` ceiling at 1,204; verify `cargo nextest run -p pictura-app bridge_count_within_budget` passes and `openspec validate --all --strict` passes.
-- [x] 3.2 Update `docs/dev/STATE.md` and `docs/dev/refactor-view-seam.md`: the 74-bridge count, the checked-in bridge list that replaced the inline `.files([...])` list, the checked-in verb manifest and both drift tests, and what was deliberately not done (membrane generation, per-membrane stamps, verb pruning). Commit the docs with `TASK-ALLOWS-DOCS`; verify `bash scripts/guard.sh` passes on the commit.
+- [x] 3.2 Update `docs/dev/refactor-view-seam.md`: the 74-bridge count, the checked-in bridge list that replaced the inline `.files([...])` list, the checked-in verb manifest and both drift tests, and what was deliberately not done (membrane generation, per-membrane stamps, verb pruning). Commit the docs with `TASK-ALLOWS-DOCS`; verify `bash scripts/guard.sh` passes on the commit.
 
 ## 4. Integration
 

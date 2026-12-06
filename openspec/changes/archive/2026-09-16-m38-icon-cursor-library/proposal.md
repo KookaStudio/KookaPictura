@@ -11,8 +11,7 @@ panel by its icon.
 This is a user-requested interruption to the layers-panel program. It takes the
 **M38** number, so the layers-panel stages shift by one (panel anatomy → M39,
 filtering → M40, management → M41, styles → M42, smart objects → M43); the
-numbering note is recorded in `docs/dev/layers-panel-program.md` and
-`docs/dev/STATE.md`. The frozen contract is
+numbering note is recorded in `docs/dev/layers-panel-program.md`. The frozen contract is
 `docs/dev/m38-icon-cursor-library.md`.
 
 ## What Changes
@@ -77,8 +76,7 @@ compositor behaviour.
 - `assets/icons/*.svg`, `assets/cursors/*.svg`, `assets/pictura.qrc` — the new
   assets and the regenerated resource list.
 - `scripts/gen_qrc.sh` (new) — regenerates `pictura.qrc` from the asset dirs.
-- `docs/dev/m38-icon-cursor-library.md`, `docs/dev/layers-panel-program.md`,
-  `docs/dev/STATE.md` — the contract and the numbering note.
+- `docs/dev/m38-icon-cursor-library.md`, `docs/dev/layers-panel-program.md` — the contract and the numbering note.
 - No new dependency, no Rust change, no PSD or compositor change. Selecting an
   unimplemented tool remains impossible, so canvas routing and the options bar
   are untouched.

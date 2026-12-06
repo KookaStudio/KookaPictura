@@ -66,6 +66,5 @@ None.
   `tools_marquee.cpp`, `dialogs.{h,cpp}`, `menu_edit.cpp`,
   `image_view.{h,cpp}`, `image_view_document.cpp`, and
   `tests/tst_refine_edge.cpp`.
-- `docs/08-selection/refine-edge.md`, `docs/dev/STATE.md` (ceiling paragraph,
-  currently lines 5220-5223), `docs/dev/doc-code-parity-gaps.md`, `ROADMAP.md`.
+- `docs/08-selection/refine-edge.md`, `docs/dev/doc-code-parity-gaps.md`, `ROADMAP.md`.
 - No new dependencies; no new C++ translation unit; no new capability.

@@ -18,5 +18,5 @@
 - [x] 3.3 `RawSaveOptionsDialog`, `runRawSaveImage`, Save Image button and status in the Pictura Raw dialog; nested-dialog runner from the coordinator
 
 ## 4. Close
-- [x] 4.1 ROADMAP, parity-gap register, STATE.md
+- [x] 4.1 ROADMAP, parity-gap register
 - [x] 4.2 Archive the change

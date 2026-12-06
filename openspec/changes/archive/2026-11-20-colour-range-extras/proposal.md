@@ -72,7 +72,7 @@ None.
   `.cpp` and is registered in `cmake/sources/`.
 - `pictura-adjust`: Replace Color calls the moved shared helper; behaviour is
   unchanged.
-- Documentation: `docs/dev/doc-code-parity-gaps.md`, `docs/dev/STATE.md`, and
+- Documentation: `docs/dev/doc-code-parity-gaps.md`, and
   `ROADMAP.md` record what shipped and what remains; the docs change is covered
   by `TASK-ALLOWS-DOCS` in the commit.
 - No new external dependencies and no new document fields.

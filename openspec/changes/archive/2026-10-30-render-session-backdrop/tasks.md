@@ -41,4 +41,4 @@
 - [x] 5.1 Run `cargo nextest run -p pictura-render -p pictura-app` and `ctest --test-dir build -R '^tst_properties_preview$' --output-on-failure`; verify all pass.
 - [x] 5.2 Run `bash scripts/verify-fast.sh`; verify fmt, clippy, the test report, the file-size check, the guard, and OpenSpec validation pass.
 - [x] 5.3 Re-run the profiles from 1.1 on the branch build and record the before/after in the PR description; verify the numbers come from the branch build.
-- [x] 5.4 Update `docs/dev/STATE.md` with the change and its measured win; verify `scripts/guard.sh` accepts the commit with `TASK-ALLOWS-DOCS`.
+- [x] 5.4 Document the change and its measured win; verify `scripts/guard.sh` accepts the commit with `TASK-ALLOWS-DOCS`.

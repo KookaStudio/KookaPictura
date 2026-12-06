@@ -43,7 +43,7 @@
 
 ## 6. Integration and closeout
 
-- [x] 6.1 Update `ROADMAP.md`, the UI-7 row in `docs/dev/doc-code-parity-gaps.md`, and `docs/dev/STATE.md`, and verify `bash scripts/guard.sh` accepts the docs change with `TASK-ALLOWS-DOCS`.
+- [x] 6.1 Update `ROADMAP.md`, the UI-7 row in `docs/dev/doc-code-parity-gaps.md`, and verify `bash scripts/guard.sh` accepts the docs change with `TASK-ALLOWS-DOCS`.
 - [x] 6.2 Verify every `test-plan.md` slot exists, then run `openspec validate --all --strict`, `cargo nextest run -p pictura-render -p pictura-script -p pictura-app`, the offscreen `tst_view_menu`, `tst_edition_gating`, `tst_rulers_guides`, `tst_smart_guides` and `tst_command_tree` suites under the CPU budget, and `bash scripts/verify-fast.sh`; fix every failure.
 - [x] 6.3 Archive the change with `openspec archive view-menu-view-state` and verify `bash scripts/check-openspec-archived.sh` passes.
 - [x] 6.4 List the test plan's manual rows in the PR body as the reviewer checklist and verify the PR body contains each one.

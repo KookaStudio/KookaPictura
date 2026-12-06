@@ -419,8 +419,7 @@ buffer.
 The app composites through `pictura_render::composite_rgba` /
 `composite_active`; a gradient/pattern stroke renders there with no command,
 panel, or `CMakeLists.txt` change. No authoring UI and no C++ self-test check are
-added. `docs/dev/STATE.md` is the only doc that would name the change and is
-updated separately under `TASK-ALLOWS-DOCS`.
+added.
 
 ## Risks / Trade-offs
 

@@ -42,4 +42,4 @@
 - [x] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 7.2 `bash scripts/verify-fast.sh` and a headless self-test; record counts.
 - [x] 7.3 `openspec validate layer-effects-satin --strict` and `openspec validate --all --strict`.
-- [x] 7.4 Commit with the new golden fixture; state the fixture addition in the commit message. Update `docs/dev/STATE.md` separately under `TASK-ALLOWS-DOCS` if the milestone anchor is advanced.
+- [x] 7.4 Commit with the new golden fixture; state the fixture addition in the commit message.

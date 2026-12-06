@@ -32,6 +32,6 @@
 ## 5. Gates, validation, and archive
 
 - [x] 5.1 Wire `python3 scripts/check-parity.py --self-check` and `python3 scripts/check-parity.py` into BOTH the docs-only fast path and the parallel `start_check` batch of `scripts/verify-fast.sh`, and into the guards CI workflow; verify both verify-fast paths and the guards workflow run them and a deliberately broken total fails.
-- [x] 5.2 Update `docs/dev/STATE.md` with the tracker location and the assessed baselines; verify the commit carries `TASK-ALLOWS-DOCS` for the `docs/` changes.
+- [x] 5.2 Document the tracker location and the assessed baselines; verify the commit carries `TASK-ALLOWS-DOCS` for the `docs/` changes.
 - [x] 5.3 Run `openspec validate --all --strict`, `python3 scripts/check-parity.py --self-check`, `python3 scripts/check-parity.py`, and `python3 scripts/check-test-plan.py`; verify all pass before review.
 - [x] 5.4 Archive the change with `openspec archive quantified-parity-tracker` and verify `bash scripts/check-openspec-archived.sh` passes.

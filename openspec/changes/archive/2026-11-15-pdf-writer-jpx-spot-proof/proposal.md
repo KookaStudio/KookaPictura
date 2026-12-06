@@ -59,4 +59,4 @@ exists. The dialog therefore advertises capabilities it lacks, and the
   `tst_proof_setup`, and poppler/psd-tools oracle checks.
 - Docs: `ROADMAP.md`, the parity-gap register, the JPEG 2000 dependency note,
   `docs/01-architecture/color-management.md` (application-level proof setup),
-  and `docs/dev/STATE.md`. No new domain or layout change.
+. No new domain or layout change.

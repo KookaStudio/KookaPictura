@@ -35,7 +35,7 @@ Two gaps in the action engine also block the documented Batch overrides:
   Destinations are `None`, `Save And Close`, and `Folder`. Errors either stop
   the batch or are logged to a file.
 - Persist the last-used Batch options.
-- Update the parity register (`AUTO-3`), `ROADMAP.md`, and `docs/dev/STATE.md`.
+- Update the parity register (`AUTO-3`), `ROADMAP.md`.
 
 **Non-goals:** the `Import` and `Bridge` sources (no acquire plug-ins or Bridge
 exist; Mini-Bridge is #624), Create Droplet (#617, which will reuse

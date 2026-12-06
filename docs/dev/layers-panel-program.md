@@ -16,8 +16,8 @@
   a different milestone.
 
 > Milestone-numbering note. This program claims **M36–M43**. The deferred
-> canvas-performance tracks previously sketched as "M36–M38" in
-> `docs/dev/STATE.md` (history copy-on-write, resident GPU layer sources, 256²
+> canvas-performance tracks previously sketched as "M36–M38" (history
+> copy-on-write, resident GPU layer sources, 256²
 > tiles) are **renumbered/deferred after M43**; `docs/dev/canvas-compositing-plan.md`
 > is left untouched, so its older M36–M38 references now point at this program's
 > milestones and must be read as the perf tracks by name, not by number.
@@ -279,8 +279,7 @@ XL > 4, at this repo's pace).
 
 ### M36 — Layer attributes end-to-end (M, Core) — done
 
-Implemented as `openspec/changes/m36-layer-attributes` (archived); the result is
-recorded in `docs/dev/STATE.md`.
+Implemented by the [archived layer attributes change](../../openspec/changes/archive/2026-09-16-m36-layer-attributes/proposal.md).
 
 - `Layer.fill: u8`, `Layer.lock: LockFlags`, `Layer.color: ColorLabel`; update
   44 literal sites / 14 files; no new dependency.
@@ -433,9 +432,8 @@ New from this research:
   A new group is stored with a `Normal` blend rather than `PassThrough`; the
   choice is invisible while the group is empty and may need revisiting when a
   group-with-children parity baseline exists.
-- **Perf-track numbering collision.** The deferred canvas-perf tracks are
-  labelled M36–M38 in `docs/dev/STATE.md`; this program reuses those numbers.
-  `docs/dev/canvas-compositing-plan.md` is frozen and still uses them.
+- **Perf-track numbering collision.** This program and the frozen
+  `docs/dev/canvas-compositing-plan.md` use M36–M38 for different tracks.
 - **Layer identity.** Comps/link sets/styles ultimately need a stable layer id
   (`lyid`, resource 1044); the model has none. Needed by M43 (and comps).
 - **`write_psd` unknown-tag preservation.** The codec currently drops unknown

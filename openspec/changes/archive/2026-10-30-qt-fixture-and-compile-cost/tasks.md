@@ -104,5 +104,5 @@ There are two declared exceptions to "compile once":
 - [x] 12.4 Measure each group 10 experiment cold and warm, before and after (declared exception to compile-once). Keep or revert each one by the rule, and fill the experiment table in `design.md` §7.
 - [x] 12.5 Decide on engine profile overrides from task 1.3's numbers and the Qt layer's wall time (design §10), and record the decision.
 - [x] 12.6 Run the clean-rebuild check (`ninja -C build -t clean && cmake --build build --parallel 12`), a configure with `-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON` into a throwaway build dir, and the remaining manual rows of `test-plan.md`.
-- [x] 12.7 Update `docs/dev/STATE.md` with the new numbers in a commit of its own whose message carries `TASK-ALLOWS-DOCS`. Verify with `GUARD_BASE=master bash scripts/guard.sh`.
+- [x] 12.7 Document the new numbers in a commit of its own whose message carries `TASK-ALLOWS-DOCS`. Verify with `GUARD_BASE=master bash scripts/guard.sh`.
 - [x] 12.8 Run `bash scripts/verify-fast.sh`, archive the change with `openspec archive qt-fixture-and-compile-cost`, and list the plan's manual rows in the PR body. Verify that `scripts/check-openspec-archived.sh` passes.

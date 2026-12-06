@@ -23,4 +23,4 @@
 ## 4. Tests and docs
 
 - [x] 4.1 Engine and bridge unit tests; `tst_paths_panel` and `tst_layers_mask_commands` cases.
-- [x] 4.2 Tick `ROADMAP.md`, update the parity-gap register and `STATE.md`.
+- [x] 4.2 Tick `ROADMAP.md`, update the parity-gap register.

@@ -25,7 +25,7 @@
 ## 4. Docs and bookkeeping
 
 - [x] 4.1 Update `docs/06-filters/other-filters.md` and `public_docs/filter-video-other-digimarc.md`
-- [x] 4.2 Tick the feature in `ROADMAP.md`, update `docs/dev/STATE.md`, and drop #364 from the parity-gap list
+- [x] 4.2 Tick the feature in `ROADMAP.md`, and drop #364 from the parity-gap list
 - [x] 4.3 Run `openspec validate --all --strict` and `python3 scripts/check-test-plan.py`
 - [x] 4.4 Build once, run the affected Rust and Qt tests, and run `verify-fast.sh`
 - [x] 4.5 Archive the change with `openspec archive maximum-minimum-preserve`

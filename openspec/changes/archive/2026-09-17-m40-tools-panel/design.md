@@ -204,7 +204,7 @@ No document, codec, bridge, or compositor change, so no on-disk migration is
 needed. Sequence: freeze the brief → the two column icons + qrc →
 triangle/hold/right-click/keys + hooks → title bar + toggle → dock constraints +
 tabify fallback → generic shortcut handler + preference + session v4 →
-self-test → STATE.
+self-test.
 
 ## Open Questions
 

@@ -17,4 +17,4 @@
 
 ## 4. Integration
 
-- [x] 4.1 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`; verify both are green and update `docs/dev/STATE.md`
+- [x] 4.1 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`; verify both are green

@@ -84,7 +84,7 @@ model; no file-format or compositor capability changes.
 - `crates/pictura-app/cpp/panels/layers_panel.{h,cpp}` — the two buttons and
   `currentLayer()`.
 - `crates/pictura-app/cpp/main.cpp` — the `m37_create` self-test step.
-- `docs/dev/layers-panel-program.md`, `docs/dev/STATE.md` — renumber the program
+- `docs/dev/layers-panel-program.md` — renumber the program
   to M36–M42 and record M37.
 - No new dependency. PSD I/O and compositing are unchanged: a transparent layer
   already contributes nothing, and no new document is serialized differently.

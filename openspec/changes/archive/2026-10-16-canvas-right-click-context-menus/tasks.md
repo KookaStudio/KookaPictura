@@ -39,7 +39,7 @@
 
 - [x] 8.1 Record the paint-tool canvas picker as a deliberate non-parity affordance in `docs/02-ui-ux/menus.md` (commit with `TASK-ALLOWS-DOCS`).
 - [x] 8.2 Run `ctest --test-dir build -R '^tst_' --output-on-failure` and confirm `tst_canvas_context_menus` and the existing toolbox/Zoom suites all pass.
-- [x] 8.3 Run `bash scripts/verify-fast.sh` and confirm fmt, clippy, file-size, guard (including `check-test-plan.py`), and openspec checks pass; update `docs/dev/STATE.md`.
+- [x] 8.3 Run `bash scripts/verify-fast.sh` and confirm fmt, clippy, file-size, guard (including `check-test-plan.py`), and openspec checks pass.
 
 ## 9. Non-grabbing brush picker
 

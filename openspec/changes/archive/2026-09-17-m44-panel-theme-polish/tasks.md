@@ -101,8 +101,7 @@
 - [x] 5.7 `git status --porcelain` is scoped to this proposal (the M44 code plus
   docs and OpenSpec; no unrelated files); record the capability count stays
   **60** after archive
-- [x] 5.8 Record M44 in `docs/dev/STATE.md` and shift the program line to M45
-  filtering/search, M46 management, M47 styles/effects, M48 smart objects —
-  STATE is handled at close-out
+- [x] 5.8 Record M44 and shift the program line to M45
+  filtering/search, M46 management, M47 styles/effects, M48 smart objects.
 - [ ] 5.9 Archive the change (`openspec archive m44-panel-theme-polish`) and
   commit — deferred; this task does not commit

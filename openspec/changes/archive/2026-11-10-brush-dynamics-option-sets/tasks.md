@@ -29,4 +29,4 @@
 
 - [x] 5.1 Add `tst_brush_dynamics.cpp`, register it in `cpp/tests/CMakeLists.txt`, and cover every Qt scenario in the test plan.
 - [x] 5.2 Run `cargo fmt`, `cargo clippy`, targeted `cargo test`, the Qt suite, file-size, guard, and `openspec validate --all --strict`.
-- [x] 5.3 Update `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md` with `TASK-ALLOWS-DOCS`.
+- [x] 5.3 Update `docs/dev/doc-code-parity-gaps.md` with `TASK-ALLOWS-DOCS`.

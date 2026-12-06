@@ -13,4 +13,4 @@
 
 ## 3. Docs
 
-- [x] 3.1 SEL-013, parity register, `ROADMAP.md`, `docs/dev/STATE.md`.
+- [x] 3.1 SEL-013, parity register, `ROADMAP.md`.

@@ -82,6 +82,6 @@ container into its own capability would duplicate the write contract.
   over-300 000 error.
 - `crates/pictura-codec/tests/oracle.rs`: a psd-tools oracle test that opens a
   codec-written PSB and decodes its composite.
-- `docs/dev/psd-support-roadmap.md` and `docs/dev/STATE.md`: move G9/P5 to
+- `docs/dev/psd-support-roadmap.md`: move G9/P5 to
   shipped. Docs changes commit separately under `TASK-ALLOWS-DOCS`.
 - No new dependency: the width changes are `std` integer encodings.

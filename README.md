@@ -154,7 +154,6 @@ Open an issue at
 - [`docs/README.md`](docs/README.md) — how to read the specification corpus.
 - [`docs/dev/doc-code-parity-gaps.md`](docs/dev/doc-code-parity-gaps.md) — what
   the corpus specifies but the code does not yet implement.
-- [`docs/dev/STATE.md`](docs/dev/STATE.md) — the project resume anchor.
 
 ## License
 

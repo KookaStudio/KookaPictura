@@ -5,7 +5,7 @@
   filtering/search → M39, remaining management ops → M40, styles/effects → M41,
   smart objects/vector masks/artboards/comps → M42), with the rationale that
   creation is the most basic panel action and was missing
-- [x] 1.2 Update `docs/dev/STATE.md`'s program section (M36 done, M37 next) and
+- [x] 1.2 Record the program status (M36 done, M37 next) and
   the milestone numbering
 - [x] 1.3 Write `proposal.md`, `design.md`, this `tasks.md`, and the
   `specs/layers-panel/spec.md` delta
@@ -72,6 +72,6 @@
 
 ## 7. Close-out
 
-- [x] 7.1 Record the M37 result in `docs/dev/STATE.md`
+- [x] 7.1 Record the M37 result
 - [ ] 7.2 Archive the change (`openspec archive m37-layer-creation`) and commit
   — deferred; this task explicitly does not commit

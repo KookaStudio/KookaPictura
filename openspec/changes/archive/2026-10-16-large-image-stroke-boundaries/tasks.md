@@ -33,7 +33,7 @@
 
 ## 6. Docs
 
-- [x] 6.1 `docs/dev/STATE.md`: record the large-image work.
+- [x] 6.1 Record the large-image work.
 
 ## 7. Filter follow-ups
 

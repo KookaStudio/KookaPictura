@@ -35,8 +35,8 @@
 
 ## 6. Measurement
 
-- [x] 6.1 Lower the `save_psd` heap baseline to the measured value; M24 at 17000², free and under `MemoryMax=2G`; record in `docs/dev/STATE.md`.
+- [x] 6.1 Lower the `save_psd` heap baseline to the measured value; M24 at 17000², free and under `MemoryMax=2G`; record.
 
 ## 7. Close-out
 
-- [x] 7.1 `openspec validate --all --strict`; archive the change; update STATE.
+- [x] 7.1 `openspec validate --all --strict`; archive the change.

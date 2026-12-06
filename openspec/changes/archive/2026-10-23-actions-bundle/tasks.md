@@ -43,6 +43,6 @@
 
 - [ ] 5.1 Run the full gate: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`, `ctest --test-dir build -R '^tst_'`, `openspec validate --all --strict`, `bash scripts/check-file-size.sh`, `bash scripts/guard.sh`, `bash scripts/verify-fast.sh`.
 - [ ] 5.2 Perform the manual rows from `test-plan.md`: Step By Step visual redraw between commands and screen-reader announcement of inclusion/modal states; record the results for the PR body.
-- [ ] 5.3 Update `docs/dev/STATE.md` and `ROADMAP.md` for the shipped Actions panel/engine, the Rust command catalogue (#273), and the command bus (#616); verify the docs commit carries `TASK-ALLOWS-DOCS`.
+- [ ] 5.3 Update `ROADMAP.md` for the shipped Actions panel/engine, the Rust command catalogue (#273), and the command bus (#616); verify the docs commit carries `TASK-ALLOWS-DOCS`.
 - [ ] 5.4 Archive the change with `openspec archive actions-bundle`; verify only `archive/` remains under `openspec/changes/`, `openspec validate --all --strict` passes, and the archived capability specs are correct.
 - [ ] 5.5 Create the PR with title `feat(actions): Actions panel, action engine and command bus (#301)`, reference #301/#616/#273, list the manual-check results, and state the app-native tool/conditional/path limits and the whole-set Play decision; verify CI gates pass.

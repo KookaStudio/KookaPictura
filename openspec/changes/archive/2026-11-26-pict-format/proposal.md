@@ -85,5 +85,5 @@ formats. This change ships PICT only; the other three stay tracked by #1504,
 - **Tests:** codec unit tests with synthetic builders, an ImageMagick oracle for
   both directions, a committed decode fixture, Qt dialog/save cases, and a
   test-plan row for every scenario. A Photoshop CS6 round trip remains manual.
-- **Docs:** `ROADMAP.md`, `PARITY.md` (`P-FMT-17`), and `docs/dev/STATE.md`.
+- **Docs:** `ROADMAP.md`, `PARITY.md` (`P-FMT-17`).
 - **Related issues:** closes #1503. Leaves #1504, #1505 and #1506 open.

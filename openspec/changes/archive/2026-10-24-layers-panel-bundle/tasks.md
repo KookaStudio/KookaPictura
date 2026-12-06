@@ -72,4 +72,4 @@ cover; the tree is compiled once at the end.
 - [x] `cargo nextest run --workspace` and `cargo test --workspace --doc`.
 - [x] Build once with CMake and run the new Qt suites, then `ctest -R '^tst_'`.
 - [x] `openspec validate --all --strict`, `python3 scripts/check-test-plan.py`, the file-size check, and `bash scripts/verify-fast.sh`.
-- [x] Archive both changes and update `docs/dev/STATE.md`.
+- [x] Archive both changes.

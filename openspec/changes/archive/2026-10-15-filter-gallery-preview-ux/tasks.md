@@ -28,5 +28,5 @@
 
 - [x] 4.1 Run `cmake --build build --parallel`, `ctest --test-dir build -R '^tst_'`,
   `./build/pictura --headless --self-test`, and `bash scripts/verify-full.sh`;
-  verify all green, then update `docs/dev/STATE.md`
+  verify all green
 - [x] 4.2 File a GitHub issue for the pan-performance improvement (issue #452)

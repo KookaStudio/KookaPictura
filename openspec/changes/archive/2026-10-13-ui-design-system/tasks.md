@@ -25,4 +25,4 @@
 ## 5. Integration checks
 
 - [x] 5.1 Register `tst_design_system` in `crates/pictura-app/cpp/tests/CMakeLists.txt` and run the full suite; verify `ctest --test-dir build -R '^tst_'` is green
-- [x] 5.2 Run `TASK_ALLOWS_DOCS=1 bash scripts/verify-full.sh` and `openspec validate --all --strict`; verify both are green, and update `docs/dev/STATE.md`
+- [x] 5.2 Run `TASK_ALLOWS_DOCS=1 bash scripts/verify-full.sh` and `openspec validate --all --strict`; verify both are green

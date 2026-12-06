@@ -63,5 +63,5 @@ raster thumbnail; an icon-only row has none.
   call loses the now-unused contents argument.
 - Tests: `tst_layers_panel_fixes`, `tst_layers_snapshot`, `tst_layers_effects`,
   `tst_layers_smart_filters`.
-- Docs: `ROADMAP.md`, `docs/dev/STATE.md`.
+- Docs: `ROADMAP.md`.
 - No new dependencies.

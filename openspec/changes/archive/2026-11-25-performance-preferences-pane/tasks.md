@@ -23,4 +23,4 @@
 
 ## 4. Trackers
 
-- [x] 4.1 `ROADMAP.md`, `PARITY.md`, parity-gap register WF-12 / UI-10, `docs/dev/STATE.md`.
+- [x] 4.1 `ROADMAP.md`, `PARITY.md`, parity-gap register WF-12 / UI-10.

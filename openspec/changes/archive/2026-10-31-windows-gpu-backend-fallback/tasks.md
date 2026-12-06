@@ -37,7 +37,7 @@
 ## 5. Windows CI and documentation
 
 - [x] 5.1 Add a `render` path filter and output to the `changes` job in `.github/workflows/ci.yml` covering `crates/pictura-render/**`, the dependency crates, `crates/pictura-app/src/gpu*`, both `Cargo.toml`s, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/**`, and `ci.yml`; add the `windows-render` job on `windows-2022` with `msvc-dev-cmd`, sccache v0.18.0, `Swatinem/rust-cache` (`shared-key: windows-render`), `cargo clippy -p pictura-render --all-targets -- -D warnings`, and `cargo test -p pictura-render --lib --test backend_pin --test backend_cpu`. Keep the job scoped to `pictura-render` per issue #1086; note in the PR that the app/C++ shell gap is covered only by the release `windows.yml`. Verify with `act` if available, otherwise a YAML parse and a review of the job graph.
-- [x] 5.2 Document the chain, `WGPU_BACKEND` (including `none`), `--gpu-probe`, `active_backend_label`, and the Vulkan-only interop rule in `docs/01-architecture/gpu-rendering-pipeline.md`, `docs/GLOSSARY.md`, `docs/dev/STATE.md`, and `DEVELOPING.md`; commit the `docs/` change with `TASK-ALLOWS-DOCS`. Verify with `bash scripts/guard.sh`.
+- [x] 5.2 Document the chain, `WGPU_BACKEND` (including `none`), `--gpu-probe`, `active_backend_label`, and the Vulkan-only interop rule in `docs/01-architecture/gpu-rendering-pipeline.md`, `docs/GLOSSARY.md`, and `DEVELOPING.md`; commit the `docs/` change with `TASK-ALLOWS-DOCS`. Verify with `bash scripts/guard.sh`.
 - [x] 5.3 Update `ROADMAP.md` if the change ships or removes a listed item; verify every remaining open item still links its issue with `bash scripts/guard.sh`.
 
 ## 6. Integration verification

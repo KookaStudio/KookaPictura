@@ -44,4 +44,4 @@
 ## 5. Close out
 
 - [x] 5.1 Archive the change (`openspec archive pan-zoom-crop-reuse`).
-- [x] 5.2 Update `docs/dev/STATE.md` with the measured before/after.
+- [x] 5.2 Document the measured before/after.

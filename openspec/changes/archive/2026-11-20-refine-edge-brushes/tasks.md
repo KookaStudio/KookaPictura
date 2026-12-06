@@ -43,7 +43,7 @@
 
 ## 9. Documentation and parity
 
-- [x] 9.1 Update `docs/08-selection/refine-edge.md` (UI surface, keyboard, parameters, and Rust module mapping) with the CS6 and CC 2015.5+ brush behavior, Alt restore, Show Edge alongside the CS6 Show Radius name, the `RefineDab` / `refine_from` / `edge_band_from` mapping, the estimator/geometry ceiling, and the deferred Select and Mask features; update `docs/dev/STATE.md` lines 5220-5223 to the same ceiling. Verify the new section names both generations, every deferred control, and the ceiling.
+- [x] 9.1 Update `docs/08-selection/refine-edge.md` (UI surface, keyboard, parameters, and Rust module mapping) with the CS6 and CC 2015.5+ brush behavior, Alt restore, Show Edge alongside the CS6 Show Radius name, the `RefineDab` / `refine_from` / `edge_band_from` mapping, the estimator/geometry ceiling, and the deferred Select and Mask features. Verify the new section names both generations, every deferred control, and the ceiling.
 - [x] 9.2 Mark SEL-4 SHIPPED in `docs/dev/doc-code-parity-gaps.md` with the new tests as evidence and record the geometry/approximation ceiling; do not claim the docs' strand-recovery criterion. Tick the brushes item in `ROADMAP.md`; verify the rows point at the shipped files and the ceiling.
 - [x] 9.3 Verify the docs commit carries `TASK-ALLOWS-DOCS` and the conventional `(#612)` suffix.
 

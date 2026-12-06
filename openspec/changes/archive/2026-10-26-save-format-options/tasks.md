@@ -51,7 +51,7 @@
 - [x] 5.1 Add `tst_save_format_options` to the tests `CMakeLists.txt` and the
       suite's cases.
 - [x] 5.2 Update `docs/dev/doc-code-parity-gaps.md` `WF-1` and `ROADMAP.md`.
-- [x] 5.3 Update `docs/dev/STATE.md` with the change summary and ceilings.
+- [x] 5.3 Document the change summary and ceilings.
 
 ## 6. Release checks
 

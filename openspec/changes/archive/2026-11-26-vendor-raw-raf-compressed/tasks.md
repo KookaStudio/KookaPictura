@@ -10,5 +10,5 @@
 
 ## 3. Close
 - [x] 3.1 Corpus run against LibRaw (`PICTURA_RAW_CORPUS`, rawpy)
-- [x] 3.2 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 3.2 ROADMAP, PARITY, PROVENANCE
 - [x] 3.3 Archive the change

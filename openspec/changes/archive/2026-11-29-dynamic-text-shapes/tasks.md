@@ -19,5 +19,5 @@
 
 ## Close-out
 
-- [x] `ROADMAP.md` (#1519 ticked, Block and Type Path editing follow-ups linked), `PARITY.md` (P-TYP-16 and totals), `docs/dev/doc-code-parity-gaps.md` if listed, `docs/dev/STATE.md`
+- [x] `ROADMAP.md` (#1519 ticked, Block and Type Path editing follow-ups linked), `PARITY.md` (P-TYP-16 and totals), `docs/dev/doc-code-parity-gaps.md` if listed
 - [x] `openspec validate --all --strict`, `scripts/check-test-plan.py`, then archive the change

@@ -108,7 +108,7 @@
 
 ## 7. Close-out
 
-- [x] 7.1 Update `docs/dev/doc-code-parity-gaps.md`, `docs/dev/STATE.md`, and
+- [x] 7.1 Update `docs/dev/doc-code-parity-gaps.md`, and
   `ROADMAP.md`, recording the remaining ceilings (Detect Faces, Alt-click
   Reset, `.axt` import, Bitmap/Indexed availability, Grayscale behaviour,
   Properties-panel layer-mask refinement, the no-match warning, and per-session

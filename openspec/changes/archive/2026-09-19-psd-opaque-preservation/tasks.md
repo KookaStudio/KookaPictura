@@ -33,4 +33,4 @@
 - [x] 5.1 Oracle: read a psd-tools fixture, write it, and prove the image resources and any extra blocks are still present with `psd-tools` (or byte comparison of the captured blocks).
 - [x] 5.2 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`.
 - [x] 5.3 `bash scripts/verify-full.sh` and a headless self-test; record counts.
-- [x] 5.4 Update `docs/dev/STATE.md` and the roadmap; commit with `TASK-ALLOWS-DOCS`.
+- [x] 5.4 Update the roadmap; commit with `TASK-ALLOWS-DOCS`.

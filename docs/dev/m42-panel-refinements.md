@@ -4,7 +4,7 @@
   implemented.
 - **Type:** a user-requested refinement pass on the M41 `PanelColumn` chrome.
   It is the **third panel interruption** of the Layers-panel program; the program
-  is renumbered behind it (see §7). STATE is handled separately.
+  is renumbered behind it (see §7).
 - **Contract:** `openspec/specs/ui/panel-column/`, `tools/tool-framework/`, and
   `ui/application-shell/` are the canonical requirements this change reconciles.
   `docs/02-ui-ux/workspace-and-docks.md` (`UI-003`) governs docks;
@@ -219,7 +219,7 @@ three. The renumbered program is:
 - **M45** — layer styles / effects
 - **M46** — smart objects / vector masks / artboards / layer comps
 
-STATE's program line is updated separately; this brief is the record.
+This brief records the milestone numbering.
 
 ## 8. Non-goals
 

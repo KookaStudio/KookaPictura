@@ -39,4 +39,4 @@
 - [x] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 7.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [x] 7.3 `openspec validate solid-color-fill-descriptor --strict` and `openspec validate --all --strict`.
-- [x] 7.4 Commit with the new golden fixture and state the fixture addition in the commit message. No `docs/` change is expected; if the roadmap's G8 entry or the `STATE.md` deferred line is updated, commit it separately with `TASK-ALLOWS-DOCS`.
+- [x] 7.4 Commit with the new golden fixture and state the fixture addition in the commit message. No `docs/` change is expected; if the roadmap's G8 entry is updated, commit it separately with `TASK-ALLOWS-DOCS`.

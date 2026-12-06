@@ -5,7 +5,7 @@
 Issue #71: port photorust's Channels panel (`shell/src/panels/ChannelsPanel.cpp`).
 Kooka's panel was presentational — composite and RGB rows only, eyes that
 changed nothing, no alpha channels (the deferred channel-visibility,
-channel-mask, and enumeration work recorded in STATE.md).
+channel-mask, and enumeration work).
 
 ## What Changes
 

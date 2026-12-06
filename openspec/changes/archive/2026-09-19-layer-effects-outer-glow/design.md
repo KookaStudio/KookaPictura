@@ -237,7 +237,6 @@ Photoshop's exact equation.
 The app composites through `pictura_render::composite_rgba` /
 `composite_active`; a decoded glow renders there with no command, panel, or
 `CMakeLists.txt` change. No authoring UI and no C++ self-test check are added.
-`docs/dev/STATE.md` is updated separately under `TASK-ALLOWS-DOCS`.
 
 ## Risks / Trade-offs
 

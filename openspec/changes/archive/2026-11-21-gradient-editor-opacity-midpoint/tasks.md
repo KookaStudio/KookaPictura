@@ -36,6 +36,6 @@
 
 ## 5. Close out
 
-- [x] 5.1 Update `ROADMAP.md`, `PARITY.md`, and `docs/dev/STATE.md`.
+- [x] 5.1 Update `ROADMAP.md`, `PARITY.md`.
 - [x] 5.2 Run fmt, clippy, the focused Rust and Qt suites, then the fast gate.
 - [x] 5.3 Archive the OpenSpec change.

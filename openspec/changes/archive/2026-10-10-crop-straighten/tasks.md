@@ -29,7 +29,7 @@
 
 ## 6. Integration verification
 
-- [x] 6.1 Run `bash scripts/verify-full.sh` and `ctest --test-dir build -R '^tst_'`, confirm the file-size allowlist and milestone-name guards pass, and update `docs/dev/STATE.md` (carrying `TASK-ALLOWS-DOCS`) if the change lands on a milestone boundary.
+- [x] 6.1 Run `bash scripts/verify-full.sh` and `ctest --test-dir build -R '^tst_'`, confirm the file-size allowlist and milestone-name guards pass.
 - [x] 6.2 Run `openspec validate --all --strict` and confirm the `crop-straighten` change validates clean.
 
 ## 7. UX review corrections (#252)
@@ -66,7 +66,7 @@
 - [x] 10.5 Remove the Modern content-pan; both Classic and Modern drag the crop box, differing only in the initial box (`tool_crop.cpp`, `image_view.{h,cpp}`, `tools.{h,cpp}`). Verify with the updated Classic/Modern Qt Test.
 - [x] 10.6 Crop options bar: `Ratio` first and default, `W`/`H` aspect-ratio values in ratio mode (pixel width/height plus resolution only in `W x H x Resolution`), vertical-rule group separators, a disabled `Content-Aware` placeholder, and the spirit-level straighten toggle (`options_bar_crop.cpp`, `options_bar.h`). Verify with `tst_crop_options.cpp`.
 - [x] 10.7 Straighten line gesture: arming the spirit-level toggle and dragging a line sets the crop angle to the line's inclination and disarms; preview the line in `ImageView` (`tool_crop.cpp`, `tools.{h,cpp}`, `image_view_overlays.cpp`). Verify with a Qt Test.
-- [x] 10.8 Verify `openspec validate --all --strict`, run `bash scripts/verify-full.sh`, rebuild `build/pictura`, and update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 10.8 Verify `openspec validate --all --strict`, run `bash scripts/verify-full.sh`, rebuild `build/pictura`,  (`TASK-ALLOWS-DOCS`).
 
 ## 11. Crop corrections (#252)
 
@@ -132,4 +132,4 @@
 ## 20. Integration verification
 
 - [x] 20.1 Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `bash scripts/verify-full.sh`, and `ctest --test-dir build -R '^tst_'`; confirm the file-size allowlist and milestone-name guards pass.
-- [x] 20.2 Run `openspec validate --all --strict`, rebuild `build/pictura`, and update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`) to record this audit pass.
+- [x] 20.2 Run `openspec validate --all --strict`, rebuild `build/pictura`,  (`TASK-ALLOWS-DOCS`) to record this audit pass.

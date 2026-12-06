@@ -77,4 +77,4 @@ five raster formats, and `Edit > PDF Presets…` is an inert menu leaf.
 - Tests: Rust unit and oracle tests under `pictura-codec`; `tst_save_pdf` Qt
   suite.
 - `.github/workflows/ci.yml` (apt packages); `docs/dev/doc-code-parity-gaps.md`
-  WF-2 and `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+  WF-2 (`TASK-ALLOWS-DOCS`).

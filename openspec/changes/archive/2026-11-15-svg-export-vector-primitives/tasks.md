@@ -48,7 +48,6 @@
 ## 5. Docs
 
 - [x] 5.1 Update `docs/10-workflow-io/export-formats.md` (`TASK-ALLOWS-DOCS`).
-- [x] 5.2 Update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
 
 ## 6. Verification
 

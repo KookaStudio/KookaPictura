@@ -38,7 +38,7 @@ generated headers.
   run fails when the manifest and the bridge sources disagree.
 - Correct the bridge-count drift the deferral left behind: the tree has 74
   bridge files, while `openspec/specs/ui/view-seam-adapters` and
-  `docs/dev/{STATE.md,refactor-view-seam.md}` still say 69. The ratchet keeps
+  `docs/dev/refactor-view-seam.md` still say 69. The ratchet keeps
   the real number and only shrinks from there.
 - **Not** a build-time generated manifest. The `actions-bundle` design
   (`openspec/changes/archive/2026-10-23-actions-bundle/design.md`, decision 2)
@@ -85,7 +85,7 @@ generated headers.
   shipped pattern for generated tables (`gen-command-ids.py` / `command_ids.h`),
   chosen by the `actions-bundle` design to avoid build-order surface. Membrane
   generation stays out of scope: the grouping is editorial.
-- Docs: `docs/dev/STATE.md` and `docs/dev/refactor-view-seam.md` gain the
+- Docs: `docs/dev/refactor-view-seam.md` gains the
   manifest and corrected bridge count; committed with `TASK-ALLOWS-DOCS`.
 - Dependencies: none. Tests: Rust `#[test]` only, run by the existing
   nextest step in `verify-fast`.

@@ -14,5 +14,5 @@
 
 ## 4. Close
 - [x] 4.1 Follow-up issue for the bodies still without colour (#1739)
-- [x] 4.2 ROADMAP, PARITY, PROVENANCE, public docs and STATE.md
+- [x] 4.2 ROADMAP, PARITY, PROVENANCE, public docs
 - [x] 4.3 Archive the change

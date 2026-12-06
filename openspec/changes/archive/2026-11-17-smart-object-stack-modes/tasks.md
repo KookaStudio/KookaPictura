@@ -29,7 +29,7 @@
 
 ## 5. Docs and parity
 
-- [x] 5.1 Update the parity register (`LAY-13` to `SHIPPED` with evidence), tick `Smart-object Stack Modes (#591)` in `ROADMAP.md`, drop stack modes from the open list in the `ROADMAP.md:36` summary row, and record the change in `docs/dev/STATE.md`; when editing `docs/dev/doc-code-parity-gaps.md`, add a `Re-checked: #591` note and adjust the `157 gaps` count at line 12; commit the docs separately with `TASK-ALLOWS-DOCS` and verify `GUARD_BASE=origin/master bash scripts/guard.sh` passes for that commit
+- [x] 5.1 Update the parity register (`LAY-13` to `SHIPPED` with evidence), tick `Smart-object Stack Modes (#591)` in `ROADMAP.md`, drop stack modes from the open list in the `ROADMAP.md:36` summary row, and record the change; when editing `docs/dev/doc-code-parity-gaps.md`, add a `Re-checked: #591` note and adjust the `157 gaps` count at line 12; commit the docs separately with `TASK-ALLOWS-DOCS` and verify `GUARD_BASE=origin/master bash scripts/guard.sh` passes for that commit
 
 ## 6. Integration and archive
 

@@ -38,6 +38,5 @@
 
 ## 4. Docs and verification
 
-- [x] Add a `docs/dev/STATE.md` entry (the commit carries `TASK-ALLOWS-DOCS`).
 - [x] Run `openspec validate --all --strict`, the focused Qt suites, and archive
   the change.

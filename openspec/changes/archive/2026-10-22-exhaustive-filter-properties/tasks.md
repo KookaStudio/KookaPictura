@@ -46,7 +46,7 @@
 
 ## 7. Docs
 
-- [x] 7.1 Update the `docs/GLOSSARY.md` apply-filters entry to name the filter's own alpha fact instead of the removed free function and re-point its source line, and update the `preview_apron` mentions in `docs/dev/m6c-filter-integration.md` and `docs/dev/STATE.md`, in a separate commit carrying `TASK-ALLOWS-DOCS`; verify `bash scripts/guard.sh` passes on the commit
+- [x] 7.1 Update the `docs/GLOSSARY.md` apply-filters entry to name the filter's own alpha fact instead of the removed free function and re-point its source line, and update the `preview_apron` mention in `docs/dev/m6c-filter-integration.md`, in a separate commit carrying `TASK-ALLOWS-DOCS`; verify `bash scripts/guard.sh` passes on the commit
 
 ## 8. Integration verification
 

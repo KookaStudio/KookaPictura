@@ -40,6 +40,6 @@
 
 ## 5. Docs and verification
 
-- [x] Update `ROADMAP.md` and `docs/dev/STATE.md`.
+- [x] Update `ROADMAP.md`.
 - [x] Run `openspec validate --all --strict`, the focused Qt suites, and archive
   the change.

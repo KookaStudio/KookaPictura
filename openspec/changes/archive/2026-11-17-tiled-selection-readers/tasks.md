@@ -31,4 +31,4 @@
 ## 7. Close-out
 
 - [x] 7.1 Remove the `ponytail:` markers this resolves (`Selection` doc comment).
-- [x] 7.2 `docs/dev/STATE.md` entry; archive the change.
+- [x] 7.2 Archive the change.

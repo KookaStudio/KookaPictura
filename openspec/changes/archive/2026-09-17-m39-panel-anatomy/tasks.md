@@ -13,7 +13,7 @@
   rule; the solo snapshot ownership; the one-visible-column model; the delegate
   badges and fallback; the Panel Options defaults and session schema v3; the
   minimal wired menus; the drag-reorder deferral
-- [x] 1.4 Update `docs/dev/STATE.md`: M39 proposed, the layers-panel program
+- [x] 1.4 Record M39 proposed, the layers-panel program
   line, and the next milestone
 - [x] 1.5 Validate: `openspec validate m39-panel-anatomy --strict` and
   `openspec validate --all --strict`
@@ -153,6 +153,6 @@
 - [x] 9.2 `cmake -S . -B build && cmake --build build`
 - [x] 9.3 `openspec validate m39-panel-anatomy --strict`;
   `openspec validate --all --strict`
-- [x] 9.4 Record the M39 result in `docs/dev/STATE.md`
+- [x] 9.4 Record the M39 result
 - [ ] 9.5 Archive the change (`openspec archive m39-panel-anatomy`) and commit
   — deferred; this task does not commit

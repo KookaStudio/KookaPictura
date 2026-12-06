@@ -10,7 +10,7 @@ See `proposal.md` — Why. The constraints that shape this design:
 - `.crate_include_root(None)` is deliberate: with the default include root,
   Cargo watched the whole crate directory, so touching any shell source reran
   the build script. Removing it is what makes a non-bridge Rust edit cost 5.3 s
-  of cargo time instead of 13.2 s (`docs/dev/STATE.md`, #1042).
+  of cargo time instead of 13.2 s (#1042).
 - The build script already tracks content instead of timestamps in two places:
   `restore_unchanged_headers` restores generated-header mtimes when a rerun
   produces identical content, and CMake rewrites `pictura_bridge.stamp` only
@@ -28,7 +28,7 @@ See `proposal.md` — Why. The constraints that shape this design:
   CMake/build-order surface". `crates/pictura-script/tests/golden/*.tsv` is the
   shipped instance of that pattern.
 - The tree has 74 bridge files. `openspec/specs/ui/view-seam-adapters` and
-  `docs/dev/{STATE.md,refactor-view-seam.md}` still state 69.
+  `docs/dev/refactor-view-seam.md` still state 69.
 
 ## Goals / Non-Goals
 
@@ -161,7 +161,7 @@ cannot cancel itself out.
 The budget was written as 69 when `bridge-membranes` landed at `f3dc0448`; the
 tree is at 74 after six bridges landed (`app_runtime_bridge`, `auto_align`,
 `fade`, `layer_comps`, `proofing`, `preferences_bridge`) and one was removed
-(`gpu_probe_bridge`). `build_config.rs`, `docs/dev/STATE.md`, and
+(`gpu_probe_bridge`). `build_config.rs`, and
 `docs/dev/refactor-view-seam.md` record 74 and stay shrink-only; this change's
 delta records 74, and the main `ui/view-seam-adapters` spec reaches it only when
 the change is archived. Leaving 69 in the spec would mean the gate has been
@@ -207,8 +207,7 @@ a bumped ceiling that only shrinks.
 4. Re-source `bridge_count_within_budget` and
    `bridge_files_hold_declarations_only` from the discovered set; delete
    `listed_bridge_files`.
-5. Update the ratchet spec, `docs/dev/STATE.md` and
-   `docs/dev/refactor-view-seam.md`; commit the docs with `TASK-ALLOWS-DOCS`.
+5. Update the ratchet spec, `docs/dev/refactor-view-seam.md`; commit the docs with `TASK-ALLOWS-DOCS`.
 6. Archive the change and run `bash scripts/verify-full.sh` plus
    `openspec validate --all --strict`.
 

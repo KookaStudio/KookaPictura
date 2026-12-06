@@ -133,8 +133,6 @@
 - [ ] 7.3 Run `openspec validate --all --strict` and
   `bash scripts/verify-fast.sh`. Verify both pass, including
   `scripts/check-test-plan.py` and the file-size guard.
-- [ ] 7.4 Add the `docs/dev/STATE.md` entry and commit it separately with
-  `TASK-ALLOWS-DOCS`. Verify `scripts/guard.sh` accepts the commit.
 - [ ] 7.5 Archive the change with `openspec archive bound-retouch-stroke-start`,
   file the tile-backed follow-up issue, and open the PR. Verify
   `scripts/check-openspec-archived.sh` passes.

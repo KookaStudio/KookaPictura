@@ -38,7 +38,7 @@ usable before blending or stacking.
   enablement, dialog defaults/restoration, one history state with undo,
   cancellation, stale runs, and selection after commit.
 - Docs: tick `ROADMAP.md`, mark `LAY-4` shipped in the parity register, update
-  the Edit menu checklist and `STATE.md`.
+  the Edit menu checklist.
 
 ## Capabilities
 

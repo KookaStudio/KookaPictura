@@ -48,4 +48,4 @@
 - [x] 8.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 8.2 `bash scripts/verify-fast.sh` and a headless self-test; record counts.
 - [x] 8.3 `openspec validate layer-effects-stroke-fills --strict` and `openspec validate --all --strict`.
-- [x] 8.4 Commit with the two new golden fixtures; state the fixture additions and "no golden change to existing fixtures" in the commit message. Update `docs/dev/STATE.md` separately under `TASK-ALLOWS-DOCS` if the milestone anchor is advanced.
+- [x] 8.4 Commit with the two new golden fixtures; state the fixture additions and "no golden change to existing fixtures" in the commit message.

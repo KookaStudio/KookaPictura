@@ -19,5 +19,5 @@
 - [x] 3.1 Update the oracle property tests: row shift with the top row pinned, fill modes differ, zero curve no-op.
 - [x] 3.2 Re-measure the ImageMagick delta against `-shear {angle}x0`; update `mapping.rs`, `tests/README.md`, and `scripts/filter_oracle.py`.
 - [x] 3.3 Update `tst_filter_menu` (shear slots 7 → 18) and add `tst_shear_dialog`: layout, curve add/move/remove, sampled slot round-trip, commit/cancel, whole-layer preview.
-- [x] 3.4 Update `docs/06-filters/distort-filters.md` and `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 3.4 Update `docs/06-filters/distort-filters.md` (`TASK-ALLOWS-DOCS`).
 - [x] 3.5 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

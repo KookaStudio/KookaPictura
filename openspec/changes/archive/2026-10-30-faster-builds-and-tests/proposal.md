@@ -80,8 +80,7 @@ None.
 - `AGENTS.md`, `DEVELOPING.md`, `.serena/memories/suggested_commands.md`,
   `.serena/memories/conventions.md`, `.serena/memories/tech_stack.md`: doctest and
   `oracles` references, the build-profile note.
-- `docs/dev/testing-conventions.md`, `docs/dev/STATE.md` (the change entry and the Commands
-  block) and `docs/dev/opencv-feature-mapping.md`: doctest and `oracles` job references, in
+- `docs/dev/testing-conventions.md` and `docs/dev/opencv-feature-mapping.md`: doctest and `oracles` job references, in
   a separate commit carrying `TASK-ALLOWS-DOCS`.
 - No new dependencies. No application behaviour change: `dev-app` inherits `release`, so
   overflow checks and debug assertions match the shipped build.

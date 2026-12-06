@@ -22,4 +22,4 @@
 
 - [x] 4.1 Run the focused `pictura-paint` tone tests and the Qt retouch suite.
 - [x] 4.2 Run `cargo fmt --all`, `cargo clippy`, and `scripts/verify-fast.sh`.
-- [x] 4.3 Update `docs/dev/STATE.md` with the shipped behavior and archive the change.
+- [x] 4.3 Document the shipped behavior and archive the change.

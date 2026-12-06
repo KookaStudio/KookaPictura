@@ -31,7 +31,7 @@
 ## 5. Cleanup and verification
 
 - [x] 5.1 Tick De-Interlace in `ROADMAP.md` and update `public_docs/filter-video-other-digimarc.md`
-- [x] 5.2 Update `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md`
+- [x] 5.2 Update `docs/dev/doc-code-parity-gaps.md`
 - [x] 5.3 Run `openspec validate --all --strict` and `python3 scripts/check-test-plan.py`
 - [x] 5.4 Build once, then run the affected Rust tests, `ctest -R '^(tst_de_interlace|tst_filter_menu)$'`, and `verify-fast.sh`
 - [x] 5.5 Archive the change with `openspec archive de-interlace`

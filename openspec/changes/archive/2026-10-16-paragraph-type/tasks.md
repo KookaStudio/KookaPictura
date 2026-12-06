@@ -6,4 +6,4 @@
 - [x] 1.4 Bridge: box fields on `TypeSetting`; `type_overflows`; `type_convert`.
 - [x] 1.5 Tool: box drag, Alt-click Paragraph Text Size dialog, box overlay with handles and overflow plus, handle resize.
 - [x] 1.6 `Type > Convert To Point Text` / `Convert To Paragraph Text` handlers.
-- [x] 1.7 `test-plan.md`; docs parity-gap row and STATE.
+- [x] 1.7 `test-plan.md`; docs parity-gap row.

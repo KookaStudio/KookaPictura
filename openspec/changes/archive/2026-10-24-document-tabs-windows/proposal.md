@@ -87,5 +87,5 @@ somewhere other than the tab strip.
   `tst_document_arrange`, and `tst_document_navigate`. `tst_loading_tab` gets two tooltip checks. No
   self-test check is added.
 - `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md` (UI-3 and UI-4 closed, new
-  divergence rows), and `docs/dev/STATE.md` are updated.
+  divergence rows), are updated.
 - No new dependencies.

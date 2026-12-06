@@ -20,4 +20,4 @@
 
 ## 4. Verification
 
-- [x] 4.1 `bash scripts/verify-full.sh`; `openspec validate --all --strict`; `STATE.md`.
+- [x] 4.1 `bash scripts/verify-full.sh`; `openspec validate --all --strict`.

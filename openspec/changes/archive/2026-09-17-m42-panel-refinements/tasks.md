@@ -134,7 +134,7 @@
   `openspec validate --all --strict`
 - [x] 8.2 `git status --porcelain` is scoped to this proposal (the M42 code plus
   docs and OpenSpec; no unrelated files)
-- [x] 8.3 Record the M42 proposal in `docs/dev/STATE.md` (capability count stays
-  60 after archive) — STATE is handled separately
+- [x] 8.3 Record the M42 proposal (capability count stays
+  60 after archive)
 - [ ] 8.4 Archive the change (`openspec archive m42-panel-refinements`) and
   commit — deferred; this task does not commit

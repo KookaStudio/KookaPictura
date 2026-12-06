@@ -26,4 +26,4 @@
 - [x] 4.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run -p pictura-app`.
 - [x] 4.2 CMake build and `ctest --test-dir build -R '^tst_transform'`.
 - [x] 4.3 `openspec validate perspective-transform-gesture --strict` and `python3 scripts/check-test-plan.py`.
-- [x] 4.4 Archive the change and update `docs/dev/STATE.md`.
+- [x] 4.4 Archive the change.

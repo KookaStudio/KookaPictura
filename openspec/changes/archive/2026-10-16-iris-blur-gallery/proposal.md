@@ -34,7 +34,7 @@ and the Blur Effects / Noise passes; Iris Blur reuses all three.
   validation, alpha, determinism), a kernel digest row, a no-equivalent
   oracle row, bridge mapping tests, the whole-layer preview row, and Qt Test
   cases in `tst_blur_gallery_dialog` and `tst_filter_menu`.
-- Documentation: `docs/06-filters/blur-gallery.md` and `docs/dev/STATE.md`.
+- Documentation: `docs/06-filters/blur-gallery.md`.
 
 ## Capabilities
 

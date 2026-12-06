@@ -11,5 +11,5 @@
 - [x] 2.4 `dng/mod.rs`: IFD selection, strip/tile decode, budget, `read_dng` and `DngImage`
 
 ## 3. Close
-- [x] 3.1 ROADMAP raw-open line and STATE.md
+- [x] 3.1 ROADMAP raw-open line
 - [x] 3.2 Archive the change

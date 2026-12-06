@@ -56,7 +56,7 @@
 
 ## 4. The documentation
 
-- [x] 4.1 Record the new rule in `docs/dev/STATE.md`: the workspace bars
+- [x] 4.1 Document the new rule: the workspace bars
   project the canvas's pan range and the handle travels against the content, so
   the bar's minimum shows the start of the document and its maximum its end.
   Verify with `bash scripts/guard.sh`, which requires the commit to carry

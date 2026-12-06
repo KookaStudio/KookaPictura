@@ -40,7 +40,7 @@
 
 ## 7. Documentation and verification
 
-- [x] 7.1 Update `docs/dev/STATE.md` with the row-backed seam and the test's `gpu/route_tests.rs` path. Any commit containing this docs change must carry `TASK-ALLOWS-DOCS` in its subject.
+- [x] 7.1 Document the row-backed seam and the test's `gpu/route_tests.rs` path. Any commit containing this docs change must carry `TASK-ALLOWS-DOCS` in its subject.
 - [x] 7.2 Run `cargo fmt --all` and `bash scripts/with-build-lock.sh -- cargo clippy --workspace --all-targets -- -D warnings`.
 - [x] 7.3 Run `bash scripts/with-build-lock.sh -- cargo nextest run --workspace`. The final `verify-fast.sh` run completed this with 6,802 passed and 136 skipped before hitting a proven baseline Qt failure.
 - [x] 7.4 Run `bash scripts/with-build-lock.sh -- env QT_QPA_PLATFORM=offscreen ctest --test-dir build -R '^tst_(adjustments_panel|command_tree|image_adjustments|control_editing)$' --output-on-failure` and confirm the 19-entry panel menu and existing command behavior.

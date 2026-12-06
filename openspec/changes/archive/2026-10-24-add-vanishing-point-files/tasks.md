@@ -17,5 +17,5 @@
 
 ## Close-out
 
-- [x] `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md`, `docs/dev/STATE.md`
+- [x] `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md`
 - [x] `openspec validate --all --strict`, `scripts/check-test-plan.py`, then archive the change

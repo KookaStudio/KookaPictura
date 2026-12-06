@@ -28,7 +28,7 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Add `docs/06-filters/digimarc-watermark.md` (decision record, scheme, controls, approximation label); update `docs/06-filters/extract-and-pattern-maker.md`'s Digimarc open question, `docs/dev/STATE.md`, `docs/dev/doc-code-parity-gaps.md`, and tick `ROADMAP.md`.
+- [ ] 6.1 Add `docs/06-filters/digimarc-watermark.md` (decision record, scheme, controls, approximation label); update `docs/06-filters/extract-and-pattern-maker.md`'s Digimarc open question, `docs/dev/doc-code-parity-gaps.md`, and tick `ROADMAP.md`.
 
 ## 7. Verify and archive
 

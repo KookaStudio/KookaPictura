@@ -34,4 +34,4 @@ None.
 - Rust: `cxxqt_object/impl_transform/session.rs` and `mod.rs` (move group),
   `dispatch.rs` (nudge).
 - Tests: `tst_linked_layers` gains `moveMultiSelectionMovesEveryLayer`.
-- Docs: `docs/03-tools/move-and-transform.md`, `docs/dev/STATE.md`.
+- Docs: `docs/03-tools/move-and-transform.md`.

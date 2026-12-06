@@ -26,7 +26,7 @@
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/06-filters/blur-gallery.md`,
-  `docs/11-cross-cutting/open-questions.md`, `docs/dev/STATE.md`, and
+  `docs/11-cross-cutting/open-questions.md`, and
   `docs/dev/doc-code-parity-gaps.md`.
 
 ## 4. Integration verification

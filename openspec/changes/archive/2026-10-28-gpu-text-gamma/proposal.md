@@ -24,7 +24,6 @@ exactly as the CPU does.
   producer after the gate is removed and is not kept as a dead bucket.
 - The GPU parity suite gains proxied-type scenes at γ 1.00, 1.45, 2.20, and off,
   with opacity, Fill < 255, and a mask.
-- The stale behavior line in `docs/dev/STATE.md` is updated.
 
 ## Capabilities
 
@@ -51,7 +50,6 @@ None.
 - `crates/pictura-render/src/gpu/eligibility_tests.rs`,
   `src/tests/text_gamma.rs`, `src/tests/composite.rs`, and
   `tests/gpu_parity/` (tests)
-- `docs/dev/STATE.md` (stale GPU behavior note)
 - No Rust type or signature change: `GpuError` variants, `composite_gpu`,
   `composite_active`, and `Backend` stay as they are. The public metrics decline
   key `unsupported_text` becomes `type_source`, so the control-server JSON key
