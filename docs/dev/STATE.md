@@ -14,6 +14,16 @@ Snapshot for resuming after a context break. Update after each milestone.
   generator now writes one row per proxy source. Samples:
   `~/Downloads/PHOTOSHOP/RAW/FujiFilm/fit-1739-all` (links). Follow-up #1742
   (S100FS, S5000, DBP for GX680).
+
+- **Properties pixel-layer page, #386** (OpenSpec change
+  `properties-pixel-layer-page`, capability `ui/properties-panel-pixel-layer`).
+  A pixel or background layer's Properties page now has a picture/Mask header,
+  a collapsible Transform section (W/H/X/Y/angle, aspect lock, mirror) driven
+  by the Free Transform session, and a collapsible Align and distribute section
+  that reuses the Move tool's handlers and Align To state. The mask controls
+  moved to the Mask tab; other layers keep the read-only summary.
+  `tst_properties_panel::pixel*` and the updated mask cases cover it.
+
 - **Brush-size preview while the picker is open, #440** (OpenSpec change
   `brush-size-preview-popup`, capability `ui/brush-preset-picker`). The Brush
   Preset picker retains the last canvas pointer position and pins the brush

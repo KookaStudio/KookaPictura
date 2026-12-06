@@ -1,28 +1,13 @@
 # ui/properties-panel Specification
 
 ## Purpose
-The CS6 Properties panel: it identifies the active layer and, for an adjustment
+The Properties panel: it identifies the active layer and, for an adjustment
 layer, hosts the descriptor-driven controls that edit it
-(`ui/properties-panel-editing`); any other layer shows a read-only summary.
+(`ui/properties-panel-editing`); a pixel or background layer shows the
+pixel-layer page (`ui/properties-panel-pixel-layer`); any other layer shows a
+read-only summary.
 
 ## Requirements
-
-### Requirement: Empty Properties state
-
-The `PropertiesPanel` SHALL show the text "No Properties" when there is no open
-document, when there is no active layer, or when the active layer is not an
-adjustment layer. `refresh` SHALL recompute this state from the current view.
-
-#### Scenario: A plain document shows no properties [pp_empty_plain]
-
-- **WHEN** a document with only a pixel layer is open and no adjustment layer is
-  active
-- **THEN** `refresh` sets the panel's message to "No Properties"
-
-#### Scenario: No document shows no properties [pp_empty_none]
-
-- **WHEN** the panel has no view or the view has no document
-- **THEN** the panel's message is "No Properties"
 
 ### Requirement: Active adjustment layer is named
 
@@ -51,3 +36,29 @@ Layer" state per gesture; the parameter model and edit session are specified in
 
 - **WHEN** the app tests are built and run
 - **THEN** `tst_properties_panel` is one of the registered Qt Test suites
+
+### Requirement: Layer page selection
+
+The `PropertiesPanel` SHALL show the text "No Properties" when there is no open
+document or when there is no active layer. With a document and an active layer
+it SHALL show that layer's page: the pixel-layer page for a pixel or background
+layer (`ui/properties-panel-pixel-layer`), the read-only summary for any other
+non-adjustment layer, and the adjustment controls for an adjustment layer
+(`ui/properties-panel-editing`). `refresh` SHALL recompute this state from the
+current view.
+
+#### Scenario: No document shows no properties [pp_no_document]
+
+- **WHEN** the panel has no view or the view has no document
+- **THEN** the panel's message is "No Properties"
+
+#### Scenario: A pixel layer shows its page [pp_pixel_page]
+
+- **WHEN** a document with an active pixel layer is shown in the panel
+- **THEN** the panel's message is "Pixel Layer" and the pixel-layer page is
+  shown
+
+#### Scenario: A non-pixel layer shows the summary [pp_summary_page]
+
+- **WHEN** a group layer is active in the panel
+- **THEN** the read-only summary is shown instead of the pixel-layer page

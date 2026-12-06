@@ -395,6 +395,21 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
             menu_->distributeSelectedLayers(edge);
         }
     });
+    // The Properties panel's pixel-layer page reuses the Move tool's Align and
+    // Distribute handlers.
+    connect(panels_->propertiesPanel(), &PropertiesPanel::alignRequested, this,
+            [this](int edge) {
+                const MoveGroup* move = tools_ ? tools_->optionsFor<MoveGroup>(ToolId::Move) : nullptr;
+                if (menu_) {
+                    menu_->alignSelectedLayers(edge, true, move ? move->get().alignTo : 0);
+                }
+            });
+    connect(panels_->propertiesPanel(), &PropertiesPanel::distributeRequested, this,
+            [this](int edge) {
+                if (menu_) {
+                    menu_->distributeSelectedLayers(edge);
+                }
+            });
     connect(tools_, &ToolController::moveOptionsChanged, this, [this]() {
         if (menu_) {
             menu_->updateAlignControls();
