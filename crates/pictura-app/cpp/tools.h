@@ -342,6 +342,10 @@ public:
 
     void bindCanvas(ImageView* canvas);
     void unbindCanvas();
+    // The Brush Preset picker opened or closed: while it is open the brush
+    // outline stays pinned at the last canvas pointer position (or the canvas
+    // centre) and follows Size / Hardness changes; closing clears it.
+    void setBrushPickerOpen(bool open);
     bool cancelSingleLineMarquee();
     // Forget a view that is about to be destroyed, so unbinding its canvas
     // never reads a freed pointer.
@@ -691,6 +695,9 @@ private:
     // Re-apply the brush outline at the live pointer, for the changes that
     // leave it stale: the Eraser's Mode, the canvas zoom, the brush size.
     void refreshBrushOutline();
+    // The image position the pinned picker preview draws at: the retained
+    // pointer position, or the canvas centre when none was recorded.
+    QPointF brushPreviewImagePos() const;
     // The Eraser's Mode is Block, whose tip is a square of a screen-space size.
     bool eraserBlockMode() const;
     void updateSamplingRing(const QPointF& imagePos);
@@ -763,6 +770,11 @@ private:
     bool temporarySampling_ = false;
     bool outlinePointerInside_ = false;
     QPointF outlinePointerWidgetPos_;
+    // The last image-space pointer position seen inside the canvas; the picker
+    // preview draws there while the pointer is on the picker.
+    QPointF lastHoverImagePos_;
+    bool lastHoverValid_ = false;
+    bool brushPickerOpen_ = false;
     Qt::KeyboardModifiers outlineModifiers_ = Qt::NoModifier;
     bool temporaryEyedropperTool() const;
     bool temporaryEyedropperOwnsPointer(Qt::KeyboardModifiers mods) const;

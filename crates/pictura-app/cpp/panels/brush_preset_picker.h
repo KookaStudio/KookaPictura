@@ -11,7 +11,9 @@
 
 class QLabel;
 class QComboBox;
+class QHideEvent;
 class QListWidget;
+class QShowEvent;
 class QSlider;
 class QSpinBox;
 
@@ -64,8 +66,16 @@ public:
     // Self-test hook: pick preset `index` as a click on the grid would.
     void choosePresetForTest(int index);
 
+signals:
+    // The picker is shown or hidden, so the canvas can pin or clear the
+    // brush-size preview ring.
+    void opened();
+    void closed();
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
     void sync();
