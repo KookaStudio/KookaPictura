@@ -13,6 +13,7 @@
 #include <QtWidgets/QMessageBox>
 
 #include "blur_gallery_canvas.h"
+#include "icons.h"
 #include "blur_gallery_dialog.h"
 #include "commands.h"
 #include "filter_commands.h"
@@ -254,23 +255,24 @@ void TiltShiftTest::hoverShowsTheDragCursors()
     const double side = picture.width() * 0.3;
     const auto hover = [&](double dx, double dy) {
         QTest::mouseMove(canvas, (centre + QPointF(dx, dy)).toPoint());
-        return canvas->cursor().shape();
+        return canvas->cursor();
     };
     // Lines of a horizontal band move vertically, solid and dashed alike.
-    QCOMPARE(hover(side, 0.1 * h), Qt::SizeVerCursor);
-    QCOMPARE(hover(-side, -0.25 * h), Qt::SizeVerCursor);
+    QVERIFY(hover(side, 0.1 * h) == pictura::cursor(Qt::SizeVerCursor));
+    QVERIFY(hover(-side, -0.25 * h) == pictura::cursor(Qt::SizeVerCursor));
     // A dot shows the rotate arrow (a rendered cursor).
-    QCOMPARE(hover(0, -0.1 * h), Qt::BitmapCursor);
+    QVERIFY(hover(0, -0.1 * h)
+            == pictura::rotateCursor(centre, (centre + QPointF(0, -0.1 * h)).toPoint()));
     // Off the lines, and on the pin, the cursor is plain.
-    QCOMPARE(hover(side, 0.05 * h), Qt::ArrowCursor);
-    QCOMPARE(hover(0, 0), Qt::ArrowCursor);
+    QVERIFY(hover(side, 0.05 * h) == pictura::cursor(Qt::ArrowCursor));
+    QVERIFY(hover(0, 0) == pictura::cursor(Qt::ArrowCursor));
 
     // A band turned 45° moves along the other diagonal.
     QList<double> turned = {1.0, 0.5, 0.5, 45.0, 0.1, 0.1, 0.15, 0.15, 0.0, 0.0, 15.0};
     turned += defaultTail();
     dialog.setValues(turned);
     const double r = 0.1 * h / std::sqrt(2.0);
-    QCOMPARE(hover(-r + side / 2, r + side / 2), Qt::SizeBDiagCursor);
+    QVERIFY(hover(-r + side / 2, r + side / 2) == pictura::cursor(Qt::SizeBDiagCursor));
     dialog.reject();
 }
 

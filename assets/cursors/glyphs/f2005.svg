@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f2005_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2 -2) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <rect x="2" y="2" width="13.4" height="13.4" rx="0" fill="none" stroke="#fff" stroke-width="2.95"/>
+            <path d="M8.7 2v13.4M2 8.7h13.4" fill="none" stroke="#fff" stroke-width="2.9"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <rect x="2" y="2" width="13.4" height="13.4" rx="0" fill="none" stroke="#000" stroke-width="1.3"/>
+            <path d="M8.7 2v13.4M2 8.7h13.4" fill="none" stroke="#000" stroke-width="1.25"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

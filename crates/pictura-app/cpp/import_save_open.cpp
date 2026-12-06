@@ -6,6 +6,7 @@
 // self-test, the control server, and tests.
 
 #include "import_save_coordinator.h"
+#include "icons.h"
 
 #include "api/document_api.h"
 
@@ -48,7 +49,7 @@ int ImportSaveCoordinator::indexOfView(PictureView* view) const
 void ImportSaveCoordinator::beginOpenCursor()
 {
     if (openCount_++ == 0) {
-        QApplication::setOverrideCursor(Qt::BusyCursor);
+        QApplication::setOverrideCursor(pictura::cursor(Qt::BusyCursor));
     }
 }
 
@@ -581,7 +582,7 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
                                 settings, dialogParent_);
         dialog.setDialogRunner([this](QDialog& nested) { return runImportDialog(nested); });
         // The open's busy cursor must not cover the dialog.
-        QApplication::setOverrideCursor(Qt::ArrowCursor);
+        QApplication::setOverrideCursor(pictura::cursor(Qt::ArrowCursor));
         const bool accepted = runImportDialog(dialog);
         QApplication::restoreOverrideCursor();
         if (accepted || dialog.saveOnlyRequested()) {

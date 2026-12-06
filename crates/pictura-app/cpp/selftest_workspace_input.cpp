@@ -1,4 +1,5 @@
 #include "selftest_workspace_input.h"
+#include "icons.h"
 #include "selftest_report.h"
 
 #include "frame.h"
@@ -207,7 +208,10 @@ int pictura::runWorkspaceInputChecks(pictura::PicturaMainWindow& frame)
         const bool blank = canvas->cursor().shape() == Qt::BlankCursor;
         tools->refreshCursor(Qt::AltModifier);
         const Qt::CursorShape altShape = canvas->cursor().shape();
-        const bool eyedropper = altShape != Qt::BlankCursor && altShape != Qt::ForbiddenCursor;
+        const auto& eyedropperInfo = pictura::toolInfo(pictura::ToolId::Eyedropper);
+        const bool eyedropper = canvas->cursor()
+            == pictura::cursor(QStringLiteral("tool.eyedropper"), eyedropperInfo.hotspotX,
+                               eyedropperInfo.hotspotY);
         tools->refreshCursor(Qt::NoModifier);
         const bool restored = canvas->cursor().shape() == Qt::BlankCursor;
         ST_BEGIN("ws_alt_cursor");

@@ -205,7 +205,7 @@ void PanelColumn::buildIconStrip()
             label->setObjectName(QStringLiteral("panelIconLabel"));
             label->setProperty("fullTitle", title);
             label->setProperty("iconButton", QVariant::fromValue<QObject*>(iconButton));
-            label->setCursor(Qt::PointingHandCursor);
+            label->setCursor(pictura::cursor(Qt::PointingHandCursor));
             label->installEventFilter(this);
             label->setVisible(iconLabelsShown_);
             rowLayout->addWidget(label);
@@ -229,7 +229,7 @@ QWidget* PanelColumn::makeGroupGrip(PanelGroup* group)
     grip->setAlignment(Qt::AlignCenter);
     grip->setText(QStringLiteral("\u2022\u2022\u2022"));
     grip->setFixedHeight(Theme::scaled(kCompactGripHeight));
-    grip->setCursor(Qt::SizeAllCursor);
+    grip->setCursor(pictura::cursor(Qt::SizeAllCursor));
     grip->setToolTip(tr("Drag to move this panel group"));
     grip->setAttribute(Qt::WA_StyledBackground, true);
     grip->installEventFilter(this);

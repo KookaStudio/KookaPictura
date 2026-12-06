@@ -27,7 +27,7 @@ namespace {
             : QWidget(parent)
         {
             setFixedSize(10, 20);
-            setCursor(Qt::SizeAllCursor);
+            setCursor(pictura::cursor(Qt::SizeAllCursor));
         }
 
     protected:
@@ -61,7 +61,7 @@ QuickCompareBar::QuickCompareBar(QWidget* canvas)
     setObjectName(QStringLiteral("quickCompareBar"));
     setFrameShape(QFrame::StyledPanel);
     setAutoFillBackground(true);
-    setCursor(Qt::ArrowCursor);
+    setCursor(pictura::cursor(Qt::ArrowCursor));
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(6, 4, 6, 4);
     row->setSpacing(8);

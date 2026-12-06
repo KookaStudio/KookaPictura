@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1038_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(-7.830667 -7.26) scale(1.712)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <g transform="translate(9 9) rotate(45)">
+              <path d="M-1.64-1.9h3.28v5.36c0 .56-.17.91-.63 1.42l-.57.62v1.93Q.44 8 0 8t-.44-.57V5.5l-.57-.62c-.46-.51-.63-.86-.63-1.42Z" fill="none" stroke="#fff" stroke-width="2.67"/>
+              <path d="M-2.15-2.22v-3.9a2.15 2.15 0 0 1 4.3 0v3.9ZM-2.6-2.67h5.2v1.38h-5.2Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <g transform="translate(9 9) rotate(45)">
+              <path d="M-1.64-1.9h3.28v5.36c0 .56-.17.91-.63 1.42l-.57.62v1.93Q.44 8 0 8t-.44-.57V5.5l-.57-.62c-.46-.51-.63-.86-.63-1.42Z" fill="none" stroke="#000" stroke-width="1.02"/>
+              <path d="M-1.15.93a2.45 2.45 0 0 0 2.3 0v2.55q0 .59-.49 1.12L.2 5.22v2.1h-.4v-2.1l-.46-.62q-.49-.53-.49-1.12Z" fill="#000"/>
+              <path d="M-2.15-2.22v-3.9a2.15 2.15 0 0 1 4.3 0v3.9ZM-2.6-2.67h5.2v1.38h-5.2Z" fill="#000"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

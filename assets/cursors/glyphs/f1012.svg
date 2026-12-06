@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1012_32x32.png</desc>
+  <g transform="translate(-0.340918 -2.678334) scale(1.140951)">
+    <g transform="translate(-0.262921 0.338202) scale(1.442697)">
+      <g transform="scale(.75) translate(-4.071 -3.674) scale(1.064 1.063)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <g transform="translate(8.5 8.6) rotate(45)">
+              <path d="M-.98-8.45a.98.98 0 0 1 1.96 0L1.48.32C2.53 1.23 2.94 2.52 2.6 3.91c-.46 1.96-2.9 3.29-4.83 4.46.07-1.53-.53-2.66-.62-3.95-.17-1.48.39-2.93 1.37-4.1Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <g transform="translate(8.5 8.6) rotate(45)">
+              <path d="M-.98-8.45a.98.98 0 0 1 1.96 0L1.48.32C2.53 1.23 2.94 2.52 2.6 3.91c-.46 1.96-2.9 3.29-4.83 4.46.07-1.53-.53-2.66-.62-3.95-.17-1.48.39-2.93 1.37-4.1Z" fill="#000"/>
+              <path d="M-.53-.04h1.24l.04.55H-.53Z" fill="#fff"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1671_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2.75 -2.5) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(22 11.4) rotate(45) scale(0.95)">
+            <path d="M5.05 1.7h7.8v2H11.5l.65 4.8 2.25 2.35v1.33h-4.2l-1.22 5.35-1.22-5.35H3.5v-1.33l2.27-2.35.65-4.8H5.05Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(22 11.4) rotate(45) scale(0.95)">
+            <path d="M5.05 1.7h7.8v2H11.5l.65 4.8 2.25 2.35v1.33h-4.2l-1.22 5.35-1.22-5.35H3.5v-1.33l2.27-2.35.65-4.8H5.05Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

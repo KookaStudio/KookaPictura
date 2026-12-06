@@ -1,4 +1,5 @@
 #include "selftest_layer_locks.h"
+#include "icons.h"
 #include "selftest_report.h"
 
 #include "api/transform_api.h"
@@ -108,11 +109,11 @@ int pictura::runLayerLocksChecks(pictura::PicturaMainWindow& frame)
         frame.setActiveTool(pictura::ToolId::Brush);
         tools->refreshCursor();
         const bool forbidden =
-            frame.imageView()->cursor().shape() == Qt::ForbiddenCursor;
+            frame.imageView()->cursor() == pictura::cursor(Qt::ForbiddenCursor);
         view->set_layers_lock(QStringList{locked}, QStringLiteral("pixels"), false);
         tools->refreshCursor();
         const bool restored =
-            frame.imageView()->cursor().shape() != Qt::ForbiddenCursor;
+            frame.imageView()->cursor() != pictura::cursor(Qt::ForbiddenCursor);
         ST_PASS("llk_locked_cursor locked=%d unlocked=%d", forbidden ? 1 : 0,
                 restored ? 1 : 0);
         if (!forbidden || !restored) {
@@ -176,7 +177,7 @@ int pictura::runLayerLocksChecks(pictura::PicturaMainWindow& frame)
         view->set_layers_lock(QStringList{active}, QStringLiteral("pixels"), true);
         frame.setActiveTool(pictura::ToolId::Brush);
         tools->refreshCursor();
-        const bool forbidden = frame.imageView()->cursor().shape() == Qt::ForbiddenCursor;
+        const bool forbidden = frame.imageView()->cursor() == pictura::cursor(Qt::ForbiddenCursor);
         const bool refused = !view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 4, 100, 100, 0, 100,
                                                 100, 25, QStringLiteral("normal"), false, false);
         const bool noStroke = !view->is_painting();

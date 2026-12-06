@@ -183,7 +183,7 @@ InfoPanel::Readout* InfoPanel::addReadout(QGridLayout* grid, int row, int column
     readout->button->setIcon(pictura::icon(iconId));
     readout->button->setIconSize(QSize(14, 14));
     readout->button->setAutoRaise(true);
-    readout->button->setCursor(Qt::PointingHandCursor);
+    readout->button->setCursor(pictura::cursor(Qt::PointingHandCursor));
     layout->addWidget(readout->button, 0, 0, 1, 1, Qt::AlignTop);
 
     auto* keysHost = new QWidget(block);

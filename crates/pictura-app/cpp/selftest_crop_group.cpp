@@ -56,11 +56,12 @@ int pictura::runCropGroupChecks(pictura::PicturaMainWindow& frame)
     const bool staged = canvas->hasPerspectiveCropQuadForTest();
     // A crosshair inside the quad, the move cursor over a corner handle.
     canvas->mouseMoved(QPointF(20, 20));
-    const bool crosshair = canvas->cursor().shape() == Qt::BitmapCursor
-        && canvas->cursor().pixmap().toImage()
-            == pictura::cursor(QStringLiteral("tool.marquee"), 12, 12).pixmap().toImage();
+    const auto& cropCursor = pictura::toolInfo(pictura::ToolId::PerspectiveCrop);
+    const bool crosshair = canvas->cursor()
+        == pictura::cursor(QStringLiteral("tool.perspectivecrop"), cropCursor.hotspotX,
+                           cropCursor.hotspotY);
     canvas->mouseMoved(QPointF(8, 8));
-    const bool cornerCursor = canvas->cursor().shape() == Qt::SizeAllCursor;
+    const bool cornerCursor = canvas->cursor() == pictura::cursor(Qt::SizeAllCursor);
     key(Qt::Key_Escape);
     const bool discarded = !canvas->hasPerspectiveCropQuadForTest();
 
@@ -127,11 +128,12 @@ int pictura::runCropGroupChecks(pictura::PicturaMainWindow& frame)
     frame.setActiveTool(pictura::ToolId::Slice);
     drag(QPointF(2, 2), QPointF(18, 18));
     frame.setActiveTool(pictura::ToolId::SliceSelect);
-    // Away from any handle the pointer is the precise crosshair.
+    // Away from any handle the cursor is the mapped Slice Select pointer.
     canvas->mouseMoved(QPointF(1, 1));
-    const bool selectCrosshair = canvas->cursor().shape() == Qt::BitmapCursor
-        && canvas->cursor().pixmap().toImage()
-            == pictura::cursor(QStringLiteral("tool.marquee"), 12, 12).pixmap().toImage();
+    const auto& sliceCursor = pictura::toolInfo(pictura::ToolId::SliceSelect);
+    const bool selectCrosshair = canvas->cursor()
+        == pictura::cursor(QStringLiteral("tool.sliceselect"), sliceCursor.hotspotX,
+                           sliceCursor.hotspotY);
     drag(QPointF(10, 10), QPointF(10, 10));
     const bool selected = selectCrosshair && canvas->sliceOverlayHasSelectionForTest();
     int base = view->history_count();

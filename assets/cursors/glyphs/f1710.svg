@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1710_32x32.png</desc>
+  <g transform="translate(-1.014067 -0.946046) scale(1.121467)">
+    <g transform="translate(1.198578 0.691469) scale(1.217062)">
+      <g transform="scale(.75) translate(-0.897 -0.452) scale(0.873 0.866)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(10 9.5)">
+            <path d="M-6.7 0H-2.3M2.3 0H6.7M0 -6.7V-2.3M0 2.3V6.7" fill="none" stroke="#fff" stroke-width="3.03"/>
+            <circle cx="0" cy="0" r="0.8" fill="#fff" stroke="#fff" stroke-width="1.87"/>
+          </g>
+          <g transform="translate(13 13) scale(0.89)">
+            <path d="M4 3.4 13.8 4.9l.25 8.15L4.9 15.1Z" fill="none" stroke="#fff" stroke-width="3.32"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(10 9.5)">
+            <path d="M-6.7 0H-2.3M2.3 0H6.7M0 -6.7V-2.3M0 2.3V6.7" fill="none" stroke="#000" stroke-width="1.16"/>
+            <circle cx="0" cy="0" r="0.8" fill="#000"/>
+          </g>
+          <g transform="translate(13 13) scale(0.89)">
+            <path d="M4 3.4 13.8 4.9l.25 8.15L4.9 15.1Z" fill="none" stroke="#000" stroke-width="1.45"/>
+            <g>
+              <rect x="2.4699999999999998" y="1.8699999999999999" width="3.06" height="3.06" fill="#fff" stroke="#000" stroke-width="1.05"/>
+              <rect x="12.270000000000001" y="3.37" width="3.06" height="3.06" fill="#fff" stroke="#000" stroke-width="1.05"/>
+              <rect x="12.520000000000001" y="11.520000000000001" width="3.06" height="3.06" fill="#fff" stroke="#000" stroke-width="1.05"/>
+              <rect x="3.37" y="13.57" width="3.06" height="3.06" fill="#fff" stroke="#000" stroke-width="1.05"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

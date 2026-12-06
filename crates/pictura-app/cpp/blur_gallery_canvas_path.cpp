@@ -265,7 +265,7 @@ void BlurGalleryCanvas::updatePathCursor(const QPointF& widget)
     // Over a point the arrow (it drags); elsewhere the pin that places a stop.
     int point = -1;
     if (!building_ && hitPoint(widget, &point) >= 0) {
-        unsetCursor();
+        setCursor(pictura::cursor(Qt::ArrowCursor));
     } else {
         setCursor(pinCursor());
     }

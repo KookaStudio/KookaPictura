@@ -1,4 +1,5 @@
 #include "liquify_canvas.h"
+#include "icons.h"
 
 #include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
@@ -356,7 +357,7 @@ void LiquifyCanvas::mousePressEvent(QMouseEvent* event)
         panning_ = true;
         panAnchor_ = event->position();
         panOffset_ = offset_;
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
         return;
     }
     if (event->button() != Qt::LeftButton) {
@@ -466,11 +467,11 @@ void LiquifyCanvas::updateCursor()
 {
     switch (effectiveMode()) {
     case Mode::Hand:
-        setCursor(Qt::OpenHandCursor);
+        setCursor(pictura::cursor(Qt::OpenHandCursor));
         break;
     case Mode::Zoom:
     case Mode::Brush:
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         break;
     }
 }

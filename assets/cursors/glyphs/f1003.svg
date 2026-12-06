@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1003_32x32.png</desc>
+  <g transform="translate(-0.634303 -0.453025) scale(1.069682)">
+    <g transform="translate(-0.045143 0.505143) scale(1.467429)">
+      <g transform="scale(.75) translate(-1.948 -2.929) scale(0.900 0.895)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(4.5 4.3) scale(1.15)">
+            <g transform="translate(18 0) scale(-1 1)">
+              <path d="m.95 15.8 9.4-9.4 1.7 1.7-9.4 9.4ZM12 1l.85 2.55L15.4 4.4l-2.55.85L12 7.8l-.85-2.55L8.6 4.4l2.55-.85Zm4.05 7.8.48 1.47 1.47.48-1.47.49-.48 1.46-.49-1.46-1.46-.49 1.46-.48Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(4.5 4.3) scale(1.15)">
+            <g transform="translate(18 0) scale(-1 1)">
+              <path d="m.95 15.8 9.4-9.4 1.7 1.7-9.4 9.4ZM12 1l.85 2.55L15.4 4.4l-2.55.85L12 7.8l-.85-2.55L8.6 4.4l2.55-.85Zm4.05 7.8.48 1.47 1.47.48-1.47.49-.48 1.46-.49-1.46-1.46-.49 1.46-.48Z" fill="#000"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

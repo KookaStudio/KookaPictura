@@ -1,4 +1,5 @@
 #include "selftest_layers_round3.h"
+#include "icons.h"
 #include "selftest_report.h"
 #include "api/layers_api.h"
 
@@ -110,15 +111,16 @@ int runLayersRound3Checks(PicturaMainWindow& frame)
     // lpr_drag_cursor (354): a drag shows the closed hand and restores the
     // previous cursor when it ends.
     {
-        const int before = panel->dragCursorShapeForTest();
+        const QCursor before = panel->dragCursorForTest();
         panel->beginDragCursorForTest();
-        const int during = panel->dragCursorShapeForTest();
+        const QCursor during = panel->dragCursorForTest();
         panel->endDragCursorForTest();
-        const int after = panel->dragCursorShapeForTest();
-        const int closed = static_cast<int>(Qt::ClosedHandCursor);
+        const QCursor after = panel->dragCursorForTest();
+        const QCursor closed = pictura::cursor(Qt::ClosedHandCursor);
         const bool ok = before != closed && during == closed && after == before;
         ST_BEGIN("lpr_drag_cursor");
-        ST_PASS("lpr_drag_cursor before=%d during=%d after=%d", before, during, after);
+        ST_PASS("lpr_drag_cursor before=%d during=%d after=%d",
+                int(before.shape()), int(during.shape()), int(after.shape()));
         if (!ok) {
             return pictura::selfTest().fail(pictura::selftest_codes::kCode354, "drag closed-hand cursor");
         }

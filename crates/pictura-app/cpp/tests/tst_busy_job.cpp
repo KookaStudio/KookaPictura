@@ -12,6 +12,7 @@
 #include <QtWidgets/QPushButton>
 
 #include "busy_job.h"
+#include "icons.h"
 
 namespace {
 
@@ -34,7 +35,7 @@ bool jobWindowVisible()
 bool waitCursorSet()
 {
     const QCursor* c = QApplication::overrideCursor();
-    return c && c->shape() == Qt::WaitCursor;
+    return c && *c == pictura::cursor(Qt::WaitCursor);
 }
 
 } // namespace

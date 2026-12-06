@@ -221,7 +221,7 @@ bool handleResizeEdges(QDialog* dialog, QEvent* event)
                                               : Qt::Edges();
     if (event->type() == QEvent::MouseMove && mouse->buttons() == Qt::NoButton) {
         if (edges) {
-            dialog->setCursor(cursorFor(edges));
+            dialog->setCursor(pictura::cursor(cursorFor(edges)));
             dialog->setProperty(kEdgeCursorProperty, true);
         } else {
             clearEdgeCursor(dialog);

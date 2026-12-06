@@ -12,6 +12,7 @@
 #include <QtWidgets/QToolButton>
 
 #include "blur_gallery_canvas.h"
+#include "icons.h"
 #include "blur_gallery_dialog.h"
 #include "commands.h"
 #include "filter_commands.h"
@@ -305,7 +306,7 @@ void PathBlurTest::hoverShowsThePinCursor()
     QTest::mouseMove(canvas, at(canvas, 0.2, 0.2));
     QCOMPARE(canvas->cursor().shape(), Qt::BitmapCursor);
     QTest::mouseMove(canvas, at(canvas, 0.5, 0.5));
-    QCOMPARE(canvas->cursor().shape(), Qt::ArrowCursor);
+    QVERIFY(canvas->cursor() == pictura::cursor(Qt::ArrowCursor));
     dialog.reject();
 }
 

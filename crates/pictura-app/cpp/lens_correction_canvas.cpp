@@ -1,4 +1,5 @@
 #include "lens_correction_canvas.h"
+#include "icons.h"
 
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
@@ -199,7 +200,7 @@ void LensCorrectionCanvas::mousePressEvent(QMouseEvent* event)
     case Mode::Hand:
         drag_ = Drag::Pan;
         panOffset_ = offset_;
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
         break;
     case Mode::Zoom:
         zoomAbout(zoom_ * ((event->modifiers() & Qt::AltModifier) ? 0.5 : 2.0), pos);
@@ -313,15 +314,15 @@ void LensCorrectionCanvas::updateCursor()
 {
     switch (effectiveMode()) {
     case Mode::Hand:
-        setCursor(Qt::OpenHandCursor);
+        setCursor(pictura::cursor(Qt::OpenHandCursor));
         break;
     case Mode::MoveGrid:
-        setCursor(Qt::SizeAllCursor);
+        setCursor(pictura::cursor(Qt::SizeAllCursor));
         break;
     case Mode::RemoveDistortion:
     case Mode::Straighten:
     case Mode::Zoom:
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         break;
     }
 }

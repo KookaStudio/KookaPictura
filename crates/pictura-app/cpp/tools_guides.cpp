@@ -3,6 +3,7 @@
 // tool. The release commits "Move Guide", or "Delete Guide" off the canvas.
 
 #include "tools.h"
+#include "icons.h"
 
 #include "image_view.h"
 
@@ -102,7 +103,7 @@ void ToolController::updateGuideHover(const QPointF& imagePos)
     guideHover_ = true;
     const ::rust::Vec<double> g = guide_at(*view(), index);
     const bool vertical = g.size() == 2 && g[0] != 0.0;
-    canvas_->setCursor(vertical ? Qt::SplitHCursor : Qt::SplitVCursor);
+    canvas_->setCursor(pictura::cursor(vertical ? Qt::SplitHCursor : Qt::SplitVCursor));
 }
 
 } // namespace pictura

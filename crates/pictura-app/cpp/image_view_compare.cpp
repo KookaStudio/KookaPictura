@@ -1,4 +1,5 @@
 #include "image_view_compare.h"
+#include "icons.h"
 
 #include "image_view.h"
 #include "quick_compare_bar.h"
@@ -226,11 +227,11 @@ bool QuickCompare::nearDivider(const QPointF& pos) const
 void QuickCompare::updateCursor(const QPointF& pos)
 {
     if (draggingDivider_ || nearDivider(pos)) {
-        view_->setCursor(mode_ == LeftRight ? Qt::SplitHCursor : Qt::SplitVCursor);
+        view_->setCursor(pictura::cursor(mode_ == LeftRight ? Qt::SplitHCursor : Qt::SplitVCursor));
     } else if (view_->panning_) {
-        view_->setCursor(Qt::ClosedHandCursor);
+        view_->setCursor(pictura::cursor(Qt::ClosedHandCursor));
     } else {
-        view_->setCursor(zoomNavigation_ ? Qt::CrossCursor : Qt::OpenHandCursor);
+        view_->setCursor(pictura::cursor(zoomNavigation_ ? Qt::CrossCursor : Qt::OpenHandCursor));
     }
 }
 

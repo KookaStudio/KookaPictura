@@ -52,7 +52,7 @@ def icon_asset_notices() -> list[str]:
         "and Feather-derived artwork under MIT. See LICENSES/Lucide.txt",
         "and assets/icons/lucide-map.json for the archived attribution.",
         "",
-        "The project-authored desktop and website SVG icons are under MIT.",
+        "The project-authored desktop and website SVG icons and cursor glyphs are under MIT.",
         "",
         project_mit.rstrip(),
         "",

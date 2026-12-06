@@ -962,9 +962,9 @@ void LayersPanel::endDragCursorForTest()
     }
 }
 
-int LayersPanel::dragCursorShapeForTest() const
+QCursor LayersPanel::dragCursorForTest() const
 {
-    return tree_ ? tree_->cursorShapeForTest() : -1;
+    return tree_ ? tree_->cursorForTest() : QCursor();
 }
 
 bool LayersPanel::doubleClickChevronForTest(const QString& path)

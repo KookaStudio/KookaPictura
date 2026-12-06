@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <g transform="translate(-0.240561 -0.910524) scale(1.044814)">
+    <g transform="translate(-1.261972 -1.789437) scale(1.808451)">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <g transform="translate(0.48815 1.62954) scale(0.86674)">
+          <g transform="scale(.75) translate(-1.741 -1.569) scale(0.822 0.799)" stroke-linecap="round" stroke-linejoin="round">
+            <g>
+              <path d="M12.53 22.56A9.1 9.1 0 0 0 22.76 15.13" stroke-dasharray="1.25 2.13" stroke-linecap="butt" fill="none" stroke="#fff" stroke-width="3.41"/>
+              <path d="M22.76 15.13A9.1 9.1 0 0 0 6.44 8.20" fill="none" stroke="#fff" stroke-width="3.60"/>
+              <g transform="translate(6.43794535118798 8.201154204138493) rotate(126)">
+                <path d="M2.5 0-2.7-2.75v5.5Z" fill="#fff" stroke="#fff" stroke-width="1.96"/>
+              </g>
+            </g>
+            <g>
+              <path d="M12.53 22.56A9.1 9.1 0 0 0 22.76 15.13" stroke-dasharray="1.25 2.13" stroke-linecap="butt" fill="none" stroke="#000" stroke-width="1.45"/>
+              <path d="M22.76 15.13A9.1 9.1 0 0 0 6.44 8.20" fill="none" stroke="#000" stroke-width="1.64"/>
+              <g transform="translate(6.43794535118798 8.201154204138493) rotate(126)">
+                <path d="M2.5 0-2.7-2.75v5.5Z" fill="#000"/>
+              </g>
+              <g>
+                <g transform="translate(6.9 7.35) scale(1.16)">
+                  <g transform="translate(8.5 8.6) rotate(45)">
+                    <path d="M-.98-8.45a.98.98 0 0 1 1.96 0L1.48.32C2.53 1.23 2.94 2.52 2.6 3.91c-.46 1.96-2.9 3.29-4.83 4.46.07-1.53-.53-2.66-.62-3.95-.17-1.48.39-2.93 1.37-4.1Z" fill="#fff" stroke="#fff" stroke-width="1.96"/>
+                  </g>
+                </g>
+                <g transform="translate(6.9 7.35) scale(1.16)">
+                  <g transform="translate(8.5 8.6) rotate(45)">
+                    <path d="M-.98-8.45a.98.98 0 0 1 1.96 0L1.48.32C2.53 1.23 2.94 2.52 2.6 3.91c-.46 1.96-2.9 3.29-4.83 4.46.07-1.53-.53-2.66-.62-3.95-.17-1.48.39-2.93 1.37-4.1Z" fill="#000"/>
+                    <path d="M-.53-.04h1.24l.04.55H-.53Z" fill="#fff"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

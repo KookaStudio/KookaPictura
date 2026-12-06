@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1009_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(0.460784 0.460784) scale(1.678431)">
+      <g transform="scale(.75) translate(-5.950 -5.950) scale(0.977 0.977)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <rect x="8.4" y="8.4" width="14.2" height="14.2" rx="0" fill="none" stroke="#fff" stroke-width="3.15"/>
+        </g>
+        <g>
+          <rect x="8.4" y="8.4" width="14.2" height="14.2" rx="0" fill="none" stroke="#000" stroke-width="1.5"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

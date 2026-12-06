@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1005_32x32.png</desc>
+  <g transform="translate(-0.16 -0.16) scale(1.013333)">
+    <g transform="translate(0.963 -0.731364) scale(1.244026)">
+      <g transform="scale(.75) translate(-0.973 -1.162) scale(0.865 0.851)" stroke-linecap="round" stroke-linejoin="round">
+        <g/>
+        <g>
+          <path d="M4.5 15.2c-1.05-1.4.54-3.12 1.93-2.1l3.37 2.2-1.28-7.13c-.3-1.79 2.11-2.37 2.7-.58l1.52 5.25-.35-7.75c-.08-1.72 2.48-1.92 2.68-.19l.75 7.66.82-7.18c.18-1.7 2.64-1.45 2.6.28l-.32 7.44 1.62-4.97c.54-1.59 2.84-.91 2.49.73l-1.84 9.44c-.45 2.29-1.74 3.34-2.11 6.18H9.84c-.26-2.32-1.54-4.29-2.65-5.68Z" fill="#fff" stroke="#000" stroke-width="0.87"/>
+          <path d="M7.72 15.53c1.7.95 3.5 2.24 4 3.87" fill="none" stroke="#000" stroke-width="0.9"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

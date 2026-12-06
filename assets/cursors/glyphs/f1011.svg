@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1011_32x32.png</desc>
+  <g transform="translate(-0.11358 -1.249383) scale(1.05679)">
+    <g transform="translate(-0.568 0.190564) scale(1.546988)">
+      <g transform="scale(.75) translate(-3.658 -2.854) scale(0.904 0.904)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <path d="M1.3 16.65 3 11.72 13.6 1.12a1.5 1.5 0 0 1 2.15.02l1.12 1.12a1.5 1.5 0 0 1-.02 2.15L6.28 15Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(5 4.8) scale(1.15)">
+            <path d="M1.3 16.65 3 11.72 13.6 1.12a1.5 1.5 0 0 1 2.15.02l1.12 1.12a1.5 1.5 0 0 1-.02 2.15L6.28 15Z M3.1 14.85l2.43-.78-1.63-1.65Zm1.97-3.3 1.32 1.32 8.75-8.74-1.32-1.32Z" fill-rule="evenodd" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

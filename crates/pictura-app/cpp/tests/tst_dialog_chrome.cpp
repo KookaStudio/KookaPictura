@@ -17,6 +17,7 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include "dialog_chrome.h"
+#include "icons.h"
 #include "new_document_dialog.h"
 
 namespace {
@@ -152,10 +153,10 @@ void DialogChromeTest::resizeEdgesOnlyWhenResizable()
     QVERIFY(QTest::qWaitForWindowExposed(resizable.get()));
     const QPoint rightEdge(resizable->width() - 2, resizable->height() / 2);
     sendMouse(resizable.get(), QEvent::MouseMove, rightEdge, Qt::NoButton, Qt::NoButton);
-    QCOMPARE(resizable->cursor().shape(), Qt::SizeHorCursor);
+    QVERIFY(resizable->cursor() == pictura::cursor(Qt::SizeHorCursor));
     const QPoint corner(resizable->width() - 2, resizable->height() - 2);
     sendMouse(resizable.get(), QEvent::MouseMove, corner, Qt::NoButton, Qt::NoButton);
-    QCOMPARE(resizable->cursor().shape(), Qt::SizeFDiagCursor);
+    QVERIFY(resizable->cursor() == pictura::cursor(Qt::SizeFDiagCursor));
     sendMouse(resizable.get(), QEvent::MouseMove, QPoint(resizable->width() / 2, 60), Qt::NoButton,
               Qt::NoButton);
     QCOMPARE(resizable->cursor().shape(), Qt::ArrowCursor);

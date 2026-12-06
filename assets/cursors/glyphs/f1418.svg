@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1418_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2.125 -2.25) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(20.8 21.8)">
+            <circle cx="0" cy="0" r="0.93" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <g transform="translate(0 0)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(90)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(180)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(270)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+              </g>
+            </g>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(20.8 21.8)">
+            <circle cx="0" cy="0" r="0.93" fill="#000"/>
+            <g transform="translate(0 0)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#000"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(90)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#000"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(180)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#000"/>
+              </g>
+            </g>
+            <g transform="translate(0 0) rotate(270)">
+              <g transform="translate(4.65 0)">
+                <path d="M2.4 0-1.6-2.2v4.4Z" fill="#000"/>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

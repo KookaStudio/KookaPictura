@@ -1,4 +1,5 @@
 #include "layer_style_contour.h"
+#include "icons.h"
 
 #include "panels/curve_widget.h"
 #include "preset_store.h"
@@ -99,7 +100,7 @@ ContourSwatch::ContourSwatch(QWidget* parent)
     : QPushButton(parent)
 {
     setFixedSize(72, 32);
-    setCursor(Qt::PointingHandCursor);
+    setCursor(pictura::cursor(Qt::PointingHandCursor));
     setToolTip(tr("Edit the contour"));
 }
 

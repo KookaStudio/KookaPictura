@@ -1,4 +1,5 @@
 #include "brush_tip_preview.h"
+#include "icons.h"
 
 #include <QtCore/QEvent>
 #include <QtGui/QMouseEvent>
@@ -15,7 +16,7 @@ BrushTipPreview::BrushTipPreview(QWidget* parent)
 {
     setObjectName(QStringLiteral("brushTipPreview"));
     setFixedSize(kWidth, kHeight);
-    setCursor(Qt::OpenHandCursor);
+    setCursor(pictura::cursor(Qt::OpenHandCursor));
     if (parent) {
         parent->installEventFilter(this);
     }
@@ -74,7 +75,7 @@ void BrushTipPreview::mousePressEvent(QMouseEvent* event)
     if (event->button() == Qt::LeftButton) {
         dragging_ = true;
         dragOffset_ = event->position().toPoint();
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
     }
     event->accept();
 }
@@ -92,7 +93,7 @@ void BrushTipPreview::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
         dragging_ = false;
-        setCursor(Qt::OpenHandCursor);
+        setCursor(pictura::cursor(Qt::OpenHandCursor));
     }
     event->accept();
 }

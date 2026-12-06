@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1067_32x32.png</desc>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(2 2) scale(.9)">
+      <path d="M0 0 11.6 11.75 6.8 11.75 8.98 16.8 6.82 17.76 4.55 12.52 0 16.1Z" fill="#fff" stroke="#fff" stroke-width="2.5"/>
+      <path d="M0 0 11.6 11.75 6.8 11.75 8.98 16.8 6.82 17.76 4.55 12.52 0 16.1Z" fill="#fff" stroke="#000" stroke-width="1.33"/>
+    </g>
+  </g>
+  <g transform="translate(-2.625 -2.375) scale(1.47)">
+    <g stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14.9 17.4h6.6M18.2 14.1v6.6" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <path d="M14.9 17.4h6.6M18.2 14.1v6.6" fill="none" stroke="#000" stroke-width="1.25"/>
+    </g>
+  </g>
+</svg>

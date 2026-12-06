@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtGui/QCursor>
+
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QList>
@@ -223,7 +225,7 @@ public:
     bool rootDropEnabledForTest() const;
     void beginDragCursorForTest();
     void endDragCursorForTest();
-    int dragCursorShapeForTest() const;
+    QCursor dragCursorForTest() const;
     bool doubleClickChevronForTest(const QString& path);
     void setBackgroundConvertForTest(bool accept, const QString& name, int color);
     bool lockNestingHiddenForTest() const;

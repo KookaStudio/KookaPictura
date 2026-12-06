@@ -1,0 +1,1635 @@
+{
+  "bindings": {
+    "cursor.busy": {
+      "glyph": "busy-hourglass.svg",
+      "description": "Workspace pointer with an hourglass during background work.",
+      "tags": ["busy", "progress", "pointer", "hourglass"]
+    },
+    "cursor.closedHand": {
+      "glyph": "f1202.svg",
+      "description": "Closed hand shown while grabbing or dragging.",
+      "tags": ["hand", "navigation", "drag"]
+    },
+    "cursor.colorPickerField": {
+      "glyph": "color-picker-target.svg",
+      "description": "Centered ring for targeting a color in the picker field.",
+      "tags": ["color-picker", "sampling", "ring", "precision"]
+    },
+    "cursor.crosshair": {
+      "glyph": "f1000.svg",
+      "description": "Precision crosshair for placing or sampling at a point.",
+      "tags": ["precision", "crosshair", "placement"]
+    },
+    "cursor.forbidden": {
+      "glyph": "f1042.svg",
+      "description": "Slashed circle for an unavailable action.",
+      "tags": ["forbidden", "locked", "slash"]
+    },
+    "cursor.moveAnyDirection": {
+      "glyph": "f1045.svg",
+      "description": "Four-way arrow for moving or repositioning an object.",
+      "tags": ["move", "drag", "four-way-arrow"]
+    },
+    "cursor.moveSelection": {
+      "glyph": "f1059.svg",
+      "description": "Pointer with a four-way move cross for dragging an existing selection.",
+      "tags": ["selection", "move", "pointer", "four-way-arrow"]
+    },
+    "cursor.openHand": {
+      "glyph": "f1005.svg",
+      "description": "Open hand for panning a canvas or preview.",
+      "tags": ["hand", "navigation", "pan"]
+    },
+    "cursor.pinAdd": {
+      "glyph": "f1670.svg",
+      "description": "Pushpin with a plus sign for adding a Path Blur stop point.",
+      "tags": ["path-blur", "pin", "add", "plus"]
+    },
+    "cursor.pointingHand": {
+      "glyph": "f1053.svg",
+      "description": "Pointing index finger for an actionable control.",
+      "tags": ["hand", "pointer", "control"]
+    },
+    "cursor.resizeDownLeft": {
+      "glyph": "f1404.svg",
+      "description": "Double arrow along the upper-right to lower-left diagonal.",
+      "tags": ["resize", "diagonal", "double-arrow"]
+    },
+    "cursor.resizeDownRight": {
+      "glyph": "f1403.svg",
+      "description": "Double arrow along the upper-left to lower-right diagonal.",
+      "tags": ["resize", "diagonal", "double-arrow"]
+    },
+    "cursor.resizeHorizontal": {
+      "glyph": "f1402.svg",
+      "description": "Horizontal double arrow for left and right resizing or scrubbing.",
+      "tags": ["resize", "horizontal", "double-arrow"]
+    },
+    "cursor.resizeVertical": {
+      "glyph": "f1401.svg",
+      "description": "Vertical double arrow for top and bottom resizing or scrubbing.",
+      "tags": ["resize", "vertical", "double-arrow"]
+    },
+    "cursor.rotate": {
+      "glyph": "f1411.svg",
+      "description": "Curved double arrow for rotating around the active pivot.",
+      "tags": ["rotate", "transform", "curved-arrow"]
+    },
+    "cursor.splitHorizontal": {
+      "glyph": "f1300.svg",
+      "description": "Opposing arrows around a vertical divider for horizontal adjustment.",
+      "tags": ["split", "horizontal", "divider"]
+    },
+    "cursor.splitVertical": {
+      "glyph": "f1301.svg",
+      "description": "Opposing arrows around a horizontal divider for vertical adjustment.",
+      "tags": ["split", "vertical", "divider"]
+    },
+    "cursor.straighten": {
+      "glyph": "f1712.svg",
+      "description": "Precision crosshair with a small badge for drawing a straighten line.",
+      "tags": ["crop", "straighten", "crosshair", "placement", "window"]
+    },
+    "cursor.typeOnPath": {
+      "glyph": "f1590.svg",
+      "description": "Type caret with a dashed curve for placing text on a path.",
+      "tags": ["type", "text-on-path", "caret", "path"]
+    },
+    "cursor.wait": {
+      "glyph": "wait-hourglass.svg",
+      "description": "Centered hourglass for a blocking operation.",
+      "tags": ["busy", "wait", "hourglass"]
+    },
+    "cursor.workspace": {
+      "glyph": "f1004.svg",
+      "description": "Default black workspace pointer with a white outline.",
+      "tags": ["workspace", "pointer", "arrow", "default"]
+    },
+    "tool.addanchorpoint": {
+      "glyph": "f1031.svg",
+      "description": "Pen nib with a plus sign for adding a path anchor.",
+      "tags": ["pen", "path", "anchor-point", "add", "plus"]
+    },
+    "tool.arthistorybrush": {
+      "glyph": "f1023-compact-867.svg",
+      "offset": [-0.368, -0.3179],
+      "description": "Brush with a dashed circular arrow for the Art History Brush.",
+      "tags": ["painting", "history", "brush", "curved-arrow"]
+    },
+    "tool.backgrounderaser": {
+      "glyph": "f1542.svg",
+      "description": "Scissors and eraser for clearing the sampled background color.",
+      "tags": ["background", "sampling", "scissors", "eraser", "cut"]
+    },
+    "tool.blur": {
+      "glyph": "f1014.svg",
+      "offset": [0.031, -0.3172],
+      "description": "Droplet for painting a blur effect.",
+      "tags": ["retouching", "blur", "droplet"]
+    },
+    "tool.brush": {
+      "glyph": "f1012.svg",
+      "offset": [-0.4187, -0.0019],
+      "description": "Angled paintbrush for painting on the canvas.",
+      "tags": ["painting", "brush"]
+    },
+    "tool.burn": {
+      "glyph": "f1037.svg",
+      "description": "Pinching hand for darkening an area.",
+      "tags": ["toning", "burn", "darken", "hand"]
+    },
+    "tool.camerapan": {
+      "glyph": "f1648.svg",
+      "description": "Four-way arrow for panning a 3D camera.",
+      "tags": ["3d", "camera", "pan", "four-way-arrow"]
+    },
+    "tool.cameraroll": {
+      "glyph": "f1645.svg",
+      "description": "Vertical elliptical arrow for rolling a 3D camera around its view axis.",
+      "tags": ["3d", "camera", "roll", "curved-arrow"]
+    },
+    "tool.camerarotate": {
+      "glyph": "f1640.svg",
+      "description": "Branched arrows for rotating a 3D camera.",
+      "tags": ["3d", "camera", "rotate", "axis"]
+    },
+    "tool.camerawalk": {
+      "glyph": "f1652.svg",
+      "description": "Opposing vertical arrows around a center ring for moving the 3D camera forward or back.",
+      "tags": ["3d", "camera", "walk", "double-arrow"]
+    },
+    "tool.camerazoom": {
+      "glyph": "f1651.svg",
+      "description": "Vertical line with end ticks for changing 3D camera magnification.",
+      "tags": ["3d", "camera", "zoom", "end-ticks"]
+    },
+    "tool.clonestamp": {
+      "glyph": "f1020.svg",
+      "description": "Pointer with a rubber stamp for painting from a sample.",
+      "tags": ["retouching", "pointer", "stamp", "clone"]
+    },
+    "tool.colorreplacement": {
+      "glyph": "f1602.svg",
+      "offset": [0.4766, -0.3428],
+      "description": "Brush, corner arrows, and a color square for replacing a color.",
+      "tags": ["painting", "brush", "color-replacement", "corner-arrow"]
+    },
+    "tool.colorsampler": {
+      "glyph": "f1530.svg",
+      "description": "Eyedropper beside a precision target for placing a persistent color sample.",
+      "tags": ["sampling", "eyedropper", "target", "crosshair"]
+    },
+    "tool.contentawaremove": {
+      "glyph": "f1690.svg",
+      "description": "Pointer with crossing arrows for Content-Aware Move.",
+      "tags": ["selection", "pointer", "content-aware", "move", "crossing-arrows"]
+    },
+    "tool.convertpoint": {
+      "glyph": "f1035.svg",
+      "offset": [0.1903, -0.4394],
+      "description": "Angular point for converting a path anchor between smooth and corner modes.",
+      "tags": ["pen", "path", "anchor-point", "convert", "angle"]
+    },
+    "tool.count": {
+      "glyph": "f1610.svg",
+      "description": "Pointer with a numeral and plus sign for placing a count marker.",
+      "tags": ["measurement", "pointer", "count", "numeral", "add", "plus"]
+    },
+    "tool.crop": {
+      "glyph": "f1711-compact-846.svg",
+      "offset": [-0.077, 0.0899],
+      "description": "Crosshair with crop corners for drawing crop bounds.",
+      "tags": ["crop", "crosshair", "corners"]
+    },
+    "tool.customshape": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a custom vector shape.",
+      "tags": ["shape", "vector", "custom-vector-shape", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.deleteanchorpoint": {
+      "glyph": "f1032.svg",
+      "description": "Pen nib with a minus sign for deleting a path anchor.",
+      "tags": ["pen", "path", "anchor-point", "remove", "minus"]
+    },
+    "tool.directselection": {
+      "glyph": "f1055.svg",
+      "offset": [2.0, 0.0],
+      "description": "White tailed pointer for selecting path anchors or segments.",
+      "tags": ["path", "direct-selection", "pointer", "arrow", "white", "tail"]
+    },
+    "tool.dodge": {
+      "glyph": "f1036.svg",
+      "offset": [-0.3191, 0.3275],
+      "description": "Round dark paddle on a diagonal handle for lightening an area.",
+      "tags": ["retouching", "dodge", "toning", "paddle", "lighten"]
+    },
+    "tool.ellipse": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a ellipse.",
+      "tags": ["shape", "vector", "ellipse", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.ellipticalmarquee": {
+      "glyph": "f1025.svg",
+      "description": "Interrupted crosshair for drawing an elliptical selection.",
+      "tags": ["selection", "marquee", "ellipse", "precision", "crosshair", "interrupted", "shape"]
+    },
+    "tool.ellipticalmarquee.add": {
+      "glyph": "f1471.svg",
+      "description": "Crosshair with a plus sign for adding to an elliptical selection.",
+      "tags": ["selection", "marquee", "ellipse", "add", "plus"]
+    },
+    "tool.ellipticalmarquee.remove": {
+      "glyph": "f1472.svg",
+      "description": "Crosshair with a minus sign for subtracting from an elliptical selection.",
+      "tags": ["selection", "marquee", "ellipse", "subtract", "minus"]
+    },
+    "tool.eraser": {
+      "glyph": "f1048.svg",
+      "description": "Angled eraser for removing pixels along a stroke.",
+      "tags": ["eraser", "painting"]
+    },
+    "tool.eyedropper": {
+      "glyph": "f1017.svg",
+      "offset": [0.4181, -0.4181],
+      "description": "Eyedropper for sampling a color from the canvas.",
+      "tags": ["sampling", "eyedropper", "color"]
+    },
+    "tool.freeformpen": {
+      "glyph": "f1525.svg",
+      "description": "Pen nib with a dashed curve for drawing a freeform path.",
+      "tags": ["pen", "path", "freeform", "dashed-curve"]
+    },
+    "tool.gradient": {
+      "glyph": "f1019.svg",
+      "description": "Interrupted precision crosshair for placing a gradient.",
+      "tags": ["fill", "gradient", "precision", "crosshair", "interrupted"]
+    },
+    "tool.hand": {
+      "glyph": "f1005.svg",
+      "offset": [-2.2735, 0.7981],
+      "description": "Open hand for panning the image view.",
+      "tags": ["navigation", "pan", "hand"]
+    },
+    "tool.healingbrush": {
+      "glyph": "f1570.svg",
+      "description": "Pointer beside an angled bandage for healing from a sampled source.",
+      "tags": ["retouching", "brush", "pointer", "healing", "bandage"]
+    },
+    "tool.historybrush": {
+      "glyph": "f1150-compact-796.svg",
+      "offset": [-0.2795, 0.3685],
+      "description": "Brush with a circular arrow for painting from a history state.",
+      "tags": ["painting", "history", "brush", "curved-arrow"]
+    },
+    "tool.horizontaltype": {
+      "glyph": "f1029.svg",
+      "description": "Vertical text caret for placing horizontal type.",
+      "tags": ["type", "horizontal-type", "caret"]
+    },
+    "tool.horizontaltypemask": {
+      "glyph": "f1029.svg",
+      "description": "Vertical I-beam caret for creating a horizontal type mask.",
+      "tags": ["type-mask", "type", "horizontal-type", "caret"]
+    },
+    "tool.lasso": {
+      "glyph": "f1002.svg",
+      "description": "Pointer with a freehand loop for drawing a lasso selection.",
+      "tags": ["selection", "lasso", "freehand", "pointer", "loop"]
+    },
+    "tool.line": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a line.",
+      "tags": ["shape", "vector", "line", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.magiceraser": {
+      "glyph": "f1010.svg",
+      "description": "Eraser with a spark for clearing similar colors in one click.",
+      "tags": ["eraser", "magic-eraser", "color", "spark"]
+    },
+    "tool.magicwand": {
+      "glyph": "f1003.svg",
+      "offset": [-0.1028, 0.4987],
+      "description": "Wand with sparks for selecting similar colors.",
+      "tags": ["selection", "magic-wand", "color", "spark"]
+    },
+    "tool.magneticlasso": {
+      "glyph": "f1490.svg",
+      "description": "Pointer with an angular lasso and magnet for following edges.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet"]
+    },
+    "tool.marquee": {
+      "glyph": "f1025.svg",
+      "description": "Interrupted crosshair for drawing a rectangular selection.",
+      "tags": ["selection", "marquee", "rectangle", "crosshair"]
+    },
+    "tool.marquee.add": {
+      "glyph": "f1451.svg",
+      "description": "Crosshair with a plus sign for adding to a rectangular selection.",
+      "tags": ["selection", "marquee", "rectangle", "add", "plus"]
+    },
+    "tool.marquee.remove": {
+      "glyph": "f1452.svg",
+      "description": "Crosshair with a minus sign for subtracting from a rectangular selection.",
+      "tags": ["selection", "marquee", "rectangle", "subtract", "minus"]
+    },
+    "tool.mixerbrush": {
+      "glyph": "f1601.svg",
+      "offset": [-0.2338, 0.0085],
+      "description": "Paintbrush with a droplet for mixing or blending paint.",
+      "tags": ["painting", "mixer-brush", "brush", "droplet"]
+    },
+    "tool.move": {
+      "glyph": "f1059.svg",
+      "description": "Pointer with a four-way move cross for moving the active layer or content.",
+      "tags": ["move", "layer", "pointer", "four-way-arrow"]
+    },
+    "tool.note": {
+      "glyph": "f1540.svg",
+      "offset": [-0.3431, 0.0762],
+      "description": "Document inside an upper-left corner bracket for placing a note.",
+      "tags": ["annotation", "note", "page", "bracket"]
+    },
+    "tool.objectpan": {
+      "glyph": "f1674.svg",
+      "description": "Bracketed four-way arrow for panning a 3D object.",
+      "tags": ["3d", "object", "pan", "four-way-arrow", "brackets"]
+    },
+    "tool.objectroll": {
+      "glyph": "f1647.svg",
+      "description": "Circular arrow with a center point for rolling a 3D object.",
+      "tags": ["3d", "object", "roll", "curved-arrow"]
+    },
+    "tool.objectrotate": {
+      "glyph": "f1672.svg",
+      "description": "Bracketed orbit arrow for rotating a 3D object.",
+      "tags": ["3d", "object", "rotate", "orbit", "brackets"]
+    },
+    "tool.objectscale": {
+      "glyph": "f1669.svg",
+      "description": "Bracketed vertical double arrow for scaling a 3D object.",
+      "tags": ["3d", "object", "scale", "double-arrow", "brackets"]
+    },
+    "tool.objectslide": {
+      "glyph": "f1675.svg",
+      "description": "Bracketed four-way arrows with an open center for sliding a 3D object.",
+      "tags": ["3d", "object", "slide", "four-way-arrow", "brackets"]
+    },
+    "tool.paintbucket": {
+      "glyph": "f1018.svg",
+      "description": "Pointer with a tilted paint bucket for filling an area with color.",
+      "tags": ["color", "pointer", "paint-bucket", "fill", "pour"]
+    },
+    "tool.patch": {
+      "glyph": "f1572.svg",
+      "description": "Pointer with a stitched patch for drawing and dragging a repair area.",
+      "tags": ["selection", "retouching", "patch", "pointer"]
+    },
+    "tool.pathselection": {
+      "glyph": "f1560.svg",
+      "offset": [2.0, 0.0],
+      "description": "Slim black tailed pointer for selecting a path or path component.",
+      "tags": ["path", "path-selection", "pointer", "arrow", "black", "tail"]
+    },
+    "tool.patternstamp": {
+      "glyph": "f1021.svg",
+      "description": "Pointer with a rubber stamp and checker mark for painting a pattern.",
+      "tags": ["painting", "pointer", "stamp", "pattern", "checker"]
+    },
+    "tool.pen": {
+      "glyph": "f1030.svg",
+      "description": "Pen nib for placing and shaping path anchors.",
+      "tags": ["pen", "path", "anchor-point", "nib"]
+    },
+    "tool.pen.close": {
+      "glyph": "f1034.svg",
+      "description": "Pen nib with a small ring for closing the active path.",
+      "tags": ["pen", "path", "close-path", "nib", "ring"]
+    },
+    "tool.pencil": {
+      "glyph": "f1011.svg",
+      "description": "Angled pencil for drawing hard-edged strokes.",
+      "tags": ["painting", "pencil"]
+    },
+    "tool.perspectivecrop": {
+      "glyph": "f1710.svg",
+      "offset": [-0.3485, 0.2115],
+      "description": "Crosshair with a four-point outline for setting a perspective crop.",
+      "tags": ["crop", "perspective-crop", "crosshair", "anchor-point"]
+    },
+    "tool.polygon": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a polygon.",
+      "tags": ["shape", "vector", "polygon", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.polygonallasso": {
+      "glyph": "f1480.svg",
+      "description": "Pointer with an angular loop for drawing a straight-edged selection.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer", "polygon"]
+    },
+    "tool.quickselection": {
+      "glyph": "f1613.svg",
+      "description": "Brush with a dashed selection arc for growing a selection.",
+      "tags": ["selection", "quick-selection", "brush", "dashed-curve"]
+    },
+    "tool.rectangle": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a rectangle.",
+      "tags": ["shape", "vector", "rectangle", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.redeye": {
+      "glyph": "f1562.svg",
+      "offset": [-0.1608, -0.1763],
+      "description": "Plus sign and eye for applying a red-eye repair.",
+      "tags": ["target", "red-eye", "retouching", "eye", "plus"]
+    },
+    "tool.rotateview": {
+      "glyph": "f1630.svg",
+      "description": "Hand with a curved arrow for rotating the canvas view.",
+      "tags": ["navigation", "rotate-view", "hand", "curved-arrow"]
+    },
+    "tool.roundedrectangle": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a rounded rectangle.",
+      "tags": ["shape", "vector", "rounded-rectangle", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.ruler": {
+      "glyph": "f1511.svg",
+      "description": "Pointer with a graduated ruler for making a measurement.",
+      "tags": ["measurement", "pointer", "ruler"]
+    },
+    "tool.sharpen": {
+      "glyph": "f1015.svg",
+      "offset": [0.0049, -0.4623],
+      "description": "Triangle for painting a sharpening effect.",
+      "tags": ["retouching", "sharpen", "triangle"]
+    },
+    "tool.singlecolumnmarquee": {
+      "glyph": "f1025.svg",
+      "description": "Interrupted crosshair for selecting one pixel column.",
+      "tags": ["selection", "marquee", "single-column", "precision", "crosshair", "interrupted", "shape"]
+    },
+    "tool.singlecolumnmarquee.add": {
+      "glyph": "f1451.svg",
+      "description": "Crosshair with a plus sign for adding one pixel column.",
+      "tags": ["selection", "marquee", "single-column", "crosshair", "add", "plus"]
+    },
+    "tool.singlecolumnmarquee.remove": {
+      "glyph": "f1452.svg",
+      "description": "Crosshair with a minus sign for subtracting one pixel column.",
+      "tags": ["selection", "marquee", "single-column", "crosshair", "subtract", "minus"]
+    },
+    "tool.singlerowmarquee": {
+      "glyph": "f1025.svg",
+      "description": "Interrupted crosshair for selecting one pixel row.",
+      "tags": ["selection", "marquee", "single-row", "precision", "crosshair", "interrupted", "shape"]
+    },
+    "tool.singlerowmarquee.add": {
+      "glyph": "f1451.svg",
+      "description": "Crosshair with a plus sign for adding one pixel row.",
+      "tags": ["selection", "marquee", "single-row", "crosshair", "add", "plus"]
+    },
+    "tool.singlerowmarquee.remove": {
+      "glyph": "f1452.svg",
+      "description": "Crosshair with a minus sign for subtracting one pixel row.",
+      "tags": ["selection", "marquee", "single-row", "crosshair", "subtract", "minus"]
+    },
+    "tool.slice": {
+      "glyph": "f1550.svg",
+      "offset": [0.0686, -0.4692],
+      "description": "Angled art knife for drawing a slice.",
+      "tags": ["export", "slice", "knife", "blade"]
+    },
+    "tool.sliceselect": {
+      "glyph": "f1551.svg",
+      "offset": [-0.7353, -0.5391],
+      "description": "Pointer with an art knife for selecting an existing slice.",
+      "tags": ["slice-selection", "export", "pointer", "slice", "knife", "blade"]
+    },
+    "tool.smudge": {
+      "glyph": "f1016.svg",
+      "description": "Hand with its index finger pointing down and left for smearing pixels.",
+      "tags": ["retouching", "smudge", "hand", "pointing-finger"]
+    },
+    "tool.sponge": {
+      "glyph": "f1044.svg",
+      "description": "Pointer with a textured sponge for adjusting saturation.",
+      "tags": ["retouching", "pointer", "sponge", "toning", "saturation"]
+    },
+    "tool.spothealingbrush": {
+      "glyph": "f1579.svg",
+      "description": "Pointer with a bandage and a dashed treatment arc.",
+      "tags": ["retouching", "pointer", "healing", "spot-healing", "bandage", "dashed-curve"]
+    },
+    "tool.triangle": {
+      "glyph": "f1025.svg",
+      "description": "Precision crosshair for drawing a triangle.",
+      "tags": ["shape", "vector", "triangle", "precision", "crosshair", "interrupted", "marquee"]
+    },
+    "tool.verticaltype": {
+      "glyph": "f1474.svg",
+      "description": "Horizontal bracketed caret for placing vertical type.",
+      "tags": ["type", "vertical-type", "caret", "horizontal"]
+    },
+    "tool.verticaltypemask": {
+      "glyph": "f1474.svg",
+      "description": "Horizontal bracketed caret for creating a vertical type mask.",
+      "tags": ["type-mask", "type", "vertical-type", "caret", "horizontal"]
+    },
+    "tool.zoom": {
+      "glyph": "f1006.svg",
+      "offset": [-0.0454, -0.0509],
+      "description": "Magnifying glass with a plus sign for changing the canvas zoom.",
+      "tags": ["navigation", "zoom", "magnifier", "plus"]
+    }
+  },
+  "glyphs": {
+    "f1000.svg": {
+      "description": "Long crosshair with a continuous center.",
+      "tags": ["precision", "crosshair"]
+    },
+    "f1002.svg": {
+      "description": "Black pointer beside a rounded freehand lasso loop.",
+      "tags": ["pointer", "lasso", "freehand", "selection"]
+    },
+    "f1003.svg": {
+      "description": "Spark-tipped magic wand with a smaller second spark.",
+      "tags": ["magic-wand", "spark", "selection"]
+    },
+    "f1004.svg": {
+      "description": "Plain black pointer with a thin white outline and no tail.",
+      "tags": ["pointer", "arrow", "black"]
+    },
+    "f1005.svg": {
+      "description": "Open hand with a white fill for panning.",
+      "tags": ["hand", "open-hand", "pan", "navigation"]
+    },
+    "f1006.svg": {
+      "description": "Magnifying glass with a plus sign in its white lens.",
+      "tags": ["zoom", "magnifier", "plus"]
+    },
+    "f1007.svg": {
+      "description": "Magnifying glass with a minus sign in its white lens.",
+      "tags": ["zoom", "magnifier", "minus"]
+    },
+    "f1008.svg": {
+      "description": "Magnifying glass with an empty white lens.",
+      "tags": ["zoom", "magnifier"]
+    },
+    "f1009.svg": {
+      "description": "Single outlined square.",
+      "tags": ["rectangle", "square", "outline"]
+    },
+    "f1010.svg": {
+      "description": "Angled eraser with a spark.",
+      "tags": ["eraser", "magic-eraser", "spark"]
+    },
+    "f1011.svg": {
+      "description": "Angled pencil with a pointed tip.",
+      "tags": ["pencil", "painting"]
+    },
+    "f1012.svg": {
+      "description": "Angled paintbrush with a continuous bristle and handle silhouette.",
+      "tags": ["brush", "painting"]
+    },
+    "f1014.svg": {
+      "description": "Solid droplet with a white outline.",
+      "tags": ["droplet", "blur", "retouching"]
+    },
+    "f1015.svg": {
+      "description": "Narrow filled triangle with a white outline.",
+      "tags": ["triangle", "sharpen", "retouching"]
+    },
+    "f1016.svg": {
+      "description": "White hand with its index finger pointing down and left.",
+      "tags": ["hand", "smudge", "pointing-finger", "retouching"]
+    },
+    "f1017.svg": {
+      "description": "Angled eyedropper with a narrow white glass chamber.",
+      "tags": ["eyedropper", "sampling", "glass"]
+    },
+    "f1018.svg": {
+      "description": "Black pointer beside a tilted white paint bucket and stream.",
+      "tags": ["pointer", "paint-bucket", "fill", "pour"]
+    },
+    "f1019.svg": {
+      "description": "Precision crosshair with separated arms and a small center mark.",
+      "tags": ["precision", "crosshair", "interrupted", "gradient"]
+    },
+    "f1020.svg": {
+      "description": "Black pointer beside a rubber stamp.",
+      "tags": ["pointer", "stamp", "clone", "retouching"]
+    },
+    "f1021.svg": {
+      "description": "Black pointer beside a stamp with a checker mark.",
+      "tags": ["pointer", "stamp", "pattern", "checker"]
+    },
+    "f1022.svg": {
+      "description": "Target ring with outer arms and an inner plus sign.",
+      "tags": ["target", "ring", "crosshair"]
+    },
+    "f1023.svg": {
+      "description": "Brush in front of a counterclockwise arrow with a dashed start.",
+      "tags": ["brush", "history", "art-history", "counterclockwise"]
+    },
+    "f1025.svg": {
+      "description": "Interrupted precision crosshair with a center point.",
+      "tags": ["precision", "crosshair", "interrupted", "marquee", "shape"]
+    },
+    "f1026.svg": {
+      "description": "Circular crosshair with a single center point.",
+      "tags": ["precision", "crosshair", "ring", "target"]
+    },
+    "f1027.svg": {
+      "description": "Black pointer beside a crop-corner symbol.",
+      "tags": ["pointer", "crop", "corners"]
+    },
+    "f1028.svg": {
+      "description": "Black pointer beside open scissors.",
+      "tags": ["pointer", "scissors", "cut"]
+    },
+    "f1029.svg": {
+      "description": "Vertical I-beam caret for horizontal text.",
+      "tags": ["type", "horizontal-type", "caret"]
+    },
+    "f1030.svg": {
+      "description": "Slim pen nib pointing up and left.",
+      "tags": ["pen", "path", "nib"]
+    },
+    "f1031.svg": {
+      "description": "Slim pen nib with a plus sign.",
+      "tags": ["pen", "path", "anchor-point", "add", "plus"]
+    },
+    "f1032.svg": {
+      "description": "Slim pen nib with a minus sign.",
+      "tags": ["pen", "path", "anchor-point", "remove", "minus"]
+    },
+    "f1034.svg": {
+      "description": "Slim pen nib with a small close-path ring.",
+      "tags": ["pen", "path", "close-path", "nib", "ring"]
+    },
+    "f1035.svg": {
+      "description": "Upright angle for converting a path anchor.",
+      "tags": ["pen", "path", "anchor-point", "convert", "angle"]
+    },
+    "f1036.svg": {
+      "description": "Round dark dodge paddle with a diagonal handle.",
+      "tags": ["dodge", "toning", "paddle", "lighten"]
+    },
+    "f1037.svg": {
+      "description": "White pinching hand with a rounded opening at the left.",
+      "tags": ["burn", "toning", "hand", "pinch"]
+    },
+    "f1038.svg": {
+      "description": "Eyedropper with black paint in the lower half of its glass chamber.",
+      "tags": ["eyedropper", "black", "paint", "sampling"]
+    },
+    "f1039.svg": {
+      "description": "Eyedropper with gray paint in the lower half of its glass chamber.",
+      "tags": ["eyedropper", "gray", "paint", "sampling"]
+    },
+    "f1040.svg": {
+      "description": "Eyedropper with white paint in the lower half of its glass chamber.",
+      "tags": ["eyedropper", "white", "paint", "sampling"]
+    },
+    "f1042.svg": {
+      "description": "Slashed circle for an unavailable action.",
+      "tags": ["forbidden", "slash", "prohibited", "circle"]
+    },
+    "f1043.svg": {
+      "description": "Overlapping pointers with a black pointer in front of a white one.",
+      "tags": ["pointer", "double-pointer", "black", "white"]
+    },
+    "f1044.svg": {
+      "description": "Black pointer beside a perforated sponge.",
+      "tags": ["pointer", "sponge", "toning", "saturation"]
+    },
+    "f1045.svg": {
+      "description": "Solid four-way move arrow.",
+      "tags": ["move", "four-way-arrow", "drag"]
+    },
+    "f1046.svg": {
+      "description": "Angled eyedropper with a plus sign.",
+      "tags": ["eyedropper", "sampling", "add", "plus"]
+    },
+    "f1047.svg": {
+      "description": "Angled eyedropper with a minus sign.",
+      "tags": ["eyedropper", "sampling", "subtract", "minus"]
+    },
+    "f1048.svg": {
+      "description": "Angled two-part eraser.",
+      "tags": ["eraser", "painting"]
+    },
+    "f1049.svg": {
+      "description": "Angled eraser with a left-facing circular arrow.",
+      "tags": ["eraser", "history", "counterclockwise"]
+    },
+    "f1050.svg": {
+      "description": "Downward corner arrow beside a white square.",
+      "tags": ["corner-arrow", "down", "square"]
+    },
+    "f1051.svg": {
+      "description": "Crossed-out downward corner arrow beside a white square.",
+      "tags": ["corner-arrow", "down", "square", "disabled"]
+    },
+    "f1053.svg": {
+      "description": "White hand with its index finger pointing upward.",
+      "tags": ["hand", "pointing-hand", "pointing-finger"]
+    },
+    "f1055.svg": {
+      "description": "White pointer with a short tail, black edge, and fine outer white border.",
+      "tags": ["pointer", "arrow", "white", "tail", "direct-selection"]
+    },
+    "f1056.svg": {
+      "description": "Pointer with a compact scissors badge.",
+      "tags": ["pointer", "scissors", "cut"]
+    },
+    "f1059.svg": {
+      "description": "Black pointer beside a four-way move cross.",
+      "tags": ["pointer", "move", "four-way-arrow", "drag"]
+    },
+    "f1060.svg": {
+      "description": "White pointer beside a dashed rectangular selection outline.",
+      "tags": ["pointer", "marquee", "selection", "dashed-frame"]
+    },
+    "f1061.svg": {
+      "description": "Black pointer beside a slim angled pen nib.",
+      "tags": ["pointer", "pen", "path", "nib"]
+    },
+    "f1062.svg": {
+      "description": "Horizontal I-beam with bracketed ends.",
+      "tags": ["type", "vertical-type", "caret", "horizontal"]
+    },
+    "f1063.svg": {
+      "description": "Slim pen nib with a star marking a new path.",
+      "tags": ["pen", "path", "new-path", "nib", "star"]
+    },
+    "f1064.svg": {
+      "description": "Slim pen nib with a diagonal path segment.",
+      "tags": ["pen", "path", "nib", "segment"]
+    },
+    "f1065.svg": {
+      "description": "Slim pen nib beside a small square path marker.",
+      "tags": ["pen", "path", "nib", "square"]
+    },
+    "f1066.svg": {
+      "description": "Slim pen nib beside a small corner-conversion angle.",
+      "tags": ["pen", "path", "nib", "convert", "angle"]
+    },
+    "f1067.svg": {
+      "description": "White tailed pointer beside a plus sign.",
+      "tags": ["pointer", "white", "tail", "add", "plus"]
+    },
+    "f1068.svg": {
+      "description": "Outlined square crossed by a diagonal line.",
+      "tags": ["square", "slash", "disabled"]
+    },
+    "f1069.svg": {
+      "description": "Black pointer beside a circled plus sign.",
+      "tags": ["pointer", "circle", "add", "plus"]
+    },
+    "f1150.svg": {
+      "description": "History brush in front of a circular arrow.",
+      "tags": ["brush", "history", "circular-arrow"]
+    },
+    "f1200.svg": {
+      "description": "Plain circular outline for a brush or target ring.",
+      "tags": ["brush", "ring", "circle", "outline"]
+    },
+    "f1202.svg": {
+      "description": "Closed white hand for grabbing or dragging.",
+      "tags": ["hand", "closed-hand", "grab", "drag"]
+    },
+    "f1300.svg": {
+      "description": "Left and right arrows around a double vertical divider.",
+      "tags": ["split", "resize", "horizontal", "divider"]
+    },
+    "f1301.svg": {
+      "description": "Up and down arrows around a double horizontal divider.",
+      "tags": ["split", "resize", "vertical", "divider"]
+    },
+    "f1400.svg": {
+      "description": "Black pointer beside a counterclockwise circular arrow.",
+      "tags": ["pointer", "rotate", "undo", "counterclockwise"]
+    },
+    "f1401.svg": {
+      "description": "Vertical double arrow with a thin center tick.",
+      "tags": ["resize", "vertical", "double-arrow", "center-tick"]
+    },
+    "f1402.svg": {
+      "description": "Horizontal double arrow with a thin center tick.",
+      "tags": ["resize", "horizontal", "double-arrow", "center-tick"]
+    },
+    "f1403.svg": {
+      "description": "Upper-left to lower-right double arrow with a center tick.",
+      "tags": ["resize", "diagonal", "down-right", "double-arrow"]
+    },
+    "f1404.svg": {
+      "description": "Lower-left to upper-right double arrow with a center tick.",
+      "tags": ["resize", "diagonal", "up-right", "double-arrow"]
+    },
+    "f1405.svg": {
+      "description": "White pointer beside a vertical resize arrow.",
+      "tags": ["pointer", "resize", "vertical", "double-arrow"]
+    },
+    "f1406.svg": {
+      "description": "White pointer beside a horizontal resize arrow.",
+      "tags": ["pointer", "resize", "horizontal", "double-arrow"]
+    },
+    "f1407.svg": {
+      "description": "White pointer beside an upper-left to lower-right resize arrow.",
+      "tags": ["pointer", "resize", "diagonal", "down-right"]
+    },
+    "f1408.svg": {
+      "description": "White pointer beside a lower-left to upper-right resize arrow.",
+      "tags": ["pointer", "resize", "diagonal", "up-right"]
+    },
+    "f1409.svg": {
+      "description": "White pointer with a black edge and outer white border.",
+      "tags": ["pointer", "white", "arrow"]
+    },
+    "f1410.svg": {
+      "description": "Vertical curved double arrow bowing to the right.",
+      "tags": ["rotate", "curved-arrow", "vertical", "double-arrow"]
+    },
+    "f1411.svg": {
+      "description": "Quarter-turn double arrow with left and up tips.",
+      "tags": ["rotate", "curved-arrow", "quarter-turn"]
+    },
+    "f1412.svg": {
+      "description": "Horizontal curved double arrow dipping in the middle.",
+      "tags": ["rotate", "curved-arrow", "horizontal", "double-arrow"]
+    },
+    "f1413.svg": {
+      "description": "Quarter-turn double arrow with up and right tips.",
+      "tags": ["rotate", "curved-arrow", "quarter-turn"]
+    },
+    "f1414.svg": {
+      "description": "Vertical curved double arrow bowing to the left.",
+      "tags": ["rotate", "curved-arrow", "vertical", "double-arrow"]
+    },
+    "f1415.svg": {
+      "description": "Quarter-turn double arrow with right and down tips.",
+      "tags": ["rotate", "curved-arrow", "quarter-turn"]
+    },
+    "f1416.svg": {
+      "description": "Horizontal curved double arrow arching in the middle.",
+      "tags": ["rotate", "curved-arrow", "horizontal", "double-arrow"]
+    },
+    "f1417.svg": {
+      "description": "Quarter-turn double arrow with down and left tips.",
+      "tags": ["rotate", "curved-arrow", "quarter-turn"]
+    },
+    "f1418.svg": {
+      "description": "Black pointer beside a dot with four outward-facing triangles.",
+      "tags": ["pointer", "target", "move", "four-way-arrow"]
+    },
+    "f1449.svg": {
+      "description": "Crosshair beside a circle containing an X.",
+      "tags": ["crosshair", "target", "remove", "x"]
+    },
+    "f1451.svg": {
+      "description": "Full precision crosshair with a plus sign.",
+      "tags": ["selection", "crosshair", "marquee", "add", "plus"]
+    },
+    "f1452.svg": {
+      "description": "Full precision crosshair with a minus sign.",
+      "tags": ["selection", "crosshair", "marquee", "subtract", "minus"]
+    },
+    "f1453.svg": {
+      "description": "Full precision crosshair with an X mark.",
+      "tags": ["selection", "crosshair", "marquee", "intersect", "x"]
+    },
+    "f1455.svg": {
+      "description": "Spark-tipped magic wand with a plus sign.",
+      "tags": ["selection", "magic-wand", "spark", "add", "plus"]
+    },
+    "f1456.svg": {
+      "description": "Spark-tipped magic wand with a minus sign.",
+      "tags": ["selection", "magic-wand", "spark", "subtract", "minus"]
+    },
+    "f1457.svg": {
+      "description": "Spark-tipped magic wand with an X mark.",
+      "tags": ["selection", "magic-wand", "spark", "intersect", "x"]
+    },
+    "f1459.svg": {
+      "description": "Black pointer and freehand lasso loop with a plus sign.",
+      "tags": ["selection", "lasso", "freehand", "pointer", "add", "plus"]
+    },
+    "f1460.svg": {
+      "description": "Black pointer and freehand lasso loop with a minus sign.",
+      "tags": ["selection", "lasso", "freehand", "pointer", "subtract", "minus"]
+    },
+    "f1461.svg": {
+      "description": "Black pointer and freehand lasso loop with an X mark.",
+      "tags": ["selection", "lasso", "freehand", "pointer", "intersect", "x"]
+    },
+    "f1463.svg": {
+      "description": "Vertical I-beam caret with a plus sign.",
+      "tags": ["type", "horizontal-type", "caret", "add", "plus"]
+    },
+    "f1464.svg": {
+      "description": "Vertical I-beam caret with a minus sign.",
+      "tags": ["type", "horizontal-type", "caret", "subtract", "minus"]
+    },
+    "f1465.svg": {
+      "description": "Vertical I-beam caret with an X mark.",
+      "tags": ["type", "horizontal-type", "caret", "intersect", "x"]
+    },
+    "f1466.svg": {
+      "description": "White pointing hand over a dashed rectangle.",
+      "tags": ["hand", "selection", "marquee", "dashed-frame"]
+    },
+    "f1467.svg": {
+      "description": "White pointing hand over a dashed rectangle with a plus sign.",
+      "tags": ["hand", "selection", "marquee", "dashed-frame", "add", "plus"]
+    },
+    "f1468.svg": {
+      "description": "White pointing hand over a dashed rectangle with a minus sign.",
+      "tags": ["hand", "selection", "marquee", "dashed-frame", "subtract", "minus"]
+    },
+    "f1469.svg": {
+      "description": "White pointing hand over a dashed rectangle with an X mark.",
+      "tags": ["hand", "selection", "marquee", "dashed-frame", "intersect", "x"]
+    },
+    "f1471.svg": {
+      "description": "Interrupted precision crosshair with a plus sign.",
+      "tags": ["precision", "crosshair", "selection", "add", "plus"]
+    },
+    "f1472.svg": {
+      "description": "Interrupted precision crosshair with a minus sign.",
+      "tags": ["precision", "crosshair", "selection", "subtract", "minus"]
+    },
+    "f1473.svg": {
+      "description": "Interrupted precision crosshair with a spark.",
+      "tags": ["precision", "crosshair", "selection", "spark"]
+    },
+    "f1474.svg": {
+      "description": "Horizontal bracketed I-beam caret.",
+      "tags": ["type", "vertical-type", "caret", "horizontal"]
+    },
+    "f1475.svg": {
+      "description": "Horizontal bracketed I-beam caret with a plus sign.",
+      "tags": ["type", "vertical-type", "caret", "horizontal", "add", "plus"]
+    },
+    "f1476.svg": {
+      "description": "Horizontal bracketed I-beam caret with a minus sign.",
+      "tags": ["type", "vertical-type", "caret", "horizontal", "subtract", "minus"]
+    },
+    "f1477.svg": {
+      "description": "Horizontal bracketed I-beam caret with an X mark.",
+      "tags": ["type", "vertical-type", "caret", "horizontal", "intersect", "x"]
+    },
+    "f1480.svg": {
+      "description": "Black pointer and polygonal lasso loop.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer"]
+    },
+    "f1481.svg": {
+      "description": "Black pointer and polygonal lasso loop with a plus sign.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer", "add", "plus"]
+    },
+    "f1482.svg": {
+      "description": "Black pointer and polygonal lasso loop with a minus sign.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer", "subtract", "minus"]
+    },
+    "f1483.svg": {
+      "description": "Black pointer and polygonal lasso loop with an X mark.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer", "intersect", "x"]
+    },
+    "f1484.svg": {
+      "description": "Black pointer and polygonal lasso loop with a close-path ring.",
+      "tags": ["selection", "lasso", "polygonal-lasso", "pointer", "close-path", "ring"]
+    },
+    "f1490.svg": {
+      "description": "Black pointer and angular lasso with a magnet.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet"]
+    },
+    "f1491.svg": {
+      "description": "Black pointer and angular lasso with a magnet with a plus sign.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet", "add", "plus"]
+    },
+    "f1492.svg": {
+      "description": "Black pointer and angular lasso with a magnet with a minus sign.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet", "subtract", "minus"]
+    },
+    "f1493.svg": {
+      "description": "Black pointer and angular lasso with a magnet with an X mark.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet", "intersect", "x"]
+    },
+    "f1494.svg": {
+      "description": "Black pointer and angular lasso with a magnet with a close-path ring.",
+      "tags": ["selection", "lasso", "magnetic-lasso", "pointer", "magnet", "close-path", "ring"]
+    },
+    "f1510.svg": {
+      "description": "Black pointer beside a horizontal ruler and a plus sign.",
+      "tags": ["pointer", "ruler", "measurement", "add", "plus"]
+    },
+    "f1511.svg": {
+      "description": "Black pointer beside a horizontal ruler with graduations.",
+      "tags": ["pointer", "ruler", "measurement"]
+    },
+    "f1512.svg": {
+      "description": "Black pointer beside a triangular angle gauge.",
+      "tags": ["pointer", "ruler", "measurement", "angle"]
+    },
+    "f1520.svg": {
+      "description": "Slim pen nib with a magnet.",
+      "tags": ["pen", "path", "magnetic-pen", "nib", "magnet"]
+    },
+    "f1521.svg": {
+      "description": "Slim pen nib with a magnet with a close-path ring.",
+      "tags": ["pen", "path", "magnetic-pen", "nib", "magnet", "close-path", "ring"]
+    },
+    "f1522.svg": {
+      "description": "Slim pen nib with a magnet with a path segment.",
+      "tags": ["pen", "path", "magnetic-pen", "nib", "magnet", "path", "segment"]
+    },
+    "f1523.svg": {
+      "description": "Slim pen nib with a magnet with a square path marker.",
+      "tags": ["pen", "path", "magnetic-pen", "nib", "magnet", "path", "square"]
+    },
+    "f1525.svg": {
+      "description": "Slim pen nib with a dashed curve from its tip.",
+      "tags": ["pen", "path", "freeform", "nib", "dashed-curve"]
+    },
+    "f1526.svg": {
+      "description": "Slim pen nib with a dashed curve from its tip with a close-path ring.",
+      "tags": ["pen", "path", "freeform", "nib", "dashed-curve", "close-path", "ring"]
+    },
+    "f1527.svg": {
+      "description": "Slim pen nib with a dashed curve from its tip with a path segment.",
+      "tags": ["pen", "path", "freeform", "nib", "dashed-curve", "path", "segment"]
+    },
+    "f1528.svg": {
+      "description": "Slim pen nib with a dashed curve from its tip with a square path marker.",
+      "tags": ["pen", "path", "freeform", "nib", "dashed-curve", "path", "square"]
+    },
+    "f1530.svg": {
+      "description": "Angled eyedropper beside a small precision target.",
+      "tags": ["eyedropper", "sampling", "target", "crosshair"]
+    },
+    "f1531.svg": {
+      "description": "Black pointer beside a small ringed crosshair.",
+      "tags": ["pointer", "target", "crosshair", "ring"]
+    },
+    "f1532.svg": {
+      "description": "Angled eyedropper with a small precision target and a minus sign.",
+      "tags": ["eyedropper", "sampling", "target", "subtract", "minus"]
+    },
+    "f1537.svg": {
+      "description": "Black pointer and vertical caret inside a dashed frame.",
+      "tags": ["pointer", "type", "caret", "dashed-frame"]
+    },
+    "f1540.svg": {
+      "description": "White document below an upper-left corner bracket.",
+      "tags": ["note", "annotation", "page", "bracket"]
+    },
+    "f1541.svg": {
+      "description": "Speaker under an upper-left corner bracket.",
+      "tags": ["audio", "annotation", "speaker", "bracket"]
+    },
+    "f1542.svg": {
+      "description": "Scissors above an angled eraser.",
+      "tags": ["scissors", "eraser", "cut"]
+    },
+    "f1550.svg": {
+      "description": "Standalone angled art knife with a white blade.",
+      "tags": ["slice", "knife", "blade"]
+    },
+    "f1551.svg": {
+      "description": "Black pointer beside an angled art knife.",
+      "tags": ["pointer", "slice", "knife", "blade"]
+    },
+    "f1553.svg": {
+      "description": "Black pointer beside an art knife and a plus sign.",
+      "tags": ["pointer", "slice", "knife", "add", "plus"]
+    },
+    "f1554.svg": {
+      "description": "White pointer beside an angled art knife.",
+      "tags": ["pointer", "slice", "knife", "white"]
+    },
+    "f1560.svg": {
+      "description": "Slim black tailed pointer.",
+      "tags": ["pointer", "arrow", "black", "tail"]
+    },
+    "f1561.svg": {
+      "description": "Slim black tailed pointer beside a plus sign.",
+      "tags": ["pointer", "arrow", "tail", "add", "plus"]
+    },
+    "f1562.svg": {
+      "description": "Plus sign beside an eye symbol.",
+      "tags": ["red-eye", "retouching", "eye", "plus"]
+    },
+    "f1570.svg": {
+      "description": "Black pointer beside a small angled bandage.",
+      "tags": ["pointer", "healing", "bandage", "retouching"]
+    },
+    "f1571.svg": {
+      "description": "Black pointer beside a bandage with a checker mark.",
+      "tags": ["pointer", "healing", "bandage", "pattern", "checker"]
+    },
+    "f1572.svg": {
+      "description": "Black pointer and a white stitched patch.",
+      "tags": ["pointer", "patch", "selection", "retouching"]
+    },
+    "f1573.svg": {
+      "description": "Black pointer and a white stitched patch with a plus sign.",
+      "tags": ["pointer", "patch", "selection", "retouching", "add", "plus"]
+    },
+    "f1574.svg": {
+      "description": "Black pointer and a white stitched patch with a minus sign.",
+      "tags": ["pointer", "patch", "selection", "retouching", "subtract", "minus"]
+    },
+    "f1575.svg": {
+      "description": "Black pointer and a white stitched patch with an X mark.",
+      "tags": ["pointer", "patch", "selection", "retouching", "intersect", "x"]
+    },
+    "f1576.svg": {
+      "description": "Black pointer and a white stitched patch with a right arrow.",
+      "tags": ["pointer", "patch", "selection", "retouching", "right", "arrow"]
+    },
+    "f1577.svg": {
+      "description": "Black pointer and a white stitched patch with a left arrow.",
+      "tags": ["pointer", "patch", "selection", "retouching", "left", "arrow"]
+    },
+    "f1579.svg": {
+      "description": "Black pointer beside a bandage with a dashed arc on its left.",
+      "tags": ["pointer", "healing", "spot-healing", "bandage", "dashed-curve"]
+    },
+    "f1580.svg": {
+      "description": "White pointing hand with left and right scrub triangles.",
+      "tags": ["hand", "scrubby", "horizontal", "drag"]
+    },
+    "f1581.svg": {
+      "description": "Left-pointing white hand with up and down scrub triangles.",
+      "tags": ["hand", "scrubby", "vertical", "drag"]
+    },
+    "f1590.svg": {
+      "description": "Vertical text caret with a dashed curved path.",
+      "tags": ["type", "text-on-path", "caret", "dashed-curve"]
+    },
+    "f1591.svg": {
+      "description": "White pointer and vertical caret on a dashed circular type path.",
+      "tags": ["pointer", "type", "text-on-path", "caret", "ring"]
+    },
+    "f1592.svg": {
+      "description": "Horizontal text caret with a dashed curved path.",
+      "tags": ["type", "vertical-type", "text-on-path", "caret"]
+    },
+    "f1593.svg": {
+      "description": "Black pointer and horizontal caret inside a dashed circular type path.",
+      "tags": ["pointer", "type", "vertical-type", "text-on-path", "ring"]
+    },
+    "f1594.svg": {
+      "description": "Text caret on a dashed path beside a prohibition symbol.",
+      "tags": ["type", "text-on-path", "caret", "forbidden"]
+    },
+    "f1595.svg": {
+      "description": "Vertical type caret with a triangle on the right in the solid style.",
+      "tags": ["type", "caret", "directional", "right", "solid"]
+    },
+    "f1596.svg": {
+      "description": "Vertical type caret with a triangle on the left in the solid style.",
+      "tags": ["type", "caret", "directional", "left", "solid"]
+    },
+    "f1597.svg": {
+      "description": "Vertical type caret with triangles on both sides in the solid style.",
+      "tags": ["type", "caret", "directional", "both", "solid"]
+    },
+    "f1598.svg": {
+      "description": "Vertical type caret with a triangle on the right in the outlined style.",
+      "tags": ["type", "caret", "directional", "right", "outlined"]
+    },
+    "f1599.svg": {
+      "description": "Vertical type caret with a triangle on the left in the outlined style.",
+      "tags": ["type", "caret", "directional", "left", "outlined"]
+    },
+    "f1600.svg": {
+      "description": "Vertical type caret with triangles on both sides in the outlined style.",
+      "tags": ["type", "caret", "directional", "both", "outlined"]
+    },
+    "f1601.svg": {
+      "description": "Paintbrush beside a droplet.",
+      "tags": ["brush", "mixer-brush", "droplet", "painting"]
+    },
+    "f1602.svg": {
+      "description": "Brush beside a color square with an arrow that points left and down.",
+      "tags": ["brush", "color-replacement", "corner-arrow", "painting"]
+    },
+    "f1610.svg": {
+      "description": "Black pointer beside the numeral one and a plus sign.",
+      "tags": ["pointer", "count", "numeral", "add", "plus"]
+    },
+    "f1611.svg": {
+      "description": "Black pointer beside the numeral one.",
+      "tags": ["pointer", "count", "numeral"]
+    },
+    "f1612.svg": {
+      "description": "Black pointer beside the numeral one and a minus sign.",
+      "tags": ["pointer", "count", "numeral", "subtract", "minus"]
+    },
+    "f1613.svg": {
+      "description": "Brush and dashed quick-selection arc.",
+      "tags": ["selection", "quick-selection", "brush", "dashed-curve"]
+    },
+    "f1614.svg": {
+      "description": "Brush and dashed quick-selection arc with a plus sign.",
+      "tags": ["selection", "quick-selection", "brush", "dashed-curve", "add", "plus"]
+    },
+    "f1615.svg": {
+      "description": "Brush and dashed quick-selection arc with a minus sign.",
+      "tags": ["selection", "quick-selection", "brush", "dashed-curve", "subtract", "minus"]
+    },
+    "f1620.svg": {
+      "description": "Thin horizontal double arrow.",
+      "tags": ["resize", "horizontal", "double-arrow"]
+    },
+    "f1630.svg": {
+      "description": "Open hand holding a page beneath a curved arrow.",
+      "tags": ["hand", "navigation", "rotate-view", "page"]
+    },
+    "f1640.svg": {
+      "description": "Three-axis 3D control with a central node and three arrowheads.",
+      "tags": ["3d", "axis", "tilt", "rotate"]
+    },
+    "f1641.svg": {
+      "description": "Three-axis 3D control marked X.",
+      "tags": ["3d", "axis", "tilt", "x-axis"]
+    },
+    "f1642.svg": {
+      "description": "Three-axis 3D control marked Y.",
+      "tags": ["3d", "axis", "tilt", "y-axis"]
+    },
+    "f1643.svg": {
+      "description": "Three-axis 3D control marked Z.",
+      "tags": ["3d", "axis", "tilt", "z-axis"]
+    },
+    "f1644.svg": {
+      "description": "Small hand beneath a curved orbit arrow.",
+      "tags": ["3d", "orbit", "hand", "drag"]
+    },
+    "f1645.svg": {
+      "description": "Vertical elliptical counterclockwise arrow.",
+      "tags": ["3d", "rotate", "roll", "counterclockwise", "vertical"]
+    },
+    "f1646.svg": {
+      "description": "Horizontal elliptical counterclockwise arrow.",
+      "tags": ["3d", "rotate", "orbit", "counterclockwise", "horizontal"]
+    },
+    "f1647.svg": {
+      "description": "Circular counterclockwise arrow around a center dot.",
+      "tags": ["3d", "rotate", "roll", "counterclockwise", "target"]
+    },
+    "f1648.svg": {
+      "description": "Solid four-way move arrow.",
+      "tags": ["3d", "move", "pan", "four-way-arrow"]
+    },
+    "f1649.svg": {
+      "description": "Four-way move arrows around an open center.",
+      "tags": ["3d", "move", "slide", "four-way-arrow", "target"]
+    },
+    "f1650.svg": {
+      "description": "Horizontal dimension line with inset end ticks.",
+      "tags": ["measurement", "horizontal", "end-ticks"]
+    },
+    "f1651.svg": {
+      "description": "Vertical dimension line with inset end ticks.",
+      "tags": ["measurement", "vertical", "end-ticks"]
+    },
+    "f1652.svg": {
+      "description": "Opposing vertical arrows around a center ring.",
+      "tags": ["3d", "move", "vertical", "double-arrow", "ring"]
+    },
+    "f1653.svg": {
+      "description": "Straight arrow pointing up.",
+      "tags": ["arrow", "direction", "up"]
+    },
+    "f1654.svg": {
+      "description": "Straight arrow pointing up-right.",
+      "tags": ["arrow", "direction", "up-right"]
+    },
+    "f1655.svg": {
+      "description": "Straight arrow pointing right.",
+      "tags": ["arrow", "direction", "right"]
+    },
+    "f1656.svg": {
+      "description": "Straight arrow pointing down-right.",
+      "tags": ["arrow", "direction", "down-right"]
+    },
+    "f1657.svg": {
+      "description": "Straight arrow pointing down.",
+      "tags": ["arrow", "direction", "down"]
+    },
+    "f1658.svg": {
+      "description": "Straight arrow pointing down-left.",
+      "tags": ["arrow", "direction", "down-left"]
+    },
+    "f1659.svg": {
+      "description": "Straight arrow pointing left.",
+      "tags": ["arrow", "direction", "left"]
+    },
+    "f1660.svg": {
+      "description": "Straight arrow pointing up-left.",
+      "tags": ["arrow", "direction", "up-left"]
+    },
+    "f1661.svg": {
+      "description": "Curved arrow rising from the lower left and pointing up-right.",
+      "tags": ["curved-arrow", "rotate", "direction", "up-right"]
+    },
+    "f1662.svg": {
+      "description": "Curved arrow arching up from the left and pointing right.",
+      "tags": ["curved-arrow", "rotate", "direction", "right"]
+    },
+    "f1663.svg": {
+      "description": "Curved arrow bending down at the right and pointing down-right.",
+      "tags": ["curved-arrow", "rotate", "direction", "down-right"]
+    },
+    "f1664.svg": {
+      "description": "Curved arrow bending down from the upper left and pointing right.",
+      "tags": ["curved-arrow", "rotate", "direction", "right"]
+    },
+    "f1665.svg": {
+      "description": "Curved arrow descending steeply from the upper left and pointing down-right.",
+      "tags": ["curved-arrow", "rotate", "direction", "down-right"]
+    },
+    "f1666.svg": {
+      "description": "Curved arrow bending down from the upper right and pointing left.",
+      "tags": ["curved-arrow", "rotate", "direction", "left"]
+    },
+    "f1667.svg": {
+      "description": "Curved arrow arching up from the lower right and pointing left.",
+      "tags": ["curved-arrow", "rotate", "direction", "left"]
+    },
+    "f1668.svg": {
+      "description": "Curved arrow rising steeply from the lower right and pointing up-left.",
+      "tags": ["curved-arrow", "rotate", "direction", "up-left"]
+    },
+    "f1669.svg": {
+      "description": "Vertical double arrow inside corner brackets.",
+      "tags": ["3d", "scale", "vertical", "brackets"]
+    },
+    "f1670.svg": {
+      "description": "Diagonal pushpin beside a plus sign.",
+      "tags": ["pin", "add", "plus", "path-blur"]
+    },
+    "f1671.svg": {
+      "description": "Black pointer beside a diagonal pushpin.",
+      "tags": ["pointer", "pin", "placement"]
+    },
+    "f1672.svg": {
+      "description": "Orbit-drag arrow and small hand inside corner brackets.",
+      "tags": ["3d", "orbit", "hand", "brackets"]
+    },
+    "f1673.svg": {
+      "description": "Bracketed counterclockwise circular arrow with a center dot.",
+      "tags": ["3d", "roll", "counterclockwise", "brackets"]
+    },
+    "f1674.svg": {
+      "description": "Solid four-way move arrow inside corner brackets.",
+      "tags": ["3d", "move", "pan", "four-way-arrow", "brackets"]
+    },
+    "f1675.svg": {
+      "description": "Four-way move arrows with an open center inside corner brackets.",
+      "tags": ["3d", "move", "slide", "four-way-arrow", "brackets"]
+    },
+    "f1676.svg": {
+      "description": "Tall double arrow with a larger downward head.",
+      "tags": ["3d", "scale", "vertical", "double-arrow"]
+    },
+    "f1680.svg": {
+      "description": "Black pointer beside a boxed list.",
+      "tags": ["pointer", "list", "menu"]
+    },
+    "f1690.svg": {
+      "description": "Black pointer beside crossing arrows that point left and right.",
+      "tags": ["pointer", "content-aware", "move", "crossing-arrows"]
+    },
+    "f1700.svg": {
+      "description": "Black pointer beside a rounded corner outline.",
+      "tags": ["pointer", "shape", "corner"]
+    },
+    "f1701.svg": {
+      "description": "Black pointer beside a slanted quadrilateral outline.",
+      "tags": ["pointer", "shape", "quadrilateral"]
+    },
+    "f1702.svg": {
+      "description": "Black pointer beside a triangle outline.",
+      "tags": ["pointer", "shape", "triangle"]
+    },
+    "f1703.svg": {
+      "description": "Black pointer beside a striped rectangle.",
+      "tags": ["pointer", "shape", "rectangle", "list"]
+    },
+    "f1710.svg": {
+      "description": "Precision crosshair beside a four-point vector outline.",
+      "tags": ["crop", "perspective-crop", "crosshair", "anchor-point"]
+    },
+    "f1711.svg": {
+      "description": "Precision crosshair beside a crop-corner symbol.",
+      "tags": ["crop", "crosshair", "corners"]
+    },
+    "f1712.svg": {
+      "description": "Precision crosshair beside a small window-shaped symbol.",
+      "tags": ["crosshair", "placement", "window", "straighten"]
+    },
+    "f2000.svg": {
+      "description": "White tailed pointer beside a two-by-two grid.",
+      "tags": ["pointer", "grid", "white", "tail"]
+    },
+    "f2002.svg": {
+      "description": "Two overlapping pointers beside a hooked left arrow.",
+      "tags": ["pointer", "double-pointer", "curved-arrow"]
+    },
+    "f2005.svg": {
+      "description": "Black pointer beside a two-by-two grid.",
+      "tags": ["pointer", "grid", "black"]
+    },
+    "f2007.svg": {
+      "description": "Crosshair with a small square at its center.",
+      "tags": ["precision", "crosshair", "square"]
+    },
+    "f2008.svg": {
+      "description": "White pointer beside a small square badge.",
+      "tags": ["pointer", "white", "square"]
+    },
+    "f2010.svg": {
+      "description": "Black pointer and ruler with a small square badge.",
+      "tags": ["pointer", "ruler", "measurement", "square"]
+    },
+    "f2012.svg": {
+      "description": "Overlapping black and white pointers beside a ruler.",
+      "tags": ["pointer", "double-pointer", "ruler", "measurement"]
+    },
+    "f25016.svg": {
+      "description": "Compact four-way move arrow.",
+      "tags": ["move", "four-way-arrow", "compact"]
+    },
+    "f25017.svg": {
+      "description": "Compact vertical double arrow.",
+      "tags": ["resize", "vertical", "double-arrow", "compact"]
+    },
+    "f25018.svg": {
+      "description": "Compact horizontal double arrow.",
+      "tags": ["resize", "horizontal", "double-arrow", "compact"]
+    },
+    "f25019.svg": {
+      "description": "Compact upper-left to lower-right double arrow.",
+      "tags": ["resize", "diagonal", "down-right", "double-arrow"]
+    },
+    "f25020.svg": {
+      "description": "Compact lower-left to upper-right double arrow.",
+      "tags": ["resize", "diagonal", "up-right", "double-arrow"]
+    },
+    "f25021.svg": {
+      "description": "Horizontal opposing arrows around a single vertical divider.",
+      "tags": ["split", "horizontal", "divider"]
+    },
+    "f25022.svg": {
+      "description": "Vertical opposing arrows around a single horizontal divider.",
+      "tags": ["split", "vertical", "divider"]
+    },
+    "f25027.svg": {
+      "description": "Black tailed pointer with a minus sign.",
+      "tags": ["pointer", "tail", "subtract", "minus"]
+    },
+    "f25028.svg": {
+      "description": "Black tailed pointer with an X mark.",
+      "tags": ["pointer", "tail", "remove", "x"]
+    },
+    "f25064.svg": {
+      "description": "Angle gauge with a curved direction arrow.",
+      "tags": ["ruler", "measurement", "angle", "curved-arrow"]
+    },
+    "f25071.svg": {
+      "description": "Interrupted precision crosshair beside a ringed target.",
+      "tags": ["precision", "crosshair", "target", "ring"]
+    },
+    "background-eraser.svg": {
+      "description": "Angled eraser with a sampling crosshair.",
+      "tags": ["eraser", "sampling", "crosshair"]
+    },
+    "busy-hourglass.svg": {
+      "description": "Workspace pointer beside an hourglass for background work.",
+      "tags": ["busy", "progress", "pointer", "hourglass"]
+    },
+    "clone-stamp.svg": {
+      "description": "Rubber stamp with a lower-left action point.",
+      "tags": ["clone", "stamp", "retouching"]
+    },
+    "color-picker-target.svg": {
+      "description": "Centered ring for targeting a color field.",
+      "tags": ["color-picker", "sampling", "ring"]
+    },
+    "color-replacement-brush.svg": {
+      "description": "Brush with opposing color replacement arrows.",
+      "tags": ["color-replacement", "brush", "painting"]
+    },
+    "color-sampler.svg": {
+      "description": "Eyedropper with a compact sample marker.",
+      "tags": ["eyedropper", "sampling", "plus"]
+    },
+    "count-target.svg": {
+      "description": "Crosshair beside the numeral one.",
+      "tags": ["count", "measurement", "crosshair", "numeral"]
+    },
+    "customshape-shape.svg": {
+      "description": "Star outline with a center mark.",
+      "tags": ["vector", "shape", "star", "custom-shape"]
+    },
+    "dodge-tip.svg": {
+      "description": "Mirrored round dodge paddle with a lower-left handle tip.",
+      "tags": ["dodge", "toning", "paddle", "left"]
+    },
+    "ellipse-shape.svg": {
+      "description": "Elliptical outline with a center mark.",
+      "tags": ["vector", "shape", "ellipse"]
+    },
+    "f1023-compact-867.svg": {
+      "description": "Compact Art History Brush and circular arrow.",
+      "tags": ["brush", "history", "art-history", "compact"]
+    },
+    "f1150-compact-796.svg": {
+      "description": "Compact history brush and circular arrow.",
+      "tags": ["brush", "history", "compact"]
+    },
+    "f1711-compact-846.svg": {
+      "description": "Compact crosshair with a crop-corner badge.",
+      "tags": ["crop", "crosshair", "corners", "compact"]
+    },
+    "gradient-sample.svg": {
+      "description": "Gradient swatch with a lower-left sampling line.",
+      "tags": ["gradient", "fill", "swatch"]
+    },
+    "healing-bandage.svg": {
+      "description": "Angled bandage with a lower-left action point.",
+      "tags": ["healing", "bandage", "retouching"]
+    },
+    "horizontal-type-mask.svg": {
+      "description": "Vertical text caret inside a dashed frame.",
+      "tags": ["type", "caret", "horizontal-type", "type-mask"]
+    },
+    "line-shape.svg": {
+      "description": "Diagonal vector line with a center mark.",
+      "tags": ["line", "vector", "shape"]
+    },
+    "note-page.svg": {
+      "description": "Folded document with a lower-left placement corner.",
+      "tags": ["note", "annotation", "page"]
+    },
+    "paint-bucket-pour.svg": {
+      "description": "Tilted paint pail with a stream to the lower left.",
+      "tags": ["paint-bucket", "fill", "pour"]
+    },
+    "pattern-stamp.svg": {
+      "description": "Rubber stamp with a checker mark.",
+      "tags": ["painting", "pattern", "stamp", "checker"]
+    },
+    "polygon-shape.svg": {
+      "description": "Polygon outline with a center mark.",
+      "tags": ["vector", "shape", "polygon"]
+    },
+    "rectangle-shape.svg": {
+      "description": "Rectangle outline with a center mark.",
+      "tags": ["vector", "shape", "rectangle"]
+    },
+    "red-eye-target.svg": {
+      "description": "Eye with a central treatment point.",
+      "tags": ["red-eye", "retouching", "eye", "target"]
+    },
+    "roundedrectangle-shape.svg": {
+      "description": "Rounded rectangle with a center mark.",
+      "tags": ["vector", "shape", "rounded-rectangle"]
+    },
+    "single-column-add.svg": {
+      "description": "Vertical marquee cursor with a plus sign.",
+      "tags": ["selection", "marquee", "single-column", "add", "plus"]
+    },
+    "single-column-remove.svg": {
+      "description": "Vertical marquee cursor with a minus sign.",
+      "tags": ["selection", "marquee", "single-column", "subtract", "minus"]
+    },
+    "single-column.svg": {
+      "description": "Vertical marquee cursor with bracketed ends.",
+      "tags": ["selection", "marquee", "single-column"]
+    },
+    "spot-healing-bandage.svg": {
+      "description": "Bandage with a dashed treatment ring.",
+      "tags": ["healing", "spot-healing", "bandage", "dashed-ring"]
+    },
+    "straighten-level.svg": {
+      "description": "Precision crosshair beside a spirit level.",
+      "tags": ["crop", "straighten", "crosshair", "spirit-level"]
+    },
+    "vertical-type-mask.svg": {
+      "description": "Horizontal text caret inside a dashed frame.",
+      "tags": ["type", "caret", "vertical-type", "type-mask"]
+    },
+    "wait-hourglass.svg": {
+      "description": "Centered hourglass for a blocking operation.",
+      "tags": ["busy", "wait", "hourglass"]
+    },
+    "workspace-arrow.svg": {
+      "description": "Plain black pointer with a white outline.",
+      "tags": ["workspace", "pointer", "arrow"]
+    }
+  }
+}

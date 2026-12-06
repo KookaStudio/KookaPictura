@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtGui/QCursor>
+
 #include <QtCore/QList>
 #include <QtCore/QPoint>
 #include <QtCore/QString>
@@ -57,7 +59,7 @@ public:
     void selectChannelForTest(int index);
     // Hover the row at `index` with `mods` held and return the viewport cursor's
     // shape; also drives the Ctrl select-all overlay.
-    int hoverChannelForTest(int index, Qt::KeyboardModifiers mods);
+    QCursor hoverChannelForTest(int index, Qt::KeyboardModifiers mods);
     // Press the row at `index` with `mods`; a Ctrl press loads it as a selection.
     void clickChannelForTest(int index, Qt::KeyboardModifiers mods);
     int currentChannelForTest() const;

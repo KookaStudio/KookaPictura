@@ -1,4 +1,5 @@
 #include "tool_region_drag.h"
+#include "icons.h"
 
 #include "image_view.h"
 #include "tools.h"
@@ -106,7 +107,7 @@ void RegionDragToolHandler::onRelease(ToolServices& ctx, const QPointF& imagePos
     }
     // The solve runs on the GUI thread; a large selection takes long enough
     // to need a wait cursor.
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    QGuiApplication::setOverrideCursor(pictura::cursor(Qt::WaitCursor));
     const bool applied = apply(ctx, *v, dx, dy);
     QGuiApplication::restoreOverrideCursor();
     if (!applied) {

@@ -6,6 +6,7 @@
 #include <QtTest/QtTest>
 
 #include "color_picker_dialog.h"
+#include "icons.h"
 #include "frame.h"
 #include "image_view.h"
 #include "panels/color_panel.h"
@@ -177,7 +178,10 @@ void EyedropperTest::pickerSwatchEyedropperSamplesTheCanvas()
             return;
         }
         armed = tools->canvasSamplerActive();
-        cursorShown = window_->imageView()->cursor().shape() != Qt::ArrowCursor;
+        const auto& eyedropperInfo = pictura::toolInfo(pictura::ToolId::Eyedropper);
+        cursorShown = window_->imageView()->cursor()
+            == pictura::cursor(QStringLiteral("tool.eyedropper"), eyedropperInfo.hotspotX,
+                               eyedropperInfo.hotspotY);
         sendMouse(QEvent::MouseButtonPress, QPointF(3, 10), Qt::LeftButton);
         clicked = picker->selectedColor();
         sendMouse(QEvent::MouseMove, QPointF(10, 10), Qt::LeftButton);

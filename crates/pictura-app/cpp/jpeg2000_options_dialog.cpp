@@ -1,4 +1,5 @@
 #include "jpeg2000_options_dialog.h"
+#include "icons.h"
 
 #include "api/document_bridge.h"
 #include "api/document_api.h"
@@ -61,7 +62,7 @@ public:
         setMinimumSize(160, 120);
         setFrameShape(QFrame::StyledPanel);
         viewport()->setAutoFillBackground(false);
-        viewport()->setCursor(Qt::OpenHandCursor);
+        viewport()->setCursor(pictura::cursor(Qt::OpenHandCursor));
         if (!view) return;
         document_ = QSize(view->document_width(), view->document_height());
         levels_ = document_api::pyramidSizes(*view);
@@ -128,7 +129,7 @@ protected:
         dragButton_ = event->button();
         dragStart_ = event->position().toPoint();
         dragScroll_ = QPoint(horizontalScrollBar()->value(), verticalScrollBar()->value());
-        viewport()->setCursor(Qt::ClosedHandCursor);
+        viewport()->setCursor(pictura::cursor(Qt::ClosedHandCursor));
         event->accept();
     }
     void mouseMoveEvent(QMouseEvent* event) override
@@ -149,7 +150,7 @@ protected:
             return;
         }
         dragButton_ = Qt::NoButton;
-        viewport()->setCursor(Qt::OpenHandCursor);
+        viewport()->setCursor(pictura::cursor(Qt::OpenHandCursor));
         event->accept();
     }
     void paintEvent(QPaintEvent*) override

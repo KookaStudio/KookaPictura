@@ -1,4 +1,5 @@
 #include "angle_dial.h"
+#include "icons.h"
 
 #include <QtCore/QPointF>
 #include <QtCore/QRectF>
@@ -16,7 +17,7 @@ AngleDial::AngleDial(QWidget* parent)
     : QWidget(parent)
 {
     setFixedSize(34, 34);
-    setCursor(Qt::CrossCursor);
+    setCursor(pictura::cursor(Qt::CrossCursor));
 }
 
 void AngleDial::setAngle(double degrees)

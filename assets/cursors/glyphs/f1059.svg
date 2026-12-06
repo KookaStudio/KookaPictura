@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1059_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2.75 -2.25) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(22.2 21.2) scale(0.63)">
+            <path d="M0-12 4.15-7.55H1.5v6.05h6.05v-2.65L12 0 7.55 4.15V1.5H1.5v6.05h2.65L0 12-4.15 7.55h2.65V1.5h-6.05v2.65L-12 0l4.45-4.15v2.65h6.05v-6.05h-2.65Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(22.2 21.2) scale(0.63)">
+            <path d="M0-12 4.15-7.55H1.5v6.05h6.05v-2.65L12 0 7.55 4.15V1.5H1.5v6.05h2.65L0 12-4.15 7.55h2.65V1.5h-6.05v2.65L-12 0l4.45-4.15v2.65h6.05v-6.05h-2.65Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

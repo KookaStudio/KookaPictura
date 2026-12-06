@@ -292,8 +292,7 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::HoverMove) {
             auto* move = static_cast<QMouseEvent*>(event);
             const QModelIndex index = tree_->indexAt(move->position().toPoint());
-            tree_->viewport()->setCursor(index.isValid() ? Qt::PointingHandCursor
-                                                         : Qt::ArrowCursor);
+            tree_->viewport()->setCursor(pictura::cursor(index.isValid() ? Qt::PointingHandCursor : Qt::ArrowCursor));
         } else if (event->type() == QEvent::Leave) {
             tree_->viewport()->unsetCursor();
         }

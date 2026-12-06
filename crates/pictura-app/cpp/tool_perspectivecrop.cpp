@@ -356,7 +356,7 @@ private:
             return;
         }
         if (cornerAt(ctx, imagePos) >= 0) {
-            canvas->setCursor(Qt::SizeAllCursor);
+            canvas->setCursor(pictura::cursor(Qt::SizeAllCursor));
             return;
         }
         if (quad_.size() == 4 && !quad_.containsPoint(imagePos, Qt::OddEvenFill)
@@ -369,7 +369,7 @@ private:
         const ToolInfo& info = toolInfo(ToolId::PerspectiveCrop);
         const QCursor cross = cursor(toolCursorId(ToolId::PerspectiveCrop, Qt::NoModifier),
                                      info.hotspotX, info.hotspotY);
-        canvas->setCursor(cross.pixmap().isNull() ? QCursor(Qt::CrossCursor) : cross);
+        canvas->setCursor(cross.pixmap().isNull() ? pictura::cursor(Qt::CrossCursor) : cross);
     }
 
     void showQuad(ToolServices& ctx)
