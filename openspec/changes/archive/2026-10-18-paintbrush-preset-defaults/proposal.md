@@ -30,7 +30,7 @@ continuous line.
   `crates/pictura-paint/src/stroke/tests.rs`: cover the new defaults, the
   options-bar sync, the airy airbrush profile, and the continuous pencil
   grain.
-- `docs/dev/STATE.md`: record the defaults.
+- Record the defaults.
 
 ## Capabilities
 

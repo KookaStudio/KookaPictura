@@ -15,5 +15,5 @@
 - [x] 3.1 Unit tests: smoothing vs step, threshold gate, Edge Only, Overlay Edge, Quality, flat/alpha/refusals.
 - [x] 3.2 Mapping row (no equivalent), kernel digests, profile entry.
 - [x] 3.3 Rust mapping test; `tst_smart_blur`; the Smart Blur slot count in `tst_filter_menu`.
-- [x] 3.4 Update `docs/06-filters/blur-filters.md` and `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 3.4 Update `docs/06-filters/blur-filters.md` (`TASK-ALLOWS-DOCS`).
 - [x] 3.5 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

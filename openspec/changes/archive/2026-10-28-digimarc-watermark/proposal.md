@@ -60,7 +60,7 @@ marked approximate everywhere, that never claims Digimarc compatibility. #351
   `frame.cpp`; `CMakeLists.txt` lists the new files.
 - `crates/pictura-script/src/command_catalogue/entries.rs`: both Digimarc rows
   become implemented (with the golden table and shape counts updated).
-- Docs: `docs/06-filters/digimarc-watermark.md`, `docs/dev/STATE.md`,
+- Docs: `docs/06-filters/digimarc-watermark.md`,
   `docs/dev/doc-code-parity-gaps.md`, `docs/06-filters/extract-and-pattern-maker.md`,
   and `ROADMAP.md`.
 - No new dependencies. The rendered pixels change only by the watermark carrier

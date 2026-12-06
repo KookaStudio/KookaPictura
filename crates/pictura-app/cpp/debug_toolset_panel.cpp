@@ -1,4 +1,5 @@
 #include "debug_toolset_panel.h"
+#include "icons.h"
 
 #include "system_info.h"
 
@@ -77,7 +78,7 @@ public:
         : QWidget(parent)
     {
         setFixedSize(28, 14);
-        setCursor(Qt::SizeAllCursor);
+        setCursor(pictura::cursor(Qt::SizeAllCursor));
     }
 
 protected:
@@ -488,7 +489,7 @@ void DebugToolsetPanel::buildHeader(QVBoxLayout* column)
 {
     header_ = new QWidget(this);
     header_->setObjectName(QStringLiteral("debugToolsetHeader"));
-    header_->setCursor(Qt::SizeAllCursor);
+    header_->setCursor(pictura::cursor(Qt::SizeAllCursor));
     auto* row = new QHBoxLayout(header_);
     row->setContentsMargins(0, 0, 0, 0);
 
@@ -510,7 +511,7 @@ void DebugToolsetPanel::buildHeader(QVBoxLayout* column)
     close->setObjectName(QStringLiteral("debugToolsetClose"));
     close->setText(QStringLiteral("×"));
     close->setToolTip(tr("Close the debug toolset and stop collecting metrics"));
-    close->setCursor(Qt::ArrowCursor);
+    close->setCursor(pictura::cursor(Qt::ArrowCursor));
     connect(close, &QToolButton::clicked, this, [this] {
         setActive(false);
         emit deactivated();

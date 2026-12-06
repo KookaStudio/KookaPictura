@@ -1,4 +1,5 @@
 #include "selftest_visibility.h"
+#include "icons.h"
 #include "selftest_report.h"
 
 #include "api/history_api.h"
@@ -98,7 +99,7 @@ int pictura::runVisibilityChecks(pictura::PicturaMainWindow& frame)
         view->set_active_layer(QStringLiteral("0"));
         frame.setActiveTool(pictura::ToolId::Brush);
         tools->refreshCursor();
-        const bool forbidden = frame.imageView()->cursor().shape() == Qt::ForbiddenCursor;
+        const bool forbidden = frame.imageView()->cursor() == pictura::cursor(Qt::ForbiddenCursor);
 
         const int historyBefore = view->history_count();
         const bool begun = view->begin_paint(kRed, kWhite, 8, 100, 100, 0, 100, 100, 25,
@@ -199,11 +200,11 @@ int pictura::runVisibilityChecks(pictura::PicturaMainWindow& frame)
         const int doc = frame.activeDocumentIndex();
         view->set_active_layer(QStringLiteral("0"));
         frame.setActiveTool(pictura::ToolId::Brush);
-        const bool visible = canvas->cursor().shape() != Qt::ForbiddenCursor;
+        const bool visible = canvas->cursor() != pictura::cursor(Qt::ForbiddenCursor);
         view->set_layers_visible(QStringList{QStringLiteral("0")}, false);
-        const bool hidden = canvas->cursor().shape() == Qt::ForbiddenCursor;
+        const bool hidden = canvas->cursor() == pictura::cursor(Qt::ForbiddenCursor);
         view->set_layers_visible(QStringList{QStringLiteral("0")}, true);
-        const bool restored = canvas->cursor().shape() != Qt::ForbiddenCursor;
+        const bool restored = canvas->cursor() != pictura::cursor(Qt::ForbiddenCursor);
         ST_PASS("vis_cursor_refresh visible=%d hidden=%d restored=%d", visible ? 1 : 0,
                 hidden ? 1 : 0, restored ? 1 : 0);
         if (!visible || !hidden || !restored) {

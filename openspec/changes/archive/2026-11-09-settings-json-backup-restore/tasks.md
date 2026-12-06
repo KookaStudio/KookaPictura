@@ -26,7 +26,7 @@
 
 ## 5. Docs and bookkeeping
 
-- [x] 5.1 Tick `ROADMAP.md` and update `docs/dev/STATE.md`
+- [x] 5.1 Tick `ROADMAP.md`
 - [x] 5.2 Run `openspec validate --all --strict` and `python3 scripts/check-test-plan.py`
 - [x] 5.3 Build once and run the affected Qt test
 - [x] 5.4 Run `bash scripts/verify-fast.sh` (the only failure is the pre-existing ImageMagick `ramp_Divide` oracle)

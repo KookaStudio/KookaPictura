@@ -271,7 +271,7 @@ so no data migration is needed. Sequence: freeze the brief → the column host +
 registry + panel conversion → fixed groups + tabs-North + rail removal + Tools
 fixes + width toggle → compact/iconic + popups + tab menu + minimize → drag
 reorder/regroup/insert + blue line + tear-off/re-dock → session v5 +
-Preferences dialog → the `m41_*` self-tests → STATE.
+Preferences dialog → the `m41_*` self-tests.
 
 ## Open Questions
 

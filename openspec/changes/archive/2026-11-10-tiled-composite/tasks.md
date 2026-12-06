@@ -33,6 +33,6 @@
 
 - [x] 5.1 fmt, clippy, nextest, CMake build, Qt suites (254/255; `tst_open_save::rasterSaveKeepsFileInfo` needs the Qt TIFF plugin, absent locally).
 - [x] 5.2 4250² heap guards; 17000² M1/M2/M5/M7/M8/M11/M12/M13 and solo-mask profiles; results in `design.md`. M12 not met (#1273); M13 frame time and the GPU comparison are manual.
-- [x] 5.3 `gpu-rendering-pipeline.md` (`TASK-ALLOWS-DOCS` commit); `ROADMAP.md`; `STATE.md`.
+- [x] 5.3 `gpu-rendering-pipeline.md` (`TASK-ALLOWS-DOCS` commit); `ROADMAP.md`.
 - [x] 5.4 Follow-up issues: #1274 (`ponytail:` composite readers), #1273 (M12 PSD decode).
 - [x] 5.5 `openspec validate --all --strict`; archive.

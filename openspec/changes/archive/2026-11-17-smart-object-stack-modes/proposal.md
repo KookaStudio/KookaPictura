@@ -28,7 +28,7 @@ edited multi-layer Smart Object therefore cannot be reduced non-destructively.
 - Add the 12 Extended-only `Layer > Smart Objects > Stack Mode` commands
   (`None` + the 11 modes), checkable, enabled only for eligible objects, each
   recording exactly one history state.
-- Update the parity register (`LAY-13`), `ROADMAP.md`, and `docs/dev/STATE.md`.
+- Update the parity register (`LAY-13`), `ROADMAP.md`.
 
 **Non-goals:** multi-layer `Convert to Smart Object`, `File > Scripts >
 Statistics` / `Load Files into Stack`, the inferred Properties-panel Smart

@@ -17,5 +17,5 @@
 ## 3. Close out
 
 - [x] 3.1 Build once, run clippy, nextest and the memory guards, and lower the `brush_stroke` baseline if it fell.
-- [x] 3.2 Update `docs/dev/STATE.md`; review `ROADMAP.md` and `PARITY.md`.
+- [x] 3.2 Review `ROADMAP.md` and `PARITY.md`.
 - [x] 3.3 Archive the change.

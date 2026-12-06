@@ -60,4 +60,4 @@ None.
 - `crates/pictura-render/src/tests/smart_object_actions.rs` and a new
   `crates/pictura-app/cpp/tests/tst_place_fit.cpp` (plus the Qt test list).
 - `docs/05-layers/smart-objects.md`, `docs/10-workflow-io/open-and-new.md`,
-  `docs/03-tools/move-and-transform.md`, `docs/dev/STATE.md`, `ROADMAP.md`.
+  `docs/03-tools/move-and-transform.md`, `ROADMAP.md`.

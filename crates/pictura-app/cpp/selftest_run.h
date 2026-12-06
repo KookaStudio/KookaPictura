@@ -17,6 +17,7 @@ private:
     SelfTestReport::RunGuard reportGuard_;
     selftest_fixture::DocumentCleanup documents_;
     ToolId previousTool_ = ToolId::Move;
+    SnapSettings previousSnap_;
 };
 
 }  // namespace pictura::selftest

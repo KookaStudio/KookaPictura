@@ -17,5 +17,4 @@
 - [x] 3.1 Unit tests: the run decomposition equals the direct convolution for every shape (including radii wider than the image), orientation, flat/alpha/no-op, refusals.
 - [x] 3.2 ImageMagick differential (`--op shape`), mapping row, kernel digests, profile entry.
 - [x] 3.3 Rust mapping test; `tst_shape_blur`; the Shape Blur slot count in `tst_filter_menu`.
-- [x] 3.4 Update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
 - [x] 3.5 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

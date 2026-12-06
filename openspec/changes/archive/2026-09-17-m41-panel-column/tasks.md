@@ -17,7 +17,7 @@
   minimize vs collapse distinction; the drop-rule table and the thick blue
   indicator; the content-fit Tools widths; session schema v5; the Preferences
   panes; the test hooks and the 120–130 exit-code allocation
-- [x] 1.4 Update `docs/dev/STATE.md`: M41 proposed, the M40/M41 pair, and the
+- [x] 1.4 Record M41 proposed, the M40/M41 pair, and the
   Layers-panel program line
 - [x] 1.5 Validate: `openspec validate m41-panel-column --strict` and
   `openspec validate --all --strict`
@@ -157,7 +157,7 @@
 - [x] 6.2 `cmake -S . -B build && cmake --build build`
 - [x] 6.3 `openspec validate m41-panel-column --strict`;
   `openspec validate --all --strict`
-- [x] 6.4 Record the M41 result in `docs/dev/STATE.md` (capability count → 60
+- [x] 6.4 Record the M41 result (capability count → 60
   after archive)
 - [ ] 6.5 Archive the change (`openspec archive m41-panel-column`) and commit —
   deferred; this task does not commit

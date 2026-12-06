@@ -15,4 +15,4 @@
 - [x] 3.1 Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and the affected tests (`cargo nextest run -p pictura-core -p pictura-codec -p pictura-render` or the narrower test names).
 - [x] 3.2 Run `python3 scripts/check-test-plan.py` and `openspec validate --all --strict`.
 - [x] 3.3 Run `openspec archive refuse-video-3d-auto-blend` and confirm the change lands under `openspec/changes/archive/`.
-- [ ] 3.4 Commit the code and `docs/dev/STATE.md` as `feat(layers): refuse video and 3D layers in Auto-Blend (#1110) TASK-ALLOWS-DOCS` and the archive move as `chore(openspec): archive refuse-video-3d-auto-blend (#1110)`; open the PR titled `feat(layers): refuse video and 3D layers in Auto-Blend Layers (#1110)` with the test plan's manual rows as a reviewer checklist.
+- [ ] 3.4 Commit the code as `feat(layers): refuse video and 3D layers in Auto-Blend (#1110) TASK-ALLOWS-DOCS` and the archive move as `chore(openspec): archive refuse-video-3d-auto-blend (#1110)`; open the PR titled `feat(layers): refuse video and 3D layers in Auto-Blend Layers (#1110)` with the test plan's manual rows as a reviewer checklist.

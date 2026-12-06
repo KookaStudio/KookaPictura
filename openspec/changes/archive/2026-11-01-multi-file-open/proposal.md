@@ -39,5 +39,5 @@ None.
 - `crates/pictura-app/cpp/dialogs.{h,cpp}`, `cpp/frame.cpp`.
 - `crates/pictura-app/cpp/tests/tst_multi_file_open.cpp` and
   `cpp/tests/CMakeLists.txt`.
-- `docs/10-workflow-io/open-and-new.md`, `docs/dev/STATE.md`.
+- `docs/10-workflow-io/open-and-new.md`.
 - No new dependencies; no engine or codec change.

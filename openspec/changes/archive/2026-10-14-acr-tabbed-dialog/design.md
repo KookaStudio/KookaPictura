@@ -38,8 +38,7 @@ See `proposal.md` for motivation. The pieces that constrain the approach:
 - Presets persistence (stub menu only).
 - Local adjustments, Snapshots, filmstrip, Workflow Options, output formats, raw
   file decode (#86).
-- Widening the `docs/GLOSSARY.md` "Pictura Raw" definition or updating
-  `docs/dev/STATE.md` (both stale after this change; `docs/` needs
+- Widening the `docs/GLOSSARY.md` "Pictura Raw" definition (stale after this change; `docs/` needs
   `TASK-ALLOWS-DOCS`).
 
 ## Decisions

@@ -60,7 +60,7 @@ None.
   `.config/nextest.toml` comment.
 - Test feature rename in `pictura-render` and the `pictura-app` guard test.
 - Docs: `docs/01-architecture/gpu-rendering-pipeline.md`, `docs/GLOSSARY.md`,
-  `docs/dev/STATE.md`, `docs/dev/testing-conventions.md`, `DEVELOPING.md`.
+  `docs/dev/testing-conventions.md`, `DEVELOPING.md`.
 - No new dependencies; no cache schema bump (`detail` is already optional).
 - Windows packaging is unchanged: the Qt-deployed DXC DLLs stay in place but
   are not loaded by default.

@@ -63,7 +63,7 @@
 ## 5. Documentation
 
 - [x] 5.1 Record the GPU stroke path, the selection gate, the resident buffers
-  and the ±1 LSB commit contract in `docs/dev/STATE.md`,
+  and the ±1 LSB commit contract,
   `docs/dev/canvas-compositing-plan.md` (M37) and `docs/dev/canvas-view-spec.md`.
 
 ## 6. Live-drag cost: planar write-back and the seed

@@ -54,7 +54,7 @@ public:
     {
         setObjectName(QStringLiteral("panelFloatSizeGrip"));
         setAttribute(Qt::WA_StyledBackground, true);
-        setCursor(Qt::SizeFDiagCursor);
+        setCursor(pictura::cursor(Qt::SizeFDiagCursor));
         setFixedSize(14, 14);
         setToolTip(QObject::tr("Resize"));
     }
@@ -397,7 +397,7 @@ PanelEdgeGrip::PanelEdgeGrip(PanelFlyout* flyout, bool leftEdge, QWidget* parent
     , flyout_(flyout)
     , leftEdge_(leftEdge)
 {
-    setCursor(Qt::SizeHorCursor);
+    setCursor(pictura::cursor(Qt::SizeHorCursor));
     setAttribute(Qt::WA_NoSystemBackground, true);
     setFixedWidth(4);
 }

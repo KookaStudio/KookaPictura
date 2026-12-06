@@ -9,4 +9,4 @@ names.
 - License: SIL Open Font License 1.1; see `LICENSES/LiberationSans-OFL.txt`.
 
 Do not edit the font. To refresh or replace it, copy a new OFL/BSD-licensed
-face and its license here, then update the roster note in `docs/dev/STATE.md`.
+face and its license here.

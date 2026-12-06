@@ -181,6 +181,8 @@ set(PICTURA_QT_TEST_DRIVER_paint
     tst_rotate_view
     tst_move_feedback
     tst_smart_guides
+    tst_view_snap
+    tst_view_snap_tools
     tst_tool_options_persistence
     tst_brush_tip_preview
     tst_brush_outline

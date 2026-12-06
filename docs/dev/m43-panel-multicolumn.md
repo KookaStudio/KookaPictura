@@ -5,7 +5,7 @@
 - **Type:** a user-requested refinement pass on the M41 `PanelColumn` chrome,
   extended to a structural **multi-column** workspace. It is the **fifth panel
   interruption** of the Layers-panel program; the program is renumbered behind it
-  (see §7). STATE is handled separately.
+  (see §7).
 - **Contract:** `openspec/specs/ui/panel-column/`, `ui/application-shell/`,
   `tools/tool-framework/`, and `document/workspace-persistence/` are the canonical requirements
   this change reconciles. `docs/02-ui-ux/workspace-and-docks.md` (`UI-003`)
@@ -268,7 +268,7 @@ this fifth pass pushes it once more. The renumbered program is:
 - **M46** — layer styles / effects
 - **M47** — smart objects / vector masks / artboards / layer comps
 
-STATE's program line is updated separately; this brief is the record.
+This brief records the milestone numbering.
 
 ## 8. Non-goals
 

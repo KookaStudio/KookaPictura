@@ -49,7 +49,7 @@
 
 - [x] 3.1 Update `docs/06-filters/blur-gallery.md`,
   `docs/06-filters/blur-filters.md`, `docs/06-filters/filters-overview.md`,
-  and `docs/dev/STATE.md`.
+.
 
 ## 4. Integration verification
 

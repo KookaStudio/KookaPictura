@@ -43,5 +43,5 @@ SYS-3 in `docs/dev/doc-code-parity-gaps.md` (issue #491).
 - `crates/pictura-app` — fade state in `PictureViewRust`, capture hooks in the
   filter/adjustment worker and the paint/erase paths, the cxx-qt bridge, the
   command wiring, a new `FadeDialog`, and Qt/Rust tests.
-- `ROADMAP.md`, `docs/dev/STATE.md`, and `docs/dev/doc-code-parity-gaps.md`
+- `ROADMAP.md`, and `docs/dev/doc-code-parity-gaps.md`
   record the shipped feature and drop SYS-3.

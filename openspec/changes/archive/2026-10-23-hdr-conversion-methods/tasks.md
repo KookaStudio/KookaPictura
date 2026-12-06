@@ -24,6 +24,6 @@
 
 ## 4. Integration and records
 
-- [x] 4.1 Update `docs/dev/doc-code-parity-gaps.md` (IMG-5), `ROADMAP.md` (tick only the #557 half of the #557/#558 line), and `docs/dev/STATE.md`; record the Toning Curve follow-up in the register/roadmap. Carry `TASK-ALLOWS-DOCS`.
+- [x] 4.1 Update `docs/dev/doc-code-parity-gaps.md` (IMG-5), `ROADMAP.md` (tick only the #557 half of the #557/#558 line); record the Toning Curve follow-up in the register/roadmap. Carry `TASK-ALLOWS-DOCS`.
 - [x] 4.2 Run `openspec validate --all --strict`, `python3 scripts/check-test-plan.py`, and `bash scripts/verify-full.sh`; fix every failure.
 - [x] 4.3 Archive the change with `openspec archive hdr-conversion-methods`, update the main `color/hdr-conversion` Purpose to cover the four methods, and verify `scripts/check-openspec-archived.sh` passes.

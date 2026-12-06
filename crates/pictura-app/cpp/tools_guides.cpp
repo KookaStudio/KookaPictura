@@ -3,6 +3,7 @@
 // tool. The release commits "Move Guide", or "Delete Guide" off the canvas.
 
 #include "tools.h"
+#include "icons.h"
 
 #include "image_view.h"
 
@@ -21,6 +22,21 @@ namespace {
 constexpr double kGuidePickPx = 4.0;
 
 } // namespace
+
+void ToolController::setSnapSettings(const SnapSettings& settings)
+{
+    snap_ = settings;
+    snapCache_.reset();
+}
+
+const SnapTargets& ToolController::snapTargets(const SnapQuery& query)
+{
+    if (!snapCache_ || snapCache_->first != query) {
+        snapCache_.emplace(query, canvas_ ? collectSnapTargets(snap_, *canvas_, view(), query)
+                                          : SnapTargets{});
+    }
+    return snapCache_->second;
+}
 
 void ToolController::refreshGuides()
 {
@@ -63,10 +79,19 @@ bool ToolController::beginGuideDrag(const QPointF& imagePos, Qt::KeyboardModifie
     return true;
 }
 
+// A dragged guide lands on the other targets, never on the guides.
+double ToolController::guideDragPosition(const QPointF& imagePos)
+{
+    SnapQuery query;
+    query.guides = false;
+    const QPointF p = snapTargets(query).snapPoint(imagePos);
+    return std::round(guideDragVertical_ ? p.x() : p.y());
+}
+
 void ToolController::dragGuide(const QPointF& imagePos)
 {
     PictureView* v = view();
-    const double position = std::round(guideDragVertical_ ? imagePos.x() : imagePos.y());
+    const double position = guideDragPosition(imagePos);
     if (v && move_guide(*v, guideDrag_, position, false)) {
         refreshGuides();
     }
@@ -83,7 +108,7 @@ void ToolController::releaseGuide(const QPointF& imagePos)
         move_guide(*v, index, guideDragStart_, false);
         remove_guide(*v, index);
     } else {
-        const double position = std::round(guideDragVertical_ ? imagePos.x() : imagePos.y());
+        const double position = guideDragPosition(imagePos);
         // A click that leaves the guide where it was records nothing.
         move_guide(*v, index, position, position != guideDragStart_);
     }
@@ -102,7 +127,7 @@ void ToolController::updateGuideHover(const QPointF& imagePos)
     guideHover_ = true;
     const ::rust::Vec<double> g = guide_at(*view(), index);
     const bool vertical = g.size() == 2 && g[0] != 0.0;
-    canvas_->setCursor(vertical ? Qt::SplitHCursor : Qt::SplitVCursor);
+    canvas_->setCursor(pictura::cursor(vertical ? Qt::SplitHCursor : Qt::SplitVCursor));
 }
 
 } // namespace pictura

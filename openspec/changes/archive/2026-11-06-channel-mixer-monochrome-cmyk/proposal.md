@@ -69,7 +69,7 @@ parity.
 - `crates/pictura-app/src/cxxqt_object/*` and `cpp/channel_mixer_dialog.*`,
   `cpp/panels/properties_panel.cpp`, `cpp/adjustment_dialog.*`: the bridge and
   the UI.
-- `ROADMAP.md`, `docs/dev/STATE.md`, `docs/dev/doc-code-parity-gaps.md`: tick
+- `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md`: tick
   #571, close `ADJ-1`, and record the CMYK inference.
 - Non-goals: CMYK channel mixing for Lab/Grayscale/Indexed/Bitmap/Multichannel
   documents (the spec says unavailable), converting an existing RGB mixer when

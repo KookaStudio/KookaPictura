@@ -21,9 +21,7 @@ See `proposal.md` for motivation. Current state that shapes the approach:
   ~1 GB per buffer and may exceed those limits, so the CPU fallback is
   load-bearing at the target size.
 - `docs/dev/canvas-compositing-plan.md` sketched display LoD under the M38 label,
-  but M38 as recorded is GPU 256² tiles plus proxy-level *compositing*, and
-  `STATE.md` records that the M36–M38 numbers were reclaimed by the panels
-  program. This change adds a CPU display pyramid (cache the full composite, crop
+  but M38 as recorded is GPU 256² tiles plus proxy-level *compositing*, and the panels program reclaimed the M36–M38 numbers. This change adds a CPU display pyramid (cache the full composite, crop
   a level) and explicitly does not add proxy-level compositing; the dev note is
   updated to name this work rather than claim M38.
 - C++ self-test checks pin region-refresh and present behavior: **75** (large

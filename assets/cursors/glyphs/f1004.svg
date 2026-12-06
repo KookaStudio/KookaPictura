@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1004_32x32.png</desc>
+  <g transform="translate(1.028262 1.026215) scale(0.909867)">
+    <g transform="scale(.75) translate(-0.164 -0.167) scale(0.794 0.797)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(2 2)">
+          <path d="M0 0 13.2 12.8 6.35 12.8 0 18.1Z" transform="scale(1.5699577692)" fill="#fff" stroke="#fff" stroke-width="1.99" />
+        </g>
+      </g>
+      <g>
+        <g transform="translate(2 2)">
+          <path d="M0 0 13.2 12.8 6.35 12.8 0 18.1Z" transform="scale(1.5699577692)" fill="#000" />
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

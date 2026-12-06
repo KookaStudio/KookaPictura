@@ -87,7 +87,7 @@ NumericField::NumericField(const QString& label, const NumericFieldConfig& confi
     if (!label.isEmpty()) {
         label_ = new QLabel(label, this);
         label_->setObjectName(config_.namePrefix + QStringLiteral("Label"));
-        label_->setCursor(Qt::SizeHorCursor);
+        label_->setCursor(pictura::cursor(Qt::SizeHorCursor));
         label_->installEventFilter(this);
         layout->addWidget(label_);
     }
@@ -112,7 +112,7 @@ NumericField::NumericField(const QString& label, const NumericFieldConfig& confi
     if (!config_.suffix.isEmpty()) {
         suffix_ = new QLabel(config_.suffix, edit_);
         suffix_->setObjectName(config_.namePrefix + QStringLiteral("Suffix"));
-        suffix_->setCursor(Qt::SizeHorCursor);
+        suffix_->setCursor(pictura::cursor(Qt::SizeHorCursor));
         suffix_->installEventFilter(this);
     }
 
@@ -129,7 +129,7 @@ NumericField::NumericField(const QString& label, const NumericFieldConfig& confi
         arrow_->setFocusPolicy(Qt::NoFocus);
         // The arrow is a child of the text editor, which shows an I-beam; use
         // the default arrow cursor so the button reads as a button.
-        arrow_->setCursor(Qt::ArrowCursor);
+        arrow_->setCursor(pictura::cursor(Qt::ArrowCursor));
         arrow_->setArrowType(Qt::NoArrow);
         arrow_->setIcon(icon(QStringLiteral("chevron.down")));
         arrow_->setIconSize(QSize(12, 12));

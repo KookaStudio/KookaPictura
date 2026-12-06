@@ -90,7 +90,7 @@ completes that surface.
   before All Formats, which stays last), DCS file-set handling, and Indexed
   Color sequencing for GIF.
 - **Specs/docs:** this change; `docs/dev/doc-code-parity-gaps.md` `WF-1`/`WF-4`,
-  `ROADMAP.md` #625/#628 item, and `docs/dev/STATE.md`.
+  `ROADMAP.md` #625/#628 item.
 - **Tests:** codec unit/oracle tests (`magick`, `ghostscript`), Qt dialog and
   save-path tests, and a test-plan row for every scenario. Photoshop layered-TIFF
   reopen, DCS page-layout interop, Cineon film-tool interop, and the CS6 visual

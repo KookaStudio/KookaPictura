@@ -55,6 +55,7 @@ described in detail below.
 | Free Pan | `—` | Turns the current tool into a pan while held. |  |
 | Snap Canvas To Workspace | `—` | Snaps the canvas to the workspace edge. |  |
 | Rulers | `Ctrl+R` | Shows or hides the rulers. |  |
+| Snap | `Shift+Ctrl+;` | Turns snapping on or off. Selections, crops, slices, shapes, paths, moves, transforms, guides and the ruler origin land on a target within 8 screen pixels. |  |
 | Lock Guides | `Alt+Ctrl+;` | Prevents guides from being moved. |  |
 | Clear Guides | `—` | Deletes every guide. |  |
 | New Guide… | `—` | Adds a guide at a position you type. | [Guide](paths.md) |
@@ -62,6 +63,21 @@ described in detail below.
 | Clear Slices | `—` | Deletes every user slice. |  |
 | Extras | `Ctrl+H` | Hides or shows the extras chosen in Show Extra Options. |  |
 | Tool Hints | `—` | Shows the active tool's shortcut hints. |  |
+
+## Snap To
+
+**Snap To** chooses what snapping lands on. A target attracts only while it is
+shown; on each axis the nearest target wins. Everything is on by default.
+
+| Command | Shortcut | What it does | More |
+|---|---|---|---|
+| Guides | `—` | Snaps to the shown guides. |  |
+| Grid | `—` | Snaps to the shown grid lines and their subdivisions. |  |
+| Layers | `—` | Snaps to the edges of visible layers' content. |  |
+| Slices | `—` | Snaps to the edges of the shown slices. |  |
+| Document Bounds | `—` | Snaps to the edges of the document. |  |
+| All | `—` | Turns every Snap To target on. |  |
+| None | `—` | Turns every Snap To target off. |  |
 
 ## Screen Mode
 
@@ -88,7 +104,7 @@ individual extras are described with screenshots below.
 | Guides | `Ctrl+;` | Shows the guides. |  |
 | Grid | `—` | Shows the grid. |  |
 | Count | `—` | Shows the count markers. (Extended edition) |  |
-| Smart Guides | `Ctrl+Shift+;` | Shows alignment guides while moving. |  |
+| Smart Guides | `—` | Shows alignment guides while moving. They pull only while Snap is on. |  |
 | Slices | `—` | Shows the slices. |  |
 | Notes | `—` | Shows the notes. |  |
 | Pixel Grid | `—` | Shows the pixel grid at high zoom. |  |
@@ -102,14 +118,6 @@ These commands appear in the menu but are greyed out for now. They are listed he
 
 - **View ▸ Proof Setup ▸ Color Blindness ▸ Protanopia-type**
 - **View ▸ Proof Setup ▸ Color Blindness ▸ Deuteranopia-type**
-- **View ▸ Snap**
-- **View ▸ Snap To ▸ Guides**
-- **View ▸ Snap To ▸ Grid**
-- **View ▸ Snap To ▸ Layers**
-- **View ▸ Snap To ▸ Slices**
-- **View ▸ Snap To ▸ Document Bounds**
-- **View ▸ Snap To ▸ All**
-- **View ▸ Snap To ▸ None**
 - **View ▸ Show ▸ 3D Axis** (Extended edition)
 
 ## The Show extras

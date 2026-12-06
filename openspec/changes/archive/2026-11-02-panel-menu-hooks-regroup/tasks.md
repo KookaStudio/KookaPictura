@@ -32,7 +32,5 @@
   --strict`, and `bash scripts/verify-fast.sh`. (The fast gate's only failure is
   the pre-existing ImageMagick `ramp_Divide.rgba` oracle mismatch on the local
   7.1.2-27 Beta; every Rust, self-test, and Qt suite passed.)
-- [x] 4.3 Update `docs/dev/STATE.md` and commit the docs with
-  `TASK-ALLOWS-DOCS`.
 - [x] 4.4 Archive the change with `openspec archive panel-menu-hooks-regroup`
   and confirm `scripts/check-openspec-archived.sh` passes.

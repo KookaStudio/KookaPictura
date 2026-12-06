@@ -69,7 +69,7 @@ self-test (472 passed), and the guard scripts.
   Block dab paints the coverage with the brush tip: `eraserBlockMode()` asks
   the view whether a mask edit target is active. Verify that the circle is
   drawn there and the square only on a layer.
-- [x] 4.4 Update the Eraser's Block ceiling in `docs/dev/STATE.md` (the two
+- [x] 4.4 Clarify the Eraser's Block ceiling (the two
   sentences that call the block a fixed document-pixel square and its ring the
   brush size). The commit carries `TASK-ALLOWS-DOCS`; verify with
   `bash scripts/guard.sh`.

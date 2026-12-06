@@ -43,7 +43,7 @@
 ## 6. Docs and roadmap
 
 - [x] 6.1 Update `ROADMAP.md:272` so the "110 filters" item's evidence path names the descriptor module instead of the deleted `arities.rs`
-- [x] 6.2 Refresh `docs/dev/STATE.md`'s filter-mapping paragraph to describe the descriptor as the single source, in a commit carrying `TASK-ALLOWS-DOCS`
+- [x] 6.2 Document the descriptor as the single source, in a commit carrying `TASK-ALLOWS-DOCS`
 - [x] 6.3 In `docs/dev/doc-code-parity-gaps.md`, remove FILT-3 (fixed by `98fa943e`; the Radial Blur kernel now reads its Blur Center), refresh FILT-4 and FILT-6 to the files that now hold them (the Smart Sharpen descriptor and the Colored Pencil mapping arm), update the FILT-1 note that cites `arities.rs:80`, and refresh SYS-2's `filter_tools.rs` arity-check evidence, in a commit carrying `TASK-ALLOWS-DOCS`
 
 ## 7. Integration verification

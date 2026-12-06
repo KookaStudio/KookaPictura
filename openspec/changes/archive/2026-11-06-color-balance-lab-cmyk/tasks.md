@@ -46,7 +46,6 @@
 
 - [x] 6.1 Tick the roadmap item (#572).
 - [x] 6.2 Close parity gap ADJ-2 in `docs/dev/doc-code-parity-gaps.md`.
-- [x] 6.3 Add the resume note to `docs/dev/STATE.md`.
 
 ## 7. Verification
 

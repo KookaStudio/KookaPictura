@@ -42,7 +42,7 @@
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/06-filters/blur-gallery.md` (shipped state, ceilings)
-  and `docs/dev/STATE.md`. Verify: `openspec validate --all --strict`.
+. Verify: `openspec validate --all --strict`.
 
 ## 4. Integration verification
 

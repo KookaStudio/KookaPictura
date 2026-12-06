@@ -80,7 +80,6 @@ None.
   (`place_image` policy consumption).
 - `crates/pictura-app/cpp/tests/tst_multi_file_open.cpp` (new Place cases and a
   dialog/transform driver); no new test target.
-- `docs/10-workflow-io/open-and-new.md`, `docs/05-layers/smart-objects.md`,
-  `docs/dev/STATE.md`, and `ROADMAP.md`.
+- `docs/10-workflow-io/open-and-new.md`, `docs/05-layers/smart-objects.md`, and `ROADMAP.md`.
 - No new dependencies, no engine or codec change, and no change to the
   drag-and-drop router.

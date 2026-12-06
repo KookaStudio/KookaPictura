@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1647_18x18.png</desc>
+  <g transform="translate(-0.16 -0.16) scale(1.013333)">
+    <g transform="translate(-3.361776 -3.821448) scale(1.284)">
+      <g transform="scale(.75) translate(-0.509 0.108) scale(1.062 1.053)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M-8.15 -0.14A8.15 8.15 0 1 0 -5.24 -6.24" fill="none" stroke="#fff" stroke-width="3.6"/>
+            <g transform="translate(-5.238719018945297 -6.24326221141967) rotate(140.0)">
+              <path d="M2.4 0-2.55-3v6Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+            <circle cx="0" cy="0" r="1.84" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M-8.15 -0.14A8.15 8.15 0 1 0 -5.24 -6.24" fill="none" stroke="#000" stroke-width="1.95"/>
+            <g transform="translate(-5.238719018945297 -6.24326221141967) rotate(140.0)">
+              <path d="M2.4 0-2.55-3v6Z" fill="#000"/>
+            </g>
+            <circle cx="0" cy="0" r="1.84" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

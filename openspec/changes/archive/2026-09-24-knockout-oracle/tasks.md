@@ -17,6 +17,6 @@
 
 ## 4. Docs and gates
 
-- [x] 4.1 Add the fixtures to `crates/pictura-codec/tests/fixtures/README.md` and note the psd-tools knockout oracle in the roadmap/STATE open-question text.
+- [x] 4.1 Add the fixtures to `crates/pictura-codec/tests/fixtures/README.md` and note the psd-tools knockout oracle in the roadmap open-question text.
 - [x] 4.2 `cargo nextest run -p pictura-render -p pictura-codec`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `openspec validate knockout-oracle --strict`.
 - [x] 4.3 If the oracle disagrees beyond a 1-2 LSB tolerance, STOP and report the per-pixel diff rather than widening the tolerance.

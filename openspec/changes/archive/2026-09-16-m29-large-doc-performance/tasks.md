@@ -42,5 +42,5 @@
 - [x] 6.2 `cmake --build build`; `xvfb-run -a ./build/pictura --self-test` (and the fixture variant)
 - [x] 6.3 `openspec validate m29-large-doc-performance --strict`; `openspec validate --all --strict`
 - [x] 6.4 `bash scripts/guard.sh` (docs carry the `TASK-ALLOWS-DOCS` marker)
-- [x] 6.5 Update `docs/dev/STATE.md` with the M29 result
+- [x] 6.5 Document the M29 result
 - [x] 6.6 Archive the change (`openspec archive m29-large-doc-performance`) and commit

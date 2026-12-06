@@ -16,5 +16,5 @@
 - [x] 3.5 Preferences File Handling combo, session field, coordinator state
 
 ## 4. Close
-- [x] 4.1 ROADMAP, parity-gap register, STATE.md
+- [x] 4.1 ROADMAP, parity-gap register
 - [x] 4.2 Archive the change

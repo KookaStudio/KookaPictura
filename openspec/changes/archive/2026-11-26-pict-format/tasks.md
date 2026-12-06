@@ -85,7 +85,7 @@ run build, list, or test commands while authoring.
 - [x] 6.1 Update `ROADMAP.md` (Import, Export, Save As options, and split the
   legacy-format line so PICT is shipped).
 - [x] 6.2 Update `PARITY.md` `P-FMT-17`, the headline and category totals.
-- [x] 6.3 Update `docs/dev/STATE.md` with the shipped scope and limits.
+- [x] 6.3 Document the shipped scope and limits.
 
 ## 7. Verification
 

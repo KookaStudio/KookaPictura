@@ -56,12 +56,14 @@ namespace pictura {
 class QuickCompare;
 class RenderingIndicator;
 enum class FlickPanningMode;
+struct SnapSettings; struct SnapTargets; struct SnapQuery;
 
 // The central document canvas: paints a QImage under a pan/zoom transform over
 // a plain canvas colour. GPU compositing is out of scope (CPU image for now).
 class ImageView : public QWidget {
     Q_OBJECT
     friend class QuickCompare;
+    friend SnapTargets collectSnapTargets(const SnapSettings&, const ImageView&, PictureView*, const SnapQuery&);
 
 public:
     QuickCompare* quickCompare() const { return quickCompare_; }

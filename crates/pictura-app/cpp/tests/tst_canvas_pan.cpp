@@ -15,6 +15,7 @@
 #include <QtWidgets/QScrollBar>
 
 #include "frame.h"
+#include "icons.h"
 #include "canvas_range.h"
 #include "canvas_scrollbars.h"
 #include "commands.h"
@@ -640,13 +641,13 @@ void CanvasPanTest::spacePanOverrideHolds()
 
     // Space held: the hand cursor replaces the Brush's blank cursor.
     sendSpace(QEvent::KeyPress, false);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
 
     // A tool switch runs applyToolPolicy (setPanEnabled + refreshCursor) and
     // must not clobber the override.
     frame.setActiveTool(pictura::ToolId::Move);
     QCoreApplication::processEvents();
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
     QVERIFY(f.canvas->panEnabled());
 
     // An auto-repeat release is not a physical release.
@@ -694,20 +695,20 @@ void CanvasPanTest::spacePanHoverAndMiddleButton()
 
     // Space held: hand cursor. A hover with no button must not clobber it.
     sendSpace(QEvent::KeyPress, false);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
     sendMouse(f.canvas, QEvent::MouseMove, centre + QPointF(20.0, 10.0), Qt::NoButton,
               Qt::NoButton);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
 
     // Space + middle-button pan: closed hand while dragging, hand on release
     // (not the default arrow).
     sendMouse(f.canvas, QEvent::MouseButtonPress, centre, Qt::MiddleButton, Qt::MiddleButton);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::ClosedHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::ClosedHandCursor));
     sendMouse(f.canvas, QEvent::MouseMove, centre + QPointF(30.0, 20.0), Qt::NoButton,
               Qt::MiddleButton);
     sendMouse(f.canvas, QEvent::MouseButtonRelease, centre + QPointF(30.0, 20.0),
               Qt::MiddleButton, Qt::NoButton);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
 
     // Releasing Space restores the Brush's blank cursor.
     sendSpace(QEvent::KeyRelease, false);
@@ -716,11 +717,11 @@ void CanvasPanTest::spacePanHoverAndMiddleButton()
 
     // Space pressed mid middle-drag keeps the closed hand.
     sendMouse(f.canvas, QEvent::MouseButtonPress, centre, Qt::MiddleButton, Qt::MiddleButton);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::ClosedHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::ClosedHandCursor));
     sendSpace(QEvent::KeyPress, false);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::ClosedHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::ClosedHandCursor));
     sendMouse(f.canvas, QEvent::MouseButtonRelease, centre, Qt::MiddleButton, Qt::NoButton);
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
     sendSpace(QEvent::KeyRelease, false);
     QVERIFY(!f.canvas->spacePanForTest());
 }

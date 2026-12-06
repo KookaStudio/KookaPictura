@@ -699,10 +699,10 @@ public:
     void enterDragCursor()
     {
         dragCursor_ = viewport()->cursor();
-        viewport()->setCursor(Qt::ClosedHandCursor);
+        viewport()->setCursor(pictura::cursor(Qt::ClosedHandCursor));
     }
     void leaveDragCursor() { viewport()->setCursor(dragCursor_); }
-    int cursorShapeForTest() const { return static_cast<int>(viewport()->cursor().shape()); }
+    QCursor cursorForTest() const { return viewport()->cursor(); }
     // Self-test hook: the paths startDrag() would carry, without executing a
     // blocking QDrag. Empty for a synthetic row that must not drag.
     QStringList dragPathsForTest() const { return dragPathsForStart(); }

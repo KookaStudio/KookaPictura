@@ -166,7 +166,6 @@ backend, before `wgpu::Instance::new`.
 2. Apply the temporary mac gate/paths; push; let the macOS job build this PR.
 3. Add/execute the native-menu-bar check on the macOS run; iterate until green.
 4. Revert the temporary gate/paths once `master` is green; record the revert.
-5. Update `docs/dev/STATE.md`.
 
 ## Open Questions
 

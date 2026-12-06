@@ -44,7 +44,7 @@
 
 ## 6. Docs and integration
 
-- [x] 6.1 Tick `ROADMAP.md` for #580; mark `LAY-2` SHIPPED in `docs/dev/doc-code-parity-gaps.md` and fix its stale `frame_menus_layer_style.cpp` path; correct `docs/05-layers/layer-styles.md` (Create Layers uses plain layers, not a clipping group; the pair is 1037 angle + 1049 altitude at both occurrences; Rasterize lives under Layer ▸ Rasterize), `docs/01-architecture/document-model.md:99`, and the stale disabled-stub note in `docs/dev/STATE.md`; record `TASK-ALLOWS-DOCS`
+- [x] 6.1 Tick `ROADMAP.md` for #580; mark `LAY-2` SHIPPED in `docs/dev/doc-code-parity-gaps.md` and fix its stale `frame_menus_layer_style.cpp` path; correct `docs/05-layers/layer-styles.md` (Create Layers uses plain layers, not a clipping group; the pair is 1037 angle + 1049 altitude at both occurrences; Rasterize lives under Layer ▸ Rasterize), `docs/01-architecture/document-model.md:99`, and the stale disabled-stub note; record `TASK-ALLOWS-DOCS`
 - [x] 6.2 Fill every coverage cell in `test-plan.md` and verify `python3 scripts/check-test-plan.py` and `openspec validate layer-style-global-create-rasterize --strict`
 - [ ] 6.3 Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo nextest run --workspace`
 - [ ] 6.4 Build the app and run `bash scripts/verify-fast.sh`, then archive the change with `openspec archive layer-style-global-create-rasterize` in the shipping PR

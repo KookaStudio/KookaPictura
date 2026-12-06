@@ -1,4 +1,5 @@
 #include "vp_canvas.h"
+#include "icons.h"
 
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
@@ -379,7 +380,7 @@ void VpCanvas::mousePressEvent(QMouseEvent* event)
         drag_ = Drag::Pan;
         pressWidget_ = pos;
         panOffset_ = offset_;
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
         return;
     }
     if (event->button() != Qt::LeftButton) {
@@ -577,13 +578,13 @@ void VpCanvas::updateCursor()
 {
     switch (effectiveMode()) {
     case Mode::Hand:
-        setCursor(Qt::OpenHandCursor);
+        setCursor(pictura::cursor(Qt::OpenHandCursor));
         break;
     case Mode::EditPlane:
-        setCursor(Qt::ArrowCursor);
+        setCursor(pictura::cursor(Qt::ArrowCursor));
         break;
     case Mode::Transform:
-        setCursor(Qt::SizeAllCursor);
+        setCursor(pictura::cursor(Qt::SizeAllCursor));
         break;
     case Mode::Zoom:
     case Mode::CreatePlane:
@@ -591,7 +592,7 @@ void VpCanvas::updateCursor()
     case Mode::Stamp:
     case Mode::Brush:
     case Mode::Eyedropper:
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         break;
     }
 }

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1511_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-3.125 -3.125) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <rect x="1.05" y="4.4" width="15.9" height="8.35" fill="#fff" stroke="#fff" stroke-width="3.0"/>
+            <path d="M4.3 12.5V9.1m3.05 3.4v-2.1m3.3 2.1V9.1m3.05 3.4v-2.1" fill="none" stroke="#fff" stroke-width="2.78"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <rect x="1.05" y="4.4" width="15.9" height="8.35" fill="#fff" stroke="#000" stroke-width="1.35"/>
+            <path d="M4.3 12.5V9.1m3.05 3.4v-2.1m3.3 2.1V9.1m3.05 3.4v-2.1" fill="none" stroke="#000" stroke-width="1.13"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

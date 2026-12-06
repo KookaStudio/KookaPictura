@@ -331,7 +331,7 @@ QWidget* FilterGalleryDialog::buildPreview()
     previewCanvas_->setAttribute(Qt::WA_TransparentForMouseEvents);
     previewArea_->setWidget(previewCanvas_);
     previewArea_->viewport()->installEventFilter(this);
-    previewArea_->viewport()->setCursor(Qt::OpenHandCursor);
+    previewArea_->viewport()->setCursor(pictura::cursor(Qt::OpenHandCursor));
     for (QScrollBar* bar :
          {previewArea_->horizontalScrollBar(), previewArea_->verticalScrollBar()}) {
         connect(bar, &QScrollBar::valueChanged, this, &FilterGalleryDialog::previewScrolled);
@@ -822,7 +822,7 @@ bool FilterGalleryDialog::eventFilter(QObject* watched, QEvent* event)
                 panAnchor_ = mouse->position().toPoint();
                 panStart_ = QPoint(h->value(), v->value());
                 panning_ = true;
-                viewport->setCursor(Qt::ClosedHandCursor);
+                viewport->setCursor(pictura::cursor(Qt::ClosedHandCursor));
                 return true;
             }
             break;
@@ -839,7 +839,7 @@ bool FilterGalleryDialog::eventFilter(QObject* watched, QEvent* event)
         case QEvent::MouseButtonRelease:
             if (panning_ && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
                 panning_ = false;
-                viewport->setCursor(Qt::OpenHandCursor);
+                viewport->setCursor(pictura::cursor(Qt::OpenHandCursor));
                 return true;
             }
             break;

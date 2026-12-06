@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1580_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(1.44 1.935) scale(1.32)">
+      <g transform="scale(.75) translate(-2.482 -3.626) scale(0.889 0.896)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(7.4 7.45) scale(1.04)"/>
+          <path d="M4.4 9.5 8.95 5.6v7.8ZM25.2 9.5l-4.55-3.9v7.8Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+        <g>
+          <g transform="translate(7.4 7.45) scale(1.04)">
+            <path d="M6.4 8.93V2.55a1.35 1.35 0 1 1 2.7 0v5.02a1.45 1.45 0 0 1 2.7.49 1.48 1.48 0 0 1 2.5 1.07c1.11-.52 2.2.31 2.2 1.42v3.02c0 1.6-.5 2.7-1.35 3.93H7.2C6.42 16.37 5.7 15.5 4.9 14.5l-2.42-3.1c-1-1.36.45-2.8 1.71-2.05l2.2 1.42Z" fill="#fff" stroke="#000" stroke-width="0.87"/>
+          </g>
+          <path d="M4.4 9.5 8.95 5.6v7.8ZM25.2 9.5l-4.55-3.9v7.8Z" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

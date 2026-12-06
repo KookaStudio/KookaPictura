@@ -30,5 +30,5 @@
 
 - [x] 5.1 Run `cargo fmt --all`, clippy, and the Rust tests.
 - [x] 5.2 Run the Qt test suites and the fast gate.
-- [x] 5.3 Update `ROADMAP.md`, `PARITY.md`, the parity gap register, `public_docs/menu-window.md`, and `docs/dev/STATE.md`.
+- [x] 5.3 Update `ROADMAP.md`, `PARITY.md`, the parity gap register, `public_docs/menu-window.md`.
 - [x] 5.4 Archive the OpenSpec change.

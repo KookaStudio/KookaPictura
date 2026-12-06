@@ -10,7 +10,7 @@
   otherwise, groups ignore fill); the `lspf`/`lclr`/`iOpa` layouts, defaults, and
   omit-at-default rule; the bridge signatures and refusal rules; the Background
   heuristic and its M37 upgrade; the panel controls
-- [x] 1.4 Update `docs/dev/STATE.md` "Next" with the layers-panel program
+- [x] 1.4 Record the layers-panel program
   (M36–M41) pointing at `docs/dev/layers-panel-program.md`, claiming none of it
   is done; note the label collision with the deferred canvas-perf M36–M38 tracks
 
@@ -103,7 +103,7 @@
   GPU default and the CPU fallback (and the fixture variant)
 - [x] 6.4 `openspec validate m36-layer-attributes --strict`;
   `openspec validate --all --strict`
-- [x] 6.5 Update `docs/dev/STATE.md` with the M36 result and the new test count
+- [x] 6.5 Document the M36 result and the new test count
 
 ## 7. Close-out
 

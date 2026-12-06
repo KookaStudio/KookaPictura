@@ -1,4 +1,5 @@
 #include "canvas_ruler.h"
+#include "icons.h"
 #include "localization.h"
 
 #include "image_view.h"
@@ -91,7 +92,7 @@ CanvasRuler::CanvasRuler(Qt::Orientation orientation, QWidget* parent)
     } else {
         setFixedWidth(kThickness);
     }
-    setCursor(orientation == Qt::Horizontal ? Qt::SplitVCursor : Qt::SplitHCursor);
+    setCursor(pictura::cursor(orientation == Qt::Horizontal ? Qt::SplitVCursor : Qt::SplitHCursor));
 }
 
 void CanvasRuler::setView(ImageView* view)
@@ -304,7 +305,8 @@ std::optional<double> CanvasRuler::guidePositionAt(const QPointF& globalPos) con
     if (!QRectF(view_->rect()).contains(local)) {
         return std::nullopt;
     }
-    const QPointF image = view_->widgetToImage(local);
+    const QPointF image =
+        snap_ ? snap_(view_->widgetToImage(local), false) : view_->widgetToImage(local);
     return std::round(orientation_ == Qt::Horizontal ? image.y() : image.x());
 }
 

@@ -30,7 +30,7 @@
 - [x] 4.1 Removed the cached full-resolution display `QImage` (`PictureViewRust::image`); `PictureView::image()` now builds on demand from the level-0 frame. The sRGB `level0` frame is kept because the pyramid needs it for regional updates (dropping it would force a full conversion per dab). Verify `cargo nextest run -p pictura-app` and the self-test.
 - [x] 4.2 `refresh_level0_region`/`update_pyramid` are unchanged: with `level0` retained, a regional update still patches level 0 and repairs the pyramid from the region; the region-vs-rebuild tests still pass.
 - [x] 4.3 Buffer accounting: at 16000² the display now holds one full-resolution sRGB frame (`level0`, ~1.02 GB) instead of two (`level0` + the premultiplied `image` QImage, ~2.0 GB); the composite and layer channels are unchanged. The `mem_probe_16k` example covers the document/pyramid buffers, not the display QImage.
-- [x] 4.4 Updated `docs/dev/STATE.md` and `docs/dev/canvas-view-spec.md`; `docs/` changes carry `TASK-ALLOWS-DOCS` (guard checked at commit time).
+- [x] 4.4 Updated `docs/dev/canvas-view-spec.md`; `docs/` changes carry `TASK-ALLOWS-DOCS` (guard checked at commit time).
 
 ## 5. Integration verification
 
