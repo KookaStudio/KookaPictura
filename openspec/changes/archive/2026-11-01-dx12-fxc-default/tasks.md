@@ -21,14 +21,14 @@
 
 ## 4. WARP parity
 
-- [x] 4.1 Rename the `software-vulkan` cargo feature to `software-gpu`, the `SOFTWARE_VULKAN` const to `SOFTWARE_GPU`, the `pictura-app` guard test to `app_never_enables_software_gpu`, `software_vulkan_accepts_a_cpu_device` to `software_gpu_accepts_a_cpu_device`, `gpu_is_available_under_software_vulkan` to `gpu_is_available_under_a_software_device`, and the `software_vulkan_*` tests and messages. Also rename the `ci.yml:131-132` `lint` clippy flag, `DEVELOPING.md:244,251`, `docs/dev/STATE.md:145,250`, and the `.config/nextest.toml` comment; verify `cargo nextest run -p pictura-render -p pictura_app`.
+- [x] 4.1 Rename the `software-vulkan` cargo feature to `software-gpu`, the `SOFTWARE_VULKAN` const to `SOFTWARE_GPU`, the `pictura-app` guard test to `app_never_enables_software_gpu`, `software_vulkan_accepts_a_cpu_device` to `software_gpu_accepts_a_cpu_device`, `gpu_is_available_under_software_vulkan` to `gpu_is_available_under_a_software_device`, and the `software_vulkan_*` tests and messages. Also rename the `ci.yml:131-132` `lint` clippy flag, `DEVELOPING.md:244,251`:145,250`, and the `.config/nextest.toml` comment; verify `cargo nextest run -p pictura-render -p pictura_app`.
 - [x] 4.2 Gate `vulkan_probe_is_clean_on_a_software_device` to non-Windows and strengthen `dx12_probe_is_clean_with_or_without_an_adapter` to assert `Ok` plus an FXC detail when the feature is on. That test is `#[cfg(target_os = "windows")]`, so local verification is the non-Windows gate plus the `--features software-gpu` build; its Windows assertion is verified by 6.3. Verify `cargo test -p pictura-render --lib --features software-gpu`.
 - [x] 4.3 Add nextest to `windows-render` and a step running `cargo nextest run -p pictura-render --features software-gpu --profile gpu --run-ignored all`; keep the existing default-feature test step; raise `timeout-minutes` if the first run approaches the 45-minute limit; verify the YAML parses.
 - [x] 4.4 Update the `.config/nextest.toml` comment and `docs/dev/testing-conventions.md` for the feature rename and the WARP use; verify both mention `software-gpu`.
 
 ## 5. Documentation
 
-- [x] 5.1 Update `docs/01-architecture/gpu-rendering-pipeline.md` (FXC default, `WGPU_DX12_COMPILER`, probe detail, WARP CI), `docs/GLOSSARY.md` (`gpu-backend.json` detail, `dx12_compiler`), and `docs/dev/STATE.md`.
+- [x] 5.1 Update `docs/01-architecture/gpu-rendering-pipeline.md` (FXC default, `WGPU_DX12_COMPILER`, probe detail, WARP CI), `docs/GLOSSARY.md` (`gpu-backend.json` detail, `dx12_compiler`).
 - [ ] 5.2 Verify `bash scripts/guard.sh` and commit the docs with `TASK-ALLOWS-DOCS`.
 
 ## 6. Integration and archive

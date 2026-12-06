@@ -159,7 +159,6 @@ SEL-013's open questions are resolved in `docs/08-selection/channel-based-
 masking.md` and marked inferred where CS6 is unverified (Result default,
 Selection combine, mask/opacity base, preview location, 8-bit narrowing). The
 parity register row SEL-2 becomes SHIPPED, `ROADMAP.md` ticks the item, and
-`docs/dev/STATE.md` records the change.
 
 ## Risks / Trade-offs
 

@@ -44,7 +44,7 @@
 - [x] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 7.2 `bash scripts/verify-full.sh` and a headless self-test (`./build/pictura --headless --self-test`); record counts. Confirm the fixture is byte-stable and the ag-psd oracle ran rather than self-skipped.
 - [x] 7.3 `openspec validate vector-mask-render --strict` and `openspec validate --all --strict`.
-- [x] 7.4 Commit. No `docs/` change; a roadmap/`STATE.md` update stays a separate `TASK-ALLOWS-DOCS` commit.
+- [x] 7.4 Commit. No `docs/` change; a roadmap update stays a separate `TASK-ALLOWS-DOCS` commit.
 
 ## 8. Explicitly not done (ceilings)
 

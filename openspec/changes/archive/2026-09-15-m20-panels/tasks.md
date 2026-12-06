@@ -42,5 +42,4 @@
 - [x] 6.1 Extend `--self-test` (exit codes from 50): layer count/name/blend/opacity round-trip and dirty; history label + jump; panel docks exist and toggle
 - [x] 6.2 `xvfb-run` self-tests exit 0 (fixture and no-argument)
 - [x] 6.3 `cargo fmt/clippy/test`; `openspec validate --all --strict`; `guard.sh`
-- [x] 6.4 Update `docs/dev/STATE.md` with a `TASK-ALLOWS-DOCS` message
 - [x] 6.5 Archive the change and commit

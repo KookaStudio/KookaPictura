@@ -13,4 +13,4 @@
 ## 3. Verification
 
 - [x] 3.1 Run the Qt suite and `TASK_ALLOWS_DOCS=1 bash scripts/verify-fast.sh`.
-- [x] 3.2 Update `docs/dev/STATE.md` and archive the change.
+- [x] 3.2 Archive the change.

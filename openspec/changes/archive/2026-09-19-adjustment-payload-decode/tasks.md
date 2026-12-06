@@ -25,7 +25,7 @@
 - [x] 4.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`.
 - [x] 4.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [x] 4.3 `openspec validate adjustment-payload-decode --strict` and `openspec validate --all --strict`.
-- [x] 4.4 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md` (G8 moves from "descriptor payloads not decoded" to "exposure, vibrance, and black/white decoded"); commit with `TASK-ALLOWS-DOCS`.
+- [x] 4.4 Update `docs/dev/psd-support-roadmap.md` (G8 moves from "descriptor payloads not decoded" to "exposure, vibrance, and black/white decoded"); commit with `TASK-ALLOWS-DOCS`.
 
 ## Deferred keys
 

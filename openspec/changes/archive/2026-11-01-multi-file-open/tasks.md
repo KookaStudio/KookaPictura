@@ -12,7 +12,7 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Update `docs/10-workflow-io/open-and-new.md` and `docs/dev/STATE.md`.
+- [x] 3.1 Update `docs/10-workflow-io/open-and-new.md`.
 - [ ] 3.2 Verify `bash scripts/guard.sh` and commit the docs with `TASK-ALLOWS-DOCS`.
 
 ## 4. Verification and archive

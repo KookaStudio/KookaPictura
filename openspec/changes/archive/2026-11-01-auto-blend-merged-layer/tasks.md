@@ -5,4 +5,4 @@
 - [x] 1.3 Scale stack focus regions
 - [x] 1.4 Content Aware Fill Transparent Areas
 - [x] 2.1 Dialog illustrations and the new option
-- [x] 3.1 Update docs and STATE
+- [x] 3.1 Update the docs

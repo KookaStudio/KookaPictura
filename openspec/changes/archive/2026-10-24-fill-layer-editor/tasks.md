@@ -54,4 +54,4 @@ once at the end.
 - [x] `cargo nextest run --workspace` and `cargo test --workspace --doc`.
 - [x] Build once with CMake and run `tst_fill_layer_editor`, `tst_adjustments_panel`, `tst_layers_panel`, `tst_layers_snapshot`, then `ctest -R '^tst_'`.
 - [x] `openspec validate --all --strict`, `python3 scripts/check-test-plan.py`, the file-size check, and `bash scripts/verify-fast.sh`.
-- [x] Archive both changes and update `docs/dev/STATE.md`.
+- [x] Archive both changes.

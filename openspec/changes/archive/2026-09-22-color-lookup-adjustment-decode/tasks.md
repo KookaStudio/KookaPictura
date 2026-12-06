@@ -37,4 +37,4 @@
 - [x] 6.2 `bash scripts/verify-full.sh` (CMake build + self-test + fast gates) and `openspec validate --all --strict`.
 - [x] 6.3 Confirm `scripts/check-file-size.sh` and `scripts/guard.sh` are green; no file over its cap.
 - [x] 6.4 Archive the change (`openspec archive color-lookup-adjustment-decode -y`) and commit the implementation, spec, fixture, and tests.
-- [x] 6.5 Update `docs/dev/psd-support-roadmap.md` and `docs/dev/STATE.md` in a separate `docs:` commit carrying the `TASK-ALLOWS-DOCS` marker.
+- [x] 6.5 Update `docs/dev/psd-support-roadmap.md` in a separate `docs:` commit carrying the `TASK-ALLOWS-DOCS` marker.

@@ -32,5 +32,5 @@
 ## 5. Verify and document
 
 - [x] 5.1 Single build, then `scripts/verify-full.sh`; `python3 scripts/check-test-plan.py` passes
-- [x] 5.2 `docs:` commit (`TASK-ALLOWS-DOCS`): parity register `AUTO-3`, `ROADMAP.md` line for #618, `docs/dev/STATE.md`
+- [x] 5.2 `docs:` commit (`TASK-ALLOWS-DOCS`): parity register `AUTO-3`, `ROADMAP.md` line for #618
 - [x] 5.3 `openspec archive file-automate-batch`

@@ -26,7 +26,7 @@ from video frames by eliminating or interpolating **Even** or **Odd** fields.
   `imaging/filter-app-ui` scenario that currently names De-Interlace as its
   disabled example.
 - `ROADMAP.md`, `public_docs/filter-video-other-digimarc.md`,
-  `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md`.
+  `docs/dev/doc-code-parity-gaps.md`.
 
 ## Capabilities
 

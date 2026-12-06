@@ -36,5 +36,4 @@
 
 - [x] Update `ROADMAP.md`, `PARITY.md`, and
   `docs/dev/doc-code-parity-gaps.md` TOOL-20.
-- [x] Update `docs/dev/STATE.md`.
 - [x] Validate with `openspec validate --all --strict` and archive the change.

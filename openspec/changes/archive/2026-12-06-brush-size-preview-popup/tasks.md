@@ -25,4 +25,4 @@
 
 - [x] 4.1 Build once, run `tst_brush_outline`, the focused self-test, and the
       fast gate
-- [x] 4.2 Update `docs/dev/STATE.md` and archive the change
+- [x] 4.2 Archive the change

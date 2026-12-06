@@ -29,7 +29,7 @@ check below runs once, in the final verification group.
 ## 4. Docs and roadmap
 
 - [x] 4.1 Split the ROADMAP.md #651 line: tick "metrics" and list the remaining ARCH-013 items, each linked to its follow-up issue (needs the issues from 4.3)
-- [x] 4.2 Mark XC-11 as partial in `docs/dev/doc-code-parity-gaps.md` and update `docs/dev/STATE.md`, in a separate `TASK-ALLOWS-DOCS` commit
+- [x] 4.2 Mark XC-11 as partial in `docs/dev/doc-code-parity-gaps.md`, in a separate `TASK-ALLOWS-DOCS` commit
 - [x] 4.3 Open follow-up issues for frame-budget instrumentation, TileCache, scratch paging, the tile scheduler, and filter cancellation (outward-facing, so confirm with the user first)
 
 ## 5. Verification (run once, after all code is written)

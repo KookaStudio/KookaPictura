@@ -22,7 +22,7 @@ square only, so a mask user cannot choose the round footprint.
 - The GPU square morphology keeps the accelerated path; the round footprint
   declines to the CPU oracle.
 - `docs/06-filters/other-filters.md`, `public_docs/filter-video-other-digimarc.md`,
-  `ROADMAP.md`, `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md`
+  `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md`
   record the extension.
 
 ## Capabilities

@@ -25,7 +25,7 @@
 
 - [x] 5.1 Build with `cmake --build build --parallel` and run `ctest --test-dir build -R '^tst_' --output-on-failure`.
 - [x] 5.2 Run `./build/pictura --headless --self-test` (the app path that installs the font) and confirm the summary has zero failures.
-- [x] 5.3 Run `bash scripts/verify-fast.sh` (fmt, clippy, test-report, file-size, guard, openspec) with `TASK_ALLOWS_DOCS` set for the `docs/dev/STATE.md` update — `TOTAL 2844 passed · 18 skipped · 0 failed`, guard OK, openspec 185 passed.
+- [x] 5.3 Run `bash scripts/verify-fast.sh` (fmt, clippy, test-report, file-size, guard, openspec) — `TOTAL 2844 passed · 18 skipped · 0 failed`, guard OK, openspec 185 passed.
 - [x] 5.4 Confirm the medium weight resolves to the bundled face (`tst_fonts` `QFontInfo` check; self-test runs the app path) and record the resource cost: `assets/fonts/` is 4.4 MB raw, `qrc_pictura.cpp.o` is 4.77 MB, summed in every binary that links `pictura_assets`.
 
 ## 6. Tab chrome weight

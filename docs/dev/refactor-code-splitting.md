@@ -102,7 +102,7 @@ test directory, keeping the test function set and asserting count identical.
 
 ### Track 6 — close-out (done, one exception)
 
-Record the final layout in `docs/dev/STATE.md`. The allowlist did not empty:
+The allowlist did not empty:
 `crates/pictura-app/cpp/selftest.cpp` is the single remaining entry, kept whole
 to protect the self-test oracle; subdividing it by section is a deliberate later
 step.

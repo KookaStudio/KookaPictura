@@ -66,5 +66,4 @@ files, per-tool thumbnail rendering, and the CS6 scripting tool-name API.
 - `assets/icons/window.panels.tool.presets.svg` and `assets/pictura.qrc`.
 - Tests: a new `tst_tool_presets_panel` Qt suite plus native codec tests.
 - Docs (separate `TASK-ALLOWS-DOCS` commit): `ROADMAP.md`, `PARITY.md`,
-  `docs/dev/doc-code-parity-gaps.md`, `public_docs/menu-window.md`, and
-  `docs/dev/STATE.md`.
+  `docs/dev/doc-code-parity-gaps.md`, `public_docs/menu-window.md`.

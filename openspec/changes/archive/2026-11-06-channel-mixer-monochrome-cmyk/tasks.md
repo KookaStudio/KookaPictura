@@ -48,7 +48,6 @@
 ## Docs and close-out
 
 - [x] 5.1 Tick #571 in `ROADMAP.md`, close `ADJ-1` in
-      `docs/dev/doc-code-parity-gaps.md`, and record the change in
-      `docs/dev/STATE.md` (the CMYK `mixr` layout stays inferred).
+      `docs/dev/doc-code-parity-gaps.md`. The CMYK `mixr` layout stays inferred.
 - [x] 5.2 Run `openspec validate --all --strict`, the Rust tests, the Qt suites,
       and `scripts/verify-fast.sh`.

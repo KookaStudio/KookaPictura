@@ -4,7 +4,7 @@
 - **Type:** a user-requested correction pass on the M41–M44
   `PanelColumn`/`PanelGroup`/`PanelFlyout`/`PanelFloat` chrome. It is the
   **seventh panel interruption** of the Layers-panel program; the program shifts
-  behind it (see §7). STATE is handled at close-out.
+  behind it (see §7).
 - **Contract:** `openspec/specs/ui/panel-column/`, `ui/application-shell/`, and
   `tools/tool-framework/` are the canonical requirements this change reconciles.
   `docs/02-ui-ux/workspace-and-docks.md` (`UI-003`) governs docks. The drop and
@@ -263,7 +263,7 @@ seventh pass pushes it once more. The renumbered program is:
 - **M49** — smart objects / vector masks / layers comps (artboards remain a
   CS6 non-goal)
 
-STATE's program line is updated at close-out; this brief is the record.
+This brief records the milestone numbering.
 
 ## 8. Non-goals
 

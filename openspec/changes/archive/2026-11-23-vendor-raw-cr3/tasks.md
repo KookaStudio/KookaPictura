@@ -16,5 +16,5 @@
 ## 4. Close
 - [x] 4.1 Real-file corpus run and the LibRaw comparison
 - [x] 4.2 Patent status search
-- [x] 4.3 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 4.3 ROADMAP, PARITY, PROVENANCE
 - [x] 4.4 Archive the change

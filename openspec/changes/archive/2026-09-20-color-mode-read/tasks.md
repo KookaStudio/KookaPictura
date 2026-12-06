@@ -44,4 +44,4 @@
 - [x] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 7.2 `bash scripts/verify-full.sh` and a headless self-test; record counts and confirm the psd-tools oracle ran rather than self-skipped.
 - [x] 7.3 `openspec validate color-mode-read --strict` and `openspec validate --all --strict`.
-- [x] 7.4 Commit code + openspec + fixtures. `docs/` updates (roadmap G2/G3, `STATE.md`) stay a separate `TASK-ALLOWS-DOCS` commit. (Deferred: the apply task instructs no commit.)
+- [x] 7.4 Commit code + openspec + fixtures. `docs/` updates (roadmap G2/G3) stay a separate `TASK-ALLOWS-DOCS` commit. (Deferred: the apply task instructs no commit.)

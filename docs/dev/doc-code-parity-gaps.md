@@ -306,7 +306,7 @@ smart-object open remain); DNG output shipped in `#402` (WF-17).
 | Doc | Claim | Reality |
 |---|---|---|
 | `openspec/specs/ui/channels-panel/spec.md` | the Purpose paragraph calls the panel presentational "because the model has no per-channel visibility" | live channels shipped, and the same spec now carries a "Channel visibility on the canvas" requirement (`spec.md:109`) — the doc contradicts itself |
-| `docs/dev/STATE.md` known-risks list | history whole-doc clone, resident GPU buffers deferred, and eight further stale claims | **fixed by `#785`**: history is copy-on-write with tile diffs, and the resident GPU source buffers landed (`crates/pictura-render/src/gpu/resident.rs`) |
+| Former project risk notes | history whole-doc clone, resident GPU buffers deferred, and eight further stale claims | **fixed by `#785`**: history is copy-on-write with tile diffs, and the resident GPU source buffers landed (`crates/pictura-render/src/gpu/resident.rs`) |
 
 ## E. Confirmed non-goals (absent by design)
 

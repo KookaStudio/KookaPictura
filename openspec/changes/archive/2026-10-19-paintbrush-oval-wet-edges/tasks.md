@@ -22,4 +22,4 @@
 ## 4. Verification
 
 - [x] 4.1 Build, run the Qt suites and `bash scripts/verify-fast.sh`.
-- [x] 4.2 Update `docs/dev/STATE.md` and archive the change.
+- [x] 4.2 Archive the change.

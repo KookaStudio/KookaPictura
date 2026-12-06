@@ -17,8 +17,7 @@
 ## 3. Docs
 
 - [x] 3.1 Update `docs/10-workflow-io/export-formats.md`,
-  `docs/11-cross-cutting/agent-control.md`, and `docs/dev/STATE.md` for the
-  shipped WebP lossy/lossless surface and `export_webp`.
+  `docs/11-cross-cutting/agent-control.md` for the shipped WebP lossy/lossless surface and `export_webp`.
 
 ## 4. Verify
 

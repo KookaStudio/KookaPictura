@@ -48,5 +48,4 @@ None.
 - `crates/pictura-app/cpp/panels/panel_group.{h,cpp}` and
   `panels/panel_group_menu.cpp` (owning-frame lookup and resolution).
 - `crates/pictura-app/cpp/tests/tst_workspaces.cpp` (regression tests).
-- `docs/dev/STATE.md` only; no behavioural contract in `docs/` changes.
 - No new dependencies, no file-format or session-schema change.

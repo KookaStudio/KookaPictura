@@ -176,6 +176,6 @@ The heap-peak harness's `estimates_cover_the_measured_peaks` checks
   pieces the old one-shot write used internally.
 - **Slower serial-channel encodes.** RLE rows run in parallel within a band,
   but ZIP is sequential per channel, and before this change channels deflated
-  in parallel. Measure the ZIP save time on M12 and record it in STATE.
+  in parallel. Measure the ZIP save time on M12 and record it.
 - **Seeking on the temp file.** `BufWriter::seek` flushes, and patches happen
   once per channel, so the cost is a few syscalls per channel.

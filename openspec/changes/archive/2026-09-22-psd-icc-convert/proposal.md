@@ -48,4 +48,4 @@ the profile; this change applies it.
 - `crates/pictura-app`: a status notice.
 - Fixture `psd_icc_rgb.icc` (synthesized from `adobe_rgb()`, not Adobe's file)
   and `icc_profile.psd`; oracles.
-- `docs/dev/psd-support-roadmap.md` / `STATE.md` in a separate docs commit.
+- `docs/dev/psd-support-roadmap.md` in a separate docs commit.

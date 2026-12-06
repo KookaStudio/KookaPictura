@@ -28,6 +28,6 @@
 
 ## 6. The record and the delivery
 
-- [x] 6.1 Add the no-word-space rule and the point-type alignment to the `docs/dev/STATE.md` entry's ceilings.
+- [x] 6.1 Add the no-word-space rule and the point-type alignment to the documented ceilings.
 - [x] 6.2 Correct the archived change's task 1.6, which claimed its test failed before the fix when it guards the new rule.
 - [x] 6.3 Run `openspec validate --all --strict`, then `openspec archive` the change and push the pull request.

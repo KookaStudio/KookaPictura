@@ -19,4 +19,4 @@
   verify-fast gates. The sccache absent-case check fails in this environment
   because CMake still finds `/usr/bin/sccache` through its system prefix path;
   every other gate passed.
-- [x] 3.2 Update `docs/dev/STATE.md` and archive the change.
+- [x] 3.2 Archive the change.

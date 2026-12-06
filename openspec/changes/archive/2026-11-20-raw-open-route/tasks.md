@@ -20,6 +20,6 @@
 - [x] 4.4 Open dialog Camera Raw filter
 
 ## 5. Close
-- [x] 5.1 ROADMAP raw line, parity-gap note, STATE.md
+- [x] 5.1 ROADMAP raw line, parity-gap note
 - [x] 5.2 Follow-up issues: #1466 (smart object), #1465 (vendor matrices)
 - [x] 5.3 Archive the change

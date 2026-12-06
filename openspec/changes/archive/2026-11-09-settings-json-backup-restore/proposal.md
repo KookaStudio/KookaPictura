@@ -53,4 +53,4 @@ None.
   the pre-frame pending-import apply.
 - `cmake/sources/shell.cmake`, `crates/pictura-app/cpp/tests/CMakeLists.txt` —
   the new source and Qt Test suite.
-- `ROADMAP.md`, `docs/dev/STATE.md` — record the shipped feature.
+- `ROADMAP.md` — record the shipped feature.

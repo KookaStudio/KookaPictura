@@ -26,4 +26,4 @@
 
 - [x] 4.1 Qt Test `tst_auto_align.cpp`; register it in `cpp/tests/CMakeLists.txt`.
 - [x] 4.2 Targeted verification: `cargo test -p pictura-render --lib auto_align`, `ctest -R '^tst_auto_align$' -j 1`, clippy on `pictura-render`/`pictura_app`, file-size, guard, test-plan, and `openspec validate --all --strict`. Full `verify-fast.sh` is deferred to CI: it OOM-killed the 7.3 GiB local workstation.
-- [x] 4.3 Tick `ROADMAP.md`, mark `LAY-4` shipped, update `docs/02-ui-ux/menus.md` and `docs/dev/STATE.md` with `TASK-ALLOWS-DOCS`.
+- [x] 4.3 Tick `ROADMAP.md`, mark `LAY-4` shipped, update `docs/02-ui-ux/menus.md` with `TASK-ALLOWS-DOCS`.

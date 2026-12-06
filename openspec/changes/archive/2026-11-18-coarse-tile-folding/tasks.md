@@ -16,5 +16,5 @@
 - [x] 3.3 Merged preview decodes a band's channels side by side
 
 ## 4. Close
-- [x] 4.1 Measure M12 before and after, record in STATE.md
+- [x] 4.1 Measure M12 before and after, record
 - [x] 4.2 Archive the change

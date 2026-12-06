@@ -20,4 +20,4 @@
 - [x] 3.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`.
 - [x] 3.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [x] 3.3 `openspec validate smart-object-source-render --strict` and `openspec validate --all --strict`.
-- [x] 3.4 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md` (smart-object rendering moves out of the render phase's open work); commit with `TASK-ALLOWS-DOCS`.
+- [x] 3.4 Update `docs/dev/psd-support-roadmap.md` (smart-object rendering moves out of the render phase's open work); commit with `TASK-ALLOWS-DOCS`.

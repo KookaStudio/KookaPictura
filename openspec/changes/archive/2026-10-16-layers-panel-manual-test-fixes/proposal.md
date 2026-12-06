@@ -74,5 +74,4 @@ same shape of pass as the earlier `layers-panel-surface-completeness` and
 - Tests: Qt Test cases in `cpp/tests/tst_layers_panel_fixes.cpp` (one per fix)
   and an updated `cpp/tests/tst_mask_edit.cpp`; a `pictura-core` unit test for
   `BlendMode::name`.
-- No new dependencies. No spec-contract `docs/` changes; only the
-  `docs/dev/STATE.md` resume anchor is updated (under `TASK-ALLOWS-DOCS`).
+- No new dependencies. No behavioral contract changes.

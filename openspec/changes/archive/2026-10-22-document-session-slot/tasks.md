@@ -26,7 +26,7 @@
 
 ## 4. Integration, documentation, and archive
 
-- [x] 4.1 Record the slot as an owned value in `docs/dev/STATE.md`, replacing the note that the slot is a rule over the live gesture state, and re-count the session-test figures in the same paragraph, which the change moves to 27 Rust session tests and 12 Qt cases in `tst_document_session`; verify the change carries `TASK-ALLOWS-DOCS`.
+- [x] 4.1 Record the slot as an owned value, replacing the note that the slot is a rule over the live gesture state, and re-count the session-test figures in the same paragraph, which the change moves to 27 Rust session tests and 12 Qt cases in `tst_document_session`; verify the change carries `TASK-ALLOWS-DOCS`.
 - [x] 4.2 Run the gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`, `cmake --build build --parallel`, `ctest --test-dir build -R '^tst_' --output-on-failure`, `openspec validate --all --strict`, `python3 scripts/check-test-plan.py`, `scripts/check-file-size.sh`, and `python3 scripts/profile-tools.py --compare` against a `--save` taken before phase A; verify the paint timing does not regress.
   - Note: no pre-phase-A `--save` baseline existed in this worktree; `profile-tools.py --save` ran after the change, so the paint-timing comparison remains a manual check for the reviewer.
 - [x] 4.3 Archive with `openspec archive 2026-10-22-document-session-slot`; verify `openspec validate --all --strict` and `scripts/check-openspec-archived.sh` pass, that the pull request closes #827, and that the commits follow the convention (`refactor(app): own the live session slot in DocumentSession (#827)`).

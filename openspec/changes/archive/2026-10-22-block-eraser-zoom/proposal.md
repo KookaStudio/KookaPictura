@@ -70,5 +70,4 @@ None.
   call sites.
 - `crates/pictura-app/cpp/tests/tst_eraser_tools.cpp` and
   `crates/pictura-app/cpp/tests/CMakeLists.txt` — a new Qt Test suite.
-- `docs/dev/STATE.md` — the Eraser's Block ceiling.
 - No dependency, data-format, or history changes.

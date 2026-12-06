@@ -44,5 +44,4 @@
 - [x] 5.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
       `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 5.2 CMake build; `ctest --test-dir build -R '^tst_' --output-on-failure`.
-- [x] 5.3 `bash scripts/verify-fast.sh`; `openspec validate --all --strict`;
-      `docs/dev/STATE.md` updated (docs commit carries `TASK-ALLOWS-DOCS`).
+- [x] 5.3 `bash scripts/verify-fast.sh`; `openspec validate --all --strict`.

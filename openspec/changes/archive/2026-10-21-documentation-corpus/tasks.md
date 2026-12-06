@@ -41,7 +41,7 @@
 
 ## 7. The state anchor
 
-- [x] 7.1 Add a newest-first bullet to `docs/dev/STATE.md` "Where things are" recording the sweep, its evidence base, the register corrections, and the new capability; verify it is the first bullet under the heading
+- [x] 7.1 Record the sweep, its evidence base, the register corrections, and the new capability
 
 ## 8. Integration and close-out
 

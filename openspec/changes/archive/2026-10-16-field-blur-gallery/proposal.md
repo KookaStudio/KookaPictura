@@ -44,7 +44,7 @@ this change lands.
   disabled rows, add/move/delete pins, live preview, the Effects and Noise
   tabs, commit/cancel, Last Filter).
 - Documentation: `docs/06-filters/blur-gallery.md` records what shipped and
-  its ceilings; `docs/dev/STATE.md` records the change.
+  its ceilings.
 
 ## Capabilities
 

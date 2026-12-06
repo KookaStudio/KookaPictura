@@ -34,4 +34,4 @@
 
 - [x] 6.1 Byte-identity tests and heap guards per test-plan row.
 - [x] 6.2 Remove the `ponytail:` markers this resolves; keep the ones design.md lists as out of scope.
-- [x] 6.3 `docs/dev/STATE.md` entry; 17000² profile numbers in the PR.
+- [x] 6.3 Record 17000² profile numbers in the PR.

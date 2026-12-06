@@ -220,8 +220,7 @@ model and the M37 single-layer handlers, delete the new bridge methods, and drop
 the three session fields. The document model, codec, and compositor are
 untouched, so no on-disk migration is needed. Sequence: freeze the brief →
 `layer_ops` path/batch helpers + tests → bridge → tree model/delegate →
-selection/batch → solo/rename/tooltips → Panel Options/menus → self-test →
-STATE.
+selection/batch → solo/rename/tooltips → Panel Options/menus → self-test.
 
 ## Open Questions
 

@@ -28,7 +28,7 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Update `docs/06-filters/blur-gallery.md` and `docs/dev/STATE.md`.
+- [x] 3.1 Update `docs/06-filters/blur-gallery.md`.
 
 ## 4. Integration verification
 

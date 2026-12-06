@@ -21,5 +21,5 @@
 ## 5. Close
 - [x] 5.1 Corpus run against LibRaw (`PICTURA_RAW_CORPUS`, rawpy)
 - [x] 5.2 Follow-up issue for SuperCCD SR frame merging (#1648)
-- [x] 5.3 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 5.3 ROADMAP, PARITY, PROVENANCE
 - [x] 5.4 Archive the change

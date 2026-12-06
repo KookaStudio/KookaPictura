@@ -411,8 +411,7 @@ close-out.
 - **Smart objects, vector masks, artboards (non-goal), layer comps** — M43.
 - A stable layer identity (`lyid`); cross-container drag-reorder; per-document
   expansion persistence; group content thumbnails (groups draw a folder glyph).
-- Any `docs/` change beyond this file, `docs/dev/STATE.md`, and the OpenSpec
-  change.
+- Any `docs/` change beyond this brief.
 
 ## 6. Open items this milestone had to decide
 

@@ -188,8 +188,7 @@ two behind the pair: **M42** filtering/search, **M43** remaining management ops,
 **M44** styles/effects, **M45** smart objects / vector masks / artboards / layer
 comps. The deferred canvas-performance tracks (history copy-on-write, resident
 per-layer GPU sources, 256² tiles + LoD, zero-copy present) are read **by name**,
-not by number. `docs/dev/layers-panel-program.md` still carries the pre-shift
-numbers; `docs/dev/STATE.md` is the up-to-date anchor.
+since older plans use the pre-shift numbers.
 
 ## 7. Verification
 

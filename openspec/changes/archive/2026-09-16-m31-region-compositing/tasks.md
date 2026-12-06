@@ -70,6 +70,6 @@
 - [x] 5.3 `openspec validate m31-region-compositing --strict`;
   `openspec validate --all --strict`
 - [x] 5.4 `bash scripts/guard.sh` (docs carry the `TASK-ALLOWS-DOCS` marker)
-- [x] 5.5 Update `docs/dev/STATE.md` with the M31 result
+- [x] 5.5 Document the M31 result
 - [x] 5.6 Archive the change (`openspec archive m31-region-compositing`) and
   commit

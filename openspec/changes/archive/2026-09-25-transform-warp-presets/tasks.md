@@ -23,6 +23,6 @@
 
 ## 5. Docs and verification
 
-- [x] 5.1 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md` with the shipped change and ceilings.
+- [x] 5.1 Update `docs/dev/psd-support-roadmap.md` with the shipped change and ceilings.
 - [x] 5.2 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`, `openspec validate --all --strict`, `bash scripts/check-file-size.sh`.
 - [x] 5.3 CMake build + `./build/pictura --headless --self-test`.

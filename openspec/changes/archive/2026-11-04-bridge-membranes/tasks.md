@@ -35,7 +35,7 @@
 
 ## 7. Integration and docs
 
-- [x] 7.1 Update `docs/dev/refactor-view-seam.md` and `docs/dev/STATE.md` with the membrane decision, the `type_api.h` exception, the new tests, the global rebuild fan-out, and the deferred verb manifest; verify the docs describe the shipped state. Commit docs with `TASK-ALLOWS-DOCS`.
+- [x] 7.1 Update `docs/dev/refactor-view-seam.md` with the membrane decision, the `type_api.h` exception, the new tests, the global rebuild fan-out, and the deferred verb manifest; verify the docs describe the shipped state. Commit docs with `TASK-ALLOWS-DOCS`.
 - [x] 7.2 Opened follow-up issue #1187 for the deferred verb manifest; state in the PR body that this is a deliberate narrowing of issue #1160 and needs maintainer sign-off. Do not add the manifest.
 - [x] 7.3 Archive the change with `openspec archive bridge-membranes` before the final gate; verify `scripts/check-openspec-archived.sh` passes.
 - [ ] 7.4 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`; verify both pass.

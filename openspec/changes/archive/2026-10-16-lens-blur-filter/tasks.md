@@ -17,7 +17,7 @@
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/06-filters/blur-filters.md`'s Lens Blur rows (source default, focal 126, shape Triangle (3), radius 50, curvature 33, rotation 191, specular brightness 44 / threshold 93, noise 47 Gaussian) and the module mapping, in a separate `TASK-ALLOWS-DOCS` commit. Verify: `bash scripts/guard.sh` passes with the flag.
-- [x] 3.2 Record the change in `docs/dev/STATE.md` (same `TASK-ALLOWS-DOCS` docs commit) with the final verification numbers.
+- [x] 3.2 Record the final verification numbers.
 
 ## 4. Integration verification
 

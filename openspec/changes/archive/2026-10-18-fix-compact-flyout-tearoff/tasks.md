@@ -21,4 +21,4 @@
 - [x] 3.3 Run the neighbouring panel suites: `ctest --test-dir build -R '^(tst_panels_parity|tst_workspaces|tst_layers_panel|tst_layers_panel_fixes)$' --output-on-failure`.
 - [x] 3.4 Run `python3 scripts/check-test-plan.py` and `openspec validate --all --strict`.
 - [x] 3.5 Archive the change with `openspec archive fix-compact-flyout-tearoff -y` after 3.1-3.4 pass.
-- [x] 3.6 Run `bash scripts/verify-fast.sh`; every gate passed except the pre-existing local `imagemagick_fixtures_reproduce` fixture mismatch (`ramp_Divide.rgba`) documented in `docs/dev/STATE.md`.
+- [x] 3.6 Run `bash scripts/verify-fast.sh`; every gate passed except the pre-existing local `imagemagick_fixtures_reproduce` fixture mismatch (`ramp_Divide.rgba`).

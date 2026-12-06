@@ -13,5 +13,4 @@
 
 ## Close-out
 
-- [x] `docs/dev/STATE.md`
 - [x] `openspec validate --all --strict`, `scripts/check-test-plan.py`, then archive the change
