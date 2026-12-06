@@ -91,7 +91,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 | UI-2 | `application-frame.md` | Active layer name in the title bar | MISSING | `frame.cpp:1006` | #498 |
 | UI-5 | `menus.md` | Menu customization (Edit ▸ Menus, Show All Menu Items, enablement matrix) | SHIPPED | `menu_customization.cpp`; `menus_tab.cpp`; `menu_set_controller.cpp`; `crates/pictura-script/src/command_catalogue/enablement.rs`; `tst_menu_customization`; `tst_menu_enablement`. Approximated enablement rows await a CS6 comparison | #501 |
 | UI-6 | `menus.md` | Type menu wired: work path, convert to shape, option rows, find/replace; Check Spelling split to #1443 and Google Fonts to #1442 | SHIPPED | `crates/pictura-app/cpp/menu_type.cpp` | #502 |
-| UI-7 | `menus.md` | View includes Proof Setup, Gamut Warning, Pixel Aspect Ratio, 32-bit Preview Options, Extras/Show, grid, pixel grid, layer edges, target path, Lock/Clear Slices, and zoom presets. Snap To remains. | PARTIAL | `frame_view.cpp`; `frame_proof.cpp`; `frame_pixel_aspect.cpp`; `frame_hdr.cpp` | #305 |
+| UI-7 | `menus.md` | View includes Proof Setup, Gamut Warning, Pixel Aspect Ratio, 32-bit Preview Options, Extras/Show, grid, pixel grid, layer edges, target path, Lock/Clear Slices, zoom presets, and Snap / Snap To | SHIPPED | `frame_view.cpp`; `frame_proof.cpp`; `frame_pixel_aspect.cpp`; `frame_hdr.cpp`; `frame_guides.cpp`; `snap.cpp` | #305 |
 | UI-8 | `menus.md` | `File > Browse…` (the Linux Bridge replacement) and `File > Scripts > Statistics…` shipped; `File > Scripts > Browse…` is disabled until #620; `Check In…` and `Import ▸ WIA Support` are platform-only; the remaining Automate/Scripts leaves stay with their feature issues | PARTIAL | `crates/pictura-app/cpp/frame_commands.cpp`; `crates/pictura-app/cpp/statistics_dialog.cpp`; `crates/pictura-script/src/command_catalogue/entries.rs` | #504, #558, #617, #619, #620, #630 |
 | UI-9 | `preferences.md` | 5 missing panes (Cursors, Transparency & Gamut, Plug-ins, Type, 3D) | MISSING | `preferences_dialog.cpp:35-47` | #505 |
 | UI-10 | `preferences.md` | Sparse existing panes (General/Interface/File Handling/Performance/Units/Guides) | PARTIAL | `preferences_dialog.cpp:113-177` | #506 |
@@ -329,7 +329,7 @@ Two entries this list used to carry are corrected here:
 
 `#102`/`#103`/`#104`/`#309` crop · `#113` linked smart objects · `#166` smart
 filters · `#167`/`#183` filter bundles · `#172` Quick Mask · `#262` pattern fill layers · `#263` Edit Adjustment row ·
-`#264` Blend-If UI · `#305` View Snap ·
+`#264` Blend-If UI ·
 `#306` canvas right-click menus · `#312` Alt-drag duplicate · `#313` picker
 eyedropper · `#319` Color panel · `#344`/`#345`/`#346`/`#347`/`#349`/`#350`/`#351`
 filters & watermark · `#367` Help menu · `#392`/`#396`–`#402`
