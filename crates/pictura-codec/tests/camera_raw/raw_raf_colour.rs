@@ -1,5 +1,5 @@
 //! Colour for Fujifilm RAF files (`codec/camera-matrices`, #1473, #1621,
-//! #1622): the table's Fujifilm rows on synthetic RAFs, and, opt-in, real
+//! #1622, #1739): the table's Fujifilm rows on synthetic RAFs, and, opt-in, real
 //! camera files.
 
 use pictura_codec::{as_shot_transform, decode_raw_source, read_raw, DngColor, ImageBudget};
@@ -22,9 +22,10 @@ use raf_builder::{raf, Coding, Exif, Raf};
 /// with the EXIF `LightSource` codes of its matrices: the D65 preset, then
 /// the Standard A one when paired, or, for word-section bodies (#1621), Fine
 /// Weather then Tungsten.
-const BODIES: [(&str, &[u16]); 45] = [
+const BODIES: [(&str, &[u16]); 49] = [
     ("FinePix F550EXR", &[21, 17]),
     ("FinePix F770EXR", &[21, 17]),
+    ("FinePix HS10 HS11", &[21, 17]),
     ("FinePix HS20EXR", &[21, 17]),
     ("FinePix HS33EXR", &[21, 17]),
     ("FinePix HS50EXR", &[21, 17]),
@@ -44,6 +45,7 @@ const BODIES: [(&str, &[u16]); 45] = [
     ("X-Pro3", &[21, 17]),
     ("X-S10", &[21, 17]),
     ("X-S20", &[21, 17]),
+    ("X-T2", &[21, 17]),
     ("X-T1", &[21, 17]),
     ("X-T10", &[21, 17]),
     ("X-T30", &[21, 17]),
@@ -51,6 +53,7 @@ const BODIES: [(&str, &[u16]); 45] = [
     ("X-T4", &[21, 17]),
     ("X-T5", &[21, 17]),
     ("X10", &[21, 17]),
+    ("X20", &[21, 17]),
     ("X30", &[21, 17]),
     ("X70", &[21, 17]),
     ("XF10", &[21, 17]),
@@ -60,6 +63,7 @@ const BODIES: [(&str, &[u16]); 45] = [
     ("FinePix E900", &[9, 3]),
     ("FinePix F700", &[9, 3]),
     ("FinePix S200EXR", &[9]),
+    ("FinePixS2Pro", &[9, 3]),
     ("FinePix S3Pro", &[9, 3]),
     ("FinePix S5500", &[9]),
     ("FinePix S5600", &[9, 3]),
@@ -78,8 +82,8 @@ const REGIONAL: [(&str, &str); 3] = [
 ];
 
 /// Bodies none of whose samples fits that take a same-sensor sibling's row
-/// (#1622): (proxy, fitted body).
-const PROXIES: [(&str, &str); 17] = [
+/// (#1622, #1739): (proxy, fitted body).
+const PROXIES: [(&str, &str); 26] = [
     ("X-Pro1", "X-M1"),
     ("X-E1", "X-M1"),
     ("X-E2", "X-E2S"),
@@ -97,6 +101,15 @@ const PROXIES: [(&str, &str); 17] = [
     ("X-T200", "X-A7"),
     ("X-S1", "X10"),
     ("XF1", "X10"),
+    ("X-H1", "X-T2"),
+    ("X-Pro2", "X-T2"),
+    ("X-E3", "X-T2"),
+    ("X100F", "X-T2"),
+    ("X-T20", "X-T2"),
+    ("FinePix F600EXR", "FinePix F550EXR"),
+    ("FinePix F900EXR", "FinePix HS50EXR"),
+    ("X-A3", "X-A5"),
+    ("X-A10", "X-A2"),
 ];
 
 fn file(model: &'static str, wb: [u32; 3]) -> Vec<u8> {

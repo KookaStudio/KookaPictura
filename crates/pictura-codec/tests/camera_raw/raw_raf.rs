@@ -132,6 +132,36 @@ fn packed_rafs_decode_exactly() {
 }
 
 #[test]
+fn packed_data_counted_past_its_last_row_decodes() {
+    // The HS10 records 3248 bytes more than its 12-bit rows hold.
+    for coding in [Coding::Lsb12, Coding::Msb12] {
+        let mut r = Raf::new(WIDTH, HEIGHT, samples(WIDTH, 4095), coding.clone());
+        r.data_tail = r.stride() - 4;
+        let image = read(&raf(&r)).unwrap_or_else(|e| panic!("{coding:?}: {e}"));
+        assert_eq!(image.samples, normalized(&r), "{coding:?}");
+    }
+}
+
+#[test]
+fn hs10_plane_reads_as_bggr() {
+    // LibRaw's rule for a 3664-wide plane in a file without `0xC000`.
+    let width = 3664;
+    for (raf_data, extra_width, colors) in [
+        (false, 0, [2, 1, 1, 0]),
+        (true, 0, [0, 1, 1, 2]),
+        (false, 2, [0, 1, 1, 2]),
+    ] {
+        let w = width + extra_width;
+        let mut r = Raf::new(w, HEIGHT, samples(w, 4095), Coding::Msb12).bayer();
+        if raf_data {
+            r.extra.push((0xC000, vec![0; 4]));
+        }
+        let image = read(&raf(&r)).expect("hs10");
+        assert_eq!(image.cfa.colors, colors, "0xC000 {raf_data}, width {w}");
+    }
+}
+
+#[test]
 fn headerless_short_rafs_are_refused() {
     let r = file(Coding::Bytes(vec![0x5A; WIDTH * HEIGHT], None));
     assert_eq!(sniff_raw(&raf(&r)), Some(RawFormat::Raf));
@@ -154,10 +184,12 @@ fn raf_variants_are_refused() {
     ten.bits = 10;
     assert!(unsupported(&ten).contains("10-bit"));
 
-    // Rows of 15 words that do not add up to the data.
-    let mut short = file(Coding::Bytes(vec![0; 60 * HEIGHT + 4], Some(15)));
-    short.bits = 12;
-    unsupported(&short);
+    // Rows of 15 words that do not add up to the data: a row or more over.
+    for len in [60 * (HEIGHT + 1), 60 * (HEIGHT + 2) + 4] {
+        let mut odd = file(Coding::Bytes(vec![0; len], Some(15)));
+        odd.bits = 12;
+        assert!(unsupported(&odd).contains("layout"), "{len} bytes");
+    }
 }
 
 /// `samples` normalized by a black per 2 × 2 position.

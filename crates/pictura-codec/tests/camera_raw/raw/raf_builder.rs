@@ -39,6 +39,8 @@ pub struct Raf {
     pub big_endian: bool,
     /// 32-bit words of padding after each packed row.
     pub row_pad: usize,
+    /// Bytes after the last packed row that `0xF008` counts (the HS10).
+    pub data_tail: usize,
     pub layout: [u8; 4],
     /// `0x0131` as written: the CFA reversed.
     pub xtrans_record: Option<Vec<u8>>,
@@ -97,6 +99,7 @@ impl Raf {
             bits,
             big_endian: false,
             row_pad: 0,
+            data_tail: 0,
             layout: XTRANS,
             xtrans_record: Some(X100S_CFA.iter().rev().copied().collect()),
             black: vec![1024; 36],
@@ -314,7 +317,8 @@ fn sensor_section(r: &Raf) -> Vec<u8> {
     let top = write_ifd(&mut out, &[longs(0xF000, &[0], be)], be);
     let raw_at = out.len() as u32;
     patch32(&mut out, top[0], raw_at, be);
-    let (bytes, row_words) = data(r);
+    let (mut bytes, row_words) = data(r);
+    bytes.resize(bytes.len() + r.data_tail, 0xA5);
     let mut entries = vec![
         longs(0xF001, &[r.width as u32], be),
         longs(0xF002, &[r.height as u32], be),

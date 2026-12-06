@@ -98,6 +98,23 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
+    // Fitted from the camera JPEG in FinePix_HS10_HS11_RAW_FUJI_FINEPIX_HS10.RAF; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["FINEPIX HS10 HS11"],
+        matrices: &[
+            (21, [
+                1.102500, -0.326900, -0.072600,
+                0.585600, 0.282400, 0.148200,
+                0.013700, 0.212700, 0.332200,
+            ]),
+            (17, [
+                1.439400, -0.712400, 0.237600,
+                0.468300, 0.222900, 0.737800,
+                0.005800, 0.121300, 0.701700,
+            ]),
+        ],
+    },
     // Fitted from the camera JPEG in HS20EXR_RAW_FUJIFILM_HS20EXR.RAF; approximate.
     CameraMatrices {
         make: "FUJIFILM",
@@ -330,6 +347,23 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
                 1.630700, -0.849700, 0.097500,
                 -0.131900, 0.964000, 0.506200,
                 0.195400, -0.127500, 0.962300,
+            ]),
+        ],
+    },
+    // Fitted from the camera JPEG in RAW_FUJI_S2PRO.RAF; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["FINEPIXS2PRO"],
+        matrices: &[
+            (9, [
+                0.746700, 0.186100, -0.224400,
+                1.378000, -0.608900, 0.316000,
+                -0.136600, 0.316700, 0.584100,
+            ]),
+            (3, [
+                0.878100, 0.217800, -0.511800,
+                1.195900, -0.783000, 1.127700,
+                -0.063600, 0.158400, 0.819200,
             ]),
         ],
     },
@@ -588,6 +622,23 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
+    // Fitted from the camera JPEG in X-T2__DSF9489.RAF; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["X T2"],
+        matrices: &[
+            (21, [
+                1.188300, -0.543300, -0.110700,
+                -0.535200, 1.343300, 0.151900,
+                0.188300, -0.024900, 0.419100,
+            ]),
+            (17, [
+                1.826300, -1.236300, 0.076300,
+                -0.622900, 1.524400, 0.445500,
+                0.113500, -0.061400, 0.813900,
+            ]),
+        ],
+    },
     // Fitted from the camera JPEG in X-T30_DSCF0065.RAF; approximate.
     CameraMatrices {
         make: "FUJIFILM",
@@ -670,6 +721,23 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
                 1.657800, -0.976200, 0.069700,
                 -0.002700, 0.807400, 0.547900,
                 0.032300, 0.041500, 0.813500,
+            ]),
+        ],
+    },
+    // Fitted from the camera JPEG in RAW_FUJI_X20.RAF; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["X20"],
+        matrices: &[
+            (21, [
+                1.113800, -0.402200, -0.120300,
+                -0.149800, 0.984000, 0.145500,
+                0.219500, -0.051300, 0.421800,
+            ]),
+            (17, [
+                1.789400, -1.012600, 0.005800,
+                -0.248800, 1.083700, 0.530400,
+                0.139100, -0.085500, 0.875100,
             ]),
         ],
     },
@@ -758,10 +826,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-M1 camera-JPEG fit: same 16 MP X-Trans CMOS; approximate.
+    // Proxies of the X-M1 camera-JPEG fit (same 16 MP X-Trans CMOS): X-Pro1, X-E1; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X PRO1"],
+        models: &["X PRO1", "X E1"],
         matrices: &[
             (21, [
                 0.907800, -0.291100, -0.080400,
@@ -775,27 +843,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-M1 camera-JPEG fit: same 16 MP X-Trans CMOS; approximate.
+    // Proxies of the X-E2S camera-JPEG fit (same 16 MP X-Trans CMOS II): X-E2, X100S, X100T; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X E1"],
-        matrices: &[
-            (21, [
-                0.907800, -0.291100, -0.080400,
-                0.122100, 0.720500, 0.150200,
-                0.210300, 0.010100, 0.393800,
-            ]),
-            (17, [
-                1.443500, -0.751600, 0.114200,
-                0.017200, 0.760400, 0.618500,
-                0.112100, -0.035800, 0.721800,
-            ]),
-        ],
-    },
-    // Proxy of the X-E2S camera-JPEG fit: same 16 MP X-Trans CMOS II; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X E2"],
+        models: &["X E2", "X100S", "X100T"],
         matrices: &[
             (21, [
                 1.283500, -0.585900, -0.152000,
@@ -809,44 +860,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-E2S camera-JPEG fit: same 16 MP X-Trans CMOS II; approximate.
+    // Proxies of the X-T30 camera-JPEG fit (same 26 MP X-Trans CMOS 4): X-T3, X100V, X-E4; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X100S"],
-        matrices: &[
-            (21, [
-                1.283500, -0.585900, -0.152000,
-                -0.168400, 0.948400, 0.194400,
-                -0.186500, 0.332400, 0.554700,
-            ]),
-            (17, [
-                2.076100, -1.399100, -0.098500,
-                -0.255700, 1.039900, 0.674400,
-                -0.087500, 0.173100, 0.955900,
-            ]),
-        ],
-    },
-    // Proxy of the X-E2S camera-JPEG fit: same 16 MP X-Trans CMOS II; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X100T"],
-        matrices: &[
-            (21, [
-                1.283500, -0.585900, -0.152000,
-                -0.168400, 0.948400, 0.194400,
-                -0.186500, 0.332400, 0.554700,
-            ]),
-            (17, [
-                2.076100, -1.399100, -0.098500,
-                -0.255700, 1.039900, 0.674400,
-                -0.087500, 0.173100, 0.955900,
-            ]),
-        ],
-    },
-    // Proxy of the X-T30 camera-JPEG fit: same 26 MP X-Trans CMOS 4; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X T3"],
+        models: &["X T3", "X100V", "X E4"],
         matrices: &[
             (21, [
                 1.234900, -0.597900, -0.084800,
@@ -860,44 +877,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-T30 camera-JPEG fit: same 26 MP X-Trans CMOS 4; approximate.
+    // Proxies of the X-T5 camera-JPEG fit (same 40 MP X-Trans CMOS 5 HR): X-H2, X100VI; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X100V"],
-        matrices: &[
-            (21, [
-                1.234900, -0.597900, -0.084800,
-                -0.407800, 1.258600, 0.118400,
-                0.111800, 0.071100, 0.410400,
-            ]),
-            (17, [
-                1.888900, -1.339800, 0.234200,
-                -0.506300, 1.420400, 0.378400,
-                0.068800, 0.005900, 0.795300,
-            ]),
-        ],
-    },
-    // Proxy of the X-T30 camera-JPEG fit: same 26 MP X-Trans CMOS 4; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X E4"],
-        matrices: &[
-            (21, [
-                1.234900, -0.597900, -0.084800,
-                -0.407800, 1.258600, 0.118400,
-                0.111800, 0.071100, 0.410400,
-            ]),
-            (17, [
-                1.888900, -1.339800, 0.234200,
-                -0.506300, 1.420400, 0.378400,
-                0.068800, 0.005900, 0.795300,
-            ]),
-        ],
-    },
-    // Proxy of the X-T5 camera-JPEG fit: same 40 MP X-Trans CMOS 5 HR; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X H2"],
+        models: &["X H2", "X100VI"],
         matrices: &[
             (21, [
                 0.853500, -0.222200, -0.119300,
@@ -911,24 +894,7 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-T5 camera-JPEG fit: same 40 MP X-Trans CMOS 5 HR; approximate.
-    CameraMatrices {
-        make: "FUJIFILM",
-        models: &["X100VI"],
-        matrices: &[
-            (21, [
-                0.853500, -0.222200, -0.119300,
-                -0.022400, 0.930900, 0.083000,
-                0.312800, -0.199100, 0.496500,
-            ]),
-            (17, [
-                1.252000, -0.555500, -0.122600,
-                -0.138800, 1.018500, 0.375000,
-                0.193200, -0.188600, 0.979300,
-            ]),
-        ],
-    },
-    // Proxy of the GFX 100 camera-JPEG fit: same 102 MP medium-format sensor; approximate.
+    // Proxies of the GFX 100 camera-JPEG fit (same 102 MP medium-format sensor): GFX100S; approximate.
     CameraMatrices {
         make: "FUJIFILM",
         models: &["GFX100S"],
@@ -945,7 +911,7 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the GFX 50S camera-JPEG fit: same 51 MP medium-format sensor; approximate.
+    // Proxies of the GFX 50S camera-JPEG fit (same 51 MP medium-format sensor): GFX50S II; approximate.
     CameraMatrices {
         make: "FUJIFILM",
         models: &["GFX50S II"],
@@ -962,10 +928,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-A2 camera-JPEG fit: same 16 MP APS-C Bayer sensor; approximate.
+    // Proxies of the X-A2 camera-JPEG fit (same 16 MP APS-C Bayer sensor): X-A1, X-A10; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X A1"],
+        models: &["X A1", "X A10"],
         matrices: &[
             (21, [
                 0.970000, -0.334700, -0.109200,
@@ -979,10 +945,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-A5 camera-JPEG fit: same 24 MP APS-C Bayer sensor; approximate.
+    // Proxies of the X-A5 camera-JPEG fit (same 24 MP APS-C Bayer sensor): X-T100, X-A3; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X T100"],
+        models: &["X T100", "X A3"],
         matrices: &[
             (21, [
                 1.042700, -0.387000, -0.131700,
@@ -996,7 +962,7 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X-A7 camera-JPEG fit: same 24 MP APS-C Bayer sensor; approximate.
+    // Proxies of the X-A7 camera-JPEG fit (same 24 MP APS-C Bayer sensor): X-T200; approximate.
     CameraMatrices {
         make: "FUJIFILM",
         models: &["X T200"],
@@ -1013,10 +979,10 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X10 camera-JPEG fit: same 12 MP 2/3-inch EXR CMOS; approximate.
+    // Proxies of the X10 camera-JPEG fit (same 12 MP 2/3-inch EXR CMOS): X-S1, XF1; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["X S1"],
+        models: &["X S1", "XF1"],
         matrices: &[
             (21, [
                 1.013000, -0.384900, -0.097600,
@@ -1030,20 +996,54 @@ pub(super) const FUJIFILM_JPEG_CAMERAS: &[CameraMatrices] = &[
             ]),
         ],
     },
-    // Proxy of the X10 camera-JPEG fit: same 12 MP 2/3-inch EXR CMOS; approximate.
+    // Proxies of the X-T2 camera-JPEG fit (same 24 MP X-Trans CMOS III): X-H1, X-Pro2, X-E3, X100F, X-T20; approximate.
     CameraMatrices {
         make: "FUJIFILM",
-        models: &["XF1"],
+        models: &["X H1", "X PRO2", "X E3", "X100F", "X T20"],
         matrices: &[
             (21, [
-                1.013000, -0.384900, -0.097600,
-                0.106800, 0.758800, 0.128400,
-                0.045000, 0.121800, 0.429400,
+                1.188300, -0.543300, -0.110700,
+                -0.535200, 1.343300, 0.151900,
+                0.188300, -0.024900, 0.419100,
             ]),
             (17, [
-                1.657800, -0.976200, 0.069700,
-                -0.002700, 0.807400, 0.547900,
-                0.032300, 0.041500, 0.813500,
+                1.826300, -1.236300, 0.076300,
+                -0.622900, 1.524400, 0.445500,
+                0.113500, -0.061400, 0.813900,
+            ]),
+        ],
+    },
+    // Proxies of the FinePix F550EXR camera-JPEG fit (same 16 MP 1/2-inch EXR CMOS): FinePix F600EXR; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["FINEPIX F600EXR"],
+        matrices: &[
+            (21, [
+                1.305300, -0.627000, -0.021900,
+                -0.014200, 0.878900, 0.123600,
+                0.078600, 0.198200, 0.318900,
+            ]),
+            (17, [
+                1.989500, -1.411400, 0.607700,
+                -0.121600, 0.954700, 0.500800,
+                0.042100, 0.108200, 0.695100,
+            ]),
+        ],
+    },
+    // Proxies of the FinePix HS50EXR camera-JPEG fit (same 16 MP 1/2-inch EXR CMOS II): FinePix F900EXR; approximate.
+    CameraMatrices {
+        make: "FUJIFILM",
+        models: &["FINEPIX F900EXR"],
+        matrices: &[
+            (21, [
+                1.212800, -0.479900, -0.102600,
+                0.038600, 0.769900, 0.177700,
+                0.078900, 0.137800, 0.378400,
+            ]),
+            (17, [
+                1.790600, -1.088700, 0.146500,
+                -0.057900, 0.821000, 0.679400,
+                0.047700, 0.056200, 0.765900,
             ]),
         ],
     },

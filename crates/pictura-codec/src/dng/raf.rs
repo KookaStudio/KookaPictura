@@ -50,6 +50,7 @@ const SENSITIVITY: u16 = 0x9200;
 /// Present in files of the generation LibRaw sizes from its own table.
 const RAF_DATA: u16 = 0xC000;
 const LAYOUT_XTRANS: [u8; 4] = [0x0C; 4];
+const HS10_WIDTH: usize = 3664;
 /// LibRaw's white for little-endian word sections; big-endian ones hold
 /// 12-bit samples.
 const WORD_WHITE: f64 = 15872.0;
@@ -317,7 +318,12 @@ fn coding(
         ));
     }
     let stride = stride.ok_or_else(|| unsupported("sensor data layout"))?;
-    if stride < (width * bits as usize).div_ceil(8) || stride.checked_mul(height) != Some(stored) {
+    // The HS10 counts 3248 bytes past its last row; more than a row over
+    // would be another layout.
+    let rows = stride.checked_mul(height);
+    if stride < (width * bits as usize).div_ceil(8)
+        || !rows.is_some_and(|rows| rows <= stored && stored - rows < stride)
+    {
         return Err(unsupported("sensor data layout"));
     }
     // Observed: 12-bit rows run least significant bit first unless
@@ -682,6 +688,22 @@ fn second_frame<'a>(
 }
 
 /// A directory's nominal sensitivity, `0x9200`'s first value.
+/// The HS10's plane, 3664 photosites wide in a file without `0xC000`,
+/// records the layout of later Bayer bodies, yet LibRaw 0.22.1 reads it as
+/// BGGR (its `filters = 0x16161616` for that width); its demosaic then
+/// matches the camera's JPEG.
+fn libraw_cfa(cfa: CfaPattern, width: usize, records: &[(u16, &[u8])]) -> CfaPattern {
+    if width == HS10_WIDTH && cfa.width == 2 && record(records, RAF_DATA).is_none() {
+        CfaPattern {
+            width: 2,
+            height: 2,
+            colors: vec![2, 1, 1, 0],
+        }
+    } else {
+        cfa
+    }
+}
+
 fn sensitivity(records: &[(u16, &[u8])]) -> Option<f64> {
     let v = record(records, SENSITIVITY)?;
     let s = f64::from(u16::from_be_bytes([*v.first()?, *v.get(1)?]));
@@ -734,6 +756,7 @@ pub(super) fn read_raf(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
     let (image_width, image_height, samples, cfa, fuji_width, default_crop, orientation) =
         match layout {
             Layout::Cfa(cfa) => {
+                let cfa = libraw_cfa(cfa, width, &records);
                 let levels = levels(&plane.black, &cfa, plane.white);
                 let samples =
                     levels::normalize(&plane.samples, width, whole(width, height), &levels);
