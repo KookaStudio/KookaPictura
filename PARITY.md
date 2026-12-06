@@ -443,7 +443,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-21 | Layer Comps panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #265 |
 | P-PAN-22 | Tool Presets panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | Loads `.tpl` brush/pencil payloads; saves native `.kpset` | — |
 | P-PAN-23 | Styles panel | Y | Y | Y | Missing | in-scope | — | none | No Styles panel or .asl libraries | #512 |
-| P-PAN-24 | Measurement Log panel | N/A | Y | Y | Missing | in-scope | — | none | edition:Extended-only; Record Measurements and export workflow are absent | #510 |
+| P-PAN-24 | Measurement Log panel | N/A | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/measurement_log_panel.cpp; crates/pictura-app/src/cxxqt_object/annotations/measurement_log | automated: tst_measurement_log::exportProjectsVisibleTable | edition:Extended-only; Ruler, Count and selection records, data-point presets, TSV and CSV export; selection and non-8-bit grayscale statistics are approximate | #510 |
 | P-PAN-25 | Timeline panel | Y | Y | Y | Missing | non-goal | — | none | Video/Timeline is an intentional non-goal; src:1; src:7 | non-goal:feasibility:73 |
 | P-PAN-26 | 3D panel | N/A | Y | N/A | Missing | non-goal | — | none | edition:Extended-only; retired:src:3 | non-goal:feasibility:72 |
 | P-PAN-27 | Mini Bridge panel | Y | Y | Y | Unknown | non-goal | — | none | Cloud/Bridge service; CC presence unverified; src:1; src:7 | non-goal:feasibility:76 |

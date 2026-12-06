@@ -1054,6 +1054,15 @@ free	managed_pattern_count	managed_pattern_count	api/paint_bridge.h	pictura_app/
 free	marker_at	marker_at	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	marker_count	marker_count	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	marker_near	marker_near	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_delete	measurement_log_delete	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_export_finish	measurement_log_export_finish	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_export_running	measurement_log_export_running	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_export_start	measurement_log_export_start	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_number	measurement_log_number	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_ready	measurement_log_ready	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_record	measurement_log_record	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_size	measurement_log_size	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	measurement_log_text	measurement_log_text	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	measurement_scale_needs_recalibration	measurement_scale_needs_recalibration	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	measurement_scale_text	measurement_scale_text	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	measurement_scale_units	measurement_scale_units	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
@@ -1063,6 +1072,7 @@ free	memory_status_json	memory_status_json	api/paint_bridge.h	pictura_app/src/cx
 free	memory_usage_percent	memory_usage_percent	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	mixer_reservoir	mixer_reservoir	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	move_marker	move_marker	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	new_measurement_log	new_measurement_log	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	note_text	note_text	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	open_refused_for_memory	open_refused_for_memory	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	paint_dab_pose	paint_dab_pose	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h

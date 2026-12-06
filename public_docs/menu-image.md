@@ -106,6 +106,17 @@ readouts can be in a real-world unit. It is an Extended-edition feature.
 | Default | `—` | Uses the default measurement scale. (Extended edition) |  |
 | Custom… | `—` | Sets a custom measurement scale. (Extended edition) |  |
 
+## Analysis > Measurement Log
+
+In Extended, open **Window ▸ Panels ▸ Measurement Log** to view records from
+the current session. Select rows in the log and choose **Export** to save them
+as TSV. Exporting the Histogram column also saves its values as CSV files.
+
+| Command | Shortcut | What it does | More |
+|---|---|---|---|
+| Select Data Points ▸ Custom… | `—` | Chooses which values to record and manages named data-point presets. |  |
+| Record Measurements | `—` | Adds a measurement from the active Ruler, the active Count group, or the current selection. |  |
+
 ## Not yet available
 
 These commands appear in the menu but are greyed out for now. They are listed here so the menu is not a surprise.
@@ -173,4 +184,6 @@ image.apply.image
 image.calculations
 image.analysis.set.measurement.scale.default
 image.analysis.set.measurement.scale.custom
+image.analysis.select.data.points.custom
+image.analysis.record.measurements
 -->

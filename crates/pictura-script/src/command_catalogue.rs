@@ -17,6 +17,8 @@ pub fn command_edition(id: &str) -> Edition {
         | "view.show.count"
         | "window.panels.3d"
         | "window.panels.measurement.log"
+        | "image.analysis.record.measurements"
+        | "image.analysis.select.data.points.custom"
         | "image.analysis.set.measurement.scale.default"
         | "image.analysis.set.measurement.scale.custom"
         | "file.scripts.statistics" => Edition::Extended,
@@ -348,6 +350,8 @@ mod tests {
         let expected: std::collections::BTreeSet<&str> = [
             "edit.preferences.3d",
             "file.scripts.statistics",
+            "image.analysis.record.measurements",
+            "image.analysis.select.data.points.custom",
             "image.analysis.set.measurement.scale.custom",
             "image.analysis.set.measurement.scale.default",
             "layer.rasterize.3d",

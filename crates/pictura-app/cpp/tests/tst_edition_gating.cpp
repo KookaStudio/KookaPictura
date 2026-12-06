@@ -1,12 +1,14 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QStringList>
 #include <QtGui/QAction>
 #include <QtWidgets/QMenu>
 
 #include "commands.h"
 #include "frame.h"
+#include "panels/measurement_log_panel.h"
 #include "show_extras_dialog.h"
 #include "toolbox.h"
 #include "tools.h"
@@ -24,6 +26,7 @@ class EditionGatingTest : public QObject {
 
 private slots:
     void editionGating();
+    void measurementLogIsExtendedOnly();
 };
 
 void EditionGatingTest::editionGating()
@@ -128,6 +131,39 @@ void EditionGatingTest::editionGating()
         qunsetenv("PICTURA_EDITION");
     } else {
         qputenv("PICTURA_EDITION", savedEdition);
+    }
+}
+
+void EditionGatingTest::measurementLogIsExtendedOnly()
+{
+    const QByteArray saved = qgetenv("PICTURA_EDITION");
+    const auto restore = qScopeGuard([&] {
+        if (saved.isNull()) {
+            qunsetenv("PICTURA_EDITION");
+        } else {
+            qputenv("PICTURA_EDITION", saved);
+        }
+    });
+    for (const bool extended : {true, false}) {
+        pictura::test::ScopedStateHome home;
+        QVERIFY(home.isValid());
+        qputenv("PICTURA_EDITION", extended ? "extended" : "standard");
+        auto frame = pictura::test::makeMainWindow();
+        QVERIFY(frame);
+        auto* panel = frame->findChild<pictura::MeasurementLogPanel*>();
+        QCOMPARE(panel != nullptr, extended);
+        auto* toggle = frame->registry()->action(pictura::command_ids::WindowPanelsMeasurementLog);
+        QCOMPARE(toggle != nullptr, extended);
+        for (const char* command : {pictura::command_ids::ImageAnalysisRecordMeasurements,
+                                    pictura::command_ids::ImageAnalysisSelectDataPointsCustom}) {
+            QCOMPARE(frame->registry()->action(command) != nullptr, extended);
+        }
+        if (extended) {
+            frame->show();
+            QVERIFY(toggle->isEnabled());
+            toggle->trigger();
+            QTRY_VERIFY(panel->isVisible());
+        }
     }
 }
 

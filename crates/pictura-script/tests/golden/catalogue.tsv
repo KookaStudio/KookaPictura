@@ -172,6 +172,8 @@ image.apply.image	Image/Apply Image…	Apply Image…		1	0
 image.calculations	Image/Calculations…	Calculations…		1	0
 image.analysis.set.measurement.scale.default	Image/Analysis/Set Measurement Scale/Default	Default		1	1
 image.analysis.set.measurement.scale.custom	Image/Analysis/Set Measurement Scale/Custom…	Custom…		1	1
+image.analysis.select.data.points.custom	Image/Analysis/Select Data Points/Custom…	Custom…		1	0
+image.analysis.record.measurements	Image/Analysis/Record Measurements	Record Measurements		1	0
 layer.new.layer	Layer/New/Layer	Layer	Shift+Ctrl+N	1	0
 layer.new.layerFromBackground	Layer/New/Layer from Background…	Layer from Background…		1	0
 layer.new.group	Layer/New/Group…	Group…		1	0
@@ -603,7 +605,7 @@ window.panels.history	Window/Panels/History	History		1	1
 window.panels.info	Window/Panels/Info	Info	F8	1	1
 window.panels.layer.comps	Window/Panels/Layer Comps	Layer Comps		0	1
 window.panels.layers	Window/Panels/Layers	Layers	F7	1	1
-window.panels.measurement.log	Window/Panels/Measurement Log	Measurement Log		0	0
+window.panels.measurement.log	Window/Panels/Measurement Log	Measurement Log		1	1
 window.panels.navigator	Window/Panels/Navigator	Navigator		1	1
 window.panels.notes	Window/Panels/Notes	Notes		1	1
 window.panels.paragraph	Window/Panels/Paragraph	Paragraph		1	1

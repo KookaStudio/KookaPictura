@@ -88,6 +88,8 @@ ImageRevealAll	image.revealAll
 ImageDuplicate	image.duplicate
 ImageAnalysisSetMeasurementScaleDefault	image.analysis.set.measurement.scale.default
 ImageAnalysisSetMeasurementScaleCustom	image.analysis.set.measurement.scale.custom
+ImageAnalysisSelectDataPointsCustom	image.analysis.select.data.points.custom
+ImageAnalysisRecordMeasurements	image.analysis.record.measurements
 ImageModeBitmap	image.mode.bitmap
 ImageModeGrayscale	image.mode.grayscale
 ImageModeIndexed	image.mode.indexed.color
@@ -262,6 +264,7 @@ ViewScreenModeStandard	view.screenMode.standard
 ViewScreenModeFullWithMenuBar	view.screenMode.fullWithMenuBar
 ViewScreenModeFull	view.screenMode.full
 WindowPanelsLayers	window.panels.layers
+WindowPanelsMeasurementLog	window.panels.measurement.log
 WindowPanelsLayerComps	window.panels.layer.comps
 WindowPanelsTools	window.panels.tools
 WindowPanelsToolPresets	window.panels.tool.presets
