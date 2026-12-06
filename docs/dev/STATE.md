@@ -4,6 +4,13 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Brush-size preview while the picker is open, #440** (OpenSpec change
+  `brush-size-preview-popup`, capability `ui/brush-preset-picker`). The Brush
+  Preset picker retains the last canvas pointer position and pins the brush
+  outline there (the canvas centre when none) while it is open. Size and
+  Hardness changes refresh the ring, a canvas leave keeps it, and closing
+  clears it. `tst_brush_outline::pickerPreview*` covers the behaviour.
+
 - **Sol study artwork, #1735** (archived OpenSpec change `sol-icon-artwork`,
   capability `ui/icon-assets`). The desktop registers 256 SVG IDs, including
   the Simple Icons Discord and GitHub marks. The app map binds 217 IDs to
