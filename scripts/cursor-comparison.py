@@ -268,8 +268,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default=LEGACY_BASE, help="Git revision with the legacy cursor SVGs")
     parser.add_argument(
-        "--output", type=Path, default=ROOT / "reference-fixtures/cursor-comparison.html",
-        help="destination HTML file (default: reference-fixtures/cursor-comparison.html)",
+        "--output", type=Path, default=ROOT / "build" / "cursor-comparison.html",
+        help="destination HTML file (default: build/cursor-comparison.html)",
     )
     args = parser.parse_args()
     if not shutil.which("rsvg-convert"):
