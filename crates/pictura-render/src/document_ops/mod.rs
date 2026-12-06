@@ -121,8 +121,8 @@ pub use smart_filter_apply::{
     apply_smart_filter, replace_smart_filter_at, smart_chain_input, smart_filter_record,
 };
 pub use smart_filters::{
-    add_smart_filter, can_add_smart_filter, clear_smart_filters, delete_smart_filter,
-    delete_smart_filter_mask, has_smart_filter_mask, reorder_smart_filters,
+    add_smart_filter, add_smart_filter_mask, can_add_smart_filter, clear_smart_filters,
+    delete_smart_filter, delete_smart_filter_mask, has_smart_filter_mask, reorder_smart_filters,
 };
 
 /// Reject a zero width or height with `InvalidParams`.

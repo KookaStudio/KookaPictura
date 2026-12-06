@@ -175,6 +175,10 @@ fn edit_preview_hides_filters_above() {
 #[test]
 fn edit_commit_replaces_in_place() {
     let mut rust = two_filter_state();
+    assert!(pictura_render::delete_smart_filter_mask(
+        rust.session.doc.as_mut().unwrap(),
+        "0"
+    ));
     let before = filters(&rust);
     set_selection_everywhere(&mut rust);
     assert!(edit_begin(&mut rust, "0", 0));

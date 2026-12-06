@@ -111,7 +111,7 @@ fn record(rust: &mut PictureViewRust, steps: &[FilterStep], gallery: bool) -> Op
 }
 
 /// The selection as a document-sized filter mask.
-fn selection_mask(rust: &PictureViewRust) -> Option<FilterMask> {
+pub(in crate::cxxqt_object) fn selection_mask(rust: &PictureViewRust) -> Option<FilterMask> {
     let selection = rust.session.selection.as_ref()?;
     Some(FilterMask {
         rect: PsdRect {
@@ -264,6 +264,7 @@ pub(in crate::cxxqt_object) fn smart_preview(
         if so.filter_mask.is_none() && mask.is_some() {
             so.filter_mask = mask;
             so.filter_mask_enabled = true;
+            so.filter_mask_extend_with_white = false;
         }
     });
     let region = (!layer_has_effects(layer)).then_some(layer.rect);
@@ -307,7 +308,7 @@ pub(in crate::cxxqt_object) fn smart_commit(
             pictura_render::replace_smart_filter_at(doc, &path, index, record)
         }
         (Some(record), None) => pictura_render::apply_smart_filter(doc, &path, record, mask),
-        (None, _) => pictura_render::apply_lens_correction(doc, &path, &steps[0].slots),
+        (None, _) => pictura_render::apply_lens_correction(doc, &path, &steps[0].slots, mask),
     };
     if !applied {
         rust.filter_error = Some("the smart filter could not be applied".to_string());

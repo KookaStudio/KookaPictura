@@ -39,6 +39,7 @@ private slots:
     void cleanup();
     void filterMenuAppendsSmartFilter();
     void selectionBecomesFilterMask();
+    void groupShowsSharedMaskThumbnail();
     void filterGalleryAddsOneEntry();
     void excludedFiltersDisabledOnSmartObject();
     void previewCancelRestoresSmartObject();
@@ -148,7 +149,7 @@ void SmartFilterApplyTest::filterMenuAppendsSmartFilter()
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 2);
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Gaussian Blur"));
     QCOMPARE(pictura::layer_smart_filter_name(*view, path, 1), QStringLiteral("Gaussian Blur"));
-    QVERIFY(!pictura::layer_has_smart_filter_mask(*view, path));
+    QVERIFY(pictura::layer_has_smart_filter_mask(*view, path));
 }
 
 void SmartFilterApplyTest::selectionBecomesFilterMask()
@@ -160,6 +161,25 @@ void SmartFilterApplyTest::selectionBecomesFilterMask()
     QVERIFY(applyGaussianBlur(2.0));
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QVERIFY(pictura::layer_has_smart_filter_mask(*view, path));
+}
+
+void SmartFilterApplyTest::groupShowsSharedMaskThumbnail()
+{
+    const QString path = smartObject(QStringLiteral("Shared filter mask"));
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    QVERIFY(applyGaussianBlur(2.0));
+    auto* panel = panelOn(view, path);
+    QVERIFY(panel);
+    const QString group = path + QStringLiteral("/@sf");
+    const QImage thumbnail = panel->rowThumbnailForTest(group);
+    QVERIFY(!thumbnail.isNull());
+    QCOMPARE(thumbnail.pixelColor(thumbnail.width() / 2, thumbnail.height() / 2),
+             QColor(Qt::white));
+    QVERIFY(panel->rowThumbnailForTest(group + QStringLiteral("/0")).isNull());
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(group, QStringLiteral("Delete Filter Mask")));
+    QVERIFY(panel->rowExistsForTest(group));
+    QVERIFY(panel->rowThumbnailForTest(group).isNull());
 }
 
 void SmartFilterApplyTest::filterGalleryAddsOneEntry()
@@ -215,6 +235,7 @@ void SmartFilterApplyTest::undoRemovesSmartFilter()
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QVERIFY(view->undo());
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
+    QVERIFY(!pictura::layer_has_smart_filter_mask(*view, path));
 }
 
 void SmartFilterApplyTest::adjustmentsDisabledOnSmartObject()

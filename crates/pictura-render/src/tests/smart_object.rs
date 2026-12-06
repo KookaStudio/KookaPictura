@@ -1218,7 +1218,7 @@ fn apply_pictura_raw_bakes_the_proxy_and_keeps_the_settings() {
         },
         ..Default::default()
     };
-    assert!(apply_pictura_raw(&mut d, "0", &settings));
+    assert!(apply_pictura_raw(&mut d, "0", &settings, None));
 
     let after_channels = d.layers[0].channels();
     assert_ne!(after_channels, &before_channels, "the proxy pixels change");
@@ -1262,11 +1262,11 @@ fn apply_pictura_raw_refuses_without_mutation() {
         ..Default::default()
     };
     assert!(
-        !apply_pictura_raw(&mut d, "0", &settings),
+        !apply_pictura_raw(&mut d, "0", &settings, None),
         "a raster layer is refused"
     );
     assert!(
-        !apply_pictura_raw(&mut d, "nope", &settings),
+        !apply_pictura_raw(&mut d, "nope", &settings, None),
         "a missing path is refused"
     );
     assert_eq!(d, before);
@@ -1288,7 +1288,8 @@ fn smart_filter_chain_composites_the_filtered_source() {
         Vec::new(),
     );
     let mut filtered = plain.clone();
-    pictura_codec::attach_pictura_raw_filter(&mut filtered, &settings).expect("filter attaches");
+    pictura_codec::attach_pictura_raw_filter(&mut filtered, &settings, None)
+        .expect("filter attaches");
     let so = filtered.smart_object().cloned().unwrap();
     assert_eq!(so.smart_filters.len(), 1);
 
@@ -1319,7 +1320,8 @@ fn disabled_smart_filter_matches_no_filter() {
         Vec::new(),
     );
     let mut disabled = plain.clone();
-    pictura_codec::attach_pictura_raw_filter(&mut disabled, &settings).expect("filter attaches");
+    pictura_codec::attach_pictura_raw_filter(&mut disabled, &settings, None)
+        .expect("filter attaches");
     pictura_codec::edit_layer(disabled.as_mut(), |parts| {
         parts.smart_object.as_mut().unwrap().smart_filters[0].enabled = false
     });
@@ -1381,7 +1383,7 @@ fn smart_filter_chain_ignores_a_baked_proxy() {
     );
     let mut d = doc(4, 4, vec![layer]);
     assert!(convert_to_smart_object(&mut d, "0"));
-    assert!(apply_pictura_raw(&mut d, "0", &settings));
+    assert!(apply_pictura_raw(&mut d, "0", &settings, None));
 
     let out = composite_rgba(&d);
     let so = d.layers[0].smart_object().unwrap();

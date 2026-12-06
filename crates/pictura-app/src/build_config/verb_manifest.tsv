@@ -650,6 +650,7 @@ free	variables_command	variables_command	api/layer_comps_bridge.h	pictura_app/sr
 free	variables_preview	variables_preview	api/layer_comps_bridge.h	pictura_app/src/cxxqt_object/layer_comps.cxxqt.h
 free	variables_state	variables_state	api/layer_comps_bridge.h	pictura_app/src/cxxqt_object/layer_comps.cxxqt.h
 free	add_fill_layer	add_fill_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
+free	add_layer_smart_filter_mask	add_layer_smart_filter_mask	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	adjustment_auto_block	adjustment_auto_block	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	adjustment_auto_source	adjustment_auto_source	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	adjustment_block	adjustment_block	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
@@ -748,6 +749,7 @@ free	layer_selection_anchor	layer_selection_anchor	api/layers_bridge.h	pictura_a
 free	layer_smart_filter_count	layer_smart_filter_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_edit_kind	layer_smart_filter_edit_kind	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_kinds	layer_smart_filter_kinds	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
+free	layer_smart_filter_mask_thumbnail	layer_smart_filter_mask_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_name	layer_smart_filter_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_params	layer_smart_filter_params	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h
 free	layer_smart_filter_visible	layer_smart_filter_visible	api/layers_bridge.h	pictura_app/src/cxxqt_object/layers_smart_filters.cxxqt.h

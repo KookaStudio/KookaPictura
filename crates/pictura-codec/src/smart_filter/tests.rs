@@ -322,7 +322,7 @@ fn reorder_delete_and_clear_round_trip_on_the_fixture() {
         enabled: true,
         options: Vec::new().into(),
     };
-    crate::attach_smart_filter(fixture_layer_mut(&mut doc), second).expect("append second");
+    crate::attach_smart_filter(fixture_layer_mut(&mut doc), second, None).expect("append second");
     assert_eq!(filter_ids(fixture_layer_mut(&mut doc)), vec![2683, 4242]);
 
     reorder_smart_filters(fixture_layer_mut(&mut doc), 0, 1).expect("reorder");
@@ -348,6 +348,7 @@ fn reorder_delete_and_clear_round_trip_on_the_fixture() {
             enabled: true,
             options: Vec::new().into(),
         },
+        None,
     )
     .expect("append second");
     delete_smart_filter(fixture_layer_mut(&mut doc), 0).expect("delete first");
@@ -489,6 +490,7 @@ fn filter_mask_enable_flag_round_trips() {
             enabled: true,
             options: Vec::new().into(),
         },
+        None,
     )
     .expect("appends");
     let preserved_flag = |layer: &pictura_core::Layer| {
@@ -755,7 +757,7 @@ fn assert_agrees(layer: &Layer, preserved: bool, ids: &[i32]) {
 }
 
 fn run_edit_sequence(layer: &mut Layer, preserved: bool) {
-    append_smart_filter(layer, exposure_filter(777, "C", 2.0)).expect("append");
+    append_smart_filter(layer, exposure_filter(777, "C", 2.0), None).expect("append");
     assert_agrees(layer, preserved, &[2683, 4242, 777]);
 
     replace_smart_filter(layer, 1, exposure_filter(999, "R", 3.0)).expect("replace");

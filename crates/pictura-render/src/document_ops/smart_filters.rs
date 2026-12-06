@@ -6,7 +6,7 @@
 //! generic attach, which replaces a same-`filterID` entry; a Filter-menu filter
 //! stacks through `smart_filter_apply`, which appends.
 
-use pictura_core::{Document, SmartFilter};
+use pictura_core::{Document, FilterMask, SmartFilter};
 
 use super::layer_ops::{resolve_path, resolve_path_mut};
 
@@ -43,6 +43,7 @@ pub fn add_smart_filter(
             enabled: true,
             options: options.to_vec().into(),
         },
+        None,
     )
     .is_ok()
 }
@@ -76,6 +77,16 @@ pub fn has_smart_filter_mask(doc: &Document, path: &str) -> bool {
             .smart_object()
             .is_some_and(|so| so.filter_mask.is_some())
     })
+}
+
+/// Add the filter mask of the smart-object layer at `path`.
+pub fn add_smart_filter_mask(
+    doc: &mut Document,
+    path: &str,
+    selection: Option<FilterMask>,
+) -> bool {
+    resolve_path_mut(doc, path)
+        .is_some_and(|layer| pictura_codec::add_filter_mask(layer, selection).is_ok())
 }
 
 /// Delete the filter mask of the smart-object layer at `path`: drop its

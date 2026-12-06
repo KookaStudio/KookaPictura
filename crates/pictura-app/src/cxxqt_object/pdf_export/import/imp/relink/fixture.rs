@@ -127,7 +127,7 @@ pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bo
         pictura_codec::edit_layer(layer, |parts| parts.smart_object = Some(object));
         let mut settings = PicturaRawSettings::default();
         settings.mode.grayscale = Some(true);
-        if pictura_codec::attach_pictura_raw_filter(layer, &settings).is_err() {
+        if pictura_codec::attach_pictura_raw_filter(layer, &settings, None).is_err() {
             return false;
         }
     }

@@ -20,6 +20,9 @@ pub mod ffi {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
 
+        include!("cxx-qt-lib/qimage.h");
+        type QImage = cxx_qt_lib::QImage;
+
         include!("cxx-qt-lib/qstringlist.h");
         type QStringList = cxx_qt_lib::QStringList;
 
@@ -119,6 +122,16 @@ pub mod ffi {
 
         /// Whether the smart-object layer at `layer_path` carries a filter mask.
         fn layer_has_smart_filter_mask(view: &PictureView, layer_path: &QString) -> bool;
+
+        /// The shared mask thumbnail for a Smart Filters group.
+        fn layer_smart_filter_mask_thumbnail(
+            view: &PictureView,
+            layer_path: &QString,
+            size: i32,
+        ) -> QImage;
+
+        /// Add a mask from the current selection or white coverage as one edit.
+        fn add_layer_smart_filter_mask(view: Pin<&mut PictureView>, layer_path: &QString) -> bool;
 
         /// Delete the filter mask on `layer_path`, recomposite, and record one
         /// "Delete Filter Mask" state. False and no state when it has none.

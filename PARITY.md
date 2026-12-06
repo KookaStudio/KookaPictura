@@ -304,10 +304,10 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-23 | Extract and Pattern Maker | Y | Y | Y | Missing | non-goal | — | none | Optional CS6 plug-ins; not a parity target | non-goal:ROADMAP.md:705 |
 | P-FLT-24 | Digimarc watermark | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | Approximate spread-spectrum carrier; not Digimarc-compatible | #350 |
 | P-FLT-25 | Fade | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #491 |
-| P-FLT-26 | Smart Filter chain | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Shadow/Highlight and Variations, per-filter blend/opacity, white masks, and some Smart Filter variants remain | LAY-15 |
+| P-FLT-26 | Smart Filter chain | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Shadow/Highlight and Variations, per-filter blend/opacity and some Smart Filter variants remain | LAY-15 |
 | P-FLT-27 | Per-Smart-Filter blend and opacity | Y | Y | Y | Missing | in-scope | — | none | No per-filter blend or opacity | #998 |
 | P-FLT-28 | Shadow/Highlight and Variations as Smart Filters | Y | Y | Y | Missing | in-scope | — | none | Not available as Smart Filters | #996 |
-| P-FLT-29 | White filter mask and Add Filter Mask | Y | Y | Y | Missing | in-scope | — | none | No white mask or Add Filter Mask | #1000 |
+| P-FLT-29 | White filter mask and Add Filter Mask | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src/smart_filter/mod.rs; crates/pictura-app/cpp/panels/layers_panel_menu.cpp | manual:tst_layers_smart_filters | Shared Layers group mask and Add Filter Mask. Photoshop file interchange remains tracked in #999 | — |
 | P-FLT-30 | Lens Blur, Displace, and Adaptive Wide Angle as Smart Filters | Y | Y | Y | Partial | in-scope | crates/pictura-render/src/document_ops/smart_filter_apply.rs | none | Adaptive Wide Angle ships (#891); Lens Blur and Displace remain | #1001 |
 | P-FLT-31 | Photoshop validation of authored filter masks | Y | Y | Y | Missing | in-scope | — | none | No Photoshop round-trip validation | #999 |
 | P-FLT-32 | Smart Filter chain off the UI thread | Y | Y | Y | Missing | in-scope | — | none | Chain renders on the UI thread | #1002 |

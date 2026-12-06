@@ -214,12 +214,7 @@ fn mix_filter_mask(
     so: &SmartObject,
     origin: [i32; 2],
 ) -> PixelBuffer {
-    if so
-        .filter_mask
-        .as_ref()
-        .filter(|_| so.filter_mask_enabled)
-        .is_none()
-    {
+    if !filter_mask_limits_coverage(so) {
         return filtered;
     }
     let plane = base.width as usize * base.height as usize;
@@ -238,6 +233,18 @@ fn mix_filter_mask(
         }
     }
     filtered
+}
+
+/// Whether the mask can keep any unfiltered source pixels. The one-pixel
+/// white mask with white exterior does not require rendering a second source.
+pub(crate) fn filter_mask_limits_coverage(so: &SmartObject) -> bool {
+    so.filter_mask.as_ref().is_some_and(|mask| {
+        so.filter_mask_enabled
+            && !(so.filter_mask_extend_with_white
+                && mask.rect.width() == 1
+                && mask.rect.height() == 1
+                && mask.data.sample(0) == Some(255))
+    })
 }
 
 /// The mask coverage at document pixel `(x, y)`, `1.0` when the filter applies.
@@ -364,7 +371,7 @@ mod tests {
             ),
             ..Default::default()
         });
-        pictura_codec::attach_lens_correction_filter(&mut layer, slots).expect("attaches");
+        pictura_codec::attach_lens_correction_filter(&mut layer, slots, None).expect("attaches");
         layer.smart_object().expect("smart object").smart_filters[0].clone()
     }
 

@@ -10,8 +10,8 @@
 //! ponytail: group/nested smart objects are not recursed into.
 
 use pictura_core::{
-    layer_pixel_locked, Channel, ColorMode, Document, Layer, PicturaRawSettings, PixelBuffer,
-    PsdRect, SmartObjectKind,
+    layer_pixel_locked, Channel, ColorMode, Document, FilterMask, Layer, PicturaRawSettings,
+    PixelBuffer, PsdRect, SmartObjectKind,
 };
 
 use super::layer_ops::{resolve_path, resolve_path_mut};
@@ -23,7 +23,12 @@ use super::layer_ops::{resolve_path, resolve_path_mut};
 /// payload, or an unrenderable rect. On success the layer's color channels hold
 /// the filtered source at the layer rect, alpha is preserved, and the settings
 /// are attached to the camera-raw smart filter.
-pub fn apply_pictura_raw(doc: &mut Document, path: &str, settings: &PicturaRawSettings) -> bool {
+pub fn apply_pictura_raw(
+    doc: &mut Document,
+    path: &str,
+    settings: &PicturaRawSettings,
+    selection: Option<FilterMask>,
+) -> bool {
     let Some(layer) = resolve_path(doc, path) else {
         return false;
     };
@@ -49,7 +54,7 @@ pub fn apply_pictura_raw(doc: &mut Document, path: &str, settings: &PicturaRawSe
     let color_channels = doc.mode.color_channels() as usize;
 
     let layer = resolve_path_mut(doc, path).expect("resolved above");
-    if pictura_codec::attach_pictura_raw_filter(layer, settings).is_err() {
+    if pictura_codec::attach_pictura_raw_filter(layer, settings, selection).is_err() {
         return false;
     }
     write_proxy(layer, &filtered, color_channels);
