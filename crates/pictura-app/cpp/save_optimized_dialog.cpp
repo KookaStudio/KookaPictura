@@ -11,10 +11,14 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <utility>
+
 namespace pictura {
 
-SaveOptimizedDialog::SaveOptimizedDialog(const QString& defaultPath, QWidget* parent)
+SaveOptimizedDialog::SaveOptimizedDialog(const QString& defaultPath, QWidget* parent,
+                                         bool hasSelection, WebOutputSettings output)
     : QDialog(parent)
+    , output_(std::move(output))
 {
     setObjectName(QStringLiteral("saveOptimizedDialog"));
     setWindowTitle(QStringLiteral("Save Optimized As"));
@@ -36,16 +40,30 @@ SaveOptimizedDialog::SaveOptimizedDialog(const QString& defaultPath, QWidget* pa
                        QStringLiteral("HTML Only")});
     form->addRow(QCoreApplication::translate("PicturaUi", "Format:"), format_);
 
-    auto* slices = new QComboBox(this);
-    slices->setObjectName(QStringLiteral("saveOptimizedSlices"));
-    slices->addItem(QCoreApplication::translate("PicturaUi", "All Slices"));
-    slices->setEnabled(false);
-    form->addRow(QCoreApplication::translate("PicturaUi", "Slices:"), slices);
+    slices_ = new QComboBox(this);
+    slices_->setObjectName(QStringLiteral("saveOptimizedSlices"));
+    slices_->addItem(tr("All Slices"));
+    if (hasSelection) {
+        slices_->addItem(tr("Selected Slices"));
+    }
+    slices_->setEnabled(hasSelection);
+    form->addRow(QCoreApplication::translate("PicturaUi", "Slices:"), slices_);
 
     layout_ = new QComboBox(this);
     layout_->setObjectName(QStringLiteral("saveOptimizedLayout"));
     layout_->addItems({QStringLiteral("Table"), QStringLiteral("CSS")});
     form->addRow(QCoreApplication::translate("PicturaUi", "Layout:"), layout_);
+    layout_->setCurrentIndex(qBound(0, output_.layout, 1));
+    auto* settings = new QPushButton(tr("Output Settings…"), this);
+    settings->setObjectName(QStringLiteral("saveOptimizedOutputSettings"));
+    connect(settings, &QPushButton::clicked, this, [this] {
+        if (auto edited = editWebOutputSettings(this, outputSettings())) {
+            output_ = std::move(*edited);
+            layout_->setCurrentIndex(output_.layout);
+            rememberWebOutputSettings(output_);
+        }
+    });
+    form->addRow(QString(), settings);
     root->addLayout(form);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
@@ -80,6 +98,18 @@ int SaveOptimizedDialog::format() const
 int SaveOptimizedDialog::layout() const
 {
     return layout_->currentIndex();
+}
+
+WebOutputSettings SaveOptimizedDialog::outputSettings() const
+{
+    WebOutputSettings settings = output_;
+    settings.layout = layout();
+    return settings;
+}
+
+bool SaveOptimizedDialog::selectedOnly() const
+{
+    return slices_->currentIndex() == 1;
 }
 
 } // namespace pictura

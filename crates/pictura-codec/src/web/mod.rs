@@ -17,15 +17,21 @@ mod quantize;
 
 pub use act::{encode_act, parse_act, ColorTable};
 pub use gif::encode_gif;
-pub use html::{slice_html, SliceCell, SliceHtmlOptions, SliceLayout};
-pub use metadata::{embed_web_metadata, sfw_metadata, MetadataLevel, WebMetadata};
+pub use html::{
+    slice_html, slice_html_with_settings, slice_needs_spacer, HtmlOutputSettings, SliceCell,
+    SliceHtmlMetadata, SliceHtmlOptions, SliceLayout,
+};
+pub use metadata::{
+    embed_web_metadata, sfw_metadata, web_document_copyright, web_document_title, MetadataLevel,
+    WebMetadata,
+};
 pub use palette::{
     delete as palette_delete, edit as palette_edit, map_transparency as palette_map_transparency,
     pack as pack_indexed, sort as palette_sort, unpack as unpack_indexed, PaletteSort,
 };
 pub use quantize::{
     indexed_document_exact_fits, quantize, quantize_custom, quantize_document_indexed,
-    quantize_locked, web_safe_palette,
+    quantize_locked, quantize_locked_with_web_snap, quantize_with_web_snap, web_safe_palette,
 };
 
 /// The Color Reduction methods. Perceptual, Selective, and Adaptive are all

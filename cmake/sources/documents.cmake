@@ -83,6 +83,9 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/save_for_web_dialog.h
     crates/pictura-app/cpp/save_for_web_settings.cpp
     crates/pictura-app/cpp/save_for_web_settings.h
+    crates/pictura-app/cpp/save_for_web_slices.cpp
+    crates/pictura-app/cpp/web_output_settings.cpp
+    crates/pictura-app/cpp/web_output_settings.h
     crates/pictura-app/cpp/save_optimized_dialog.cpp
     crates/pictura-app/cpp/save_optimized_dialog.h
     crates/pictura-app/cpp/save_format_options.cpp

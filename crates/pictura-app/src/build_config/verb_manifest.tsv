@@ -317,6 +317,7 @@ free	web_palette_sort	web_palette_sort	api/engine_bridge.h	pictura_app/src/cxxqt
 free	web_quantize	web_quantize	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	web_quantize_custom	web_quantize_custom	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	web_quantize_locked	web_quantize_locked	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
+free	web_resolved_slices	web_resolved_slices	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	web_slice_html	web_slice_html	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	webp_encode	webp_encode	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
 free	worker_threads_init	worker_threads_init	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h

@@ -222,8 +222,8 @@ pub struct Document {
     pub global_layer_mask: Plane<u8>,
     /// Bytes after the global layer mask up to the layer-section end, preserved verbatim for lossless re-save.
     pub layer_section_extra: Plane<u8>,
-    /// Slice-tool rectangles in document pixels; resource 1050 stays preserved.
-    pub slices: Vec<PsdRect>,
+    /// User and layer-based web slices in document pixels.
+    pub slices: Vec<DocumentSlice>,
     /// Color samplers and notes; they ride the history snapshot like slices.
     pub annotations: Annotations,
     /// Guides in placement order; they ride the history snapshot. Read from and written to the PSD grid-and-guides resource (1032).
@@ -572,6 +572,21 @@ pub struct PsdRect {
     pub left: i32,
     pub bottom: i32,
     pub right: i32,
+}
+
+/// A stored web slice. Auto slices are derived from the surrounding geometry.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DocumentSlice {
+    pub rect: PsdRect,
+    pub name: String,
+    pub url: String,
+    pub target: String,
+    pub message: String,
+    pub alt: String,
+    pub cell_text: String,
+    pub no_image: bool,
+    /// Position in the original resource, used to retain unmodeled fields.
+    pub resource_index: Option<u32>,
 }
 
 impl PsdRect {
