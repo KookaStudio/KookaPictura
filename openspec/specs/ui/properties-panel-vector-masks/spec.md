@@ -3,24 +3,26 @@
 ## Purpose
 The Properties panel's Vector Mask section: it identifies the active layer's
 vector mask and offers the enable, disable, link, unlink, delete, and rasterize
-actions, with disabled Density/Feather placeholders.
+actions, plus editable Density and Feather controls.
 
 ## Requirements
 
 ### Requirement: Properties vector mask section with refinement controls
 
-When the active layer carries a vector mask, the Properties panel SHALL show a
-Vector Mask section containing a name row and the actions Enable, Disable, Link,
-Unlink, Delete, and Rasterize, each wired to the vector-mask bridge and each one
-undoable step, plus a Density control (0-100 %) and a Feather control
-(0-250 px, one decimal) that show the vector mask's stored values, preview
-while dragged, and record one undo step per committed change. The section
-SHALL be absent for a layer without a vector mask, and the existing adjustment
-page and layer-mask section behavior SHALL be unchanged.
+When the active layer carries a vector mask, the Properties panel header SHALL
+show a Mask tab; selecting it SHALL show the Mask page containing a Vector Mask
+section with a name row and the actions Enable, Disable, Link, Unlink, Delete,
+and Rasterize, each wired to the vector-mask bridge and each one undoable step,
+plus a Density control (0-100 %) and a Feather control (0-250 px, one decimal)
+that show the vector mask's stored values, preview while dragged, and record one
+undo step per committed change. The Vector Mask section SHALL be absent for a
+layer without a vector mask, and the existing adjustment page and layer-mask
+section behavior SHALL be unchanged.
 
 #### Scenario: A vector-masked layer shows the section [vmk_props]
 
-- **WHEN** the active layer carries a vector mask
+- **WHEN** the active layer carries a vector mask and the header's Mask tab is
+  selected
 - **THEN** the Properties panel shows the Vector Mask section with the name row
   and the Enable/Disable, Link/Unlink, Delete, and Rasterize actions
 

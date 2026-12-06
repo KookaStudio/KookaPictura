@@ -1,6 +1,7 @@
-#include "memory_refusal.h"
 #include <QtCore/QCoreApplication>
 #include "properties_panel.h"
+#include "properties_mask_page.h"
+#include "properties_pixel_layer.h"
 #include "commands.h"
 #include "document_command.h"
 #include "api/type_api.h"
@@ -23,11 +24,13 @@
 #include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 
+#include <QtCore/QSignalBlocker>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QPainter>
 #include <QtGui/QShortcut>
 #include <QtGui/QStandardItemModel>
+#include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
@@ -113,39 +116,6 @@ QToolButton* footerButton(QWidget* parent, const QString& iconId, const QString&
     return button;
 }
 
-// Mask Density as a percentage over the PSD's 0-255 byte.
-NumericField* densityField(QWidget* parent, const QString& name)
-{
-    return new NumericField(QCoreApplication::translate("PicturaUi", "Density"),
-                            NumericFieldConfig{0.0, 100.0, 1.0, 10.0, 0, QStringLiteral("%"), true,
-                                               name, name},
-                            parent);
-}
-
-// Mask Feather in pixels, to the selection feather's 250 px maximum.
-NumericField* featherField(QWidget* parent, const QString& name)
-{
-    return new NumericField(QCoreApplication::translate("PicturaUi", "Feather"),
-                            NumericFieldConfig{0.0, 250.0, 0.1, 1.0, 1, QStringLiteral(" px"),
-                                               true, name, name},
-                            parent);
-}
-
-double densityPercent(int byte)
-{
-    return qRound(byte * 100.0 / 255.0);
-}
-
-// The byte for a whole percent; `current` when it already shows as `percent`,
-// so committing an untouched field (76 shows 30 %, which maps to 77) is a no-op.
-int densityByte(int current, double percent)
-{
-    if (current >= 0 && densityPercent(current) == percent) {
-        return current;
-    }
-    return qRound(percent * 255.0 / 100.0);
-}
-
 } // namespace
 
 PropertiesPanel::PropertiesPanel(QWidget* parent)
@@ -158,7 +128,38 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     QFont bold = header_->font();
     bold.setBold(true);
     header_->setFont(bold);
-    layout->addWidget(header_);
+
+    pictureTab_ = new QToolButton(this);
+    pictureTab_->setObjectName(QStringLiteral("propertiesPictureTab"));
+    pictureTab_->setIcon(icon(QStringLiteral("layers.kindPixel")));
+    pictureTab_->setCheckable(true);
+    pictureTab_->setAutoRaise(true);
+    pictureTab_->setFocusPolicy(Qt::NoFocus);
+    pictureTab_->setToolTip(QCoreApplication::translate("PicturaUi", "Layer content"));
+    maskTab_ = new QToolButton(this);
+    maskTab_->setObjectName(QStringLiteral("propertiesMaskTab"));
+    maskTab_->setIcon(icon(QStringLiteral("layers.mask")));
+    maskTab_->setCheckable(true);
+    maskTab_->setAutoRaise(true);
+    maskTab_->setFocusPolicy(Qt::NoFocus);
+    maskTab_->setToolTip(QCoreApplication::translate("PicturaUi", "Layer mask"));
+    pictureTab_->hide();
+    maskTab_->hide();
+    layerTabs_ = new QButtonGroup(this);
+    layerTabs_->setExclusive(true);
+    layerTabs_->addButton(pictureTab_, 0);
+    layerTabs_->addButton(maskTab_, 1);
+    connect(pictureTab_, &QToolButton::clicked, this, [this]() { setLayerTab(0); });
+    connect(maskTab_, &QToolButton::clicked, this, [this]() { setLayerTab(1); });
+    auto* headerRow = new QWidget(this);
+    auto* headerLayout = new QHBoxLayout(headerRow);
+    headerLayout->setContentsMargins(0, 0, 0, 0);
+    headerLayout->setSpacing(4);
+    headerLayout->addWidget(pictureTab_);
+    headerLayout->addWidget(maskTab_);
+    headerLayout->addWidget(header_);
+    headerLayout->addStretch(1);
+    layout->addWidget(headerRow);
     // One scroll area for every page, the footer outside it: the panel's
     // minimum size stays small, so it never crowds the panel column.
     auto* scroll = new QScrollArea(this);
@@ -302,196 +303,35 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
     layerPage_ = new QWidget(stack_);
     auto* layerPageLayout = new QVBoxLayout(layerPage_);
     layerPageLayout->setContentsMargins(0, 0, 0, 0);
+
+    layerBody_ = new QStackedWidget(layerPage_);
+    contentPage_ = new QWidget(layerBody_);
+    auto* contentLayout = new QVBoxLayout(contentPage_);
+    contentLayout->setContentsMargins(0, 0, 0, 0);
+
+    pixelContent_ = new PropertiesPixelLayer(contentPage_);
+    contentLayout->addWidget(pixelContent_);
+    connect(pixelContent_, &PropertiesPixelLayer::changed, this, &PropertiesPanel::refresh);
+    connect(pixelContent_, &PropertiesPixelLayer::alignRequested, this,
+            &PropertiesPanel::alignRequested);
+    connect(pixelContent_, &PropertiesPixelLayer::distributeRequested, this,
+            &PropertiesPanel::distributeRequested);
+
+    summaryPage_ = new QWidget(contentPage_);
+    auto* summaryLayout = new QVBoxLayout(summaryPage_);
+    summaryLayout->setContentsMargins(0, 0, 0, 0);
     info_ = new QFormLayout();
-    layerPageLayout->addLayout(info_);
+    summaryLayout->addLayout(info_);
+    dynamicText_ = new DynamicTextSection(summaryLayout, [this]() { refresh(); });
+    contentLayout->addWidget(summaryPage_);
+    layerBody_->addWidget(contentPage_);
 
-    // Mask section: shown only when the active layer carries a layer mask. The
-    // parameter rows are placeholders until the model stores them.
-    maskSection_ = new QWidget(layerPage_);
-    auto* maskLayout = new QVBoxLayout(maskSection_);
-    maskLayout->setContentsMargins(0, 8, 0, 0);
-    auto* maskTitle = new QLabel(QCoreApplication::translate("PicturaUi", "Mask"), maskSection_);
-    QFont maskBold = maskTitle->font();
-    maskBold.setBold(true);
-    maskTitle->setFont(maskBold);
-    maskLayout->addWidget(maskTitle);
-    maskLayout->addWidget(new QLabel(QCoreApplication::translate("PicturaUi", "Layer Mask"), maskSection_));
-    auto* maskButtons = new QHBoxLayout();
-    const auto maskButton = [this, maskButtons](const QString& iconId, const QString& tip,
-                                                const QString& name) {
-        QToolButton* button = footerButton(maskSection_, iconId, tip, name);
-        maskButtons->addWidget(button);
-        return button;
-    };
-    maskEnable_ = maskButton(QStringLiteral("layers.eyeOn"), QStringLiteral("Enable the layer mask"),
-                             QStringLiteral("propertiesMaskEnable"));
-    maskDisable_ = maskButton(QStringLiteral("layers.eyeOff"),
-                              QStringLiteral("Disable the layer mask"),
-                              QStringLiteral("propertiesMaskDisable"));
-    maskLink_ = maskButton(QStringLiteral("layers.link"), QStringLiteral("Link the layer mask"),
-                           QStringLiteral("propertiesMaskLink"));
-    maskUnlink_ = maskButton(QStringLiteral("layers.link"), QStringLiteral("Unlink the layer mask"),
-                             QStringLiteral("propertiesMaskUnlink"));
-    maskDelete_ = maskButton(QStringLiteral("layers.delete"),
-                             QStringLiteral("Delete the layer mask"),
-                             QStringLiteral("propertiesMaskDelete"));
-    maskApply_ = maskButton(QStringLiteral("layers.mask"), QStringLiteral("Apply the layer mask"),
-                            QStringLiteral("propertiesMaskApply"));
-    maskButtons->addStretch(1);
-    maskLayout->addLayout(maskButtons);
-    maskDensity_ = densityField(maskSection_, QStringLiteral("propertiesMaskDensity"));
-    maskFeather_ = featherField(maskSection_, QStringLiteral("propertiesMaskFeather"));
-    maskLayout->addWidget(maskDensity_);
-    maskLayout->addWidget(maskFeather_);
-    maskInvert_ = new QToolButton(maskSection_);
-    maskInvert_->setText(QCoreApplication::translate("PicturaUi", "Invert"));
-    maskInvert_->setToolTip(QCoreApplication::translate("PicturaUi", "Invert the layer mask"));
-    maskInvert_->setObjectName(QStringLiteral("propertiesMaskInvert"));
-    maskLayout->addWidget(maskInvert_);
-    maskSection_->hide();
-    layerPageLayout->addWidget(maskSection_);
-
-    // Vector Mask section: shown only when the active layer carries a vector
-    // mask.
-    vectorMaskSection_ = new QWidget(layerPage_);
-    auto* vectorLayout = new QVBoxLayout(vectorMaskSection_);
-    vectorLayout->setContentsMargins(0, 8, 0, 0);
-    auto* vectorTitle = new QLabel(QCoreApplication::translate("PicturaUi", "Vector Mask"), vectorMaskSection_);
-    QFont vectorBold = vectorTitle->font();
-    vectorBold.setBold(true);
-    vectorTitle->setFont(vectorBold);
-    vectorLayout->addWidget(vectorTitle);
-    auto* vectorButtons = new QHBoxLayout();
-    const auto vectorButton = [this, vectorButtons](const QString& iconId, const QString& tip,
-                                                    const QString& name) {
-        QToolButton* button = footerButton(vectorMaskSection_, iconId, tip, name);
-        vectorButtons->addWidget(button);
-        return button;
-    };
-    vectorMaskEnable_ = vectorButton(QStringLiteral("layers.eyeOn"),
-                                     QStringLiteral("Enable the vector mask"),
-                                     QStringLiteral("propertiesVectorMaskEnable"));
-    vectorMaskDisable_ = vectorButton(QStringLiteral("layers.eyeOff"),
-                                      QStringLiteral("Disable the vector mask"),
-                                      QStringLiteral("propertiesVectorMaskDisable"));
-    vectorMaskLink_ = vectorButton(QStringLiteral("layers.link"),
-                                   QStringLiteral("Link the vector mask"),
-                                   QStringLiteral("propertiesVectorMaskLink"));
-    vectorMaskUnlink_ = vectorButton(QStringLiteral("layers.link"),
-                                     QStringLiteral("Unlink the vector mask"),
-                                     QStringLiteral("propertiesVectorMaskUnlink"));
-    vectorMaskDelete_ = vectorButton(QStringLiteral("layers.delete"),
-                                     QStringLiteral("Delete the vector mask"),
-                                     QStringLiteral("propertiesVectorMaskDelete"));
-    vectorMaskRasterize_ = vectorButton(QStringLiteral("layers.mask"),
-                                        QStringLiteral("Rasterize the vector mask"),
-                                        QStringLiteral("propertiesVectorMaskRasterize"));
-    vectorButtons->addStretch(1);
-    vectorLayout->addLayout(vectorButtons);
-    vectorMaskDensity_ =
-        densityField(vectorMaskSection_, QStringLiteral("propertiesVectorMaskDensity"));
-    vectorMaskFeather_ =
-        featherField(vectorMaskSection_, QStringLiteral("propertiesVectorMaskFeather"));
-    vectorLayout->addWidget(vectorMaskDensity_);
-    vectorLayout->addWidget(vectorMaskFeather_);
-    vectorMaskSection_->hide();
-    layerPageLayout->addWidget(vectorMaskSection_);
-    dynamicText_ = new DynamicTextSection(layerPageLayout, [this]() { refresh(); });
+    maskPage_ = new PropertiesMaskPage(layerBody_);
+    connect(maskPage_, &PropertiesMaskPage::changed, this, &PropertiesPanel::refresh);
+    layerBody_->addWidget(maskPage_);
+    layerPageLayout->addWidget(layerBody_);
 
     stack_->addWidget(layerPage_);
-
-    connect(maskEnable_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_set_enabled(*view_, true)) {
-            refresh();
-        }
-    });
-    connect(maskDisable_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_set_enabled(*view_, false)) {
-            refresh();
-        }
-    });
-    connect(maskLink_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_set_linked(*view_, true)) {
-            refresh();
-        }
-    });
-    connect(maskUnlink_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_set_linked(*view_, false)) {
-            refresh();
-        }
-    });
-    connect(maskDelete_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_delete(*view_)) {
-            refresh();
-        }
-    });
-    connect(maskApply_, &QToolButton::clicked, this, [this]() {
-        if (view_ && layer_mask_apply(*view_)) {
-            refresh();
-        }
-    });
-
-    // Dragging previews; the finished edit records one history state.
-    const auto wireRefinement = [this](NumericField* field, auto set) {
-        connect(field, &NumericField::valueChanged, this, [this, set](double v) {
-            if (view_) {
-                set(*view_, v, false);
-            }
-        });
-        connect(field, &NumericField::valueCommitted, this, [this, set](double v) {
-            if (view_) {
-                set(*view_, v, true);
-            }
-        });
-    };
-    wireRefinement(maskDensity_, [](PictureView& view, double percent, bool commit) {
-        return layer_mask_set_density(view, densityByte(layer_mask_density(view), percent),
-                                      commit);
-    });
-    wireRefinement(maskFeather_, &layer_mask_set_feather);
-    wireRefinement(vectorMaskDensity_, [](PictureView& view, double percent, bool commit) {
-        return vector_mask_set_density(view, densityByte(vector_mask_density(view), percent),
-                                       commit);
-    });
-    wireRefinement(vectorMaskFeather_, &vector_mask_set_feather);
-    connect(maskInvert_, &QToolButton::clicked, this, [this]() {
-        if (view_) {
-            if (!layer_mask_invert(*view_)) {
-                reportMemoryRefusal(this, tr("invert layer mask"));
-            }
-        }
-    });
-
-    connect(vectorMaskEnable_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_set_enabled(*view_, true)) {
-            refresh();
-        }
-    });
-    connect(vectorMaskDisable_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_set_enabled(*view_, false)) {
-            refresh();
-        }
-    });
-    connect(vectorMaskLink_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_set_linked(*view_, true)) {
-            refresh();
-        }
-    });
-    connect(vectorMaskUnlink_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_set_linked(*view_, false)) {
-            refresh();
-        }
-    });
-    connect(vectorMaskDelete_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_delete(*view_)) {
-            refresh();
-        }
-    });
-    connect(vectorMaskRasterize_, &QToolButton::clicked, this, [this]() {
-        if (view_ && vector_mask_rasterize(*view_)) {
-            refresh();
-        }
-    });
 
     commitTimer_ = new QTimer(this);
     commitTimer_->setSingleShot(true);
@@ -543,6 +383,14 @@ PropertiesPanel::PropertiesPanel(QWidget* parent)
         }
     });
     refresh();
+}
+
+void PropertiesPanel::setTools(ToolController* tools)
+{
+    tools_ = tools;
+    if (pixelContent_) {
+        pixelContent_->setTools(tools);
+    }
 }
 
 void PropertiesPanel::buildCanvas(QVBoxLayout* layout)
@@ -683,14 +531,32 @@ void PropertiesPanel::setPage(int index)
 
 QString PropertiesPanel::resolutionForTest() const { return resolution_->text(); }
 
+void PropertiesPanel::setLayerTab(int index)
+{
+    showMaskTab_ = index == 1;
+    if (layerBody_) {
+        layerBody_->setCurrentIndex(index);
+    }
+    if (pictureTab_) {
+        const QSignalBlocker block(pictureTab_);
+        pictureTab_->setChecked(index == 0);
+    }
+    if (maskTab_) {
+        const QSignalBlocker block(maskTab_);
+        maskTab_->setChecked(index == 1);
+    }
+}
+
 bool PropertiesPanel::maskSectionVisibleForTest() const
 {
-    return maskSection_ && maskSection_->isVisibleTo(this);
+    return layerBody_ && layerBody_->currentWidget() == maskPage_ && maskPage_
+        && maskPage_->layerMaskVisibleForTest();
 }
 
 bool PropertiesPanel::vectorMaskSectionVisibleForTest() const
 {
-    return vectorMaskSection_ && vectorMaskSection_->isVisibleTo(this);
+    return layerBody_ && layerBody_->currentWidget() == maskPage_ && maskPage_
+        && maskPage_->vectorMaskVisibleForTest();
 }
 
 void PropertiesPanel::setView(PictureView* view)
@@ -800,6 +666,18 @@ void PropertiesPanel::showNothing()
         preset_->hide();
     }
     footer_->hide();
+    if (pictureTab_) {
+        pictureTab_->hide();
+    }
+    if (maskTab_) {
+        maskTab_->hide();
+    }
+    if (pixelContent_) {
+        pixelContent_->clear();
+    }
+    if (maskPage_) {
+        maskPage_->clear();
+    }
     if (view_ && view_->has_document()) {
         header_->setText(QCoreApplication::translate("PicturaUi", "Document"));
         setPage(LayerPage);
@@ -819,82 +697,130 @@ void PropertiesPanel::showLayer(const pictura::layers_api::LayerRow& row)
     if (preset_) {
         preset_->hide();
     }
-    header_->setText(QCoreApplication::translate("PicturaUi", "Layer Properties"));
     stack_->show();
     setPage(LayerPage);
     footer_->hide();
     refreshCanvas();
-    while (info_->rowCount() > 0) {
-        info_->removeRow(0);
+
+    const QString kind = pictura::type_api::readLayer(*view_, path_).isType
+                             ? QStringLiteral("type")
+                             : row.kind;
+    const bool pixelKind = kind == QLatin1String("pixel")
+        || kind == QLatin1String("background");
+    const bool hasMask = row.hasMask || row.hasVectorMask;
+
+    QString title;
+    if (kind == QLatin1String("pixel")) {
+        title = QCoreApplication::translate("PicturaUi", "Pixel Layer");
+    } else if (kind == QLatin1String("background")) {
+        title = QCoreApplication::translate("PicturaUi", "Background");
+    } else if (kind == QLatin1String("type")) {
+        title = QCoreApplication::translate("PicturaUi", "Type Layer");
+    } else if (kind == QLatin1String("group")) {
+        title = QCoreApplication::translate("PicturaUi", "Group");
+    } else {
+        title = kind;
     }
-    const QString kind = pictura::type_api::readLayer(*view_, path_).isType ? QStringLiteral("type") : row.kind;
-    const std::map<QString, QString> kinds = {
-        {QStringLiteral("pixel"), QStringLiteral("Pixel")},
-        {QStringLiteral("type"), QStringLiteral("Type")},
-        {QStringLiteral("group"), QStringLiteral("Group")},
-        {QStringLiteral("background"), QStringLiteral("Background")},
-        {QStringLiteral("adjustment"), QStringLiteral("Adjustment")}};
-    const auto it = kinds.find(kind);
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Kind:"),
-                  new QLabel(it != kinds.end() ? it->second : kind, layerPage_));
-    const transform_api::LayerRect rect = transform_api::layerRect(*view_, path_);
-    if (rect.valid && kind != QStringLiteral("group")) {
-        info_->addRow(QCoreApplication::translate("PicturaUi", "Size:"),
-                      new QLabel(QCoreApplication::translate("PicturaUi", "%1 x %2 px")
-                                     .arg(rect.width())
-                                     .arg(rect.height()),
-                                 layerPage_));
-        info_->addRow(QCoreApplication::translate("PicturaUi", "Position:"),
-                      new QLabel(QCoreApplication::translate("PicturaUi", "X %1, Y %2").arg(rect.left).arg(rect.top),
-                                 layerPage_));
+    header_->setText(title);
+
+    if (!hasMask) {
+        showMaskTab_ = false;
     }
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Blend Mode:"),
-                  new QLabel(blendModeName(row.blend), layerPage_));
-    const auto percent = [](int v) { return QStringLiteral("%1%").arg(qRound(v * 100.0 / 255.0)); };
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Opacity:"),
-                  new QLabel(percent(row.opacity), layerPage_));
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Fill:"), new QLabel(percent(row.fill), layerPage_));
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Mask:"),
-                  new QLabel(row.hasMask ? QStringLiteral("Layer Mask")
-                                         : QStringLiteral("None"),
-                             layerPage_));
-    const int lock = row.lockBits;
-    QStringList locks;
-    if (lock & 0x01) {
-        locks << QStringLiteral("Transparency");
+    if (pictureTab_) {
+        pictureTab_->setVisible(pixelKind || hasMask);
+        const QString tabIcon = kind == QLatin1String("type") ? QStringLiteral("layers.kindType")
+            : kind == QLatin1String("group")                     ? QStringLiteral("layers.kindGroup")
+            : kind == QLatin1String("shape")                     ? QStringLiteral("layers.kindShape")
+                                                                 : QStringLiteral("layers.kindPixel");
+        pictureTab_->setIcon(icon(tabIcon));
     }
-    if (lock & 0x02) {
-        locks << QStringLiteral("Pixels");
+    if (maskTab_) {
+        maskTab_->setVisible(hasMask);
     }
-    if (lock & 0x04) {
-        locks << QStringLiteral("Position");
+    setLayerTab(showMaskTab_ ? 1 : 0);
+
+    pixelContent_->setVisible(pixelKind);
+    summaryPage_->setVisible(!pixelKind);
+    if (pixelKind) {
+        pixelContent_->setTarget(view_, path_);
+        while (info_->rowCount() > 0) {
+            info_->removeRow(0);
+        }
+        dynamicText_->showFor(view_, QString());
+    } else {
+        pixelContent_->clear();
+        while (info_->rowCount() > 0) {
+            info_->removeRow(0);
+        }
+        const std::map<QString, QString> kinds = {
+            {QStringLiteral("pixel"), QStringLiteral("Pixel")},
+            {QStringLiteral("type"), QStringLiteral("Type")},
+            {QStringLiteral("group"), QStringLiteral("Group")},
+            {QStringLiteral("background"), QStringLiteral("Background")},
+            {QStringLiteral("adjustment"), QStringLiteral("Adjustment")}};
+        const auto it = kinds.find(kind);
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Kind:"),
+                      new QLabel(it != kinds.end() ? it->second : kind, summaryPage_));
+        const transform_api::LayerRect rect = transform_api::layerRect(*view_, path_);
+        if (rect.valid && kind != QStringLiteral("group")) {
+            info_->addRow(QCoreApplication::translate("PicturaUi", "Size:"),
+                          new QLabel(QCoreApplication::translate("PicturaUi", "%1 x %2 px")
+                                         .arg(rect.width())
+                                         .arg(rect.height()),
+                                     summaryPage_));
+            info_->addRow(QCoreApplication::translate("PicturaUi", "Position:"),
+                          new QLabel(QCoreApplication::translate("PicturaUi", "X %1, Y %2")
+                                         .arg(rect.left)
+                                         .arg(rect.top),
+                                     summaryPage_));
+        }
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Blend Mode:"),
+                      new QLabel(blendModeName(row.blend), summaryPage_));
+        const auto percent = [](int v) {
+            return QStringLiteral("%1%").arg(qRound(v * 100.0 / 255.0));
+        };
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Opacity:"),
+                      new QLabel(percent(row.opacity), summaryPage_));
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Fill:"),
+                      new QLabel(percent(row.fill), summaryPage_));
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Mask:"),
+                      new QLabel(row.hasMask ? QStringLiteral("Layer Mask")
+                                             : QStringLiteral("None"),
+                                 summaryPage_));
+        const int lock = row.lockBits;
+        QStringList locks;
+        if (lock & 0x01) {
+            locks << QStringLiteral("Transparency");
+        }
+        if (lock & 0x02) {
+            locks << QStringLiteral("Pixels");
+        }
+        if (lock & 0x04) {
+            locks << QStringLiteral("Position");
+        }
+        info_->addRow(QCoreApplication::translate("PicturaUi", "Locks:"),
+                      new QLabel(locks.isEmpty() ? QStringLiteral("None")
+                                                 : locks.join(QStringLiteral(", ")),
+                                 summaryPage_));
+        dynamicText_->showFor(view_, kind == QLatin1String("type") ? path_ : QString());
     }
-    info_->addRow(QCoreApplication::translate("PicturaUi", "Locks:"),
-                  new QLabel(locks.isEmpty() ? QStringLiteral("None") : locks.join(QStringLiteral(", ")),
-                             layerPage_));
-    maskSection_->setVisible(row.hasMask);
-    vectorMaskSection_->setVisible(row.hasVectorMask);
-    dynamicText_->showFor(view_, kind == QLatin1String("type") ? path_ : QString());
-    if (maskApply_) {
-        // Apply bakes the mask into the layer's own pixels, so it needs a
-        // pixel layer: not a smart object, group, or adjustment/fill.
-        const bool procedural = row.kind == QLatin1String("group")
-            || row.kind == QLatin1String("adjustment");
-        maskApply_->setEnabled(view_ && !procedural && !row.smartObject
-                               && !view_->layer_is_fill_content(path_));
-    }
-    if (row.hasMask) {
-        maskDensity_->setValue(densityPercent(layer_mask_density(*view_)));
-        maskFeather_->setValue(layer_mask_feather(*view_));
-    }
-    if (row.hasVectorMask) {
-        vectorMaskDensity_->setValue(densityPercent(vector_mask_density(*view_)));
-        vectorMaskFeather_->setValue(vector_mask_feather(*view_));
-    }
+    maskPage_->setTarget(view_, path_, row);
 }
 
 void PropertiesPanel::showAdjustment(const QStringList& page)
 {
+    if (pictureTab_) {
+        pictureTab_->hide();
+    }
+    if (maskTab_) {
+        maskTab_->hide();
+    }
+    if (pixelContent_) {
+        pixelContent_->clear();
+    }
+    if (maskPage_) {
+        maskPage_->clear();
+    }
     stack_->show();
     setPage(AdjustmentPage);
     canvas_->hide();
