@@ -577,7 +577,14 @@ gaps are the CS6 Extended 3D object and camera tools.
       simulations are rejected, existing rows included), 3 regional names,
       and 17 bodies by same-sensor proxy (#1622).
       `crates/pictura-codec/src/dng/fujifilm_camera_jpeg_matrices.rs`.
-- [ ] Colour for the Fujifilm RAF bodies still without a Provia fit (#1739)
+- [x] **Colour for the Fujifilm RAF bodies still without a Provia fit** —
+      the HS10 reads (packed data past its last row; BGGR as LibRaw reads
+      its 3664-wide plane), and the HS10, X20, S2 Pro and X-T2 fit from
+      Provia samples found beyond raw.pixls.us; 9 more bodies take a
+      same-sensor proxy (the X-Trans III bodies from the X-T2) (#1739).
+      `crates/pictura-codec/src/dng/raf.rs`,
+      `crates/pictura-codec/src/dng/fujifilm_camera_jpeg_matrices.rs`.
+- [ ] Colour for the FinePix S100FS, S5000 and DBP for GX680 (#1742)
 - [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#396)
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample

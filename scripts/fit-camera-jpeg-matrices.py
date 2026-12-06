@@ -42,7 +42,9 @@ Regenerate (samples from https://raw.pixls.us/data/Panasonic/,
 https://raw.pixls.us/data/Canon/ and https://raw.pixls.us/data/Fujifilm/,
 one directory per body, and for the EOS R1, R3, R6 Mark III and PowerShot
 V1 (#1579) files from
-https://www.dpreview.com/sample-galleries/; the file names and SHA-256 sums
+https://www.dpreview.com/sample-galleries/, and for the Fujifilm X20, S2 Pro,
+S5000 and X-T2 (#1739) files from https://www.rawsamples.ch/ and
+https://www.raw-files.com/; the file names and SHA-256 sums
 used are in the output):
   cargo build --release -p pictura-codec --example raw_jpeg_blocks
   python3 scripts/fit-camera-jpeg-matrices.py SAMPLES_DIR \\

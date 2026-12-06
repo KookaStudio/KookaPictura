@@ -201,7 +201,9 @@ under the two white-balance presets the raw directory records (EXIF lights
 Standard A and D65), or, for SuperCCD and older EXR bodies without a raw
 directory (#1621), the directory records' Fine Weather (`0x2100`) and
 Tungsten (`0x2400`) presets; the samples are the raw.pixls.us and
-owner-supplied files `scripts/camera-jpeg-fits.json` names, not committed.
+owner-supplied files `scripts/camera-jpeg-fits.json` names, and, for the
+X20, S2 Pro, S5000 and X-T2 (#1739), rawsamples.ch and raw-files.com files,
+not committed.
 Only a JPEG rendered in Provia / Standard at normal saturation is fitted, read
 from the Fujifilm maker note (#1622). A body with no such sample takes the
 row of a fitted body with the same sensor (`JPEG_PROXIES` in
@@ -397,6 +399,14 @@ is set, black from record `0x4000` per colour and green row, LibRaw's white
 decode (bytes last first, low two bits the colour) is ours, confirmed
 against LibRaw's raw pattern on every upright sample, as is `0xF006`
 selecting most-significant-bit-first 12-bit packing (the S1 and SL1000).
+
+The HS10 (#1739) records packed data 3248 bytes past its last row, which
+the reader ignores; its plane then equals LibRaw 0.22.1's raw plane sample
+for sample (through rawpy). Its layout record names RGGB, but LibRaw's
+`identify` (`src/metadata/identify.cpp`) sets the BGGR pattern
+`0x16161616` for raw width 3664 in files without a `0xC000` record. The
+reader takes that one fact (no code), confirmed by the camera-JPEG fit:
+5.06 ΔE as RGGB, 1.96 as BGGR.
 
 The SuperCCD SR merge (#1648, `crates/pictura-codec/src/dng/raf_sr.rs`) is
 our own design. Where the R frame sits (header `0x80`, LibRaw's second-shot
