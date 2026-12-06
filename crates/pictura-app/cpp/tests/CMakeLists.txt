@@ -146,6 +146,7 @@ set(PICTURA_QT_TEST_DRIVER_selection
     tst_crop_session
     tst_crop_options
     tst_crop_preview
+    tst_crop_pivot
     tst_crop_cursor
     tst_perspective_crop
     tst_color_range

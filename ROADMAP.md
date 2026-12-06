@@ -192,6 +192,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Crop, perspective crop, slice and slice select
 - [x] Crop Settings menu: Classic mode, shield colour and opacity, Show Cropped
       Area, Auto Center Preview (#104)
+- [x] Crop pivot marker: draggable, 9-point snapping, and rotation/aspect-ratio
+      around it (#309)
 - [x] Eyedropper, colour sampler, ruler, note and count
 - [x] The Eyedropper and the Color Picker's eyedropper sample continuously
       while dragging (#1040)

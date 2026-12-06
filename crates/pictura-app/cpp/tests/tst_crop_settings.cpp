@@ -265,7 +265,8 @@ void CropSettingsTest::classicDragMovesTheBox()
     crop_->setClassicMode(true);
     drag(QPointF(50, 50), QPointF(10, 10));
     QCOMPARE(tools_->pendingCropRect(), QRect(10, 10, 40, 40));
-    drag(QPointF(30, 30), QPointF(40, 40));
+    // Start away from the pivot marker at the box centre.
+    drag(QPointF(20, 20), QPointF(30, 30));
     QCOMPARE(tools_->pendingCropRect(), QRect(20, 20, 40, 40));
     window_->setActiveTool(pictura::ToolId::Move);
 }

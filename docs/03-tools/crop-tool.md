@@ -28,6 +28,14 @@ tool is a redesigned, interactive tool separate from the older CS5 workflow:
   reference line along a feature that should be horizontal or vertical. The
   canvas is automatically resized to accommodate the rotated pixels. Source: CS6
   reference, "Straighten an image | CS6".
+- **Pivot**: a pivot marker sits at the crop-box centre. Drag it to move the
+  point the crop-box rotation and the content turn around; it snaps to the nine
+  crop-box anchors (four corners, four edge midpoints, and the centre) when
+  close. The pivot stays fixed when the box is moved or resized, and an
+  aspect-ratio change scales the box about it. In Classic mode the box turns
+  about the pivot over the fixed image. The preview box shows the marker but
+  its pivot becomes draggable once the crop is active. Source: CS6 Crop tool
+  pivot behavior (issue #309).
 - **View** selects the overlay guide; `O` cycles overlays, `Shift+O` cycles
   orientation for triangular/spiral overlays.
 - **Delete cropped pixels**: enabled by default, permanently discards pixels
@@ -74,6 +82,7 @@ behaviors are marked inferred and tracked under `## Open questions`.
 | Options bar | Resolution field | — | Shown only for `W x H x Resolution` |
 | Options bar | Swap Width/Height | `X` | Replaces CS5 Rotate Crop Box |
 | Options bar | Straighten toggle | `Ctrl`/`Cmd` invoke | Then draw reference line |
+| Canvas | Pivot marker | drag | Rotation and ratio reference point; snaps to the 9 box anchors |
 | Options bar | View (overlay) menu | `O` | Rule of Thirds, Grid, Golden Ratio, … |
 | Options bar | Settings menu | — | Classic mode, Auto-center preview, Show Cropped Area, crop shield |
 | Options bar | Delete Cropped Pixels | — | Checkbox, on by default |
@@ -95,6 +104,7 @@ behaviors are marked inferred and tracked under `## Open questions`.
 | Swap W/H | Action | — | — | Shortcut `X` |
 | Straighten | Toggle + reference line | Off | Two points | Canvas auto-resized |
 | Crop rotation | Angle | 0° | Continuous; `Shift` constrains to 15° | `Ctrl` prevents box shrink |
+| Crop pivot | Point | Box centre | Any point; snaps to the 9 box anchors | Rotation and aspect-ratio reference |
 | Overlay | Enum | Rule of Thirds | Rule of Thirds, Grid, Golden Ratio, Diagonal, Triangle, Golden Spiral | Exact catalog version-dependent |
 | Overlay show mode | Enum | Auto | Always / Auto / Never | |
 | Use Classic mode | Bool | Off | — | Pre-CS6 behavior; key `P` |
@@ -118,9 +128,12 @@ behaviors are marked inferred and tracked under `## Open questions`.
   which restores those pixels in one history state. Exact CS6 storage
   location/keys are not public — see Open questions.
 - **Straighten** computes the angle of the reference line from the horizontal or
-  vertical, rotates the image by its negative about the image center, and grows
+  vertical, rotates the image by its negative about the crop pivot, and grows
   the canvas to the bounding box of the rotated image, then crops to the box.
-  Standard rotation + resampling; matches the documented behavior.
+  The pivot defaults to the box centre and can be dragged (snapping to the nine
+  box anchors); moving or resizing the box leaves it in place, and an
+  aspect-ratio change scales the box about it. Standard rotation + resampling;
+  matches the documented behavior.
 - **Resampling** when W/H/resolution are specified uses the interpolation
   method selected in General preferences (Bicubic by default). This is
   documented.

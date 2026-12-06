@@ -37,7 +37,7 @@ private:
     std::unique_ptr<pictura::PicturaMainWindow> window_;
 
     // The CropToolHandler::CursorKind values.
-    enum { None = 0, Box = 1, Rotate = 2, Resize = 3, NewCrop = 4, Default = 5 };
+    enum { None = 0, Box = 1, Rotate = 2, Resize = 3, NewCrop = 4, Default = 5, Pivot = 7 };
 
     void drag(pictura::ImageView* canvas, const QPointF& from, const QPointF& to)
     {
@@ -76,9 +76,11 @@ void CropCursorTest::cursorZones()
     QCOMPARE(tools->cropCursorKindForTest(QPointF(60, 60), 0), int(NewCrop));
     QCOMPARE(tools->cropCursorKindForTest(QPointF(130, 130), 0), int(Rotate));
 
-    // A drag inside the preview draws a new active box (60,60,60,60).
+    // A drag inside the preview draws a new active box (60,60,60,60); its
+    // centre is the pivot marker, and the rest of the body is the arrow.
     drag(canvas, QPointF(60, 60), QPointF(120, 120));
-    QCOMPARE(tools->cropCursorKindForTest(QPointF(90, 90), 0), int(Box));
+    QCOMPARE(tools->cropCursorKindForTest(QPointF(90, 90), 0), int(Pivot));
+    QCOMPARE(tools->cropCursorKindForTest(QPointF(100, 80), 0), int(Box));
     QCOMPARE(tools->cropCursorKindForTest(QPointF(63, 63), 0), int(Resize));
     QCOMPARE(tools->cropCursorKindForTest(QPointF(30, 30), 0), int(Rotate));
     QCOMPARE(tools->cropCursorKindForTest(QPointF(90, 60), int(Qt::ShiftModifier)), int(Resize));
@@ -274,7 +276,8 @@ void CropCursorTest::classicMovesBoxModernMovesContent()
     frame.setActiveTool(pictura::ToolId::Crop);
     drag(canvas, QPointF(60, 60), QPointF(120, 120));  // draw (60,60,60,60)
     const QPolygonF modernBefore = canvas->cropBoxWidgetForTest();
-    drag(canvas, QPointF(90, 90), QPointF(100, 100));
+    // Start away from the pivot marker at the box centre.
+    drag(canvas, QPointF(80, 80), QPointF(90, 90));
     QCOMPARE(canvas->cropBoxWidgetForTest(), modernBefore);
     QCOMPARE(canvas->cropContentOffset(), QPointF(10, 10));
     // The committed region is the box mapped by minus the content offset.

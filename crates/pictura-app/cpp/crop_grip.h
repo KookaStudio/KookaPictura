@@ -83,6 +83,74 @@ inline double cropRotateZoneAngle(const QPointF& delta)
     return best;
 }
 
+// The crop pivot marker: a small target drawn in screen pixels, the pointer
+// grab radius around it, and the screen-pixel distance within which the pivot
+// snaps to one of the crop box's nine anchors.
+inline constexpr double kCropPivotGrabPx = 5.0;
+inline constexpr double kCropPivotSnapPx = 6.0;
+inline constexpr double kCropPivotRadiusPx = 3.5;
+inline constexpr double kCropPivotArmPx = 7.0;
+
+// The nine anchors of `box`: four corners, four edge midpoints, the centre.
+inline std::array<QPointF, 9> cropPivotAnchors(const QRectF& box)
+{
+    const QPointF c = box.center();
+    return {box.topLeft(), QPointF(c.x(), box.top()), box.topRight(),
+            QPointF(box.left(), c.y()), c, QPointF(box.right(), c.y()),
+            box.bottomLeft(), QPointF(c.x(), box.bottom()), box.bottomRight()};
+}
+
+// The nearest of `anchors` to `p` within `tol`, else `p`.
+inline QPointF nearestAnchor(const std::array<QPointF, 9>& anchors, const QPointF& p, double tol)
+{
+    QPointF best = p;
+    double best_delta = tol;
+    for (const QPointF& a : anchors) {
+        const double d = std::hypot(p.x() - a.x(), p.y() - a.y());
+        if (d < best_delta) {
+            best_delta = d;
+            best = a;
+        }
+    }
+    return best;
+}
+
+// The pivot snapped to the nearest of the box's nine anchors within `tol`.
+inline QPointF snapCropPivot(const QRectF& box, const QPointF& p, double tol)
+{
+    return nearestAnchor(cropPivotAnchors(box), p, tol);
+}
+
+// `p` rotated `degrees` clockwise (screen y-down) about `pivot`.
+inline QPointF rotatePointAbout(const QPointF& p, const QPointF& pivot, double degrees)
+{
+    const double rad = degrees * M_PI / 180.0;
+    const double c = std::cos(rad);
+    const double s = std::sin(rad);
+    const QPointF u = p - pivot;
+    return pivot + QPointF(c * u.x() - s * u.y(), s * u.x() + c * u.y());
+}
+
+// `box` scaled to `ratio` (width / height, > 0) about `anchor`, preserving the
+// anchor's fractional position in the box. A non-positive ratio or a degenerate
+// box is returned unchanged.
+inline QRectF fitRatioAbout(const QRectF& box, double ratio, const QPointF& anchor)
+{
+    if (ratio <= 0.0 || box.width() <= 0.0 || box.height() <= 0.0) {
+        return box;
+    }
+    double width = box.width();
+    double height = box.height();
+    if (width / height > ratio) {
+        width = height * ratio;
+    } else {
+        height = width / ratio;
+    }
+    const double fx = (anchor.x() - box.left()) / box.width();
+    const double fy = (anchor.y() - box.top()) / box.height();
+    return QRectF(anchor.x() - fx * width, anchor.y() - fy * height, width, height);
+}
+
 // The straighten angle (degrees) for a reference line from `a` to `b`: the
 // content rotation that levels it against the nearer of the horizontal and the
 // vertical, i.e. the negative of its inclination from that axis, in (-45, 45].
