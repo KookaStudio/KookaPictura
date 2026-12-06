@@ -4,6 +4,17 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Brush Texture, Dual Brush, and toggles, #1734** (archived OpenSpec change
+  `brush-texture-dual-sets`, capability `tools/brush-texture-dual-sets`;
+  `ui/brush-panel` modified). New `pictura-paint/src/texture.rs`: Texture
+  (10 modes, Depth mix, Each Tip depth, pattern keyed to the document) and
+  Dual Brush (round secondary tip on its own placer and seed, intersection
+  only) on `Dynamics`; `noise` and `smoothing` on `StrokeConfig`. The panel
+  enables all six former placeholder rows; presets reset unlocked Texture /
+  Dual Brush and Protect Texture keeps pattern + scale. All approximated (owner
+  decision 2026-12-06). Follow-up #1752 (sampled secondary tips + Flip).
+  `tst_brush_texture_dual` and `pictura-paint` `texture`/`texture_tests`.
+
 - **Fujifilm RAF Provia gaps, #1739** (archived OpenSpec change
   `vendor-raw-raf-provia-gaps`; `codec/vendor-raw-containers` and
   `codec/camera-matrices` modified). The HS10 now reads: its packed data
