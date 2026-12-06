@@ -537,19 +537,19 @@ void TypeToolsTest::freeTransformRotateCursor()
     frame.setActiveTool(pictura::ToolId::Move);
     QVERIFY(f.tools->beginFreeTransform(path));
 
-    const auto cursorImage = [&f]() { return f.canvas->cursor().pixmap().toImage(); };
     const double zoom = f.canvas->zoom();
     const QPointF topLeft = QPointF(box.topLeft()) - QPointF(8, 8) / zoom;
     const QPointF bottomRight = QPointF(box.right() + 1, box.bottom() + 1) + QPointF(8, 8) / zoom;
     f.canvas->mouseMoved(topLeft);
     QCOMPARE(f.canvas->cursor().shape(), Qt::BitmapCursor);
-    const QImage atTopLeft = cursorImage();
-    QVERIFY(!atTopLeft.isNull());
+    const QCursor atTopLeft = f.canvas->cursor();
+    QVERIFY(!atTopLeft.pixmap().isNull());
     f.canvas->mouseMoved(bottomRight);
     QCOMPARE(f.canvas->cursor().shape(), Qt::BitmapCursor);
     // The arc bulges toward the corner, so its ink sits on the box's side of
-    // the centred hotspot: down-right at the top-left, up-left at the bottom-right.
-    const auto inkOffset = [](const QImage& image) {
+    // the hotspot: down-right at the top-left, up-left at the bottom-right.
+    const auto inkOffset = [](const QCursor& cursor) {
+        const QImage image = cursor.pixmap().toImage();
         QPointF sum;
         int n = 0;
         for (int y = 0; y < image.height(); ++y) {
@@ -560,10 +560,10 @@ void TypeToolsTest::freeTransformRotateCursor()
                 }
             }
         }
-        return n ? sum / n - QPointF(image.width(), image.height()) / 2.0 : QPointF();
+        return n ? sum / n - QPointF(cursor.hotSpot()) : QPointF();
     };
     const QPointF tl = inkOffset(atTopLeft);
-    const QPointF br = inkOffset(cursorImage());
+    const QPointF br = inkOffset(f.canvas->cursor());
     QVERIFY2(tl.x() > 0.3 && tl.y() > 0.3, "top-left arrow faces out of the corner");
     QVERIFY2(br.x() < -0.3 && br.y() < -0.3, "bottom-right arrow faces out of the corner");
 

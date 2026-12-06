@@ -16,6 +16,7 @@
 #include <QtGui/QPixmap>
 #include <QtSvg/QSvgRenderer>
 
+#include "api/view_bridge.h"
 #include "cursor_inventory.h"
 #include "cursor_rendering.h"
 #include "frame.h"
@@ -618,6 +619,9 @@ void IconAssetsTest::cursorStatesKeepExistingSelection()
     };
     tools->refreshCursor(Qt::NoModifier);
     QCOMPARE(canvas->cursor().pixmap().cacheKey(), expected(QStringLiteral("tool.marquee")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    QVERIFY(view->select_rect(64, 64, 16, 16, QStringLiteral("new"), 0.0));
     tools->refreshCursor(Qt::ShiftModifier);
     const auto add = expected(QStringLiteral("tool.marquee.add"));
     QCOMPARE(canvas->cursor().pixmap().cacheKey(), add);
@@ -780,7 +784,9 @@ void IconAssetsTest::workspaceCursorArrowsMatch()
         for (int x = 0; x < arrow.width(); ++x) {
             const QRgb pixel = arrow.pixel(x, y);
             hasBlack |= pixel == qRgb(0, 0, 0);
-            hasWhite |= pixel == qRgb(255, 255, 255);
+            // A thin outline can be fully white with partial coverage at 1×.
+            hasWhite |= qAlpha(pixel) >= 128 && qRed(pixel) >= 240
+                && qGreen(pixel) >= 240 && qBlue(pixel) >= 240;
         }
     }
     QVERIFY(hasBlack);

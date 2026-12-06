@@ -211,7 +211,9 @@ QCursor rotateCursor(const QPointF& centre, const QPointF& pointer)
 {
     const QLineF out(centre, pointer);
     const double heading = out.length() > 1e-6 ? -out.angle() : -45.0;
-    const int step = int(std::lround((heading + 45.0) / 5.0)) % 72;
+    // The F1411 arc bulges down-right from its hotspot at the top-left handle.
+    constexpr double artworkHeading = -135.0;
+    const int step = int(std::lround((heading - artworkHeading) / 5.0)) % 72;
     return cursor(QStringLiteral("cursor.rotate"), 12, 12, (step < 0 ? step + 72 : step) * 5.0);
 }
 
