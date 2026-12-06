@@ -516,9 +516,12 @@ void PropertiesPanel::refreshCanvas()
 void PropertiesPanel::setPage(int index)
 {
     for (int i = 0; i < stack_->count(); ++i) {
-        stack_->widget(i)->setSizePolicy(QSizePolicy::Preferred, i == index
-                                                                     ? QSizePolicy::Preferred
-                                                                     : QSizePolicy::Ignored);
+        const QSizePolicy::Policy policy =
+            i == index ? QSizePolicy::Preferred : QSizePolicy::Ignored;
+        // Ignore a hidden page on both axes: its minimum width must not make
+        // the current page show a horizontal scrollbar (the pixel-layer page is
+        // wider than the adjustment page).
+        stack_->widget(i)->setSizePolicy(policy, policy);
     }
     stack_->setCurrentIndex(index);
     // The body is stack, Canvas, stretch: the layer summary and Canvas sit on
