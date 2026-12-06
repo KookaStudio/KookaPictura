@@ -113,6 +113,18 @@ RX100 IV. Small and medium raws and the oldest ARW 1.0 files are not supported.
 DC-GX9, DC-GH5S\*, DC-GH6\*, DC-S1\*, DC-S5\*, DMC-G1\*, DMC-GM1\* / GM1S, DMC-FZ18\*, DMC-FZ28\*,
 DMC-ZS100\* / TZ100 / TZ101 / TZ110.
 
+### Fujifilm (RAF)
+
+Every Fujifilm camera has approximate colour, matched to the camera's standard (Provia) JPEGs. Some
+cameras share the colour of another camera with the same sensor.
+
+| Type | Cameras |
+|---|---|
+| X mirrorless | X-A1\*, X-A2\*, X-A5\*, X-A7\*, X-E1\*, X-E2\*, X-E2S\*, X-E4\*, X-H2\*, X-H2S\*, X-M1\*, X-Pro1\*, X-Pro3\*, X-S10\*, X-S20\*, X-T1\*, X-T3\*, X-T4\*, X-T5\*, X-T10\*, X-T30\*, X-T30 II\*, X-T100\*, X-T200\* |
+| GFX | GFX 50S\*, GFX 50R\*, GFX50S II\*, GFX 100\*, GFX100S\*, GFX100 II\* |
+| Compact | X100\*, X100S\*, X100T\*, X100V\*, X100VI\*, X70\*, XF10\*, X10\*, X30\*, XQ1\*, XQ2\*, XF1\*, X-S1\* |
+| FinePix | E550\*, E900\*, F550EXR\*, F700\*, F770EXR\*, HS20EXR\*, HS33EXR\* / HS30EXR, HS50EXR\*, S1\*, S3 Pro\*, S5 Pro\*, S200EXR\*, S5500\*, S5600\* / S5200, S6500fd\* / S6000fd, S7000\*, S9500\*, S9600\*, SL1000\* |
+
 ### Olympus and OM System (ORF and ORI)
 
 Uncompressed ORF files from any camera, using the colour the camera records in the file. Compressed

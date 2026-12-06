@@ -11,6 +11,18 @@ Snapshot for resuming after a context break. Update after each milestone.
   Hardness changes refresh the ring, a canvas leave keeps it, and closing
   clears it. `tst_brush_outline::pickerPreview*` covers the behaviour.
 
+- **Remaining Fujifilm RAF colour, #1622** (archived OpenSpec change
+  `vendor-raw-raf-colour-remaining`; `codec/camera-matrices` modified). The
+  fitter rejects a RAF JPEG that is not Provia / Standard at normal
+  saturation (Fujifilm maker note `0x1401`, `0x1003`; owner decision
+  2026-12-06): seven master rows had been fitted to Velvia or Classic Chrome.
+  45 bodies fit, 3 regional names share a row (`SAME_CAMERA`), 17 take a
+  same-sensor proxy (`JPEG_PROXIES`, restored). Fujifilm rows moved to
+  `fujifilm_camera_jpeg_matrices.rs` (size cap). F700/S3 Pro/S5 Pro refitted
+  after the #1648 SR merge. Self-check gate `camera-fit`. Follow-up #1739
+  (X-Trans III, HS10 reader, others). Samples:
+  `~/Downloads/PHOTOSHOP/RAW/FujiFilm/fit-1622-all` (links). CIE D65 CSV URL
+  404s; colour-science 0.4.4's table reproduces the tables.
 - **Sol study artwork, #1735** (archived OpenSpec change `sol-icon-artwork`,
   capability `ui/icon-assets`). The desktop registers 256 SVG IDs, including
   the Simple Icons Discord and GitHub marks. The app map binds 217 IDs to

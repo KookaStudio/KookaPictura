@@ -28,6 +28,7 @@ mod crx_lines;
 mod crx_wavelet;
 mod demosaic;
 mod develop;
+mod fujifilm_camera_jpeg_matrices;
 mod levels;
 mod linear;
 mod ljpeg;
