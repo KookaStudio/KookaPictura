@@ -196,4 +196,4 @@ closing the stack when fewer than two usable elements remain.
 
 No data or format migration. Ship the catalogue, dialog, handlers, and tests;
 archive the change in the same pull request; update the parity register UI-8
-and AUTO-4, the menu-tree doc, `ROADMAP.md`, and `docs/dev/STATE.md`.
+and AUTO-4, the menu-tree doc, `ROADMAP.md`.

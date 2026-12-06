@@ -122,5 +122,4 @@ None. The requirements extend existing capabilities.
 - **Scripts and CI:** `scripts/test-report.sh`, `.github/workflows/ci.yml`.
 - **Docs:**
   - `AGENTS.md` and `DEVELOPING.md` (the CTest parallel default);
-  - `docs/dev/STATE.md`, in its own `TASK-ALLOWS-DOCS` commit.
 - **No new dependencies.**

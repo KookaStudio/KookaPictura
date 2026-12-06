@@ -26,5 +26,5 @@
 ## 4. Packaging and docs
 
 - [x] 4.1 Flatpak manifest builds Ghostscript
-- [x] 4.2 `docs/dev/STATE.md`, `docs/dev/doc-code-parity-gaps.md` (WF-3) — TASK-ALLOWS-DOCS
+- [x] 4.2 `docs/dev/doc-code-parity-gaps.md` (WF-3) — TASK-ALLOWS-DOCS
 - [x] 4.3 `openspec validate --all --strict`; archive the change

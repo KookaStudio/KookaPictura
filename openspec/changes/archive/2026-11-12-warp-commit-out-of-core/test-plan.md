@@ -18,7 +18,7 @@ volume and runs `eviction::run_pass`.
 | `ocw_uniform_tiles` | Warp a 2048² solid layer through a flag warp | Each channel allocates under a quarter of the dense plane | `pictura-render::a_solid_layer_warps_into_uniform_tiles` |
 | `ocw_output_spills` | Warp a 1024² seeded layer with a scratch volume, then run eviction passes | Some tiles spilled; the layer reads back equal to the dense rasterizer | `pictura-render::warped_tiles_spill_and_read_back` |
 | `ocw_cancel` | Warp under an already-cancelled job | No change; rect and pixels unchanged | `pictura-render::a_cancelled_warp_changes_nothing` |
-| `ocw_memory_max` | `python3 scripts/profile-tools.py --scenarios M14 --memory-max 4G` at 17000² | `outcome: ok`, no OOM kill or refusal | manual: needs a 17000² document under a systemd cgroup memory limit and several minutes of a real app; run for this change and recorded in `docs/dev/STATE.md` |
+| `ocw_memory_max` | `python3 scripts/profile-tools.py --scenarios M14 --memory-max 4G` at 17000² | `outcome: ok`, no OOM kill or refusal | manual: needs a 17000² document under a systemd cgroup memory limit and several minutes of a real app; run for this change |
 | `ocw_gate_spills` | Gate a 17000² full-canvas warp's commit cost at 1.75 GiB room and 64 GiB scratch | Working set includes the strip bytes; admitted | `pictura-app::a_large_warp_is_admitted_when_scratch_holds_it` |
 | `mb_free_transform` | `layer_op free_transform` at 150 %, 15° on a painted square | Bounds grow; one more history state | `tst_control_editing::freeTransformScalesAndRotates` |
 | `mb_free_transform_busy` | Open a Free Transform, then call `free_transform` | `refused`; the session is still open | `tst_control_editing::freeTransformIsRefusedDuringASession` |

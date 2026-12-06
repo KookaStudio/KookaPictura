@@ -6,4 +6,3 @@
 - [x] App: Image Size, Canvas Size, Rotate/Flip, mode, depth, HDR, Indexed, Bitmap, Merge and Flatten through the runner
 - [x] Shell: `runDocumentCommand`; busy bar in `runCancellableJob`; menu and panel call sites
 - [x] Tests: engine, app and Qt (`tst_document_jobs`, `tst_busy_job`)
-- [x] Docs: `docs/dev/STATE.md`

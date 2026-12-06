@@ -15,5 +15,5 @@
 
 - [x] 3.1 Build once; run fmt, clippy, the core and paint tests, and the profile; record the new stroke timings here.
   Measured with `long_stroke_phases_profile` (release, 21,000², one run each). Before: grow 1,709 ms on the first stroke (121 grows) and 6,735 ms on the last (32 grows); dabs about 175 ms; 15 strokes in 60.0 s. After: grow 106 ms on the first stroke and 52 ms on the last; dabs about 186 ms; record at most 8 ms; 15 strokes in 3.6 s.
-- [x] 3.2 Update `docs/dev/STATE.md`; review `ROADMAP.md` and `PARITY.md` (no feature coverage moved; unchanged).
+- [x] 3.2 Review `ROADMAP.md` and `PARITY.md` (no feature coverage moved; unchanged).
 - [x] 3.3 Archive the change.

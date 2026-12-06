@@ -17,5 +17,5 @@
 
 - [x] 3.1 Add the ImageMagick `displace` op to `scripts/filter_oracle.py` and the differential test; update `mapping.rs` and `tests/README.md`.
 - [x] 3.2 Add `tst_displace` (dialog, loaded map, Last Filter, refusals) and the Displace slot count to `tst_filter_menu`.
-- [x] 3.3 Update `docs/06-filters/distort-filters.md` and `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 3.3 Update `docs/06-filters/distort-filters.md` (`TASK-ALLOWS-DOCS`).
 - [x] 3.4 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

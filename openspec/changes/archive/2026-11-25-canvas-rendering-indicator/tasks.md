@@ -14,5 +14,5 @@
 ## 3. Close out
 
 - [x] 3.1 Build once; run clippy, nextest, the new suite and the canvas suites.
-- [x] 3.2 Update `docs/dev/STATE.md`; review `ROADMAP.md` and `PARITY.md`.
+- [x] 3.2 Review `ROADMAP.md` and `PARITY.md`.
 - [x] 3.3 Archive the change.

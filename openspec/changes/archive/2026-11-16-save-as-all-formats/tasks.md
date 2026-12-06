@@ -74,7 +74,7 @@ run build, list, or test commands while authoring.
 - [x] 11.1 Insert the six filters before the All Formats entry in `saveFileFilters` (All Formats stays last; update its pattern), update `defaultSuffixForFilter`, `isKnownImageSuffix` (including `.vda`, `.icb`, `.vst`), `defaultSaveFilterIndex` and `saveRunsOnWorker`, and keep the format set shared with `save_start_rust`/`document_api::saveStart`; verify `tst_open_save` filter/suffix cases and `tst_save_format_options::formatKindForSuffix`.
 - [x] 11.2 Implement plain-Save kind resolution (EPS vs DCS) and remembered-option application; verify `tst_save_format_options::plainSaveKind`.
 - [x] 11.3 Extend `saveAsNeedsFeatureWarning`/`isRasterImageSuffix` to every new Save As format, add a non-modal warning driver for tests, and show the existing feature-loss warning for mode conversion, layer flattening, DCS extra channels and unsupported DCS spots; verify `tst_save_format_options::dcsSpotCeiling`, `featureWarningNewFormats` and the GIF-layer warning path.
-- [ ] 11.4 Update `docs/dev/doc-code-parity-gaps.md` (`WF-1`, `WF-4`), `ROADMAP.md` (#625 and #628), ticking the GIF half of #628 and leaving Save a Copy open, and `docs/dev/STATE.md`; run `TASK_ALLOWS_DOCS=1 bash scripts/guard.sh` and commit docs with the `TASK-ALLOWS-DOCS` marker.
+- [ ] 11.4 Update `docs/dev/doc-code-parity-gaps.md` (`WF-1`, `WF-4`), `ROADMAP.md` (#625 and #628), ticking the GIF half of #628 and leaving Save a Copy open; run `TASK_ALLOWS_DOCS=1 bash scripts/guard.sh` and commit docs with the `TASK-ALLOWS-DOCS` marker.
 
 ## 12. Integration and release checks
 

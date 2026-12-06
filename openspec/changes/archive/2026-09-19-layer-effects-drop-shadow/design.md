@@ -230,8 +230,7 @@ full-canvas f32 matte (the existing compositor ceiling).
 The app composites through `pictura_render::composite_rgba` /
 `composite_active`; a decoded effect renders there with no command, panel, or
 `CMakeLists.txt` change. No authoring UI is added, and no C++ self-test check is
-needed (the coverage is Rust tests). `docs/dev/STATE.md` is the only doc that
-would name the change, and it is updated separately under `TASK-ALLOWS-DOCS`.
+needed (the coverage is Rust tests).
 
 ## Risks / Trade-offs
 

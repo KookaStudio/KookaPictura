@@ -61,5 +61,4 @@ None.
   self-test expectations and new Qt Test coverage.
 - `docs/03-tools/marquee-selection.md`, `docs/03-tools/lasso-selection.md`, and
   `docs/08-selection/selection-tools-overview.md` — the two-stage Alt rewrite,
-  the Fixed Ratio/Size wording, and the screen-fixed lasso close radius;
-  `docs/dev/STATE.md`.
+  the Fixed Ratio/Size wording, and the screen-fixed lasso close radius.

@@ -55,8 +55,8 @@ The `Type` column is one of:
 | apply (adjust) | code | Applies an adjustment in place to a planar 8-bit buffer, alpha untouched. | crates/pictura-adjust/src/lib.rs:138 |
 | apply (filters) | code | Applies a filter in place to a planar 8-bit buffer with 3 or 4 channels; on four channels the kernel decides the alpha plane itself — a moving kernel (`Filter::moves_alpha`) filters it with the colour, every other kernel leaves it bit-identical. | crates/pictura-filters/src/filter/apply.rs:14 |
 | Apply Image | cs6 | Command that blends one image's layer and channel with a layer and channel of the active image, optionally through a mask. | docs/08-selection/channel-based-masking.md:30 |
-| apply_filter | code | Applies a destructive filter to a pixel layer's colour channels (0,1,2), gated by an optional document-coordinate coverage mask (`None` is full frame). On an unlocked layer the transparency channel (-1) is folded into the working buffer as a fourth plane so a moving kernel filters it with the colour; a value kernel leaves it bit-identical. | crates/pictura-render/src/filter.rs:25 ; docs/dev/STATE.md:47 |
-| apply_filter_active | code | Applies a filter in place and returns the backend that produced the buffer. Uses the GPU when `gpu_enabled` and `filter_gpu_available()` and a kernel exists, otherwise the CPU oracle. | crates/pictura-render/src/gpu_filter.rs:88 ; docs/dev/STATE.md:47 |
+| apply_filter | code | Applies a destructive filter to a pixel layer's colour channels (0,1,2), gated by an optional document-coordinate coverage mask (`None` is full frame). On an unlocked layer the transparency channel (-1) is folded into the working buffer as a fourth plane so a moving kernel filters it with the colour; a value kernel leaves it bit-identical. | crates/pictura-render/src/filter.rs:25 |
+| apply_filter_active | code | Applies a filter in place and returns the backend that produced the buffer. Uses the GPU when `gpu_enabled` and `filter_gpu_available()` and a kernel exists, otherwise the CPU oracle. | crates/pictura-render/src/gpu_filter.rs:88 |
 | apply_visibility | code | Solo visibility primitive: sets exactly the listed paths visible and hides every other node. Not additive, ancestors are not implied, and duplicates count once. | crates/pictura-render/src/document_ops/layer_ops.rs:393 |
 | Apron | project | The band of source pixels read outside a filter's target region so neighborhood kernels have data at selection edges. | docs/06-filters/filters-overview.md:132 |
 | Arbitrary rotation | cs6 | Image Rotation command that rotates the document by a user angle from -359.99 to 359.99 degrees. It resamples pixels and grows the canvas to the rotated bounding box. | docs/04-image-ops/image-rotation-and-flip.md:21 |
@@ -74,7 +74,7 @@ The `Type` column is one of:
 | ARCH-013 | project | Spec ID for Performance Targets. | docs/01-architecture/performance-targets.md:3 |
 | ARCH-014 | project | Spec ID for Build and Packaging. | docs/01-architecture/build-and-packaging.md:3 |
 | archive | process | Moving a completed change under openspec/changes/archive/<date>-<name>/ and merging its requirement deltas into openspec/specs/. | openspec/changes/archive/2026-09-16-m38-icon-cursor-library/proposal.md:1 |
-| Archive (OpenSpec) | process | Merging a completed change's deltas into openspec/specs/ and moving the change under openspec/changes/archive/. | docs/dev/STATE.md:845 |
+| Archive (OpenSpec) | process | Merging a completed change's deltas into openspec/specs/ and moving the change under openspec/changes/archive/. | DEVELOPING.md |
 | Art History Brush | cs6 | A paint tool that applies stylized strokes using a selected history state or snapshot as the color source. Options include Style, Area, and Tolerance. | docs/01-architecture/undo-history.md:37 ; docs/03-tools/art-history-brush.md:16 |
 | Artboard | cs6 | A container holding its own canvas region. It is documented in the PSD format but arrived in CC 2015, so it is a post-CS6 extension and not CS6 parity. | docs/05-layers/artboards.md:1 |
 | Artistic filters | code/cs6 | A Filter Gallery family of 15 painterly effects. All are 8-bit only, and several use the foreground and background colors as paint and paper. | crates/pictura-filters/src/artistic/mod.rs:1 ; docs/06-filters/artistic-filters.md:13 |
@@ -87,7 +87,7 @@ The `Type` column is one of:
 | Auto-Recovery | cs6 | CS6 feature that writes a separate recovery snapshot at a user interval (default ten minutes) and reopens it as a Recovered document after a crash. | docs/11-cross-cutting/crash-recovery-and-autosave.md:33 |
 | AutoKind | code | Auto adjustment variant: Tone, Contrast, or Color. | crates/pictura-adjust/src/lib.rs:107 |
 | AUTOMOC | code | CMake option that runs Qt's moc over C++ sources so `Q_OBJECT` classes get their meta-object code. Required for every Qt class in the shell. | CMakeLists.txt:17 |
-| Backend | code | The enum Gpu or Cpu returned from a composite or filter call to report which implementation produced the pixels. | crates/pictura-render/src/gpu.rs:86 ; docs/dev/STATE.md:47 |
+| Backend | code | The enum Gpu or Cpu returned from a composite or filter call to report which implementation produced the pixels. | crates/pictura-render/src/gpu.rs:86 |
 | Background Eraser | cs6 | A brush that erases pixels to transparency while preserving foreground edges. It samples the color at the brush hotspot and supports Limits, Tolerance, Protect Foreground Color, and Sampling. | docs/03-tools/eraser-tools.md:45 |
 | Background layer | cs6 | A special bottommost layer created with a white or colored canvas. It cannot be reordered, blended, or given opacity until converted to a regular layer. | docs/05-layers/layers-overview.md:62 |
 | Background Save | cs6 | CS6 feature where File > Save completes out of band so the UI stays responsive. Progress shows in the document tab and status bar. | docs/10-workflow-io/document-lifecycle.md:45 |
@@ -137,10 +137,10 @@ The `Type` column is one of:
 | BrushType | code | Paint Daubs brush shape: Simple, LightRough, DarkRough, WideSharp, WideBlurry, or Sparkle. | crates/pictura-filters/src/lib.rs:114 |
 | buffer_to_image | code | Converts a planar 8-bit `PixelBuffer` (1 gray, 2 gray+alpha, 3 RGB, 4 RGBA) to an interleaved RGBA8888 `QImage`. Gray replicates across RGB and RGB gets opaque alpha. | crates/pictura-app/src/cxxqt_object.rs:3677 |
 | build_tree | code | Assembles the bottom-first layer tree from flat records: an `lsct` divider (type 3) opens a group and folder records (types 1/2) close it. Unbalanced dividers are flattened into the parent. | crates/pictura-codec/src/lib.rs:701 |
-| Byte-identical | process | Producing the exact same bytes, the stronger parity claim used when a GPU path must match the CPU oracle exactly. | docs/dev/STATE.md:648 |
+| Byte-identical | process | Producing the exact same bytes, the stronger parity claim used when a GPU path must match the CPU oracle exactly. | crates/pictura-render/src/composite_region.rs |
 | Calculations | cs6 | Command that blends two individual channels from one or more source images into a new document, new channel, or selection. | docs/08-selection/channel-based-masking.md:34 |
 | Camera Raw Filter | cs6 | Adobe Camera Raw's raw-processing engine. In CS6 it is reachable only through Bridge or Open As Smart Object, since Filter > Camera Raw Filter arrived in CC. | docs/06-filters/camera-raw-filter.md:13 |
-| Canonical spec | process | The current merged spec under openspec/specs/, the contract that new changes ADD to or MODIFY. | docs/dev/STATE.md:17 |
+| Canonical spec | process | The current merged spec under openspec/specs/, the contract that new changes ADD to or MODIFY. | openspec/config.yaml |
 | Canvas Extension Color | cs6 | The fill color for canvas added by Image > Canvas Size. It is unavailable when the document has no Background layer, where added canvas is transparent. | docs/04-image-ops/canvas-size.md:26 |
 | Canvas Size | cs6 | Command that changes the full editable area without resampling. Growing adds space; shrinking crops pixels. | docs/04-image-ops/canvas-size.md:11 |
 | canvas-operations | capability | Canvas resize with nine-anchor placement and grow fill, background alpha, and shrink discard semantics; checked against the ImageMagick -extent oracle. | openspec/specs/document/canvas-operations/spec.md:6 |
@@ -191,7 +191,7 @@ The `Type` column is one of:
 | ColorMode | code | PSD color modes carried in `header.color_mode`: Bitmap, Grayscale, Indexed, Rgb, Cmyk, Multichannel, Duotone, Lab. | crates/pictura-core/src/lib.rs:9 |
 | ColorMode::color_channels | code | Number of color channels the composite carries in PSD. Extra alpha, spot, and selection channels are additional, and Multichannel has no color channels. | crates/pictura-core/src/lib.rs:25 |
 | ColorPanel | code | Dock panel with RGB and HSB sliders, a hex field, foreground/background swatches, and a hue spectrum, all editing the shared `ColorState`. | crates/pictura-app/cpp/panels/color_panel.h:62 |
-| ColorState | code | A frame-owned Qt state object holding foreground/background colors and the active swatch target, shared by the Color panel, toolbox, and Eyedropper. | docs/dev/STATE.md:50 ; crates/pictura-app/cpp/panels/color_panel.h:19 |
+| ColorState | code | A frame-owned Qt state object holding foreground/background colors and the active swatch target, shared by the Color panel, toolbox, and Eyedropper. | crates/pictura-app/cpp/panels/color_panel.h:19 |
 | CombineMode | code | Combine mode for rasterized shapes; `New` replaces and the rest are boolean. | crates/pictura-select/src/lib.rs:42 |
 | command identifier | code | The stable string key in the command table by which a menu command is dispatched, unchanged when a label or shortcut changes. | openspec/specs/document/command-registry/spec.md:6 |
 | command tree | code | The full documented CS6 menu tree (docs/02-ui-ux/menus.md) registered by `addDefaultCommands`; commands without a handler are added as not implemented. | crates/pictura-app/cpp/commands.h:138 |
@@ -308,7 +308,7 @@ The `Type` column is one of:
 | EPS | format | Encapsulated PostScript save/open format; supports Lab, CMYK, RGB, Indexed, Duotone, Grayscale, and Bitmap and clipping paths, but no alpha channels. | docs/10-workflow-io/save-and-save-as.md:105 |
 | Equalize Histogram | cs6 | Automatic tone-mapping method that compresses dynamic range through histogram equalization while trying to preserve some contrast. | docs/04-image-ops/32-bit-hdr.md:63 |
 | EXIF | format | Camera-generated metadata (make, lens, exposure, focal length, date/time, orientation) surfaced in the File Info Camera Data tab. | docs/01-architecture/rust-core-design.md:33 ; docs/10-workflow-io/file-info-and-metadata.md:42 |
-| Exit code | process | Process return code the app self-test uses to report one specific check; each new check takes the next code. | docs/dev/STATE.md:117 |
+| Exit code | process | Process return code the app self-test uses to report one specific check; each new check takes the next code. | docs/dev/testing-conventions.md |
 | Exposure (adjustment) | cs6 | Adjustment with Exposure, Offset, and Gamma Correction controls that works in linear color space; its eyedroppers set parameters from luminance rather than per channel. | docs/04-image-ops/adjustments/exposure.md:14 |
 | Exposure and Gamma | cs6 | Manual tone-mapping method using an Exposure gain and a Gamma contrast control; also names the method used by the 32-bit display preview. | docs/04-image-ops/32-bit-hdr.md:65 |
 | ExposureParams | code | Exposure adjustment in stops (EV) with offset and gamma. | crates/pictura-adjust/src/lib.rs:45 |
@@ -353,10 +353,10 @@ The `Type` column is one of:
 | GIF | format | 8-bpc indexed web format; RGB images pass through the Indexed Color dialog before saving. | docs/10-workflow-io/save-and-save-as.md:103 |
 | Glass | cs6 | Distort filter that simulates viewing through glass using a built-in or loaded texture as a refraction height field. | docs/06-filters/distort-filters.md:19 |
 | Global light | cs6 | Document-level Angle and Altitude pair (image resource 1037) that every effect with Use Global Light reads; the default global angle is 30 degrees. | docs/05-layers/layer-styles.md:57 |
-| Golden compare and hash | process | pictura-testkit's pixel comparison and hashing helpers, used to check rendering determinism and parity against stored reference images. | docs/dev/STATE.md:48 |
+| Golden compare and hash | process | pictura-testkit's pixel comparison and hashing helpers, used to check rendering determinism and parity against stored reference images. | docs/dev/testing-conventions.md |
 | Golden image | project/process | Stored reference buffer compared against produced output within an absolute per-sample tolerance, reporting differing count, max delta, and mean delta. | docs/11-cross-cutting/testing-strategy.md:97 ; docs/dev/m0-walking-skeleton.md:28 ; openspec/specs/verification/verification-harness/spec.md:6 |
 | golden image comparison | code | Deterministic comparison of a produced buffer against a stored reference within a per-operation tolerance, the project's verification model. | crates/pictura-testkit/src/lib.rs:1 |
-| GPU compute | project | App preference gpuCompute (default on) that routes compositing and supported filters through the wgpu backend, with a per-call CPU fallback. | docs/dev/STATE.md:402 |
+| GPU compute | project | App preference gpuCompute (default on) that routes compositing and supported filters through the wgpu backend, with a per-call CPU fallback. | docs/01-architecture/gpu-rendering-pipeline.md |
 | gpu-compositing | capability | wgpu compute compositor matching the CPU oracle within ±1 LSB, rejection of CPU-only modes before dispatch, graceful CPU fallback, planar data assembly, region compositing, and throughput evidence. | openspec/specs/compositing/gpu-compositing/spec.md:6 |
 | gpu-compute-backend | capability | GPU compute as the default compositing backend with a capability probe, a user disable switch, persisted preference, status-bar reporting, and a guarantee that no GPU never blocks a document. | openspec/specs/compositing/gpu-compute-backend/spec.md:6 |
 | gpu-filter-acceleration | capability | GPU filter entry point matching the CPU oracle, default-on GPU filters, unsupported-kernel CPU fallback, profile-driven kernel selection, and heavy-kernel performance evidence. | openspec/specs/compositing/gpu-filter-acceleration/spec.md:6 |
@@ -386,7 +386,7 @@ The `Type` column is one of:
 | group_paths | code | Wraps the selection in one new group inserted at the topmost selected node's position; refuses when the paths span more than one container, or any is the Background or fully locked. | crates/pictura-render/src/document_ops/layer_ops.rs:561 |
 | grow | code | Expands a selection to include adjacent similar-colored pixels. | crates/pictura-select/src/lib.rs:442 |
 | Grow / Similar | cs6 | Two Select commands that expand the selection within the Magic Wand tolerance: Grow adds adjacent pixels, Similar adds matching pixels anywhere; neither works on Bitmap or 32-bpc images. | docs/08-selection/grow-similar-and-modify.md:15 |
-| guard.sh | process | Repository script that enforces project rules, including that documentation changes carry TASK-ALLOWS-DOCS in the commit message. | docs/dev/STATE.md:32 |
+| guard.sh | process | Repository script that enforces project rules, including that documentation changes carry TASK-ALLOWS-DOCS in the commit message. | scripts/guard.sh |
 | HalftoneType | code | Halftone Pattern shape: Dot, Line, or Circle. | crates/pictura-filters/src/lib.rs:173 |
 | Hand tool | cs6 | Navigation tool that pans the image within its window; the spacebar temporarily activates it from another tool, and it supports Flick Panning and Scroll All Windows. | docs/03-tools/hand-and-zoom.md:15 |
 | Hard Light | cs6 | Harsh-spotlight contrast blend mode applying Multiply or Screen depending on the source. | docs/05-layers/blend-modes.md:171 |
@@ -426,8 +426,8 @@ The `Type` column is one of:
 | image-ops-app-ui | capability | App document-resize, canvas-resize, and orientation commands, selection cleared by document operations, the image operations dock, and headless self-test coverage. | openspec/specs/ui/image-ops-app-ui/spec.md:6 |
 | image-orientation | capability | Exact right-angle and flip remaps, arbitrary rotation with an expanded bounding box, and an oracle that is exact for right angles and measured for arbitrary rotation. | openspec/specs/document/image-orientation/spec.md:6 |
 | image-resize | capability | Image resize entry point and error contract, resample kernels with per-channel sampling, and an ImageMagick differential oracle. | openspec/specs/document/image-resize/spec.md:6 |
-| ImageMagick | code/process | External image tool used as a differential oracle for filter, resize, and canvas behaviours; modes it cannot express are classified no-equivalent and covered by hand-computed tests. | docs/dev/STATE.md:11 ; openspec/specs/compositing/blend-modes/spec.md:74 |
-| ImageView | code | Central document canvas that paints a `QImage` under a pan/zoom transform over a plain canvas colour, with a transparency checkerboard and tool-event signals. | docs/dev/STATE.md:790 ; crates/pictura-app/cpp/image_view.h:18 |
+| ImageMagick | code/process | External image tool used as a differential oracle for filter, resize, and canvas behaviours; modes it cannot express are classified no-equivalent and covered by hand-computed tests. | openspec/specs/compositing/blend-modes/spec.md:74 |
+| ImageView | code | Central document canvas that paints a `QImage` under a pan/zoom transform over a plain canvas colour, with a transparency checkerboard and tool-event signals. | crates/pictura-app/cpp/image_view.h:18 |
 | ImportSaveCoordinator | code | Owned shell collaborator for the async open pipeline, save/save-as/revert, document close, PDF/EPS/Open As import, recent files, save-format options, smart-object sessions, and crash recovery. | crates/pictura-app/cpp/import_save_coordinator.h:34 |
 | Indexed Color | cs6 | 8-bpc mode with up to 256 colors via a color lookup table; conversion flattens visible layers and discards hidden ones. | docs/04-image-ops/indexed-color.md:15 ; docs/07-color-painting/color-models.md:49 |
 | Info panel | cs6 | Dock showing a contextual readout grid, tool hints, status information, and up to four color samplers. | docs/02-ui-ux/panels/info-panel.md:13 |
@@ -459,7 +459,7 @@ The `Type` column is one of:
 | Layer style | cs6 | A set of effects on a layer (drop shadow, glows, bevel/emboss, satin, overlays, stroke), serialized in the `lrFX` block. | docs/01-architecture/document-model.md:32 ; docs/05-layers/layer-styles.md:18 |
 | Layer Via Copy / Layer Via Cut | cs6 | Commands that copy or cut the active selection to a new layer; Smart Object and shape layers must be rasterized first. | docs/05-layers/layer-management-ui.md:93 |
 | layer-compositing | capability | Planar 4-channel output format, bottom-to-top stack walk, W3C source-over equation, opacity, mask, and fill scaling of source alpha, isolated and pass-through group semantics, and off-canvas clipping. | openspec/specs/compositing/layer-compositing/spec.md:6 |
-| Layer.fill, Layer.lock, Layer.color | code | M36 layer attributes: fill opacity, a LockFlags bitmask, and an eight-value color label, round-tripped through the lspf, lclr, and iOpa PSD blocks. | docs/dev/STATE.md:638 |
+| Layer.fill, Layer.lock, Layer.color | code | M36 layer attributes: fill opacity, a LockFlags bitmask, and an eight-value color label, round-tripped through the lspf, lclr, and iOpa PSD blocks. | openspec/specs/codec/psd-layer-io/spec.md |
 | Layer::is_group | code | Whether this layer is a group. | crates/pictura-core/src/lib.rs:361 |
 | LayerMask | code | Raster layer mask; `data` is None until the channel image is decoded and `disabled` maps to mask flags bit 0x02. | crates/pictura-core/src/lib.rs:260 |
 | LayerRowDelegate | code | Qt delegate painting the CS6 row anatomy: eye, thumbnail or folder glyph, name, colour swatch, clip indent and underline, mask thumbnail, and fx badge. | openspec/changes/m39-panel-anatomy/proposal.md:15 ; crates/pictura-app/cpp/panels/layers_panel.h:21 |
@@ -469,7 +469,7 @@ The `Type` column is one of:
 | LayersPanel | code | Dock panel with the layer tree, blend/opacity/fill controls, lock toggles, colour labels, solo mode, and inline rename. | crates/pictura-app/cpp/panels/layers_panel.h:25 |
 | layers_snapshot | code | Single bridge call returning one typed `LayerRow` per layer — path, depth, name, kind, visibility, blend, opacity, fill, locks, colour, clipping and style flags, child count, style-effect names, and row/mask thumbnails — replacing the Layers panel's per-row field invokables. | docs/dev/refactor-view-seam.md:44 |
 | lclr | format | Additional-layer-info tagged block holding the layer color label as a 16-bit value whose low byte is a ColorLabel. | crates/pictura-codec/src/lib.rs:544 |
-| lcms2 | code | Little CMS 2, the system library used for ICC profile handling in pictura-color. | docs/dev/STATE.md:10 |
+| lcms2 | code | Little CMS 2, the system library used for ICC profile handling in pictura-color. | crates/pictura-color/src/lib.rs |
 | lcms2 (Little CMS) | code | Color-management library wrapped by `pictura-color` for ICC transforms and soft proofing. | docs/01-architecture/color-management.md:193 |
 | Lens Blur | cs6 | Depth-map-driven blur with an iris-shaped aperture controlling bokeh, plus specular highlight and re-injected noise controls. | docs/06-filters/blur-filters.md:19 |
 | Lens Correction | cs6 | Filter that corrects barrel or pincushion distortion, chromatic aberration, vignetting, perspective, and rotation using lens profiles or manual sliders. | docs/06-filters/lens-correction.md:13 |
@@ -485,7 +485,7 @@ The `Type` column is one of:
 | Local Adaptation | cs6 | Tone-mapping method that adjusts local brightness regions using an edge-aware operator; controls include Edge Glow Radius and Strength, Tone and Detail, Color, and a Toning Curve. | docs/04-image-ops/32-bit-hdr.md:53 |
 | Localized Color Clusters | cs6 | Color Range option that adds a spatial term so matching colors far from the sample points are excluded, controlled by the Range slider. | docs/08-selection/color-range.md:29 |
 | lock_from_bits | code | Builds LockFlags from the low bits of the `lspf`/record flags, since the newtype has no public bit constructor. | crates/pictura-codec/src/lib.rs:605 |
-| LockFlags | code | Newtype bitmask for layer locks: TRANSPARENCY, PIXELS, and POSITION, with all() equal to 0x07. | crates/pictura-core/src/lib.rs:304 ; docs/dev/STATE.md:639 |
+| LockFlags | code | Newtype bitmask for layer locks: TRANSPARENCY, PIXELS, and POSITION, with all() equal to 0x07. | crates/pictura-core/src/lib.rs:304 |
 | LockFlags::all | code | All three lockable bits, the panel's "Lock All" toggle. | crates/pictura-core/src/lib.rs:328 |
 | LockFlags::contains | code | Tests whether a given lock bit is set. | crates/pictura-core/src/lib.rs:315 |
 | LockFlags::PIXELS | code | Lock bit 0x02 for locking pixels. | crates/pictura-core/src/lib.rs:308 |
@@ -527,8 +527,8 @@ The `Type` column is one of:
 | Metadata template | cs6 | Plain XMP file exporting or importing File Info field sets, combined on apply by append or replace. | docs/10-workflow-io/file-info-and-metadata.md:100 |
 | MezzotintType | code | Mezzotint pattern: fine, medium, grainy, or coarse dots, then short, medium, or long lines, then short, medium, or long strokes. | crates/pictura-filters/src/lib.rs:60 |
 | migration unit | process | One independently landable slice of the view-seam refactor (document+history, selection, paint+transform, layers+snapshot, type), each leaving the build green with its consumers migrated and its superseded surface deleted or named as a deferral. | docs/dev/refactor-view-seam.md:66 |
-| Milestone | process | An M-numbered development stage, for example m38-icon-cursor-library and m39-panel-anatomy of the layers-panel program. | docs/dev/STATE.md:52 ; openspec/changes/m39-panel-anatomy/proposal.md:1 |
-| Milestone brief | process | Task document under docs/dev/m*-*.md specifying a milestone's scope, contract, oracle, and exit gate. | docs/dev/STATE.md:850 |
+| Milestone | process | An M-numbered development stage, for example m38-icon-cursor-library and m39-panel-anatomy of the layers-panel program. | openspec/changes/m39-panel-anatomy/proposal.md:1 |
+| Milestone brief | process | Task document under docs/dev/m*-*.md specifying a milestone's scope, contract, oracle, and exit gate. | docs/dev/m39-panel-anatomy.md |
 | Minimum | cs6 | Other filter performing morphological erosion, replacing each pixel with the lowest-brightness neighbor within the radius. | docs/06-filters/other-filters.md:20 |
 | Mixer Brush | cs6 | Tool simulating realistic painting with a two-well model: a reservoir for deposited color and a pickup well for canvas paint (`MixerEngine`). Controls are wet, load, and mix. | docs/03-tools/mixer-brush.md:11 ; docs/07-color-painting/mixer-brush-engine.md:16 |
 | Modal control | cs6 | Per-command, action, or set toggle that pauses action playback so the user can enter values in a dialog or use a modal tool (`withDialog`). | docs/02-ui-ux/panels/actions-panel.md:46 ; docs/09-automation/actions.md:34 |
@@ -572,13 +572,13 @@ The `Type` column is one of:
 | Kooka Pictura | project | Name of this independent Rust and Qt6 reimplementation of Photoshop CS6. | docs/00-overview/product-overview.md:9 |
 | OpenSpec | process | Spec-first workflow used by the repo: work becomes a reviewable change proposal before code, and the specs remain the contract. | openspec/changes/m39-panel-anatomy/proposal.md:1 |
 | OpenSpec change | process | Proposal directory under openspec/changes/<kebab-name>/ holding proposal.md, design.md, tasks.md, and spec deltas, archived once complete. | AGENTS.md:39 |
-| OpenSpec validation | process | The `openspec validate --all --strict` gate checking change proposals and canonical specs before commit. | docs/dev/STATE.md:33 |
+| OpenSpec validation | process | The `openspec validate --all --strict` gate checking change proposals and canonical specs before commit. | AGENTS.md |
 | OpsError | code | Error returned by image operations for unsupported buffers or invalid parameters instead of panicking (`Unsupported`, `InvalidParams`). | crates/pictura-ops/src/lib.rs:22 ; openspec/specs/document/canvas-operations/spec.md:6 |
 | OpStatus | code | The `#[repr(C)]` status-code enum crossing the Rust to Qt/C plug-in boundary; codes are stable and append-only (`OP_ERR_PANIC`, `OP_ERR_SCRATCH`). | docs/11-cross-cutting/error-handling.md:78 |
 | Options bar | cs6 | Context-sensitive toolbar below the menu bar, rebuilt for the active tool and hosting the workspace switcher. | docs/02-ui-ux/toolbox-and-options-bar.md:106 |
 | OptionsBar | code | Context-sensitive toolbar with one stacked page per tool, switched by the frame when the active tool changes (`showTool`, `buildPage`). | crates/pictura-app/cpp/options_bar.h:15 |
 | oracle | process | Independent reference used to check output: ImageMagick for filters, psd-tools for PSD layer I/O, W3C formulas for blends, and the CPU compositor for the GPU path. | docs/dev/m2.5-app-and-gpu.md:4 ; openspec/specs/compositing/blend-modes/spec.md:74 |
-| Orchestrator | process | Agent role that writes the brief, dispatches sub-agents, integrates their work, verifies independently, and commits a milestone. | docs/dev/STATE.md:853 |
+| Orchestrator | process | Agent role that writes the brief, dispatches sub-agents, integrates their work, verifies independently, and commits a milestone. | docs/dev/m21-paint-engine.md |
 | Other family | code | Maximum, Minimum, Offset, High Pass, and Custom, where maximum and minimum are separable morphology and custom is a 5 by 5 convolution. | crates/pictura-filters/src/other.rs:1 |
 | Other filters | cs6 | Filter Other submenu containing custom, high pass, maximum, minimum, offset, and the optional HSB/HSL plug-in. | docs/06-filters/other-filters.md:13 |
 | other-filters | capability | Maximum, Minimum, Offset, High Pass, and Custom, with edge handling, tiny-image safety, determinism, and an oracle or no-equivalent classification. | openspec/specs/imaging/other-filters/spec.md:6 |
@@ -598,7 +598,7 @@ The `Type` column is one of:
 | Panel | cs6 | Dockable module with a tab, a title bar, and a panel menu at its upper right. | docs/02-ui-ux/workspace-and-docks.md:18 |
 | Panel anatomy | project | The M39 work defining the Layers panel tree projection, row delegate, multi-selection, and menus; it excludes drag-reorder. | docs/dev/m39-panel-anatomy.md:1 |
 | Panel group | cs6 | Several panels sharing one title bar and switched by their tabs. | docs/02-ui-ux/workspace-and-docks.md:18 |
-| Panel rail | project | Vertical icon-only toolbar whose buttons toggle docks and track their visibility, sharing one path with the Window > Panels commands (`PanelRail`). | docs/dev/STATE.md:324 |
+| Panel rail | project | Vertical icon-only toolbar whose buttons toggle docks and track their visibility, sharing one path with the Window > Panels commands (`PanelRail`). | docs/dev/m24-panel-rail.md |
 | PanelHost | code | Owned shell collaborator for panel widgets, groups, columns, the tools column, the central splitter, the workspace store, panel menu hooks, and panel visibility/binding. | crates/pictura-app/cpp/panel_host.h:63 |
 | panel-rail | capability | The panel set, the right panel icon rail, and rail and Window menu sharing panel toggles. | openspec/specs/ui/panel-rail/spec.md:6 |
 | PanelRail | code | Narrow vertical icon rail whose buttons toggle panel docks; each entry carries a command id so the rail and Window menu share one toggle path (`addPanel`, `commandTriggered`). | crates/pictura-app/cpp/panels/panel_rail.h:11 |
@@ -629,34 +629,34 @@ The `Type` column is one of:
 | PhotoFilterParams | code | Photo Filter colour, density, and preserve-luminosity flag. | crates/pictura-adjust/src/lib.rs:74 |
 | Photoshop PDF | format | Photoshop-saved PDF with Preserve Photoshop Editing Capabilities; can hold a single image and preserves layers, alpha, and spot color. | docs/10-workflow-io/save-and-save-as.md:148 |
 | PICA | cs6 | Plug-in Component Architecture, the string caller/selector model used by automation and legacy plug-ins (`AutoPluginMain`, `SPMessageData`). | docs/09-automation/plugin-sdk.md:63 |
-| Pictura Raw | project | Kooka Pictura's built-in reimplementation of the Camera Raw Filter: the 11 PV2012 Basic controls, rendered on the CPU and baked into a smart-object proxy. Stored on disk as Adobe's camera-raw smart filter (`filterID 2683`) for Photoshop compatibility; named descriptively rather than after Adobe's mark. | docs/dev/STATE.md:105 ; NOTICE.md |
-| pictura-adjust | code | Crate holding 15 destructive adjustments applied in place to planar channel data. | docs/dev/STATE.md:43 |
-| pictura-app | code | Crate holding the cxx-qt PictureView QObject and the Qt C++ shell: command registry, main window, theme, session, docks, and tools. | docs/dev/STATE.md:50 |
-| pictura-codec | code | Crate for PSD/PSB read and write, covering composite, layers, masks, adjustment keys, and document channels. | docs/dev/STATE.md:41 |
-| pictura-color | code | Crate for ICC profiles and color conversion, assignment, intents, and black point compensation. | docs/dev/STATE.md:42 |
-| pictura-core | code | Dependency-free core crate for document, layer, channel, mask, blend mode, and adjustment data. | docs/dev/STATE.md:40 |
+| Pictura Raw | project | Kooka Pictura's built-in reimplementation of the Camera Raw Filter: the 11 PV2012 Basic controls, rendered on the CPU and baked into a smart-object proxy. Stored on disk as Adobe's camera-raw smart filter (`filterID 2683`) for Photoshop compatibility; named descriptively rather than after Adobe's mark. | NOTICE.md |
+| pictura-adjust | code | Crate holding 15 destructive adjustments applied in place to planar channel data. | crates/pictura-adjust/Cargo.toml |
+| pictura-app | code | Crate holding the cxx-qt PictureView QObject and the Qt C++ shell: command registry, main window, theme, session, docks, and tools. | crates/pictura-app/Cargo.toml |
+| pictura-codec | code | Crate for PSD/PSB read and write, covering composite, layers, masks, adjustment keys, and document channels. | crates/pictura-codec/Cargo.toml |
+| pictura-color | code | Crate for ICC profiles and color conversion, assignment, intents, and black point compensation. | crates/pictura-color/Cargo.toml |
+| pictura-core | code | Dependency-free core crate for document, layer, channel, mask, blend mode, and adjustment data. | crates/pictura-core/Cargo.toml |
 | pictura-diff | code | Verification-harness CLI reading two raw 8-bit files, printing sample, differing, max-delta, and mean-delta metrics, and exiting non-zero on any difference above tolerance. | crates/pictura-testkit/src/bin/pictura-diff.rs:1 ; openspec/specs/verification/verification-harness/spec.md:38 |
-| pictura-filters | code | Crate holding the CPU filter families and their Filter variants: blur, sharpen, noise, stylize, distort, render, artistic, and the remaining families. | docs/dev/STATE.md:44 |
-| pictura-ops | code | Crate for image resize, canvas size, and orientation operations, using ImageMagick as the oracle. | docs/dev/STATE.md:46 |
-| pictura-paint | code | Crate for the dab-splatting brush and pencil stroke engine, depending only on pictura-core. | docs/dev/STATE.md:49 |
-| pictura-render | code | Crate for the CPU and GPU compositors, the GPU filter path, PSD adjustment encode/decode, and document operations. | docs/dev/STATE.md:47 |
-| pictura-select | code | Crate for the selection coverage mask, boolean and modify operations, wand, color range, and shape rasterizers. | docs/dev/STATE.md:45 |
-| pictura-testkit | code | Verification crate with golden compare and hash helpers plus the pictura-diff CLI. | docs/dev/STATE.md:48 |
-| PicturaMainWindow | code | CS6-shaped application frame: menu bar, tabbed document area, status bar, and dock areas. It is wiring over `DocumentRegistry`, `PanelHost`, `ImportSaveCoordinator`, and `MenuRegistrar`, keeping the chrome/settings state, composition, and test-hook forwarders. | docs/dev/STATE.md:50 ; crates/pictura-app/cpp/frame.h:112 |
-| PictureView | code | Rust-defined QObject in namespace `pictura` owning one document's image, layers, selection, history, and GPU state; the shell talks to it through invokables and signals. | docs/dev/STATE.md:50 ; openspec/specs/tools/selection-masked-edits/spec.md:6 ; crates/pictura-app/src/cxxqt_object.rs:32 |
+| pictura-filters | code | Crate holding the CPU filter families and their Filter variants: blur, sharpen, noise, stylize, distort, render, artistic, and the remaining families. | crates/pictura-filters/Cargo.toml |
+| pictura-ops | code | Crate for image resize, canvas size, and orientation operations, using ImageMagick as the oracle. | crates/pictura-ops/Cargo.toml |
+| pictura-paint | code | Crate for the dab-splatting brush and pencil stroke engine, depending only on pictura-core. | crates/pictura-paint/Cargo.toml |
+| pictura-render | code | Crate for the CPU and GPU compositors, the GPU filter path, PSD adjustment encode/decode, and document operations. | crates/pictura-render/Cargo.toml |
+| pictura-select | code | Crate for the selection coverage mask, boolean and modify operations, wand, color range, and shape rasterizers. | crates/pictura-select/Cargo.toml |
+| pictura-testkit | code | Verification crate with golden compare and hash helpers plus the pictura-diff CLI. | crates/pictura-testkit/Cargo.toml |
+| PicturaMainWindow | code | CS6-shaped application frame: menu bar, tabbed document area, status bar, and dock areas. It is wiring over `DocumentRegistry`, `PanelHost`, `ImportSaveCoordinator`, and `MenuRegistrar`, keeping the chrome/settings state, composition, and test-hook forwarders. | crates/pictura-app/cpp/frame.h:112 |
+| PictureView | code | Rust-defined QObject in namespace `pictura` owning one document's image, layers, selection, history, and GPU state; the shell talks to it through invokables and signals. | openspec/specs/tools/selection-masked-edits/spec.md:6 ; crates/pictura-app/src/cxxqt_object.rs:32 |
 | PictureViewRust | code | Backing Rust state for `PictureView`: display image, optional document and selection, history, file path, dirty flag, interop state, pending lasso, active stroke, and move-preview fields. | crates/pictura-app/src/cxxqt_object.rs:727 |
 | PiPL | format/cs6 | Plug-in property list resource identifying an Adobe plug-in's kind, name, category, and entry point before code runs (kind, ivrs, expt). | docs/01-architecture/plugin-and-scripting-abi.md:13 ; docs/09-automation/plugin-sdk.md:86 |
 | Pixel layer | cs6 | Raster layer holding pixels, supporting painting, filters, masks, styles, blend mode, opacity, and fill. | docs/05-layers/layers-overview.md:29 |
 | Pixelate family | code | Block and cell filters: mosaic, facet, fragment, mezzotint, crystallize, pointillize, and color halftone. | crates/pictura-filters/src/pixelate/mod.rs:1 |
 | Pixelate filters | cs6 | Filter Pixelate submenu of cell-based effects; it is not a Filter Gallery category and all of its filters are 8-bit only. | docs/06-filters/pixelate-filters.md:13 |
 | pixelate-filters | capability | Mosaic, Crystallize, Facet, Fragment, Mezzotint, Pointillize, and Color Halftone, with parameter validation, edge handling, determinism, and an oracle classification. | openspec/specs/imaging/pixelate-filters/spec.md:6 |
-| PixelBuffer | code | Planar, row-major, 8-bit-per-channel pixel buffer where `data.len() == width * height * channels`. Planar means channel c for the whole image comes first, matching the PSD image-data layout. | crates/pictura-core/src/lib.rs:49 ; docs/dev/STATE.md:47 ; openspec/specs/compositing/gpu-compositing/spec.md:6 |
+| PixelBuffer | code | Planar, row-major, 8-bit-per-channel pixel buffer where `data.len() == width * height * channels`. Planar means channel c for the whole image comes first, matching the PSD image-data layout. | crates/pictura-core/src/lib.rs:49 ; openspec/specs/compositing/gpu-compositing/spec.md:6 |
 | PixelBuffer::channels | code | Number of channels stored (composite color planes, or extra alpha channels). | crates/pictura-core/src/lib.rs:52 |
 | PixelBuffer::data | code | The planar sample bytes. | crates/pictura-core/src/lib.rs:53 |
 | PixelBuffer::new | code | Allocate a zeroed buffer of the given width, height, and channel count. | crates/pictura-core/src/lib.rs:57 |
 | PixelBuffer::pixel_count | code | Number of pixels (not samples). | crates/pictura-core/src/lib.rs:67 |
 | Placed Layer Data (SoLd) | format | PSD additional-layer block (CS3 and later) carrying an embedded smart object's source bytes, transform, warp, and page selection; SoLE is the CC 2015 variant. | docs/05-layers/smart-objects.md:135 |
-| Placeholder panel | project | Shared dock showing a centered empty-state label for panels whose real content is not implemented yet (`PlaceholderPanel`). | docs/dev/STATE.md:321 |
+| Placeholder panel | project | Shared dock showing a centered empty-state label for panels whose real content is not implemented yet (`PlaceholderPanel`). | crates/pictura-app/cpp/panels/placeholder_panel.h |
 | PlaceholderPanel | code | Dockable panel with a CS6-style empty state, used for panels whose contents are not implemented yet (`gradientsPanel_`, `channelsPanel_`). | crates/pictura-app/cpp/panels/placeholder_panel.h:10 |
 | Plug-in SDK | cs6 | Adobe's closed C/C++ interface for extending Photoshop with native plug-ins; it is not reusable on Linux. | docs/01-architecture/plugin-and-scripting-abi.md:13 |
 | Plug-in SDK (.8bf) | cs6 | Closed in-process C/C++ plug-in ABI; Windows extensions include `.8bf`, `.8ba`, `.8be`, `.8bi`, and `.8li`. | docs/09-automation/plugin-sdk.md:11 |
@@ -687,10 +687,10 @@ The `Type` column is one of:
 | Protect Tones | cs6 | Dodge and burn option minimizing clipping in highlights and shadows and trying to prevent hue shifting. Modeled as a soft limiter plus a luminance-only adjustment (`protect_tones`). | docs/03-tools/dodge-burn-sponge.md:27 |
 | PSB | format | Photoshop large-document format (`.psb`), version 2, with 64-bit length fields and up to 300,000 px per dimension. | docs/01-architecture/rust-core-design.md:24 ; docs/10-workflow-io/save-and-save-as.md:59 |
 | PSD | format | Photoshop's native layered format with a 2 GB ceiling; image resource blocks carry ICC, IPTC, EXIF, and XMP metadata. | docs/01-architecture/rust-core-design.md:24 ; docs/10-workflow-io/save-and-save-as.md:90 |
-| PSD additional-layer blocks | format | Tagged blocks attached to a layer record: lspf (locks), lclr (color label), and iOpa (fill opacity), omitted at their defaults. | docs/dev/STATE.md:646 |
+| PSD additional-layer blocks | format | Tagged blocks attached to a layer record: lspf (locks), lclr (color label), and iOpa (fill opacity), omitted at their defaults. | docs/01-architecture/file-formats.md |
 | psd-codec | capability | PSD and PSB signature and version detection, composite header validation, raw and RLE composite read, PSB wide lengths, composite write and round-trip, and typed errors (`read_psd`, `write_psd`, `PsdError`). | openspec/specs/codec/psd-codec/spec.md:6 |
 | psd-layer-io | capability | Reading and writing the PSD layer-and-mask section, raw and PackBits channel data, luni Unicode names, lsct group markers, lock, colour, and fill attributes, round-tripped against the psd-tools oracle. | openspec/specs/codec/psd-layer-io/spec.md:6 |
-| psd-tools | code | Python PSD library used as the oracle for layer I/O and the author of test documents such as two_layers.psd. | docs/dev/STATE.md:11 ; openspec/specs/document/document-model/spec.md:15 |
+| psd-tools | code | Python PSD library used as the oracle for layer I/O and the author of test documents such as two_layers.psd. | openspec/specs/document/document-model/spec.md:15 |
 | PSD/PSB | domain | Photoshop document formats: version 1 uses 32-bit lengths and PSB version 2 uses 64-bit lengths and 4-byte RLE counts (8BPS). | openspec/specs/codec/psd-codec/spec.md:6 |
 | PSD/PSB image resource | format | Tagged block in the PSD resource section; unknown blocks are preserved verbatim for lossless round-trip. | docs/01-architecture/file-formats.md:109 |
 | PsdError | code | Codec error type: bad signature, unsupported, truncated, and invalid. Malformed input never panics, it returns one of these. | crates/pictura-codec/src/lib.rs:21 ; openspec/specs/codec/psd-codec/spec.md:6 |
@@ -710,7 +710,7 @@ The `Type` column is one of:
 | QRhi | code | Qt's Rendering Hardware Interface, Qt6's GPU abstraction and a candidate interop layer with Rust wgpu (`QRhiTexture`). | docs/01-architecture/system-architecture.md:172 |
 | QRhiWidget | code | Widget-based GPU canvas host; it owns its own QRhi and cannot adopt a wgpu device. | docs/01-architecture/gpu-rendering-pipeline.md:272 |
 | Qt Widgets shell | project | Decision to build the frame, docks, menus, and panels with Qt Widgets, using QML only for isolated surfaces. | docs/01-architecture/qt6-ui-design.md:68 |
-| Qt6::Svg | code | Qt Svg module the app links so icons and cursors render through QSvgRenderer. | docs/dev/STATE.md:20 |
+| Qt6::Svg | code | Qt Svg module the app links so icons and cursors render through QSvgRenderer. | CMakeLists.txt |
 | Quality | code | Render quality level for Radial Blur: draft, good, or best. | crates/pictura-filters/src/lib.rs:47 |
 | Quick Mask | cs6 | Mode turning the active selection into a temporary editable alpha channel shown as a rubylith overlay; exiting converts the mask back to a selection. | docs/02-ui-ux/panels/channels-panel.md:29 ; docs/03-tools/quick-mask-tool.md:15 ; docs/08-selection/quick-mask.md:13 |
 | Quick Selection | cs6 | Brush-driven selection tool that grows outward and follows edges. Auto-enhance applies edge refinement similar to Refine Edge contrast and radius (`QuickSelectionEngine`). | docs/03-tools/quick-selection-and-magic-wand.md:15 |
@@ -735,7 +735,7 @@ The `Type` column is one of:
 | Refine Mask (Mask Edge) | cs6 | Edge-refinement pipeline opened from a mask's Mask Edge control, sharing the Refine Edge option set (radius, smooth, feather, contrast, shift, decontaminate). | docs/05-layers/layer-masks.md:108 |
 | refresh_region | code | Incremental path that composites only a rectangle, patches the authoritative composite, and emits `region_blitted` with a rectangle-sized image without rebuilding the full image. | crates/pictura-app/src/cxxqt_object.rs:2505 |
 | region_blitted | code | QSignal emitted after a region composite; the receiver blits the region image at (x, y) because the full image was not rebuilt. C++ name is `regionBlitted`. | crates/pictura-app/src/cxxqt_object.rs:42 |
-| REGION_REFRESH_BUDGET | code | One megapixel cap that forced a full recomposite when a dirty union was large; removed in M35 when the C++ region blit replaced the per-pixel patch. | docs/dev/STATE.md:563 |
+| REGION_REFRESH_BUDGET | code | One megapixel cap that forced a full recomposite when a dirty union was large; removed in M35 when the C++ region blit replaced the per-pixel patch. | docs/dev/m35-cpp-region-blit.md |
 | Relative (Canvas Size) | cs6 | Canvas Size checkbox switching width and height from absolute values to deltas. Positive values add to the canvas, negative values subtract. | docs/04-image-ops/canvas-size.md:19 |
 | Relative / Absolute | cs6 | Selective Color methods. Relative scales an existing ink amount by its percentage, while absolute adds the slider amount directly. | docs/04-image-ops/adjustments/selective-color.md:33 |
 | Relative Colorimetric | cs6 | Rendering intent mapping white to white and the default for North America and Europe presets. | docs/10-workflow-io/color-settings.md:154 |
@@ -809,9 +809,9 @@ The `Type` column is one of:
 | SelectionMode | code | Selection combine mode enum: `New`, `Add`, `Subtract`, or `Intersect`, stringified for the bridge. | crates/pictura-app/cpp/tools.h:96 |
 | Selective Color | cs6 | Adjustment that changes CMYK ink amounts within one of nine color families, six hues plus Whites, Neutrals, and Blacks. The method is Relative or Absolute. | docs/04-image-ops/adjustments/selective-color.md:15 |
 | SelectOp | code | How a new selection combines with the existing one. | crates/pictura-select/src/lib.rs:33 |
-| self-test | process | A headless check mode that runs named steps and exits non-zero on failure, such as the m38_icons and m39 C++ self-test steps. | docs/dev/STATE.md:30 ; openspec/changes/archive/2026-09-16-m38-icon-cursor-library/proposal.md:18 |
+| self-test | process | A headless check mode that runs named steps and exits non-zero on failure, such as the m38_icons and m39 C++ self-test steps. | openspec/changes/archive/2026-09-16-m38-icon-cursor-library/proposal.md:18 |
 | self-test harness | code | `--self-test` mode in `main` that isolates the session store, drives the frame and bridge through assertions, prints `pictura self-test:` lines, and exits non-zero on the first failure. | crates/pictura-app/cpp/main.cpp:61 |
-| Session schema | project | The version number of the persisted XDG session store; schema v2 added the gpuCompute preference with a backward-compatible load. | docs/dev/STATE.md:402 |
+| Session schema | project | The version number of the persisted XDG session store; schema v2 added the gpuCompute preference with a backward-compatible load. | crates/pictura-app/cpp/session.h |
 | SessionState | code | Opaque UI session state persisted across restarts (window layout, theme level, GPU preference, layers thumb options, recent files); not document data. | crates/pictura-app/cpp/session.h:10 |
 | set_blend_paths | code | Sets the blend mode. Skips the Background and fully-locked nodes; groups are eligible. Returns the number of nodes changed. | crates/pictura-render/src/document_ops/layer_ops.rs:425 |
 | set_color_paths | code | Sets the color label. Skips the Background; fully-locked nodes and groups are eligible. | crates/pictura-render/src/document_ops/layer_ops.rs:498 |
@@ -851,7 +851,7 @@ The `Type` column is one of:
 | Spec ID | project/process | A stable feature identifier of the form AREA-NNN, such as ARCH-001 or TOOL-014, used in the template heading and the traceability matrix. | docs/00-overview/product-overview.md:3 ; docs/SPEC_TEMPLATE.md:11 |
 | Spec status | process | Per-spec lifecycle value: Stub, Draft, Spec'd, or Verified. | docs/README.md:34 |
 | Spec template | process | The canonical per-feature spec structure whose headings and order every spec keeps so specs stay diffable. | docs/SPEC_TEMPLATE.md:1 |
-| Spec workflow (OpenSpec) | process | The project process that makes every unit of work a reviewable OpenSpec change before code, with docs/ as the long-form contract. | docs/dev/STATE.md:838 |
+| Spec workflow (OpenSpec) | process | The project process that makes every unit of work a reviewable OpenSpec change before code, with docs/ as the long-form contract. | DEVELOPING.md |
 | Specification corpus | project | The docs under `docs/` are the specification, not a program; every mapping section is a design proposal. | docs/00-overview/product-overview.md:9 |
 | SpherizeMode | code | Spherize axis: Normal, HorizontalOnly, or VerticalOnly. | crates/pictura-filters/src/lib.rs:74 |
 | split_planes | code | Splits the planar image-data section into the mode's color planes (the composite) and the trailing extra channels (saved selections / alpha). | crates/pictura-codec/src/lib.rs:210 |
@@ -872,14 +872,14 @@ The `Type` column is one of:
 | Stylize family | code | Emboss, Find Edges, and Solarize. | crates/pictura-filters/src/stylize.rs:1 |
 | Stylize filters | cs6 | The Filter Stylize submenu of painted and impressionistic effects; most are 8-bit only, with Emboss the only 32-bit entry. | docs/06-filters/stylize-filters.md:13 |
 | stylize-filters | capability | Emboss, Find Edges, and Solarize, with alpha preservation, edge handling, determinism, and an oracle classification. | openspec/specs/imaging/stylize-filters/spec.md:6 |
-| Sub-agent | process | A dispatched agent that owns a disjoint set of files or crates for one milestone and is integrated by the orchestrator. | docs/dev/STATE.md:854 |
+| Sub-agent | process | A dispatched agent that owns a disjoint set of files or crates for one milestone and is integrated by the orchestrator. | docs/dev/m21-paint-engine.md |
 | Subtract | cs6 | A Photoshop-only blend mode computing max(0, base - source) whose CS5-versus-CS6 origin is disputed. | docs/05-layers/blend-modes.md:190 |
 | Surface Blur | cs6 | An edge-preserving blur implemented as a bilateral filter, with Radius as the spatial term and Threshold as the range term. | docs/06-filters/blur-filters.md:24 |
 | svg-cursors | capability | An original SVG cursor per implemented tool under assets/cursors/, resolved by id, with catalogue-defined action hotspots and application to the active tool. | openspec/specs/ui/svg-cursors/spec.md:6 |
 | Swatches panel | cs6 | Panel storing colors organized into loadable libraries; new colors persist in the preferences file and only become permanent in a library. | docs/02-ui-ux/panels/swatches-panel.md:13 ; docs/07-color-painting/swatches-and-libraries.md:15 |
 | SwatchesPanel | code | Dock panel of preset swatches that set the shared `ColorState` when clicked. | crates/pictura-app/cpp/panels/swatches_panel.h:9 |
 | Task DAG | process | The table at the top of a milestone brief listing tasks, owners, deliverables, and acceptance checks. | docs/dev/m0-walking-skeleton.md:9 |
-| TASK-ALLOWS-DOCS | process | A token that must appear in a commit message (TASK-ALLOWS-DOCS or TASK_ALLOWS_DOCS=1) for guard.sh to allow documentation changes. | docs/dev/STATE.md:851 |
+| TASK-ALLOWS-DOCS | process | A token that must appear in a commit message (TASK-ALLOWS-DOCS or TASK_ALLOWS_DOCS=1) for guard.sh to allow documentation changes. | scripts/guard.sh |
 | Term | Type | Definition | Source |
 | test_image | code | Deterministic generated gradient used as a fallback so the window always has something to show when no document loads. | crates/pictura-app/src/cxxqt_object.rs:3719 |
 | Text engine | cs6 | The closed CS6 text layout, OpenType, and font-metrics engine; behavioral parity only. | docs/00-overview/feasibility-and-non-goals.md:40 |
@@ -908,7 +908,7 @@ The `Type` column is one of:
 | tool-framework | capability | The fixed tool registry with one active tool and keyboard shortcut selection, the Tools panel, the options bar, canvas pointer routing to the active tool, and tool status and cursor hints. | openspec/specs/tools/tool-framework/spec.md:6 |
 | Toolbox | code | The Tools dock: a CS6 single-column list of flyout slots (one button per group), the foreground/background swatches, and the screen-mode toggle. | crates/pictura-app/cpp/toolbox.h:48 |
 | ToolCatalogueEntry | code | The frozen 71-row tool catalogue record holding id, label, shortcut, group and slot, implemented flag, cursor shape, and hotspot; the 10 existing tool ids stay unchanged. | openspec/changes/archive/2026-09-16-m38-icon-cursor-library/proposal.md:18 |
-| ToolController | code | Routes canvas pointer events to the active tool through one switch rather than one class per tool; it also holds combine mode, tolerance, brush parameters, and foreground/background colours. | docs/dev/STATE.md:50 ; crates/pictura-app/cpp/tools.h:123 |
+| ToolController | code | Routes canvas pointer events to the active tool through one switch rather than one class per tool; it also holds combine mode, tolerance, brush parameters, and foreground/background colours. | crates/pictura-app/cpp/tools.h:123 |
 | ToolId | code | The 71-tool CS6 catalogue enum in frozen table order; the order matches the engine tool catalogue (`pictura_script::tool_catalogue`), checked by a Qt Test. | docs/dev/m38-icon-cursor-library.md:32 ; openspec/specs/tools/tool-framework/spec.md:6 ; crates/pictura-app/cpp/tools.h:37 |
 | ToolInfo | code | Per-tool metadata struct: id, asset name, label, shortcut, cursor, hint, group, implemented flag, and cursor hotspot. | crates/pictura-app/cpp/tools.h:98 |
 | Tools panel | cs6 | The left-docked icon grid of tools, one column by default, with a Screen Mode button at the bottom. | docs/02-ui-ux/toolbox-and-options-bar.md:16 |
@@ -921,7 +921,7 @@ The `Type` column is one of:
 | Transform Selection | cs6 | Command placing a transform box around the selection border itself, resampling the coverage mask without touching pixels. | docs/08-selection/transform-selection.md:13 |
 | Transient preview | project | An interactive edit recomputed into a preview layer but not entered into history until commit. | docs/01-architecture/threading-and-concurrency.md:93 |
 | translate_layer | code | Shifts the topmost pixel layer's bounds by `(dx, dy)`. Groups and adjustment layers are ignored; no pixels move, the compositor reads the shifted `rect`. | crates/pictura-render/src/document_ops/crop.rs:51 |
-| translate_layer family | code | Layer translation operations: translate_layer and recompute are the CPU oracle, translate_layer_active composites through the active backend, and translate_layer_rect shifts a rect without recompute. | docs/dev/STATE.md:47 |
+| translate_layer family | code | Layer translation operations: translate_layer and recompute are the CPU oracle, translate_layer_active composites through the active backend, and translate_layer_rect shifts a rect without recompute. | crates/pictura-render/src/lib.rs |
 | translate_layer_active | code | Shifts the topmost pixel layer's bounds by `(dx, dy)` and refreshes the composite through the active backend. | crates/pictura-render/src/document_ops/crop.rs:86 |
 | translate_layer_rect | code | Shifts the topmost pixel layer's bounds by `(dx, dy)` without recompositing. The caller must refresh the dirty region through the active backend. | crates/pictura-render/src/document_ops/crop.rs:69 |
 | Transparency Shapes Layers | cs6 | An advanced-blending option (default on) that restricts effects and knockouts to the layer's opaque pixels. | docs/05-layers/layers-overview.md:104 |
@@ -961,7 +961,7 @@ The `Type` column is one of:
 | WaveType | code | Wave generator shape: Sine, Triangle, or Square. | crates/pictura-filters/src/lib.rs:88 |
 | Wet Edges | cs6 | Brush toggle that builds paint along the stroke edges for a watercolor look. | docs/07-color-painting/brush-engine.md:71 |
 | Wet/Load/Mix | cs6 | Mixer Brush options: Wet sets canvas pickup, Load sets reservoir paint, and Mix sets the canvas-to-reservoir ratio. | docs/07-color-painting/mixer-brush-engine.md:42 |
-| wgpu | code | The safe Rust graphics and compute library based on WebGPU, used by the Rust compositor. | docs/01-architecture/gpu-rendering-pipeline.md:153 ; docs/dev/STATE.md:10 |
+| wgpu | code | The safe Rust graphics and compute library based on WebGPU, used by the Rust compositor. | docs/01-architecture/gpu-rendering-pipeline.md:153 |
 | widgetToImage | code | Maps a widget-space point to document/image coordinates, used by tools to convert pointer events. | crates/pictura-app/cpp/image_view.h:87 |
 | Wind | cs6 | A Stylize filter that places tiny horizontal lines for a windblown effect, with Wind, Blast, and Stagger methods. | docs/06-filters/stylize-filters.md:25 |
 | Work path | cs6 | A temporary, unsaved path that appears in the Paths panel. It can become a selection, vector mask, clipping path, or a raster fill or stroke. | docs/02-ui-ux/panels/paths-panel.md:17 ; docs/03-tools/pen-and-path-tools.md:11 |
@@ -976,7 +976,7 @@ The `Type` column is one of:
 | write_tag | code | Writes an additional-layer-info tagged block: 8BIM signature, 4-byte key, u32 length, data padded to an even length. | crates/pictura-codec/src/lib.rs:963 |
 | XDG Base Directory | project | The Linux path convention for prefs, state, data, and cache, replacing the CS6 `.psp` location model. | docs/11-cross-cutting/preference-storage.md:91 |
 | XDG session store | domain | The interface state file at $XDG_STATE_HOME/kooka-pictura/state.json, written atomically through a temporary file and carrying a schema version. | openspec/specs/document/workspace-persistence/spec.md:48 |
-| XDG state store | project | The session store that persists the window layout and recent files under the freedesktop XDG state directory. | docs/dev/STATE.md:50 |
+| XDG state store | project | The session store that persists the window layout and recent files under the freedesktop XDG state directory. | crates/pictura-app/cpp/session.cpp |
 | XMP | format | ISO 16684-1 metadata layer and the canonical metadata store, embedded in PSD resources 1058/1059/1060 and readable/editable on the Raw Data tab. | docs/01-architecture/rust-core-design.md:33 ; docs/10-workflow-io/file-info-and-metadata.md:80 |
 | ZigZag | cs6 | A Distort filter applying radial displacement with a ridge count and Around Center, Out From Center, or Pond Ripples styles. | docs/06-filters/distort-filters.md:28 |
 | ZigZagStyle | code | ZigZag ridge pattern: AroundCenter, OutFromCenter, or PondRipples. | crates/pictura-filters/src/lib.rs:107 |

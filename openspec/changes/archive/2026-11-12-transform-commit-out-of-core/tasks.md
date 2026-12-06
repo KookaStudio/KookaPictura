@@ -25,6 +25,5 @@
 
 ## 5. Close-out
 
-- [x] 5.1 `docs/dev/STATE.md`.
 - [x] 5.2 `openspec validate --all --strict`, `check-test-plan.py`, one build, `verify-fast`.
 - [x] 5.3 Archive the change.

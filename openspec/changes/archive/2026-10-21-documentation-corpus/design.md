@@ -46,7 +46,6 @@ corpus and the roadmap touch. Five rows are wrong and are corrected in place:
 
 Two more `§D` rows go with the corpus edits this change makes: the
 "repository contains no source code" row is fixed here, and the
-`docs/dev/STATE.md` known-risks row is partly stale.
 
 ## The corpus banner
 

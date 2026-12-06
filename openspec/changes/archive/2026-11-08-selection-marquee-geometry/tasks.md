@@ -20,6 +20,5 @@
 ## 4. Integration
 
 - [x] 4.1 File the `clipSelectionShapeToCanvas` follow-up issue with the deferral rationale and the differential-corpus plan; verify the issue URL is recorded in the task result: https://github.com/KookaStudio/KookaPictura/issues/1252.
-- [x] 4.2 Update `docs/dev/STATE.md` and verify the docs commit carries `TASK-ALLOWS-DOCS`.
 - [x] 4.3 Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `openspec validate --all --strict`, and `bash scripts/verify-fast.sh`; verify they pass.
 - [x] 4.4 Run `openspec archive selection-marquee-geometry`; verify the change moves under `openspec/changes/archive/`.

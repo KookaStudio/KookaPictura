@@ -66,4 +66,4 @@
 - [ ] 7.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [ ] 7.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [ ] 7.3 `openspec validate pattern-fill-layer --strict` and `openspec validate --all --strict`.
-- [ ] 7.4 Commit with the new golden fixture and state the fixture addition and the `PtFl` pattern-location correction in the commit message. No `docs/` change is expected; if the roadmap's P3 entry or `STATE.md` is updated, commit it separately with `TASK-ALLOWS-DOCS`.
+- [ ] 7.4 Commit with the new golden fixture and state the fixture addition and the `PtFl` pattern-location correction in the commit message. No `docs/` change is expected; if the roadmap's P3 entry is updated, commit it separately with `TASK-ALLOWS-DOCS`.

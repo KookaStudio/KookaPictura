@@ -29,4 +29,4 @@
 - [x] 5.1 In `tests/oracle.rs`, when `psd-tools` is available, build a PSD by hand whose layer channel and composite use ZIP/ZIP-with-prediction, then assert `read_psd` recovers the same bytes `psd-tools` decodes from the same file (psd-tools' writer only emits raw/RLE, so it is the decoder oracle).
 - [x] 5.2 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run -p pictura-codec`.
 - [x] 5.3 `bash scripts/verify-full.sh` and a headless self-test run; record the counts.
-- [x] 5.4 Commit the change (roadmap note + `STATE.md` carry `TASK-ALLOWS-DOCS`).
+- [x] 5.4 Commit the change (roadmap note carries `TASK-ALLOWS-DOCS`).

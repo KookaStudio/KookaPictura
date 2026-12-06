@@ -33,7 +33,7 @@
 
 - [x] 6.1 Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, and `cargo test --workspace --doc`; verify all green.
 - [x] 6.2 Build with CMake and run `ctest --test-dir build -R '^tst_' --output-on-failure` offscreen; verify `tst_filter_menu` and the existing suites pass and the self-test budget is unchanged (no new `runSelfTest` checks).
-- [x] 6.3 Update `docs/dev/STATE.md` with the filter-menu resume note and run `openspec validate --all --strict`; verify it is green.
+- [x] 6.3 Document the filter-menu resume note and run `openspec validate --all --strict`; verify it is green.
 - [x] 6.4 Run `bash scripts/verify-fast.sh` and verify it passes.
 
 ## 7. Manual-test review fixes

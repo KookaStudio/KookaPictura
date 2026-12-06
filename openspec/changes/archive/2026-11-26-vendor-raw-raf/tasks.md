@@ -18,5 +18,5 @@
 
 ## 5. Close
 - [x] 5.1 Real-file corpus run (`PICTURA_RAW_CORPUS`)
-- [x] 5.2 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 5.2 ROADMAP, PARITY, PROVENANCE
 - [x] 5.3 Archive the change

@@ -59,5 +59,5 @@
 - [x] 6.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo nextest run --workspace`, `cargo test --workspace --doc`,
   `openspec validate --all --strict`, and `bash scripts/verify-full.sh`.
-- [x] 6.2 Update `docs/dev/STATE.md` with the change record (commit carries
+- [x] 6.2 Document the change record (commit carries
   `TASK-ALLOWS-DOCS`).

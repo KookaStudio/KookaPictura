@@ -39,4 +39,4 @@ and its preview baseline would not survive a rect change.
 
 `pictura-app` (the Apply Image path in `impl_filters`, its preview baseline and
 tests), `pictura-render` (the kernel's documented contract and an integration
-test), and `docs/dev/STATE.md` / `docs/dev/doc-code-parity-gaps.md` (SEL-1).
+test), and `docs/dev/doc-code-parity-gaps.md` (SEL-1).

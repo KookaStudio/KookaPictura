@@ -20,7 +20,7 @@ See `proposal.md` — Why. Current state that shapes the approach:
   rule artifact ids are `proposal`, `specs`, `design`, `tasks`.
 - Collateral flat-path references live in hand-written files only:
   `docs/GLOSSARY.md` (99), root `AGENTS.md`, `DEVELOPING.md`,
-  `docs/dev/STATE.md`, `.serena/memories/`. No script globs `specs/*/`.
+  `.serena/memories/`. No script globs `specs/*/`.
 
 ## Goals / Non-Goals
 
@@ -139,7 +139,7 @@ re-applies them. Moving them would be churn with no reader.
 3. `git mv` the 110 folders into the tree (D1). Verify `openspec list --specs`
    shows nested ids and `openspec show compositing/layer-compositing` resolves.
 4. Rewrite the flat paths in `docs/GLOSSARY.md`, `AGENTS.md`, `DEVELOPING.md`,
-   `docs/dev/STATE.md`, `.serena/memories/`; record the new version/layout.
+  `.serena/memories/`; record the new version/layout.
 5. Add the `DEVELOPING.md` onboarding sections.
 6. Commit the regenerated `.opencode/` tooling (including `sync-specs`).
 

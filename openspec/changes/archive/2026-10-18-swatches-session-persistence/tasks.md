@@ -15,5 +15,5 @@
 
 ## 3. Docs and verification
 
-- [x] 3.1 Update the STATE entry; `openspec validate --all --strict`;
+- [x] 3.1 Run `openspec validate --all --strict`;
   `bash scripts/verify-fast.sh`; archive the change.

@@ -11,8 +11,7 @@
   changes; removal of `REGION_REFRESH_BUDGET` and its fallback; the frame
   connection and panel-refresh throttling; explicit non-goals (resident sources,
   tiles, LoD, COW history, zero-copy present, no compositor/parity change)
-- [x] 1.4 Update `docs/dev/STATE.md` "Next" and
-  `docs/dev/canvas-compositing-plan.md` deferred list (M35–M38 staging)
+- [x] 1.4 Update `docs/dev/canvas-compositing-plan.md` deferred list (M35–M38 staging)
 
 ## 2. Rust: composite owner + `display_dirty` + `image()`/`sample_argb`
 
@@ -96,7 +95,7 @@
 
 - [x] 6.1 `openspec validate m35-cpp-region-blit --strict`;
   `openspec validate --all --strict`
-- [x] 6.2 Update `docs/dev/STATE.md` with the M35 result
+- [x] 6.2 Document the M35 result
 - [ ] 6.3 Archive the change (`openspec archive m35-cpp-region-blit`) and commit
   with the `TASK-ALLOWS-DOCS` marker where docs are touched — **deferred**: this
   close-out is docs-only and explicitly does not commit; archive/commit is left to

@@ -10,5 +10,4 @@
 
 - [x] 2.1 Add a Rust mapping test for the defaults, slot order, and arity.
 - [x] 2.2 Add `tst_custom_filter` (dialog, menu preview and commit, Last Filter) and the Custom slot count to `tst_filter_menu`.
-- [x] 2.3 Update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
 - [x] 2.4 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

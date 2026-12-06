@@ -88,5 +88,5 @@ owned collaborators. The sibling review items have landed (#1160, #1161, #1162,
   <= 760 lines, `frame_includes.h` <= 60 include lines), wired into
   `scripts/verify-fast.sh`.
 - **Rust / bridge / PSD / session format**: unchanged. No dependency added.
-- **Docs**: `docs/GLOSSARY.md` and `docs/dev/STATE.md` follow the new ownership in
+- **Docs**: `docs/GLOSSARY.md` follows the new ownership in
   a separate `TASK-ALLOWS-DOCS` commit.

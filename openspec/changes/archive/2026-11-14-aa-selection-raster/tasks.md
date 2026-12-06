@@ -41,4 +41,4 @@
 - [ ] 6.1 Build the app and run the targeted Qt suites `tst_selection_aa`, `tst_channels_panel`, and `tst_tool_options_persistence` offscreen, plus the app self-test; verify all pass.
 - [ ] 6.2 Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo nextest run --workspace`; verify all pass.
 - [ ] 6.3 Run `python3 scripts/check-test-plan.py` and `bash scripts/verify-fast.sh`; verify both pass.
-- [ ] 6.4 Update `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md` (SEL-6), and `docs/dev/STATE.md`; archive the change with `openspec archive aa-selection-raster` and verify `openspec validate --all --strict` passes.
+- [ ] 6.4 Update `ROADMAP.md`, `docs/dev/doc-code-parity-gaps.md` (SEL-6); archive the change with `openspec archive aa-selection-raster` and verify `openspec validate --all --strict` passes.

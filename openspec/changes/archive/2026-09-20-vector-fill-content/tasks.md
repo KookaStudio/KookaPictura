@@ -32,7 +32,7 @@
 - [x] 5.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 5.2 `bash scripts/verify-full.sh` and a headless self-test (`./build/pictura --headless --self-test`); record counts. Confirm `vector_fill.psd` is byte-stable, the ag-psd oracle ran rather than self-skipped, and no existing golden changed.
 - [x] 5.3 `openspec validate vector-fill-content --strict` and `openspec validate --all --strict`.
-- [x] 5.4 Commit. No `docs/` change (a roadmap/`STATE.md` update stays a separate `TASK-ALLOWS-DOCS` commit). No `CMakeLists.txt` change and no self-test code, so no `ST_FAIL` code is consumed.
+- [x] 5.4 Commit. No `docs/` change (a roadmap update stays a separate `TASK-ALLOWS-DOCS` commit). No `CMakeLists.txt` change and no self-test code, so no `ST_FAIL` code is consumed.
 
 ## 6. Explicitly not done (ceilings)
 

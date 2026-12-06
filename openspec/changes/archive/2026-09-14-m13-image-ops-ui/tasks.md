@@ -27,4 +27,4 @@
 - [x] 4.2 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` green
 - [x] 4.3 `cmake -S . -B build && cmake --build build` green; `xvfb-run -a ./build/pictura --self-test crates/pictura-codec/tests/fixtures/two_layers.psd` exits 0 with the new doc-op assertions logged
 - [x] 4.4 `bash scripts/guard.sh` green (no `docs/` edits)
-- [x] 4.5 Record the milestone in `docs/dev/m13-image-ops-ui.md` and update `docs/dev/STATE.md` (commit message carries `TASK-ALLOWS-DOCS`)
+- [x] 4.5 Record the milestone in `docs/dev/m13-image-ops-ui.md` (commit message carries `TASK-ALLOWS-DOCS`)

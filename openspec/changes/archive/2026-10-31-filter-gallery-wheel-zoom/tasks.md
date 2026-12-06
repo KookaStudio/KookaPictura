@@ -33,7 +33,7 @@
   on the unfixed dialog), the wider Qt layer (2,128 pass), and the Rust
   workspace. The report's only failures are the pre-existing local
   `ramp_Divide.rgba` ImageMagick fixture mismatch and the self-test's exit 283,
-  both documented in `docs/dev/STATE.md` and unrelated to this change.
+  both documented and unrelated to this change.
 - [x] 4.2 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --
   -D warnings`, `scripts/guard.sh`, `openspec validate --all --strict`,
   `scripts/check-test-plan.py`, and `scripts/check-file-size.sh` pass.
@@ -41,5 +41,3 @@
 ## 5. Close out
 
 - [x] 5.1 Archive the change (`openspec archive filter-gallery-wheel-zoom`).
-- [x] 5.2 Add the #840 entry to `docs/dev/STATE.md` and commit it with
-  `TASK-ALLOWS-DOCS`.

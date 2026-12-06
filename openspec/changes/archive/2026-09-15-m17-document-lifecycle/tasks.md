@@ -46,5 +46,4 @@
 - [x] 6.2 `xvfb-run -a ./build/pictura --self-test` and the fixture self-test pass
 - [x] 6.3 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
 - [x] 6.4 `openspec validate --all --strict` and `bash scripts/guard.sh`
-- [x] 6.5 Update `docs/dev/STATE.md` with a `TASK-ALLOWS-DOCS` message
 - [x] 6.6 Archive the change and commit

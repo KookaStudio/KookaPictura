@@ -20,7 +20,7 @@
       Preserve Transparency is off and the layer is not transparency-locked
 - [x] 2.2 `pictura-render`: replace the `ponytail:` note on
       `apply_image_region` with the caller-grows contract
-- [x] 2.3 `docs/dev/STATE.md` and `docs/dev/doc-code-parity-gaps.md` (SEL-1):
+- [x] 2.3 `docs/dev/doc-code-parity-gaps.md` (SEL-1):
       record the grown destination and mark the gap shipped
 
 ## Verification

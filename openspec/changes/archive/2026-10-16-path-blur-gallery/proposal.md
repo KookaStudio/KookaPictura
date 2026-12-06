@@ -38,7 +38,7 @@ there is no oracle.
   row, mapping tests, `tst_filter_menu`, `tst_blur_gallery_*`, and a new
   `tst_path_blur` Qt suite.
 - Documentation: `docs/06-filters/blur-gallery.md`,
-  `docs/11-cross-cutting/open-questions.md`, `docs/dev/STATE.md`.
+  `docs/11-cross-cutting/open-questions.md`.
 
 ## Capabilities
 

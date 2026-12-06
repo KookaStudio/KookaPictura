@@ -121,8 +121,7 @@
   triggers, and the re-run command for an existing tag. Verify the documented
   commands match the workflow (workflow name, tag input, artifact names). This
   is a separate commit (`DEVELOPING.md` is outside `docs/`, so no
-  `TASK-ALLOWS-DOCS` marker is required; if `docs/dev/STATE.md` is also updated,
-  that commit does need the marker).
+  `TASK-ALLOWS-DOCS` marker is required).
 
 ## 9. Integration verification
 

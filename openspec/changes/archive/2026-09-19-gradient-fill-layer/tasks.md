@@ -50,4 +50,4 @@
 - [x] 8.1 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`.
 - [x] 8.2 `bash scripts/verify-full.sh` and a headless self-test; record counts.
 - [x] 8.3 `openspec validate gradient-fill-layer --strict` and `openspec validate --all --strict`.
-- [x] 8.4 Commit with the new golden fixture and state the fixture addition in the commit message. No `docs/` change is expected; if the roadmap's P3 entry or `STATE.md` is updated, commit it separately with `TASK-ALLOWS-DOCS`.
+- [x] 8.4 Commit with the new golden fixture and state the fixture addition in the commit message. No `docs/` change is expected; if the roadmap's P3 entry is updated, commit it separately with `TASK-ALLOWS-DOCS`.

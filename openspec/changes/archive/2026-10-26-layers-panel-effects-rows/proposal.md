@@ -46,4 +46,4 @@ None.
   master switch (`impl_layers.rs`, `cxxqt_object.rs`, `api/layers_api.*`).
 - Dialog: `layer_style_dialog.{h,cpp}` gains the shared effect title/keys table.
 - Tests: `tst_layers_effects` (new suite) and `tst_layers_snapshot`.
-- Docs: `ROADMAP.md`, `docs/dev/STATE.md`.
+- Docs: `ROADMAP.md`.

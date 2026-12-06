@@ -58,5 +58,4 @@ writes, and Photomerge is not built (#619). It moves to its own issue.
   `layers_smart_filters`, `awa_dialog`, `awa_canvas`, `awa_detail`).
 - The kind's arity moves from 7 to 14; Last Filter slots are in-process only,
   so no stored data migrates.
-- `ROADMAP.md`, `PARITY.md`, `docs/dev/doc-code-parity-gaps.md`,
-  `docs/dev/STATE.md`; Panorama gets a follow-up issue.
+- `ROADMAP.md`, `PARITY.md`, `docs/dev/doc-code-parity-gaps.md`; Panorama gets a follow-up issue.

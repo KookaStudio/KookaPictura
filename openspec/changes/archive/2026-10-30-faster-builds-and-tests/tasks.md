@@ -72,7 +72,7 @@ measurement in group 8. Nothing in groups 0–7 builds, compiles or runs tests i
   - note that sccache does not cache incremental workspace crates.
 - [x] 7.3 `.serena/memories/suggested_commands.md`: drop the doctest command (line 31) and "doctests" from the `test-report.sh` line (line 23). In `conventions.md` and `tech_stack.md`, replace the `oracles` job and the doctest step with the `test` job and `doctest = false`.
 - [x] 7.4 `docs/dev/testing-conventions.md`: drop the doctest summary (line 36) and the `cargo test --workspace --doc` step (line 55), and replace the dedicated `oracles` job paragraph (about line 99) with the `test` job. Also replace the CI `oracles` job mentions in `docs/dev/opencv-feature-mapping.md` with the `test` job. Commit these docs files alone, with `TASK-ALLOWS-DOCS` after the description: `docs: drop doctests and the oracles job from testing conventions (#1042) TASK-ALLOWS-DOCS`.
-- [x] 7.5 `docs/dev/STATE.md`: record the change and its measurements, and drop `cargo test --workspace --doc` and the `-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld` configure from its Commands block. Commit it with 7.4 under the same `TASK-ALLOWS-DOCS` rule.
+- [x] 7.5 Record the change and its measurements, and drop `cargo test --workspace --doc` and the `-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld` configure from its Commands block. Commit it with 7.4 under the same `TASK-ALLOWS-DOCS` rule.
 
 ## 8. Measure and verify (the single compile, then config-only re-measurements)
 

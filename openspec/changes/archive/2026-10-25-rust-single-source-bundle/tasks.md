@@ -165,7 +165,7 @@ after the single build in group 6, not per task.
       - The self-test budget and file-size ceilings must not grow; tighten any
         allowlist ceiling a shrunk file now allows.
       - Every per-task verification above runs here.
-- [x] 6.2 Update `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`), and `ROADMAP.md` only if
+- [x] 6.2 Update `ROADMAP.md` only if
       an item is affected. After 6.1 passes, run
       `openspec archive rust-single-source-bundle`, then verify with
       `openspec validate --all --strict` and

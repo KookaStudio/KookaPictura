@@ -122,7 +122,7 @@
   `openspec validate --all --strict`
 - [x] 5.4 `git status --porcelain` is scoped to this proposal (the M43 code plus
   docs and OpenSpec; no unrelated files)
-- [x] 5.5 Record the M43 proposal in `docs/dev/STATE.md` (capability count stays
-  60 after archive) — STATE is handled separately
+- [x] 5.5 Record the M43 proposal (capability count stays
+  60 after archive)
 - [ ] 5.6 Archive the change (`openspec archive m43-panel-multicolumn`) and
   commit — deferred; this task does not commit

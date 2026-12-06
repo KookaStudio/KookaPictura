@@ -23,6 +23,6 @@
 
 ## 5. Docs and verification
 
-- [x] 5.1 Update `docs/dev/STATE.md` and `docs/dev/psd-support-roadmap.md` with the shipped change and its ceilings.
+- [x] 5.1 Update `docs/dev/psd-support-roadmap.md` with the shipped change and its ceilings.
 - [x] 5.2 `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run -p pictura-core -p pictura-adjust -p pictura-render -p pictura-codec`, `cargo test --workspace --doc`, `openspec validate hdr-conversion --strict`, file-size gate.
 - [x] 5.3 CMake build + `./build/pictura --headless --self-test`.

@@ -17,5 +17,5 @@
 ## 4. Close
 - [x] 4.1 Render each fitted body beside its camera JPEG
 - [x] 4.2 Follow-up issue for the bodies still without colour
-- [x] 4.3 ROADMAP, PARITY, PROVENANCE and STATE.md
+- [x] 4.3 ROADMAP, PARITY, PROVENANCE
 - [x] 4.4 Archive the change

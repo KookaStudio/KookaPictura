@@ -46,5 +46,5 @@
 - [x] 3.2 `ctest --test-dir build -R '^(tst_fill_tools|tst_move_feedback)$'`
 - [x] 3.3 `TASK_ALLOWS_DOCS=1 bash scripts/verify-fast.sh` (the only failure is the pre-existing `ramp_Divide` oracle)
 - [x] 3.4 `openspec validate grow-pixel-layers --strict`
-- [x] 3.5 Update `docs/dev/STATE.md`, `ROADMAP.md` and
+- [x] 3.5 Update `ROADMAP.md` and
       `docs/dev/doc-codec-parity-gaps.md` (SEL-1) with `TASK-ALLOWS-DOCS`

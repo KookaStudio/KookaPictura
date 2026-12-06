@@ -45,7 +45,7 @@
 
 - [x] 6.1 Write `layer_decline_is_counted` in `crates/pictura-render/src/metrics.rs`; verify it fails until the counter exists.
 - [x] 6.2 Add the per-layer decline counter, the additive `Counters::layer_declines` field, and the app metrics JSON `layer_declines` object next to `declines`; verify `cargo nextest run -p pictura-render -p pictura-app`.
-- [x] 6.3 Update the GPU eligibility bullet in `docs/dev/STATE.md` and the perf notes it references; verify `bash scripts/guard.sh` (the docs commit carries `TASK-ALLOWS-DOCS`).
+- [x] 6.3 Update the GPU eligibility bullet and the perf notes it references; verify `bash scripts/guard.sh` (the docs commit carries `TASK-ALLOWS-DOCS`).
 - [x] 6.4 Re-run `python3 scripts/check-test-plan.py` and update any renamed test reference in `test-plan.md`.
 
 ## 7. Integration and archive

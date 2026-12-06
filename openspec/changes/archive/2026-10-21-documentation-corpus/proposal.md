@@ -72,7 +72,7 @@ adds the contract that keeps the two from drifting apart again.
 - `docs/`: 141 files — 137 banners, `docs/README.md`,
   `docs/00-overview/product-overview.md`,
   `docs/00-overview/feasibility-and-non-goals.md`,
-  `docs/dev/doc-code-parity-gaps.md`, and `docs/dev/STATE.md`. Carries
+  `docs/dev/doc-code-parity-gaps.md`. Carries
   `TASK-ALLOWS-DOCS`.
 - `scripts/check-doc-claims.py` (new) and `scripts/guard.sh` (rules 12 and 13).
 - `openspec/specs/meta/documentation-corpus/spec.md` (new, via archive).

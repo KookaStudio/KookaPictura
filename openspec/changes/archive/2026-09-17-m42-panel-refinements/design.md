@@ -223,7 +223,7 @@ button. No document, codec, bridge, compositor, PSD, session-schema, or on-disk
 format change, so no data migration is needed. Sequence: freeze the brief and
 the per-panel menu tables → Phase A chrome fixes → Phase B strip drag → Phase C
 flyout refinement → Phase D per-widget menus → Phase E in-window overlay →
-Phase F self-tests → STATE.
+Phase F self-tests.
 
 ## Open Questions
 

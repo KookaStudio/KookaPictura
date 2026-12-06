@@ -19,5 +19,5 @@
 - [x] 3.1 Engine unit tests: identity, translation, each tool's direction, Alt reversals, freeze, reconstruct/restore, scale-to-fit, far-off strokes, view rendering, mesh contours.
 - [x] 3.2 Store test and `filter_map` mapping test.
 - [x] 3.3 `tst_liquify_dialog`: modes, shortcuts, preview, restore/reconstruct, freeze, cancel, OK, Load Last Mesh, Last Filter Settings, zoom menu, View Options.
-- [x] 3.4 Update `docs/06-filters/liquify.md` and `docs/dev/STATE.md` (`TASK-ALLOWS-DOCS`).
+- [x] 3.4 Update `docs/06-filters/liquify.md` (`TASK-ALLOWS-DOCS`).
 - [x] 3.5 Run `bash scripts/verify-full.sh` and `openspec validate --all --strict`.

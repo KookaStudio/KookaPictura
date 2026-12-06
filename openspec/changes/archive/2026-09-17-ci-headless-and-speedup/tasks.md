@@ -24,7 +24,7 @@
 ## 4. Documentation
 
 - [x] 4.1 Update `AGENTS.md`: document the test suite (nextest/cargo test, oracle self-skip vs installed), the headless mode (`--headless`, offscreen), and the new cache/linker/parallel build commands
-- [x] 4.2 Update `docs/dev/STATE.md` command list and milestone anchor (M43 archived; this change's status)
+- [x] 4.2 Record the command list and milestone status (M43 archived; this change's status)
 - [x] 4.3 Update `docs/01-architecture/build-and-packaging.md` Qt QPA options with `offscreen`, and `docs/11-cross-cutting/testing-strategy.md` with the actual `--headless` mechanism and CI tiers
 
 ## 5. Verification

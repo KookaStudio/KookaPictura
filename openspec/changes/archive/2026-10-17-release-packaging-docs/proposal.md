@@ -17,11 +17,11 @@ its declared manifest sources before the sandboxed compile runs offline.
 - Check off the stale `ROADMAP.md` installers item and name the shipped
   artifacts: AppImage, `.deb`/`.rpm`, snap, Flatpak, Windows portable/installer,
   and macOS DMG.
-- Add the #703/#710 release-build-hardening entry to `docs/dev/STATE.md`,
+- Record the #703/#710 release-build-hardening changes,
   including the archived `release-build-hardening` change and the temporary
   dry-run widening that was reverted before merge.
-- Mark `docs/dev/flatpak-offline-memo.md` superseded by the shipped manifest and
-  the packaging sections of `DEVELOPING.md`.
+- Point developers to the shipped Flatpak manifest and the packaging
+  sections of `DEVELOPING.md`.
 
 ## Capabilities
 
@@ -38,6 +38,6 @@ its declared manifest sources before the sandboxed compile runs offline.
 
 - **Specs**: `openspec/specs/meta/flatpak-release-build/spec.md` (via this
   change's delta).
-- **Docs**: `ROADMAP.md`, `docs/dev/STATE.md`, `docs/dev/flatpak-offline-memo.md`.
+- **Docs**: `ROADMAP.md`.
 - **Code/CI**: none. This is a docs and spec wording correction; the shipped
   workflows, manifest, and packaging scripts are unchanged.

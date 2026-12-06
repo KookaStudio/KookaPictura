@@ -19,4 +19,4 @@
 
 ## 4. Docs
 
-- [x] 4.1 Reconcile the spec constraints, menus, ROADMAP, parity register, STATE
+- [x] 4.1 Reconcile the spec constraints, menus, ROADMAP and parity register

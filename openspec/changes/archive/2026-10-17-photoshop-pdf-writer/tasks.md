@@ -54,7 +54,7 @@
 ## 4. CI, docs, close-out
 
 - [x] 4.1 `.github/workflows/ci.yml`: poppler-utils, ghostscript, qpdf.
-- [x] 4.2 `docs/dev/doc-code-parity-gaps.md` WF-2, `docs/dev/STATE.md`
+- [x] 4.2 `docs/dev/doc-code-parity-gaps.md` WF-2
   (`TASK-ALLOWS-DOCS`, separate commit).
 - [ ] 4.3 Follow-up issues: JPEG2000 encoding; spot-colour channels; Proof
   Setup colour option.

@@ -20,7 +20,6 @@ document state they belong to". Phase 2 moved the document state into
 `DocumentSession` and the per-kind begin rules onto the plain-Rust state —
 `slot_allows` and `active_session_kind` are `PictureViewRust` methods — while
 the live-gesture fields stayed flat on `PictureViewRust`.
-`docs/dev/STATE.md` still records the deferred decision.
 
 ## What Changes
 
@@ -94,7 +93,6 @@ None.
   `crates/pictura-app/src/cxxqt_object/document_session/tests.rs`, a new Qt
   case in `crates/pictura-app/cpp/tests/tst_document_session.cpp`, and the
   existing Rust and Qt suites as the regression oracle.
-- `docs/dev/STATE.md` records the slot as an owned value instead of a rule
-  over the gesture fields.
+- The slot owns its value independently of the gesture fields.
 - No new dependencies. No change to the PSD format, the history format, the
   rendered pixels, the signal counts, or the self-test exit codes.
