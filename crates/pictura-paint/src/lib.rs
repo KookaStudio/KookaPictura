@@ -18,6 +18,7 @@ pub mod smudge;
 pub mod spacing;
 pub mod stamp;
 pub mod stroke;
+pub mod texture;
 pub mod tip;
 pub mod tone;
 mod tone_native;
@@ -79,6 +80,13 @@ pub struct StrokeConfig {
     /// Wet Edges: the accumulated coverage goes through [`tip::wet_edge`], so a
     /// built-up interior paints lighter than its partially covered rim.
     pub wet_edges: bool,
+    /// Noise: the soft edge of the accumulated coverage takes a fixed
+    /// per-pixel variation ([`tip::noise_edge`]); full and empty coverage are
+    /// left alone.
+    pub noise: bool,
+    /// Smoothing: the path between samples follows a curve through them
+    /// instead of straight segments.
+    pub smoothing: bool,
     pub flip_x: bool,
     pub flip_y: bool,
     pub auto_erase: bool,
@@ -88,7 +96,8 @@ pub struct StrokeConfig {
     /// Scale each dab's flow and opacity cap by the sample pressure (the
     /// options bar's "Always use Pressure for Opacity").
     pub pressure_opacity: bool,
-    /// Shape Dynamics, Scattering, Color Dynamics, Transfer, and Brush Pose.
+    /// Shape Dynamics, Scattering, Texture, Dual Brush, Color Dynamics,
+    /// Transfer, and Brush Pose.
     pub dynamics: dynamics::Dynamics,
     /// A bristle tip: the dab is the union of individual bristle tracks instead
     /// of one smooth profile. `None` is the smooth tip every other brush uses.
@@ -167,6 +176,8 @@ impl Default for StrokeConfig {
             roundness_jitter: 0,
             grain: 0,
             wet_edges: false,
+            noise: false,
+            smoothing: false,
             flip_x: false,
             flip_y: false,
             auto_erase: false,
@@ -182,7 +193,7 @@ pub use bristle::{BristleDab, BristleShape, BristleTip};
 pub use fill::Alpha;
 pub use healing::HealStroke;
 pub use stroke::{paint_stroke, Coverage, PaintError, Stroke, StrokeKind, StrokeOutcome};
-pub use tip::{tip_coverage, wet_edge};
+pub use tip::{noise_edge, tip_coverage, wet_edge};
 
 #[cfg(test)]
 mod tests {

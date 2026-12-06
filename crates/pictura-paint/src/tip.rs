@@ -126,6 +126,18 @@ pub fn wet_edge(coverage: u8) -> u8 {
     ((1.3 * a * (1.0 - 0.76 * a)).clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// Noise's transfer at document pixel `(x, y)`: the coverage moves by up to
+/// ±50 % of `4·a·(1 − a)`, a fixed per-pixel amount, so a soft edge turns
+/// grainy while full and empty coverage stay put.
+/// ponytail: CS6's noise amplitude and grain size are closed; this is the
+/// documented behaviour (noise on soft tips only), not a measured fit.
+pub fn noise_edge(coverage: u8, x: i32, y: i32) -> u8 {
+    let a = coverage as f32 / 255.0;
+    let edge = 4.0 * a * (1.0 - a);
+    let n = crate::fill::pixel_noise(x, y) * 2.0 - 1.0;
+    ((a + n * edge * 0.5).clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,6 +330,25 @@ mod tests {
             ..StrokeConfig::default()
         };
         assert_eq!(TipParams::new(&elliptical).x_span(0.0), Some((-20.0, 20.0)));
+    }
+
+    #[test]
+    fn noise_edge_moves_soft_coverage_only() {
+        for (x, y) in [(0, 0), (7, 3), (-5, 11), (100, 200)] {
+            assert_eq!(noise_edge(0, x, y), 0);
+            assert_eq!(noise_edge(255, x, y), 255);
+        }
+        let soft: Vec<u8> = (0..64).map(|x| noise_edge(128, x, 0)).collect();
+        assert!(soft.iter().any(|&v| v != 128), "a soft edge varies");
+        assert!(soft.iter().any(|&v| v < 100) && soft.iter().any(|&v| v > 156));
+        // Near-full coverage moves only a little: 4·a·(1 − a) is small there.
+        let firm: Vec<u8> = (0..64).map(|x| noise_edge(240, x, 0)).collect();
+        assert!(firm.iter().all(|&v| v >= 205), "{firm:?}");
+        assert_eq!(
+            noise_edge(128, 9, 4),
+            noise_edge(128, 9, 4),
+            "fixed per pixel"
+        );
     }
 
     #[test]

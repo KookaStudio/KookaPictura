@@ -17,8 +17,8 @@ use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
 use pictura_paint::bristle::{BristleShape, BristleTip};
 use pictura_paint::bucket::{self, BucketSource};
 use pictura_paint::dynamics::{
-    ColorDynamics, Control, Dynamics, PoseDynamics, ScatterDynamics, ShapeDynamics,
-    TransferDynamics,
+    BlendMode, ColorDynamics, Control, DualBrushDynamics, Dynamics, PoseDynamics, ScatterDynamics,
+    ShapeDynamics, TextureDynamics, TransferDynamics,
 };
 use pictura_paint::eraser::{
     begin_erase, ensure_alpha, magic_erase, BackgroundEraseOptions, EraserMode,
@@ -32,6 +32,7 @@ use pictura_paint::stamp::{
     layer_surface, sample_scope, surface_from_composite, surface_from_composite_rect,
     CloneSampling, SourceTransform, StampSource,
 };
+use pictura_paint::texture::{DUAL_MODES, TEXTURE_MODES};
 use pictura_paint::tone::{SpongeMode, Tone, ToneOptions, ToneRange};
 use pictura_paint::{paint_stroke, Rgba, Stroke, StrokeConfig, StrokeKind, StrokeSample};
 
@@ -154,6 +155,30 @@ fn dynamics_of(d: &PaintDynamics) -> Dynamics {
             count_control: control(d.count_control, d.count_fade),
             count_jitter: d.count_jitter.clamp(0, 100) as u8,
         },
+        texture: TextureDynamics {
+            enabled: d.texture_enabled,
+            pattern: d.texture_pattern.clamp(0, u8::MAX as i32) as u8,
+            invert: d.texture_invert,
+            scale: d.texture_scale.clamp(1, 1000) as u16,
+            each_tip: d.texture_each_tip,
+            mode: BlendMode::from_index(&TEXTURE_MODES, d.texture_mode),
+            depth: d.texture_depth.clamp(0, 100) as u8,
+            min_depth: d.texture_min_depth.clamp(0, 100) as u8,
+            depth_jitter: d.texture_depth_jitter.clamp(0, 100) as u8,
+            depth_control: control(d.texture_depth_control, d.texture_depth_fade),
+            brightness: d.texture_brightness.clamp(-150, 150) as i16,
+            contrast: d.texture_contrast.clamp(-150, 150) as i16,
+        },
+        dual: DualBrushDynamics {
+            enabled: d.dual_enabled,
+            mode: BlendMode::from_index(&DUAL_MODES, d.dual_mode),
+            diameter: d.dual_diameter.clamp(1, 5000) as u32,
+            hardness: d.dual_hardness.clamp(0, 100) as u8,
+            spacing: d.dual_spacing.clamp(1, 1000) as u16,
+            scatter: d.dual_scatter.clamp(0, 1000) as u16,
+            both_axes: d.dual_both_axes,
+            count: d.dual_count.clamp(1, 16) as u8,
+        },
         color: ColorDynamics {
             enabled: d.color_enabled,
             apply_per_tip: d.apply_per_tip,
@@ -199,6 +224,8 @@ pub(super) fn tip_config(tip: &PaintTip) -> StrokeConfig {
         roundness_jitter: tip.roundness_jitter.clamp(0, 100) as u8,
         grain: tip.grain.clamp(0, 100) as u8,
         wet_edges: tip.wet_edges,
+        noise: tip.noise,
+        smoothing: tip.smoothing,
         dynamics: dynamics_of(&tip.dynamics),
         bristle: tip.bristle_enabled.then(|| BristleTip {
             shape: BristleShape::from_index(tip.bristle_shape),

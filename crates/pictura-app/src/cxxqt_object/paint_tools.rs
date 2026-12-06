@@ -82,6 +82,32 @@ pub mod ffi {
         lock_pose: bool,
         lock_texture: bool,
         lock_dual: bool,
+        /// Texture: `texture_pattern` indexes the generated patterns, `texture_mode` the
+        /// CS6 Texture mode menu, `texture_scale` 1–1000 %, depths 0–100 %,
+        /// brightness and contrast −150…150.
+        texture_enabled: bool,
+        texture_pattern: i32,
+        texture_invert: bool,
+        texture_scale: i32,
+        texture_each_tip: bool,
+        texture_mode: i32,
+        texture_depth: i32,
+        texture_min_depth: i32,
+        texture_depth_jitter: i32,
+        texture_depth_control: i32,
+        texture_depth_fade: i32,
+        texture_brightness: i32,
+        texture_contrast: i32,
+        /// Dual Brush: a round secondary tip; `dual_mode` indexes the CS6 Dual
+        /// Brush mode menu.
+        dual_enabled: bool,
+        dual_mode: i32,
+        dual_diameter: i32,
+        dual_hardness: i32,
+        dual_spacing: i32,
+        dual_scatter: i32,
+        dual_both_axes: bool,
+        dual_count: i32,
     }
 
     /// The brush tip every paint tool here shares: the Brush panel's Brush Tip
@@ -89,7 +115,8 @@ pub mod ffi {
     /// `angle` −180–180°, `spacing` a percentage of the diameter. The
     /// dynamics: `count` dabs per step (1–16), `scatter` % of the diameter,
     /// `size_jitter` / `roundness_jitter` %, `angle_jitter` degrees, and
-    /// `grain` % (the pencil's paper texture), and `wet_edges` (Wet Edges).
+    /// `grain` % (the pencil's paper texture), `wet_edges` (Wet Edges), and
+    /// the Noise and Smoothing toggles.
     #[namespace = "pictura"]
     struct PaintTip {
         diameter: i32,
@@ -111,6 +138,8 @@ pub mod ffi {
         bristle_length: i32,
         bristle_thickness: i32,
         bristle_stiffness: i32,
+        noise: bool,
+        smoothing: bool,
     }
 
     unsafe extern "C++" {

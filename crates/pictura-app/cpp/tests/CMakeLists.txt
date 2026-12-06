@@ -170,6 +170,7 @@ set(PICTURA_QT_TEST_DRIVER_paint
     tst_stamp_hold
     tst_brush_airbrush
     tst_brush_dynamics
+    tst_brush_texture_dual
     tst_bristle_brushes
     tst_pen_tools
     tst_pointer_pressure

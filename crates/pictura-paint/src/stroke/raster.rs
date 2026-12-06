@@ -7,6 +7,7 @@ use std::ops::Range;
 use super::{PlaneIndex, Stencil};
 use crate::bristle::BristleDab;
 use crate::healing::RgbaImage;
+use crate::texture::{DualMask, TextureTile};
 use crate::tip::TipParams;
 use crate::PaintMode;
 use pictura_core::{Layer, Plane, PsdRect, TileMut};
@@ -33,6 +34,10 @@ pub(super) struct DabRaster<'a> {
     pub(super) params: &'a TipParams,
     pub(super) bristle: Option<&'a BristleDab>,
     pub(super) sampled: Option<&'a super::SampledTip>,
+    pub(super) texture: Option<&'a TextureTile>,
+    /// This dab's Texture Each Tip depth.
+    pub(super) texture_depth: f32,
+    pub(super) dual: Option<&'a DualMask<'a>>,
     pub(super) dab_x: f32,
     pub(super) dab_y: f32,
     pub(super) flow: f32,
@@ -126,12 +131,43 @@ impl DabRaster<'_> {
             if cov <= 0.0 {
                 continue;
             }
+            let cfg = &self.stencil.cfg;
+            // Texture and Noise are keyed to the document, so the pattern
+            // stays put when the layer's rect differs from the canvas.
+            let (gx, gy) = (
+                lx + self.stencil.rect.left,
+                ly as i32 + self.stencil.rect.top,
+            );
+            let cov = match self.dual {
+                Some(dual) => dual.apply(cov, lx as f32 + 0.5, dy + self.dab_y),
+                None => cov,
+            };
+            let cov = match self.texture {
+                Some(tile) if cfg.dynamics.texture.each_tip => {
+                    tile.apply(cov, gx, gy, self.texture_depth)
+                }
+                _ => cov,
+            };
+            if cov <= 0.0 {
+                continue;
+            }
             let at = r * cell.w + (lx as usize - cell.x);
             let acc = 1.0 - (1.0 - cell.scratch[at] as f32 / 255.0) * (1.0 - self.flow * cov);
             let v = (acc.clamp(0.0, 1.0) * 255.0).round() as u8;
             cell.scratch[at] = v;
-            let cfg = &self.stencil.cfg;
             let v = if cfg.wet_edges { crate::wet_edge(v) } else { v };
+            let v = match self.texture {
+                Some(tile) if !cfg.dynamics.texture.each_tip => {
+                    let depth = cfg.dynamics.texture.depth as f32 / 100.0;
+                    (tile.apply(v as f32 / 255.0, gx, gy, depth) * 255.0).round() as u8
+                }
+                _ => v,
+            };
+            let v = if cfg.noise {
+                crate::noise_edge(v, gx, gy)
+            } else {
+                v
+            };
             // The pencil's paper grain: a fixed alpha modulation keyed to the
             // layer coordinates. It dims the stroke by up to `grain` % where the
             // noise is lowest instead of dropping pixels to zero, which would

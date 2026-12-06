@@ -10,6 +10,7 @@ use crate::replace::{dab_bounds, ColorReplacer, ReplaceOptions};
 use crate::smudge::{SmudgeBrush, SmudgeOptions};
 use crate::spacing::DabPlacer;
 use crate::stamp::StampSource;
+use crate::texture::{DualTrail, TextureTile};
 use crate::tip::TipParams;
 use crate::tone::{ToneBrush, ToneOptions};
 use crate::tone_native::NativeToneBrush;
@@ -155,6 +156,12 @@ pub struct Stroke {
     last_tangent: f32,
     initial_tangent: f32,
     last_sample: Option<(f32, f32)>,
+    /// The sample before `last_sample`, for Smoothing's curve.
+    prev_sample: Option<(f32, f32)>,
+    /// Texture's pattern, resolved once at the start.
+    texture: Option<TextureTile>,
+    /// Dual Brush's secondary stamps.
+    dual: Option<DualTrail>,
     /// The dab index and the color chosen once for a per-stroke Color
     /// Dynamics setting.
     dab_index: u32,
@@ -249,6 +256,9 @@ impl Stroke {
             last_tangent: 0.0,
             initial_tangent: 0.0,
             last_sample: None,
+            prev_sample: None,
+            texture: cfg.dynamics.texture.tile(),
+            dual: DualTrail::new(&cfg.dynamics.dual),
             dab_index: 0,
             stroke_color: None,
             per_dab,
@@ -485,10 +495,24 @@ impl Stroke {
             self.initial_tangent = tangent;
         }
         self.last_tangent = tangent;
+        let path = if cfg.smoothing {
+            smoothing::smooth_path(self.prev_sample, self.last_sample, (sx, sy))
+        } else {
+            vec![(sx, sy)]
+        };
+        self.prev_sample = self.last_sample;
         self.last_sample = Some((sx, sy));
 
         let mut dabs = Vec::new();
-        self.placer.feed(sx, sy, &mut dabs);
+        if let Some(dual) = self.dual.as_mut() {
+            dual.begin_step();
+        }
+        for (px, py) in path {
+            self.placer.feed(px, py, &mut dabs);
+            if let Some(dual) = self.dual.as_mut() {
+                dual.feed(px, py, tangent);
+            }
+        }
         self.last_pressure = s.pressure.clamp(0.0, 1.0);
         self.last_input = input;
         // ponytail: the placer keeps the stroke's spacing; CS6 scales spacing
@@ -566,6 +590,8 @@ impl Stroke {
             source,
             inverse_grayscale,
             coverage_clip,
+            texture,
+            dual,
             ..
         } = self;
         let path: &[usize] = layer_path;
@@ -641,8 +667,14 @@ impl Stroke {
             if x1 < x0 {
                 continue;
             }
+            let dual_mask = dual
+                .as_ref()
+                .map(|d| d.near(x0 as f32, y0 as f32, (x1 + 1) as f32, (y1 + 1) as f32));
             let raster = DabRaster {
                 params: &params,
+                texture: texture.as_ref(),
+                texture_depth: dab.texture_depth,
+                dual: dual_mask.as_ref(),
                 bristle: bristle_dab.as_ref(),
                 sampled: sampled_tip.as_ref(),
                 dab_x: dab.x,
@@ -1068,6 +1100,7 @@ pub(crate) fn parse_layer_path(path: &str) -> Option<Vec<usize>> {
 mod blend;
 mod dynamics;
 mod per_dab;
+mod smoothing;
 mod stencil;
 use dynamics::PlacedDab;
 pub use stencil::Coverage;
@@ -1079,6 +1112,8 @@ mod grow;
 mod hold_tests;
 mod raster;
 mod saved;
+#[cfg(test)]
+mod texture_tests;
 use saved::Saved;
 mod surface;
 #[cfg(test)]

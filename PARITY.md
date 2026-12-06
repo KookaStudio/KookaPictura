@@ -211,7 +211,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-72 | Single Row Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-73 | Single Column Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-74 | Brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | — | — |
-| P-TOOL-75 | Brush dynamics | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Texture and Dual Brush remain; the control model, Shape Dynamics, Scattering, Colour Dynamics, Transfer, Pose, and padlocks ship | SYS-4 |
+| P-TOOL-75 | Brush dynamics | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | Texture modes, the Dual Brush operator, Noise, and Smoothing are approximate; the Dual Brush secondary is a round tip, so Flip waits for #1752 | — |
 | P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Round/elliptical and bristle tips ship; sampled, erodible, and airbrush tips plus Define Brush Preset remain | SYS-5 |
 | P-TOOL-77 | Bristle brushes | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Engine and presets ship; OpenGL preview, .abr bristle keys, and tilt-driven projection remain | #1520 |
 | P-TOOL-78 | Mixer brush engine | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Load Solid Colors Only and shortcuts remain | #540 |
@@ -499,7 +499,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 ## Largest remaining gaps
 
 - **Cross-cutting depth (SYS-2, #490):** documented bit-depth and colour-mode gates are implemented across filters, adjustments, tools, selections and healing; unconfirmed cells retain prior behavior, and native editing limits remain. Unconfirmed and native precision limits remain recorded in the OpenSpec availability audit.
-- **Painting depth (SYS-4, #492; SYS-5, #493):** brush Texture and Dual Brush, sampled/erodible tips, and Define Brush Preset remain; P-TOOL-75 and P-TOOL-76.
+- **Painting depth (SYS-5, #493):** sampled/erodible tips and Define Brush Preset remain; P-TOOL-76.
 - **Automation (AUTO-4, #619; AUTO-5, #620):** Image Processor, most Automate commands, droplets, and additional scripting APIs remain; P-AUT-04 through P-AUT-13.
 - **CC-only generative and cloud (non-goal:feasibility:76):** Generative Fill/Expand, Generate Image, Neural Filters, Relight, Libraries, Cloud Documents, and UXP remain outside the local product; P-FLT-34 through P-FLT-37, P-FLT-39, and P-AUT-19 through P-AUT-22.
 - **Extended-only (non-goal:feasibility:72):** 3D layers, the 3D panel, 3D file import, and the ten 3D tools are missing; P-LAY-40, P-PAN-26, and the P-TOOL 3D rows.
