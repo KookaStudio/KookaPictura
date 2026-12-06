@@ -2,6 +2,8 @@
 // Import PDF and Rasterize Generic EPS Format dialogs, one untitled document
 // per chosen page or image, the warnings box, and File > Open As.
 
+#include "localization.h"
+
 #include "import_save_coordinator.h"
 #include "icons.h"
 
@@ -132,7 +134,7 @@ void ImportSaveCoordinator::reportImportError(const QString& path, const QString
 {
     if (hooks_.showStatus) {
         hooks_.showStatus(
-            tr("Could not open %1: %2").arg(QFileInfo(path).fileName(), reason.trimmed()),
+            tr("Could not open %1: %2").arg(isolateUiData(QFileInfo(path).fileName()), reason.trimmed()),
             0);
     }
 }
@@ -144,7 +146,7 @@ bool ImportSaveCoordinator::askPdfPassword(const QString& path, bool refused,
     ask.setObjectName(QStringLiteral("pdfPasswordPrompt"));
     ask.setWindowTitle(tr("Password"));
     ask.setLabelText(refused ? tr("The password is incorrect. Password:")
-                             : tr("\"%1\" is protected. Password:").arg(QFileInfo(path).fileName()));
+                             : tr("\"%1\" is protected. Password:").arg(isolateUiData(QFileInfo(path).fileName())));
     ask.setTextEchoMode(QLineEdit::Password);
     if (!runImportDialog(ask)) {
         return false;

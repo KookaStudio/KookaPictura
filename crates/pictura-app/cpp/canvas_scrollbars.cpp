@@ -17,6 +17,7 @@ namespace pictura {
 CanvasScrollBars::CanvasScrollBars(QWidget* parent)
     : QWidget(parent)
 {
+    setLayoutDirection(Qt::LeftToRight);
     grid_ = new QGridLayout(this);
     grid_->setContentsMargins(0, 0, 0, 0);
     grid_->setSpacing(0);

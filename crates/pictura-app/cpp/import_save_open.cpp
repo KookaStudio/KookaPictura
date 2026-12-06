@@ -5,6 +5,8 @@
 // cancelled one. The synchronous wrappers pump a local event loop for the
 // self-test, the control server, and tests.
 
+#include "localization.h"
+
 #include "import_save_coordinator.h"
 #include "icons.h"
 
@@ -209,7 +211,8 @@ void ImportSaveCoordinator::waitForOpensForTest()
 }
 
 void ImportSaveCoordinator::finishOpen(quint64 token, OpenOutcome outcome, const QString& error,
-                                       quint32 code, bool memoryRefused)
+                                       quint32 code, bool memoryRefused,
+                                       const QString& displayError)
 {
     if (token == 0 || finishedOpens_.contains(token)) {
         return;
@@ -234,6 +237,8 @@ void ImportSaveCoordinator::finishOpen(quint64 token, OpenOutcome outcome, const
     } else if (outcome == OpenOutcome::Failed && code == 0) {
         code = quint32(OperationStatus::Host);
     }
+    emit documentOpenDisplayFinished(token, int(outcome), error,
+                                     displayError.isNull() ? error : displayError);
     emit documentOpenFinished(token, int(outcome), error, code, memoryRefused);
 }
 
@@ -306,7 +311,7 @@ void ImportSaveCoordinator::reportOpenFailure(int index, const QString& status)
     case OpenKind::SmartObject:
         if (hooks_.showStatus) {
             hooks_.showStatus(tr("Open As Smart Object: %1 is not a supported image")
-                                  .arg(documents_.documentName(index)),
+                                  .arg(isolateUiData(documents_.documentName(index))),
                               0);
         }
         break;
@@ -316,7 +321,7 @@ void ImportSaveCoordinator::reportOpenFailure(int index, const QString& status)
             if (hooks_.showStatus) {
                 hooks_.showStatus(
                     memoryRefusalMessage(
-                        tr("open %1").arg(documents_.documentName(index))),
+                        tr("open %1").arg(isolateUiData(documents_.documentName(index)))),
                     6000);
             }
         } else if (openFailureMessages_.contains(entry.token)) {
@@ -326,7 +331,7 @@ void ImportSaveCoordinator::reportOpenFailure(int index, const QString& status)
             hooks_.showStatus(message, 6000);
         } else if (reportFailureTokens_.contains(entry.token) && hooks_.showStatus) {
             hooks_.showStatus(
-                tr("Could not open %1").arg(documents_.documentName(index)), 4000);
+                tr("Could not open %1").arg(isolateUiData(documents_.documentName(index))), 4000);
         }
         break;
     }
@@ -456,15 +461,19 @@ void ImportSaveCoordinator::onOpenFinished(PictureView* view, const QString& sta
         return;
     }
     QString feedback = status;
+    QString displayFeedback = status;
     if (entry.kind == OpenKind::Psd && code != 0 && !memoryRefused) {
         const QString name = documents_.documentName(index);
         feedback = code == quint32(OperationStatus::Panic)
             ? tr("Could not open %1. The operation stopped unexpectedly.").arg(name)
             : tr("Could not open %1: %2").arg(name, status.mid(6));
+        displayFeedback = code == quint32(OperationStatus::Panic)
+            ? tr("Could not open %1. The operation stopped unexpectedly.").arg(isolateUiData(name))
+            : tr("Could not open %1: %2").arg(isolateUiData(name), status.mid(6));
     }
-    QTimer::singleShot(0, this, [this, guard, entry, status, feedback, code, memoryRefused] {
+    QTimer::singleShot(0, this, [this, guard, entry, status, feedback, displayFeedback, code, memoryRefused] {
         if (!guard) {
-            finishOpen(entry.token, OpenOutcome::Failed, feedback, code, memoryRefused);
+            finishOpen(entry.token, OpenOutcome::Failed, feedback, code, memoryRefused, displayFeedback);
             return;
         }
         const int current = indexOfView(guard.data());
@@ -473,7 +482,7 @@ void ImportSaveCoordinator::onOpenFinished(PictureView* view, const QString& sta
         }
         if (entry.kind != OpenKind::Psd || reportFailureTokens_.contains(entry.token)) {
             if (feedback != status && hooks_.showStatus) {
-                hooks_.showStatus(feedback, 6000);
+                hooks_.showStatus(displayFeedback, 6000);
             } else {
                 reportOpenFailure(current, status);
             }
@@ -482,7 +491,7 @@ void ImportSaveCoordinator::onOpenFinished(PictureView* view, const QString& sta
         documents_.removeDocument(current);
         documents_.setTabTrackingSuppressed(false);
         restorePreviousTab(entry.previousActiveView);
-        finishOpen(entry.token, OpenOutcome::Failed, feedback, code, memoryRefused);
+        finishOpen(entry.token, OpenOutcome::Failed, feedback, code, memoryRefused, displayFeedback);
     });
 }
 
@@ -603,13 +612,13 @@ void ImportSaveCoordinator::saveRawSettings(PictureView* view, quint64 token, co
     const QString status = raw_save_settings(*view, settings, rawSettingsStore_);
     QString message;
     if (status.startsWith(QStringLiteral("error:"))) {
-        message = tr("Camera Raw settings for %1 were not saved: %2").arg(name, status.mid(6));
+        message = tr("Camera Raw settings for %1 were not saved: %2").arg(isolateUiData(name), status.mid(6));
     } else if (status.startsWith(QStringLiteral("fallback:"))) {
         message = tr("The sidecar for %1 could not be written, so its Camera Raw settings were "
                      "saved in the Camera Raw database.")
-                      .arg(name);
+                      .arg(isolateUiData(name));
     } else if (saveOnly) {
-        message = tr("Camera Raw settings saved for %1.").arg(name);
+        message = tr("Camera Raw settings saved for %1.").arg(isolateUiData(name));
     }
     if (message.isEmpty()) {
         return;

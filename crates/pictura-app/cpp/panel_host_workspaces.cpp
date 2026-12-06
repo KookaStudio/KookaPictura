@@ -444,6 +444,11 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         centerSplitter_->insertWidget(centerSplitter_->count(), panelColumn_);
     }
 
+    const auto physicalSide = [this](PanelSide logical) {
+        if (centerSplitter_->layoutDirection() != Qt::RightToLeft) return logical;
+        return logical == PanelSide::Left ? PanelSide::Right : PanelSide::Left;
+    };
+
     // The first right-hand column reuses the primary identity; later ones are
     // anchored after the previous so the order matches the spec left-to-right.
     bool placedPrimary = false;
@@ -457,7 +462,7 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
             column = panelColumn_;
             placedPrimary = true;
         } else {
-            column = createPanelColumn(PanelSide::Right, anchor);
+            column = createPanelColumn(physicalSide(PanelSide::Right), anchor);
             anchor = column;
         }
         if (column) {
@@ -471,8 +476,8 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         toolsColumn_ && centerSplitter_->indexOf(toolsColumn_) == 0 ? toolsColumn_ : nullptr;
     for (int index : leftIndices) {
         PanelColumn* column = leftAnchor
-                                  ? createPanelColumn(PanelSide::Right, leftAnchor)
-                                  : createPanelColumn(PanelSide::Left);
+                                  ? createPanelColumn(physicalSide(PanelSide::Right), leftAnchor)
+                                  : createPanelColumn(physicalSide(PanelSide::Left));
         if (!column) {
             continue;
         }
@@ -572,9 +577,10 @@ QJsonArray PanelHost::serializeWorkspaceLayout() const
             continue;
         }
         QJsonObject entry;
-        entry.insert(QStringLiteral("side"),
-                     column->side() == PanelSide::Left ? QStringLiteral("left")
-                                                       : QStringLiteral("right"));
+        const bool logicalLeft = (column->side() == PanelSide::Left)
+            != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
+        entry.insert(QStringLiteral("side"), logicalLeft ? QStringLiteral("left")
+                                                         : QStringLiteral("right"));
         entry.insert(QStringLiteral("order"), order++);
         entry.insert(QStringLiteral("width"), column->persistedWidth());
         entry.insert(QStringLiteral("railMode"),

@@ -196,7 +196,8 @@ PanelColumn* PanelHost::createToolsColumn()
             toolsColumn_->cancelColumnFloat();
             if (centerSplitter_->indexOf(toolsColumn_) < 0) {
                 centerSplitter_->insertWidget(
-                    side == PanelSide::Left ? 0 : centerSplitter_->count(), toolsColumn_);
+                    (side == PanelSide::Left) != (centerSplitter_->layoutDirection() == Qt::RightToLeft)
+                        ? 0 : centerSplitter_->count(), toolsColumn_);
                 reapplyColumnStretch();
             }
         }
@@ -309,9 +310,9 @@ void PanelHost::beginWidgetColumnResize(PanelColumn* column, int globalX)
     if (k < 0) {
         return;
     }
-    // The workspace-facing edge: a Left column's right side is handle k, a Right
-    // column's left side is handle k-1.
-    const int handleIndex = sideOf(column) == PanelSide::Left ? k : k - 1;
+    // Splitter handles are indexed in logical order even when their visual order reverses.
+    const int areaIndex = centerSplitter_->indexOf(documents_->documentArea());
+    const int handleIndex = k < areaIndex ? k : k - 1;
     if (handleIndex < 0 || handleIndex + 1 >= centerSplitter_->count()) {
         return;
     }
@@ -343,7 +344,8 @@ void PanelHost::updateWidgetColumnResize(int globalX)
     }
     // moveSplitter is protected, so move the handle by trading width between the
     // two panes it separates, from the press-time sizes.
-    const int delta = globalX - resizeStartGlobalX_;
+    const int delta = (globalX - resizeStartGlobalX_)
+        * (centerSplitter_->layoutDirection() == Qt::RightToLeft ? -1 : 1);
     QList<int> sizes = resizeStartSizes_;
     sizes[handle] += delta;
     sizes[handle + 1] -= delta;
@@ -403,8 +405,9 @@ void PanelHost::updateColumnFrameEdges()
         if (!column) {
             continue;
         }
-        const QString edge = i == 0 ? QStringLiteral("left")
-                             : i == count - 1 ? QStringLiteral("right")
+        const bool rtl = centerSplitter_->layoutDirection() == Qt::RightToLeft;
+        const QString edge = i == 0 ? (rtl ? QStringLiteral("right") : QStringLiteral("left"))
+                             : i == count - 1 ? (rtl ? QStringLiteral("left") : QStringLiteral("right"))
                                               : QString();
         column->setBorderEdgeSuppressed(edge == QStringLiteral("left"),
                                         edge == QStringLiteral("right"));
@@ -457,7 +460,10 @@ PanelSide PanelHost::sideOf(const PanelColumn* column) const
     }
     const int areaIndex = centerSplitter_->indexOf(documents_->documentArea());
     const int index = centerSplitter_->indexOf(const_cast<PanelColumn*>(column));
-    return index >= 0 && index < areaIndex ? PanelSide::Left : PanelSide::Right;
+    if (index < 0 || areaIndex < 0) return PanelSide::Right;
+    const bool before = index < areaIndex;
+    const bool physicalLeft = before != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
+    return physicalLeft ? PanelSide::Left : PanelSide::Right;
 }
 
 PanelColumn* PanelHost::createPanelColumn(PanelSide side, PanelColumn* anchor)
@@ -470,10 +476,12 @@ PanelColumn* PanelHost::createPanelColumn(PanelSide side, PanelColumn* anchor)
     wirePanelColumn(column);
     int insertAt;
     const int anchorIndex = anchor ? centerSplitter_->indexOf(anchor) : -1;
+    const bool before = (side == PanelSide::Left)
+        != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
     if (anchorIndex >= 0) {
-        insertAt = side == PanelSide::Left ? anchorIndex : anchorIndex + 1;
+        insertAt = before ? anchorIndex : anchorIndex + 1;
     } else {
-        insertAt = side == PanelSide::Left ? 0 : centerSplitter_->count();
+        insertAt = before ? 0 : centerSplitter_->count();
     }
     centerSplitter_->insertWidget(insertAt, column);
     reapplyColumnStretch();
@@ -668,14 +676,15 @@ bool PanelHost::movePanelColumn(PanelColumn* column, int side, PanelColumn* anch
     const int from = centerSplitter_->indexOf(column);
     const int count = centerSplitter_->count();
     int target = -1;
+    const bool before = (side == 0) != (centerSplitter_->layoutDirection() == Qt::RightToLeft);
     if (anchor && anchor != column) {
         const int anchorIndex = centerSplitter_->indexOf(anchor);
         if (anchorIndex < 0) {
             return false;
         }
-        target = side == 0 ? anchorIndex : anchorIndex + 1;
+        target = before ? anchorIndex : anchorIndex + 1;
     } else {
-        target = side == 0 ? 0 : count;
+        target = before ? 0 : count;
     }
     if (from >= 0) {
         if (from < target) {

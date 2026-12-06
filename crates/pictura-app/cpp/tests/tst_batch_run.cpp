@@ -16,6 +16,7 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
@@ -103,6 +104,8 @@ private slots:
     void withoutOverrideSaveAsTheRecordedPathIsReused();
     void stopForErrorsHaltsOnTheFirstFailure();
     void logErrorsContinuesAndRecords();
+    void rtlSaveFailureKeepsLogRaw();
+    void rtlPsdOpenFailureDisplaysIsolatedName();
     void unwritableLogFallsBackToStopping();
     void cancelStopsAfterTheCurrentStep();
     void progressAdvancesAndCancelStops();
@@ -397,6 +400,42 @@ void BatchRunTest::logErrorsContinuesAndRecords()
     QVERIFY(lines.first().startsWith(path(QStringLiteral("in/b.png")) + QStringLiteral(": ")));
     QCOMPARE(window_->batch().runner()->errorCount(), 1);
     QCOMPARE(window_->documentCount(), 0);
+}
+
+void BatchRunTest::rtlSaveFailureKeepsLogRaw()
+{
+    const auto old = qApp->layoutDirection();
+    const auto restore = qScopeGuard([&] { qApp->setLayoutDirection(old); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    QVERIFY(!writePng(path(QStringLiteral("in/a.png")), 8, 4).isEmpty());
+    QVERIFY(QDir().mkpath(path(QStringLiteral("out/a.png"))));
+    auto options = folderOptions(addAction({rotateStep()}), path(QStringLiteral("in")));
+    options.destination = pictura::BatchOptions::Destination::Folder;
+    options.destinationFolder = path(QStringLiteral("out"));
+    options.errors = pictura::BatchOptions::Errors::Log;
+    options.errorLog = path(QStringLiteral("errors.txt"));
+    QVERIFY(runBatch(options));
+    const auto log = QString::fromUtf8(fileBytes(options.errorLog));
+    QVERIFY(log.contains(QStringLiteral("a.png")));
+    QVERIFY(!log.contains(QChar(0x2068)));
+    QVERIFY(!log.contains(QChar(0x2069)));
+}
+
+void BatchRunTest::rtlPsdOpenFailureDisplaysIsolatedName()
+{
+    const auto old = qApp->layoutDirection();
+    const auto restore = qScopeGuard([&] { qApp->setLayoutDirection(old); });
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    QVERIFY(QDir().mkpath(path(QStringLiteral("in"))));
+    QFile file(path(QStringLiteral("in/broken-שלום.psd")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("invalid psd");
+    file.close();
+    auto options = folderOptions(addAction({rotateStep()}), path(QStringLiteral("in")));
+    QVERIFY(runBatch(options));
+    QVERIFY(!messages_.isEmpty());
+    QVERIFY(messages_.last().contains(QChar(0x2068) + QStringLiteral("broken-שלום.psd") + QChar(0x2069)));
+    QVERIFY(!window_->batch().runner()->stopError().contains(QChar(0x2068)));
 }
 
 void BatchRunTest::unwritableLogFallsBackToStopping()

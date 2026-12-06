@@ -866,7 +866,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       quarantine, and the reset gesture (#641)
 - [x] Bundled German and Finnish, community translation import, and locale
       number formatting (#642)
-- [ ] Right-to-left UI layout and languages (#1488)
+- [ ] RTL layout supports imported catalogs; bundled Arabic and Hebrew release coverage remains to be decided (#1488)
 - [ ] Investigate switching the interface language without restarting (#1501)
 - [x] Structured Qt and Rust diagnostics with a rotating file sink, plus the
       opt-in History Log in text files and PSD, PSB, JPEG, and TIFF XMP (#643)

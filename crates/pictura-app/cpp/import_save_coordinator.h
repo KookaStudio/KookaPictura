@@ -225,6 +225,8 @@ public:
 Q_SIGNALS:
     void documentOpenFinished(quint64 token, int outcome, const QString& error,
                               quint32 code, bool memoryRefused);
+    void documentOpenDisplayFinished(quint64 token, int outcome, const QString& error,
+                                     const QString& displayError);
 
 private:
     enum class NativeSaveCompatibility { Always, Ask, Never };
@@ -262,7 +264,8 @@ private:
     void endOpenCursor();
     void finishLoadedDocument(int index);
     void finishOpen(quint64 token, OpenOutcome outcome, const QString& error = QString(),
-                    quint32 code = 0, bool memoryRefused = false);
+                    quint32 code = 0, bool memoryRefused = false,
+                    const QString& displayError = QString());
     OpenOutcome waitForOpen(quint64 token, bool* memoryRefused = nullptr);
     void cancelOpen(int index);
     void restorePreviousTab(PictureView* view);

@@ -237,12 +237,15 @@ PanelSide PanelColumn::side() const
     for (int i = 0; i < splitter->count(); ++i) {
         QWidget* pane = splitter->widget(i);
         if (pane && pane->objectName() == QStringLiteral("documentArea")) {
-            lastSide_ = self < i ? PanelSide::Left : PanelSide::Right;
+            const bool before = self < i;
+            const bool physicalLeft = before != (splitter->layoutDirection() == Qt::RightToLeft);
+            lastSide_ = physicalLeft ? PanelSide::Left : PanelSide::Right;
             return lastSide_;
         }
     }
     // The document area is the first pane when no left column exists.
-    lastSide_ = self == 0 ? PanelSide::Left : PanelSide::Right;
+    const bool physicalLeft = (self == 0) != (splitter->layoutDirection() == Qt::RightToLeft);
+    lastSide_ = physicalLeft ? PanelSide::Left : PanelSide::Right;
     return lastSide_;
 }
 

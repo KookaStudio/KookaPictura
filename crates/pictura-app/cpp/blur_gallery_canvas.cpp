@@ -78,6 +78,7 @@ struct IrisFrame {
 BlurGalleryCanvas::BlurGalleryCanvas(QList<BlurGalleryPin>* pins, QWidget* parent)
     : QWidget(parent), pins_(pins)
 {
+    setLayoutDirection(Qt::LeftToRight);
     setObjectName(QStringLiteral("blurGalleryCanvas"));
     // With the side column, this keeps the workspace at least ~760 px wide.
     setMinimumSize(480, 320);
