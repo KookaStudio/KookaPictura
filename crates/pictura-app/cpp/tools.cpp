@@ -344,6 +344,9 @@ ToolController::ToolController(QObject* parent)
     // A size change from the options bar or `[`/`]` moves the hover ring at
     // once. Query the pointer so a stale position is never reused after leave.
     connect(this, &ToolController::brushSizeChanged, this, [this](int) { refreshBrushOutline(); });
+    // Hardness does not change the diameter, but a change from the open picker
+    // re-asserts the pinned preview ring.
+    connect(this, &ToolController::brushTipChanged, this, [this] { refreshBrushOutline(); });
 }
 
 void ToolController::setActiveTool(ToolId id)
@@ -622,6 +625,7 @@ void ToolController::unbindCanvas()
 {
     unbindHudColorPicker();
     outlinePointerInside_ = false;
+    lastHoverValid_ = false;
     if (!canvas_) {
         return;
     }
@@ -787,6 +791,10 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
     if (canvas_) {
         outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
         outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+        if (outlinePointerInside_) {
+            lastHoverImagePos_ = imagePos;
+            lastHoverValid_ = true;
+        }
     }
     if (puppetWarpActive()) {
         puppetWarp_->press(imagePos, Qt::KeyboardModifiers(modifiers));
@@ -873,6 +881,10 @@ void ToolController::handleMoved(const QPointF& imagePos)
     if (canvas_) {
         outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
         outlinePointerInside_ = canvas_->rect().contains(outlinePointerWidgetPos_.toPoint());
+        if (outlinePointerInside_) {
+            lastHoverImagePos_ = imagePos;
+            lastHoverValid_ = true;
+        }
     }
     if (puppetWarpActive()) {
         puppetWarp_->move(imagePos);
