@@ -9,10 +9,12 @@
 
 #include <QtCore/QEvent>
 #include <QtCore/QString>
+#include <QtGui/QHideEvent>
 #include <QtGui/QImage>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtGui/QShowEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QGridLayout>
@@ -352,6 +354,16 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
                 [this] { sync(); });
         connect(controller_, &ToolController::activeToolChanged, this, [this] { sync(); });
     }
+    connect(this, &BrushPresetPicker::opened, this, [this] {
+        if (controller_) {
+            controller_->setBrushPickerOpen(true);
+        }
+    });
+    connect(this, &BrushPresetPicker::closed, this, [this] {
+        if (controller_) {
+            controller_->setBrushPickerOpen(false);
+        }
+    });
     sync();
 }
 
@@ -601,6 +613,18 @@ void BrushPresetPicker::moveWithinParent(const QPoint& globalTopLeft)
     const QPoint local = host->mapFromGlobal(globalTopLeft);
     move(std::clamp(local.x(), 0, std::max(0, host->width() - width())),
          std::clamp(local.y(), 0, std::max(0, host->height() - height())));
+}
+
+void BrushPresetPicker::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    emit opened();
+}
+
+void BrushPresetPicker::hideEvent(QHideEvent* event)
+{
+    QWidget::hideEvent(event);
+    emit closed();
 }
 
 bool BrushPresetPicker::eventFilter(QObject* watched, QEvent* event)

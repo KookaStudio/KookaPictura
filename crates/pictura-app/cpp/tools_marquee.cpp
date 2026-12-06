@@ -242,7 +242,32 @@ void ToolController::refreshBrushOutline()
         updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
         return;
     }
+    if (brushPickerOpen_) {
+        updateBrushOutline(brushPreviewImagePos());
+        return;
+    }
     canvas_->clearBrushOutline();
+}
+
+QPointF ToolController::brushPreviewImagePos() const
+{
+    if (lastHoverValid_) {
+        return lastHoverImagePos_;
+    }
+    return canvas_->widgetToImage(canvas_->rect().center());
+}
+
+void ToolController::setBrushPickerOpen(bool open)
+{
+    if (brushPickerOpen_ == open) {
+        return;
+    }
+    brushPickerOpen_ = open;
+    if (open) {
+        refreshBrushOutline();
+    } else if (canvas_) {
+        canvas_->clearBrushOutline();
+    }
 }
 
 bool ToolController::eraserBlockMode() const

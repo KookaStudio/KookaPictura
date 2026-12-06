@@ -112,6 +112,13 @@ void ToolController::bindCanvas(ImageView* canvas)
         refreshCursor(outlineModifiers_);
     });
     connect(canvas_, &ImageView::mouseLeft, this, [this] { outlinePointerInside_ = false; });
+    // The canvas clears its outline on leave before this runs; a pinned picker
+    // preview re-asserts it at the retained position.
+    connect(canvas_, &ImageView::mouseLeft, this, [this] {
+        if (brushPickerOpen_) {
+            refreshBrushOutline();
+        }
+    });
     connect(canvas_, &ImageView::pointerGestureFocusLost, this, [this]() {
         if (puppetWarpActive()) {
             puppetWarp_->focusLost();
