@@ -66,7 +66,7 @@ public:
         setAttribute(Qt::WA_StyledBackground, true);
         setAlignment(Qt::AlignCenter);
         setText(QStringLiteral("\u2022\u2022\u2022"));
-        setCursor(Qt::SizeAllCursor);
+        setCursor(pictura::cursor(Qt::SizeAllCursor));
         setToolTip(QObject::tr("Drag to move the Tools panel"));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setFixedHeight(Theme::scaled(kToolsGripHeight));
@@ -109,7 +109,7 @@ PanelColumn::PanelColumn(QWidget* parent)
     // M47: the whole column is draggable from its top header. The filter goes on
     // the header only, never the toggle child, so a toggle click still toggles.
     header_->installEventFilter(this);
-    header_->setCursor(Qt::ArrowCursor);
+    header_->setCursor(pictura::cursor(Qt::ArrowCursor));
     header_->setToolTip(tr("Drag to move this panel column"));
     headerLayout_ = new QHBoxLayout(header_);
     headerLayout_->setContentsMargins(2, 1, 2, 1);
@@ -181,7 +181,7 @@ PanelColumn::PanelColumn(QWidget* parent)
     resizeGrip_ = new QWidget(this);
     resizeGrip_->setObjectName(QStringLiteral("panelResizeGrip"));
     resizeGrip_->setFixedWidth(Theme::scaled(kResizeGripWidth));
-    resizeGrip_->setCursor(Qt::SizeHorCursor);
+    resizeGrip_->setCursor(pictura::cursor(Qt::SizeHorCursor));
     resizeGrip_->setAttribute(Qt::WA_NoSystemBackground, true);
     resizeGrip_->installEventFilter(this);
     resizeGrip_->hide();

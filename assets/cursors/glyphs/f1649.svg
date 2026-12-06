@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1649_18x18.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(-1.648444 -1.648444) scale(1.141333)">
+      <g transform="scale(.75) translate(-0.965 -0.229) scale(1.091 1.044)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <g transform="translate(0 0)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+            <g transform="translate(0 0) rotate(90)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+            <g transform="translate(0 0) rotate(180)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+            <g transform="translate(0 0) rotate(270)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            </g>
+            <circle cx="0" cy="0" r="2.25" fill="none" stroke="#fff" stroke-width="2.9"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <g transform="translate(0 0)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#000"/>
+            </g>
+            <g transform="translate(0 0) rotate(90)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#000"/>
+            </g>
+            <g transform="translate(0 0) rotate(180)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#000"/>
+            </g>
+            <g transform="translate(0 0) rotate(270)">
+              <path d="M-10.6 0-6.15-4.1v2.55h3.05v3.1h-3.05v2.55Z" fill="#000"/>
+            </g>
+            <circle cx="0" cy="0" r="2.25" fill="none" stroke="#000" stroke-width="1.25"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

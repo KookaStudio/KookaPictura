@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1405_32x32.png</desc>
+  <g transform="translate(0.717676 0.71568) scale(0.887268)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(.445 .444) scale(.741 .743) translate(2 2) scale(1.1)">
+          <path d="M0 0 13.2 12.8 6.35 12.8 0 18.1Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="3.59"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(.445 .444) scale(.741 .743) translate(2 2) scale(1.1)">
+          <path d="M0 0 13.2 12.8 6.35 12.8 0 18.1Z" transform="scale(1.3333333333)" fill="#fff" stroke="#000" stroke-width="1.52"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2 -2.125) scale(1.47)">
+    <g transform="translate(0.717676 0.71568) scale(0.887268)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(21.25 22.4) rotate(90) scale(0.62)">
+            <path d="M-11 0-6-4v2.4699999999999998H6V-4l5 4-5 4V1.53H-6V4Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(21.25 22.4) rotate(90) scale(0.62)">
+            <path d="M-11 0-6-4v2.4699999999999998H6V-4l5 4-5 4V1.53H-6V4Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

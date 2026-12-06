@@ -1,4 +1,5 @@
 #include "filter_param_controls.h"
+#include "icons.h"
 #include "color_picker_dialog.h"
 #include "panels/color_swatch_widget.h"
 #include "panels/jump_slider.h"
@@ -51,7 +52,7 @@ public:
     explicit BlurCenterWidget(QWidget* parent = nullptr) : QWidget(parent)
     {
         setMinimumSize(120, 120);
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
     }
 
     std::function<void(double, double)> moved;
@@ -131,7 +132,7 @@ public:
     explicit PlacementPad(QWidget* parent = nullptr) : QWidget(parent)
     {
         setMinimumSize(120, 120);
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
     }
 
     std::function<void(double, double)> moved;
@@ -224,7 +225,7 @@ public:
     {
         setObjectName(QStringLiteral("shearCurveWidget"));
         setFixedSize(kShearCurveBoxSize, kShearCurveBoxSize);
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         setToolTip(QStringLiteral("Drag the line to bend the image; click it to add a point, "
                                   "drag a point out to remove"));
     }

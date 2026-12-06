@@ -1,9 +1,15 @@
 #include "icons.h"
 
+#include "cursor_rendering.h"
+
 #include <QtCore/QFile>
 #include <QtCore/QHash>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QLineF>
 #include <QtCore/QPointF>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QString>
 #include <QtGui/QCursor>
 #include <QtGui/QIcon>
@@ -52,38 +58,68 @@ QCursor cursor(const QString& id, int hotX, int hotY)
 
 namespace {
 
-QCursor renderCursor(const QString& id, int hotX, int hotY, double degrees, qreal dpr)
+constexpr int cursorCanvasSize = 32;
+
+QJsonObject readCursorBindings()
 {
-    const QString path = QStringLiteral(":/cursors/") + id + QStringLiteral(".svg");
-    if (!QFile::exists(path)) {
-        return QCursor();
+    QFile file(QStringLiteral(":/cursors/map.json"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
     }
-
-    QSvgRenderer renderer(path);
-    if (!renderer.isValid()) {
-        return QCursor();
-    }
-
-    // ponytail: single-DPR render; add a multi-resolution pixmap set if HiDPI
-    // cursors look soft.
-    const int size = qRound(24 * dpr);
-    QPixmap pixmap(size, size);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    if (degrees != 0.0) {
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.translate(hotX * dpr, hotY * dpr);
-        painter.rotate(degrees);
-        painter.translate(-hotX * dpr, -hotY * dpr);
-    }
-    renderer.render(&painter);
-    painter.end();
-    pixmap.setDevicePixelRatio(dpr);
-
-    return QCursor(pixmap, qRound(hotX * dpr), qRound(hotY * dpr));
+    return QJsonDocument::fromJson(file.readAll()).object()
+        .value(QStringLiteral("bindings")).toObject();
 }
 
 } // namespace
+
+QCursor cursor_detail::renderMappedCursor(const QJsonObject& map, const QString& id,
+                                          const QPoint& hotspot, double degrees, qreal dpr,
+                                          const QString& glyphDirectory)
+{
+    const QJsonObject binding = map.value(id).toObject();
+    const QString glyph = binding.value(QStringLiteral("glyph")).toString();
+    static const QRegularExpression glyphName(QStringLiteral(R"(\A[A-Za-z0-9][A-Za-z0-9._-]*\.svg\z)"));
+    if (!glyphName.match(glyph).hasMatch()) {
+        return {};
+    }
+
+    QPointF offset;
+    const QJsonValue offsetValue = binding.value(QStringLiteral("offset"));
+    if (!offsetValue.isUndefined()) {
+        const QJsonArray coordinates = offsetValue.toArray();
+        if (coordinates.size() != 2 || !coordinates.at(0).isDouble() ||
+            !coordinates.at(1).isDouble()) {
+            return {};
+        }
+        offset = QPointF(coordinates.at(0).toDouble(), coordinates.at(1).toDouble());
+        if (!std::isfinite(offset.x()) || !std::isfinite(offset.y())) {
+            return {};
+        }
+    }
+
+    QSvgRenderer renderer(glyphDirectory + QLatin1Char('/') + glyph);
+    if (!renderer.isValid()) {
+        return {};
+    }
+
+    const int size = qRound(cursorCanvasSize * dpr);
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    const QPointF physicalHotspot = QPointF(hotspot) * dpr;
+    if (degrees != 0.0) {
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.translate(physicalHotspot);
+        painter.rotate(degrees);
+        painter.translate(-physicalHotspot);
+    }
+    painter.translate(offset * dpr);
+    renderer.render(&painter, QRectF(0, 0, size, size));
+    painter.end();
+    pixmap.setDevicePixelRatio(dpr);
+
+    return QCursor(pixmap, qRound(physicalHotspot.x()), qRound(physicalHotspot.y()));
+}
 
 QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
 {
@@ -101,9 +137,74 @@ QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
                             .arg(dpr, 0, 'g', 17);
     auto it = cache->constFind(key);
     if (it == cache->constEnd()) {
-        it = cache->insert(key, renderCursor(id, hotX, hotY, degrees, dpr));
+        static const QJsonObject map = readCursorBindings();
+        it = cache->insert(key, cursor_detail::renderMappedCursor(map, id, {hotX, hotY}, degrees, dpr));
     }
     return *it;
+}
+
+QCursor cursor(Qt::CursorShape shape)
+{
+    const char* id;
+    QPoint hotspot(12, 12);
+    switch (shape) {
+    case Qt::ArrowCursor:
+        id = "cursor.workspace";
+        hotspot = QPoint(2, 2);
+        break;
+    case Qt::OpenHandCursor:
+        id = "cursor.openHand";
+        break;
+    case Qt::ClosedHandCursor:
+        id = "cursor.closedHand";
+        break;
+    case Qt::PointingHandCursor:
+        id = "cursor.pointingHand";
+        hotspot = QPoint(9, 2);
+        break;
+    case Qt::CrossCursor:
+        id = "cursor.crosshair";
+        break;
+    case Qt::IBeamCursor:
+        id = "tool.horizontaltype";
+        break;
+    case Qt::SizeAllCursor:
+        id = "cursor.moveAnyDirection";
+        break;
+    case Qt::SizeHorCursor:
+        id = "cursor.resizeHorizontal";
+        break;
+    case Qt::SizeVerCursor:
+        id = "cursor.resizeVertical";
+        break;
+    case Qt::SizeFDiagCursor:
+        id = "cursor.resizeDownRight";
+        break;
+    case Qt::SizeBDiagCursor:
+        id = "cursor.resizeDownLeft";
+        break;
+    case Qt::SplitHCursor:
+        id = "cursor.splitHorizontal";
+        break;
+    case Qt::SplitVCursor:
+        id = "cursor.splitVertical";
+        break;
+    case Qt::ForbiddenCursor:
+        id = "cursor.forbidden";
+        break;
+    case Qt::WaitCursor:
+        id = "cursor.wait";
+        break;
+    case Qt::BusyCursor:
+        id = "cursor.busy";
+        hotspot = QPoint(2, 2);
+        break;
+    default:
+        return QCursor(shape);
+    }
+
+    const QCursor mapped = cursor(QString::fromLatin1(id), hotspot.x(), hotspot.y());
+    return mapped.pixmap().isNull() ? QCursor(shape) : mapped;
 }
 
 QCursor rotateCursor(const QPointF& centre, const QPointF& pointer)

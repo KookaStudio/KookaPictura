@@ -640,7 +640,7 @@ void ToolController::unbindCanvas()
     cloneOverlayImageId_ = 0;
     // A floating or tiled canvas stays visible once it is no longer active; it
     // must not keep the blank cursor a brush ring stood in for.
-    canvas_->unsetCursor();
+    canvas_->setCursor(pictura::cursor(Qt::ArrowCursor));
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onDeactivate(*this);
     }

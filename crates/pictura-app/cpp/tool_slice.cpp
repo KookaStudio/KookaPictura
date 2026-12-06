@@ -287,13 +287,13 @@ private:
         const auto rect = selected_ >= 0 ? userRect(ctx, selected_) : std::nullopt;
         const BoxGrip grip = rect ? gripAt(ctx, *rect, imagePos) : BoxGrip::None;
         if (grip != BoxGrip::None) {
-            canvas->setCursor(boxGripCursor(grip, Qt::CrossCursor));
+            canvas->setCursor(pictura::cursor(boxGripCursor(grip, Qt::CrossCursor)));
             return;
         }
         const ToolInfo& info = toolInfo(ToolId::SliceSelect);
         const QCursor c = cursor(toolCursorId(ToolId::SliceSelect, Qt::NoModifier), info.hotspotX,
                                  info.hotspotY);
-        canvas->setCursor(c.pixmap().isNull() ? QCursor(info.cursor) : c);
+        canvas->setCursor(c.pixmap().isNull() ? pictura::cursor(info.cursor) : c);
     }
 
     int selected_ = -1;

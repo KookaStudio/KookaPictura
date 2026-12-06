@@ -1,4 +1,5 @@
 #include "lens_flare_dialog.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
 #include "dialogs.h"
 #include "panels/jump_slider.h"
@@ -42,7 +43,7 @@ public:
     {
         setObjectName(QStringLiteral("lensFlarePad"));
         setFixedSize(kPadSize, kPadSize);
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         setToolTip(QStringLiteral("Click or drag to move the centre of the flare"));
     }
 

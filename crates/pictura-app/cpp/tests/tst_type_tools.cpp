@@ -4,6 +4,7 @@
 #include <QtTest/QtTest>
 
 #include "api/transform_api.h"
+#include "icons.h"
 #include "panels/layers_panel.h"
 #include "type_fonts.h"
 #include "type_text_edit.h"
@@ -570,7 +571,7 @@ void TypeToolsTest::freeTransformRotateCursor()
     // hidden the box centre is a move press (a shown pivot would grab there).
     f.tools->setTransformShowPivot(false);
     f.canvas->mouseMoved(QPointF(box.center()));
-    QCOMPARE(f.canvas->cursor().shape(), Qt::OpenHandCursor);
+    QVERIFY(f.canvas->cursor() == pictura::cursor(Qt::OpenHandCursor));
     f.tools->setTransformShowPivot(true);
 
     // A rotation drag keeps the arrow, even inside the box, and rotates.

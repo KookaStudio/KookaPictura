@@ -22,7 +22,7 @@ TabSpinner::TabSpinner(QWidget* parent)
 {
     setObjectName(QStringLiteral("tabSpinner"));
     setFixedSize(kSpinnerSize, kSpinnerSize);
-    setCursor(Qt::ArrowCursor);
+    setCursor(pictura::cursor(Qt::ArrowCursor));
     setAttribute(Qt::WA_Hover, true);
     timer_ = new QTimer(this);
     timer_->setInterval(kSpinIntervalMs);
@@ -119,7 +119,7 @@ TabCloseButton::TabCloseButton(QWidget* parent)
     setIconSize(QSize(12, 12));
     setFixedSize(16, 16);
     setAutoRaise(true);
-    setCursor(Qt::ArrowCursor);
+    setCursor(pictura::cursor(Qt::ArrowCursor));
     setToolTip(tr("Close"));
     connect(this, &QToolButton::clicked, this, &TabCloseButton::closeRequested);
 }

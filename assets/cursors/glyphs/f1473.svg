@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1473_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(1.823393 1.915908) scale(1.110175)">
+      <g transform="scale(.75) translate(-0.654 -0.656) scale(0.856 0.857)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(13 13)">
+            <path d="M-10 0H-2.6M2.6 0H10M0 -10V-2.6M0 2.6V10" fill="none" stroke="#fff" stroke-width="3.05"/>
+            <circle cx="0" cy="0" r="0.8" fill="#fff" stroke="#fff" stroke-width="1.89"/>
+          </g>
+          <g transform="translate(24.5 24) scale(0.87)">
+            <path d="M0-4 .95-1.08 3.85 0 .99 1.05 0 4-1.07 1.05-3.85 0-1.05-1.08Z" fill="#fff" stroke="#fff" stroke-width="1.89"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(13 13)">
+            <path d="M-10 0H-2.6M2.6 0H10M0 -10V-2.6M0 2.6V10" fill="none" stroke="#000" stroke-width="1.16"/>
+            <circle cx="0" cy="0" r="0.8" fill="#000"/>
+          </g>
+          <g transform="translate(24.5 24) scale(0.87)">
+            <path d="M0-4 .95-1.08 3.85 0 .99 1.05 0 4-1.07 1.05-3.85 0-1.05-1.08Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

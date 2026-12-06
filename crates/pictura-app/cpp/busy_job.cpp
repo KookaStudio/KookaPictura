@@ -1,4 +1,5 @@
 #include "busy_job.h"
+#include "icons.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
@@ -30,7 +31,7 @@ bool runBusyJob(QWidget* parent, const QString& title, const QString& label,
         return false;
     }
     if (running()) {
-        QApplication::setOverrideCursor(Qt::WaitCursor);
+        QApplication::setOverrideCursor(pictura::cursor(Qt::WaitCursor));
         QDialog busy(parent, Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint);
         busy.setObjectName(QStringLiteral("jobBusy"));
         busy.setWindowTitle(title);
@@ -116,7 +117,7 @@ bool runCancellableJob(QWidget* parent, const QString& title, const QString& lab
     });
     poll.start();
     if (running()) {
-        QApplication::setOverrideCursor(Qt::WaitCursor);
+        QApplication::setOverrideCursor(pictura::cursor(Qt::WaitCursor));
         loop.exec();
         QApplication::restoreOverrideCursor();
     }

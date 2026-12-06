@@ -49,23 +49,22 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
     // A held Space owns the cursor: the transient hand override must win over
     // every tool, hover, and sampler update until it is released.
     if (canvas_->spacePanForTest()) {
-        return canvas_->setCursor(canvas_->isPanning() ? Qt::ClosedHandCursor
-                                                       : Qt::OpenHandCursor);
+        return canvas_->setCursor(pictura::cursor(canvas_->isPanning() ? Qt::ClosedHandCursor : Qt::OpenHandCursor));
     }
     if (puppetWarpActive() || canvasBrush_) {
-        return canvas_->setCursor(Qt::CrossCursor);
+        return canvas_->setCursor(pictura::cursor(Qt::CrossCursor));
     }
     if (canvasSampler_) {
         const ToolInfo& info = toolInfo(ToolId::Eyedropper);
         const QCursor c = cursor(toolCursorId(ToolId::Eyedropper, Qt::NoModifier), info.hotspotX,
                                  info.hotspotY);
-        return canvas_->setCursor(c.pixmap().isNull() ? QCursor(info.cursor) : c);
+        return canvas_->setCursor(c.pixmap().isNull() ? pictura::cursor(info.cursor) : c);
     }
     PictureView* hoverView = view();
     if (hoverView && quick_mask_active(*hoverView)
         && (isBrushTool(active_) || active_ == ToolId::PaintBucket || active_ == ToolId::Gradient)
         && layer_selection_anchor(*hoverView).isEmpty()) {
-        return canvas_->setCursor(Qt::ForbiddenCursor);
+        return canvas_->setCursor(pictura::cursor(Qt::ForbiddenCursor));
     }
     const bool ctrlPreview = isSelectionTool(active_) && hoverView
         && mods.testFlag(Qt::ControlModifier) && hoverView->has_selection();
@@ -93,17 +92,17 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
         // On the Clone Stamp, Alt sets the source point instead; on the
         // Eraser it erases to history, so the paint cursor stays.
         if (mods.testFlag(Qt::AltModifier) && active_ == ToolId::CloneStamp) {
-            return canvas_->setCursor(Qt::CrossCursor);
+            return canvas_->setCursor(pictura::cursor(Qt::CrossCursor));
         }
         if (temporaryEyedropperOwnsPointer(mods)) {
             const ToolInfo& info = toolInfo(ToolId::Eyedropper);
             const QCursor c =
                 cursor(toolCursorId(ToolId::Eyedropper, mods), info.hotspotX, info.hotspotY);
-            return canvas_->setCursor(c.pixmap().isNull() ? QCursor(info.cursor) : c);
+            return canvas_->setCursor(c.pixmap().isNull() ? pictura::cursor(info.cursor) : c);
         }
         if (hoverView
             && (activePixelLocked(hoverView) || !hoverView->active_layer_visible())) {
-            return canvas_->setCursor(Qt::ForbiddenCursor);
+            return canvas_->setCursor(pictura::cursor(Qt::ForbiddenCursor));
         }
         // The drawn brush-size ring is the pointer affordance; hide the OS
         // cursor rather than scaling a pixmap with the brush.
@@ -123,7 +122,7 @@ void ToolController::refreshCursor(Qt::KeyboardModifiers mods)
     cursorVariant_ = h ? h->cursorVariant() : QString();
     const QCursor toolCursor =
         cursor(toolCursorId(active_, mods) + cursorVariant_, info.hotspotX, info.hotspotY);
-    canvas_->setCursor(toolCursor.pixmap().isNull() ? QCursor(info.cursor) : toolCursor);
+    canvas_->setCursor(toolCursor.pixmap().isNull() ? pictura::cursor(info.cursor) : toolCursor);
 }
 
 namespace {
@@ -207,7 +206,7 @@ void ToolController::setCanvasBrush(CanvasBrushHandler handler)
     if (canvasBrush_) {
         // The Hand tool would otherwise pan instead of letting the brush stroke.
         canvas_->setPanEnabled(false);
-        canvas_->setCursor(Qt::CrossCursor);
+        canvas_->setCursor(pictura::cursor(Qt::CrossCursor));
         return;
     }
     canvas_->clearBrushOutline();

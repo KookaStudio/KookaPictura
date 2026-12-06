@@ -118,7 +118,7 @@ PanelGroup::PanelGroup(QWidget* parent)
     headerGrip_->setObjectName(QStringLiteral("panelGroupDragGrip"));
     headerGrip_->setFixedWidth(kHeaderGripWidth);
     headerGrip_->setFixedHeight(kHeaderButtonSize);
-    headerGrip_->setCursor(Qt::SizeAllCursor);
+    headerGrip_->setCursor(pictura::cursor(Qt::SizeAllCursor));
     headerGrip_->setToolTip(tr("Drag to move this panel group"));
     headerGrip_->setAttribute(Qt::WA_StyledBackground, true);
     headerGrip_->installEventFilter(this);
@@ -167,7 +167,7 @@ PanelGroup::PanelGroup(QWidget* parent)
     iconGrip->setAlignment(Qt::AlignCenter);
     iconGrip->setText(QStringLiteral("\u2022\u2022\u2022"));
     iconGrip->setFixedHeight(kIconGripHeight);
-    iconGrip->setCursor(Qt::SizeAllCursor);
+    iconGrip->setCursor(pictura::cursor(Qt::SizeAllCursor));
     iconGrip->setToolTip(tr("Drag to move this panel group"));
     iconGrip->setAttribute(Qt::WA_StyledBackground, true);
     // Phase 7: the collapsed float row's grip drags the whole group through the

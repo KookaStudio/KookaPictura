@@ -1,4 +1,5 @@
 #include "document_float_window.h"
+#include "icons.h"
 
 #include "panels/panel_column.h"
 #include "tab_spinner.h"
@@ -134,7 +135,7 @@ public:
         : QWidget(floating), floating_(floating)
     {
         setObjectName(QStringLiteral("documentFloatSizeGrip"));
-        setCursor(Qt::SizeFDiagCursor);
+        setCursor(pictura::cursor(Qt::SizeFDiagCursor));
         setFixedSize(kGripSize, kGripSize);
     }
 

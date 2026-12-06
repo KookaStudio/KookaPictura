@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1403_32x32.png</desc>
+  <g transform="translate(-1.511111 -1.511111) scale(1.125926)">
+    <g transform="translate(1.10412 0.056606) scale(1.731429)">
+      <g transform="scale(.75) translate(-5.358 -4.551) scale(0.887 0.887)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(15.5 15.5) rotate(45)">
+            <path d="M-11 0-6-4v2.4699999999999998H6V-4l5 4-5 4V1.53H-6V4Z" fill="#fff" stroke="#fff" stroke-width="1.84"/>
+            <path d="M0-3.3v6.6" fill="none" stroke="#fff" stroke-width="2.66"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(15.5 15.5) rotate(45)">
+            <path d="M-11 0-6-4v2.4699999999999998H6V-4l5 4-5 4V1.53H-6V4Z" fill="#000"/>
+            <path d="M0-3.3v6.6" fill="none" stroke="#000" stroke-width="0.82"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 #include "stroke_dialog.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
 
 #include "color_picker_dialog.h"
@@ -49,7 +50,7 @@ StrokeDialog::StrokeDialog(const QColor& initial, QWidget* parent)
     colorSwatch_ = new ColorSwatchWidget(strokeGroup);
     colorSwatch_->setObjectName(QStringLiteral("strokeColor"));
     colorSwatch_->setFixedSize(40, 24);
-    colorSwatch_->setCursor(Qt::PointingHandCursor);
+    colorSwatch_->setCursor(pictura::cursor(Qt::PointingHandCursor));
     colorSwatch_->installEventFilter(this);
     colorRow->addWidget(colorSwatch_);
     colorRow->addStretch();

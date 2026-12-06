@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1661_18x18.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(-3.582524 -4.309709) scale(1.246602)">
+      <g transform="scale(.75) translate(0.683 0.507) scale(1.016 1.057)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <path d="M8.5 24.9c1.4-8.75 5.45-14.0 12.7-17.02" fill="none" stroke="#fff" stroke-width="3.8"/>
+          <g transform="translate(21.2 7.88) rotate(-33)">
+            <path d="M3.4 0-2.55-3.65v7.3Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <path d="M8.5 24.9c1.4-8.75 5.45-14.0 12.7-17.02" fill="none" stroke="#000" stroke-width="2.15"/>
+          <g transform="translate(21.2 7.88) rotate(-33)">
+            <path d="M3.4 0-2.55-3.65v7.3Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -142,7 +142,7 @@ void ImageView::setSpacePan(bool on)
         cancelHandNavigation();
         setPanEnabled(true);
         // Keep the closed hand if a middle-button pan is already in progress.
-        setCursor(panning_ ? Qt::ClosedHandCursor : Qt::OpenHandCursor);
+        setCursor(pictura::cursor(panning_ ? Qt::ClosedHandCursor : Qt::OpenHandCursor));
     } else {
         panning_ = false;
     }
@@ -894,7 +894,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         userAdjusted_ = true;
         pendingSettle_ = false;
         last_ = event->position();
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
         update();
     } else if (event->button() == Qt::LeftButton
                && (spacePan_ || birdKeyHeld_
@@ -903,7 +903,7 @@ void ImageView::mousePressEvent(QMouseEvent* event)
         beginPan(event->position());
         beginFlickSample(*event);
         if (spacePan_) {
-            setCursor(Qt::ClosedHandCursor);
+            setCursor(pictura::cursor(Qt::ClosedHandCursor));
         }
     } else {
         // A real mouse has no pressure; a mouse event synthesized from a
@@ -1049,15 +1049,15 @@ void ImageView::mouseReleaseEvent(QMouseEvent* event)
             startFlick(*event);
         }
         if (wasPanning && spacePan_ && event->button() == Qt::LeftButton) {
-            setCursor(Qt::OpenHandCursor);
+            setCursor(pictura::cursor(Qt::OpenHandCursor));
         }
     }
     if (event->button() == Qt::MiddleButton) {
         // A Space hold keeps the hand cursor, matching the left-button path.
         if (spacePan_) {
-            setCursor(Qt::OpenHandCursor);
+            setCursor(pictura::cursor(Qt::OpenHandCursor));
         } else {
-            unsetCursor();
+            setCursor(pictura::cursor(Qt::ArrowCursor));
         }
     }
     if (birdHandRelease) return event->accept();

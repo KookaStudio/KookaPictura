@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1648_18x18.png</desc>
+  <g transform="translate(-0.725581 -0.725581) scale(1.060465)">
+    <g transform="translate(-1.649205 -1.649205) scale(1.141333)">
+      <g transform="scale(.75) translate(0.864 0.864) scale(0.973 0.973)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M0-12 4.15-7.55H1.5v6.05h6.05v-2.65L12 0 7.55 4.15V1.5H1.5v6.05h2.65L0 12-4.15 7.55h2.65V1.5h-6.05v2.65L-12 0l4.45-4.15v2.65h6.05v-6.05h-2.65Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M0-12 4.15-7.55H1.5v6.05h6.05v-2.65L12 0 7.55 4.15V1.5H1.5v6.05h2.65L0 12-4.15 7.55h2.65V1.5h-6.05v2.65L-12 0l4.45-4.15v2.65h6.05v-6.05h-2.65Z" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

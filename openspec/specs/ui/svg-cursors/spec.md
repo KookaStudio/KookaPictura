@@ -4,39 +4,90 @@
 An original SVG cursor per implemented tool, resolved by id with catalogue hotspots applied to the active tool.
 ## Requirements
 ### Requirement: SVG cursor per tool
-The system SHALL provide an original SVG cursor for each implemented tool under
-`assets/cursors/`, named by the tool's `tool.<tool>` id, and SHALL expose
-`QCursor cursor(const QString& id)` that resolves it to a non-null cursor.
 
-#### Scenario: A known cursor resolves
-- **WHEN** `cursor(id)` is called for a bundled tool cursor id
-- **THEN** it returns a non-null `QCursor`
+The app SHALL bundle the complete numbered Sol cursor set under
+`assets/cursors/glyphs/`, including glyphs without current bindings. The app
+MAY include original supplemental SVG glyphs for cursor states that need them.
+Each glyph SHALL use a 32×32 SVG viewBox and SHALL have recorded provenance
+and its applicable artwork license. Mapped cursor pixmaps SHALL have a
+32×32 logical canvas. Rasterization SHALL map SVG units to logical cursor
+pixels and preserve action hotspot coordinates.
 
-#### Scenario: An unknown cursor is null
-- **WHEN** `cursor(id)` is called for an id with no asset
-- **THEN** it returns a default/null cursor without crashing
+The bundled `assets/cursors/map.json` SHALL catalog every library SVG by
+filename with a description and search tags. Its `bindings` object SHALL map
+each previously bundled cursor ID, including modifier and special-purpose
+variants, to a glyph in that library. Multiple IDs MAY share a glyph. The cursor lookup SHALL preserve the
+existing logical IDs and resolve them through the bundled map.
+
+#### Scenario: The whole cursor library is available [cursor_library_inventory]
+
+- **WHEN** the installed cursor resources are compared with the Sol import inventory
+- **THEN** all 240 numbered SVGs are present under their original names, including unassigned glyphs, and each has a description, search tags, provenance, and license
+
+#### Scenario: The map covers the previous cursor set [cursor_binding_coverage]
+
+- **WHEN** the app's cursor map is compared with the 89 previously bundled cursor IDs
+- **THEN** each of those IDs resolves to a valid SVG pixmap through its library binding
+
+#### Scenario: A known cursor resolves [cursor_known_binding]
+
+- **WHEN** the app requests a bundled cursor by its logical ID
+- **THEN** the returned cursor renders the glyph named by the binding
+
+#### Scenario: The mapped cursor uses a 32-pixel canvas [cursor_canvas_size]
+
+- **WHEN** a mapped cursor is rasterized at 1× and 2× DPR
+- **THEN** the pixmap is 32×32 and 64×64 physical pixels respectively, and artwork dimensions and supplied action points scale only with DPR
+
+#### Scenario: An unknown cursor is null [cursor_unavailable_binding]
+
+- **WHEN** a caller requests an unmapped cursor or a binding refers to unavailable or invalid artwork
+- **THEN** the lookup returns a default cursor with a null pixmap and the caller can apply its existing fallback
+
+#### Scenario: Existing cursor states keep their selection behavior [cursor_state_compatibility]
+
+- **WHEN** a tool changes cursor for a modifier, a hover zone, or an active gesture
+- **THEN** it keeps selecting the existing logical cursor ID or native fallback for that state
 
 ### Requirement: Cursor hotspots
 
-Each SVG cursor SHALL define an action hotspot, and the cursor art SHALL place
-its action point at that hotspot. The hotspot SHALL be resolved from the frozen
-tool catalogue, so each tool uses its documented action point: crosshair-style
-selection, crop, path, shape, type, 3D and rotate tools at the centre
-`(12,12)`; the Move tool at its compound cursor's arrowhead tip `(2,2)`;
-brush-like and sample tools (Eyedropper, Color Sampler, Ruler, Note,
-brush, stamp, eraser, fill, blur, toning, healing) at their lower-left tip
-`(2,22)`; pen tools at their upper-left nib `(2,2)`; Hand and Zoom at the
-pointing finger `(9,2)`. Every hotspot SHALL lie inside `[0, 24) × [0, 24)`.
+The rendered artwork's action point SHALL align with the existing hotspot.
+For a tool, the frozen catalogue remains the source of the action hotspot. A
+specialized cursor SHALL use the hotspot supplied by its caller. Slice and
+Slice Select SHALL align to their blade tips, and Sponge SHALL align to its
+pointer tip. Gradient SHALL align to its crosshair dot, and Color Sampler
+SHALL align to its target ring center. Every hotspot SHALL lie inside `[0, 32) × [0, 32)` in logical cursor coordinates.
 
-#### Scenario: Hotspot matches the artwork
+A binding MAY specify an `offset` of two finite numbers `[dx, dy]` in logical
+pixels. The offset SHALL default to `[0, 0]`. Positive X SHALL translate the
+artwork right and positive Y SHALL translate it down before cursor rotation.
+Translations SHALL scale with DPR. The logical action hotspot SHALL stay fixed
+when the artwork offset changes.
+
+#### Scenario: Hotspot matches the artwork [cursor_runtime_hotspot]
 
 - **WHEN** a tool cursor is created
-- **THEN** the hotspot is the catalogue's action point for that tool, and the art places its action point there
+- **THEN** its hotspot is the catalogue's action point and the displayed art places its action point there
 
-#### Scenario: An unknown id falls back to the centre
+#### Scenario: A valid cursor uses the default action point [cursor_default_hotspot]
 
-- **WHEN** a cursor is requested for an id with no catalogue hotspot
-- **THEN** it uses the centre `(12,12)`
+- **WHEN** a cursor with a valid glyph is requested without a catalogue or explicit hotspot
+- **THEN** the logical hotspot is `(12,12)`
+
+#### Scenario: The offset is optional [cursor_default_offset]
+
+- **WHEN** a cursor binding omits its artwork offset
+- **THEN** it renders with the same placement as an explicit zero offset
+
+#### Scenario: A shared glyph can be aligned independently [cursor_binding_offset]
+
+- **WHEN** two bindings select the same glyph with different offsets
+- **THEN** the artwork moves by each binding's offset at 1× and twice that many physical pixels at 2×, while both retain their supplied logical hotspot
+
+#### Scenario: Offset artwork follows cursor rotation [cursor_offset_rotation]
+
+- **WHEN** a rotated cursor has an artwork offset
+- **THEN** the translated artwork rotates around the supplied hotspot and the action hotspot stays fixed
 
 ### Requirement: Active tool applies its cursor
 The system SHALL set the canvas cursor to the active tool's SVG cursor whenever
@@ -56,16 +107,53 @@ NOT change the tool's resolved cursor or hotspot.
 
 ### Requirement: Base tool-arrow fill
 
-Every cursor built on the workspace default arrow SHALL fill that arrow black
-(`#202020`) beneath its white outline, matching `cursor.workspace.svg`. Any other
-art compounded in the same cursor SHALL keep the standard white body fill, and
-the arrow SHALL keep the white halo used for legibility on dark canvases. The
-arrow geometry SHALL be the same path in every cursor that uses it.
+Cursor artwork SHALL use the Sol cursor style with black, white, and neutral
+gray where the glyph needs it. Artwork SHALL remain legible on light and dark
+surfaces. A cursor that uses the workspace arrow SHALL retain its black
+interior and thin white outline. Cursor states with inverse arrow artwork MAY
+use a white interior with a dark outline and a white outer border. Related
+compound cursors that share a pointer SHALL keep its shape and size
+consistent. The matching tailless arrows SHALL scale by 4/3 about their
+action tips for the 32×32 canvas. The standalone F1004 pointer SHALL
+match the visible height of the tailed Path Selection pointer while
+retaining its own proportions and action tip. Companion symbols SHALL remain
+distinguishable. The artwork SHALL keep a margin for the outline. Artwork used for a rotating
+gesture SHALL keep its outline inside the canvas as it turns about the
+hotspot.
+
+#### Scenario: Normalized artwork fits its canvas [cursor_normalized_artwork]
+
+- **WHEN** a representative cursor is rendered at its normalized size, including a rotate cursor at its supported orientations
+- **THEN** the visible artwork fits inside the canvas with its outline intact and retains the size of its cursor family
 
 #### Scenario: A tool cursor's arrow is black [svg_cursor_arrow_black]
 
-- **WHEN** a cursor that compounds the workspace arrow (the Move, lasso, patch,
-  or content-aware move cursors and `cursor.moveSelection`) is created
-- **THEN** its arrow is filled black with the white halo, and the remaining art
-  keeps the standard white fill
+- **WHEN** a cursor uses the shared workspace arrow
+- **THEN** it renders the enlarged shared silhouette from the same tip with a black body and thin white outline, and any companion symbol remains distinguishable
 
+### Requirement: Cursor artwork review
+
+The cursor migration SHALL provide a repository command that generates an
+offline comparison of the previous and mapped cursor artwork for every
+previously bundled ID. It SHALL show each
+cursor at 1× and 2× DPR on light and dark backgrounds and mark the action
+hotspot.
+
+#### Scenario: A reviewer can compare the migrated cursor set [cursor_visual_review]
+
+- **WHEN** a reviewer opens the cursor comparison
+- **THEN** every existing cursor ID has both appearances, a marked click point, and previews at both DPRs on both backgrounds
+
+### Requirement: Application-selected cursor shapes
+
+Visible cursor shapes that the app selects explicitly SHALL use the bundled
+cursor library, including workspace, navigation, resize, splitter, precision,
+unavailable, and progress states. If the matching glyph is unavailable, the
+app SHALL use the originally requested native cursor. The hidden-cursor state
+SHALL remain hidden, and widgets that inherit platform cursors SHALL keep
+their inheritance behavior.
+
+#### Scenario: Explicit standard shapes use mapped artwork [cursor_standard_shapes]
+
+- **WHEN** an app interaction chooses an explicitly mapped standard cursor shape
+- **THEN** it displays the corresponding bundled glyph at its action hotspot, and the hidden and unmapped shapes retain their native behavior

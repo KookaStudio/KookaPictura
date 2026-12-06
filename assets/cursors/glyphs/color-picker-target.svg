@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <g transform="translate(-0.725581 -0.725581) scale(1.060465)">
+    <g transform="translate(-10.997015 -10.997015) scale(1.916418)">
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4.35" fill="none" stroke="#fff" stroke-width="2.45"/>
+        <circle cx="12" cy="12" r="4.35" fill="none" stroke="#000" stroke-width="1.2"/>
+      </g>
+    </g>
+  </g>
+</svg>
