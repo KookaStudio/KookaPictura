@@ -2,7 +2,7 @@
 
 M5 adds the first selection primitive to Kooka Pictura. The long-form contract
 is `docs/08-selection/*.md` (`SEL-001`, `SEL-002`, `SEL-005`, `SEL-010`,
-`SEL-012`), plus the M5 brief `docs/dev/m5-selection.md`. Adobe publishes the
+`SEL-012`), plus the M5 brief `openspec/changes/archive/2026-09-14-m5-selection/milestone-brief.md`. Adobe publishes the
 observable semantics but not the kernels, the colour-distance metric, or the
 morphology structuring element, so several choices below are inferred and
 marked as such.

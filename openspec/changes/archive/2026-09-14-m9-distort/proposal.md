@@ -2,7 +2,7 @@
 
 M6–M8 shipped Blur, Sharpen, Noise, Other, Stylize, and Pixelate, but the
 Filter menu's geometric **Distort** warps are still stubs that return
-`FilterError::Unsupported`, described only in `docs/`. `docs/dev/m9-distort.md`
+`FilterError::Unsupported`, described only in `docs/`. `openspec/changes/archive/2026-09-14-m9-distort/milestone-brief.md`
 freezes the M9 contract — the five 8-bit geometric warps as pure functions over
 the same planar `PixelBuffer`, with bilinear inverse-mapping, untouched alpha, a
 seeded RNG for Wave, and repeat-edge vs wrap undefined-area handling — so the
@@ -79,6 +79,6 @@ untouched; this change adds bodies to the existing `Filter::Twirl` / `Pinch` /
 - Dependencies: none new. Reuses `pictura-core`, the seeded `ChaCha8Rng` already
   used by the Noise and Pixelate families, and a single bilinear sampler shared
   with the existing warp path.
-- Follows `docs/dev/m9-distort.md`, `docs/06-filters/distort-filters.md`
+- Follows `openspec/changes/archive/2026-09-14-m9-distort/milestone-brief.md`, `docs/06-filters/distort-filters.md`
   (`FILT-040`), and `docs/06-filters/filters-overview.md`; those specs are not
   modified.

@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m27-gpu-acceleration.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m27-gpu-acceleration/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze the GPU-native data path (planar 8-bit per-rect sources, `u8` mask, packed RGBA8 canvas/readback), the unchanged compositor contract, the filter API (`filter_gpu_available`, `apply_filter_active`, `apply_filter_backend`), the accelerated kernel set, and the CPU-fallback sentinel in `design.md`
 - [x] 1.4 Commit brief + OpenSpec artifacts with a `TASK-ALLOWS-DOCS` message

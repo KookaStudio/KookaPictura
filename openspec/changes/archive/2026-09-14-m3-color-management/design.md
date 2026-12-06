@@ -6,7 +6,7 @@ must be able to tag (assign) and transform (convert) pixel data between sRGB,
 Adobe RGB (1998), and ProPhoto RGB. The long-form contract is
 `docs/01-architecture/color-management.md` (`ARCH-007`) and
 `docs/04-image-ops/color-profiles-and-assignment.md` (`IMG-006`); the milestone
-brief is `docs/dev/m3-color-management.md`.
+brief is `openspec/changes/archive/2026-09-14-m3-color-management/milestone-brief.md`.
 
 The previous state had no color engine at all. ICC profile parsing and
 transform math are large, subtle, and standardized; the project's independent-creation

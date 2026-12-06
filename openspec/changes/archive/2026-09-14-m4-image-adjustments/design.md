@@ -2,7 +2,7 @@
 
 M4-A implemented the destructive adjustment math and M4-C added the ImageMagick
 oracle. Both are shipped in `crates/pictura-adjust` and specified in prose in
-`docs/dev/m4-adjustments.md` and the sixteen files under
+`openspec/changes/archive/2026-09-14-m4-image-adjustments/milestone-brief.md` and the sixteen files under
 `docs/04-image-ops/adjustments/`. The code is the de facto contract, but nothing
 in OpenSpec pins it. A later wave (adjustment layers, per-range edits, higher bit
 depths) would otherwise be free to change the parameter shapes or the error

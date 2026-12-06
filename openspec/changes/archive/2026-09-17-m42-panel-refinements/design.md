@@ -19,8 +19,8 @@ The chrome is now stable enough to refine. The user's list (twelve items) is a
 lived-in critique of M41, not new scope. This change is docs/proposal only: no
 `.rs`, `.cpp`, `.h`, `CMakeLists.txt`, or asset change lands here, and no
 dependency is added. The frozen interfaces live in
-`docs/dev/m42-panel-refinements.md`; the per-panel menu research lives in
-`docs/dev/m42-panel-menus.md`.
+`openspec/changes/archive/2026-09-17-m42-panel-refinements/milestone-brief.md`; the per-panel menu research lives in
+`openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`.
 
 ## Goals / Non-Goals
 
@@ -168,7 +168,7 @@ styled header + content is the visual contract without the extra structure.
 tab-bar row (a corner widget on the `QTabBar`/`QTabWidget`, or a button strip
 beside it). Activating it shows the menu of the group's **current panel**
 (`currentPanelName()`), so the menu is per-widget, not per-group. The menu
-tables come from `docs/dev/m42-panel-menus.md`; each entry carries an implemented
+tables come from `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`; each entry carries an implemented
 flag. Unimplemented entries are `setEnabled(false)` with the tooltip
 `<label> — not implemented yet` (the M38/M40 convention); submenu parents whose
 children are all disabled are disabled too. `Close` and `Close Panel Group` are
@@ -202,7 +202,7 @@ the swap is missing.
   path is the existing `applyGroupDrop`; the overlay reuses `PanelFloat`'s group
   host and drag routing, so only the window flags/clipping change.
 - **Researched menu ordering is best-effort.** → Adobe's Help groups entries by
-  function rather than printing menu order; `docs/dev/m42-panel-menus.md` states
+  function rather than printing menu order; `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md` states
   this and tags each panel with its source. A screenshot can reorder entries
   later without a code structure change.
 - **Most per-panel entries ship disabled.** → They are honest stubs under the
@@ -228,7 +228,7 @@ Phase F self-tests.
 ## Open Questions
 
 - **Exact menu order per panel.** Resolved as best-effort; a CS6 screenshot can
-  refine `docs/dev/m42-panel-menus.md` without code-structure change.
+  refine `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md` without code-structure change.
 - **The precise stray widget over the menu bar.** The diagnosis order above
   names the candidates; if none is found, the stale-layout guard is still the
   fix and the self-test freezes the invariant.

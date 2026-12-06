@@ -201,7 +201,7 @@ than hidden behind a fallback.
 
 Every mutation that composites moves its `record(...)` to **after** the
 `recomposite`/`refresh_region` (18 sites; the table is in
-`docs/dev/m34-composite-coherence.md`). The three selection handlers
+`openspec/changes/archive/2026-09-16-m34-composite-coherence/milestone-brief.md`). The three selection handlers
 (`select_all`, `deselect`, `magic_wand`) call `changed()` directly and never
 composite; they are unchanged because a selection does not alter composite
 pixels. `record`'s body and `History` are unchanged.

@@ -3,7 +3,7 @@
 `Image > Adjustments` needs working destructive math before adjustment layers can
 reuse it. M4-A and M4-C already landed that math in `crates/pictura-adjust` and
 diffed part of it against ImageMagick, but the contract only lives in prose
-(`docs/dev/m4-adjustments.md`) and in the code. This change records the shipped
+(`openspec/changes/archive/2026-09-14-m4-image-adjustments/milestone-brief.md`) and in the code. This change records the shipped
 behavior as reviewable requirements so later waves (adjustment layers, 16-bit,
 per-range edits) can build on a frozen contract.
 
@@ -48,5 +48,5 @@ None. No existing capability has requirements yet.
   `pictura-testkit` as a dev-dependency. No new external crates.
 - ImageMagick is optional. Differential tests skip with a message when `magick`
   is not on `PATH`; nothing is marked `#[ignore]`.
-- Follows `docs/dev/m4-adjustments.md` and
+- Follows `openspec/changes/archive/2026-09-14-m4-image-adjustments/milestone-brief.md` and
   `docs/04-image-ops/adjustments/*.md`; those specs are not modified.

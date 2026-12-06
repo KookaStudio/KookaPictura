@@ -26,4 +26,4 @@
 - [x] 4.2 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` green
 - [x] 4.3 `cmake --build build` green; `xvfb-run -a ./build/pictura --self-test crates/pictura-codec/tests/fixtures/two_layers.psd` exits 0 with the new undo/redo assertions logged
 - [x] 4.4 `bash scripts/guard.sh` green (no `docs/` edits)
-- [x] 4.5 Record the milestone in `docs/dev/m14-undo-history.md`, then archive the change (commit carries `TASK-ALLOWS-DOCS`)
+- [x] 4.5 Record the milestone in `openspec/changes/archive/2026-09-14-m14-undo-history/milestone-brief.md`, then archive the change (commit carries `TASK-ALLOWS-DOCS`)

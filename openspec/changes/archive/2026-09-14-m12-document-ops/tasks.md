@@ -44,4 +44,4 @@
 - [x] 5.2 Run `cargo test --workspace` green with the per-op unit tests, the recursion tests, and the psd-tools oracle
 - [x] 5.3 Run `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean
 - [x] 5.4 Run `scripts/guard.sh` green (no `.8bf`, no artboards, no unmarked `docs/` edits)
-- [x] 5.5 Reconcile the shipped `pictura-render` document signatures with `docs/04-image-ops/image-size.md` (`IMG-001`), `canvas-size.md` (`IMG-002`), and `image-rotation-and-flip.md` (`IMG-003`) and record any divergence (reconciliation recorded in `docs/dev/m12-document-ops.md`)
+- [x] 5.5 Reconcile the shipped `pictura-render` document signatures with `docs/04-image-ops/image-size.md` (`IMG-001`), `canvas-size.md` (`IMG-002`), and `image-rotation-and-flip.md` (`IMG-003`) and record any divergence (reconciliation recorded in `openspec/changes/archive/2026-09-14-m12-document-ops/milestone-brief.md`)

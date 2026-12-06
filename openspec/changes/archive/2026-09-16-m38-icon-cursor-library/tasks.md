@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m38-icon-cursor-library.md`: the 71-row catalogue
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m38-icon-cursor-library/milestone-brief.md`: the 71-row catalogue
   (id, label, shortcut, group/slot, implemented, `Qt::CursorShape`, hotspot), the
   23-slot order, the four hotspot rules, the icon and cursor style guides, the
   toolbox flyout design, the panel-icon inventory, the verification plan, and the

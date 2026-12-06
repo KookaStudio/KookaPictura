@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m25-filter-families.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m25-filter-families/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze the four enums, the 29 `Filter` variants, module paths, and validation ranges in `design.md`
 - [x] 1.4 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message

@@ -79,5 +79,5 @@ archive.
   and the dynamic-column cleanup entry point.
 - `crates/pictura-app/cpp/main.cpp` — the `m45_*` self-test steps, exit codes
   **167–179**.
-- `docs/dev/m45-panel-fixes.md` (brief). No dependency, PSD, session, theme, or
+- `openspec/changes/archive/2026-09-17-m45-panel-fixes/milestone-brief.md` (brief). No dependency, PSD, session, theme, or
   bridge-ABI change.

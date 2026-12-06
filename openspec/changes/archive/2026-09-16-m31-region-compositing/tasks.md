@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m31-region-compositing.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m31-region-compositing/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze in `design.md`: `composite_region_active(doc, rect: PsdRect,
   gpu_enabled) -> (PixelBuffer, Backend)` byte-identical to the slice of

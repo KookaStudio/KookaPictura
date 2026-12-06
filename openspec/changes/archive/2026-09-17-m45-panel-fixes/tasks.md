@@ -1,6 +1,6 @@
 ## 1. Phase 0 — brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m45-panel-fixes.md`: the user's requests (T1–T3,
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m45-panel-fixes/milestone-brief.md`: the user's requests (T1–T3,
   W1–W8, C1–C2), the current-state inventory with file refs, the frozen design
   (resolver-driven indicator, one emptied-column cleanup path, group-height
   minimize, one toolbar content formula, left/right-only toolbar placed beside a

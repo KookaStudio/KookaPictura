@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m24-panel-rail.md` brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m24-panel-rail/milestone-brief.md` brief
 - [x] 1.2 Freeze the `PlaceholderPanel`/`PanelRail` interfaces, the panel objectNames, and the command ids in `design.md`
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

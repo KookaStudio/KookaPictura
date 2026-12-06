@@ -1,11 +1,11 @@
 ## 1. Briefs and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m42-panel-refinements.md`: the twelve user-reported
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m42-panel-refinements/milestone-brief.md`: the twelve user-reported
   defects, the current-state inventory with file refs, the frozen design, the
   test hooks and 131–139 exit-code table, the honest limits, the non-goals, and
   the Layers-panel program shift (M43 filtering/search, M44 management, M45
   styles/effects, M46 smart objects)
-- [x] 1.2 Write `docs/dev/m42-panel-menus.md`: the researched per-panel CS6
+- [x] 1.2 Write `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`: the researched per-panel CS6
   panel menus with a provenance/confidence note, per-panel sources, the
   implemented/disabled mark per entry, and the Gradients/Patterns/Libraries
   non-goals
@@ -88,7 +88,7 @@
 - [x] 5.1 Add the tab-header context-action button at the far right of each
   `PanelGroup`, showing the current panel's per-widget menu
   (`currentPanelName()`)
-- [x] 5.2 Add the per-panel menu tables from `docs/dev/m42-panel-menus.md`
+- [x] 5.2 Add the per-panel menu tables from `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`
   (new `panel_menus.{h,cpp}` or folded into the header button) with an
   implemented flag per entry; disable unimplemented entries with the
   `<label> — not implemented yet` tooltip and disable submenu parents whose

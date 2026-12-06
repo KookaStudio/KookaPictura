@@ -110,5 +110,5 @@ archive.
   seam fix (E1) and its regression test; `--headless` is unchanged.
 - `crates/pictura-app/cpp/main.cpp` — the `m44_*` self-test steps, exit codes
   **153–166**.
-- `docs/dev/m44-panel-theme-polish.md` (brief). No dependency, PSD, session, or
+- `openspec/changes/archive/2026-09-17-m44-panel-theme-polish/milestone-brief.md` (brief). No dependency, PSD, session, or
   bridge-ABI change.

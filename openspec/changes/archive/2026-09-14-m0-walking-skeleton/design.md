@@ -1,7 +1,7 @@
 ## Context
 
 M0 is the walking-skeleton milestone: it proves each layer of the stack can talk
-to the next before any CS6 behavior is implemented (`docs/dev/m0-walking-skeleton.md`).
+to the next before any CS6 behavior is implemented (`openspec/changes/archive/2026-09-14-m0-walking-skeleton/milestone-brief.md`).
 The milestone was built before OpenSpec was adopted, so this document records the
 decisions that were actually taken rather than proposing new ones.
 

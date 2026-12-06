@@ -10,7 +10,7 @@ only the eyedropper is off-centre.
 
 `docs/02-ui-ux/toolbox-and-options-bar.md` is the authoritative CS6 tool-group
 table (group order, shortcuts, flyout behaviour, the unlettered Blur slot, the
-Extended-only 3D and Count tools). `docs/dev/m38-icon-cursor-library.md` is the
+Extended-only 3D and Count tools). `openspec/changes/archive/2026-09-16-m38-icon-cursor-library/milestone-brief.md` is the
 frozen contract this design implements: the 71-row catalogue, the style guides,
 the hotspot rules, the panel inventory, and the verification plan.
 
