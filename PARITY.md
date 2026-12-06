@@ -162,7 +162,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-23 | Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-24 | Pencil | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-25 | Color Replacement | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_colorreplacement.cpp; crates/pictura-app/cpp/tool_catalog.cpp | none | The full CS6 mode list, 32-bit subset, and Bitmap/Indexed/Multichannel availability gates ship | #547 |
-| P-TOOL-26 | Mixer Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Load Solid Colors Only and keyboard shortcuts remain | TOOL-16 |
+| P-TOOL-26 | Mixer Brush | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_mixerbrush.cpp; crates/pictura-app/cpp/options_bar_paint.cpp | none | Sampled loads and shortcuts; pigment sampling is an approximation | #540 |
 | P-TOOL-27 | Clone Stamp | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-28 | Pattern Stamp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Cross-document colour-mode rule and Impressionist remain | TOOL-28 |
 | P-TOOL-29 | History Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Merged/composite source and Edit > Fill > History remain | TOOL-15 |
@@ -214,7 +214,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-75 | Brush dynamics | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Texture and Dual Brush remain; the control model, Shape Dynamics, Scattering, Colour Dynamics, Transfer, Pose, and padlocks ship | SYS-4 |
 | P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Round/elliptical and bristle tips ship; sampled, erodible, and airbrush tips plus Define Brush Preset remain | SYS-5 |
 | P-TOOL-77 | Bristle brushes | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Engine and presets ship; OpenGL preview, .abr bristle keys, and tilt-driven projection remain | #1520 |
-| P-TOOL-78 | Mixer brush engine | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Load Solid Colors Only and shortcuts remain | #540 |
+| P-TOOL-78 | Mixer brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src/mixer.rs | none | Sampled load and mixing math are approximations | #540 |
 | P-TOOL-79 | Brush presets and .abr libraries | Y | Y | Y | Missing | in-scope | — | none | No Brush Presets panel, .abr libraries, or ABR v10 reading | CLR-11 |
 | P-TOOL-80 | Airbrush held dabs | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | 20 dabs/s approximation | #1120 |
 | P-TOOL-81 | Measurement scale, presets, and exporters | N/A | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | edition:Extended-only; shipped #635 | — |

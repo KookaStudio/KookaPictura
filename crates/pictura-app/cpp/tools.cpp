@@ -489,8 +489,9 @@ void ToolController::setForeground(const QColor& color, bool reflected)
     }
     // Choosing a foreground colour loads the Mixer Brush (docs/03-tools/mixer-brush.md).
     MixerOptions mixer = mixer_->get();
-    if (mixer.reservoir.rgba() != color.rgba()) {
+    if (mixer.reservoir.rgba() != color.rgba() || !mixer.sampledLoad.isNull()) {
         mixer.reservoir = color;
+        mixer.sampledLoad = QImage();
         mixer_->set(mixer);
     }
     emit colorsChanged();

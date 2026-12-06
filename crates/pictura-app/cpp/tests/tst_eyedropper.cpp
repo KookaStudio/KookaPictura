@@ -400,6 +400,10 @@ void EyedropperTest::reservedAltGestures()
     c->mouseReleased(QPointF(3, 10));
     QVERIFY(t->optionsFor<pictura::CloneSourceOptions>(pictura::ToolId::CloneStamp)->active().hasSource);
     t->setActiveTool(pictura::ToolId::MixerBrush);
+    // Keep the Mixer sample footprint entirely within the red band.
+    auto* mixerPaint = t->optionsFor<pictura::PaintOptions>(pictura::ToolId::MixerBrush);
+    QVERIFY(mixerPaint);
+    mixerPaint->setSize(3);
     c->mousePressed(QPointF(3, 10), Qt::LeftButton, int(Qt::AltModifier));
     c->mouseReleased(QPointF(3, 10));
     QCOMPARE(t->optionsFor<pictura::MixerGroup>(pictura::ToolId::MixerBrush)->get().reservoir, QColor(Qt::red));

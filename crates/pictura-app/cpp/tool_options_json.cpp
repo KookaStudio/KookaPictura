@@ -74,6 +74,7 @@ template <typename F> void fields(MixerOptions& o, F&& f)
     f("mix", o.mix);
     f("flow", o.flow);
     f("sampleAllLayers", o.sampleAllLayers);
+    f("solidLoad", o.solidLoad);
     f("loadAfterStroke", o.loadAfterStroke);
     f("cleanAfterStroke", o.cleanAfterStroke);
 }
