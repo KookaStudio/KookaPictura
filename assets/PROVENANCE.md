@@ -202,6 +202,12 @@ Standard A and D65), or, for SuperCCD and older EXR bodies without a raw
 directory (#1621), the directory records' Fine Weather (`0x2100`) and
 Tungsten (`0x2400`) presets; the samples are the raw.pixls.us and
 owner-supplied files `scripts/camera-jpeg-fits.json` names, not committed.
+Only a JPEG rendered in Provia / Standard at normal saturation is fitted, read
+from the Fujifilm maker note (#1622). A body with no such sample takes the
+row of a fitted body with the same sensor (`JPEG_PROXIES` in
+`scripts/gen-camera-matrices.py`), from public sensor specifications; these
+proxies are approximate. The Fujifilm rows are in
+`crates/pictura-codec/src/dng/fujifilm_camera_jpeg_matrices.rs`.
 
 ## Nikon NEF code tables (`crates/pictura-codec/src/dng/nef_decode.rs`)
 

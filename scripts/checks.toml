@@ -96,6 +96,17 @@ ci_guards = false
 ci_build = true
 
 [[check]]
+id = "camera-fit"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/fit-camera-jpeg-matrices.py --self-check"
+script = "scripts/fit-camera-jpeg-matrices.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "clippy"
 scope = "build"
 cost = "expensive"
