@@ -107,8 +107,12 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/properties_auto.cpp
     crates/pictura-app/cpp/panels/properties_dynamic_text.cpp
     crates/pictura-app/cpp/panels/properties_dynamic_text.h
+    crates/pictura-app/cpp/panels/properties_mask_page.cpp
+    crates/pictura-app/cpp/panels/properties_mask_page.h
     crates/pictura-app/cpp/panels/properties_panel.cpp
     crates/pictura-app/cpp/panels/properties_panel.h
+    crates/pictura-app/cpp/panels/properties_pixel_layer.cpp
+    crates/pictura-app/cpp/panels/properties_pixel_layer.h
     crates/pictura-app/cpp/panels/ramp_slider.cpp
     crates/pictura-app/cpp/panels/ramp_slider.h
     crates/pictura-app/cpp/panels/spectrum_bar.cpp

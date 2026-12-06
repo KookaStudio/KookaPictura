@@ -12,6 +12,7 @@
 #include <functional>
 #include <utility>
 
+class QButtonGroup;
 class QComboBox;
 class QFormLayout;
 class QLabel;
@@ -31,22 +32,26 @@ class NumericField;
 class ToolController;
 class PictureView;
 class PresetCombo;
+class PropertiesMaskPage;
+class PropertiesPixelLayer;
 
 // Window > Properties (PAN-006). For an adjustment layer it builds the
 // adjustment's controls from the engine's per-kind descriptor
 // (`adjustment_page`), edits live on the canvas, and records one "Modify …
 // Layer" state per gesture (a slider release, a field or toggle change, or a
 // pause in a curve drag); the footer carries Clip to Layer, Reset, Toggle
-// Visibility, and Delete. Any other layer gets a read-only summary (kind, size,
-// position, blend, opacity, fill, mask, locks) — a post-CS6 page photorust
-// has, ported on request (#70). Below either the layer summary or, with no
-// active layer, a "Document" header sits the post-CS6 Canvas section: W/H (a
-// centred Canvas Size, proportions optionally linked), the resolution, and the
-// Mode / Bits per Channel menus, which route through Image ▸ Mode. With no
-// document it reads No Properties.
+// Visibility, and Delete. A pixel or background layer gets the CC-style
+// pixel-layer page (header tabs, Transform, Align and distribute); any other
+// non-adjustment layer gets a read-only summary (kind, size, position, blend,
+// opacity, fill, mask, locks) — a post-CS6 page photorust has, ported on
+// request (#70). A masked layer's controls live on the header's Mask tab.
+// Below the page, or with no active layer a "Document" header, sits the
+// post-CS6 Canvas section: W/H (a centred Canvas Size, proportions optionally
+// linked), the resolution, and the Mode / Bits per Channel menus, which route
+// through Image ▸ Mode. With no document it reads No Properties.
 // Ported from photorust's PropertiesPanel; Kooka's panel column hosts it.
-// ponytail: no mask page, Previous State toggle, or Auto-Select menu items;
-// the controls an engine descriptor omits are absent.
+// ponytail: no Previous State toggle or Auto-Select menu items; the controls an
+// engine descriptor omits are absent.
 // The Canvas section has no X/Y, orientation toggle, or Fill menu, and the
 // resolution is read-only.
 class CommandRegistry;
@@ -59,7 +64,7 @@ public:
 
     void setView(PictureView* view);
     void updateLevelsClipping();
-    void setTools(ToolController* tools) { tools_ = tools; }
+    void setTools(ToolController* tools);
     void refresh();
     void scheduleThresholdSelectionRefresh();
     // Commit a pending live edit before a footer command changes the layer.
@@ -86,6 +91,10 @@ public:
     bool maskSectionVisibleForTest() const;
     // Whether the layer page's Vector Mask section is currently shown.
     bool vectorMaskSectionVisibleForTest() const;
+    // The pixel-layer content page and the header's content / mask tabs.
+    PropertiesPixelLayer* pixelLayerForTest() const { return pixelContent_; }
+    QToolButton* pictureTabForTest() const { return pictureTab_; }
+    QToolButton* maskTabForTest() const { return maskTab_; }
     DynamicTextSection* dynamicTextForTest() const { return dynamicText_; }
     // The Preset menu, for the Qt Test.
     PresetCombo* presetComboForTest() const { return preset_; }
@@ -110,6 +119,10 @@ signals:
     // Image ▸ Mode conversion (with its dialogs) and refreshes.
     void modeRequested(const QString& mode);
     void depthRequested(int bits);
+    // The pixel layer page's Align / Distribute buttons; the window reuses the
+    // Move tool's handlers.
+    void alignRequested(int edge);
+    void distributeRequested(int edge);
 
 private:
     // The selected layer's path and its Layers-panel row, or empty / -1.
@@ -128,6 +141,8 @@ private:
     void loadPreset();
     // Shrink the hidden pages so the stack sizes to the current one.
     void setPage(int index);
+    // Show the layer page's content (0) or mask (1) tab.
+    void setLayerTab(int index);
     void buildCanvas(QVBoxLayout* layout);
     void refreshCanvas();
     // W or H was edited: resize the canvas about its centre.
@@ -161,6 +176,9 @@ private:
     std::function<QString(const QStringList&)> presetPickProvider_;
 
     QLabel* header_ = nullptr;
+    QToolButton* pictureTab_ = nullptr;
+    QToolButton* maskTab_ = nullptr;
+    QButtonGroup* layerTabs_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QTimer* commitTimer_ = nullptr;
     QTimer* previewTimer_ = nullptr;
@@ -182,29 +200,15 @@ private:
     // Layer page.
     QFormLayout* info_ = nullptr;
     QWidget* layerPage_ = nullptr;
-    // Mask section, shown only when the active layer carries a layer mask.
-    QWidget* maskSection_ = nullptr;
-    QToolButton* maskEnable_ = nullptr;
-    QToolButton* maskDisable_ = nullptr;
-    QToolButton* maskLink_ = nullptr;
-    QToolButton* maskUnlink_ = nullptr;
-    QToolButton* maskDelete_ = nullptr;
-    QToolButton* maskApply_ = nullptr;
-    NumericField* maskDensity_ = nullptr;
-    NumericField* maskFeather_ = nullptr;
-    QToolButton* maskInvert_ = nullptr;
-    // Vector Mask section, shown only when the active layer carries a vector mask.
-    QWidget* vectorMaskSection_ = nullptr;
-    QToolButton* vectorMaskEnable_ = nullptr;
-    QToolButton* vectorMaskDisable_ = nullptr;
-    QToolButton* vectorMaskLink_ = nullptr;
-    QToolButton* vectorMaskUnlink_ = nullptr;
-    QToolButton* vectorMaskDelete_ = nullptr;
-    QToolButton* vectorMaskRasterize_ = nullptr;
-    NumericField* vectorMaskDensity_ = nullptr;
-    NumericField* vectorMaskFeather_ = nullptr;
+    QStackedWidget* layerBody_ = nullptr;
+    QWidget* contentPage_ = nullptr;
+    QWidget* summaryPage_ = nullptr;
+    PropertiesPixelLayer* pixelContent_ = nullptr;
+    PropertiesMaskPage* maskPage_ = nullptr;
     // Dynamic Text section, shown only for a type layer.
     DynamicTextSection* dynamicText_ = nullptr;
+    // True while the header's Mask tab is selected for a masked layer.
+    bool showMaskTab_ = false;
 
     // Canvas section.
     QWidget* canvas_ = nullptr;

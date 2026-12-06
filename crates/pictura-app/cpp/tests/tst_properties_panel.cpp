@@ -2,6 +2,7 @@
 #include <QtTest/QtTest>
 #include "api/layers_api.h"
 #include "api/document_bridge.h"
+#include "api/transform_api.h"
 
 #include "commands.h"
 #include "frame.h"
@@ -11,6 +12,7 @@
 #include "panels/layers_panel.h"
 #include "panels/panel_column.h"
 #include "panels/properties_panel.h"
+#include "panels/properties_pixel_layer.h"
 #include "api/layers_bridge.h"
 
 #include "panels/numeric_field.h"
@@ -33,6 +35,7 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QPoint>
 #include <QtCore/QPointer>
 #include <QtGui/QImage>
 #include <QtGui/QAction>
@@ -96,10 +99,22 @@ private slots:
     void vectorMaskDensityAndFeatherEdit();
     void maskRefineEditsStayScoped();
     void footerDeleteUsesTheGate();
+    void pixelLayerHeaderAndTabs();
+    void nonPixelLayerKeepsSummary();
+    void pixelTransformReadsGeometry();
+    void pixelTransformSizeAndLock();
+    void pixelTransformPosition();
+    void pixelTransformAngle();
+    void pixelTransformMirror();
+    void pixelAlignAndDistribute();
+    void pixelAlignToSharesMoveOptions();
+    void pixelSectionsCollapse();
 
 private:
     // A white 16x16 document whose layer is selected and shown in the panel.
     bool setupLayer(const QString& name);
+    // A white document of the given size with its single layer selected.
+    bool setupSizedLayer(const QString& name, int width, int height);
     bool addThresholdFromActiveLayer();
 
     // A white 16x16 document with one `kind` adjustment layer, selected.
@@ -275,16 +290,13 @@ void PropertiesPanelTest::plainDocumentShowsNoProperties()
     layers->setView(view_);
     QVERIFY(layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path));
     panel_->refresh();
-    QCOMPARE(panel_->messageForTest(), QStringLiteral("Layer Properties"));
-    QStringList text;
-    for (QLabel* label : panel_->findChildren<QLabel*>()) {
-        text << label->text();
-    }
-    // A new document's single layer is "Layer 0", a pixel layer.
-    QVERIFY(text.contains(QStringLiteral("Pixel")));
-    QVERIFY(text.contains(QStringLiteral("16 x 16 px")));
-    QVERIFY(text.contains(QStringLiteral("Normal")));
-    QVERIFY(text.contains(QStringLiteral("100%")));
+    // A new document's single layer is "Layer 0", a pixel layer, so it gets the
+    // pixel-layer page rather than No Properties.
+    QCOMPARE(panel_->messageForTest(), QStringLiteral("Pixel Layer"));
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    QCOMPARE(pixel->widthFieldForTest()->value(), 16.0);
+    QCOMPARE(pixel->heightFieldForTest()->value(), 16.0);
 }
 
 bool PropertiesPanelTest::setupAdjustment(const QString& kind)
@@ -605,9 +617,12 @@ void PropertiesPanelTest::maskSectionAppearsForAMaskedLayer()
     panel_->setView(view_);
     panel_->refresh();
     QVERIFY2(!panel_->maskSectionVisibleForTest(), "no mask section without a mask");
+    QVERIFY2(!panel_->maskTabForTest()->isVisibleTo(panel_), "no Mask tab without a mask");
 
     QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
     panel_->refresh();
+    QVERIFY2(panel_->maskTabForTest()->isVisibleTo(panel_), "Mask tab with a mask");
+    panel_->maskTabForTest()->click();
     QVERIFY2(panel_->maskSectionVisibleForTest(), "mask section with a mask");
 
     auto* remove = panel_->findChild<QToolButton*>(QStringLiteral("propertiesMaskDelete"));
@@ -615,6 +630,7 @@ void PropertiesPanelTest::maskSectionAppearsForAMaskedLayer()
     remove->click();
     panel_->refresh();
     QVERIFY2(!panel_->maskSectionVisibleForTest(), "section gone after delete");
+    QVERIFY2(!panel_->maskTabForTest()->isVisibleTo(panel_), "Mask tab gone after delete");
     QVERIFY(!pictura::layers_api::rowAt(*view_, 0).hasMask);
 }
 
@@ -636,6 +652,7 @@ void PropertiesPanelTest::vectorMaskSectionAppears()
 
     QVERIFY(vector_mask_add(*view_, QStringLiteral("reveal-all")));
     panel_->refresh();
+    panel_->maskTabForTest()->click();
     QVERIFY2(panel_->vectorMaskSectionVisibleForTest(), "vector mask section with a mask");
 
     auto* rasterize =
@@ -649,6 +666,7 @@ void PropertiesPanelTest::vectorMaskSectionAppears()
 
     QVERIFY(vector_mask_add(*view_, QStringLiteral("hide-all")));
     panel_->refresh();
+    panel_->maskTabForTest()->click();
     QVERIFY2(panel_->vectorMaskSectionVisibleForTest(), "section back with a new mask");
     auto* remove = panel_->findChild<QToolButton*>(QStringLiteral("propertiesVectorMaskDelete"));
     QVERIFY(remove);
@@ -674,6 +692,27 @@ bool PropertiesPanelTest::setupLayer(const QString& name)
         return false;
     }
     panel_->setView(view_);
+    return true;
+}
+
+bool PropertiesPanelTest::setupSizedLayer(const QString& name, int width, int height)
+{
+    if (!window_->newDocument(name, width, height, QStringLiteral("rgb"), 8,
+                              QStringLiteral("white"))) {
+        return false;
+    }
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    if (!view_ || !panel_ || !layers) {
+        return false;
+    }
+    layers->setView(view_);
+    if (!layers->selectRowForTest(pictura::layers_api::rowAt(*view_, 0).path)) {
+        return false;
+    }
+    panel_->setView(view_);
+    panel_->refresh();
     return true;
 }
 
@@ -885,5 +924,208 @@ void PropertiesPanelTest::footerDeleteUsesTheGate()
     panel_->refresh();
     QVERIFY2(remove->isEnabled(), "unlocking re-enables the footer Delete");
 }
+void PropertiesPanelTest::pixelLayerHeaderAndTabs()
+{
+    QVERIFY2(setupLayer(QStringLiteral("PixelPage")), "pixel page fixture");
+    QCOMPARE(panel_->messageForTest(), QStringLiteral("Pixel Layer"));
+    QVERIFY(panel_->pictureTabForTest());
+    QVERIFY(panel_->pictureTabForTest()->isVisibleTo(panel_));
+    QVERIFY(!panel_->maskTabForTest()->isVisibleTo(panel_));
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    QVERIFY(pixel->isVisibleTo(panel_));
+
+    QVERIFY(layer_mask_add(*view_, QStringLiteral("reveal-all")));
+    panel_->refresh();
+    QVERIFY(panel_->maskTabForTest()->isVisibleTo(panel_));
+    panel_->maskTabForTest()->click();
+    QVERIFY(panel_->maskSectionVisibleForTest());
+    QVERIFY(!pixel->isVisibleTo(panel_));
+    panel_->pictureTabForTest()->click();
+    QVERIFY(pixel->isVisibleTo(panel_));
+    QVERIFY(!panel_->maskSectionVisibleForTest());
+}
+
+void PropertiesPanelTest::nonPixelLayerKeepsSummary()
+{
+    QVERIFY2(setupLayer(QStringLiteral("SummaryPage")), "summary fixture");
+    const QString group = view_->add_group_in(QString());
+    QVERIFY(!group.isEmpty());
+    layers_->refresh();
+    QVERIFY(layers_->selectRowForTest(group));
+    panel_->refresh();
+    QCOMPARE(panel_->messageForTest(), QStringLiteral("Group"));
+    QVERIFY(!panel_->pixelLayerForTest()->isVisibleTo(panel_));
+    QStringList text;
+    for (QLabel* label : panel_->findChildren<QLabel*>()) {
+        text << label->text();
+    }
+    QVERIFY(text.contains(QStringLiteral("Group")));
+    QVERIFY(text.contains(QStringLiteral("Normal")));
+}
+
+void PropertiesPanelTest::pixelTransformReadsGeometry()
+{
+    QVERIFY2(setupSizedLayer(QStringLiteral("TransformReads"), 20, 10), "transform fixture");
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    QCOMPARE(pixel->widthFieldForTest()->value(), 20.0);
+    QCOMPARE(pixel->heightFieldForTest()->value(), 10.0);
+    QCOMPARE(pixel->xFieldForTest()->value(), 0.0);
+    QCOMPARE(pixel->yFieldForTest()->value(), 0.0);
+    QCOMPARE(pixel->angleFieldForTest()->value(), 0.0);
+}
+
+void PropertiesPanelTest::pixelTransformSizeAndLock()
+{
+    QVERIFY2(setupSizedLayer(QStringLiteral("TransformSize"), 20, 10), "transform fixture");
+    const QString layer = pictura::layers_api::rowAt(*view_, 0).path;
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    pixel->lockForTest()->setChecked(true);
+    const int history = view_->history_count();
+    auto* width = pixel->widthFieldForTest();
+    emit width->valueChanged(10.0);
+    emit width->valueCommitted(10.0);
+    const auto rect = pictura::transform_api::layerRect(*view_, layer);
+    QVERIFY(rect.valid);
+    QCOMPARE(rect.width(), 10);
+    QCOMPARE(rect.height(), 5);
+    QCOMPARE(view_->history_count(), history + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Transform"));
+}
+
+void PropertiesPanelTest::pixelTransformPosition()
+{
+    QVERIFY2(setupSizedLayer(QStringLiteral("TransformPosition"), 20, 10), "transform fixture");
+    const QString layer = pictura::layers_api::rowAt(*view_, 0).path;
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    const int history = view_->history_count();
+    auto* x = pixel->xFieldForTest();
+    auto* y = pixel->yFieldForTest();
+    emit x->valueChanged(4.0);
+    emit x->valueCommitted(4.0);
+    emit y->valueChanged(3.0);
+    emit y->valueCommitted(3.0);
+    const auto rect = pictura::transform_api::layerRect(*view_, layer);
+    QVERIFY(rect.valid);
+    QCOMPARE(rect.left, 4);
+    QCOMPARE(rect.top, 3);
+    QCOMPARE(view_->history_count(), history + 2);
+}
+
+void PropertiesPanelTest::pixelTransformAngle()
+{
+    QVERIFY2(setupSizedLayer(QStringLiteral("TransformAngle"), 20, 10), "transform fixture");
+    const QString layer = pictura::layers_api::rowAt(*view_, 0).path;
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    const int history = view_->history_count();
+    auto* angle = pixel->angleFieldForTest();
+    emit angle->valueChanged(90.0);
+    emit angle->valueCommitted(90.0);
+    const auto rect = pictura::transform_api::layerRect(*view_, layer);
+    QVERIFY(rect.valid);
+    QCOMPARE(rect.width(), 10);
+    QCOMPARE(rect.height(), 20);
+    QCOMPARE(view_->history_count(), history + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Transform"));
+}
+
+void PropertiesPanelTest::pixelTransformMirror()
+{
+    QVERIFY2(setupSizedLayer(QStringLiteral("TransformMirror"), 20, 10), "transform fixture");
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    const int history = view_->history_count();
+    pixel->mirrorHForTest()->click();
+    QCOMPARE(view_->history_count(), history + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Flip Horizontal"));
+    pixel->mirrorVForTest()->click();
+    QCOMPARE(view_->history_count(), history + 2);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Flip Vertical"));
+}
+
+void PropertiesPanelTest::pixelAlignAndDistribute()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("PixelAlign"), 40, 40, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    view_ = window_->activeView();
+    panel_ = window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    layers_ = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view_ && panel_ && layers_);
+    for (const QPoint at : {QPoint(2, 4), QPoint(8, 12), QPoint(26, 24)}) {
+        view_->select_rect(at.x(), at.y(), 6, 6, QStringLiteral("new"), 0.0);
+        QVERIFY(!view_->layer_via_copy(QStringLiteral("0")).isEmpty());
+    }
+    view_->deselect();
+    QCoreApplication::processEvents();
+    QStringList squares;
+    for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
+        const QString path = pictura::layers_api::rowAt(*view_, i).path;
+        if (path != QLatin1String("0")) {
+            squares << path;
+        }
+    }
+    QCOMPARE(squares.size(), 3);
+    panel_->setView(view_);
+    layers_->setView(view_);
+    layers_->selectPaths({squares[0], squares[1]}, squares[0]);
+    panel_->refresh();
+    auto* pixel = panel_->pixelLayerForTest();
+    auto* alignLeft = pixel->alignButtonForTest(3);
+    auto* distributeTop = pixel->distributeButtonForTest(0);
+    QVERIFY(alignLeft && distributeTop);
+    QVERIFY(alignLeft->isEnabled());
+    QVERIFY(!distributeTop->isEnabled());
+    layers_->selectPaths(squares, squares.first());
+    panel_->refresh();
+    QVERIFY(distributeTop->isEnabled());
+    const int history = view_->history_count();
+    alignLeft->click();
+    QCOMPARE(view_->history_count(), history + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Align Left Edges"));
+    distributeTop->click();
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Distribute Top Edges"));
+}
+
+void PropertiesPanelTest::pixelAlignToSharesMoveOptions()
+{
+    QVERIFY2(setupLayer(QStringLiteral("AlignTo")), "align to fixture");
+    auto* tools = window_->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    auto* move = tools->optionsFor<pictura::MoveGroup>(pictura::ToolId::Move);
+    QVERIFY(move);
+    auto* combo = panel_->pixelLayerForTest()->alignToForTest();
+    QVERIFY(combo);
+    combo->setCurrentIndex(combo->findData(1));
+    QCOMPARE(move->get().alignTo, 1);
+    combo->setCurrentIndex(combo->findData(0));
+    QCOMPARE(move->get().alignTo, 0);
+}
+
+void PropertiesPanelTest::pixelSectionsCollapse()
+{
+    QVERIFY2(setupLayer(QStringLiteral("Collapse")), "collapse fixture");
+    auto* pixel = panel_->pixelLayerForTest();
+    QVERIFY(pixel);
+    auto* transformHeader = pixel->transformHeaderForTest();
+    auto* transformContent = pixel->transformContentForTest();
+    auto* alignHeader = pixel->alignHeaderForTest();
+    auto* alignContent = pixel->alignContentForTest();
+    QVERIFY(transformHeader && transformContent && alignHeader && alignContent);
+    QVERIFY(!transformContent->isHidden());
+    transformHeader->click();
+    QVERIFY(transformContent->isHidden());
+    transformHeader->click();
+    QVERIFY(!transformContent->isHidden());
+    QVERIFY(!alignContent->isHidden());
+    alignHeader->click();
+    QVERIFY(alignContent->isHidden());
+    alignHeader->click();
+    QVERIFY(!alignContent->isHidden());
+}
+
 PICTURA_QT_TEST_MAIN(PropertiesPanelTest)
 #include "tst_properties_panel.moc"
