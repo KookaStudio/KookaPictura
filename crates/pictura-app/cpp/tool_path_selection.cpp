@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace pictura {
@@ -229,6 +230,20 @@ public:
                 return;
             }
         }
+        // Components and anchors move by the snapped offset of their press-time
+        // bounds; a lone anchor's bounds are its point.
+        QPointF step = imagePos - last_;
+        if (gesture_ == Gesture::Component || gesture_ == Gesture::Anchor) {
+            if (!dragBoundsReady_) {
+                dragBounds_ = movingBounds(*v);
+                dragBoundsReady_ = true;
+            }
+            const QPointF offset = dragBounds_
+                ? ctx.snapTargets().snapOffset(*dragBounds_, imagePos - press_)
+                : imagePos - press_;
+            step = offset - applied_;
+            applied_ = offset;
+        }
         switch (gesture_) {
         case Gesture::Component:
             if (!moved_ && copy_) {
@@ -250,8 +265,7 @@ public:
                 selectedComponents_ = copies;
             }
             for (int component : selectedComponents_) {
-                moved_ = path_move_subpath(*v, component, imagePos.x() - last_.x(),
-                                           imagePos.y() - last_.y()) || moved_;
+                moved_ = path_move_subpath(*v, component, step.x(), step.y()) || moved_;
             }
             break;
         case Gesture::Anchor:
@@ -259,8 +273,8 @@ public:
                 const auto point = path_point(*v, item.first, item.second);
                 if (point.size() == 9) {
                     moved_ = path_move_anchor(*v, item.first, item.second,
-                                              point[0] + imagePos.x() - last_.x(),
-                                              point[1] + imagePos.y() - last_.y()) || moved_;
+                                              point[0] + step.x(), point[1] + step.y())
+                        || moved_;
                 }
             }
             break;
@@ -476,9 +490,41 @@ private:
     {
         gesture_ = Gesture::None;
         moved_ = false;
+        dragBounds_.reset();
+        dragBoundsReady_ = false;
+        applied_ = QPointF();
         copy_ = false;
         replaceOnClick_ = false;
         pressView_ = nullptr;
+    }
+
+    // The bounds of what a Component or Anchor drag moves, or nothing.
+    std::optional<QRectF> movingBounds(PictureView& v) const
+    {
+        std::optional<QRectF> bounds;
+        const auto unite = [&bounds](const QRectF& r) { bounds = bounds ? bounds->united(r) : r; };
+        if (gesture_ == Gesture::Component) {
+            for (int component : selectedComponents_) {
+                const ::rust::Vec<double> b = path_subpath_bounds(v, component);
+                if (b.size() == 4) {
+                    unite(QRectF(QPointF(b[0], b[1]), QPointF(b[2], b[3])));
+                }
+            }
+        } else {
+            for (const auto& item : selectedAnchors_) {
+                const auto point = path_point(v, item.first, item.second);
+                if (point.size() == 9) {
+                    // QRectF::united drops a zero-size rect, so grow by hand.
+                    const QPointF p(point[0], point[1]);
+                    bounds = bounds ? QRectF(QPointF(std::min(bounds->left(), p.x()),
+                                                     std::min(bounds->top(), p.y())),
+                                             QPointF(std::max(bounds->right(), p.x()),
+                                                     std::max(bounds->bottom(), p.y())))
+                                    : QRectF(p, p);
+                }
+            }
+        }
+        return bounds;
     }
 
     void clearSelection()
@@ -602,6 +648,9 @@ private:
     QPointF press_;
     QPointF last_;
     bool moved_ = false;
+    std::optional<QRectF> dragBounds_;
+    bool dragBoundsReady_ = false;
+    QPointF applied_;
     bool copy_ = false;
     bool replaceOnClick_ = false;
     PictureView* selectionView_ = nullptr;

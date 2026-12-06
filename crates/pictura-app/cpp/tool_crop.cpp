@@ -1,7 +1,6 @@
 #include "tool_handler.h"
 #include "tool_sessions.h"
 
-#include "api/transform_api.h"
 #include "crop_grip.h"
 #include "icons.h"
 #include "image_view.h"
@@ -13,7 +12,6 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPointF>
 #include <QtCore/QRect>
-#include <QtCore/QStringList>
 #include <QtGui/QAction>
 #include <QtGui/QTransform>
 #include <QtWidgets/QApplication>
@@ -26,38 +24,6 @@
 namespace pictura {
 
 namespace {
-
-// Snap `value` to the nearest candidate within `tol`, else return it.
-double snapValue(double value, const std::vector<double>& candidates, double tol)
-{
-    double best = value;
-    double best_delta = tol;
-    for (double c : candidates) {
-        const double d = std::abs(value - c);
-        if (d < best_delta) {
-            best_delta = d;
-            best = c;
-        }
-    }
-    return best;
-}
-
-// The translation that snaps the nearer of `lo`/`hi` to a candidate within `tol`.
-double snapDelta(double lo, double hi, const std::vector<double>& candidates, double tol)
-{
-    double best = 0.0;
-    double best_delta = tol;
-    for (double c : candidates) {
-        for (double edge : {lo, hi}) {
-            const double d = c - edge;
-            if (std::abs(d) < best_delta) {
-                best_delta = std::abs(d);
-                best = d;
-            }
-        }
-    }
-    return best;
-}
 
 // Crop (CS6's redesigned crop): choosing the tool shows a canvas-sized preview
 // box with its eight handles in either mode; a handle drag resizes it, and a
@@ -269,21 +235,23 @@ public:
             // preview if released without moving.
             previewPress_ = true;
             start_ = imagePos;
-            drawAnchor_ = imagePos;
+            drawAnchor_ = ctx.snapTargets().snapPoint(imagePos);
             lastPress_ = imagePos;
             clock_.restart();
             return true;
         }
 
-        // None: a fresh box, clamped to the canvas, anchored at the press point.
-        box_ = QRectF(imagePos, imagePos);
-        drawAnchor_ = imagePos;
+        // None: a fresh box, clamped to the canvas, anchored at the (snapped)
+        // press point.
+        const QPointF anchor = ctx.snapTargets().snapPoint(imagePos);
+        box_ = QRectF(anchor, anchor);
+        drawAnchor_ = anchor;
         grip_ = BoxGrip::BottomRight;
         drawingNew_ = true;
         state_ = State::Active;
         lastPress_ = imagePos;
         clock_.restart();
-        start_ = imagePos;
+        start_ = anchor;
         startBox_ = box_;
         show(ctx);
         notifyStateChanged(ctx);
@@ -442,57 +410,13 @@ public:
 
     // Snap the dragged edge(s) to the canvas or the active layer's bounding
     // edges within a screen-pixel threshold.
+    // View > Snap: the dragged edges, or a moved box, land on the targets.
     void snapBox(ToolServices& ctx, QRectF& box, BoxGrip grip)
     {
         if (crop_->classicMode() && crop_->angle() != 0.0) {
-            return;  // the canvas edges are not axis-aligned with a turned box
+            return;  // the targets are not axis-aligned with a turned box
         }
-        const double tol = 6.0 / std::max(zoom(ctx), 1e-6);
-        std::vector<double> xs = {0.0, double(canvas_.width())};
-        std::vector<double> ys = {0.0, double(canvas_.height())};
-        PictureView* v = ctx.view();
-        const auto addRect = [&xs, &ys](const QStringList& p) {
-            if (p.size() == 4) {
-                xs.push_back(p[0].toDouble());
-                xs.push_back(p[2].toDouble());
-                ys.push_back(p[1].toDouble());
-                ys.push_back(p[3].toDouble());
-            }
-        };
-        const auto addLayerRect = [&xs, &ys](const transform_api::LayerRect& r) {
-            if (r.valid) {
-                xs.push_back(r.left);
-                xs.push_back(r.right);
-                ys.push_back(r.top);
-                ys.push_back(r.bottom);
-            }
-        };
-        if (v && v->has_document()) {
-            // Snap to the whole composite's bounding box, then the active layer.
-            // ponytail: composite_bounds stays a string crossing (deferred).
-            addRect(composite_bounds(*v).split(QLatin1Char(' '), Qt::SkipEmptyParts));
-            const QString anchor = layer_selection_anchor(*v);
-            if (!anchor.isEmpty()) {
-                addLayerRect(transform_api::layerRect(*v, anchor));
-            }
-        }
-        if (grip == BoxGrip::Move) {
-            box.translate(snapDelta(box.left(), box.right(), xs, tol),
-                          snapDelta(box.top(), box.bottom(), ys, tol));
-            return;
-        }
-        const bool left =
-            grip == BoxGrip::TopLeft || grip == BoxGrip::Left || grip == BoxGrip::BottomLeft;
-        const bool right =
-            grip == BoxGrip::TopRight || grip == BoxGrip::Right || grip == BoxGrip::BottomRight;
-        const bool top =
-            grip == BoxGrip::TopLeft || grip == BoxGrip::Top || grip == BoxGrip::TopRight;
-        const bool bottom =
-            grip == BoxGrip::BottomLeft || grip == BoxGrip::Bottom || grip == BoxGrip::BottomRight;
-        if (left) box.setLeft(snapValue(box.left(), xs, tol));
-        if (right) box.setRight(snapValue(box.right(), xs, tol));
-        if (top) box.setTop(snapValue(box.top(), ys, tol));
-        if (bottom) box.setBottom(snapValue(box.bottom(), ys, tol));
+        box = ctx.snapTargets().snapBox(box, grip);
     }
 
     bool commitCrop() override

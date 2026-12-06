@@ -581,8 +581,10 @@ private:
                 return;
             }
         }
-        // Whether the anchor ends up a corner or smooth is the drag's call.
-        if (path_append_corner(v, pos.x(), pos.y(), mods.testFlag(Qt::ShiftModifier))) {
+        // Whether the anchor ends up a corner or smooth is the drag's call. A
+        // new anchor snaps; hits on existing anchors and segments do not.
+        const QPointF at = ctx.snapTargets().snapPoint(pos);
+        if (path_append_corner(v, at.x(), at.y(), mods.testFlag(Qt::ShiftModifier))) {
             gesture_ = Gesture::PlacingHandle;
         }
     }

@@ -232,7 +232,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Ruler protractor, Straighten and ruler-origin drag (#535)
 - [x] Eyedropper background sampling, temporary sampling without a paint outline,
       and Shift-click sampler placement (#536)
-- [ ] Ruler-origin snapping to guides, grid and slices (#305)
+- [x] Ruler-origin snapping to guides, grid and slices (#305)
 - [x] Clone Source overlay controls (#537)
 - [ ] Healing Mode, Source and Sample, Sample All Layers, and depth and mode
       handling (#538)
@@ -796,7 +796,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] View ▸ Show/Extras, Show Extra Options, Grid, Pixel Grid, Layer Edges,
       Target Path, Lock/Clear Slices, 200% and Print Size (#503)
 - [x] View ▸ Gamut Warning, pixel aspect ratio presets and per-view correction (#503)
-- [ ] View ▸ Snap To (#305)
+- [x] View ▸ Snap and Snap To: guides, grid, layers, slices and document bounds
+      for every drag tool, transforms, guides and the ruler origin (#305)
 - [x] File ▸ Scripts ▸ Load Files into Stack: the Load Layers dialog, one
       native-size layer per file on a new canvas, Auto-Align, and the embedded
       smart-object option (#1277)

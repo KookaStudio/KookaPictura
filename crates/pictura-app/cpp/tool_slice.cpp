@@ -73,8 +73,8 @@ public:
             return true;
         }
         dragging_ = true;
-        start_ = imagePos;
-        drag_ = QRectF(imagePos, imagePos);
+        start_ = ctx.snapTargets().snapPoint(imagePos);
+        drag_ = QRectF(start_, start_);
         showSlices(ctx, -1, drag_);
         return true;
     }
@@ -84,7 +84,7 @@ public:
         if (!dragging_) {
             return;
         }
-        drag_ = QRectF(start_, imagePos).normalized();
+        drag_ = QRectF(start_, ctx.snapTargets().snapPoint(imagePos)).normalized();
         showSlices(ctx, -1, drag_);
     }
 
@@ -94,7 +94,7 @@ public:
             return;
         }
         dragging_ = false;
-        const QRectF box = QRectF(start_, imagePos).normalized();
+        const QRectF box = QRectF(start_, ctx.snapTargets().snapPoint(imagePos)).normalized();
         drag_ = QRectF();
         PictureView* v = ctx.view();
         if (v && box.width() >= 1.0 && box.height() >= 1.0) {
@@ -190,7 +190,7 @@ public:
             updateCursor(ctx, imagePos);
             return;
         }
-        const QRectF r = dragged(imagePos);
+        const QRectF r = dragged(ctx, imagePos);
         if (r.width() >= 1.0 && r.height() >= 1.0) {
             preview_ = r;
             showSlices(ctx, selected_, {}, preview_);
@@ -203,7 +203,7 @@ public:
             return;
         }
         PictureView* v = ctx.view();
-        const QRectF r = dragged(imagePos);
+        const QRectF r = dragged(ctx, imagePos);
         grip_ = BoxGrip::None;
         preview_ = {};
         if (v && r.width() >= 1.0 && r.height() >= 1.0 && r != startRect_) {
@@ -273,9 +273,13 @@ private:
         return boxGripAt(r, p, ctx.canvas() ? ctx.canvas()->zoom() : 1.0);
     }
 
-    QRectF dragged(const QPointF& imagePos) const
+    // The dragged box, its moving edges snapped to every target but itself.
+    QRectF dragged(ToolServices& ctx, const QPointF& imagePos) const
     {
-        return dragBox(startRect_, grip_, imagePos - start_);
+        SnapQuery query;
+        query.excludeSlice = startRect_;
+        return ctx.snapTargets(query).snapBox(dragBox(startRect_, grip_, imagePos - start_),
+                                              grip_);
     }
 
     void updateCursor(ToolServices& ctx, const QPointF& imagePos)

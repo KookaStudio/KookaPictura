@@ -343,6 +343,15 @@ void PicturaMainWindow::saveSession()
     state.guidesVisible = guidesVisible_;
     state.guidesLocked = guidesLocked_;
     state.smartGuidesVisible = smartGuidesVisible_;
+    if (tools_) {
+        const SnapSettings& snap = tools_->snapSettings();
+        state.snap = snap.enabled;
+        state.snapToGuides = snap.guides;
+        state.snapToGrid = snap.grid;
+        state.snapToLayers = snap.layers;
+        state.snapToSlices = snap.slices;
+        state.snapToDocumentBounds = snap.documentBounds;
+    }
     state.selectionEdges = selectionEdges_;
     state.showTargetPath = showTargetPath_;
     state.showLayerEdges = showLayerEdges_;

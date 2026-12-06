@@ -214,7 +214,8 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        press_ = imagePos;
+        clickPress_ = imagePos;
+        press_ = ctx.snapTargets().snapPoint(imagePos);
         ctx.setDragging(true);
         return true;
     }
@@ -241,7 +242,7 @@ public:
         const double zoom = ctx.canvas() ? qMax(ctx.canvas()->zoom(), 1e-6) : 1.0;
         if (fixedSize(ctx)) {
             land(ctx, *v, dragSpec(ctx, imagePos, mods));
-        } else if (QLineF(press_, imagePos).length() * zoom < 2.0) {
+        } else if (QLineF(clickPress_, imagePos).length() * zoom < 2.0) {
             if (id_ != ToolId::Line) {
                 createAtClick(ctx, *v);
             }
@@ -321,8 +322,9 @@ private:
         return fill.isValid() ? fill : ctx.foreground();
     }
 
-    ShapeSpec dragSpec(ToolServices& ctx, const QPointF& end, Qt::KeyboardModifiers mods) const
+    ShapeSpec dragSpec(ToolServices& ctx, const QPointF& pointer, Qt::KeyboardModifiers mods) const
     {
+        const QPointF end = ctx.snapTargets().snapPoint(pointer);
         const ShapeOptions o = shape_->get();
         ShapeSpec spec = baseSpec(ctx);
         if (fixedSize(ctx)) {
@@ -597,6 +599,8 @@ private:
     const ToolId id_;
     const int kind_;
     QPointF press_;
+    // The unsnapped press, so a wobbling click is not read as a snapped drag.
+    QPointF clickPress_;
     CreateShapeValues values_;
     bool dialogSeeded_ = false;
     bool syncing_ = false;
