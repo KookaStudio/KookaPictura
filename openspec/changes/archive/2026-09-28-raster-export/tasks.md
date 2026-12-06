@@ -26,7 +26,7 @@
 ## 5. Integration check and record
 
 - [x] 5.1 Add one C++ self-test check in an existing `crates/pictura-app/cpp/selftest_*.cpp` suite (append-only exit code, within its `scripts/file-size-allowlist.txt` ceiling): build a small document, Export As to PNG/JPEG/BMP (PNG reopened through the import edge with a pixel compare), assert PNG keeps alpha while JPEG and BMP flatten, refuse an unwritable target, refuse Export As on an empty view, check the flatten-warning predicate, revert a raster-recorded document, and run Quick Export beside the source. Verify with `./build/pictura --headless --self-test`.
-- [x] 5.2 Update `docs/dev/STATE.md` with the change record. Commit carries `TASK-ALLOWS-DOCS`. Verify `scripts/guard.sh` passes.
+- [x] 5.2 Document the change record. Commit carries `TASK-ALLOWS-DOCS`. Verify `scripts/guard.sh` passes.
 - [x] 5.3 Run the full gates: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, `cargo test --workspace --doc`, `bash scripts/verify-full.sh`, and `openspec validate --all --strict`.
 
 ## 6. Review remediation

@@ -1,4 +1,5 @@
 #include "gradient_editor_dialog.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
 #include "preset_store.h"
 #include <QtCore/QJsonArray>
@@ -355,7 +356,7 @@ GradientSpec parseGradientSpec(const QString& text)
 GradientSwatch::GradientSwatch(QWidget* parent)
     : QWidget(parent)
 {
-    setCursor(Qt::PointingHandCursor);
+    setCursor(pictura::cursor(Qt::PointingHandCursor));
     setMinimumHeight(24);
 }
 

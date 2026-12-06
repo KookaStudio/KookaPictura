@@ -72,8 +72,8 @@ public:
         mirrorAlt_ = alt && !v->has_selection();
         ctx.setDragging(true);
         ctx.setDragCommitted(false);
-        anchor_ = last_ = imagePos;
-        updateOverlay(ctx, imagePos);
+        anchor_ = last_ = ctx.snapTargets().snapPoint(imagePos);
+        updateOverlay(ctx, last_);
         return true;
     }
 
@@ -83,8 +83,8 @@ public:
             return;
         }
         trackAltEdge(mods);
-        last_ = imagePos;
-        updateOverlay(ctx, imagePos);
+        last_ = ctx.snapTargets().snapPoint(imagePos);
+        updateOverlay(ctx, last_);
     }
 
     // A modifier edge with no pointer movement still arms subtract or mirror.
@@ -104,7 +104,9 @@ public:
         }
         ctx.setDragging(false);
         PictureView* v = ctx.view();
-        const QRect rect = marqueeGeometry(*selection_, anchor_, imagePos, dragMods_, mirrorAlt_);
+        const QRect rect = marqueeGeometry(*selection_, anchor_,
+                                           ctx.snapTargets().snapPoint(imagePos), dragMods_,
+                                           mirrorAlt_);
         const bool shaped = v && rect.width() > 0 && rect.height() > 0;
         const bool committed = shaped
             && (elliptical_

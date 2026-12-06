@@ -351,8 +351,6 @@ bounded padded `f32` buffer (the existing compositor ceiling).
 The app composites through `pictura_render::composite_rgba` /
 `composite_active`; a decoded effect renders there with no command, panel, or
 `CMakeLists.txt` change. No authoring UI and no C++ self-test check are added.
-`docs/dev/STATE.md` is the only doc that would name the change, and it is updated
-separately under `TASK-ALLOWS-DOCS`.
 
 ## Risks / Trade-offs
 

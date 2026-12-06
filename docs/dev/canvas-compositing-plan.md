@@ -8,7 +8,7 @@
 - **Companion specs:** `01-architecture/gpu-rendering-pipeline.md` (ARCH-006),
   `01-architecture/performance-targets.md` (ARCH-013),
   `01-architecture/threading-and-concurrency.md` (ARCH-005),
-  `dev/STATE.md`, `dev/m29-large-doc-performance.md`, `dev/canvas-view-spec.md`,
+  `dev/m29-large-doc-performance.md`, `dev/canvas-view-spec.md`,
   `crates/pictura-app/GPU-INTEROP-NOTES.md`.
 
 This note records three sourced web-research passes plus the local M29 timing

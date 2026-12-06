@@ -122,5 +122,5 @@ With no governor reading, the budget keeps the defaults.
 ## D6. Measurement
 
 M12 runs at 12000² unconstrained (`profile-tools.py --peak`) and at 17000²
-under `MemoryMax=2G`. The results are recorded in `docs/dev/STATE.md`. The
+under `MemoryMax=2G`. The results are recorded. The
 `open_psd` heap guard baseline is lowered to the new 4250² peak.

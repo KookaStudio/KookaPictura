@@ -14,5 +14,5 @@
 - [x] 3.1 Open dialog filters list `*.NEF`
 
 ## 4. Close
-- [x] 4.1 ROADMAP raw lines and STATE.md
+- [x] 4.1 ROADMAP raw lines
 - [x] 4.2 Archive the change

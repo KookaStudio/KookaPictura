@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1540_32x32.png</desc>
+  <g transform="translate(-0.271049 -0.77234) scale(1.036912)">
+    <g transform="translate(0.892935 0.602174) scale(1.395652)">
+      <g transform="scale(.75) translate(-4.964 -4.321) scale(1.001 0.990)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(6 5) scale(1.1)">
+            <path d="M1.5 15.8V1.6h14.2" fill="none" stroke="#fff" stroke-width="3.13"/>
+            <path d="M4.65 17.25V4.65h11.3v8.15l-4.4 4.45Z" fill="#fff" stroke="#fff" stroke-width="3.0"/>
+            <path d="M11.5 17v-4.3h4.2M7.05 7.6h6.55m-6.55 2.4h5.65m-5.65 2.4h2.45" fill="none" stroke="#fff" stroke-width="2.67"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(6 5) scale(1.1)">
+            <path d="M1.5 15.8V1.6h14.2" fill="none" stroke="#000" stroke-width="1.48"/>
+            <path d="M4.65 17.25V4.65h11.3v8.15l-4.4 4.45Z" fill="#fff" stroke="#000" stroke-width="1.35"/>
+            <path d="M11.5 17v-4.3h4.2M7.05 7.6h6.55m-6.55 2.4h5.65m-5.65 2.4h2.45" fill="none" stroke="#000" stroke-width="1.02"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

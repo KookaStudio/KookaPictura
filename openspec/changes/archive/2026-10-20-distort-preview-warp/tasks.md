@@ -17,4 +17,4 @@
 
 - [x] 3.1 Build and run `ctest -R '^tst_transform'`.
 - [x] 3.2 Run the type, move, smart-guide, and edit-shortcut suites.
-- [x] 3.3 `openspec validate distort-preview-warp --strict`, archive, and update `docs/dev/STATE.md`.
+- [x] 3.3 `openspec validate distort-preview-warp --strict`, archive.

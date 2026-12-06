@@ -203,11 +203,11 @@ void PanelsParityTest::layerHoverCursor()
     const QRect row = panel_->rowViewportRectForTest(path);
     QVERIFY(row.isValid());
     moveMouse(viewport, row.center(), Qt::NoModifier);
-    QCOMPARE(viewport->cursor().shape(), Qt::PointingHandCursor);
+    QVERIFY(viewport->cursor() == pictura::cursor(Qt::PointingHandCursor));
 
     // Off every row: the default arrow.
     moveMouse(viewport, QPoint(row.center().x(), viewport->height() - 2), Qt::NoModifier);
-    QCOMPARE(viewport->cursor().shape(), Qt::ArrowCursor);
+    QVERIFY(viewport->cursor() == pictura::cursor(Qt::ArrowCursor));
 
     // Leaving the viewport restores the inherited cursor.
     QEvent leave(QEvent::Leave);
@@ -556,11 +556,11 @@ void PanelsParityTest::channelHoverAndCtrlOverlay()
     window_->show();
     QTest::qWait(0);
 
-    QCOMPARE(panel->hoverChannelForTest(0, Qt::NoModifier),
-             static_cast<int>(Qt::PointingHandCursor));
+    QVERIFY(panel->hoverChannelForTest(0, Qt::NoModifier)
+            == pictura::cursor(Qt::PointingHandCursor));
     QVERIFY2(!panel->ctrlOverlayVisibleForTest(), "no overlay without Ctrl");
-    QCOMPARE(panel->hoverChannelForTest(0, Qt::ControlModifier),
-             static_cast<int>(Qt::PointingHandCursor));
+    QVERIFY(panel->hoverChannelForTest(0, Qt::ControlModifier)
+            == pictura::cursor(Qt::PointingHandCursor));
     QVERIFY2(panel->ctrlOverlayVisibleForTest(), "Ctrl shows the select-all overlay");
     panel->hoverChannelForTest(0, Qt::NoModifier);
     QVERIFY2(!panel->ctrlOverlayVisibleForTest(), "releasing Ctrl hides the overlay");

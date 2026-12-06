@@ -29,7 +29,7 @@
 
 ## 6. Documentation and tracking
 
-- [x] 6.1 Update UI-8 to `PARTIAL` with `File > Browse…` shipped as the Linux replacement, `File > Scripts > Browse…` disabled until #620, `Check In…` and `Import ▸ WIA Support` platform-only, and the remaining owners #558/#617/#619/#620/#630; correct the File order (Browse before Open As), the `Statistics…` label, and add `Browse…` to the Scripts list in `docs/02-ui-ux/menus.md`; tick the File-menu item in `ROADMAP.md` with the split and owners; add the `docs/dev/STATE.md` entry; verify `python3 scripts/check-test-plan.py` and the guard accept the docs commit with `TASK-ALLOWS-DOCS`
+- [x] 6.1 Update UI-8 to `PARTIAL` with `File > Browse…` shipped as the Linux replacement, `File > Scripts > Browse…` disabled until #620, `Check In…` and `Import ▸ WIA Support` platform-only, and the remaining owners #558/#617/#619/#620/#630; correct the File order (Browse before Open As), the `Statistics…` label, and add `Browse…` to the Scripts list in `docs/02-ui-ux/menus.md`; tick the File-menu item in `ROADMAP.md` with the split and owners; verify `python3 scripts/check-test-plan.py` and the guard accept the docs commit with `TASK-ALLOWS-DOCS`
 - [x] 6.2 Add `Crop And Straighten Photos` to the AUTO-4 row in `docs/dev/doc-code-parity-gaps.md` and comment on #619 folding it into scope; verify both records are present
 
 ## 7. Integration and archive

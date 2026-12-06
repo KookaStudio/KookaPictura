@@ -140,7 +140,7 @@ count from **59 to 60** after archive. The `panel-rail` capability persists
 - `crates/pictura-app/cpp/main.cpp` — the `m41_*` self-test steps, exit codes
   **120–130**.
 - `CMakeLists.txt` — swap `panel_rail` for `panel_column` (+ registry) sources.
-- `docs/dev/m41-panel-column.md` — the brief; `docs/dev/STATE.md` — status.
+- `docs/dev/m41-panel-column.md` — the brief.
 - No Rust, bridge, document, compositor, PSD, or dependency change. No asset
   change is required beyond any icon art the compact strip needs, which reuses
   the existing `window.panels.<name>` icon ids.

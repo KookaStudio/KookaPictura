@@ -27,4 +27,4 @@
 - [x] 5.2 `bash scripts/verify-full.sh` and `openspec validate --all --strict`.
 - [x] 5.3 Confirm file-size and guard are green.
 - [x] 5.4 Archive the change and commit code + spec + fixture.
-- [x] 5.5 Update `docs/dev/psd-support-roadmap.md` and `STATE.md` in a separate docs commit.
+- [x] 5.5 Update `docs/dev/psd-support-roadmap.md` in a separate docs commit.

@@ -85,7 +85,7 @@ menu wiring that drives it, which is the remaining scope of issue #82.
   dialog's `exec()` through it.
 - `CMakeLists.txt`: add the new `.cpp`/`.h` files explicitly.
 - `crates/pictura-app/cpp/tests/`: new `tst_filter_menu` Qt Test suite.
-- Docs: `docs/dev/STATE.md` resume note, `docs/dev/m6c-filter-integration.md`
+- Docs: `docs/dev/m6c-filter-integration.md`
   Grayscale semantics, `docs/02-ui-ux/application-frame.md` dialog rule.
 - No new dependencies.
 

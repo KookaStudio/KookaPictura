@@ -7,8 +7,8 @@
 ## 2. Documentation refresh
 
 - [x] 2.1 Check off the installers item in `ROADMAP.md` and name the shipped set; verify `grep -n "Installers" ROADMAP.md` shows `[x]` with AppImage, `.deb`/`.rpm`, snap, Flatpak, Windows portable/installer, and macOS DMG.
-- [x] 2.2 Add the #703/#710 entry to `docs/dev/STATE.md`; verify it names the six hardened packagers, the archived `release-build-hardening` change, and the reverted dry-run widening.
-- [x] 2.3 Mark `docs/dev/flatpak-offline-memo.md` superseded; verify the status line points at `flatpak/io.github.KookaStudio.KookaPictura.yml` and the packaging sections of `DEVELOPING.md`.
+- [x] 2.2 Record the #703/#710 outcome, including the six hardened packagers, the archived `release-build-hardening` change, and the reverted dry-run widening.
+- [x] 2.3 Identify `flatpak/io.github.KookaStudio.KookaPictura.yml` and the packaging sections of `DEVELOPING.md` as the current Flatpak references.
 
 ## 3. Validation and archive
 

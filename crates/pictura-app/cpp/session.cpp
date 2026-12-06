@@ -139,6 +139,12 @@ SessionState loadSession()
     state.guidesVisible = obj.value(QStringLiteral("guidesVisible")).toBool(true);
     state.guidesLocked = obj.value(QStringLiteral("guidesLocked")).toBool(false);
     state.smartGuidesVisible = obj.value(QStringLiteral("smartGuidesVisible")).toBool(true);
+    state.snap = obj.value(QStringLiteral("snap")).toBool(true);
+    state.snapToGuides = obj.value(QStringLiteral("snapToGuides")).toBool(true);
+    state.snapToGrid = obj.value(QStringLiteral("snapToGrid")).toBool(true);
+    state.snapToLayers = obj.value(QStringLiteral("snapToLayers")).toBool(true);
+    state.snapToSlices = obj.value(QStringLiteral("snapToSlices")).toBool(true);
+    state.snapToDocumentBounds = obj.value(QStringLiteral("snapToDocumentBounds")).toBool(true);
     state.selectionEdges = obj.value(QStringLiteral("selectionEdges")).toBool(true);
     state.showTargetPath = obj.value(QStringLiteral("showTargetPath")).toBool(true);
     state.showLayerEdges = obj.value(QStringLiteral("showLayerEdges")).toBool(true);
@@ -296,6 +302,12 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("guidesVisible"), state.guidesVisible);
     obj.insert(QStringLiteral("guidesLocked"), state.guidesLocked);
     obj.insert(QStringLiteral("smartGuidesVisible"), state.smartGuidesVisible);
+    obj.insert(QStringLiteral("snap"), state.snap);
+    obj.insert(QStringLiteral("snapToGuides"), state.snapToGuides);
+    obj.insert(QStringLiteral("snapToGrid"), state.snapToGrid);
+    obj.insert(QStringLiteral("snapToLayers"), state.snapToLayers);
+    obj.insert(QStringLiteral("snapToSlices"), state.snapToSlices);
+    obj.insert(QStringLiteral("snapToDocumentBounds"), state.snapToDocumentBounds);
     obj.insert(QStringLiteral("selectionEdges"), state.selectionEdges);
     obj.insert(QStringLiteral("showTargetPath"), state.showTargetPath);
     obj.insert(QStringLiteral("showLayerEdges"), state.showLayerEdges);

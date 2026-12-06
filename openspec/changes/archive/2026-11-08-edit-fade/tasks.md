@@ -29,7 +29,7 @@
 
 ## 5. Docs and bookkeeping
 
-- [x] 5.1 Tick `ROADMAP.md`, update `docs/dev/STATE.md`, and remove SYS-3 from `docs/dev/doc-code-parity-gaps.md`
+- [x] 5.1 Tick `ROADMAP.md`, and remove SYS-3 from `docs/dev/doc-code-parity-gaps.md`
 - [x] 5.2 Run `openspec validate --all --strict` and `python3 scripts/check-test-plan.py`
 - [x] 5.3 Build once, run the affected Rust and Qt tests, and run `verify-fast.sh`
 - [x] 5.4 Archive the change with `openspec archive edit-fade`

@@ -31,5 +31,4 @@
 ## 6. Close-out
 
 - [x] 6.1 `cargo fmt/clippy/test`; `openspec validate --all --strict`; `guard.sh`
-- [x] 6.2 Update `docs/dev/STATE.md` with a `TASK-ALLOWS-DOCS` message
 - [x] 6.3 Archive the change and commit

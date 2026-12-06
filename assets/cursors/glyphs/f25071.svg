@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f25071_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(1.183993 1.183993) scale(1.104614)">
+      <g transform="scale(.75) translate(-0.022 -0.022) scale(0.869 0.869)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(12 12)">
+            <path d="M-9.9 0H-2.45M2.45 0H9.9M0 -9.9V-2.45M0 2.45V9.9" fill="none" stroke="#fff" stroke-width="3.02"/>
+            <circle cx="0" cy="0" r="0.8" fill="#fff" stroke="#fff" stroke-width="1.86"/>
+          </g>
+          <circle cx="23.4" cy="23.4" r="4.4" fill="none" stroke="#fff" stroke-width="3.31"/>
+          <circle cx="23.4" cy="23.4" r="0.85" fill="#fff" stroke="#fff" stroke-width="1.86"/>
+        </g>
+        <g>
+          <g transform="translate(12 12)">
+            <path d="M-9.9 0H-2.45M2.45 0H9.9M0 -9.9V-2.45M0 2.45V9.9" fill="none" stroke="#000" stroke-width="1.16"/>
+            <circle cx="0" cy="0" r="0.8" fill="#000"/>
+          </g>
+          <circle cx="23.4" cy="23.4" r="4.4" fill="none" stroke="#000" stroke-width="1.45"/>
+          <circle cx="23.4" cy="23.4" r="0.85" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -151,7 +151,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-12 | Slice Select | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Slice style and modifiers, Divide/Combine/Duplicate, and the Slice Options dialog remain | TOOL-19 |
 | P-TOOL-13 | Eyedropper | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tools.cpp | none | Background sampling, temporary sampling without a paint outline, and Shift-click placement are available; screen-wide sampling remains | TOOL-12 |
 | P-TOOL-14 | Color Sampler | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/tool_eyedropper.cpp; crates/pictura-app/cpp/tool_annotations.cpp | none | Shift-click placement and individual Info cells are available; sampler persistence and readout sample size remain | #516 |
-| P-TOOL-15 | Ruler | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Protractor, Straighten and unsnapped origin drag are available; origin snapping remains (#305) | TOOL-11 |
+| P-TOOL-15 | Ruler | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Protractor, Straighten and the origin drag ship; the origin snaps while View > Snap is on (#305) | TOOL-11 |
 | P-TOOL-16 | Note | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-17 | Count (Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TOOL-18 | Spot Healing Brush | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Healing Mode, Source, Sample All Layers, and depth/mode handling remain | TOOL-14 |
@@ -462,7 +462,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-01 | Application frame | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame.cpp | none | — | — |
 | P-SHELL-02 | Menu customization and enablement matrix | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_customization.cpp; crates/pictura-app/cpp/menus_tab.cpp; crates/pictura-script/src/command_catalogue/enablement.rs | none | Edit > Menus, hidden and coloured items, Show All Menu Items, menu sets, and workspace capture ship; the enablement matrix follows the Help's 16- and 32-bit filter, adjustment, and selection lists and approximates the rest | #501 |
 | P-SHELL-03 | Type menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_type.cpp | none | Work path, convert to shape, find/replace, and the option rows ship; Google Fonts (#1442) and Check Spelling (#1443) stay open | #502 |
-| P-SHELL-04 | View menu controls | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_view.cpp; crates/pictura-app/cpp/frame_pixel_aspect.cpp | none | Show/Extras, grid, edges, paths, slices, 200%, Print Size, Gamut Warning, and per-view Pixel Aspect Ratio Correction ship; Snap To remains | #305 |
+| P-SHELL-04 | View menu controls | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_view.cpp; crates/pictura-app/cpp/frame_pixel_aspect.cpp | none | Show/Extras, grid, edges, paths, slices, 200%, Print Size, Gamut Warning, per-view Pixel Aspect Ratio Correction, and Snap / Snap To ship | #305 |
 | P-SHELL-05 | File menu stubs | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/frame_commands.cpp | none | Open As, File > Browse, and Statistics ship; the remaining Automate and Scripts leaves stay with #617, #619, #620, and #630 | #504 |
 | P-SHELL-06 | Status bar readouts and options | Y | Y | Y | Missing | in-scope | — | none | Status bar readouts and options popup remain | UI-1 |
 | P-SHELL-07 | Active layer name in the title bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/document_window.cpp; crates/pictura-app/cpp/frame.cpp | none | Multi-selection uses the anchor; title punctuation is approximate | #498 |
@@ -473,7 +473,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-12 | Keyboard shortcuts editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | The Menus tab ships; the Panel Menus shortcut scope remains | UI-12 |
 | P-SHELL-13 | Accessibility | Y | Y | Y | Missing | in-scope | — | none | AT-SPI2, QAccessible, high contrast, colour-blind, and reduced-motion support remain | UI-11 |
 | P-SHELL-14 | Edition gating (Standard and Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #650 |
-| P-SHELL-15 | Dark UI and icon set | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
+| P-SHELL-15 | Dark UI, icons, and cursor artwork | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/icons.cpp; assets/cursors/map.json | automated:tst_icon_assets::cursorBindingsRenderMappedGlyphs | Mapped tool and standard cursor states use the 32×32 SVG library | #1736 |
 | P-SHELL-16 | Panel docking and remembered layout | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-17 | Toolbox and options bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_build.cpp | manual:tst_quick_fill | Shift preserves transparency; selection and mask targets use Fill | UI-13 |

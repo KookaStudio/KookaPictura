@@ -32,4 +32,4 @@
 
 - [x] 4.1 Build once, run `tst_properties_panel`, the focused self-test, and the
       fast gate
-- [x] 4.2 Update `docs/dev/STATE.md` and archive the change
+- [x] 4.2 Archive the change

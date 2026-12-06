@@ -66,7 +66,7 @@
 - [x] 11.1 Tick the Save for Web slice item in `ROADMAP.md` and verify the remaining `[ ]` items still link their issues.
 - [x] 11.2 Update WF-5 in `docs/dev/doc-code-parity-gaps.md` with the shipped behavior and the remaining gaps (#543, `.aco`, Web Snap, saved settings); verify the table renders.
 - [x] 11.3 Align `docs/10-workflow-io/web-export-and-slices.md` with the shipped Metadata levels, Save Optimized As formats, and Table/CSS layout; verify `openspec validate --all --strict`.
-- [x] 11.4 Note the milestone in `docs/dev/STATE.md`; commit the docs changes separately with `TASK-ALLOWS-DOCS` after verifying `bash scripts/verify-fast.sh`.
+- [x] 11.4 Note the milestone; commit the docs changes separately with `TASK-ALLOWS-DOCS` after verifying `bash scripts/verify-fast.sh`.
 
 ## 12. Integration and archive
 

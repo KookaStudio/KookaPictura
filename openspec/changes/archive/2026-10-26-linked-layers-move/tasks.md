@@ -38,7 +38,6 @@
 
 - [x] Update `docs/05-layers/layer-management-ui.md` and
   `docs/02-ui-ux/panels/layers-panel.md`.
-- [x] Update `docs/dev/STATE.md`.
 - [x] Run the focused Qt suites, `cargo test -p pictura_app`, `openspec
   validate --all --strict`, and the guards.
 - [x] Archive the change and keep only `archive/` under `openspec/changes/`.

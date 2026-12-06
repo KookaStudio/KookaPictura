@@ -12,5 +12,5 @@
 - [x] 3.1 `dng/camera_color.rs`: `as_shot_transform`, `white_balance_transform`, `to_pro_photo`
 
 ## 4. Close
-- [x] 4.1 ROADMAP raw lines and STATE.md
+- [x] 4.1 ROADMAP raw lines
 - [x] 4.2 Archive the change

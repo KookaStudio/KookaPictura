@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1035_32x32.png</desc>
+  <g transform="translate(-0.558839 -0.330838) scale(1.096191)">
+    <g transform="translate(3.163871 0.609677) scale(1.656774)">
+      <g transform="scale(.75) translate(-4.124 -2.557) scale(0.792 0.797)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(4 4) scale(1.18)">
+            <path d="M3.3 16.4V1.75l10.65 10.02" fill="none" stroke="#fff" stroke-width="3.61"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(4 4) scale(1.18)">
+            <path d="M3.3 16.4V1.75l10.65 10.02" fill="none" stroke="#000" stroke-width="1.62"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

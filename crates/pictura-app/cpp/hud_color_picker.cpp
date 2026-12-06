@@ -78,7 +78,7 @@ HudColorPicker::HudColorPicker(ImageView& canvas, ToolController& tools)
 {
     setObjectName(QStringLiteral("hudColorPicker"));
     setFocusPolicy(Qt::NoFocus);
-    setCursor(Qt::ArrowCursor);
+    setCursor(pictura::cursor(Qt::ArrowCursor));
 
     modeButton_ = new QToolButton(this);
     modeButton_->setObjectName(QStringLiteral("hudPickerMode"));

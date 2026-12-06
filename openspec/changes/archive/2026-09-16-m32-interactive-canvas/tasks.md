@@ -8,7 +8,7 @@
   toggle with its full-recomposite fallback, the zoom cache, and the byte-identity
   arguments
 - [x] 1.4 Correct the M32 premise in `docs/dev/canvas-compositing-plan.md` (§2
-  measured table, §3 M32–M35 ordering) and `docs/dev/STATE.md` (Next section)
+  measured table, §3 M32–M35 ordering)
 
 ## 2. App region completion (move-preview, visibility)
 
@@ -56,6 +56,6 @@
 - [x] 5.3 `openspec validate m32-interactive-canvas --strict`;
   `openspec validate --all --strict`
 - [x] 5.4 `bash scripts/guard.sh` (docs carry the `TASK-ALLOWS-DOCS` marker)
-- [x] 5.5 Update `docs/dev/STATE.md` with the M32 result
+- [x] 5.5 Document the M32 result
 - [ ] 5.6 Archive the change (`openspec archive m32-interactive-canvas`) and
   commit — deferred: archive/commit is the post-close-out step; not committed here

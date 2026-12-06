@@ -23,4 +23,4 @@
 ## 5. Trackers and docs
 
 - [ ] 5.1 `ROADMAP.md` and `PARITY.md` (non-parity developer tool); Help-menu note in `docs/02-ui-ux/menus.md` (`TASK-ALLOWS-DOCS`) if the task allows docs.
-- [ ] 5.2 Update `docs/dev/STATE.md`; archive the change.
+- [ ] 5.2 Archive the change.

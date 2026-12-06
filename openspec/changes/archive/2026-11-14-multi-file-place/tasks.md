@@ -26,7 +26,7 @@
 
 ## 5. State, roadmap, and integration gates
 
-- [x] 5.1 Update `docs/dev/STATE.md` (multi-file Place, the corrected transform-session wording, and the test names) and `ROADMAP.md` (shipped item linked to #755); verify `bash scripts/guard.sh` accepts the docs commit with `TASK-ALLOWS-DOCS`.
+- [x] 5.1 Document multi-file Place, the corrected transform-session wording, and the test names and update `ROADMAP.md` (shipped item linked to #755); verify `bash scripts/guard.sh` accepts the docs commit with `TASK-ALLOWS-DOCS`.
 - [x] 5.2 Run the targeted gates: `openspec validate --all --strict`, `python3 scripts/check-test-plan.py`, `cargo fmt --all`, and `cargo clippy -p pictura-app --all-targets -- -D warnings`; fix every failure.
 - [x] 5.3 Run `openspec archive multi-file-place`; verify only archived changes remain.
 - [ ] 5.4 Run the full `bash scripts/verify-fast.sh` and `python3 scripts/check-openspec-archived.sh`; verify the unified test report is green.

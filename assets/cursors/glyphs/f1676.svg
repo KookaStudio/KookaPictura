@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1676_18x18.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(-0.344444 -0.883111) scale(1.077333)">
+      <g transform="scale(.75) translate(1.680 2.211) scale(0.875 0.893)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <path d="M15.5 2.4 20 7.65h-2.82v9.6h8.1l-9.78 11.15-9.78-11.15h8.1v-9.6H11Z" fill="#fff" stroke="#fff" stroke-width="1.84"/>
+        </g>
+        <g>
+          <path d="M15.5 2.4 20 7.65h-2.82v9.6h8.1l-9.78 11.15-9.78-11.15h8.1v-9.6H11Z" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

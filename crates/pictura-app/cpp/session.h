@@ -35,6 +35,13 @@ struct SessionState {
     bool guidesLocked = false;
     // View > Show > Smart Guides: alignment guides and snapping while moving.
     bool smartGuidesVisible = true;
+    // View > Snap and the five Snap To targets (snap.h), all on as in CS6.
+    bool snap = true;
+    bool snapToGuides = true;
+    bool snapToGrid = true;
+    bool snapToLayers = true;
+    bool snapToSlices = true;
+    bool snapToDocumentBounds = true;
     // View > Show overlay state and the Extras master (frame_view.cpp).
     bool selectionEdges = true;
     bool showTargetPath = true;

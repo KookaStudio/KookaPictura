@@ -1,4 +1,5 @@
 #include "character_panel.h"
+#include "icons.h"
 
 #include "character_panel_icons.h"
 #include "color_picker_dialog.h"
@@ -536,7 +537,7 @@ void CharacterPanel::buildComboField(ComboField& field, const QString& name, con
     field.icon = new QLabel(this);
     field.icon->setObjectName(name + QStringLiteral("Icon"));
     field.icon->setToolTip(tip);
-    field.icon->setCursor(Qt::SizeHorCursor);
+    field.icon->setCursor(pictura::cursor(Qt::SizeHorCursor));
     field.icon->installEventFilter(this);
     field.combo = new QComboBox(this);
     field.combo->setObjectName(name);

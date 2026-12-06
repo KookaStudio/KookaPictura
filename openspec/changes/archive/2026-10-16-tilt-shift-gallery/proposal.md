@@ -41,8 +41,7 @@ command because the initial bounding rectangle is empty.").
   row, mapping and empty-target Rust tests, the whole-layer preview row,
   `tst_filter_menu`, and a new `tst_tilt_shift` Qt suite.
 - Documentation: `docs/06-filters/blur-gallery.md`,
-  `docs/06-filters/blur-filters.md`, `docs/06-filters/filters-overview.md`,
-  `docs/dev/STATE.md`.
+  `docs/06-filters/blur-filters.md`, `docs/06-filters/filters-overview.md`.
 
 ## Capabilities
 

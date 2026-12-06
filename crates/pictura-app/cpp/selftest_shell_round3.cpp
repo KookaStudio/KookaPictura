@@ -1,4 +1,5 @@
 #include "selftest_shell_round3.h"
+#include "icons.h"
 #include "selftest_report.h"
 
 #include "frame.h"
@@ -223,7 +224,7 @@ int pictura::runShellRound3Checks(pictura::PicturaMainWindow& frame)
         if (group) {
             QWidget* grip = group->headerGripForTest();
             hasGrip = grip && grip->objectName() == QStringLiteral("panelGroupDragGrip")
-                      && grip->cursor().shape() == Qt::SizeAllCursor && grip->isVisible();
+                      && grip->cursor() == pictura::cursor(Qt::SizeAllCursor) && grip->isVisible();
             const QMetaObject::Connection conn =
                 QObject::connect(group, &pictura::PanelGroup::groupDragStarted,
                                  [&dragStarted](const QPoint&) { dragStarted = true; });

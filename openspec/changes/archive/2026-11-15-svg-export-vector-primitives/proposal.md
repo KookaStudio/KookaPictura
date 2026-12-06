@@ -61,7 +61,7 @@ file per checked row, but SVG silently exports the whole document.
 - `crates/pictura-app/cpp/tests/tst_export_as.cpp`: per-layer SVG coverage.
 - `crates/pictura-render/tests/oracle/svg_oracle.rs`: librsvg oracle coverage for
   gradients, patterns, and strokes.
-- `docs/10-workflow-io/export-formats.md` and `docs/dev/STATE.md`
+- `docs/10-workflow-io/export-formats.md`
   (`TASK-ALLOWS-DOCS`).
 - `ROADMAP.md` is already ticked for SVG export; no shipped/removed feature
   change.

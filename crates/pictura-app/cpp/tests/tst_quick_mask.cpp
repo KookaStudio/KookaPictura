@@ -1,4 +1,5 @@
 #include "api/document_api.h"
+#include "icons.h"
 #include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
@@ -331,7 +332,7 @@ void QuickMaskTest::noLayerBlocksCursorAndPaint()
              ToolId::PaintBucket, ToolId::Gradient }) {
         window_->setActiveTool(id);
         tools->refreshCursor();
-        QCOMPARE(window_->imageView()->cursor().shape(), Qt::ForbiddenCursor);
+        QVERIFY(window_->imageView()->cursor() == pictura::cursor(Qt::ForbiddenCursor));
     }
     const int history = view_->history_count();
     QVERIFY(!paint(Qt::black));
@@ -348,7 +349,7 @@ void QuickMaskTest::selectingLayerRestoresPainting()
     window_->selectLayerPath(path);
     window_->setActiveTool(ToolId::Brush);
     window_->findChild<ToolController*>()->refreshCursor();
-    QVERIFY(window_->imageView()->cursor().shape() != Qt::ForbiddenCursor);
+    QVERIFY(window_->imageView()->cursor() != pictura::cursor(Qt::ForbiddenCursor));
     QVERIFY(paint(Qt::black));
 }
 

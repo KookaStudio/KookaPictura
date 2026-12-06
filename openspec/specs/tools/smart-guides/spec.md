@@ -80,8 +80,10 @@ and report every coincident guide line after snapping.
 ### Requirement: Smart Guides visibility toggle
 
 `View > Show > Smart Guides` SHALL be a checkable command, on by default, that
-controls whether smart guides are active. It SHALL have the default shortcut
-`Ctrl+Shift+;`, which Qt renders as `Command+Shift+;` on macOS. Turning it off
+controls whether smart guides are active. It SHALL have no default shortcut;
+`Shift+Ctrl+;` belongs to `View > Snap`, as in CS6. While `View > Snap` is off,
+smart guides SHALL draw only where content is already exactly aligned and
+SHALL NOT pull it (`ui/view-snap`). Turning it off
 SHALL clear any active guides and SHALL stop Move and Type drags from snapping
 or drawing guides; turning it on SHALL restore both. `View > Extras` off SHALL
 also clear any active smart guides and SHALL stop drags from snapping or drawing
@@ -97,7 +99,7 @@ document and SHALL persist across restarts.
 #### Scenario: The shortcut is bound [sg_shortcut]
 
 - **WHEN** `tst_smart_guides::smartGuidesToggle` reads the command's default shortcut
-- **THEN** it is `Ctrl+Shift+;`, which Qt renders as `Command+Shift+;` on macOS
+- **THEN** it is empty, and `Shift+Ctrl+;` is bound to `View > Snap`
 
 #### Scenario: Extras disables smart guides [sg_extras]
 

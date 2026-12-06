@@ -14,8 +14,7 @@
   their composite step plus `Open`/`New`; explicit non-goals (COW/tile-diff
   history, resident GPU sources, zero-copy present, 256² tiles, no `write_psd`
   change)
-- [x] 1.4 Update `docs/dev/STATE.md` "Next" and
-  `docs/dev/canvas-compositing-plan.md` deferred list (M34 re-scoped to
+- [x] 1.4 Update `docs/dev/canvas-compositing-plan.md` deferred list (M34 re-scoped to
   composite coherence + cheap undo/redo; resident sources / zero-copy present /
   tiles / COW history each need their own design)
 
@@ -98,7 +97,7 @@
 
 - [x] 7.1 `openspec validate m34-composite-coherence --strict`;
   `openspec validate --all --strict`
-- [x] 7.2 Update `docs/dev/STATE.md` with the M34 result
+- [x] 7.2 Document the M34 result
 - [ ] 7.3 Archive the change (`openspec archive m34-composite-coherence`) and
   commit with the `TASK-ALLOWS-DOCS` marker where docs are touched — deferred to
   the orchestrator on request

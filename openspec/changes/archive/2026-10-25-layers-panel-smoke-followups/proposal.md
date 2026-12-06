@@ -63,5 +63,5 @@ None.
 - Tests: `tst_mask_edit`, `tst_layers_row_menu`, `tst_layer_style`,
   `tst_last_layer`.
 - Docs: `docs/02-ui-ux/panels/layers-panel.md`,
-  `docs/05-layers/layer-management-ui.md`, `docs/dev/STATE.md`.
+  `docs/05-layers/layer-management-ui.md`.
 - Follow-up: #939 renders group effects.

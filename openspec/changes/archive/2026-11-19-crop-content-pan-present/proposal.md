@@ -27,4 +27,3 @@ None.
 - `crates/pictura-app/cpp/image_view.cpp` and `image_view_present.cpp` — a private present-path visible-rect helper and the `paintEvent` present targets; the public `visibleDocumentRect()` is untouched.
 - `crates/pictura-app/cpp/tests/tst_present_cache.cpp` — new Qt Test cases for bounded crops during a content pan, pan-frame equality with a view pan, and the single-channel pan.
 - `ImageView::image()` keeps its whole-document contract; its remaining callers are the Navigator panel's non-document fallback (`panels/navigator_panel.cpp:288`) and the canvas self-test.
-- `docs/dev/STATE.md` — the "left" list no longer names the crop content pan.

@@ -34,7 +34,7 @@ is labelled non-parity: Adobe's algorithm is closed and there is no oracle.
   `tst_path_blur` / `tst_filter_menu` suites updated for the live row, and a
   new `tst_spin_blur` Qt suite.
 - Documentation: `docs/06-filters/blur-gallery.md`,
-  `docs/11-cross-cutting/open-questions.md`, `docs/dev/STATE.md`,
+  `docs/11-cross-cutting/open-questions.md`,
   `docs/dev/doc-code-parity-gaps.md`.
 
 ## Capabilities

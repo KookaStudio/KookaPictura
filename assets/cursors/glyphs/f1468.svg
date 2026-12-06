@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1468_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(1.683645 0.527103) scale(1.11028)">
+      <g transform="scale(.75) translate(-2.789 -1.308) scale(0.924 0.948)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(3 2.6) scale(1.04)"/>
+        </g>
+        <g>
+          <g transform="translate(3 2.6) scale(1.04)">
+            <path d="M6.4 8.93V2.55a1.35 1.35 0 1 1 2.7 0v5.02a1.45 1.45 0 0 1 2.7.49 1.48 1.48 0 0 1 2.5 1.07c1.11-.52 2.2.31 2.2 1.42v3.02c0 1.6-.5 2.7-1.35 3.93H7.2C6.42 16.37 5.7 15.5 4.9 14.5l-2.42-3.1c-1-1.36.45-2.8 1.71-2.05l2.2 1.42Z" fill="#fff" stroke="#000" stroke-width="0.87"/>
+          </g>
+          <g>
+            <g transform="translate(12 12.25) scale(0.98)"/>
+            <g transform="translate(20.8 21) scale(0.75)">
+              <path d="M-3.1 0h6.2" fill="none" stroke="#fff" stroke-width="3.3"/>
+            </g>
+            <g transform="translate(12 12.25) scale(0.98)">
+              <path d="M2.2 2.2h13.6v13.6H2.2Z" stroke-dasharray="2.15 1.8" stroke-linecap="butt" fill="#fff" stroke="#000" stroke-width="1.38"/>
+            </g>
+            <g transform="translate(20.8 21) scale(0.75)">
+              <path d="M-3.1 0h6.2" fill="none" stroke="#000" stroke-width="1.65"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -35,19 +35,50 @@ here.
 
 ## Vector cursors
 
-- The 83 SVG cursors were generated with DeepSeek v4.1 Flash and released by
-  the project under **CC0-1.0 / MIT**, with these additional project assets.
-- `cursors/tool.pen.close.svg` is `tool.pen.svg` with a small circle added by
-  hand (the Pen's close-path cursor), under the same licenses.
-- `cursors/tool.pathselection.svg` (a black arrow) and
-  `cursors/tool.directselection.svg` (a white arrow) are original project
-  artwork drawn by hand as plain pointer arrows, under the same licenses.
-- `cursors/cursor.pinAdd.svg` (a pushpin with a plus, the Path Blur stop-point
-  cursor) is original project artwork drawn by hand in the house cursor
-  style, under the same licenses.
-- `cursors/cursor.straighten.svg` (a crosshair with a spirit level, the Crop
-  tool's straighten-line cursor) is original project artwork drawn by hand in
-  the house cursor style, under the same licenses.
+- `cursors/glyphs/f[0-9]+.svg` contains all 240 numbered Sol study cursors.
+  OpenAI Codex drew the original vector geometry in SVG markup using CS6
+  cursors as visual references in the local study. The bundled copy adjusts
+  each SVG's scale and placement by cursor family. The app SVGs use a 32×32 canvas.
+  These glyphs are project artwork under [MIT](../LICENSES/Kooka-Pictura-Icons-MIT.txt).
+- [The cursor map](cursors/map.json) records the current app binding for each
+  logical cursor ID. The library includes the unassigned Sol glyphs for reuse.
+- The following supplemental cursors were authored or adapted by OpenAI Codex
+  in SVG markup for the app under the same project MIT license.
+
+| Cursor glyph | Artwork source |
+|---|---|
+| `cursors/glyphs/busy-hourglass.svg` | Workspace pointer with a drawn hourglass for background work |
+| `cursors/glyphs/wait-hourglass.svg` | Drawn hourglass for a blocking wait |
+| `cursors/glyphs/background-eraser.svg` | Eraser and sampling crosshair |
+| `cursors/glyphs/clone-stamp.svg` | Rubber stamp with a lower-left action point |
+| `cursors/glyphs/color-picker-target.svg` | Centered color-field target ring |
+| `cursors/glyphs/color-replacement-brush.svg` | Brush with opposing color replacement arrows |
+| `cursors/glyphs/color-sampler.svg` | The f1017.svg eyedropper with a compact sample marker |
+| `cursors/glyphs/count-target.svg` | Precision crosshair with a count marker |
+| `cursors/glyphs/customshape-shape.svg` | Customshape outline with a centered action mark |
+| `cursors/glyphs/dodge-tip.svg` | Mirrored f1036.svg to align the handle tip with the lower-left hotspot |
+| `cursors/glyphs/ellipse-shape.svg` | Ellipse outline with a centered action mark |
+| `cursors/glyphs/f1023-compact-867.svg` | Compact alignment of f1023.svg for the current tool hotspot |
+| `cursors/glyphs/f1150-compact-796.svg` | Compact alignment of f1150.svg for the current tool hotspot |
+| `cursors/glyphs/f1711-compact-846.svg` | Compact alignment of f1711.svg for the current tool hotspot |
+| `cursors/glyphs/gradient-sample.svg` | Gradient swatch with a lower-left sampling line |
+| `cursors/glyphs/healing-bandage.svg` | Bandage aligned to the healing brush hotspot |
+| `cursors/glyphs/horizontal-type-mask.svg` | Type caret inside a dashed mask |
+| `cursors/glyphs/line-shape.svg` | Line outline with a centered action mark |
+| `cursors/glyphs/note-page.svg` | Document with a lower-left placement corner |
+| `cursors/glyphs/paint-bucket-pour.svg` | Open paint pail with a stream ending at the action point |
+| `cursors/glyphs/pattern-stamp.svg` | Rubber stamp with a checker pattern marker |
+| `cursors/glyphs/polygon-shape.svg` | Polygon outline with a centered action mark |
+| `cursors/glyphs/rectangle-shape.svg` | Rectangle outline with a centered action mark |
+| `cursors/glyphs/red-eye-target.svg` | Eye with a central treatment point |
+| `cursors/glyphs/roundedrectangle-shape.svg` | Roundedrectangle outline with a centered action mark |
+| `cursors/glyphs/single-column-add.svg` | Rotated f1475.svg |
+| `cursors/glyphs/single-column-remove.svg` | Rotated f1476.svg |
+| `cursors/glyphs/single-column.svg` | Rotated f1474.svg |
+| `cursors/glyphs/spot-healing-bandage.svg` | Bandage with a dashed treatment ring |
+| `cursors/glyphs/straighten-level.svg` | Precision crosshair and spirit level |
+| `cursors/glyphs/vertical-type-mask.svg` | Rotated horizontal-type-mask.svg |
+| `cursors/glyphs/workspace-arrow.svg` | Shared Sol pointer geometry from f1059.svg |
 
 ## UI chrome artwork (`assets/ui`)
 

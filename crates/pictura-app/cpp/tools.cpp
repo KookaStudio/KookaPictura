@@ -25,60 +25,6 @@
 
 namespace pictura {
 
-namespace {
-
-// A Distort corner's guide snap: the adjusted point and the guides it landed
-// on. `ImageView::GuideLine` is the canvas's document-space guide.
-struct GuideSnap {
-    QPointF point;
-    QList<ImageView::GuideLine> lines;
-};
-
-// Snap `p` to the nearest visible vertical and horizontal guides within eight
-// screen pixels. ponytail: Distort snaps whenever guides are visible because
-// View > Snap / Snap To > Guides are still stubs; gate this on that state when
-// it exists.
-GuideSnap snapDistortCornerToGuides(const QPointF& p,
-                                    const QList<ImageView::GuideLine>& guides, double zoom)
-{
-    GuideSnap out;
-    out.point = p;
-    const double tolerance = 8.0 / (zoom > 1e-9 ? zoom : 1.0);
-    double bestVertical = tolerance;
-    double bestHorizontal = tolerance;
-    ImageView::GuideLine vertical;
-    ImageView::GuideLine horizontal;
-    bool haveVertical = false;
-    bool haveHorizontal = false;
-    for (const ImageView::GuideLine& guide : guides) {
-        const double distance =
-            std::abs((guide.vertical ? p.x() : p.y()) - guide.position);
-        if (distance > tolerance) {
-            continue;
-        }
-        if (guide.vertical && (!haveVertical || distance <= bestVertical)) {
-            bestVertical = distance;
-            vertical = guide;
-            haveVertical = true;
-        } else if (!guide.vertical && (!haveHorizontal || distance <= bestHorizontal)) {
-            bestHorizontal = distance;
-            horizontal = guide;
-            haveHorizontal = true;
-        }
-    }
-    if (haveVertical) {
-        out.point.setX(vertical.position);
-        out.lines.append(vertical);
-    }
-    if (haveHorizontal) {
-        out.point.setY(horizontal.position);
-        out.lines.append(horizontal);
-    }
-    return out;
-}
-
-} // namespace
-
 // Concrete handlers live in their own translation units; ToolController owns
 // only the registry. The factories take the family option groups the handlers
 // own (shared within a family) and read directly.
@@ -640,7 +586,7 @@ void ToolController::unbindCanvas()
     cloneOverlayImageId_ = 0;
     // A floating or tiled canvas stays visible once it is no longer active; it
     // must not keep the blank cursor a brush ring stood in for.
-    canvas_->unsetCursor();
+    canvas_->setCursor(pictura::cursor(Qt::ArrowCursor));
     if (ToolHandler* h = registry_.forTool(active_)) {
         h->onDeactivate(*this);
     }
@@ -787,6 +733,7 @@ void ToolController::handlePressed(const QPointF& imagePos, int button, int modi
         return;
     }
     ignoreRelease_ = false;
+    snapCache_.reset();
     outlineModifiers_ = Qt::KeyboardModifiers(modifiers);
     if (canvas_) {
         outlinePointerWidgetPos_ = canvas_->imageToWidget(imagePos);
@@ -912,33 +859,11 @@ void ToolController::handleMoved(const QPointF& imagePos)
         PictureView* v = view();
         const Qt::KeyboardModifiers mods = QGuiApplication::queryKeyboardModifiers();
         if (v && canvas_ && v->transform_drag_handle() >= 0) {
-            const int dragHandle = v->transform_drag_handle();
-            QPointF pointer = imagePos;
-            GuideSnap snap;
-            if (transformGuideSnap_) {
-                const QPointF proposed =
-                    transformStartCorner_ + (imagePos - transformPressPos_);
-                snap = snapDistortCornerToGuides(proposed, canvas_->guides(),
-                                                 canvas_->zoom());
-                pointer = imagePos + (snap.point - proposed);
-            }
+            const QPointF pointer = transformSnapPointer(imagePos);
             v->transform_move(pointer.x(), pointer.y(), canvas_->zoom(),
                               mods.testFlag(Qt::ShiftModifier), mods.testFlag(Qt::AltModifier));
-            if (transformGuideSnap_) {
-                // A corner the convex clamp stopped short of a guide keeps no
-                // line for it.
-                const ::rust::Vec<double> quad = transform_quad_extents(*v);
-                QList<SmartGuideLine> lines;
-                if (quad.size() >= 8) {
-                    const double x = quad[2 * dragHandle];
-                    const double y = quad[2 * dragHandle + 1];
-                    for (const ImageView::GuideLine& guide : snap.lines) {
-                        if (std::abs((guide.vertical ? x : y) - guide.position) < 1e-6) {
-                            lines.append({guide.vertical, guide.position});
-                        }
-                    }
-                }
-                canvas_->setSmartGuides(lines, {});
+            if (transformSnap_) {
+                showTransformSnapLines(*v);
             }
             updateTransformOverlay(v);
             updateTransformReadout(v, imagePos);

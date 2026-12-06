@@ -25,7 +25,7 @@
 ## 5. Documentation and state
 
 - [x] 5.1 Update `docs/05-layers/smart-objects.md`, `docs/10-workflow-io/open-and-new.md`, and `docs/03-tools/move-and-transform.md` for the fit/non-destructive scale scope and the rotation/skew/warp limitation.
-- [x] 5.2 Update `docs/dev/STATE.md` and `ROADMAP.md` after the user verifies the change.
+- [x] 5.2 Update `ROADMAP.md` after the user verifies the change.
 
 ## 6. Verification and archive (deferred until the user prompts)
 

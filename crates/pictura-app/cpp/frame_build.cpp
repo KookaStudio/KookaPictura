@@ -121,11 +121,12 @@ void PicturaMainWindow::togglePanel(const QString& objectName)
     }
 }
 
-void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwitch,
-                                   const QJsonObject& toolOptions)
+void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyForToolSwitch)
 {
     tools_ = new ToolController(this);
-    applyToolOptionsJson(*tools_, toolOptions);
+    applyToolOptionsJson(*tools_, state.toolOptions);
+    tools_->setSnapSettings({state.snap, state.snapToGuides, state.snapToGrid, state.snapToLayers,
+                             state.snapToSlices, state.snapToDocumentBounds});
     tools_->setViewProvider([this]() { return activeView(); });
     // Every picker opened without its own sampler (the toolbox and Color panel
     // swatches, options bars, filter dialogs) samples the active document's
@@ -233,7 +234,7 @@ void PicturaMainWindow::buildTools(int toolsColumns, bool useShiftKeyForToolSwit
         }
         saveSession();
     });
-    toolbox->setColumns(toolsColumns);
+    toolbox->setColumns(state.toolsColumns);
     toolsColumn->refreshToolsWidth();
     panels_->reapplyColumnStretch();
     toolsColumn->setVisible(!panels_->panelsHidden());

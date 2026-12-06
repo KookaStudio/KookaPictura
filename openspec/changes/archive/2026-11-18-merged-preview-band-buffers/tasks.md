@@ -6,5 +6,5 @@
 - [x] 1.3 Test `mpb_caller`; `mpb_pixels` is the existing preview test
 
 ## 2. Close
-- [x] 2.1 Measure M12 (`mpb_m12`) against master and the allocator alternatives, record in STATE.md
+- [x] 2.1 Measure M12 (`mpb_m12`) against master and the allocator alternatives, record
 - [x] 2.2 Archive the change

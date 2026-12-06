@@ -117,8 +117,7 @@
   row-command-id cases in `tst_layers_row_menu`
   (`rightClickAnchorsInsideSelection`, `rowActionsCarryCommandIds`) instead of
   duplicating the parity suite. Verify the suites pass.
-- [x] 6.3 Update `docs/dev/STATE.md` and, if the item is listed there,
-  `ROADMAP.md`; the commit needs `TASK-ALLOWS-DOCS` for the `docs/` change.
+- [x] 6.3 Update `ROADMAP.md` if it lists the item; the commit needs `TASK-ALLOWS-DOCS` for the `docs/` change.
 
 ## 7. Integration checks
 

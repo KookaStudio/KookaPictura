@@ -12,4 +12,4 @@
 
 ## 3. Close-out
 
-- [x] 3.1 Update `ROADMAP.md`, `PARITY.md`, the parity-gap register and `STATE.md`; archive the change.
+- [x] 3.1 Update `ROADMAP.md`, `PARITY.md`, the parity-gap register; archive the change.

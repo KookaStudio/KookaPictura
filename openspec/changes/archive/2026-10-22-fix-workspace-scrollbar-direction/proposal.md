@@ -51,7 +51,6 @@ None.
   projection.
 - `crates/pictura-app/cpp/tests/tst_canvas_pan.cpp` — two new Qt Test cases
   for the range and the direction.
-- `docs/dev/STATE.md` — the direction rule.
 - No dependency, data-format, API, or history changes. The pan clamp, the
   zoom, the rulers and the Navigator keep the offset's meaning and are
   untouched.

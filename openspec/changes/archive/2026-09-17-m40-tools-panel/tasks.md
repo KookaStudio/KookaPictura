@@ -15,7 +15,7 @@
   grid reflow and target-layout icon; the per-dock tabify event filter and
   `dockLocationChanged` fallback; the generic per-group letter handler; session
   schema v4; the test hooks
-- [x] 1.4 Update `docs/dev/STATE.md`: M40 proposed, the M40/M41 pair, and the
+- [x] 1.4 Record M40 proposed, the M40/M41 pair, and the
   Layers-panel program shifted by two (filtering → M42, management → M43, styles
   → M44, smart objects → M45); canvas-perf tracks by name
 - [x] 1.5 Validate: `openspec validate m40-tools-panel --strict` and
@@ -121,6 +121,6 @@
 - [x] 8.2 `cmake -S . -B build && cmake --build build`
 - [x] 8.3 `openspec validate m40-tools-panel --strict`;
   `openspec validate --all --strict`
-- [x] 8.4 Record the M40 result in `docs/dev/STATE.md`
+- [x] 8.4 Record the M40 result
 - [ ] 8.5 Archive the change (`openspec archive m40-tools-panel`) and commit —
   deferred; this task does not commit

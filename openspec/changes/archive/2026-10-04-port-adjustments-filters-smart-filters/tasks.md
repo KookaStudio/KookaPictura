@@ -47,4 +47,4 @@
 - [x] 8.1 Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest run --workspace`, and `cargo test --workspace --doc`; verify all green.
 - [x] 8.2 Build with CMake and run `ctest --test-dir build -R '^tst_' --output-on-failure` offscreen, plus `./build/pictura --headless --self-test`; verify the suites and self-test pass with no new self-test checks.
 - [x] 8.3 Run `openspec validate --all --strict` and `bash scripts/verify-fast.sh`; verify both pass.
-- [x] 8.4 Update `docs/dev/STATE.md` with the resume note (commit it with `TASK-ALLOWS-DOCS`); verify `bash scripts/guard.sh` stays green.
+- [x] 8.4 Document the resume note (commit it with `TASK-ALLOWS-DOCS`); verify `bash scripts/guard.sh` stays green.

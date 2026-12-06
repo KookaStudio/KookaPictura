@@ -17,4 +17,4 @@
 
 ## 3. Docs
 
-- [x] 3.1 Note Help > Search in `docs/02-ui-ux/menus.md`, tick the roadmap, and update STATE.
+- [x] 3.1 Note Help > Search in `docs/02-ui-ux/menus.md` and tick the roadmap.

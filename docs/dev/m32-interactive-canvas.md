@@ -4,8 +4,7 @@ Goal: remove the whole-document composite from the remaining interactive paths
 and stop re-scaling the full-resolution canvas on every repaint.
 
 OpenSpec change `m32-interactive-canvas` (MODIFIED `document-canvas`). It corrects
-the M31–M33 plan's readback premise; the plan and `dev/STATE.md` are updated in the
-same change.
+the M31–M33 plan's readback premise and updates that plan.
 
 ## Measured evidence
 

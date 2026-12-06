@@ -70,7 +70,7 @@ and there is nothing to prove a fix worked.
   `crates/pictura-app/cpp/panels/layers_panel*.cpp`, and
   `pictura_debug_timing.h`: the metrics method, the `add_group` op, a coalesced
   panel refresh, and a Qt-side phase timer that feeds the Rust metrics.
-- `scripts/profile-tools.py`, `ROADMAP.md`, `docs/dev/STATE.md`, and
+- `scripts/profile-tools.py`, `ROADMAP.md`, and
   `docs/dev/doc-code-parity-gaps.md`. The docs changes go in a separate commit
   marked `TASK-ALLOWS-DOCS`.
 - No new dependency.

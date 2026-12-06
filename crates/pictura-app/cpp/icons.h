@@ -8,19 +8,20 @@
 
 namespace pictura {
 
-// Asset id -> resource lookup. Ids are file names without the extension:
-// command ids verbatim ("file.saveAs") and tools/cursors as "tool.<tool>".
+// Look up icon resources by command id ("file.saveAs") or by "tool.<tool>".
 // SVG icons are tinted at render time from the active palette; `color`
 // overrides the tint (an invalid color follows the palette).
 QIcon icon(const QString& id);
 QIcon icon(const QString& id, const QColor& color);
-// The cursor SVG rendered at the given hotspot in the 24x24 cursor space, built
-// once per id, hotspot, angle and device pixel ratio and then reused.
+// Resolve a logical cursor id through the bundled map and use the supplied
+// 24x24 hotspot. Each id, hotspot, angle and device pixel ratio is cached.
 QCursor cursor(const QString& id, int hotX, int hotY);
 // As above, turned `degrees` clockwise about the hotspot.
 QCursor cursor(const QString& id, int hotX, int hotY, double degrees);
 // Compatibility overload: centres the hotspot at (12, 12).
 QCursor cursor(const QString& id);
+// Render the library equivalent of an app-selected standard cursor shape.
+QCursor cursor(Qt::CursorShape shape);
 
 // The curved double-arrow for a rotate gesture: `cursor.rotate` turned so its
 // arc bulges from `centre` toward `pointer` (both points in the same space),

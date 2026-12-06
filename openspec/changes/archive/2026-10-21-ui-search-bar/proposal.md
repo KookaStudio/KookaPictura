@@ -38,4 +38,4 @@ added by owner decision and is labelled non-parity.
   `search_index.{h,cpp}`, `search_controls.cpp`, `search_bar.{h,cpp}`,
   `frame_search.cpp`; Qt Test `tests/tst_search_bar.cpp`; `CMakeLists.txt`
   and the test CMake list.
-- Docs: `docs/02-ui-ux/menus.md`, `ROADMAP.md`, `docs/dev/STATE.md`.
+- Docs: `docs/02-ui-ux/menus.md`, `ROADMAP.md`.

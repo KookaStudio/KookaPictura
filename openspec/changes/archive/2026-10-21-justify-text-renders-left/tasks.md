@@ -32,5 +32,5 @@
 ## 5. The record and the delivery
 
 - [x] 5.1 Drop the clause that names the justification variants as not laid out from the `ponytail:` comment in `crates/pictura-render/src/text_render.rs`, keeping the items that are still not laid out.
-- [x] 5.2 Record the change in `docs/dev/STATE.md` as a new entry, leaving the text render seam's historical entry as it was. Commit the change with `TASK-ALLOWS-DOCS`.
+- [x] 5.2 Record the change as a new entry, leaving the text render seam's historical entry as it was. Commit the change with `TASK-ALLOWS-DOCS`.
 - [x] 5.3 Run `openspec validate --all --strict`, then `openspec archive` the change and open the pull request closing #792. The build and test gates (`bash scripts/verify-fast.sh`) were not run in this session and must pass before the pull request merges.

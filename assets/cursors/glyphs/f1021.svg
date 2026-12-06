@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1021_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2 -2) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(11.4 12.55) scale(0.9378999999999998)">
+            <path d="M6.7 3.05a2.42 2.42 0 0 1 4.83 0c0 1.55-1.05 3.32-1.05 4.83 0 1.35.71 1.85 2.01 1.85h2a2.1 2.1 0 0 1 2.1 2.1v1.62H1.63v-1.62c0-1.16.94-2.1 2.1-2.1h2c1.3 0 2.02-.5 2.02-1.85 0-1.51-1.05-3.28-1.05-4.83ZM2 15h14v1.75H2Z" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+          <g transform="translate(9.9 9.7) scale(0.76)">
+            <rect x="0" y="0" width="2" height="2" rx="0" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <rect x="4" y="0" width="2" height="2" rx="0" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <rect x="2" y="2" width="2" height="2" rx="0" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <rect x="0" y="4" width="2" height="2" rx="0" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <rect x="4" y="4" width="2" height="2" rx="0" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(11.4 12.55) scale(0.9378999999999998)">
+            <path d="M6.7 3.05a2.42 2.42 0 0 1 4.83 0c0 1.55-1.05 3.32-1.05 4.83 0 1.35.71 1.85 2.01 1.85h2a2.1 2.1 0 0 1 2.1 2.1v1.62H1.63v-1.62c0-1.16.94-2.1 2.1-2.1h2c1.3 0 2.02-.5 2.02-1.85 0-1.51-1.05-3.28-1.05-4.83ZM2 15h14v1.75H2Z" fill="#000"/>
+          </g>
+          <g transform="translate(9.9 9.7) scale(0.76)">
+            <rect x="0" y="0" width="2" height="2" rx="0" fill="#000"/>
+            <rect x="4" y="0" width="2" height="2" rx="0" fill="#000"/>
+            <rect x="2" y="2" width="2" height="2" rx="0" fill="#000"/>
+            <rect x="0" y="4" width="2" height="2" rx="0" fill="#000"/>
+            <rect x="4" y="4" width="2" height="2" rx="0" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

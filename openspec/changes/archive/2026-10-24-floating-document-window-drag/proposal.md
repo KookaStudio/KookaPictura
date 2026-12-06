@@ -71,4 +71,4 @@ None.
     and the deferred dock.
   - `theme.cpp`: the dock line joins the accent indicator rule.
   - `tests/tst_document_float.cpp`: the new and rewritten cases.
-- `docs/dev/doc-code-parity-gaps.md` (UI-14) and `docs/dev/STATE.md`.
+- `docs/dev/doc-code-parity-gaps.md` (UI-14).

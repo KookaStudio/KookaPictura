@@ -39,7 +39,7 @@ The menu label is now `Pictura Raw…`; Adobe's on-disk filter name stays `"Came
   `crates/pictura-app/cpp/selftest_pictura_raw.{h,cpp}`, plus OpenSpec artifacts.
 - Modified: `crates/pictura-app/src/cxxqt_object.rs`, `commands.h`,
   `command_tree.cpp`, `frame_menus.cpp`, `frame_includes.h`, `CMakeLists.txt`,
-  `selftest_layers_controls.cpp`, `docs/dev/STATE.md`,
+  `selftest_layers_controls.cpp`,
   `docs/dev/psd-support-roadmap.md`.
 - No new dependency. Behavioural parity only (no Adobe pixel oracle): the dialog
   ranges beyond the documented ones are inferred.

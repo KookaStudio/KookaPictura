@@ -25,5 +25,5 @@
 - [x] 4.1 R7/R8 benchmarks; dependency decision recorded in `design.md` and the commit.
 - [x] 4.2 fmt, clippy, nextest, CMake build, Qt suites (8409/8410; `tst_open_save::rasterSaveKeepsFileInfo` needs the Qt TIFF plugin, absent locally).
 - [x] 4.3 M1–M13 under `MemoryMax=2G`/`4G` and unconstrained; results in `design.md` (M12 refused at the open, #1273; dab p99 under pressure not reachable by any M scenario, left manual).
-- [x] 4.4 `scratch-disks-and-memory.md` (`TASK-ALLOWS-DOCS` commit); `ROADMAP.md`; `STATE.md`.
+- [x] 4.4 `scratch-disks-and-memory.md` (`TASK-ALLOWS-DOCS` commit); `ROADMAP.md`.
 - [x] 4.5 `openspec validate --all --strict`; archive.

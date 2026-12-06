@@ -58,5 +58,4 @@
 - [x] 7.2 `xvfb-run -a ./build/pictura --self-test` and the fixture self-test pass
 - [x] 7.3 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
 - [x] 7.4 `openspec validate --all --strict` and `bash scripts/guard.sh`
-- [x] 7.5 Update `docs/dev/STATE.md` (crate table, M16 entry, test count) with a `TASK-ALLOWS-DOCS` message
 - [x] 7.6 Archive the change with `openspec archive m16-app-shell`
