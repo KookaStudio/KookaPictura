@@ -4,9 +4,11 @@
 //!
 //! [`PictureView`]: super::super::qobject::PictureView
 
+mod brush_preset;
 mod imp;
 
 use super::super::qobject::PictureView;
+use brush_preset::*;
 use imp::*;
 
 #[cxx_qt::bridge]
@@ -192,6 +194,9 @@ pub mod ffi {
 
         /// Encode a hard rectangular selection as one native pattern preset, or empty on refusal.
         fn selection_pattern_preset(view: &PictureView, name: &QString) -> Vec<u8>;
+
+        fn selection_brush_valid(view: &PictureView) -> bool;
+        fn selection_brush_preset(view: &PictureView, name: &QString) -> Vec<u8>;
 
         /// The live selection coverage, row-major; empty without a selection.
         fn selection_coverage_bytes(view: &PictureView) -> Vec<u8>;

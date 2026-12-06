@@ -287,6 +287,52 @@ void MenuRegistrar::registerEditHandlers()
     commands_->setHandler(command_ids::EditPasteInto, [paste]() { paste(PasteKind::Into); });
     commands_->setHandler(command_ids::EditPasteOutside, [paste]() { paste(PasteKind::Outside); });
 
+    const QString defineBrush = QStringLiteral("edit.define.brush.preset");
+    commands_->setEnabledProvider(defineBrush, [this] {
+        const auto* view = activeView();
+        return view && selection_brush_valid(*view);
+    });
+    commands_->setHandler(defineBrush, [this] {
+        const QPointer<PictureView> view(activeView());
+        if (!view || !selection_brush_valid(*view)) {
+            return;
+        }
+        const auto generation = view->document_generation();
+        const auto selection = view->selection_revision();
+        const auto content = selection_pattern_revision(*view);
+        const QString path = view->active_layer_path();
+        QInputDialog dialog(dialogParent());
+        dialog.setObjectName(QStringLiteral("defineBrushPresetDialog"));
+        dialog.setWindowTitle(tr("Define Brush Preset"));
+        dialog.setLabelText(tr("Name:"));
+        dialog.setTextValue(tr("Sampled Brush"));
+        if (runDialog(dialog, dialogParent()) != QDialog::Accepted) {
+            return;
+        }
+        if (!view || view.data() != activeView() || view->document_generation() != generation
+            || view->selection_revision() != selection || selection_pattern_revision(*view) != content
+            || view->active_layer_path() != path) {
+            QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                 tr("The document or selection changed. Try again."));
+            return;
+        }
+        const auto encoded = selection_brush_preset(*view, dialog.textValue());
+        if (encoded.empty()) {
+            QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                 edit_refused_for_memory() ? tr("Not enough memory to create the brush.")
+                                                           : tr("Could not capture the brush sample."));
+            return;
+        }
+        const QByteArray bytes(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
+        const auto result = readPresetLibrary(PresetType::Brushes, QStringLiteral("kpset"), bytes);
+        QString error;
+        if (!result.ok || result.rows.isEmpty()
+            || !PresetStore::current().append(PresetType::Brushes, result.rows, &error)) {
+            QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                 error.isEmpty() ? tr("Could not save the brush preset.") : error);
+        }
+    });
+
     commands_->setHandler(QStringLiteral("edit.define.pattern"), [this]() {
         const QPointer<PictureView> view(activeView());
         if (!view || !view->has_document()) return;

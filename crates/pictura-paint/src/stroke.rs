@@ -5,6 +5,7 @@ use crate::bristle::BristleDab;
 use crate::eraser::{BackgroundEraseOptions, BackgroundEraser};
 use crate::focus::{FocusBrush, FocusOptions};
 use crate::healing::RgbaImage;
+use crate::media_tip::{MediaDab, MediaTip};
 use crate::mixer::{MixerBrush, MixerOptions};
 use crate::replace::{dab_bounds, ColorReplacer, ReplaceOptions};
 use crate::smudge::{SmudgeBrush, SmudgeOptions};
@@ -128,6 +129,7 @@ pub struct Stroke {
     cfg: StrokeConfig,
     tip: TipParams,
     sampled_tip: Option<SampledTip>,
+    tip_wear: f32,
     placer: DabPlacer,
     /// The stroke's accumulated and applied coverage, tiled like the layer
     /// and empty until a dab reaches a tile, so their memory follows the
@@ -232,6 +234,7 @@ impl Stroke {
             cfg,
             tip: TipParams::new(&cfg),
             sampled_tip: None,
+            tip_wear: cfg.media_tip.map_or(0.0, MediaTip::initial_wear),
             placer: DabPlacer::new(cfg.spacing, cfg.diameter as f32),
             scratch,
             applied,
@@ -557,6 +560,7 @@ impl Stroke {
             applied,
             tip,
             sampled_tip,
+            tip_wear,
             rng,
             dirty,
             dab_dirty,
@@ -631,6 +635,18 @@ impl Stroke {
                     dab.bristle_seed,
                 )
             });
+            let media = eff_cfg
+                .media_tip
+                .filter(|_| sampled_tip.is_none())
+                .map(|tip| {
+                    MediaDab::new(
+                        tip,
+                        *tip_wear,
+                        dab.pressure,
+                        eff_cfg.hardness,
+                        dab.bristle_seed,
+                    )
+                });
             let y0 = ((dab.y - radius).floor() as i32).max(0);
             let y1 = ((dab.y + radius).ceil() as i32).min(h as i32 - 1);
             if y1 < y0 {
@@ -645,6 +661,7 @@ impl Stroke {
                 params: &params,
                 bristle: bristle_dab.as_ref(),
                 sampled: sampled_tip.as_ref(),
+                media: media.as_ref(),
                 dab_x: dab.x,
                 dab_y: dab.y,
                 flow: dab.flow,
@@ -666,6 +683,9 @@ impl Stroke {
             let ys = y0 as usize..(y1 + 1) as usize;
             let bbox = raster.raster(cells, ys, serial.then_some(&mut *rng));
             if let Some(bbox) = bbox {
+                if let Some(tip) = eff_cfg.media_tip.filter(|_| media.is_some()) {
+                    *tip_wear = tip.contact(*tip_wear, dab.pressure);
+                }
                 Self::grow_dirty(dirty, dab_dirty, bbox.left, bbox.top);
                 Self::grow_dirty(dirty, dab_dirty, bbox.right - 1, bbox.bottom - 1);
                 *painted = true;
@@ -679,6 +699,10 @@ impl Stroke {
     /// derives the same profile the exact stroke does.
     pub fn tip_params(&self) -> TipParams {
         self.tip
+    }
+
+    pub fn erodible_wear(&self) -> Option<f32> {
+        matches!(self.cfg.media_tip, Some(MediaTip::Erodible(_))).then_some(self.tip_wear)
     }
 
     pub fn set_sampled_tip(&mut self, tip: SampledTip) {

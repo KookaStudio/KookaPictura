@@ -282,6 +282,7 @@ struct PaintFields {
     BrushDynamics dynamics;
     bool bristleEnabled;
     int bristleShape, bristleDensity, bristleLength, bristleThickness, bristleStiffness;
+    BrushMediaOptions media;
 };
 
 template <typename F> void fields(PaintFields& o, F&& f)
@@ -365,6 +366,13 @@ template <typename F> void fields(PaintFields& o, F&& f)
     f("bristleLength", o.bristleLength);
     f("bristleThickness", o.bristleThickness);
     f("bristleStiffness", o.bristleStiffness);
+    f("mediaTip", o.media.kind);
+    f("erodibleShape", o.media.shape);
+    f("erodibleSoftness", o.media.softness);
+    f("sprayDistortion", o.media.distortion);
+    f("sprayGranularity", o.media.granularity);
+    f("spraySpatterSize", o.media.spatterSize);
+    f("spraySpatterAmount", o.media.spatterAmount);
 }
 
 PaintFields paintFields(const PaintOptions& p)
@@ -375,7 +383,7 @@ PaintFields paintFields(const PaintOptions& p)
             p.pressureOpacity(), p.flipX(),  p.flipY(),       p.penTip(),
             p.aliased(),      p.wetEdges(), p.dynamics(),    p.bristleEnabled(),
             p.bristleShape(), p.bristleDensity(), p.bristleLength(),
-            p.bristleThickness(), p.bristleStiffness()};
+            p.bristleThickness(), p.bristleStiffness(), p.media()};
 }
 
 void applyPaint(PaintOptions& p, const PaintFields& v)
@@ -404,6 +412,7 @@ void applyPaint(PaintOptions& p, const PaintFields& v)
     p.setBristleLength(v.bristleLength);
     p.setBristleThickness(v.bristleThickness);
     p.setBristleStiffness(v.bristleStiffness);
+    p.setMedia(v.media);
 }
 
 // The selection family's options-bar fields.

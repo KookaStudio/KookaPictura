@@ -984,6 +984,7 @@ free	begin_sampled_brush	begin_sampled_brush	api/paint_bridge.h	pictura_app/src/
 free	begin_smudge	begin_smudge	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	begin_tone	begin_tone	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	brush_dab_preview	brush_dab_preview	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
+free	brush_erodible_wear	brush_erodible_wear	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	brush_tip_preview	brush_tip_preview	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	bucket_fill_at	bucket_fill_at	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	bucket_fill_preset	bucket_fill_preset	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
@@ -1164,6 +1165,8 @@ free	refine_mask_band_preview	refine_mask_band_preview	api/selection_bridge.h	pi
 free	refine_mask_preview	refine_mask_preview	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/refine.cxxqt.h
 free	save_selection_to	save_selection_to	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	selection_below_half	selection_below_half	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
+free	selection_brush_preset	selection_brush_preset	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
+free	selection_brush_valid	selection_brush_valid	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	selection_clip_shape_to_canvas	selection_clip_shape_to_canvas	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	selection_content_movable	selection_content_movable	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h
 free	selection_coverage_bytes	selection_coverage_bytes	api/selection_bridge.h	pictura_app/src/cxxqt_object/impl_selection/bridge.cxxqt.h

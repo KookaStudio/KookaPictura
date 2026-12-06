@@ -11,6 +11,7 @@ mod fill_uniform;
 pub mod focus;
 pub mod gradient;
 pub mod healing;
+pub mod media_tip;
 pub mod mixer;
 pub mod pattern;
 pub mod replace;
@@ -93,6 +94,7 @@ pub struct StrokeConfig {
     /// A bristle tip: the dab is the union of individual bristle tracks instead
     /// of one smooth profile. `None` is the smooth tip every other brush uses.
     pub bristle: Option<bristle::BristleTip>,
+    pub media_tip: Option<media_tip::MediaTip>,
 }
 
 impl StrokeConfig {
@@ -113,7 +115,14 @@ impl StrokeConfig {
             roundness_jitter: self.roundness_jitter.min(100),
             grain: self.grain.min(100),
             dynamics: self.dynamics.sanitized(),
-            bristle: self.bristle.map(bristle::BristleTip::sanitized),
+            bristle: self
+                .bristle
+                .filter(|_| self.media_tip.is_none())
+                .map(bristle::BristleTip::sanitized),
+            media_tip: self
+                .media_tip
+                .filter(|_| !self.square)
+                .map(media_tip::MediaTip::sanitized),
             ..*self
         }
     }
@@ -174,6 +183,7 @@ impl Default for StrokeConfig {
             pressure_opacity: false,
             dynamics: dynamics::Dynamics::default(),
             bristle: None,
+            media_tip: None,
         }
     }
 }
