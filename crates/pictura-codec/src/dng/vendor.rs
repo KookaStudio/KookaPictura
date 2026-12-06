@@ -5,6 +5,7 @@
 
 use super::camera_jpeg_matrices::JPEG_CAMERAS;
 use super::camera_matrices::CAMERAS;
+use super::fujifilm_camera_jpeg_matrices::FUJIFILM_JPEG_CAMERAS;
 use super::levels::Area;
 use super::sony_camera_jpeg_matrices::SONY_JPEG_CAMERAS;
 use super::tiff::{Entry, Ifd, Tiff};
@@ -199,6 +200,7 @@ pub(super) fn camera_color(
         .iter()
         .chain(JPEG_CAMERAS)
         .chain(SONY_JPEG_CAMERAS)
+        .chain(FUJIFILM_JPEG_CAMERAS)
         .find(|c| c.make == make_key && c.models.contains(&model_key.as_str()))
     {
         for (i, &(light, matrix)) in camera.matrices.iter().take(2).enumerate() {
