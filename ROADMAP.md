@@ -461,7 +461,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The HDR colour picker at 32 bpc (#602)
 - [x] The out-of-gamut triangle and CMYK to working space (#604)
 - [ ] The 16/32-bit picker fields (#604)
-- [ ] `.aco` and `.ase` swatch libraries, rename, and display modes (#605)
+- [x] `.aco` and `.ase` swatch libraries, rename, and display modes (#605) — the
+      Swatches panel supports five layouts, stable in-session rename, and a
+      save-first replacement prompt through the shared preset store.
 - [x] Repeatable Layer Styles (saved as Photoshop CC `lmfx`), named style presets, and Bevel Texture (#693, #581)
 - [ ] Pattern Overlay Snap To Origin (#606)
 - [x] Bristle brushes (#607)

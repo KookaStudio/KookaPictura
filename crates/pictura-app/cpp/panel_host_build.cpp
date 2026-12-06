@@ -73,6 +73,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     swatchesPanel_->setObjectName(QStringLiteral("swatchesPanel"));
     ColorPickerDialog::setDefaultSwatchGrid(swatchesPanel_->grid());
     swatchesPanel_->attachPresetStore(PresetStore::current());
+    setPanelMenuHook(QStringLiteral("swatchesPanel"),
+                     [this](QMenu* menu) { swatchesPanel_->updatePanelMenu(menu); });
 
     toolPresetsPanel_ = new ToolPresetsPanel(shell_);
     toolPresetsPanel_->setObjectName(QStringLiteral("toolPresetsPanel"));

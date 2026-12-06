@@ -193,6 +193,7 @@ SessionState loadSession()
     state.cropRatio = obj.value(QStringLiteral("cropRatio")).toDouble(0.0);
     state.cropGridOverlay = obj.value(QStringLiteral("cropGridOverlay")).toInt(0);
     state.toolOptions = obj.value(QStringLiteral("toolOptions")).toObject();
+    state.swatchesDisplayMode = obj.value(QStringLiteral("swatchesDisplayMode")).toInt(1);
     if (obj.contains(QStringLiteral("swatches"))
         && obj.value(QStringLiteral("swatches")).isArray()) {
         state.swatches = obj.value(QStringLiteral("swatches")).toArray();
@@ -203,7 +204,7 @@ SessionState loadSession()
         obj.value(QStringLiteral("actionsAllowToolRecording")).toBool(false);
     const QJsonArray actionsExpanded = obj.value(QStringLiteral("actionsExpanded")).toArray();
     for (const QJsonValue& entry : actionsExpanded) {
-        if (entry.isString()) {
+    if (entry.isString()) {
             state.actionsExpanded << entry.toString();
         }
     }
@@ -356,6 +357,7 @@ bool saveSession(const SessionState& state)
                QJsonArray::fromStringList(state.actionsSelection));
     obj.insert(QStringLiteral("actionsPlaybackMode"), state.actionsPlaybackMode);
     obj.insert(QStringLiteral("actionsPlaybackPause"), state.actionsPlaybackPause);
+    obj.insert(QStringLiteral("swatchesDisplayMode"), state.swatchesDisplayMode);
     if (state.swatchesLoaded) {
         obj.insert(QStringLiteral("swatches"), state.swatches);
     }
