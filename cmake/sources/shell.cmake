@@ -53,6 +53,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tool_presets.cpp
     crates/pictura-app/cpp/tool_presets.h
     crates/pictura-app/cpp/smart_guides.cpp
+    crates/pictura-app/cpp/snap.cpp
     crates/pictura-app/cpp/svg_icon_engine.cpp
     crates/pictura-app/cpp/svg_icon_engine.h
     crates/pictura-app/cpp/system_info.cpp

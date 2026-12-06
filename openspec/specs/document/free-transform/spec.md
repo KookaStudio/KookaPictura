@@ -627,9 +627,10 @@ quad and the scalars SHALL be unused. A corner drag in `Distort` SHALL move that
 corner by the press-to-pointer delta, preserving the grab offset, and SHALL stop
 where the quad would become concave or fold over itself. A `Distort` corner drag
 SHALL carry the reference point with the quad, keeping its position within the
-box. When document guides are visible, a `Distort` corner SHALL snap to a
-vertical guide and/or a horizontal guide within 8 screen pixels of its proposed
-position, and the snapped position SHALL be the one committed. `Distort` SHALL
+box. While View > Snap and Snap To > Guides are on and document guides are
+shown, a `Distort` corner SHALL snap to a vertical guide and/or a horizontal
+guide within 8 screen pixels of its proposed position, and the snapped position
+SHALL be the one committed. `Distort` SHALL
 be refused for an editable type layer unless the session targets pixels lifted
 by a selection. A corner drag in `Perspective` SHALL project the press-to-pointer
 delta onto the press-time directions of the corner's two edges, pick the edge
@@ -688,6 +689,11 @@ projective map itself is exact.
 
 - **WHEN** a `Distort` corner is dragged within 8 screen pixels of a visible document guide
 - **THEN** the corner lands on the guide and the committed quad uses that position
+
+#### Scenario: A Distort corner ignores guides with Snap off [distort_guide_snap_off]
+
+- **WHEN** View > Snap is off and a `Distort` corner is dragged within 8 screen pixels of a visible document guide
+- **THEN** the corner lands at its proposed position
 
 #### Scenario: Distort is refused on editable type [distort_type]
 

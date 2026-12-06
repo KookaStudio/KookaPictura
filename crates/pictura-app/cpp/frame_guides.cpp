@@ -52,6 +52,19 @@ void PicturaMainWindow::prepareCanvasGuides(const DocWindow& window)
     if (tools_) {
         tools_->setGuidesLocked(guidesLocked_);
     }
+    // Ruler guides and the ruler origin snap through the window's own canvas;
+    // the settings are read when the drag happens.
+    window.host->setSnapProvider(
+        [this, canvas = QPointer<ImageView>(window.canvas),
+         view = QPointer<PictureView>(window.doc->view)](const QPointF& p, bool guides) {
+            if (!canvas) {
+                return p;
+            }
+            SnapQuery query;
+            query.guides = guides;
+            const SnapSettings settings = tools_ ? tools_->snapSettings() : SnapSettings{};
+            return collectSnapTargets(settings, *canvas, view.data(), query).snapPoint(p);
+        });
     connect(window.host, &CanvasScrollBars::guideDropped, this,
             [this, view = QPointer<PictureView>(window.doc->view)](bool vertical, double position) {
                 if (!view) {
@@ -180,6 +193,53 @@ void PicturaMainWindow::registerGuideHandlers()
         PictureView* view = activeView();
         return view && view->has_document();
     });
+
+    // View > Snap and the Snap To targets: application-wide state held by the
+    // ToolController (snap.h). All and None set every target and leave View >
+    // Snap alone, as in CS6.
+    const auto editSnap = [this, hasDocument](const std::function<void(SnapSettings&)>& edit) {
+        if (!tools_ || !hasDocument()) {
+            return;
+        }
+        SnapSettings settings = tools_->snapSettings();
+        edit(settings);
+        tools_->setSnapSettings(settings);
+        if (commandRegistry()) {
+            commandRegistry()->refresh();
+        }
+        saveSession();
+    };
+    struct SnapToggle {
+        const char* command;
+        bool SnapSettings::*flag;
+    };
+    static const SnapToggle kSnapToggles[] = {
+        {command_ids::ViewSnap, &SnapSettings::enabled},
+        {command_ids::ViewSnapToGuides, &SnapSettings::guides},
+        {command_ids::ViewSnapToGrid, &SnapSettings::grid},
+        {command_ids::ViewSnapToLayers, &SnapSettings::layers},
+        {command_ids::ViewSnapToSlices, &SnapSettings::slices},
+        {command_ids::ViewSnapToDocumentBounds, &SnapSettings::documentBounds},
+    };
+    for (const SnapToggle& toggle : kSnapToggles) {
+        bool SnapSettings::*flag = toggle.flag;
+        commandRegistry()->setHandler(toggle.command, [editSnap, flag]() {
+            editSnap([flag](SnapSettings& s) { s.*flag = !(s.*flag); });
+        });
+        commandRegistry()->setCheckedProvider(toggle.command, [this, flag]() {
+            return tools_ && tools_->snapSettings().*flag;
+        });
+        commandRegistry()->setEnabledProvider(toggle.command, hasDocument);
+    }
+    for (const bool on : {true, false}) {
+        const char* command = on ? command_ids::ViewSnapToAll : command_ids::ViewSnapToNone;
+        commandRegistry()->setHandler(command, [editSnap, on]() {
+            editSnap([on](SnapSettings& s) {
+                s.guides = s.grid = s.layers = s.slices = s.documentBounds = on;
+            });
+        });
+        commandRegistry()->setEnabledProvider(command, hasDocument);
+    }
 }
 
 void PicturaMainWindow::setRulerUnit(RulerUnit unit)

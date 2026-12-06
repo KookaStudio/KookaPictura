@@ -390,7 +390,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     // runs before the panels are built).
     menu_->wireSmartObjectRowMenu();
     wireMaskOverlay();
-    buildTools(state.toolsColumns, prefs.useShiftKeyForToolSwitch, state.toolOptions);
+    buildTools(state, prefs.useShiftKeyForToolSwitch);
     menu_->setTools(tools_);
     wireViewStateSignals();
     if (tools_) {

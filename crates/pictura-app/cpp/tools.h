@@ -26,6 +26,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 
 class QMenu;
@@ -413,6 +414,11 @@ public:
     // View > Lock Guides, which stops a press picking one up.
     void refreshGuides();
     void setGuidesLocked(bool on) { guidesLocked_ = on; }
+    // View > Snap / Snap To, from the frame (snap.h).
+    void setSnapSettings(const SnapSettings& settings);
+    const SnapSettings& snapSettings() const { return snap_; }
+    const SnapTargets& snapTargets(const SnapQuery& query = {}) override;
+    double smartGuidePullPx() const override { return snap_.enabled ? kSnapDistancePx : 0.0; }
     // View > Lock Slices: the Slice and Slice Select tools ignore gestures.
     void setSlicesLocked(bool on);
     bool slicesLockedForTest() const { return slicesLocked_; }
@@ -679,6 +685,8 @@ private:
     void cancelSelectionMove(PictureView* target = nullptr);
     void updateSelectionHover(const QPointF& imagePos);
     void dragSelectionMove(const QPointF& imagePos);
+    static QRectF selectionBounds(PictureView* v);
+    QPointF selectionMoveOffset(const QPointF& imagePos);
     void dragSelectionToDocument();
     void releaseSelectionMove(const QPointF& imagePos);
     void handlePressed(const QPointF& imagePos, int button, int modifiers);
@@ -703,6 +711,10 @@ private:
     void updateSamplingRing(const QPointF& imagePos);
     void updateTransformOverlay(PictureView* v);
     void setTransformCursor(const QPointF& imagePos);
+    // The pointer a snapped Free Transform drag feeds `transform_move`, and the
+    // target lines the dragged handle or box landed on.
+    QPointF transformSnapPointer(const QPointF& imagePos);
+    void showTransformSnapLines(PictureView& v);
     // The Perspective drag's angle readout beside the pointer; cleared when
     // the drag has none.
     void updateTransformReadout(PictureView* v, const QPointF& imagePos);
@@ -809,12 +821,19 @@ private:
     // because the routing is cross-cutting; a tool handler's own drag anchor is
     // private to that handler.
     QPointF selectionMoveAnchor_;
+    // The selection's bounds when the move began; empty without a selection.
+    QRectF selectionMoveBounds_;
 
-    // A Distort corner's press point and start corner, for guide snapping.
+    // View > Snap for a Free Transform drag (tool_transform.cpp): the press
+    // point, the grabbed handle's press-time position, or for a move the box's
+    // press-time bounds, and the transformed layers left out of the targets.
     QPointF transformPressPos_;
     QPointF transformStartCorner_;
+    QRectF transformStartBounds_;
+    int transformSnapHit_ = -1;
+    SnapQuery transformSnapQuery_;
     bool pathTransformCommitInProgress_ = false;
-    bool transformGuideSnap_ = false;
+    bool transformSnap_ = false;
     // The box is up with no session (`controlsIdle_`): on `controlsPath_`,
     // last built for `controlsKey_` (path, rect, history step).
     bool controlsIdle_ = false;
@@ -838,6 +857,7 @@ private:
     // any tool; guides shown and unlocked), or -1.
     int guideAt(const QPointF& imagePos, Qt::KeyboardModifiers mods) const;
     bool beginGuideDrag(const QPointF& imagePos, Qt::KeyboardModifiers mods);
+    double guideDragPosition(const QPointF& imagePos);
     void dragGuide(const QPointF& imagePos);
     void releaseGuide(const QPointF& imagePos);
     // Show the split cursor over a guide the Move tool would pick up.
@@ -846,6 +866,9 @@ private:
     bool guideDragVertical_ = false;
     double guideDragStart_ = 0.0;
     bool guidesLocked_ = false;
+    SnapSettings snap_;
+    // The targets collected for the current press and the query they answer.
+    std::optional<std::pair<SnapQuery, SnapTargets>> snapCache_;
     bool slicesLocked_ = false;
     bool guideHover_ = false;
 };

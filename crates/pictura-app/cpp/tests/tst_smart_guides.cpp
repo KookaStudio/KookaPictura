@@ -138,7 +138,9 @@ void SmartGuidesTest::smartGuidesToggle()
 
     QAction* smart = action(frame, pictura::command_ids::ViewShowSmartGuides);
     QVERIFY2(smart && smart->isCheckable(), "a checkable View > Show item");
-    QCOMPARE(smart->shortcut(), QKeySequence(QStringLiteral("Ctrl+Shift+;")));
+    QVERIFY2(smart->shortcut().isEmpty(), "Shift+Ctrl+; belongs to View > Snap");
+    QCOMPARE(action(frame, pictura::command_ids::ViewSnap)->shortcut(),
+             QKeySequence(QStringLiteral("Shift+Ctrl+;")));
     QVERIFY2(smart->isChecked(), "on by default");
     QVERIFY(f.canvas->smartGuidesEnabled());
 

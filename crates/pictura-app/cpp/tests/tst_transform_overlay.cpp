@@ -63,6 +63,7 @@ private:
 void TransformOverlayTest::initTestCase()
 {
     QVERIFY(stateHome_.isValid());
+    QVERIFY(pictura::test::startWithSnapOff());
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_ != nullptr);
 }
