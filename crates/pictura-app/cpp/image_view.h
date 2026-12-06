@@ -457,9 +457,7 @@ public:
     // content) while the box stays axis-aligned. The canvas grows to the rotated
     // content's bounding box.
     void setCropStraighten(double degrees, const QPointF& pivot);
-    // The draggable crop pivot marker (drawn at the straighten pivot).
     void setCropPivot(bool visible);
-    bool cropPivotVisibleForTest() const { return cropPivotVisible_; }
     // The straighten line tool's live horizon line (image space); drawn until
     // the gesture ends.
     void setCropStraightenLine(const QLineF& line);

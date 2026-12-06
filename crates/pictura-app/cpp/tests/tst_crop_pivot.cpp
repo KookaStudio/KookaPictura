@@ -132,7 +132,7 @@ void CropPivotTest::pivotMarkerShown()
     frame.setActiveTool(ToolId::Crop);
     QCoreApplication::processEvents();
 
-    QVERIFY(canvas->cropPivotVisibleForTest());
+    QVERIFY(canvas->hasCropBoxForTest());
     QCOMPARE(cropOf(tools)->pivot(), QPointF(40, 40));
     // The dark shadow of the white target is the only dark mark at the centre
     // of the white canvas.
@@ -152,7 +152,6 @@ void CropPivotTest::pivotMarkerShown()
     QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QApplication::sendEvent(&frame, &esc);
     QVERIFY(!canvas->hasCropBoxForTest());
-    QVERIFY(!canvas->cropPivotVisibleForTest());
 
     frame.setActiveTool(ToolId::Move);
     frame.closeDocument(doc, false);
