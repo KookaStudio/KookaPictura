@@ -21,4 +21,4 @@
 
 ## 4. Close-out
 
-- [x] 4.1 Fix `menus.md` (docs commit), update `ROADMAP.md`, `PARITY.md`, the parity-gap register and `STATE.md`; archive the change.
+- [x] 4.1 Fix `menus.md` (docs commit), update `ROADMAP.md`, `PARITY.md` and the parity-gap register; archive the change.
