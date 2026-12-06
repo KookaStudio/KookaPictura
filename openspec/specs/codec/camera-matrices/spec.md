@@ -352,7 +352,8 @@ alone. These matrices reproduce Canon's rendering and are approximate.
 Fujifilm RAF bodies SHALL take the matrices
 `scripts/fit-camera-jpeg-matrices.py` fits, by the method and acceptance
 limits of "Panasonic bodies take spectral or camera-JPEG matrices", from
-raw.pixls.us sample RAFs. The camera rendering SHALL be the JPEG section the
+sample RAFs (raw.pixls.us, and for the X20, S2 Pro, S5000 and X-T2 (#1739)
+rawsamples.ch and raw-files.com). The camera rendering SHALL be the JPEG section the
 RAF header names, make and model SHALL come from its Exif IFD0, and the
 presets from the raw directory's `0xF00C` record of (green, red, blue, EXIF
 light source) quadruples: the daylight matrix under D65 (code 21) and the
@@ -376,7 +377,9 @@ generator's `JPEG_PROXIES` names one: the X-Pro1 and X-E1 the X-M1's, the
 X-E2, X100S and X100T the X-E2S's, the X-T3, X100V and X-E4 the X-T30's, the
 X-H2 and X100VI the X-T5's, the GFX100S the GFX 100's, the GFX50S II the GFX
 50S's, the X-A1 the X-A2's, the X-T100 the X-A5's, the X-T200 the X-A7's, and
-the X-S1 and XF1 the X10's. Rows SHALL be keyed by make `FUJIFILM`. These
+the X-S1 and XF1 the X10's, the X-H1, X-Pro2, X-E3, X100F and X-T20 the
+X-T2's, the FinePix F600EXR the F550EXR's, the F900EXR the HS50EXR's, the
+X-A3 the X-A5's, and the X-A10 the X-A2's. Rows SHALL be keyed by make `FUJIFILM`. These
 matrices reproduce Fujifilm's standard rendering and are approximate.
 
 #### Scenario: Fujifilm bodies get their matrices [raf_jpeg_matrices]

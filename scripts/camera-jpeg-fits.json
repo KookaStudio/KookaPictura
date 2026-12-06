@@ -1,9 +1,5 @@
 [
  {
-  "sample": "FinePix_HS10_HS11_RAW_FUJI_FINEPIX_HS10.RAF",
-  "rejected": "unreadable: unsupported: RAF sensor data layout"
- },
- {
   "make": "Canon",
   "model": "Canon EOS 200D II",
   "aliases": [],
@@ -2477,6 +2473,45 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "FinePix HS10 HS11",
+  "aliases": [],
+  "sample": "FinePix_HS10_HS11_RAW_FUJI_FINEPIX_HS10.RAF",
+  "sha256": "dbdd459e33beadd68d26d298424056402c907bf11d37a904572d3df76c35fbcb",
+  "blocks": 464,
+  "median_de": 1.96,
+  "p90_de": 4.8,
+  "chroma_spread": 18.6,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1025,
+    -0.3269,
+    -0.0726,
+    0.5856,
+    0.2824,
+    0.1482,
+    0.0137,
+    0.2127,
+    0.3322
+   ],
+   [
+    1.4394,
+    -0.7124,
+    0.2376,
+    0.4683,
+    0.2229,
+    0.7378,
+    0.0058,
+    0.1213,
+    0.7017
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "FinePix HS20EXR",
   "aliases": [],
   "sample": "HS20EXR_RAW_FUJIFILM_HS20EXR.RAF",
@@ -2732,6 +2767,18 @@
   "median_de": 4.25,
   "p90_de": 9.72,
   "chroma_spread": 15.2,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S5000",
+  "aliases": [],
+  "sample": "RAW_FUJI_S5000.RAF",
+  "sha256": "a069dd0244039f1f00aea4fc7882eec5ea4b2e21609b87c626c92168a932c0a6",
+  "blocks": 510,
+  "median_de": 6.38,
+  "p90_de": 10.22,
+  "chroma_spread": 10.7,
   "rejected": "matrix does not reproduce the camera JPEG"
  },
  {
@@ -3081,6 +3128,45 @@
     0.1954,
     -0.1275,
     0.9623
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePixS2Pro",
+  "aliases": [],
+  "sample": "RAW_FUJI_S2PRO.RAF",
+  "sha256": "3803f0fa98fdc452dd623b0d66bc9b6912014b4463c0b683be92b6986811b4f2",
+  "blocks": 447,
+  "median_de": 2.29,
+  "p90_de": 3.9,
+  "chroma_spread": 10.7,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    0.7467,
+    0.1861,
+    -0.2244,
+    1.378,
+    -0.6089,
+    0.316,
+    -0.1366,
+    0.3167,
+    0.5841
+   ],
+   [
+    0.8781,
+    0.2178,
+    -0.5118,
+    1.1959,
+    -0.783,
+    1.1277,
+    -0.0636,
+    0.1584,
+    0.8192
    ]
   ]
  },
@@ -4235,6 +4321,108 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2__DSF3146.RAF",
+  "sha256": "ccd117190d0d5f18b8148e40fc45f01c5b53498b585679764221c35728c57621",
+  "blocks": 453,
+  "median_de": 0.65,
+  "p90_de": 1.65,
+  "chroma_spread": 4.6,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2__DSF8260.RAF",
+  "sha256": "e6e0449e743811217ef8e1ffeecf20f1fcce8a5777ca74341db048f7a9aa9b87",
+  "blocks": 491,
+  "median_de": 0.57,
+  "p90_de": 1.14,
+  "chroma_spread": 5.3,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2__DSF9489.RAF",
+  "sha256": "9828c917ea83454089cfffe3051ee0fb6d622816f04aa8b3d493246282f5d331",
+  "blocks": 520,
+  "median_de": 0.79,
+  "p90_de": 1.88,
+  "chroma_spread": 6.2,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1883,
+    -0.5433,
+    -0.1107,
+    -0.5352,
+    1.3433,
+    0.1519,
+    0.1883,
+    -0.0249,
+    0.4191
+   ],
+   [
+    1.8263,
+    -1.2363,
+    0.0763,
+    -0.6229,
+    1.5244,
+    0.4455,
+    0.1135,
+    -0.0614,
+    0.8139
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2__DSF9542.RAF",
+  "sha256": "3bc8cf945bd6b88001bb02bae48479ff557c4e693e7dc26871603a0938b7e887",
+  "blocks": 173,
+  "median_de": 2.5,
+  "p90_de": 6.22,
+  "chroma_spread": 26.1,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.3294,
+    -0.6381,
+    -0.1526,
+    -0.401,
+    1.1931,
+    0.1727,
+    -0.1059,
+    0.209,
+    0.4786
+   ],
+   [
+    2.0478,
+    -1.4347,
+    -0.0773,
+    -0.4873,
+    1.3401,
+    0.5451,
+    -0.0458,
+    0.1025,
+    0.8647
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "X-T20",
   "aliases": [],
   "sample": "X-T20_DSCF0526.RAF",
@@ -4801,6 +4989,45 @@
   "p90_de": 0.49,
   "chroma_spread": 2.0,
   "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X20",
+  "aliases": [],
+  "sample": "RAW_FUJI_X20.RAF",
+  "sha256": "ac043f05819678002c530a0ef624f7f32c2f3f5397467410ae38faf15c41d5c1",
+  "blocks": 515,
+  "median_de": 1.15,
+  "p90_de": 2.75,
+  "chroma_spread": 9.0,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1138,
+    -0.4022,
+    -0.1203,
+    -0.1498,
+    0.984,
+    0.1455,
+    0.2195,
+    -0.0513,
+    0.4218
+   ],
+   [
+    1.7894,
+    -1.0126,
+    0.0058,
+    -0.2488,
+    1.0837,
+    0.5304,
+    0.1391,
+    -0.0855,
+    0.8751
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",

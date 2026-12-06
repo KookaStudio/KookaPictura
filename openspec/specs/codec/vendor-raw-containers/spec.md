@@ -720,7 +720,9 @@ when `0x78` is not 0 and the camera JPEG's offset is above `0x78`, as LibRaw
 checks; a shorter header's bytes at `0x78` SHALL be ignored. A sensor section that is a TIFF SHALL be read
 through its entry `0xF000`, which points at the raw directory. The plane SHALL be
 `0xF001` by `0xF002` photosites of `0xF003` bits, its data the `0xF008` bytes
-at `0xF007` from the section's start. For `n` photosites, `2n` bytes SHALL be
+at `0xF007` from the section's start; packed data MAY run past its last
+row by fewer bytes than a row (the HS10 records 3248 such bytes), which
+SHALL be ignored. For `n` photosites, `2n` bytes SHALL be
 16-bit words in the section's byte order when the row length `0xF005` (in
 32-bit words) is absent or 0; with a row length, rows of that length SHALL
 hold 12-bit samples packed least significant bit first, or, when `0xF006`
@@ -753,6 +755,11 @@ is allocated.
 - **WHEN** a 12-bit plane is packed least significant bit first, a 12-bit plane with `0xF006` = 1 and a 14-bit plane most significant bit first over 32-bit words, each with rows padded beyond the packed length, at an even and an odd width
 - **THEN** each decodes to its samples normalized by the black and the ceiling
 
+#### Scenario: Packed data past its last row [raf_packed_tail]
+
+- **WHEN** 12-bit planes packed least significant bit first and with `0xF006` = 1 record 4 bytes less than a row more than their rows hold
+- **THEN** each decodes to its samples normalized by the black and the ceiling
+
 #### Scenario: Compressed data is refused by name [raf_compressed]
 
 - **WHEN** a RAF's data holds one byte per photosite and does not start with the compressed-data header
@@ -760,7 +767,7 @@ is allocated.
 
 #### Scenario: Refused sensors and layouts [raf_unsupported]
 
-- **WHEN** a RAF has a 2 × 2 layout record that lacks blue, an X-Trans pattern record beside a 2 × 2 layout, 10-bit packed samples, or packed rows that do not total its data length
+- **WHEN** a RAF has a 2 × 2 layout record that lacks blue, an X-Trans pattern record beside a 2 × 2 layout, 10-bit packed samples, or packed rows that fall short of its data length by a row or more
 - **THEN** reading fails with an unsupported-format error
 
 #### Scenario: Word sections [raf_word_section]
@@ -785,7 +792,10 @@ SHALL take the 36 values of `0x0131` in reverse order as the 6 × 6 pattern at
 the plane's origin. A layout whose second byte has bit 3 set and that has no
 `0x0131` SHALL be a 2 × 2 pattern at the plane's origin, its four bytes read
 last first and each byte's low two bits naming red (0), green (1 or 3) or
-blue (2); a pattern lacking a colour SHALL be refused as unsupported. A
+blue (2); a pattern lacking a colour SHALL be refused as unsupported.
+A TIFF section's plane 3664 photosites wide in a file whose directory has
+no `0xC000` record (the HS10) SHALL be blue, green, green, red whatever its
+layout record says, as LibRaw 0.22.1 reads that width. A
 layout whose second byte has bit 3 clear SHALL be a SuperCCD lattice, read
 as "A SuperCCD plane is repacked onto LibRaw's 45° grid" requires; any other
 layout SHALL be refused as unsupported. For other layouts the whole plane SHALL be the active area and the directory's
@@ -824,6 +834,11 @@ matrices SHALL come from the per-camera table.
 
 - **WHEN** RAFs name the layouts `0A 0B 09 08`, `08 09 0B 0A` and `09 0A 08 0B`
 - **THEN** their CFAs are red, green, green, blue; blue, green, green, red; and green, red, blue, green, and each demosaics
+
+#### Scenario: The HS10's plane is BGGR [raf_hs10_cfa]
+
+- **WHEN** Bayer RAFs with layout `0A 0B 09 08` are 3664 photosites wide without `0xC000`, 3664 wide with it, and 3666 wide without it
+- **THEN** the first's CFA is blue, green, green, red and the others' red, green, green, blue
 
 #### Scenario: Word-section levels come from the directory [raf_word_levels]
 

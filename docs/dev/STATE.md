@@ -4,6 +4,16 @@ Snapshot for resuming after a context break. Update after each milestone.
 
 ## Where things are
 
+- **Fujifilm RAF Provia gaps, #1739** (archived OpenSpec change
+  `vendor-raw-raf-provia-gaps`; `codec/vendor-raw-containers` and
+  `codec/camera-matrices` modified). The HS10 now reads: its packed data
+  runs 3248 bytes past its last row, and its 3664-wide plane is BGGR as
+  LibRaw reads it (its layout record says RGGB; the fit went 5.06 → 1.96
+  ΔE). New fits: HS10, X20, S2 Pro (rawsamples.ch), X-T2 (raw-files.com).
+  Nine new proxies (X-Trans III ← X-T2, F600EXR, F900EXR, X-A3, X-A10). The
+  generator now writes one row per proxy source. Samples:
+  `~/Downloads/PHOTOSHOP/RAW/FujiFilm/fit-1739-all` (links). Follow-up #1742
+  (S100FS, S5000, DBP for GX680).
 - **Brush-size preview while the picker is open, #440** (OpenSpec change
   `brush-size-preview-popup`, capability `ui/brush-preset-picker`). The Brush
   Preset picker retains the last canvas pointer position and pins the brush

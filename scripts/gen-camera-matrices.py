@@ -130,7 +130,8 @@ PROXIES = [
 
 # Fujifilm bodies none of whose samples fits that take a camera-JPEG-fitted
 # sibling's matrices, by owner decision (#1622): (make, Exif model, fitted
-# Exif model, why). Only verified same-sensor pairs; approximate.
+# Exif model, why). Only verified same-sensor pairs; approximate. #1739 adds
+# the X-Trans III, F600EXR, F900EXR, X-A3 and X-A10 pairs.
 JPEG_PROXIES = [
     ("FUJIFILM", "X-Pro1", "X-M1", "same 16 MP X-Trans CMOS"),
     ("FUJIFILM", "X-E1", "X-M1", "same 16 MP X-Trans CMOS"),
@@ -149,6 +150,15 @@ JPEG_PROXIES = [
     ("FUJIFILM", "X-T200", "X-A7", "same 24 MP APS-C Bayer sensor"),
     ("FUJIFILM", "X-S1", "X10", "same 12 MP 2/3-inch EXR CMOS"),
     ("FUJIFILM", "XF1", "X10", "same 12 MP 2/3-inch EXR CMOS"),
+    ("FUJIFILM", "X-H1", "X-T2", "same 24 MP X-Trans CMOS III"),
+    ("FUJIFILM", "X-Pro2", "X-T2", "same 24 MP X-Trans CMOS III"),
+    ("FUJIFILM", "X-E3", "X-T2", "same 24 MP X-Trans CMOS III"),
+    ("FUJIFILM", "X100F", "X-T2", "same 24 MP X-Trans CMOS III"),
+    ("FUJIFILM", "X-T20", "X-T2", "same 24 MP X-Trans CMOS III"),
+    ("FUJIFILM", "FinePix F600EXR", "FinePix F550EXR", "same 16 MP 1/2-inch EXR CMOS"),
+    ("FUJIFILM", "FinePix F900EXR", "FinePix HS50EXR", "same 16 MP 1/2-inch EXR CMOS II"),
+    ("FUJIFILM", "X-A3", "X-A5", "same 24 MP APS-C Bayer sensor"),
+    ("FUJIFILM", "X-A10", "X-A2", "same 16 MP APS-C Bayer sensor"),
 ]
 
 HEADER = """\
@@ -486,10 +496,15 @@ def main() -> int:
     out.append("];\n")
     jpeg_fitted = {}
     jpeg_rows = jpeg_fit_rows(spectral, jpeg_fitted)
+    # One row per source, naming every proxy of it.
+    by_source = {}
     for make, model, source, why in JPEG_PROXIES:
-        comment = f"    // Proxy of the {source} camera-JPEG fit: {why}; approximate.\n"
+        by_source.setdefault((make, source, why), []).append(model)
+    for (make, source, why), models in by_source.items():
+        names = ", ".join(models)
+        comment = f"    // Proxies of the {source} camera-JPEG fit ({why}): {names}; approximate.\n"
         source_key = (make_key(make), model_key(make, source))
-        text = row(make, [model_key(make, model)], jpeg_fitted[source_key])
+        text = row(make, [model_key(make, m) for m in models], jpeg_fitted[source_key])
         jpeg_rows.append((make_key(make), comment + text))
     jpeg = [JPEG_HEADER] + [t for m, t in jpeg_rows if m != "FUJIFILM"] + ["];\n"]
     fuji = [FUJI_HEADER] + [t for m, t in jpeg_rows if m == "FUJIFILM"] + ["];\n"]
