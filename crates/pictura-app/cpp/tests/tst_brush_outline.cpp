@@ -10,8 +10,10 @@
 #include <QtCore/QEvent>
 #include <QtGui/QImage>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QSpinBox>
 
 #include "image_view.h"
+#include "panels/brush_preset_picker.h"
 #include "selftest_paint_fixture.h"
 #include "tools.h"
 
@@ -136,6 +138,11 @@ private slots:
     void noRingForOtherTools();
     void backgroundEraserHotspotPosition();
     void backgroundEraserHotspotScope();
+    void pickerPreviewShowsAtLastHover();
+    void pickerPreviewFallsBackToCentre();
+    void pickerPreviewTracksSizeWhileOpen();
+    void pickerPreviewSurvivesPointerLeavingCanvas();
+    void pickerPreviewClearsOnClose();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -448,6 +455,118 @@ void BrushOutlineTest::backgroundEraserHotspotScope()
     const QPixmap shot = f.canvas->grab();
     const QPoint center = (f.canvas->imageToWidget(sample) * shot.devicePixelRatio()).toPoint();
     QVERIFY(!scanRow(shot.toImage(), center.y(), center.x() - 1, center.x() + 1).found());
+}
+
+void BrushOutlineTest::pickerPreviewShowsAtLastHover()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, whiteSeed(), QStringLiteral("pictura_brush_picker_preview_hover"));
+    QVERIFY2(f.ok(), "brush outline fixture");
+    frame.setActiveTool(pictura::ToolId::Brush);
+    QVERIFY2(showWindow(frame), "window exposed");
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    QVERIFY(paint);
+    paint->setSize(18);
+    const QPointF hover(22.0, 31.0);
+    f.canvas->mouseMoved(hover);
+    QVERIFY(f.canvas->hasBrushOutline());
+
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(8, 8));
+    QVERIFY(picker.isVisible());
+    QVERIFY2(f.canvas->hasBrushOutline(), "opening the picker shows the ring");
+    QCOMPARE(f.canvas->brushOutlineImagePos(), hover);
+    QCOMPARE(f.canvas->brushOutlineDiameterForTest(), 18.0);
+    picker.hide();
+}
+
+void BrushOutlineTest::pickerPreviewFallsBackToCentre()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, whiteSeed(), QStringLiteral("pictura_brush_picker_preview_centre"));
+    QVERIFY2(f.ok(), "brush outline fixture");
+    frame.setActiveTool(pictura::ToolId::Brush);
+    QVERIFY2(showWindow(frame), "window exposed");
+    f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush)->setSize(12);
+
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(8, 8));
+    QVERIFY(picker.isVisible());
+    QVERIFY2(f.canvas->hasBrushOutline(), "the picker shows a ring with no hover");
+    QCOMPARE(f.canvas->brushOutlineImagePos(),
+             f.canvas->widgetToImage(f.canvas->rect().center()));
+    QCOMPARE(f.canvas->brushOutlineDiameterForTest(), 12.0);
+    picker.hide();
+}
+
+void BrushOutlineTest::pickerPreviewTracksSizeWhileOpen()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, whiteSeed(), QStringLiteral("pictura_brush_picker_preview_size"));
+    QVERIFY2(f.ok(), "brush outline fixture");
+    frame.setActiveTool(pictura::ToolId::Brush);
+    QVERIFY2(showWindow(frame), "window exposed");
+    auto* paint = f.tools->optionsFor<pictura::PaintOptions>(pictura::ToolId::Brush);
+    QVERIFY(paint);
+    const QPointF hover(20.0, 24.0);
+    f.canvas->mouseMoved(hover);
+
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(8, 8));
+    QVERIFY(picker.isVisible());
+    // The pointer is on the picker now, so the ring must come from the pin.
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(f.canvas, &leave);
+
+    auto* size = picker.findChild<QSpinBox*>(QStringLiteral("brushPickerSize"));
+    QVERIFY(size);
+    size->setValue(42);
+    QCOMPARE(paint->size(), 42);
+    QCOMPARE(f.canvas->brushOutlineDiameterForTest(), 42.0);
+    QCOMPARE(f.canvas->brushOutlineImagePos(), hover);
+
+    auto* hardness = picker.findChild<QSpinBox*>(QStringLiteral("brushPickerHardness"));
+    QVERIFY(hardness);
+    hardness->setValue(30);
+    QVERIFY2(f.canvas->hasBrushOutline(), "a hardness change keeps the ring");
+    QCOMPARE(f.canvas->brushOutlineDiameterForTest(), 42.0);
+    picker.hide();
+}
+
+void BrushOutlineTest::pickerPreviewSurvivesPointerLeavingCanvas()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, whiteSeed(), QStringLiteral("pictura_brush_picker_preview_leave"));
+    QVERIFY2(f.ok(), "brush outline fixture");
+    frame.setActiveTool(pictura::ToolId::Brush);
+    QVERIFY2(showWindow(frame), "window exposed");
+    const QPointF hover(17.0, 21.0);
+    f.canvas->mouseMoved(hover);
+
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(8, 8));
+    QVERIFY(picker.isVisible());
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(f.canvas, &leave);
+    QVERIFY2(f.canvas->hasBrushOutline(), "the pinned ring survives the canvas leave");
+    QCOMPARE(f.canvas->brushOutlineImagePos(), hover);
+    picker.hide();
+}
+
+void BrushOutlineTest::pickerPreviewClearsOnClose()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, whiteSeed(), QStringLiteral("pictura_brush_picker_preview_close"));
+    QVERIFY2(f.ok(), "brush outline fixture");
+    frame.setActiveTool(pictura::ToolId::Brush);
+    QVERIFY2(showWindow(frame), "window exposed");
+    f.canvas->mouseMoved(QPointF(19.0, 23.0));
+
+    pictura::BrushPresetPicker picker(f.tools, window_.get());
+    picker.popUpAt(QPoint(8, 8));
+    QVERIFY(f.canvas->hasBrushOutline());
+    picker.hide();
+    QVERIFY2(!f.canvas->hasBrushOutline(), "closing the picker clears the ring");
 }
 
 PICTURA_QT_TEST_MAIN(BrushOutlineTest)

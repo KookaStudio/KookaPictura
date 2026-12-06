@@ -14,6 +14,13 @@ Snapshot for resuming after a context break. Update after each milestone.
   generator now writes one row per proxy source. Samples:
   `~/Downloads/PHOTOSHOP/RAW/FujiFilm/fit-1739-all` (links). Follow-up #1742
   (S100FS, S5000, DBP for GX680).
+- **Brush-size preview while the picker is open, #440** (OpenSpec change
+  `brush-size-preview-popup`, capability `ui/brush-preset-picker`). The Brush
+  Preset picker retains the last canvas pointer position and pins the brush
+  outline there (the canvas centre when none) while it is open. Size and
+  Hardness changes refresh the ring, a canvas leave keeps it, and closing
+  clears it. `tst_brush_outline::pickerPreview*` covers the behaviour.
+
 - **Remaining Fujifilm RAF colour, #1622** (archived OpenSpec change
   `vendor-raw-raf-colour-remaining`; `codec/camera-matrices` modified). The
   fitter rejects a RAF JPEG that is not Provia / Standard at normal
