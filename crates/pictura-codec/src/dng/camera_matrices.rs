@@ -4,9 +4,10 @@
 //! fitted from camera spectral sensitivities in AcademySoftwareFoundation/
 //! rawtoaces-data (Apache-2.0) under CIE illuminants A and D65, with the CIE
 //! 1931 observer. Bodies without published sensitivities take approximate
-//! matrices fitted from their own camera JPEGs, in `camera_jpeg_matrices.rs`.
-//! No Adobe or dcraw matrix is used. See assets/PROVENANCE.md. `model` keys
-//! are normalized by `vendor::model_key`.
+//! matrices fitted from their own camera JPEGs, in `camera_jpeg_matrices.rs`
+//! and `fujifilm_camera_jpeg_matrices.rs`. No Adobe or dcraw matrix is used.
+//! See assets/PROVENANCE.md. `model` keys are normalized by
+//! `vendor::model_key`.
 
 /// One camera's fitted XYZ → camera matrices, row-major, each with the EXIF
 /// `LightSource` code of the light it was fitted under (one or two).

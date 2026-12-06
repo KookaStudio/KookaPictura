@@ -1,5 +1,9 @@
 [
  {
+  "sample": "FinePix_HS10_HS11_RAW_FUJI_FINEPIX_HS10.RAF",
+  "rejected": "unreadable: unsupported: RAF sensor data layout"
+ },
+ {
   "make": "Canon",
   "model": "Canon EOS 200D II",
   "aliases": [],
@@ -2246,6 +2250,18 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "DBP for GX680",
+  "aliases": [],
+  "sample": "DBP_for_GX680_DSCF0010.RAF",
+  "sha256": "36e5e144e8d69a98455851578408f6682c881475e39bded4ec72b772b4cff696",
+  "blocks": 380,
+  "median_de": 4.7,
+  "p90_de": 9.37,
+  "chroma_spread": 7.8,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "FUJIFILM",
   "model": "FinePix E550",
   "aliases": [],
   "sample": "RAW_FUJI_E550.RAF",
@@ -2363,42 +2379,101 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "FinePix F600EXR",
+  "aliases": [],
+  "sample": "FinePix_F600EXR_RAW_FUJI_F600XR.RAF",
+  "sha256": "229295351ad9777b2c6a25c7ab46368626b4f7a63b8ec8a3657a624446f2d08a",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
   "model": "FinePix F700",
   "aliases": [],
   "sample": "F700_RAW_FUJI_F700.RAF",
   "sha256": "c3686a66f9159043bd27afb0d749d566c2912a0374319e38f68fa6255ea565b4",
-  "blocks": 464,
-  "median_de": 3.33,
-  "p90_de": 6.3,
-  "chroma_spread": 7.1,
+  "blocks": 481,
+  "median_de": 3.37,
+  "p90_de": 6.07,
+  "chroma_spread": 8.5,
   "illuminants": [
    9,
    3
   ],
   "matrices": [
    [
-    1.3336,
-    -0.6035,
-    -0.1005,
-    -0.0383,
-    0.7921,
-    0.2657,
-    0.0022,
-    0.2427,
-    0.4965
+    1.2688,
+    -0.5261,
+    -0.1172,
+    -0.0378,
+    0.7909,
+    0.2665,
+    0.0803,
+    0.1499,
+    0.5163
    ],
    [
-    1.8162,
-    -1.173,
-    0.1169,
-    -0.1136,
-    0.8464,
-    0.7832,
-    0.0015,
-    0.1266,
-    0.7997
+    1.7173,
+    -1.0341,
+    0.0318,
+    -0.1129,
+    0.8449,
+    0.7853,
+    0.0486,
+    0.0608,
+    0.8395
    ]
   ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix F770EXR",
+  "aliases": [],
+  "sample": "FinePix_F770EXR_DSCF0686.RAF",
+  "sha256": "ffc905e325a00c57a5335681654fdf226b724269cd5d26cd976983939f88043d",
+  "blocks": 489,
+  "median_de": 1.93,
+  "p90_de": 4.74,
+  "chroma_spread": 16.0,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    2.2867,
+    -1.4913,
+    -0.093,
+    0.1587,
+    0.7162,
+    0.1222,
+    -1.0428,
+    1.1701,
+    0.376
+   ],
+   [
+    3.6238,
+    -3.2372,
+    0.6996,
+    0.0465,
+    0.7551,
+    0.5431,
+    -0.6067,
+    0.8182,
+    0.5625
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix F900EXR",
+  "aliases": [],
+  "sample": "FinePix_F900EXR_RAW_FUJI_FINPIX_F900EXR.RAF",
+  "sha256": "48e13e0d4b0ced917c0655d430efd8191d7f8bd6856ca55ee7b30bc766ed601d",
+  "blocks": 467,
+  "median_de": 6.58,
+  "p90_de": 14.2,
+  "chroma_spread": 38.0,
+  "rejected": "matrix does not reproduce the camera JPEG"
  },
  {
   "make": "FUJIFILM",
@@ -2436,6 +2511,61 @@
     0.0439,
     0.0746,
     0.6479
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix HS33EXR",
+  "aliases": [
+   "FinePix HS30EXR"
+  ],
+  "sample": "FinePix_HS30EXR_DSCF4080.RAF",
+  "sha256": "6b95bb5133d026dbbb7361985e81d9a2b93000e2aea88bcd3f120412d0061da7",
+  "blocks": 366,
+  "median_de": 1.06,
+  "p90_de": 1.67,
+  "chroma_spread": 4.1,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix HS33EXR",
+  "aliases": [
+   "FinePix HS30EXR"
+  ],
+  "sample": "FinePix_HS33EXR_DSCF6464.RAF",
+  "sha256": "d72d5b67d67379fa310fc5a4615016d9456d086a8bfd32c74a3b256e0dfecee8",
+  "blocks": 387,
+  "median_de": 1.52,
+  "p90_de": 3.0,
+  "chroma_spread": 11.6,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9464,
+    -0.1331,
+    -0.095,
+    0.1158,
+    0.7031,
+    0.1717,
+    0.4838,
+    -0.2268,
+    0.3536
+   ],
+   [
+    1.223,
+    -0.3699,
+    0.079,
+    0.0145,
+    0.6708,
+    0.6194,
+    0.2649,
+    -0.2007,
+    0.7282
    ]
   ]
  },
@@ -2480,42 +2610,50 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "FinePix S1",
+  "aliases": [],
+  "sample": "S1_DSCF0001.RAF",
+  "sha256": "d77f104a9fa4ce11c78b5078ac40acf8b150d67ea837d187e0903d208bf2dbae",
+  "blocks": 450,
+  "median_de": 1.97,
+  "p90_de": 4.01,
+  "chroma_spread": 6.3,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1948,
+    -0.3229,
+    -0.1108,
+    0.434,
+    0.4624,
+    0.115,
+    0.0914,
+    0.0765,
+    0.3548
+   ],
+   [
+    1.4426,
+    -0.6647,
+    0.1043,
+    0.3131,
+    0.4438,
+    0.596,
+    0.0628,
+    0.0172,
+    0.7763
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "FinePix S100FS",
   "aliases": [],
   "sample": "S100FS_DSCF8410.RAF",
   "sha256": "efa518d70b8122dcfe65f98c7c080f15a512d841a2a86bfe226032a327e1d25e",
-  "blocks": 392,
-  "median_de": 1.56,
-  "p90_de": 2.98,
-  "chroma_spread": 7.3,
-  "illuminants": [
-   9,
-   3
-  ],
-  "matrices": [
-   [
-    1.1448,
-    -0.2137,
-    -0.2363,
-    -0.1386,
-    0.95,
-    0.1984,
-    0.3655,
-    -0.2856,
-    0.5147
-   ],
-   [
-    1.5085,
-    -0.4927,
-    -0.4597,
-    -0.2117,
-    0.9814,
-    0.556,
-    0.2378,
-    -0.251,
-    0.913
-   ]
-  ]
+  "rejected": "saturation 0x100, not normal"
  },
  {
   "make": "FUJIFILM",
@@ -2552,8 +2690,8 @@
   "sample": "S3Pro_DSCF3694.RAF",
   "sha256": "038e5a13a22513f53d143e328a66e2de8071809565db696ecac84b4364fcb75b",
   "blocks": 445,
-  "median_de": 1.96,
-  "p90_de": 5.4,
+  "median_de": 2.02,
+  "p90_de": 5.47,
   "chroma_spread": 17.3,
   "illuminants": [
    9,
@@ -2561,33 +2699,89 @@
   ],
   "matrices": [
    [
-    1.6838,
-    -0.8488,
-    -0.154,
-    -0.3015,
-    1.138,
-    0.1633,
-    -0.1131,
-    0.2496,
-    0.6742
+    1.6514,
+    -0.8168,
+    -0.1551,
+    -0.28,
+    1.1178,
+    0.163,
+    -0.0896,
+    0.2257,
+    0.6758
    ],
    [
-    2.3735,
-    -1.6657,
-    0.0266,
-    -0.3896,
-    1.2635,
-    0.4621,
-    -0.0538,
-    0.1338,
-    1.1148
+    2.3245,
+    -1.6067,
+    0.0118,
+    -0.3685,
+    1.2391,
+    0.4657,
+    -0.0394,
+    0.1161,
+    1.1204
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S5000",
+  "aliases": [],
+  "sample": "FinePix_S5000_2007_0912Image0022.RAF",
+  "sha256": "dabd5e74521a6980156be9fd4b88d0c37b0fe4d0e0e6f5c12db8cffff1b76297",
+  "blocks": 497,
+  "median_de": 4.25,
+  "p90_de": 9.72,
+  "chroma_spread": 15.2,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S5500",
+  "aliases": [],
+  "sample": "FinePix_S5500_DSCF6206.RAF",
+  "sha256": "92a947758829686f0a0c662d160a7b8319099cc405a0e4bf90e1fd61c47b2b69",
+  "blocks": 379,
+  "median_de": 1.75,
+  "p90_de": 4.77,
+  "chroma_spread": 7.2,
+  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "illuminants": [
+   9
+  ],
+  "matrices": [
+   [
+    -8.9665,
+    6.89,
+    2.4922,
+    1.8363,
+    -0.5258,
+    -0.2507,
+    9.5149,
+    -6.7161,
+    -1.9134
    ]
   ]
  },
  {
   "make": "FUJIFILM",
   "model": "FinePix S5600",
-  "aliases": [],
+  "aliases": [
+   "FinePix S5200"
+  ],
+  "sample": "FinePix_S5200_DSCF1523.RAF",
+  "sha256": "93eada72efdf8261d9bfde5022a28a656e4c1c6d0ddac7b0c82686fdcb8ded99",
+  "blocks": 504,
+  "median_de": 0.57,
+  "p90_de": 1.12,
+  "chroma_spread": 2.2,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S5600",
+  "aliases": [
+   "FinePix S5200"
+  ],
   "sample": "S5600_RAW_FUJI_S5600S5200.RAF",
   "sha256": "8d24ac05af61c8af0a2e7e97166e0db142b5cfb126655462704bf3de03d30d23",
   "blocks": 384,
@@ -2629,9 +2823,9 @@
   "aliases": [],
   "sample": "S5Pro_2018_06150003.RAF",
   "sha256": "aca2b2ebcf90d248b4f822ed78bfeb73e79f1b64164a87dc2051a96726cdfa0c",
-  "blocks": 497,
-  "median_de": 0.83,
-  "p90_de": 1.5,
+  "blocks": 518,
+  "median_de": 0.85,
+  "p90_de": 1.55,
   "chroma_spread": 10.5,
   "illuminants": [
    9,
@@ -2639,26 +2833,70 @@
   ],
   "matrices": [
    [
-    1.8207,
-    -0.949,
-    -0.1356,
-    -0.374,
-    1.2337,
-    0.1347,
-    -0.0651,
-    0.2124,
-    0.6487
+    1.8312,
+    -0.9582,
+    -0.1366,
+    -0.3808,
+    1.243,
+    0.1317,
+    -0.0718,
+    0.2157,
+    0.6521
    ],
    [
-    2.5187,
-    -1.8177,
-    0.1479,
-    -0.4451,
-    1.318,
-    0.3561,
-    -0.0251,
-    0.1022,
-    1.0288
+    2.534,
+    -1.8342,
+    0.1472,
+    -0.452,
+    1.3287,
+    0.3473,
+    -0.0286,
+    0.1045,
+    1.0331
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S6500fd",
+  "aliases": [
+   "FinePix S6000fd"
+  ],
+  "sample": "FinePix_S6000fd_DSCF1973.RAF",
+  "sha256": "2c602e5a31b81683d8fb97f36c5cb3580836420e12b9ed5ae16241c68ff6201d",
+  "blocks": 483,
+  "median_de": 5.42,
+  "p90_de": 8.39,
+  "chroma_spread": 21.1,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix S6500fd",
+  "aliases": [
+   "FinePix S6000fd"
+  ],
+  "sample": "FinePix_S6500fd_DSCF1333.RAF",
+  "sha256": "ee2a7afc2afc9e3a85ca9e5e237c68b612dc360fb45c6fb4495ef857abbab48e",
+  "blocks": 438,
+  "median_de": 3.06,
+  "p90_de": 4.92,
+  "chroma_spread": 11.7,
+  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "illuminants": [
+   9
+  ],
+  "matrices": [
+   [
+    0.2876,
+    0.0117,
+    0.5107,
+    0.1074,
+    0.7604,
+    0.1487,
+    1.2737,
+    -0.4864,
+    -0.0169
    ]
   ]
  },
@@ -2731,6 +2969,84 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "FinePix S9600",
+  "aliases": [],
+  "sample": "FinePix_S9600_2007-11-10--16-32-45-original.raf",
+  "sha256": "d4888ec28d89ce7f9cc6d1b852d2ea03da965bf5e8ce5874d1e3fa439f92dbc0",
+  "blocks": 403,
+  "median_de": 2.89,
+  "p90_de": 7.95,
+  "chroma_spread": 29.4,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    1.0664,
+    -0.3102,
+    -0.0703,
+    0.2675,
+    0.5463,
+    0.215,
+    0.2874,
+    0.0263,
+    0.5783
+   ],
+   [
+    1.4492,
+    -0.6704,
+    0.1626,
+    0.1778,
+    0.5505,
+    0.7158,
+    0.1792,
+    -0.0381,
+    1.0519
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "FinePix SL1000",
+  "aliases": [],
+  "sample": "SL1000_RAW_file_from_Fijifilm_Finepix_SL1000.RAF",
+  "sha256": "8bc9903cb1bff93376eb73b64f35861dcf3c66e2ca936cfac2d7c62435689dec",
+  "blocks": 520,
+  "median_de": 2.5,
+  "p90_de": 4.69,
+  "chroma_spread": 24.7,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    2.1416,
+    -1.2176,
+    -0.1353,
+    0.4648,
+    0.4184,
+    0.1286,
+    -0.7262,
+    0.8352,
+    0.3672
+   ],
+   [
+    2.7901,
+    -2.2384,
+    0.3614,
+    0.3462,
+    0.3898,
+    0.6456,
+    -0.4668,
+    0.64,
+    0.662
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "FinePix X100",
   "aliases": [],
   "sample": "FinePix_X100_DSCF1676.RAF",
@@ -2782,6 +3098,162 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "GFX 100",
+  "aliases": [],
+  "sample": "GFX_100__DSF3977.RAF",
+  "sha256": "1ffdc1b8e9bbd5bd2a465a0e7a417ed96dd267340f295299b4b1c0831f2a1f29",
+  "blocks": 520,
+  "median_de": 0.3,
+  "p90_de": 1.32,
+  "chroma_spread": 12.8,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.3502,
+    -0.6089,
+    -0.1467,
+    -0.2361,
+    1.0482,
+    0.1619,
+    -0.0374,
+    0.1652,
+    0.4427
+   ],
+   [
+    2.1179,
+    -1.4158,
+    -0.0254,
+    -0.3292,
+    1.1624,
+    0.5569,
+    -0.0111,
+    0.0746,
+    0.8301
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX 100",
+  "aliases": [],
+  "sample": "GFX_100__DSF3978.RAF",
+  "sha256": "018781e126842596fcf3876b3fb6cd8973dc3936ccc753ee8648618be8889287",
+  "blocks": 520,
+  "median_de": 0.31,
+  "p90_de": 1.23,
+  "chroma_spread": 13.5,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.3841,
+    -0.6317,
+    -0.1553,
+    -0.2578,
+    1.0645,
+    0.1658,
+    -0.0645,
+    0.1824,
+    0.4505
+   ],
+   [
+    2.1722,
+    -1.4647,
+    -0.0552,
+    -0.3493,
+    1.1823,
+    0.5632,
+    -0.0255,
+    0.087,
+    0.8398
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX 50R",
+  "aliases": [],
+  "sample": "GFX_50R_2019-01-24-14-02-50_DSCF1316_e819634e46ecdb8ea241012ee70ae11e5c220c48.raf",
+  "sha256": "9d0570010a36fda60823de10837c47b39d7693ad8a87e531c859cfe411e41172",
+  "blocks": 471,
+  "median_de": 2.42,
+  "p90_de": 3.88,
+  "chroma_spread": 12.2,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2746,
+    -0.5505,
+    -0.1177,
+    -0.0593,
+    0.9128,
+    0.1319,
+    -0.0045,
+    0.1716,
+    0.463
+   ],
+   [
+    1.9695,
+    -1.2771,
+    0.0959,
+    -0.1637,
+    0.9963,
+    0.5137,
+    0.0056,
+    0.074,
+    0.8659
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX 50R",
+  "aliases": [],
+  "sample": "GFX_50R_2019-01-24-14-03-03_DSCF1317_c9ab436f1532b532976eec431f0e4db7e9f2b8e2.raf",
+  "sha256": "35109fc20a849026c43c47674902431ef5a2d54b09b616995263dc75df17912f",
+  "blocks": 471,
+  "median_de": 2.33,
+  "p90_de": 3.76,
+  "chroma_spread": 12.3,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2921,
+    -0.5686,
+    -0.1162,
+    -0.0332,
+    0.8857,
+    0.1341,
+    -0.0439,
+    0.2127,
+    0.4596
+   ],
+   [
+    1.9993,
+    -1.3155,
+    0.1117,
+    -0.1378,
+    0.963,
+    0.5274,
+    -0.0171,
+    0.1033,
+    0.8538
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "GFX 50S",
   "aliases": [],
   "sample": "GFX_50S_20170525_0036TEST.RAF",
@@ -2821,42 +3293,212 @@
  },
  {
   "make": "FUJIFILM",
-  "model": "X-A1",
+  "model": "GFX100 II",
   "aliases": [],
-  "sample": "X-A1_DSCF2482.RAF",
-  "sha256": "b2ddb5fe31a3b976d12961c72a2689de8742739df3d8f757614eca65f8df2a61",
-  "blocks": 301,
-  "median_de": 2.5,
-  "p90_de": 6.49,
-  "chroma_spread": 16.0,
+  "sample": "GFX100_II__DSF0264.RAF",
+  "sha256": "b7b329bcbfcc07c5523a2b172a5173f4de4b841c8315078a1b69150ddaa16f30",
+  "blocks": 489,
+  "median_de": 0.61,
+  "p90_de": 2.05,
+  "chroma_spread": 7.3,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    0.9717,
-    -0.3327,
-    -0.087,
-    0.0844,
-    0.7582,
-    0.1485,
-    0.1801,
-    0.0303,
-    0.3991
+    1.1909,
+    -0.4331,
+    -0.1846,
+    -0.1329,
+    0.9504,
+    0.1616,
+    0.0422,
+    0.0351,
+    0.5151
    ],
    [
-    1.5533,
-    -0.8481,
-    0.1122,
-    -0.0199,
-    0.8066,
-    0.6031,
-    0.0954,
-    -0.0219,
-    0.7136
+    1.8067,
+    -1.0192,
+    -0.3012,
+    -0.2286,
+    1.0423,
+    0.5842,
+    0.0411,
+    -0.0203,
+    0.95
    ]
   ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100 II",
+  "aliases": [],
+  "sample": "GFX100_II__DSF0265.RAF",
+  "sha256": "fed86662d870e53b547db4f29af5e2d149acdcb500f8b4213854a0f85ef0b45b",
+  "blocks": 495,
+  "median_de": 0.56,
+  "p90_de": 1.51,
+  "chroma_spread": 5.8,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100 II",
+  "aliases": [],
+  "sample": "GFX100_II__DSF0266.RAF",
+  "sha256": "03cf2a46b6b6b058547bbbbb46f2cd6fd546a7839f082da614a1e295b36368fa",
+  "blocks": 484,
+  "median_de": 0.6,
+  "p90_de": 1.65,
+  "chroma_spread": 6.1,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2682,
+    -0.503,
+    -0.1879,
+    -0.1981,
+    1.0096,
+    0.1641,
+    -0.0151,
+    0.0867,
+    0.5178
+   ],
+   [
+    1.935,
+    -1.1667,
+    -0.2824,
+    -0.2916,
+    1.1151,
+    0.574,
+    0.0095,
+    0.016,
+    0.9457
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100S",
+  "aliases": [],
+  "sample": "GFX100S_Fujifilm-GFX100S-14bits-compress-4_3.RAF",
+  "sha256": "1be3e443b42a1ed2a5607eb25013bd06bc6da2bb86bac0a1220cbe82338dac50",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100S",
+  "aliases": [],
+  "sample": "GFX100S_Fujifilm-GFX100S-14bits-losslescompressed-4_3.RAF",
+  "sha256": "d3f5503ed0955d263e0997dab06e1575f927108827a182f27f656ec87ec20dc9",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100S",
+  "aliases": [],
+  "sample": "GFX100S_Fujifilm-GFX100S-14bits-uncompress-4_3.RAF",
+  "sha256": "fef6ac253fd50897bd6c8c5a8d5bb912d2c94c5c1402cdc66584809af757a24a",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100S",
+  "aliases": [],
+  "sample": "GFX100S_Fujifilm-GFX100S-16bits-compress-4_3.RAF",
+  "sha256": "1bb4608b61861a3d9e85b0ca6c00689b8ba4620cbe8579374d958c21ed08edf0",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX100S",
+  "aliases": [],
+  "sample": "GFX100S_Fujifilm-GFX100S-16bits-losslesscompressed-4_3.RAF",
+  "sha256": "a7bf8f061b603f7ef5fd29276eb6b2ac57355ca2f589a340117bfff0d03c065c",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX50S II",
+  "aliases": [],
+  "sample": "GFX50S_II_Fuji_GFX50S_II_-_Compressed.RAF",
+  "sha256": "59699d3063a9900eb5f226da664473c6081ed2cfe4d4529b7cd45afa2f1cac62",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "GFX50S II",
+  "aliases": [],
+  "sample": "GFX50S_II_Fuji_GFX50S_II_-_Lossless_Compressed.RAF",
+  "sha256": "4aada4653d7f876ee5e7b1cff36671d7820600adb98af39e8fb7c41ae0ace96d",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-A1",
+  "aliases": [],
+  "sample": "X-A1_DSCF2482.RAF",
+  "sha256": "b2ddb5fe31a3b976d12961c72a2689de8742739df3d8f757614eca65f8df2a61",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-A10",
+  "aliases": [],
+  "sample": "X-A10_DSCF8207.RAF",
+  "sha256": "05309c5434500cc53d5782072cc0dcdd947d2f0a34f0ddcd4656c82cc7803272",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-A2",
+  "aliases": [],
+  "sample": "X-A2_DSCF2073.RAF",
+  "sha256": "58ad687b23138c3c49ebeb6c1f80daf13185349be364b947e2bf27e39a462d2f",
+  "blocks": 484,
+  "median_de": 1.19,
+  "p90_de": 2.34,
+  "chroma_spread": 29.9,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.97,
+    -0.3347,
+    -0.1092,
+    0.164,
+    0.6965,
+    0.1357,
+    0.0601,
+    0.1009,
+    0.4594
+   ],
+   [
+    1.5743,
+    -0.8608,
+    -0.0169,
+    0.0548,
+    0.731,
+    0.5856,
+    0.0391,
+    0.0226,
+    0.795
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-A3",
+  "aliases": [],
+  "sample": "X-A3_DSCF7241.RAF",
+  "sha256": "4187cb5caa72320a74e9b4355db01e8e21edd43f3084873f9b9b67169d8d4ad8",
+  "rejected": "film simulation 0x600, not Provia / Standard"
  },
  {
   "make": "FUJIFILM",
@@ -2899,15 +3541,50 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "X-A7",
+  "aliases": [],
+  "sample": "X-A7_DSCF1595.RAF",
+  "sha256": "97db251dd129663da00d33e8eb4d7932d222f58d99ff7311c09cc277de5b6f18",
+  "blocks": 512,
+  "median_de": 2.94,
+  "p90_de": 5.69,
+  "chroma_spread": 14.1,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.0032,
+    -0.3537,
+    -0.1169,
+    0.1314,
+    0.7065,
+    0.155,
+    0.0433,
+    0.1068,
+    0.4177
+   ],
+   [
+    1.6981,
+    -0.9425,
+    -0.0447,
+    0.0273,
+    0.7432,
+    0.6355,
+    0.0282,
+    0.0289,
+    0.6945
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "X-E1",
   "aliases": [],
   "sample": "X-E1_DSCF6490.RAF",
   "sha256": "0fa01fa1a674bcfa40f659225b4e66c5bedf15d2f78407ca1966dc8f38cd0e9f",
-  "blocks": 386,
-  "median_de": 4.18,
-  "p90_de": 8.75,
-  "chroma_spread": 21.6,
-  "rejected": "matrix does not reproduce the camera JPEG"
+  "rejected": "film simulation 0x200, not Provia / Standard"
  },
  {
   "make": "FUJIFILM",
@@ -2915,38 +3592,94 @@
   "aliases": [],
   "sample": "X-E2_DSCF9050.RAF",
   "sha256": "7588c70af7fd6be3abcec52546aabcd04e0aafc6541e7f7f50bdc60b60513c57",
-  "blocks": 520,
-  "median_de": 1.53,
-  "p90_de": 3.25,
-  "chroma_spread": 16.0,
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-E2S",
+  "aliases": [],
+  "sample": "X-E2S__DSF0540.RAF",
+  "sha256": "330fc84b597e7be6d7477aad5715705efaa99d4663eb05aa47e1250d6f421549",
+  "blocks": 333,
+  "median_de": 1.05,
+  "p90_de": 2.3,
+  "chroma_spread": 11.2,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    0.9902,
-    -0.3199,
-    -0.1437,
-    -0.2338,
-    1.1929,
-    0.0269,
-    0.3105,
-    -0.2669,
-    0.6381
+    1.2835,
+    -0.5859,
+    -0.152,
+    -0.1684,
+    0.9484,
+    0.1944,
+    -0.1865,
+    0.3324,
+    0.5547
    ],
    [
-    1.5689,
-    -0.812,
-    -0.1973,
-    -0.3576,
-    1.3398,
-    0.147,
-    0.1963,
-    -0.234,
-    1.1899
+    2.0761,
+    -1.3991,
+    -0.0985,
+    -0.2557,
+    1.0399,
+    0.6744,
+    -0.0875,
+    0.1731,
+    0.9559
    ]
   ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-E3",
+  "aliases": [],
+  "sample": "X-E3_DSCF2175.RAF",
+  "sha256": "b2aeb7fd72a9ea116b1dcc2c8a8cf5462b15757ba3aca33bad8ce36339a1642f",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-E3",
+  "aliases": [],
+  "sample": "X-E3_DSCF2176.RAF",
+  "sha256": "03d6e79ae79107c51d0e1c1c9e488a0ab20268cd9fe43f47d8ea3ea310df35c6",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-E4",
+  "aliases": [],
+  "sample": "X-E4_fuji_xe4_32_lossless.RAF",
+  "sha256": "ce4215079e4c6c8a86d493e15f6e574e4aa7684b346ef3439026c835ed2c8948",
+  "blocks": 520,
+  "median_de": 0.18,
+  "p90_de": 0.31,
+  "chroma_spread": 0.7,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-E4",
+  "aliases": [],
+  "sample": "X-E4_fuji_xe4_32_lossy.RAF",
+  "sha256": "abf49096ad13a2a16a4e11ec25e1455ff800335cb6549215ceac2db8229cb8d7",
+  "blocks": 520,
+  "median_de": 0.18,
+  "p90_de": 0.32,
+  "chroma_spread": 0.7,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H1",
+  "aliases": [],
+  "sample": "X-H1_fuji_xh1_compressed.RAF",
+  "sha256": "5210bf896d2757cecda88bab0a87ef0b534d4b36c31dc08d5db7cd8f5bbf9b4e",
+  "rejected": "film simulation 0x200, not Provia / Standard"
  },
  {
   "make": "FUJIFILM",
@@ -2954,36 +3687,177 @@
   "aliases": [],
   "sample": "X-H1_fuji_xh1_uncompressed.RAF",
   "sha256": "e45d6da859a614537588ea7d9a2f8d16141719b6545dac1f994b832787750e3c",
-  "blocks": 393,
-  "median_de": 2.57,
-  "p90_de": 6.43,
-  "chroma_spread": 17.1,
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H2",
+  "aliases": [],
+  "sample": "X-H2_Fuji-X-H2-Compressed-Raw.RAF",
+  "sha256": "caeadb2666f6c5d9bbe32fbe692c2079b6a7e028f8514a13173f360656d08507",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H2",
+  "aliases": [],
+  "sample": "X-H2_Fuji-X-H2-Lossless-Compressed-Raw.RAF",
+  "sha256": "109be38f59963c9b8ff289ebe1f5ec9168c52f609e5b601432bd194520b4605b",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H2S",
+  "aliases": [],
+  "sample": "X-H2S_IMG-20221005-0665.raf",
+  "sha256": "6738634a3d7256a9d05f943a78f4f0f1e08d8f1730d8964c7a9cfdbf113654f5",
+  "blocks": 519,
+  "median_de": 0.97,
+  "p90_de": 1.79,
+  "chroma_spread": 13.8,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    1.2515,
-    -0.7008,
-    -0.0365,
-    0.0806,
-    0.7312,
-    0.1766,
-    -0.3357,
-    0.5975,
-    0.3128
+    1.2624,
+    -0.5613,
+    -0.1494,
+    -0.1808,
+    0.9798,
+    0.1764,
+    -0.0898,
+    0.2058,
+    0.4534
    ],
    [
-    1.9497,
-    -1.5512,
-    0.4842,
-    -0.0172,
-    0.7735,
-    0.6876,
-    -0.198,
-    0.3823,
-    0.5474
+    1.9005,
+    -1.2553,
+    -0.0867,
+    -0.272,
+    1.0785,
+    0.6162,
+    -0.0394,
+    0.1025,
+    0.8317
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H2S",
+  "aliases": [],
+  "sample": "X-H2S_IMG-20221005-0666.raf",
+  "sha256": "6f41bbc27e830845c910cd620d58ea5fcdb86ba1761dfc04f1868d1bb6809978",
+  "blocks": 519,
+  "median_de": 0.98,
+  "p90_de": 1.95,
+  "chroma_spread": 13.2,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2427,
+    -0.5462,
+    -0.1462,
+    -0.1654,
+    0.9729,
+    0.1693,
+    -0.074,
+    0.1906,
+    0.4536
+   ],
+   [
+    1.8696,
+    -1.2241,
+    -0.079,
+    -0.2586,
+    1.07,
+    0.5986,
+    -0.0304,
+    0.0917,
+    0.8346
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-H2S",
+  "aliases": [],
+  "sample": "X-H2S_IMG-20221005-0667.raf",
+  "sha256": "15f918a2d36cd77ee6318cd36dffa01ad112f7b17a2f96568322b51ff306c453",
+  "blocks": 520,
+  "median_de": 0.9,
+  "p90_de": 1.92,
+  "chroma_spread": 13.4,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2354,
+    -0.5433,
+    -0.1425,
+    -0.1411,
+    0.9565,
+    0.1632,
+    -0.0795,
+    0.197,
+    0.4525
+   ],
+   [
+    1.8591,
+    -1.2182,
+    -0.0633,
+    -0.2363,
+    1.0498,
+    0.5868,
+    -0.0336,
+    0.0962,
+    0.8318
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-M1",
+  "aliases": [],
+  "sample": "X-M1_DSCF1442.RAF",
+  "sha256": "eef4e9ae629d2d81cef5a234fb853c14c88b3c0c12c39d635a1f9fa2a871bec3",
+  "blocks": 518,
+  "median_de": 0.54,
+  "p90_de": 1.22,
+  "chroma_spread": 10.8,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9078,
+    -0.2911,
+    -0.0804,
+    0.1221,
+    0.7205,
+    0.1502,
+    0.2103,
+    0.0101,
+    0.3938
+   ],
+   [
+    1.4435,
+    -0.7516,
+    0.1142,
+    0.0172,
+    0.7604,
+    0.6185,
+    0.1121,
+    -0.0358,
+    0.7218
    ]
   ]
  },
@@ -2993,36 +3867,99 @@
   "aliases": [],
   "sample": "X-Pro1_DSCF2131.RAF",
   "sha256": "0b1046c299d9eb222a8f003bd047f2a34f507da0d1704ac32cefbc82f799d121",
-  "blocks": 339,
-  "median_de": 2.99,
-  "p90_de": 5.75,
-  "chroma_spread": 19.9,
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-Pro2",
+  "aliases": [],
+  "sample": "X-Pro2__DSF3050.RAF",
+  "sha256": "8cc12566e5c0fc676b713bb1612ce0510d47b1dc691e9a5a0bcf3799ad9b8af1",
+  "rejected": "saturation 0x80, not normal"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-Pro2",
+  "aliases": [],
+  "sample": "X-Pro2__DSF3051.RAF",
+  "sha256": "9502fddca2d32341999e52c9aa7f5f47b32a03468b26b8fe54880c72a496cf5a",
+  "rejected": "saturation 0x80, not normal"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-Pro3",
+  "aliases": [],
+  "sample": "X-Pro3__DSF2384.RAF",
+  "sha256": "8c50e965d7627932414e8790a5ef1d673fcb44b548b64130df6b9be42c418554",
+  "blocks": 515,
+  "median_de": 0.66,
+  "p90_de": 0.98,
+  "chroma_spread": 6.7,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    0.7695,
-    -0.2255,
-    -0.0448,
-    0.3127,
-    0.4813,
-    0.2036,
-    0.2183,
-    0.0972,
-    0.3273
+    1.2039,
+    -0.522,
+    -0.1324,
+    -0.4346,
+    1.24,
+    0.1589,
+    0.1515,
+    -0.008,
+    0.4496
    ],
    [
-    1.2335,
-    -0.6063,
-    0.238,
-    0.215,
-    0.467,
-    0.8325,
-    0.1092,
-    0.0209,
-    0.6305
+    1.8313,
+    -1.188,
+    -0.0262,
+    -0.5232,
+    1.3976,
+    0.4941,
+    0.0945,
+    -0.0498,
+    0.8531
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-Pro3",
+  "aliases": [],
+  "sample": "X-Pro3__DSF2385.RAF",
+  "sha256": "151353de58fa3a1d29e9840e7db6415dff178c2d6faadf362a8130f793507531",
+  "blocks": 513,
+  "median_de": 0.77,
+  "p90_de": 1.16,
+  "chroma_spread": 7.9,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.4516,
+    -0.7521,
+    -0.1372,
+    -0.4135,
+    1.2079,
+    0.17,
+    -0.1858,
+    0.3133,
+    0.4489
+   ],
+   [
+    2.2395,
+    -1.6676,
+    0.0629,
+    -0.5001,
+    1.3583,
+    0.5336,
+    -0.0939,
+    0.176,
+    0.7996
    ]
   ]
  },
@@ -3037,6 +3974,162 @@
   "p90_de": 4.26,
   "chroma_spread": 5.4,
   "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-S10",
+  "aliases": [],
+  "sample": "X-S10_Fujifilm-X-S10-compressed.RAF",
+  "sha256": "9419d1408ebf850395e5dd563beb96309466546252caf541466034c9cb7e9724",
+  "blocks": 463,
+  "median_de": 2.0,
+  "p90_de": 9.94,
+  "chroma_spread": 24.3,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1725,
+    -0.5274,
+    -0.1049,
+    -0.2,
+    1.0489,
+    0.1297,
+    0.0277,
+    0.1211,
+    0.4152
+   ],
+   [
+    1.7871,
+    -1.1954,
+    0.1004,
+    -0.3013,
+    1.1632,
+    0.469,
+    0.0232,
+    0.0434,
+    0.7842
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-S10",
+  "aliases": [],
+  "sample": "X-S10_Fujifilm-X-S10-lossless-compressed.RAF",
+  "sha256": "519e1ac6cedd0424c17896c4e5ba40810796927baf536055d39623996894c16f",
+  "blocks": 463,
+  "median_de": 1.93,
+  "p90_de": 9.95,
+  "chroma_spread": 24.3,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1715,
+    -0.5266,
+    -0.1048,
+    -0.1989,
+    1.0478,
+    0.1298,
+    0.0283,
+    0.1207,
+    0.4151
+   ],
+   [
+    1.7855,
+    -1.1937,
+    0.1005,
+    -0.3002,
+    1.1619,
+    0.4694,
+    0.0236,
+    0.0431,
+    0.784
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-S20",
+  "aliases": [],
+  "sample": "X-S20_DSCF2526.RAF",
+  "sha256": "737c1551843282d4963ccb351a4d6409f3eaf172928d563bbaf72fe0f1f74fdd",
+  "blocks": 361,
+  "median_de": 2.6,
+  "p90_de": 4.3,
+  "chroma_spread": 16.2,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1208,
+    -0.4337,
+    -0.1361,
+    -0.018,
+    0.897,
+    0.1103,
+    0.0159,
+    0.084,
+    0.4788
+   ],
+   [
+    1.6635,
+    -0.9888,
+    -0.0807,
+    -0.1283,
+    0.9769,
+    0.4591,
+    0.0229,
+    0.0152,
+    0.8815
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-S20",
+  "aliases": [],
+  "sample": "X-S20_DSCF2528.RAF",
+  "sha256": "644a290158f19c681f436fbdf5429fdcaad26de2c3f8583bcf29596ba5c90ca9",
+  "blocks": 370,
+  "median_de": 2.77,
+  "p90_de": 4.81,
+  "chroma_spread": 15.9,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1128,
+    -0.4257,
+    -0.1365,
+    -0.0579,
+    0.9369,
+    0.1085,
+    0.0508,
+    0.0491,
+    0.4804
+   ],
+   [
+    1.6504,
+    -0.9724,
+    -0.0863,
+    -0.1676,
+    1.0259,
+    0.4429,
+    0.0426,
+    -0.0093,
+    0.8897
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",
@@ -3079,42 +4172,98 @@
  },
  {
   "make": "FUJIFILM",
-  "model": "X-T2",
+  "model": "X-T10",
   "aliases": [],
-  "sample": "X-T2_20170114_173532_TFW04723.RAF",
-  "sha256": "aaa648429eeee8e1bea05fccfeeb2ea54ee7052e23db0ee02f049e5b23cecaef",
-  "blocks": 453,
-  "median_de": 0.85,
-  "p90_de": 1.85,
-  "chroma_spread": 10.8,
+  "sample": "X-T10_DSCF8146.RAF",
+  "sha256": "4c09401975cc6f95b1284693aac39fef85498f70b55e35bf458a133c6e61885d",
+  "blocks": 477,
+  "median_de": 3.48,
+  "p90_de": 8.81,
+  "chroma_spread": 33.4,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    1.1711,
-    -0.5237,
-    -0.105,
-    -0.2959,
-    1.2232,
-    0.0533,
-    0.0969,
-    0.0091,
-    0.4757
+    1.157,
+    -0.5432,
+    -0.0635,
+    -0.088,
+    0.9473,
+    0.1253,
+    0.0287,
+    0.2188,
+    0.4378
    ],
    [
-    1.8046,
-    -1.2018,
-    0.1008,
-    -0.4121,
-    1.377,
-    0.2105,
-    0.0687,
-    -0.0378,
-    0.8998
+    1.8127,
+    -1.258,
+    0.3162,
+    -0.1932,
+    1.0385,
+    0.4859,
+    0.0172,
+    0.1051,
+    0.8397
    ]
   ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T100",
+  "aliases": [],
+  "sample": "X-T100_DSCF0627.RAF",
+  "sha256": "0af086b9569b59317da42b8e136013245486073b6b8d409fc997a71788538c4d",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2_20170114_173532_TFW04723.RAF",
+  "sha256": "aaa648429eeee8e1bea05fccfeeb2ea54ee7052e23db0ee02f049e5b23cecaef",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T2",
+  "aliases": [],
+  "sample": "X-T2_20170114_174341_TFW04727.RAF",
+  "sha256": "f756ad5be551a8b3e1b503a8a6f7e8e637fba519c0b0f8c79dd58e94b0287602",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T20",
+  "aliases": [],
+  "sample": "X-T20_DSCF0526.RAF",
+  "sha256": "afe552f4a2794c7aa2376dd826165354b243dcf6f2296b01505dded8c8e4be76",
+  "blocks": 508,
+  "median_de": 0.73,
+  "p90_de": 1.42,
+  "chroma_spread": 4.6,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T20",
+  "aliases": [],
+  "sample": "X-T20_DSCF0527.RAF",
+  "sha256": "a23045101b2912e64f154100d646c228c0d16585d21e95e0d1a006e537f7784c",
+  "blocks": 502,
+  "median_de": 0.79,
+  "p90_de": 1.67,
+  "chroma_spread": 5.2,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T200",
+  "aliases": [],
+  "sample": "X-T200_DSCF0074.RAF",
+  "sha256": "8fc8dfa5b4741246287c430010d9699fe6f1e512ac03e14abea72e63cb022051",
+  "rejected": "film simulation 0x200, not Provia / Standard"
  },
  {
   "make": "FUJIFILM",
@@ -3122,36 +4271,403 @@
   "aliases": [],
   "sample": "X-T3_AFXT2720.RAF",
   "sha256": "24abd27b4a200f3170ea1579672944b807d0eb35bf21422a3937bb644f27f2eb",
-  "blocks": 389,
-  "median_de": 2.36,
-  "p90_de": 6.27,
-  "chroma_spread": 20.5,
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T3",
+  "aliases": [],
+  "sample": "X-T3_AFXT2721.RAF",
+  "sha256": "95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754",
+  "rejected": "film simulation 0x600, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T30",
+  "aliases": [],
+  "sample": "X-T30_DSCF0065.RAF",
+  "sha256": "f0353544bc62a6816385de0850e1d37e2f3383892a7eb3928c73e4517fe47ff5",
+  "blocks": 505,
+  "median_de": 0.92,
+  "p90_de": 1.34,
+  "chroma_spread": 9.5,
   "illuminants": [
    21,
    17
   ],
   "matrices": [
    [
-    1.2293,
-    -0.5471,
-    -0.1223,
-    -0.2905,
-    1.191,
-    0.0781,
-    0.0613,
-    0.041,
-    0.4846
+    1.2349,
+    -0.5979,
+    -0.0848,
+    -0.4078,
+    1.2586,
+    0.1184,
+    0.1118,
+    0.0711,
+    0.4104
    ],
    [
-    1.8615,
-    -1.2336,
-    0.0397,
-    -0.4011,
-    1.3375,
-    0.2875,
+    1.8889,
+    -1.3398,
+    0.2342,
+    -0.5063,
+    1.4204,
+    0.3784,
+    0.0688,
+    0.0059,
+    0.7953
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T30",
+  "aliases": [],
+  "sample": "X-T30_DSCF0066.RAF",
+  "sha256": "929d4ab996145d06787a684154585d00b01c68240e3aead0a3193232259c1849",
+  "blocks": 479,
+  "median_de": 0.82,
+  "p90_de": 1.36,
+  "chroma_spread": 8.4,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.3457,
+    -0.6922,
+    -0.0949,
+    -0.4139,
+    1.28,
+    0.1041,
+    -0.0274,
+    0.1794,
+    0.4325
+   ],
+   [
+    2.0674,
+    -1.5351,
+    0.2328,
+    -0.5155,
+    1.4467,
+    0.3331,
+    -0.0077,
+    0.0837,
+    0.8124
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T30 II",
+  "aliases": [],
+  "sample": "X-T30_II_compressed_X-T30II.RAF",
+  "sha256": "5e2678038377cc7f146ceb7693c08535fa1af162cec705d06b0446c3d3017d47",
+  "blocks": 395,
+  "median_de": 0.96,
+  "p90_de": 2.33,
+  "chroma_spread": 13.4,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.8372,
+    -0.2558,
+    -0.0575,
+    0.2281,
+    0.6217,
+    0.1485,
+    0.2109,
+    0.0303,
+    0.3509
+   ],
+   [
+    1.252,
+    -0.6325,
+    0.1919,
+    0.1201,
+    0.6392,
+    0.6419,
+    0.1172,
+    -0.0223,
+    0.6979
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T30 II",
+  "aliases": [],
+  "sample": "X-T30_II_lossless-compressed_X-T30II.RAF",
+  "sha256": "ef75c170f9f15eb4429aea32cbd8c832248f66e5759b7512fd2a8e9eb8d03b4b",
+  "blocks": 369,
+  "median_de": 1.01,
+  "p90_de": 2.1,
+  "chroma_spread": 13.8,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.8152,
+    -0.2369,
+    -0.0557,
+    0.2379,
+    0.6131,
+    0.1478,
+    0.2332,
+    0.0112,
+    0.349
+   ],
+   [
+    1.2163,
+    -0.593,
+    0.191,
+    0.1295,
+    0.6286,
+    0.6426,
+    0.1295,
+    -0.0358,
+    0.698
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T4",
+  "aliases": [],
+  "sample": "X-T4_DSCF0266.RAF",
+  "sha256": "76f70724b58014fc1c45f6d6f5d0e0781bf08e9537b72de866446bda9a24bb0c",
+  "blocks": 512,
+  "median_de": 1.38,
+  "p90_de": 3.33,
+  "chroma_spread": 15.2,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9452,
+    -0.297,
+    -0.1133,
+    0.1305,
+    0.6485,
+    0.2091,
+    0.1305,
+    0.0644,
+    0.3753
+   ],
+   [
+    1.3992,
+    -0.7134,
+    -0.046,
+    0.0387,
+    0.6721,
+    0.7998,
+    0.0757,
+    0.0031,
+    0.7225
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T4",
+  "aliases": [],
+  "sample": "X-T4_DSCF0267.RAF",
+  "sha256": "07ea642656074834ffe5c661870a612ffa2e80fc1218a05166ee966bbe5f6fae",
+  "blocks": 506,
+  "median_de": 1.5,
+  "p90_de": 3.98,
+  "chroma_spread": 16.0,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9404,
+    -0.2939,
+    -0.1119,
+    0.1426,
+    0.6416,
+    0.2049,
+    0.1293,
+    0.0648,
+    0.3761
+   ],
+   [
+    1.3918,
+    -0.7071,
+    -0.0409,
     0.0496,
-    -0.0158,
-    0.9201
+    0.6636,
+    0.7902,
+    0.0751,
+    0.0033,
+    0.7236
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T5",
+  "aliases": [],
+  "sample": "X-T5_DSCF0021.RAF",
+  "sha256": "b2a067e7fda16338f15c2532caa12b238b2415dc1c75a96a6d24d3445cfd0ae3",
+  "blocks": 452,
+  "median_de": 1.15,
+  "p90_de": 2.0,
+  "chroma_spread": 14.9,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.8535,
+    -0.2222,
+    -0.1193,
+    -0.0224,
+    0.9309,
+    0.083,
+    0.3128,
+    -0.1991,
+    0.4965
+   ],
+   [
+    1.252,
+    -0.5555,
+    -0.1226,
+    -0.1388,
+    1.0185,
+    0.375,
+    0.1932,
+    -0.1886,
+    0.9793
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T5",
+  "aliases": [],
+  "sample": "X-T5_DSCF0022.RAF",
+  "sha256": "cddd7ae0c43f9280876e5fdcbdf8878718972ebd3d034d8affc8cfc6752d33dc",
+  "blocks": 452,
+  "median_de": 1.33,
+  "p90_de": 2.35,
+  "chroma_spread": 15.0,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.8369,
+    -0.1941,
+    -0.1306,
+    -0.0124,
+    0.9158,
+    0.0882,
+    0.3296,
+    -0.2286,
+    0.509
+   ],
+   [
+    1.2203,
+    -0.4973,
+    -0.1886,
+    -0.128,
+    1.0,
+    0.3935,
+    0.2044,
+    -0.2098,
+    1.0041
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T5",
+  "aliases": [],
+  "sample": "X-T5_DSCF0023.RAF",
+  "sha256": "8695176eec781eb0baa2d03cfcd4bf9b5884efb49b9455ab88406f14dda437fc",
+  "blocks": 472,
+  "median_de": 1.15,
+  "p90_de": 2.27,
+  "chroma_spread": 14.7,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.8366,
+    -0.1993,
+    -0.1256,
+    -0.0077,
+    0.909,
+    0.0904,
+    0.3269,
+    -0.217,
+    0.5007
+   ],
+   [
+    1.2218,
+    -0.508,
+    -0.1631,
+    -0.1229,
+    0.9916,
+    0.4014,
+    0.2018,
+    -0.2014,
+    0.9889
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X-T5",
+  "aliases": [],
+  "sample": "X-T5_DSCF4964_70-300.RAF",
+  "sha256": "b77b0352a02c5a9272f5e4ee0bfb9ba270cf7482a727f5ffb91cf1d41a280e2c",
+  "blocks": 410,
+  "median_de": 1.05,
+  "p90_de": 3.31,
+  "chroma_spread": 16.3,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9243,
+    -0.3515,
+    -0.0545,
+    -0.018,
+    0.9153,
+    0.0935,
+    0.2249,
+    -0.0174,
+    0.3814
+   ],
+   [
+    1.3983,
+    -0.8289,
+    0.2452,
+    -0.1322,
+    0.9994,
+    0.4081,
+    0.1307,
+    -0.0568,
+    0.7624
    ]
   ]
  },
@@ -3196,6 +4712,22 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "X100F",
+  "aliases": [],
+  "sample": "X100F_DSCF5760_x100f_lossless_compressed_raw_Temple.RAF",
+  "sha256": "bca8ad027b0ee0038107c01792ccb5c6b776512b77b584c6f93c6f2ced5f15a3",
+  "rejected": "saturation 0x180, not normal"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100F",
+  "aliases": [],
+  "sample": "X100F_DSCF5761_x100f_uncompressed_raw_Temple.RAF",
+  "sha256": "6540bf783272a09227733db71d867c4f8c8b6c671b9628d80b3eb172d06c8d64",
+  "rejected": "saturation 0x180, not normal"
+ },
+ {
+  "make": "FUJIFILM",
   "model": "X100S",
   "aliases": [],
   "sample": "X100S_fujifilm-x100s-daylight-DSCF9505.RAF",
@@ -3208,6 +4740,156 @@
  },
  {
   "make": "FUJIFILM",
+  "model": "X100T",
+  "aliases": [],
+  "sample": "X100T_DSCF0442.RAF",
+  "sha256": "a12bb7fa3585b636b7fa487d767ba0ba1ae10fe6aaa74db4147dc0ec2b180a0a",
+  "blocks": 520,
+  "median_de": 4.27,
+  "p90_de": 6.48,
+  "chroma_spread": 22.4,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100V",
+  "aliases": [],
+  "sample": "X100V_DSCF0733.RAF",
+  "sha256": "c0011a458e2de30a8fb37b2284f525c2b986177acff56424f9d47b59a5ea6791",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100V",
+  "aliases": [],
+  "sample": "X100V_DSCF0734.RAF",
+  "sha256": "48f2055ab497c687347eee84103d4f48deb016fff711d2810eaf1317e506f621",
+  "rejected": "film simulation 0x200, not Provia / Standard"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100VI",
+  "aliases": [],
+  "sample": "X100VI_DSCF0074.RAF",
+  "sha256": "8e5e4d8d2e0a865ca79b3d40734b6abc2f4b00281afea8b9bd3d8c29808f2fb3",
+  "blocks": 480,
+  "median_de": 0.22,
+  "p90_de": 0.47,
+  "chroma_spread": 2.1,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100VI",
+  "aliases": [],
+  "sample": "X100VI_DSCF0075.RAF",
+  "sha256": "e9709b98f4ff96b993dbe4ad20eff0accfa709a58559eb4219f59d1e7181934a",
+  "blocks": 478,
+  "median_de": 0.23,
+  "p90_de": 0.45,
+  "chroma_spread": 2.0,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X100VI",
+  "aliases": [],
+  "sample": "X100VI_DSCF0076.RAF",
+  "sha256": "7f19c7c5914542b91829ac2e41c8d4c10e414b28b0f7a793001e1a979c8c6056",
+  "blocks": 484,
+  "median_de": 0.26,
+  "p90_de": 0.49,
+  "chroma_spread": 2.0,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X20",
+  "aliases": [],
+  "sample": "X20_DSCF7451.RAF",
+  "sha256": "ccb4fad836f1561b52859c3ee01db0fef7db770980d4a84e95595da1eda72b2a",
+  "rejected": "saturation 0x100, not normal"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X30",
+  "aliases": [],
+  "sample": "X30_20160604_0009.RAF",
+  "sha256": "1f65f680600c85a6f561d2b0ad7cd1f9d93ee7f733aafe4ecd37667d984dd6c4",
+  "blocks": 267,
+  "median_de": 1.98,
+  "p90_de": 3.57,
+  "chroma_spread": 15.6,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2716,
+    -0.5343,
+    -0.1359,
+    0.2319,
+    0.6088,
+    0.157,
+    -0.1854,
+    0.3122,
+    0.4046
+   ],
+   [
+    1.9532,
+    -1.2379,
+    -0.0024,
+    0.1258,
+    0.6234,
+    0.6688,
+    -0.1077,
+    0.2012,
+    0.8097
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "X70",
+  "aliases": [],
+  "sample": "X70_DSCF8848.RAF",
+  "sha256": "4f9c33fde578addebda991c37d26551b46fab8f592c74f7192560a05ec08d577",
+  "blocks": 332,
+  "median_de": 0.89,
+  "p90_de": 1.5,
+  "chroma_spread": 14.6,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    0.9883,
+    -0.4641,
+    -0.0383,
+    -0.166,
+    1.0387,
+    0.1094,
+    0.1603,
+    0.1264,
+    0.4377
+   ],
+   [
+    1.5719,
+    -1.0934,
+    0.3632,
+    -0.2728,
+    1.1507,
+    0.4163,
+    0.09,
+    0.0364,
+    0.8657
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
   "model": "XF1",
   "aliases": [],
   "sample": "fujifilm_xf1.RAF",
@@ -3217,6 +4899,123 @@
   "p90_de": 2.16,
   "chroma_spread": 4.7,
   "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "XF10",
+  "aliases": [],
+  "sample": "XF10_DSCF6466.RAF",
+  "sha256": "0486676fdbbdc7f3f4c63cd45aa76581cbc1316f4c9baef8781bced0fbc137db",
+  "blocks": 300,
+  "median_de": 1.96,
+  "p90_de": 5.45,
+  "chroma_spread": 12.6,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.258,
+    -0.6338,
+    -0.0738,
+    -0.1254,
+    0.9574,
+    0.1486,
+    -0.1045,
+    0.3198,
+    0.3915
+   ],
+   [
+    2.2283,
+    -1.6308,
+    0.3468,
+    -0.2243,
+    1.051,
+    0.5467,
+    -0.0517,
+    0.1605,
+    0.6397
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "XQ1",
+  "aliases": [],
+  "sample": "XQ1_DSCF2004.RAF",
+  "sha256": "663c0bfcb8819c3931444acd9d1491de4d0c0aa1fd745b99e1faa68cc8de033b",
+  "blocks": 446,
+  "median_de": 2.57,
+  "p90_de": 4.93,
+  "chroma_spread": 17.0,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.1524,
+    -0.5999,
+    -0.0253,
+    -0.2969,
+    1.1366,
+    0.1337,
+    0.0884,
+    0.1567,
+    0.2899
+   ],
+   [
+    1.9225,
+    -1.4483,
+    0.5384,
+    -0.3947,
+    1.2708,
+    0.4548,
+    0.0487,
+    0.0787,
+    0.6221
+   ]
+  ]
+ },
+ {
+  "make": "FUJIFILM",
+  "model": "XQ2",
+  "aliases": [],
+  "sample": "XQ2_DSCF4186.RAF",
+  "sha256": "4bce88593f5ae8fc45aeeec8a6dee9a84c773493cc6db9dabdc28744c8ac4b4d",
+  "blocks": 509,
+  "median_de": 0.78,
+  "p90_de": 2.42,
+  "chroma_spread": 10.1,
+  "illuminants": [
+   21,
+   17
+  ],
+  "matrices": [
+   [
+    1.2955,
+    -0.6312,
+    -0.0856,
+    -0.1906,
+    1.0097,
+    0.1575,
+    -0.0214,
+    0.2036,
+    0.3362
+   ],
+   [
+    2.1011,
+    -1.4977,
+    0.2785,
+    -0.2858,
+    1.1152,
+    0.556,
+    -0.0122,
+    0.1163,
+    0.6945
+   ]
+  ]
  },
  {
   "make": "Panasonic",

@@ -572,7 +572,12 @@ gaps are the CS6 Extended 3D object and camera tools.
       raw Exposure now applies in linear light before the develop's clip, so
       negative Exposure recovers highlights in every raw (#1648).
       `crates/pictura-codec/src/dng/raf_sr.rs`.
-- [ ] Colour for the remaining Fujifilm RAF bodies (#1622)
+- [x] **Colour for the remaining Fujifilm RAF bodies** — camera-JPEG fits
+      for 45 bodies from Provia / Standard JPEGs at normal saturation (film
+      simulations are rejected, existing rows included), 3 regional names,
+      and 17 bodies by same-sensor proxy (#1622).
+      `crates/pictura-codec/src/dng/fujifilm_camera_jpeg_matrices.rs`.
+- [ ] Colour for the Fujifilm RAF bodies still without a Provia fit (#1739)
 - [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#396)
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample

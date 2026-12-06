@@ -33,7 +33,10 @@ A RAF records two presets, under EXIF lights Standard A (code 17) and D65
 (code 21), in its raw directory's `0xF00C`; they make its pair. A RAF whose
 sensor section is plain words (SuperCCD and older EXR bodies, #1621) has no
 raw directory: its directory records `0x2100` (Fine Weather, code 9) and
-`0x2400` (Tungsten, code 3), green, red, green, blue, make the pair.
+`0x2400` (Tungsten, code 3), green, red, green, blue, make the pair. A RAF
+is fitted only when its JPEG is Fujifilm's standard rendering, Provia /
+Standard at normal saturation (#1622): a film simulation's look would
+otherwise become the body's default raw colour.
 
 Regenerate (samples from https://raw.pixls.us/data/Panasonic/,
 https://raw.pixls.us/data/Canon/ and https://raw.pixls.us/data/Fujifilm/,
@@ -94,6 +97,10 @@ SAME_CAMERA = {
     "Canon EOS M50": ["Canon EOS Kiss M"],
     "Canon EOS M50m2": ["Canon EOS Kiss M2"],
     "Canon EOS 850D": ["Canon EOS Rebel T8i", "Canon EOS Kiss X10i"],
+    # Fujifilm's regional names of one camera (#1622).
+    "FinePix S5600": ["FinePix S5200"],
+    "FinePix S6500fd": ["FinePix S6000fd"],
+    "FinePix HS33EXR": ["FinePix HS30EXR"],
 }
 
 # EXIF LightSource codes the presets carry, best first.
@@ -402,6 +409,39 @@ def jpeg_exif(jpeg: bytes) -> bytes:
     raise ValueError("no Exif segment")
 
 
+TAG_FUJI_SATURATION, TAG_FUJI_FILM_MODE = 0x1003, 0x1401
+
+
+def raf_film_rendering(jpeg: bytes):
+    """Why a RAF's camera JPEG is not Fujifilm's standard rendering, or None.
+    The JPEG Exif's maker note (`FUJIFILM`, then the offset of a
+    little-endian IFD, offsets counted from the note's start) records the
+    film simulation (`0x1401`, 0 for Provia / Standard) and the saturation
+    (`0x1003`, 0 for normal); a body that records neither renders as
+    standard. By owner decision (#1622) only that rendering is fitted."""
+    exif = jpeg_exif(jpeg)
+    order = "<" if exif[:2] == b"II" else ">"
+    ifd0 = ifd_entries(exif, order)
+    if TAG_EXIF_IFD not in ifd0:
+        return None
+    (at,) = struct.unpack(order + "I", ifd0[TAG_EXIF_IFD][2][:4])
+    exif_ifd = ifd_at(exif, order, at)
+    note = exif_ifd.get(TAG_MAKER_NOTE, (0, 0, b"", None))[2]
+    if not note.startswith(b"FUJIFILM"):
+        return None
+    tags = ifd_at(note, "<", struct.unpack_from("<I", note, 8)[0])
+
+    def short(tag):
+        return struct.unpack("<H", tags[tag][2][:2])[0] if tag in tags else 0
+
+    film, saturation = short(TAG_FUJI_FILM_MODE), short(TAG_FUJI_SATURATION)
+    if film:
+        return f"film simulation 0x{film:X}, not Provia / Standard"
+    if saturation:
+        return f"saturation 0x{saturation:X}, not normal"
+    return None
+
+
 def raf_records(data: bytes) -> dict:
     """The big-endian directory the header names at 0x5C: tag -> value."""
     start, _ = struct.unpack_from(">II", data, 0x5C)
@@ -456,12 +496,17 @@ def blocks(raw: Path, jpeg: bytes, tool: str):
     with tempfile.NamedTemporaryFile(suffix=".jpg") as f:
         f.write(jpeg)
         f.flush()
-        lines = subprocess.run(
+        run = subprocess.run(
             [tool, str(raw), f.name, str(COLS), str(ROWS)],
-            check=True,
             capture_output=True,
             text=True,
-        ).stdout.splitlines()
+        )
+    if run.returncode != 0:
+        # The tool panics with "<raw path>: <reader error>"; keep the error
+        # alone so the record does not depend on where the sample lives.
+        said = [line for line in run.stderr.splitlines() if line.startswith(f"{raw}: ")]
+        raise ValueError(said[0][len(f"{raw}: ") :] if said else f"exit status {run.returncode}")
+    lines = run.stdout.splitlines()
     head = lines[0].split()
     neutral = None if head[1] == "none" else [float(v) for v in head[1:]]
     rows = []
@@ -622,6 +667,8 @@ def body(raw: Path, tool: str) -> dict:
     }
     if jpeg is None:
         return entry | {"rejected": "no embedded JPEG"}
+    if is_raf and (why := raf_film_rendering(jpeg)):
+        return entry | {"rejected": why}
     neutral, rows = blocks(raw, jpeg, tool)
     if neutral is None:
         return entry | {"rejected": "no as-shot white balance"}
@@ -655,7 +702,48 @@ def body(raw: Path, tool: str) -> dict:
     }
 
 
+def fuji_jpeg(tags: dict | None, order: str = "<", note_magic: bytes = b"FUJIFILM") -> bytes:
+    """A JPEG holding only an Exif segment whose Exif IFD carries a maker note
+    with `tags` (tag -> SHORT); `None` leaves out the Exif IFD."""
+    note = b""
+    if tags is not None:
+        entries = b"".join(
+            struct.pack("<HHIHH", tag, 3, 1, value, 0) for tag, value in sorted(tags.items())
+        )
+        note = note_magic + struct.pack("<I", 12) + struct.pack("<H", len(tags)) + entries
+        note += b"\0\0\0\0"
+    head = (b"II*\0" if order == "<" else b"MM\0*") + struct.pack(order + "I", 8)
+    if tags is None:
+        tiff = head + struct.pack(order + "H", 0) + b"\0\0\0\0"
+    else:
+        exif_at = 8 + 2 + 12 + 4
+        note_at = exif_at + 2 + 12 + 4
+        ifd0 = struct.pack(order + "HHHII", 1, TAG_EXIF_IFD, 4, 1, exif_at) + b"\0\0\0\0"
+        exif = struct.pack(order + "HHHII", 1, TAG_MAKER_NOTE, 7, len(note), note_at)
+        tiff = head + ifd0 + exif + b"\0\0\0\0" + note
+    payload = b"Exif\0\0" + tiff
+    return b"\xff\xd8\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload + b"\xff\xda"
+
+
+def self_check() -> None:
+    film, sat = TAG_FUJI_FILM_MODE, TAG_FUJI_SATURATION
+    for order in "<>":
+        assert raf_film_rendering(fuji_jpeg({film: 0, sat: 0}, order)) is None
+        assert "film simulation 0x200" in raf_film_rendering(fuji_jpeg({film: 0x200}, order))
+        assert "film simulation 0x600" in raf_film_rendering(fuji_jpeg({film: 0x600, sat: 0}, order))
+        assert "saturation 0x100" in raf_film_rendering(fuji_jpeg({sat: 0x100}, order))
+        assert "saturation 0x8000" in raf_film_rendering(fuji_jpeg({sat: 0x8000}, order))
+        # Bodies older than the film-simulation menu record neither tag.
+        assert raf_film_rendering(fuji_jpeg({0x1000: 3}, order)) is None
+        assert raf_film_rendering(fuji_jpeg({film: 0x200}, order, b"NIKON\0\0\0")) is None
+        assert raf_film_rendering(fuji_jpeg(None, order)) is None
+    print("fit-camera-jpeg-matrices: self-check OK")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["--self-check"]:
+        self_check()
+        return
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     root, tool = Path(sys.argv[1]), sys.argv[2]

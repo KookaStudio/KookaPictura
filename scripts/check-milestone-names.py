@@ -35,8 +35,12 @@ PREFILTER = re.compile(r"[mM]\d")
 SUFFIXES = (".rs", ".cpp", ".h")
 # Generated tables whose strings are product names, not milestones: Canon's
 # EOS M50, M200 and M6 Mark II normalize to model keys like "M50" (#1574,
-# camera-JPEG rows since #1579).
-EXEMPT = {"crates/pictura-codec/src/dng/camera_jpeg_matrices.rs"}
+# camera-JPEG rows since #1579). The Fujifilm colour tests name the X-M1, an
+# Exif model (#1622).
+EXEMPT = {
+    "crates/pictura-codec/src/dng/camera_jpeg_matrices.rs",
+    "crates/pictura-codec/tests/camera_raw/raw_raf_colour.rs",
+}
 
 
 def violations(text: str):
