@@ -209,10 +209,11 @@ The catalogue or the specialized caller still supplies the click hotspot.
 Several cursor IDs can use the same SVG with different offsets.
 
 Run `python3 scripts/cursor-comparison.py` from the repository root to
-generate `reference-fixtures/cursor-comparison.html`. The generator reads
-the current catalog and the pre-migration artwork from Git and uses
-`rsvg-convert` for the offline previews. It accepts `--base` and `--output`
-for another baseline or destination.
+generate `build/cursor-comparison.html`. The generator reads the current
+catalog and the pre-migration artwork from Git and uses `rsvg-convert` for
+the offline previews. Use `--base` to choose another baseline or
+`--output reference-fixtures/cursor-comparison.html` to write the review
+copy to the local fixtures directory.
 
 Review cursor shapes at 1× and 2× DPR on light and dark canvases, with the
 action spot marked. The renderer scales the artwork and hotspot for the
