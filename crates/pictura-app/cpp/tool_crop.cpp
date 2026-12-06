@@ -118,6 +118,7 @@ public:
         }
         drawingNew_ = false;
         previewPress_ = false;
+        draggingPivot_ = false;
         straightenArmed_ = false;
         straightenDragging_ = false;
         ctrlArmed_ = false;
@@ -147,7 +148,7 @@ public:
         if (state_ == State::Preview) {
             box_ = fitRatioCentered(QRectF(canvas_), crop_->ratio());
         } else {
-            box_ = fitRatio(box_, crop_->ratio(), BoxGrip::BottomRight);
+            box_ = fitRatioAbout(box_, crop_->ratio(), crop_->pivot() + contentOffset_);
         }
         show(ctx);
     }
@@ -196,7 +197,6 @@ public:
             // A straighten drag from none/preview activates a box first so the
             // pivot exists and the rotation can preview.
             activateForStraighten(ctx);
-            settlePivot(ctx);
             straightenDragging_ = true;
             straightenStart_ = displayPos;
             // Classic levels the box against the line on the fixed image; Modern
@@ -223,6 +223,12 @@ public:
                 return true;
             }
             clock_.restart();
+            if (pivotHit(ctx, imagePos)) {
+                grip_ = BoxGrip::None;
+                draggingPivot_ = true;
+                start_ = imagePos;
+                return true;
+            }
             if (grip_ == BoxGrip::None && cropRotateZone(box_, imagePos, zoom(ctx))) {
                 startRotation(ctx, displayPos);
                 return true;
@@ -277,6 +283,7 @@ public:
 
         // None: a fresh box, clamped to the canvas, anchored at the press point.
         box_ = QRectF(imagePos, imagePos);
+        crop_->setPivot(box_.center());
         drawAnchor_ = imagePos;
         grip_ = BoxGrip::BottomRight;
         drawingNew_ = true;
@@ -323,6 +330,13 @@ public:
             showRotation(ctx, displayPos);
             return;
         }
+        if (draggingPivot_) {
+            const double tol = kCropPivotSnapPx / std::max(zoom(ctx), 1e-6);
+            const QPointF snapped = snapPivotDisplay(displayPos, tol);
+            crop_->setPivot(snapped - contentOffset_);
+            show(ctx);
+            return;
+        }
         const QPointF imagePos = modelPos(displayPos);
         if (state_ == State::Preview) {
             if (!previewPress_) {
@@ -336,6 +350,7 @@ public:
             previewPress_ = false;
             state_ = State::Active;
             box_ = QRectF(drawAnchor_, drawAnchor_);
+            crop_->setPivot(box_.center());
             startBox_ = box_;
             grip_ = BoxGrip::BottomRight;
             drawingNew_ = true;
@@ -352,6 +367,7 @@ public:
             // Anchor the ratio fit on the press corner for any drag direction.
             box_ = fitRatio(box_, crop_->ratio(), ratioGripFromDirection(drawAnchor_, imagePos));
             box_ = box_.intersected(QRectF(canvas_));
+            crop_->setPivot(box_.center());
             show(ctx);
             return;
         }
@@ -413,6 +429,14 @@ public:
         }
         if (rotating_) {
             endRotation(ctx);
+            recordState(ctx);
+            return;
+        }
+        if (draggingPivot_) {
+            onMove(ctx, displayPos, mods);
+            draggingPivot_ = false;
+            grip_ = BoxGrip::None;
+            show(ctx);
             recordState(ctx);
             return;
         }
@@ -590,6 +614,7 @@ public:
         box_ = QRectF(canvas_);
         startBox_ = box_;
         contentOffset_ = QPointF();
+        crop_->setPivot(box_.center());
         state_ = State::Active;
         crop_->setAngle(0.0);
         show(*ctx_);
@@ -627,6 +652,7 @@ public:
         rotating_ = false;
         drawingNew_ = false;
         previewPress_ = false;
+        draggingPivot_ = false;
         straightenArmed_ = false;
         straightenDragging_ = false;
         ctrlArmed_ = false;
@@ -662,7 +688,8 @@ public:
         CursorResize,   // on a handle
         CursorNewCrop,  // where a new box can be drawn
         CursorDefault,  // beyond the rotate band: the workspace arrow, a press applies
-        CursorStraighten  // the straighten line is armed: crosshair and spirit level
+        CursorStraighten,  // the straighten line is armed: crosshair and spirit level
+        CursorPivot     // over the pivot marker in the active crop
     };
 
     int pointerCursorKind(const ToolServices& ctx, const QPointF& imagePos,
@@ -694,6 +721,7 @@ public:
             return true;
         }
         case CursorResize: out = QCursor(boxGripCursor(s.grip, Qt::ArrowCursor)); return true;
+        case CursorPivot: out = QCursor(Qt::SizeAllCursor); return true;
         case CursorNewCrop: out = QCursor(Qt::CrossCursor); return true;
         case CursorStraighten:
             out = cursorOr(QStringLiteral("cursor.straighten"), 8, 8, Qt::CrossCursor);
@@ -783,6 +811,9 @@ private:
         if (rotating_) {
             return {CursorRotate, BoxGrip::None};
         }
+        if (draggingPivot_) {
+            return {CursorPivot, BoxGrip::None};
+        }
         if (state_ == State::None || box_.isNull()) {
             return {CursorNewCrop, BoxGrip::None};
         }
@@ -804,6 +835,9 @@ private:
         if (grip_ != BoxGrip::None && grip_ != BoxGrip::Move) {
             return {CursorResize, grip_};
         }
+        if (pivotHit(ctx, p)) {
+            return {CursorPivot, BoxGrip::None};
+        }
         const BoxGrip hover = boxGripAt(box_, p, z, kCropRotateMarginPx);
         if (hover != BoxGrip::None && hover != BoxGrip::Move) {
             return {CursorResize, hover};
@@ -819,12 +853,38 @@ private:
 
     QRectF effectiveBox() const { return box_.translated(-contentOffset_); }
 
+    // The pivot in the box/overlay frame the pointer and crop overlay use.
+    QPointF pivotDisplay() const { return crop_->pivot() + contentOffset_; }
+
+    bool pivotHit(const ToolServices& ctx, const QPointF& p) const
+    {
+        if (!active_ || state_ != State::Active || box_.isNull()) {
+            return false;
+        }
+        const QPointF pivot = pivotDisplay();
+        return std::hypot(p.x() - pivot.x(), p.y() - pivot.y())
+            <= kCropPivotGrabPx / std::max(zoom(ctx), 1e-6);
+    }
+
+    // The pointer snapped to the displayed box's nine anchors. A Classic box is
+    // turned about the pivot on screen, so its anchors turn too.
+    QPointF snapPivotDisplay(const QPointF& p, double tol) const
+    {
+        std::array<QPointF, 9> anchors = cropPivotAnchors(box_);
+        if (crop_->classicMode() && crop_->angle() != 0.0) {
+            const QPointF pivot = crop_->pivot();
+            for (QPointF& a : anchors) {
+                a = rotatePointAbout(a, pivot, -crop_->angle());
+            }
+        }
+        return nearestAnchor(anchors, p, tol);
+    }
+
     // The rotate gesture: CS6 swaps the guide overlay for a dense grid and shows
     // the angle beside the pointer until the release.
     void startRotation(ToolServices& ctx, const QPointF& imagePos)
     {
         rotating_ = true;
-        settlePivot(ctx);
         startAngle_ = crop_->angle();
         const QPointF c = rotationCentre();
         pressAngle_ = std::atan2(imagePos.y() - c.y(), imagePos.x() - c.x());
@@ -851,34 +911,12 @@ private:
         return turnedAboutPivot(displayPos, crop_->angle());
     }
 
-    QPointF rotationCentre() const
-    {
-        if (!crop_->classicMode() || crop_->angle() == 0.0) {
-            return box_.center();
-        }
-        return turnedAboutPivot(box_.center(), -crop_->angle());
-    }
-
-    // Before a gesture sets a new angle (which moves the pivot to the box
-    // centre), re-seat an already turned Classic box on its on-screen centre so
-    // the pivot move does not make it jump.
-    void settlePivot(ToolServices& ctx)
-    {
-        if (!crop_->classicMode() || crop_->angle() == 0.0 || box_.isNull()) {
-            return;
-        }
-        const QPointF centre = rotationCentre();
-        box_.moveCenter(centre);
-        crop_->setPivot(centre);
-        if (ImageView* canvas = ctx.canvas()) {
-            canvas->setCropStraighten(crop_->angle(), centre);
-        }
-        show(ctx);
-    }
+    QPointF rotationCentre() const { return pivotDisplay(); }
 
     void showRotation(ToolServices& ctx, const QPointF& imagePos)
     {
         if (ImageView* canvas = ctx.canvas()) {
+            canvas->setCropStraighten(crop_->angle(), pivotDisplay());
             canvas->setCropRotating(true);
             canvas->setDragSizeHint(
                 angleReadout(crop_->classicMode() ? -crop_->angle() : crop_->angle()), imagePos);
@@ -910,6 +948,7 @@ private:
         } else {
             // No box (after Escape): use the full canvas so a pivot exists.
             box_ = QRectF(canvas_);
+            crop_->setPivot(box_.center());
             state_ = State::Active;
         }
         contentOffset_ = QPointF();
@@ -923,6 +962,7 @@ private:
         rotating_ = false;
         drawingNew_ = false;
         previewPress_ = false;
+        draggingPivot_ = false;
         canvas_ = canvasRect(ctx);
         contentOffset_ = QPointF();
         crop_->setAngle(0.0);
@@ -930,9 +970,11 @@ private:
         // frames the whole image when the tool is chosen.
         if (canvas_.isEmpty()) {
             box_ = QRectF();
+            crop_->setPivot(QPointF());
             state_ = State::None;
         } else {
             box_ = fitRatioCentered(QRectF(canvas_), crop_->ratio());
+            crop_->setPivot(box_.center());
             state_ = State::Preview;
         }
         history_.clear();
@@ -948,6 +990,7 @@ private:
         QRectF box;
         double angle = 0.0;
         QPointF offset;
+        QPointF pivot;
     };
 
     static bool sameState(const CropState& a, const CropState& b)
@@ -957,6 +1000,8 @@ private:
             && std::abs(a.box.height() - b.box.height()) < 0.01
             && std::abs(a.offset.x() - b.offset.x()) < 0.01
             && std::abs(a.offset.y() - b.offset.y()) < 0.01
+            && std::abs(a.pivot.x() - b.pivot.x()) < 0.01
+            && std::abs(a.pivot.y() - b.pivot.y()) < 0.01
             && std::abs(a.angle - b.angle) < 1e-6;
     }
 
@@ -975,7 +1020,7 @@ private:
     void recordState(ToolServices& ctx)
     {
         centerPreview(ctx);
-        const CropState state{box_, crop_->angle(), contentOffset_};
+        const CropState state{box_, crop_->angle(), contentOffset_, crop_->pivot()};
         if (cursor_ >= 0 && cursor_ < int(history_.size()) && sameState(history_[cursor_], state)) {
             return;
         }
@@ -992,6 +1037,7 @@ private:
         }
         box_ = history_[cursor_].box;
         contentOffset_ = history_[cursor_].offset;
+        crop_->setPivot(history_[cursor_].pivot);
         if (history_[cursor_].box.isNull()) {
             state_ = State::None;
         } else if (state_ == State::None) {
@@ -1020,10 +1066,12 @@ private:
             } else {
                 canvas->setCropContentOffset(contentOffset_);
                 canvas->setCropBox(box_);
+                canvas->setCropStraighten(crop_->angle(), pivotDisplay());
+                canvas->setCropPivot(true);
                 canvas->setCropPreview(state_ == State::Preview);
                 canvas->setCropBoxRotates(crop_->classicMode());
                 const CropSettings& cs = crop_->settings();
-                const bool dragging = grip_ != BoxGrip::None || rotating_;
+                const bool dragging = grip_ != BoxGrip::None || rotating_ || draggingPivot_;
                 // Auto shows the guides only while the box is being adjusted.
                 const bool guides = cs.overlayShow == CropSettings::AlwaysShow
                     || (cs.overlayShow == CropSettings::AutoShow && dragging);
@@ -1054,12 +1102,14 @@ private:
     QPointF lastPress_;
     BoxGrip grip_ = BoxGrip::None;
     QElapsedTimer clock_;
-    // The straighten gesture: rotating about the box centre from `startAngle_`.
+    // The straighten gesture: rotating about the crop pivot from `startAngle_`.
     bool rotating_ = false;
     // True while a fresh box is being dragged out; it stays clamped to the canvas.
     bool drawingNew_ = false;
     // A press inside a preview that may become a draw or a click-to-adopt.
     bool previewPress_ = false;
+    // A press on the pivot marker in the active crop.
+    bool draggingPivot_ = false;
     // The straighten line tool: armed by the spirit-level toggle; `straightenStart_`
     // is the press point (image space) of the horizon being drawn.
     bool straightenArmed_ = false;

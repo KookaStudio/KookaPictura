@@ -148,8 +148,9 @@ void CropPreviewTest::movingTheBoxKeepsThePivot()
     QVERIFY2(std::abs(pivot.x() - 60.0) < 1.0 && std::abs(pivot.y() - 60.0) < 1.0,
              "the pivot is the box centre");
 
-    // Moving the box leaves the composite's pivot in place.
-    drag(canvas, QPointF(60, 60), QPointF(70, 70));
+    // Moving the box leaves the composite's pivot in place. Start away from the
+    // pivot marker, which now takes a press at the box centre.
+    drag(canvas, QPointF(65, 65), QPointF(70, 70));
     QVERIFY2(std::abs(tools->optionsFor<pictura::CropOptions>(pictura::ToolId::Crop)->pivot().x() - pivot.x()) < 1e-6
                  && std::abs(tools->optionsFor<pictura::CropOptions>(pictura::ToolId::Crop)->pivot().y() - pivot.y()) < 1e-6,
              "moving the box leaves the pivot fixed");
