@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1037_32x32.png</desc>
+  <g transform="translate(-0.24 -2.64) scale(1.12)">
+    <g transform="translate(-1.073605 5.561395) scale(1.381395)">
+      <g transform="scale(.75) translate(-3.294 -5.626) scale(1.010 0.992)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(4.5 5) scale(1.13)">
+            <g transform="translate(-1.25 -1.08) scale(.83)"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(4.5 5) scale(1.13)">
+            <g transform="translate(-1.25 -1.08) scale(.83)">
+              <path d="M2.65 12.35C2.72 7.98 5.57 4.12 10.1 4.12c3.52 0 6.32 1.99 8.53 4.32l3.05 3.19v7.99h-1.91l-1.14-1.79h-7.94c-4.23 0-7.39-1.38-7.91-4.2l2.54-.09c.4 1.27 1.37 1.84 2.82 1.64 1.42-.2 2.48-1.33 2.48-2.84 0-1.65-1.15-2.81-2.76-2.81-1.51 0-2.64 1.03-2.72 2.83Z" fill="#fff" stroke="#000" stroke-width="1.09"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

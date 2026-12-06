@@ -1,4 +1,5 @@
 #include "canvas_ruler.h"
+#include "icons.h"
 #include "localization.h"
 
 #include "image_view.h"
@@ -91,7 +92,7 @@ CanvasRuler::CanvasRuler(Qt::Orientation orientation, QWidget* parent)
     } else {
         setFixedWidth(kThickness);
     }
-    setCursor(orientation == Qt::Horizontal ? Qt::SplitVCursor : Qt::SplitHCursor);
+    setCursor(pictura::cursor(orientation == Qt::Horizontal ? Qt::SplitVCursor : Qt::SplitHCursor));
 }
 
 void CanvasRuler::setView(ImageView* view)

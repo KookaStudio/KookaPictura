@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1200_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(-0.10119 -0.10119) scale(1.528571)">
+      <g transform="scale(.75) translate(-2.957 -2.957) scale(0.871 0.871)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <circle cx="15.5" cy="15.5" r="9.1" fill="none" stroke="#fff" stroke-width="3.21"/>
+        </g>
+        <g>
+          <circle cx="15.5" cy="15.5" r="9.1" fill="none" stroke="#000" stroke-width="1.35"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

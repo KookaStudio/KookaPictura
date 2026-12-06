@@ -1,5 +1,7 @@
 #pragma once
 
+#include "icons.h"
+
 // The Blur Gallery Bokeh tab's Light Range control.
 
 #include <QtCore/QRectF>
@@ -23,7 +25,7 @@ public:
     {
         setObjectName(QStringLiteral("bokehRange"));
         setMinimumHeight(20);
-        setCursor(Qt::PointingHandCursor);
+        setCursor(pictura::cursor(Qt::PointingHandCursor));
     }
 
     int low() const { return low_; }

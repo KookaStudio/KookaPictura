@@ -744,6 +744,8 @@ gaps are the CS6 Extended 3D object and camera tools.
 
 - [x] **The application frame** and its ten top-level menus, with 413 live
       commands. `crates/pictura-app/cpp/commands.cpp`.
+- [x] **App cursor artwork** (#1736) — mapped tool and standard cursor states
+      use the reusable 32×32 SVG library with per-binding hotspot offsets.
 - [x] **Preferences** — General, Interface, Performance, Units and Guides.
       `crates/pictura-app/cpp/preferences_dialog.cpp`.
 - [x] **Settings backup and restore** — Preferences ▸ General exports every user

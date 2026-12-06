@@ -1,4 +1,5 @@
 #include "panel_host.h"
+#include "icons.h"
 
 #include "api/filters_bridge.h"
 #include "commands.h"
@@ -262,7 +263,7 @@ void PanelHost::reapplyColumnStretch()
     // column edge exposes exactly one resize affordance.
     for (int i = 0; i + 1 < centerSplitter_->count(); ++i) {
         if (QSplitterHandle* handle = centerSplitter_->handle(i)) {
-            handle->setCursor(Qt::ArrowCursor);
+            handle->setCursor(pictura::cursor(Qt::ArrowCursor));
             handle->setAttribute(Qt::WA_TransparentForMouseEvents, true);
         }
     }

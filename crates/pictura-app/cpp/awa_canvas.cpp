@@ -1,4 +1,5 @@
 #include "awa_canvas.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
 
 #include <QtGui/QAction>
@@ -560,7 +561,7 @@ void AwaCanvas::mousePressEvent(QMouseEvent* event)
         drag_ = Drag::Pan;
         pressWidget_ = pos;
         panOffset_ = offset_;
-        setCursor(Qt::ClosedHandCursor);
+        setCursor(pictura::cursor(Qt::ClosedHandCursor));
         return;
     }
     if (event->button() != Qt::LeftButton) {
@@ -774,15 +775,15 @@ void AwaCanvas::updateCursor()
 {
     switch (effectiveMode()) {
     case Mode::Hand:
-        setCursor(Qt::OpenHandCursor);
+        setCursor(pictura::cursor(Qt::OpenHandCursor));
         break;
     case Mode::Move:
-        setCursor(Qt::SizeAllCursor);
+        setCursor(pictura::cursor(Qt::SizeAllCursor));
         break;
     case Mode::Zoom:
     case Mode::Constraint:
     case Mode::Polygon:
-        setCursor(Qt::CrossCursor);
+        setCursor(pictura::cursor(Qt::CrossCursor));
         break;
     }
 }

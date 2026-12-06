@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1025_32x32.png</desc>
+  <g transform="translate(-4 -4) scale(1.333333)">
+    <g transform="translate(3.397614 3.397614) scale(1.066566)">
+      <g transform="scale(.75) translate(-1.801 -1.801) scale(0.810 0.810)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M-11 0H-2.8M2.8 0H11M0 -11V-2.8M0 2.8V11" fill="none" stroke="#fff" stroke-width="3.12"/>
+            <circle cx="0" cy="0" r="0.8" fill="#fff" stroke="#fff" stroke-width="1.96"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(15.5 15.5)">
+            <path d="M-11 0H-2.8M2.8 0H11M0 -11V-2.8M0 2.8V11" fill="none" stroke="#000" stroke-width="1.16"/>
+            <circle cx="0" cy="0" r="0.8" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

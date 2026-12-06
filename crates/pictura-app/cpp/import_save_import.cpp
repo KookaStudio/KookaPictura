@@ -3,6 +3,7 @@
 // per chosen page or image, the warnings box, and File > Open As.
 
 #include "import_save_coordinator.h"
+#include "icons.h"
 
 #include "dialogs.h"
 #include "document_registry.h"
@@ -95,7 +96,7 @@ QPair<QString, QString> splitResult(const QString& result)
 // blocking the dialog's own interaction.
 class ScopedWaitCursor {
 public:
-    ScopedWaitCursor() { QApplication::setOverrideCursor(Qt::WaitCursor); }
+    ScopedWaitCursor() { QApplication::setOverrideCursor(pictura::cursor(Qt::WaitCursor)); }
     ~ScopedWaitCursor() { QApplication::restoreOverrideCursor(); }
     ScopedWaitCursor(const ScopedWaitCursor&) = delete;
     ScopedWaitCursor& operator=(const ScopedWaitCursor&) = delete;

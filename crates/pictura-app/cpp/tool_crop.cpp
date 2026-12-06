@@ -690,11 +690,17 @@ public:
             const QPointF c = box_.center();
             const double a = cropRotateZoneAngle(imagePos - c) * M_PI / 180.0;
             const QCursor rc = rotateCursor(c, c + QPointF(std::cos(a), std::sin(a)));
-            out = rc.pixmap().isNull() ? QCursor(Qt::CrossCursor) : rc;
+            out = rc.pixmap().isNull() ? pictura::cursor(Qt::CrossCursor) : rc;
             return true;
         }
-        case CursorResize: out = QCursor(boxGripCursor(s.grip, Qt::ArrowCursor)); return true;
-        case CursorNewCrop: out = QCursor(Qt::CrossCursor); return true;
+        case CursorResize:
+            out = pictura::cursor(boxGripCursor(s.grip, Qt::ArrowCursor));
+            return true;
+        case CursorNewCrop: {
+            const ToolInfo& info = toolInfo(ToolId::Crop);
+            out = cursorOr(QStringLiteral("tool.crop"), info.hotspotX, info.hotspotY, Qt::CrossCursor);
+            return true;
+        }
         case CursorStraighten:
             out = cursorOr(QStringLiteral("cursor.straighten"), 8, 8, Qt::CrossCursor);
             return true;
@@ -735,7 +741,7 @@ private:
     static QCursor cursorOr(const QString& id, int hotX, int hotY, Qt::CursorShape fallback)
     {
         const QCursor c = cursor(id, hotX, hotY);
-        return c.pixmap().isNull() ? QCursor(fallback) : c;
+        return c.pixmap().isNull() ? pictura::cursor(fallback) : c;
     }
 
     // Fit `ratio` and centre the result on `rect` (Modern's initial preview).

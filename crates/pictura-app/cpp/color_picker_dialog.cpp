@@ -235,7 +235,7 @@ ColorPlane::ColorPlane(QWidget* parent)
     // The field's pointer is the ring the field paints at the current colour,
     // not the platform crosshair ("target") cursor.
     const QCursor fieldCursor = pictura::cursor(QStringLiteral("cursor.colorPickerField"), 12, 12);
-    setCursor(fieldCursor.pixmap().isNull() ? QCursor(Qt::CrossCursor) : fieldCursor);
+    setCursor(fieldCursor.pixmap().isNull() ? pictura::cursor(Qt::CrossCursor) : fieldCursor);
     // Flexible so the inline picker in the Color panel can shrink to the dock;
     // the dialog gives it its 256px sizeHint.
     setMinimumSize(120, 120);
@@ -363,7 +363,7 @@ void ColorPlane::resizeEvent(QResizeEvent*)
 ColorRamp::ColorRamp(QWidget* parent)
     : QWidget(parent)
 {
-    setCursor(Qt::SizeVerCursor);
+    setCursor(pictura::cursor(Qt::SizeVerCursor));
     setMinimumWidth(kRampWidth + kRampGutter * 2);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 }

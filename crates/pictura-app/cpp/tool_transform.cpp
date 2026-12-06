@@ -491,28 +491,29 @@ void ToolController::setHandleCursor(int hit, const QPointF& imagePos, const QPo
     switch (hit) {
     case 0:
     case 2:
-        canvas_->setCursor(Qt::SizeFDiagCursor);
+        canvas_->setCursor(pictura::cursor(Qt::SizeFDiagCursor));
         break;
     case 1:
     case 3:
-        canvas_->setCursor(Qt::SizeBDiagCursor);
+        canvas_->setCursor(pictura::cursor(Qt::SizeBDiagCursor));
         break;
     case 4:
     case 6:
-        canvas_->setCursor(Qt::SizeVerCursor);
+        canvas_->setCursor(pictura::cursor(Qt::SizeVerCursor));
         break;
     case 5:
     case 7:
-        canvas_->setCursor(Qt::SizeHorCursor);
+        canvas_->setCursor(pictura::cursor(Qt::SizeHorCursor));
         break;
     case 9: {
         PictureView* v = view();
-        canvas_->setCursor(v && v->transform_drag_handle() >= 0 ? Qt::ClosedHandCursor
-                                                                : Qt::OpenHandCursor);
+        canvas_->setCursor(
+            pictura::cursor(v && v->transform_drag_handle() >= 0 ? Qt::ClosedHandCursor
+                           : Qt::OpenHandCursor));
         break;
     }
     case kPivotHandle:
-        canvas_->setCursor(Qt::SizeAllCursor);
+        canvas_->setCursor(pictura::cursor(Qt::SizeAllCursor));
         break;
     case kRotateHandle:
         // In widget space, so a turned view (Rotate View) turns the arrow too.
@@ -520,7 +521,7 @@ void ToolController::setHandleCursor(int hit, const QPointF& imagePos, const QPo
             rotateCursor(canvas_->imageToWidget(centre), canvas_->imageToWidget(imagePos)));
         break;
     default:
-        canvas_->setCursor(Qt::ArrowCursor);
+        canvas_->setCursor(pictura::cursor(Qt::ArrowCursor));
         break;
     }
 }

@@ -452,18 +452,18 @@ public:
     {
         switch (pointerCursorKind(ctx, imagePos, mods)) {
         case kCursorArrow:
-            out = QCursor(Qt::ArrowCursor);
+            out = pictura::cursor(Qt::ArrowCursor);
             return true;
         case kCursorTypeOnPath: {
             const QCursor c = cursor(QStringLiteral("cursor.typeOnPath"), 10, 9);
-            out = c.pixmap().isNull() ? QCursor(Qt::IBeamCursor) : c;
+            out = c.pixmap().isNull() ? pictura::cursor(Qt::IBeamCursor) : c;
             return true;
         }
         case kCursorMove: {
             const ToolInfo& info = toolInfo(ToolId::Move);
             const QCursor c = cursor(toolCursorId(ToolId::Move, Qt::NoModifier), info.hotspotX,
                                      info.hotspotY);
-            out = c.pixmap().isNull() ? QCursor(info.cursor) : c;
+            out = c.pixmap().isNull() ? pictura::cursor(info.cursor) : c;
             return true;
         }
         case kCursorHandle: {
@@ -472,7 +472,7 @@ public:
                 Qt::SizeFDiagCursor, Qt::SizeVerCursor, Qt::SizeBDiagCursor, Qt::SizeHorCursor,
                 Qt::SizeFDiagCursor, Qt::SizeVerCursor, Qt::SizeBDiagCursor, Qt::SizeHorCursor};
             const int h = qBound(0, frame_.handleAt(imagePos, zoom()), 7);
-            out = QCursor(kShapes[h]);
+            out = pictura::cursor(kShapes[h]);
             return true;
         }
         case kCursorRotate:
@@ -483,7 +483,7 @@ public:
             }
             return false;
         case kCursorPivot:
-            out = QCursor(Qt::SizeAllCursor);
+            out = pictura::cursor(Qt::SizeAllCursor);
             return true;
         default:
             return false;

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1477_32x32.png</desc>
+  <g transform="translate(0 0) scale(1.333333)">
+    <g transform="translate(1.752551 2.846939) scale(1.193878)">
+      <g transform="scale(.75) translate(-1.116 -5.064) scale(0.873 0.907)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <path d="M3.55 8.6q2.05 0 2.05 2.05v5.3q0 2.05-2.05 2.05m0-4.7h21.7m0-4.7q-2.05 0-2.05 2.05v5.3q0 2.05 2.05 2.05" fill="none" stroke="#fff" stroke-width="3.21"/>
+          <g transform="translate(17.4 23.2) scale(0.9)">
+            <path d="M-2.25-2.25l4.5 4.5m0-4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="3.43"/>
+          </g>
+        </g>
+        <g>
+          <path d="M3.55 8.6q2.05 0 2.05 2.05v5.3q0 2.05-2.05 2.05m0-4.7h21.7m0-4.7q-2.05 0-2.05 2.05v5.3q0 2.05 2.05 2.05" fill="none" stroke="#000" stroke-width="1.38"/>
+          <g transform="translate(17.4 23.2) scale(0.9)">
+            <path d="M-2.25-2.25l4.5 4.5m0-4.5-4.5 4.5" fill="none" stroke="#000" stroke-width="1.6"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

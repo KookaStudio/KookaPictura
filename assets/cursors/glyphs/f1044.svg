@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <desc>f1044_32x32.png</desc>
+  <g transform="translate(0.833085 0.833085) scale(0.97243)">
+    <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+        </g>
+      </g>
+      <g>
+        <g transform="translate(1.6 1.6) scale(0.76)">
+          <path d="M0 0 11.6 11.6H5.57L0 17.76Z" transform="scale(1.3333333333)" fill="#000"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(-2.125 -1.875) scale(1.47)">
+    <g transform="translate(0.833085 0.833085) scale(0.97243)">
+      <g transform="scale(.75)" stroke-linecap="round" stroke-linejoin="round">
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <path d="M2.1 11.9C.8 9.72 2.6 5.7 6.7 3.7c3.85-1.88 8.35-1.67 9.57.63 1.1 2.15-1.55 5.82-5.26 7.7-3.88 1.97-7.78 1.91-8.91-.13Z" fill="none" stroke="#fff" stroke-width="3.05"/>
+            <circle cx="5" cy="10" r="0.62" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <circle cx="7.5" cy="7" r="0.62" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <circle cx="9.2" cy="10.25" r="0.62" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <circle cx="11.3" cy="5.25" r="0.62" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+            <circle cx="13.1" cy="7.8" r="0.62" fill="#fff" stroke="#fff" stroke-width="1.65"/>
+          </g>
+        </g>
+        <g>
+          <g transform="translate(10.9 10.65) scale(0.9944)">
+            <path d="M2.1 11.9C.8 9.72 2.6 5.7 6.7 3.7c3.85-1.88 8.35-1.67 9.57.63 1.1 2.15-1.55 5.82-5.26 7.7-3.88 1.97-7.78 1.91-8.91-.13Z" fill="none" stroke="#000" stroke-width="1.4"/>
+            <circle cx="5" cy="10" r="0.62" fill="#000"/>
+            <circle cx="7.5" cy="7" r="0.62" fill="#000"/>
+            <circle cx="9.2" cy="10.25" r="0.62" fill="#000"/>
+            <circle cx="11.3" cy="5.25" r="0.62" fill="#000"/>
+            <circle cx="13.1" cy="7.8" r="0.62" fill="#000"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

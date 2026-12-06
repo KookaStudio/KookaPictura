@@ -676,7 +676,7 @@ bool ChannelsPanel::eventFilter(QObject* watched, QEvent* event)
             auto* mouse = static_cast<QMouseEvent*>(event);
             const QPoint pos = widget->mapTo(list_->viewport(), mouse->position().toPoint());
             const int row = rowAt(pos);
-            list_->viewport()->setCursor(row >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+            list_->viewport()->setCursor(pictura::cursor(row >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor));
             updateCtrlOverlay(row, pos, mouse->modifiers());
             if ((mouse->buttons() & Qt::LeftButton) && dragRow_ >= 0
                 && (pos - dragStart_).manhattanLength()
@@ -913,16 +913,16 @@ bool ChannelsPanel::toggleChannelForShortcut(const QString& label)
 
 void ChannelsPanel::selectChannelForTest(int index) { list_->setCurrentRow(index); }
 
-int ChannelsPanel::hoverChannelForTest(int index, Qt::KeyboardModifiers mods)
+QCursor ChannelsPanel::hoverChannelForTest(int index, Qt::KeyboardModifiers mods)
 {
     if (index < 0 || index >= rows_.size()) {
-        return -1;
+        return {};
     }
     const QPoint pos = list_->visualItemRect(list_->item(index)).center();
     QMouseEvent move(QEvent::MouseMove, pos, list_->viewport()->mapToGlobal(pos), Qt::NoButton,
                      Qt::NoButton, mods);
     QCoreApplication::sendEvent(list_->viewport(), &move);
-    return static_cast<int>(list_->viewport()->cursor().shape());
+    return list_->viewport()->cursor();
 }
 
 void ChannelsPanel::clickChannelForTest(int index, Qt::KeyboardModifiers mods)

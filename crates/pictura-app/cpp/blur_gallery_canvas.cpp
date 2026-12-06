@@ -230,7 +230,7 @@ void BlurGalleryCanvas::setPins(QList<BlurGalleryPin>* pins, int selected)
     selected_ = pins_ && selected >= 0 && selected < pins_->size() ? selected : 0;
     selectedPoint_ = -1;
     drag_ = Drag::None;
-    unsetCursor();
+    setCursor(pictura::cursor(Qt::ArrowCursor));
     update();
 }
 
@@ -654,7 +654,7 @@ bool BlurGalleryCanvas::grabTiltHandle(const QPointF& widget)
 void BlurGalleryCanvas::updateTiltCursor(Drag hit, const QPointF& widget)
 {
     if (hit == Drag::None) {
-        unsetCursor();
+        setCursor(pictura::cursor(Qt::ArrowCursor));
         return;
     }
     const BlurGalleryPin& pin = pins_->at(selected_);
@@ -667,7 +667,7 @@ void BlurGalleryCanvas::updateTiltCursor(Drag hit, const QPointF& widget)
     const double normal = std::fmod(std::fmod(pin.angle + 90.0, 180.0) + 180.0, 180.0);
     const Qt::CursorShape shapes[] = {Qt::SizeHorCursor, Qt::SizeFDiagCursor, Qt::SizeVerCursor,
                                       Qt::SizeBDiagCursor};
-    setCursor(shapes[int(std::lround(normal / 45.0)) % 4]);
+    setCursor(pictura::cursor(shapes[int(std::lround(normal / 45.0)) % 4]));
 }
 
 void BlurGalleryCanvas::dragTilt(const QPointF& widget, BlurGalleryPin& pin) const
@@ -745,7 +745,7 @@ void BlurGalleryCanvas::mousePressEvent(QMouseEvent* event)
             panning_ = true;
             panStart_ = event->position();
             panValues_ = QPoint(hbar_->value(), vbar_->value());
-            setCursor(Qt::ClosedHandCursor);
+            setCursor(pictura::cursor(Qt::ClosedHandCursor));
         }
         event->accept();
         return;
@@ -838,7 +838,7 @@ void BlurGalleryCanvas::mouseReleaseEvent(QMouseEvent* event)
 {
     if (panning_ && event->button() == Qt::MiddleButton) {
         panning_ = false;
-        unsetCursor();
+        setCursor(pictura::cursor(Qt::ArrowCursor));
         event->accept();
         return;
     }

@@ -1,4 +1,5 @@
 #include "canvas_size_dialog.h"
+#include "icons.h"
 #include <QtCore/QCoreApplication>
 
 #include "canvas_ruler.h"
@@ -64,7 +65,7 @@ AnchorSelector::AnchorSelector(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("canvasSizeAnchor"));
-    setCursor(Qt::PointingHandCursor);
+    setCursor(pictura::cursor(Qt::PointingHandCursor));
     setFixedSize(sizeHint());
 }
 
