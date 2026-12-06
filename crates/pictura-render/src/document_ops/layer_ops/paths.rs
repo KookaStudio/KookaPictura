@@ -1,7 +1,7 @@
 use pictura_core::{Document, Layer, LayerStack};
 
 // ---------------------------------------------------------------------------
-// M39 path/tree core. See `docs/dev/m39-panel-anatomy.md` §3.1–3.3.
+// Layer paths and projection. See `openspec/specs/ui/layers-panel/spec.md`.
 // ---------------------------------------------------------------------------
 
 /// Parse a frozen path (`"0"`, `"2/1"`, …) into bottom-first child indices.
