@@ -305,7 +305,8 @@ std::optional<double> CanvasRuler::guidePositionAt(const QPointF& globalPos) con
     if (!QRectF(view_->rect()).contains(local)) {
         return std::nullopt;
     }
-    const QPointF image = view_->widgetToImage(local);
+    const QPointF image =
+        snap_ ? snap_(view_->widgetToImage(local), false) : view_->widgetToImage(local);
     return std::round(orientation_ == Qt::Horizontal ? image.y() : image.x());
 }
 

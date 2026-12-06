@@ -59,6 +59,11 @@ private:
 
 std::unique_ptr<PicturaMainWindow> makeMainWindow(QWidget* parent = nullptr);
 
+// Store View > Snap off in the scoped session, before makeMainWindow(), for a
+// suite whose drags measure exact geometry near the document edges or other
+// targets rather than snapping (#305). Snapping is tested in tst_view_snap*.
+bool startWithSnapOff();
+
 // Whether `combo`'s current completion set offers `family`, ignoring case.
 bool completionOffers(QFontComboBox* combo, const QString& family);
 

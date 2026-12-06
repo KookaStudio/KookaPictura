@@ -21,6 +21,7 @@
 #include "qt_test_support.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QScopeGuard>
 
 #include <array>
 #include <QtGui/QAction>
@@ -95,6 +96,7 @@ private slots:
     void ctrlCornerOnTypeScales();
     void plainDragScalesTheDistortedBox();
     void cornerSnapsToVisibleGuides();
+    void cornerIgnoresGuidesWithSnapOff();
     void steepQuadKeepsTheWholeShape();
     void steepVectorMaskQuadKeepsTheWholeShape();
     void steepClippedFillQuadKeepsTheWholeShape();
@@ -297,6 +299,33 @@ void TransformDistortTest::pivotFollowsTheCorner()
     QVERIFY(std::isfinite(after.x()) && std::isfinite(after.y()));
 
     f.view->transform_release();
+    f.tools->cancelFreeTransform();
+}
+
+void TransformDistortTest::cornerIgnoresGuidesWithSnapOff()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_distort_snap_off"));
+    QVERIFY(f.ok());
+    const QString layer = beginLayer(f);
+    QVERIFY(!layer.isEmpty());
+    action(frame, pictura::command_ids::ViewSnap)->trigger();
+    const auto restore = qScopeGuard([&frame] {
+        action(frame, pictura::command_ids::ViewSnap)->trigger();
+    });
+    beginDistort(f, layer);
+
+    const QPointF corner = quadOf(f.view).at(1);
+    const QPointF proposed = corner + QPointF(10.0, 5.0);
+    pictura::add_guide(*f.view, true, proposed.x() + 3.0);
+    pictura::add_guide(*f.view, false, proposed.y() - 2.0);
+    f.tools->refreshGuides();
+
+    f.canvas->mousePressed(corner, Qt::LeftButton, int(Qt::NoModifier));
+    f.canvas->mouseMoved(proposed);
+    QVERIFY(samePoint(quadOf(f.view).at(1), proposed));
+    QVERIFY(!f.canvas->hasSmartGuidesForTest());
+    f.canvas->mouseReleased(proposed);
     f.tools->cancelFreeTransform();
 }
 

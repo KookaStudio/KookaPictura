@@ -59,6 +59,10 @@ public:
     void setTraditionalPoints(bool on);
     // The document resolution in pixels per inch, read at paint time.
     void setPpiProvider(std::function<double()> ppi);
+    // View > Snap for a dragged guide: the document point a guide dragged to
+    // `p` lands on, with guides themselves left out of the targets (#305).
+    using SnapProvider = std::function<QPointF(const QPointF& p, bool guides)>;
+    void setSnapProvider(SnapProvider snap) { snap_ = std::move(snap); }
     // Document pixels per ruler unit along this ruler.
     double pixelsPerUnit() const;
     // The cursor's document position, marked on the ruler.
@@ -92,6 +96,7 @@ private:
     RulerUnit unit_ = RulerUnit::Inches;
     bool traditionalPoints_ = false;
     std::function<double()> ppi_;
+    SnapProvider snap_;
     QPointer<ImageView> view_;
     QPointF cursor_;
     bool hasCursor_ = false;

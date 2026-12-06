@@ -166,7 +166,7 @@ bool ToolController::beginTransformSelection()
         return false;
     }
     transform_set_controls(*v, false);
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     if (canvas_) {
         canvas_->beginTransformOverlay();
         canvas_->clearSelectionContour();
@@ -253,7 +253,7 @@ bool ToolController::beginTransformImpl(const QString& path, const QString& mode
         return false;
     }
     transform_set_controls(*v, controls);
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     if (canvas_) {
         canvas_->beginTransformPreview(v->move_preview_base(), v->move_preview_layer(),
                                       QPointF(v->move_preview_x(), v->move_preview_y()),
@@ -423,6 +423,55 @@ void ToolController::updateTransformReadout(PictureView* v, const QPointF& image
     }
 }
 
+QPointF ToolController::transformSnapPointer(const QPointF& imagePos)
+{
+    if (!transformSnap_) {
+        return imagePos;
+    }
+    const SnapTargets& targets = snapTargets(transformSnapQuery_);
+    const QPointF delta = imagePos - transformPressPos_;
+    if (transformSnapHit_ == 9) {
+        return transformPressPos_ + targets.snapOffset(transformStartBounds_, delta);
+    }
+    const QPointF proposed = transformStartCorner_ + delta;
+    return imagePos + (targets.snapPoint(proposed) - proposed);
+}
+
+void ToolController::showTransformSnapLines(PictureView& v)
+{
+    if (!canvas_) {
+        return;
+    }
+    // Lines only where the handle or box actually sits on a target: a clamp
+    // that stopped a Distort corner short of one leaves no line for it.
+    const ::rust::Vec<double> quad = transform_quad_extents(v);
+    if (quad.size() < 8) {
+        return;
+    }
+    const auto corner = [&quad](int i) {
+        return QPointF(quad[2 * (i % 4)], quad[2 * (i % 4) + 1]);
+    };
+    const SnapTargets& targets = snapTargets(transformSnapQuery_);
+    QList<SmartGuideLine> lines;
+    if (transformSnapHit_ == 9) {
+        QPolygonF box;
+        for (int i = 0; i < 4; ++i) {
+            box << corner(i);
+        }
+        const QRectF bounds = box.boundingRect();
+        lines = targets.linesAt(bounds.topLeft());
+        for (const SmartGuideLine& line : targets.linesAt(bounds.bottomRight())) {
+            if (!lines.contains(line)) {
+                lines.append(line);
+            }
+        }
+    } else {
+        const int hit = transformSnapHit_;
+        lines = targets.linesAt(hit <= 3 ? corner(hit) : (corner(hit - 4) + corner(hit - 3)) / 2.0);
+    }
+    canvas_->setSmartGuides(lines, {});
+}
+
 void ToolController::setTransformCursor(const QPointF& imagePos)
 {
     PictureView* v = view();
@@ -444,7 +493,7 @@ bool ToolController::handleTransformPress(PictureView* v, const QPointF& imagePo
     const int hit = v->transform_press(imagePos.x(), imagePos.y(), z,
                                        mods.testFlag(Qt::ShiftModifier),
                                        mods.testFlag(Qt::AltModifier));
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     transformPressPos_ = imagePos;
     if (transformControlsSession() && (hit < 0 || hit == 9)) {
         // Inside or outside the Move tool's controls box: an ordinary Move
@@ -472,12 +521,23 @@ bool ToolController::handleTransformPress(PictureView* v, const QPointF& imagePo
         } else if (hit <= 3 && ctrlDown) {
             transform_begin_free_distort(*v);
         }
+        // View > Snap: a corner or side handle snaps by where it was grabbed, a
+        // move by the box's bounds; a rotation (8) does not snap.
         const ::rust::Vec<double> quad = transform_quad_extents(*v);
-        if (hit <= 3 && canvas_ && canvas_->guidesVisible()
-            && transform_session_mode(*v) == QStringLiteral("distort")
-            && quad.size() >= 8) {
-            transformGuideSnap_ = true;
-            transformStartCorner_ = QPointF(quad[2 * hit], quad[2 * hit + 1]);
+        if ((hit <= 7 || hit == 9) && quad.size() >= 8) {
+            transformSnapQuery_ = SnapQuery{};
+            transformSnapQuery_.excludeLayers = move_group_paths(*v);
+            const auto corner = [&quad](int i) {
+                return QPointF(quad[2 * (i % 4)], quad[2 * (i % 4) + 1]);
+            };
+            QPolygonF box;
+            for (int i = 0; i < 4; ++i) {
+                box << corner(i);
+            }
+            transformSnapHit_ = hit;
+            transformStartCorner_ = hit <= 3 ? corner(hit) : (corner(hit - 4) + corner(hit - 3)) / 2.0;
+            transformStartBounds_ = box.boundingRect();
+            transformSnap_ = !snapTargets(transformSnapQuery_).empty();
         }
         updateTransformOverlay(v);
         setTransformCursor(imagePos);
@@ -551,7 +611,7 @@ void ToolController::commitFreeTransform()
         // Cancelled from the progress window: the transform ends, as Esc ends it.
         v->cancel_transform();
     }
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     resetTransformUi(committed);
     if (edit_refused_for_memory()) {
         refused(transformMemoryRefusalMessage());
@@ -581,13 +641,13 @@ void ToolController::cancelFreeTransform()
     }
     transform_set_controls(*v, false);
     v->cancel_transform();
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     resetTransformUi();
 }
 
 void ToolController::resetTransformUi(bool keepPreview)
 {
-    transformGuideSnap_ = false;
+    transformSnap_ = false;
     clearControlsBox();
     if (canvas_) {
         canvas_->clearSelectionPreview();

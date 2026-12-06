@@ -311,7 +311,7 @@ public:
                     guides = smartGuideSnap(
                         movingInk_.translated(next - movingInkOrigin_), referenceRects_,
                         QSizeF(v->document_width(), v->document_height()),
-                        ctx_->canvas()->zoom());
+                        ctx_->canvas()->zoom(), ctx_->smartGuidePullPx());
                 }
                 ctx_->canvas()->setSmartGuides(guides.lines, guides.gaps);
             }

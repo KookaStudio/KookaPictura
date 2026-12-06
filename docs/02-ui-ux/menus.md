@@ -346,7 +346,8 @@ CS6 reworked the 3D engine; each command below is named in the CS6 Help
 - Lock Slices ✓
 - Clear Slices ✓
 - Show ▸ ✓ (Selection Edges ✓, Target Path ✓, Layer Edges ✓, 3D Axis ✓,
-  Guides ✓, Grid ✓, Count ✓, Smart Guides — `Ctrl+Shift+;` ✓, Slices ✓,
+  Guides ✓, Grid ✓, Count ✓, Smart Guides ✓ (no default shortcut; `Shift+Ctrl+;`
+  is Snap's, as in CS6), Slices ✓,
   Notes, Pixel Grid ✓, All ✓, None ✓, Show Extra Options ✓)
 - `Show Extra Options` opens the membership window that selects which extras
   `View > Extras` (`Ctrl+H`) hides. It lists the implemented Show entries

@@ -7,6 +7,7 @@
 #include <QtWidgets/QFontComboBox>
 
 #include "frame.h"
+#include "session.h"
 
 namespace pictura::test {
 
@@ -56,6 +57,13 @@ ScopedStateHome::~ScopedStateHome()
     } else {
         qunsetenv("XDG_CONFIG_DIRS");
     }
+}
+
+bool startWithSnapOff()
+{
+    SessionState state = loadSession();
+    state.snap = false;
+    return saveSession(state);
 }
 
 std::unique_ptr<PicturaMainWindow> makeMainWindow(QWidget* parent)

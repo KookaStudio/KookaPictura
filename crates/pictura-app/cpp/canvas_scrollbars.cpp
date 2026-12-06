@@ -87,7 +87,10 @@ bool CanvasScrollBars::eventFilter(QObject* watched, QEvent* event)
         originDragging_ = false;
         auto* mouse = static_cast<QMouseEvent*>(event);
         const QPointF local = view_->mapFromGlobal(mouse->globalPosition());
-        if (view_->rect().contains(local.toPoint())) view_->setRulerOrigin(view_->widgetToImage(local));
+        if (view_->rect().contains(local.toPoint())) {
+            const QPointF image = view_->widgetToImage(local);
+            view_->setRulerOrigin(snap_ ? snap_(image, true) : image);
+        }
         return true;
     } else if (event->type() == QEvent::MouseMove && originDragging_) {
         return true;
@@ -135,6 +138,13 @@ void CanvasScrollBars::setRulerUnit(RulerUnit unit, bool traditionalPoints)
     if (view_) {
         view_->setMeasureUnit(unit, traditionalPoints);
     }
+}
+
+void CanvasScrollBars::setSnapProvider(const std::function<QPointF(const QPointF&, bool)>& snap)
+{
+    snap_ = snap;
+    hruler_->setSnapProvider(snap);
+    vruler_->setSnapProvider(snap);
 }
 
 void CanvasScrollBars::setPpiProvider(const std::function<double()>& ppi)

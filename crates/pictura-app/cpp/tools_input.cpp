@@ -247,7 +247,7 @@ void ToolController::handleReleased(const QPointF& imagePos)
     if (transformSessionActive()) {
         PictureView* v = view();
         if (v && v->transform_drag_handle() >= 0) {
-            transformGuideSnap_ = false;
+            transformSnap_ = false;
             v->transform_release();
             if (canvas_) {
                 canvas_->clearSmartGuides();

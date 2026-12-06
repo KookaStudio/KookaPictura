@@ -178,8 +178,10 @@ public:
         totalDelta_ = QPointF();
         rawDelta_ = QPointF();
         ImageView* canvas = ctx.canvas();
+        snapQuery_ = SnapQuery{};
+        snapQuery_.excludeLayers = pictura::move_group_paths(*v);
         referenceRects_ = canvas && canvas->smartGuidesEnabled()
-            ? smartGuideReferences(*v, pictura::move_group_paths(*v))
+            ? smartGuideReferences(*v, snapQuery_.excludeLayers)
             : QList<QRectF>();
         if (canvas) {
             showPreview(*canvas, *v);
@@ -220,12 +222,14 @@ public:
         PictureView* v = ctx.view();
         ImageView* canvas = ctx.canvas();
         if (v && canvas) {
-            const SmartGuideResult guides =
+            const QRectF moving = bounds_.translated(rawDelta_);
+            const SmartGuideResult guides = mergeSnap(
                 canvas->smartGuidesEnabled()
-                    ? smartGuideSnap(bounds_.translated(rawDelta_), referenceRects_,
+                    ? smartGuideSnap(moving, referenceRects_,
                                      QSizeF(v->document_width(), v->document_height()),
-                                     canvas->zoom())
-                    : SmartGuideResult{};
+                                     canvas->zoom(), ctx.smartGuidePullPx())
+                    : SmartGuideResult{},
+                moving, ctx.snapTargets(snapQuery_));
             totalDelta_ = rawDelta_ + guides.snap;
             canvas->setSmartGuides(guides.lines, guides.gaps);
             if (move_preview_follow(*v, qRound(totalDelta_.x()), qRound(totalDelta_.y()))) {
@@ -340,6 +344,8 @@ private:
     QPointF rawDelta_;
     QPointF totalDelta_;
     QList<QRectF> referenceRects_;
+    // The moving layers, left out of the Snap To layer targets.
+    SnapQuery snapQuery_;
     qint64 boundsKey_ = 0;
     QRectF localBounds_;
     // The moving content's box in document space at the press.

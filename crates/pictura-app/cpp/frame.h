@@ -491,10 +491,9 @@ private:
     // Leave isolation mode if active; true when it was. Escape routes here.
     bool releaseIsolation();
 
-    // `toolOptions` is the session's saved tool options, restored before the
-    // options bar is built so its controls start from them.
-    void buildTools(int toolsColumns, bool useShiftKeyForToolSwitch,
-                    const QJsonObject& toolOptions = QJsonObject());
+    // The session's saved tool options are restored before the options bar is
+    // built so its controls start from them, along with View > Snap.
+    void buildTools(const SessionState& state, bool useShiftKeyForToolSwitch);
     void buildStatusBar();
     // Filter the tab pane so a double-click on the empty workspace (no document
     // open) opens the Open dialog.

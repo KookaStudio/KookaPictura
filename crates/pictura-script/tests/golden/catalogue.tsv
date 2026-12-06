@@ -539,14 +539,14 @@ view.screenMode.standard	View/Screen Mode/Standard Screen Mode	Standard Screen M
 view.screenMode.fullWithMenuBar	View/Screen Mode/Full Screen Mode With Menu Bar	Full Screen Mode With Menu Bar		1	1
 view.screenMode.full	View/Screen Mode/Full Screen Mode	Full Screen Mode		1	1
 view.rulers	View/Rulers	Rulers	Ctrl+R	1	1
-view.snap	View/Snap	Snap	Shift+Ctrl+;	0	0
-view.snap.to.guides	View/Snap To/Guides	Guides		0	0
-view.snap.to.grid	View/Snap To/Grid	Grid		0	0
-view.snap.to.layers	View/Snap To/Layers	Layers		0	0
-view.snap.to.slices	View/Snap To/Slices	Slices		0	0
-view.snap.to.document.bounds	View/Snap To/Document Bounds	Document Bounds		0	0
-view.snap.to.all	View/Snap To/All	All		0	0
-view.snap.to.none	View/Snap To/None	None		0	0
+view.snap	View/Snap	Snap	Shift+Ctrl+;	1	1
+view.snap.to.guides	View/Snap To/Guides	Guides		1	1
+view.snap.to.grid	View/Snap To/Grid	Grid		1	1
+view.snap.to.layers	View/Snap To/Layers	Layers		1	1
+view.snap.to.slices	View/Snap To/Slices	Slices		1	1
+view.snap.to.document.bounds	View/Snap To/Document Bounds	Document Bounds		1	1
+view.snap.to.all	View/Snap To/All	All		1	0
+view.snap.to.none	View/Snap To/None	None		1	0
 view.lockGuides	View/Lock Guides	Lock Guides	Alt+Ctrl+;	1	1
 view.clearGuides	View/Clear Guides	Clear Guides		1	0
 view.newGuide	View/New Guide…	New Guide…		1	0
@@ -559,7 +559,7 @@ view.show.3d.axis	View/Show/3D Axis	3D Axis		0	0
 view.show.guides	View/Show/Guides	Guides	Ctrl+;	1	1
 view.show.grid	View/Show/Grid	Grid		1	1
 view.show.count	View/Show/Count	Count		1	1
-view.show.smartGuides	View/Show/Smart Guides	Smart Guides	Ctrl+Shift+;	1	1
+view.show.smartGuides	View/Show/Smart Guides	Smart Guides		1	1
 view.show.slices	View/Show/Slices	Slices		1	1
 view.show.notes	View/Show/Notes	Notes		1	1
 view.show.pixel.grid	View/Show/Pixel Grid	Pixel Grid		1	1

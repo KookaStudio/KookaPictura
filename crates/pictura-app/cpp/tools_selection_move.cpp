@@ -98,6 +98,7 @@ bool ToolController::maybeBeginSelectionMove(PictureView* v, const QPointF& imag
     dragging_ = true;
     dragCommitted_ = false;
     selectionMoveAnchor_ = imagePos;
+    selectionMoveBounds_ = selectionBounds(v);
     if (isSingleLineMarquee(active_)) {
         if (ToolHandler* handler = registry_.forTool(active_)) {
             handler->onPress(*this, imagePos, Qt::NoModifier);
@@ -105,6 +106,23 @@ bool ToolController::maybeBeginSelectionMove(PictureView* v, const QPointF& imag
     }
     refreshCursor();
     return true;
+}
+
+QRectF ToolController::selectionBounds(PictureView* v)
+{
+    const ::rust::Vec<std::int32_t> b = v ? v->selection_bounds_extents() : ::rust::Vec<std::int32_t>();
+    return b.size() == 4 ? QRectF(b[0], b[1], b[2], b[3]) : QRectF();
+}
+
+// The selection moves by the snapped offset of its press-time bounds; a press
+// that has not become a drag never snaps, so a click moves nothing.
+QPointF ToolController::selectionMoveOffset(const QPointF& imagePos)
+{
+    const QPointF raw = imagePos - selectionMoveAnchor_;
+    if (raw.isNull() || !selectionMoveDragged_ || selectionMoveBounds_.isEmpty()) {
+        return raw;
+    }
+    return snapTargets().snapOffset(selectionMoveBounds_, raw);
 }
 
 void ToolController::beginContentMove(PictureView* v, const QPointF& imagePos, bool duplicate)
@@ -115,9 +133,11 @@ void ToolController::beginContentMove(PictureView* v, const QPointF& imagePos, b
     contentMove_ = true;
     contentDuplicate_ = duplicate;
     movingSelection_ = true;
+    selectionMoveDragged_ = false;
     dragging_ = true;
     dragCommitted_ = false;
     selectionMoveAnchor_ = imagePos;
+    selectionMoveBounds_ = selectionBounds(v);
     contentPreviewActive_ = false;
     // Alt copies the selected pixels to a new layer; show that copy following
     // the pointer during the drag instead of only the selection outline. With a
@@ -192,8 +212,9 @@ void ToolController::dragSelectionMove(const QPointF& imagePos)
             >= QApplication::startDragDistance()) {
         selectionMoveDragged_ = true;
     }
-    const int dx = qRound(imagePos.x() - selectionMoveAnchor_.x());
-    const int dy = qRound(imagePos.y() - selectionMoveAnchor_.y());
+    const QPointF offset = selectionMoveOffset(imagePos);
+    const int dx = qRound(offset.x());
+    const int dy = qRound(offset.y());
     if (!contentMove_ && canvas_ && isSingleLineMarquee(active_)
         && selectionMoveDragged_) {
         if (ToolHandler* handler = registry_.forTool(active_)) {
@@ -248,8 +269,9 @@ void ToolController::releaseSelectionMove(const QPointF& imagePos)
         return;
     }
     movingSelection_ = false;
-    const int dx = qRound(imagePos.x() - selectionMoveAnchor_.x());
-    const int dy = qRound(imagePos.y() - selectionMoveAnchor_.y());
+    const QPointF offset = selectionMoveOffset(imagePos);
+    const int dx = qRound(offset.x());
+    const int dy = qRound(offset.y());
     const bool lineClick = !contentMove_ && isSingleLineMarquee(active_)
         && dx == 0 && dy == 0 && !selectionMoveDragged_;
     if (!contentMove_ && isSingleLineMarquee(active_) && !lineClick) {

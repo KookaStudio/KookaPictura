@@ -16,6 +16,7 @@
 
 #include "api/document_bridge.h"
 #include "api/paint_bridge.h"
+#include "api/transform_bridge.h"
 
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
@@ -103,7 +104,10 @@ class RulersGuidesTest : public QObject {
 private slots:
     void initTestCase();
     void originDrag();
+    void originSnaps();
     void originUnsnapped();
+    void rulerGuideSnaps();
+    void movedGuideSnaps();
     void originViews();
     void rulerScale();
     void rulersToggle();
@@ -172,10 +176,29 @@ void RulersGuidesTest::originDrag()
     QCOMPARE(f.view->history_count(), history);
 }
 
+void RulersGuidesTest::originSnaps()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("ruler_origin_snaps"));
+    QVERIFY(f.ok());
+    auto* host = hostOf(f);
+    QVERIFY(host);
+    host->setRulersVisible(true);
+    f.canvas->setZoom(1.0, f.canvas->rect().center());
+    auto* corner = host->findChild<QWidget*>(QStringLiteral("canvasRulerCorner"));
+    QVERIFY(corner);
+    f.canvas->setGuides({{true, 24.0}, {false, 18.0}});
+    f.canvas->setGuidesVisible(true);
+    const QPoint end = f.canvas->mapToGlobal(f.canvas->imageToWidget({23, 17})).toPoint();
+    dragFromRuler(corner, corner->rect().center(), end);
+    QCOMPARE(f.canvas->rulerOrigin(), QPointF(24, 18));
+}
+
 void RulersGuidesTest::originUnsnapped()
 {
     Fixture f(*window_, seedImage(), QStringLiteral("ruler_origin_unsnapped"));
     QVERIFY(f.ok());
+    action(*window_, pictura::command_ids::ViewSnap)->trigger();
+    QVERIFY(!action(*window_, pictura::command_ids::ViewSnap)->isChecked());
     auto* host = hostOf(f);
     QVERIFY(host);
     host->setRulersVisible(true);
@@ -188,7 +211,41 @@ void RulersGuidesTest::originUnsnapped()
     f.canvas->setSlicesVisible(true);
     const QPoint end = f.canvas->mapToGlobal(f.canvas->imageToWidget({23, 17})).toPoint();
     dragFromRuler(corner, corner->rect().center(), end);
+    action(*window_, pictura::command_ids::ViewSnap)->trigger();
     QVERIFY(QLineF(f.canvas->rulerOrigin(), QPointF(23, 17)).length() < 1.0);
+}
+
+void RulersGuidesTest::rulerGuideSnaps()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("ruler_guide_snaps"));
+    QVERIFY(f.ok());
+    action(*window_, pictura::command_ids::ViewRulers)->trigger();
+    pictura::CanvasScrollBars* host = hostOf(f);
+    QVERIFY(host != nullptr);
+    QCoreApplication::processEvents();
+    f.canvas->setZoom(1.0, f.canvas->rect().center());
+    f.canvas->setGrid(true, Qt::gray, 0, 24, 24, 1);
+    pictura::CanvasRuler* left = host->verticalRuler();
+    const QPoint columnAt = f.canvas->imageToWidget(QPointF(22, 30)).toPoint();
+    dragFromRuler(left, QPoint(8, 30), f.canvas->mapToGlobal(columnAt));
+    action(*window_, pictura::command_ids::ViewRulers)->trigger();
+    QCOMPARE(pictura::guide_count(*f.view), 1);
+    QCOMPARE(guide(f.view, 0), QList<double>({1.0, 24.0}));
+}
+
+void RulersGuidesTest::movedGuideSnaps()
+{
+    Fixture f(*window_, seedImage(), QStringLiteral("guide_drag_snaps"));
+    QVERIFY(f.ok());
+    f.canvas->setZoom(1.0, f.canvas->rect().center());
+    pictura::add_user_slice(*f.view, 60, 10, 10, 10);
+    QCOMPARE(pictura::add_guide(*f.view, true, 30.0), 0);
+    QCoreApplication::processEvents();
+    window_->setActiveTool(pictura::ToolId::Move);
+    const int base = f.view->history_index();
+    f.drag({QPointF(30, 40), QPointF(45, 40), QPointF(57, 40)});
+    QCOMPARE(guide(f.view, 0), QList<double>({1.0, 60.0}));
+    QVERIFY(f.committedOnce(base, "Move Guide"));
 }
 
 void RulersGuidesTest::originViews()

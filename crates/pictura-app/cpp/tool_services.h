@@ -1,5 +1,6 @@
 #pragma once
 
+#include "snap.h"
 #include "tool_options.h"
 
 #include <QtCore/QPoint>
@@ -95,6 +96,13 @@ struct ToolServices {
     // Run the registered command `id` (the selection canvas menu reuses the
     // Select commands this way).
     virtual void requestCommand(const QString& id) = 0;
+
+    // View > Snap (#305): the targets for the current press, collected on first
+    // use and kept until the next press; empty with Snap off.
+    virtual const SnapTargets& snapTargets(const SnapQuery& query = {}) = 0;
+    // Smart Guides' pull in screen pixels: 8 with Snap on, 0 (draw only on an
+    // exact alignment) with it off.
+    virtual double smartGuidePullPx() const = 0;
 };
 
 } // namespace pictura

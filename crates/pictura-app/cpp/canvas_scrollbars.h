@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointF>
 #include <QtWidgets/QWidget>
 
 #include <functional>
@@ -33,6 +34,8 @@ public:
     void setRulerUnit(RulerUnit unit, bool traditionalPoints);
     // The document resolution (ppi) the rulers convert with.
     void setPpiProvider(const std::function<double()>& ppi);
+    // View > Snap for ruler guides and the ruler origin.
+    void setSnapProvider(const std::function<QPointF(const QPointF&, bool)>& snap);
     CanvasRuler* horizontalRuler() const { return hruler_; }
     CanvasRuler* verticalRuler() const { return vruler_; }
 
@@ -68,6 +71,7 @@ private:
     int unit_ = 1;
     bool traditionalPoints_ = false;
     std::function<double()> ppi_;
+    std::function<QPointF(const QPointF&, bool)> snap_;
 };
 
 } // namespace pictura

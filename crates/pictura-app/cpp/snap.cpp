@@ -1,0 +1,198 @@
+#include "snap.h"
+
+#include "image_view.h"
+
+#include "api/view_bridge.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace pictura {
+
+namespace {
+
+constexpr double kEpsilon = 1e-6;
+
+SnapAxis nearest(const QList<SnapLine>& lines, double gridStep, double tolerance,
+                 std::initializer_list<double> values)
+{
+    SnapAxis best;
+    double bestDistance = 0.0;
+    const auto consider = [&](double value, const SnapLine& line) {
+        const double delta = line.position - value;
+        const double distance = std::abs(delta);
+        if (distance > tolerance + kEpsilon) {
+            return;
+        }
+        const bool closer = distance < bestDistance - kEpsilon;
+        const bool tieWins = std::abs(distance - bestDistance) <= kEpsilon
+            && int(line.kind) < int(best.line.kind);
+        if (!best.found || closer || tieWins) {
+            best = SnapAxis{true, delta, line};
+            bestDistance = distance;
+        }
+    };
+    for (const double value : values) {
+        for (const SnapLine& line : lines) {
+            consider(value, line);
+        }
+        if (gridStep > 0.0) {
+            consider(value, SnapLine{std::round(value / gridStep) * gridStep, SnapKind::Grid});
+        }
+    }
+    return best;
+}
+
+void addEdges(SnapTargets& out, const QRectF& rect, SnapKind kind)
+{
+    out.xs.append({rect.left(), kind});
+    out.xs.append({rect.right(), kind});
+    out.ys.append({rect.top(), kind});
+    out.ys.append({rect.bottom(), kind});
+}
+
+bool sameRect(const QRectF& a, const QRectF& b)
+{
+    return std::abs(a.left() - b.left()) < 0.5 && std::abs(a.top() - b.top()) < 0.5
+        && std::abs(a.right() - b.right()) < 0.5 && std::abs(a.bottom() - b.bottom()) < 0.5;
+}
+
+} // namespace
+
+SnapAxis SnapTargets::axisX(std::initializer_list<double> values) const
+{
+    return nearest(xs, gridX, toleranceX, values);
+}
+
+SnapAxis SnapTargets::axisY(std::initializer_list<double> values) const
+{
+    return nearest(ys, gridY, toleranceY, values);
+}
+
+QPointF SnapTargets::snapPoint(const QPointF& p) const
+{
+    const SnapAxis x = axisX({p.x()});
+    const SnapAxis y = axisY({p.y()});
+    return p + QPointF(x.delta, y.delta);
+}
+
+QPointF SnapTargets::snapOffset(const QRectF& start, const QPointF& delta) const
+{
+    const QRectF moved = start.translated(delta);
+    const SnapAxis x = axisX({moved.left(), moved.right()});
+    const SnapAxis y = axisY({moved.top(), moved.bottom()});
+    return delta + QPointF(x.delta, y.delta);
+}
+
+QRectF SnapTargets::snapBox(const QRectF& box, BoxGrip grip) const
+{
+    if (grip == BoxGrip::None) {
+        return box;
+    }
+    if (grip == BoxGrip::Move) {
+        return box.translated(snapOffset(box, QPointF()));
+    }
+    QRectF out = box;
+    const bool left = grip == BoxGrip::TopLeft || grip == BoxGrip::Left || grip == BoxGrip::BottomLeft;
+    const bool right =
+        grip == BoxGrip::TopRight || grip == BoxGrip::Right || grip == BoxGrip::BottomRight;
+    const bool top = grip == BoxGrip::TopLeft || grip == BoxGrip::Top || grip == BoxGrip::TopRight;
+    const bool bottom =
+        grip == BoxGrip::BottomLeft || grip == BoxGrip::Bottom || grip == BoxGrip::BottomRight;
+    if (left) out.setLeft(box.left() + axisX({box.left()}).delta);
+    if (right) out.setRight(box.right() + axisX({box.right()}).delta);
+    if (top) out.setTop(box.top() + axisY({box.top()}).delta);
+    if (bottom) out.setBottom(box.bottom() + axisY({box.bottom()}).delta);
+    return out;
+}
+
+QList<SmartGuideLine> SnapTargets::linesAt(const QPointF& p) const
+{
+    QList<SmartGuideLine> lines;
+    if (const SnapAxis x = axisX({p.x()}); x.found && std::abs(x.delta) < kEpsilon) {
+        lines.append({true, x.line.position});
+    }
+    if (const SnapAxis y = axisY({p.y()}); y.found && std::abs(y.delta) < kEpsilon) {
+        lines.append({false, y.line.position});
+    }
+    return lines;
+}
+
+SnapTargets collectSnapTargets(const SnapSettings& settings, const ImageView& canvas,
+                               PictureView* view, const SnapQuery& query)
+{
+    SnapTargets out;
+    const double zoomY = canvas.zoom() > kEpsilon ? canvas.zoom() : 1.0;
+    const double zoomX = canvas.horizontalZoom() > kEpsilon ? canvas.horizontalZoom() : zoomY;
+    out.toleranceX = kSnapDistancePx / zoomX;
+    out.toleranceY = kSnapDistancePx / zoomY;
+    if (!settings.enabled) {
+        return out;
+    }
+    // ponytail: a target attracts only while it is shown; CS6 does not say
+    // whether a hidden grid or hidden guides still snap.
+    if (settings.guides && query.guides && canvas.guidesVisible_) {
+        for (const ImageView::GuideLine& guide : canvas.guides_) {
+            (guide.vertical ? out.xs : out.ys).append({guide.position, SnapKind::Guide});
+        }
+    }
+    if (settings.grid && canvas.gridVisible_ && canvas.gridEveryX_ > 0.0
+        && canvas.gridEveryY_ > 0.0) {
+        const int subdivisions = std::max(1, canvas.gridSubdivisions_);
+        out.gridX = canvas.gridEveryX_ / subdivisions;
+        out.gridY = canvas.gridEveryY_ / subdivisions;
+    }
+    if (settings.slices && canvas.slicesVisible_) {
+        for (const ImageView::SliceOverlay& slice : canvas.sliceOverlay_) {
+            // Auto slices only fill the gaps around the user slices, so their
+            // edges would hold an edited slice to where it started.
+            if (slice.user
+                && (query.excludeSlice.isEmpty() || !sameRect(slice.rect, query.excludeSlice))) {
+                addEdges(out, slice.rect, SnapKind::Slice);
+            }
+        }
+    }
+    const bool document = view && view->has_document();
+    if (settings.layers && document) {
+        for (const QRectF& rect : smartGuideReferences(*view, query.excludeLayers)) {
+            addEdges(out, rect, SnapKind::Layer);
+        }
+    }
+    if (settings.documentBounds) {
+        const QSizeF size = document ? QSizeF(view->document_width(), view->document_height())
+                                     : QSizeF(canvas.documentSize());
+        if (!size.isEmpty()) {
+            addEdges(out, QRectF(QPointF(), size), SnapKind::Document);
+        }
+    }
+    return out;
+}
+
+SmartGuideResult mergeSnap(SmartGuideResult smart, const QRectF& moving,
+                           const SnapTargets& targets)
+{
+    const auto hasLine = [&smart](bool vertical) {
+        return std::any_of(smart.lines.cbegin(), smart.lines.cend(),
+                           [vertical](const SmartGuideLine& l) { return l.vertical == vertical; });
+    };
+    const auto takeAxis = [&smart](bool vertical, double delta) {
+        if (vertical) {
+            smart.snap.setX(delta);
+        } else {
+            smart.snap.setY(delta);
+        }
+        smart.lines.removeIf([vertical](const SmartGuideLine& l) { return l.vertical == vertical; });
+        smart.gaps.removeIf([vertical](const SmartGuideGap& g) { return g.verticalGuide == vertical; });
+    };
+    const SnapAxis x = targets.axisX({moving.left(), moving.right()});
+    if (x.found && (!hasLine(true) || std::abs(x.delta) < std::abs(smart.snap.x()))) {
+        takeAxis(true, x.delta);
+    }
+    const SnapAxis y = targets.axisY({moving.top(), moving.bottom()});
+    if (y.found && (!hasLine(false) || std::abs(y.delta) < std::abs(smart.snap.y()))) {
+        takeAxis(false, y.delta);
+    }
+    return smart;
+}
+
+} // namespace pictura
