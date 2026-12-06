@@ -36,7 +36,7 @@ Zoom, Brush, Pencil. The asset id for those 10 is **unchanged** from M19
 (`marquee` = Rectangular Marquee; `lasso` = Lasso).
 
 Column key: `impl` = implemented; `Qt` = the `QCursor` fallback shape;
-`hotspot` = cursor action point in the 24×24 cursor space, `(x, y)`, origin
+`hotspot` = cursor action point in the 32×32 cursor space, `(x, y)`, origin
 top-left.
 
 ### 2.1 Flyout groups (23 slots)
@@ -81,46 +81,46 @@ etc.). `†` marks an Extended-only tool.
 | `lasso` | Lasso | `L` | 3 | Lasso | ✓ | `Qt::CrossCursor` | (12,12) |
 | `polygonallasso` | Polygonal Lasso | `L` | 3 | Lasso | | `Qt::CrossCursor` | (12,12) |
 | `magneticlasso` | Magnetic Lasso | `L` | 3 | Lasso | | `Qt::CrossCursor` | (12,12) |
-| `magicwand` | Magic Wand | `W` | 4 | Selection | | `Qt::CrossCursor` | (12,12) |
+| `magicwand` | Magic Wand | `W` | 4 | Selection | | `Qt::CrossCursor` | (9,7) |
 | `quickselection` | Quick Selection | `W` | 4 | Selection | ✓ | `Qt::CrossCursor` | (12,12) |
-| `crop` | Crop | `C` | 5 | Crop / Slice | ✓ | `Qt::CrossCursor` | (12,12) |
-| `perspectivecrop` | Perspective Crop | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (12,12) |
-| `slice` | Slice | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (12,12) |
-| `sliceselect` | Slice Select | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (12,12) |
-| `eyedropper` | Eyedropper | `I` | 6 | Sampling / Measure | ✓ | `Qt::CrossCursor` | (2,22) |
-| `colorsampler` | Color Sampler | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (2,22) |
-| `ruler` | Ruler | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (2,22) |
-| `note` | Note | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (2,22) |
-| `count` | Count (Extended) | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (12,12) |
-| `spothealingbrush` | Spot Healing Brush | `J` | 7 | Retouch | | `Qt::CrossCursor` | (2,22) |
-| `healingbrush` | Healing Brush | `J` | 7 | Retouch | | `Qt::CrossCursor` | (2,22) |
+| `crop` | Crop | `C` | 5 | Crop / Slice | ✓ | `Qt::CrossCursor` | (8,8) |
+| `perspectivecrop` | Perspective Crop | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (8,8) |
+| `slice` | Slice | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (3,17) |
+| `sliceselect` | Slice Select | `C` | 5 | Crop / Slice | | `Qt::CrossCursor` | (8,17) |
+| `eyedropper` | Eyedropper | `I` | 6 | Sampling / Measure | ✓ | `Qt::CrossCursor` | (4,20) |
+| `colorsampler` | Color Sampler | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (5,5) |
+| `ruler` | Ruler | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (2,2) |
+| `note` | Note | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (7,21) |
+| `count` | Count (Extended) | `I` | 6 | Sampling / Measure | | `Qt::CrossCursor` | (2,2) |
+| `spothealingbrush` | Spot Healing Brush | `J` | 7 | Retouch | | `Qt::CrossCursor` | (2,2) |
+| `healingbrush` | Healing Brush | `J` | 7 | Retouch | | `Qt::CrossCursor` | (2,2) |
 | `patch` | Patch | `J` | 7 | Retouch | | `Qt::CrossCursor` | (12,12) |
 | `contentawaremove` | Content-Aware Move | `J` | 7 | Retouch | | `Qt::CrossCursor` | (12,12) |
-| `redeye` | Red Eye | `J` | 7 | Retouch | | `Qt::CrossCursor` | (12,12) |
-| `brush` | Brush | `B` | 8 | Paint | ✓ | `Qt::CrossCursor` | (2,22) |
+| `redeye` | Red Eye | `J` | 7 | Retouch | | `Qt::CrossCursor` | (7,7) |
+| `brush` | Brush | `B` | 8 | Paint | ✓ | `Qt::CrossCursor` | (2,19) |
 | `pencil` | Pencil | `B` | 8 | Paint | ✓ | `Qt::CrossCursor` | (2,22) |
-| `colorreplacement` | Color Replacement | `B` | 8 | Paint | | `Qt::CrossCursor` | (2,22) |
-| `mixerbrush` | Mixer Brush | `B` | 8 | Paint | | `Qt::CrossCursor` | (2,22) |
-| `clonestamp` | Clone Stamp | `S` | 9 | Clone | | `Qt::CrossCursor` | (2,22) |
-| `patternstamp` | Pattern Stamp | `S` | 9 | Clone | | `Qt::CrossCursor` | (2,22) |
-| `historybrush` | History Brush | `Y` | 10 | History | | `Qt::CrossCursor` | (2,22) |
-| `arthistorybrush` | Art History Brush | `Y` | 10 | History | | `Qt::CrossCursor` | (2,22) |
+| `colorreplacement` | Color Replacement | `B` | 8 | Paint | | `Qt::CrossCursor` | (9,19) |
+| `mixerbrush` | Mixer Brush | `B` | 8 | Paint | | `Qt::CrossCursor` | (5,21) |
+| `clonestamp` | Clone Stamp | `S` | 9 | Clone | | `Qt::CrossCursor` | (2,2) |
+| `patternstamp` | Pattern Stamp | `S` | 9 | Clone | | `Qt::CrossCursor` | (2,2) |
+| `historybrush` | History Brush | `Y` | 10 | History | | `Qt::CrossCursor` | (5,20) |
+| `arthistorybrush` | Art History Brush | `Y` | 10 | History | | `Qt::CrossCursor` | (5,20) |
 | `eraser` | Eraser | `E` | 11 | Erase | | `Qt::CrossCursor` | (2,22) |
 | `backgrounderaser` | Background Eraser | `E` | 11 | Erase | | `Qt::CrossCursor` | (2,22) |
 | `magiceraser` | Magic Eraser | `E` | 11 | Erase | | `Qt::CrossCursor` | (2,22) |
-| `gradient` | Gradient | `G` | 12 | Fill | | `Qt::CrossCursor` | (2,22) |
-| `paintbucket` | Paint Bucket | `G` | 12 | Fill | | `Qt::CrossCursor` | (2,22) |
-| `blur` | Blur | — | 13 | Blur | | `Qt::CrossCursor` | (2,22) |
-| `sharpen` | Sharpen | — | 13 | Blur | | `Qt::CrossCursor` | (2,22) |
+| `gradient` | Gradient | `G` | 12 | Fill | | `Qt::CrossCursor` | (12,12) |
+| `paintbucket` | Paint Bucket | `G` | 12 | Fill | | `Qt::CrossCursor` | (2,2) |
+| `blur` | Blur | — | 13 | Blur | | `Qt::CrossCursor` | (12,2) |
+| `sharpen` | Sharpen | — | 13 | Blur | | `Qt::CrossCursor` | (12,2) |
 | `smudge` | Smudge | — | 13 | Blur | | `Qt::CrossCursor` | (2,22) |
-| `dodge` | Dodge | `O` | 14 | Toning | | `Qt::CrossCursor` | (2,22) |
+| `dodge` | Dodge | `O` | 14 | Toning | | `Qt::CrossCursor` | (19,21) |
 | `burn` | Burn | `O` | 14 | Toning | | `Qt::CrossCursor` | (2,22) |
-| `sponge` | Sponge | `O` | 14 | Toning | | `Qt::CrossCursor` | (2,22) |
+| `sponge` | Sponge | `O` | 14 | Toning | | `Qt::CrossCursor` | (2,2) |
 | `pen` | Pen | `P` | 15 | Pen | | `Qt::CrossCursor` | (2,2) |
 | `freeformpen` | Freeform Pen | `P` | 15 | Pen | | `Qt::CrossCursor` | (2,2) |
 | `addanchorpoint` | Add Anchor Point | — | 15 | Pen | | `Qt::CrossCursor` | (2,2) |
 | `deleteanchorpoint` | Delete Anchor Point | — | 15 | Pen | | `Qt::CrossCursor` | (2,2) |
-| `convertpoint` | Convert Point | — | 15 | Pen | | `Qt::CrossCursor` | (2,2) |
+| `convertpoint` | Convert Point | — | 15 | Pen | | `Qt::CrossCursor` | (6,3) |
 | `horizontaltype` | Horizontal Type | `T` | 16 | Type | | `Qt::IBeamCursor` | (12,12) |
 | `verticaltype` | Vertical Type | `T` | 16 | Type | | `Qt::IBeamCursor` | (12,12) |
 | `horizontaltypemask` | Horizontal Type Mask | `T` | 16 | Type | | `Qt::IBeamCursor` | (12,12) |
@@ -145,26 +145,31 @@ etc.). `†` marks an Extended-only tool.
 | `camerazoom` | Camera Zoom (Extended) | `N` | 20 | 3D Camera | | `Qt::CrossCursor` | (12,12) |
 | `hand` | Hand | `H` | 21 | Hand | ✓ | `Qt::OpenHandCursor` | (9,2) |
 | `rotateview` | Rotate View | `R` | 22 | Rotate View | | `Qt::CrossCursor` | (12,12) |
-| `zoom` | Zoom | `Z` | 23 | Zoom | ✓ | `Qt::CrossCursor` | (9,2) |
+| `zoom` | Zoom | `Z` | 23 | Zoom | ✓ | `Qt::CrossCursor` | (8,3) |
 
 Total: **71 tools, 23 slots, 10 implemented**.
 
 ## 3. Hotspot rules
 
-The cursor art for a tool MUST place its action point at the hotspot below. The
-renderer (`icons.cpp`) looks the hotspot up by tool id; any id with no entry
-falls back to the centre `(12,12)` (non-tool cursors do not exist today).
+The tool catalogue in `crates/pictura-script/src/tool_catalogue/entries.rs`
+supplies each tool's action hotspot. Specialized cursors can supply their own
+coordinates, such as `(8,8)` for the straighten crosshair or `(4,20)` for the
+Path Blur pin. The overload without a hotspot uses `(12,12)`.
 
-| Rule | Purpose | Hotspot | Tools |
-|---|---|---|---|
-| Centre | crosshair-style selection, crop, path, shape, 3D and rotate tools | `(12,12)` | Marquee; Lasso; Magic Wand; Quick Selection; Crop; Perspective Crop; Slice; Slice Select; Count; Patch; Content-Aware Move; Red Eye; Type; Path Selection; Direct Selection; Shape; 3D Object; 3D Camera; Rotate View |
-| Pointer tip | the Move tool's action point is the compound cursor's arrowhead tip | `(2,2)` | Move |
-| Lower-left tip | brush-like tools whose nib/point is the action point | `(2,22)` | Eyedropper; Color Sampler; Ruler; Note; Spot Healing Brush; Healing Brush; Brush; Pencil; Color Replacement; Mixer Brush; Clone Stamp; Pattern Stamp; History Brush; Art History Brush; Eraser; Background Eraser; Magic Eraser; Gradient; Paint Bucket; Blur; Sharpen; Smudge; Dodge; Burn; Sponge |
-| Upper-left nib | pen tools whose nib points at the anchor | `(2,2)` | Pen; Freeform Pen; Add Anchor Point; Delete Anchor Point; Convert Point |
-| Pointing finger | the fingertip / glass action point | `(9,2)` | Hand; Zoom |
+| Hotspot | Examples |
+|---|---|
+| `(12,12)` | Marquee, Gradient, Type, and shape crosshairs |
+| `(2,2)` | Move, lasso tools, Patch, Content-Aware Move, pen nibs, Count, stamp and healing pointers, Paint Bucket, Ruler, and Sponge |
+| `(8,8)` | Crop and Perspective Crop crosshairs |
+| `(3,17)` | Slice blade tip |
+| `(8,17)` | Slice Select blade tip |
+| `(4,2)` | Path Selection and Direct Selection |
+| `(4,20)` | Eyedropper tip and Path Blur pin tip |
+| `(5,5)` | Color Sampler target |
 
-The per-row values in §2.2 are authoritative; the table above is the rule
-summary. Every hotspot MUST lie inside `[0, 24) × [0, 24)`.
+Every hotspot lies inside `[0, 32) × [0, 32)`. The renderer preserves the
+runtime hotspot when it translates the SVG to bring its visual action point
+into alignment.
 
 ## 4. Icon style guide
 
@@ -186,23 +191,32 @@ Match `assets/icons/tool.move.svg`:
 
 ## 5. Cursor style guide
 
-Match `assets/cursors/tool.move.svg`:
+The numbered Sol cursor library lives in `assets/cursors/glyphs/`. Cursor
+SVGs use a `0 0 32 32` viewBox and black, white, and neutral gray artwork.
+A white outline keeps dark shapes visible on dark canvases. Size the visible
+artwork by cursor family and keep the outline inside the canvas. Pointer
+variants share the same arrow size even when their companion symbols differ.
+Pen nibs and precision crosshairs also use shared sizes within their
+families. Leave room around the rotation pivot for the full outline.
 
-- `viewBox="0 0 24 24"`; same path art as the matching icon unless the cursor
-  needs a distinct shape (e.g. the Hand is a hand, not the move cross; the Move
-  cursor compounds an arrowhead top-left with the move cross bottom-right).
-- Two stacked copies of the art:
-  1. **Halo**: `<g fill="#ffffff" stroke="#ffffff" stroke-width="4">` — the
-     white halo that keeps the cursor legible on a dark canvas.
-  2. **Body**: `<g fill="#ffffff" stroke="#202020" stroke-width="1.5">` — white
-     fill with a dark outline for light canvases.
-- Cursors are **monochrome** (`#ffffff` / `#202020`); no accent colour, so the
-  cursor never reads as image content.
-- `stroke-linecap="round"`, `stroke-linejoin="round"` on the root.
-- The art MUST be drawn so the tool's action point (§2.2/§3) is at the documented
-  hotspot; the user does not re-calibrate.
-- Legible on both the light grid and the dark canvas, and at 2× DPR (the
-  renderer already renders at `devicePixelRatio`).
+Use `assets/cursors/map.json` to bind a logical cursor ID to a glyph filename.
+The `glyphs` catalog lists every SVG by filename with a description and tags.
+The `bindings` object records how tools and other app states use those glyphs.
+A binding can supply `"offset": [dx, dy]` in logical cursor pixels to align
+the artwork. Positive X moves right, positive Y moves down, and an omitted
+offset is `[0,0]`. The translation and any rotation apply to the artwork.
+The catalogue or the specialized caller still supplies the click hotspot.
+Several cursor IDs can use the same SVG with different offsets.
+
+Run `python3 scripts/cursor-comparison.py` from the repository root to
+generate `reference-fixtures/cursor-comparison.html`. The generator reads
+the current catalog and the pre-migration artwork from Git and uses
+`rsvg-convert` for the offline previews. It accepts `--base` and `--output`
+for another baseline or destination.
+
+Review cursor shapes at 1× and 2× DPR on light and dark canvases, with the
+action spot marked. The renderer scales the artwork and hotspot for the
+requested DPR and reuses the result for that cursor ID, hotspot, and angle.
 
 ## 6. Toolbox UI design
 
@@ -317,7 +331,7 @@ self-test when any asset is missing or malformed.
 1. **Catalogue completeness.** Iterate the frozen catalogue (the table in
    `tools.cpp`). For every entry assert `icon("tool." + id)` is non-null,
    `cursor("tool." + id)` is non-null, and its hotspot is defined and inside
-   `[0,24)²`. Assert the entry count is 71 and the implemented count is 10.
+   `[0,32)²`. Assert the entry count is 71 and the implemented count is 10.
 2. **Every SVG parses.** Enumerate `:/icons/` and `:/cursors/` with
    `QDir::entryList`, load each with `QSvgRenderer`, and assert `isValid()`.
    (A file in the qrc that is not valid SVG fails here.)
