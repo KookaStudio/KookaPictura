@@ -355,14 +355,27 @@ void ImageView::clearCropBox()
     cropContentOffset_ = QPointF();
     cropStraighten_ = 0.0;
     cropStraightenPivot_ = QPointF();
+    cropPivotVisible_ = false;
     cropStraightenLine_ = QLineF();
     update();
 }
 
 void ImageView::setCropStraighten(double degrees, const QPointF& pivot)
 {
+    if (cropStraighten_ == degrees && cropStraightenPivot_ == pivot) {
+        return;
+    }
     cropStraighten_ = degrees;
     cropStraightenPivot_ = pivot;
+    update();
+}
+
+void ImageView::setCropPivot(bool visible)
+{
+    if (cropPivotVisible_ == visible) {
+        return;
+    }
+    cropPivotVisible_ = visible;
     update();
 }
 
@@ -806,6 +819,23 @@ void ImageView::paintCropGroupOverlays(QPainter& painter)
         painter.setPen(QPen(QColor(255, 255, 255, 220), 1));
         painter.drawRect(box);
         painter.restore();
+        if (cropPivotVisible_) {
+            const QPointF c = toWidget(cropStraightenPivot_);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(QColor(40, 40, 40, 200), 3.0));
+            painter.drawEllipse(c, kCropPivotRadiusPx, kCropPivotRadiusPx);
+            painter.drawLine(c - QPointF(kCropPivotArmPx, 0),
+                             c + QPointF(kCropPivotArmPx, 0));
+            painter.drawLine(c - QPointF(0, kCropPivotArmPx),
+                             c + QPointF(0, kCropPivotArmPx));
+            painter.setPen(QPen(Qt::white, 1.0));
+            painter.drawEllipse(c, kCropPivotRadiusPx, kCropPivotRadiusPx);
+            painter.drawLine(c - QPointF(kCropPivotArmPx, 0),
+                             c + QPointF(kCropPivotArmPx, 0));
+            painter.drawLine(c - QPointF(0, kCropPivotArmPx),
+                             c + QPointF(0, kCropPivotArmPx));
+        }
     }
 
     // The straighten line tool's live horizon: a plain ruled line from press to

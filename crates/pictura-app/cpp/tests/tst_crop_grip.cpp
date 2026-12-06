@@ -21,6 +21,8 @@ private slots:
     void altMirrorScalesAboutTheCentre();
     void straightenAngleFromLine();
     void fitBoxInsideRotatedContent();
+    void pivotAnchorsAndSnapping();
+    void fitRatioAboutThePivot();
 
 private:
     static QRectF box() { return QRectF(10, 20, 100, 60); }
@@ -165,6 +167,36 @@ void CropGripTest::fitBoxInsideRotatedContent()
     QCOMPARE(pictura::fitBoxInRotated(small, content, 10.0, pivot), small);
     const QRectF off(300, 300, 20, 10);
     QCOMPARE(pictura::fitBoxInRotated(off, content, 10.0, pivot), off);
+}
+
+void CropGripTest::pivotAnchorsAndSnapping()
+{
+    const QRectF b(10, 20, 100, 60);
+    const auto anchors = pictura::cropPivotAnchors(b);
+    QCOMPARE(anchors.size(), size_t(9));
+    QCOMPARE(anchors[0], QPointF(10, 20));
+    QCOMPARE(anchors[4], QPointF(60, 50));
+    QCOMPARE(anchors[8], QPointF(110, 80));
+    // A corner, an edge midpoint, and the centre each win within the threshold.
+    QCOMPARE(pictura::snapCropPivot(b, QPointF(13, 22), 6.0), QPointF(10, 20));
+    QCOMPARE(pictura::snapCropPivot(b, QPointF(60, 22), 6.0), QPointF(60, 20));
+    QCOMPARE(pictura::snapCropPivot(b, QPointF(58, 52), 6.0), QPointF(60, 50));
+    // Beyond the threshold the pointer is left alone, and the threshold is in
+    // image units (the tool divides the screen threshold by zoom).
+    QCOMPARE(pictura::snapCropPivot(b, QPointF(30, 30), 6.0), QPointF(30, 30));
+    QCOMPARE(pictura::snapCropPivot(b, QPointF(17, 20), 6.0), QPointF(17, 20));
+}
+
+void CropGripTest::fitRatioAboutThePivot()
+{
+    const QRectF box(20, 20, 40, 40);
+    // A centre anchor keeps the centre; corner anchors keep their corner.
+    QCOMPARE(pictura::fitRatioAbout(box, 2.0, box.center()), QRectF(20, 30, 40, 20));
+    QCOMPARE(pictura::fitRatioAbout(box, 2.0, box.topLeft()), QRectF(20, 20, 40, 20));
+    QCOMPARE(pictura::fitRatioAbout(box, 2.0, box.bottomRight()), QRectF(20, 40, 40, 20));
+    // No ratio, or a degenerate box, is unchanged.
+    QCOMPARE(pictura::fitRatioAbout(box, 0.0, box.center()), box);
+    QCOMPARE(pictura::fitRatioAbout(QRectF(), 2.0, QPointF()), QRectF());
 }
 
 #include "qt_test_support.h"

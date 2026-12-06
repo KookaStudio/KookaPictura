@@ -457,6 +457,7 @@ public:
     // content) while the box stays axis-aligned. The canvas grows to the rotated
     // content's bounding box.
     void setCropStraighten(double degrees, const QPointF& pivot);
+    void setCropPivot(bool visible);
     // The straighten line tool's live horizon line (image space); drawn until
     // the gesture ends.
     void setCropStraightenLine(const QLineF& line);
@@ -943,6 +944,7 @@ private:
     QPointF cropContentOffset_;
     double cropStraighten_ = 0.0;
     QPointF cropStraightenPivot_;
+    bool cropPivotVisible_ = false;
     QLineF cropStraightenLine_;
     QList<SliceOverlay> sliceOverlay_;
     QRectF sliceDrag_;

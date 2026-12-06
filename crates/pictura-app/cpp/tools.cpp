@@ -166,9 +166,6 @@ ToolController::ToolController(QObject* parent)
         emit cropOptionsChanged();
     };
     crop->angleChanged = [this]() {
-        if (CropBoxSession* box = cropBoxSession()) {
-            crop_->setPivot(box->cropCenter());
-        }
         if (canvas_) {
             canvas_->setCropStraighten(crop_->angle(), crop_->pivot());
         }
