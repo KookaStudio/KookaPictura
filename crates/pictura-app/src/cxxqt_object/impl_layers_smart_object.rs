@@ -5,13 +5,17 @@
 //! unchanged. Each successful command records exactly one undo state; a refusal
 //! records nothing.
 
-use super::helpers::decode_import;
+use super::helpers::{decode_import, safe_io};
+use super::impl_core::Outcome;
+use super::open_jobs::convert_placed_rgba;
 use super::qobject;
+use super::PictureViewRust;
 use crate::cxxqt_object::edit::{structural, structural_after, Edit};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use pictura_core::SmartObjectKind;
+use pictura_codec::Policy;
+use pictura_core::{Document, SmartObjectKind};
 
 impl qobject::PictureView {
     /// Whether `path` resolves to a convertible raster pixel layer. Read-only.
@@ -58,98 +62,48 @@ impl qobject::PictureView {
     /// oversized source to the canvas. Records one "Place" state on success;
     /// empty (no state) when the file is missing, unreadable, or not a PSD/PSB
     /// document.
-    pub fn place_smart_object(mut self: Pin<&mut Self>, file_path: &QString) -> QString {
-        let path = file_path.to_string();
-        let name = std::path::Path::new(&path)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let bytes = std::fs::read(&path).ok();
-        let mut created = String::new();
-        self.as_mut().edit("Place", |rust| {
-            let (Some(bytes), Some(doc)) = (bytes.as_deref(), rust.session.doc.as_mut()) else {
-                return Edit::None;
-            };
-            let Some(path) = pictura_render::place_smart_object(doc, &name, bytes) else {
-                return Edit::None;
-            };
-            pictura_render::fit_smart_object_to_canvas(doc, &path);
-            created = path;
-            rust.select_only_layer(&created);
-            let after = rust
-                .session
-                .doc
-                .as_ref()
-                .and_then(|doc| pictura_render::damage::influence(doc, &created));
-            structural_after(after.map(|rect| vec![rect]))
-        });
-        QString::from(created.as_str())
+    pub fn place_smart_object(self: Pin<&mut Self>, file_path: &QString) -> QString {
+        self.place_now(file_path, true)
     }
 
-    /// `File > Place…` for a raster image: read `file_path`, probe and decode it
-    /// with Qt, append it as a native-size raster layer, convert that layer into
-    /// an embedded smart object, release the raster proxy, fit an oversized
-    /// source to the canvas, recomposite, and record one "Place" state. Returns
-    /// the new layer's path, or an empty string recording nothing on any refusal
-    /// (no document, missing/unreadable file, unsupported format, over budget, or
-    /// failed conversion).
-    pub fn place_image(mut self: Pin<&mut Self>, file_path: &QString) -> QString {
-        let policy = {
-            let mut rust = self.as_mut().rust_mut();
-            rust.open_policy_override
-                .take()
-                .unwrap_or(rust.color_policy)
-        };
+    /// `File > Place…` for a raster image: read `file_path`, decode it, colour
+    /// convert it to the working space, embed it as a channel-less smart object
+    /// (no raster proxy), fit an oversized source to the canvas, recomposite,
+    /// and record one "Place" state. Returns the new layer's path, or an empty
+    /// string recording nothing on any refusal (no document, missing/unreadable
+    /// file, unsupported format, over budget, or a non-8-bit document).
+    pub fn place_image(self: Pin<&mut Self>, file_path: &QString) -> QString {
+        self.place_now(file_path, false)
+    }
+
+    fn place_now(mut self: Pin<&mut Self>, file_path: &QString, native: bool) -> QString {
+        let policy = self.as_mut().take_place_policy(native);
         let file = file_path.to_string();
-        let name = std::path::Path::new(&file)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let Some(bytes) = super::helpers::safe_io::read_capped(
-            &file,
-            super::helpers::safe_io::import_file_limit(),
-        ) else {
-            return QString::default();
-        };
-        let Some((rgba, width, height)) = decode_import(&bytes) else {
-            return QString::default();
-        };
-        let rgba = super::open_jobs::convert_placed_rgba(&bytes, rgba, width, height, policy);
         let mut created = String::new();
         self.as_mut().edit("Place", |rust| {
             let Some(doc) = rust.session.doc.as_mut() else {
                 return Edit::None;
             };
-            let path = pictura_render::add_raster_layer_from_rgba(doc, &name, width, height, &rgba);
-            if path.is_empty() {
+            let Some(path) = place_file(doc, &file, native, policy) else {
                 return Edit::None;
-            }
-            if !pictura_render::convert_to_smart_object(doc, &path) {
-                // A refusal must leave the document unchanged: undo the
-                // append. `add_raster_layer_from_rgba` pushes exactly one
-                // top-level layer and a failed conversion adds none.
-                let _ = doc.layers.pop();
-                return Edit::None;
-            }
-            // The conversion keeps the raster proxy so an ordinary Convert is
-            // visually unchanged. A Place must render from the embedded native
-            // source so the fit and later scale keep the original pixels.
-            if let Some(layer) = pictura_render::resolve_path_mut(doc, &path) {
-                layer.channels_mut().clear();
-                pictura_codec::edit_layer(layer, |parts| parts.raw_channels.clear());
-                layer.source_channels = None;
-            }
-            pictura_render::fit_smart_object_to_canvas(doc, &path);
+            };
             created = path;
-            rust.select_only_layer(&created);
-            let after = rust
-                .session
-                .doc
-                .as_ref()
-                .and_then(|doc| pictura_render::damage::influence(doc, &created));
-            structural_after(after.map(|rect| vec![rect]))
+            land_place(rust, &created)
         });
         QString::from(created.as_str())
+    }
+
+    /// The colour policy a raster Place converts with: the one-shot override
+    /// the profile prompt set, else the view's policy. A native place leaves
+    /// the override for the next raster.
+    fn take_place_policy(mut self: Pin<&mut Self>, native: bool) -> Policy {
+        let mut rust = self.as_mut().rust_mut();
+        if native {
+            return rust.color_policy;
+        }
+        rust.open_policy_override
+            .take()
+            .unwrap_or(rust.color_policy)
     }
 
     /// Whether `path` resolves to a replaceable smart-object layer. Read-only.
@@ -329,6 +283,69 @@ impl qobject::PictureView {
 /// succeeds.
 pub(crate) fn write_source_to_path(dest: &str, bytes: &[u8]) -> bool {
     super::helpers::safe_io::write_atomically(dest, bytes, false).is_ok()
+}
+
+/// Place `file` into `doc` as a topmost embedded smart object fitted to the
+/// canvas, returning its path: a native PSD/PSB embeds its bytes, any other
+/// image is decoded, converted with `policy`, and embedded without a raster
+/// proxy. Touches only `doc`, so it runs on a document job's snapshot.
+fn place_file(doc: &mut Document, file: &str, native: bool, policy: Policy) -> Option<String> {
+    let name = std::path::Path::new(file)
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let path = if native {
+        let bytes = std::fs::read(file).ok()?;
+        pictura_render::place_smart_object(doc, &name, &bytes)?
+    } else {
+        let bytes = safe_io::read_capped(file, safe_io::import_file_limit())?;
+        let (rgba, width, height) = decode_import(&bytes)?;
+        let rgba = convert_placed_rgba(&bytes, rgba, width, height, policy);
+        let payload = pictura_render::raster_smart_object_payload(
+            doc.mode, doc.depth, &name, width, height, &rgba,
+        )?;
+        pictura_render::place_embedded_raster(doc, &name, width, height, payload)?
+    };
+    pictura_render::fit_smart_object_to_canvas(doc, &path);
+    Some(path)
+}
+
+/// Select a landed placement and damage what it covers.
+fn land_place(rust: &mut PictureViewRust, path: &str) -> Edit {
+    rust.select_only_layer(path);
+    let after = rust
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| pictura_render::damage::influence(doc, path));
+    structural_after(after.map(|rect| vec![rect]))
+}
+
+/// Start one File > Place item as a document job: the read, decode, colour
+/// conversion and embedding run on a worker and land as one "Place" state,
+/// with the new layer's path in `document_op_result`. `native` sends a PSD/PSB
+/// through the native path. False (nothing started) on a read-only view, a
+/// pending job, or an active transform.
+pub(in crate::cxxqt_object) fn start_place_job(
+    mut view: Pin<&mut qobject::PictureView>,
+    file_path: &QString,
+    native: bool,
+) -> bool {
+    if view.rust().session.read_only() {
+        return false;
+    }
+    let policy = view.as_mut().take_place_policy(native);
+    let file = file_path.to_string();
+    view.start_job(
+        "Place",
+        move |doc| {
+            place_file(doc, &file, native, policy).map(|path| Outcome {
+                path,
+                ..Outcome::default()
+            })
+        },
+        |rust, outcome| land_place(rust, &outcome.path),
+    )
 }
 
 #[cfg(test)]

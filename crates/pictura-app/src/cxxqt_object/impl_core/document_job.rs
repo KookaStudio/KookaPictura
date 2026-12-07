@@ -141,9 +141,28 @@ impl PictureViewRust {
 
 impl qobject::PictureView {
     pub(in crate::cxxqt_object) fn start_source_job(
+        self: Pin<&mut Self>,
+        label: &str,
+        op: impl FnOnce(&mut Document) -> Option<Outcome> + Send + 'static,
+    ) -> bool {
+        self.start_job(label, op, |_, outcome| {
+            if outcome.count == 0 {
+                Edit::None
+            } else {
+                Edit::Full
+            }
+        })
+    }
+
+    /// Run `op` as a busy-bar job whatever the document size: its cost is not
+    /// the document's (an embedded source, a placed file). `land` names the
+    /// history edit once the job lands. False when another job is pending or a
+    /// transform is active.
+    pub(in crate::cxxqt_object) fn start_job(
         mut self: Pin<&mut Self>,
         label: &str,
         op: impl FnOnce(&mut Document) -> Option<Outcome> + Send + 'static,
+        land: impl FnOnce(&mut PictureViewRust, &Outcome) -> Edit + 'static,
     ) -> bool {
         if self.rust().document_job_pending() || self.rust().session.live.transform().is_some() {
             return self.as_mut().rust_mut().note_document_op(None);
@@ -159,13 +178,7 @@ impl qobject::PictureView {
             label,
             JobBar::Busy,
             move |doc| Ok(op(doc)),
-            Box::new(|_, outcome| {
-                if outcome.count == 0 {
-                    Edit::None
-                } else {
-                    Edit::Full
-                }
-            }),
+            Box::new(land),
             None,
         )
     }

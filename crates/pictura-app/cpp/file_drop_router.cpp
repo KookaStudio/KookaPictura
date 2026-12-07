@@ -1,6 +1,7 @@
 #include "file_drop_router.h"
 
 #include "frame.h"
+#include "frame_place.h"
 #include "channel_drag.h"
 #include "document_window.h"
 #include "image_view.h"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <QtCore/QFileInfo>
 #include <QtCore/QMimeData>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtGui/QDragEnterEvent>
 #include <QtGui/QDragMoveEvent>
@@ -294,32 +296,23 @@ bool FileDropRouter::eventFilter(QObject* watched, QEvent* event)
     }
 
     PictureView* view = frame_->activeView();
-    const bool place = qobject_cast<ImageView*>(watched) != nullptr && view != nullptr;
+    if (qobject_cast<ImageView*>(watched) != nullptr && view != nullptr) {
+        // The File > Place sequence waits in nested loops for each transform
+        // and shows modal prompts; run inside the drop handler it would hold
+        // the platform drag, so it starts once the drop has returned.
+        PicturaMainWindow* frame = frame_;
+        QTimer::singleShot(0, frame, [frame, paths]() { placeDocuments(*frame, paths); });
+        drop->acceptProposedAction();
+        return true;
+    }
     bool changed = false;
-    QString lastPlaced;
-    if (place) {
-        for (const QString& path : paths) {
-            const QString layer = PicturaMainWindow::isNativeDocumentPath(path)
-                ? view->place_smart_object(path)
-                : view->place_image(path);
-            if (!layer.isEmpty()) {
-                lastPlaced = layer;
-            }
-            changed = changed || !layer.isEmpty();
-        }
-    } else {
-        for (const QString& path : paths) {
-            // Start every path; `changed || start(...)` would short-circuit the
-            // second and later files.
-            const quint64 token = frame_->startOpenDocumentAtPath(path, true, true);
-            changed = changed || token != 0;
-        }
+    for (const QString& path : paths) {
+        // Start every path; `changed || start(...)` would short-circuit the
+        // second and later files.
+        const quint64 token = frame_->startOpenDocumentAtPath(path, true, true);
+        changed = changed || token != 0;
     }
     if (changed) {
-        if (place && !lastPlaced.isEmpty()) {
-            frame_->beginFreeTransform(lastPlaced);
-            frame_->selectLayerPath(lastPlaced);
-        }
         frame_->refresh();
     }
     drop->acceptProposedAction();
