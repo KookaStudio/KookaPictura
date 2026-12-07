@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m26-gpu-compute.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m26-gpu-compute/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze the backend API (`Backend`, `gpu_available`, `composite_active`), the supported mode/adjustment set, the Dissolve exception, and the `gpuCompute` session schema in `design.md`
 - [x] 1.4 Commit brief + OpenSpec artifacts with a `TASK-ALLOWS-DOCS` message

@@ -187,8 +187,8 @@ non-trivial changes and works from the CLI, with or without an agent** (the
 - Archive a completed change with `openspec archive <name>` to merge its deltas
   into `openspec/specs/`. Before archiving, review `ROADMAP.md` and `PARITY.md`
   and refresh both trackers in the same PR when feature coverage moved.
-  Pre-OpenSpec milestone work (m0…m47) is retroactively archived under
-  `openspec/changes/archive/`.
+  Pre-OpenSpec milestones and their historical briefs live under
+  `openspec/changes/archive/`. Current requirements live in `openspec/specs/`.
 - **Zero-open.** Author, implement, and archive a change in the pull request that
   ships it, so only `archive/` remains under `openspec/changes/`.
   `scripts/check-openspec-archived.sh` (guards workflow + `verify-fast.sh`) fails

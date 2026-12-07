@@ -21,7 +21,7 @@ hidden-tool triangle, hold/`Alt`-click, `Shift`+letter cycling gated by
 (`UI-010`, General pane, line 78) fixes that preference's default to **on**.
 `docs/02-ui-ux/workspace-and-docks.md` (`UI-003`) governs docks; the Tools panel
 is special (it cannot be docked bottom or grouped in tab groups — the teachucomp
-CS6 source). The frozen M40 interfaces live in `docs/dev/m40-tools-panel.md`.
+CS6 source). The frozen M40 interfaces live in `openspec/changes/archive/2026-09-17-m40-tools-panel/milestone-brief.md`.
 
 Constraint: docs/proposal only in this change. No `.rs`, `.cpp`, `.h`,
 `CMakeLists.txt`, or asset change lands here; the Rust bridge, document model,

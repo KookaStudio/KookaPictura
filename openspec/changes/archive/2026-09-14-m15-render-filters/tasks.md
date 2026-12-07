@@ -22,4 +22,4 @@
 - [x] 3.2 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` green
 - [x] 3.3 `cmake --build build` green; `xvfb-run -a ./build/pictura --self-test crates/pictura-codec/tests/fixtures/two_layers.psd` exits 0 with the new assertions logged
 - [x] 3.4 `bash scripts/guard.sh` green (docs/dev notes carry the commit marker)
-- [x] 3.5 Record the milestone in `docs/dev/m15-render-filters.md` (incl. the no-equivalent classification rationale), then archive the change (commit carries `TASK-ALLOWS-DOCS`)
+- [x] 3.5 Record the milestone in `openspec/changes/archive/2026-09-14-m15-render-filters/milestone-brief.md` (incl. the no-equivalent classification rationale), then archive the change (commit carries `TASK-ALLOWS-DOCS`)

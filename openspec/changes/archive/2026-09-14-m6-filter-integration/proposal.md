@@ -55,5 +55,5 @@ None. No existing capability's requirements change.
   external crates.
 - No changes to `docs/`; the M6C brief and the filter/selection specs are the
   contract and are not modified.
-- Follows `docs/dev/m6c-filter-integration.md`,
+- Follows `openspec/changes/archive/2026-09-14-m6-filter-integration/milestone-brief.md`,
   `docs/06-filters/filters-overview.md`, and `docs/08-selection/selection-model.md`.

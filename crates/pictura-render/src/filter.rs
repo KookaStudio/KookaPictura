@@ -1,6 +1,6 @@
 //! M6-C: destructive filter application to a pixel layer's color channels.
 //!
-//! Contract: `docs/dev/m6c-filter-integration.md`. The filter runs on channels
+//! See `openspec/specs/imaging/filter-application/spec.md`. The filter runs on channels
 //! `0,1,2`, and on the transparency channel (`-1`) unless the layer is
 //! transparency-locked. [`apply_filter_region`] bounds the work to a document
 //! rectangle for viewport-sized previews.

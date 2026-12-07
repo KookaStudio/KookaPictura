@@ -4,7 +4,7 @@ M4 built `crates/pictura-adjust` as the CPU reference for the destructive
 `Image > Adjustments` math: one enum plus `apply`, in-place planar 8-bit writes,
 alpha untouched, `AdjustError` instead of panics, and an ImageMagick differential
 oracle for the handful of operators whose semantics match. M6 repeats that shape
-for the Filter menu. `docs/dev/m6-filters.md` freezes the contract (the `Filter`
+for the Filter menu. `openspec/changes/archive/2026-09-14-m6-filters/milestone-brief.md` freezes the contract (the `Filter`
 enum, the per-family function signatures, the kernel and luma helpers, the oracle
 split, and the seed rule) and `docs/06-filters/filters-overview.md` plus the
 per-family specs describe the CS6 behavior and parameter ranges.
