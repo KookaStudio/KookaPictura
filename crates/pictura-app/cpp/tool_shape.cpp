@@ -217,8 +217,8 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
-        const double zoom = ctx.canvas() ? qMax(ctx.canvas()->zoom(), 1e-6) : 1.0;
-        if (mirror(ctx).onGrip(imagePos, 8.0 / zoom)) {
+        const double zoom = ctx.canvas() ? ctx.canvas()->zoom() : 1.0;
+        if (mirror(ctx).onGrip(imagePos, PathMirror::hitRadius(zoom))) {
             axisDrag_ = true;
             return true;
         }
@@ -396,7 +396,7 @@ private:
             spec.y0 = end.y() - (o.fromCenter ? o.fixedHeight / 2.0 : 0.0);
             spec.x1 = spec.x0 + o.fixedWidth;
             spec.y1 = spec.y0 + o.fixedHeight;
-            return unitedWithMirror(spec);
+            return spec;
         }
         spec.x0 = press_.x();
         spec.y0 = press_.y();
@@ -404,7 +404,7 @@ private:
         spec.y1 = end.y();
         spec.shift = mods.testFlag(Qt::ShiftModifier) || (boxed() && o.geometry == 1);
         spec.alt = mods.testFlag(Qt::AltModifier) || (boxed() && o.fromCenter);
-        return unitedWithMirror(spec);
+        return spec;
     }
 
     static QPainterPath outlinePath(const ShapeSpec& spec)
@@ -461,7 +461,7 @@ private:
         spec.indent = values_.indent;
         spec.smooth_corners = values_.smoothCorners;
         spec.smooth_indents = values_.smoothIndents;
-        land(ctx, v, unitedWithMirror(spec));
+        land(ctx, v, spec);
     }
 
     // Combine the new outline with the target through Qt's path booleans.
@@ -502,8 +502,11 @@ private:
                         : shape_replace_active_outline(v, flat);
     }
 
-    bool land(ToolServices& ctx, PictureView& v, const ShapeSpec& spec)
+    // The drag preview outlines the plain reflection; only the landed shape is
+    // united with it, so a drag does not run path booleans on every move.
+    bool land(ToolServices& ctx, PictureView& v, const ShapeSpec& drawn)
     {
+        const ShapeSpec spec = unitedWithMirror(drawn);
         const std::uint32_t color = fillColor(ctx).rgba();
         const int operation = shape_->get().pathOperation;
         if (operation != 0 && shape_->get().mode != 2) {

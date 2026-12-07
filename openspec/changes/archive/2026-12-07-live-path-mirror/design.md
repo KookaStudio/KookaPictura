@@ -108,8 +108,9 @@ overlaps its mirror would get a hole cut where the halves overlap. The Shape
 handler therefore checks, in C++, whether the drawn `QPainterPath` intersects
 its reflection. When it does, the handler passes `drawn.united(reflected)` as
 the `outline` override. This uses the same Qt path booleans as Combine, and it
-flattens curves exactly as Combine does today. The preview uses the same
-function, so what is shown is what lands.
+flattens curves exactly as Combine does today. The union runs once, when the
+shape lands; the drag preview outlines the drawn shape and its plain
+reflection, so a drag does not run path booleans on every move.
 
 ponytail: an overlapping mirrored shape is united through Qt's path booleans,
 which return polygons. The ceiling is curve fidelity for overlapping mirrored

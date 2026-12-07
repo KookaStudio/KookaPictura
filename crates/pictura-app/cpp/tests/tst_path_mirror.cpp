@@ -245,8 +245,14 @@ void PathMirrorTest::draggingTheAxisMovesIt()
     window_->setActiveTool(ToolId::Rectangle);
     shapeMirror(f, 2);
     const int layers = f.view->layer_count();
-    f.drag({QPointF(0, 50), QPointF(0, 70), QPointF(0, 75)});
+    f.canvas->mousePressed(QPointF(0, 50), Qt::LeftButton, 0);
+    f.canvas->mouseMoved(QPointF(0, 70));
+    // The overlay follows the grip during the drag, not only on release.
+    QCOMPARE(f.canvas->pathOverlayMirrorAxisForTest(), QLineF(0, 70, 200, 70));
+    f.canvas->mouseMoved(QPointF(0, 75));
+    f.canvas->mouseReleased(QPointF(0, 75));
     QCOMPARE(f.tools->optionsFor<ShapeGroup>(ToolId::Rectangle)->get().mirrorPosition, 0.75);
+    QCOMPARE(f.canvas->pathOverlayMirrorAxisForTest(), QLineF(0, 75, 200, 75));
     QCOMPARE(f.view->layer_count(), layers);
     QCOMPARE(f.view->history_index(), base);
 }

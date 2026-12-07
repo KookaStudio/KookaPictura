@@ -21,6 +21,11 @@ PathMirror PathMirror::of(int axis, double position, QSizeF document)
     return m;
 }
 
+double PathMirror::hitRadius(double zoom)
+{
+    return 8.0 / std::max(zoom, 1e-6);
+}
+
 QLineF PathMirror::line() const
 {
     switch (axis) {

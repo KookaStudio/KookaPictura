@@ -98,8 +98,13 @@ void ImageView::paintPathOverlay(QPainter& painter)
     painter.drawPath(curve);
     painter.setPen(QPen(blue, 1.1));
     painter.drawPath(curve);
+    // The preview (Rubber Band, Freeform trail, shape drag, mirrored half) gets
+    // the same white underlay, so its dashes read over dark pixels too.
+    const QPainterPath preview = toWidget.map(o.preview);
+    painter.setPen(QPen(Qt::white, 2.2));
+    painter.drawPath(preview);
     painter.setPen(QPen(blue, 1.0, Qt::DashLine));
-    painter.drawPath(toWidget.map(o.preview));
+    painter.drawPath(preview);
     if (!o.bounds.isNull()) {
         painter.setPen(QPen(blue, 1.0));
         painter.drawRect(toWidget.mapRect(o.bounds));

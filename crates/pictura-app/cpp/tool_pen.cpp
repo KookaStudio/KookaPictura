@@ -179,7 +179,7 @@ public:
     bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
         ctx_ = &ctx;
-        if (!magneticActive_ && mirror(ctx).onGrip(imagePos, hitRadius(ctx))) {
+        if (!magneticActive_ && mirror(ctx).onGrip(imagePos, PathMirror::hitRadius(zoom(ctx)))) {
             axisDrag_ = true;
             return true;
         }
@@ -604,7 +604,8 @@ private:
         }
         // Whether the anchor ends up a corner or smooth is the drag's call. A
         // new anchor snaps; hits on existing anchors and segments do not.
-        const QPointF at = mirror(ctx).snap(ctx.snapTargets().snapPoint(pos), radius);
+        const QPointF at = mirror(ctx).snap(ctx.snapTargets().snapPoint(pos),
+                                            PathMirror::hitRadius(zoom(ctx)));
         if (path_append_corner(v, at.x(), at.y(), mods.testFlag(Qt::ShiftModifier))) {
             gesture_ = Gesture::PlacingHandle;
         }
@@ -669,7 +670,7 @@ private:
     void syncMirror(ToolServices& ctx, PictureView& v)
     {
         const PathMirror m = mirror(ctx);
-        path_set_mirror(v, m.on() ? m.axis : 0, m.at, hitRadius(ctx));
+        path_set_mirror(v, m.on() ? m.axis : 0, m.at, PathMirror::hitRadius(zoom(ctx)));
     }
 
     // The subpath being drawn as a curve, for its mirrored preview.

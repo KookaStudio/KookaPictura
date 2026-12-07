@@ -22,6 +22,9 @@ struct PathMirror {
     QSizeF document;
 
     static PathMirror of(int axis, double position, QSizeF document);
+    // The reach of the grips and the snap in document pixels: eight screen
+    // pixels at `zoom`, as the Pen's anchors.
+    static double hitRadius(double zoom);
 
     bool on() const { return axis == 1 || axis == 2; }
     // The axis across the document; null when Off.
