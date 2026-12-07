@@ -75,6 +75,7 @@ pub(super) fn without_merged_image(
         global_light: pictura_core::GlobalLight::default(),
         work_path: Default::default(),
         saved_paths: Vec::new(),
+        clipping_path: None,
         text_styles: Default::default(),
         layer_comps: Default::default(),
         variables: Default::default(),

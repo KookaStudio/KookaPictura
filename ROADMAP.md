@@ -701,8 +701,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Character Styles panel (#519)
 - [x] Navigator proxy colour, Ctrl-drag proxy positioning, zoom buttons, and
       typed zoom (#520)
-- [ ] Make Work Path, clipping-path designation, and the panel-options
+- [x] Make Work Path, clipping-path designation, and the panel-options
       thumbnail size (#521)
+- [ ] Paths and the clipping path in TIFF output (#1761)
 - [ ] Notes Author and Colour options, and the PSD, PDF and TIFF annotation
       round-trip (#522)
 - [x] **The Actions panel and its engine** — the set/action/step tree, Button

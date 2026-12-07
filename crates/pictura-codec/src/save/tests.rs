@@ -64,10 +64,10 @@ fn with_clipping_path(mut doc: Document, name: &str, path: VectorPath) -> Docume
         name: name.to_string(),
         path,
     });
-    let mut data = vec![name.len() as u8];
-    data.extend_from_slice(name.as_bytes());
-    doc.image_resources =
-        crate::encode_image_resources(&[crate::frame_image_resource(2999, "", &data)]).into();
+    doc.clipping_path = Some(pictura_core::path::ClippingPath {
+        name: name.to_string(),
+        flatness: None,
+    });
     doc
 }
 
@@ -826,6 +826,21 @@ fn eps_clipping_path() {
     work_only.work_path = triangle();
     let bytes = eps::write(&raster(&work_only), &o, &work_only, None).unwrap();
     assert!(!String::from_utf8_lossy(&bytes).contains("clip"));
+}
+
+#[test]
+fn eps_clipping_path_flatness() {
+    let mut doc = with_clipping_path(rgba_doc(&[1, 2, 3, 255], 3, 3), "cutout", triangle());
+    let mut o = opts();
+    o.eps_preview = 0;
+    let blank = eps::write(&raster(&doc), &o, &doc, None).unwrap();
+    assert!(!String::from_utf8_lossy(&blank).contains("setflat"));
+    doc.clipping_path.as_mut().unwrap().flatness = Some(8.0);
+    let bytes = eps::write(&raster(&doc), &o, &doc, None).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    let flat = text.find("8 setflat").expect("setflat written");
+    let clip = text.find("clip\n").expect("clip written");
+    assert!(flat < clip, "the flatness is set before the clip");
 }
 
 #[test]

@@ -4,7 +4,9 @@
 
 class QLabel;
 class QListWidget;
+class QMenu;
 class QListWidgetItem;
+class QAction;
 class QToolButton;
 
 namespace pictura {
@@ -19,10 +21,12 @@ struct ToolServices;
 // Work Path to save it, a saved path to rename it. The footer fills the path
 // with the foreground, strokes it with the current brush, loads it as a
 // selection (nonzero winding), and makes or deletes paths; the row menu adds
-// Duplicate Path and a feathered Make Selection. Ported from photorust's
-// PathsPanel.
-// ponytail: Make Work Path from a selection is shown disabled; no panel menu,
-// Clipping Path, or thumbnail-size options; paths are not saved to PSD.
+// Duplicate Path and a feathered Make Selection. Make Work Path traces the
+// selection (Alt-click asks for the tolerance). The panel menu adds Clipping
+// Path (the designated row is bold) and Panel Options' thumbnail size, an
+// app-wide preference. Ported from photorust's PathsPanel.
+// ponytail: Fill / Stroke Path run with the current settings; their option
+// dialogs and the Subpath variants are not wired.
 class PathsPanel : public QWidget {
     Q_OBJECT
 
@@ -36,15 +40,38 @@ public:
     void refresh();
 
     // The footer actions on the selected row; false when nothing happened.
-    bool newPath();
+    // `name` empty takes the next free "Path n".
+    bool newPath(const QString& name = QString());
     bool deletePath();
-    bool duplicatePath();
+    // `name` empty takes "<name> copy".
+    bool duplicatePath(const QString& name = QString());
     bool saveWorkPath(const QString& name);
     bool fillPath();
     bool strokePath();
     bool loadSelection(double feather = 0.0);
+    // Trace the selection into the Work Path within `tolerance` px, which is
+    // remembered as the button's tolerance.
+    bool makeWorkPath(double tolerance);
+
+    // The dialogs behind the panel menu and the Alt-clicked buttons.
+    void openNewPathDialog();
+    void openDuplicatePathDialog();
+    void openSavePathDialog();
+    void openMakeSelectionDialog();
+    void openMakeWorkPathDialog();
+    void openClippingPathDialog();
+    void openPanelOptions();
+
+    // Enable and bind the transcribed panel-menu rows for the current state.
+    void updatePanelMenu(QMenu* menu);
+
+    double workPathTolerance() const { return tolerance_; }
+    // Panel Options thumbnail size: 0 None, 1 Small, 2 Medium, 3 Large.
+    int thumbnailSizeIndex() const { return thumbSizeIndex_; }
+    void setThumbnailSizeIndex(int index);
 
     QListWidget* listForTest() const { return list_; }
+    QToolButton* makeWorkPathButtonForTest() const { return makeWork_; }
 
 private:
     // A row's Qt::UserRole value: a saved path's index, or one of these.
@@ -64,6 +91,8 @@ private:
     void onDoubleClicked(QListWidgetItem* item);
     void onContextMenu(const QPoint& pos);
     void updateFooter();
+    void onMakeWorkPathClicked();
+    QAction* panelAction(QMenu* menu, const char* label) const;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
     PictureView* view_ = nullptr;
@@ -78,6 +107,9 @@ private:
     QToolButton* remove_ = nullptr;
     // refresh() rewrites the list; its signals must not write back.
     bool updating_ = false;
+    // Make Work Path's last tolerance, CS6's 2 px to start.
+    double tolerance_ = 2.0;
+    int thumbSizeIndex_ = 2;
 };
 
 } // namespace pictura

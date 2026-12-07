@@ -1,17 +1,19 @@
 #include "paths_panel.h"
 
 #include "icons.h"
+#include "paths_panel_internal.h"
+#include "session.h"
 #include "api/layers_bridge.h"
 
 #include "tools.h"
 
 #include <QtGui/QFont>
+#include <QtWidgets/QApplication>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
@@ -23,8 +25,6 @@
 namespace pictura {
 
 namespace {
-
-constexpr int kThumbHeight = 32;
 
 // The targeted path as one QPainterPath in document pixels.
 QPainterPath targetPath(const PictureView& v)
@@ -72,20 +72,25 @@ QPainterPath outlinePath(const PictureView& v, int row)
     return out;
 }
 
-// CS6's path thumbnail: the canvas as a white card with the path drawn on it.
-QPixmap thumbnail(const PictureView& v, const QPainterPath& path)
+// CS6's path thumbnail: the canvas as a white card with the path drawn on it,
+// `height` px high; no icon when Panel Options turns thumbnails off.
+QIcon thumbnail(const PictureView& v, const QPainterPath& path, int height)
 {
+    if (height <= 0) {
+        return QIcon();
+    }
     const double w = qMax(1, v.document_width());
     const double h = qMax(1, v.document_height());
-    const double scale = kThumbHeight / h;
-    QPixmap pixmap(qMax(1, qRound(w * scale)), kThumbHeight);
+    const double scale = height / h;
+    QPixmap pixmap(qMax(1, qRound(w * scale)), height);
     pixmap.fill(Qt::white);
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.scale(scale, scale);
     painter.setPen(QPen(Qt::black, 1.0 / scale));
     painter.drawPath(path);
-    return pixmap;
+    painter.end();
+    return QIcon(pixmap);
 }
 
 QToolButton* footerButton(QWidget* parent, const char* iconId, const QString& tip,
@@ -112,7 +117,9 @@ PathsPanel::PathsPanel(QWidget* parent)
     layout->setSpacing(0);
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("pathsList"));
-    list_->setIconSize(QSize(kThumbHeight * 2, kThumbHeight));
+    thumbSizeIndex_ = qBound(0, pictura::loadSession().pathsThumbSize, 3);
+    const int thumb = kPathThumbHeights.at(thumbSizeIndex_);
+    list_->setIconSize(QSize(thumb * 2, thumb));
     list_->setSelectionMode(QAbstractItemView::SingleSelection);
     list_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     list_->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -130,11 +137,8 @@ PathsPanel::PathsPanel(QWidget* parent)
     stroke_ = footerButton(this, "path.stroke", tr("Stroke path with brush"), "pathsStroke");
     load_ = footerButton(this, "path.loadSelection", tr("Load path as a selection"),
                          "pathsLoadSelection");
-    // Tracing a selection into anchors is its own piece of work; the button
-    // keeps the panel's shape, disabled, like other unimplemented controls.
-    makeWork_ = footerButton(this, "path.makeWorkPath", tr("Not implemented yet"),
+    makeWork_ = footerButton(this, "path.makeWorkPath", tr("Make work path from selection"),
                              "pathsMakeWorkPath");
-    makeWork_->setEnabled(false);
     add_ = footerButton(this, "path.newPath", tr("Create new path"), "pathsNew");
     remove_ = footerButton(this, "path.delete", tr("Delete current path"), "pathsDelete");
     for (QToolButton* button : {fill_, stroke_, load_, makeWork_}) {
@@ -153,6 +157,7 @@ PathsPanel::PathsPanel(QWidget* parent)
     connect(fill_, &QToolButton::clicked, this, [this]() { fillPath(); });
     connect(stroke_, &QToolButton::clicked, this, [this]() { strokePath(); });
     connect(load_, &QToolButton::clicked, this, [this]() { loadSelection(); });
+    connect(makeWork_, &QToolButton::clicked, this, &PathsPanel::onMakeWorkPathClicked);
     connect(add_, &QToolButton::clicked, this, [this]() { newPath(); });
     connect(remove_, &QToolButton::clicked, this, [this]() { deletePath(); });
     refresh();
@@ -170,6 +175,7 @@ void PathsPanel::refresh()
     list_->clear();
     if (view_ && view_->has_document()) {
         PictureView& v = *view_;
+        const int thumb = kPathThumbHeights.at(thumbSizeIndex_);
         const QString maskName = paths_vector_mask_name(v);
         const bool layerTarget = path_layer_target(v);
         path_set_layer_target(v, true);
@@ -178,26 +184,33 @@ void PathsPanel::refresh()
             const QString name = QString::fromStdString(std::string(path_target_name(v)));
             // A path-type layer's row is CS6's Type Path; it edits like the shape row.
             const QString label = path_target_is_type(v) ? tr("%1 Type Path") : tr("%1 Shape Path");
-            auto* item = new QListWidgetItem(QIcon(thumbnail(v, targetPath(v))), label.arg(name),
+            auto* item = new QListWidgetItem(thumbnail(v, targetPath(v), thumb), label.arg(name),
                                              list_);
             item->setData(Qt::UserRole, kShapeRow);
         }
         path_set_layer_target(v, layerTarget);
         if (!maskName.isEmpty()) {
-            auto* item = new QListWidgetItem(QIcon(thumbnail(v, outlinePath(v, kMaskRow))),
+            auto* item = new QListWidgetItem(thumbnail(v, outlinePath(v, kMaskRow), thumb),
                                              tr("%1 Vector Mask").arg(maskName), list_);
             item->setData(Qt::UserRole, kMaskRow);
         }
         auto addRow = [&](int row, const QString& name) {
-            auto* item = new QListWidgetItem(QIcon(thumbnail(v, outlinePath(v, row))), name,
+            auto* item = new QListWidgetItem(thumbnail(v, outlinePath(v, row), thumb), name,
                                              list_);
             item->setData(Qt::UserRole, row);
             return item;
         };
         const int saved = paths_saved_count(v);
+        const int clipping = paths_clipping_index(v);
         for (int i = 0; i < saved; ++i) {
             QListWidgetItem* item = addRow(i, paths_saved_name(v, i));
             item->setFlags(item->flags() | Qt::ItemIsEditable);
+            // CS6 sets the clipping path's name in bold.
+            if (i == clipping) {
+                QFont font = item->font();
+                font.setBold(true);
+                item->setFont(font);
+            }
         }
         if (paths_has_work_path(v)) {
             // CS6 sets the temporary Work Path's name in italics.
@@ -274,13 +287,7 @@ void PathsPanel::onDoubleClicked(QListWidgetItem* item)
     if (row >= 0) {
         list_->editItem(item);
     } else if (row == kWorkRow) {
-        bool ok = false;
-        const QString name = QInputDialog::getText(this, tr("Save Path"), tr("Name:"),
-                                                   QLineEdit::Normal,
-                                                   paths_next_name(*view_), &ok);
-        if (ok) {
-            saveWorkPath(name);
-        }
+        openSavePathDialog();
     }
 }
 
@@ -305,18 +312,13 @@ void PathsPanel::onContextMenu(const QPoint& pos)
         return;
     }
     if (chosen == save) {
-        onDoubleClicked(item);
+        openSavePathDialog();
     } else if (chosen == duplicate) {
         duplicatePath();
     } else if (chosen == remove) {
         deletePath();
     } else if (chosen == select) {
-        bool ok = false;
-        const double feather = QInputDialog::getDouble(
-            this, tr("Make Selection"), tr("Feather Radius (pixels):"), 0.0, 0.0, 250.0, 1, &ok);
-        if (ok) {
-            loadSelection(feather);
-        }
+        openMakeSelectionDialog();
     } else if (chosen == fill) {
         fillPath();
     } else if (chosen == stroke) {
@@ -324,12 +326,13 @@ void PathsPanel::onContextMenu(const QPoint& pos)
     }
 }
 
-bool PathsPanel::newPath()
+bool PathsPanel::newPath(const QString& name)
 {
     if (!view_ || !view_->has_document()) {
         return false;
     }
-    const bool made = paths_new(*view_, paths_next_name(*view_)) >= 0;
+    const bool made =
+        paths_new(*view_, name.trimmed().isEmpty() ? paths_next_name(*view_) : name) >= 0;
     refresh();
     return made;
 }
@@ -346,13 +349,13 @@ bool PathsPanel::deletePath()
     return deleted;
 }
 
-bool PathsPanel::duplicatePath()
+bool PathsPanel::duplicatePath(const QString& name)
 {
     const int row = selectedRow();
     if (!view_ || row < 0) {
         return false;
     }
-    const bool copied = paths_duplicate(*view_, row) >= 0;
+    const bool copied = paths_duplicate(*view_, row, name) >= 0;
     refresh();
     return copied;
 }
@@ -403,8 +406,41 @@ void PathsPanel::updateFooter()
     for (QToolButton* button : {fill_, stroke_, load_}) {
         button->setEnabled(has && row != -2);
     }
+    makeWork_->setEnabled(has && view_->has_selection());
     add_->setEnabled(has);
     remove_->setEnabled(has && (row >= 0 || row == kWorkRow || row == kMaskRow));
+}
+
+bool PathsPanel::makeWorkPath(double tolerance)
+{
+    if (!view_ || !view_->has_document()) {
+        return false;
+    }
+    tolerance_ = qBound(kMinWorkPathTolerance, tolerance, kMaxWorkPathTolerance);
+    const bool made = paths_make_work_path(*view_, tolerance_);
+    refresh();
+    return made;
+}
+
+// CS6: a click uses the last tolerance; Alt-click asks for it first.
+void PathsPanel::onMakeWorkPathClicked()
+{
+    if (QApplication::keyboardModifiers() & Qt::AltModifier) {
+        openMakeWorkPathDialog();
+    } else {
+        makeWorkPath(tolerance_);
+    }
+}
+
+void PathsPanel::setThumbnailSizeIndex(int index)
+{
+    thumbSizeIndex_ = qBound(0, index, 3);
+    const int thumb = kPathThumbHeights.at(thumbSizeIndex_);
+    list_->setIconSize(QSize(thumb * 2, thumb));
+    SessionState state = pictura::loadSession();
+    state.pathsThumbSize = thumbSizeIndex_;
+    pictura::saveSession(state);
+    refresh();
 }
 
 // CS6 hides every path when the empty part of the panel is clicked.
