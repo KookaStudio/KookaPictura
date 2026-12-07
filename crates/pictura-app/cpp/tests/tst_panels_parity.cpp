@@ -131,6 +131,11 @@ private slots:
     void compactFlyoutClosesWhenGroupTearsOff();
     void compactFlyoutStaysOpenForTabTearOff();
     void compactFlyoutClosesWhenTabEmptiesIt();
+    void iconGroupDropAppendsBelowNonLastGroup();
+    void iconGroupDropAppendsBelowLastGroup();
+    void iconGroupDropAppendsWithinGroup();
+    void iconGroupDropBoundariesStillCreateGroups();
+    void iconGroupDropIconCentreInsertsAtIndex();
 
 private:
     bool setupLayers();
@@ -614,6 +619,214 @@ void PanelsParityTest::channelRowsFollowLightFamily()
     QVERIFY2(panel->rowTextColorForTest(0).lightness() < 96
                  && panel->rowTextColorForTest(1).lightness() < 96,
              "the channel names follow the light family's dark text");
+}
+
+void PanelsParityTest::iconGroupDropAppendsBelowNonLastGroup()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QTest::qWait(0);
+    pictura::PanelColumn* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column != nullptr);
+    QTest::qWait(0);
+    column->setRailMode(true);
+    QTest::qWait(0);
+
+    pictura::PanelGroup* target = column->groupForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(target != nullptr);
+    QCOMPARE(target->panels().last()->objectName(), QStringLiteral("stylesPanel"));
+    pictura::PanelGroup* source = column->groupForPanel(QStringLiteral("channelsPanel"));
+    QVERIFY(source != nullptr);
+    QVERIFY(source != target);
+    const int groupsBefore = column->compactStripGroupOrderForTest().size();
+    const int countBefore = target->titleCountForTest();
+
+    const QPoint point = column->stripEntryPointForTest(QStringLiteral("stylesPanel"), 2);
+    QVERIFY(!point.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("channelsPanel")));
+    column->dragToForTest(point);
+    QVERIFY2(column->dropIndicatorVisibleForTest(), "the append target draws an indicator");
+    QCOMPARE(column->dropIndexForTest(), countBefore);
+    const QRect indicator = column->dropIndicatorGlobalGeometryForTest();
+    QVERIFY2(indicator.top() >= point.y() - 1, "the line sits at or below the last icon");
+    QVERIFY(column->dropForTest(point));
+    QCoreApplication::processEvents();
+
+    QVERIFY(column->groupForPanel(QStringLiteral("channelsPanel")) == target);
+    QCOMPARE(target->panels().last()->objectName(), QStringLiteral("channelsPanel"));
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore);
+    QCOMPARE(target->titleCountForTest(), countBefore + 1);
+
+    column->setRailMode(false);
+    QCoreApplication::processEvents();
+}
+
+void PanelsParityTest::iconGroupDropAppendsBelowLastGroup()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QTest::qWait(0);
+    pictura::PanelColumn* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column != nullptr);
+    QTest::qWait(0);
+    column->setRailMode(true);
+    QTest::qWait(0);
+
+    pictura::PanelGroup* target = column->groupForPanel(QStringLiteral("navigatorPanel"));
+    QVERIFY(target != nullptr);
+    const QString lastIcon = column->stripOrderForTest().last();
+    QVERIFY(!lastIcon.isEmpty());
+    QCOMPARE(column->groupForPanel(lastIcon), target);
+    QCOMPARE(target->panels().last()->objectName(), lastIcon);
+    pictura::PanelGroup* source = column->groupForPanel(QStringLiteral("channelsPanel"));
+    QVERIFY(source != nullptr);
+    QVERIFY(source != target);
+    const int groupsBefore = column->compactStripGroupOrderForTest().size();
+    const int countBefore = target->titleCountForTest();
+
+    const QPoint point = column->stripEntryPointForTest(lastIcon, 2);
+    QVERIFY2(!point.isNull(), qPrintable(lastIcon));
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("channelsPanel")));
+    column->dragToForTest(point);
+    QCOMPARE(column->dropIndexForTest(), countBefore);
+    QVERIFY(column->dropForTest(point));
+    QCoreApplication::processEvents();
+
+    QVERIFY(column->groupForPanel(QStringLiteral("channelsPanel")) == target);
+    QCOMPARE(target->panels().last()->objectName(), QStringLiteral("channelsPanel"));
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore);
+
+    column->setRailMode(false);
+    QCoreApplication::processEvents();
+}
+
+void PanelsParityTest::iconGroupDropAppendsWithinGroup()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QTest::qWait(0);
+    pictura::PanelColumn* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column != nullptr);
+    QTest::qWait(0);
+    column->setRailMode(true);
+    QTest::qWait(0);
+
+    pictura::PanelGroup* target = column->groupForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(target != nullptr);
+    QCOMPARE(target->panels().first()->objectName(), QStringLiteral("colorPanel"));
+    QCOMPARE(target->panels().last()->objectName(), QStringLiteral("stylesPanel"));
+    const int groupsBefore = column->compactStripGroupOrderForTest().size();
+    const int countBefore = target->titleCountForTest();
+
+    const QPoint point = column->stripEntryPointForTest(QStringLiteral("stylesPanel"), 2);
+    QVERIFY(!point.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("colorPanel")));
+    column->dragToForTest(point);
+    QCOMPARE(column->dropIndexForTest(), countBefore);
+    QVERIFY(column->dropForTest(point));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(target->panels().at(0)->objectName(), QStringLiteral("swatchesPanel"));
+    QCOMPARE(target->panels().at(1)->objectName(), QStringLiteral("stylesPanel"));
+    QCOMPARE(target->panels().last()->objectName(), QStringLiteral("colorPanel"));
+    QCOMPARE(target->titleCountForTest(), countBefore);
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore);
+
+    column->setRailMode(false);
+    QCoreApplication::processEvents();
+}
+
+void PanelsParityTest::iconGroupDropBoundariesStillCreateGroups()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QTest::qWait(0);
+    pictura::PanelColumn* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column != nullptr);
+    QTest::qWait(0);
+    column->setRailMode(true);
+    QTest::qWait(0);
+
+    const int groupsBefore = column->compactStripGroupOrderForTest().size();
+    const QPoint divider = column->compactStripBoundaryPointForTest(1);
+    QVERIFY(!divider.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("channelsPanel")));
+    column->dragToForTest(divider);
+    QVERIFY(column->dropForTest(divider));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore + 1);
+    pictura::PanelGroup* between = column->groupForPanel(QStringLiteral("channelsPanel"));
+    QVERIFY(between != nullptr);
+    QCOMPARE(between->titleCountForTest(), 1);
+    QCOMPARE(column->compactStripGroupOrderForTest().indexOf(between->objectName()), 1);
+
+    const int count = column->compactStripGroupOrderForTest().size();
+    const QPoint below = column->compactStripBoundaryPointForTest(count);
+    QVERIFY(!below.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("colorPanel")));
+    column->dragToForTest(below);
+    QVERIFY(column->dropForTest(below));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore + 2);
+    pictura::PanelGroup* end = column->groupForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(end != nullptr);
+    QCOMPARE(end->titleCountForTest(), 1);
+    QCOMPARE(column->compactStripGroupOrderForTest().last(), end->objectName());
+
+    const QPoint above = column->compactStripBoundaryPointForTest(0);
+    QVERIFY(!above.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("swatchesPanel")));
+    column->dragToForTest(above);
+    QVERIFY(column->dropForTest(above));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore + 3);
+    pictura::PanelGroup* top = column->groupForPanel(QStringLiteral("swatchesPanel"));
+    QVERIFY(top != nullptr);
+    QCOMPARE(top->titleCountForTest(), 1);
+    QCOMPARE(column->compactStripGroupOrderForTest().first(), top->objectName());
+
+    column->setRailMode(false);
+    QCoreApplication::processEvents();
+}
+
+void PanelsParityTest::iconGroupDropIconCentreInsertsAtIndex()
+{
+    window_->resize(1100, 700);
+    window_->show();
+    QTest::qWait(0);
+    pictura::PanelColumn* column = window_->restoreLegacyDefaultForTest();
+    QVERIFY(column != nullptr);
+    QTest::qWait(0);
+    column->setRailMode(true);
+    QTest::qWait(0);
+
+    pictura::PanelGroup* target = column->groupForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(target != nullptr);
+    const int targetIndex = target->indexOfPanel(QStringLiteral("swatchesPanel"));
+    QVERIFY(targetIndex >= 0);
+    pictura::PanelGroup* source = column->groupForPanel(QStringLiteral("channelsPanel"));
+    QVERIFY(source != nullptr);
+    QVERIFY(source != target);
+    const int groupsBefore = column->compactStripGroupOrderForTest().size();
+
+    const QPoint point = column->stripEntryPointForTest(QStringLiteral("swatchesPanel"), 0);
+    QVERIFY(!point.isNull());
+    QVERIFY(column->beginStripDragForTest(QStringLiteral("channelsPanel")));
+    column->dragToForTest(point);
+    QCOMPARE(column->dropIndexForTest(), targetIndex);
+    QVERIFY(column->dropForTest(point));
+    QCoreApplication::processEvents();
+
+    QVERIFY(column->groupForPanel(QStringLiteral("channelsPanel")) == target);
+    QCOMPARE(target->indexOfPanel(QStringLiteral("channelsPanel")), targetIndex);
+    QCOMPARE(target->indexOfPanel(QStringLiteral("swatchesPanel")), targetIndex + 1);
+    QCOMPARE(column->compactStripGroupOrderForTest().size(), groupsBefore);
+
+    column->setRailMode(false);
+    QCoreApplication::processEvents();
 }
 
 void PanelsParityTest::redockAllFloats(pictura::PanelColumn* column)

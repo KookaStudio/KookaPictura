@@ -241,6 +241,187 @@ QWidget* PanelColumn::stripGroupBoxFor(PanelGroup* group) const
     return stripGroupBoxes_.value(group, nullptr);
 }
 
+bool PanelColumn::resolveIconicDrop(const QPoint& globalPos, DropTarget& target) const
+{
+    if (!iconStrip_ || !iconStrip_->isVisible() || stripEntries_.isEmpty()) {
+        return false;
+    }
+    if (!iconStrip_->rect().contains(iconStrip_->mapFromGlobal(globalPos))) {
+        return false;
+    }
+    // M44 C3 proximity rule, in order:
+    //   1. a direct hit on an icon inserts into that group at that place;
+    //   2. an inter-group divider creates a new group at that boundary;
+    //   3. within (or very close to) a group's container inserts into it;
+    //   4. beyond the top/bottom group creates a new group at that end.
+    // #1732: below a group's last icon (its button's lower half and the
+    // container under it) appends to that group; the gap and the strip ends
+    // keep rules 2 and 4.
+
+    // 1. A hit on a strip button's interior inserts into the group that owns it.
+    for (int i = 0; i < stripEntries_.size(); ++i) {
+        const StripEntry& entry = stripEntries_.at(i);
+        QToolButton* button = entry.button;
+        if (!button || !entry.group) {
+            continue;
+        }
+        const QRect row(button->mapToGlobal(QPoint(0, 0)), button->size());
+        if (row.adjusted(0, 2, 0, -2).contains(globalPos)) {
+            target.valid = true;
+            target.group = entry.group;
+            target.stripIndex = i;
+            if (dragIsPanel_) {
+                // The lower half of a group's last icon is the end-of-group
+                // append target, mirroring a drop past the last tab.
+                const bool lastInGroup = i + 1 >= stripEntries_.size()
+                    || stripEntries_.at(i + 1).group != entry.group;
+                target.kind = DropKind::IntoGroup;
+                target.onTabBar = true;
+                if (lastInGroup && globalPos.y() > row.center().y()) {
+                    target.tabIndex = entry.group->titleCountForTest();
+                    target.stripIndex = i + 1;
+                } else {
+                    target.tabIndex = entry.group->indexOfPanel(entry.name);
+                }
+            } else {
+                const int gi = groups_.indexOf(entry.group);
+                const bool below = globalPos.y() > row.center().y();
+                target.kind = below ? DropKind::BelowGroup : DropKind::AboveGroup;
+                target.boundary = below ? gi + 1 : gi;
+            }
+            return true;
+        }
+    }
+
+    // 2. The divider between two groups is a new-group boundary.
+    for (const StripDivider& divider : stripDividers_) {
+        if (!divider.widget || !divider.after) {
+            continue;
+        }
+        const QRect r(divider.widget->mapToGlobal(QPoint(0, 0)), divider.widget->size());
+        if (r.adjusted(0, -kCompactNearBand - 1, 0, kCompactNearBand + 1).contains(globalPos)) {
+            const int after = groups_.indexOf(divider.after);
+            target.valid = true;
+            target.group = divider.after;
+            target.boundary = after >= 0 ? after : groups_.size();
+            target.kind = DropKind::AboveGroup;
+            target.stripIndex = stripInsertionIndexAt(globalPos);
+            return true;
+        }
+    }
+
+    // M47: a hit on a group's grip creates a new group directly above it.
+    for (PanelGroup* group : groups_) {
+        if (!group) {
+            continue;
+        }
+        QWidget* box = stripGroupBoxFor(group);
+        if (!box) {
+            continue;
+        }
+        QWidget* grip = box->findChild<QWidget*>(QStringLiteral("panelIconGroupGrip"));
+        if (!grip) {
+            continue;
+        }
+        const QRect gripRect(grip->mapToGlobal(QPoint(0, 0)), grip->size());
+        if (gripRect.contains(globalPos)) {
+            target.valid = true;
+            target.group = group;
+            target.kind = DropKind::AboveGroup;
+            target.boundary = groups_.indexOf(group);
+            target.stripIndex = stripInsertionIndexAt(globalPos);
+            return true;
+        }
+    }
+
+    // 3. Within (or very close to) a group container.
+    for (int gi = 0; gi < groups_.size(); ++gi) {
+        PanelGroup* group = groups_.at(gi);
+        if (!group) {
+            continue;
+        }
+        QWidget* box = stripGroupBoxFor(group);
+        if (!box) {
+            continue;
+        }
+        const QRect r(box->mapToGlobal(QPoint(0, 0)), box->size());
+        if (r.adjusted(0, -kCompactNearBand, 0, kCompactNearBand).contains(globalPos)) {
+            target.valid = true;
+            target.group = group;
+            target.stripIndex = stripInsertionIndexAt(globalPos);
+            if (dragIsPanel_) {
+                // The container under a group's last icon also appends; rule 1
+                // already claimed the button's lower half.
+                int last = -1;
+                for (int i = stripEntries_.size() - 1; i >= 0; --i) {
+                    if (stripEntries_.at(i).group == group) {
+                        last = i;
+                        break;
+                    }
+                }
+                QToolButton* lastButton = last >= 0 ? stripEntries_.at(last).button : nullptr;
+                const int lastCenterY = lastButton
+                    ? lastButton->mapToGlobal(QPoint(0, lastButton->height() / 2)).y()
+                    : 0;
+                if (lastButton && globalPos.y() > lastCenterY) {
+                    target.kind = DropKind::IntoGroup;
+                    target.onTabBar = true;
+                    target.tabIndex = group->titleCountForTest();
+                    target.stripIndex = last + 1;
+                } else {
+                    target.kind = DropKind::OnStrip;
+                    target.onStrip = true;
+                }
+            } else {
+                const bool below = globalPos.y() > r.center().y();
+                target.kind = below ? DropKind::BelowGroup : DropKind::AboveGroup;
+                target.boundary = below ? gi + 1 : gi;
+            }
+            return true;
+        }
+    }
+
+    // 4. Between groups, above the top, or below the bottom: a new group there.
+    int boundary = groups_.size();
+    for (int gi = 0; gi < groups_.size(); ++gi) {
+        QWidget* box = stripGroupBoxFor(groups_.at(gi));
+        if (!box) {
+            continue;
+        }
+        const QRect r(box->mapToGlobal(QPoint(0, 0)), box->size());
+        if (globalPos.y() < r.center().y()) {
+            boundary = gi;
+            break;
+        }
+    }
+    target.valid = true;
+    target.boundary = boundary;
+    target.kind = DropKind::AboveGroup;
+    target.stripIndex = stripInsertionIndexAt(globalPos);
+    return true;
+}
+
+int PanelColumn::stripInsertionIndexAt(const QPoint& globalPos) const
+{
+    if (!iconStrip_ || !iconStrip_->isVisible()) {
+        return -1;
+    }
+    if (!iconStrip_->rect().contains(iconStrip_->mapFromGlobal(globalPos))) {
+        return -1;
+    }
+    for (int i = 0; i < stripEntries_.size(); ++i) {
+        QToolButton* button = stripEntries_.at(i).button;
+        if (!button) {
+            continue;
+        }
+        const int centerY = button->mapToGlobal(QPoint(0, button->height() / 2)).y();
+        if (globalPos.y() < centerY) {
+            return i;
+        }
+    }
+    return stripEntries_.size();
+}
+
 void PanelColumn::updateIconStripLabels()
 {
     // M44: show the label as soon as the row has room beyond the icon button and
