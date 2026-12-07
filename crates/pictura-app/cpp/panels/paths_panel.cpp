@@ -20,7 +20,10 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace pictura {
 
@@ -110,6 +113,7 @@ std::uint32_t argb(const QColor& color) { return color.rgba(); }
 
 PathsPanel::PathsPanel(QWidget* parent)
     : QWidget(parent)
+    , strokeTool_(ToolId::Brush)
 {
     setWindowTitle(tr("Paths"));
     auto* layout = new QVBoxLayout(this);
@@ -154,8 +158,10 @@ PathsPanel::PathsPanel(QWidget* parent)
     connect(list_, &QListWidget::itemChanged, this, &PathsPanel::onItemChanged);
     connect(list_, &QListWidget::itemDoubleClicked, this, &PathsPanel::onDoubleClicked);
     connect(list_, &QListWidget::customContextMenuRequested, this, &PathsPanel::onContextMenu);
-    connect(fill_, &QToolButton::clicked, this, [this]() { fillPath(); });
-    connect(stroke_, &QToolButton::clicked, this, [this]() { strokePath(); });
+    fill_->installEventFilter(this);
+    stroke_->installEventFilter(this);
+    connect(fill_, &QToolButton::clicked, this, &PathsPanel::onFillClicked);
+    connect(stroke_, &QToolButton::clicked, this, &PathsPanel::onStrokeClicked);
     connect(load_, &QToolButton::clicked, this, [this]() { loadSelection(); });
     connect(makeWork_, &QToolButton::clicked, this, &PathsPanel::onMakeWorkPathClicked);
     connect(add_, &QToolButton::clicked, this, [this]() { newPath(); });
@@ -372,24 +378,110 @@ bool PathsPanel::saveWorkPath(const QString& name)
 
 bool PathsPanel::fillPath()
 {
-    const QColor foreground = tools_ ? tools_->foreground() : QColor(Qt::black);
-    return onSelected([&](PictureView& v) { return paths_fill(v, argb(foreground)); });
+    return fillPath(fillSettings_, !selectedSubpaths().isEmpty());
 }
 
 bool PathsPanel::strokePath()
 {
-    const QColor foreground = tools_ ? tools_->foreground() : QColor(Qt::black);
-    const auto* controller = dynamic_cast<const ToolController*>(tools_);
-    PaintOptions* paint = controller ? controller->optionsFor<PaintOptions>(ToolId::Brush)
-                                     : nullptr;
-    const int size = paint ? paint->size() : 5;
-    const int hardness = paint ? paint->hardness() : 100;
-    const int opacity = paint ? paint->opacity() : 100;
-    const int flow = paint ? paint->flow() : 100;
-    const int spacing = paint ? paint->spacing() : 25;
+    return strokePath(strokeTool_, simulatePressure_, !selectedSubpaths().isEmpty());
+}
+
+bool PathsPanel::fillPath(const FillSettings& settings, bool subpath)
+{
+    const QList<int> subpaths = subpath ? selectedSubpaths() : QList<int>();
+    if (subpath && subpaths.isEmpty()) {
+        return false;
+    }
+    const QColor color = settings.foreground
+                             ? (tools_ ? tools_->foreground() : QColor(Qt::black))
+                             : settings.color;
+    const auto* pattern = reinterpret_cast<const std::uint8_t*>(settings.pattern.constData());
     return onSelected([&](PictureView& v) {
-        return paths_stroke(v, argb(foreground), size, hardness, opacity, flow, spacing);
+        return paths_fill_with(
+            v, ::rust::Slice<const std::int32_t>(subpaths.constData(), size_t(subpaths.size())),
+            settings.contents, argb(color),
+            ::rust::Slice<const std::uint8_t>(pattern, size_t(settings.pattern.size())),
+            settings.script, settings.mode, settings.opacity, settings.preserveTransparency,
+            settings.feather, settings.antiAlias);
     });
+}
+
+bool PathsPanel::strokePath(ToolId tool, bool simulatePressure, bool subpath)
+{
+    auto* controller = dynamic_cast<ToolController*>(tools_);
+    if (!controller || !view_ || controller->view() != view_) {
+        return false;
+    }
+    const QList<int> subpaths = subpath ? selectedSubpaths() : QList<int>();
+    if (subpath && subpaths.isEmpty()) {
+        return false;
+    }
+    return onSelected([&](PictureView& v) {
+        const ::rust::Vec<double> packed = paths_stroke_runs(
+            v, ::rust::Slice<const std::int32_t>(subpaths.constData(), size_t(subpaths.size())),
+            simulatePressure);
+        std::vector<std::vector<ToolController::PathStrokeSample>> runs;
+        for (std::size_t i = 0; i < packed.size();) {
+            const auto count = std::size_t(packed[i++]);
+            auto& run = runs.emplace_back();
+            for (std::size_t k = 0; k < count && i + 3 <= packed.size(); ++k, i += 3) {
+                run.push_back({QPointF(packed[i], packed[i + 1]), packed[i + 2]});
+            }
+        }
+        if (runs.empty()) {
+            return false;
+        }
+        paths_history_group_begin(v, subpath ? tr("Stroke Subpath") : tr("Stroke Path"));
+        controller->strokeAlongPath(tool, runs);
+        return paths_history_group_end(v);
+    });
+}
+
+QList<int> PathsPanel::selectedSubpaths() const
+{
+    const auto* controller = dynamic_cast<const ToolController*>(tools_);
+    if (!controller || !view_ || !view_->has_document() || controller->view() != view_) {
+        return {};
+    }
+    const ToolId tool = controller->activeTool();
+    if (tool != ToolId::PathSelection && tool != ToolId::DirectSelection) {
+        return {};
+    }
+    const auto* session = dynamic_cast<const PathSelectionSession*>(controller->handlerFor(tool));
+    const int row = selectedRow();
+    // The tool edits a layer's outline (shape or vector mask) or the panel's
+    // active path; its subpaths count only when that is the selected row.
+    if (!session || row == -2
+        || path_target_is_layer(*view_) != (row == kShapeRow || row == kMaskRow)) {
+        return {};
+    }
+    QList<int> out = session->selectedComponents();
+    const QList<int> anchors = session->selectedAnchors();
+    for (int i = 0; i + 1 < anchors.size(); i += 2) {
+        out.append(anchors.at(i));
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
+// CS6: a click repeats the last settings; Alt-click opens the dialog.
+void PathsPanel::onFillClicked()
+{
+    if (std::exchange(altClick_, false) || QApplication::keyboardModifiers() & Qt::AltModifier) {
+        openFillPathDialog(!selectedSubpaths().isEmpty());
+    } else {
+        fillPath();
+    }
+}
+
+void PathsPanel::onStrokeClicked()
+{
+    if (std::exchange(altClick_, false) || QApplication::keyboardModifiers() & Qt::AltModifier) {
+        openStrokePathDialog(!selectedSubpaths().isEmpty());
+    } else {
+        strokePath();
+    }
 }
 
 bool PathsPanel::loadSelection(double feather)
@@ -446,6 +538,9 @@ void PathsPanel::setThumbnailSizeIndex(int index)
 // CS6 hides every path when the empty part of the panel is clicked.
 bool PathsPanel::eventFilter(QObject* watched, QEvent* event)
 {
+    if ((watched == fill_ || watched == stroke_) && event->type() == QEvent::MouseButtonRelease) {
+        altClick_ = static_cast<QMouseEvent*>(event)->modifiers().testFlag(Qt::AltModifier);
+    }
     if (watched == list_->viewport() && event->type() == QEvent::MouseButtonPress) {
         const auto* press = static_cast<QMouseEvent*>(event);
         if (!list_->itemAt(press->position().toPoint())) {

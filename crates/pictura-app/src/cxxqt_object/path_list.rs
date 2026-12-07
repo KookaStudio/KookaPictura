@@ -14,10 +14,12 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod clipping;
+mod fill_stroke;
 mod imp;
 
 use super::qobject::PictureView;
 use clipping::*;
+use fill_stroke::*;
 use imp::*;
 
 #[cxx_qt::bridge]
@@ -85,6 +87,31 @@ pub mod ffi {
             flow: i32,
             spacing: i32,
         ) -> bool;
+
+        /// Fill Path / Fill Subpath: fill the targeted path's nonzero interior (only subpaths `subpaths` when not empty) on the active pixel layer, inside the selection. `contents` 0 is `color` (`0xAARRGGBB`), 1 the native pattern `preset` laid out by `script` (0-5), 2 the History Brush's source state. Coverage is hard-edged at 50 % without `antialias`, then feathered by `feather` px. Records "Fill Path" or "Fill Subpath"; false when nothing is enclosed or the layer cannot be painted.
+        #[allow(clippy::too_many_arguments)]
+        fn paths_fill_with(
+            view: Pin<&mut PictureView>,
+            subpaths: &[i32],
+            contents: i32,
+            color: u32,
+            preset: &[u8],
+            script: i32,
+            mode: &QString,
+            opacity: i32,
+            preserve_transparency: bool,
+            feather: f64,
+            antialias: bool,
+        ) -> bool;
+
+        /// Stroke Path's sample runs over the targeted path (only `subpaths` when not empty), resampled at most 2 px apart: per run its sample count `n`, then `n` `x, y, pressure` triples. With `simulate` the pressure tapers from 0 at each end to 1 midway; otherwise it is 1.
+        fn paths_stroke_runs(view: &PictureView, subpaths: &[i32], simulate: bool) -> Vec<f64>;
+
+        /// Open a history group: edits record no state until `paths_history_group_end`, which records them as one `label` state. False while a group is open.
+        fn paths_history_group_begin(view: Pin<&mut PictureView>, label: &QString) -> bool;
+
+        /// Close the open history group; true when it recorded a state.
+        fn paths_history_group_end(view: Pin<&mut PictureView>) -> bool;
 
         /// Stroke a magnetic path while preserving its live rollback state.
         fn paths_stroke_magnetic(

@@ -864,7 +864,10 @@ free	paths_clipping_index	paths_clipping_index	api/layers_bridge.h	pictura_app/s
 free	paths_delete	paths_delete	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_duplicate	paths_duplicate	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_fill	paths_fill	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_fill_with	paths_fill_with	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_has_work_path	paths_has_work_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_history_group_begin	paths_history_group_begin	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_history_group_end	paths_history_group_end	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_make_selection	paths_make_selection	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_make_work_path	paths_make_work_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_new	paths_new	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
@@ -878,6 +881,7 @@ free	paths_set_active	paths_set_active	api/layers_bridge.h	pictura_app/src/cxxqt
 free	paths_set_clipping	paths_set_clipping	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_stroke	paths_stroke	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_stroke_magnetic	paths_stroke_magnetic	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_stroke_runs	paths_stroke_runs	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_vector_mask_name	paths_vector_mask_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	pattern_thumbnail	pattern_thumbnail	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	patterns_available	patterns_available	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
@@ -1032,6 +1036,7 @@ free	count_set_visible	count_set_visible	api/paint_bridge.h	pictura_app/src/cxxq
 free	document_size_bytes	document_size_bytes	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	draw_gradient	draw_gradient	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_fill	edit_fill	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
+free	edit_fill_history	edit_fill_history	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_fill_preset	edit_fill_preset	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_refused_for_memory	edit_refused_for_memory	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	edit_refused_for_scratch	edit_refused_for_scratch	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h

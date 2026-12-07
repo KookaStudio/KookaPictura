@@ -165,6 +165,17 @@ pub mod ffi {
             preserve_transparency: bool,
         ) -> bool;
 
+        /// `Edit ▸ Fill…` with History: fill the active pixel layer (its
+        /// selection when there is one) from the History Brush's source state
+        /// at `opacity` 0–100 % in Brush mode `mode`. One "Fill" state; false
+        /// for a mask or Quick Mask target or when the source lacks the layer.
+        fn edit_fill_history(
+            view: Pin<&mut PictureView>,
+            mode: &QString,
+            opacity: i32,
+            preserve_transparency: bool,
+        ) -> bool;
+
         /// `Edit ▸ Stroke…`: outline the active selection on the active pixel
         /// layer with a solid `color` (`0xAARRGGBB`) band `width` px wide,
         /// `position` 0 Inside / 1 Center / 2 Outside, at `opacity` 0–100 % in
