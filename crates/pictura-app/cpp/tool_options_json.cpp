@@ -282,6 +282,7 @@ struct PaintFields {
     BrushDynamics dynamics;
     bool bristleEnabled;
     int bristleShape, bristleDensity, bristleLength, bristleThickness, bristleStiffness;
+    bool noise, smoothing;
 };
 
 template <typename F> void fields(PaintFields& o, F&& f)
@@ -359,6 +360,30 @@ template <typename F> void fields(PaintFields& o, F&& f)
     f("lockPose", o.dynamics.lockPose);
     f("lockTexture", o.dynamics.lockTexture);
     f("lockDual", o.dynamics.lockDual);
+    f("textureEnabled", o.dynamics.textureEnabled);
+    f("texturePattern", o.dynamics.texturePattern);
+    f("textureInvert", o.dynamics.textureInvert);
+    f("textureScale", o.dynamics.textureScale);
+    f("textureEachTip", o.dynamics.textureEachTip);
+    f("textureMode", o.dynamics.textureMode);
+    f("textureDepth", o.dynamics.textureDepth);
+    f("textureMinDepth", o.dynamics.textureMinDepth);
+    f("textureDepthJitter", o.dynamics.textureDepthJitter);
+    f("textureDepthControl", o.dynamics.textureDepthControl);
+    f("textureDepthFade", o.dynamics.textureDepthFade);
+    f("textureBrightness", o.dynamics.textureBrightness);
+    f("textureContrast", o.dynamics.textureContrast);
+    f("protectTexture", o.dynamics.protectTexture);
+    f("dualEnabled", o.dynamics.dualEnabled);
+    f("dualMode", o.dynamics.dualMode);
+    f("dualSize", o.dynamics.dualSize);
+    f("dualHardness", o.dynamics.dualHardness);
+    f("dualSpacing", o.dynamics.dualSpacing);
+    f("dualScatter", o.dynamics.dualScatter);
+    f("dualBothAxes", o.dynamics.dualBothAxes);
+    f("dualCount", o.dynamics.dualCount);
+    f("noise", o.noise);
+    f("smoothing", o.smoothing);
     f("bristleEnabled", o.bristleEnabled);
     f("bristleShape", o.bristleShape);
     f("bristleDensity", o.bristleDensity);
@@ -375,7 +400,7 @@ PaintFields paintFields(const PaintOptions& p)
             p.pressureOpacity(), p.flipX(),  p.flipY(),       p.penTip(),
             p.aliased(),      p.wetEdges(), p.dynamics(),    p.bristleEnabled(),
             p.bristleShape(), p.bristleDensity(), p.bristleLength(),
-            p.bristleThickness(), p.bristleStiffness()};
+            p.bristleThickness(), p.bristleStiffness(), p.noise(), p.smoothing()};
 }
 
 void applyPaint(PaintOptions& p, const PaintFields& v)
@@ -397,6 +422,8 @@ void applyPaint(PaintOptions& p, const PaintFields& v)
     p.setPenTip(v.penTip);
     p.setAliased(v.aliased);
     p.setWetEdges(v.wetEdges);
+    p.setNoise(v.noise);
+    p.setSmoothing(v.smoothing);
     p.setDynamics(v.dynamics);
     p.setBristleEnabled(v.bristleEnabled);
     p.setBristleShape(v.bristleShape);

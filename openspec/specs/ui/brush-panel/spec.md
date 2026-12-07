@@ -18,13 +18,20 @@ be disabled because a bristle tip has neither. The page SHALL show a tip-shape
 indicator and a stroke preview painted by the engine with the current tip, and
 SHALL follow tip changes made elsewhere.
 
-The option-set list SHALL also offer Shape Dynamics, Scattering, Color
-Dynamics, Transfer, and Brush Pose. Each SHALL have an enable checkbox that
-turns the set on or off without discarding its values, a page on the right with
-its controls, and a padlock that retains the set across preset switches. The
-list SHALL show the set's values when selected and SHALL follow changes made
-elsewhere. Texture and Dual Brush SHALL remain visible and disabled until their
-changes land.
+The option-set list SHALL also offer Shape Dynamics, Scattering, Texture, Dual
+Brush, Color Dynamics, Transfer, and Brush Pose. Each SHALL have an enable
+checkbox that turns the set on or off without discarding its values, a page on
+the right with its controls, and a padlock that retains the set across preset
+switches. The list SHALL show the set's values when selected and SHALL follow
+changes made elsewhere. The Texture page SHALL enable Minimum Depth, Depth
+Jitter, and Depth Control only while Texture Each Tip is on. The Dual Brush
+page SHALL offer only round secondary tips.
+
+The list SHALL end with the Noise, Wet Edges, Build-up, Smoothing, and Protect
+Texture toggles: each SHALL be checkable, SHALL have a page describing it, and
+SHALL have no padlock. Wet Edges SHALL be the brush's Wet Edges flag that
+presets set, and SHALL follow changes made elsewhere. No row SHALL be a
+disabled placeholder.
 
 #### Scenario: Roundness reaches the brush
 
@@ -63,6 +70,41 @@ changes land.
 - **WHEN** the Bristle Tip toggle is checked
 - **THEN** Hardness and Roundness are disabled while the bristle fields are
   enabled
+
+#### Scenario: Tablet tilt reaches the stroke
+
+- **WHEN** a tablet event reports tilt and rotation over the canvas
+- **THEN** the next dab's dynamics receive those values
+
+#### Scenario: Every set row is live
+
+- **WHEN** each of Texture, Dual Brush, Noise, Wet Edges, Smoothing, and Protect Texture is selected
+- **THEN** the row is enabled and checkable, its page opens with no "not implemented" text, and only Texture and Dual Brush enable the padlock
+
+#### Scenario: The Texture page writes the model
+
+- **WHEN** the Texture row is checked and Pattern, Mode, Invert, Scale, Depth, and Contrast are changed
+- **THEN** the brush's texture values match, and the Mode list has the ten CS6 modes
+
+#### Scenario: Each Tip gates the depth variance
+
+- **WHEN** Texture Each Tip is off and then turned on
+- **THEN** Minimum Depth, Depth Jitter, and Depth Control are disabled and then enabled
+
+#### Scenario: The Dual Brush page writes the model
+
+- **WHEN** the Dual Brush row is checked, a Soft Round tip is chosen, and Size, Mode, Count, and Both Axes are changed
+- **THEN** the brush's secondary size, hardness, mode, count, and axes match, the tip list holds round tips only, and no Flip control is shown
+
+#### Scenario: Toggle rows follow the brush
+
+- **WHEN** the Noise, Smoothing, Wet Edges, and Protect Texture rows are checked, then Wet Edges and Noise are cleared elsewhere
+- **THEN** the brush reports each toggle and the rows follow the outside change
+
+#### Scenario: The sets reach the stroke
+
+- **WHEN** the panel's stroke preview is painted with Dual Brush and then with Texture on
+- **THEN** each paints fewer pixels than the plain tip, and turning them off restores the plain preview
 
 ### Requirement: Shared brush tip
 

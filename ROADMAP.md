@@ -468,9 +468,10 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Pattern Overlay Snap To Origin (#606)
 - [x] Bristle brushes (#607)
 - [ ] `.abr` libraries, the Brush Presets panel, and ABR v10 reading (#608)
-- [ ] Brush Texture and Dual Brush; the Control model, Shape Dynamics,
-      Scattering, Color Dynamics, Transfer, Brush Pose, and per-set padlocks
-      ship (#492)
+- [x] Brush dynamics: the Control model, Shape Dynamics, Scattering,
+      Texture, Dual Brush, Color Dynamics, Transfer, Brush Pose, per-set
+      padlocks, Noise, Wet Edges, Smoothing, and Protect Texture (#492, #1734)
+- [ ] Sampled secondary tips and Flip for the Dual Brush (#1752)
 - [ ] Sampled, erodible and airbrush tips, and Define Brush Preset
       (#493)
 

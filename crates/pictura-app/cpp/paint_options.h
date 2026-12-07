@@ -15,7 +15,10 @@ namespace pictura {
 // Dynamics: `count` dabs per step (1-16), each offset up to `scatter` % of the
 // diameter, shrunk by up to `sizeJitter` %, turned by up to ±`angleJitter`°,
 // and flattened by up to `roundnessJitter` %. The rest are the Control model
-// and the Color Dynamics, Transfer, and Brush Pose sets. Controls are 0 Off,
+// and the Texture, Dual Brush, Color Dynamics, Transfer, and Brush Pose sets.
+// Texture modes index Multiply, Subtract, Darken, Overlay, Color Dodge, Color
+// Burn, Linear Burn, Hard Mix, Linear Height, Height; Dual Brush modes index
+// the same list without Subtract and Height. Controls are 0 Off,
 // 1 Fade, 2 Pen Pressure, 3 Pen Tilt, 4 Stylus Wheel, 5 Rotation,
 // 6 Initial Direction, 7 Direction; each `*Fade` is the Fade step count.
 struct BrushDynamics {
@@ -81,6 +84,31 @@ struct BrushDynamics {
     bool lockTexture = false;
     bool lockDual = false;
 
+    bool textureEnabled = false;
+    int texturePattern = 0;
+    bool textureInvert = false;
+    int textureScale = 100;
+    bool textureEachTip = false;
+    int textureMode = 0;
+    int textureDepth = 100;
+    int textureMinDepth = 0;
+    int textureDepthJitter = 0;
+    int textureDepthControl = 0;
+    int textureDepthFade = 25;
+    int textureBrightness = 0;
+    int textureContrast = 0;
+    // Protect Texture: choosing a brush preset keeps this pattern and scale.
+    bool protectTexture = false;
+
+    bool dualEnabled = false;
+    int dualMode = 0;
+    int dualSize = 25;
+    int dualHardness = 100;
+    int dualSpacing = 25;
+    int dualScatter = 0;
+    bool dualBothAxes = false;
+    int dualCount = 1;
+
     bool operator==(const BrushDynamics& o) const
     {
         return scatter == o.scatter && count == o.count && sizeJitter == o.sizeJitter
@@ -110,7 +138,20 @@ struct BrushDynamics {
             && overridePressure == o.overridePressure && lockShape == o.lockShape
             && lockScatter == o.lockScatter && lockColor == o.lockColor
             && lockTransfer == o.lockTransfer && lockPose == o.lockPose
-            && lockTexture == o.lockTexture && lockDual == o.lockDual;
+            && lockTexture == o.lockTexture && lockDual == o.lockDual
+            && textureEnabled == o.textureEnabled && texturePattern == o.texturePattern
+            && textureInvert == o.textureInvert && textureScale == o.textureScale
+            && textureEachTip == o.textureEachTip && textureMode == o.textureMode
+            && textureDepth == o.textureDepth && textureMinDepth == o.textureMinDepth
+            && textureDepthJitter == o.textureDepthJitter
+            && textureDepthControl == o.textureDepthControl
+            && textureDepthFade == o.textureDepthFade
+            && textureBrightness == o.textureBrightness
+            && textureContrast == o.textureContrast && protectTexture == o.protectTexture
+            && dualEnabled == o.dualEnabled && dualMode == o.dualMode
+            && dualSize == o.dualSize && dualHardness == o.dualHardness
+            && dualSpacing == o.dualSpacing && dualScatter == o.dualScatter
+            && dualBothAxes == o.dualBothAxes && dualCount == o.dualCount;
     }
     bool operator!=(const BrushDynamics& o) const { return !(*this == o); }
 
@@ -145,6 +186,22 @@ struct BrushDynamics {
         d.poseTiltY = std::clamp(d.poseTiltY, -90, 90);
         d.poseRotation = ((d.poseRotation % 360) + 360) % 360;
         d.posePressure = std::clamp(d.posePressure, 0, 100);
+        d.texturePattern = std::max(d.texturePattern, 0);
+        d.textureScale = std::clamp(d.textureScale, 1, 1000);
+        d.textureMode = std::clamp(d.textureMode, 0, 9);
+        d.textureDepth = std::clamp(d.textureDepth, 0, 100);
+        d.textureMinDepth = std::clamp(d.textureMinDepth, 0, 100);
+        d.textureDepthJitter = std::clamp(d.textureDepthJitter, 0, 100);
+        d.textureDepthControl = std::clamp(d.textureDepthControl, 0, 7);
+        d.textureDepthFade = std::clamp(d.textureDepthFade, 1, 9999);
+        d.textureBrightness = std::clamp(d.textureBrightness, -150, 150);
+        d.textureContrast = std::clamp(d.textureContrast, -150, 150);
+        d.dualMode = std::clamp(d.dualMode, 0, 7);
+        d.dualSize = std::clamp(d.dualSize, 1, 5000);
+        d.dualHardness = std::clamp(d.dualHardness, 0, 100);
+        d.dualSpacing = std::clamp(d.dualSpacing, 1, 1000);
+        d.dualScatter = std::clamp(d.dualScatter, 0, 1000);
+        d.dualCount = std::clamp(d.dualCount, 1, 16);
         return d;
     }
 };
@@ -196,6 +253,30 @@ public:
     {
         if (on != wetEdges_) {
             wetEdges_ = on;
+            if (tipChanged) {
+                tipChanged();
+            }
+        }
+    }
+
+    // Noise: a soft edge turns grainy. Smoothing: the path curves through
+    // the samples.
+    bool noise() const { return noise_; }
+    void setNoise(bool on)
+    {
+        if (on != noise_) {
+            noise_ = on;
+            if (tipChanged) {
+                tipChanged();
+            }
+        }
+    }
+
+    bool smoothing() const { return smoothing_; }
+    void setSmoothing(bool on)
+    {
+        if (on != smoothing_) {
+            smoothing_ = on;
             if (tipChanged) {
                 tipChanged();
             }
@@ -449,6 +530,8 @@ public:
         hardness_ = std::clamp(other.hardness_, 0, 100);
         grain_ = std::clamp(other.grain_, 0, 100);
         wetEdges_ = other.wetEdges_;
+        noise_ = other.noise_;
+        smoothing_ = other.smoothing_;
         opacity_ = std::clamp(other.opacity_, 0, 100);
         flow_ = std::clamp(other.flow_, 0, 100);
         mode_ = other.mode_;
@@ -482,6 +565,8 @@ private:
     int hardness_ = 100;
     int grain_ = 0;
     bool wetEdges_ = false;
+    bool noise_ = false;
+    bool smoothing_ = false;
     int opacity_ = 100;
     int flow_ = 100;
     QString mode_ = QStringLiteral("normal");

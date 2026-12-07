@@ -243,6 +243,8 @@ fn mask_backend(
         gpu_paint_mode(cfg.mode).filter(|_| {
             cfg.grain == 0
                 && !cfg.wet_edges
+                && !cfg.noise
+                && !cfg.smoothing
                 && !cfg.pressure_size
                 && !cfg.pressure_opacity
                 && cfg.dynamics.is_default()
