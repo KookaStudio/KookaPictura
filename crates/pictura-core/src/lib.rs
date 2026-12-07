@@ -234,6 +234,8 @@ pub struct Document {
     pub work_path: path::VectorPath,
     /// Saved paths above the Work Path; PSD resources 2000-2997.
     pub saved_paths: Vec<path::NamedPath>,
+    /// The saved path designated as the clipping path; PSD resource 2999.
+    pub clipping_path: Option<path::ClippingPath>,
     /// Named character/paragraph styles; snapshots carry them.
     pub text_styles: TextStyleSheet,
     /// Document-level layer comps; they ride the history snapshot and cloning.
@@ -282,6 +284,7 @@ impl Document {
             global_light: GlobalLight::default(),
             work_path: path::VectorPath::default(),
             saved_paths: Vec::new(),
+            clipping_path: None,
             text_styles: TextStyleSheet::default(),
             layer_comps: layer_comp::LayerCompStore::default(),
             variables: variables::VariableStore::default(),

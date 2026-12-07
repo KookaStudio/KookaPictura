@@ -1,8 +1,9 @@
 //! The Paths panel's document queries and edits: the saved paths and the Work
 //! Path, which row is active (the path the Pen group and the path selection
 //! tools edit, and the only one shown), New / Save / Rename / Duplicate /
-//! Delete Path, and Fill Path, Stroke Path, and Load Path as a Selection. Free
-//! functions over a [`PictureView`] (their own bridge).
+//! Delete Path, Fill Path, Stroke Path, Load Path as a Selection, Make Work
+//! Path, and the clipping path designation. Free functions over a
+//! [`PictureView`] (their own bridge).
 //!
 //! A row is named by index: `-1` the Work Path, `0..` a saved path, `-4` the
 //! selected layer's vector mask, `-2` none.
@@ -12,9 +13,11 @@
 //!
 //! [`PictureView`]: super::qobject::PictureView
 
+mod clipping;
 mod imp;
 
 use super::qobject::PictureView;
+use clipping::*;
 use imp::*;
 
 #[cxx_qt::bridge]
@@ -63,8 +66,8 @@ pub mod ffi {
         /// Rename saved path `i`; records "Rename Path". False for an empty or unchanged name.
         fn paths_rename(view: Pin<&mut PictureView>, i: i32, name: &QString) -> bool;
 
-        /// Copy saved path `i` below itself as `"<name> copy"`, made active; records "Duplicate Path". Its index, or -1.
-        fn paths_duplicate(view: Pin<&mut PictureView>, i: i32) -> i32;
+        /// Copy saved path `i` below itself as `name` (empty: `"<name> copy"`), made active; records "Duplicate Path". Its index, or -1.
+        fn paths_duplicate(view: Pin<&mut PictureView>, i: i32, name: &QString) -> i32;
 
         /// Delete row `i` (-1 the Work Path) and leave no row active; records "Delete Path".
         fn paths_delete(view: Pin<&mut PictureView>, i: i32) -> bool;
@@ -96,5 +99,17 @@ pub mod ffi {
 
         /// Load the targeted path's nonzero interior as a selection, feathered by `feather` px and combined by `mode` (`"new"`, `"add"`, `"subtract"`, `"intersect"`); records "Make Selection". False when it encloses nothing.
         fn paths_make_selection(view: Pin<&mut PictureView>, feather: f64, mode: &QString) -> bool;
+
+        /// Trace the selection's 50 % edge into the Work Path, fitted within `tolerance` px (clamped to 0.5-10), make it active and drop the selection; records "Make Work Path". False without a selection.
+        fn paths_make_work_path(view: Pin<&mut PictureView>, tolerance: f64) -> bool;
+
+        /// The saved path designated as the clipping path, or -1.
+        fn paths_clipping_index(view: &PictureView) -> i32;
+
+        /// The clipping path's flatness in device pixels; 0 when blank (the device default) or none is designated.
+        fn paths_clipping_flatness(view: &PictureView) -> f64;
+
+        /// Designate saved path `i` as the clipping path with `flatness` (0 = blank, otherwise clamped to 0.2-100), or clear it for `i` < 0; records "Clipping Path". False when nothing changed or `i` names no saved path.
+        fn paths_set_clipping(view: Pin<&mut PictureView>, i: i32, flatness: f64) -> bool;
     }
 }

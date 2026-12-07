@@ -99,6 +99,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/paragraph_styles_panel.cpp
     crates/pictura-app/cpp/panels/paragraph_styles_panel.h
     crates/pictura-app/cpp/panels/paths_panel.cpp
+    crates/pictura-app/cpp/panels/paths_panel_internal.h
+    crates/pictura-app/cpp/panels/paths_panel_menu.cpp
     crates/pictura-app/cpp/panels/percent_field.cpp
     crates/pictura-app/cpp/panels/percent_field.h
     crates/pictura-app/cpp/panels/placeholder_panel.cpp

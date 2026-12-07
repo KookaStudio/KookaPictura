@@ -274,17 +274,21 @@ fn bounding_box(width: u32, height: u32, doc: &Document) -> (f64, f64, f64) {
     )
 }
 
-/// Emit the document's designated clipping path, if resource 2999 names a
-/// saved path that still exists. Returns whether a `gsave` is waiting for a
-/// matching `grestore`.
+/// Emit the document's designated clipping path, if it names a saved path
+/// that still exists, after its flatness when one is set. Returns whether a
+/// `gsave` is waiting for a matching `grestore`.
 fn append_clip(ps: &mut Vec<u8>, doc: &Document, height: u32, scale: f64) -> bool {
-    let Some(clip) = crate::path_resources::clipping_path(doc) else {
+    let Some((clip, flatness)) = crate::path_resources::clipping_path(doc) else {
         return false;
     };
     if clip.path.is_empty() {
         return false;
     }
-    ps.extend_from_slice(b"gsave\nnewpath\n");
+    ps.extend_from_slice(b"gsave\n");
+    if let Some(flatness) = flatness {
+        ps.extend_from_slice(format!("{flatness} setflat\n").as_bytes());
+    }
+    ps.extend_from_slice(b"newpath\n");
     ps.extend_from_slice(&path_postscript(&clip.path, height, scale));
     ps.extend_from_slice(b"clip\n");
     true

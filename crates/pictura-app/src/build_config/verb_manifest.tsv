@@ -859,11 +859,14 @@ free	path_target_name	path_target_name	api/layers_bridge.h	pictura_app/src/cxxqt
 free	path_target_outline	path_target_outline	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	path_update_last_handle	path_update_last_handle	api/layers_bridge.h	pictura_app/src/cxxqt_object/paths.cxxqt.h
 free	paths_active	paths_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_clipping_flatness	paths_clipping_flatness	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_clipping_index	paths_clipping_index	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_delete	paths_delete	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_duplicate	paths_duplicate	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_fill	paths_fill	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_has_work_path	paths_has_work_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_make_selection	paths_make_selection	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_make_work_path	paths_make_work_path	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_new	paths_new	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_next_name	paths_next_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_outline	paths_outline	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
@@ -872,6 +875,7 @@ free	paths_save_work	paths_save_work	api/layers_bridge.h	pictura_app/src/cxxqt_o
 free	paths_saved_count	paths_saved_count	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_saved_name	paths_saved_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_set_active	paths_set_active	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
+free	paths_set_clipping	paths_set_clipping	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_stroke	paths_stroke	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_stroke_magnetic	paths_stroke_magnetic	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h
 free	paths_vector_mask_name	paths_vector_mask_name	api/layers_bridge.h	pictura_app/src/cxxqt_object/path_list.cxxqt.h

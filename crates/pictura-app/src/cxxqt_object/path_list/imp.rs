@@ -230,13 +230,16 @@ pub(super) fn paths_rename(mut view: Pin<&mut PictureView>, i: i32, name: &QStri
         if name.is_empty() || doc.saved_paths[i].name == name {
             return false;
         }
-        doc.saved_paths[i].name = name;
+        let old = std::mem::replace(&mut doc.saved_paths[i].name, name.clone());
+        if let Some(clip) = doc.clipping_path.as_mut().filter(|clip| clip.name == old) {
+            clip.name = name;
+        }
     }
     commit(view, "Rename Path");
     true
 }
 
-pub(super) fn paths_duplicate(mut view: Pin<&mut PictureView>, i: i32) -> i32 {
+pub(super) fn paths_duplicate(mut view: Pin<&mut PictureView>, i: i32, name: &QString) -> i32 {
     let Some(i) = saved_index(&view, i) else {
         return -1;
     };
@@ -246,7 +249,10 @@ pub(super) fn paths_duplicate(mut view: Pin<&mut PictureView>, i: i32) -> i32 {
             return -1;
         };
         let mut copy = doc.saved_paths[i].clone();
-        copy.name = format!("{} copy", copy.name);
+        copy.name = match name.to_string().trim() {
+            "" => format!("{} copy", copy.name),
+            name => name.to_string(),
+        };
         copy.path.finish_editing();
         doc.saved_paths.insert(i + 1, copy);
         rust.active_path = ActivePath::Saved(i + 1);
@@ -268,7 +274,12 @@ pub(super) fn paths_delete(mut view: Pin<&mut PictureView>, i: i32) -> bool {
         };
         match saved {
             Some(i) => {
-                doc.saved_paths.remove(i);
+                let gone = doc.saved_paths.remove(i).name;
+                if doc.clipping_path.as_ref().is_some_and(|clip| {
+                    clip.name == gone && doc.saved_paths.iter().all(|p| p.name != gone)
+                }) {
+                    doc.clipping_path = None;
+                }
             }
             None => doc.work_path = VectorPath::default(),
         }
@@ -442,6 +453,35 @@ pub(super) fn paths_make_selection(
     let mode = combine_mode_from(&mode.to_string());
     view.as_mut()
         .apply_selection_labeled(shape, mode, "Make Selection")
+}
+
+pub(super) fn paths_make_work_path(mut view: Pin<&mut PictureView>, tolerance: f64) -> bool {
+    if view.rust().session.read_only() {
+        return false;
+    }
+    let traced = match view.rust().session.selection.as_ref() {
+        Some(selection) => pictura_select::trace_path(selection, tolerance),
+        None => return false,
+    };
+    if traced.subpaths.is_empty() {
+        return false;
+    }
+    {
+        let mut rust = view.as_mut().rust_mut();
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return false;
+        };
+        doc.work_path = traced;
+        rust.active_path = ActivePath::Work;
+        rust.path_on_layer = false;
+        rust.layer_path_editing = None;
+        // CS6 drops the selection; Select > Reselect brings it back.
+        if let Some(previous) = rust.session.take_selection() {
+            rust.session.deselected_selection = Some(previous);
+        }
+    }
+    commit(view, "Make Work Path");
+    true
 }
 
 #[cfg(test)]
