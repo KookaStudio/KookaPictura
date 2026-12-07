@@ -213,7 +213,9 @@ layer selection, or a document edit SHALL update the outline; while the Move too
 previews a layer move, the outline SHALL follow the preview offset, and a
 selection-content move SHALL leave it in place. A type layer's outline SHALL be
 its ink and SHALL follow a Move through the drag and after the commit, including
-on a large document whose move is deferred or leaves display tiles stale. No
+on a large document whose move is deferred or leaves display tiles stale. While a
+type edit session is active on a document, its canvas SHALL draw no layer-edge
+outline; the outline SHALL return at the committed text when the session ends. No
 active layer or an empty content rect SHALL draw nothing. Extras off SHALL hide
 the outline without changing the Show toggle.
 
@@ -251,6 +253,11 @@ the outline without changing the Show toggle.
 
 - **WHEN** on a 4000 × 4000 document a paragraph type layer is Move-dragged by (40, 20) with Layer Edges on
 - **THEN** the dashed outline follows the text during the drag and lands at the moved text after the commit
+
+#### Scenario: A type edit session hides the outline [vm_layer_edges_type_edit]
+
+- **WHEN** a type layer is reopened for editing and its text is changed, for example by adding a line
+- **THEN** no used-character outline is drawn while the session is active, and the outline returns at the committed text when the session ends
 
 ### Requirement: Target Path overlay
 
