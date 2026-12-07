@@ -107,6 +107,7 @@ SessionState loadSession()
     const QJsonObject obj = doc.object();
     state.schemaVersion = obj.value(QStringLiteral("schemaVersion")).toInt(1);
     state.layersThumbSize = obj.value(QStringLiteral("layersThumbSize")).toInt(2);
+    state.pathsThumbSize = qBound(0, obj.value(QStringLiteral("pathsThumbSize")).toInt(2), 3);
     state.quickMaskSelected=obj.value(QStringLiteral("quickMaskSelected")).toBool(false);
     const QColor quickColor(obj.value(QStringLiteral("quickMaskColor")).toString());
     state.quickMaskColor=quickColor.isValid()?quickColor.name():QStringLiteral("#ff0000");
@@ -283,6 +284,7 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("writtenAt"), QDateTime::currentMSecsSinceEpoch());
     obj.insert(QStringLiteral("schemaVersion"), state.schemaVersion);
     obj.insert(QStringLiteral("layersThumbSize"), state.layersThumbSize);
+    obj.insert(QStringLiteral("pathsThumbSize"), state.pathsThumbSize);
     obj.insert(QStringLiteral("quickMaskSelected"),state.quickMaskSelected);
     obj.insert(QStringLiteral("quickMaskColor"),state.quickMaskColor);
     obj.insert(QStringLiteral("quickMaskOpacity"),state.quickMaskOpacity);

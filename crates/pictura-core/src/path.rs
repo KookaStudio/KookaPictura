@@ -15,7 +15,9 @@
 //!
 //! Ported from photorust's `core/src/path.rs`.
 
+mod fit;
 mod mirror;
+pub use fit::fit_closed;
 pub use mirror::MirrorAxis;
 
 /// Which of a point's two handles.
@@ -257,6 +259,15 @@ pub struct VectorPath {
 pub struct NamedPath {
     pub name: String,
     pub path: VectorPath,
+}
+
+/// The saved path designated as the document's clipping path (PSD resource
+/// 2999), by name, and its output flatness in device pixels; `None` leaves
+/// flatness to the output device.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClippingPath {
+    pub name: String,
+    pub flatness: Option<f64>,
 }
 
 /// Recursion cap when flattening a curve.
