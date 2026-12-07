@@ -211,7 +211,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-72 | Single Row Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-73 | Single Column Marquee | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/tool_selection.cpp | none | Feather profile is approximate | — |
 | P-TOOL-74 | Brush engine | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | — | — |
-| P-TOOL-75 | Brush dynamics | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | Texture modes, the Dual Brush operator, Noise, and Smoothing are approximate; the Dual Brush secondary is a round tip, so Flip waits for #1752 | — |
+| P-TOOL-75 | Brush dynamics | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | Texture modes, the Dual Brush operator and Flip, Noise, and Smoothing are approximate; the Dual Brush secondary is a round or a library sampled tip (#1752) | — |
 | P-TOOL-76 | Sampled, erodible, and airbrush tips | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Round/elliptical and bristle tips ship; sampled, erodible, and airbrush tips plus Define Brush Preset remain | SYS-5 |
 | P-TOOL-77 | Bristle brushes | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Engine and presets ship; OpenGL preview, .abr bristle keys, and tilt-driven projection remain | #1520 |
 | P-TOOL-78 | Mixer brush engine | Y | Y | Y | Partial | in-scope | crates/pictura-paint/src | none | Load Solid Colors Only and shortcuts remain | #540 |

@@ -20,6 +20,10 @@ void put(QJsonObject& o, const char* key, bool v) { o.insert(QLatin1String(key),
 void put(QJsonObject& o, const char* key, int v) { o.insert(QLatin1String(key), v); }
 void put(QJsonObject& o, const char* key, double v) { o.insert(QLatin1String(key), v); }
 void put(QJsonObject& o, const char* key, const QString& v) { o.insert(QLatin1String(key), v); }
+void put(QJsonObject& o, const char* key, const QByteArray& v)
+{
+    o.insert(QLatin1String(key), QString::fromLatin1(v.toBase64()));
+}
 void put(QJsonObject& o, const char* key, const QColor& v)
 {
     o.insert(QLatin1String(key), v.isValid() ? v.name(QColor::HexArgb) : QString());
@@ -29,6 +33,10 @@ void take(const QJsonValue& j, bool& v) { v = j.toBool(v); }
 void take(const QJsonValue& j, int& v) { v = j.toInt(v); }
 void take(const QJsonValue& j, double& v) { v = j.toDouble(v); }
 void take(const QJsonValue& j, QString& v) { v = j.toString(v); }
+void take(const QJsonValue& j, QByteArray& v)
+{
+    v = QByteArray::fromBase64(j.toString().toLatin1());
+}
 void take(const QJsonValue& j, QColor& v)
 {
     const QString name = j.toString();
@@ -382,6 +390,9 @@ template <typename F> void fields(PaintFields& o, F&& f)
     f("dualScatter", o.dynamics.dualScatter);
     f("dualBothAxes", o.dynamics.dualBothAxes);
     f("dualCount", o.dynamics.dualCount);
+    f("dualFlip", o.dynamics.dualFlip);
+    f("dualTip", o.dynamics.dualTip);
+    f("dualTipName", o.dynamics.dualTipName);
     f("noise", o.noise);
     f("smoothing", o.smoothing);
     f("bristleEnabled", o.bristleEnabled);

@@ -13,6 +13,7 @@
 //!
 //! [`PictureView`]: super::qobject::PictureView
 
+mod brush_tip;
 pub(super) mod clone_overlay;
 pub(super) mod fills;
 mod imp;
@@ -20,6 +21,7 @@ mod patterns;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
+use brush_tip::intern_brush_tip;
 use clone_overlay::*;
 use imp::*;
 use patterns::*;
@@ -98,8 +100,9 @@ pub mod ffi {
         texture_depth_fade: i32,
         texture_brightness: i32,
         texture_contrast: i32,
-        /// Dual Brush: a round secondary tip; `dual_mode` indexes the CS6 Dual
-        /// Brush mode menu.
+        /// Dual Brush: `dual_mode` indexes the CS6 Dual Brush mode menu; the
+        /// secondary tip is round, or the sampled tip `intern_brush_tip`
+        /// returned `dual_tip` for (0 is round). `dual_flip` mirrors it.
         dual_enabled: bool,
         dual_mode: i32,
         dual_diameter: i32,
@@ -108,6 +111,8 @@ pub mod ffi {
         dual_scatter: i32,
         dual_both_axes: bool,
         dual_count: i32,
+        dual_flip: bool,
+        dual_tip: u64,
     }
 
     /// The brush tip every paint tool here shares: the Brush panel's Brush Tip
@@ -482,6 +487,12 @@ pub mod ffi {
         /// A white stroke with `tip` along an S-curve on transparency, packed
         /// RGBA8888 `width` × `height`: the Brush panel's stroke preview.
         fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8>;
+
+        /// The Dual Brush key of native Brushes library row `preset`'s
+        /// sampled tip, decoded once per distinct row, with the sample's longer
+        /// side in `sample_size`; 0 and size 0 when the row is not a sampled
+        /// brush.
+        fn intern_brush_tip(preset: &[u8], sample_size: &mut i32) -> u64;
 
         /// One white step of `tip` (its dynamics included) centred on an
         /// `edge`² transparent square, scaled down to fit, packed RGBA8888:

@@ -9,6 +9,7 @@
 #include "panels/brush_preset_picker.h"
 #include "panels/numeric_field.h"
 #include "paint_tip.h"
+#include "preset_store.h"
 #include "qt_test_support.h"
 #include "tools.h"
 
@@ -19,6 +20,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QToolButton>
 
@@ -104,6 +106,56 @@ int paintedPixels(const pictura::PaintOptions& paint)
     return painted;
 }
 
+// The alpha of every pixel of the panel's stroke preview.
+QByteArray previewAlpha(const pictura::PaintOptions& paint)
+{
+    const pictura::PaintTip tip = pictura::paintTip(paint);
+    const ::rust::Vec<std::uint8_t> rgba = pictura::brush_tip_preview(tip, 160, 60);
+    QByteArray alpha;
+    for (std::size_t i = 3; i < rgba.size(); i += 4) {
+        alpha.append(char(rgba[i]));
+    }
+    return alpha;
+}
+
+QByteArray word(quint16 value) { return QByteArray(1, char(value >> 8)) + char(value & 255); }
+QByteArray number(quint32 value) { return word(quint16(value >> 16)) + word(quint16(value)); }
+QByteArray blob(const QByteArray& value) { return number(value.size()) + value; }
+QByteArray code(const QByteArray& value)
+{
+    return value.size() == 4 ? number(0) + value : blob(value);
+}
+
+// A native Brushes library holding one sampled brush, "Half tip": an 8 px
+// square sample covering only its left half, stored at 12 px.
+pictura::PresetImport halfTipLibrary()
+{
+    QByteArray coverage;
+    for (int i = 0; i < 64; ++i) {
+        coverage.append(char(i % 8 < 4 ? 255 : 0));
+    }
+    const auto tip = number(0) + code("samp") + number(1) + code("Dmtr") + "long" + number(12);
+    const auto settings = number(0) + code("Brsh") + number(1) + code("Brsh") + "Objc" + tip;
+    const auto payload = number(8) + number(8) + blob(coverage) + blob(settings);
+    const auto entry = blob("Half tip") + number(0) + char(8) + payload;
+    const auto bytes = QByteArray("KPPRESET\0\1", 10) + char(pictura::PresetType::Brushes)
+        + number(1) + blob(entry);
+    return pictura::readPresetLibrary(pictura::PresetType::Brushes, QStringLiteral("kpset"),
+                                      bytes);
+}
+
+// Put "Half tip" alone in the Brushes library and return its native bytes.
+QByteArray installHalfTip()
+{
+    auto& store = pictura::PresetStore::current();
+    const auto library = halfTipLibrary();
+    if (!library.ok || library.rows.isEmpty()
+        || !store.commitImport(pictura::PresetType::Brushes, library, true, false)) {
+        return {};
+    }
+    return store.rows(pictura::PresetType::Brushes).front().native;
+}
+
 const QStringList kNewRows = {
     QStringLiteral("Texture"),   QStringLiteral("Dual Brush"), QStringLiteral("Noise"),
     QStringLiteral("Wet Edges"), QStringLiteral("Smoothing"),  QStringLiteral("Protect Texture"),
@@ -126,6 +178,10 @@ private slots:
     void protectTextureKeepsPatternAndScale();
     void newSetsRoundTrip();
     void setsReachTheStroke();
+    void librarySampledTipBecomesSecondary();
+    void sampledSecondaryTipReachesThePreview();
+    void removedSampledTipStaysListed();
+    void cleanup();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -245,12 +301,11 @@ void BrushTextureDualTest::dualPageWritesTheModel()
     auto* count = field<pictura::NumericField>(*window, "dynDualCount");
     auto* bothAxes = field<QCheckBox>(*window, "dynDualBothAxes");
     QVERIFY(mode && tip && size && count && bothAxes);
+    auto* flip = field<QCheckBox>(*window, "dynDualFlip");
+    auto* useSampleSize = field<QPushButton>(*window, "dynDualUseSampleSize");
+    QVERIFY(flip && useSampleSize);
     QCOMPARE(mode->count(), 8);
-    QVERIFY(window->findChild<QCheckBox*>(QStringLiteral("dynDualFlip")) == nullptr);
-    // Round tips only.
-    for (int i = 0; i < tip->count(); ++i) {
-        QVERIFY(tip->itemText(i).contains(QStringLiteral("Round")));
-    }
+    QVERIFY(!useSampleSize->isEnabled());
 
     const int soft = tip->findText(QStringLiteral("Soft Round 45"));
     QVERIFY(soft >= 0);
@@ -263,10 +318,14 @@ void BrushTextureDualTest::dualPageWritesTheModel()
     mode->setCurrentIndex(6);
     type(count, 5);
     bothAxes->setChecked(true);
+    flip->setChecked(true);
     const pictura::BrushDynamics d = paint->dynamics();
     QCOMPARE(d.dualMode, 6);
     QCOMPARE(d.dualCount, 5);
     QVERIFY(d.dualBothAxes);
+    QVERIFY(d.dualFlip);
+    QVERIFY(d.dualTip.isEmpty());
+    QVERIFY(!useSampleSize->isEnabled());
 }
 
 void BrushTextureDualTest::toggleRowsFollowThePaintOptions()
@@ -405,6 +464,9 @@ void BrushTextureDualTest::newSetsRoundTrip()
         d.dualScatter = 300;
         d.dualBothAxes = true;
         d.dualCount = 4;
+        d.dualFlip = true;
+        d.dualTip = QByteArray("\x00\x01tip bytes\xff", 12);
+        d.dualTipName = QStringLiteral("Saved tip");
         paint->setDynamics(d);
         paint->setNoise(true);
         paint->setSmoothing(true);
@@ -437,6 +499,9 @@ void BrushTextureDualTest::newSetsRoundTrip()
     QCOMPARE(d.dualScatter, 300);
     QVERIFY(d.dualBothAxes);
     QCOMPARE(d.dualCount, 4);
+    QVERIFY(d.dualFlip);
+    QCOMPARE(d.dualTip, QByteArray("\x00\x01tip bytes\xff", 12));
+    QCOMPARE(d.dualTipName, QStringLiteral("Saved tip"));
     QVERIFY(paint->noise());
     QVERIFY(paint->smoothing());
 }
@@ -473,6 +538,94 @@ void BrushTextureDualTest::setsReachTheStroke()
     d.textureEnabled = false;
     paint->setDynamics(d);
     QCOMPARE(paintedPixels(*paint), plain);
+}
+
+void BrushTextureDualTest::librarySampledTipBecomesSecondary()
+{
+    const QByteArray native = installHalfTip();
+    QVERIFY(!native.isEmpty());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    auto* paint = freshBrush(*window);
+    QVERIFY(paint);
+    selectSet(*window, QStringLiteral("Dual Brush"));
+    auto* tip = field<QComboBox>(*window, "dynDualTip");
+    auto* size = field<pictura::NumericField>(*window, "dynDualSize");
+    auto* useSampleSize = field<QPushButton>(*window, "dynDualUseSampleSize");
+    QVERIFY(tip && size && useSampleSize);
+
+    const int half = tip->findText(QStringLiteral("Half tip"));
+    QVERIFY(half >= 0);
+    QVERIFY(tip->findText(QStringLiteral("Soft Round 45")) >= 0);
+    tip->setCurrentIndex(half);
+    QCOMPARE(paint->dynamics().dualTip, native);
+    QCOMPARE(paint->dynamics().dualTipName, QStringLiteral("Half tip"));
+    QCOMPARE(paint->dynamics().dualSize, 12);
+    QVERIFY(useSampleSize->isEnabled());
+
+    type(size, 30);
+    QCOMPARE(paint->dynamics().dualSize, 30);
+    QCOMPARE(tip->currentIndex(), half);
+    useSampleSize->click();
+    QCOMPARE(paint->dynamics().dualSize, 8);
+
+    tip->setCurrentIndex(tip->findText(QStringLiteral("Hard Round 13")));
+    QVERIFY(paint->dynamics().dualTip.isEmpty());
+    QVERIFY(paint->dynamics().dualTipName.isEmpty());
+    QCOMPARE(paint->dynamics().dualSize, 13);
+    QVERIFY(!useSampleSize->isEnabled());
+}
+
+void BrushTextureDualTest::sampledSecondaryTipReachesThePreview()
+{
+    const QByteArray native = installHalfTip();
+    QVERIFY(!native.isEmpty());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    auto* paint = freshBrush(*window);
+    QVERIFY(paint);
+    paint->setSize(20);
+    paint->setHardness(100);
+    pictura::BrushDynamics d = paint->dynamics();
+    d.dualEnabled = true;
+    d.dualSize = 16;
+    d.dualSpacing = 100;
+    paint->setDynamics(d);
+    const QByteArray round = previewAlpha(*paint);
+
+    d.dualTip = native;
+    paint->setDynamics(d);
+    const QByteArray sampled = previewAlpha(*paint);
+    QVERIFY(sampled != round);
+    QVERIFY(sampled.count(char(0)) < sampled.size());
+
+    d.dualFlip = true;
+    paint->setDynamics(d);
+    QVERIFY(previewAlpha(*paint) != sampled);
+}
+
+void BrushTextureDualTest::removedSampledTipStaysListed()
+{
+    const QByteArray native = installHalfTip();
+    QVERIFY(!native.isEmpty());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    auto* paint = freshBrush(*window);
+    QVERIFY(paint);
+    selectSet(*window, QStringLiteral("Dual Brush"));
+    auto* tip = field<QComboBox>(*window, "dynDualTip");
+    QVERIFY(tip);
+    tip->setCurrentIndex(tip->findText(QStringLiteral("Half tip")));
+    QCOMPARE(paint->dynamics().dualTip, native);
+
+    QVERIFY(pictura::PresetStore::current().reset(pictura::PresetType::Brushes, true));
+    QCOMPARE(tip->currentText(), QStringLiteral("Half tip"));
+    QCOMPARE(paint->dynamics().dualTip, native);
+}
+
+void BrushTextureDualTest::cleanup()
+{
+    pictura::PresetStore::current().reset(pictura::PresetType::Brushes, true);
 }
 
 PICTURA_QT_TEST_MAIN(BrushTextureDualTest)

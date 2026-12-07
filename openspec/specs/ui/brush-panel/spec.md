@@ -25,7 +25,11 @@ the right with its controls, and a padlock that retains the set across preset
 switches. The list SHALL show the set's values when selected and SHALL follow
 changes made elsewhere. The Texture page SHALL enable Minimum Depth, Depth
 Jitter, and Depth Control only while Texture Each Tip is on. The Dual Brush
-page SHALL offer only round secondary tips.
+page SHALL list the round tips followed by every sampled tip in the Brushes
+preset library, and SHALL offer a Flip checkbox and a Use Sample Size button
+that is enabled only while a sampled tip is chosen and sets Size to the
+sample's longer side. A chosen sampled tip SHALL stay listed under its name
+after it leaves the library.
 
 The list SHALL end with the Noise, Wet Edges, Build-up, Smoothing, and Protect
 Texture toggles: each SHALL be checkable, SHALL have a page describing it, and
@@ -93,8 +97,8 @@ disabled placeholder.
 
 #### Scenario: The Dual Brush page writes the model
 
-- **WHEN** the Dual Brush row is checked, a Soft Round tip is chosen, and Size, Mode, Count, and Both Axes are changed
-- **THEN** the brush's secondary size, hardness, mode, count, and axes match, the tip list holds round tips only, and no Flip control is shown
+- **WHEN** the Dual Brush row is checked, a Soft Round tip is chosen, and Size, Mode, Count, Both Axes, and Flip are changed
+- **THEN** the brush's secondary size, hardness, mode, count, axes, and flip match, and Use Sample Size is disabled
 
 #### Scenario: Toggle rows follow the brush
 
@@ -105,6 +109,21 @@ disabled placeholder.
 
 - **WHEN** the panel's stroke preview is painted with Dual Brush and then with Texture on
 - **THEN** each paints fewer pixels than the plain tip, and turning them off restores the plain preview
+
+#### Scenario: A library sampled tip becomes the secondary tip
+
+- **WHEN** a sampled brush is in the Brushes library and it is chosen in the Dual Brush tip list, then Size is changed and Use Sample Size is clicked
+- **THEN** the brush holds the row's bytes and name, Size returns to the sample's size, and choosing a round tip clears the sampled tip and disables Use Sample Size
+
+#### Scenario: A sampled secondary tip reaches the stroke
+
+- **WHEN** the panel's stroke preview is painted with Dual Brush using a round tip and then the library's sampled tip
+- **THEN** the two previews differ
+
+#### Scenario: A removed sampled tip stays listed
+
+- **WHEN** the chosen sampled tip's row is removed from the Brushes library
+- **THEN** the tip list still shows it selected under its saved name
 
 ### Requirement: Shared brush tip
 

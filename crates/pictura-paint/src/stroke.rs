@@ -81,6 +81,7 @@ pub struct StrokeOutcome {
     pub dirty: PsdRect,
 }
 
+#[derive(Debug, PartialEq)]
 pub struct SampledTip {
     width: usize,
     height: usize,
@@ -101,7 +102,12 @@ impl SampledTip {
         })
     }
 
-    fn coverage(&self, tip: &TipParams, dx: f32, dy: f32) -> f32 {
+    /// The sample's longer side in pixels: the size CS6's Use Sample Size sets.
+    pub fn size(&self) -> u32 {
+        self.width.max(self.height) as u32
+    }
+
+    pub(crate) fn coverage(&self, tip: &TipParams, dx: f32, dy: f32) -> f32 {
         let x = dx * tip.cos - dy * tip.sin;
         let y = dx * tip.sin + dy * tip.cos;
         let x = if tip.flip_x { -x } else { x };

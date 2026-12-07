@@ -4,7 +4,24 @@
 
 #include "api/paint_bridge.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace pictura {
+
+// The intern key of a sampled Dual Brush tip's library bytes (0: round), with
+// the sample's longer side in `sampleSize` when asked.
+inline std::uint64_t dualTipKey(const QByteArray& tip, int* sampleSize = nullptr)
+{
+    std::int32_t size = 0;
+    const std::uint64_t key = tip.isEmpty() ? 0
+        : intern_brush_tip({reinterpret_cast<const std::uint8_t*>(tip.constData()),
+                            std::size_t(tip.size())}, size);
+    if (sampleSize) {
+        *sampleSize = size;
+    }
+    return key;
+}
 
 // The paint family's shared brush as the paint-tool bridge's tip.
 inline PaintDynamics paintDynamics(const BrushDynamics& d)
@@ -33,7 +50,8 @@ inline PaintDynamics paintDynamics(const BrushDynamics& d)
         d.textureDepthFade,   d.textureBrightness, d.textureContrast,
         d.dualEnabled,        d.dualMode,          d.dualSize,
         d.dualHardness,       d.dualSpacing,       d.dualScatter,
-        d.dualBothAxes,       d.dualCount};
+        d.dualBothAxes,       d.dualCount,         d.dualFlip,
+        dualTipKey(d.dualTip)};
 }
 
 inline PaintTip paintTip(const PaintOptions& paint)
