@@ -2,6 +2,7 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -21,6 +22,8 @@
 #include "cursor_rendering.h"
 #include "frame.h"
 #include "icons.h"
+#include "icon_inventory.h"
+#include "visual_assets.h"
 #include "image_view.h"
 #include "tools.h"
 #include "tab_spinner.h"
@@ -52,7 +55,7 @@ QRgb strongestPixel(const QImage& image)
 
 QJsonObject bundledCursorCatalog()
 {
-    QFile map(QStringLiteral(":/cursors/map.json"));
+    QFile map(pictura::visual_assets::assetPath(QStringLiteral("cursors/map.json")));
     if (!map.open(QIODevice::ReadOnly)) {
         return {};
     }
@@ -113,6 +116,9 @@ private slots:
     void optionsGlyphsResolve();
     void characterStylesGlyphResolves();
     void allBundledSvgIconsRender();
+    void existingIconIdsAndPngsResolve();
+    void completeInstalledIconCatalog();
+    void catalogAliasesKeepTheirLogicalIds();
     void toolArtworkUsesCanvas();
     void toolVariantsKeepBaseArtwork();
     void fixedAccentIconsRender();
@@ -299,16 +305,66 @@ void IconAssetsTest::unknownIdIsNull()
 
 void IconAssetsTest::allBundledSvgIconsRender()
 {
-    const QStringList files = QDir(QStringLiteral(":/icons")).entryList(
-        {QStringLiteral("*.svg")}, QDir::Files);
-    QVERIFY(!files.isEmpty());
-    for (const QString& file : files) {
-        const QString id = file.chopped(4);
+    for (const char* name : pictura::test::existingSvgIconIds) {
+        const QString id = QString::fromLatin1(name);
         const QIcon icon = pictura::icon(id);
         QVERIFY2(!icon.isNull(), qPrintable(id));
         const QImage image = icon.pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32);
         QVERIFY2(!image.isNull() && qAlpha(strongestPixel(image)) > 0, qPrintable(id));
     }
+}
+
+void IconAssetsTest::existingIconIdsAndPngsResolve()
+{
+    const auto& bindings = pictura::visual_assets::iconBindings();
+    for (const char* name : pictura::test::existingSvgIconIds) {
+        const QString id = QString::fromLatin1(name);
+        QVERIFY2(bindings.contains(id), name);
+        QVERIFY2(!pictura::visual_assets::iconPath(id).isEmpty(), name);
+        QVERIFY2(!pictura::icon(id).isNull(), name);
+    }
+    for (const QString& id : {QStringLiteral("app"), QStringLiteral("panel.close.light")}) {
+        QVERIFY(QFile::exists(QStringLiteral(":/icons/") + id + QStringLiteral(".png")));
+        QVERIFY(!pictura::icon(id).isNull());
+    }
+}
+
+void IconAssetsTest::completeInstalledIconCatalog()
+{
+    const auto mapPath = pictura::visual_assets::assetPath(QStringLiteral("icons/app-map.json"));
+    QFile map(mapPath);
+    QVERIFY(map.open(QIODevice::ReadOnly));
+    const auto glyphs = QJsonDocument::fromJson(map.readAll()).object()
+        .value(QStringLiteral("glyphs")).toObject();
+    const QDir catalog(QFileInfo(mapPath).absolutePath() + QStringLiteral("/../icon-library/glyphs"));
+    const auto sourceFiles = catalog.entryList({QStringLiteral("*.svg")}, QDir::Files);
+    QCOMPARE(sourceFiles.size(), 791);
+    for (const QString& file : sourceFiles) {
+        QVERIFY(glyphs.contains(file.chopped(4)));
+    }
+    for (const auto& glyph : glyphs) {
+        const auto metadata = glyph.toObject();
+        QVERIFY(!metadata.value(QStringLiteral("description")).toString().isEmpty());
+        QVERIFY(!metadata.value(QStringLiteral("tags")).toArray().isEmpty());
+        QVERIFY(!metadata.value(QStringLiteral("source")).toString().isEmpty());
+        QVERIFY(!metadata.value(QStringLiteral("license")).toString().isEmpty());
+        const auto path = pictura::visual_assets::assetPath(metadata.value(QStringLiteral("path")).toString());
+        QVERIFY2(QFile::exists(path), qPrintable(path));
+    }
+}
+
+void IconAssetsTest::catalogAliasesKeepTheirLogicalIds()
+{
+    const QString newLayer = QStringLiteral("layers.newLayer");
+    const QString newAction = QStringLiteral("actions.newAction");
+    const auto& bindings = pictura::visual_assets::iconBindings();
+    const auto layer = bindings.value(newLayer).toObject();
+    const auto action = bindings.value(newAction).toObject();
+    QVERIFY(!layer.isEmpty());
+    QCOMPARE(layer.value(QStringLiteral("glyph")), action.value(QStringLiteral("glyph")));
+    QCOMPARE(pictura::visual_assets::iconPath(newLayer), pictura::visual_assets::iconPath(newAction));
+    QCOMPARE(pictura::icon(newLayer).pixmap(16, 16).toImage(),
+             pictura::icon(newAction).pixmap(16, 16).toImage());
 }
 
 void IconAssetsTest::toolArtworkUsesCanvas()
@@ -317,14 +373,15 @@ void IconAssetsTest::toolArtworkUsesCanvas()
     constexpr int samples = 8;
     constexpr int tolerance = 3;
     const QSize canvas = viewport * samples;
-    const QStringList files = QDir(QStringLiteral(":/icons")).entryList(
-        {QStringLiteral("tool.*.svg")}, QDir::Files);
-    QVERIFY(!files.isEmpty());
-
-    for (const QString& file : files) {
-        const QSvgRenderer renderer(QStringLiteral(":/icons/") + file);
-        QVERIFY2(renderer.isValid() && renderer.defaultSize() == viewport, qPrintable(file));
-        const QImage alpha = pictura::icon(file.chopped(4)).pixmap(canvas, 1.0).toImage()
+    for (const char* name : pictura::test::existingSvgIconIds) {
+        const QString id = QString::fromLatin1(name);
+        if (!id.startsWith(QStringLiteral("tool."))) {
+            continue;
+        }
+        const QString file = pictura::visual_assets::iconPath(id);
+        const QSvgRenderer renderer(file);
+        QVERIFY2(renderer.isValid() && renderer.defaultSize() == viewport, name);
+        const QImage alpha = pictura::icon(id).pixmap(canvas, 1.0).toImage()
                                  .convertToFormat(QImage::Format_Alpha8);
         QVERIFY2(alpha.size() == canvas, qPrintable(file));
 
@@ -464,10 +521,12 @@ void IconAssetsTest::cursorIsBuiltOnce()
 void IconAssetsTest::cursorLibraryIsBundled()
 {
     const QJsonObject glyphs = bundledCursorCatalog().value(QStringLiteral("glyphs")).toObject();
-    const QDir resources(QStringLiteral(":/cursors/glyphs"));
+    const QDir resources(QFileInfo(pictura::visual_assets::assetPath(
+        QStringLiteral("cursors/map.json"))).absolutePath() + QStringLiteral("/glyphs"));
     QStringList files = resources.entryList({QStringLiteral("*.svg")}, QDir::Files);
     files.sort(Qt::CaseSensitive);
     QCOMPARE(glyphs.keys(), files);
+    QCOMPARE(files.size(), 272);
 
     for (const QString& file : files) {
         const QJsonObject metadata = glyphs.value(file).toObject();
@@ -480,7 +539,7 @@ void IconAssetsTest::cursorLibraryIsBundled()
         }
     }
 
-    for (const char* file : pictura::test::solCursorFiles) {
+    for (const char* file : pictura::test::installedCursorFiles) {
         const QString path = resources.filePath(QString::fromLatin1(file));
         QSvgRenderer renderer(path);
         QVERIFY2(renderer.isValid(), file);
@@ -512,7 +571,8 @@ void IconAssetsTest::normalizedCursorArtworkKeepsMargins()
     };
     const QRect inset(1, 1, extent - 2, extent - 2);
     for (const auto& sample : samples) {
-        const QString path = QStringLiteral(":/cursors/glyphs/") + QString::fromLatin1(sample.file);
+        const QString path = pictura::visual_assets::assetPath(
+            QStringLiteral("cursors/glyphs/") + QString::fromLatin1(sample.file));
         QSvgRenderer renderer(path);
         QVERIFY2(renderer.isValid(), sample.file);
         QImage canvas(extent, extent, QImage::Format_ARGB32_Premultiplied);
@@ -558,8 +618,8 @@ void IconAssetsTest::cursorBindingsRenderMappedGlyphs()
         const QPixmap pixmap = pictura::cursor(id).pixmap();
         QVERIFY2(!pixmap.isNull(), qPrintable(id));
         const QJsonObject entry = map.value(id).toObject();
-        QSvgRenderer renderer(QStringLiteral(":/cursors/glyphs/")
-                              + entry.value(QStringLiteral("glyph")).toString());
+        QSvgRenderer renderer(pictura::visual_assets::assetPath(
+            QStringLiteral("cursors/glyphs/") + entry.value(QStringLiteral("glyph")).toString()));
         QVERIFY(renderer.isValid());
 
         QImage expected(pixmap.size(), QImage::Format_ARGB32_Premultiplied);

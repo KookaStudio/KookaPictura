@@ -107,6 +107,8 @@ jobs:
       - name: Smoke-test the bundle
         run: |
           flatpak install --user -y --noninteractive "KookaPictura-${VERSION#v}-x86_64.flatpak"
+          app=$(flatpak info --user --show-location io.github.KookaStudio.KookaPictura)
+          python3 scripts/check-icon-provenance.py --staged-root "$app/files/share/kooka-pictura/artwork"
           dbus-run-session -- flatpak run io.github.KookaStudio.KookaPictura --headless --self-test
 
       # The window and the bridge are separate instances, so this is the only

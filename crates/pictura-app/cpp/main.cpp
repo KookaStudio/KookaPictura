@@ -54,6 +54,7 @@
 #include "frame.h"
 #include "gpu_probe.h"
 #include "icons.h"
+#include "visual_assets.h"
 #include "image_view.h"
 #include "localization.h"
 #include "panels/layers_panel.h"
@@ -146,6 +147,7 @@ int main(int argc, char* argv[])
     pictura::DiagnosticLogging logging;
     pictura::worker_threads_init();
     QApplication app(argc, argv);
+    pictura::visual_assets::load();
     QApplication::setWindowIcon(pictura::icon(QStringLiteral("app")));
     // Pin the UI to the bundled Noto Sans so every OS resolves the same family
     // and the weighted chrome (Medium tab labels, etc.) hits a face that exists.

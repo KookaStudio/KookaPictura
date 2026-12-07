@@ -93,6 +93,8 @@ jobs:
           SNAP="${{ steps.build.outputs.snap }}"
           if sudo snap install --dangerous "$SNAP" \
              && kooka-pictura.pictura --headless --self-test; then
+            python3 scripts/check-icon-provenance.py \
+              --staged-root /snap/kooka-pictura/current/usr/share/kooka-pictura/artwork
             exit 0
           fi
           sudo snap remove kooka-pictura || true

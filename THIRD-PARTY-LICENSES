@@ -309,10 +309,6 @@ Icon assets
 
 Per-icon provenance is recorded in assets/icons/app-map.json.
 
-The legacy comparison preserves Lucide 1.50.0 artwork under ISC
-and Feather-derived artwork under MIT. See LICENSES/Lucide.txt
-and assets/icons/lucide-map.json for the archived attribution.
-
 The project-authored desktop and website SVG icons and cursor glyphs are under MIT.
 
 The MIT License (MIT)
