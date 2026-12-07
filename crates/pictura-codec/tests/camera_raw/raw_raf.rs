@@ -229,7 +229,8 @@ fn word_section_rafs_decode_exactly() {
     paired.layout = [0x80, 0x0B, 0x09, 0x0A];
     let bytes = raf(&paired);
     let image = read(&bytes).expect("two frames");
-    assert_eq!(image.cfa.colors, [2, 1, 1, 0]);
+    // A word section is RGGB whatever its layout record names.
+    assert_eq!(image.cfa.colors, [0, 1, 1, 2]);
     let want = by_position(&paired.samples, WIDTH, [0.0; 4], 15872.0);
     assert_eq!(image.samples, want);
 
@@ -268,6 +269,49 @@ fn upright_layouts_read_last_first() {
     }
 }
 
+// raf_word_section_cfa
+#[test]
+fn word_sections_are_rggb_whatever_their_layout() {
+    for layout in [BAYER, EXR, [0x09, 0x0A, 0x08, 0x0B]] {
+        let mut r = Raf::words(WIDTH, HEIGHT, samples(WIDTH, 15872));
+        r.layout = layout;
+        let image = read(&raf(&r)).unwrap_or_else(|e| panic!("{layout:02X?}: {e}"));
+        assert_eq!(image.cfa.colors, [0, 1, 1, 2], "{layout:02X?}");
+        assert_eq!(
+            image.samples,
+            by_position(&r.samples, WIDTH, [0.0; 4], 15872.0)
+        );
+        demosaic(&image, DemosaicMethod::Ahd, &ImageBudget::default()).expect("demosaic");
+    }
+}
+
+// raf_dbp_tiles
+#[test]
+fn dbp_word_section_is_stored_in_eight_tiles() {
+    let (width, tile) = (5504, 688);
+    let plane = samples(width, 4095);
+    // The file holds each 688-wide column strip whole, left to right.
+    let stored: Vec<u16> = (0..8)
+        .flat_map(|n| {
+            let plane = &plane;
+            (0..HEIGHT).flat_map(move |y| plane[y * width + n * tile..][..tile].iter().copied())
+        })
+        .collect();
+    let mut r = Raf::words(width, HEIGHT, stored);
+    r.big_endian = true;
+    let image = read(&raf(&r)).expect("DBP tiles");
+    assert_eq!((image.width, image.height), (width, HEIGHT));
+    assert_eq!(image.samples, by_position(&plane, width, [0.0; 4], 4095.0));
+
+    // With `0xC000` the same width is plain rows.
+    r.extra.push((0xC000, vec![0; 4]));
+    let image = read(&raf(&r)).expect("rows");
+    assert_eq!(
+        image.samples,
+        by_position(&r.samples, width, [0.0; 4], 4095.0)
+    );
+}
+
 #[test]
 fn word_section_levels_come_from_the_directory() {
     let mut r = Raf::words(WIDTH, HEIGHT, samples(WIDTH, 15872));
@@ -291,6 +335,35 @@ fn word_section_levels_come_from_the_directory() {
     let want = by_position(&sets.samples, WIDTH, [515.0, 513.0, 517.0, 519.0], 15872.0);
     assert_eq!(image.samples, want);
     assert_eq!(image.color.as_shot_neutral, None);
+}
+
+// raf_wb_correction
+#[test]
+fn word_section_white_balance_takes_libraw_correction() {
+    // `0x2FF0` green 80, red 167, blue 119; LibRaw scales red and blue by
+    // its factors for the body and truncates.
+    for (model, red, blue) in [
+        ("FinePix S5000", 150.0, 105.0),
+        ("FinePixS2Pro", 150.0, 105.0),
+        ("DBP for GX680", 127.0, 102.0),
+        ("FinePix S5500", 167.0, 119.0),
+        ("X-S20", 167.0, 119.0),
+    ] {
+        let mut r = Raf::words(WIDTH, HEIGHT, samples(WIDTH, 15872));
+        r.exif = Some(Exif {
+            make: "FUJIFILM",
+            model,
+            orientation: 1,
+        });
+        r.record(0x2FF0, &[80, 167, 80, 119]);
+        let image = read(&raf(&r)).expect(model);
+        let neutral = image.color.as_shot_neutral.expect("neutral");
+        let want = [80.0 / red, 1.0, 80.0 / blue];
+        assert!(
+            neutral.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12),
+            "{model}: {neutral:?}"
+        );
+    }
 }
 
 #[test]

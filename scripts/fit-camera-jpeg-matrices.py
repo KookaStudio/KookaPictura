@@ -399,6 +399,18 @@ TAG_RAF_RAW_IFD, TAG_RAF_WB_PRESETS = 0xF000, 0xF00C
 RAF_RECORD_PRESETS = {0x2100: 9, 0x2400: 3}
 
 
+def raf_wb_correction(model: str):
+    """LibRaw's red and blue factors for the white-balance levels some
+    bodies record (its as-shot levels and presets alike), matched on the
+    model name as LibRaw matches it; the reader corrects the as-shot
+    neutral the same way."""
+    if any(m in model for m in ("S2Pro", "S20Pro", "F700", "S5000", "S7000")):
+        return 10.0 / 17.0 / 0.652941, 2.0 / 3.0 / (3.0 / 4.0 + 1.0 / 300.0)
+    if "DBP" in model or "DX-2000" in model:
+        return 0.7632653061, 0.8591549296
+    return 1.0, 1.0
+
+
 def jpeg_exif(jpeg: bytes) -> bytes:
     """The TIFF of a JPEG's `Exif` APP1 segment."""
     at = 2
@@ -472,9 +484,11 @@ def raf_meta(data: bytes):
     found = {}
     if sensor[:2] not in (b"II", b"MM"):
         records = raf_records(data)
+        cr, cb = raf_wb_correction(ascii_tag(ifd0, TAG_MODEL) or "")
         for tag, code in RAF_RECORD_PRESETS.items():
             if len(records.get(tag, b"")) >= 8:
                 g, r, _, b = struct.unpack_from(">4H", records[tag])
+                r, b = int(r * cr), int(b * cb)
                 if g and r and b:
                     found[code] = [g / r, 1.0, g / b]
         return ascii_tag(ifd0, TAG_MAKE), ascii_tag(ifd0, TAG_MODEL), jpeg, found
@@ -739,6 +753,16 @@ def self_check() -> None:
         assert raf_film_rendering(fuji_jpeg({0x1000: 3}, order)) is None
         assert raf_film_rendering(fuji_jpeg({film: 0x200}, order, b"NIKON\0\0\0")) is None
         assert raf_film_rendering(fuji_jpeg(None, order)) is None
+    # LibRaw's white-balance factors, truncated as the reader truncates them.
+    for model, red, blue in [
+        ("FinePix S5000", 150, 105),
+        ("FinePixS2Pro", 150, 105),
+        ("DBP for GX680", 127, 102),
+        ("FinePix S5500", 167, 119),
+        ("X-S20", 167, 119),
+    ]:
+        cr, cb = raf_wb_correction(model)
+        assert (int(167 * cr), int(119 * cb)) == (red, blue), model
     print("fit-camera-jpeg-matrices: self-check OK")
 
 

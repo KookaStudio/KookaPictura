@@ -5,8 +5,9 @@
 //! Ported to Rust from LibRaw 0.22.1 (<https://github.com/LibRaw/LibRaw>,
 //! commit b860248a89d9082b8e0a1e202e516f46af9adb29): the `0x0121` size of
 //! `parse_fuji` (`src/metadata/fuji.cpp`), the active area and `fuji_width`
-//! of `identify` (`src/metadata/identify.cpp`) and the repack of
-//! `raw2image` (`src/preprocessing/raw2image.cpp`). Not a clean-room
+//! of `identify` (`src/metadata/identify.cpp`), the DBP for GX680's tiles
+//! of `unpacked_load_raw_FujiDBP` (`src/decoders/load_mfbacks.cpp`) and the
+//! repack of `raw2image` (`src/preprocessing/raw2image.cpp`). Not a clean-room
 //! implementation: the owner chose an open, attributed port.
 //!
 //! Copyright 2019-2025 LibRaw LLC; LibRaw uses code from dcraw.c, copyright
@@ -23,6 +24,10 @@ use crate::error::PsdError;
 
 /// The upright size record (height, width).
 pub(super) const UPRIGHT_SIZE: u16 = 0x0121;
+
+/// The DBP for GX680's plane width in a file without `0xC000`.
+pub(super) const DBP_WIDTH: usize = 5504;
+const DBP_TILES: usize = 8;
 
 /// The part of the plane that is repacked, and the orientation LibRaw gives
 /// a turned plane.
@@ -50,13 +55,14 @@ fn invalid(what: &str) -> PsdError {
 /// The active area of a `plane_width × plane_height` plane. `shift` is
 /// LibRaw's `fuji_layout`, `inset` the directory's crop (top, left, height,
 /// width), `upright` record `0x0121`, `generation` whether a `0xC000`
-/// record is present.
+/// record is present, `model` the camera's model name.
 pub(super) fn active_area(
     (plane_width, plane_height): (usize, usize),
     shift: bool,
     inset: Option<[usize; 4]>,
     upright: Option<(usize, usize)>,
     generation: bool,
+    model: Option<&str>,
 ) -> Result<ActiveArea, PsdError> {
     let centred = |height: usize, width: usize, orientation| ActiveArea {
         top: plane_height.saturating_sub(height) / 2,
@@ -65,6 +71,26 @@ pub(super) fn active_area(
         height,
         orientation,
     };
+    // LibRaw keys the DBP's margins by width before any inset.
+    if plane_width == DBP_WIDTH && !generation {
+        return Ok(ActiveArea {
+            top: 8,
+            left: 32,
+            width: plane_width - 64,
+            height: plane_height.saturating_sub(16),
+            orientation: Some(6),
+        });
+    }
+    // LibRaw ignores the S6000fd's and S6500fd's inset, matching the model
+    // name without its `FinePix` prefix.
+    let inset = inset.filter(|_| {
+        generation
+            || !model.is_some_and(|m| {
+                let m = m.strip_prefix("FinePix").unwrap_or(m);
+                let m = m.strip_prefix(' ').unwrap_or(m);
+                m.starts_with("S6000") || m.starts_with("S6500")
+            })
+    });
     if let Some([top, left, height, width]) = inset {
         if height > 0 && width > 0 && height <= plane_height && width <= plane_width {
             return Ok(ActiveArea {
@@ -85,6 +111,19 @@ pub(super) fn active_area(
         width += 3;
     }
     Ok(centred(height << shift as u32, width >> shift as u32, None))
+}
+
+/// The DBP for GX680's plane, stored as eight tiles side by side, each the
+/// plane's height by an eighth of its width, one after another.
+pub(super) fn untile_dbp(stored: &[u16], width: usize, height: usize) -> Vec<u16> {
+    let tile = width / DBP_TILES;
+    let mut plane = vec![0u16; width * height];
+    for (n, tile_rows) in stored.chunks_exact(tile * height).enumerate() {
+        for (row, src) in tile_rows.chunks_exact(tile).enumerate() {
+            plane[row * width + n * tile..][..tile].copy_from_slice(src);
+        }
+    }
+    plane
 }
 
 /// LibRaw's `fuji_width` and grid size for `area`.
