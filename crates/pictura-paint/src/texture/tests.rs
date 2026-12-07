@@ -224,6 +224,20 @@ fn hardness_softens_the_secondary_edge() {
 }
 
 #[test]
+fn interning_keeps_one_copy_per_key() {
+    const KEY: u64 = 0x1A7E_0001;
+    let first = SampledTip::intern(KEY, || SampledTip::new(2, 1, vec![255, 0])).unwrap();
+    let again = SampledTip::intern(KEY, || panic!("decoded twice")).unwrap();
+    assert!(std::ptr::eq(first, again));
+    assert_eq!(first.size(), 2);
+    assert!(SampledTip::intern(0x1A7E_0002, || None).is_none());
+    assert!(
+        SampledTip::intern(0x1A7E_0002, || SampledTip::new(1, 1, vec![9])).is_some(),
+        "a failed decode is not remembered"
+    );
+}
+
+#[test]
 fn the_mask_paints_only_inside_a_secondary_stamp() {
     let mut trail = DualTrail::new(&dual(true)).unwrap();
     trail.begin_step();

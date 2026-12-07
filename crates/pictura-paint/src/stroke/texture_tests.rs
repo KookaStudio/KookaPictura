@@ -178,6 +178,60 @@ fn dual_brush_paints_only_the_intersection() {
     assert!(alpha(&plain, 22, 32) > 0);
 }
 
+/// A 16 px sampled secondary tip covering only its left half, stamped every
+/// 64 px from x = 10, interned under `key`.
+fn half_tip_dual(key: u64, flip: bool) -> StrokeConfig {
+    let tip = SampledTip::intern(key, || {
+        let coverage = (0..16 * 16)
+            .map(|i| if i % 16 < 8 { 255 } else { 0 })
+            .collect();
+        SampledTip::new(16, 16, coverage)
+    });
+    StrokeConfig {
+        dynamics: Dynamics {
+            dual: DualBrushDynamics {
+                enabled: true,
+                diameter: 16,
+                spacing: 400,
+                flip,
+                sampled: tip,
+                ..DualBrushDynamics::default()
+            },
+            ..Dynamics::default()
+        },
+        ..hard(40)
+    }
+}
+
+#[test]
+fn a_sampled_secondary_tip_shapes_the_stamps() {
+    let both = stroke(
+        half_tip_dual(0x5A3D_0001, false),
+        &[(10.0, 32.0), (110.0, 32.0)],
+    );
+    assert!(alpha(&both, 70, 32) > 0, "left of the stamp at x = 74");
+    assert_eq!(alpha(&both, 78, 32), 0, "right of it");
+}
+
+#[test]
+fn flip_mirrors_a_sampled_secondary_tip() {
+    let both = stroke(
+        half_tip_dual(0x5A3D_0002, true),
+        &[(10.0, 32.0), (110.0, 32.0)],
+    );
+    assert_eq!(alpha(&both, 70, 32), 0, "left of the stamp at x = 74");
+    assert!(alpha(&both, 78, 32) > 0, "right of it");
+}
+
+#[test]
+fn flip_leaves_a_round_secondary_tip_unchanged() {
+    let path = [(10.0, 32.0), (110.0, 32.0)];
+    let plain = dual(hard(20));
+    let mut flipped = plain;
+    flipped.dynamics.dual.flip = true;
+    assert_eq!(stroke(flipped, &path), stroke(plain, &path));
+}
+
 #[test]
 fn dual_brush_leaves_the_primary_jitter_alone() {
     let jittered = StrokeConfig {

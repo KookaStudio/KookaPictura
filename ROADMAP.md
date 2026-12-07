@@ -471,7 +471,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Brush dynamics: the Control model, Shape Dynamics, Scattering,
       Texture, Dual Brush, Color Dynamics, Transfer, Brush Pose, per-set
       padlocks, Noise, Wet Edges, Smoothing, and Protect Texture (#492, #1734)
-- [ ] Sampled secondary tips and Flip for the Dual Brush (#1752)
+- [x] Sampled secondary tips and Flip for the Dual Brush (#1752)
 - [ ] Sampled, erodible and airbrush tips, and Define Brush Preset
       (#493)
 

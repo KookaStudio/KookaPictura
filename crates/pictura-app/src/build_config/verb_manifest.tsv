@@ -1044,6 +1044,7 @@ free	history_brush_source_snapshot	history_brush_source_snapshot	api/paint_bridg
 free	history_brush_source_state	history_brush_source_state	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	history_states	history_states	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	inject_scratch_fault_for_test	inject_scratch_fault_for_test	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
+free	intern_brush_tip	intern_brush_tip	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	last_refusal	last_refusal	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	magic_erase_at	magic_erase_at	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	magnetic_begin	magnetic_begin	api/paint_bridge.h	pictura_app/src/cxxqt_object/magnetic.cxxqt.h
