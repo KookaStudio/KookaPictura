@@ -587,7 +587,16 @@ gaps are the CS6 Extended 3D object and camera tools.
       same-sensor proxy (the X-Trans III bodies from the X-T2) (#1739).
       `crates/pictura-codec/src/dng/raf.rs`,
       `crates/pictura-codec/src/dng/fujifilm_camera_jpeg_matrices.rs`.
-- [ ] Colour for the FinePix S100FS, S5000 and DBP for GX680 (#1742)
+- [x] **Colour for the FinePix S5000 and DBP for GX680** — the reader
+      untiles the DBP's plane and takes LibRaw's area for it, reads word
+      sections as RGGB (the S5500) and applies LibRaw's white-balance
+      correction (S2 Pro, F700, S5000, S7000, DBP); the DBP and S5000 then
+      fit, and the S5500, F700, S7000, S2 Pro and S6500fd refit closer
+      (the S6000fd and S6500fd now take LibRaw's area). The FinePix
+      S100FS stays without colour: no Provia sample at normal saturation
+      was found (#1742).
+      `crates/pictura-codec/src/dng/raf.rs`,
+      `crates/pictura-codec/src/dng/raf_superccd.rs`.
 - [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#396)
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample

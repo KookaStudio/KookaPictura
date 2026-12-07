@@ -19,7 +19,7 @@ mod ljpeg_encode;
 mod raf_builder;
 
 use builder::noise_plane;
-use raf_builder::{primary_only, raf, Raf};
+use raf_builder::{primary_only, raf, Exif, Raf};
 
 const WHITE: f64 = 15872.0;
 const STEP: f64 = std::f64::consts::FRAC_1_SQRT_2;
@@ -158,6 +158,76 @@ fn superccd_active_area_follows_libraw() {
     );
     s2.extra.push((0xC000, vec![0; 8]));
     assert!(read(&raf(&s2)).is_err(), "no 0x0121 and not the S2 Pro");
+}
+
+// raf_dbp_area
+#[test]
+fn dbp_area_follows_libraw() {
+    // The DBP for GX680: a plane 5504 wide without `0xC000`, stored in
+    // eight 688-wide tiles, whose inset and `0x0121` name the turned image.
+    let (width, height, tile) = (5504, 3856, 688);
+    let plane: Vec<u16> = (0..width * height).map(|i| (i % 9973) as u16 + 1).collect();
+    let stored: Vec<u16> = (0..8)
+        .flat_map(|n| {
+            let plane = &plane;
+            (0..height).flat_map(move |y| plane[y * width + n * tile..][..tile].iter().copied())
+        })
+        .collect();
+    let mut dbp = superccd(width, height, false, stored);
+    dbp.extra.clear();
+    dbp.crop = Some([24, 32, 2704, 7648]);
+    dbp.record(0x0121, &[2720, 7680]);
+    let image = read(&raf(&dbp)).expect("DBP");
+    let fw = 2720;
+    assert_eq!((image.width, image.height), (3840 + fw, 3840 + fw - 1));
+    assert_eq!((image.fuji_width, image.orientation), (Some(fw), 6));
+    for (row, col) in [(0, 0), (101, 2001), (3839, 5439)] {
+        let (r, c) = cell(fw, false, row, col);
+        assert_eq!(
+            image.samples[r * image.width + c],
+            normal(plane[(row + 8) * width + col + 32]),
+            "photosite ({row}, {col})"
+        );
+    }
+}
+
+// raf_s6000_area
+#[test]
+fn s6000_area_ignores_the_inset() {
+    let (width, height) = (20, 28);
+    for (model, raf_data, inset_used) in [
+        ("FinePix S6000fd", false, false),
+        ("FinePix S6500fd", false, false),
+        ("FinePix S6500fd", true, true),
+        ("FinePix S5600", false, true),
+    ] {
+        let mut r = superccd(width, height, false, distinct(width, height));
+        r.crop = Some([2, 2, 24, 16]);
+        r.extra.clear();
+        r.record(0x0121, &[20, 16]);
+        r.exif = Some(Exif {
+            make: "FUJIFILM",
+            model,
+            orientation: 1,
+        });
+        if raf_data {
+            r.extra.push((0xC000, vec![0; 8]));
+        }
+        let image = read(&raf(&r)).unwrap_or_else(|e| panic!("{model}: {e}"));
+        // The inset's 24 rows from (2, 2), or `0x0121`'s 20 centred from (4, 2).
+        let (rows, top) = if inset_used { (24, 2) } else { (20, 4) };
+        let what = format!("{model}, 0xC000 {raf_data}");
+        assert_eq!(
+            (image.width, image.fuji_width),
+            (rows + 8, Some(8)),
+            "{what}"
+        );
+        assert_eq!(
+            image.samples[7 * image.width],
+            normal(r.samples[top * width + 2]),
+            "{what}"
+        );
+    }
 }
 
 fn grid_image(width: usize, height: usize, fw: usize, samples: Vec<u16>) -> DngImage {

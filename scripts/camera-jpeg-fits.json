@@ -2250,11 +2250,38 @@
   "aliases": [],
   "sample": "DBP_for_GX680_DSCF0010.RAF",
   "sha256": "36e5e144e8d69a98455851578408f6682c881475e39bded4ec72b772b4cff696",
-  "blocks": 380,
-  "median_de": 4.7,
-  "p90_de": 9.37,
-  "chroma_spread": 7.8,
-  "rejected": "matrix does not reproduce the camera JPEG"
+  "blocks": 465,
+  "median_de": 1.24,
+  "p90_de": 2.93,
+  "chroma_spread": 11.7,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    1.0967,
+    -0.4585,
+    -0.0295,
+    0.1798,
+    0.7363,
+    0.0997,
+    0.0993,
+    0.1243,
+    0.5368
+   ],
+   [
+    1.6964,
+    -1.0359,
+    0.3577,
+    0.0717,
+    0.7798,
+    0.398,
+    0.0592,
+    0.0408,
+    0.8505
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",
@@ -2388,35 +2415,35 @@
   "sample": "F700_RAW_FUJI_F700.RAF",
   "sha256": "c3686a66f9159043bd27afb0d749d566c2912a0374319e38f68fa6255ea565b4",
   "blocks": 481,
-  "median_de": 3.37,
-  "p90_de": 6.07,
-  "chroma_spread": 8.5,
+  "median_de": 1.99,
+  "p90_de": 4.18,
+  "chroma_spread": 8.9,
   "illuminants": [
    9,
    3
   ],
   "matrices": [
    [
-    1.2688,
-    -0.5261,
-    -0.1172,
-    -0.0378,
-    0.7909,
-    0.2665,
-    0.0803,
-    0.1499,
-    0.5163
+    1.3939,
+    -0.6152,
+    -0.0794,
+    -0.0482,
+    0.9385,
+    0.1169,
+    0.1223,
+    0.0896,
+    0.6449
    ],
    [
-    1.7173,
-    -1.0341,
-    0.0318,
-    -0.1129,
-    0.8449,
-    0.7853,
-    0.0486,
-    0.0608,
-    0.8395
+    1.8932,
+    -1.2014,
+    0.2264,
+    -0.149,
+    1.0233,
+    0.3949,
+    0.0783,
+    0.0116,
+    1.0396
    ]
   ]
  },
@@ -2764,10 +2791,37 @@
   "sample": "FinePix_S5000_2007_0912Image0022.RAF",
   "sha256": "dabd5e74521a6980156be9fd4b88d0c37b0fe4d0e0e6f5c12db8cffff1b76297",
   "blocks": 497,
-  "median_de": 4.25,
-  "p90_de": 9.72,
-  "chroma_spread": 15.2,
-  "rejected": "matrix does not reproduce the camera JPEG"
+  "median_de": 3.1,
+  "p90_de": 5.18,
+  "chroma_spread": 16.0,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    0.9876,
+    -0.3012,
+    -0.1038,
+    0.2277,
+    0.6047,
+    0.193,
+    0.1711,
+    0.0306,
+    0.5793
+   ],
+   [
+    1.2843,
+    -0.6111,
+    -0.009,
+    0.1349,
+    0.6209,
+    0.6503,
+    0.1049,
+    -0.0252,
+    0.9426
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",
@@ -2776,10 +2830,37 @@
   "sample": "RAW_FUJI_S5000.RAF",
   "sha256": "a069dd0244039f1f00aea4fc7882eec5ea4b2e21609b87c626c92168a932c0a6",
   "blocks": 510,
-  "median_de": 6.38,
-  "p90_de": 10.22,
-  "chroma_spread": 10.7,
-  "rejected": "matrix does not reproduce the camera JPEG"
+  "median_de": 1.5,
+  "p90_de": 3.2,
+  "chroma_spread": 15.8,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    0.9861,
+    -0.3053,
+    -0.0938,
+    0.2135,
+    0.6182,
+    0.193,
+    0.1839,
+    0.0224,
+    0.5405
+   ],
+   [
+    1.3028,
+    -0.6279,
+    0.0295,
+    0.121,
+    0.6372,
+    0.6473,
+    0.1147,
+    -0.03,
+    0.9168
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",
@@ -2788,24 +2869,35 @@
   "sample": "FinePix_S5500_DSCF6206.RAF",
   "sha256": "92a947758829686f0a0c662d160a7b8319099cc405a0e4bf90e1fd61c47b2b69",
   "blocks": 379,
-  "median_de": 1.75,
-  "p90_de": 4.77,
-  "chroma_spread": 7.2,
-  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "median_de": 1.53,
+  "p90_de": 2.61,
+  "chroma_spread": 7.9,
   "illuminants": [
-   9
+   9,
+   3
   ],
   "matrices": [
    [
-    -8.9665,
-    6.89,
-    2.4922,
-    1.8363,
-    -0.5258,
-    -0.2507,
-    9.5149,
-    -6.7161,
-    -1.9134
+    1.1521,
+    -0.3708,
+    -0.136,
+    0.1262,
+    0.7051,
+    0.1892,
+    0.1488,
+    0.0023,
+    0.522
+   ],
+   [
+    1.6463,
+    -0.8138,
+    -0.0785,
+    0.0346,
+    0.7419,
+    0.6193,
+    0.095,
+    -0.0392,
+    0.8595
    ]
   ]
  },
@@ -2911,11 +3003,38 @@
   ],
   "sample": "FinePix_S6000fd_DSCF1973.RAF",
   "sha256": "2c602e5a31b81683d8fb97f36c5cb3580836420e12b9ed5ae16241c68ff6201d",
-  "blocks": 483,
-  "median_de": 5.42,
-  "p90_de": 8.39,
-  "chroma_spread": 21.1,
-  "rejected": "matrix does not reproduce the camera JPEG"
+  "blocks": 482,
+  "median_de": 3.12,
+  "p90_de": 7.84,
+  "chroma_spread": 22.5,
+  "illuminants": [
+   9,
+   3
+  ],
+  "matrices": [
+   [
+    1.5617,
+    -0.56,
+    -0.1793,
+    -0.1149,
+    0.9622,
+    0.1606,
+    0.2433,
+    -0.0954,
+    0.6083
+   ],
+   [
+    1.8311,
+    -0.983,
+    -0.0767,
+    -0.1713,
+    0.8702,
+    0.4089,
+    0.1244,
+    -0.0921,
+    0.8165
+   ]
+  ]
  },
  {
   "make": "FUJIFILM",
@@ -2926,24 +3045,35 @@
   "sample": "FinePix_S6500fd_DSCF1333.RAF",
   "sha256": "ee2a7afc2afc9e3a85ca9e5e237c68b612dc360fb45c6fb4495ef857abbab48e",
   "blocks": 438,
-  "median_de": 3.06,
-  "p90_de": 4.92,
-  "chroma_spread": 11.7,
-  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "median_de": 1.28,
+  "p90_de": 2.22,
+  "chroma_spread": 13.7,
   "illuminants": [
-   9
+   9,
+   3
   ],
   "matrices": [
    [
-    0.2876,
-    0.0117,
-    0.5107,
-    0.1074,
-    0.7604,
+    1.2535,
+    -0.3614,
+    -0.0879,
+    0.1905,
+    0.6799,
+    0.1498,
+    0.2998,
+    -0.0755,
+    0.549
+   ],
+   [
+    1.4835,
+    -0.6814,
+    0.1483,
+    0.0768,
+    0.6016,
+    0.4485,
     0.1487,
-    1.2737,
-    -0.4864,
-    -0.0169
+    -0.0836,
+    0.7688
    ]
   ]
  },
@@ -2954,24 +3084,35 @@
   "sample": "fujifilm_finepix_s7000.raf",
   "sha256": "098aa2c64dc6a026f3f48f1494476a55751e08af2d37789b7f557fd11a14cf49",
   "blocks": 492,
-  "median_de": 2.4,
-  "p90_de": 19.22,
-  "chroma_spread": 22.1,
-  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "median_de": 1.13,
+  "p90_de": 2.46,
+  "chroma_spread": 22.8,
   "illuminants": [
-   9
+   9,
+   3
   ],
   "matrices": [
    [
-    0.9514,
-    -0.2874,
-    -0.1299,
-    0.9296,
-    0.0086,
-    0.1111,
-    -0.367,
-    0.4361,
-    0.6262
+    1.13,
+    -0.3847,
+    -0.1487,
+    0.4914,
+    0.3672,
+    0.1768,
+    -0.1839,
+    0.312,
+    0.6646
+   ],
+   [
+    1.5649,
+    -0.8054,
+    -0.1411,
+    0.3909,
+    0.335,
+    0.6639,
+    -0.0907,
+    0.1698,
+    1.0207
    ]
   ]
  },
@@ -3138,35 +3279,35 @@
   "sample": "RAW_FUJI_S2PRO.RAF",
   "sha256": "3803f0fa98fdc452dd623b0d66bc9b6912014b4463c0b683be92b6986811b4f2",
   "blocks": 447,
-  "median_de": 2.29,
-  "p90_de": 3.9,
-  "chroma_spread": 10.7,
+  "median_de": 1.37,
+  "p90_de": 3.24,
+  "chroma_spread": 11.1,
   "illuminants": [
    9,
    3
   ],
   "matrices": [
    [
-    0.7467,
-    0.1861,
-    -0.2244,
-    1.378,
-    -0.6089,
-    0.316,
-    -0.1366,
-    0.3167,
-    0.5841
+    1.3805,
+    -0.409,
+    -0.1509,
+    0.0044,
+    0.8841,
+    0.1213,
+    0.3902,
+    -0.2121,
+    0.7188
    ],
    [
-    0.8781,
-    0.2178,
-    -0.5118,
-    1.1959,
-    -0.783,
-    1.1277,
-    -0.0636,
-    0.1584,
-    0.8192
+    1.5975,
+    -0.7433,
+    -0.0296,
+    -0.0805,
+    0.7982,
+    0.3479,
+    0.1904,
+    -0.1619,
+    0.9501
    ]
   ]
  },
@@ -3177,9 +3318,9 @@
   "sample": "S2Pro_DSCF0002.RAF",
   "sha256": "9fe1bf1361f015d9db862228e4a26b23d69e81015ed4a032eaefb8242ae9ad42",
   "blocks": 442,
-  "median_de": 3.04,
-  "p90_de": 6.18,
-  "chroma_spread": 5.4,
+  "median_de": 0.8,
+  "p90_de": 2.27,
+  "chroma_spread": 6.0,
   "rejected": "too little colour in the scene"
  },
  {
