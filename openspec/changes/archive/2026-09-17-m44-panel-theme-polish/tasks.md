@@ -1,6 +1,6 @@
 ## 1. Phase 0 — brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m44-panel-theme-polish.md`: the user's requests (E1,
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m44-panel-theme-polish/milestone-brief.md`: the user's requests (E1,
   T1–T2, W1–W6, C1–C4, F1–F2, S1–S2), the current-state inventory with file
   refs, the frozen design (scoped theme by `objectName`, droplet/parity model,
   chevron/tab-colour/default-active corrections, float-drag continuation,

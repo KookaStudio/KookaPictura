@@ -2,7 +2,7 @@
 
 M6 shipped Blur, Sharpen, and Noise; M7 added Other and Stylize, but the Filter
 menu's **Pixelate** submenu is still unimplemented and described only in
-`docs/`. `docs/dev/m8-pixelate.md` freezes the M8 contract — seven Pixelate
+`docs/`. `openspec/changes/archive/2026-09-14-m8-pixelate/milestone-brief.md` freezes the M8 contract — seven Pixelate
 filters as pure functions over the same planar 8-bit `PixelBuffer`, with
 clamp-to-edge sampling, untouched alpha, and a seeded RNG for the stochastic
 members — so the dialogs, the Smart Filter stack, and a later integration wave
@@ -13,7 +13,7 @@ have a reviewable target.
 - Add the seven **Pixelate** family filters (`FILT-084`) to `pictura-filters`:
   Color Halftone, Crystallize, Facet, Fragment, Mezzotint, Mosaic, and
   Pointillize, with the exact `Filter` variants and `src/pixelate.rs`
-  signatures frozen in `docs/dev/m8-pixelate.md`.
+  signatures frozen in `openspec/changes/archive/2026-09-14-m8-pixelate/milestone-brief.md`.
 - Mosaic: average each `cell_size × cell_size` block and write the mean to every
   pixel in it.
 - Crystallize: Voronoi tessellation — scatter one seeded, jittered point per
@@ -84,6 +84,6 @@ requirements.
 - Dependencies: none new. The stochastic filters reuse the seeded `ChaCha8Rng`
   already used by the Noise family; the block mean reuses the shared kernel
   helpers.
-- Follows `docs/dev/m8-pixelate.md`,
+- Follows `openspec/changes/archive/2026-09-14-m8-pixelate/milestone-brief.md`,
   `docs/06-filters/pixelate-filters.md` (`FILT-084`), and
   `docs/06-filters/filters-overview.md`; those specs are not modified.

@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m34-composite-coherence.md` milestone brief (the two
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m34-composite-coherence/milestone-brief.md` milestone brief (the two
   problems, the four requirements, the channel-consistent
   `store_composite`/region-patch design, the `record`-ordering change and its
   history-semantics argument, the non-goals)
@@ -64,7 +64,7 @@
 ## 5. `record` ordering + Open/New
 
 - [x] 5.1 Move `record(...)` to after its `recomposite`/`refresh_region` at all
-  18 sites (the table in `docs/dev/m34-composite-coherence.md`); leave
+  18 sites (the table in `openspec/changes/archive/2026-09-16-m34-composite-coherence/milestone-brief.md`); leave
   `select_all`/`deselect`/`magic_wand` unchanged
 - [x] 5.2 `open` and `new_document`: render `current_buffer(doc, gpu_compute)`
   and `store_composite` before `history.capture`, so the first snapshot is

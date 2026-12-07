@@ -8,7 +8,7 @@ adds a GPU accelerator without weakening the oracle contract.
 
 The relevant constraints from the specs:
 
-- **CPU is the oracle** (`docs/dev/m2.5-app-and-gpu.md`): GPU parity is proven
+- **CPU is the oracle** (`openspec/changes/archive/2026-09-14-m2-gpu-compositing/milestone-brief.md`): GPU parity is proven
   by a test, never assumed, and the CPU compositor is not modified.
 - **Never fail to open a document** (`docs/01-architecture/gpu-rendering-pipeline.md`,
   `qt6-ui-design.md`): a missing or blocked GPU must degrade to CPU, not panic.

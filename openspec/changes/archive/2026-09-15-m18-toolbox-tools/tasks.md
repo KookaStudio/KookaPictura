@@ -1,6 +1,6 @@
 ## 1. Brief and interface contracts (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m18-toolbox-tools.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m18-toolbox-tools/milestone-brief.md` milestone brief
 - [x] 1.2 Record the cross-agent contracts in `design.md` (bridge method list, `ImageView` event/overlay surface, `ToolController` surface, command ids)
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

@@ -40,4 +40,4 @@
 - [x] 5.2 Run `cargo test --workspace` green with the per-primitive unit tests and the recorded oracle tolerances
 - [x] 5.3 Run `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean
 - [x] 5.4 Run `scripts/guard.sh` green (no `.8bf`, no artboards, no unmarked `docs/` edits)
-- [x] 5.5 Reconcile `docs/dev/m10-image-ops.md` against the shipped `pictura-ops` signatures and record any divergence
+- [x] 5.5 Reconcile `openspec/changes/archive/2026-09-14-m10-image-ops/milestone-brief.md` against the shipped `pictura-ops` signatures and record any divergence

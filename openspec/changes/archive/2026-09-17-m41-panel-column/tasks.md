@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m41-panel-column.md`: the user-reported defects, the
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m41-panel-column/milestone-brief.md`: the user-reported defects, the
   current-state inventory with file refs, the frozen design (panel column host,
   top-tab groups, default groups, width toggle, iconic strip + popups, seven-item
   tab menu, minimize vs collapse, drag grammar + blue line, tear-off/re-dock,

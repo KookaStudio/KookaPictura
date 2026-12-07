@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m39-panel-anatomy.md`: the CS6 anatomy cited from
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m39-panel-anatomy/milestone-brief.md`: the CS6 anatomy cited from
   `LAY-002`/`PAN-001`; the current-state inventory; the frozen path grammar;
   the bridge read/write/batch/create API; the multi-selection refusal table;
   the solo snapshot semantics; the Panel Options defaults and thumbnail-contents

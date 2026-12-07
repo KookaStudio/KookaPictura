@@ -85,7 +85,7 @@ archive.
   button and the per-widget menu hook; the header uses the current panel.
 - `crates/pictura-app/cpp/panels/panel_menus.{h,cpp}` (new, or folded into the
   header button) — the frozen per-panel menu tables from
-  `docs/dev/m42-panel-menus.md` with implemented flags.
+  `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md` with implemented flags.
 - `crates/pictura-app/cpp/panels/layers_panel.{h,cpp}` — the Layers panel's
   existing `Panel Options…` action is surfaced through the per-widget menu; no
   behaviour change to the M39/M41 Panel Options dialog.
@@ -97,6 +97,6 @@ archive.
   swap key.
 - `crates/pictura-app/cpp/main.cpp` — the `m42_*` self-test steps, exit codes
   **131–139**.
-- `docs/dev/m42-panel-refinements.md` (brief) and `docs/dev/m42-panel-menus.md`
+- `openspec/changes/archive/2026-09-17-m42-panel-refinements/milestone-brief.md` (brief) and `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`
   (per-panel menu research). No Rust, bridge, document, compositor, PSD,
   session-schema, or dependency change.

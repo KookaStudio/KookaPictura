@@ -6,7 +6,7 @@ Image Rotation, but no code sits below them: there is no crate that resamples,
 extends, or reorients a `PixelBuffer`. M10 introduces `pictura-ops`, a pure,
 document-free buffer-geometry crate, so the later Image Size / Canvas Size /
 Rotation integration has one reviewed resize, canvas, and orientation primitive
-instead of every caller re-deriving the pixel math. `docs/dev/m10-image-ops.md`
+instead of every caller re-deriving the pixel math. `openspec/changes/archive/2026-09-14-m10-image-ops/milestone-brief.md`
 freezes the M10 contract.
 
 ## What Changes
@@ -82,4 +82,4 @@ change adds a new crate without changing their requirements.
   already-optional ImageMagick `magick` binary at test time.
 - Follows `docs/04-image-ops/image-size.md` (`IMG-001`), `canvas-size.md`
   (`IMG-002`), `image-rotation-and-flip.md` (`IMG-003`), and
-  `docs/dev/m10-image-ops.md`; those specs are not modified.
+  `openspec/changes/archive/2026-09-14-m10-image-ops/milestone-brief.md`; those specs are not modified.

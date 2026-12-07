@@ -247,15 +247,15 @@ The `Type` column is one of:
 | Density (mask) | cs6 | A mask control that scales mask opacity; 100 percent fully blocks the masked area and lower values reveal more. | docs/05-layers/layer-masks.md:102 |
 | Desaturate | cs6 | Destructive command that converts color to grayscale while leaving the document in the same color mode. It equals Hue/Saturation with Saturation at -100. | docs/04-image-ops/adjustments/desaturate.md:15 |
 | Detect Faces | cs6 | Color Range Skin Tones option that restricts or boosts skin-tone selection to detected face regions. | docs/08-selection/color-range.md:22 |
-| determinism | process | Same input, operation, and machine must yield the same pixels; a fixed assumption for golden tests, with seeds fixed for stochastic filters. | docs/dev/m6-filters.md:112 ; openspec/specs/verification/verification-harness/spec.md:25 |
+| determinism | process | Same input, operation, and machine must yield the same pixels; a fixed assumption for golden tests, with seeds fixed for stochastic filters. | openspec/specs/verification/verification-harness/spec.md |
 | Determinism gate | project | Golden-image rule that renders every case twice and fails non-bit-identical pairs as FLAKY before any tolerance is applied. | docs/11-cross-cutting/testing-strategy.md:133 |
 | DICOM | format/cs6 | Medical imaging format; Extended-only, with Patient, Study, Series, Equipment, and read-only Image metadata categories. | docs/00-overview/cs6-editions-and-constraints.md:43 ; docs/10-workflow-io/file-info-and-metadata.md:62 |
 | Diff | code | Result of comparing two same-shaped buffers: total samples, differing samples, max delta, and sum delta. | crates/pictura-testkit/src/lib.rs:10 |
 | Difference | cs6 | Blend mode computing the absolute per-channel difference of base and source; unavailable in Lab documents. | docs/05-layers/blend-modes.md:173 |
-| Differential oracle | process | Comparison of this implementation's output against an independent tool (psd-tools or ImageMagick), recorded as a measured delta or a no-equivalent classification. | docs/dev/m4-adjustments.md:41 |
+| Differential oracle | process | Comparison of this implementation's output against an independent tool (psd-tools or ImageMagick), recorded as a measured delta or a no-equivalent classification. | docs/dev/testing-conventions.md |
 | Diffusion Dither | cs6 | Error-diffusion dithering in the Floyd-Steinberg family that spreads quantization error to neighboring pixels, producing a grainy, film-like result. | docs/04-image-ops/image-modes.md:69 |
 | Direct Selection | cs6 | Tool that selects individual path segments and anchor points and reshapes curves via anchors and direction points; two letter A tools share the shortcut. | docs/03-tools/path-selection-tools.md:14 |
-| Dirty rect | project | Rectangular region a mutation changed, used to composite and blit only that region instead of the whole document. | docs/dev/m31-region-compositing.md:1 |
+| Dirty rect | project | Rectangular region a mutation changed, used to composite and blit only that region instead of the whole document. | openspec/specs/ui/document-canvas/spec.md |
 | Displace | cs6 | Distort filter that shifts pixels by an external displacement map, where gray 128 is no shift and 0 or 255 is maximum negative or positive shift. | docs/06-filters/distort-filters.md:18 |
 | display_dirty | code | Flag set by `refresh_region` marking the cached display image stale so the next `image()` call rebuilds it. | crates/pictura-app/src/cxxqt_object.rs:745 |
 | Dissolve | cs6 | Stochastic blend mode where each pixel becomes base or blend color by a per-pixel pseudo-random threshold; the noise pattern is not published. | docs/05-layers/blend-modes.md:237 |
@@ -345,7 +345,7 @@ The `Type` column is one of:
 | ForegroundBackgroundWidget | code | CS6-style foreground/background swatches: two overlapping squares with the active one outlined plus a corner reset to the default black/white pair. | crates/pictura-app/cpp/toolbox.h:22 |
 | Free Transform | cs6 | Continuous transform command combining rotate, scale, skew, distort, and perspective; it accumulates operations into one matrix and resamples once on commit. | docs/03-tools/move-and-transform.md:24 |
 | Freeform Pen | cs6 | Pen variant that draws freehand paths and fits curve segments automatically; Curve Fit sets how aggressively the path is simplified. | docs/03-tools/pen-and-path-tools.md:18 |
-| Frozen interface | process | API or data contract written down before parallel implementation starts, so sub-agents work on disjoint files against it. | docs/dev/m18-toolbox-tools.md:36 |
+| Frozen interface | process | API or data contract written down before parallel implementation starts, so sub-agents work on disjoint files against it. | openspec/changes/archive/2026-09-15-m18-toolbox-tools/milestone-brief.md:38 |
 | Fuzziness | cs6 | Color Range control widening the range of colors selected and increasing the number of partially selected pixels. | docs/08-selection/color-range.md:28 |
 | Gamut warning | cs6 | Alert for RGB/HSB/Lab colors with no CMYK equivalent; clicking the triangle substitutes the closest printable color. | docs/01-architecture/color-management.md:67 ; docs/07-color-painting/color-models.md:63 |
 | Gaussian Blur | cs6 | Canonical separable Gaussian convolution blur parameterized by radius; Adobe's radius-to-sigma mapping is not published. | docs/06-filters/blur-filters.md:18 |
@@ -354,7 +354,7 @@ The `Type` column is one of:
 | Glass | cs6 | Distort filter that simulates viewing through glass using a built-in or loaded texture as a refraction height field. | docs/06-filters/distort-filters.md:19 |
 | Global light | cs6 | Document-level Angle and Altitude pair (image resource 1037) that every effect with Use Global Light reads; the default global angle is 30 degrees. | docs/05-layers/layer-styles.md:57 |
 | Golden compare and hash | process | pictura-testkit's pixel comparison and hashing helpers, used to check rendering determinism and parity against stored reference images. | docs/dev/testing-conventions.md |
-| Golden image | project/process | Stored reference buffer compared against produced output within an absolute per-sample tolerance, reporting differing count, max delta, and mean delta. | docs/11-cross-cutting/testing-strategy.md:97 ; docs/dev/m0-walking-skeleton.md:28 ; openspec/specs/verification/verification-harness/spec.md:6 |
+| Golden image | project/process | Stored reference buffer compared against produced output within an absolute per-sample tolerance, reporting differing count, max delta, and mean delta. | docs/11-cross-cutting/testing-strategy.md:97 ; docs/dev/testing-conventions.md ; openspec/specs/verification/verification-harness/spec.md:6 |
 | golden image comparison | code | Deterministic comparison of a produced buffer against a stored reference within a per-operation tolerance, the project's verification model. | crates/pictura-testkit/src/lib.rs:1 |
 | GPU compute | project | App preference gpuCompute (default on) that routes compositing and supported filters through the wgpu backend, with a per-call CPU fallback. | docs/01-architecture/gpu-rendering-pipeline.md |
 | gpu-compositing | capability | wgpu compute compositor matching the CPU oracle within ±1 LSB, rejection of CPU-only modes before dispatch, graceful CPU fallback, planar data assembly, region compositing, and throughput evidence. | openspec/specs/compositing/gpu-compositing/spec.md:6 |
@@ -492,8 +492,8 @@ The `Type` column is one of:
 | LockFlags::POSITION | code | Lock bit 0x04 for locking position. | crates/pictura-core/src/lib.rs:309 |
 | LockFlags::TRANSPARENCY | code | Lock bit 0x01 for locking transparency. | crates/pictura-core/src/lib.rs:307 |
 | LockFlags::with | code | Returns a copy with one lock bit turned on or off. | crates/pictura-core/src/lib.rs:319 |
-| LoD | project | Level of detail; a display-time proxy level so a zoomed-out view composites less than full resolution, currently deferred. | docs/dev/m31-region-compositing.md:46 |
-| LSB | process/domain | Least significant bit; the GPU parity contract allows the GPU result to differ from the CPU oracle by at most one LSB per channel. | docs/dev/m28-gpu-heavy-filters.md:34 ; openspec/specs/compositing/gpu-compositing/spec.md:6 |
+| LoD | project | Level of detail; a display-time proxy level so a zoomed-out view composites less than full resolution, currently deferred. | openspec/changes/archive/2026-09-16-m31-region-compositing/milestone-brief.md:48 |
+| LSB | process/domain | Least significant bit; the GPU parity contract allows the GPU result to differ from the CPU oracle by at most one LSB per channel. | openspec/specs/compositing/gpu-compositing/spec.md |
 | lsct | format | Additional-layer-info tagged block marking a group section: type 1 open folder, 2 closed folder, 3 bounding section divider; a group's blend key may be embedded after its 8BIM signature. | crates/pictura-codec/src/lib.rs:551 |
 | lspf | format | Additional-layer-info tagged block holding the layer lock flags; the low 3 bits map to LockFlags. | crates/pictura-codec/src/lib.rs:540 |
 | luni | format | Additional-layer-info tagged block holding a layer's Unicode name: a u32 UTF-16 code-unit count followed by that many big-endian u16 units. | crates/pictura-codec/src/lib.rs:535 |
@@ -528,7 +528,7 @@ The `Type` column is one of:
 | MezzotintType | code | Mezzotint pattern: fine, medium, grainy, or coarse dots, then short, medium, or long lines, then short, medium, or long strokes. | crates/pictura-filters/src/lib.rs:60 |
 | migration unit | process | One independently landable slice of the view-seam refactor (document+history, selection, paint+transform, layers+snapshot, type), each leaving the build green with its consumers migrated and its superseded surface deleted or named as a deferral. | docs/dev/refactor-view-seam.md:66 |
 | Milestone | process | An M-numbered development stage, for example m38-icon-cursor-library and m39-panel-anatomy of the layers-panel program. | openspec/changes/m39-panel-anatomy/proposal.md:1 |
-| Milestone brief | process | Task document under docs/dev/m*-*.md specifying a milestone's scope, contract, oracle, and exit gate. | docs/dev/m39-panel-anatomy.md |
+| Milestone brief | process | Historical task document specifying a milestone's scope, contract, oracle, and exit gate. Briefs live with the corresponding OpenSpec archives. | openspec/changes/archive/2026-09-17-m39-panel-anatomy/milestone-brief.md |
 | Minimum | cs6 | Other filter performing morphological erosion, replacing each pixel with the lowest-brightness neighbor within the radius. | docs/06-filters/other-filters.md:20 |
 | Mixer Brush | cs6 | Tool simulating realistic painting with a two-well model: a reservoir for deposited color and a pickup well for canvas paint (`MixerEngine`). Controls are wet, load, and mix. | docs/03-tools/mixer-brush.md:11 ; docs/07-color-painting/mixer-brush-engine.md:16 |
 | Modal control | cs6 | Per-command, action, or set toggle that pauses action playback so the user can enter values in a dialog or use a modal tool (`withDialog`). | docs/02-ui-ux/panels/actions-panel.md:46 ; docs/09-automation/actions.md:34 |
@@ -548,8 +548,8 @@ The `Type` column is one of:
 | NewDocumentDialog | code | Modal New Document dialog collecting name, size, colour mode, depth, and background into a `NewDocumentSpec`. | crates/pictura-app/cpp/new_document_dialog.h:22 |
 | NewDocumentSpec | code | Values collected by the New Document dialog: name, width, height, mode ("rgb" or "grayscale"), depth (only 8), and background ("white" or "transparent"). | crates/pictura-app/cpp/new_document_dialog.h:13 |
 | next_layer_name | code | `Prefix N`, where N is one more than the highest existing `Prefix <number>` name in the tree, falling back to 1. | crates/pictura-render/src/document_ops/layer_ops.rs:94 |
-| No faithful equivalent | process | No-equivalent classification: the comparison tool cannot reproduce the behavior, so it is documented rather than forced into a tolerance. | docs/dev/m6-filters.md:107 |
-| No-equivalent | process | Parity classification for an operation with no faithful external operator; the measured delta is recorded and property or known-value tests are used instead. | docs/dev/m11-distort2.md:87 |
+| No faithful equivalent | process | No-equivalent classification: the comparison tool cannot reproduce the behavior, so it is documented rather than forced into a tolerance. | docs/dev/testing-conventions.md |
+| No-equivalent | process | Parity classification for an operation with no faithful external operator; the measured delta is recorded and property or known-value tests are used instead. | docs/dev/testing-conventions.md |
 | NodeKind | code | Document-model enum of layer kinds: pixel, adjustment, fill, text, shape, smart object, group, video, 3D, and background. | docs/05-layers/layers-overview.md:195 |
 | Noise family | code | Add Noise, Median, and Despeckle, where Add Noise is the only randomized filter and takes a seed for bit-repeatable output. | crates/pictura-filters/src/noise.rs:1 |
 | Noise filters | cs6 | Filter Noise submenu (add noise, despeckle, dust and scratches, median, reduce noise); all are 16-bit capable but only Add Noise is 32-bit. | docs/06-filters/noise-filters.md:13 |
@@ -577,8 +577,8 @@ The `Type` column is one of:
 | OpStatus | code | The `#[repr(C)]` status-code enum crossing the Rust to Qt/C plug-in boundary; codes are stable and append-only (`OP_ERR_PANIC`, `OP_ERR_SCRATCH`). | docs/11-cross-cutting/error-handling.md:78 |
 | Options bar | cs6 | Context-sensitive toolbar below the menu bar, rebuilt for the active tool and hosting the workspace switcher. | docs/02-ui-ux/toolbox-and-options-bar.md:106 |
 | OptionsBar | code | Context-sensitive toolbar with one stacked page per tool, switched by the frame when the active tool changes (`showTool`, `buildPage`). | crates/pictura-app/cpp/options_bar.h:15 |
-| oracle | process | Independent reference used to check output: ImageMagick for filters, psd-tools for PSD layer I/O, W3C formulas for blends, and the CPU compositor for the GPU path. | docs/dev/m2.5-app-and-gpu.md:4 ; openspec/specs/compositing/blend-modes/spec.md:74 |
-| Orchestrator | process | Agent role that writes the brief, dispatches sub-agents, integrates their work, verifies independently, and commits a milestone. | docs/dev/m21-paint-engine.md |
+| oracle | process | Independent reference used to check output: ImageMagick for filters, psd-tools for PSD layer I/O, W3C formulas for blends, and the CPU compositor for the GPU path. | docs/dev/testing-conventions.md ; openspec/specs/compositing/blend-modes/spec.md:74 |
+| Orchestrator | process | Agent role that writes the brief, dispatches sub-agents, integrates their work, verifies independently, and commits a milestone. | openspec/changes/archive/2026-09-15-m21-paint-engine/milestone-brief.md |
 | Other family | code | Maximum, Minimum, Offset, High Pass, and Custom, where maximum and minimum are separable morphology and custom is a 5 by 5 convolution. | crates/pictura-filters/src/other.rs:1 |
 | Other filters | cs6 | Filter Other submenu containing custom, high pass, maximum, minimum, offset, and the optional HSB/HSL plug-in. | docs/06-filters/other-filters.md:13 |
 | other-filters | capability | Maximum, Minimum, Offset, High Pass, and Custom, with edge handling, tiny-image safety, determinism, and an oracle or no-equivalent classification. | openspec/specs/imaging/other-filters/spec.md:6 |
@@ -596,9 +596,9 @@ The `Type` column is one of:
 | PaintMode | code | Per-pixel compositing mode for a stroke: normal, dissolve, behind, or clear. | crates/pictura-paint/src/lib.rs:16 |
 | Palette | cs6 | Indexed-color quantization choice. Options include exact, system, web, uniform, and the local and master perceptual, selective, and adaptive families. | docs/04-image-ops/indexed-color.md:35 |
 | Panel | cs6 | Dockable module with a tab, a title bar, and a panel menu at its upper right. | docs/02-ui-ux/workspace-and-docks.md:18 |
-| Panel anatomy | project | The M39 work defining the Layers panel tree projection, row delegate, multi-selection, and menus; it excludes drag-reorder. | docs/dev/m39-panel-anatomy.md:1 |
+| Panel anatomy | project | The M39 work defining the Layers panel tree projection, row delegate, multi-selection, and menus; it excludes drag-reorder. | openspec/changes/archive/2026-09-17-m39-panel-anatomy/milestone-brief.md:1 |
 | Panel group | cs6 | Several panels sharing one title bar and switched by their tabs. | docs/02-ui-ux/workspace-and-docks.md:18 |
-| Panel rail | project | Vertical icon-only toolbar whose buttons toggle docks and track their visibility, sharing one path with the Window > Panels commands (`PanelRail`). | docs/dev/m24-panel-rail.md |
+| Panel rail | project | Vertical icon-only toolbar whose buttons toggle docks and track their visibility, sharing one path with the Window > Panels commands (`PanelRail`). | openspec/changes/archive/2026-09-15-m24-panel-rail/milestone-brief.md |
 | PanelHost | code | Owned shell collaborator for panel widgets, groups, columns, the tools column, the central splitter, the workspace store, panel menu hooks, and panel visibility/binding. | crates/pictura-app/cpp/panel_host.h:63 |
 | panel-rail | capability | The panel set, the right panel icon rail, and rail and Window menu sharing panel toggles. | openspec/specs/ui/panel-rail/spec.md:6 |
 | PanelRail | code | Narrow vertical icon rail whose buttons toggle panel docks; each entry carries a command id so the rail and Window menu share one toggle path (`addPanel`, `commandTriggered`). | crates/pictura-app/cpp/panels/panel_rail.h:11 |
@@ -616,8 +616,8 @@ The `Type` column is one of:
 | Patch tool | cs6 | Tool repairing a selected area with pixels from another area or pattern. In CS6 it gains a content-aware mode and shares the healing blend math. | docs/03-tools/content-aware-move-and-patch.md:40 |
 | patch_composite_region | code | Copies a region of a 4-plane rendered buffer into the cached document composite at (x0, y0), keeping the composite consistent with a region blit (`patch_buffer_region`). | crates/pictura-app/src/cxxqt_object.rs:3324 |
 | PatchMatch | project | Randomized approximate nearest-neighbor patch-matching algorithm, the strongest public candidate for Adobe's Content-Aware Fill. It iterates propagation and random search over a nearest-neighbor field. | docs/03-tools/content-aware-move-and-patch.md:116 |
-| Path | code/cs6 | Slash-separated sequence of non-negative indices addressing a node in the bottom-first layer tree; positional, so any structural change invalidates it (`layer_row_path`). | docs/02-ui-ux/panels/paths-panel.md:17 ; docs/dev/m39-panel-anatomy.md:115 |
-| Path grammar | project | Frozen syntax of a layer path: segments with no leading zeros, no root path, and malformed paths resolving to not found rather than panicking. | docs/dev/m39-panel-anatomy.md:113 |
+| Path | code/cs6 | Slash-separated sequence of non-negative indices addressing a node in the bottom-first layer tree; positional, so any structural change invalidates it (`layer_row_path`). | docs/02-ui-ux/panels/paths-panel.md:17 ; openspec/specs/ui/layers-panel/spec.md |
+| Path grammar | project | Frozen syntax of a layer path: segments with no leading zeros, no root path, and malformed paths resolving to not found rather than panicking. | openspec/specs/ui/layers-panel/spec.md |
 | Path Operations | cs6 | CS6 drop-down menu of path boolean operations: combine shapes, subtract, intersect, exclude overlapping, and merge shape components (`pictura_vector::boolean`). | docs/03-tools/path-selection-tools.md:30 |
 | Paths panel | cs6 | Dock listing saved paths, the work path, and the current vector mask. | docs/02-ui-ux/panels/paths-panel.md:13 |
 | Pattern | cs6 | Image repeated or tiled when used to fill a layer or selection; applied via pattern stamp, paint bucket, Edit > Fill, fill layer, or overlay. | docs/07-color-painting/pattern-presets.md:14 |
@@ -664,13 +664,13 @@ The `Type` column is one of:
 | Point operation | project | Shared model for tonal and color adjustments: a pointwise map on channel samples, optionally after a color-space transform. It can be evaluated directly or through a LUT (`apply_lut`, `apply_vector`). | docs/04-image-ops/adjustments-overview.md:158 |
 | Point type | cs6 | Type entered by clicking in the image, forming independent lines that expand as edited without wrapping. The I-beam cross-line marks the baseline. | docs/03-tools/type-tools.md:17 |
 | PolarKind | code | Polar Coordinates direction: rectangular to polar or polar to rectangular. | crates/pictura-filters/src/lib.rs:95 |
-| ponytail comment | process | In-code marker naming a deliberate simplification and its upgrade path, used instead of building the full solution. | docs/dev/m14-undo-history.md:14 |
+| ponytail comment | process | In-code marker naming a deliberate simplification and its upgrade path, used instead of building the full solution. | AGENTS.md |
 | Porter-Duff over | project | Standard source-over compositing step used after the blend function is applied to color. | docs/01-architecture/gpu-rendering-pipeline.md:128 |
 | Posterize | cs6 | Adjustment quantizing each channel to a fixed number of tonal levels, mapping pixels to the nearest level. Levels range from 2 to 255 (`PosterizeOp`). | docs/04-image-ops/adjustments/posterize.md:15 |
 | ppi | cs6 | Pixels per inch, the unit of image resolution in the Image Size dialog. Pixel dimensions equal document size times resolution (`Resolution`). | docs/04-image-ops/image-size.md:20 |
 | Preference file (Prefs.psp) | format | Version-specific binary store written on quit, holding memory, GPU, cursors, units, file handling, and type engine settings. | docs/11-cross-cutting/preference-storage.md:15 |
 | Premultiplied alpha | project | Alpha representation used for compositing; the file boundary uses the documented PSD conventions. | docs/01-architecture/gpu-rendering-pipeline.md:126 |
-| Present and zoom cache | project | ImageView's cached scaled image, keyed on the source cache key and zoom, invalidated when either changes. | docs/dev/m32-interactive-canvas.md:113 |
+| Present and zoom cache | project | ImageView's cached scaled image, keyed on the source cache key and zoom, invalidated when either changes. | openspec/specs/ui/document-canvas/spec.md |
 | PresentCache | code | Internal `ImageView` cache of the scaled presentation image keyed by source and zoom, invalidated when the image or view changes (`cachedScaled`). | crates/pictura-app/cpp/image_view.h:107 |
 | Preserve Luminosity | cs6 | Option in Color Balance and Photo Filter keeping per-pixel luminance unchanged while shifting color. It avoids the darkening a physical filter would cause. | docs/04-image-ops/adjustments/color-balance.md:37 |
 | Preset Manager | cs6 | Dialog managing the current set of brushes, swatches, gradients, styles, patterns, contours, custom shapes, and tool presets. | docs/10-workflow-io/presets-manager.md:16 |
@@ -735,7 +735,7 @@ The `Type` column is one of:
 | Refine Mask (Mask Edge) | cs6 | Edge-refinement pipeline opened from a mask's Mask Edge control, sharing the Refine Edge option set (radius, smooth, feather, contrast, shift, decontaminate). | docs/05-layers/layer-masks.md:108 |
 | refresh_region | code | Incremental path that composites only a rectangle, patches the authoritative composite, and emits `region_blitted` with a rectangle-sized image without rebuilding the full image. | crates/pictura-app/src/cxxqt_object.rs:2505 |
 | region_blitted | code | QSignal emitted after a region composite; the receiver blits the region image at (x, y) because the full image was not rebuilt. C++ name is `regionBlitted`. | crates/pictura-app/src/cxxqt_object.rs:42 |
-| REGION_REFRESH_BUDGET | code | One megapixel cap that forced a full recomposite when a dirty union was large; removed in M35 when the C++ region blit replaced the per-pixel patch. | docs/dev/m35-cpp-region-blit.md |
+| REGION_REFRESH_BUDGET | code | One megapixel cap that forced a full recomposite when a dirty union was large; removed in M35 when the C++ region blit replaced the per-pixel patch. | openspec/changes/archive/2026-09-16-m35-cpp-region-blit/milestone-brief.md |
 | Relative (Canvas Size) | cs6 | Canvas Size checkbox switching width and height from absolute values to deltas. Positive values add to the canvas, negative values subtract. | docs/04-image-ops/canvas-size.md:19 |
 | Relative / Absolute | cs6 | Selective Color methods. Relative scales an existing ink amount by its percentage, while absolute adds the slider amount directly. | docs/04-image-ops/adjustments/selective-color.md:33 |
 | Relative Colorimetric | cs6 | Rendering intent mapping white to white and the default for North America and Europe presets. | docs/10-workflow-io/color-settings.md:154 |
@@ -844,7 +844,7 @@ The `Type` column is one of:
 | Soft Light | cs6 | A diffused-light contrast blend mode whose CS6 formula differs from the W3C formula near the 0.25 threshold and is not fully confirmed. | docs/05-layers/blend-modes.md:172 |
 | Soft proofing | cs6 | Simulating a target device with a document-to-proof transform plus a proof-to-monitor transform. | docs/01-architecture/color-management.md:55 |
 | Solarize | cs6 | A no-dialog Stylize filter blending a negative and a positive image using a fixed tonal-inversion threshold curve. | docs/06-filters/stylize-filters.md:22 |
-| Solo visibility | project | Alt-click an eye to show only that layer or group, restoring every row's prior visibility on the next toggle. | docs/dev/m39-panel-anatomy.md:262 |
+| Solo visibility | project | Alt-click an eye to show only that layer or group, restoring every row's prior visibility on the next toggle. | openspec/specs/ui/layers-panel/spec.md |
 | Spacing (brush) | cs6 | Distance between dabs as a percentage of brush diameter; when unchecked, pointer velocity determines spacing. | docs/07-color-painting/brush-engine.md:52 |
 | SpacingMode | code | Dab spacing policy: a fixed percentage of diameter, or velocity-driven by segment length. | crates/pictura-paint/src/spacing.rs:4 |
 | Spec delta (ADDED, MODIFIED, REMOVED) | process | The tags marking whether a change adds, modifies, or removes a requirement in a capability spec. | AGENTS.md:41 |
@@ -872,13 +872,13 @@ The `Type` column is one of:
 | Stylize family | code | Emboss, Find Edges, and Solarize. | crates/pictura-filters/src/stylize.rs:1 |
 | Stylize filters | cs6 | The Filter Stylize submenu of painted and impressionistic effects; most are 8-bit only, with Emboss the only 32-bit entry. | docs/06-filters/stylize-filters.md:13 |
 | stylize-filters | capability | Emboss, Find Edges, and Solarize, with alpha preservation, edge handling, determinism, and an oracle classification. | openspec/specs/imaging/stylize-filters/spec.md:6 |
-| Sub-agent | process | A dispatched agent that owns a disjoint set of files or crates for one milestone and is integrated by the orchestrator. | docs/dev/m21-paint-engine.md |
+| Sub-agent | process | A dispatched agent that owns a disjoint set of files or crates for one milestone and is integrated by the orchestrator. | openspec/changes/archive/2026-09-15-m21-paint-engine/milestone-brief.md |
 | Subtract | cs6 | A Photoshop-only blend mode computing max(0, base - source) whose CS5-versus-CS6 origin is disputed. | docs/05-layers/blend-modes.md:190 |
 | Surface Blur | cs6 | An edge-preserving blur implemented as a bilateral filter, with Radius as the spatial term and Threshold as the range term. | docs/06-filters/blur-filters.md:24 |
 | svg-cursors | capability | An original SVG cursor per implemented tool under assets/cursors/, resolved by id, with catalogue-defined action hotspots and application to the active tool. | openspec/specs/ui/svg-cursors/spec.md:6 |
 | Swatches panel | cs6 | Panel storing colors organized into loadable libraries; new colors persist in the preferences file and only become permanent in a library. | docs/02-ui-ux/panels/swatches-panel.md:13 ; docs/07-color-painting/swatches-and-libraries.md:15 |
 | SwatchesPanel | code | Dock panel of preset swatches that set the shared `ColorState` when clicked. | crates/pictura-app/cpp/panels/swatches_panel.h:9 |
-| Task DAG | process | The table at the top of a milestone brief listing tasks, owners, deliverables, and acceptance checks. | docs/dev/m0-walking-skeleton.md:9 |
+| Task DAG | process | The table at the top of a milestone brief listing tasks, owners, deliverables, and acceptance checks. | openspec/changes/archive/2026-09-14-m0-walking-skeleton/milestone-brief.md:11 |
 | TASK-ALLOWS-DOCS | process | A token that must appear in a commit message (TASK-ALLOWS-DOCS or TASK_ALLOWS_DOCS=1) for guard.sh to allow documentation changes. | scripts/guard.sh |
 | Term | Type | Definition | Source |
 | test_image | code | Deterministic generated gradient used as a fallback so the window always has something to show when no document loads. | crates/pictura-app/src/cxxqt_object.rs:3719 |
@@ -909,7 +909,7 @@ The `Type` column is one of:
 | Toolbox | code | The Tools dock: a CS6 single-column list of flyout slots (one button per group), the foreground/background swatches, and the screen-mode toggle. | crates/pictura-app/cpp/toolbox.h:48 |
 | ToolCatalogueEntry | code | The frozen 71-row tool catalogue record holding id, label, shortcut, group and slot, implemented flag, cursor shape, and hotspot; the 10 existing tool ids stay unchanged. | openspec/changes/archive/2026-09-16-m38-icon-cursor-library/proposal.md:18 |
 | ToolController | code | Routes canvas pointer events to the active tool through one switch rather than one class per tool; it also holds combine mode, tolerance, brush parameters, and foreground/background colours. | crates/pictura-app/cpp/tools.h:123 |
-| ToolId | code | The 71-tool CS6 catalogue enum in frozen table order; the order matches the engine tool catalogue (`pictura_script::tool_catalogue`), checked by a Qt Test. | docs/dev/m38-icon-cursor-library.md:32 ; openspec/specs/tools/tool-framework/spec.md:6 ; crates/pictura-app/cpp/tools.h:37 |
+| ToolId | code | The 71-tool CS6 catalogue enum in frozen table order; the order matches the engine tool catalogue (`pictura_script::tool_catalogue`), checked by a Qt Test. | openspec/specs/tools/tool-framework/spec.md ; crates/pictura-app/cpp/tools.h:37 |
 | ToolInfo | code | Per-tool metadata struct: id, asset name, label, shortcut, cursor, hint, group, implemented flag, and cursor hotspot. | crates/pictura-app/cpp/tools.h:98 |
 | Tools panel | cs6 | The left-docked icon grid of tools, one column by default, with a Screen Mode button at the bottom. | docs/02-ui-ux/toolbox-and-options-bar.md:16 |
 | ToolSlotButton | code | A toolbox slot button that shows its group's current tool and distinguishes click (activate) from press-and-hold (open the flyout). | crates/pictura-app/cpp/toolbox.cpp:33 |
@@ -925,7 +925,7 @@ The `Type` column is one of:
 | translate_layer_active | code | Shifts the topmost pixel layer's bounds by `(dx, dy)` and refreshes the composite through the active backend. | crates/pictura-render/src/document_ops/crop.rs:86 |
 | translate_layer_rect | code | Shifts the topmost pixel layer's bounds by `(dx, dy)` without recompositing. The caller must refresh the dirty region through the active backend. | crates/pictura-render/src/document_ops/crop.rs:69 |
 | Transparency Shapes Layers | cs6 | An advanced-blending option (default on) that restricts effects and knockouts to the layer's opaque pixels. | docs/05-layers/layers-overview.md:104 |
-| Tree projection | project | The Layers panel's flattened row list, emitted depth-first and topmost-first from the bottom-first model. | docs/dev/m39-panel-anatomy.md:139 |
+| Tree projection | project | The Layers panel's flattened row list, emitted depth-first and topmost-first from the bottom-first model. | openspec/specs/ui/layers-panel/spec.md |
 | Type layer | cs6 | An editable text layer whose Lock Transparency and Lock Image are on by default; it can be rasterized to pixels. | docs/01-architecture/document-model.md:23 ; docs/05-layers/layers-overview.md:32 |
 | Type on a path | cs6 | Type that flows along an open or closed path in the direction the anchors were added. Inside a closed path it is always horizontal. | docs/03-tools/type-tools.md:19 |
 | U.S. Web Coated (SWOP) v2 | format | The standard North American CMYK working-space profile used by the prepress presets. | docs/10-workflow-io/color-settings.md:29 |
@@ -955,7 +955,7 @@ The `Type` column is one of:
 | ViewportTransform | code | The mapping from document space to window space, holding scale, translation, and rotation. Hand, Zoom, and Rotate View operate on it instead of resampling document pixels. | docs/03-tools/hand-and-zoom.md:124 |
 | VulkanHandles | code | Raw Vulkan handles exported from a live wgpu device (instance, physical device, device, queue family) for the zero-copy interop attempt. | crates/pictura-app/src/gpu.rs:233 |
 | W3C Compositing and Blending Level 1 | process | The normative source for separable blend formulas and source-over compositing, including the dodge and burn guards and non-separable helpers. | openspec/specs/compositing/blend-modes/spec.md:20 |
-| Walking skeleton | process | The M0 milestone that proved the whole stack end to end (Rust, cxx-qt, Qt6, GPU, PSD codec, harness) before any feature work. | docs/dev/m0-walking-skeleton.md:3 |
+| Walking skeleton | process | The M0 milestone that proved the whole stack end to end (Rust, cxx-qt, Qt6, GPU, PSD codec, harness) before any feature work. | openspec/changes/archive/2026-09-14-m0-walking-skeleton/milestone-brief.md:5 |
 | Warp | cs6 | Transform mode that deforms through a control-point mesh, with preset Warp Styles plus Bend and X/Y distortion. It is a bicubic Bezier patch deformation. | docs/03-tools/move-and-transform.md:31 |
 | Wave | cs6 | A Distort filter like Ripple with multiple wave generators, wavelength and amplitude ranges, a wave type, and a random seed. | docs/06-filters/distort-filters.md:27 |
 | WaveType | code | Wave generator shape: Sine, Triangle, or Square. | crates/pictura-filters/src/lib.rs:88 |

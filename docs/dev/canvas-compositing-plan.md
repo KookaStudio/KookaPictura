@@ -8,7 +8,7 @@
 - **Companion specs:** `01-architecture/gpu-rendering-pipeline.md` (ARCH-006),
   `01-architecture/performance-targets.md` (ARCH-013),
   `01-architecture/threading-and-concurrency.md` (ARCH-005),
-  `dev/m29-large-doc-performance.md`, `dev/canvas-view-spec.md`,
+  `openspec/changes/archive/2026-09-16-m29-large-doc-performance/milestone-brief.md`, `dev/canvas-view-spec.md`,
   `crates/pictura-app/GPU-INTEROP-NOTES.md`.
 
 This note records three sourced web-research passes plus the local M29 timing
@@ -200,7 +200,7 @@ beyond the single cached scaled image stay deferred.
 **Re-scoped (M34):** composite coherence + cheap undo/redo is carved out as the
 next change, **M34 — composite coherence and cheap undo/redo**
 (`openspec/changes/m34-composite-coherence`, brief
-`docs/dev/m34-composite-coherence.md`). It is app-local and bounded — persist the
+`openspec/changes/archive/2026-09-16-m34-composite-coherence/milestone-brief.md`). It is app-local and bounded — persist the
 rendered composite into `doc.composite` preserving its colour-plane count, make
 Save serialize that current composite, and have `undo`/`redo` restore from the
 snapshot composite instead of recompositing — with **no `write_psd` format
@@ -268,7 +268,7 @@ budget and the per-pixel loop. `image()` becomes rebuild-if-dirty from
 `doc.composite`, `sample_argb` reads the composite directly, and
 `move_preview_base` is derived from the current composite. OpenSpec change
 `m35-cpp-region-blit` (MODIFIED `document-canvas`); brief
-`docs/dev/m35-cpp-region-blit.md`.
+`openspec/changes/archive/2026-09-16-m35-cpp-region-blit/milestone-brief.md`.
 
 ### Move-preview base cache (shipped)
 
@@ -439,5 +439,5 @@ payoff for this project's document sizes.
 
 Repository inputs read: `crates/pictura-app/src/cxxqt_object.rs`
 (`document_to_image`, `current_buffer`, `buffer_to_image`),
-`crates/pictura-app/GPU-INTEROP-NOTES.md`, `docs/dev/m29-large-doc-performance.md`,
+`crates/pictura-app/GPU-INTEROP-NOTES.md`, `openspec/changes/archive/2026-09-16-m29-large-doc-performance/milestone-brief.md`,
 `docs/01-architecture/gpu-rendering-pipeline.md`.

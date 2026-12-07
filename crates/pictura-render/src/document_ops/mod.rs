@@ -1,5 +1,6 @@
 //! Document-scope wrappers around the M10 `pictura-ops` image operations
-//! (`IMG-001`, `IMG-002`, `IMG-003`). See `docs/dev/m12-document-ops.md`.
+//! (`IMG-001`, `IMG-002`, `IMG-003`). See the document resize, canvas, and
+//! orientation capabilities in `openspec/specs/`.
 
 mod canvas;
 mod crop;

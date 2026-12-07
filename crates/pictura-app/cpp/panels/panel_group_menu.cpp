@@ -28,8 +28,8 @@
 namespace pictura {
 
 namespace {
-// Phase D per-panel menu table, transcribed from `docs/dev/m42-panel-menus.md`
-// in the researched order with the CS6 grouping separators. `action` non-empty
+// The fixed menu inventory is in `openspec/specs/ui/panel-column/spec.md`.
+// A non-empty `action`
 // means the entry is wired to a per-panel handler (via the panel's
 // `performPanelMenuAction`); empty means it ships disabled under the
 // "<label> — not implemented yet" tooltip convention.

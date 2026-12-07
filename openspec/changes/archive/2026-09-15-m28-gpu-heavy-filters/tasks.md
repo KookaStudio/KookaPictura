@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m28-gpu-heavy-filters.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m28-gpu-heavy-filters/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze in `design.md`: extend the existing `gpu_filter.rs` mechanism (no new pipeline), the unchanged `filter_gpu_available` / `apply_filter_active` API and default-on routing, the profile-driven selection rule (≥ ~150 ms at 1 MP and ±1 LSB parity), the new kernel set (Surface Blur, Median, Maximum, Minimum, Custom 5×5, Oil Paint), the byte-identical CPU fallback, and the explicit exclusion of the stochastic families and render filters
 - [x] 1.4 Commit brief + OpenSpec artifacts with a `TASK-ALLOWS-DOCS` message

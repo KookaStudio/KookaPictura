@@ -406,7 +406,7 @@ pub mod qobject {
         #[qinvokable]
         fn layers_snapshot(&self, thumb_size: i32, entire_document: bool) -> Vec<LayerRow>;
 
-        // M39 tree rows, path/batch mutation; see docs/dev/m39-panel-anatomy.md §3.2.
+        // Tree rows, path operations, and batch edits follow the Layers panel spec.
 
         /// `Prefix N` for the next free name in the whole tree.
         #[qinvokable]

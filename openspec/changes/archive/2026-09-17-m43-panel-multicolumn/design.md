@@ -27,7 +27,7 @@ Constraints: this change is docs/proposal only. No `.rs`, `.cpp`, `.h`,
 `CMakeLists.txt`, or asset change lands here; the Rust bridge, document model,
 compositor, and PSD I/O are untouched, and no dependency is added. `docs/` stays
 untouched except the new brief. The frozen interfaces live in
-`docs/dev/m43-panel-multicolumn.md`.
+`openspec/changes/archive/2026-09-17-m43-panel-multicolumn/milestone-brief.md`.
 
 ## Goals / Non-Goals
 

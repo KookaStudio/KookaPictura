@@ -2,7 +2,7 @@
 
 M6 shipped the Blur, Sharpen, and Noise filter families, but the Filter menu's
 **Other** and **Stylize** submenus are still unimplemented and described only in
-`docs/`. `docs/dev/m7-stylize-other.md` freezes the M7 contract — five Other
+`docs/`. `openspec/changes/archive/2026-09-14-m7-stylize-other/milestone-brief.md` freezes the M7 contract — five Other
 filters and three Stylize filters as pure functions over the same planar 8-bit
 `PixelBuffer`, with an independent ImageMagick oracle where the semantics
 actually match — so the dialogs, the Smart Filter stack, and a later
@@ -12,7 +12,7 @@ integration wave have a reviewable target.
 
 - Add five **Other** family filters to `pictura-filters`: Maximum, Minimum,
   Offset, High Pass, and Custom, with the exact `Filter` variants and module
-  signatures frozen in `docs/dev/m7-stylize-other.md`.
+  signatures frozen in `openspec/changes/archive/2026-09-14-m7-stylize-other/milestone-brief.md`.
 - Add three **Stylize** family filters: Emboss, Find Edges, and Solarize. Find
   Edges and Solarize take no parameters and apply immediately.
 - Maximum / Minimum: per-color-channel `(2r+1)²` dilation / erosion; `radius`
@@ -81,7 +81,7 @@ None. The M6 filter capabilities (`blur-filters`, `sharpen-filters`,
   test (M7-D).
 - Dependencies: none new. High Pass reuses the M6 Gaussian kernel; the crate
   keeps `pictura-core`, `thiserror`, and the existing test tooling.
-- Follows `docs/dev/m7-stylize-other.md`,
+- Follows `openspec/changes/archive/2026-09-14-m7-stylize-other/milestone-brief.md`,
   `docs/06-filters/other-filters.md` (`FILT-070`),
   `docs/06-filters/stylize-filters.md` (`FILT-050`), and
   `docs/06-filters/filters-overview.md`; those specs are not modified.

@@ -240,6 +240,8 @@ Layout and format:
   `#`), SHALL/MUST wording, at least one scenario per requirement.
 - Prefer a new capability name over `MODIFIED` unless the requirement itself
   changes.
+- The original milestone briefs are filed with their [OpenSpec archives](openspec/changes/archive/).
+  Current requirements are in [the capability specs](openspec/specs/).
 
 The change list is **zero-open**: a change is authored, implemented, and archived
 in the pull request that ships it, so `openspec/changes/` holds only `archive/`

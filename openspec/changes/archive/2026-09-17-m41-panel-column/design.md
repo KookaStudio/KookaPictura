@@ -20,14 +20,14 @@ custom `QDockWidget` title bar with a `Tools` label and a
 `ForegroundBackgroundWidget` fixed at `40×40` (`toolbox.cpp:160–171`). M40
 explicitly deferred the panel dock/rail refactor, compact/iconic docks, panel
 popup flyouts, `Auto-Collapse Iconic Panels`, and the Preferences dialog to M41
-(`docs/dev/m40-tools-panel.md` §5). The session store is at schema v4
+(`openspec/changes/archive/2026-09-17-m40-tools-panel/milestone-brief.md` §5). The session store is at schema v4
 (`session.h:10–21`) with the M39 load-before-write save path.
 
 Constraints: this change is docs/proposal only. No `.rs`, `.cpp`, `.h`,
 `CMakeLists.txt`, or asset change lands here; the Rust bridge, document model,
 compositor, and PSD I/O are untouched, and no dependency is added. `docs/`
 stays untouched except the new brief (which needs a `TASK-ALLOWS-DOCS` marker
-at commit time). The frozen interfaces live in `docs/dev/m41-panel-column.md`.
+at commit time). The frozen interfaces live in `openspec/changes/archive/2026-09-17-m41-panel-column/milestone-brief.md`.
 
 ## Goals / Non-Goals
 

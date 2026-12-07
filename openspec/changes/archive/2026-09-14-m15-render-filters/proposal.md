@@ -34,7 +34,7 @@ dialog feature; both are separate future milestones, not deferred scope here.)
   flare models are closed; no ImageMagick operator generates fg/bg-colored
   fractal clouds or lens flares). Verified by property tests (spec'd
   behaviors, seeded determinism, alpha preservation), not by delta fitting —
-  recorded in `docs/dev/m15-render-filters.md`.
+  recorded in `openspec/changes/archive/2026-09-14-m15-render-filters/milestone-brief.md`.
 
 ## Capabilities
 

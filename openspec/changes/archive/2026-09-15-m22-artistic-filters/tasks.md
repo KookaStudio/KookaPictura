@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m22-artistic-filters.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m22-artistic-filters/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze the `Filter` variant field names, ranges, and shared helper signatures in `design.md`
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

@@ -202,7 +202,7 @@ SHALL NOT appear as its own window in the window manager or task list.
 Each panel group's tab header SHALL carry a context-action button at its far
 right. Activating it SHALL show the menu of the panel that is current in the
 group, so the menu is per-widget rather than per-group. Each menu SHALL contain
-that panel's researched CS6 entries as recorded in `docs/dev/m42-panel-menus.md`,
+that panel's researched CS6 entries as recorded in `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`,
 in a stable order. An entry that is not implemented SHALL be shown disabled with
 the tooltip `<label> — not implemented yet` and SHALL NOT fake behaviour. `Close`
 and `Close Panel Group` SHALL NOT appear in the per-widget menu; they remain on

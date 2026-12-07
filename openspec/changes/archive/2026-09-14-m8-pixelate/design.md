@@ -4,7 +4,7 @@ M6 created `crates/pictura-filters` as the CPU reference for the destructive
 Filter menu: one `Filter` enum plus `apply`, in-place planar 8-bit writes, alpha
 untouched, `FilterError` instead of panics, shared `kernel` / `luma` helpers, a
 seeded `ChaCha8Rng` used by the Noise family, and an ImageMagick differential
-oracle for the operators whose semantics match. `docs/dev/m8-pixelate.md`
+oracle for the operators whose semantics match. `openspec/changes/archive/2026-09-14-m8-pixelate/milestone-brief.md`
 extends that contract with the **Pixelate** family; `docs/06-filters/`
 `pixelate-filters.md` (`FILT-084`) and `filters-overview.md` describe the CS6
 behavior and parameter ranges.

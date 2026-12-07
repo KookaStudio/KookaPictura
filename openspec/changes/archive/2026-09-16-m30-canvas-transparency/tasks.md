@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m30-canvas-transparency.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m30-canvas-transparency/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze in `design.md`: a screen-space 8 px two-tone (`#FFFFFF`/`#CCCCCC`)
   checkerboard anchored to the document origin via a cached 2×2 tile and a brush

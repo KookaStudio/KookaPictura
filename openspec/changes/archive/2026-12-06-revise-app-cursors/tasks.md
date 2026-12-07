@@ -10,7 +10,7 @@
 
 - [x] 2.1 Import all 240 numbered Sol SVGs under their original names, register the glyphs and map in `assets/pictura.qrc`, and update `assets/PROVENANCE.md` and the artwork notice coverage. The import inventory and resource test cover both assigned and unassigned glyphs.
 - [x] 2.2 Bind every captured ID in `assets/cursors/map.json`. Draw a project-owned supplemental library glyph where needed and document its provenance. Place each binding's action point at the current runtime hotspot through artwork placement or a measured offset. The compatibility inventory and hotspot cases cover the mapping.
-- [x] 2.3 Update the cursor style and hotspot guidance in `docs/dev/m38-icon-cursor-library.md` to describe the Sol library, catalogue and caller hotspots, and the map's optional offset.
+- [x] 2.3 Update the cursor style and hotspot guidance in `openspec/changes/archive/2026-09-16-m38-icon-cursor-library/milestone-brief.md` to describe the Sol library, catalogue and caller hotspots, and the map's optional offset.
 
 ## 3. Cursor renderer and cutover
 

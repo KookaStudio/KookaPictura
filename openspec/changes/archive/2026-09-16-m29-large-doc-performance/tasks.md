@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m29-large-doc-performance.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m29-large-doc-performance/milestone-brief.md` milestone brief
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze in `design.md`: 2-D compute dispatch replacing the 1-D workgroup-count rejection (compositor + filters, index `gid.x + gid.y * stride`); commit through the active backend via `translate_layer_active`; panel fixes (`sample_argb` cached read, downsample thumbnail, ≤512² histogram, in-place preview hide); unchanged CPU oracles and ±1 LSB parity; explicit non-goals (history copy-on-write, off-GUI-thread compute, zero-copy present)
 - [x] 1.4 Commit brief + OpenSpec artifacts with a `TASK-ALLOWS-DOCS` message

@@ -38,4 +38,4 @@
 - [x] 5.2 Run `cargo test --workspace` green with the per-filter unit tests and the recorded no-equivalent deltas
 - [x] 5.3 Run `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` clean
 - [x] 5.4 Run `scripts/guard.sh` green (no `.8bf`, no artboards, no unmarked `docs/` edits)
-- [x] 5.5 Reconcile `docs/dev/m9-distort.md` against the shipped `Filter` variants and record any divergence
+- [x] 5.5 Reconcile `openspec/changes/archive/2026-09-14-m9-distort/milestone-brief.md` against the shipped `Filter` variants and record any divergence

@@ -118,7 +118,7 @@ the divergent docs in a separate docs commit with `TASK-ALLOWS-DOCS`:
 - `docs/02-ui-ux/menus.md`: one `Merge Down / Merge Layers` item on `Ctrl+E`.
 
 `docs/02-ui-ux/keyboard-shortcuts.md`'s `Alt + Merge Down` panel-menu line and
-`docs/dev/m42-panel-menus.md`'s historical status table stay out of scope: the
+`openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`'s historical status table stay out of scope: the
 former still describes the one-layer label, and the latter is a milestone note.
 
 ## Risks / Trade-offs

@@ -83,7 +83,7 @@ shows; level 0 still builds a damage-sized crop.
 - Tests: new Qt suite for the present path; existing Qt spies migrated from
   `regionBlitted` to `regionDamaged`; self-test present/paint-perf checks
   adapted (no new self-test checks).
-- No dependency or `ROADMAP.md` change. `docs/dev/m32-interactive-canvas.md` and
-  `docs/dev/m35-cpp-region-blit.md` are historical milestone notes describing
+- No dependency or `ROADMAP.md` change. `openspec/changes/archive/2026-09-16-m32-interactive-canvas/milestone-brief.md` and
+  `openspec/changes/archive/2026-09-16-m35-cpp-region-blit/milestone-brief.md` are historical milestone notes describing
   the superseded invalidate-on-blit present cache; they are intentionally not
   updated and need no docs write in this change.

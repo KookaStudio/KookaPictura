@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m43-panel-multicolumn.md`: the twelve user-reported
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m43-panel-multicolumn/milestone-brief.md`: the twelve user-reported
   items, the current-state inventory with file refs, the frozen design
   (multi-column host, tab-vs-group drag, unified `DropTarget`/`resolveDrop`, new
   column create/remove, tab-bar objectName + scoped theme, corner-button

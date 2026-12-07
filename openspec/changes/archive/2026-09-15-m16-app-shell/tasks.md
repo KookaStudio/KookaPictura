@@ -1,6 +1,6 @@
 ## 1. Brief and interface freeze (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m16-app-shell.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m16-app-shell/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze `theme.h`, `session.h`, `commands.h`, `frame.h`, `image_view.h` interfaces and the command-id list
 - [x] 1.3 Record sub-agent workstreams (A: theme+session, B1: commands, B2: command_tree, C: frame+image_view) with disjoint file ownership; orchestrator keeps `main.cpp`, `CMakeLists.txt`, `cxxqt_object.rs`, self-test
 - [x] 1.4 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message

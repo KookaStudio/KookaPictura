@@ -5,7 +5,7 @@ crates, but nothing operates on a buffer's *dimensions*: `docs/04-image-ops/`
 specifies Image Size (`IMG-001`), Canvas Size (`IMG-002`), and Image Rotation
 (`IMG-003`), and each future dialog or document command would otherwise
 re-implement resampling, canvas extension, and index remaps. There is no
-`pictura-ops` crate. `docs/dev/m10-image-ops.md` freezes the M10 contract; M10
+`pictura-ops` crate. `openspec/changes/archive/2026-09-14-m10-image-ops/milestone-brief.md` freezes the M10 contract; M10
 implements only the primitive layer, with no document, layer, undo, or UI
 integration.
 

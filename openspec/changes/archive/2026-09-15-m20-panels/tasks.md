@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m20-panels.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m20-panels/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze the panel bind/refresh interfaces and the bridge additions in `design.md`
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

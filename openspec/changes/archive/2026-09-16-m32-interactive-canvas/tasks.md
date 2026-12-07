@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m32-interactive-canvas.md` milestone brief (measured
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m32-interactive-canvas/milestone-brief.md` milestone brief (measured
   phase table, per-item design, frozen interfaces, explicit non-goals)
 - [x] 1.2 Write `proposal.md`, `tasks.md`, and `design.md`
 - [x] 1.3 Freeze in `design.md`: the move-preview region base (no full composite,

@@ -1,8 +1,8 @@
 //! Ocean Ripple (`FILT-040`): the picture seen through rippled glass.
 //!
 //! An inverse-mapping warp with bilinear color sampling; alpha is never
-//! touched. The reference's generator is closed (`docs/dev/m11-distort2.md`),
-//! so the model below is an approximation.
+//! touched. The model approximates a closed algorithm. See
+//! `openspec/specs/imaging/ocean-ripple/spec.md` for the contract.
 
 use pictura_core::PixelBuffer;
 use rand_chacha::{rand_core::SeedableRng, ChaCha8Rng};

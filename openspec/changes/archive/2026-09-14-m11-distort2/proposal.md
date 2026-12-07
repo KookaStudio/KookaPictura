@@ -2,7 +2,7 @@
 
 M9 shipped five geometric **Distort** warps, but four CS6 Distort filters are
 still stubs that return `FilterError::Unsupported`: Polar Coordinates, Shear,
-ZigZag, and Ocean Ripple. `docs/dev/m11-distort2.md` freezes the M11 contract —
+ZigZag, and Ocean Ripple. `openspec/changes/archive/2026-09-14-m11-distort2/milestone-brief.md` freezes the M11 contract —
 the four remaining 8-bit inverse-mapping warps over the same planar
 `PixelBuffer`, with bilinear resampling, untouched alpha, a per-column control-
 point curve for Shear, a seeded RNG for Ocean Ripple, and structured
@@ -74,6 +74,6 @@ oracle have a reviewable target.
 - Dependencies: none new. Reuses `pictura-core`, the seeded `ChaCha8Rng`
   already used by the Noise, Pixelate, and Wave families, and the bilinear
   inverse-mapping sampler shared with the M9 warp path.
-- Follows `docs/dev/m11-distort2.md`, `docs/06-filters/distort-filters.md`
+- Follows `openspec/changes/archive/2026-09-14-m11-distort2/milestone-brief.md`, `docs/06-filters/distort-filters.md`
   (`FILT-040`), and `docs/06-filters/filters-overview.md`; those specs are not
   modified.

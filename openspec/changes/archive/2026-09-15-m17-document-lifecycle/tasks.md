@@ -1,6 +1,6 @@
 ## 1. Brief and interface freeze (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m17-document-lifecycle.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m17-document-lifecycle/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze the bridge signatures (`new_document`, `save`, `is_dirty`, `file_path`), `new_document_dialog.h`, `dialogs.h`, and the new command ids (`file.new`, `file.save`, `file.saveAs`, `file.revert`, `file.close`, `file.closeAll`, `file.exit`, `file.openRecent.<path>`)
 - [x] 1.3 Record sub-agent workstreams (R: bridge, D: dialogs, F: frame tabs + file handlers) with disjoint file ownership; orchestrator keeps `main.cpp`, `CMakeLists.txt`, `commands.h`/`command_tree.cpp` additions, self-test
 - [x] 1.4 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message

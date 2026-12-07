@@ -4,7 +4,7 @@ M6 created `crates/pictura-filters` as the CPU reference for the destructive
 Filter menu: one `Filter` enum plus `apply`, in-place planar 8-bit writes, alpha
 untouched, `FilterError` instead of panics, shared `kernel` / `luma` helpers, and
 an ImageMagick differential oracle for the operators whose semantics match.
-`docs/dev/m7-stylize-other.md` extends that contract with the **Other** and
+`openspec/changes/archive/2026-09-14-m7-stylize-other/milestone-brief.md` extends that contract with the **Other** and
 **Stylize** families; `docs/06-filters/other-filters.md` (`FILT-070`) and
 `docs/06-filters/stylize-filters.md` (`FILT-050`) describe the CS6 behavior and
 parameter ranges.

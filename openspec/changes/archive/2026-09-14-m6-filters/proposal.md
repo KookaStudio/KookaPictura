@@ -2,7 +2,7 @@
 
 The Filter menu needs working destructive Blur / Sharpen / Noise math before the
 filter dialogs, Smart Filters, and the Filter Gallery can be wired to it, and
-before a later M6-C integration wave. `docs/dev/m6-filters.md` freezes the M6
+before a later M6-C integration wave. `openspec/changes/archive/2026-09-14-m6-filters/milestone-brief.md` freezes the M6
 contract (pure functions over a planar 8-bit `PixelBuffer`, with an independent
 ImageMagick oracle where semantics actually match), but nothing in OpenSpec pins
 it. This change records that contract as reviewable requirements.
@@ -71,5 +71,5 @@ None. No existing capability has requirements yet.
   determinism requirement in the M6 brief.
 - ImageMagick is optional. Differential tests skip with a message when `magick`
   is not on `PATH`; nothing is marked `#[ignore]`.
-- Follows `docs/dev/m6-filters.md` and `docs/06-filters/{filters-overview,
+- Follows `openspec/changes/archive/2026-09-14-m6-filters/milestone-brief.md` and `docs/06-filters/{filters-overview,
   blur-filters,sharpen-filters,noise-filters}.md`; those specs are not modified.

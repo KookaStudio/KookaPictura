@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m23-cs6-ui-chrome.md` brief referencing the stored screenshot
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m23-cs6-ui-chrome/milestone-brief.md` brief referencing the stored screenshot
 - [x] 1.2 Freeze `Theme::styleSheet(level)`, the toolbox grid/colour-control interface, and the default dock groups in `design.md`
 - [x] 1.3 Commit brief, proposal, and the reference screenshot with a `TASK-ALLOWS-DOCS` message
 

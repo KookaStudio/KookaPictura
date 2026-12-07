@@ -147,7 +147,7 @@ constexpr int kClipLineGrab = 4;
 // Panel Options thumbnail sizes by enum order (None/Small/Medium/Large).
 constexpr std::array<int, 4> kThumbSizePx{0, 16, 24, 32};
 
-// Frozen per-row roles (see `docs/dev/m39-panel-anatomy.md` §3.6). ClipBaseRole
+// Layer tree row roles (see `openspec/specs/ui/layers-panel/spec.md`). ClipBaseRole
 // is panel-local: a row whose sibling displayed immediately above it is clipped
 // underlines its name as the clipping base.
 enum LayerRole {
