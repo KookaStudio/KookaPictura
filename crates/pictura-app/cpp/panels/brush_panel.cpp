@@ -3,6 +3,7 @@
 #include "numeric_field.h"
 
 #include "paint_tip.h"
+#include "preset_store.h"
 #include "theme.h"
 #include "tools.h"
 
@@ -209,6 +210,75 @@ QString standardTipName(const StandardTip& tip)
 {
     return tip.hardness == 100 ? QObject::tr("Hard Round %1").arg(tip.size)
                                : QObject::tr("Soft Round %1").arg(tip.size);
+}
+
+// The Dual Brush tip list's item roles: a round tip's kStandardTips index (-1
+// for a sampled tip), and a sampled tip's library bytes, name, and size.
+constexpr int kDualRoundRole = Qt::UserRole;
+constexpr int kDualNativeRole = Qt::UserRole + 1;
+constexpr int kDualNameRole = Qt::UserRole + 2;
+constexpr int kDualSizeRole = Qt::UserRole + 3;
+
+bool isSampledBrushRow(const PresetRow& row)
+{
+    return !row.native.isEmpty() && row.values.value(QStringLiteral("index")).toInt(-1) < 0;
+}
+
+// Fill the Dual Brush tip list with the round tips and the library's sampled
+// tips, keeping a chosen sampled tip that has left the library, and select
+// the brush's tip. The list is rebuilt only when its entries change, so a
+// selection made from the list does not clear it under its own signal.
+void fillDualTips(QComboBox& tips, const BrushDynamics& d)
+{
+    struct Entry {
+        QString text;
+        int round;
+        QByteArray native;
+        int size;
+    };
+    std::vector<Entry> entries;
+    for (size_t i = 0; i < kStandardTips.size(); ++i) {
+        entries.push_back({standardTipName(kStandardTips[i]), int(i), {}, 0});
+    }
+    bool listed = d.dualTip.isEmpty();
+    for (const PresetRow& row : PresetStore::current().rows(PresetType::Brushes)) {
+        if (isSampledBrushRow(row)) {
+            listed = listed || row.native == d.dualTip;
+            entries.push_back({row.name, -1, row.native,
+                               qRound(row.values.value(QStringLiteral("size")).toDouble())});
+        }
+    }
+    if (!listed) {
+        const QString name = d.dualTipName.isEmpty() ? QObject::tr("Sampled Tip") : d.dualTipName;
+        entries.push_back({name, -1, d.dualTip, 0});
+    }
+    const QSignalBlocker block(&tips);
+    bool same = tips.count() == int(entries.size());
+    for (int i = 0; same && i < tips.count(); ++i) {
+        same = tips.itemText(i) == entries[size_t(i)].text
+            && tips.itemData(i, kDualNativeRole).toByteArray() == entries[size_t(i)].native;
+    }
+    if (!same) {
+        tips.clear();
+        for (const Entry& e : entries) {
+            tips.addItem(e.text);
+            const int at = tips.count() - 1;
+            tips.setItemData(at, e.round, kDualRoundRole);
+            tips.setItemData(at, e.native, kDualNativeRole);
+            tips.setItemData(at, e.text, kDualNameRole);
+            tips.setItemData(at, e.size, kDualSizeRole);
+        }
+    }
+    int match = -1;
+    for (int i = 0; i < int(entries.size()); ++i) {
+        const Entry& e = entries[size_t(i)];
+        if (d.dualTip.isEmpty() ? e.round >= 0 && kStandardTips[size_t(e.round)].size == d.dualSize
+                                      && kStandardTips[size_t(e.round)].hardness == d.dualHardness
+                                : e.native == d.dualTip) {
+            match = i;
+        }
+    }
+    tips.setCurrentIndex(match);
 }
 
 } // namespace
@@ -715,38 +785,64 @@ void BrushPanel::buildDynamicsPages()
                      {tr("Multiply"), tr("Darken"), tr("Overlay"), tr("Color Dodge"),
                       tr("Color Burn"), tr("Linear Burn"), tr("Hard Mix"), tr("Linear Height")},
                      &BrushDynamics::dualMode);
-            // The secondary tip: round tips only (a bristle tip cannot be one).
+            addBool(layout, QStringLiteral("dynDualFlip"), tr("Flip"), &BrushDynamics::dualFlip);
+            // The secondary tip: the round tips, then the Brushes library's
+            // sampled tips. A bristle, erodible, or airbrush tip cannot be one.
             auto* tipRow = new QHBoxLayout();
             tipRow->addWidget(new QLabel(tr("Tip"), this));
             auto* tips = new QComboBox(this);
             tips->setObjectName(QStringLiteral("dynDualTip"));
-            for (const StandardTip& tip : kStandardTips) {
-                tips->addItem(standardTipName(tip));
-            }
             tipRow->addWidget(tips, 1);
             layout->addLayout(tipRow);
             dynWidgets_.insert(tips->objectName(), tips);
+            auto* sampleSize = new QPushButton(tr("Use Sample Size"), this);
+            sampleSize->setObjectName(QStringLiteral("dynDualUseSampleSize"));
+            layout->addWidget(sampleSize, 0, Qt::AlignLeft);
+            dynWidgets_.insert(sampleSize->objectName(), sampleSize);
             connect(tips, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                    [this](int index) {
-                        if (index < 0 || index >= int(kStandardTips.size())) {
+                    [this, tips](int index) {
+                        if (index < 0) {
                             return;
                         }
-                        const StandardTip tip = kStandardTips[size_t(index)];
-                        updateDynamics([tip](BrushDynamics& d) {
-                            d.dualSize = tip.size;
-                            d.dualHardness = tip.hardness;
+                        const int round = tips->itemData(index, kDualRoundRole).toInt();
+                        if (round >= 0 && round < int(kStandardTips.size())) {
+                            const StandardTip tip = kStandardTips[size_t(round)];
+                            updateDynamics([tip](BrushDynamics& d) {
+                                d.dualSize = tip.size;
+                                d.dualHardness = tip.hardness;
+                                d.dualTip.clear();
+                                d.dualTipName.clear();
+                            });
+                            return;
+                        }
+                        const QByteArray native = tips->itemData(index, kDualNativeRole).toByteArray();
+                        const QString name = tips->itemData(index, kDualNameRole).toString();
+                        const int size = tips->itemData(index, kDualSizeRole).toInt();
+                        updateDynamics([native, name, size](BrushDynamics& d) {
+                            if (d.dualTip != native && size > 0) {
+                                d.dualSize = std::clamp(size, 1, 5000);
+                            }
+                            d.dualTip = native;
+                            d.dualTipName = name;
                         });
                     });
-            dynRefreshers_.push_back([tips](const BrushDynamics& d) {
-                const QSignalBlocker block(tips);
-                int match = -1;
-                for (size_t i = 0; i < kStandardTips.size(); ++i) {
-                    if (kStandardTips[i].size == d.dualSize
-                        && kStandardTips[i].hardness == d.dualHardness) {
-                        match = int(i);
+            connect(sampleSize, &QPushButton::clicked, this, [this] {
+                updateDynamics([](BrushDynamics& d) {
+                    int size = 0;
+                    dualTipKey(d.dualTip, &size);
+                    if (size > 0) {
+                        d.dualSize = std::clamp(size, 1, 5000);
                     }
+                });
+            });
+            dynRefreshers_.push_back([tips, sampleSize](const BrushDynamics& d) {
+                fillDualTips(*tips, d);
+                sampleSize->setEnabled(!d.dualTip.isEmpty());
+            });
+            connect(&PresetStore::current(), &PresetStore::changed, this, [this](int type) {
+                if (type == int(PresetType::Brushes)) {
+                    refreshDynamics();
                 }
-                tips->setCurrentIndex(match);
             });
             addInt(layout, QStringLiteral("dynDualSize"), tr("Size"), 1, 5000, tr(" px"),
                    &BrushDynamics::dualSize);

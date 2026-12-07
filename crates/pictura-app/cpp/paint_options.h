@@ -108,6 +108,11 @@ struct BrushDynamics {
     int dualScatter = 0;
     bool dualBothAxes = false;
     int dualCount = 1;
+    bool dualFlip = false;
+    // A sampled secondary tip: its Brushes library row's native bytes and
+    // name; empty bytes mean the round tip at dualSize / dualHardness.
+    QByteArray dualTip;
+    QString dualTipName;
 
     bool operator==(const BrushDynamics& o) const
     {
@@ -151,7 +156,9 @@ struct BrushDynamics {
             && dualEnabled == o.dualEnabled && dualMode == o.dualMode
             && dualSize == o.dualSize && dualHardness == o.dualHardness
             && dualSpacing == o.dualSpacing && dualScatter == o.dualScatter
-            && dualBothAxes == o.dualBothAxes && dualCount == o.dualCount;
+            && dualBothAxes == o.dualBothAxes && dualCount == o.dualCount
+            && dualFlip == o.dualFlip && dualTip == o.dualTip
+            && dualTipName == o.dualTipName;
     }
     bool operator!=(const BrushDynamics& o) const { return !(*this == o); }
 

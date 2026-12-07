@@ -178,6 +178,8 @@ fn dynamics_of(d: &PaintDynamics) -> Dynamics {
             scatter: d.dual_scatter.clamp(0, 1000) as u16,
             both_axes: d.dual_both_axes,
             count: d.dual_count.clamp(1, 16) as u8,
+            flip: d.dual_flip,
+            sampled: super::brush_tip::interned_tip(d.dual_tip),
         },
         color: ColorDynamics {
             enabled: d.color_enabled,
@@ -295,16 +297,7 @@ pub(super) fn begin_sampled_brush(
     pressure_opacity: bool,
     preset: &[u8],
 ) -> bool {
-    use pictura_codec::preset_library::{decode, Format, Kind, Payload};
-    let Ok(mut parsed) = decode(Kind::Brushes, Format::Native, preset) else {
-        return false;
-    };
-    let Some(Payload::Brush(brush)) = parsed.library.entries.pop().map(|row| row.payload) else {
-        return false;
-    };
-    let Some(sample) =
-        pictura_paint::stroke::SampledTip::new(brush.width, brush.height, brush.coverage)
-    else {
+    let Some(sample) = super::brush_tip::sampled_tip(preset) else {
         return false;
     };
     begin_brush_tip(

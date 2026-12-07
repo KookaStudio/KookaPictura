@@ -9,8 +9,11 @@
 
 use crate::dynamics::{next_f32, Control, DynamicsInput};
 use crate::spacing::{DabPlacer, SpacingMode};
+use crate::stroke::SampledTip;
 use crate::tip::TipParams;
 use crate::StrokeConfig;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 /// How a texture or secondary-tip value `t` combines with the dab's
 /// coverage `a`, both in `0..=1`.
@@ -252,13 +255,14 @@ impl TextureTile {
     }
 }
 
-/// The Dual Brush set: a second round tip `diameter` px wide at `hardness` %,
-/// stamped along the stroke every `spacing` % of its diameter, `count` times
-/// per placement, each scattered up to `scatter` % of its diameter (across
-/// the path only unless `both_axes`). Paint lands only where both tips
-/// cover, combined by `mode`.
-/// ponytail: CS6's Flip is not modelled; a round tip is symmetric, so it
-/// waits for sampled secondary tips.
+/// The Dual Brush set: a second tip `diameter` px wide, stamped along the
+/// stroke every `spacing` % of its diameter, `count` times per placement,
+/// each scattered up to `scatter` % of its diameter (across the path only
+/// unless `both_axes`). Paint lands only where both tips cover, combined by
+/// `mode`. The tip is round at `hardness` %, or `sampled` with its longer
+/// side spanning the diameter; `flip` mirrors it left to right.
+/// ponytail: CS6 does not document Dual Brush Flip; mirroring left to right
+/// is the owner's reading, not a measured behaviour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DualBrushDynamics {
     pub enabled: bool,
@@ -269,6 +273,8 @@ pub struct DualBrushDynamics {
     pub scatter: u16,
     pub both_axes: bool,
     pub count: u8,
+    pub flip: bool,
+    pub sampled: Option<&'static SampledTip>,
 }
 
 impl Default for DualBrushDynamics {
@@ -282,6 +288,8 @@ impl Default for DualBrushDynamics {
             scatter: 0,
             both_axes: false,
             count: 1,
+            flip: false,
+            sampled: None,
         }
     }
 }
@@ -300,8 +308,34 @@ impl DualBrushDynamics {
         TipParams::new(&StrokeConfig {
             diameter: self.diameter,
             hardness: self.hardness,
+            flip_x: self.flip,
             ..StrokeConfig::default()
         })
+    }
+}
+
+impl SampledTip {
+    /// The process-wide copy of the tip under `key`, decoding it with
+    /// `decode` only the first time the key is seen; `None` when that decode
+    /// fails. The copy lives for the process, so a `Copy` stroke config can
+    /// hold it as the Dual Brush's secondary tip.
+    /// ponytail: interned tips are never freed; the ceiling is the distinct
+    /// sampled tips chosen as a secondary tip in one session.
+    pub fn intern(
+        key: u64,
+        decode: impl FnOnce() -> Option<SampledTip>,
+    ) -> Option<&'static SampledTip> {
+        static TIPS: OnceLock<Mutex<HashMap<u64, &'static SampledTip>>> = OnceLock::new();
+        let mut tips = TIPS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(&tip) = tips.get(&key) {
+            return Some(tip);
+        }
+        let tip: &'static SampledTip = Box::leak(Box::new(decode()?));
+        tips.insert(key, tip);
+        Some(tip)
     }
 }
 
@@ -310,6 +344,9 @@ impl DualBrushDynamics {
 pub(crate) struct DualTrail {
     placer: DabPlacer,
     params: TipParams,
+    sampled: Option<&'static SampledTip>,
+    /// How far a stamp's support reaches from its centre.
+    reach: f32,
     mode: BlendMode,
     scatter: f32,
     both_axes: bool,
@@ -331,6 +368,15 @@ impl DualTrail {
         Some(Self {
             placer: DabPlacer::new(SpacingMode::Fixed(dual.spacing), dual.diameter as f32),
             params: dual.params(),
+            sampled: dual.sampled,
+            // A sampled tip's corners reach past its radius, as for the primary.
+            reach: dual.diameter as f32
+                * 0.5
+                * if dual.sampled.is_some() {
+                    std::f32::consts::SQRT_2
+                } else {
+                    1.0
+                },
             mode: dual.mode,
             scatter: dual.diameter as f32 * dual.scatter as f32 / 100.0,
             both_axes: dual.both_axes,
@@ -371,7 +417,7 @@ impl DualTrail {
 
     /// The stamps whose support meets the box `x0..=x1 × y0..=y1`.
     pub(crate) fn near(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> DualMask<'_> {
-        let r = self.params.radius;
+        let r = self.reach;
         let stamps = self
             .prev
             .iter()
@@ -381,6 +427,7 @@ impl DualTrail {
             .collect();
         DualMask {
             params: &self.params,
+            sampled: self.sampled,
             mode: self.mode,
             stamps,
         }
@@ -390,6 +437,7 @@ impl DualTrail {
 /// The secondary stamps under one primary dab.
 pub(crate) struct DualMask<'a> {
     params: &'a TipParams,
+    sampled: Option<&'static SampledTip>,
     mode: BlendMode,
     stamps: Vec<(f32, f32)>,
 }
@@ -402,7 +450,10 @@ impl DualMask<'_> {
         let second = self
             .stamps
             .iter()
-            .map(|&(x, y)| self.params.coverage(px - x, py - y))
+            .map(|&(x, y)| match self.sampled {
+                Some(tip) => tip.coverage(self.params, px - x, py - y),
+                None => self.params.coverage(px - x, py - y),
+            })
             .fold(0.0f32, f32::max);
         if second <= 0.0 {
             return 0.0;
