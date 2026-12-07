@@ -8,6 +8,8 @@ use cxx_qt_lib::QString;
 use pictura_core::path::{HandleSide, NamedPath, PathPoint, VectorPath};
 use pictura_core::{Document, Ruler};
 
+use super::mirror::{apply_mirror, forget_started, mirror_newest, note_started, owed_mirror};
+
 /// The Paths panel row the path calls edit (CS6 shows and edits only the
 /// selected path).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -381,14 +383,17 @@ pub(super) fn path_append_corner(
     constrain: bool,
 ) -> bool {
     begin_drawing(view.as_mut());
-    edit(view, |p| {
+    let placed = edit(view.as_mut(), |p| {
         let (x, y) = match p.last_anchor() {
             Some(from) => snap(from, (x, y), constrain),
             None => (x, y),
         };
-        p.append_corner(x, y);
-    })
-    .is_some()
+        p.append_corner(x, y)
+    });
+    if let Some((sp, 0)) = placed {
+        note_started(view, sp);
+    }
+    placed.is_some()
 }
 
 pub(super) fn path_update_last_handle(
@@ -438,18 +443,22 @@ fn save_work_copy(rust: &mut PictureViewRust, name: &str) -> Option<usize> {
 }
 
 pub(super) fn path_close(mut view: Pin<&mut PictureView>) -> bool {
+    let mirror = owed_mirror(&view);
     let closed = edit(view.as_mut(), VectorPath::close_active_subpath) == Some(true);
     if closed {
+        apply_mirror(view.as_mut(), mirror);
         commit(view, "Close Path");
     }
     closed
 }
 
 pub(super) fn path_close_and_save(mut view: Pin<&mut PictureView>, name: &QString) -> bool {
+    let mirror = owed_mirror(&view);
     let closed = edit(view.as_mut(), VectorPath::close_active_subpath) == Some(true);
     if !closed {
         return false;
     }
+    apply_mirror(view.as_mut(), mirror);
     {
         let mut rust = view.as_mut().rust_mut();
         if rust.active_path == ActivePath::Work {
@@ -460,8 +469,12 @@ pub(super) fn path_close_and_save(mut view: Pin<&mut PictureView>, name: &QStrin
     true
 }
 
-pub(super) fn path_finish(view: Pin<&mut PictureView>) {
-    edit(view, VectorPath::finish_editing);
+pub(super) fn path_finish(mut view: Pin<&mut PictureView>) {
+    let mirror = owed_mirror(&view);
+    edit(view.as_mut(), VectorPath::finish_editing);
+    if apply_mirror(view.as_mut(), mirror) {
+        commit(view, "Mirror Path");
+    }
 }
 
 pub(super) fn path_finish_and_save(mut view: Pin<&mut PictureView>, name: &QString) -> i32 {
@@ -469,6 +482,8 @@ pub(super) fn path_finish_and_save(mut view: Pin<&mut PictureView>, name: &QStri
     if !editing {
         return -1;
     }
+    let mirror = owed_mirror(&view);
+    apply_mirror(view.as_mut(), mirror);
     let saved = {
         let mut rust = view.as_mut().rust_mut();
         if rust.active_path == ActivePath::Work {
@@ -564,11 +579,15 @@ pub(super) fn path_gesture_end(mut view: Pin<&mut PictureView>) {
     view.as_mut().rust_mut().session.live.clear_path();
 }
 
-pub(super) fn path_resume(view: Pin<&mut PictureView>, sp: i32, pt: i32) -> bool {
+pub(super) fn path_resume(mut view: Pin<&mut PictureView>, sp: i32, pt: i32) -> bool {
     let Some((sp, pt)) = index(sp).zip(index(pt)) else {
         return false;
     };
-    edit(view, |p| p.resume_at(sp, pt)) == Some(true)
+    let resumed = edit(view.as_mut(), |p| p.resume_at(sp, pt)) == Some(true);
+    if resumed {
+        forget_started(view);
+    }
+    resumed
 }
 
 pub(super) fn path_hit_anchor(view: &PictureView, x: f64, y: f64, radius: f64) -> Vec<i32> {
@@ -677,9 +696,13 @@ fn add_freeform(view: Pin<&mut PictureView>, points: &[f64], tolerance: f64, clo
         .collect();
     let mut view = view;
     begin_drawing(view.as_mut());
-    edit(view, |p| {
+    let added = edit(view.as_mut(), |p| {
         p.add_freeform(&points, tolerance.clamp(0.5, 10.0), close)
-    }) == Some(true)
+    }) == Some(true);
+    if added {
+        mirror_newest(view);
+    }
+    added
 }
 
 pub(super) fn path_add_freeform(
@@ -766,6 +789,9 @@ pub(super) fn path_add_magnetic(
         }
         true
     }) == Some(true);
+    if added {
+        mirror_newest(view.as_mut());
+    }
     if added && save {
         {
             let mut rust = view.as_mut().rust_mut();

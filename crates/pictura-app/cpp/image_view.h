@@ -565,6 +565,8 @@ public:
         QList<QLineF> handles;
         QPainterPath preview;
         QRectF bounds;
+        // The live path mirror's axis (#691); null when Mirror is Off.
+        QLineF mirrorAxis;
     };
     void setPathOverlay(const PathOverlay& overlay);
     void clearPathOverlay();
@@ -608,25 +610,15 @@ public:
     bool slicesVisibleForTest() const { return slicesVisible_; }
     int pathOverlayAnchorCountForTest() const { return int(pathOverlay_.anchors.size()); }
     bool pathOverlayHasPreviewForTest() const { return !pathOverlay_.preview.isEmpty(); }
+    QPainterPath pathOverlayPreviewForTest() const { return pathOverlay_.preview; }
+    QLineF pathOverlayMirrorAxisForTest() const { return pathOverlay_.mirrorAxis; }
     bool pathOverlayAnchorsSolidForTest() const { return pathOverlay_.anchorsSolid; }
     int pathOverlaySelectedAnchorCountForTest() const
     {
         return pathOverlay_.anchorsSolid ? int(pathOverlay_.anchors.size())
                                         : int(pathOverlay_.selectedAnchors.size());
     }
-    QList<QPointF> pathOverlaySelectedAnchorPositionsForTest() const
-    {
-        if (pathOverlay_.anchorsSolid) {
-            return pathOverlay_.anchors;
-        }
-        QList<QPointF> selected;
-        for (int index : pathOverlay_.selectedAnchors) {
-            if (index >= 0 && index < pathOverlay_.anchors.size()) {
-                selected.append(pathOverlay_.anchors[index]);
-            }
-        }
-        return selected;
-    }
+    QList<QPointF> pathOverlaySelectedAnchorPositionsForTest() const;
     int pathOverlayActiveAnchorForTest() const { return pathOverlay_.activeAnchor; }
     QRectF pathOverlayBoundsForTest() const { return pathOverlay_.bounds; }
     QRectF pathOverlayCurveBoundsForTest() const { return pathOverlay_.curve.boundingRect(); }

@@ -84,6 +84,11 @@ pub struct PictureViewRust {
     /// The Pen's open subpath on a layer outline, `(layer path, subpath)`:
     /// the outline is rebuilt from the mask bytes, which keep no session.
     pub(super) layer_path_editing: Option<(String, usize)>,
+    /// The Pen's live mirror (#691): the axis and the join tolerance in
+    /// document pixels, as `path_set_mirror` last set them.
+    pub(super) path_mirror: Option<(pictura_core::path::MirrorAxis, f64)>,
+    /// The subpath begun while the mirror was on; it is mirrored when it ends.
+    pub(super) mirrored_subpath: Option<usize>,
     /// Output format remembered from the import source, used to preselect the
     /// Save As filter: a lowercased extension (`"png"`) or `"psd"` when native.
     pub(super) source_format: String,
@@ -305,6 +310,8 @@ impl Default for PictureViewRust {
             path_drag_damage: None,
             active_path: super::paths::ActivePath::Work,
             layer_path_editing: None,
+            path_mirror: None,
+            mirrored_subpath: None,
             source_format: "psd".to_string(),
             interop: None,
             mask_edit_target: None,

@@ -36,8 +36,8 @@ pub mod ffi {
     /// 2 outside, `stroke_line` 0 solid / 1 dashed / 2 dotted). `path_operation`
     /// 0 new shape / 1 combine / 2 subtract / 3 intersect / 4 exclude,
     /// `snap_to_pixels`, `proportion` (width / height), the Fill Pixels
-    /// `fill_mode` / `fill_opacity` / `fill_antialias`, and a flat `paths`
-    /// replacement outline complete the spec.
+    /// `fill_mode` / `fill_opacity` / `fill_antialias`, the live mirror, and a
+    /// flat `outline` replacement complete the spec.
     #[namespace = "pictura"]
     struct ShapeSpec {
         kind: i32,
@@ -84,6 +84,11 @@ pub mod ffi {
         fill_mode: i32,
         fill_opacity: f64,
         fill_antialias: bool,
+        /// The live mirror (#691): 0 Off, 1 Vertical at x = `mirror_at`, 2 Horizontal at y = `mirror_at`; the outline gains its reflection.
+        mirror_axis: i32,
+        mirror_at: f64,
+        /// When not empty, the shape's whole outline in the `shape_coords` flat form, used in place of the drawn one (a mirrored shape united with its reflection).
+        outline: Vec<f64>,
     }
 
     unsafe extern "C++" {

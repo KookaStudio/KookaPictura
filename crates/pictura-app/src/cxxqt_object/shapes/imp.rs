@@ -9,7 +9,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};
 use ffi::ShapeSpec;
 use pictura_codec::LiveShape;
-use pictura_core::path::{Subpath, VectorPath};
+use pictura_core::path::{MirrorAxis, Subpath, VectorPath};
 use pictura_core::shape::{self, Arrowheads, ShapeKind, ShapeOptions, CUSTOM_SHAPE_NAMES};
 use pictura_core::{Layer, PsdRect};
 use pictura_paint::bucket::{self, BucketPaint};
@@ -83,7 +83,33 @@ pub(super) fn stroke_of(color: u32, width: f64, align: i32) -> pictura_render::S
     )
 }
 
+/// The live mirror a spec asks for, `None` when Off.
+fn mirror_of(spec: &ShapeSpec) -> Option<MirrorAxis> {
+    match spec.mirror_axis {
+        _ if !spec.mirror_at.is_finite() => None,
+        1 => Some(MirrorAxis::Vertical(spec.mirror_at)),
+        2 => Some(MirrorAxis::Horizontal(spec.mirror_at)),
+        _ => None,
+    }
+}
+
+/// The shape's outline: the `outline` override when given, otherwise the drawn
+/// outline plus, under a live mirror, its reflection.
 fn outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath>)> {
+    let (kind, mut paths) = drawn_outlines(spec)?;
+    if !spec.outline.is_empty() {
+        paths = super::super::shape_coords::decode(&spec.outline)?;
+        if paths.is_empty() {
+            return None;
+        }
+    } else if let Some(axis) = mirror_of(spec) {
+        let reflections: Vec<Subpath> = paths.iter().map(|p| p.mirrored(axis)).collect();
+        paths.extend(reflections);
+    }
+    Some((kind, paths))
+}
+
+fn drawn_outlines(spec: &ShapeSpec) -> Option<(ShapeKind, Vec<Subpath>)> {
     if spec.kind != 5 || spec.custom_preset.is_empty() {
         return outline(spec).map(|(kind, path)| (kind, vec![path]));
     }
@@ -337,9 +363,10 @@ pub(super) fn shape_outline(spec: &ShapeSpec) -> Vec<f64> {
     let Some((_, subpaths)) = outlines(spec) else {
         return Vec::new();
     };
+    let marked = subpaths.len() > 1 || !spec.custom_preset.is_empty();
     let mut coordinates = Vec::new();
     for subpath in subpaths {
-        if !spec.custom_preset.is_empty() {
+        if marked {
             coordinates.extend([
                 f64::NAN,
                 if subpath.closed { 1.0 } else { 0.0 },
@@ -368,7 +395,11 @@ pub(super) fn shape_add_layer(
     };
     paint_timing::start("Shape layer");
     let t = std::time::Instant::now();
-    let live = live_shape(spec, kind, &subpaths[0]);
+    // Two mirrored components are not one live rectangle or ellipse.
+    let mirrored = mirror_of(spec).is_some() || !spec.outline.is_empty();
+    let live = (!mirrored)
+        .then(|| live_shape(spec, kind, &subpaths[0]))
+        .flatten();
     let c = rgba_from_argb(foreground);
     let created = {
         let mut rust = view.as_mut().rust_mut();

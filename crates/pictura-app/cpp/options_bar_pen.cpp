@@ -5,6 +5,7 @@
 #include <QtCore/QCoreApplication>
 
 #include "panels/numeric_field.h"
+#include "path_mirror.h"
 
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QCheckBox>
@@ -17,8 +18,8 @@ namespace pictura {
 
 // The Pen and Freeform Pen bars: Mode (Shape / Path / Pixels). The Pen adds
 // Auto Add/Delete (on) and Rubber Band (off; CS6 keeps it in a pop-up); the
-// Freeform Pen adds Curve Fit (2 px). The Path Selection bar: Show Bounding
-// Box (off).
+// Freeform Pen adds Curve Fit (2 px). Both carry the Kooka-extension Mirror
+// combo (#691). The Path Selection bar: Show Bounding Box (off).
 // ponytail: no path operations.
 QWidget* OptionsBar::buildPenPage(ToolId id)
 {
@@ -45,10 +46,15 @@ QWidget* OptionsBar::buildPenPage(ToolId id)
         layout->addWidget(mode);
         connect(mode, &QComboBox::currentIndexChanged, this,
                 [update](int i) { update([i](PenOptions& o) { o.mode = i; }); });
+        auto* mirror = makeMirrorCombo(page, QStringLiteral("optionsPenMirror"), initial.mirrorAxis);
+        layout->addWidget(mirror);
+        connect(mirror, &QComboBox::currentIndexChanged, this,
+                [update](int i) { update([i](PenOptions& o) { o.mirrorAxis = i; }); });
         if (controller_) {
-            connect(controller_, &ToolController::penOptionsChanged, page, [this, mode]() {
-                const QSignalBlocker block(mode);
+            connect(controller_, &ToolController::penOptionsChanged, page, [this, mode, mirror]() {
+                const QSignalBlocker block(mode), blockMirror(mirror);
                 mode->setCurrentIndex(pen_->get().mode);
+                mirror->setCurrentIndex(pen_->get().mirrorAxis);
             });
         }
     }

@@ -15,6 +15,7 @@
 // alignment / arrangement menus are disabled stubs.
 
 #include "options_bar.h"
+#include "path_mirror.h"
 #include <QtCore/QCoreApplication>
 #include "preset_store.h"
 
@@ -180,6 +181,12 @@ QWidget* OptionsBar::buildShapePage(ToolId id)
     connect(mode, &QComboBox::currentIndexChanged, this,
             [update](int i) { update([i](ShapeOptions& o) { o.mode = i; }); });
     syncs->push_back([mode](const ShapeOptions& o) { mode->setCurrentIndex(o.mode); });
+
+    auto* mirror = makeMirrorCombo(page, QStringLiteral("optionsShapeMirror"), initial.mirrorAxis);
+    layout->addWidget(mirror);
+    connect(mirror, &QComboBox::currentIndexChanged, this,
+            [update](int i) { update([i](ShapeOptions& o) { o.mirrorAxis = i; }); });
+    syncs->push_back([mirror](const ShapeOptions& o) { mirror->setCurrentIndex(o.mirrorAxis); });
 
     buildShapeAppearance(page, layout, update, *syncs);
 
