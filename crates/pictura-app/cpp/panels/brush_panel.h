@@ -24,15 +24,17 @@ class ToolController;
 class TipShapeView;
 
 // Window > Brush (F5): the Brush Tip Shape page and the Shape Dynamics,
-// Scattering, Color Dynamics, Transfer, and Brush Pose pages. A row of standard
+// Scattering, Texture, Dual Brush, Color Dynamics, Transfer, and Brush Pose
+// pages, then the Noise, Wet Edges, Build-up, Smoothing, and Protect Texture
+// toggles. A row of standard
 // round tips, Size, Flip X / Flip Y, Angle, Roundness, Hardness, and Spacing,
 // over the controller's brush fields that every painting tool shares, with the
 // engine's stroke preview underneath. Each dynamics set has an enable checkbox
 // and a padlock. The Build-up row is the Brush's Airbrush flag, shared with the
-// options bar.
-// ponytail: no sampled or erodible tips, no Brush Presets panel, Spacing is
-// always on (no velocity spacing), and Texture and Dual Brush are the next
-// changes.
+// options bar; Wet Edges is the presets' Wet Edges flag.
+// ponytail: no sampled or erodible tips (the Dual Brush secondary is a round
+// tip, so it has no Flip), no Brush Presets panel, and Spacing is always on
+// (no velocity spacing).
 class BrushPanel : public QWidget {
     Q_OBJECT
 

@@ -26,7 +26,14 @@ inline PaintDynamics paintDynamics(const BrushDynamics& d)
         d.overrideTiltX,      d.overrideTiltY,     d.overrideRotation,
         d.overridePressure,   d.lockShape,         d.lockScatter,
         d.lockColor,          d.lockTransfer,      d.lockPose,
-        d.lockTexture,        d.lockDual};
+        d.lockTexture,        d.lockDual,          d.textureEnabled,
+        d.texturePattern,     d.textureInvert,     d.textureScale,
+        d.textureEachTip,     d.textureMode,       d.textureDepth,
+        d.textureMinDepth,    d.textureDepthJitter, d.textureDepthControl,
+        d.textureDepthFade,   d.textureBrightness, d.textureContrast,
+        d.dualEnabled,        d.dualMode,          d.dualSize,
+        d.dualHardness,       d.dualSpacing,       d.dualScatter,
+        d.dualBothAxes,       d.dualCount};
 }
 
 inline PaintTip paintTip(const PaintOptions& paint)
@@ -36,7 +43,8 @@ inline PaintTip paintTip(const PaintOptions& paint)
                     paint.spacing(), d.scatter, d.count, d.sizeJitter, d.angleJitter,
                     d.roundnessJitter, paint.grain(), paint.wetEdges(), paintDynamics(d),
                     paint.bristleEnabled(), paint.bristleShape(), paint.bristleDensity(),
-                    paint.bristleLength(), paint.bristleThickness(), paint.bristleStiffness()};
+                    paint.bristleLength(), paint.bristleThickness(), paint.bristleStiffness(),
+                    paint.noise(), paint.smoothing()};
 }
 
 } // namespace pictura

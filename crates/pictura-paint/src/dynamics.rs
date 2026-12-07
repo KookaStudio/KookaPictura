@@ -1,7 +1,8 @@
-//! Brush dynamics: the Control inputs and the Shape, Scatter, Color, Transfer,
-//! and Pose option sets. Adobe's curves are closed; the model here is the
+//! Brush dynamics: the Control inputs and the Shape, Scatter, Texture, Dual
+//! Brush, Color, Transfer, and Pose option sets. Adobe's curves are closed; the model here is the
 //! behavioural one documented in `docs/07-color-painting/brush-dynamics.md`.
 
+pub use crate::texture::{BlendMode, DualBrushDynamics, TextureDynamics};
 use crate::Rgba;
 
 /// What drives a dynamics attribute when it is not random jitter alone.
@@ -84,7 +85,7 @@ impl DynamicsInput {
         }
     }
 
-    fn signal(self, control: Control, dab: u32, tangent: f32, initial: f32) -> f32 {
+    pub(crate) fn signal(self, control: Control, dab: u32, tangent: f32, initial: f32) -> f32 {
         match control {
             Control::Off => 1.0,
             Control::Fade(steps) => {
@@ -114,6 +115,8 @@ fn direction_signal(degrees: f32) -> f32 {
 pub struct Dynamics {
     pub shape: ShapeDynamics,
     pub scatter: ScatterDynamics,
+    pub texture: TextureDynamics,
+    pub dual: DualBrushDynamics,
     pub color: ColorDynamics,
     pub transfer: TransferDynamics,
     pub pose: PoseDynamics,
@@ -270,6 +273,8 @@ impl Dynamics {
         self.pose.tilt_y = self.pose.tilt_y.clamp(-90, 90);
         self.pose.rotation = self.pose.rotation.rem_euclid(360);
         self.pose.pressure = self.pose.pressure.min(100);
+        self.texture = self.texture.sanitized();
+        self.dual = self.dual.sanitized();
         self
     }
 

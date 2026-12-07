@@ -470,13 +470,17 @@ fn layer_backend(
     } else {
         preview_level(cfg.diameter as i32, doc.width, doc.height)
     };
-    // The GPU dab shader has no paper grain, wet-edge curve, or per-sample
-    // pressure; such a stroke stays on the CPU oracle (or its preview) so the
-    // committed pixels match.
+    // The GPU dab shader has no paper grain, wet-edge curve, noise, smoothed
+    // path, or per-sample pressure; such a stroke stays on the CPU oracle (or
+    // its preview) so the committed pixels match.
+    // ponytail: the reduced-level preview shows Wet Edges only; Texture, Dual
+    // Brush, and Noise appear when the exact stroke commits.
     let gpu_mode = gpu_paint_mode(cfg.mode).filter(|_| {
         !cfg.auto_erase
             && cfg.grain == 0
             && !cfg.wet_edges
+            && !cfg.noise
+            && !cfg.smoothing
             && !cfg.pressure_size
             && !cfg.pressure_opacity
             && cfg.dynamics.is_default()

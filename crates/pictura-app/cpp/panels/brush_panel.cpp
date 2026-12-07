@@ -8,6 +8,7 @@
 
 #include <QtCore/QEvent>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QStringList>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
@@ -146,6 +147,70 @@ constexpr const char* kDynamics[] = {
     "Smoothing",      "Protect Texture",
 };
 
+// The option sets with a page of their own, an enable checkbox, and a padlock.
+bool isLockableSet(const QString& name)
+{
+    static const QStringList sets = {
+        QStringLiteral("Shape Dynamics"), QStringLiteral("Scattering"),
+        QStringLiteral("Texture"),        QStringLiteral("Dual Brush"),
+        QStringLiteral("Color Dynamics"), QStringLiteral("Transfer"),
+        QStringLiteral("Brush Pose"),
+    };
+    return sets.contains(name);
+}
+
+// Each set row's enable flag, or `nullptr` for a toggle that lives on the
+// paint options instead (Noise, Wet Edges, Smoothing).
+bool BrushDynamics::* setFlag(const QString& name)
+{
+    if (name == QLatin1String("Shape Dynamics")) return &BrushDynamics::shapeEnabled;
+    if (name == QLatin1String("Scattering")) return &BrushDynamics::scatterEnabled;
+    if (name == QLatin1String("Texture")) return &BrushDynamics::textureEnabled;
+    if (name == QLatin1String("Dual Brush")) return &BrushDynamics::dualEnabled;
+    if (name == QLatin1String("Color Dynamics")) return &BrushDynamics::colorEnabled;
+    if (name == QLatin1String("Transfer")) return &BrushDynamics::transferEnabled;
+    if (name == QLatin1String("Brush Pose")) return &BrushDynamics::poseEnabled;
+    if (name == QLatin1String("Protect Texture")) return &BrushDynamics::protectTexture;
+    return nullptr;
+}
+
+bool BrushDynamics::* setLock(const QString& name)
+{
+    if (name == QLatin1String("Shape Dynamics")) return &BrushDynamics::lockShape;
+    if (name == QLatin1String("Scattering")) return &BrushDynamics::lockScatter;
+    if (name == QLatin1String("Texture")) return &BrushDynamics::lockTexture;
+    if (name == QLatin1String("Dual Brush")) return &BrushDynamics::lockDual;
+    if (name == QLatin1String("Color Dynamics")) return &BrushDynamics::lockColor;
+    if (name == QLatin1String("Transfer")) return &BrushDynamics::lockTransfer;
+    if (name == QLatin1String("Brush Pose")) return &BrushDynamics::lockPose;
+    return nullptr;
+}
+
+// The standalone toggles stored on the paint options.
+bool paintToggle(const PaintOptions& paint, const QString& name)
+{
+    if (name == QLatin1String("Noise")) return paint.noise();
+    if (name == QLatin1String("Wet Edges")) return paint.wetEdges();
+    return paint.smoothing();
+}
+
+void setPaintToggle(PaintOptions& paint, const QString& name, bool on)
+{
+    if (name == QLatin1String("Noise")) {
+        paint.setNoise(on);
+    } else if (name == QLatin1String("Wet Edges")) {
+        paint.setWetEdges(on);
+    } else {
+        paint.setSmoothing(on);
+    }
+}
+
+QString standardTipName(const StandardTip& tip)
+{
+    return tip.hardness == 100 ? QObject::tr("Hard Round %1").arg(tip.size)
+                               : QObject::tr("Soft Round %1").arg(tip.size);
+}
+
 } // namespace
 
 BrushPanel::BrushPanel(QWidget* parent)
@@ -186,18 +251,12 @@ BrushPanel::BrushPanel(QWidget* parent)
             item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
             item->setToolTip(tr("Build up paint while the mouse button is held "
                                 "(the options-bar Airbrush option)"));
-        } else if (label == QLatin1String("Shape Dynamics")
-                   || label == QLatin1String("Scattering")
-                   || label == QLatin1String("Color Dynamics")
-                   || label == QLatin1String("Transfer")
-                   || label == QLatin1String("Brush Pose")) {
+        } else {
             item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
             item->setCheckState(Qt::Unchecked);
-            item->setToolTip(tr("%1: turn the set on or off").arg(label));
-        } else {
-            item->setFlags(Qt::NoItemFlags);
-            item->setCheckState(Qt::Unchecked);
-            item->setToolTip(tr("%1: not implemented yet").arg(label));
+            item->setToolTip(isLockableSet(label)
+                                 ? tr("%1: turn the set on or off").arg(label)
+                                 : tr("%1: turn the option on or off").arg(label));
         }
     }
     connect(sets_, &QListWidget::itemChanged, this, [this](QListWidgetItem* item) {
@@ -210,21 +269,16 @@ BrushPanel::BrushPanel(QWidget* parent)
         }
         const QString name = item->data(Qt::UserRole).toString();
         const bool on = item->checkState() == Qt::Checked;
-        BrushDynamics d = paint_->dynamics();
-        if (name == QLatin1String("Shape Dynamics")) {
-            d.shapeEnabled = on;
-        } else if (name == QLatin1String("Scattering")) {
-            d.scatterEnabled = on;
-        } else if (name == QLatin1String("Color Dynamics")) {
-            d.colorEnabled = on;
-        } else if (name == QLatin1String("Transfer")) {
-            d.transferEnabled = on;
-        } else if (name == QLatin1String("Brush Pose")) {
-            d.poseEnabled = on;
-        } else {
+        if (name == QLatin1String("tip")) {
             return;
         }
-        paint_->setDynamics(d);
+        if (bool BrushDynamics::* flag = setFlag(name)) {
+            BrushDynamics d = paint_->dynamics();
+            d.*flag = on;
+            paint_->setDynamics(d);
+        } else {
+            setPaintToggle(*paint_, name, on);
+        }
         refreshDynamics();
     });
     connect(sets_, &QListWidget::currentItemChanged, this,
@@ -257,8 +311,7 @@ BrushPanel::BrushPanel(QWidget* parent)
         button->setIconSize(QSize(24, 24));
         tipButtons_.push_back(button);
         button->setAutoRaise(true);
-        button->setToolTip(tip.hardness == 100 ? tr("Hard Round %1").arg(tip.size)
-                                               : tr("Soft Round %1").arg(tip.size));
+        button->setToolTip(standardTipName(tip));
         grid->addWidget(button, int(i) / 6, int(i) % 6);
         connect(button, &QToolButton::clicked, this, [this, tip] {
             if (paint_) {
@@ -515,6 +568,28 @@ void BrushPanel::buildDynamicsPages()
         });
     };
 
+    auto addCombo = [this](QBoxLayout* layout, const QString& key, const QString& label,
+                           const QStringList& items, int BrushDynamics::* member) {
+        auto* row = new QHBoxLayout();
+        row->addWidget(new QLabel(label, this));
+        auto* combo = new QComboBox(this);
+        combo->setObjectName(key);
+        combo->addItems(items);
+        row->addWidget(combo, 1);
+        layout->addLayout(row);
+        dynWidgets_.insert(key, combo);
+        connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                [this, member](int index) {
+                    if (index >= 0) {
+                        updateDynamics([member, index](BrushDynamics& d) { d.*member = index; });
+                    }
+                });
+        dynRefreshers_.push_back([combo, member](const BrushDynamics& d) {
+            const QSignalBlocker block(combo);
+            combo->setCurrentIndex(d.*member);
+        });
+    };
+
     for (const char* name : kDynamics) {
         const QString label = QString::fromLatin1(name);
         auto* page = new QWidget(this);
@@ -595,9 +670,111 @@ void BrushPanel::buildDynamicsPages()
                    QStringLiteral("%"), &BrushDynamics::posePressure);
             addBool(layout, QStringLiteral("dynPoseOverridePressure"), tr("Pressure Override"),
                     &BrushDynamics::overridePressure);
+        } else if (label == QLatin1String("Texture")) {
+            QStringList patterns;
+            for (int i = 0; i < stamp_pattern_count(); ++i) {
+                patterns << QString(stamp_pattern_name(i));
+            }
+            addCombo(layout, QStringLiteral("dynTexturePattern"), tr("Pattern"), patterns,
+                     &BrushDynamics::texturePattern);
+            addBool(layout, QStringLiteral("dynTextureInvert"), tr("Invert"),
+                    &BrushDynamics::textureInvert);
+            addInt(layout, QStringLiteral("dynTextureScale"), tr("Scale"), 1, 1000,
+                   QStringLiteral("%"), &BrushDynamics::textureScale);
+            addInt(layout, QStringLiteral("dynTextureBrightness"), tr("Brightness"), -150, 150,
+                   QString(), &BrushDynamics::textureBrightness);
+            addInt(layout, QStringLiteral("dynTextureContrast"), tr("Contrast"), -150, 150,
+                   QString(), &BrushDynamics::textureContrast);
+            addBool(layout, QStringLiteral("dynTextureEachTip"), tr("Texture Each Tip"),
+                    &BrushDynamics::textureEachTip);
+            addCombo(layout, QStringLiteral("dynTextureMode"), tr("Mode"),
+                     {tr("Multiply"), tr("Subtract"), tr("Darken"), tr("Overlay"),
+                      tr("Color Dodge"), tr("Color Burn"), tr("Linear Burn"), tr("Hard Mix"),
+                      tr("Linear Height"), tr("Height")},
+                     &BrushDynamics::textureMode);
+            addInt(layout, QStringLiteral("dynTextureDepth"), tr("Depth"), 0, 100,
+                   QStringLiteral("%"), &BrushDynamics::textureDepth);
+            addInt(layout, QStringLiteral("dynTextureMinDepth"), tr("Minimum Depth"), 0, 100,
+                   QStringLiteral("%"), &BrushDynamics::textureMinDepth);
+            addInt(layout, QStringLiteral("dynTextureDepthJitter"), tr("Depth Jitter"), 0, 100,
+                   QStringLiteral("%"), &BrushDynamics::textureDepthJitter);
+            addControl(layout, QStringLiteral("dynTextureDepth"), tr("Depth Control"),
+                       &BrushDynamics::textureDepthControl, &BrushDynamics::textureDepthFade);
+            // Depth variance needs Texture Each Tip.
+            QList<QWidget*> perTip = {dynWidgets_.value(QStringLiteral("dynTextureMinDepth")),
+                                      dynWidgets_.value(QStringLiteral("dynTextureDepthJitter")),
+                                      dynWidgets_.value(QStringLiteral("dynTextureDepthControl")),
+                                      dynWidgets_.value(QStringLiteral("dynTextureDepthFade"))};
+            dynRefreshers_.push_back([perTip](const BrushDynamics& d) {
+                for (QWidget* w : perTip) {
+                    w->setEnabled(d.textureEachTip);
+                }
+            });
+        } else if (label == QLatin1String("Dual Brush")) {
+            addCombo(layout, QStringLiteral("dynDualMode"), tr("Mode"),
+                     {tr("Multiply"), tr("Darken"), tr("Overlay"), tr("Color Dodge"),
+                      tr("Color Burn"), tr("Linear Burn"), tr("Hard Mix"), tr("Linear Height")},
+                     &BrushDynamics::dualMode);
+            // The secondary tip: round tips only (a bristle tip cannot be one).
+            auto* tipRow = new QHBoxLayout();
+            tipRow->addWidget(new QLabel(tr("Tip"), this));
+            auto* tips = new QComboBox(this);
+            tips->setObjectName(QStringLiteral("dynDualTip"));
+            for (const StandardTip& tip : kStandardTips) {
+                tips->addItem(standardTipName(tip));
+            }
+            tipRow->addWidget(tips, 1);
+            layout->addLayout(tipRow);
+            dynWidgets_.insert(tips->objectName(), tips);
+            connect(tips, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                    [this](int index) {
+                        if (index < 0 || index >= int(kStandardTips.size())) {
+                            return;
+                        }
+                        const StandardTip tip = kStandardTips[size_t(index)];
+                        updateDynamics([tip](BrushDynamics& d) {
+                            d.dualSize = tip.size;
+                            d.dualHardness = tip.hardness;
+                        });
+                    });
+            dynRefreshers_.push_back([tips](const BrushDynamics& d) {
+                const QSignalBlocker block(tips);
+                int match = -1;
+                for (size_t i = 0; i < kStandardTips.size(); ++i) {
+                    if (kStandardTips[i].size == d.dualSize
+                        && kStandardTips[i].hardness == d.dualHardness) {
+                        match = int(i);
+                    }
+                }
+                tips->setCurrentIndex(match);
+            });
+            addInt(layout, QStringLiteral("dynDualSize"), tr("Size"), 1, 5000, tr(" px"),
+                   &BrushDynamics::dualSize);
+            addInt(layout, QStringLiteral("dynDualSpacing"), tr("Spacing"), 1, 1000,
+                   QStringLiteral("%"), &BrushDynamics::dualSpacing);
+            addInt(layout, QStringLiteral("dynDualScatter"), tr("Scatter"), 0, 1000,
+                   QStringLiteral("%"), &BrushDynamics::dualScatter);
+            addBool(layout, QStringLiteral("dynDualBothAxes"), tr("Both Axes"),
+                    &BrushDynamics::dualBothAxes);
+            addInt(layout, QStringLiteral("dynDualCount"), tr("Count"), 1, 16, QString(),
+                   &BrushDynamics::dualCount);
         } else {
-            auto* note = new QLabel(tr("%1 is not implemented yet").arg(label), page);
-            note->setEnabled(false);
+            QString about;
+            if (label == QLatin1String("Noise")) {
+                about = tr("Adds grain to the soft edges of the tip.");
+            } else if (label == QLatin1String("Wet Edges")) {
+                about = tr("Builds paint up along the stroke's edges, like watercolor.");
+            } else if (label == QLatin1String("Build-up")) {
+                about = tr("Builds up paint while the mouse button is held (Airbrush).");
+            } else if (label == QLatin1String("Smoothing")) {
+                about = tr("Curves the stroke through the pointer's samples.");
+            } else {
+                about = tr("Keeps the current texture pattern and scale when a brush "
+                           "preset is chosen.");
+            }
+            auto* note = new QLabel(about, page);
+            note->setObjectName(QStringLiteral("brushSetNote"));
+            note->setWordWrap(true);
             layout->addWidget(note);
         }
         layout->addStretch(1);
@@ -625,14 +802,7 @@ QListWidgetItem* BrushPanel::selectedSetItem() const
     if (!item || item == buildUp_) {
         return nullptr;
     }
-    const QString name = item->data(Qt::UserRole).toString();
-    if (name == QLatin1String("tip") || name == QLatin1String("Texture")
-        || name == QLatin1String("Dual Brush") || name == QLatin1String("Noise")
-        || name == QLatin1String("Wet Edges") || name == QLatin1String("Smoothing")
-        || name == QLatin1String("Protect Texture")) {
-        return nullptr;
-    }
-    return item;
+    return isLockableSet(item->data(Qt::UserRole).toString()) ? item : nullptr;
 }
 
 void BrushPanel::setSelectedSetLock(bool locked)
@@ -641,21 +811,8 @@ void BrushPanel::setSelectedSetLock(bool locked)
     if (!paint_ || !item) {
         return;
     }
-    const QString name = item->data(Qt::UserRole).toString();
     BrushDynamics d = paint_->dynamics();
-    if (name == QLatin1String("Shape Dynamics")) {
-        d.lockShape = locked;
-    } else if (name == QLatin1String("Scattering")) {
-        d.lockScatter = locked;
-    } else if (name == QLatin1String("Color Dynamics")) {
-        d.lockColor = locked;
-    } else if (name == QLatin1String("Transfer")) {
-        d.lockTransfer = locked;
-    } else if (name == QLatin1String("Brush Pose")) {
-        d.lockPose = locked;
-    } else {
-        return;
-    }
+    d.*setLock(item->data(Qt::UserRole).toString()) = locked;
     paint_->setDynamics(d);
     refreshDynamics();
 }
@@ -675,26 +832,13 @@ void BrushPanel::refreshDynamics()
             continue;
         }
         const QString name = item->data(Qt::UserRole).toString();
-        bool enabled = false;
-        bool locked = false;
-        if (name == QLatin1String("Shape Dynamics")) {
-            enabled = d.shapeEnabled;
-            locked = d.lockShape;
-        } else if (name == QLatin1String("Scattering")) {
-            enabled = d.scatterEnabled;
-            locked = d.lockScatter;
-        } else if (name == QLatin1String("Color Dynamics")) {
-            enabled = d.colorEnabled;
-            locked = d.lockColor;
-        } else if (name == QLatin1String("Transfer")) {
-            enabled = d.transferEnabled;
-            locked = d.lockTransfer;
-        } else if (name == QLatin1String("Brush Pose")) {
-            enabled = d.poseEnabled;
-            locked = d.lockPose;
-        } else {
+        if (name == QLatin1String("tip")) {
             continue;
         }
+        bool BrushDynamics::* flag = setFlag(name);
+        bool BrushDynamics::* lock = setLock(name);
+        const bool enabled = flag ? d.*flag : paintToggle(*paint_, name);
+        const bool locked = lock && d.*lock;
         const QSignalBlocker block(sets_);
         item->setCheckState(enabled ? Qt::Checked : Qt::Unchecked);
         item->setIcon(locked ? padlockIcon(true) : QIcon());
@@ -704,12 +848,7 @@ void BrushPanel::refreshDynamics()
         lockButton_->setEnabled(item != nullptr);
         bool locked = false;
         if (item) {
-            const QString name = item->data(Qt::UserRole).toString();
-            locked = name == QLatin1String("Shape Dynamics")   ? d.lockShape
-                : name == QLatin1String("Scattering")          ? d.lockScatter
-                : name == QLatin1String("Color Dynamics")      ? d.lockColor
-                : name == QLatin1String("Transfer")            ? d.lockTransfer
-                                                               : d.lockPose;
+            locked = d.*setLock(item->data(Qt::UserRole).toString());
         }
         lockButton_->setChecked(locked);
     }

@@ -506,6 +506,28 @@ void BrushPresetPicker::applyPreset(int index)
         dynamics.flowJitter = 0;
         dynamics.flowControl = 0;
     }
+    // A preset carries no texture or second tip. Protect Texture keeps the
+    // pattern and scale for the next textured brush.
+    if (!dynamics.lockTexture) {
+        const BrushDynamics fresh;
+        const int pattern = dynamics.texturePattern;
+        const int scale = dynamics.textureScale;
+        dynamics.textureEnabled = false;
+        dynamics.textureInvert = fresh.textureInvert;
+        dynamics.textureEachTip = fresh.textureEachTip;
+        dynamics.textureMode = fresh.textureMode;
+        dynamics.textureDepth = fresh.textureDepth;
+        dynamics.textureMinDepth = fresh.textureMinDepth;
+        dynamics.textureDepthJitter = fresh.textureDepthJitter;
+        dynamics.textureDepthControl = fresh.textureDepthControl;
+        dynamics.textureBrightness = fresh.textureBrightness;
+        dynamics.textureContrast = fresh.textureContrast;
+        dynamics.texturePattern = dynamics.protectTexture ? pattern : fresh.texturePattern;
+        dynamics.textureScale = dynamics.protectTexture ? scale : fresh.textureScale;
+    }
+    if (!dynamics.lockDual) {
+        dynamics.dualEnabled = false;
+    }
     if (!dynamics.lockPose) {
         dynamics.poseEnabled = false;
         dynamics.overrideTiltX = false;

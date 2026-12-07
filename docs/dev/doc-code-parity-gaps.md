@@ -67,7 +67,7 @@ and it answers "does a spec exist?", not "is it implemented?".
 |---|---|---|---|
 | SYS-1 | Preset/library codecs + Preset Manager (`.aco/.ase/.grd/.abr/.pat/.csh/.asl/.tpl/.csf`) — no `pictura-presets` crate exists | no `crates/pictura-presets`; `swatches_panel.h:71` | #489 |
 | SYS-2 | Global bit-depth / colour-mode availability gating — every "unavailable at 16/32-bpc, Bitmap, Indexed, CMYK/Lab" rule is unenforced | `filter_tools.rs` (`filter_kind_supported`) checks arity only; no `Edition`/depth gate | #490 |
-| SYS-4 | Brush dynamics: Texture and Dual Brush remain; the Control model, Shape Dynamics, Scattering, Color Dynamics, Transfer, Brush Pose, and per-set padlocks ship | `brush_panel.cpp` leaves Texture and Dual Brush disabled | #492 |
+| SYS-4 | Brush dynamics: every option set and toggle ships (**fixed by `#1734`**); Texture modes, the Dual Brush operator, Noise, and Smoothing are approximations, and the Dual Brush Flip waits for sampled secondary tips | `texture.rs`; `brush_panel.cpp` | #492, #1752 |
 | SYS-5 | Sampled / erodible / airbrush tips + Define Brush Preset (bristle tips now ship) | `tip.rs` round/elliptical only; `bristle.rs` | #493 |
 
 **Provenance note.** All five were landed as behavioural `photorust` ports, not

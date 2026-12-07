@@ -11,6 +11,8 @@ pub(super) struct PlacedDab {
     pub(super) paint: Rgba,
     pub(super) opacity: f32,
     pub(super) flow: f32,
+    /// Texture Each Tip's depth for this dab, 0..=1.
+    pub(super) texture_depth: f32,
     /// The sample pressure, so a bristle tip bends with it.
     pub(super) pressure: f32,
     /// Stable per-dab seed for a bristle tip's track randomness.
@@ -69,6 +71,7 @@ impl Stroke {
         }
 
         let (opacity, flow) = dynamics.transfer(input, dab, &mut self.rng);
+        let texture_depth = dynamics.texture.dab_depth(input, dab, &mut self.rng);
         let paint = if dynamics.color.enabled {
             if dynamics.color.apply_per_tip {
                 let base = self.paint;
@@ -89,6 +92,7 @@ impl Stroke {
             paint,
             opacity: (cfg.opacity as f32 / 100.0 * opacity).clamp(0.0, 1.0),
             flow: (cfg.flow as f32 / 100.0 * flow).clamp(0.0, 1.0),
+            texture_depth,
             pressure: self.last_pressure,
             bristle_seed: STROKE_SEED ^ (dab as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15),
         }
