@@ -341,7 +341,7 @@ public:
                           double opacity, std::optional<QPoint> basePos = std::nullopt,
                           int scale = 1, const QImage& above = QImage(),
                           std::optional<QPoint> abovePos = std::nullopt, int aboveScale = 1,
-                          bool movesLayer = false);
+                          bool movesLayer = false, bool sourceComposition = false);
     // Replace the moving image mid-drag (a view preview that followed the drag).
     void setMovePreviewLayer(const QImage& layer, const QPointF& layerPos);
     void setMovePreviewDelta(const QPointF& delta);
@@ -1130,7 +1130,7 @@ private:
     QImage moveAbove_;
     std::optional<QPoint> moveAbovePos_;
     int moveAboveScale_ = 1;
-
+    bool moveSourceComposition_ = false;
     bool transformActive_ = false;
     double transformScaleX_ = 1.0;
     double transformScaleY_ = 1.0;

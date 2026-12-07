@@ -115,6 +115,9 @@ pub struct PictureViewRust {
     /// The view a Move preview was built from; `None` for a full-resolution
     /// preview. Its images are then at the view's level, not 1:1.
     pub(super) move_view: Option<super::impl_transform::MoveView>,
+    /// A non-Normal layer's blend preview inputs (#832); `None` for a Normal
+    /// or view preview.
+    pub(super) move_blend: Option<super::impl_transform::BlendPreview>,
     /// The view preview's images as pixels, for a lazy commit's stand-in tiles.
     pub(super) move_view_pixels: super::impl_transform::MoveViewPixels,
     pub(super) move_layer: Option<QImage>,
@@ -317,6 +320,7 @@ impl Default for PictureViewRust {
             move_base: None,
             color_range_preview: None,
             move_view: None,
+            move_blend: None,
             move_view_pixels: Default::default(),
             move_base_origin: None,
             move_layer: None,
@@ -449,6 +453,7 @@ impl PictureViewRust {
         self.move_base = None;
         self.move_base_origin = None;
         self.move_view = None;
+        self.move_blend = None;
         self.move_view_pixels = Default::default();
         self.move_layer = None;
         self.transform_preview_level = 0;
