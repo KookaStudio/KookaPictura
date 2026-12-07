@@ -516,6 +516,23 @@ pub(super) fn filter_gallery_preview(
         bottom: y + h.max(0),
         right: x + w.max(0),
     };
+    if smart_apply::on_smart_object(rust) {
+        let names: Vec<String> = QList::<QString>::from(kinds)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let values: Vec<f64> = params.into_iter().copied().collect();
+        let steps = if names.is_empty() && values.is_empty() {
+            Vec::new()
+        } else {
+            let Some(steps) = smart_apply::stack_steps(&names, &values) else {
+                return QImage::default();
+            };
+            steps
+        };
+        return canvas_proxy::smart_proxy_buffer(rust, &steps, true, region, scale)
+            .map_or_else(QImage::default, |buffer| buffer_to_image(&buffer));
+    }
     let selection = rust.session.selection.as_ref().map(|s| s.coverage());
     let Some(proxy) = pictura_render::FilterProxy::new(doc, selection.as_ref(), region, scale)
     else {
@@ -729,7 +746,13 @@ pub(super) fn filter_proxy_composite(
     {
         return QImage::default();
     }
-    view.as_mut().settle_pending_composite();
+    if smart_apply::on_smart_object(view.rust()) {
+        if view.rust().modal_transform_blocks_edit() || view.rust().document_job_pending() {
+            return QImage::default();
+        }
+    } else {
+        view.as_mut().settle_pending_composite();
+    }
     let mut rust = view.as_mut().rust_mut();
     pane_buffer(&mut rust, &kind.to_string(), &params, max_edge)
         .map_or_else(QImage::default, |buffer| {
