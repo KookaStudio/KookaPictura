@@ -24,6 +24,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tool_options_json.cpp
     crates/pictura-app/cpp/tool_patch.cpp
     crates/pictura-app/cpp/tool_path_selection.cpp
+    crates/pictura-app/cpp/path_mirror.cpp
+    crates/pictura-app/cpp/path_mirror.h
     crates/pictura-app/cpp/tool_pen.cpp
     crates/pictura-app/cpp/tool_perspectivecrop.cpp
     crates/pictura-app/cpp/tool_redeye.cpp

@@ -777,6 +777,8 @@ impl PictureViewRust {
         self.path_on_layer = false;
         self.active_path = super::super::paths::ActivePath::Work;
         self.layer_path_editing = None;
+        self.mirrored_subpath = None;
+        self.path_mirror = None;
         self.session.pdf_options = None;
         self.session.pdf_password = None;
         if let Some(recovery) = &self.session.recovery {

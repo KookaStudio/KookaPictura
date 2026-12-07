@@ -8,6 +8,7 @@
 
 #include "image_view.h"
 #include "paint_options.h"
+#include "path_mirror.h"
 #include "path_overlay.h"
 #include "tools.h"
 
@@ -138,6 +139,7 @@ public:
         }
         reset();
         overClose_ = false;
+        axisDrag_ = false;
         if (ImageView* canvas = ctx.canvas()) {
             canvas->clearPathOverlay();
         }
@@ -155,6 +157,7 @@ public:
         }
         reset();
         overClose_ = false;
+        axisDrag_ = false;
         if (ImageView* canvas = ctx.canvas()) {
             canvas->clearPathOverlay();
         }
@@ -169,12 +172,18 @@ public:
     void onOptionsChanged(ToolServices& ctx) override
     {
         if (magneticActive_ && !pen_->get().magnetic) cancelMagnetic(ctx);
+        if (PictureView* v = ctx.view(); v && v->has_document()) syncMirror(ctx, *v);
         refreshOverlay(ctx);
     }
 
     bool onPress(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
         ctx_ = &ctx;
+        if (!magneticActive_ && mirror(ctx).onGrip(imagePos, PathMirror::hitRadius(zoom(ctx)))) {
+            axisDrag_ = true;
+            return true;
+        }
+        if (PictureView* v = ctx.view(); v && v->has_document()) syncMirror(ctx, *v);
         if (id_ == ToolId::FreeformPen && (magneticActive_ || pen_->get().magnetic)) {
             return pressMagnetic(ctx, imagePos, mods);
         }
@@ -238,6 +247,12 @@ public:
 
     void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
+        if (axisDrag_) {
+            PenOptions o = pen_->get();
+            o.mirrorPosition = mirror(ctx).positionAt(imagePos);
+            pen_->set(o);
+            return;
+        }
         if (magneticActive_) {
             moveMagnetic(ctx, imagePos, mods);
             return;
@@ -287,6 +302,11 @@ public:
 
     void onRelease(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers) override
     {
+        if (axisDrag_) {
+            axisDrag_ = false;
+            refreshOverlay(ctx);
+            return;
+        }
         if (magneticActive_) {
             if (magneticAltDrag_) fastenMagnetic();
             magneticPressed_ = magneticAltDrag_ = false;
@@ -520,6 +540,7 @@ private:
         magneticActive_ = false;
         path_set_layer_target(*v, false);
         path_gesture_begin(*v);
+        syncMirror(ctx, *v);
         const auto mode = pen_->get().mode;
         const int active = paths_active(*v);
         const bool workTarget = active == -1 || active == -2;
@@ -583,7 +604,8 @@ private:
         }
         // Whether the anchor ends up a corner or smooth is the drag's call. A
         // new anchor snaps; hits on existing anchors and segments do not.
-        const QPointF at = ctx.snapTargets().snapPoint(pos);
+        const QPointF at = mirror(ctx).snap(ctx.snapTargets().snapPoint(pos),
+                                            PathMirror::hitRadius(zoom(ctx)));
         if (path_append_corner(v, at.x(), at.y(), mods.testFlag(Qt::ShiftModifier))) {
             gesture_ = Gesture::PlacingHandle;
         }
@@ -623,8 +645,53 @@ private:
             path_finish_and_save(v, paths_next_name(v));
             return;
         }
-        path_finish(v);
+        // A mirror lands inside the shape layer or stroke state recorded next.
+        if (isPenDrawingTool() && paths_active(v) == -1) {
+            path_finish_live(v);
+        } else {
+            path_finish(v);
+        }
         landDrawnPath(ctx, v);
+    }
+
+    // The mirror the options set for the current document; Off for the anchor
+    // tools, which only edit.
+    PathMirror mirror(ToolServices& ctx) const
+    {
+        const PictureView* v = ctx.view();
+        if (!isPenDrawingTool() || !v || !v->has_document()) {
+            return {};
+        }
+        const PenOptions o = pen_->get();
+        return PathMirror::of(o.mirrorAxis, o.mirrorPosition,
+                              QSizeF(v->document_width(), v->document_height()));
+    }
+
+    void syncMirror(ToolServices& ctx, PictureView& v)
+    {
+        const PathMirror m = mirror(ctx);
+        path_set_mirror(v, m.on() ? m.axis : 0, m.at, PathMirror::hitRadius(zoom(ctx)));
+    }
+
+    // The subpath being drawn as a curve, for its mirrored preview.
+    static QPainterPath editingCurve(const PictureView& v, int editing)
+    {
+        QPainterPath curve;
+        const int count = path_point_count(v, editing);
+        PathPointView a;
+        if (count < 1 || !readPoint(v, editing, 0, a)) {
+            return curve;
+        }
+        curve.moveTo(a.anchor);
+        for (int i = 1; i < count; ++i) {
+            PathPointView b;
+            if (!readPoint(v, editing, i, b)) {
+                break;
+            }
+            curve.cubicTo(a.hasOut ? a.out : a.anchor, b.hasIn ? b.in : b.anchor, b.anchor);
+            a = b;
+        }
+        return curve;
     }
 
     // Shape creates a shape layer from the Work Path; Pixels strokes it onto
@@ -708,6 +775,21 @@ private:
             overlay.preview.moveTo(last.anchor);
             overlay.preview.cubicTo(last.hasOut ? last.out : last.anchor, hover_, hover_);
         }
+        const PathMirror m = mirror(ctx);
+        if (m.on()) {
+            overlay.mirrorAxis = m.line();
+            const QTransform reflect = m.reflection();
+            // A trail or a magnetic trace is a new subpath, always mirrored; the
+            // subpath being drawn only when it was begun with Mirror on.
+            const bool trace = magneticActive_ || gesture_ == Gesture::Freeform;
+            if (hasLast && path_mirror_owed(*v)) {
+                QPainterPath drawn = editingCurve(*v, editing);
+                drawn.addPath(overlay.preview);
+                overlay.preview.addPath(reflect.map(drawn));
+            } else if (trace) {
+                overlay.preview.addPath(reflect.map(overlay.preview));
+            }
+        }
         canvas->setPathOverlay(overlay);
     }
 
@@ -728,6 +810,7 @@ private:
     QPointF hover_;
     bool hovering_ = false;
     bool overClose_ = false;
+    bool axisDrag_ = false;
     bool moved_ = false;
     std::array<int, 3> target_{};
     QList<QPointF> trail_;
