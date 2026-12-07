@@ -705,7 +705,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       thumbnail size (#521)
 - [x] The Fill Path and Stroke Path dialogs, their Subpath variants, and History as
       a fill source (#1764)
-- [ ] Paths and the clipping path in TIFF output (#1761)
+- [x] Paths and the clipping path in TIFF output (#1761)
 - [ ] Notes Author and Colour options, and the PSD, PDF and TIFF annotation
       round-trip (#522)
 - [x] **The Actions panel and its engine** — the set/action/step tree, Button
