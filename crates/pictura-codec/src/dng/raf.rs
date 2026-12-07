@@ -470,8 +470,29 @@ fn word_black(records: &[(u16, &[u8])]) -> Result<[f64; 4], PsdError> {
     Ok([grgb[1], grgb[0], grgb[3], grgb[2]].map(f64::from))
 }
 
-/// A word section's as-shot neutral from `0x2FF0`'s green, red, green, blue.
-fn word_neutral(records: &[(u16, &[u8])]) -> Option<[f64; 3]> {
+/// LibRaw's red and blue factors for the white-balance levels some bodies
+/// record, matched on the model name as LibRaw matches it.
+fn wb_correction(model: Option<&str>) -> Option<(f64, f64)> {
+    let model = model?;
+    if ["S2Pro", "S20Pro", "F700", "S5000", "S7000"]
+        .iter()
+        .any(|m| model.contains(m))
+    {
+        Some((
+            10.0 / 17.0 / 0.652941,
+            2.0 / 3.0 / (3.0 / 4.0 + 1.0 / 300.0),
+        ))
+    } else if model.contains("DBP") || model.contains("DX-2000") {
+        Some((0.7632653061, 0.8591549296))
+    } else {
+        None
+    }
+}
+
+/// A word section's as-shot neutral from `0x2FF0`'s green, red, green,
+/// blue, red and blue scaled by the model's correction and truncated, as
+/// LibRaw stores them.
+fn word_neutral(records: &[(u16, &[u8])], model: Option<&str>) -> Option<[f64; 3]> {
     let v = record(records, WORD_AS_SHOT)?;
     let at = |i: usize| -> Option<f64> {
         Some(f64::from(u16::from_be_bytes([
@@ -479,7 +500,10 @@ fn word_neutral(records: &[(u16, &[u8])]) -> Option<[f64; 3]> {
             *v.get(2 * i + 1)?,
         ])))
     };
-    let (g, r, b) = (at(0)?, at(1)?, at(3)?);
+    let (g, mut r, mut b) = (at(0)?, at(1)?, at(3)?);
+    if let Some((cr, cb)) = wb_correction(model) {
+        (r, b) = ((r * cr).trunc(), (b * cb).trunc());
+    }
     (g > 0.0 && r > 0.0 && b > 0.0).then(|| [g / r, 1.0, g / b])
 }
 
@@ -649,23 +673,28 @@ fn word_plane(
     records: &[(u16, &[u8])],
     two_frames: bool,
     big_endian: bool,
+    model: Option<&str>,
     budget: &ImageBudget,
 ) -> Result<Plane, PsdError> {
     let (height, width) = pair(records, FULL_SIZE)?.ok_or_else(|| invalid("missing raw size"))?;
     charge(width, height, budget)?;
     let stride = if two_frames { 2 * width } else { width };
     let at = be32(bytes, SENSOR_AT)?;
+    let mut samples = words(bytes, at, (width, height, stride), big_endian, false)?;
+    if width == raf_superccd::DBP_WIDTH && record(records, RAF_DATA).is_none() {
+        samples = raf_superccd::untile_dbp(&samples, width, height);
+    }
     Ok(Plane {
         width,
         height,
-        samples: words(bytes, at, (width, height, stride), big_endian, false)?,
+        samples,
         black: Black::Colours(word_black(records)?),
         white: if big_endian {
             WORD_WHITE_12
         } else {
             WORD_WHITE
         },
-        neutral: word_neutral(records),
+        neutral: word_neutral(records, model),
     })
 }
 
@@ -687,23 +716,36 @@ fn second_frame<'a>(
     Ok(Some((samples, records(bytes, SECOND_FRAME_AT)?)))
 }
 
-/// A directory's nominal sensitivity, `0x9200`'s first value.
-/// The HS10's plane, 3664 photosites wide in a file without `0xC000`,
-/// records the layout of later Bayer bodies, yet LibRaw 0.22.1 reads it as
-/// BGGR (its `filters = 0x16161616` for that width); its demosaic then
-/// matches the camera's JPEG.
-fn libraw_cfa(cfa: CfaPattern, width: usize, records: &[(u16, &[u8])]) -> CfaPattern {
-    if width == HS10_WIDTH && cfa.width == 2 && record(records, RAF_DATA).is_none() {
-        CfaPattern {
-            width: 2,
-            height: 2,
-            colors: vec![2, 1, 1, 0],
-        }
+/// The 2 × 2 colours LibRaw 0.22.1 reads, which differ from the layout
+/// record in two cases. The HS10's plane, 3664 photosites wide in a TIFF
+/// section without `0xC000`, records the layout of later Bayer bodies, yet
+/// LibRaw reads it as BGGR (its `filters = 0x16161616` for that width). A
+/// word section's layout colours LibRaw never reads: it takes its default
+/// RGGB (`0x94949494`), which the S5500, recording BGGR, needs to match its
+/// camera JPEG. Both demosaics then match the camera's JPEG.
+fn libraw_cfa(
+    cfa: CfaPattern,
+    width: usize,
+    records: &[(u16, &[u8])],
+    word_section: bool,
+) -> CfaPattern {
+    let colors = if cfa.width != 2 {
+        return cfa;
+    } else if word_section {
+        vec![0, 1, 1, 2]
+    } else if width == HS10_WIDTH && record(records, RAF_DATA).is_none() {
+        vec![2, 1, 1, 0]
     } else {
-        cfa
+        return cfa;
+    };
+    CfaPattern {
+        width: 2,
+        height: 2,
+        colors,
     }
 }
 
+/// A directory's nominal sensitivity, `0x9200`'s first value.
 fn sensitivity(records: &[(u16, &[u8])]) -> Option<f64> {
     let v = record(records, SENSITIVITY)?;
     let s = f64::from(u16::from_be_bytes([*v.first()?, *v.get(1)?]));
@@ -736,7 +778,14 @@ pub(super) fn read_raf(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
             // LibRaw's `fuji_layout`, whatever the lattice.
             let shift = record(&records, LAYOUT).is_some_and(|l| l[0] & 0x80 != 0);
             let big_endian = exif(bytes).is_some_and(|e| e.starts_with(b"MM"));
-            let plane = word_plane(bytes, &records, shift && two_frames, big_endian, budget)?;
+            let plane = word_plane(
+                bytes,
+                &records,
+                shift && two_frames,
+                big_endian,
+                model.as_deref(),
+                budget,
+            )?;
             let stride = if shift && two_frames {
                 2 * plane.width
             } else {
@@ -756,7 +805,7 @@ pub(super) fn read_raf(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
     let (image_width, image_height, samples, cfa, fuji_width, default_crop, orientation) =
         match layout {
             Layout::Cfa(cfa) => {
-                let cfa = libraw_cfa(cfa, width, &records);
+                let cfa = libraw_cfa(cfa, width, &records, words_layout.is_some());
                 let levels = levels(&plane.black, &cfa, plane.white);
                 let samples =
                     levels::normalize(&plane.samples, width, whole(width, height), &levels);
@@ -774,6 +823,7 @@ pub(super) fn read_raf(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
                     inset,
                     pair(&records, UPRIGHT_SIZE)?,
                     record(&records, RAF_DATA).is_some(),
+                    model.as_deref(),
                 )?;
                 let (fw, grid_width, grid_height) = raf_superccd::grid_size(&area, shift)?;
                 charge(grid_width, grid_height, budget)?;

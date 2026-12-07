@@ -360,7 +360,9 @@ light source) quadruples: the daylight matrix under D65 (code 21) and the
 tungsten matrix under Standard A (code 17). A RAF whose sensor section is
 not a TIFF SHALL take its presets from the directory's records instead:
 `0x2100` (green, red, green, blue) as Fine Weather (code 9) for the daylight
-matrix and `0x2400` as Tungsten (code 3) for the tungsten matrix. The
+matrix and `0x2400` as Tungsten (code 3) for the tungsten matrix, their red
+and blue corrected as the reader corrects that file's as-shot levels
+("A RAF is normalized with its directory's layout and levels"). The
 tungsten matrix SHALL be dropped when the pair does not read back its lights
 within 2 %. The camera RGB SHALL be the demosaiced, upright image for a
 SuperCCD file, and the mosaic otherwise. The script SHALL reject a sample
@@ -431,3 +433,8 @@ matrices reproduce Fujifilm's standard rendering and are approximate.
 
 - **WHEN** each fitted body's Provia sample is opened through File ▸ Open at its as-shot white balance and compared beside its embedded camera JPEG
 - **THEN** its colours follow the camera's rendering, apart from tone and lens corrections the open does not apply
+
+#### Scenario: Presets take LibRaw's white-balance correction [raf_preset_correction]
+
+- **WHEN** `scripts/fit-camera-jpeg-matrices.py --self-check` scales red 167 and blue 119 for the FinePix S5000, FinePixS2Pro, DBP for GX680, FinePix S5500 and X-S20
+- **THEN** it gives 150 and 105 for the first two, 127 and 102 for the DBP, and 167 and 119 for the others

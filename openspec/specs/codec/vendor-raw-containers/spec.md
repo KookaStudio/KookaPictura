@@ -741,7 +741,11 @@ ones samples under LibRaw's white `0x3E00`. When the layout record's first
 byte has its top bit set and the header names a second directory, each row
 SHALL hold twice the width, the primary frame in its first half, and the
 data SHALL be bounded by the file rather than by the section's recorded
-length. A word section shorter than its plane SHALL fail as truncated.
+length. A word section 5504 photosites wide in a file whose directory has
+no `0xC000` record (the DBP for GX680) SHALL hold its plane as eight tiles,
+each the plane's height by an eighth of its width, one after another from
+the left, as LibRaw 0.22.1's `unpacked_load_raw_FujiDBP` reads it. A word
+section shorter than its plane SHALL fail as truncated.
 Declared sizes SHALL be charged against the image budget before the plane
 is allocated.
 
@@ -785,6 +789,11 @@ is allocated.
 - **WHEN** a SuperCCD word-section RAF with the layout's top bit set has non-zero bytes at `0x78` but its camera JPEG starts at `0x6C`
 - **THEN** its rows hold the width once, as without a second directory
 
+#### Scenario: The DBP for GX680's tiles [raf_dbp_tiles]
+
+- **WHEN** a big-endian Bayer word section 5504 photosites wide stores its plane as eight 688-wide tiles one after another, without and then with a `0xC000` record
+- **THEN** without the record it decodes to the plane, and with it to the stored words read as rows
+
 ### Requirement: A RAF is normalized with its directory's layout and levels
 
 The CFA SHALL come from the directory's layout record `0x0130`: `0C 0C 0C 0C`
@@ -795,7 +804,10 @@ last first and each byte's low two bits naming red (0), green (1 or 3) or
 blue (2); a pattern lacking a colour SHALL be refused as unsupported.
 A TIFF section's plane 3664 photosites wide in a file whose directory has
 no `0xC000` record (the HS10) SHALL be blue, green, green, red whatever its
-layout record says, as LibRaw 0.22.1 reads that width. A
+layout record says, as LibRaw 0.22.1 reads that width. A word section's
+2 × 2 plane SHALL be red, green, green, blue whatever its layout record
+says: LibRaw's default pattern, with which LibRaw reads such files (the
+S5500 records blue, green, green, red). A
 layout whose second byte has bit 3 clear SHALL be a SuperCCD lattice, read
 as "A SuperCCD plane is repacked onto LibRaw's 45° grid" requires; any other
 layout SHALL be refused as unsupported. For other layouts the whole plane SHALL be the active area and the directory's
@@ -808,7 +820,11 @@ record `0x4000`'s big-endian green, red, green, blue values (eight values
 being two such sets, averaged), applied by each photosite's colour, a green
 on a row without red taking the second green, 0 without the record, and the as-shot
 neutral `(G/R, 1, G/B)` of record `0x2FF0`'s green, red, green and blue
-levels. The baseline exposure SHALL be minus the directory's raw
+levels, its red and blue first scaled and truncated to integers as LibRaw
+scales them for models whose name contains `S2Pro`, `S20Pro`, `F700`,
+`S5000` or `S7000` (red by 10 / 17 / 0.652941, blue by
+(2 / 3) / (3 / 4 + 1 / 300)) or `DBP` or `DX-2000` (red by 0.7632653061, blue
+by 0.8591549296). The baseline exposure SHALL be minus the directory's raw
 exposure bias `0x9650` (a signed 16-bit ratio), 0 when it is absent or its
 denominator is 0. Make, model and orientation SHALL come from IFD0 of the
 camera JPEG's `Exif` segment; without it the make SHALL be `FUJIFILM`, the
@@ -870,6 +886,16 @@ matrices SHALL come from the per-camera table.
 - **WHEN** `PICTURA_RAW_CORPUS` holds uncompressed RAFs with a 2 × 2 layout and python3 with rawpy is available
 - **THEN** each has LibRaw's raw plane size, CFA colours equal to LibRaw's raw pattern at the plane's origin, and samples equal to LibRaw's raw plane normalized by the RAF's own levels
 
+#### Scenario: Word sections are RGGB [raf_word_section_cfa]
+
+- **WHEN** Bayer word sections name the layouts `0A 0B 09 08`, `08 09 0B 0A` and `09 0A 08 0B`
+- **THEN** each CFA is red, green, green, blue, each is normalized by position, and each demosaics
+
+#### Scenario: LibRaw's white-balance correction [raf_wb_correction]
+
+- **WHEN** word sections with `0x2FF0` green 80, red 167, green 80, blue 119 name the models FinePix S5000, FinePixS2Pro, DBP for GX680, FinePix S5500 and X-S20
+- **THEN** the neutrals use red and blue 150 and 105 for the first two, 127 and 102 for the DBP, and 167 and 119 for the others
+
 ### Requirement: Fujifilm-compressed RAF data is decoded as LibRaw decodes it
 
 The RAF reader SHALL decode Fujifilm-compressed sensor data as LibRaw
@@ -920,9 +946,14 @@ without a panic.
 ### Requirement: A SuperCCD plane is repacked onto LibRaw's 45° grid
 
 For a SuperCCD layout the RAF reader SHALL follow LibRaw 0.22.1. With
-`L` the top bit of the layout record's first byte, the active area SHALL
+`L` the top bit of the layout record's first byte, the active area SHALL,
+for a plane 5504 wide in a file without a `0xC000` record (the DBP for
+GX680), be the plane less 8 rows top and bottom and 32 columns left and
+right, with orientation 6, whatever the directory's inset; otherwise it SHALL
 be the directory's inset (`0x0110` top and left, `0x0111` height `h` and
-width `w`) when it fits the plane; otherwise, for a plane 2944 wide in a
+width `w`) when it fits the plane and the file is not one LibRaw takes no
+inset for: a file without a `0xC000` record whose model, less a leading
+`FinePix` and space, starts with `S6000` or `S6500`; otherwise, for a plane 2944 wide in a
 file without a `0xC000` record, 2144 × 2880 centred in the plane, with
 orientation 6; otherwise record `0x0121`'s height shifted left by `L` and
 width shifted right by `L`, centred in the plane. With `fw = w >> (1 − L)`,
@@ -951,6 +982,16 @@ SHALL be the whole upright image the demosaic produces.
 
 - **WHEN** `PICTURA_RAW_CORPUS` holds SuperCCD RAFs and python3 with rawpy is available, the SR files read with header offset `0x80` cleared so only their primary frame is read, as LibRaw reads them
 - **THEN** each grid has LibRaw's size and equals LibRaw's raw plane, repacked with LibRaw's margins and normalized by LibRaw's black and white, within 1
+
+#### Scenario: The DBP for GX680's area follows LibRaw [raf_dbp_area]
+
+- **WHEN** a SuperCCD word section 5504 × 3856 without `0xC000`, stored in eight tiles, has an inset wider than the plane and a `0x0121` of 2720 × 7680
+- **THEN** it repacks rows 8 to 3847 and columns 32 to 5471 onto a 6560 × 6559 grid with `fuji_width` 2720 and orientation 6, each sample at LibRaw's cell
+
+#### Scenario: The S6000fd and S6500fd take no inset [raf_s6000_area]
+
+- **WHEN** SuperCCD word sections with an inset that fits and a smaller `0x0121` size name the FinePix S6000fd and S6500fd without `0xC000`, the S6500fd with it, and the S5600
+- **THEN** the first two repack the centred `0x0121` area and the others the inset
 
 ### Requirement: A SuperCCD SR file merges its R frame into extended highlight range
 

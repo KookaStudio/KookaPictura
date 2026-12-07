@@ -1,5 +1,5 @@
 //! Colour for Fujifilm RAF files (`codec/camera-matrices`, #1473, #1621,
-//! #1622, #1739): the table's Fujifilm rows on synthetic RAFs, and, opt-in, real
+//! #1622, #1739, #1742): the table's Fujifilm rows on synthetic RAFs, and, opt-in, real
 //! camera files.
 
 use pictura_codec::{as_shot_transform, decode_raw_source, read_raw, DngColor, ImageBudget};
@@ -22,7 +22,7 @@ use raf_builder::{raf, Coding, Exif, Raf};
 /// with the EXIF `LightSource` codes of its matrices: the D65 preset, then
 /// the Standard A one when paired, or, for word-section bodies (#1621), Fine
 /// Weather then Tungsten.
-const BODIES: [(&str, &[u16]); 49] = [
+const BODIES: [(&str, &[u16]); 51] = [
     ("FinePix F550EXR", &[21, 17]),
     ("FinePix F770EXR", &[21, 17]),
     ("FinePix HS10 HS11", &[21, 17]),
@@ -59,17 +59,19 @@ const BODIES: [(&str, &[u16]); 49] = [
     ("XF10", &[21, 17]),
     ("XQ1", &[21, 17]),
     ("XQ2", &[21, 17]),
+    ("DBP for GX680", &[9, 3]),
     ("FinePix E550", &[9, 3]),
     ("FinePix E900", &[9, 3]),
     ("FinePix F700", &[9, 3]),
     ("FinePix S200EXR", &[9]),
     ("FinePixS2Pro", &[9, 3]),
     ("FinePix S3Pro", &[9, 3]),
-    ("FinePix S5500", &[9]),
+    ("FinePix S5000", &[9, 3]),
+    ("FinePix S5500", &[9, 3]),
     ("FinePix S5600", &[9, 3]),
     ("FinePix S5Pro", &[9, 3]),
-    ("FinePix S6500fd", &[9]),
-    ("FinePix S7000", &[9]),
+    ("FinePix S6500fd", &[9, 3]),
+    ("FinePix S7000", &[9, 3]),
     ("FinePix S9500", &[9, 3]),
     ("FinePix S9600", &[9, 3]),
 ];
