@@ -109,6 +109,7 @@ private slots:
     void makeWorkPathDialog();
     void menuFollowsPanelState();
     void menuNewPathAsksForName();
+    void nameDialogAcceptsReturn();
     void thumbnailSizes();
     void thumbnailSizePersists();
     void clippingPathDesignates();
@@ -299,6 +300,34 @@ void PathsPanelMenuTest::menuNewPathAsksForName()
     QCOMPARE(offered, QStringLiteral("Path 1"));
     QCOMPARE(rowNames(p->listForTest()), QStringList{QStringLiteral("Outline")});
     QCOMPARE(pictura::paths_active(v), 0);
+}
+
+// menu_new_path from the keyboard: the app's value-input rule makes the first
+// Return commit the name field and leave it; the second reaches OK.
+void PathsPanelMenuTest::nameDialogAcceptsReturn()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_paths_name_return_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    Standalone s(v);
+    bool keptOpen = false;
+    bool closed = false;
+    QVERIFY(withDialog(QStringLiteral("newPathDialog"), [&]() { s.panel.openNewPathDialog(); },
+                       [&](QDialog* d) {
+                           d->activateWindow();
+                           QVERIFY(QTest::qWaitForWindowActive(d));
+                           auto* name = d->findChild<QLineEdit*>(QStringLiteral("pathName"));
+                           QTRY_VERIFY(name->hasFocus());
+                           QTest::keyClick(name, Qt::Key_A, Qt::ControlModifier);
+                           QTest::keyClicks(name, QStringLiteral("Typed"));
+                           QTest::keyClick(name, Qt::Key_Return);
+                           keptOpen = d->isVisible() && !name->hasFocus();
+                           QTest::keyClick(d, Qt::Key_Return);
+                           closed = !d->isVisible();
+                       }));
+    QVERIFY(keptOpen);
+    QVERIFY(closed);
+    QCOMPARE(rowNames(s.panel.listForTest()), QStringList{QStringLiteral("Typed")});
 }
 
 // thumb_sizes

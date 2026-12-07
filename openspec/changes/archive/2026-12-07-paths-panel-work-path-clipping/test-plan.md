@@ -11,7 +11,7 @@
 | `mwp_no_selection` | No selection. | Button disabled; command returns false; history unchanged. | `tst_paths_panel_menu::makeWorkPathNeedsSelection` |
 | `mwp_dialog` | Open the dialog, set 6.5, OK; open again. | First shows 2.0; Work Path made; second shows 6.5. | `tst_paths_panel_menu::makeWorkPathDialog` |
 | `menu_states` | Open the panel menu with a selection and only the Work Path selected. | Save/Delete/Make Work Path/Make Selection/Fill/Stroke enabled; Duplicate and Clipping Path disabled. | `tst_paths_panel_menu::menuFollowsPanelState` |
-| `menu_new_path` | New Path… from the menu, name "Outline". | Saved path "Outline", active. | `tst_paths_panel_menu::menuNewPathAsksForName` |
+| `menu_new_path` | New Path… from the menu, name "Outline". | Saved path "Outline", active. | `tst_paths_panel_menu::menuNewPathAsksForName`, `tst_paths_panel_menu::nameDialogAcceptsReturn` |
 | `thumb_sizes` | Panel Options: None, then Large. | None: no icons; Large: icon height 48. | `tst_paths_panel_menu::thumbnailSizes` |
 | `thumb_persist` | Set Small; create a new Paths panel. | Session holds 1; new panel's icon height 16. | `tst_paths_panel_menu::thumbnailSizePersists` |
 | `clip_designate` | Designate "Outline" at flatness 8; Undo. | Designated at 8, row bold, state "Clipping Path"; Undo clears it. | `tst_paths_panel_menu::clippingPathDesignates` |
