@@ -203,6 +203,7 @@ pub use live_shape::{
     ORIGIN_ROUNDED_RECTANGLE,
 };
 pub use mapped::MappedFile;
+pub use path_resources::resolve_paths;
 pub use pcx::{decode_pcx, PcxError, PcxImage, PcxNative};
 pub use pict::{decode_pict, decode_pict_rgba, PictError, PictImage};
 pub use pictura_color::{ConversionOptions, Intent, Policy, Profile};

@@ -28,6 +28,8 @@ pub struct RasterMetadata {
     pub xmp: Option<Vec<u8>>,
     /// The planes resource's data, for the Photoshop resource block.
     pub vanishing_point: Option<Vec<u8>>,
+    /// The Work Path, saved paths and clipping designation for a TIFF block.
+    pub path_resources: Vec<crate::image_resources::ImageResource>,
     /// An RGB working profile to embed. `None` writes no profile.
     pub icc: Option<Vec<u8>>,
 }
@@ -40,6 +42,7 @@ impl RasterMetadata {
             && self.tiff_resources.is_empty()
             && self.xmp.is_none()
             && self.vanishing_point.is_none()
+            && self.path_resources.is_empty()
             && self.icc.is_none()
     }
 
@@ -60,6 +63,7 @@ impl RasterMetadata {
         if tiff {
             resources.extend(self.hdr_preview.clone());
             resources.extend(self.tiff_resources.iter().cloned());
+            resources.extend(self.path_resources.iter().cloned());
         }
         (!resources.is_empty()).then(|| encode_image_resources(&resources))
     }
@@ -71,6 +75,7 @@ impl RasterMetadata {
 pub fn raster_metadata(document: &Document) -> RasterMetadata {
     let mut metadata = RasterMetadata {
         vanishing_point: vanishing_point_data(document),
+        path_resources: crate::path_resources::raster_resources(document),
         ..RasterMetadata::default()
     };
     for resource in decode_image_resources(document) {
@@ -90,6 +95,7 @@ pub fn raster_metadata(document: &Document) -> RasterMetadata {
             }
             ICC_PROFILE | EXIF_DATA_1 | EXIF_DATA_3 | IPTC_NAA | XMP_METADATA | VANISHING_POINT => {
             }
+            id if crate::path_resources::is_path_or_clipping(id) => {}
             _ => metadata.tiff_resources.push(resource),
         }
     }
@@ -117,6 +123,7 @@ pub fn embed_raster_metadata(
         let mut jpeg_metadata = metadata.clone();
         jpeg_metadata.hdr_preview = None;
         jpeg_metadata.tiff_resources.clear();
+        jpeg_metadata.path_resources.clear();
         if jpeg_metadata.is_empty() {
             Ok(bytes.to_vec())
         } else {

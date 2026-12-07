@@ -385,6 +385,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
     progress(70, "Compositing");
     if let Some(section) = pictura_codec::raster_image_resources(&bytes) {
         doc.image_resources = section.into();
+        pictura_codec::resolve_paths(&mut doc);
     }
     store_opened_composite(&mut doc, gpu);
     progress(90, "Preparing layers");

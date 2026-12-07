@@ -11,7 +11,9 @@
 use pictura_core::path::{ClippingPath, NamedPath, Subpath, VectorPath};
 use pictura_core::Document;
 
-use crate::image_resources::{decode_section, encode_image_resources, frame_image_resource};
+use crate::image_resources::{
+    decode_section, encode_image_resources, frame_image_resource, ImageResource,
+};
 use crate::vector_mask::{decode_path_records, encode_path_records};
 
 const WORK_PATH: u16 = 1025;
@@ -21,6 +23,11 @@ const CLIPPING_PATH: u16 = 2999;
 
 fn is_path_resource(id: u16) -> bool {
     id == WORK_PATH || (SAVED_FIRST..=SAVED_LAST).contains(&id)
+}
+
+/// True for the Work Path, saved paths and the clipping designation.
+pub(crate) fn is_path_or_clipping(id: u16) -> bool {
+    is_path_resource(id) || id == CLIPPING_PATH
 }
 
 fn vector_path(subpaths: Vec<Subpath>) -> VectorPath {
@@ -57,7 +64,7 @@ fn decode_paths(section: &[u8], width: u32, height: u32) -> (VectorPath, Vec<Nam
 
 /// Derive the document's Work Path, saved paths and clipping path from its
 /// preserved image-resource section.
-pub(crate) fn resolve_paths(doc: &mut Document) {
+pub fn resolve_paths(doc: &mut Document) {
     let (work, saved) = decode_paths(&doc.image_resources, doc.width, doc.height);
     doc.work_path = work;
     doc.saved_paths = saved;
@@ -121,6 +128,18 @@ pub(crate) fn clipping_path(doc: &Document) -> Option<(&NamedPath, Option<f64>)>
 /// emits: the ICC-filtered section with the document's current paths.
 pub(crate) fn output_resources(doc: &Document, mode_code: u16) -> Vec<u8> {
     with_document_paths(doc, crate::icc::resources_for_output(doc, mode_code))
+}
+
+/// The document's current path resources (Work Path, saved paths and clipping
+/// designation) for a raster container's Photoshop block. Stored bytes are kept
+/// while the document still decodes from them; otherwise they are re-encoded.
+pub(crate) fn raster_resources(doc: &Document) -> Vec<ImageResource> {
+    let section = with_document_paths(doc, doc.image_resources.to_vec());
+    decode_section(&section)
+        .0
+        .into_iter()
+        .filter(|resource| is_path_or_clipping(resource.id))
+        .collect()
 }
 
 /// `section` with its path resources standing for the document's current

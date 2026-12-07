@@ -505,6 +505,111 @@ fn tiff_metadata_tags() {
     assert!(tiff_tag(&bytes, 700).is_some());
 }
 
+fn tiff_block(bytes: &[u8]) -> Option<Vec<u8>> {
+    tiff_tag(bytes, 34377).map(|tag| tag.into_iter().map(|byte| byte as u8).collect())
+}
+
+fn path_doc() -> Document {
+    let mut doc = tiff_doc();
+    doc.work_path = triangle();
+    doc.saved_paths = vec![
+        NamedPath {
+            name: "Outline".into(),
+            path: triangle(),
+        },
+        NamedPath {
+            name: "Path 2".into(),
+            path: triangle(),
+        },
+    ];
+    doc.clipping_path = Some(pictura_core::path::ClippingPath {
+        name: "Outline".into(),
+        flatness: Some(2.5),
+    });
+    doc
+}
+
+#[test]
+fn tiff_paths_round_trip() {
+    let mut doc = path_doc();
+    let bytes = tiff::write(&doc, &raster(&doc), &opts(), None).unwrap();
+    let block = tiff_block(&bytes).expect("tag 34377");
+    let (resources, _) = crate::image_resources::decode_section(&block);
+    let ids: Vec<_> = resources.iter().map(|resource| resource.id).collect();
+    assert_eq!(ids, [1025, 2000, 2001, 2999]);
+    assert_eq!(resources[1].name, "Outline");
+    assert_eq!(resources[2].name, "Path 2");
+
+    let mut back = tiff_doc();
+    back.image_resources = block.clone().into();
+    crate::path_resources::resolve_paths(&mut back);
+    assert_eq!(back.work_path.subpaths.len(), 1);
+    let names: Vec<_> = back
+        .saved_paths
+        .iter()
+        .map(|path| path.name.as_str())
+        .collect();
+    assert_eq!(names, ["Outline", "Path 2"]);
+    assert_eq!(back.clipping_path, doc.clipping_path);
+    assert_eq!(back.work_path.subpaths[0].points[0].anchor, (1.0, 1.0));
+
+    doc.image_resources = block.clone().into();
+    crate::path_resources::resolve_paths(&mut doc);
+    let again = tiff::write(&doc, &raster(&doc), &opts(), None).unwrap();
+    assert_eq!(
+        tiff_block(&again).expect("tag 34377"),
+        block,
+        "unchanged paths keep their stored bytes"
+    );
+}
+
+#[test]
+fn tiff_paths_resolve_from_the_photoshop_block() {
+    let doc = path_doc();
+    let bytes = tiff::write(&doc, &raster(&doc), &opts(), None).unwrap();
+    let mut back = tiff_doc();
+    back.image_resources = crate::raster_image_resources(&bytes)
+        .expect("Photoshop block")
+        .into();
+    crate::path_resources::resolve_paths(&mut back);
+    let names: Vec<_> = back
+        .saved_paths
+        .iter()
+        .map(|path| path.name.as_str())
+        .collect();
+    assert_eq!(names, ["Outline", "Path 2"]);
+    assert_eq!(back.clipping_path, doc.clipping_path);
+}
+
+#[test]
+fn tiff_without_paths_has_no_path_resources() {
+    let doc = tiff_doc();
+    let bytes = tiff::write(&doc, &raster(&doc), &opts(), None).unwrap();
+    assert!(tiff_tag(&bytes, 34377).is_none());
+
+    let mut doc = tiff_doc();
+    let iptc = crate::frame_image_resource(crate::IPTC_NAA, "", b"iptc");
+    doc.image_resources = crate::encode_image_resources(&[iptc]).into();
+    let bytes = tiff::write(&doc, &raster(&doc), &opts(), None).unwrap();
+    let block = tiff_block(&bytes).expect("tag 34377");
+    let (resources, _) = crate::image_resources::decode_section(&block);
+    assert!(
+        resources
+            .iter()
+            .all(|resource| !crate::path_resources::is_path_or_clipping(resource.id)),
+        "other metadata writes the block without path resources"
+    );
+}
+
+#[test]
+fn jpeg_output_does_not_gain_path_resources() {
+    let doc = path_doc();
+    let metadata = crate::raster_metadata(&doc);
+    assert!(!metadata.path_resources.is_empty());
+    let jpeg = crate::embed_raster_metadata(&[0xff, 0xd8, 0xff, 0xd9], "jpg", &metadata).unwrap();
+    assert_eq!(crate::raster_image_resources(&jpeg), None);
+}
+
 #[test]
 fn tiff_mode_photometric() {
     for (mode, tag) in [
