@@ -492,7 +492,8 @@ void ImageView::setSelectionEdgesVisible(bool on)
     update();
 }
 
-void ImageView::setSelectionPreview(const QList<QPolygonF>& loops, bool closed, bool solid)
+void ImageView::setSelectionPreview(const QList<QPolygonF>& loops, bool closed, bool solid,
+                                    bool adaptive)
 {
     previewContours_ = loops;
     previewTransformsSelection_ = false;
@@ -500,6 +501,7 @@ void ImageView::setSelectionPreview(const QList<QPolygonF>& loops, bool closed, 
     selectionBandGuide_.clear();
     selectionPreviewClosed_ = closed;
     selectionPreviewSolid_ = solid;
+    selectionPreviewAdaptive_ = adaptive;
     updateAntsTimer();
     update();
 }
@@ -512,6 +514,7 @@ void ImageView::setTransformedSelectionPreview(const QList<QPolygonF>& loops)
     selectionBandGuide_.clear();
     selectionPreviewClosed_ = true;
     selectionPreviewSolid_ = false;
+    selectionPreviewAdaptive_ = false;
     updateAntsTimer();
     update();
 }
@@ -527,6 +530,16 @@ void ImageView::setSelectionShapePreview(const QList<QPolygonF>& loops)
     // closes along the border; the live shape is clipped the same way, and the
     // dash phase keeps animating through setSelectionPreview.
     setSelectionPreview(clipSelectionShapeToCanvas(loops, docSize_), true, false);
+}
+
+void ImageView::setLassoPreview(const QList<QPolygonF>& loops, bool closed, bool solid)
+{
+    setSelectionPreview(loops, closed, solid, true);
+}
+
+void ImageView::setLassoShapePreview(const QList<QPolygonF>& loops)
+{
+    setSelectionPreview(clipSelectionShapeToCanvas(loops, docSize_), true, false, true);
 }
 
 void ImageView::setSelectionResultPreview(const QList<QPolygonF>& loops, const QRect& band)
@@ -552,6 +565,7 @@ void ImageView::clearSelectionPreview()
     previewOriginActive_ = false;
     selectionPreviewClosed_ = true;
     selectionPreviewSolid_ = false;
+    selectionPreviewAdaptive_ = false;
     updateAntsTimer();
     update();
 }
