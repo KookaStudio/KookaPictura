@@ -151,6 +151,7 @@ private slots:
     void horizontalTypeTool();
     void typeKeysAndCancel();
     void reopenTypeLayer();
+    void hidesUsedCharBboxWhileTyping();
     void freeTransformKeepsType();
     void skewKeepsType();
     void rasterizeKeepsTransformedType();
@@ -388,6 +389,44 @@ void TypeToolsTest::reopenTypeLayer()
     QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
     QVERIFY2(f.committedOnce(base + 2, "Horizontal Type Mask"), "the mask starts new type");
     f.tools->optionsFor<pictura::TypeGroup>(pictura::ToolId::HorizontalType)->set(saved);
+}
+
+// [vm_layer_edges_type_edit] While a type edit session is active the
+// used-character bbox (View > Show > Layer Edges) is not drawn; it returns at
+// the committed text once the session ends.
+void TypeToolsTest::hidesUsedCharBboxWhileTyping()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_type_bbox_edit"));
+    QVERIFY2(f.ok(), "type fixture");
+    showFrame();
+    frame.setActiveTool(pictura::ToolId::HorizontalType);
+    f.drag({QPointF(20, 60)});
+    QTest::keyClicks(f.canvas, QStringLiteral("Hello"));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    const QString path = typeLayer(f);
+    const QRect before = layerRect(f, path);
+    frame.setActiveTool(pictura::ToolId::Move);
+    window_->refresh();
+    QVERIFY2(!f.canvas->layerEdgesForTest().isEmpty(), "the committed layer shows its bbox");
+
+    // Reopening the layer starts a session: the bbox is hidden, even as the
+    // text grows past its old size.
+    frame.setActiveTool(pictura::ToolId::HorizontalType);
+    f.drag({QPointF(before.center())});
+    QVERIFY(f.tools->textSession() && f.tools->textSession()->textActive());
+    QVERIFY2(f.canvas->layerEdgesForTest().isEmpty(), "no used-character bbox while typing");
+    QTest::keyClick(f.canvas, Qt::Key_End);
+    QTest::keyClick(f.canvas, Qt::Key_Return);
+    QTest::keyClicks(f.canvas, QStringLiteral("World"));
+    QVERIFY2(f.canvas->layerEdgesForTest().isEmpty(), "still hidden after a new line");
+
+    // Commit restores the bbox at the grown text.
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    window_->refresh();
+    const QRect after = f.canvas->layerEdgesForTest().toRect();
+    QVERIFY2(!after.isEmpty(), "the bbox returns after the commit");
+    QVERIFY2(after.height() > before.height(), "the bbox follows the new line");
 }
 
 void TypeToolsTest::freeTransformKeepsType()
