@@ -659,18 +659,16 @@ DropResult sendDrop(QWidget* target, QMimeData& mime)
 
 int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
 {
-    // lpr_file_drop (291): a file drag on a document canvas places one topmost
-    // object per file with one "Place" state each; the same drag on the tab
-    // strip, menu bar, or options bar opens one tab per file; a URL-less or
-    // all-directory drag is never consumed and a regular but undecodable file
-    // changes nothing; with no document open the document area opens tabs.
+    // lpr_file_drop (291): a file drag on the tab strip, menu bar, or options
+    // bar opens one tab per file; a URL-less or all-directory drag is never
+    // consumed and a regular but undecodable file changes nothing; with no
+    // document open the document area opens tabs. Canvas drops run the File >
+    // Place sequence and are covered by tst_drop_place (#1722).
     ST_BEGIN("lpr_file_drop");
     const QString pngA = QDir::tempPath() + QStringLiteral("/kooka-pictura-drop-a.png");
     const QString pngB = QDir::tempPath() + QStringLiteral("/kooka-pictura-drop-b.png");
     const QString badPath = QDir::tempPath() + QStringLiteral("/kooka-pictura-drop-bad.png");
     const QString psdPath = QDir::tempPath() + QStringLiteral("/kooka-pictura-drop.psd");
-    const QString psdExport =
-        QDir::tempPath() + QStringLiteral("/kooka-pictura-drop-export.psd");
     QImage dropA(2, 2, QImage::Format_RGBA8888);
     dropA.fill(QColor(255, 0, 0, 255));
     QImage dropB(2, 2, QImage::Format_RGBA8888);
@@ -685,8 +683,8 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
         return pictura::selfTest().fail(pictura::selftest_codes::kCode291, "file drop fixture");
     }
 
-    // A small native PSD fixture: both routes must send it to the native
-    // place_smart_object/openPath branch, not the Qt image edge.
+    // A small native PSD fixture: the open route must send it to the native
+    // openPath branch, not the Qt image edge.
     const bool psdSrcCreated = frame.newDocument(QStringLiteral("FileDropPsdSrc"), 2, 2,
                                                  QStringLiteral("rgb"), 8,
                                                  QStringLiteral("white"));
@@ -697,71 +695,13 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
     psdSrcView->rasterize_fill_content(psdSrcView->add_solid_fill(0xff3366ccu));
     const bool psdSaved = frame.saveActiveAs(psdPath);
     frame.closeDocument(frame.activeDocumentIndex(), false);
-    QFile psdFile(psdPath);
-    const bool psdRead = psdFile.open(QIODevice::ReadOnly);
-    const QByteArray psdBytes = psdRead ? psdFile.readAll() : QByteArray();
-    psdFile.close();
-    if (!psdSaved || psdBytes.isEmpty()) {
+    if (!psdSaved) {
         return pictura::selfTest().fail(pictura::selftest_codes::kCode291, "file drop psd fixture");
     }
-
-    const bool placeCreated = frame.newDocument(QStringLiteral("FileDropPlace"), 4, 4,
-                                                QStringLiteral("rgb"), 8,
-                                                QStringLiteral("white"));
-    pictura::PictureView* placeView = frame.activeView();
-    pictura::ImageView* placeCanvas = frame.imageView();
-    if (!placeCreated || !placeView || !placeCanvas) {
+    if (!frame.newDocument(QStringLiteral("FileDropPlace"), 4, 4, QStringLiteral("rgb"), 8,
+                           QStringLiteral("white"))) {
         return pictura::selfTest().fail(pictura::selftest_codes::kCode291, "file drop canvas fixture");
     }
-    const int placeRows = pictura::layers_api::rowCount(*placeView);
-    const int placeBase = placeView->history_count();
-    QMimeData placeMime;
-    placeMime.setUrls({QUrl::fromLocalFile(pngA), QUrl::fromLocalFile(pngB)});
-    const DropResult place = sendDrop(placeCanvas, placeMime);
-    const QString placeTop = pictura::layers_api::rowAt(*placeView, 0).path;
-    const QString placeNext = pictura::layers_api::rowCount(*placeView) > 1 ? pictura::layers_api::rowAt(*placeView, 1).path
-                                                               : QString();
-    const bool placed = place.enter && place.drop
-        && pictura::layers_api::rowCount(*placeView) == placeRows + 2
-        && placeView->history_count() == placeBase + 2
-        && placeView->history_label(placeBase) == QStringLiteral("Place")
-        && placeView->history_label(placeBase + 1) == QStringLiteral("Place")
-        && !placeNext.isEmpty()
-        && placeView->layer_smart_object_state(placeTop).startsWith(QStringLiteral("embedded:"))
-        && placeView->layer_smart_object_state(placeNext).startsWith(QStringLiteral("embedded:"));
-
-    // One supported file plus one undecodable file: the good file places, the bad
-    // file records nothing and leaves the rest of the document untouched.
-    const int mixedRows = pictura::layers_api::rowCount(*placeView);
-    const int mixedBase = placeView->history_count();
-    QMimeData mixedMime;
-    mixedMime.setUrls({QUrl::fromLocalFile(pngA), QUrl::fromLocalFile(badPath)});
-    const DropResult mixed = sendDrop(placeCanvas, mixedMime);
-    const bool mixedPlaced = mixed.enter && mixed.drop
-        && pictura::layers_api::rowCount(*placeView) == mixedRows + 1
-        && placeView->history_count() == mixedBase + 1
-        && placeView->history_label(mixedBase) == QStringLiteral("Place");
-
-    // A PSD on the canvas stays native: place_smart_object embeds the original
-    // file bytes verbatim, so the exported payload must equal the source file.
-    const int psdRows = pictura::layers_api::rowCount(*placeView);
-    const int psdBase = placeView->history_count();
-    QMimeData psdMime;
-    psdMime.setUrls({QUrl::fromLocalFile(psdPath)});
-    const DropResult psdPlace = sendDrop(placeCanvas, psdMime);
-    const QString psdLayer = psdPlace.drop ? pictura::layers_api::rowAt(*placeView, 0).path : QString();
-    const bool psdPlaced = psdPlace.enter && psdPlace.drop && !psdLayer.isEmpty()
-        && pictura::layers_api::rowCount(*placeView) == psdRows + 1
-        && placeView->history_count() == psdBase + 1
-        && placeView->history_label(psdBase) == QStringLiteral("Place")
-        && placeView->layer_smart_object_state(psdLayer).startsWith(QStringLiteral("embedded:"));
-    const bool psdExported = psdPlaced
-        && placeView->export_smart_object_contents(psdLayer, psdExport);
-    QFile psdExportFile(psdExport);
-    const bool psdExportRead = psdExportFile.open(QIODevice::ReadOnly);
-    const QByteArray psdPayload = psdExportRead ? psdExportFile.readAll() : QByteArray();
-    psdExportFile.close();
-    const bool psdNative = psdExported && psdPayload == psdBytes;
 
     auto* bar = frame.findChild<QTabBar*>(QStringLiteral("documentTabBar"));
     auto* optionsBar = frame.findChild<QToolBar*>(QStringLiteral("optionsBar"));
@@ -806,11 +746,8 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
     pictura::PictureView* guardView = frame.activeView();
     const int guardRows = guardView ? pictura::layers_api::rowCount(*guardView) : -1;
     const int guardHistory = guardView ? guardView->history_count() : -1;
-    QMimeData badPlaceMime;
-    badPlaceMime.setUrls({QUrl::fromLocalFile(badPath)});
-    const DropResult badPlace = sendDrop(frame.imageView(), badPlaceMime);
     const bool ignored = !internalDrop.enter && !internalDrop.drop && !dirDrop.enter
-        && !dirDrop.drop && badDrop.enter && badDrop.drop && badPlace.enter && badPlace.drop
+        && !dirDrop.drop && badDrop.enter && badDrop.drop
         && frame.documentCount() == guardDocs && guardView
         && pictura::layers_api::rowCount(*guardView) == guardRows
         && guardView->history_count() == guardHistory;
@@ -825,8 +762,7 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
     frame.waitForOpensForTest();
     const bool fallback = tabs && noDoc.enter && noDoc.drop && frame.documentCount() == 2;
 
-    const bool ok = placed && mixedPlaced && psdNative && opened && psdOpened && ignored
-        && fallback;
+    const bool ok = opened && psdOpened && ignored && fallback;
     const int endDocs = frame.documentCount();
     while (frame.documentCount() > 0) {
         frame.closeDocument(0, false);
@@ -835,11 +771,8 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
     QFile::remove(pngB);
     QFile::remove(badPath);
     QFile::remove(psdPath);
-    QFile::remove(psdExport);
-    ST_PASS("lpr_file_drop place=%d mixed=%d psd_native=%d open=%d psd_open=%d ignore=%d "
-            "fallback=%d docs=%d",
-            placed ? 1 : 0, mixedPlaced ? 1 : 0, psdNative ? 1 : 0, opened ? 1 : 0,
-            psdOpened ? 1 : 0, ignored ? 1 : 0, fallback ? 1 : 0, endDocs);
+    ST_PASS("lpr_file_drop open=%d psd_open=%d ignore=%d fallback=%d docs=%d",
+            opened ? 1 : 0, psdOpened ? 1 : 0, ignored ? 1 : 0, fallback ? 1 : 0, endDocs);
     if (!ok) {
         return pictura::selfTest().fail(pictura::selftest_codes::kCode291, "file drop routing");
     }
@@ -848,7 +781,7 @@ int pictura::runFileDropChecks(pictura::PicturaMainWindow& frame)
 
 int pictura::runFreeTransformChecks(pictura::PicturaMainWindow& frame)
 {
-    // lpr_free_transform (292): a canvas drop places a raster image and enters a
+    // lpr_free_transform (292): a placed raster image enters a
     // Free Transform session on the new layer; a corner-scale gesture commits in
     // exactly one "Free Transform" state and changes the layer rect; a second
     // session's rotation cancels byte-identically with history unchanged; a
@@ -873,11 +806,11 @@ int pictura::runFreeTransformChecks(pictura::PicturaMainWindow& frame)
     }
     const int doc = frame.activeDocumentIndex();
     const int base = view->history_count();
-    QMimeData mime;
-    mime.setUrls({QUrl::fromLocalFile(png)});
-    const DropResult drop = sendDrop(canvas, mime);
+    const QString placed = view->place_image(png);
+    const bool began = !placed.isEmpty() && frame.beginFreeTransform(placed);
+    frame.selectLayerPath(placed);
     const QString path = view->transform_session_path();
-    const bool entered = drop.enter && drop.drop && view->transform_session_active()
+    const bool entered = began && view->transform_session_active()
         && !path.isEmpty() && view->history_label(base) == QStringLiteral("Place");
 
     // A successful place selects the newly placed layer in the Layers panel.

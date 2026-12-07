@@ -19,7 +19,8 @@ class PictureView;
 QStringList layerDragCopyPaths(const QStringList& target, const QString& dragged);
 
 // Routes an OS file drag over the frame's drop targets: a document ImageView
-// places each file into the active document, every other watched target opens
+// places the files into the active document one at a time through the File >
+// Place sequence (started after the drop returns), every other watched target opens
 // each file as a new tab. A Layers-panel drag from another document copies the
 // layer into the active one (hovering a tab activates it). Any other drag is
 // never consumed, so the in-panel drag and tab reordering keep their handlers.

@@ -408,8 +408,26 @@ pub fn add_raster_layer_from_rgba(
     height: u32,
     rgba: &[u8],
 ) -> String {
-    if width == 0 || height == 0 {
+    let Some(layer) = raster_layer_from_rgba(name, width, height, rgba) else {
         return String::new();
+    };
+    let index = doc.layers.len();
+    if doc.layers.push(layer).is_err() {
+        return String::new();
+    }
+    format_segments(&[index])
+}
+
+/// The native-size raster pixel layer [`add_raster_layer_from_rgba`] appends,
+/// built without inserting it; `None` for a zero dimension.
+pub(super) fn raster_layer_from_rgba(
+    name: &str,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+) -> Option<Layer> {
+    if width == 0 || height == 0 {
+        return None;
     }
     // ponytail: channels are always 0,1,2,-1, so placing a color image into a
     // Grayscale document renders red-as-gray; map to the document mode if needed.
@@ -442,7 +460,7 @@ pub fn add_raster_layer_from_rgba(
         channels[2].data[i] = rgba[at + 2];
         channels[3].data[i] = rgba[at + 3];
     }
-    let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+    Some(pictura_codec::layer_from_parts(pictura_core::LayerParts {
         name: name.to_string(),
         rect: PsdRect {
             top: 0,
@@ -452,12 +470,7 @@ pub fn add_raster_layer_from_rgba(
         },
         channels,
         ..Default::default()
-    });
-    let index = doc.layers.len();
-    if doc.layers.push(layer).is_err() {
-        return String::new();
-    }
-    format_segments(&[index])
+    }))
 }
 
 /// Insert a gradient fill-content layer at the [`insert_node`] rule.

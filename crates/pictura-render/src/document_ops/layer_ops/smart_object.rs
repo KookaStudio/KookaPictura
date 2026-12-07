@@ -87,46 +87,15 @@ pub fn convert_to_smart_object(doc: &mut Document, path: &str) -> bool {
     }
     let (payload, name, was_background) = {
         let layer = resolve_path(doc, path).expect("can_convert_to_smart_object checked");
-        let w = layer.rect.width() as u32;
-        let h = layer.rect.height() as u32;
-        let mut embedded = Document::new(w, h, doc.mode, doc.depth);
-        let plane = w as usize * h as usize;
-        for c in 0..doc.mode.color_channels() as usize {
-            if let Some(channel) = layer.channels().iter().find(|ch| ch.id == c as i16) {
-                let n = plane.min(channel.data.len());
-                embedded
-                    .composite
-                    .edit_data(|data| {
-                        data[c * plane..c * plane + n].copy_from_slice(&channel.data[..n]);
-                    })
-                    .expect("pixel edit preserves geometry");
-            }
-        }
-        // The merged extra plane restores the source's straight alpha on read
-        // (`with_merged_alpha`); without it a converted transparent raster
-        // would render as an opaque rectangle.
-        if let Some(alpha) = layer.channels().iter().find(|channel| channel.id == -1) {
-            if alpha.data.len() == plane {
-                embedded.channels.push(Channel {
-                    id: 0,
-                    data: alpha.data.clone(),
-                });
-            }
-        }
         let mut copy = layer.clone();
         if copy.background {
             super::create::release_background(&mut copy);
             copy.name = super::create::next_layer_name(doc, "Layer");
         }
         let name = copy.name.clone();
-        copy.rect = PsdRect {
-            top: 0,
-            left: 0,
-            bottom: h as i32,
-            right: w as i32,
-        };
-        embedded.layers = pictura_core::LayerStack::from_layers(vec![copy]);
-        let Ok(payload) = pictura_codec::write_psd(&embedded) else {
+        let Some(payload) =
+            super::smart_object_place::embedded_source_payload(doc.mode, doc.depth, layer, copy)
+        else {
             return false;
         };
         (payload, name, layer.background)

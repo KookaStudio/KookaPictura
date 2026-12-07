@@ -1,12 +1,17 @@
 // File > Place for a multi-file selection: each placed file gets its own
 // interactive Free Transform, the next file waits for that session to settle,
 // Escape or the transform's Cancel control rolls the placement back, and one
-// summary names the files that could not be placed.
+// summary names the files that could not be placed. A raster or PSD file is
+// read, decoded and embedded on a worker behind the progress window (#1722).
 
 #include "frame_place.h"
 
+#include "busy_job.h"
+#include "document_window.h"
 #include "frame_includes.h"
 #include "memory_refusal.h"
+
+#include "api/document_bridge.h"
 
 #include <QtCore/QEventLoop>
 #include <QtCore/QFile>
@@ -30,6 +35,8 @@ namespace pictura {
 namespace {
 
 enum class TransformWait { Settled, Aborted };
+
+enum class PlaceJob { Placed, Failed, Cancelled };
 
 ::rust::Slice<const std::uint8_t> pdfBytes(const QByteArray& bytes)
 {
@@ -145,6 +152,49 @@ bool askContinueAfterCancel(PicturaMainWindow& frame)
     box.setEscapeButton(whole);
     box.exec();
     return box.clickedButton() == next;
+}
+
+// Read, decode and embed one file on a worker behind the progress window. A
+// Cancel, or a job dropped because the document changed under it, skips the
+// file; a refusal is a failure for the summary.
+PlaceJob runPlaceJob(PicturaMainWindow& frame, PictureView& view, const QString& path,
+                     bool native, QString& created)
+{
+    const QPointer<PictureView> target(&view);
+    quint64 attempt = 0;
+    bool cancelled = false;
+    const auto current = [&] { return target && document_job_attempt(*target) == attempt; };
+    const bool placed = runCancellableJob(
+        &frame, PicturaMainWindow::tr("Place"),
+        PicturaMainWindow::tr("Placing %1…").arg(QFileInfo(path).fileName()),
+        [&] {
+            if (!target || !start_place_job(*target, path, native)) {
+                return false;
+            }
+            attempt = document_job_attempt(*target);
+            return true;
+        },
+        [&] { return current() && document_job_running(*target); },
+        [&] { return current() ? document_job_progress(*target) : 0; },
+        [&] {
+            cancelled = true;
+            if (current()) {
+                document_job_cancel(*target);
+            }
+        },
+        [&] {
+            if (!target) {
+                return false;
+            }
+            const auto result = document_job_finish_for(*target, attempt);
+            cancelled = cancelled || result.code == quint32(OperationStatus::Cancelled);
+            return result.applied;
+        });
+    if (placed && target) {
+        created = document_op_result(*target);
+        return created.isEmpty() ? PlaceJob::Failed : PlaceJob::Placed;
+    }
+    return cancelled ? PlaceJob::Cancelled : PlaceJob::Failed;
 }
 
 void showFailureSummary(PicturaMainWindow& frame, const QStringList& failures)
@@ -264,7 +314,18 @@ void placeDocuments(PicturaMainWindow& frame, const QStringList& paths)
             if (!psd && !frame.confirmProfileForOpen(view.data(), path)) {
                 continue;
             }
-            created = psd ? view->place_smart_object(path) : view->place_image(path);
+            const PlaceJob job = runPlaceJob(frame, *view, path, psd, created);
+            if (!view || frame.activeView() != view.data()) {
+                aborted = true;
+                break;
+            }
+            if (job == PlaceJob::Cancelled) {
+                if (index + 1 < paths.size() && !askContinueAfterCancel(frame)) {
+                    cancelledBatch = true;
+                    break;
+                }
+                continue;
+            }
         }
         if (created.isEmpty()) {
             failures.append(path);

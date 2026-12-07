@@ -149,6 +149,7 @@ free	save_set_fault_for_test	save_set_fault_for_test	api/document_bridge.h	pictu
 free	save_set_sync_failure	save_set_sync_failure	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	save_start	save_start	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	set_history_options	set_history_options	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_history/purge.cxxqt.h
+free	start_place_job	start_place_job	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	tiles_pending	tiles_pending	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_history/purge.cxxqt.h
 free	transform_commit_cancel	transform_commit_cancel	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h
 free	transform_commit_finish	transform_commit_finish	api/document_bridge.h	pictura_app/src/cxxqt_object/impl_core/save_jobs.cxxqt.h

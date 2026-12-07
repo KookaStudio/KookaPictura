@@ -66,3 +66,27 @@ fn appended_layer_converts_to_smart_object() {
     let layer = resolve_path(&doc, &path).expect("path resolves");
     assert!(layer.smart_object().is_some());
 }
+
+#[test]
+fn placed_raster_matches_the_released_proxy() {
+    let rgba: Vec<u8> = (0..24u8).map(|v| v * 10 + 3).collect();
+    let mut proxied = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+    let path = add_raster_layer_from_rgba(&mut proxied, "img", 3, 2, &rgba);
+    assert!(crate::convert_to_smart_object(&mut proxied, &path));
+    let layer = crate::resolve_path_mut(&mut proxied, &path).expect("path resolves");
+    layer.channels_mut().clear();
+    pictura_codec::edit_layer(layer, |parts| parts.raw_channels.clear());
+    layer.source_channels = None;
+
+    let mut direct = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+    let payload = crate::raster_smart_object_payload(direct.mode, direct.depth, "img", 3, 2, &rgba)
+        .expect("an 8-bit payload");
+    let placed = crate::place_embedded_raster(&mut direct, "img", 3, 2, payload).expect("placed");
+    assert_eq!(placed, path);
+    let layer = resolve_path(&direct, &placed).expect("path resolves");
+    assert!(layer.channels().is_empty());
+    assert_eq!(
+        pictura_codec::write_psd(&direct).expect("writes"),
+        pictura_codec::write_psd(&proxied).expect("writes")
+    );
+}

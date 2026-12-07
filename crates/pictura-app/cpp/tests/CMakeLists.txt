@@ -108,6 +108,7 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_open_save
     tst_place_fit
     tst_place_sequence
+    tst_drop_place
     tst_import_save_coordinator
     tst_save_for_web
     tst_export_as

@@ -671,9 +671,9 @@ pub mod qobject {
         #[qinvokable]
         fn place_smart_object(self: Pin<&mut Self>, file_path: &QString) -> QString;
 
-        /// `File > Place…` for a raster image: decode `file_path` with Qt, append
-        /// a native-size raster layer, convert it to an embedded smart object,
-        /// recomposite, and record one "Place" state. Empty on refusal.
+        /// `File > Place…` for a raster image: decode `file_path`, embed it as a
+        /// channel-less smart object (no raster proxy), fit it, recomposite, and
+        /// record one "Place" state. Empty on refusal.
         #[qinvokable]
         fn place_image(self: Pin<&mut Self>, file_path: &QString) -> QString;
 
