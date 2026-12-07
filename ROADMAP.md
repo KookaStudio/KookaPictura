@@ -46,8 +46,10 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   `crates/pictura-codec/src/write.rs`.
 - [x] **Import.** PSD, PSB, PNG, JPEG, TIFF, WebP, GIF, BMP, PICT, PCX, and PDF
   and EPS through Ghostscript. `crates/pictura-app/cpp/frame_import.cpp`.
-- [x] **Multi-file selection in File > Place**, with one Free Transform session
-  per file and a summary for files that could not be placed (#755).
+- [x] **Multi-file selection in File > Place** and multi-file canvas drops, with
+  one Free Transform session per file, a summary for files that could not be
+  placed, and each file prepared off the GUI thread with progress and Cancel
+  (#755, #1722).
 - [x] **Non-destructive canvas fit for oversized Place sources**, keeping the
   native embedded source and its alpha through scale/translation (#755).
 - [x] **Export.** PSD, PSB, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG, PICT and

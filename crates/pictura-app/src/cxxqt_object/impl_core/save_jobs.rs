@@ -22,6 +22,7 @@ pub(in crate::cxxqt_object) use super::document_job::{
     document_job_pending, document_job_progress, document_job_running, document_job_set_delay,
     document_job_status, document_op_result,
 };
+pub(in crate::cxxqt_object) use crate::cxxqt_object::impl_layers_smart_object::start_place_job;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -146,5 +147,10 @@ pub mod ffi {
 
         /// Hold a started whole-document engine for `ms` milliseconds (test seam).
         fn document_job_set_delay(view: Pin<&mut PictureView>, ms: u64);
+
+        /// Start one File > Place item as a document job (`native` for a
+        /// PSD/PSB): it lands as one "Place" state and its layer path is
+        /// `document_op_result`. False when nothing started.
+        fn start_place_job(view: Pin<&mut PictureView>, file_path: &QString, native: bool) -> bool;
     }
 }

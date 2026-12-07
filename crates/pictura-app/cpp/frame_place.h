@@ -11,8 +11,8 @@ class PictureView;
 
 // File > Place: place each path in order, settling one Free Transform session
 // per placed layer. A session ended by Escape or the transform's Cancel control
-// removes that placement; any other non-interruption end keeps it. See the
-// multi-file-place change.
+// removes that placement; any other non-interruption end keeps it. Canvas file
+// drops use it too. See the multi-file-place and drop-place-sequential changes.
 void placeDocuments(PicturaMainWindow& frame, const QStringList& paths);
 
 QString importPdfArtwork(PictureView& view, const QByteArray& bytes,
