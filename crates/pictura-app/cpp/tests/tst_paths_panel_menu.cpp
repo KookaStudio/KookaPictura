@@ -9,7 +9,11 @@
 #include "session.h"
 
 #include "api/layers_bridge.h"
+#include "api/paint_bridge.h"
+#include "commands.h"
+#include "command_ids.h"
 
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDialogButtonBox>
@@ -89,11 +93,89 @@ QImage whiteSeed()
     return seed;
 }
 
+QImage solidSeed(const QColor& color)
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    seed.fill(color);
+    return seed;
+}
+
+// Fixed per-pixel noise in the midtones, so every retouching tool has edges,
+// midtones and saturation to change (Sharpen's Protect Detail leaves a
+// two-colour pattern alone).
+QImage texturedSeed()
+{
+    QImage seed(100, 100, QImage::Format_RGB32);
+    for (int y = 0; y < 100; ++y) {
+        for (int x = 0; x < 100; ++x) {
+            const quint32 h = quint32(x * 73856093) ^ quint32(y * 19349663);
+            seed.setPixelColor(x, y, QColor(40 + int(h % 170), 40 + int((h >> 8) % 170),
+                                            40 + int((h >> 16) % 170)));
+        }
+    }
+    return seed;
+}
+
 // A standalone panel on `v`, so its tolerance and rows start fresh.
 struct Standalone {
     explicit Standalone(pictura::PictureView& v) { panel.setView(&v); }
     pictura::PathsPanel panel;
 };
+
+// The composite colour at (x, y), opaque.
+QColor at(pictura::PictureView& v, int x, int y)
+{
+    return QColor::fromRgb(v.sample_argb(x, y)).toRgb();
+}
+
+// The composite every 2 px along the outline of the square (l, t)-(r, b).
+QList<QRgb> alongSquare(pictura::PictureView& v, int l, int t, int r, int b)
+{
+    QList<QRgb> out;
+    for (int i = l; i <= r; i += 2) {
+        out << v.sample_argb(i, t) << v.sample_argb(i, b);
+    }
+    for (int i = t; i <= b; i += 2) {
+        out << v.sample_argb(l, i) << v.sample_argb(r, i);
+    }
+    return out;
+}
+
+int differences(const QList<QRgb>& a, const QList<QRgb>& b)
+{
+    int n = 0;
+    for (int i = 0; i < qMin(a.size(), b.size()); ++i) {
+        n += a.at(i) != b.at(i);
+    }
+    return n;
+}
+
+// The selected Work Path row of the window's Paths panel.
+pictura::PathsPanel* workRow(pictura::PathsPanel* p)
+{
+    p->refresh();
+    p->listForTest()->setCurrentRow(0);
+    return p;
+}
+
+// Picks the subpath whose outline passes through `onEdge` with Path Selection.
+void selectSubpath(Fixture& f, const QPointF& onEdge)
+{
+    f.frame.setActiveTool(pictura::ToolId::PathSelection);
+    f.drag({onEdge});
+}
+
+void setContents(QDialog* d, const QString& text)
+{
+    auto* contents = d->findChild<QComboBox*>(QStringLiteral("fillContents"));
+    contents->setCurrentIndex(contents->findText(text));
+}
+
+void setStrokeTool(QDialog* d, const QString& text)
+{
+    auto* tool = d->findChild<QComboBox*>(QStringLiteral("strokePathTool"));
+    tool->setCurrentIndex(tool->findText(text));
+}
 
 } // namespace
 
@@ -115,6 +197,18 @@ private slots:
     void clippingPathDesignates();
     void clippingPathFlatnessRange();
     void clippingPathFollowsRenameAndDelete();
+    void subpathRowsFollowToolSelection();
+    void fillPathDialogOk();
+    void fillPathDialogCancel();
+    void fillButtonAltClick();
+    void fillSubpathFromMenu();
+    void fillPathFromHistory();
+    void editFillFromHistory();
+    void strokePathDialogOk();
+    void strokePathDialogCancel();
+    void strokeButtonAltClick();
+    void strokeSubpathFromMenu();
+    void strokeWithEveryTool();
 
 private:
     pictura::PathsPanel* panel() const
@@ -259,7 +353,8 @@ void PathsPanelMenuTest::menuFollowsPanelState()
                            "Fill Path…", "Stroke Path…", "New Path…", "Panel Options…"}) {
         QVERIFY2(group->panelMenuEnabledForTest(menuText(on)), on);
     }
-    for (const char* off : {"Duplicate Path…", "Clipping Path…", "Fill Subpath…"}) {
+    for (const char* off :
+         {"Duplicate Path…", "Clipping Path…", "Fill Subpath…", "Stroke Subpath…"}) {
         QVERIFY2(!group->panelMenuEnabledForTest(menuText(off)), off);
     }
 
@@ -454,6 +549,316 @@ void PathsPanelMenuTest::clippingPathFollowsRenameAndDelete()
     square(v, 10, 10, 50, 50);
     QVERIFY(s.panel.saveWorkPath(QStringLiteral("Cutout")));
     QCOMPARE(pictura::paths_clipping_index(v), -1);
+}
+
+// menu_subpath_states
+void PathsPanelMenuTest::subpathRowsFollowToolSelection()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_paths_subpath_menu_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 10, 10, 30, 30);
+    square(v, 60, 60, 90, 90);
+    pictura::PathsPanel* p = workRow(panel());
+    pictura::PanelGroup* group = pathsGroup();
+    QVERIFY(group);
+    QVERIFY(group->setCurrentPanel(QStringLiteral("pathsPanel")));
+    QMenu* menu = group->headerMenuButtonForTest()->menu();
+    emit menu->aboutToShow();
+    QVERIFY(!group->panelMenuEnabledForTest(menuText("Fill Subpath…")));
+    selectSubpath(f, QPointF(75, 60));
+    QCOMPARE(p->selectedSubpaths(), QList<int>{1});
+    emit menu->aboutToShow();
+    QVERIFY(group->panelMenuEnabledForTest(menuText("Fill Subpath…")));
+    QVERIFY(group->panelMenuEnabledForTest(menuText("Stroke Subpath…")));
+}
+
+// fill_dialog_ok
+void PathsPanelMenuTest::fillPathDialogOk()
+{
+    Fixture f(*window_, solidSeed(Qt::black), QStringLiteral("pictura_fill_path_ok_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 20, 20, 80, 80);
+    pictura::PathsPanel* p = workRow(panel());
+    bool feathered = false;
+    QVERIFY(withDialog(QStringLiteral("fillPathDialog"), [&]() { p->openFillPathDialog(false); },
+                       [&](QDialog* d) {
+                           feathered = d->findChild<QDoubleSpinBox*>(QStringLiteral("fillFeather"))
+                                       && d->findChild<QCheckBox*>(QStringLiteral("fillAntiAlias"))
+                                              ->isChecked();
+                           setContents(d, QStringLiteral("White"));
+                           d->accept();
+                       }));
+    QVERIFY2(feathered, "the Rendering group is shown, anti-aliased");
+    QCOMPARE(at(v, 50, 50), QColor(Qt::white));
+    QCOMPARE(at(v, 5, 5), QColor(Qt::black));
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Fill Path"));
+}
+
+// fill_dialog_cancel
+void PathsPanelMenuTest::fillPathDialogCancel()
+{
+    Fixture f(*window_, solidSeed(Qt::black), QStringLiteral("pictura_fill_path_cancel_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 20, 20, 80, 80);
+    pictura::PathsPanel* p = workRow(panel());
+    const int count = v.history_count();
+    QVERIFY(withDialog(QStringLiteral("fillPathDialog"), [&]() { p->openFillPathDialog(false); },
+                       [&](QDialog* d) { setContents(d, QStringLiteral("White")); }));
+    QCOMPARE(v.history_count(), count);
+    QCOMPARE(at(v, 50, 50), QColor(Qt::black));
+}
+
+// fill_alt_click
+void PathsPanelMenuTest::fillButtonAltClick()
+{
+    Fixture f(*window_, solidSeed(Qt::black), QStringLiteral("pictura_fill_alt_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 20, 20, 80, 80);
+    Standalone s(v);
+    s.panel.setToolServices(f.tools);
+    s.panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&s.panel));
+    workRow(&s.panel);
+    QToolButton* fill = s.panel.fillButtonForTest();
+    QVERIFY(fill->isEnabled());
+    QVERIFY(withDialog(QStringLiteral("fillPathDialog"),
+                       [&]() { QTest::mouseClick(fill, Qt::LeftButton, Qt::AltModifier); },
+                       [&](QDialog* d) {
+                           setContents(d, QStringLiteral("50% Gray"));
+                           d->accept();
+                       }));
+    QCOMPARE(at(v, 50, 50), QColor(128, 128, 128));
+    QVERIFY(v.undo());
+    QCOMPARE(at(v, 50, 50), QColor(Qt::black));
+    QVERIFY2(!withDialog(QStringLiteral("fillPathDialog"),
+                         [&]() { QTest::mouseClick(fill, Qt::LeftButton); }, [](QDialog*) {}),
+             "a plain click opens no dialog");
+    QCOMPARE(at(v, 50, 50), QColor(128, 128, 128));
+}
+
+// fill_subpath_menu
+void PathsPanelMenuTest::fillSubpathFromMenu()
+{
+    Fixture f(*window_, solidSeed(Qt::black), QStringLiteral("pictura_fill_subpath_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 10, 10, 30, 30);
+    square(v, 60, 60, 90, 90);
+    workRow(panel());
+    selectSubpath(f, QPointF(75, 60));
+    pictura::PanelGroup* group = pathsGroup();
+    QVERIFY(group);
+    QVERIFY(group->setCurrentPanel(QStringLiteral("pathsPanel")));
+    emit group->headerMenuButtonForTest()->menu()->aboutToShow();
+    QVERIFY(withDialog(
+        QStringLiteral("fillPathDialog"),
+        [&]() { QVERIFY(group->triggerPanelMenuForTest(menuText("Fill Subpath…"))); },
+        [&](QDialog* d) {
+            QCOMPARE(d->windowTitle(), QStringLiteral("Fill Subpath"));
+            setContents(d, QStringLiteral("White"));
+            d->accept();
+        }));
+    QCOMPARE(at(v, 75, 75), QColor(Qt::white));
+    QCOMPARE(at(v, 20, 20), QColor(Qt::black));
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Fill Subpath"));
+}
+
+// fill_history_path
+void PathsPanelMenuTest::fillPathFromHistory()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_fill_path_history_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    QVERIFY(pictura::edit_fill(v, 0xff000000u, -1, QStringLiteral("normal"), 100, false));
+    square(v, 20, 20, 80, 80);
+    pictura::PathsPanel* p = workRow(panel());
+    pictura::PathsPanel::FillSettings history;
+    history.contents = 2;
+    QVERIFY(p->fillPath(history, false));
+    QCOMPARE(at(v, 50, 50), QColor(Qt::white));
+    QCOMPARE(at(v, 5, 5), QColor(Qt::black));
+}
+
+// fill_history_edit
+void PathsPanelMenuTest::editFillFromHistory()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_edit_fill_history_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    QVERIFY(pictura::edit_fill(v, 0xff000000u, -1, QStringLiteral("normal"), 100, false));
+    QCOMPARE(at(v, 50, 50), QColor(Qt::black));
+    bool enabled = false;
+    QVERIFY(withDialog(
+        QStringLiteral("fillDialog"),
+        [&]() { window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::EditFill)); },
+        [&](QDialog* d) {
+            auto* contents = d->findChild<QComboBox*>(QStringLiteral("fillContents"));
+            const int index = contents->findText(QStringLiteral("History"));
+            enabled = contents->model()->flags(contents->model()->index(index, 0))
+                          .testFlag(Qt::ItemIsEnabled);
+            contents->setCurrentIndex(index);
+            d->accept();
+        }));
+    QVERIFY2(enabled, "History is offered");
+    QCOMPARE(at(v, 50, 50), QColor(Qt::white));
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Fill"));
+}
+
+// stroke_dialog_ok
+void PathsPanelMenuTest::strokePathDialogOk()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_stroke_path_ok_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    f.tools->setForeground(Qt::black);
+    square(v, 10, 10, 30, 30);
+    square(v, 60, 60, 90, 90);
+    pictura::PathsPanel* p = workRow(panel());
+    const QList<QRgb> first = alongSquare(v, 10, 10, 30, 30);
+    const QList<QRgb> second = alongSquare(v, 60, 60, 90, 90);
+    const int count = v.history_count();
+    QVERIFY(withDialog(QStringLiteral("strokePathDialog"),
+                       [&]() { p->openStrokePathDialog(false); },
+                       [&](QDialog* d) {
+                           QCOMPARE(d->findChild<QComboBox*>(QStringLiteral("strokePathTool"))
+                                        ->currentText(),
+                                    QStringLiteral("Brush"));
+                           QVERIFY(!d->findChild<QCheckBox*>(
+                                         QStringLiteral("strokeSimulatePressure"))
+                                        ->isChecked());
+                           setStrokeTool(d, QStringLiteral("Pencil"));
+                           clickOk(d);
+                       }));
+    QVERIFY(differences(first, alongSquare(v, 10, 10, 30, 30)) > 10);
+    QVERIFY(differences(second, alongSquare(v, 60, 60, 90, 90)) > 10);
+    QCOMPARE(at(v, 20, 20), QColor(Qt::white));
+    QCOMPARE(v.history_count(), count + 1);
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Stroke Path"));
+}
+
+// stroke_dialog_cancel
+void PathsPanelMenuTest::strokePathDialogCancel()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_stroke_path_cancel_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 20, 20, 80, 80);
+    pictura::PathsPanel* p = workRow(panel());
+    const QList<QRgb> before = alongSquare(v, 20, 20, 80, 80);
+    const int count = v.history_count();
+    QVERIFY(withDialog(QStringLiteral("strokePathDialog"),
+                       [&]() { p->openStrokePathDialog(false); }, [](QDialog*) {}));
+    QCOMPARE(v.history_count(), count);
+    QCOMPARE(differences(before, alongSquare(v, 20, 20, 80, 80)), 0);
+}
+
+// stroke_alt_click
+void PathsPanelMenuTest::strokeButtonAltClick()
+{
+    Fixture f(*window_, solidSeed(Qt::red), QStringLiteral("pictura_stroke_alt_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    square(v, 20, 20, 80, 80);
+    Standalone s(v);
+    s.panel.setToolServices(f.tools);
+    s.panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&s.panel));
+    workRow(&s.panel);
+    QToolButton* stroke = s.panel.strokeButtonForTest();
+    const QList<QRgb> before = alongSquare(v, 20, 20, 80, 80);
+    QVERIFY(withDialog(QStringLiteral("strokePathDialog"),
+                       [&]() { QTest::mouseClick(stroke, Qt::LeftButton, Qt::AltModifier); },
+                       [&](QDialog* d) {
+                           setStrokeTool(d, QStringLiteral("Eraser"));
+                           clickOk(d);
+                       }));
+    QVERIFY(differences(before, alongSquare(v, 20, 20, 80, 80)) > 10);
+    QVERIFY(v.undo());
+    QCOMPARE(differences(before, alongSquare(v, 20, 20, 80, 80)), 0);
+    QVERIFY2(!withDialog(QStringLiteral("strokePathDialog"),
+                         [&]() { QTest::mouseClick(stroke, Qt::LeftButton); },
+                         [](QDialog*) {}),
+             "a plain click opens no dialog");
+    QVERIFY(differences(before, alongSquare(v, 20, 20, 80, 80)) > 10);
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Stroke Path"));
+}
+
+// stroke_subpath_menu
+void PathsPanelMenuTest::strokeSubpathFromMenu()
+{
+    Fixture f(*window_, whiteSeed(), QStringLiteral("pictura_stroke_subpath_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    f.tools->setForeground(Qt::black);
+    square(v, 10, 10, 30, 30);
+    square(v, 60, 60, 90, 90);
+    workRow(panel());
+    const QList<QRgb> first = alongSquare(v, 10, 10, 30, 30);
+    const QList<QRgb> second = alongSquare(v, 60, 60, 90, 90);
+    selectSubpath(f, QPointF(75, 60));
+    pictura::PanelGroup* group = pathsGroup();
+    QVERIFY(group);
+    QVERIFY(group->setCurrentPanel(QStringLiteral("pathsPanel")));
+    emit group->headerMenuButtonForTest()->menu()->aboutToShow();
+    QVERIFY(withDialog(
+        QStringLiteral("strokePathDialog"),
+        [&]() { QVERIFY(group->triggerPanelMenuForTest(menuText("Stroke Subpath…"))); },
+        [&](QDialog* d) {
+            setStrokeTool(d, QStringLiteral("Pencil"));
+            clickOk(d);
+        }));
+    QCOMPARE(differences(first, alongSquare(v, 10, 10, 30, 30)), 0);
+    QVERIFY(differences(second, alongSquare(v, 60, 60, 90, 90)) > 10);
+    QCOMPARE(v.history_label(v.history_index()), QStringLiteral("Stroke Subpath"));
+}
+
+// stroke_every_tool
+void PathsPanelMenuTest::strokeWithEveryTool()
+{
+    Fixture f(*window_, texturedSeed(), QStringLiteral("pictura_stroke_every_tool_seed"));
+    QVERIFY2(f.ok(), "fixture");
+    pictura::PictureView& v = *f.view;
+    f.tools->setForeground(QColor(0, 255, 0));
+    f.frame.setActiveTool(pictura::ToolId::CloneStamp);
+    f.drag({QPointF(4, 6)}, Qt::AltModifier);
+    f.frame.setActiveTool(pictura::ToolId::Move);
+    square(v, 20, 20, 80, 80);
+    pictura::PathsPanel* p = workRow(panel());
+    const int base = v.history_index();
+    const std::pair<pictura::ToolId, const char*> tools[] = {
+        {pictura::ToolId::Pencil, "Pencil"},
+        {pictura::ToolId::Brush, "Brush"},
+        {pictura::ToolId::Eraser, "Eraser"},
+        {pictura::ToolId::BackgroundEraser, "Background Eraser"},
+        {pictura::ToolId::CloneStamp, "Clone Stamp"},
+        {pictura::ToolId::PatternStamp, "Pattern Stamp"},
+        {pictura::ToolId::HistoryBrush, "History Brush"},
+        {pictura::ToolId::ArtHistoryBrush, "Art History Brush"},
+        {pictura::ToolId::Smudge, "Smudge"},
+        {pictura::ToolId::Blur, "Blur"},
+        {pictura::ToolId::Sharpen, "Sharpen"},
+        {pictura::ToolId::Dodge, "Dodge"},
+        {pictura::ToolId::Burn, "Burn"},
+        {pictura::ToolId::Sponge, "Sponge"},
+        {pictura::ToolId::MixerBrush, "Mixer Brush"},
+    };
+    for (const auto& [tool, name] : tools) {
+        // The history brushes paint the opening state back over a change.
+        if (tool == pictura::ToolId::HistoryBrush || tool == pictura::ToolId::ArtHistoryBrush) {
+            QVERIFY(pictura::edit_fill(v, 0xff000000u, -1, QStringLiteral("normal"), 100, false));
+        }
+        const int start = v.history_index();
+        const QList<QRgb> before = alongSquare(v, 20, 20, 80, 80);
+        QVERIFY2(p->strokePath(tool, false, false), name);
+        QVERIFY2(v.history_index() == start + 1, name);
+        QVERIFY2(v.history_label(v.history_index()) == QStringLiteral("Stroke Path"), name);
+        QVERIFY2(differences(before, alongSquare(v, 20, 20, 80, 80)) > 0, name);
+        QVERIFY(v.history_jump(base));
+    }
 }
 
 PICTURA_QT_TEST_MAIN(PathsPanelMenuTest)

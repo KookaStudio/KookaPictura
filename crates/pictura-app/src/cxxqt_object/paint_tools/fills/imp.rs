@@ -438,6 +438,83 @@ pub(super) fn pattern_preset_snapshot(preset: &[u8]) -> Vec<u8> {
     encode_native(&set.library).unwrap_or_default()
 }
 
+/// The one pattern a native pattern preset holds, as a fill tile; `None` for
+/// a malformed preset or a tile over 2^24 pixels.
+pub(crate) fn preset_tile(preset: &[u8]) -> Option<pictura_paint::healing::RgbaImage> {
+    use pictura_codec::preset_library::{decode, Format, Kind, Payload};
+    let set = decode(Kind::Patterns, Format::Native, preset).ok()?;
+    let [entry] = set.library.entries.as_slice() else {
+        return None;
+    };
+    let tile = match &entry.payload {
+        Payload::Pattern(p) => Some(p.clone()),
+        Payload::BuiltIn(index) => pictura_render::builtin_pattern(*index as usize),
+        _ => None,
+    }?;
+    let expected = (tile.width as usize).checked_mul(tile.height as usize)?;
+    if expected == 0
+        || expected > (1 << 24)
+        || tile.rgba.len() != expected * 4
+        || tile.width > i32::MAX as u32
+        || tile.height > i32::MAX as u32
+    {
+        return None;
+    }
+    Some(pictura_paint::healing::RgbaImage {
+        width: tile.width as i32,
+        height: tile.height as i32,
+        data: tile.rgba.as_chunks::<4>().0.to_vec(),
+    })
+}
+
+/// The History Brush source's pixels for the active pixel layer, placed in
+/// document space; `None` for a mask or Quick Mask target, or when the source
+/// state does not hold the layer.
+pub(crate) fn history_source(
+    rust: &PictureViewRust,
+) -> Option<std::sync::Arc<pictura_paint::healing::RgbaImage>> {
+    if rust.session.quick_mask.active || active_mask_target(rust).is_some() {
+        return None;
+    }
+    let path = rust.layer_target.single()?;
+    rust.session.history.brush_source_surface(path)
+}
+
+/// Edit > Fill with History: the active layer filled from the History Brush's
+/// source state through `mode` and `opacity`.
+// ponytail: a transparent source pixel lays no paint, where CS6 restores it.
+pub(super) fn edit_fill_history(
+    view: Pin<&mut PictureView>,
+    mode: &QString,
+    opacity: i32,
+    preserve_transparency: bool,
+) -> bool {
+    if view.rust().modal_transform_blocks_fill() {
+        return false;
+    }
+    let Some(source) = history_source(view.rust()) else {
+        return false;
+    };
+    let mode = paint_mode_from(&mode.to_string());
+    let opacity = opacity.clamp(0, 100) as f32 / 100.0;
+    let alpha = if preserve_transparency {
+        Alpha::Keep
+    } else {
+        Alpha::Blend
+    };
+    apply_job(
+        view,
+        "Fill",
+        |doc, path, t| spill_gate(doc, path, t.bounds, 0),
+        move |doc, path, t, selection| {
+            let paint = BucketPaint::PatternOffset(&source, t.origin);
+            bucket::fill_within(
+                doc, path, t.bounds, None, paint, mode, opacity, selection, alpha,
+            )
+        },
+    )
+}
+
 pub(super) fn edit_fill_preset(
     view: Pin<&mut PictureView>,
     preset: &[u8],
@@ -446,39 +523,11 @@ pub(super) fn edit_fill_preset(
     opacity: i32,
     preserve_transparency: bool,
 ) -> bool {
-    use pictura_codec::preset_library::{decode, Format, Kind, Payload};
     if view.rust().modal_transform_blocks_fill() || !(0..=5).contains(&script) {
         return false;
     }
-    let Ok(set) = decode(Kind::Patterns, Format::Native, preset) else {
+    let Some(tile) = preset_tile(preset) else {
         return false;
-    };
-    let [entry] = set.library.entries.as_slice() else {
-        return false;
-    };
-    let tile = match &entry.payload {
-        Payload::Pattern(p) => Some(p.clone()),
-        Payload::BuiltIn(index) => pictura_render::builtin_pattern(*index as usize),
-        _ => None,
-    };
-    let Some(tile) = tile else {
-        return false;
-    };
-    let Some(expected) = (tile.width as usize).checked_mul(tile.height as usize) else {
-        return false;
-    };
-    if expected == 0
-        || expected > (1 << 24)
-        || tile.rgba.len() != expected * 4
-        || tile.width > i32::MAX as u32
-        || tile.height > i32::MAX as u32
-    {
-        return false;
-    }
-    let tile = pictura_paint::healing::RgbaImage {
-        width: tile.width as i32,
-        height: tile.height as i32,
-        data: tile.rgba.as_chunks::<4>().0.to_vec(),
     };
     let mode = paint_mode_from(&mode.to_string());
     let opacity = opacity.clamp(0, 100) as f32 / 100.0;

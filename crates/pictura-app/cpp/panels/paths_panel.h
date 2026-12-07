@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QtCore/QByteArray>
+#include <QtCore/QList>
+#include <QtGui/QColor>
 #include <QtWidgets/QWidget>
 
 class QLabel;
@@ -13,6 +16,7 @@ namespace pictura {
 
 class PictureView;
 struct ToolServices;
+enum class ToolId;
 
 // Window > Paths: the active shape layer's "<Layer> Shape Path", the saved
 // paths, and the temporary Work Path (italic), each with a thumbnail. The
@@ -25,8 +29,11 @@ struct ToolServices;
 // selection (Alt-click asks for the tolerance). The panel menu adds Clipping
 // Path (the designated row is bold) and Panel Options' thumbnail size, an
 // app-wide preference. Ported from photorust's PathsPanel.
-// ponytail: Fill / Stroke Path run with the current settings; their option
-// dialogs and the Subpath variants are not wired.
+//
+// Fill Path and Stroke Path open option dialogs from the panel menu and on an
+// Alt-click of their buttons; a plain click repeats the last accepted
+// settings. While the path selection tools hold subpaths of the targeted
+// path, the buttons and the Subpath rows act on those alone (#1764).
 class PathsPanel : public QWidget {
     Q_OBJECT
 
@@ -34,9 +41,10 @@ public:
     explicit PathsPanel(QWidget* parent = nullptr);
 
     void setView(PictureView* view);
-    // Supplies the foreground and brush for Fill / Stroke Path; without it they
-    // use black and a 5 px hard round brush.
-    void setToolServices(const ToolServices* tools) { tools_ = tools; }
+    // Supplies the colours for Fill Path, the tools Stroke Path drives, and the
+    // path selection tools' subpaths; without it Fill uses black and Stroke
+    // does nothing.
+    void setToolServices(ToolServices* tools) { tools_ = tools; }
     void refresh();
 
     // The footer actions on the selected row; false when nothing happened.
@@ -46,8 +54,29 @@ public:
     // `name` empty takes "<name> copy".
     bool duplicatePath(const QString& name = QString());
     bool saveWorkPath(const QString& name);
+    // Fill Path's settings: `contents` 0 a colour (`color`, or the current
+    // foreground with `foreground`), 1 a pattern preset snapshot, 2 History.
+    struct FillSettings {
+        int contents = 0;
+        bool foreground = true;
+        QColor color = QColor(Qt::black);
+        QByteArray pattern;
+        int script = 0;
+        QString mode = QStringLiteral("normal");
+        int opacity = 100;
+        bool preserveTransparency = false;
+        double feather = 0.0;
+        bool antiAlias = true;
+    };
+    // The buttons' plain click: the last accepted settings, on the selected
+    // subpaths when there are any.
     bool fillPath();
     bool strokePath();
+    // `subpath` acts on the selected subpaths only (false without any).
+    bool fillPath(const FillSettings& settings, bool subpath);
+    bool strokePath(ToolId tool, bool simulatePressure, bool subpath);
+    // The targeted path's subpaths selected with the path selection tools.
+    QList<int> selectedSubpaths() const;
     bool loadSelection(double feather = 0.0);
     // Trace the selection into the Work Path within `tolerance` px, which is
     // remembered as the button's tolerance.
@@ -58,6 +87,8 @@ public:
     void openDuplicatePathDialog();
     void openSavePathDialog();
     void openMakeSelectionDialog();
+    void openFillPathDialog(bool subpath);
+    void openStrokePathDialog(bool subpath);
     void openMakeWorkPathDialog();
     void openClippingPathDialog();
     void openPanelOptions();
@@ -72,6 +103,8 @@ public:
 
     QListWidget* listForTest() const { return list_; }
     QToolButton* makeWorkPathButtonForTest() const { return makeWork_; }
+    QToolButton* fillButtonForTest() const { return fill_; }
+    QToolButton* strokeButtonForTest() const { return stroke_; }
 
 private:
     // A row's Qt::UserRole value: a saved path's index, or one of these.
@@ -92,11 +125,13 @@ private:
     void onContextMenu(const QPoint& pos);
     void updateFooter();
     void onMakeWorkPathClicked();
+    void onFillClicked();
+    void onStrokeClicked();
     QAction* panelAction(QMenu* menu, const char* label) const;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
     PictureView* view_ = nullptr;
-    const ToolServices* tools_ = nullptr;
+    ToolServices* tools_ = nullptr;
     QListWidget* list_ = nullptr;
     QLabel* empty_ = nullptr;
     QToolButton* fill_ = nullptr;
@@ -110,6 +145,12 @@ private:
     // Make Work Path's last tolerance, CS6's 2 px to start.
     double tolerance_ = 2.0;
     int thumbSizeIndex_ = 2;
+    FillSettings fillSettings_;
+    // Stroke Path's last tool (Brush to start) and Simulate Pressure.
+    ToolId strokeTool_;
+    bool simulatePressure_ = false;
+    // The Fill or Stroke button's last release carried Alt.
+    bool altClick_ = false;
 };
 
 } // namespace pictura

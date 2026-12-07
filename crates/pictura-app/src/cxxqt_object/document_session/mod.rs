@@ -7,6 +7,7 @@
 
 mod active;
 mod adapter;
+mod history_group;
 mod previews;
 mod selection;
 mod session;

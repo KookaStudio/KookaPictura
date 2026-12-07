@@ -9,6 +9,7 @@
 #include <QtGui/QPixmap>
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QGridLayout>
+#include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QGroupBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
@@ -25,11 +26,13 @@ enum class FillContent {
 
 } // namespace
 
-FillDialog::FillDialog(const QColor& foreground, const QColor& background, QWidget* parent)
+FillDialog::FillDialog(const QColor& foreground, const QColor& background, QWidget* parent,
+                       bool pathRendering)
     : QDialog(parent)
     , foreground_(foreground)
     , background_(background)
 {
+    setObjectName(QStringLiteral("fillDialog"));
     setWindowTitle(tr("Fill"));
     setMinimumSize(400, 330);
 
@@ -56,10 +59,8 @@ FillDialog::FillDialog(const QColor& foreground, const QColor& background, QWidg
     contents_->addItem(tr("White"), int(FillContent::White));
     contents_->setMinimumWidth(160);
     if (auto* model = qobject_cast<QStandardItemModel*>(contents_->model())) {
-        for (int i : {4, 6}) {
-            if (auto* item = model->item(i)) {
-                item->setEnabled(false);
-            }
+        if (auto* item = model->item(4)) {
+            item->setEnabled(false);
         }
     }
     contentsRow->addWidget(contents_, 1);
@@ -139,6 +140,26 @@ FillDialog::FillDialog(const QColor& foreground, const QColor& background, QWidg
     preserveTransparency_ = new QCheckBox(tr("Preserve Transparency"), this);
     preserveTransparency_->setObjectName(QStringLiteral("fillPreserveTransparency"));
     left->addWidget(preserveTransparency_);
+
+    if (pathRendering) {
+        auto* renderGroup = new QGroupBox(tr("Rendering"), this);
+        auto* renderLayout = new QVBoxLayout(renderGroup);
+        auto* featherRow = new QHBoxLayout;
+        featherRow->addWidget(new QLabel(tr("Feather Radius:"), renderGroup));
+        feather_ = new QDoubleSpinBox(renderGroup);
+        feather_->setObjectName(QStringLiteral("fillFeather"));
+        feather_->setRange(0.0, 250.0);
+        feather_->setDecimals(1);
+        feather_->setSuffix(tr(" pixels"));
+        featherRow->addWidget(feather_);
+        featherRow->addStretch();
+        renderLayout->addLayout(featherRow);
+        antiAlias_ = new QCheckBox(tr("Anti-alias"), renderGroup);
+        antiAlias_->setObjectName(QStringLiteral("fillAntiAlias"));
+        antiAlias_->setChecked(true);
+        renderLayout->addWidget(antiAlias_);
+        left->addWidget(renderGroup);
+    }
     left->addStretch();
     outer->addLayout(left, 1);
 
@@ -219,6 +240,20 @@ void FillDialog::chooseColor()
         contents_->setCurrentIndex(0);
     }
 }
+
+bool FillDialog::usesForeground() const
+{
+    return contents_->currentData().toInt() == int(FillContent::Foreground);
+}
+
+bool FillDialog::isHistoryFill() const
+{
+    return contents_->currentData().toInt() == int(FillContent::History);
+}
+
+double FillDialog::feather() const { return feather_ ? feather_->value() : 0.0; }
+
+bool FillDialog::antiAlias() const { return !antiAlias_ || antiAlias_->isChecked(); }
 
 bool FillDialog::isPatternFill() const
 {

@@ -1,16 +1,20 @@
 // The Paths panel menu and its dialogs: New / Duplicate / Save Path names,
-// Make Selection's feather, Make Work Path's tolerance, Clipping Path, and
-// Panel Options' thumbnail size.
+// Make Selection's feather, Make Work Path's tolerance, Fill Path and Stroke
+// Path (#1764), Clipping Path, and Panel Options' thumbnail size.
 
 #include "paths_panel.h"
 
 #include "dialogs.h"
+#include "fill_dialog.h"
 #include "paths_panel_internal.h"
+#include "tools.h"
 #include "api/layers_bridge.h"
+#include "api/paint_bridge.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLocale>
 #include <QtGui/QAction>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDialogButtonBox>
@@ -23,6 +27,7 @@
 #include <QtWidgets/QPushButton>
 
 #include <functional>
+#include <utility>
 
 namespace pictura {
 
@@ -106,6 +111,89 @@ void PathsPanel::openMakeSelectionDialog()
     if (ok) {
         loadSelection(feather);
     }
+}
+
+void PathsPanel::openFillPathDialog(bool subpath)
+{
+    if (!view_ || !view_->has_document() || selectedRow() == -2
+        || (subpath && selectedSubpaths().isEmpty())) {
+        return;
+    }
+    FillDialog dialog(tools_ ? tools_->foreground() : QColor(Qt::black),
+                      tools_ ? tools_->background() : QColor(Qt::white), this, true);
+    dialog.setObjectName(QStringLiteral("fillPathDialog"));
+    dialog.setWindowTitle(subpath ? tr("Fill Subpath") : tr("Fill Path"));
+    if (runDialog(dialog, this) != QDialog::Accepted) {
+        return;
+    }
+    FillSettings settings;
+    settings.contents = dialog.isHistoryFill() ? 2 : dialog.isPatternFill() ? 1 : 0;
+    settings.foreground = settings.contents == 0 && dialog.usesForeground();
+    settings.color = dialog.fillColor();
+    if (settings.contents == 1) {
+        const QByteArray selected = dialog.selectedPatternBytes();
+        const auto snapshot = pattern_preset_snapshot(::rust::Slice<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(selected.constData()), size_t(selected.size())));
+        settings.pattern = QByteArray(reinterpret_cast<const char*>(snapshot.data()),
+                                      qsizetype(snapshot.size()));
+        settings.script = dialog.script();
+    }
+    settings.mode = dialog.blendMode();
+    settings.opacity = dialog.opacity();
+    settings.preserveTransparency = dialog.preserveTransparency();
+    settings.feather = dialog.feather();
+    settings.antiAlias = dialog.antiAlias();
+    fillSettings_ = settings;
+    fillPath(settings, subpath);
+}
+
+void PathsPanel::openStrokePathDialog(bool subpath)
+{
+    if (!view_ || !view_->has_document() || selectedRow() == -2
+        || (subpath && selectedSubpaths().isEmpty())) {
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setObjectName(QStringLiteral("strokePathDialog"));
+    dialog.setWindowTitle(subpath ? tr("Stroke Subpath") : tr("Stroke Path"));
+    auto* form = new QFormLayout(&dialog);
+    auto* tool = new QComboBox(&dialog);
+    tool->setObjectName(QStringLiteral("strokePathTool"));
+    const std::pair<ToolId, const char*> tools[] = {
+        {ToolId::Pencil, QT_TR_NOOP("Pencil")},
+        {ToolId::Brush, QT_TR_NOOP("Brush")},
+        {ToolId::Eraser, QT_TR_NOOP("Eraser")},
+        {ToolId::BackgroundEraser, QT_TR_NOOP("Background Eraser")},
+        {ToolId::CloneStamp, QT_TR_NOOP("Clone Stamp")},
+        {ToolId::PatternStamp, QT_TR_NOOP("Pattern Stamp")},
+        {ToolId::HistoryBrush, QT_TR_NOOP("History Brush")},
+        {ToolId::ArtHistoryBrush, QT_TR_NOOP("Art History Brush")},
+        {ToolId::Smudge, QT_TR_NOOP("Smudge")},
+        {ToolId::Blur, QT_TR_NOOP("Blur")},
+        {ToolId::Sharpen, QT_TR_NOOP("Sharpen")},
+        {ToolId::Dodge, QT_TR_NOOP("Dodge")},
+        {ToolId::Burn, QT_TR_NOOP("Burn")},
+        {ToolId::Sponge, QT_TR_NOOP("Sponge")},
+        {ToolId::MixerBrush, QT_TR_NOOP("Mixer Brush")},
+    };
+    for (const auto& [id, name] : tools) {
+        tool->addItem(tr(name), int(id));
+    }
+    tool->setCurrentIndex(tool->findData(int(strokeTool_)));
+    form->addRow(tr("Tool:"), tool);
+    auto* simulate = new QCheckBox(tr("Simulate Pressure"), &dialog);
+    simulate->setObjectName(QStringLiteral("strokeSimulatePressure"));
+    simulate->setChecked(simulatePressure_);
+    form->addRow(simulate);
+    QDialogButtonBox* buttons = okCancel(dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    form->addRow(buttons);
+    if (runDialog(dialog, this) != QDialog::Accepted) {
+        return;
+    }
+    strokeTool_ = static_cast<ToolId>(tool->currentData().toInt());
+    simulatePressure_ = simulate->isChecked();
+    strokePath(strokeTool_, simulatePressure_, subpath);
 }
 
 void PathsPanel::openMakeWorkPathDialog()
@@ -240,6 +328,7 @@ void PathsPanel::updatePanelMenu(QMenu* menu)
     const bool has = view_ && view_->has_document();
     const int row = selectedRow();
     const bool anyRow = has && row != -2;
+    const bool subpaths = anyRow && !selectedSubpaths().isEmpty();
     struct Entry {
         const char* label;
         bool enabled;
@@ -253,8 +342,10 @@ void PathsPanel::updatePanelMenu(QMenu* menu)
         {"Save Path…", has && row == kWorkRow, [this] { openSavePathDialog(); }},
         {"Make Work Path…", has && view_->has_selection(), [this] { openMakeWorkPathDialog(); }},
         {"Make Selection…", anyRow, [this] { openMakeSelectionDialog(); }},
-        {"Fill Path…", anyRow, [this] { fillPath(); }},
-        {"Stroke Path…", anyRow, [this] { strokePath(); }},
+        {"Fill Path…", anyRow, [this] { openFillPathDialog(false); }},
+        {"Fill Subpath…", subpaths, [this] { openFillPathDialog(true); }},
+        {"Stroke Path…", anyRow, [this] { openStrokePathDialog(false); }},
+        {"Stroke Subpath…", subpaths, [this] { openStrokePathDialog(true); }},
         {"Clipping Path…", has && paths_saved_count(*view_) > 0,
          [this] { openClippingPathDialog(); }},
         {"Panel Options…", true, [this] { openPanelOptions(); }},
