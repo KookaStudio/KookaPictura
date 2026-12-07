@@ -453,6 +453,9 @@ void ImageView::paintEvent(QPaintEvent* event)
     if (docSize_.isEmpty()) {
         return;
     }
+    outlineSampleImage_ = nullptr;
+    outlineSampleDocRect_ = QRect();
+    outlineSampleLevel_ = 0;
     const auto overview = birdsEye_;
     const double originalZoom = zoom_;
     const QPointF originalOffset = offset_;
@@ -569,15 +572,25 @@ void ImageView::paintEvent(QPaintEvent* event)
         };
         if (singleChannel() >= 0 && crop) {
             const QRectF target = targetRect(cropDoc);
-            painter.drawImage(target, channelImage(*crop, crop->cacheKey()));
+            const QImage& shown = channelImage(*crop, crop->cacheKey());
+            painter.drawImage(target, shown);
+            outlineSampleImage_ = &shown;
+            outlineSampleDocRect_ = cropDoc;
+            outlineSampleLevel_ = level;
             frameTiming.drawSamples(presentCache_.samples, sourceRect, target, painter);
         } else if (singleChannel() >= 0 && !image_.isNull()) {
             const QRectF visible = presentVisibleRect();
-            painter.drawImage(targetRect(visible), channelImage(image_, image_.cacheKey()),
-                              visible);
+            const QImage& shown = channelImage(image_, image_.cacheKey());
+            painter.drawImage(targetRect(visible), shown, visible);
+            outlineSampleImage_ = &shown;
+            outlineSampleDocRect_ = QRect(QPoint(0, 0), image_.size());
+            outlineSampleLevel_ = 0;
         } else if (crop) {
             const QRectF target = targetRect(cropDoc);
             painter.drawImage(target, *crop);
+            outlineSampleImage_ = crop;
+            outlineSampleDocRect_ = cropDoc;
+            outlineSampleLevel_ = level;
             frameTiming.drawSamples(presentCache_.samples, sourceRect, target, painter);
         } else {
             // No level crop (a live stroke, or no provider): draw only the
@@ -587,6 +600,9 @@ void ImageView::paintEvent(QPaintEvent* event)
             if (!visible.isEmpty() && !image_.isNull()) {
                 const QRectF target = targetRect(visible);
                 painter.drawImage(target, image_, visible);
+                outlineSampleImage_ = &image_;
+                outlineSampleDocRect_ = QRect(QPoint(0, 0), image_.size());
+                outlineSampleLevel_ = 0;
             } else if (!visible.isEmpty() && levelProvider_.crop) {
                 // A document canvas: level 0, cropped to what is on screen.
                 const QRect area = visible.toAlignedRect();
@@ -725,43 +741,7 @@ void ImageView::paintEvent(QPaintEvent* event)
         painter.restore();
     }
 
-    if (selectionPreviewVisible()) {
-        // Live tool rubber band, so the selection reads during the drag exactly
-        // as it will once committed. An open preview (Polygonal Lasso) is a
-        // polyline: no phantom closing edge until it commits. A solid preview
-        // draws white then black with no dash offset.
-        painter.setBrush(Qt::NoBrush);
-        painter.setPen(QPen(Qt::white, 0));
-        for (const QPolygonF& loop : previewContours_) {
-            if (selectionPreviewClosed_) {
-                painter.drawPolygon(loop);
-            } else {
-                painter.drawPolyline(loop);
-            }
-        }
-        QPen secondPen(Qt::black, 0,
-                       selectionPreviewSolid_ ? Qt::SolidLine : Qt::DashLine);
-        if (!selectionPreviewSolid_) {
-            secondPen.setDashOffset(antsPhase_);
-        }
-        painter.setPen(secondPen);
-        for (const QPolygonF& loop : previewContours_) {
-            if (selectionPreviewClosed_) {
-                painter.drawPolygon(loop);
-            } else {
-                painter.drawPolyline(loop);
-            }
-        }
-        if (previewOriginActive_) {
-            // 5 screen px whatever the zoom; the painter is in image space.
-            const double half = 2.5 / std::max(zoom_, 1e-6);
-            painter.setPen(QPen(Qt::black, 0));
-            painter.setBrush(Qt::white);
-            painter.drawRect(QRectF(previewOrigin_.x() - half, previewOrigin_.y() - half,
-                                    2 * half, 2 * half));
-            painter.setBrush(Qt::NoBrush);
-        }
-    }
+    paintSelectionPreview(painter);
 
     painter.restore();
 

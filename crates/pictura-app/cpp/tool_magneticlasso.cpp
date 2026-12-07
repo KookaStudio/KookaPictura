@@ -261,7 +261,7 @@ private:
         }
         // Closed: the straight connector back to the origin previews the edge
         // closing will add, as CS6 shows it.
-        canvas->setSelectionShapePreview({outline});
+        canvas->setLassoShapePreview({outline});
         if (!path_.isEmpty()) {
             canvas->setSelectionPreviewOrigin(QPointF(path_.first()));
         }

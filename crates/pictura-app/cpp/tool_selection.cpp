@@ -340,7 +340,7 @@ public:
         lassoPolygon_.clear();
         lassoPolygon_ << imagePos;
         if (ImageView* canvas = ctx.canvas()) {
-            canvas->setSelectionShapePreview({lassoPolygon_});
+            canvas->setLassoShapePreview({lassoPolygon_});
         }
         return true;
     }
@@ -357,7 +357,7 @@ public:
         v->lasso_add_point(qRound(imagePos.x()), qRound(imagePos.y()));
         lassoPolygon_ << imagePos;
         if (ImageView* canvas = ctx.canvas()) {
-            canvas->setSelectionShapePreview({lassoPolygon_});
+            canvas->setLassoShapePreview({lassoPolygon_});
         }
     }
 
@@ -470,7 +470,7 @@ public:
         polygonClock_.restart();
         v->lasso_add_point(qRound(imagePos.x()), qRound(imagePos.y()));
         if (ImageView* canvas = ctx.canvas()) {
-            canvas->setSelectionPreview({polygonPoints_}, false, /*solid=*/true);
+            canvas->setLassoPreview({polygonPoints_}, false, /*solid=*/true);
         }
         return true;
     }
@@ -481,7 +481,7 @@ public:
             if (ImageView* canvas = ctx.canvas()) {
                 QPolygonF preview = polygonPoints_;
                 preview << imagePos;
-                canvas->setSelectionPreview({preview}, false, /*solid=*/true);
+                canvas->setLassoPreview({preview}, false, /*solid=*/true);
             }
         }
     }

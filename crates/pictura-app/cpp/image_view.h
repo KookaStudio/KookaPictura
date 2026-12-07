@@ -3,6 +3,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QLineF>
 #include <QtCore/QList>
+#include <QtCore/QPair>
 #include <QtCore/QPointF>
 #include <QtCore/QRect>
 #include <QtCore/QRectF>
@@ -301,22 +302,22 @@ public:
     int antsTicksForTest() const { return antsTicks_; }
     QRect lastPaintRectForTest() const { return lastPaintRect_; }
 
-    // Live selection preview while a tool drags (the rubber band). Drawn with the
-    // same animated marching-ants pen as a committed selection, and replaced by
-    // the committed contour on release. Not affected by the Selection Edges
-    // toggle: the user is actively defining the selection. Empty clears. When
-    // `closed` is false the loops are drawn as open polylines (the Polygonal
-    // Lasso rubber band must not show a phantom closing edge).
-    void setSelectionPreview(const QList<QPolygonF>& loops, bool closed = true, bool solid = false);
+    // Live selection preview while a tool drags. `closed` false draws open
+    // polylines (the Polygonal Lasso band has no phantom closing edge).
+    void setSelectionPreview(const QList<QPolygonF>& loops, bool closed = true, bool solid = false,
+                             bool adaptive = false);
     void setTransformedSelectionPreview(const QList<QPolygonF>& loops);
     // Live selection shape: the rubber band, closed and clipped to the canvas.
     void setSelectionShapePreview(const QList<QPolygonF>& loops);
+    // Lasso previews choose their outline colours from the displayed image.
+    void setLassoPreview(const QList<QPolygonF>& loops, bool closed = true, bool solid = false);
+    void setLassoShapePreview(const QList<QPolygonF>& loops);
+    static QPair<QColor, QColor> lassoOutlineColorsFor(const QColor& background);
     void setSelectionResultPreview(const QList<QPolygonF>& loops, const QRect& band);
     const QPolygonF& selectionBandGuide() const { return selectionBandGuide_; }
     bool nonLeftReleaseWhileLeftHeld() const { return nonLeftReleaseWhileLeftHeld_; }
     void clearSelectionPreview();
-    // A click-driven lasso's origin: a small hollow square, fixed on screen,
-    // marking the point the outline closes to. Cleared with the preview.
+    // A click-driven lasso's origin marker, cleared with the preview.
     void setSelectionPreviewOrigin(const QPointF& imagePos);
     bool hasSelectionPreviewOriginForTest() const { return previewOriginActive_; }
     bool hasSelectionPreviewForTest() const { return !previewContours_.isEmpty(); }
@@ -326,6 +327,7 @@ public:
         return !previewContours_.isEmpty() && !selectionPreviewClosed_;
     }
     bool selectionPreviewSolidForTest() const { return selectionPreviewSolid_; }
+    bool selectionPreviewAdaptiveForTest() const { return selectionPreviewAdaptive_; }
     int selectionPreviewLoopCountForTest() const { return previewContours_.size(); }
     int selectionPreviewPointCountForTest() const
     {
@@ -333,13 +335,8 @@ public:
     }
     const QList<QPolygonF>& selectionPreviewContours() const { return previewContours_; }
 
-    // Move-tool live preview: draw a cached base plus the moved layer at a live
-    // image-space offset, so the drag never composites the document. `scale`
-    // is document pixels per image pixel: a preview built from the view is at
-    // the presented level. A patch preview with a null base draws only the
-    // layer over the live canvas. `above` is the layers over the moving group
-    // over transparency, drawn back on top so the preview keeps the stacking
-    // order (#1250); it is null when the moving group is topmost.
+    // Move-tool live preview: a cached base plus the moved layer at a live
+    // image-space offset; `above` restores the layers over the moving group.
     void beginMovePreview(const QImage& base, const QImage& layer, const QPointF& layerPos,
                           double opacity, std::optional<QPoint> basePos = std::nullopt,
                           int scale = 1, const QImage& above = QImage(),
@@ -366,11 +363,9 @@ public:
     void beginTransformOverlay();
     void setTransformPreview(double scaleX, double scaleY, double angleRadians, double dx,
                              double dy);
-    // Projective layer preview: nine space-separated coefficients in
-    // `QTransform(m11,m12,m13,m21,m22,m23,m31,m32,m33)` order, mapping source
-    // document space onto the target quad. Overrides the similarity preview
-    // until the next `beginTransformPreview`. An empty `sourceRect` samples the
-    // whole preview layer.
+    // Projective layer preview: nine `QTransform(m11..m33)` coefficients
+    // mapping source document space onto the target quad; an empty source
+    // rectangle samples the whole preview layer.
     void setTransformPreviewProjective(const std::array<double, 9>& coefficients,
                                        const QRectF& sourceRect);
     void setTransformQuad(const QPolygonF& corners);
@@ -877,6 +872,8 @@ private:
     void paintPathOverlay(QPainter& painter);
     void paintTypeOverlay(QPainter& painter);
     void paintMoveOutline(QPainter& painter);
+    void paintSelectionPreview(QPainter& painter);
+    QColor displayedOutlineColorAt(const QPointF& imagePos) const;
     QRectF moveOutline_;
     QPolygonF controlsBox_;
     QPointF rulerOrigin_;
@@ -952,8 +949,7 @@ private:
     void applyInitialView();
     void clampOffset();
     void updateAntsTimer();
-    // The widget region covered by the animated outline(s), for a partial
-    // repaint on each ants tick.
+    // The widget region covered by the animated outline(s), for an ants tick.
     QRect antsUpdateRect() const;
 
     struct PresentCache {
@@ -1100,6 +1096,10 @@ private:
     bool nonLeftReleaseWhileLeftHeld_ = false;
     bool selectionPreviewClosed_ = true;
     bool selectionPreviewSolid_ = false;
+    bool selectionPreviewAdaptive_ = false;
+    const QImage* outlineSampleImage_ = nullptr;
+    QRect outlineSampleDocRect_;
+    int outlineSampleLevel_ = 0;
     bool previewOriginActive_ = false;
     QPointF previewOrigin_;
     bool selectionEdgesVisible_ = true;
