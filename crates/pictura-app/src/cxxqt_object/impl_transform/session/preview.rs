@@ -217,6 +217,20 @@ pub(in crate::cxxqt_object) fn moving_layer_pixels(
     level: u32,
     gpu_compute: bool,
 ) -> Option<PixelBuffer> {
+    moving_layer_buffer(doc, path, region, level, gpu_compute)
+        .map(|buffer| pictura_codec::buffer_to_srgb(doc, &buffer).into_owned())
+}
+
+/// [`moving_layer_pixels`] before the display conversion: the layer over
+/// `region` in the document's working colour space, so a Move preview can blend
+/// it over the backdrop with the compositor's own formulas (#832).
+pub(super) fn moving_layer_buffer(
+    doc: &pictura_core::Document,
+    path: &str,
+    region: PsdRect,
+    level: u32,
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
     if region.width() <= 0 || region.height() <= 0 {
         return None;
     }
@@ -263,7 +277,7 @@ pub(in crate::cxxqt_object) fn moving_layer_pixels(
         };
         let (buffer, _) =
             pictura_render::composite(pictura_render::CompositeRequest::whole(source, gpu_compute));
-        Some(pictura_codec::buffer_to_srgb(source, &buffer).into_owned())
+        Some(buffer)
     } else {
         let reduced =
             FilterProxy::new(&single, None, whole, 1.0 / f64::from(1u32 << level))?.into_document();
@@ -673,6 +687,33 @@ pub(super) fn backdrop_patch(
         buffer_to_image(&pictura_codec::buffer_to_srgb(doc, &rendered)),
         (rect.left.max(0), rect.top.max(0)),
     ))
+}
+
+/// The whole document composited with `paths` hidden, as a working-space RGBA
+/// buffer. The paths' reach is region-composited into the authoritative
+/// composite, so this costs no whole-document composite; a composite that
+/// cannot bound their reach falls back to one.
+pub(super) fn hidden_composite_buffer(
+    doc: &pictura_core::Document,
+    paths: &[String],
+    gpu_compute: bool,
+) -> Option<PixelBuffer> {
+    if let Some(rect) = backdrop_patch_rect(doc, paths) {
+        if doc.has_stored_composite() {
+            if let Some((x0, y0, ..)) = clamp_region(rect, doc.width, doc.height) {
+                let (rendered, _) =
+                    pictura_render::composite(pictura_render::CompositeRequest::region(
+                        &hidden(doc, paths),
+                        rect,
+                        gpu_compute,
+                    ));
+                let mut base = doc.composite.buffer().clone();
+                pictura_render::patch_buffer_region(&mut base, &rendered, x0, y0);
+                return Some(base);
+            }
+        }
+    }
+    Some(current_buffer(&hidden(doc, paths), gpu_compute))
 }
 
 /// The moving pixels of [`build_transform_preview`] and their document-space

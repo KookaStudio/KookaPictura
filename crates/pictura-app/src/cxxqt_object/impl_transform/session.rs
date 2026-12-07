@@ -21,12 +21,14 @@ use pictura_core::{BlendMode, LayerStack, PsdRect};
 /// A transform whose layer rect reaches this area runs its engine on a worker.
 const DEFERRED_TRANSFORM_PIXELS: u64 = 4_000_000;
 
+mod blend_preview;
 mod move_preview;
 mod preview;
 mod readouts;
 mod selection;
 mod view_preview;
 
+pub(in crate::cxxqt_object) use blend_preview::BlendPreview;
 use preview::{build_transform_preview, transform_preview_above, transform_preview_bytes};
 pub(in crate::cxxqt_object) use preview::{
     moving_layer_pixels, rendered_transform_group, set_transform_preview_pixels_for_test,

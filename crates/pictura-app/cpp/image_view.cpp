@@ -211,6 +211,7 @@ void ImageView::beginTransformPreview(const QImage& base, const QImage& layer,
     moveAbove_ = above;
     moveAbovePos_ = abovePos;
     moveAboveScale_ = std::max(1, aboveScale);
+    moveSourceComposition_ = false;
     movePreviewActive_ = true;
     transformActive_ = true;
     transformScaleX_ = 1.0;
@@ -244,6 +245,7 @@ void ImageView::beginTransformOverlay()
     moveAbove_ = QImage();
     moveAbovePos_.reset();
     moveAboveScale_ = 1;
+    moveSourceComposition_ = false;
     transformActive_ = true;
     transformScaleX_ = 1.0;
     transformScaleY_ = 1.0;
@@ -318,6 +320,7 @@ void ImageView::clearTransformPreview()
     moveAbove_ = QImage();
     moveAbovePos_.reset();
     moveAboveScale_ = 1;
+    moveSourceComposition_ = false;
     moveDelta_ = QPointF();
     moveOpacity_ = 1.0;
     moveScale_ = 1;
@@ -530,9 +533,15 @@ void ImageView::paintEvent(QPaintEvent* event)
         // at 100%, 64 MP ≈ 4× that at 200%). Drawing directly is a steady
         // ~3–4 ms/frame at any zoom and removes the drag-start hitch.
         painter.drawImage(QPointF(0.0, 0.0), moveBase_);
+        if (moveSourceComposition_) {
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+        }
         painter.setOpacity(moveOpacity_);
         painter.drawImage(moveLayerPos_ + moveDelta_, moveLayer_);
         painter.setOpacity(1.0);
+        if (moveSourceComposition_) {
+            painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        }
         presentCacheRebuiltLastPaint_ = false;
     } else {
         const int before = presentCache_.rebuilds;
@@ -653,11 +662,17 @@ void ImageView::paintEvent(QPaintEvent* event)
         if (transformActive_) {
             paintTransformLayer(painter);
         } else {
+            if (moveSourceComposition_) {
+                painter.setCompositionMode(QPainter::CompositionMode_Source);
+            }
             painter.setOpacity(moveOpacity_);
             painter.drawImage(
                 QRectF(moveLayerPos_ + moveDelta_, QSizeF(moveLayer_.size()) * moveScale_),
                 moveLayer_);
             painter.setOpacity(1.0);
+            if (moveSourceComposition_) {
+                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            }
         }
     }
     // A layer below others: draw the layers above the moving group back over

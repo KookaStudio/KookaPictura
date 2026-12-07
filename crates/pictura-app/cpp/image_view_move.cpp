@@ -15,7 +15,7 @@ namespace pictura {
 void ImageView::beginMovePreview(const QImage& base, const QImage& layer, const QPointF& layerPos,
                                  double opacity, std::optional<QPoint> basePos, int scale,
                                  const QImage& above, std::optional<QPoint> abovePos,
-                                 int aboveScale, bool movesLayer)
+                                 int aboveScale, bool movesLayer, bool sourceComposition)
 {
     moveBase_ = base;
     moveBasePos_ = basePos;
@@ -28,6 +28,7 @@ void ImageView::beginMovePreview(const QImage& base, const QImage& layer, const 
     moveAbovePos_ = abovePos;
     moveAboveScale_ = std::max(1, aboveScale);
     movePreviewMovesLayer_ = movesLayer;
+    moveSourceComposition_ = sourceComposition;
     movePreviewCommitted_ = false;
     movePreviewActive_ = true;
     update();
@@ -59,6 +60,7 @@ void ImageView::endMovePreview()
     moveOpacity_ = 1.0;
     moveScale_ = 1;
     movePreviewMovesLayer_ = false;
+    moveSourceComposition_ = false;
     movePreviewCommitted_ = false;
     update();
 }
