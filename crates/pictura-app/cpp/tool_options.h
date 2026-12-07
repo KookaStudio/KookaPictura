@@ -190,6 +190,10 @@ struct PenOptions {
     int magneticContrast = 20;
     int magneticFrequency = 60;
     bool magneticPressure = false;
+    // The live mirror (#691), a Kooka extension: 0 Off, 1 Vertical,
+    // 2 Horizontal; the axis at this fraction of the document's width or height.
+    int mirrorAxis = 0;
+    double mirrorPosition = 0.5;
 };
 
 // The shape tools' options bar, shared by the six tools: Mode 0 Shape /
@@ -252,6 +256,9 @@ struct ShapeOptions {
     double activeWidth = 0.0;
     double activeHeight = 0.0;
     bool linkSize = false;
+    // The live mirror (#691), as on PenOptions.
+    int mirrorAxis = 0;
+    double mirrorPosition = 0.5;
 };
 
 // The Type tools' options bar, shared by all four (the tool is the
@@ -367,6 +374,8 @@ inline PenOptions clampOptions(PenOptions options)
     options.magneticContrast = std::clamp(options.magneticContrast, 1, 100);
     options.magneticFrequency = std::clamp(options.magneticFrequency, 0, 100);
     options.mode = std::clamp(options.mode, 0, 2);
+    options.mirrorAxis = std::clamp(options.mirrorAxis, 0, 2);
+    options.mirrorPosition = std::clamp(options.mirrorPosition, 0.0, 1.0);
     return options;
 }
 
@@ -393,6 +402,8 @@ inline ShapeOptions clampOptions(ShapeOptions options)
     options.strokeKind = std::clamp(options.strokeKind, 1, 3);
     options.strokeLine = std::clamp(options.strokeLine, 0, 2);
     options.pathOperation = std::clamp(options.pathOperation, 0, 4);
+    options.mirrorAxis = std::clamp(options.mirrorAxis, 0, 2);
+    options.mirrorPosition = std::clamp(options.mirrorPosition, 0.0, 1.0);
     options.geometry = std::clamp(options.geometry, 0, 3);
     options.fixedWidth = std::max(options.fixedWidth, 0.01);
     options.fixedHeight = std::max(options.fixedHeight, 0.01);

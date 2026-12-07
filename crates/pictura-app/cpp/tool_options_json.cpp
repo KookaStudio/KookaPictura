@@ -105,6 +105,8 @@ template <typename F> void fields(PenOptions& o, F&& f)
     f("magneticContrast", o.magneticContrast);
     f("magneticFrequency", o.magneticFrequency);
     f("magneticPressure", o.magneticPressure);
+    f("mirrorAxis", o.mirrorAxis);
+    f("mirrorPosition", o.mirrorPosition);
 }
 
 template <typename F> void fields(ShapeOptions& o, F&& f)
@@ -135,6 +137,8 @@ template <typename F> void fields(ShapeOptions& o, F&& f)
     f("smoothIndents", o.smoothIndents);
     f("alignEdges", o.alignEdges);
     f("linkSize", o.linkSize);
+    f("mirrorAxis", o.mirrorAxis);
+    f("mirrorPosition", o.mirrorPosition);
 }
 
 template <typename F> void fields(CropSettings& o, F&& f)

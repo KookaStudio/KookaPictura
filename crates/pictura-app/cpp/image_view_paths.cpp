@@ -30,11 +30,25 @@ void showWorkPathOverlay(ImageView& canvas, PictureView* view)
 void ImageView::clearPathOverlay()
 {
     if (pathOverlay_.curve.isEmpty() && pathOverlay_.anchors.isEmpty()
-        && pathOverlay_.preview.isEmpty()) {
+        && pathOverlay_.preview.isEmpty() && pathOverlay_.mirrorAxis.isNull()) {
         return;
     }
     pathOverlay_ = PathOverlay();
     update();
+}
+
+QList<QPointF> ImageView::pathOverlaySelectedAnchorPositionsForTest() const
+{
+    if (pathOverlay_.anchorsSolid) {
+        return pathOverlay_.anchors;
+    }
+    QList<QPointF> selected;
+    for (int index : pathOverlay_.selectedAnchors) {
+        if (index >= 0 && index < pathOverlay_.anchors.size()) {
+            selected.append(pathOverlay_.anchors[index]);
+        }
+    }
+    return selected;
 }
 
 void ImageView::setPathOverlayVisible(bool on)
@@ -49,7 +63,9 @@ void ImageView::setPathOverlayVisible(bool on)
 void ImageView::paintPathOverlay(QPainter& painter)
 {
     const PathOverlay& o = pathOverlay_;
-    if (!pathOverlayVisible_ || (o.curve.isEmpty() && o.anchors.isEmpty() && o.preview.isEmpty())) {
+    if (!pathOverlayVisible_
+        || (o.curve.isEmpty() && o.anchors.isEmpty() && o.preview.isEmpty()
+            && o.mirrorAxis.isNull())) {
         return;
     }
     const QTransform toWidget = imageToUnrotated();
@@ -59,6 +75,22 @@ void ImageView::paintPathOverlay(QPainter& painter)
     painter.setClipping(false);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setBrush(Qt::NoBrush);
+
+    // The mirror axis: a dash-dot line, white under blue like the curve.
+    if (!o.mirrorAxis.isNull()) {
+        const QLineF axis = toWidget.map(o.mirrorAxis);
+        painter.setPen(QPen(Qt::white, 2.4));
+        painter.drawLine(axis);
+        painter.setPen(QPen(blue, 1.0, Qt::DashDotLine));
+        painter.drawLine(axis);
+        // The grips that drag it, one at each end.
+        painter.setPen(QPen(blue, 1.2));
+        painter.setBrush(blue);
+        for (const QPointF& end : {axis.p1(), axis.p2()}) {
+            painter.drawRect(QRectF(end.x() - 3.5, end.y() - 3.5, 7.0, 7.0));
+        }
+        painter.setBrush(Qt::NoBrush);
+    }
 
     // White under blue reads over light and dark pixels alike.
     const QPainterPath curve = toWidget.map(o.curve);

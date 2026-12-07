@@ -15,6 +15,9 @@
 //!
 //! Ported from photorust's `core/src/path.rs`.
 
+mod mirror;
+pub use mirror::MirrorAxis;
+
 /// Which of a point's two handles.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HandleSide {

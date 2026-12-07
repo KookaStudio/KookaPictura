@@ -8,7 +8,8 @@
 // proportions); Alt grows it from the press point. The modifiers are read live,
 // so pressing one mid-drag changes the preview. A click instead opens the
 // tool's Create dialog and places the shape at the click (or centred on it);
-// the Line has no dialog, so a click draws nothing.
+// the Line has no dialog, so a click draws nothing. The Kooka-extension Mirror
+// (#691) adds the reflection to the preview and the landed shape.
 // Outside Path mode the active shape layer's outline is drawn with its anchors,
 // ready for Direct Selection, and its fill, stroke, and size are mirrored into
 // the options bar, whose edits restyle or resize it. The geometry gear can
@@ -21,6 +22,7 @@
 #include "tool_handler.h"
 
 #include "image_view.h"
+#include "path_mirror.h"
 #include "path_overlay.h"
 #include "shape_dialogs.h"
 #include "tools.h"
@@ -185,6 +187,7 @@ public:
     void onDeactivate(ToolServices& ctx) override
     {
         ctx.setDragging(false);
+        axisDrag_ = false;
         if (ImageView* canvas = ctx.canvas()) {
             canvas->clearPathOverlay();
         }
@@ -214,6 +217,11 @@ public:
         if (!v || !v->has_document()) {
             return true;
         }
+        const double zoom = ctx.canvas() ? qMax(ctx.canvas()->zoom(), 1e-6) : 1.0;
+        if (mirror(ctx).onGrip(imagePos, 8.0 / zoom)) {
+            axisDrag_ = true;
+            return true;
+        }
         clickPress_ = imagePos;
         press_ = ctx.snapTargets().snapPoint(imagePos);
         ctx.setDragging(true);
@@ -222,6 +230,15 @@ public:
 
     void onMove(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
+        if (axisDrag_) {
+            ShapeOptions o = shape_->get();
+            o.mirrorPosition = mirror(ctx).positionAt(imagePos);
+            // A tool option, not an edit of the active shape layer.
+            syncing_ = true;
+            shape_->set(o);
+            syncing_ = false;
+            return;
+        }
         if (ctx.dragging()) {
             refreshOverlay(ctx, outlinePath(dragSpec(ctx, imagePos, mods)));
         }
@@ -229,6 +246,11 @@ public:
 
     void onRelease(ToolServices& ctx, const QPointF& imagePos, Qt::KeyboardModifiers mods) override
     {
+        if (axisDrag_) {
+            axisDrag_ = false;
+            refreshOverlay(ctx, {});
+            return;
+        }
         if (!ctx.dragging()) {
             return;
         }
@@ -248,7 +270,10 @@ public:
             }
         } else {
             const ShapeSpec spec = dragSpec(ctx, imagePos, mods);
-            const QRectF drawn = outlinePath(spec).boundingRect();
+            ShapeSpec unmirrored = spec;
+            unmirrored.mirror_axis = 0;
+            unmirrored.outline.clear();
+            const QRectF drawn = outlinePath(unmirrored).boundingRect();
             if (land(ctx, *v, spec) && !drawn.isEmpty()) {
                 values_.width = drawn.width();
                 values_.height = drawn.height();
@@ -305,6 +330,43 @@ private:
         spec.fill_mode = o.paintMode;
         spec.fill_opacity = o.paintOpacity;
         spec.fill_antialias = o.paintAntialias;
+        const PathMirror m = mirror(ctx);
+        spec.mirror_axis = m.on() ? m.axis : 0;
+        spec.mirror_at = m.at;
+        return spec;
+    }
+
+    PathMirror mirror(ToolServices& ctx) const
+    {
+        const PictureView* v = ctx.view();
+        if (!v || !v->has_document()) {
+            return {};
+        }
+        const ShapeOptions o = shape_->get();
+        return PathMirror::of(o.mirrorAxis, o.mirrorPosition,
+                              QSizeF(v->document_width(), v->document_height()));
+    }
+
+    // Under a live mirror, a shape that overlaps its reflection is united with
+    // it, so the even-odd fill does not cut the overlap out.
+    // ponytail: Qt's path booleans return polygons, as for Combine; the
+    // ceiling is curve fidelity of overlapping mirrored shapes.
+    static ShapeSpec unitedWithMirror(ShapeSpec spec)
+    {
+        if (spec.mirror_axis == 0) {
+            return spec;
+        }
+        ShapeSpec drawnSpec = spec;
+        drawnSpec.mirror_axis = 0;
+        const QPainterPath drawn = outlinePath(drawnSpec);
+        PathMirror m;
+        m.axis = spec.mirror_axis;
+        m.at = spec.mirror_at;
+        const QPainterPath reflected = m.reflection().map(drawn);
+        if (!drawn.intersects(reflected)) {
+            return spec;
+        }
+        spec.outline = encodePath(drawn.united(reflected));
         return spec;
     }
 
@@ -334,7 +396,7 @@ private:
             spec.y0 = end.y() - (o.fromCenter ? o.fixedHeight / 2.0 : 0.0);
             spec.x1 = spec.x0 + o.fixedWidth;
             spec.y1 = spec.y0 + o.fixedHeight;
-            return spec;
+            return unitedWithMirror(spec);
         }
         spec.x0 = press_.x();
         spec.y0 = press_.y();
@@ -342,7 +404,7 @@ private:
         spec.y1 = end.y();
         spec.shift = mods.testFlag(Qt::ShiftModifier) || (boxed() && o.geometry == 1);
         spec.alt = mods.testFlag(Qt::AltModifier) || (boxed() && o.fromCenter);
-        return spec;
+        return unitedWithMirror(spec);
     }
 
     static QPainterPath outlinePath(const ShapeSpec& spec)
@@ -399,7 +461,7 @@ private:
         spec.indent = values_.indent;
         spec.smooth_corners = values_.smoothCorners;
         spec.smooth_indents = values_.smoothIndents;
-        land(ctx, v, spec);
+        land(ctx, v, unitedWithMirror(spec));
     }
 
     // Combine the new outline with the target through Qt's path booleans.
@@ -593,6 +655,7 @@ private:
             }
         }
         overlay.preview = outline;
+        overlay.mirrorAxis = mirror(ctx).line();
         canvas->setPathOverlay(overlay);
     }
 
@@ -604,6 +667,7 @@ private:
     CreateShapeValues values_;
     bool dialogSeeded_ = false;
     bool syncing_ = false;
+    bool axisDrag_ = false;
     std::shared_ptr<ShapeGroup> shape_;
 };
 

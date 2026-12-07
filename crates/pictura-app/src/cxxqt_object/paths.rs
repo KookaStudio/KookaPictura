@@ -15,16 +15,19 @@
 //! pulling its handles, dragging a handle, anchor, or component) record nothing
 //! until the handler calls `path_commit_anchor` / `path_commit_convert` /
 //! `path_commit_drag` on release. Ending or
-//! resuming a drawing session records nothing.
+//! resuming a drawing session records nothing, except that ending one under
+//! the live mirror records the reflection it adds (see `mirror`).
 //!
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod mirror;
 mod type_target;
 
 use super::layer_path::{layer_kind_path, layer_lock_path};
 use super::qobject::PictureView;
 pub(super) use imp::*;
+use mirror::{path_finish_live, path_mirror_owed, path_set_mirror};
 pub(super) use type_target::*;
 
 #[cxx_qt::bridge]
@@ -114,8 +117,17 @@ pub mod ffi {
         /// Close the subpath being drawn and, when it is the Work Path, also save a copy named `name`; records one "Close Path" state. False as for `path_close`.
         fn path_close_and_save(view: Pin<&mut PictureView>, name: &QString) -> bool;
 
-        /// End the drawing session, leaving the subpath open. No history.
+        /// End the drawing session, leaving the subpath open. No history, unless the live mirror adds the subpath's reflection: then one "Mirror Path" state.
         fn path_finish(view: Pin<&mut PictureView>);
+
+        /// As `path_finish`, but a mirror is added without a state: the caller records its output (a shape layer, a stroke) at once.
+        fn path_finish_live(view: Pin<&mut PictureView>);
+
+        /// The Pen's live mirror (#691): `axis` 0 Off, 1 Vertical at x = `at`, 2 Horizontal at y = `at`, in document pixels. A subpath begun with it on gains its reflection when it ends; an end within `tolerance` px of the axis joins it. No history.
+        fn path_set_mirror(view: Pin<&mut PictureView>, axis: i32, at: f64, tolerance: f64);
+
+        /// Whether the subpath being drawn will gain its reflection when it ends.
+        fn path_mirror_owed(view: &PictureView) -> bool;
 
         /// End the drawing session and, when it is the Work Path, save a copy named `name`; records one "Save Path" state. The saved index, or -1 when nothing was being drawn.
         fn path_finish_and_save(view: Pin<&mut PictureView>, name: &QString) -> i32;
