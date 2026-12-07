@@ -67,6 +67,9 @@ pub(in crate::cxxqt_object) struct DocumentSession {
     pub(in crate::cxxqt_object) history_log: crate::history_log::DocumentLog,
     pub(in crate::cxxqt_object) history_log_detail: Option<String>,
     pub(in crate::cxxqt_object) history_log_save_warning: Option<&'static str>,
+    /// An open history group: captures are deferred and recorded as one state
+    /// when it closes (see `history_group.rs`).
+    pub(in crate::cxxqt_object) history_group: Option<super::history_group::HistoryGroup>,
     /// The last destructive effect's pre-effect and post-effect pixels, for
     /// `Edit > Fade`. Cleared by any later edit or history restore.
     pub(in crate::cxxqt_object) fade: Option<FadeState>,
@@ -350,7 +353,7 @@ impl DocumentSession {
         self.capture_with(target, label, bump_revision, hint, true)
     }
 
-    fn capture_with(
+    pub(super) fn capture_with(
         &mut self,
         target: &LayerTarget,
         label: &str,
@@ -358,6 +361,19 @@ impl DocumentSession {
         hint: Option<&[PsdRect]>,
         bookkeeping: bool,
     ) -> bool {
+        if self.doc.is_none() {
+            return false;
+        }
+        if let Some(group) = self.history_group.as_mut() {
+            group.defer(target, hint);
+            if bookkeeping {
+                self.dirty = true;
+                if bump_revision {
+                    self.content_revision = self.content_revision.wrapping_add(1);
+                }
+            }
+            return true;
+        }
         let Some(doc) = self.doc.as_mut() else {
             return false;
         };
