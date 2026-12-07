@@ -292,6 +292,16 @@ void PicturaMainWindow::refreshLayerEdges(DocEntry& doc)
         || !effectiveExtra(command_ids::ViewShowLayerEdges, showLayerEdges_)) {
         return;
     }
+    // A type edit session hides the layer it edits and previews the new text on
+    // the canvas; the layer's content bounds still describe the text before the
+    // edit, so no used-character bbox is drawn until the session ends.
+    const TextSession* session = tools_ ? tools_->textSession() : nullptr;
+    if (session && session->textActive() && tools_->view() == view) {
+        doc.layerEdges = DocEntry::LayerEdgeCache{view->active_layer_path(),
+                                                  view->canvas_revision(), QString(), QRectF()};
+        forEachCanvas(doc, [](ImageView* canvas) { canvas->setLayerEdges(QRectF()); });
+        return;
+    }
     const QString active = view->active_layer_path();
     const quint64 revision = view->canvas_revision();
     // A Move changes the layer's rect before (or without) a canvas revision on
@@ -355,6 +365,16 @@ void PicturaMainWindow::wireViewStateSignals()
     }
     connect(tools_, &ToolController::activeToolChanged, this,
             [this](ToolId) { refreshViewOverlays(); });
+    // Entering or leaving a type edit session hides or restores the edited
+    // layer's used-character bbox (View > Show > Layer Edges).
+    connect(tools_, &ToolController::textEditingChanged, this, [this](bool) {
+        if (!documents_) {
+            return;
+        }
+        for (DocEntry* doc : documents_->docs()) {
+            refreshLayerEdges(*doc);
+        }
+    });
     viewStateSignalsWired_ = true;
     applyViewState();
 }
