@@ -17,7 +17,7 @@ nothing.
   50 %, 66 %, separator, 100 %, separator, 200 %…1600 %, separator, Actual Pixels,
   Fit in View, Fit on Screen.
 - **Wheel zoom.** A mouse wheel over the preview zooms one level.
-- **Thumbnails toggle.** The toggle uses the Lucide `panel-right-close` /
+- **Thumbnails toggle.** The toggle uses the previous outline set `panel-right-close` /
   `panel-right-open` icon and the same flat button surface as the other icon
   buttons, instead of the «/» text glyph.
 - **Slider activates its value box.** Clicking a parameter slider focuses the
@@ -47,7 +47,7 @@ performance improvement is tracked separately (issue #452).
 - `crates/pictura-app/cpp/filter_param_controls.cpp` — slider press focuses the
   spin box.
 - `assets/icons/panel.rightClose.svg`, `panel.rightOpen.svg` (new) +
-  `assets/icons/lucide-map.json` + `assets/pictura.qrc`.
+  `the archived icon source map` + `assets/pictura.qrc`.
 - `crates/pictura-app/cpp/tests/tst_filter_gallery.cpp` — zoom drop-down, wheel,
   and slider-focus checks.
 - No new dependency, no engine-crate or cxx-qt bridge change.

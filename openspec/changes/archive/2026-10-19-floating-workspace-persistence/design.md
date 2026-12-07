@@ -155,7 +155,7 @@ vetoed.
 
 `PanelGroup` gains a flyout-only close button in `headerCorner_`, inserted
 between the drag grip and the per-widget menu button. It reuses
-`panel.columnsTwo` (Lucide chevrons-right), uses a matching icon size, tooltip,
+`panel.columnsTwo` (the previous outline set chevrons-right), uses a matching icon size, tooltip,
 and auto-raise, emits `flyoutCloseRequested`, and `PanelColumn::wireGroup()`
 routes that to `closeIconFlyout()`. A new `setFlyout(bool)` toggles its
 visibility; `openIconFlyout()` calls `setFlyout(true)` and every

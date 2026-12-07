@@ -422,7 +422,7 @@
 * **adjust:** apply tonal adjustments at native depth ([62c5bd3](https://github.com/KookaStudio/KookaPictura/commit/62c5bd32eec8eab21a2f81d2ce0bbb63c648bb74))
 * **adjust:** decode and encode PSD Gradient Map adjustment layers ([a0b69af](https://github.com/KookaStudio/KookaPictura/commit/a0b69afccb430b95748d896cf1de61d2f2fbaced))
 * adjustment dialogs, Image ▸ Mode, and Properties canvas section ([#181](https://github.com/KookaStudio/KookaPictura/issues/181)) ([#182](https://github.com/KookaStudio/KookaPictura/issues/182)) ([1fe2f98](https://github.com/KookaStudio/KookaPictura/commit/1fe2f986bd4618912f751e575818ae495df14379))
-* adopt Lucide as the icon base ([#142](https://github.com/KookaStudio/KookaPictura/issues/142)) ([#154](https://github.com/KookaStudio/KookaPictura/issues/154)) ([805ab83](https://github.com/KookaStudio/KookaPictura/commit/805ab835404d646ce416d71d167a927e3b166a53))
+* adopt an SVG icon base ([#142](https://github.com/KookaStudio/KookaPictura/issues/142)) ([#154](https://github.com/KookaStudio/KookaPictura/issues/154)) ([805ab83](https://github.com/KookaStudio/KookaPictura/commit/805ab835404d646ce416d71d167a927e3b166a53))
 * **app:** add an opt-in local control server for agentic testing ([72884cb](https://github.com/KookaStudio/KookaPictura/commit/72884cbb8e688645f72619670458f33f6b6e2e06))
 * **app:** add Assign Profile and Convert to Profile commands ([86e282b](https://github.com/KookaStudio/KookaPictura/commit/86e282b1bad6676e8790805bd8a30574b07d7cb2))
 * **app:** add Free Transform on place with an interactive session ([b891a16](https://github.com/KookaStudio/KookaPictura/commit/b891a168efcbf221c4f019a5a0a00bb28f78113f))

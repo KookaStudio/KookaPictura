@@ -50,7 +50,7 @@ ratio and a spirit-level button that toggles a straighten line mode; a grid
 overlay menu button and a settings (cog) menu button; `Delete Cropped Pixels` and
 a disabled `Content-Aware` placeholder; a reset button; and cancel and apply
 buttons. Every icon button (swap-aspect, spirit-level, grid, cog, reset, cancel,
-apply) SHALL use a Lucide SVG icon, not a text glyph. In ratio mode the `W`/`H`
+apply) SHALL use a the previous outline set SVG icon, not a text glyph. In ratio mode the `W`/`H`
 fields SHALL show the aspect-ratio values and editing them SHALL set a custom
 ratio; only the `W x H x Resolution` entry SHALL show the pixel width/height and
 a resolution field with a unit. `New Crop Preset...` SHALL add the current ratio
@@ -64,10 +64,10 @@ composite behind a fixed box, and the mode also decides the initial state
 (Classic boxless, Modern a centered preview box). The crop options (mode, grid
 overlay, ratio, and Delete Cropped Pixels) SHALL persist across restarts.
 
-#### Scenario: Crop option buttons use Lucide icons [ltf_crop_icons]
+#### Scenario: Crop option buttons use the previous outline set icons [ltf_crop_icons]
 
 - **WHEN** the Crop options bar is shown
-- **THEN** the swap-aspect, spirit-level, grid, cog, reset, cancel, and apply buttons each carry a Lucide SVG icon and no text glyph
+- **THEN** the swap-aspect, spirit-level, grid, cog, reset, cancel, and apply buttons each carry a the previous outline set SVG icon and no text glyph
 
 #### Scenario: Classic vs Modern drag mode [ltf_crop_mode]
 

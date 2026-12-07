@@ -20,7 +20,7 @@
 
 ## 3. Icons
 
-- [x] 3.1 `theme.sun` / `theme.moon` (lucide-static, ISC) and `link.github` /
+- [x] 3.1 `theme.sun` / `theme.moon` (the pinned outline SVG package, ISC) and `link.github` /
   `link.discord` (simple-icons, CC0); listed in `assets/pictura.qrc` with
   `assets/PROVENANCE.md` entries.
 

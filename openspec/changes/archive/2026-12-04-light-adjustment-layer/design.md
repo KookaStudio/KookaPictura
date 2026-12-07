@@ -74,7 +74,7 @@ so undo and recording come from the existing path.
 ### Icon
 
 `assets/icons/adjustments.light.svg` is a copy of the vendored
-`theme.sun.svg`, mapped as `{"kind": "lucide", "slug": "sun", "match":
+`theme.sun.svg`, mapped as `{"kind": "the previous outline set", "slug": "sun", "match":
 "good"}` and listed in `assets/pictura.qrc`. Nothing new needs provenance.
 
 ## Risks

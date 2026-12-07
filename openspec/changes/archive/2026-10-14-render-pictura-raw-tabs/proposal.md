@@ -53,4 +53,4 @@ omits them because Adobe drops default-valued keys.
   from a reference file).
 - **Docs**: `docs/dev/camera-raw-cc-notes.md` §Fltr key map (carries `TASK-ALLOWS-DOCS`).
 - **Out of scope**: the tabbed dialog, live preview, and histogram (#395), including the
-  Lucide tab icons; Presets and Snapshots carry no render stage here.
+  the previous outline set tab icons; Presets and Snapshots carry no render stage here.

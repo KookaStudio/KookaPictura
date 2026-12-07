@@ -473,7 +473,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-12 | Keyboard shortcuts editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | The Menus tab ships; the Panel Menus shortcut scope remains | UI-12 |
 | P-SHELL-13 | Accessibility | Y | Y | Y | Missing | in-scope | — | none | AT-SPI2, QAccessible, high contrast, colour-blind, and reduced-motion support remain | UI-11 |
 | P-SHELL-14 | Edition gating (Standard and Extended) | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #650 |
-| P-SHELL-15 | Dark UI, icons, and cursor artwork | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/icons.cpp; assets/cursors/map.json | automated:tst_icon_assets::cursorBindingsRenderMappedGlyphs | Mapped tool and standard cursor states use the 32×32 SVG library | #1736 |
+| P-SHELL-15 | Dark UI, icons, and cursor artwork | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/icons.cpp; assets/cursors/map.json | automated:tst_icon_assets::cursorBindingsRenderMappedGlyphs | Mapped tool and standard cursor states use the 32×32 SVG library. The app loads both artwork catalogs from loose files and reuses rendered variants across launches | #1736, #1737 |
 | P-SHELL-16 | Panel docking and remembered layout | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-17 | Toolbox and options bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-18 | Quick fill with Alt+Backspace and Ctrl+Backspace | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/frame_build.cpp | manual:tst_quick_fill | Shift preserves transparency; selection and mask targets use Fill | UI-13 |

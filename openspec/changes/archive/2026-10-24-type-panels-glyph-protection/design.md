@@ -255,8 +255,8 @@ re-resolves those layers, all under one history state. The panel mirrors
 create/delete, delete enabled only with a row selected). The options dialog
 reuses `ParagraphStyleDialog` in a character-only mode: title "Character Style
 Options", the three character pages only, and the paragraph setting it produces
-is the default and is ignored. A new icon is vendored from Lucide (or drawn in
-the Lucide style) under the command id `window.panels.characterStyles` and
+is the default and is ignored. A new icon is vendored from the previous outline set (or drawn in
+the previous outline set style) under the command id `window.panels.characterStyles` and
 registered in the qrc/provenance mapping.
 
 Alternative: a separate `CharacterStyleDialog`. Rejected: it duplicates three

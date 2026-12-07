@@ -16,7 +16,7 @@ written (AGENTS.md workflow).
 
 - [x] 2.1 Add `view.quickCompare` to the catalogue, `const_names`,
       `NON_RECORDABLE`, both golden TSVs, and the regenerated `command_ids.h`.
-- [x] 2.2 Add the `view.quickCompare` icon, its `lucide-map.json` entry and its
+- [x] 2.2 Add the `view.quickCompare` icon, its `the previous outline set-map.json` entry and its
       `pictura.qrc` row; add the command to `public_docs/menu-view.md`.
 
 ## 3. Canvas

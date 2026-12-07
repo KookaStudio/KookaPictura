@@ -4,7 +4,7 @@
 
 ### Requirement: Panel item glyph ids
 
-Panel content glyphs SHALL use `<panel>.<item>` icon ids, where `<panel>` is the owning panel and `<item>` is the item the glyph represents (e.g. `adjustments.levels`). Such ids SHALL resolve through `icon(id)` like every other bundled icon and SHALL obey the same provenance and style rules (24×24 Lucide-style, mapped in `assets/icons/lucide-map.json`, present in `assets/pictura.qrc`).
+Panel content glyphs SHALL use `<panel>.<item>` icon ids, where `<panel>` is the owning panel and `<item>` is the item the glyph represents (e.g. `adjustments.levels`). Such ids SHALL resolve through `icon(id)` like every other bundled icon and SHALL obey the same provenance and style rules (24×24 outline-style, mapped in `the archived icon source map`, present in `assets/pictura.qrc`).
 
 #### Scenario: Adjustments panel item glyphs resolve
 
@@ -13,5 +13,5 @@ Panel content glyphs SHALL use `<panel>.<item>` icon ids, where `<panel>` is the
 
 #### Scenario: Panel item glyphs are mapped
 
-- **WHEN** the provenance guard inspects `assets/icons/` and `assets/icons/lucide-map.json`
+- **WHEN** the provenance guard inspects `assets/icons/` and `the archived icon source map`
 - **THEN** every `adjustments.*` file has a map entry and every entry has a file
