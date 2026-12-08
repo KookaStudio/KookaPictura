@@ -17,9 +17,14 @@ public:
 
     // The rect the temporary-message banner owns, in this bar's coordinates.
     QRect messageRect() const;
+    // The banner's close control: a click inside it clears the message.
+    QRect closeRect() const;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    bool event(QEvent* event) override;
 };
 
 } // namespace pictura
