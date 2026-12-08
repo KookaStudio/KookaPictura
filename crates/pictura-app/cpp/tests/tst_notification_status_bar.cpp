@@ -50,6 +50,8 @@ private slots:
     void temporaryMessageHasYellowBackground();
     void messageReplacesReadouts();
     void messageSurvivesAStatusRefresh();
+    void closeControlDismissesPersistentMessage();
+    void clickBesideCloseControlKeepsMessage();
 };
 
 void NotificationStatusBarTest::temporaryMessageHasYellowBackground()
@@ -141,6 +143,56 @@ void NotificationStatusBarTest::messageSurvivesAStatusRefresh()
     QCOMPARE(bar->messageRect(), banner);
     QVERIFY2(bannerClearsVisibleChildren(*bar),
              "the banner still intersects no visible footer child");
+}
+
+void NotificationStatusBarTest::closeControlDismissesPersistentMessage()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window != nullptr);
+    window->resize(1100, 700);
+    window->show();
+    QVERIFY(window->newDocument(QStringLiteral("Footer"), 640, 480, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    QCoreApplication::processEvents();
+
+    auto* bar = qobject_cast<pictura::NotificationStatusBar*>(window->statusBar());
+    QVERIFY(bar != nullptr);
+    const QList<QWidget*> readouts = footerReadouts(*window);
+    for (QWidget* readout : readouts) {
+        QVERIFY(readout != nullptr);
+    }
+    bar->showMessage(QStringLiteral("Embedded ICC profile Adobe RGB (1998) preserved"), 0);
+    QCoreApplication::processEvents();
+
+    const QRect close = bar->closeRect();
+    QVERIFY2(!close.isEmpty(), "the banner carries a close control");
+    QVERIFY2(bar->messageRect().contains(close), "the close control sits on the banner");
+    QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, close.center());
+    QCoreApplication::processEvents();
+
+    QVERIFY2(bar->currentMessage().isEmpty(), "the close control clears the message");
+    for (QWidget* readout : readouts) {
+        QVERIFY2(readout->isVisible(), "readouts return when the banner is closed");
+    }
+}
+
+void NotificationStatusBarTest::clickBesideCloseControlKeepsMessage()
+{
+    pictura::NotificationStatusBar bar;
+    bar.resize(500, 30);
+    bar.show();
+    QCoreApplication::processEvents();
+    bar.showMessage(QStringLiteral("Could not open image.png"), 0);
+    QCoreApplication::processEvents();
+
+    const QPoint onText(bar.messageRect().left() + 20, bar.messageRect().center().y());
+    QVERIFY(!bar.closeRect().contains(onText));
+    QTest::mouseClick(&bar, Qt::LeftButton, Qt::NoModifier, onText);
+    QCoreApplication::processEvents();
+
+    QCOMPARE(bar.currentMessage(), QStringLiteral("Could not open image.png"));
 }
 
 PICTURA_QT_TEST_MAIN(NotificationStatusBarTest)
