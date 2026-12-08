@@ -316,7 +316,7 @@ pub const ADJUSTMENT_CATALOGUE: &[AdjustmentEntry] = &[
         "Light",
         light_dialog,
         Some(light_dialog),
-        GpuRoute::None,
+        inline(8),
     ),
     direct(
         AdjustmentKind::Desaturate,

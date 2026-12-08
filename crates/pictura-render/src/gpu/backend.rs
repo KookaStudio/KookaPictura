@@ -6,7 +6,7 @@ use pictura_core::{BlendMode, Document, Layer, PixelBuffer};
 use super::assemble::{mask_writer, padded, source_geom, source_writer, Region, RUN};
 use super::resident::{mask_key, source_key, Resident, UploadKey};
 use super::shader::{PLANAR_SHADER, SHADER, STROKE_SHADER};
-use super::{mode_id, storage_entry, GpuError, NO_ADJ};
+use super::{mode_id, storage_entry, GpuError, InlineAdjust, NO_ADJ};
 
 /// Bind-group layout and compute pipeline, both size-independent (buffer sizes
 /// travel as bindings), so created once per shared device instead of rebuilt on
@@ -483,7 +483,7 @@ impl Gpu {
         let n = n as u32;
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("pictura-blend-params"),
-            size: 80,
+            size: 96,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -792,7 +792,7 @@ impl Gpu {
                     layer.opacity,
                     255,
                     crate::text_gamma::applies_to(layer),
-                    (kind, 0, 0, 0),
+                    InlineAdjust::ints(kind, [0; 3]),
                     Some(lut),
                 );
             }
@@ -852,7 +852,7 @@ impl Gpu {
         opacity: u8,
         fill: u8,
         text: bool,
-        adj: (u32, i32, i32, i32),
+        adj: InlineAdjust,
         lut_table: Option<&pictura_adjust::AdjustmentLut>,
     ) {
         if let Some(table) = lut_table {
@@ -871,10 +871,10 @@ impl Gpu {
             (opacity as f32 / 255.0).to_le_bytes(),
             (fill as f32 / 255.0).to_le_bytes(),
             self.n.to_le_bytes(),
-            adj.0.to_le_bytes(),
-            adj.1.to_le_bytes(),
-            adj.2.to_le_bytes(),
-            adj.3.to_le_bytes(),
+            adj.kind.to_le_bytes(),
+            adj.ints[0].to_le_bytes(),
+            adj.ints[1].to_le_bytes(),
+            adj.ints[2].to_le_bytes(),
             flags.to_le_bytes(),
             layout.x0.to_le_bytes(),
             layout.y0.to_le_bytes(),
@@ -886,6 +886,9 @@ impl Gpu {
             (gx * 64).to_le_bytes(),
             u32::from(text_on).to_le_bytes(),
         ]
+        .into_iter()
+        .chain(adj.floats.map(f32::to_le_bytes))
+        .collect::<Vec<_>>()
         .concat();
         self.queue.write_buffer(&self.params, 0, &params);
 
@@ -919,7 +922,7 @@ impl Gpu {
                 },
                 wgpu::BindGroupEntry {
                     binding: 6,
-                    resource: if adj.0 == 7 {
+                    resource: if adj.kind == 7 {
                         self.shared.gradient_luma().as_entire_binding()
                     } else {
                         self.lut.as_entire_binding()

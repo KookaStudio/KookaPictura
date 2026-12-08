@@ -319,7 +319,7 @@ Source list: the Image > Adjustments list (23 rows; 25 commands when Auto Tone/C
 | P-FLT-38 | Quick Compare | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/image_view_compare.cpp | none | post-CS6:src:4; split and Single views against the opened state, toolbox and View entry points, compare bars (#1515) | — |
 | P-FLT-39 | Enhance Edge and AI Assisted Editor | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-40 | Clarity and Dehaze adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1516 |
-| P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Complete | in-scope | crates/pictura-adjust/src/light.rs; crates/pictura-codec/src/layer_content/light.rs | none | post-CS6:src:4; the Camera Raw Light group (Exposure, Contrast, Highlights, Shadows, Whites, Blacks) as an editable layer and an Image > Adjustments dialog at 8, 16 and 32 bits on the CPU, sharing Pictura Raw's tone kernel; the tone curves are approximated; saved under a project-owned key Photoshop does not read (#1517) | — |
+| P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Complete | in-scope | crates/pictura-adjust/src/light.rs; crates/pictura-codec/src/layer_content/light.rs; crates/pictura-render/src/gpu/shader.rs | none | post-CS6:src:4; the Camera Raw Light group (Exposure, Contrast, Highlights, Shadows, Whites, Blacks) as an editable layer and an Image > Adjustments dialog at 8, 16 and 32 bits on the CPU, sharing Pictura Raw's tone kernel, with a GPU compositing route for 8-bit documents (#1724); the tone curves are approximated; saved under a project-owned key Photoshop does not read (#1517) | — |
 
 ### Type & vector
 
