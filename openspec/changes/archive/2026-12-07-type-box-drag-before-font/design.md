@@ -47,13 +47,22 @@ new box. The Character panel answers it by registering the face for its OpenType
 feature row, so sending it on press would still load the font before the drag.
 A reopened layer and a path hit keep the immediate notification.
 
+Until that notification, `refreshOverlay()` forces the frame-only pass whatever
+its caller asked for. That covers the Ctrl box (`setCtrlBox`), an options change,
+and a panel edit during the drag. If the release is lost (a popup grabs the
+mouse), the next press or key settles the box through `settleBoxDrag()`, which
+clears the drag, notifies the shell, and lays the text out.
+
 ### D3. Test hooks in the font registry
 
 `type_fonts` gains a load counter and a way to forget one face's "already
-handed over" key. The test forgets the session's family, resets the counter,
-presses and drags, and asserts the box matches the drag with no load; the
-release then loads the face and shows the preview. The counter lives beside the
-existing `tried()` set and does not change production behaviour.
+handed over" key. The counter moves only when the face bytes are handed to the
+engine, so a family that resolves to nothing is not counted. The test forgets
+the session's family, resets the counter, presses and drags (including a Ctrl
+press), and asserts the box matches the drag with no load; the release then
+loads the face and shows the preview. The engine keeps its copy and registering
+the same face twice is a no-op there, so forgetting only makes the shell redo
+the resolution.
 
 ## Risks / Trade-offs
 

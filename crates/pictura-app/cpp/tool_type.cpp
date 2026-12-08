@@ -73,18 +73,6 @@ constexpr int kCursorRotate = 3;
 constexpr int kCursorPivot = 4;
 constexpr int kCursorTypeOnPath = 5;
 
-double distanceToSegment(const QPointF& p, const QLineF& line)
-{
-    const QPointF d = line.p2() - line.p1();
-    const double length2 = d.x() * d.x() + d.y() * d.y();
-    double t = 0.0;
-    if (length2 > 0.0) {
-        const QPointF w = p - line.p1();
-        t = qBound(0.0, (w.x() * d.x() + w.y() * d.y()) / length2, 1.0);
-    }
-    return QLineF(p, line.p1() + t * d).length();
-}
-
 // The three settings a Type session edits: where the text sits, its character
 // attributes, and its paragraph attributes.
 struct TypeEdit {
@@ -205,6 +193,10 @@ public:
         // click in the text (or the box) works it like any text field; one
         // elsewhere moves the text on a drag, or ends the edit.
         if (active_) {
+            // A new press ends a box drag whose release was lost.
+            if (boxDrag_ && v == view_) {
+                settleBoxDrag(ctx);
+            }
             if (v == view_ && beginFrameGesture(imagePos, mods)) {
                 return true;
             }
@@ -341,8 +333,7 @@ public:
         if (!altClick_) {
             // The drag drew only the frame; lay the text out now that it ends.
             if (draggedBox) {
-                beginTextEditing(ctx);
-                refreshOverlay();
+                settleBoxDrag(ctx);
             }
             return;
         }
@@ -773,6 +764,10 @@ private:
 
     void keyPressed(const QKeyEvent& key)
     {
+        // The first key after a lost release settles the box and notifies the shell.
+        if (boxDrag_ && ctx_) {
+            settleBoxDrag(*ctx_);
+        }
         if (commitKey(key)) {
             commitText();
             return;
@@ -866,7 +861,7 @@ private:
         int nearest = 0;
         double shortest = -1.0;
         for (int i = 0; i < stops_.size(); ++i) {
-            const double d = distanceToSegment(pos, stops_.at(i));
+            const double d = typeDistanceToSegment(pos, stops_.at(i));
             if (shortest < 0.0 || d < shortest) {
                 shortest = d;
                 nearest = i;
@@ -956,15 +951,21 @@ private:
         known_ = type_->get();
     }
 
-    // Tell the shell the session is editing. The Character panel registers the
-    // face when it hears this, so a new box waits until its drag ends to keep
-    // the press and drag off the font load.
+    // Tell the shell the session is editing; a new box waits until its drag ends.
     void beginTextEditing(ToolServices& ctx)
     {
         if (!notified_) {
             ctx.notifyTextEditing(true);
             notified_ = true;
         }
+    }
+
+    // A new box's drag ends: clear it, tell the shell, and lay the text out.
+    void settleBoxDrag(ToolServices& ctx)
+    {
+        boxDrag_ = false;
+        beginTextEditing(ctx);
+        refreshOverlay();
     }
 
     void endSession()
@@ -1039,14 +1040,15 @@ private:
         return r.size() == 4 ? QRect(r[0], r[1], r[2], r[3]) : QRect();
     }
 
-    // `textPreview` false draws only the session frame, so opening a new
-    // session or dragging its box never waits on the font layout.
+    // `textPreview` false draws only the frame, so a drag never waits on the font.
     void refreshOverlay(bool textPreview = true)
     {
         ImageView* canvas = ctx_ ? ctx_->canvas() : nullptr;
         if (!view_ || !canvas) {
             return;
         }
+        // Keep a new box off the font load until its drag ends.
+        textPreview = textPreview && notified_;
         const TypeEdit edit = currentSetting();
         ImageView::TypeOverlay overlay;
         overlay.active = true;
@@ -1148,8 +1150,7 @@ private:
     // handle being dragged (-1 none); an Alt-click waiting for its release.
     QPointF pressPos_;
     bool boxDrag_ = false;
-    // The shell has been told the session is editing (the Character panel then
-    // registers the face); false until a new box's drag ends.
+    // True once the shell knows the session is editing; a new box waits for release.
     bool notified_ = false;
     // Ctrl is held: point type shows its transform box.
     bool ctrlHeld_ = false;

@@ -1,13 +1,18 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QLineF>
+#include <QtCore/QPointF>
 #include <QtCore/QRect>
 #include <QtCore/QRectF>
 
 namespace pictura {
 
-// The ink box of a rendered type preview: the box round its non-transparent
-// pixels inside `rect`, or `rect` itself when the buffer is missing or blank.
+// Type overlay geometry: the ink box of a rendered preview, and the distance
+// from a point to a caret-stop segment.
+
+// The ink box: the box round the preview's non-transparent pixels inside
+// `rect`, or `rect` itself when the buffer is missing or blank.
 inline QRectF typeInkBox(const QRect& rect, const QByteArray& rgba)
 {
     if (rect.isEmpty()) {
@@ -36,6 +41,19 @@ inline QRectF typeInkBox(const QRect& rect, const QByteArray& rgba)
         return QRectF(rect);
     }
     return QRectF(rect.left() + left, rect.top() + top, right - left + 1, bottom - top + 1);
+}
+
+// The distance from `p` to the segment `line`.
+inline double typeDistanceToSegment(const QPointF& p, const QLineF& line)
+{
+    const QPointF d = line.p2() - line.p1();
+    const double length2 = d.x() * d.x() + d.y() * d.y();
+    double t = 0.0;
+    if (length2 > 0.0) {
+        const QPointF w = p - line.p1();
+        t = qBound(0.0, (w.x() * d.x() + w.y() * d.y()) / length2, 1.0);
+    }
+    return QLineF(p, line.p1() + t * d).length();
 }
 
 } // namespace pictura

@@ -165,9 +165,9 @@ void registerTypeFont(const QString& family, const QString& style)
     }
     tried().insert(key);
     familiesTried().insert(family);
-    ++loadCount();
     const QByteArray bytes = typeFontBytes(family, style);
     if (!bytes.isEmpty()) {
+        ++loadCount();
         pictura::type_api::registerFont(family, style, ::rust::Slice<const std::uint8_t>(
                                        reinterpret_cast<const std::uint8_t*>(bytes.constData()),
                                        std::size_t(bytes.size())));
@@ -186,6 +186,8 @@ void resetTypeFontLoadCountForTest()
 
 void forgetTypeFontForTest(const QString& family, const QString& style)
 {
+    // The engine keeps its registered copy; handing the same face over again is
+    // a no-op there, so this only makes the shell redo the resolution.
     tried().remove(family + QLatin1Char('|') + style);
 }
 

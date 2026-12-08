@@ -11,6 +11,7 @@
 #include "type_fonts.h"
 #include "type_frame.h"
 
+#include <QtCore/QScopeGuard>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDoubleSpinBox>
 
@@ -182,6 +183,12 @@ void ParagraphTypeTest::dragBoxBeforeFontLoad()
     frame.setActiveTool(pictura::ToolId::HorizontalType);
     auto* options = f.tools->optionsFor<pictura::TypeGroup>(pictura::ToolId::HorizontalType);
     const pictura::TypeOptions saved = options->get();
+    const auto restore = qScopeGuard([options, saved, tools = f.tools] {
+        if (auto* session = tools->textSession()) {
+            session->cancelText();
+        }
+        options->set(saved);
+    });
     pictura::TypeOptions o = saved;
     o.family = QStringLiteral("Liberation Sans");
     options->set(o);
@@ -191,6 +198,11 @@ void ParagraphTypeTest::dragBoxBeforeFontLoad()
     pictura::resetTypeFontLoadCountForTest();
 
     f.canvas->mousePressed(QPointF(20, 30), Qt::LeftButton, 0);
+    QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
+    // Ctrl in the first few pixels must not load the font either.
+    QTest::keyPress(f.canvas, Qt::Key_Control);
+    QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
+    QTest::keyRelease(f.canvas, Qt::Key_Control);
     QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
     f.canvas->mouseMoved(QPointF(80, 70));
     QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
@@ -208,8 +220,19 @@ void ParagraphTypeTest::dragBoxBeforeFontLoad()
     QVERIFY2(sameRect(f.canvas->typeOverlayBoxForTest().boundingRect(), QRectF(20, 30, 120, 80)),
              "the box stays at the drag rectangle");
 
-    QTest::keyClick(f.canvas, Qt::Key_Escape);
-    options->set(saved);
+    // A lost release: the next key settles the box and tells the shell.
+    if (auto* session = f.tools->textSession()) {
+        session->cancelText();
+    }
+    QSignalSpy editing(f.tools, &pictura::ToolController::textEditingChanged);
+    f.canvas->mousePressed(QPointF(300, 200), Qt::LeftButton, 0);
+    f.canvas->mouseMoved(QPointF(500, 350));
+    QCOMPARE(editing.count(), 0);
+    f.canvas->setFocus();
+    QTest::keyClicks(f.canvas, QStringLiteral("A"));
+    QVERIFY2(editing.count() > 0, "the first key after a lost release notifies the shell");
+    QVERIFY2(f.canvas->typeOverlayHasTextForTest(), "the key's text previews");
+    f.canvas->mouseReleased(QPointF(500, 350));
 }
 
 void ParagraphTypeTest::altClickAsksForTheBoxSize()
