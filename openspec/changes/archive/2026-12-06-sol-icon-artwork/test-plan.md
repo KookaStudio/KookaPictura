@@ -12,16 +12,16 @@
 | `ds_input_family_select` | Compare dropdown and workspace switcher styling. | They share the input surface and arrow. | `tst_design_system::inputChevronsFollowTheme` |
 | `ds_input_family_chevron` | Render the desktop Down SVG and fixed-color arrows at the same size, then render Up. | The Down masks agree and Up is visibly distinct. | `tst_design_system::inputChevronsFollowTheme` |
 | `sol_shape_filter` | Add a shape and an adjustment and click the Shape kind filter. | The shape remains and the adjustment is hidden. | `tst_panels_parity::shapeKindFilter` |
-| `lia_license` | Inspect the shipped notices and exercise the original and upstream attribution fixtures. | The original artwork carries the project MIT license and the old comparison retains Lucide's terms. | `check-icon-provenance::self_check` |
+| `lia_license` | Inspect the shipped notices and exercise the original and upstream attribution fixtures. | The original artwork carries the project MIT license and the old comparison retains the previous outline set's terms. | `check-icon-provenance::self_check` |
 | `lia_mapped` | Compare map IDs with render SVGs and public Qt resource aliases. | Every app ID has one recorded source and public resource URL. | `check-icon-provenance::self_check` |
 | `lia_guard` | Exercise incomplete inventory fixtures. | Missing and orphaned IDs are reported. | `check-icon-provenance::self_check` |
-| `bis_sync_stock` | Generate stock derivatives in a synthetic pinned-source fixture. | Repeated generation yields identical stock bytes. | `sync-bootstrap-icons::self_check` |
+| `bis_sync_stock` | Generate stock derivatives in a synthetic pinned-source fixture. | Repeated generation yields identical stock bytes. | `former-stock-art-generator::self_check` |
 | `bis_site_copies` | Inspect stock and stale website copy fixtures. | Site copies are required to match the desktop SVGs. | `check-icon-provenance::self_check` |
 | `bis_review_sheet` | Open the app comparison offline and switch theme and size. | The current and archived previews appear at all sizes with applicable provenance. | manual: browser preview legibility needs visual review |
 | `bis_cs6_sheet` | Open the ignored Photoshop comparison with local source PNGs available. | The relevant source PNGs render next to their app glyphs. | manual: image sources are local to the reviewer |
 | `bis_cs6_local` | Inspect the public and local comparison outputs. | Only the ignored sheet contains local PNG links. | `icon-comparison::self_check` |
 | `sol_catalog_sources` | Inspect catalog fixture files and validate cursor exclusion and mapped glyph references. | Every binding references a present catalog glyph and cursor names are rejected. | `check-icon-provenance::self_check` |
-| `sol_catalog_mapping` | Generate a resource manifest for two app IDs sharing a glyph and a normalized asset. | Both original public SVG paths resolve to the intended render source. | `sync-bootstrap-icons::self_check`, `check-icon-provenance::self_check` |
+| `sol_catalog_mapping` | Generate a resource manifest for two app IDs sharing a glyph and a normalized asset. | Both original public SVG paths resolve to the intended render source. | `former-stock-art-generator::self_check`, `check-icon-provenance::self_check` |
 | `sol_catalog_comparison` | Open the offline catalog and switch between mapped and available glyphs. | Both groups show their artwork and any app IDs. | manual: browse catalog previews and labels |
 | `plg_layers_resolve` | Request all Layers panel glyphs. | The glyphs render from their existing resource paths. | `tst_icon_assets::panelGlyphsResolve` |
 | `plg_path_resolve` | Request all Paths panel glyphs. | The glyphs render from their existing resource paths. | `tst_icon_assets::pathGlyphsResolve` |

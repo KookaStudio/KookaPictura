@@ -33,7 +33,7 @@ panel toggle.
   CS6's Toggle the Character and Paragraph panels button.
 - The bar's size list, alignment glyph, and colour swatch are shared with the
   panels (`typeSizes`, `typeAlignIcon`, `typeSwatchIcon`).
-- Three Lucide 1.50.0 tab icons (`window.panels.character|paragraph|glyphs`).
+- Three the previous outline set 1.50.0 tab icons (`window.panels.character|paragraph|glyphs`).
 - Tests: Qt Test `tst_type_panels`.
 
 ## Capabilities

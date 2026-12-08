@@ -33,7 +33,7 @@ same disabled treatment, and the same rendered height, declared once in the
 global stylesheet. The numeric field, the editable combo box's inner editor, and
 the options-bar workspace switcher SHALL resolve to that same definition. Input, editable-input, and select
 text SHALL use a single shared size one pixel under the application default, so
-no input family member disagrees. The down/up arrow SHALL be a single Lucide
+no input family member disagrees. The down/up arrow SHALL be a single the previous outline set
 chevron. The numeric field's arrow and spin-box arrows SHALL be tinted at render
 time; the select's drop-down chevron uses the same glyph in the family's
 foreground colour, because the stylesheet engine cannot tint an SVG and the
@@ -64,7 +64,7 @@ overlaps the value. Spin-box arrows SHALL use the same chevron.
 
 - **WHEN** a combo box and the workspace switcher are shown
 - **THEN** both draw the shared input surface, a flat drop-down cell that reserves
-  the value's trailing space, and the same Lucide chevron in the family
+  the value's trailing space, and the same the previous outline set chevron in the family
   foreground colour
 
 #### Scenario: The chevron follows the family [ds_input_family_chevron]

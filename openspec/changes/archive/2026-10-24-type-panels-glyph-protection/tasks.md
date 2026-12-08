@@ -30,7 +30,7 @@
 - [x] 4.2 Build `CharacterStylesPanel` from the Paragraph Styles panel pattern: list, click-to-apply, footer create/delete, double-click edit; register `tst_character_styles_panel` in `crates/pictura-app/cpp/tests/CMakeLists.txt`; verify `tst_character_styles_panel::listsAndApplies`, `createsAndDeletes`, `editsAndReapplies`, and `renameKeepsApplied` pass
 - [x] 4.3 Add the character-only mode to the style options dialog (title "Character Style Options", the three character pages) and wire Preview through the new preview bridge; verify `tst_character_styles_panel::dialogPages`, `dialogRoundTrips`, and `dialogPreviewRestoresOnCancel` pass
 - [x] 4.4 Wire `Window > Panels > Character Styles` and `Type > Panels > Character Styles`, register the panel in `CMakeLists.txt`, `command_ids.h`, `frame.h`, `frame_includes.h`, `frame_build.cpp`, `frame_menus.cpp`, `frame_session.cpp`, `frame_workspaces.cpp`, `search_index.cpp`, and the panel column, and verify `tst_character_styles_panel::menusToggle` passes
-- [x] 4.5 Add the `window.panels.characterStyles` icon (Lucide-derived or Lucide-style), qrc entry, provenance record, and icon-asset assertion; verify `tst_icon_assets::characterStylesGlyphResolves` passes
+- [x] 4.5 Add the `window.panels.characterStyles` icon (upstream-derived or outline-style), qrc entry, provenance record, and icon-asset assertion; verify `tst_icon_assets::characterStylesGlyphResolves` passes
 - [x] 4.6 Update the parity register (PAN-11) and `ROADMAP.md`; use `TASK-ALLOWS-DOCS` in the docs commit
 
 ## 5. #518 Paragraph panel

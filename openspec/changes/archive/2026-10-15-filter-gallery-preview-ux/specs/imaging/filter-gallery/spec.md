@@ -37,7 +37,7 @@ be unaffected by the zoom.
 ### Requirement: Filter Gallery thumbnails toggle
 
 The Filter Gallery SHALL provide a checkable toggle that shows and hides the
-thumbnail pane, drawn with the Lucide `panel-right-close` icon while the pane is
+thumbnail pane, drawn with the previous outline set `panel-right-close` icon while the pane is
 shown and `panel-right-open` once it is hidden, on the same button surface as the
 other icon buttons.
 

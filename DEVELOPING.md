@@ -165,6 +165,14 @@ reruns the build script, as it should:
 QMAKE=/path/to/qmake bash scripts/with-build-lock.sh -- cargo build -p pictura_app
 ```
 
+### Updating desktop artwork
+
+See the [icon and cursor artwork guide](assets/icon-library/README.md) for the
+installed paths, JSON bindings, and offline previews. Replace loose SVGs or
+adjust bindings between launches. To inspect cache usage, launch with
+`QT_LOGGING_RULES=pictura.artwork.cache.debug=true`. The app reports an
+artwork cache hit or render for each requested disk-cache variant.
+
 ## Architecture and data flow
 
 The engine is the source of truth for pixels and document structure; the app is

@@ -231,14 +231,14 @@ void OffthreadJobsTest::saveKeepsTheEventLoopLive()
     QVERIFY(view);
     const QString path = dir_.filePath(QStringLiteral("live.psd"));
     pictura::save_set_delay(*view, 400);
-    // Drain the new-document startup so its first paint is not mistaken for a
-    // save stall; the probe below measures only the save.
-    QTest::qWait(20);
-    // Start the probe before the call so a regression that encodes in
-    // `save_start` would show up as a gap.
-    window_->show();
     PaintCounter paint;
     window_->imageView()->installEventFilter(&paint);
+    window_->show();
+    // The first visible paint can load artwork. Wait for it before timing the save.
+    QTRY_VERIFY(paint.paints > 0);
+    paint.paints = 0;
+
+    // Include save_start so synchronous encoding still shows up as a gap.
     TimerProbe probe;
     QObject::connect(&probe.timer, &QTimer::timeout, window_->imageView(),
                      [this] { window_->imageView()->update(); });
@@ -251,7 +251,8 @@ void OffthreadJobsTest::saveKeepsTheEventLoopLive()
     QVERIFY2(probe.ticks >= 5, "the event loop kept ticking during the save");
     QVERIFY(paint.paints > 0);
     window_->imageView()->removeEventFilter(&paint);
-    QVERIFY2(probe.maxGap < 50, "the save stalled the event loop");
+    QVERIFY2(probe.maxGap < 50,
+             qPrintable(QStringLiteral("the save stalled the event loop for %1 ms").arg(probe.maxGap)));
     QVERIFY(pictura::save_finish(*view));
     QVERIFY(QFileInfo::exists(path));
     QVERIFY(!pictura::document_api::isDirty(*view));
