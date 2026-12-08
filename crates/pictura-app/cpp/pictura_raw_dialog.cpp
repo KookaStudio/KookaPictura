@@ -6,9 +6,11 @@
 #include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
 #include "dialogs.h"
+#include "document_command.h"
 #include "icons.h"
 #include "raw_save_options_dialog.h"
 
+#include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/view_bridge.h"
 
@@ -300,6 +302,15 @@ bool PicturaRawDialog::get(QWidget* parent, PictureView* view, const QString& pa
     }
     *out = dialog.settingsText();
     return true;
+}
+
+bool applyPicturaRaw(QWidget* parent, PictureView& view, const QString& path,
+                     const QString& settings)
+{
+    return runSourceCommand(parent, view, PicturaRawDialog::tr("Pictura Raw"),
+                            [&](PictureView& target) {
+                                return start_pictura_raw_job(target, path, settings);
+                            });
 }
 
 } // namespace pictura

@@ -86,4 +86,10 @@ private:
     bool saveOnly_ = false;
 };
 
+// Apply `settings` to `path` as a document job (#1204) with the progress
+// window: true when it landed one "Pictura Raw" state, false when refused or
+// cancelled, leaving the document and history unchanged.
+bool applyPicturaRaw(QWidget* parent, PictureView& view, const QString& path,
+                     const QString& settings);
+
 } // namespace pictura

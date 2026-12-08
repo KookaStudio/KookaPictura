@@ -263,7 +263,7 @@ void MenuRegistrar::registerImageCommands()
     wireSmartFilterActions();
 
     // Filter > Pictura Raw…: prefill the dialog from the layer's stored
-    // Pictura Raw settings (empty when none), then apply in one bridge call /
+    // Pictura Raw settings (empty when none), then apply as a document job with
     // one history state — destructively on a plain raster layer, as a retained
     // camera-raw smart filter on an embedded smart object.
     commands_->setHandler(command_ids::FilterPicturaRaw, [this]() {
@@ -277,7 +277,7 @@ void MenuRegistrar::registerImageCommands()
         if (!PicturaRawDialog::get(dialogParent(), view, path, initial, &settings)) {
             return;
         }
-        if (view->apply_pictura_raw_filter(path, settings)) {
+        if (applyPicturaRaw(dialogParent(), *view, path, settings)) {
             refresh();
         }
     });
