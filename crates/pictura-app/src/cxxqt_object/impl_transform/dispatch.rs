@@ -156,7 +156,7 @@ impl qobject::PictureView {
                 }
                 0..=7 => {
                     session.handle = handle;
-                    gesture_scale(session, x, y, shift)
+                    gesture_scale(session, x, y, shift, alt)
                 }
                 _ => false,
             },
@@ -189,10 +189,12 @@ impl qobject::PictureView {
                     gesture_rotate(session, x, y, shift);
                     true
                 }
-                0..=7 if session.base_quad.is_some() => gesture_scale_base(session, x, y, shift),
+                0..=7 if session.base_quad.is_some() => {
+                    gesture_scale_base(session, x, y, shift, alt)
+                }
                 h @ 0..=7 => {
                     session.handle = h;
-                    gesture_scale(session, x, y, shift)
+                    gesture_scale(session, x, y, shift, alt)
                 }
                 _ => false,
             },

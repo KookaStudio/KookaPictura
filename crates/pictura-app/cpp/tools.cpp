@@ -856,15 +856,7 @@ void ToolController::handleMoved(const QPointF& imagePos)
         PictureView* v = view();
         const Qt::KeyboardModifiers mods = QGuiApplication::queryKeyboardModifiers();
         if (v && canvas_ && v->transform_drag_handle() >= 0) {
-            const QPointF pointer = transformSnapPointer(imagePos);
-            v->transform_move(pointer.x(), pointer.y(), canvas_->zoom(),
-                              mods.testFlag(Qt::ShiftModifier), mods.testFlag(Qt::AltModifier));
-            if (transformSnap_) {
-                showTransformSnapLines(*v);
-            }
-            updateTransformOverlay(v);
-            updateTransformReadout(v, imagePos);
-            emit transformChanged();
+            dragTransform(*v, imagePos, mods);
         }
         setTransformCursor(imagePos);
         return;
