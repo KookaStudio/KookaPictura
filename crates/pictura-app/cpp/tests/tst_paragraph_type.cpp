@@ -8,6 +8,7 @@
 #include "api/type_api.h"
 #include "commands.h"
 #include "selftest_paint_fixture.h"
+#include "type_fonts.h"
 #include "type_frame.h"
 
 #include <QtWidgets/QDialog>
@@ -86,6 +87,7 @@ class ParagraphTypeTest : public QObject {
 private slots:
     void initTestCase();
     void dragMakesParagraphType();
+    void dragBoxBeforeFontLoad();
     void altClickAsksForTheBoxSize();
     void handlesResizeAndOverflow();
     void convertCommands();
@@ -166,6 +168,48 @@ void ParagraphTypeTest::dragMakesParagraphType()
     QVERIFY2(sameRect(f.canvas->typeOverlayBoxForTest().boundingRect(), box), "reopened box");
     QTest::keyClick(f.canvas, Qt::Key_Escape);
     QCOMPARE(f.view->history_index(), base + 1);
+}
+
+// The dashed box comes from the drag rectangle, so a face that is not loaded
+// yet cannot hold it back. The font loads and the placeholder previews when the
+// drag ends (#1548).
+void ParagraphTypeTest::dragBoxBeforeFontLoad()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_paragraph_before_font"));
+    QVERIFY2(f.ok(), "paragraph fixture");
+    showFrame();
+    frame.setActiveTool(pictura::ToolId::HorizontalType);
+    auto* options = f.tools->optionsFor<pictura::TypeGroup>(pictura::ToolId::HorizontalType);
+    const pictura::TypeOptions saved = options->get();
+    pictura::TypeOptions o = saved;
+    o.family = QStringLiteral("Liberation Sans");
+    options->set(o);
+
+    pictura::forgetTypeFontForTest(
+        o.family, pictura::type_api::defaultCharacterSetting().font_style);
+    pictura::resetTypeFontLoadCountForTest();
+
+    f.canvas->mousePressed(QPointF(20, 30), Qt::LeftButton, 0);
+    QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
+    f.canvas->mouseMoved(QPointF(80, 70));
+    QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
+    QVERIFY2(sameRect(f.canvas->typeOverlayBoxForTest().boundingRect(), QRectF(20, 30, 60, 40)),
+             "the box follows the drag before the font loads");
+    f.canvas->mouseMoved(QPointF(140, 110));
+    QCOMPARE(pictura::typeFontLoadCountForTest(), 0);
+    QVERIFY2(sameRect(f.canvas->typeOverlayBoxForTest().boundingRect(), QRectF(20, 30, 120, 80)),
+             "the box follows the drag before the font loads");
+    QVERIFY2(!f.canvas->typeOverlayHasTextForTest(), "no text before the font loads");
+
+    f.canvas->mouseReleased(QPointF(140, 110));
+    QVERIFY2(pictura::typeFontLoadCountForTest() > 0, "the font loads when the drag ends");
+    QVERIFY2(f.canvas->typeOverlayHasTextForTest(), "the placeholder previews after the load");
+    QVERIFY2(sameRect(f.canvas->typeOverlayBoxForTest().boundingRect(), QRectF(20, 30, 120, 80)),
+             "the box stays at the drag rectangle");
+
+    QTest::keyClick(f.canvas, Qt::Key_Escape);
+    options->set(saved);
 }
 
 void ParagraphTypeTest::altClickAsksForTheBoxSize()

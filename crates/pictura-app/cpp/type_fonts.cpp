@@ -72,6 +72,14 @@ QSet<QString>& familiesTried()
     return families;
 }
 
+// Faces actually handed to the engine, for the regression test that keeps a
+// drag from waiting on the load.
+int& loadCount()
+{
+    static int count = 0;
+    return count;
+}
+
 } // namespace
 
 QByteArray typeFontBytes(const QString& family, const QString& style)
@@ -157,12 +165,28 @@ void registerTypeFont(const QString& family, const QString& style)
     }
     tried().insert(key);
     familiesTried().insert(family);
+    ++loadCount();
     const QByteArray bytes = typeFontBytes(family, style);
     if (!bytes.isEmpty()) {
         pictura::type_api::registerFont(family, style, ::rust::Slice<const std::uint8_t>(
                                        reinterpret_cast<const std::uint8_t*>(bytes.constData()),
                                        std::size_t(bytes.size())));
     }
+}
+
+int typeFontLoadCountForTest()
+{
+    return loadCount();
+}
+
+void resetTypeFontLoadCountForTest()
+{
+    loadCount() = 0;
+}
+
+void forgetTypeFontForTest(const QString& family, const QString& style)
+{
+    tried().remove(family + QLatin1Char('|') + style);
 }
 
 namespace {

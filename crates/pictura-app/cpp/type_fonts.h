@@ -15,6 +15,12 @@ QByteArray typeFontBytes(const QString& family, const QString& style);
 // process, so type set in it renders in it rather than in the bundled face.
 void registerTypeFont(const QString& family, const QString& style = QString());
 
+// Test hooks: count the faces actually handed to the engine, and make one face
+// look unloaded so the next `registerTypeFont` loads it again.
+int typeFontLoadCountForTest();
+void resetTypeFontLoadCountForTest();
+void forgetTypeFontForTest(const QString& family, const QString& style = QString());
+
 // Register the bundled UI face and one installed family per common non-Roman
 // script once, so Missing Glyph Protection has a covering face to choose. The
 // scan opens every installed family, so it waits until type is laid out or a
