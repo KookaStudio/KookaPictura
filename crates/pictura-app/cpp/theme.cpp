@@ -364,6 +364,17 @@ QWidget#documentFloatBody, QWidget#documentTilePane { background: ${surface-canv
 QToolButton#documentFloatClose, QToolButton#documentTileClose { border: 0; background: transparent; }
 QToolButton#documentFloatClose:hover, QToolButton#documentFloatClose:pressed,
 QToolButton#documentTileClose:hover, QToolButton#documentTileClose:pressed { background: ${surface-hover}; }
+QToolButton#documentFloatMinimize, QToolButton#documentFloatMaximize { border: 0; background: transparent; }
+QToolButton#documentFloatMinimize:hover, QToolButton#documentFloatMinimize:pressed,
+QToolButton#documentFloatMaximize:hover, QToolButton#documentFloatMaximize:pressed { background: ${surface-hover}; }
+QWidget#documentFloatStatusBar { background: ${surface-header}; border: 0; border-top: 1px solid ${border-header}; }
+QLabel#documentFloatDocSizes { color: ${content}; padding-left: 2px; }
+QTabWidget#documentFloatTabs::pane { border: 0; background: ${surface-canvas}; }
+QTabWidget#documentFloatTabs QStackedWidget { background: ${surface-canvas}; }
+QTabWidget#documentFloatTabs QTabBar { background: ${surface-header}; }
+QTabWidget#documentFloatTabs QTabBar::tab { background: ${surface-header}; color: ${content}; border: 0; padding: 4px 8px; font-size: ${font-size-tab}px; font-weight: 700; }
+QTabWidget#documentFloatTabs QTabBar::tab:selected { background: ${surface}; }
+QTabWidget#documentFloatTabs QTabBar::tab:hover { background: ${surface-hover}; }
 /* Columns keep their side rules only; the top and bottom edges are open, and
    the header carries no rule of its own. */
 QWidget#panelColumnContainer { border: 0; border-left: ${border-width-panel}px solid ${border-subtle}; border-right: ${border-width-panel}px solid ${border-subtle}; border-bottom: ${border-width-panel}px solid ${border-subtle}; background: ${surface}; }

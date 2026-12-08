@@ -247,6 +247,8 @@
     <file>icons/view.quickCompare.svg</file>
     <file>icons/view.zoomIn.svg</file>
     <file>icons/view.zoomOut.svg</file>
+    <file>icons/window.maximize.svg</file>
+    <file>icons/window.minimize.svg</file>
     <file>icons/window.panels.actions.svg</file>
     <file>icons/window.panels.adjustments.svg</file>
     <file>icons/window.panels.brushes.svg</file>
@@ -270,6 +272,7 @@
     <file>icons/window.panels.swatches.svg</file>
     <file>icons/window.panels.tool.presets.svg</file>
     <file alias="icons/window.panels.tools.svg">icons/window.panels.tool.presets.svg</file>
+    <file>icons/window.restore.svg</file>
     <file>cursors/map.json</file>
     <file>cursors/glyphs/f1000.svg</file>
     <file>cursors/glyphs/f1002.svg</file>

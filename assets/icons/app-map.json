@@ -935,6 +935,14 @@
       "source": "original",
       "glyph": "zoomout"
     },
+    "window.maximize": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
+    "window.minimize": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
+    },
     "window.panels.actions": {
       "source": "original",
       "glyph": "pl_actions"
@@ -1032,6 +1040,10 @@
       "source": "original",
       "glyph": "pl_toolpresets",
       "asset": "window.panels.tool.presets"
+    },
+    "window.restore": {
+      "source": "original",
+      "notes": "Hand-drawn Sol-style project glyph."
     }
   }
 }
