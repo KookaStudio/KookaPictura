@@ -35,7 +35,9 @@ another document as a drop on its rows or strip buttons. While a drag from
 another document hovers a canvas, or a tab that brought its document forward,
 and can drop there, that canvas SHALL show a white frame round its edge as the
 drop zone, as CS6 does; the frame SHALL go when the drag leaves, is refused
-there, or is released.
+there, or is released. A target that refuses the copy SHALL refuse the drag
+as it hovers, with the status-bar reason, and a refused drop on a canvas SHALL
+leave the active document unchanged.
 
 #### Scenario: Drop a layer on another document's tab [lpr_drag_to_document]
 

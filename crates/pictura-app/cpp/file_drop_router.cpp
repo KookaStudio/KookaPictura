@@ -2,6 +2,7 @@
 
 #include "frame.h"
 #include "frame_place.h"
+#include "frame_transfer.h"
 #include "channel_drag.h"
 #include "document_window.h"
 #include "image_view.h"
@@ -176,7 +177,9 @@ bool FileDropRouter::routeLayerDrag(QObject* watched, QEvent* event)
     // that returns to it targets nothing rather than the last-hovered document.
     // A canvas is its own document's, whichever document is active (#1770).
     PictureView* target = dragTarget(watched, event);
-    if (!target || target == source) {
+    // A target that refuses the source's mode shows no frame and takes no drop.
+    if (!target || target == source
+        || refusesTransfer(*frame_, *static_cast<const PictureView*>(source), *target)) {
         showDropZone(nullptr);
         drag->ignore();
         return true;
@@ -219,14 +222,16 @@ bool FileDropRouter::routeMovePixelsDrag(QObject* watched, QEvent* event)
         return true;
     }
     PictureView* target = dragTarget(watched, event);
-    if (!target || target == source) {
+    // A target that refuses the source's mode shows no frame and takes no drop.
+    if (!target || target == source
+        || refusesTransfer(*frame_, *static_cast<const PictureView*>(source), *target)) {
         showDropZone(nullptr);
         drag->ignore();
         return true;
     }
     if (event->type() == QEvent::Drop) {
         const auto [placement, offset] = dropPlacement(watched, drag);
-        if (!frame_->copySelectionFromDocument(source, target, placement, offset)) {
+        if (!copySelectionFromDocument(*frame_, source, target, placement, offset)) {
             showDropZone(nullptr);
             drag->ignore();
             return true;

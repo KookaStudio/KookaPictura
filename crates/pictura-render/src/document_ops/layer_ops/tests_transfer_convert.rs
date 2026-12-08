@@ -298,3 +298,74 @@ fn selection_source_refuses_transparent_pixels() {
         .iter()
         .all(|c| matches!(c.id, 0 | -1)));
 }
+
+#[test]
+fn selection_source_keeps_a_cmyk_store() {
+    let mut src = big(vec![pixel_layer("Ink", 32, 32, 60)]);
+    convert_mode(&mut src, ColorMode::Cmyk).unwrap();
+    let coverage = coverage_over(&src, |x, y| (2..6).contains(&x) && (2..6).contains(&y));
+
+    let scratch = selection_transfer_source(&src, "0", &coverage).expect("pixels selected");
+
+    let layer = &scratch.layers[0];
+    let store = layer
+        .source_channels
+        .as_ref()
+        .expect("the CMYK store crosses");
+    assert_eq!(store.rect, layer.rect);
+    let inks: Vec<i16> = store
+        .planes
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| *id >= 0)
+        .collect();
+    assert_eq!(inks, vec![0, 1, 2, 3], "C, M, Y and K");
+    for (_, plane) in &store.planes {
+        assert_eq!(plane.len(), 16, "cropped to the selection");
+    }
+}
+
+#[test]
+fn selection_source_folds_the_layer_mask() {
+    let mut src = big(vec![pixel_layer("Masked", 32, 32, 120)]);
+    let hide_left: Vec<u8> = (0..32 * 32)
+        .map(|i| if i % 32 < 16 { 0 } else { 255 })
+        .collect();
+    src.layers[0].mask = Some(LayerMask {
+        rect: rect(32, 32),
+        data: Some(hide_left.into()),
+        ..Default::default()
+    });
+    let coverage = coverage_over(&src, |_, _| true);
+
+    let scratch = selection_transfer_source(&src, "0", &coverage).expect("pixels selected");
+
+    let layer = &scratch.layers[0];
+    assert!(layer.mask.is_none(), "the mask is folded into transparency");
+    assert_eq!(
+        layer.rect,
+        PsdRect {
+            left: 16,
+            top: 0,
+            right: 32,
+            bottom: 32
+        }
+    );
+}
+
+#[test]
+fn selection_source_keeps_sixteen_bit_precision() {
+    let mut src = big(vec![pixel_layer("Deep", 32, 32, 100)]);
+    convert_bit_depth(&mut src, BitDepth::Sixteen).unwrap();
+    let coverage = coverage_over(&src, |x, y| x < 4 && y < 4);
+
+    let scratch = selection_transfer_source(&src, "0", &coverage).expect("pixels selected");
+
+    let store = scratch.layers[0]
+        .source_channels
+        .as_ref()
+        .expect("a 16-bit store");
+    assert_eq!(store.depth, BitDepth::Sixteen);
+    let (_, red) = store.planes.iter().find(|(id, _)| *id == 0).expect("red");
+    assert_eq!(red.len(), 16);
+}

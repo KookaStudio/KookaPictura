@@ -341,6 +341,22 @@ void MoveDragDocumentsTest::indexedDestinationRefusesWithAMessage()
     QCOMPARE(indexed->history_count(), history);
     QVERIFY2(window_->statusBar()->currentMessage().contains(QStringLiteral("Indexed Color")),
              qPrintable(window_->statusBar()->currentMessage()));
+
+    // Tiled: hovering the refusing canvas shows no frame, and the refused drop
+    // leaves the source document active.
+    QVERIFY(tile());
+    window_->activateView(a);
+    QCoreApplication::processEvents();
+    pictura::ImageView* canvas = window_->canvasAt(1);
+    QVERIFY(canvas);
+    QDragMoveEvent hover(canvas->rect().center(), Qt::CopyAction, &mime, Qt::LeftButton,
+                         Qt::NoModifier);
+    QCoreApplication::sendEvent(canvas, &hover);
+    QVERIFY(!hover.isAccepted());
+    QVERIFY2(!canvas->dropZoneShown(), "a refusing target shows no drop zone");
+    QVERIFY(!dropOn(canvas, mime, canvas->rect().center()));
+    QCOMPARE(window_->activeView(), a);
+    QCOMPARE(indexed->layer_count(), rows);
 }
 
 void MoveDragDocumentsTest::pixelsHandOffRestoresTheSource()

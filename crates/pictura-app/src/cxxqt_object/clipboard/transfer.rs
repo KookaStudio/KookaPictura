@@ -24,6 +24,20 @@ fn placement(kind: DropPlacement, dx: i32, dy: i32) -> pictura_render::DropPlace
     }
 }
 
+/// The refusal key of a conversion the engine could not make.
+const CONVERSION_REFUSED: &str = "conversion";
+
+pub(super) fn copy_refusal(view: &PictureView, source: &PictureView) -> QString {
+    let (Some(dst), Some(src)) = (
+        view.rust().session.doc.as_ref(),
+        source.rust().session.doc.as_ref(),
+    ) else {
+        return QString::default();
+    };
+    pictura_render::transfer_refusal(src, dst)
+        .map_or_else(QString::default, |mode| QString::from(mode_key(mode)))
+}
+
 fn mode_key(mode: ColorMode) -> &'static str {
     match mode {
         ColorMode::Bitmap => "bitmap",
@@ -116,7 +130,10 @@ pub(super) fn copy_layers_from_document(
         let (profile, options) = conversion(view.rust());
         match pictura_render::conform_for_transfer(src, &resolved, dst, profile.as_ref(), options) {
             Ok(converted) => converted,
-            Err(_) => return QStringList::default(),
+            Err(_) => {
+                *refused_mode = QString::from(CONVERSION_REFUSED);
+                return QStringList::default();
+            }
         }
     };
     // A 32-bit tone map merges the copies: keep the first source path of each
@@ -247,7 +264,10 @@ pub(super) fn copy_selection_from_document(
         let only = ["0".to_string()];
         match pictura_render::conform_for_transfer(&pixels, &only, dst, profile.as_ref(), options) {
             Ok(converted) => converted,
-            Err(_) => return QString::default(),
+            Err(_) => {
+                *refused_mode = QString::from(CONVERSION_REFUSED);
+                return QString::default();
+            }
         }
     };
     let placement = placement(kind, dx, dy);

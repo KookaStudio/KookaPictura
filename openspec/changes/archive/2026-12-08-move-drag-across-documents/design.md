@@ -75,11 +75,13 @@ the hovered tab's) and activates it before copying.
 
 ### D4 Selected pixels into a layer
 
-`Layer via Copy` on a scratch clone of the source builds the covered pixels as
-a layer; it is trimmed to its content and then follows D1 and D2. Its name is
-the destination's next `Layer N`. `ponytail:` Layer via Copy copies the 8-bit
-working channels, so a 16-bit source's pixels cross at 8-bit precision before
-the depth conversion.
+The source layer is cloned and cropped to the selection bounds with
+`shrink_layer_to`, which crops every channel and the native-depth or
+source-mode store (a CMYK layer keeps its ink planes, a 16-bit layer its
+precision). The selection coverage and the layer mask are folded into its
+transparency (working alpha and any native alpha plane), and it is rebuilt as a
+plain layer, trimmed to its content, then follows D1 and D2. Its name is the
+destination's next `Layer N`. `ponytail:` a vector mask is not folded in.
 
 ## Risks
 

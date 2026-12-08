@@ -9,12 +9,15 @@ use std::borrow::Cow;
 
 use pictura_adjust::ExposureGamma;
 use pictura_codec::{ConversionOptions, Profile};
-use pictura_core::{BitDepth, ColorMode, Coverage, Document, Layer, LayerStack};
+use pictura_core::layer_bounds::shrink_layer_to;
+use pictura_core::{
+    BitDepth, BlendMode, Channel, ColorMode, Coverage, Document, Layer, LayerParts, LayerStack,
+    PsdRect, Samples,
+};
 use pictura_ops::OpsError;
 
 use super::move_content::{content_rect, trim_to_content};
 use super::paths::resolve_path;
-use super::via::copy_source;
 use crate::document_ops::{
     convert_bit_depth, convert_depth_exposure_gamma, convert_mode_with_profiles,
     document_bit_depth, document_color_mode,
@@ -92,29 +95,132 @@ pub fn conform_for_transfer<'a>(
 }
 
 /// The pixels `coverage` selects on the layer at `path` of `src`, as a scratch
-/// document in `src`'s mode and depth holding one layer at `"0"`, trimmed to
-/// those pixels, with the coverage as transparency. `None` for an unknown path,
-/// a group or other channel-less layer, or a selection over no visible pixel.
+/// document in `src`'s mode and depth holding one plain layer at `"0"`,
+/// trimmed to those pixels. Every channel the layer keeps is cropped, its
+/// native-depth or source-mode store with them (so a CMYK layer keeps its ink
+/// planes and a 16-bit one its precision), and the selection coverage and the
+/// layer mask are folded into its transparency. `None` for an unknown path, a
+/// group or other channel-less layer, or a selection over no visible pixel.
 //
-// ponytail: the copy reads the 8-bit working channels (as Layer via Copy does),
-// so a 16-bit layer's pixels cross at 8-bit precision.
+// ponytail: a vector mask is not folded in, so pixels it hides cross visible.
 pub fn selection_transfer_source(
     src: &Document,
     path: &str,
     coverage: &Coverage,
 ) -> Option<Document> {
     let layer = resolve_path(src, path)?;
-    if layer.is_group() || !layer.channels().iter().any(|c| c.id == 0) {
+    if layer.is_group()
+        || layer.has_adjustment_content()
+        || !layer.channels().iter().any(|c| c.id == 0)
+    {
         return None;
     }
-    let mut copy = copy_source(layer, coverage, src.width, src.height, layer.name.clone());
-    if src.mode == ColorMode::Grayscale {
-        copy.channels_mut().retain(|c| !matches!(c.id, 1 | 2));
+    let canvas = PsdRect {
+        left: 0,
+        top: 0,
+        right: src.width as i32,
+        bottom: src.height as i32,
+    };
+    let bounds = layer
+        .rect
+        .intersect(canvas)?
+        .intersect(coverage.covered_bounds(canvas)?)?;
+    let mut cropped = layer.clone();
+    shrink_layer_to(&mut cropped, bounds);
+    let keep: Vec<u8> = (bounds.top..bounds.bottom)
+        .flat_map(|y| (bounds.left..bounds.right).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let mask = layer
+                .mask
+                .as_ref()
+                .map_or(255, |mask| crate::composite::mask_value(mask, x, y));
+            scale(coverage.sample(x, y), mask)
+        })
+        .collect();
+    let mut channels: Vec<Channel> = cropped
+        .channels()
+        .iter()
+        .filter(|c| c.id >= -1)
+        .cloned()
+        .collect();
+    if !channels.iter().any(|c| c.id == -1) {
+        channels.push(Channel {
+            id: -1,
+            data: vec![255u8; keep.len()].into(),
+        });
     }
+    for channel in channels.iter_mut().filter(|c| c.id == -1) {
+        let alpha: Vec<u8> = channel
+            .data
+            .iter()
+            .zip(&keep)
+            .map(|(a, k)| scale(*a, *k))
+            .collect();
+        channel.data = alpha.into();
+    }
+    // A store the crop could not re-anchor no longer lines up with the pixels.
+    let store = cropped
+        .source_channels
+        .take()
+        .filter(|store| store.rect == bounds)
+        .map(|mut store| {
+            store.planes.retain(|(id, _)| *id >= -1);
+            for (_, samples) in store.planes.iter_mut().filter(|(id, _)| *id == -1) {
+                *samples = scale_samples(samples, &keep);
+            }
+            store
+        });
+    let copy = pictura_codec::layer_from_parts(LayerParts {
+        name: layer.name.clone(),
+        rect: bounds,
+        blend: BlendMode::Normal,
+        opacity: 255,
+        fill: 255,
+        visible: true,
+        channels,
+        source_channels: store,
+        ..Default::default()
+    });
     let mut scratch = scratch_with(src, vec![copy]);
     content_rect(&scratch, "0")?;
     trim_to_content(&mut scratch, "0");
     Some(scratch)
+}
+
+/// `round(value * keep / 255)`.
+fn scale(value: u8, keep: u8) -> u8 {
+    ((u32::from(value) * u32::from(keep) + 127) / 255) as u8
+}
+
+/// A native transparency plane scaled by `keep` (0-255 per pixel).
+fn scale_samples(samples: &Samples, keep: &[u8]) -> Samples {
+    let k = |i: usize| f64::from(keep.get(i).copied().unwrap_or(0)) / 255.0;
+    match samples {
+        Samples::U8(plane) => Samples::U8(
+            plane
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (f64::from(*v) * k(i)).round() as u8)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        Samples::U16(plane) => Samples::U16(
+            plane
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (f64::from(*v) * k(i)).round() as u16)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        Samples::F32(plane) => Samples::F32(
+            plane
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (f64::from(*v) * k(i)) as f32)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+    }
 }
 
 /// `src` holding only `nodes` (bottom first) at its root.

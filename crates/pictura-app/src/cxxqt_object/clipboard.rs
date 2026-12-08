@@ -82,7 +82,7 @@ pub mod ffi {
         /// `Purge > Clipboard`: drop the copy. Not undoable.
         fn clipboard_purge();
 
-        /// Deep-copy each layer at `paths` of `source` into `view` at the New Layer position of `dest_anchor` — a Layers-panel or Move-tool drag onto another document. Source order is preserved for a sibling and a group anchor; `source_anchor` picks the active copy (the topmost copy when it was not copied). Duplicates are dropped and all paths resolve before the first insert; `paths` must not contain a node and its selected ancestor. `source` and `view` must be different documents. A different color mode or bit depth converts the copies to `view`'s; a Bitmap, Indexed, Duotone, or Multichannel `view` of another mode refuses and names its mode (`"indexed"`, ...) in `refused_mode`. The copies are placed by `placement` (`dx`, `dy` for `Offset`). One "Duplicate Layer" state; returns the new paths in source order, or empty when nothing is copied.
+        /// Deep-copy each layer at `paths` of `source` into `view` at the New Layer position of `dest_anchor` — a Layers-panel or Move-tool drag onto another document. Source order is preserved for a sibling and a group anchor; `source_anchor` picks the active copy (the topmost copy when it was not copied). Duplicates are dropped and all paths resolve before the first insert; `paths` must not contain a node and its selected ancestor. `source` and `view` must be different documents. A different color mode or bit depth converts the copies to `view`'s; a Bitmap, Indexed, Duotone, or Multichannel `view` of another mode refuses and names its mode (`"indexed"`, ...) in `refused_mode`, which reads `"conversion"` when the engine cannot convert the copies. The copies are placed by `placement` (`dx`, `dy` for `Offset`). One "Duplicate Layer" state; returns the new paths in source order, or empty when nothing is copied.
         #[allow(clippy::too_many_arguments)]
         fn copy_layers_from_document(
             view: Pin<&mut PictureView>,
@@ -95,6 +95,9 @@ pub mod ffi {
             dy: i32,
             refused_mode: &mut QString,
         ) -> QStringList;
+
+        /// Why a copy from `source` into `view` would be refused by mode: the destination mode's key (`"indexed"`, ...) when it is a Bitmap, Indexed, Duotone, or Multichannel document of another mode, else empty. A drag checks it while hovering.
+        fn copy_refusal(view: &PictureView, source: &PictureView) -> QString;
 
         /// Copy the pixels the live selection of `source` covers on its active layer into `view` as a new `Layer N` at the New Layer position of `dest_anchor` — a Move-tool drag of selected pixels onto another document — converted and refused as `copy_layers_from_document` does, placed by `placement`. One "Duplicate Layer" state; returns the new path, or empty when nothing is copied.
         fn copy_selection_from_document(

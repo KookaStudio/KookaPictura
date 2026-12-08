@@ -2,6 +2,8 @@
 // Move-tool layer drag and a Move-tool drag of selected pixels (#1770). The
 // bridge converts them to the target's mode and depth and places them.
 
+#include "frame_transfer.h"
+
 #include "frame_includes.h"
 #include "file_drop_router.h"
 #include "panels/layers_panel.h"
@@ -32,17 +34,25 @@ QString modeLabel(const QString& key)
     return key;
 }
 
-} // namespace
-
-bool PicturaMainWindow::copyLayersFromDocument(const void* source, const QString& dragged)
+bool isOpen(const PicturaMainWindow& frame, const PictureView* view)
 {
-    return copyLayersFromDocument(source, dragged, activeView(), DropPlacement::Keep, QPoint());
+    for (int i = 0; i < frame.documentCount(); ++i) {
+        if (frame.viewAt(i) == view) {
+            return true;
+        }
+    }
+    return false;
 }
+
+} // namespace
 
 bool PicturaMainWindow::copyLayersFromDocument(const void* source, const QString& dragged,
                                                PictureView* target, DropPlacement placement,
                                                const QPoint& offset)
 {
+    if (!target) {
+        target = activeView();
+    }
     PictureView* from = nullptr;
     for (const DocEntry* entry : documents_->docs()) {
         if (entry->view == source) {
@@ -58,16 +68,17 @@ bool PicturaMainWindow::copyLayersFromDocument(const void* source, const QString
     if (paths.isEmpty()) {
         return false;
     }
-    // The copies land above the target's current layer, so it is read active.
-    activateView(target);
-    QString refusedMode;
+    // The copies land above the target's current layer, read without making
+    // it active, so a refused drop switches no document.
+    QString refused;
     const QStringList created =
-        copy_layers_from_document(*target, *from, paths, layerAnchor(), dragged, placement,
-                                  offset.x(), offset.y(), refusedMode);
+        copy_layers_from_document(*target, *from, paths, layer_selection_anchor(*target),
+                                  dragged, placement, offset.x(), offset.y(), refused);
     if (created.isEmpty()) {
-        reportTransferRefusal(refusedMode);
+        reportTransferRefusal(*this, refused);
         return false;
     }
+    activateView(target);
     // The bridge set the target; project it before the timer-driven pass so the
     // panel shows the copies as soon as the drop returns.
     if (panels_ && panels_->layersPanel()) {
@@ -77,37 +88,47 @@ bool PicturaMainWindow::copyLayersFromDocument(const void* source, const QString
     return true;
 }
 
-bool PicturaMainWindow::copySelectionFromDocument(PictureView* source, PictureView* target,
-                                                  DropPlacement placement, const QPoint& offset)
+bool copySelectionFromDocument(PicturaMainWindow& frame, PictureView* source,
+                               PictureView* target, DropPlacement placement,
+                               const QPoint& offset)
 {
-    if (!source || !target || source == target || documents_->indexOfView(source) < 0) {
+    if (!source || !target || source == target || !isOpen(frame, source)) {
         return false;
     }
-    activateView(target);
-    QString refusedMode;
-    const QString created = copy_selection_from_document(*target, *source, layerAnchor(),
-                                                         placement, offset.x(), offset.y(),
-                                                         refusedMode);
+    QString refused;
+    const QString created =
+        copy_selection_from_document(*target, *source, layer_selection_anchor(*target),
+                                     placement, offset.x(), offset.y(), refused);
     if (created.isEmpty()) {
-        reportTransferRefusal(refusedMode);
+        reportTransferRefusal(frame, refused);
         return false;
     }
-    if (panels_ && panels_->layersPanel()) {
-        panels_->layersPanel()->refresh();
-    }
-    refresh();
+    frame.activateView(target);
+    frame.selectLayerPath(created);
+    frame.refresh();
     return true;
 }
 
-void PicturaMainWindow::reportTransferRefusal(const QString& mode)
+bool refusesTransfer(PicturaMainWindow& frame, const PictureView& source,
+                     const PictureView& target)
 {
-    if (mode.isEmpty()) {
+    const QString refused = copy_refusal(target, source);
+    reportTransferRefusal(frame, refused);
+    return !refused.isEmpty();
+}
+
+void reportTransferRefusal(PicturaMainWindow& frame, const QString& key)
+{
+    if (key.isEmpty()) {
         return;
     }
-    statusBar()->showMessage(
-        tr("Could not copy into this document: a %1 image cannot take layers of another mode.")
-            .arg(modeLabel(mode)),
-        4000);
+    const QString message = key == QLatin1String("conversion")
+        ? QObject::tr("Could not copy into this document: the layers could not be converted "
+                      "to its color mode.")
+        : QObject::tr("Could not copy into this document: a %1 image cannot take layers of "
+                      "another mode.")
+              .arg(modeLabel(key));
+    frame.statusBar()->showMessage(message, 4000);
 }
 
 } // namespace pictura

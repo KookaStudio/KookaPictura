@@ -8,7 +8,9 @@ SHALL be cancelled, leaving the source pixels and selection as they were, and
 the drag SHALL carry the selected pixels of the source's active layer. Released
 on that tab or canvas, it SHALL add them to the document shown there as one new
 layer named by the destination's next `Layer N`, sized to the selected
-pixels' bounds with the selection coverage as transparency, placed by the
+pixels' bounds with the selection coverage and the layer mask folded into its
+transparency, every channel and native-depth or source-mode store of the layer
+kept, placed by the
 Move-tool placement rules of the Layers-panel requirement "Drag a layer into
 another document" and converted to the destination's mode and depth by the
 same rules, as one undoable step. That document SHALL become active with the
