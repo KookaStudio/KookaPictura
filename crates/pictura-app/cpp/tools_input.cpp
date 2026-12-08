@@ -200,7 +200,14 @@ void ToolController::handleModifiers(int modifiers)
     }
     refreshCursor(outlineModifiers_);
     if (outlinePointerInside_ && canvas_) updateBrushOutline(canvas_->widgetToImage(outlinePointerWidgetPos_));
-    if (canvasBrush_ || canvasSampler_ || transformSessionActive() || movingSelection_) {
+    if (transformSessionActive()) {
+        PictureView* v = view();
+        if (v && canvas_ && v->transform_drag_handle() >= 0) {
+            dragTransform(*v, transformDragPos_, outlineModifiers_);
+        }
+        return;
+    }
+    if (canvasBrush_ || canvasSampler_ || movingSelection_) {
         return;
     }
     if (ToolHandler* h = registry_.forTool(active_)) {

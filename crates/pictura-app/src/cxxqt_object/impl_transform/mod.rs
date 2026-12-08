@@ -10,6 +10,7 @@ mod mode_switch;
 mod path;
 mod perspective;
 mod puppet_warp;
+mod scale_about_pivot;
 mod selection;
 mod session;
 mod skew;

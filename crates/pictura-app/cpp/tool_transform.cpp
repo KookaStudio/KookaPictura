@@ -495,6 +495,7 @@ bool ToolController::handleTransformPress(PictureView* v, const QPointF& imagePo
                                        mods.testFlag(Qt::AltModifier));
     transformSnap_ = false;
     transformPressPos_ = imagePos;
+    transformDragPos_ = imagePos;
     if (transformControlsSession() && (hit < 0 || hit == 9)) {
         // Inside or outside the Move tool's controls box: an ordinary Move
         // drag. Suspend the box for the drag; the release path brings it
@@ -544,6 +545,21 @@ bool ToolController::handleTransformPress(PictureView* v, const QPointF& imagePo
         emit transformChanged();
     }
     return true;
+}
+
+void ToolController::dragTransform(PictureView& v, const QPointF& imagePos,
+                                   Qt::KeyboardModifiers mods)
+{
+    transformDragPos_ = imagePos;
+    const QPointF pointer = transformSnapPointer(imagePos);
+    v.transform_move(pointer.x(), pointer.y(), canvas_->zoom(), mods.testFlag(Qt::ShiftModifier),
+                     mods.testFlag(Qt::AltModifier));
+    if (transformSnap_) {
+        showTransformSnapLines(v);
+    }
+    updateTransformOverlay(&v);
+    updateTransformReadout(&v, imagePos);
+    emit transformChanged();
 }
 
 void ToolController::setHandleCursor(int hit, const QPointF& imagePos, const QPointF& centre)
