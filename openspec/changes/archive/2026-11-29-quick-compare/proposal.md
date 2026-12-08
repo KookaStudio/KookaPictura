@@ -62,5 +62,5 @@ None.
 - **C++ shell:** the canvas, toolbox footer, options-bar page stack, frame
   wiring, a new floating bar widget, and a new `tst_quick_compare` Qt suite.
 - **Command catalogue:** one command, plus one row in each golden TSV.
-- **Assets:** one custom Lucide-style icon (`view.quickCompare`), listed in the
+- **Assets:** one custom outline-style icon (`view.quickCompare`), listed in the
   icon map. No new dependencies, and no change to document formats or History.

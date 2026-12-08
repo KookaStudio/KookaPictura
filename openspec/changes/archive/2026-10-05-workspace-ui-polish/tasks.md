@@ -36,7 +36,7 @@
 - [ ] 5.1 Remove the icon from normal-mode tabs while keeping it for the iconic strip (`panels/panel_group.cpp` `addTab :161`, insert `:375`; iconic reader `:564`); verify `panel_group_test.cpp:60 titleIconForTest` and the tab text.
 - [ ] 5.2 Make the group header background equal the inactive-tab background and remove the lighter horizontal line (`panel_group.cpp` headerCorner `:96-121`, headerBand); verify the header paints one surface behind the corner button.
 - [ ] 5.3 Draw the widget column's header line and last bottom line at 3px from a shared constant; verify both measured widths.
-- [ ] 5.4 Add the Lucide `panel.menu` SVG under `assets/icons/`, register it in `assets/pictura.qrc`, add its `lucide-map.json` entry and `docs/dev/icon-provenance.md` row, and verify the provenance guard passes.
+- [ ] 5.4 Add the previous outline set `panel.menu` SVG under `assets/icons/`, register it in `assets/pictura.qrc`, add its `the previous outline set-map.json` entry and `docs/dev/icon-provenance.md` row, and verify the provenance guard passes.
 - [ ] 5.5 Replace the `\u25BE` corner glyph (`panel_group.cpp:112-119`) with `icon("panel.menu")`, vertically centred with a right margin; verify a `tst_*` finds the corner button and its glyph.
 - [ ] 5.6 Extend the panel-group Qt Test to cover iconless tabs, header shade/line, 3px rules, and the corner glyph.
 

@@ -7,7 +7,7 @@
 
 ## 2. Shell
 
-- [x] 2.1 Window / Type menu toggles, the Type bar's panel button, panel groups, three Lucide icons.
+- [x] 2.1 Window / Type menu toggles, the Type bar's panel button, panel groups, three the previous outline set icons.
 
 ## 3. Verification
 

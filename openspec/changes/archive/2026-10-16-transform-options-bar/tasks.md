@@ -43,7 +43,7 @@
 - [x] 3.3 Canvas pivot: `ImageView` draws the reference point (target marker)
   when visible; `ToolController` hit-tests and routes the drag, cursor; snap
   feedback.
-- [x] 3.4 New `options.warp` custom icon + `lucide-map.json` provenance entry.
+- [x] 3.4 New `options.warp` custom icon + `the previous outline set-map.json` provenance entry.
 
 ## 4. Verification
 

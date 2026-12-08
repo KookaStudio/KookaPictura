@@ -13,7 +13,7 @@ Owner review of #684 asked for two follow-ups on the same branch:
 
 ## What changes
 
-- A custom `options.warpText` icon (a T over an arc on the 24 × 24 Lucide
+- A custom `options.warpText` icon (a T over an arc on the 24 × 24 the previous outline set
   grid) for the four type tools' Warp Text buttons.
 - A new type session from the Horizontal or Vertical Type tool, by a click or
   a dragged box, starts with "Lorem Ipsum Pictura" fully selected. Typing
@@ -34,7 +34,7 @@ Owner review of #684 asked for two follow-ups on the same branch:
   flag), `preferences_dialog.{h,cpp}`, `frame_preferences.cpp`,
   `frame_session.cpp`, `frame.cpp`, `session.{h,cpp}`, `command_tree.cpp`,
   `commands.h`, `search_index.cpp`, `options_bar_type.cpp`, and the icon
-  asset plus its `lucide-map.json` and `pictura.qrc` entries.
+  asset plus its `the previous outline set-map.json` and `pictura.qrc` entries.
 - Tests: `tst_warp_text` and a new `tst_type_placeholder` suite.
 
 ## Out of scope

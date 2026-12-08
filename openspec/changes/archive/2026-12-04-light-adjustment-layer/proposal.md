@@ -26,7 +26,7 @@ non-destructive layer that applies them to a layered document.
 - Persist Light in PSD and PSB under the project-owned additional-layer-info key
   `PkLt`. Photoshop does not read it; the file's composite still shows the
   adjustment.
-- Reuse the vendored Lucide `sun` glyph as `adjustments.light`.
+- Reuse the vendored the previous outline set `sun` glyph as `adjustments.light`.
 - Tick the roadmap item and move `P-FLT-41` to Complete with the approximation
   noted.
 

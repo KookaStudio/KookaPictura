@@ -37,7 +37,7 @@ collects the whole polish pass.
   document, 4-chevron "Arrows" hint, consistent zoom field, no corner triangle.
 - Panel column: remove normal-mode tab icons (icon row keeps them), header band
   matches the inactive tab and loses its lighter rule, 3px column header lines,
-  Lucide `menu` corner glyph, docking a widget/group/panel to either side of a
+  the previous outline set `menu` corner glyph, docking a widget/group/panel to either side of a
   column on the other side works.
 - Layers panel: lighter row background, two-column row with a non-highlightable
   visibility toggle, gray selection replacing blue, 2px right-column padding.

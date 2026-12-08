@@ -12,6 +12,6 @@ namespace pictura::cursor_detail {
 
 QCursor renderMappedCursor(const QJsonObject& map, const QString& id, const QPoint& hotspot,
                            double degrees, qreal dpr,
-                           const QString& glyphDirectory = QStringLiteral(":/cursors/glyphs"));
+                           const QString& glyphDirectory = {});
 
 } // namespace pictura::cursor_detail

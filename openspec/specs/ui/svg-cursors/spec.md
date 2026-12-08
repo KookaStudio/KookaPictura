@@ -2,37 +2,41 @@
 
 ## Purpose
 An original SVG cursor per implemented tool, resolved by id with catalogue hotspots applied to the active tool.
+
 ## Requirements
+
 ### Requirement: SVG cursor per tool
 
-The app SHALL bundle the complete numbered Sol cursor set under
-`assets/cursors/glyphs/`, including glyphs without current bindings. The app
-MAY include original supplemental SVG glyphs for cursor states that need them.
-Each glyph SHALL use a 32×32 SVG viewBox and SHALL have recorded provenance
-and its applicable artwork license. Mapped cursor pixmaps SHALL have a
-32×32 logical canvas. Rasterization SHALL map SVG units to logical cursor
-pixels and preserve action hotspot coordinates.
+The app SHALL ship the complete numbered Sol cursor set under
+`assets/cursors/glyphs/` in the repository and as loose SVG files in its
+external app data. The library SHALL include glyphs without current bindings,
+and any original supplemental SVG glyphs for app cursor states. Each glyph
+SHALL use a 32×32 SVG viewBox and SHALL have recorded provenance and its
+applicable artwork license. Mapped cursor pixmaps SHALL have a 32×32 logical
+canvas. Rasterization SHALL map SVG units to logical cursor pixels and
+preserve action hotspot coordinates.
 
-The bundled `assets/cursors/map.json` SHALL catalog every library SVG by
+The external `assets/cursors/map.json` SHALL catalog every library SVG by
 filename with a description and search tags. Its `bindings` object SHALL map
 each previously bundled cursor ID, including modifier and special-purpose
-variants, to a glyph in that library. Multiple IDs MAY share a glyph. The cursor lookup SHALL preserve the
-existing logical IDs and resolve them through the bundled map.
+variants, to a glyph in that library. Multiple IDs can share a glyph. The
+cursor lookup SHALL preserve logical IDs and resolve them through the app
+data map.
 
 #### Scenario: The whole cursor library is available [cursor_library_inventory]
 
-- **WHEN** the installed cursor resources are compared with the Sol import inventory
-- **THEN** all 240 numbered SVGs are present under their original names, including unassigned glyphs, and each has a description, search tags, provenance, and license
+- **WHEN** the installed cursor files and metadata are compared with the pre-migration library
+- **THEN** all 272 glyphs are present, including all 240 original numbered filenames and the supplemental glyphs, and each has a description, search tags, provenance, and license
 
 #### Scenario: The map covers the previous cursor set [cursor_binding_coverage]
 
-- **WHEN** the app's cursor map is compared with the 89 previously bundled cursor IDs
+- **WHEN** the app's external cursor map is compared with the frozen set of 104 cursor IDs shipped before this change
 - **THEN** each of those IDs resolves to a valid SVG pixmap through its library binding
 
 #### Scenario: A known cursor resolves [cursor_known_binding]
 
 - **WHEN** the app requests a bundled cursor by its logical ID
-- **THEN** the returned cursor renders the glyph named by the binding
+- **THEN** the returned cursor renders the external glyph named by the binding
 
 #### Scenario: The mapped cursor uses a 32-pixel canvas [cursor_canvas_size]
 

@@ -5,7 +5,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
+#include <QtCore/QDataStream>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLineF>
 #include <QtCore/QPointF>
@@ -13,6 +13,7 @@
 #include <QtCore/QString>
 #include <QtGui/QCursor>
 #include <QtGui/QIcon>
+#include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
 #include <QtSvg/QSvgRenderer>
@@ -21,13 +22,14 @@
 #include <cmath>
 
 #include "svg_icon_engine.h"
+#include "visual_assets.h"
 
 namespace pictura {
 
 QIcon icon(const QString& id)
 {
-    const QString svg = QStringLiteral(":/icons/") + id + QStringLiteral(".svg");
-    if (QFile::exists(svg)) {
+    const QString svg = visual_assets::iconPath(id);
+    if (!svg.isEmpty()) {
         return QIcon(new SvgIconEngine(svg));
     }
     const QString png = QStringLiteral(":/icons/") + id + QStringLiteral(".png");
@@ -39,8 +41,8 @@ QIcon icon(const QString& id)
 
 QIcon icon(const QString& id, const QColor& color)
 {
-    const QString svg = QStringLiteral(":/icons/") + id + QStringLiteral(".svg");
-    if (QFile::exists(svg)) {
+    const QString svg = visual_assets::iconPath(id);
+    if (!svg.isEmpty()) {
         return QIcon(new SvgIconEngine(svg, color));
     }
     return icon(id);
@@ -59,16 +61,6 @@ QCursor cursor(const QString& id, int hotX, int hotY)
 namespace {
 
 constexpr int cursorCanvasSize = 32;
-
-QJsonObject readCursorBindings()
-{
-    QFile file(QStringLiteral(":/cursors/map.json"));
-    if (!file.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-    return QJsonDocument::fromJson(file.readAll()).object()
-        .value(QStringLiteral("bindings")).toObject();
-}
 
 } // namespace
 
@@ -97,27 +89,45 @@ QCursor cursor_detail::renderMappedCursor(const QJsonObject& map, const QString&
         }
     }
 
-    QSvgRenderer renderer(glyphDirectory + QLatin1Char('/') + glyph);
-    if (!renderer.isValid()) {
+    const QString path = glyphDirectory.isEmpty()
+        ? visual_assets::assetPath(QStringLiteral("cursors/glyphs/") + glyph)
+        : glyphDirectory + QLatin1Char('/') + glyph;
+    const auto source = visual_assets::svgSource(path);
+    if (source.bytes.isEmpty()) {
         return {};
     }
 
     const int size = qRound(cursorCanvasSize * dpr);
-    QPixmap pixmap(size, size);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
     const QPointF physicalHotspot = QPointF(hotspot) * dpr;
-    if (degrees != 0.0) {
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.translate(physicalHotspot);
-        painter.rotate(degrees);
-        painter.translate(-physicalHotspot);
-    }
-    painter.translate(offset * dpr);
-    renderer.render(&painter, QRectF(0, 0, size, size));
-    painter.end();
-    pixmap.setDevicePixelRatio(dpr);
+    QByteArray variant;
+    QDataStream key(&variant, QIODevice::WriteOnly);
+    key.setVersion(QDataStream::Qt_6_0);
+    key << QByteArrayLiteral("cursor") << size << dpr << hotspot << offset << degrees;
 
+    const QImage image = visual_assets::cachedImage(source, QSize(size, size), variant, [&] {
+        QSvgRenderer renderer(source.bytes);
+        if (!renderer.isValid()) {
+            return QImage();
+        }
+        QImage result(size, size, QImage::Format_ARGB32_Premultiplied);
+        result.fill(Qt::transparent);
+        QPainter painter(&result);
+        if (degrees != 0.0) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.translate(physicalHotspot);
+            painter.rotate(degrees);
+            painter.translate(-physicalHotspot);
+        }
+        painter.translate(offset * dpr);
+        renderer.render(&painter, QRectF(0, 0, size, size));
+        painter.end();
+        return result;
+    });
+    if (image.isNull()) {
+        return {};
+    }
+    QPixmap pixmap = QPixmap::fromImage(image);
+    pixmap.setDevicePixelRatio(dpr);
     return QCursor(pixmap, qRound(physicalHotspot.x()), qRound(physicalHotspot.y()));
 }
 
@@ -137,8 +147,8 @@ QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
                             .arg(dpr, 0, 'g', 17);
     auto it = cache->constFind(key);
     if (it == cache->constEnd()) {
-        static const QJsonObject map = readCursorBindings();
-        it = cache->insert(key, cursor_detail::renderMappedCursor(map, id, {hotX, hotY}, degrees, dpr));
+        it = cache->insert(key, cursor_detail::renderMappedCursor(
+            visual_assets::cursorBindings(), id, {hotX, hotY}, degrees, dpr));
     }
     return *it;
 }

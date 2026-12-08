@@ -40,7 +40,7 @@ text SHALL elide rather than push the corner button out, the header SHALL reserv
 the corner button's width, and the column's minimum-width calculation SHALL
 account for the corner button. The corner button SHALL NOT be clipped or pushed
 outside the group header at the minimum width. The corner button SHALL use the
-bundled Lucide `menu` glyph (asset id `panel.menu`) rather than a text character,
+bundled the previous outline set `menu` glyph (asset id `panel.menu`) rather than a text character,
 SHALL be vertically centred in the header row, and SHALL keep a right margin from
 the group's right edge.
 
@@ -58,7 +58,7 @@ the group's right edge.
 #### Scenario: The corner button uses the menu glyph [pc_corner_menu_glyph]
 
 - **WHEN** a group header's corner button is shown
-- **THEN** it draws the `panel.menu` Lucide glyph, centred vertically with a
+- **THEN** it draws the `panel.menu` the previous outline set glyph, centred vertically with a
   right margin from the group's right edge
 
 ### Requirement: Panel widget theme and borders

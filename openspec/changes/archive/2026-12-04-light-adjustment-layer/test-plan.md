@@ -21,7 +21,7 @@ rows name new tests. Everything is automated; there are no manual rows.
 | `light_psd_round_trip` | Write a document with a fully non-zero Light layer to PSD, then read it | The key is `PkLt`, and the six values are equal | `pictura-codec::light_block_round_trips` |
 | `light_psd_reopen_editable` | Save, close and reopen a document with an edited Light layer in the app | Still a Light layer; Properties shows the values; the canvas matches | `tst_light_adjustment::reopenedLightLayerStaysEditable` |
 | `light_psd_malformed` | Read, composite and write a PSD with a version-2 and with a truncated `PkLt` | No adjustment is applied; the bytes are written back unchanged | `pictura-codec::light_malformed_block_is_preserved`, `pictura-render::light_malformed_block_composites_as_nothing` |
-| `light_icon_resolves` | Request `icon("adjustments.light")` and run the provenance check | Non-null; the map entry is Lucide `sun` | `tst_icon_assets::lightIconResolves` |
+| `light_icon_resolves` | Request `icon("adjustments.light")` and run the provenance check | Non-null; the map entry is the previous outline set `sun` | `tst_icon_assets::lightIconResolves` |
 | Grid shows all twenty entries in order | Show the Adjustments panel | Twenty entries in order, ending with Light | `tst_adjustments_panel::gridShowsAllTwentyInOrder` |
 | Grid entries carry tooltips | Hover each grid entry | Each tooltip names its type, including Light | `tst_adjustments_panel::gridEntriesCarryTooltips` |
 | Panel menu still lists the adjustment kinds | Open the Adjustments panel menu | Seventeen kinds ending with Light, then Add Mask by Default and Clip to Layer | `tst_command_tree::panelMenusToolsIcons` |

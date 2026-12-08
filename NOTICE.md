@@ -37,12 +37,9 @@ dropdown arrows use the
 [`assets/icons/app-map.json`](assets/icons/app-map.json) ·
 [`docs/dev/icon-provenance.md`](docs/dev/icon-provenance.md)
 
-The previous icon artwork is retained for comparison. It contains Lucide
-1.50.0 artwork under the ISC License and a Feather-derived subset under the
-MIT License. The GitHub and Discord marks used by the app and preserved in
-the comparison come from Simple Icons v15 under CC0-1.0.
-[`LICENSES/Lucide.txt`](LICENSES/Lucide.txt) ·
-[`assets/icons/lucide-map.json`](assets/icons/lucide-map.json)
+The GitHub and Discord marks used by the app come from Simple Icons v15
+under CC0-1.0. Project cursor SVGs use the project artwork MIT license.
+
 
 ## Ported code
 

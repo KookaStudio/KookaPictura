@@ -26,7 +26,7 @@ with that evidence.
   hit-tests the topmost visible pixel layer whose content covers the press point
   and makes it (or, in Group mode, its top-level ancestor group) the active
   layer; a press on uncovered canvas keeps the active layer.
-- **Ellipsis icon**: the Move menu button uses the Lucide `ellipsis` asset
+- **Ellipsis icon**: the Move menu button uses the previous outline set `ellipsis` asset
   instead of the text glyph.
 - **Refine Edge button enablement**: the `Select and Mask…` button is enabled
   exactly when `Select ▸ Refine Edge…` is, so a click can never be a silent
@@ -51,7 +51,7 @@ None.
   `tools.{h,cpp}`, `tool_move.cpp`, `frame_menus_align.cpp`, `frame_build.cpp`,
   `options_bar.{h,cpp}`, the Rust bridge `impl_layers/auto_select.rs` +
   `impl_layers.rs` + `helpers_composite.rs`), `assets/icons/ellipsis.svg`,
-  `assets/pictura.qrc`, `assets/icons/lucide-map.json`, and the Qt Test suites
+  `assets/pictura.qrc`, `the archived icon source map`, and the Qt Test suites
   `tst_options_bars_parity` / `tst_refine_edge`. No new dependency.
 - Ceilings (`ponytail:`): the hit test reads a layer's own alpha and ignores
   layer masks, clipping, effects, and live type/shape rendering, so a masked-out

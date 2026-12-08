@@ -13,9 +13,9 @@
 
 ## 2. Thumbnails toggle
 
-- [x] 2.1 Give the toggle the Lucide `panel-right-close` / `panel-right-open`
+- [x] 2.1 Give the toggle the previous outline set `panel-right-close` / `panel-right-open`
   icon by state and the shared flat button surface; add the two icons to
-  `assets/icons`, `lucide-map.json`, and `pictura.qrc`; verify
+  `assets/icons`, `the previous outline set-map.json`, and `pictura.qrc`; verify
   `python3 scripts/check-icon-provenance.py`
 
 ## 3. Slider activates its value box

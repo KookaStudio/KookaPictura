@@ -13,7 +13,7 @@
 
 ## 2. Ellipsis icon
 
-- [x] 2.1 `assets/icons/ellipsis.svg` + `pictura.qrc` + `lucide-map.json` +
+- [x] 2.1 `assets/icons/ellipsis.svg` + `pictura.qrc` + `the previous outline set-map.json` +
       provenance doc row/counts.
 - [x] 2.2 Move menu button uses the icon (icon-only, no text glyph).
 

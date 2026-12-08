@@ -84,7 +84,7 @@ that audit pass.
 - **Info / Histogram / Footer (#252)**: one hint per line, capitalised, 2px
   smaller; the Info icon-menu first open is no longer clipped; Histogram gains
   a default `All Channels` RGB overlay; footer direction buttons use tinted
-  Lucide chevrons.
+  the previous outline set chevrons.
 - **Select tools (#252)**: Alt in a marquee subtracts on the first press and
   only mirrors the pivot when Alt is pressed again during the same drag.
 - **Not in scope** (own issues): the Transform (Ctrl+T) options bar (#296) and
@@ -106,7 +106,7 @@ that audit pass.
 - `ui/channels-panel`: hover cursor, Ctrl overlay, Layers-style rows.
 - `ui/info-histogram-panel`: Info hint rendering and menu fix; Histogram All Channels.
 - `ui/document-canvas`: Space/middle pan overlay suppression and tool-switch zoom/position preservation.
-- `tools/tool-hint-bar`: Lucide chevron direction buttons.
+- `tools/tool-hint-bar`: the previous outline set chevron direction buttons.
 - `tools/selection-tools`: the two-stage Alt marquee behaviour.
 
 ## Impact
@@ -114,6 +114,6 @@ that audit pass.
 - Engine: `crates/pictura-render` (new `rotate_document_in`; grow instead of clamp in `crop_document`; leaf-path resolution for active-layer targeting), `crates/pictura-ops` (reused `rotate_in`), `crates/pictura-render/tests/document/document_oracle.rs`.
 - App Rust bridge: `crates/pictura-app/src/cxxqt_object*` (crop/rotate entry, active-layer resolution, eyedropper sampling size/scope, Move/Auto-Select/align-to state, Layers active-thumb/lock).
 - App C++: `tool_crop.cpp`, `crop_grip.h`, `image_view.{h,cpp}` + `image_view_overlays.cpp`, `options_bar*.cpp/.h`, `panels/numeric_field.*`, `layers_panel*.{cpp,h}`, `channels_panel.cpp`, `panels/info_panel.cpp`, `panels/histogram_panel.{h,cpp}`, `tool_hint_bar.cpp`, `tools.{h,cpp}`, `tool_context.h`, `tool_handler.h`, `tool_selection.cpp`, `selection_geometry.{h,cpp}`, `tools_marquee.cpp`, `tool_eyedropper.cpp`, `tool_move.cpp`, `frame*.cpp`, `icons.{h,cpp}`, `tool_transform.cpp`.
-- Assets: `assets/cursors/*.svg`, `assets/icons/*.svg` (link-2/unlink-2, chevron-up/left), `lucide-map.json`, `pictura.qrc`.
+- Assets: `assets/cursors/*.svg`, `assets/icons/*.svg` (link-2/unlink-2, chevron-up/left), `the previous outline set-map.json`, `pictura.qrc`.
 - Tests: Rust oracle/unit tests for `rotate_document_in`, padded crop, and nested-layer paint; Qt Tests for the crop session/zones/options/growth/preview, layers/channels/info/histogram panels, options bars, selection Alt, canvas pan, and footer.
 - No new dependency.

@@ -23,7 +23,7 @@ Two CS6 parity gaps in the Crop tool:
   (`Crop: Rule of Thirds`, `Crop: Grid`, ...); `Image > Crop` stays `Crop`.
 - Rotating the box shows a dense rotate grid in place of the guide overlay and
   an `∠: <angle>°` readout beside the pointer, both gone on release.
-- Each overlay in the grid menu has its own icon (six custom Lucide-style
+- Each overlay in the grid menu has its own icon (six custom outline-style
   icons replace the generic `crop.grid`), and the button shows the selected one.
 - **BREAKING**: none.
 

@@ -1,22 +1,31 @@
-# Sol icon catalog
+# Icon and cursor artwork
 
-The [Sol catalog](../../sol-icon-catalog.html) shows the named non-cursor
-SVGs from the icon study. OpenAI Codex authored the vector artwork under the
-[project MIT license](../../LICENSES/Kooka-Pictura-Icons-MIT.txt). The artwork
-in `glyphs/` uses lowercase filename stems as stable glyph IDs.
+The [offline icon catalog](../../sol-icon-catalog.html) shows the named Sol
+artwork in `glyphs/` alongside its catalog IDs, descriptions, tags, and current
+bindings. The [desktop icon review](../../icon-review.html) shows the rendered
+app variants. Project artwork uses the [MIT artwork license](../../LICENSES/Kooka-Pictura-Icons-MIT.txt).
+The Discord and GitHub marks use [Simple Icons' CC0-1.0 license](../../NOTICE.md#icon-assets).
 
-The [app map](../icons/app-map.json) records the app ID, provenance, and optional
-`glyph` and `asset` bindings. The glyph points to the catalog source. An asset
-binding points to an existing app ID that owns the same normalized render
-SVG. For example, `layers.newLayer` and `actions.newAction` use the catalog
-glyph `plus` and share the render SVG for `actions.newAction`.
+The [icon map](../icons/app-map.json) defines the stable `glyphs` catalog and
+the app's `bindings`. A binding points both to a catalog glyph and to its
+render SVG. Multiple IDs can use the same render file. The
+[cursor map](../cursors/map.json) records glyphs, descriptions, tags, and
+bindings with hotspot and offset settings. Paths are relative to the artwork
+root for icons and to the cursor directory for cursor glyphs.
 
-The app-facing SVGs in `assets/icons/` follow the theme tinting contract.
-Catalog artwork can carry its authored shades and details. Controls that
-need different render geometry keep separate app-facing files. Qt bundles
-the app renders at their existing URLs. Catalog SVGs and cursor artwork
-have separate inventories.
+Builds stage the files in `build/artwork/`. Installed copies live under
+`share/kooka-pictura/artwork/`, or `Contents/Resources/artwork/` in a macOS
+bundle. Replace an SVG at its mapped path or edit a binding, then restart the
+app. For development, `PICTURA_ARTWORK_ROOT` selects a complete artwork root
+containing both maps. The app reads the maps at startup and prepares the
+variants used by the UI. It caches rendered icons and cursors under Qt's
+per-user application cache directory in `visual-artwork-v1/`. The cache key
+uses the SVG bytes and the render settings. Editing one SVG or binding
+preserves the cache for other variants.
 
-Run `python3 scripts/sync-bootstrap-icons.py` to regenerate resource aliases,
-website copies, and provenance. Run `python3 scripts/icon-comparison.py` to
-refresh the app comparison and offline catalog.
+Run `python3 scripts/sync-icon-assets.py` after changing desktop artwork used
+in the website or Qt stylesheets. Run `python3 scripts/icon-comparison.py` to
+refresh the tracked review and catalog. For the untracked Photoshop
+reference comparison, pass `--local /path/to/png-matches.json` and
+`--photoshop-output reference-fixtures/icon-photoshop.html` with the local
+mapping for your copy of the PNGs.

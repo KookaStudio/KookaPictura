@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#include "visual_assets.h"
+
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QString>
@@ -454,7 +456,7 @@ QComboBox QLineEdit { background: transparent; border: 0; border-radius: 0; padd
    baked per-family asset because the stylesheet engine cannot tint an SVG. */
 QComboBox::drop-down { background: transparent; border: 0; width: 18px; }
 QComboBox::down-arrow { image: url(${select-chevron}); width: 10px; height: 10px; }
-QComboBox::down-arrow:disabled { image: url(:/ui/select-chevron-disabled.svg); }
+QComboBox::down-arrow:disabled { image: url(${select-chevron-disabled}); }
 QComboBox QAbstractItemView { background: ${surface}; color: ${content-body}; border: 1px solid ${border}; selection-background-color: ${selection}; selection-color: ${content-on-selection}; }
 /* The workspace switcher reads as a select on the same input surface. */
 QToolButton#workspaceSwitcher { background: ${surface-input}; color: ${content-body}; border: 1px solid ${border-input}; border-radius: 2px; padding: 1px 18px 1px 4px; font-size: ${font-size-input}px; }
@@ -497,7 +499,7 @@ QCheckBox { color: ${content-body}; spacing: 5px; }
 QCheckBox:disabled { color: ${content-disabled}; }
 QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid ${border-input}; border-radius: 2px; background: ${surface-input}; }
 QCheckBox::indicator:hover { border-color: ${selection}; }
-QCheckBox::indicator:checked { background: ${selection}; border-color: ${selection}; image: url(:/ui/checkbox-check.svg); }
+QCheckBox::indicator:checked { background: ${selection}; border-color: ${selection}; image: url(${checkbox-check}); }
 QCheckBox::indicator:checked:hover { background: ${content-link}; border-color: ${content-link}; }
 QCheckBox::indicator:disabled { border-color: ${border}; }
 QCheckBox::indicator:checked:disabled { background: ${content-disabled}; border-color: ${content-disabled}; }
@@ -713,9 +715,13 @@ QString Theme::styleSheet(Theme::ThemeFamily family, int level)
     // The select chevron is a baked asset (QSS cannot tint an SVG); pick the
     // family's foreground-coloured file.
     qss.replace(QStringLiteral("${select-chevron}"),
-                family == Theme::ThemeFamily::Light
-                    ? QStringLiteral(":/ui/select-chevron-light.svg")
-                    : QStringLiteral(":/ui/select-chevron.svg"));
+                visual_assets::quotedStylesheetPath(family == Theme::ThemeFamily::Light
+                    ? QStringLiteral("ui.select-chevron-light")
+                    : QStringLiteral("ui.select-chevron")));
+    qss.replace(QStringLiteral("${select-chevron-disabled}"),
+                visual_assets::quotedStylesheetPath(QStringLiteral("ui.select-chevron-disabled")));
+    qss.replace(QStringLiteral("${checkbox-check}"),
+                visual_assets::quotedStylesheetPath(QStringLiteral("ui.checkbox-check")));
     return qss;
 }
 

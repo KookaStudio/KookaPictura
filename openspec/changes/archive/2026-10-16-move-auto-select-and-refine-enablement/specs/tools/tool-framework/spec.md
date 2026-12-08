@@ -5,7 +5,7 @@
 The Move tool's options bar SHALL offer an `Auto-Select` checkbox, a
 Group/Layer choice that is enabled only while `Auto-Select` is checked
 (unchecked by default), a `Show Transform Controls` checkbox, the align and
-distribute button sets, and a three-dots menu drawn with the Lucide `ellipsis`
+distribute button sets, and a three-dots menu drawn with the previous outline set `ellipsis`
 icon listing the align and distribute actions plus an `Align To:` choice of
 Selection or Canvas. Choosing `Align To: Canvas` SHALL align to the canvas
 bounds; `Selection` SHALL align to the active selection. While `Auto-Select` is

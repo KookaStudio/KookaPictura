@@ -31,7 +31,7 @@ same tests and leave the persistence format half-defined.
   is removed, or all panels are hidden, and it hides a floating group's own top
   bar while hosting it.
 - Add the flyout close button immediately left of the per-widget context-menu
-  button, using the existing Lucide `chevrons-right` asset. The button appears
+  button, using the existing the previous outline set `chevrons-right` asset. The button appears
   only while the group is hosted in the flyout.
 - Give the floating group's top bar the shared panel-header background.
 - Keep the two-thirds initial height when a docked column is torn off in iconic

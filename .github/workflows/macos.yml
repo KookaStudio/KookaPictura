@@ -107,6 +107,7 @@ jobs:
           grep -qx 'macos-dmg' "$app/Contents/Resources/package-method"
           test "$(readlink "$mountpoint/Applications")" = /Applications
           test -f "$app/Contents/Resources/qt.conf"
+          python3 scripts/check-icon-provenance.py --staged-root "$app/Contents/Resources/artwork"
           env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH \
             -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
             "$app/Contents/MacOS/pictura" --headless --self-test 2>&1 |

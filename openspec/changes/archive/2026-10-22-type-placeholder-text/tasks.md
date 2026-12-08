@@ -7,7 +7,7 @@
 
 ## Implementation
 
-- [x] `options.warpText` icon: SVG, `lucide-map.json`, `pictura.qrc`; the type options-bar button uses it
+- [x] `options.warpText` icon: SVG, `the previous outline set-map.json`, `pictura.qrc`; the type options-bar button uses it
 - [x] `ToolController` placeholder flag shared with the type handlers; `beginSession` fills and selects it for new non-mask sessions
 - [x] Preferences Type page, `edit.preferences.type`, the search index page list, session persistence, and frame wiring
 

@@ -47,8 +47,8 @@ calling `set_active_layer` behind the panel's back.
 
 ### Menu button icon
 
-A new `assets/icons/ellipsis.svg` (Lucide `ellipsis`, vendored style, mapped in
-`lucide-map.json`) replaces the `…` text; the button becomes icon-only.
+A new `assets/icons/ellipsis.svg` (the previous outline set `ellipsis`, vendored style, mapped in
+`the previous outline set-map.json`) replaces the `…` text; the button becomes icon-only.
 
 ### Refine Edge enablement
 

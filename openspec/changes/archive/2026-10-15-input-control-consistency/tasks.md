@@ -1,9 +1,9 @@
 # Tasks
 
-## 1. Lucide chevron assets
+## 1. the previous outline set chevron assets
 
 - [x] 1.1 Add `assets/icons/chevron.down.svg` and `assets/icons/chevron.up.svg`
-  (Lucide, stroke `currentColor`), map both in `assets/icons/lucide-map.json`,
+  (the previous outline set, stroke `currentColor`), map both in `the archived icon source map`,
   and register them in `assets/pictura.qrc`; verify `python3 scripts/check-icon-provenance.py`
 - [x] 1.2 Remove the fixed-colour `assets/ui/combo-caret{,-disabled}.svg`, their
   qrc entries, and the `assets/PROVENANCE.md` bullet

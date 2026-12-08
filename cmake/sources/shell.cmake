@@ -18,6 +18,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/fonts.h
     crates/pictura-app/cpp/gpu_probe.cpp
     crates/pictura-app/cpp/icons.cpp
+    crates/pictura-app/cpp/visual_assets.cpp
     crates/pictura-app/cpp/icons.h
     crates/pictura-app/cpp/interop.cpp
     crates/pictura-app/cpp/layer_style_pages.cpp

@@ -94,7 +94,7 @@ page when it ends.
 
 The 3×3 locator is nine named `QToolButton`s in a grid (testable by object
 name); Cancel/Apply reuse `crop.cancel`/`crop.apply`; the show-pivot toggle uses
-`info.crosshair`; the warp button gets a new custom Lucide-style glyph
+`info.crosshair`; the warp button gets a new custom outline-style glyph
 (`options.warp`).
 
 ## Risks
