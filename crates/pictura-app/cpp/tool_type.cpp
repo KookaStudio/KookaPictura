@@ -34,6 +34,7 @@
 #include "tools.h"
 #include "type_fonts.h"
 #include "type_frame.h"
+#include "type_ink.h"
 #include "type_key_filter.h"
 #include "type_text_edit.h"
 
@@ -71,50 +72,6 @@ constexpr int kCursorHandle = 2;
 constexpr int kCursorRotate = 3;
 constexpr int kCursorPivot = 4;
 constexpr int kCursorTypeOnPath = 5;
-
-// The ink box of a rendered preview: the box round its non-transparent pixels
-// inside `rect`, or `rect` itself when the buffer is missing or fully blank.
-QRectF inkBox(const QRect& rect, const QByteArray& rgba)
-{
-    if (rect.isEmpty()) {
-        return QRectF();
-    }
-    const int width = rect.width();
-    const int height = rect.height();
-    if (rgba.size() != width * height * 4) {
-        return QRectF(rect);
-    }
-    int left = width;
-    int right = -1;
-    int top = height;
-    int bottom = -1;
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            if (uchar(rgba.at((y * width + x) * 4 + 3)) != 0) {
-                left = qMin(left, x);
-                right = qMax(right, x);
-                top = qMin(top, y);
-                bottom = qMax(bottom, y);
-            }
-        }
-    }
-    if (right < 0) {
-        return QRectF(rect);
-    }
-    return QRectF(rect.left() + left, rect.top() + top, right - left + 1, bottom - top + 1);
-}
-
-double distanceToSegment(const QPointF& p, const QLineF& line)
-{
-    const QPointF d = line.p2() - line.p1();
-    const double length2 = d.x() * d.x() + d.y() * d.y();
-    double t = 0.0;
-    if (length2 > 0.0) {
-        const QPointF w = p - line.p1();
-        t = qBound(0.0, (w.x() * d.x() + w.y() * d.y()) / length2, 1.0);
-    }
-    return QLineF(p, line.p1() + t * d).length();
-}
 
 // The three settings a Type session edits: where the text sits, its character
 // attributes, and its paragraph attributes.
@@ -236,6 +193,10 @@ public:
         // click in the text (or the box) works it like any text field; one
         // elsewhere moves the text on a drag, or ends the edit.
         if (active_) {
+            // A new press ends a box drag whose release was lost.
+            if (boxDrag_ && v == view_) {
+                settleBoxDrag(ctx);
+            }
             if (v == view_ && beginFrameGesture(imagePos, mods)) {
                 return true;
             }
@@ -296,7 +257,7 @@ public:
                     rect.isEmpty()
                         ? QByteArray()
                         : pictura::type_api::previewRgba({edit_.text(), type_->get().family, edit.placement, edit.character, edit.paragraph});
-                movingInk_ = inkBox(rect, rgba);
+                movingInk_ = typeInkBox(rect, rgba);
                 movingInkOrigin_ = frame_.origin;
                 referenceRects_ = ctx_ && ctx_->view() && ctx_->canvas()
                         && ctx_->canvas()->smartGuidesEnabled()
@@ -334,7 +295,7 @@ public:
             const QRectF r = QRectF(pressPos_, imagePos).normalized();
             frame_.origin = r.topLeft();
             frame_.box = {0.0, 0.0, qMax(r.width(), 1.0), qMax(r.height(), 1.0)};
-            refreshOverlay();
+            refreshOverlay(false);
         } else if (selecting_) {
             edit_.moveTo(indexAt(imagePos), true);
             refreshOverlay();
@@ -359,6 +320,7 @@ public:
             return;
         }
         selecting_ = false;
+        const bool draggedBox = boxDrag_;
         boxDrag_ = false;
         if (frame_.gesture() != TypeFrame::Gesture::None) {
             frame_.end();
@@ -369,6 +331,10 @@ public:
             return;
         }
         if (!altClick_) {
+            // The drag drew only the frame; lay the text out now that it ends.
+            if (draggedBox) {
+                settleBoxDrag(ctx);
+            }
             return;
         }
         altClick_ = false;
@@ -380,6 +346,7 @@ public:
         beginSession(ctx, *v, pressPos_, Qt::NoModifier, QString());
         frame_.paragraph = true;
         frame_.box = {0.0, 0.0, boxSize_.width(), boxSize_.height()};
+        beginTextEditing(ctx);
         refreshOverlay();
     }
 
@@ -681,8 +648,11 @@ private:
             [this]() { return ctx_ && ctx_->canvas() ? ctx_->canvas()->window() : nullptr; },
             [this](const QKeyEvent& key) { keyPressed(key); });
         qApp->installEventFilter(filter_.get());
-        ctx.notifyTextEditing(true);
-        refreshOverlay();
+        const bool frameOnly = editPath_.isEmpty() && frame_.pathKind == 0;
+        if (!frameOnly) {
+            beginTextEditing(ctx);
+        }
+        refreshOverlay(!frameOnly);
         if (!editPath_.isEmpty()) {
             edit_.moveTo(indexAt(pos), false);
             selecting_ = true;
@@ -794,6 +764,10 @@ private:
 
     void keyPressed(const QKeyEvent& key)
     {
+        // The first key after a lost release settles the box and notifies the shell.
+        if (boxDrag_ && ctx_) {
+            settleBoxDrag(*ctx_);
+        }
         if (commitKey(key)) {
             commitText();
             return;
@@ -887,7 +861,7 @@ private:
         int nearest = 0;
         double shortest = -1.0;
         for (int i = 0; i < stops_.size(); ++i) {
-            const double d = distanceToSegment(pos, stops_.at(i));
+            const double d = typeDistanceToSegment(pos, stops_.at(i));
             if (shortest < 0.0 || d < shortest) {
                 shortest = d;
                 nearest = i;
@@ -977,6 +951,23 @@ private:
         known_ = type_->get();
     }
 
+    // Tell the shell the session is editing; a new box waits until its drag ends.
+    void beginTextEditing(ToolServices& ctx)
+    {
+        if (!notified_) {
+            ctx.notifyTextEditing(true);
+            notified_ = true;
+        }
+    }
+
+    // A new box's drag ends: clear it, tell the shell, and lay the text out.
+    void settleBoxDrag(ToolServices& ctx)
+    {
+        boxDrag_ = false;
+        beginTextEditing(ctx);
+        refreshOverlay();
+    }
+
     void endSession()
     {
         const bool was = active_;
@@ -1007,9 +998,10 @@ private:
             ctx_->canvas()->clearSmartGuides();
             ctx_->canvas()->clearTypeOverlay();
         }
-        if (was && ctx_) {
+        if (was && notified_ && ctx_) {
             ctx_->notifyTextEditing(false);
         }
+        notified_ = false;
     }
 
     TypeEdit currentSetting() const
@@ -1048,85 +1040,90 @@ private:
         return r.size() == 4 ? QRect(r[0], r[1], r[2], r[3]) : QRect();
     }
 
-    void refreshOverlay()
+    // `textPreview` false draws only the frame, so a drag never waits on the font.
+    void refreshOverlay(bool textPreview = true)
     {
         ImageView* canvas = ctx_ ? ctx_->canvas() : nullptr;
         if (!view_ || !canvas) {
             return;
         }
+        // Keep a new box off the font load until its drag ends.
+        textPreview = textPreview && notified_;
         const TypeEdit edit = currentSetting();
         ImageView::TypeOverlay overlay;
         overlay.active = true;
         overlay.mask = mask_;
         overlay.pathKind = frame_.pathKind;
         overlay.canvas = QSize(view_->document_width(), view_->document_height());
-        const QString& text = edit_.text();
-        const QString family = type_->get().family;
-        registerTypeFont(family, edit.character.font_style);
         stops_.clear();
-        const QVector<double> stops = pictura::type_api::caretStops({text, family, edit.placement, edit.character, edit.paragraph});
-        for (int i = 0; i + 3 < stops.size(); i += 4) {
-            stops_.append(QLineF(stops[i], stops[i + 1], stops[i + 2], stops[i + 3]));
-        }
-        const QRect rect = previewRect(text, edit);
-        const QByteArray rgba = rect.isEmpty()
-            ? QByteArray()
-            : pictura::type_api::previewRgba({text, family, edit.placement, edit.character, edit.paragraph});
-        const uchar* px = reinterpret_cast<const uchar*>(rgba.constData());
-        if (std::size_t(rect.width()) * rect.height() * 4 == std::size_t(rgba.size())
-            && !rect.isEmpty()) {
-            QImage image(rect.size(), QImage::Format_RGBA8888);
-            for (int y = 0; y < rect.height(); ++y) {
-                uchar* row = image.scanLine(y);
-                for (int x = 0; x < rect.width(); ++x) {
-                    const std::size_t i = (std::size_t(y) * rect.width() + x) * 4;
-                    if (mask_) {
-                        row[4 * x] = 255;
-                        row[4 * x + 1] = 0;
-                        row[4 * x + 2] = 0;
-                        row[4 * x + 3] = uchar((255 - px[i + 3]) / 2);
-                    } else {
-                        for (int c = 0; c < 4; ++c) {
-                            row[4 * x + c] = px[i + c];
+        frame_.pointBox.reset();
+        if (textPreview) {
+            const QString& text = edit_.text();
+            const QString family = type_->get().family;
+            registerTypeFont(family, edit.character.font_style);
+            const QVector<double> stops = pictura::type_api::caretStops({text, family, edit.placement, edit.character, edit.paragraph});
+            for (int i = 0; i + 3 < stops.size(); i += 4) {
+                stops_.append(QLineF(stops[i], stops[i + 1], stops[i + 2], stops[i + 3]));
+            }
+            const QRect rect = previewRect(text, edit);
+            const QByteArray rgba = rect.isEmpty()
+                ? QByteArray()
+                : pictura::type_api::previewRgba({text, family, edit.placement, edit.character, edit.paragraph});
+            const uchar* px = reinterpret_cast<const uchar*>(rgba.constData());
+            if (std::size_t(rect.width()) * rect.height() * 4 == std::size_t(rgba.size())
+                && !rect.isEmpty()) {
+                QImage image(rect.size(), QImage::Format_RGBA8888);
+                for (int y = 0; y < rect.height(); ++y) {
+                    uchar* row = image.scanLine(y);
+                    for (int x = 0; x < rect.width(); ++x) {
+                        const std::size_t i = (std::size_t(y) * rect.width() + x) * 4;
+                        if (mask_) {
+                            row[4 * x] = 255;
+                            row[4 * x + 1] = 0;
+                            row[4 * x + 2] = 0;
+                            row[4 * x + 3] = uchar((255 - px[i + 3]) / 2);
+                        } else {
+                            for (int c = 0; c < 4; ++c) {
+                                row[4 * x + c] = px[i + c];
+                            }
                         }
                     }
                 }
+                overlay.image = image;
+                overlay.topLeft = rect.topLeft();
             }
-            overlay.image = image;
-            overlay.topLeft = rect.topLeft();
+            if (edit_.caret() < stops_.size()) {
+                overlay.caret = stops_.at(edit_.caret());
+            }
+            overlay.selection = selectionShapes();
+            overlay.lightInk = darkUnder(overlay.caret);
+            const QVector<double> lines = pictura::type_api::baselines({text, family, edit.placement, edit.character, edit.paragraph});
+            for (int i = 0; i + 3 < lines.size(); i += 4) {
+                overlay.baselines.append(QLineF(lines[i], lines[i + 1], lines[i + 2], lines[i + 3]));
+            }
+            if (!frame_.paragraph && ctrlHeld_) {
+                const QVector<double> b = pictura::type_api::localBounds({text, family, edit.placement, edit.character, edit.paragraph});
+                if (b.size() == 4) {
+                    frame_.pointBox = std::array<double, 4>{b[0], b[1], b[2], b[3]};
+                }
+            }
+            if (frame_.paragraph || frame_.pathKind == 1) {
+                overlay.overflow = pictura::type_api::overflows({text, family, edit.placement, edit.character, edit.paragraph});
+            }
+            if (frame_.pathKind == 1) {
+                const QVector<double> point = pictura::type_api::pathOverflowPoint({text, family, edit.placement, edit.character, edit.paragraph});
+                if (point.size() == 2) {
+                    overlay.hasOverflowPoint = true;
+                    overlay.overflowPoint = QPointF(point[0], point[1]);
+                }
+            }
         }
-        if (edit_.caret() < stops_.size()) {
-            overlay.caret = stops_.at(edit_.caret());
-        }
-        overlay.selection = selectionShapes();
-        overlay.lightInk = darkUnder(overlay.caret);
         overlay.hasPlacement = !frame_.paragraph && frame_.pathKind == 0;
         overlay.placement = frame_.origin;
-        const QVector<double> lines = pictura::type_api::baselines({text, family, edit.placement, edit.character, edit.paragraph});
-        for (int i = 0; i + 3 < lines.size(); i += 4) {
-            overlay.baselines.append(QLineF(lines[i], lines[i + 1], lines[i + 2], lines[i + 3]));
-        }
-        frame_.pointBox.reset();
-        if (!frame_.paragraph && ctrlHeld_) {
-            const QVector<double> b = pictura::type_api::localBounds({text, family, edit.placement, edit.character, edit.paragraph});
-            if (b.size() == 4) {
-                frame_.pointBox = std::array<double, 4>{b[0], b[1], b[2], b[3]};
-            }
-        }
         overlay.box = frame_.pathKind == 2 ? frame_.pathPolygon : frame_.polygon();
         if (!overlay.box.isEmpty() && frame_.pathKind == 0) {
             overlay.hasPivot = true;
             overlay.pivot = frame_.pivotPoint();
-        }
-        if (frame_.paragraph || frame_.pathKind == 1) {
-            overlay.overflow = pictura::type_api::overflows({text, family, edit.placement, edit.character, edit.paragraph});
-        }
-        if (frame_.pathKind == 1) {
-            const QVector<double> point = pictura::type_api::pathOverflowPoint({text, family, edit.placement, edit.character, edit.paragraph});
-            if (point.size() == 2) {
-                overlay.hasOverflowPoint = true;
-                overlay.overflowPoint = QPointF(point[0], point[1]);
-            }
         }
         canvas->setTypeOverlay(overlay);
     }
@@ -1153,6 +1150,8 @@ private:
     // handle being dragged (-1 none); an Alt-click waiting for its release.
     QPointF pressPos_;
     bool boxDrag_ = false;
+    // True once the shell knows the session is editing; a new box waits for release.
+    bool notified_ = false;
     // Ctrl is held: point type shows its transform box.
     bool ctrlHeld_ = false;
     bool altClick_ = false;

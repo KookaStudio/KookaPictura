@@ -72,6 +72,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/tools.h
     crates/pictura-app/cpp/type_fonts.cpp
     crates/pictura-app/cpp/type_frame.cpp
+    crates/pictura-app/cpp/type_ink.h
     crates/pictura-app/cpp/type_key_filter.cpp
     crates/pictura-app/cpp/type_text_edit.cpp
     crates/pictura-app/cpp/value_input_enter.cpp
