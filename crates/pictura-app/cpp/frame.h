@@ -328,12 +328,21 @@ public:
     // The active document's selected layer paths and current row, from Rust.
     QStringList selectedLayerPaths() const;
     QString layerAnchor() const;
-    // Copy the layer `dragged` of the open document `source` into the active
-    // document, above its current layer, as one "Duplicate Layer" state. When
-    // `dragged` belongs to the source's multi-layer target every selected layer
-    // crosses. False when `source` is not another open document or the bridge
-    // refuses the copy.
+    // Copy the layer `dragged` of the open document `source` into `target` (the
+    // active document in the two-argument form, which keeps the positions),
+    // above its current layer, as one "Duplicate Layer" state, converted to its
+    // mode and depth and placed by `placement` (`offset` for an Offset drop).
+    // `target` becomes active. When `dragged` belongs to the source's
+    // multi-layer target every selected layer crosses. False when `source` is
+    // not another open document or the bridge refuses the copy; a refusal by
+    // mode is reported in the status bar (frame_transfer.cpp).
     bool copyLayersFromDocument(const void* source, const QString& dragged);
+    bool copyLayersFromDocument(const void* source, const QString& dragged, PictureView* target,
+                                DropPlacement placement, const QPoint& offset);
+    // Copy the pixels the live selection of `source` covers on its active
+    // layer into `target` as a new layer, by the same rules.
+    bool copySelectionFromDocument(PictureView* source, PictureView* target,
+                                   DropPlacement placement, const QPoint& offset);
     bool saveActive(bool interactive = true);
     bool saveInBackground() const;
     bool saveActiveAs(const QString& path);
@@ -472,6 +481,9 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
+    // Status-bar note for a cross-document copy the bridge refused by mode
+    // (`mode` is its key, e.g. "indexed"); nothing when `mode` is empty.
+    void reportTransferRefusal(const QString& mode);
     // Keys the menu shortcuts miss: Ctrl+= / Ctrl+Shift+= / keypad Ctrl++
     // zoom in, and Delete / Backspace clear a selection. True when handled.
     bool dispatchCommandKey(QKeyEvent* event);

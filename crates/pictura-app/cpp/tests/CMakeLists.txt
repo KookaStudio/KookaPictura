@@ -212,6 +212,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_last_layer
     tst_layers_panel
     tst_layer_target
+    tst_move_drag_documents
     tst_linked_layers
     tst_layers_panel_fixes
     tst_layers_panel_bundle

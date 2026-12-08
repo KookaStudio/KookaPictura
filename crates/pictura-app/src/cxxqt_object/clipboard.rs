@@ -10,9 +10,11 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod transfer;
 
 use super::qobject::PictureView;
 pub(super) use imp::*;
+use transfer::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -23,6 +25,18 @@ pub mod ffi {
         InPlace,
         Into,
         Outside,
+    }
+
+    /// Where a drop into another document places its copies: `Keep` their
+    /// source positions (a Layers-panel drag), `Offset` them by the pointer's
+    /// travel, `Centre` them on the canvas (a Move-tool drop on a tab), or
+    /// `Shift`: keep a same-size document's position, else centre.
+    #[namespace = "pictura"]
+    enum DropPlacement {
+        Keep,
+        Offset,
+        Centre,
+        Shift,
     }
 
     unsafe extern "C++" {
@@ -68,13 +82,29 @@ pub mod ffi {
         /// `Purge > Clipboard`: drop the copy. Not undoable.
         fn clipboard_purge();
 
-        /// Deep-copy each layer at `paths` of `source` into `view` at the New Layer position of `dest_anchor` — the Layers panel drag onto another document. Source order is preserved for a sibling and a group anchor; `source_anchor` picks the active copy (the topmost copy when it was not copied). Duplicates are dropped and all paths resolve before the first insert; `paths` must not contain a node and its selected ancestor. `source` and `view` must be different documents. One "Duplicate Layer" state; returns the new paths in source order, or empty when nothing is copied (unknown paths or a different color mode or bit depth).
+        /// Deep-copy each layer at `paths` of `source` into `view` at the New Layer position of `dest_anchor` — a Layers-panel or Move-tool drag onto another document. Source order is preserved for a sibling and a group anchor; `source_anchor` picks the active copy (the topmost copy when it was not copied). Duplicates are dropped and all paths resolve before the first insert; `paths` must not contain a node and its selected ancestor. `source` and `view` must be different documents. A different color mode or bit depth converts the copies to `view`'s; a Bitmap, Indexed, Duotone, or Multichannel `view` of another mode refuses and names its mode (`"indexed"`, ...) in `refused_mode`. The copies are placed by `placement` (`dx`, `dy` for `Offset`). One "Duplicate Layer" state; returns the new paths in source order, or empty when nothing is copied.
+        #[allow(clippy::too_many_arguments)]
         fn copy_layers_from_document(
             view: Pin<&mut PictureView>,
             source: &PictureView,
             paths: &QStringList,
             dest_anchor: &QString,
             source_anchor: &QString,
+            placement: DropPlacement,
+            dx: i32,
+            dy: i32,
+            refused_mode: &mut QString,
         ) -> QStringList;
+
+        /// Copy the pixels the live selection of `source` covers on its active layer into `view` as a new `Layer N` at the New Layer position of `dest_anchor` — a Move-tool drag of selected pixels onto another document — converted and refused as `copy_layers_from_document` does, placed by `placement`. One "Duplicate Layer" state; returns the new path, or empty when nothing is copied.
+        fn copy_selection_from_document(
+            view: Pin<&mut PictureView>,
+            source: &PictureView,
+            dest_anchor: &QString,
+            placement: DropPlacement,
+            dx: i32,
+            dy: i32,
+            refused_mode: &mut QString,
+        ) -> QString;
     }
 }

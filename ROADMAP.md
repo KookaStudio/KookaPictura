@@ -188,6 +188,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 `crates/pictura-app/cpp/tool_catalog.cpp` is the list.
 
 - [x] Move
+- [x] Move-tool drags of layers and selected pixels onto another document's
+      tab or tiled or floating canvas, placed under the pointer (Shift
+      centres) and converted to its colour mode and depth (#1770)
 - [x] Rectangular and elliptical marquee
 - [x] Lasso, polygonal lasso and magnetic lasso
 - [x] Magic wand and quick selection

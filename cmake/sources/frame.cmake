@@ -38,6 +38,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/frame_quick_mask.cpp
     crates/pictura-app/cpp/frame_recovery.cpp
     crates/pictura-app/cpp/frame_save_options.cpp
+    crates/pictura-app/cpp/frame_transfer.cpp
     crates/pictura-app/cpp/frame_search.cpp
     crates/pictura-app/cpp/frame_session.cpp
     crates/pictura-app/cpp/frame_shortcuts.cpp

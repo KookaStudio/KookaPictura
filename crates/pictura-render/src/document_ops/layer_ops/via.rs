@@ -60,7 +60,13 @@ fn via(doc: &mut Document, source_path: &str, mask: &Coverage, cut: bool) -> Str
 /// A document-sized copy of `source`'s `0/1/2/-1` channels: color is copied
 /// where coverage is nonzero and alpha becomes `round(source_alpha * coverage /
 /// 255)`. Pixels outside the selection stay fully transparent.
-fn copy_source(source: &Layer, mask: &Coverage, width: u32, height: u32, name: String) -> Layer {
+pub(super) fn copy_source(
+    source: &Layer,
+    mask: &Coverage,
+    width: u32,
+    height: u32,
+    name: String,
+) -> Layer {
     let mut layer = transparent_layer(width, height, &name);
     let src_w = source.rect.width();
     let src_h = source.rect.height();

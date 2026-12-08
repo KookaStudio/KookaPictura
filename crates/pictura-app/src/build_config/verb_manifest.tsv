@@ -189,6 +189,7 @@ free	command_is_modal	command_is_modal	api/engine_bridge.h	pictura_app/src/cxxqt
 free	convert_profile_with_options	convert_profile_with_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	copy_bytes	copy_bytes	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
 free	copy_layers_from_document	copy_layers_from_document	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
+free	copy_selection_from_document	copy_selection_from_document	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	default_save_embed_profile	default_save_embed_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	diagnostics_dependency_for_test	diagnostics_dependency_for_test	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	diagnostics_outcome	diagnostics_outcome	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 class QDialog;
 class QDockWidget;
 class QFrame;
@@ -23,6 +25,8 @@ class QToolButton;
 class QUrl;
 class QWidget;
 namespace pictura {
+// The clipboard bridge's shared enum (clipboard.rs), declared opaquely here.
+enum class DropPlacement : std::uint8_t;
 class ActionsEngineBridge;
 class ActionsPanel;
 class BatchHost;

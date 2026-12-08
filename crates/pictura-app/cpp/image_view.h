@@ -702,6 +702,9 @@ public:
     // The moving layer's content box (document pixels, at drag start), drawn
     // as marching ants that follow the move preview; empty clears it.
     void setMoveOutline(const QRectF& bounds);
+    // The white frame round a canvas a cross-document drag can drop on (CS6).
+    void setDropZone(bool shown);
+    bool dropZoneShown() const { return dropZone_; }
     QRectF moveOutlineForTest() const { return moveOutline_.translated(moveDelta_); }
     // The rectangle the marching-ants timer repaints.
     QRect antsUpdateRectForTest() const { return antsUpdateRect(); }
@@ -864,6 +867,8 @@ private:
     void paintPathOverlay(QPainter& painter);
     void paintTypeOverlay(QPainter& painter);
     void paintMoveOutline(QPainter& painter);
+    void paintDropZone(QPainter& painter);
+    bool dropZone_ = false;
     void paintSelectionPreview(QPainter& painter);
     QColor displayedOutlineColorAt(const QPointF& imagePos) const;
     QRectF moveOutline_;
