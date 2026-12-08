@@ -21,6 +21,25 @@
 #include "qt_test_support.h"
 #include "visual_assets.h"
 
+// Qt 6.11 moc must see the test declaration before the raw fixture strings.
+class VisualAssetCacheTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void stagedRootFromOtherDirectory();
+    void reloadsLooseArtwork();
+    void missingArtworkKeepsOtherBindings();
+    void malformedArtworkIsNullAfterRestart();
+    void warmLaunchReusesRender();
+    void oneSvgChangeInvalidatesOnlyItsVariants();
+    void bindingChangeKeepsOtherVariants();
+    void renderVariantsHaveDistinctKeys();
+    void fixedPaintModeSeparatesEqualTints();
+    void recoversFromUnusableCache();
+    void cachePublicationIsAtomic();
+};
+
 namespace {
 
 using namespace pictura;
@@ -205,24 +224,6 @@ int probe(const QString& action, const QString& name, const QString& root)
 }
 
 } // namespace
-
-class VisualAssetCacheTest : public QObject
-{
-    Q_OBJECT
-
-private slots:
-    void stagedRootFromOtherDirectory();
-    void reloadsLooseArtwork();
-    void missingArtworkKeepsOtherBindings();
-    void malformedArtworkIsNullAfterRestart();
-    void warmLaunchReusesRender();
-    void oneSvgChangeInvalidatesOnlyItsVariants();
-    void bindingChangeKeepsOtherVariants();
-    void renderVariantsHaveDistinctKeys();
-    void fixedPaintModeSeparatesEqualTints();
-    void recoversFromUnusableCache();
-    void cachePublicationIsAtomic();
-};
 
 void VisualAssetCacheTest::stagedRootFromOtherDirectory()
 {
