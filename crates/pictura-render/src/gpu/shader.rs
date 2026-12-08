@@ -18,6 +18,12 @@ struct Params {
     region_w: u32,
     stride: u32,
     text_on: u32,
+    f0: f32,
+    f1: f32,
+    f2: f32,
+    f3: f32,
+    f4: f32,
+    f5: f32,
 };
 
 @group(0) @binding(0) var<storage, read_write> canvas: array<u32>;
@@ -313,6 +319,70 @@ fn adj_hs(rgb: vec3<f32>, hue: i32, saturation: i32, lightness: i32) -> vec3<f32
     return clamp(out, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// Light (#1724): a port of `pictura_adjust::light::LightKernel`, the CPU
+// oracle. f0 = Exposure (EV), f1 = Contrast / 100, f2..f5 = Highlights,
+// Shadows, Whites, Blacks / 100; a stage whose values are 0 is skipped.
+fn srgb_to_linear(c: f32) -> f32 {
+    if (c <= 0.04045) { return c / 12.92; }
+    return pow((c + 0.055) / 1.055, 2.4);
+}
+
+fn linear_to_srgb(c: f32) -> f32 {
+    if (c <= 0.0031308) { return c * 12.92; }
+    return 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+}
+
+// The Hermite curve through (0, 0), (0.5, 0.5), (1, 1) with slopes 1, 1 + c, 1.
+fn light_contrast(x: f32, c: f32) -> f32 {
+    if (x <= 0.0) { return 0.0; }
+    if (x >= 1.0) { return 1.0; }
+    var y0 = 0.0;
+    var m0 = 1.0;
+    var m1 = 1.0 + c;
+    if (x > 0.5) {
+        y0 = 0.5;
+        m0 = 1.0 + c;
+        m1 = 1.0;
+    }
+    let h = 0.5;
+    let t = (x - y0) / h;
+    let t2 = t * t;
+    let t3 = t2 * t;
+    let v = (2.0 * t3 - 3.0 * t2 + 1.0) * y0
+        + (t3 - 2.0 * t2 + t) * h * m0
+        + (-2.0 * t3 + 3.0 * t2) * (y0 + 0.5)
+        + (t3 - t2) * h * m1;
+    return clamp(v, 0.0, 1.0);
+}
+
+fn adj_light(rgb_in: vec3<f32>) -> vec3<f32> {
+    var rgb = rgb_in;
+    if (params.f0 != 0.0) {
+        let gain = exp2(params.f0);
+        rgb = vec3<f32>(
+            clamp(linear_to_srgb(srgb_to_linear(rgb.x) * gain), 0.0, 1.0),
+            clamp(linear_to_srgb(srgb_to_linear(rgb.y) * gain), 0.0, 1.0),
+            clamp(linear_to_srgb(srgb_to_linear(rgb.z) * gain), 0.0, 1.0),
+        );
+    }
+    if (params.f1 != 0.0) {
+        rgb = vec3<f32>(
+            light_contrast(rgb.x, params.f1),
+            light_contrast(rgb.y, params.f1),
+            light_contrast(rgb.z, params.f1),
+        );
+    }
+    if (params.f2 != 0.0 || params.f3 != 0.0 || params.f4 != 0.0 || params.f5 != 0.0) {
+        let y = clamp((rgb.x + rgb.y + rgb.z) / 3.0, 0.0, 1.0);
+        let adj = params.f2 * 0.5 * y * y
+            + params.f3 * 0.5 * (1.0 - y) * (1.0 - y)
+            + params.f4 * 0.25 * y
+            + params.f5 * 0.25 * (1.0 - y);
+        rgb = clamp(rgb + vec3<f32>(adj), vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    return vec3<f32>(to_f(quant(rgb.x)), to_f(quant(rgb.y)), to_f(quant(rgb.z)));
+}
+
 fn adjust(kind: u32, rgb: vec3<f32>, p0: i32, p1: i32, p2: i32) -> vec3<f32> {
     let q = vec3<u32>(quant(rgb.x), quant(rgb.y), quant(rgb.z));
     if (kind == 6u) {
@@ -357,6 +427,9 @@ fn adjust(kind: u32, rgb: vec3<f32>, p0: i32, p1: i32, p2: i32) -> vec3<f32> {
     }
     if (kind == 5u) {
         return adj_hs(vec3<f32>(to_f(q.x), to_f(q.y), to_f(q.z)), p0, p1, p2);
+    }
+    if (kind == 8u) {
+        return adj_light(vec3<f32>(to_f(q.x), to_f(q.y), to_f(q.z)));
     }
     return rgb;
 }
