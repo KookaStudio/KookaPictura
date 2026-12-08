@@ -328,12 +328,13 @@ public:
     // The active document's selected layer paths and current row, from Rust.
     QStringList selectedLayerPaths() const;
     QString layerAnchor() const;
-    // Copy the layer `dragged` of the open document `source` into the active
-    // document, above its current layer, as one "Duplicate Layer" state. When
-    // `dragged` belongs to the source's multi-layer target every selected layer
-    // crosses. False when `source` is not another open document or the bridge
-    // refuses the copy.
-    bool copyLayersFromDocument(const void* source, const QString& dragged);
+    // Copy the layer `dragged` of document `source` (with the rest of its
+    // multi-layer target) into `target`, the active document when null, as one
+    // "Duplicate Layer" state, converted, placed and refused as in
+    // frame_transfer.h; false when nothing is copied.
+    bool copyLayersFromDocument(const void* source, const QString& dragged,
+                                PictureView* target = nullptr, DropPlacement placement = {},
+                                const QPoint& offset = {});
     bool saveActive(bool interactive = true);
     bool saveInBackground() const;
     bool saveActiveAs(const QString& path);

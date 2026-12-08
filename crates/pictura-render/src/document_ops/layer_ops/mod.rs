@@ -53,8 +53,12 @@ mod tests_tiled_selection;
 #[cfg(test)]
 mod tests_transfer;
 #[cfg(test)]
+mod tests_transfer_convert;
+#[cfg(test)]
 mod tests_via;
 mod transfer;
+mod transfer_convert;
+mod transfer_place;
 mod transform;
 #[cfg(test)]
 mod transform_alpha_tests;
@@ -193,6 +197,10 @@ pub use smart_object_stack::{
     can_set_smart_object_stack_mode, set_smart_object_stack_mode, smart_object_stack_mode,
 };
 pub use transfer::copy_path_to_document;
+pub use transfer_convert::{
+    conform_for_transfer, selection_transfer_source, transfer_refusal, TransferSource,
+};
+pub use transfer_place::{place_copies, DropPlacement};
 pub use transform::{
     transform_layer, transform_layer_quad, transform_layer_quad_with, transform_layer_with,
     LayerTransform,

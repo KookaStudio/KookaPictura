@@ -587,7 +587,7 @@ void LayerTargetTest::crossDocumentMultiCopySelectsCopies()
     QCOMPARE(dst->history_count(), emptyHistory + 1);
     window_->closeDocument(window_->activeDocumentIndex(), false);
 
-    // A mode mismatch refuses the whole multi-layer drop.
+    // A mode mismatch converts the whole multi-layer drop (#1770).
     QVERIFY(window_->newDocument(QStringLiteral("Gray"), 16, 16,
                                  QStringLiteral("grayscale"), 8,
                                  QStringLiteral("white")));
@@ -595,10 +595,11 @@ void LayerTargetTest::crossDocumentMultiCopySelectsCopies()
     const int grayTab = window_->activeDocumentIndex();
     const int grayRows = gray->layer_count();
     const int grayHistory = gray->history_count();
-    QVERIFY(!dropLayerOnTab(bar, source, dragged, grayTab));
-    QCOMPARE(gray->layer_count(), grayRows);
-    QCOMPARE(gray->history_count(), grayHistory);
-    QVERIFY(pathNamed(*gray, QStringLiteral("Sky")).isEmpty());
+    QVERIFY(dropLayerOnTab(bar, source, dragged, grayTab));
+    QCOMPARE(gray->layer_count(), grayRows + 2);
+    QCOMPARE(gray->history_count(), grayHistory + 1);
+    QVERIFY(!pathNamed(*gray, QStringLiteral("Sky")).isEmpty());
+    QCOMPARE(gray->document_mode(), QStringLiteral("grayscale"));
 
     // A synthetic Smart Filters row is not a layer path: the drop is refused.
     QVERIFY(newDoc(QStringLiteral("FilterDestination"), 1));

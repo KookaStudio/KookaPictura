@@ -1149,38 +1149,6 @@ bool PicturaMainWindow::exportSmartObjectContents(const QString& layerPath)
     return menu_ && menu_->exportSmartObjectContents(layerPath);
 }
 
-bool PicturaMainWindow::copyLayersFromDocument(const void* source, const QString& dragged)
-{
-    PictureView* target = activeView();
-    PictureView* from = nullptr;
-    for (const DocEntry* entry : documents_->docs()) {
-        if (entry->view == source) {
-            from = entry->view;
-        }
-    }
-    // The bridge holds the source shared and the target exclusive, so the two
-    // must be different documents.
-    if (!target || !from || from == target || dragged.isEmpty()) {
-        return false;
-    }
-    const QStringList paths = layerDragCopyPaths(selected_layer_paths(*from), dragged);
-    if (paths.isEmpty()) {
-        return false;
-    }
-    const QStringList created =
-        copy_layers_from_document(*target, *from, paths, layerAnchor(), dragged);
-    if (created.isEmpty()) {
-        return false;
-    }
-    // The bridge set the target; project it before the timer-driven pass so the
-    // panel shows the copies as soon as the drop returns.
-    if (panels_ && panels_->layersPanel()) {
-        panels_->layersPanel()->refresh();
-    }
-    refresh();
-    return true;
-}
-
 QMenu* PicturaMainWindow::documentMenuForTest() const
 {
     return menu_ ? menu_->documentMenu() : nullptr;

@@ -573,10 +573,10 @@ void LayersPanelTest::dragLayerOntoAnotherDocument()
         QCOMPARE(countNamed(dst, QStringLiteral("Sky")), 2);
     }
 
-    QVERIFY2(!dragLayerOver(bar, src, sky, bar->tabRect(2).center(), true),
-             "a Grayscale document refuses an RGB layer");
+    QVERIFY2(dragLayerOver(bar, src, sky, bar->tabRect(2).center(), true),
+             "a Grayscale document takes a converted RGB layer");
     QCOMPARE(window_->activeView(), gray);
-    QCOMPARE(countNamed(gray, QStringLiteral("Sky")), 0);
+    QCOMPARE(countNamed(gray, QStringLiteral("Sky")), 1);
 }
 
 // Issue #231: a Move-tool drag hands off to the layer drag once the pointer is

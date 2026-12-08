@@ -3,6 +3,7 @@
 #include "file_drop_router.h"
 #include "image_view.h"
 #include "memory_refusal.h"
+#include "move_drag.h"
 #include "panels/layers_panel_internal.h"
 #include "smart_guides.h"
 #include "tools.h"
@@ -134,6 +135,7 @@ public:
         if (!v) {
             return true;
         }
+        grab_ = imagePos;
         const bool alt = mods.testFlag(Qt::AltModifier);
         if (v->has_selection() && pictura::selection_content_movable(*v, alt)) {
             ctx.beginContentMove(v, imagePos, alt);
@@ -159,7 +161,7 @@ public:
         pendingDuplicate_ = alt;
         duplicated_ = false;
         // A layer the move preview cannot take (a group or a nested layer)
-        // still leaves for another document's tab.
+        // still leaves for another document.
         pressed_ = true;
         const qint64 pressNs = pressClock.nsecsElapsed();
         if (qEnvironmentVariableIsSet("PICTURA_PRESS_TRACE") || pressNs > 8000000) {
@@ -194,9 +196,9 @@ public:
         // ponytail: an Alt clone already inserted into the source stays a local
         // move; CS6 would carry it across without the clone.
         if (pressed_ && !duplicated_ && ctx.canvas()
-            && FileDropRouter::otherDocumentTabAt(
-                   ctx.canvas()->mapToGlobal(ctx.canvas()->imageToWidget(imagePos)).toPoint())
-                >= 0) {
+            && FileDropRouter::otherDocumentAt(
+                ctx.canvas()->mapToGlobal(ctx.canvas()->imageToWidget(imagePos)).toPoint(),
+                ctx.view(), ctx.canvas())) {
             dragToDocument(ctx);
             return;
         }
@@ -276,7 +278,7 @@ public:
     }
 
 private:
-    // The pointer reached another document's tab: drop the in-canvas move and
+    // The pointer reached another document's tab or canvas: drop the in-canvas move and
     // carry the layer on as a Layers-panel drag, which the frame's drop router
     // copies into whichever document takes the drop.
     void dragToDocument(ToolServices& ctx)
@@ -302,7 +304,10 @@ private:
             return;
         }
         auto* drag = new QDrag(canvas);
-        drag->setMimeData(makeLayerDragMime(v, QStringList{path}));
+        QMimeData* mime = makeLayerDragMime(v, QStringList{path});
+        // The press point, so a canvas drop lands the copies under the pointer.
+        setMoveGrab(mime, grab_);
+        drag->setMimeData(mime);
         // Blocks until the drop; the router may switch the active document, so
         // neither `ctx` nor `canvas` is touched afterwards.
         drag->exec(Qt::CopyAction);
@@ -341,6 +346,8 @@ private:
     }
 
     QPointF last_;
+    // The image point of the press, carried by a drag into another document.
+    QPointF grab_;
     // The pointer's travel; `totalDelta_` is that plus the smart-guide snap.
     QPointF rawDelta_;
     QPointF totalDelta_;

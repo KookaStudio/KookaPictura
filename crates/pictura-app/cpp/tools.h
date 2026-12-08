@@ -487,6 +487,9 @@ public:
     // Test seam: restore the source selection and leave the in-canvas move
     // without entering the platform drag loop.
     bool prepareSelectionDocumentDragForTest();
+    // The same for a Move-tool drag of selected pixels: the content move is
+    // cancelled (pixels and selection restored); false without one.
+    bool preparePixelsDocumentDragForTest();
 
     // The generic keyboard gestures the frame forwards to the active tool:
     // `handleFinishPath` closes the current path (Enter), `handleEscape` cancels
@@ -701,6 +704,9 @@ private:
     static QRectF selectionBounds(PictureView* v);
     QPointF selectionMoveOffset(const QPointF& imagePos);
     void dragSelectionToDocument();
+    // A selected-pixels Move drag reached another document: cancel it and
+    // carry the pixels as a drag of their own (#1770).
+    void dragPixelsToDocument();
     void releaseSelectionMove(const QPointF& imagePos);
     void handlePressed(const QPointF& imagePos, int button, int modifiers);
     bool sliceEditingBlocked() const;

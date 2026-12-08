@@ -775,6 +775,7 @@ void ImageView::paintEvent(QPaintEvent* event)
     paintLayerEdges(painter);
     paintTypeOverlay(painter);
     paintMoveOutline(painter);
+    paintDropZone(painter);
     if (!overview) quickCompare_->paintChrome(painter);
     if (overview) {
         paintBirdsEye(painter, *overview, originalZoom);

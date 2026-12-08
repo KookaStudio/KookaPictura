@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QPoint>
 #include <QtCore/QStringList>
 
@@ -9,6 +10,7 @@ class QWidget;
 
 namespace pictura {
 
+class ImageView;
 class PicturaMainWindow;
 class PictureView;
 
@@ -22,7 +24,7 @@ QStringList layerDragCopyPaths(const QStringList& target, const QString& dragged
 // places the files into the active document one at a time through the File >
 // Place sequence (started after the drop returns), every other watched target opens
 // each file as a new tab. A Layers-panel drag from another document copies the
-// layer into the active one (hovering a tab activates it). Any other drag is
+// layer into the document under the drop (hovering a tab activates it). Any other drag is
 // never consumed, so the in-panel drag and tab reordering keep their handlers.
 class FileDropRouter : public QObject {
     Q_OBJECT
@@ -49,6 +51,8 @@ private:
     bool isOpenView(const void* view) const;
     // The Layers-panel drag branch; false when `event` carries no layer drag.
     bool routeLayerDrag(QObject* watched, QEvent* event);
+    // A Move-tool drag of selected pixels: a new layer in the target (#1770).
+    bool routeMovePixelsDrag(QObject* watched, QEvent* event);
     // The Channels-panel and selection-outline drag branches.
     bool routeChannelDrag(QObject* watched, QEvent* event);
     bool routeSelectionDrag(QObject* watched, QEvent* event);
@@ -56,7 +60,14 @@ private:
     // a canvas resolves to its own document. Null when the target is unknown.
     PictureView* dragTarget(QObject* watched, QEvent* event);
 
+    // The canvas a drop on `watched` lands in: the canvas itself, or the
+    // active canvas behind a hovered tab.
+    ImageView* canvasOf(QObject* watched) const;
+    // Frame `canvas` as the drop zone, clearing any other; null clears.
+    void showDropZone(ImageView* canvas);
+
     PicturaMainWindow* frame_ = nullptr;
+    QPointer<ImageView> dropZone_;
 };
 
 } // namespace pictura
