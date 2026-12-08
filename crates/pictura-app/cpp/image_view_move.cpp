@@ -175,4 +175,28 @@ void ImageView::paintMoveOutline(QPainter& painter)
     painter.restore();
 }
 
+void ImageView::setDropZone(bool shown)
+{
+    if (dropZone_ != shown) {
+        dropZone_ = shown;
+        update();
+    }
+}
+
+void ImageView::paintDropZone(QPainter& painter)
+{
+    if (!dropZone_) {
+        return;
+    }
+    constexpr int kWidth = 2;
+    painter.save();
+    painter.resetTransform();
+    painter.setClipping(false);
+    painter.setPen(QPen(Qt::white, kWidth));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRect(QRectF(rect()).adjusted(kWidth / 2.0, kWidth / 2.0, -kWidth / 2.0,
+                                             -kWidth / 2.0));
+    painter.restore();
+}
+
 } // namespace pictura

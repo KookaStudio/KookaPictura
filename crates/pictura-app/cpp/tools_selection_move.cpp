@@ -6,6 +6,7 @@
 
 #include "file_drop_router.h"
 #include "image_view.h"
+#include "move_drag.h"
 #include "selection_drag.h"
 #include "tool_handler.h"
 
@@ -201,10 +202,14 @@ void ToolController::dragSelectionMove(const QPointF& imagePos)
     if (!v) {
         return;
     }
-    if (!contentMove_ && canvas_
+    if (canvas_
         && FileDropRouter::otherDocumentAt(
                canvas_->mapToGlobal(canvas_->imageToWidget(imagePos)).toPoint(), v, canvas_)) {
-        dragSelectionToDocument();
+        if (contentMove_) {
+            dragPixelsToDocument();
+        } else {
+            dragSelectionToDocument();
+        }
         return;
     }
     if (canvas_ && (canvas_->imageToWidget(imagePos)
@@ -249,6 +254,32 @@ void ToolController::dragSelectionToDocument()
     // Blocks until the drop; the router may switch the active document, so
     // neither the controller's view nor the canvas is touched afterwards.
     drag->exec(Qt::CopyAction);
+}
+
+void ToolController::dragPixelsToDocument()
+{
+    PictureView* v = view();
+    ImageView* canvas = canvas_;
+    if (!v || !canvas) {
+        return;
+    }
+    const QPointF grab = selectionMoveAnchor_;
+    cancelSelectionMove();
+    dragging_ = false;
+    auto* drag = new QDrag(canvas);
+    drag->setMimeData(makeMovePixelsDragMime(v, grab));
+    // Blocks until the drop, as the outline drag above does.
+    drag->exec(Qt::CopyAction);
+}
+
+bool ToolController::preparePixelsDocumentDragForTest()
+{
+    if (!movingSelection_ || !contentMove_) {
+        return false;
+    }
+    cancelSelectionMove();
+    dragging_ = false;
+    return true;
 }
 
 bool ToolController::prepareSelectionDocumentDragForTest()
