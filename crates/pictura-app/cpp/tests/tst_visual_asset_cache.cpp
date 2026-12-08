@@ -359,7 +359,7 @@ void VisualAssetCacheTest::recoversFromUnusableCache()
     QVERIFY(f.prepare());
     const auto before = f.run(QStringLiteral("normal"));
     QVERIFY(!before.cacheRoot().isEmpty());
-    const QDir cache(QDir(before.cacheRoot()).filePath(QStringLiteral("visual-artwork-v1")));
+    QDir cache(QDir(before.cacheRoot()).filePath(QStringLiteral("visual-artwork-v1")));
     const auto files = cache.entryList({QStringLiteral("*.png")}, QDir::Files);
     QCOMPARE(files.size(), 3);
     QFile invalid(cache.filePath(files.first()));
