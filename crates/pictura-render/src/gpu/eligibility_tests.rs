@@ -618,24 +618,51 @@ fn curves_non_rgb_cpu_fallback() {
     }
 }
 
-/// Light has no GPU route (#1517): the planner declines a non-neutral Light
-/// layer, and the CPU composite applies it.
-#[test]
-fn gpu_declines_light_layer() {
-    let light = pictura_codec::layer_from_parts(pictura_core::LayerParts {
-        adjustment: Some(pictura_codec::encode_light(&pictura_core::LightParams {
-            exposure: 1.0,
-            shadows: 40.0,
-            ..Default::default()
-        })),
+fn light_layer(p: &pictura_core::LightParams) -> Layer {
+    pictura_codec::layer_from_parts(pictura_core::LayerParts {
+        adjustment: Some(pictura_codec::encode_light(p)),
         ..Default::default()
-    });
-    let baseline = crate::composite_rgba(&doc_layers(vec![red_pixels()]));
-    let doc = doc_layers(vec![red_pixels(), light]);
-    assert_eq!(reason(check_supported(&doc)), "UnsupportedAdjustment");
-    assert_ne!(
-        crate::composite_rgba(&doc).data,
-        baseline.data,
-        "the CPU composite applies Light"
-    );
+    })
+}
+
+/// Light routes inline (#1724): the planner accepts a non-neutral Light layer
+/// and hands the shader the values `LightKernel::new` derives.
+#[test]
+fn gpu_plans_light_layer_inline() {
+    let doc = doc_layers(vec![
+        red_pixels(),
+        light_layer(&pictura_core::LightParams {
+            exposure: 1.5,
+            contrast: -30.0,
+            highlights: 40.0,
+            shadows: -20.0,
+            whites: 10.0,
+            blacks: -50.0,
+        }),
+    ]);
+    assert_eq!(reason(check_supported(&doc)), "ok");
+    let plans = plan(&doc).expect("a Light layer plans");
+    let plan::Body::Adjustment(plan::AdjustmentPlan::Inline(adj)) = &plans[1].body else {
+        panic!("the Light layer plans as an inline adjustment");
+    };
+    assert_eq!(adj.kind, 8);
+    assert_eq!(adj.ints, [0; 3]);
+    assert_eq!(adj.floats, [1.5, -0.3, 0.4, -0.2, 0.1, -0.5]);
+}
+
+/// The GPU compositor is 8-bit only, so a 16-bit Light document stays on the
+/// CPU like any other high-bit document.
+#[test]
+fn gpu_declines_high_bit_light_document() {
+    let mut doc = doc_layers(vec![
+        red_pixels(),
+        light_layer(&pictura_core::LightParams {
+            exposure: 1.0,
+            ..Default::default()
+        }),
+    ]);
+    doc.source
+        .set_native(Some(BitDepth::Sixteen), doc.source.planes().clone())
+        .expect("valid source depth");
+    assert_eq!(reason(check_supported(&doc)), "UnsupportedDepth");
 }

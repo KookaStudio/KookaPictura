@@ -425,8 +425,27 @@ fn validation_document() -> Document {
     doc
 }
 
+/// An adjustment dispatch's shader kind and parameters: integer controls for
+/// the CS6 inline kinds, real-valued ones for Light.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct InlineAdjust {
+    pub(super) kind: u32,
+    pub(super) ints: [i32; 3],
+    pub(super) floats: [f32; 6],
+}
+
+impl InlineAdjust {
+    pub(super) const fn ints(kind: u32, ints: [i32; 3]) -> Self {
+        Self {
+            kind,
+            ints,
+            floats: [0.0; 6],
+        }
+    }
+}
+
 /// No adjustment: the ordinary blend/source-over dispatch.
-const NO_ADJ: (u32, i32, i32, i32) = (0, 0, 0, 0);
+const NO_ADJ: InlineAdjust = InlineAdjust::ints(0, [0; 3]);
 
 /// A COMPUTE-visible storage-buffer bind-group layout entry, shared by the
 /// compositor and filter pipelines (both alias their storage as `array<u32>`).
@@ -450,16 +469,32 @@ pub(super) fn gpu_route(adjustment: &Adjustment) -> Option<GpuRoute> {
 }
 
 /// The shader's inline dispatch for `adjustment`: its row's kind id plus up to
-/// three integer params, or `None` when the kind is not inline-routed or this
-/// parameter shape is not modelled.
+/// three integer params (or Light's six real ones), or `None` when the kind is
+/// not inline-routed or this parameter shape is not modelled.
 ///
 /// The route comes from the catalogue row, not from a second kind table; only
 /// the parameter shape is decided here. Hue/Saturation carries Master alone —
 /// colour ranges run on the CPU.
-pub(super) fn inline_params(adjustment: &Adjustment) -> Option<(u32, i32, i32, i32)> {
+pub(super) fn inline_params(adjustment: &Adjustment) -> Option<InlineAdjust> {
     let GpuRoute::Inline { id } = gpu_route(adjustment)? else {
         return None;
     };
+    if let Adjustment::Light(p) = adjustment {
+        // The values `LightKernel::new` derives; the shader takes exp2 itself.
+        let floats = [
+            p.exposure,
+            p.contrast / 100.0,
+            p.highlights / 100.0,
+            p.shadows / 100.0,
+            p.whites / 100.0,
+            p.blacks / 100.0,
+        ]
+        .map(|v| v as f32);
+        return Some(InlineAdjust {
+            floats,
+            ..InlineAdjust::ints(id, [0; 3])
+        });
+    }
     let params = match adjustment {
         Adjustment::Invert => (0, 0, 0),
         Adjustment::Posterize(levels) => (i32::from(*levels), 0, 0),
@@ -491,7 +526,7 @@ pub(super) fn inline_params(adjustment: &Adjustment) -> Option<(u32, i32, i32, i
         | Adjustment::ReplaceColor(_)
         | Adjustment::MatchColor(_) => return None,
     };
-    Some((id, params.0, params.1, params.2))
+    Some(InlineAdjust::ints(id, [params.0, params.1, params.2]))
 }
 
 /// Whether the GPU compositor can apply `adjustment`: the kind declares a route

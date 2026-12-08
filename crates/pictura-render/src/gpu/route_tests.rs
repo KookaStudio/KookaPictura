@@ -164,5 +164,5 @@ fn catalogue_rows_keep_every_fact_in_sync() {
             }
         }
     }
-    assert_eq!(seen_ids.len(), 7, "five inline ids and two LUT shape ids");
+    assert_eq!(seen_ids.len(), 8, "six inline ids and two LUT shape ids");
 }

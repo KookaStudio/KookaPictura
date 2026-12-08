@@ -12,14 +12,14 @@ use std::sync::Arc;
 use pictura_adjust::AdjustmentLut;
 use pictura_core::{BlendMode, Document, Knockout, Layer, PsdRect};
 
-use super::{inline_params, uses_lut, GpuError};
+use super::{inline_params, uses_lut, GpuError, InlineAdjust};
 use crate::composite_route::{content_route, ContentRoute};
 use crate::layer_source::{self, CachedBuffer, LayerPasses, RasterRoute};
 
 /// The adjustment dispatch: an inline shader kind or a lookup table.
 #[allow(clippy::large_enum_variant)] // one 1 KiB table per LUT layer.
 pub(super) enum AdjustmentPlan {
-    Inline((u32, i32, i32, i32)),
+    Inline(InlineAdjust),
     Lut(AdjustmentLut),
 }
 

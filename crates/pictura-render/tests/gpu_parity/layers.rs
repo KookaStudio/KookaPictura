@@ -439,6 +439,62 @@ fn adjustment_luts_match_cpu() {
     eprintln!("adjustment LUT parity: max delta {max_delta} LSB");
 }
 
+/// Light (#1724): each stage alone, all stages together, the range limits and
+/// a masked, reduced-opacity layer, over the base and a full-range ramp.
+#[test]
+#[ignore = "requires a Vulkan device; run with --profile gpu --run-ignored all"]
+fn light_layers_match_cpu() {
+    require_gpu();
+    let ramp = || {
+        layer("ramp", BlendMode::Normal, |x, y| {
+            (x as u8 * 36, 255 - y as u8 * 36, (x * y * 5) as u8, 255)
+        })
+    };
+    let cases: [[f64; 6]; 10] = [
+        [1.0, 0.0, 0.0, 40.0, 0.0, 0.0],
+        [-2.5, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 60.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, -100.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, -60.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 35.0, -45.0],
+        [0.75, 25.0, -30.0, 20.0, 15.0, -10.0],
+        [5.0, 100.0, 100.0, 100.0, 100.0, 100.0],
+        [-5.0, -100.0, -100.0, -100.0, -100.0, -100.0],
+        [0.33, -12.5, 7.25, -3.5, 66.0, 1.0],
+    ];
+    let mut max_delta = 0i32;
+    for values in cases {
+        let block = pictura_codec::encode_light(&pictura_core::LightParams::from_values(values));
+        for base in [base_layer(), ramp()] {
+            let doc = doc_with(vec![base, adjustment_layer("light", block.clone())]);
+            check_scene_parity(&doc, &mut max_delta);
+        }
+    }
+
+    let mut masked = adjustment_layer(
+        "masked light",
+        pictura_codec::encode_light(&pictura_core::LightParams::from_values([
+            1.25, 40.0, -20.0, 30.0, 0.0, -15.0,
+        ])),
+    );
+    masked.opacity = 180;
+    masked.mask = Some(LayerMask {
+        rect: whole_rect(),
+        default_color: 255,
+        data: Some(
+            (0..(SIZE * SIZE))
+                .map(|i| (i * 11 % 256) as u8)
+                .collect::<Vec<u8>>()
+                .into(),
+        ),
+        ..Default::default()
+    });
+    let doc = doc_with(vec![ramp(), masked]);
+    check_scene_parity(&doc, &mut max_delta);
+
+    eprintln!("Light parity: max delta {max_delta} LSB");
+}
+
 fn levels_bytes() -> Vec<u8> {
     let mut levels = vec![0, 2];
     for v in [5u16, 250, 10, 240, 120] {
