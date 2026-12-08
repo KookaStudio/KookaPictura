@@ -1,4 +1,5 @@
 use super::super::document_session::TransformSession;
+use super::scale_about_pivot::scale_anchor;
 use pictura_core::PsdRect;
 
 /// Screen-pixel tolerance for a scale-handle hit.
@@ -570,15 +571,22 @@ pub(super) fn gesture_rotate(session: &mut TransformSession, x: f64, y: f64, shi
     session.dy = session.start[4];
 }
 
-/// Scale about the opposite handle so it stays fixed; Shift locks the aspect
-/// ratio and the transformed rect is clamped to at least 1 px per axis. The
-/// current H/V shear is kept.
-pub(super) fn gesture_scale(session: &mut TransformSession, x: f64, y: f64, shift: bool) -> bool {
+/// Scale about the opposite handle so it stays fixed, or with Alt about the
+/// reference point ([`scale_anchor`]); Shift locks the aspect ratio and the
+/// transformed rect is clamped to at least 1 px per axis. The current H/V shear
+/// is kept.
+pub(super) fn gesture_scale(
+    session: &mut TransformSession,
+    x: f64,
+    y: f64,
+    shift: bool,
+    alt: bool,
+) -> bool {
     let [start_sx, start_sy, start_angle, ..] = session.start;
     let h = session.handle;
     let source_handles = handle_points(&session.source_corners());
     let drag_src = source_handles[h as usize];
-    let anchor_src = source_handles[opposite_handle(h) as usize];
+    let anchor_src = scale_anchor(&source_handles, h, alt.then_some(session.pivot));
     let anchor_doc = start_map_point(session, anchor_src);
     let (th, tv) = (session.skew_x.tan(), session.skew_y.tan());
     let ux = drag_src.0 - anchor_src.0;
@@ -1005,7 +1013,7 @@ mod tests {
         s.handle = 0;
         s.press_x = 0.0;
         s.press_y = 0.0;
-        assert!(gesture_scale(&mut s, -4.0, -4.0, false));
+        assert!(gesture_scale(&mut s, -4.0, -4.0, false, false));
         assert!((s.scale_x - 2.0).abs() < 1e-9);
         assert!((s.scale_y - 2.0).abs() < 1e-9);
         let anchor = forward_point(
@@ -1034,7 +1042,7 @@ mod tests {
     fn shift_on_a_corner_locks_the_two_scales_equal() {
         let mut s = session();
         s.handle = 0;
-        assert!(gesture_scale(&mut s, -4.0, -8.0, true));
+        assert!(gesture_scale(&mut s, -4.0, -8.0, true, false));
         assert!((s.scale_x - s.scale_y).abs() < 1e-12);
     }
 
@@ -1042,7 +1050,7 @@ mod tests {
     fn shift_on_an_edge_handle_leaves_the_other_axis() {
         let mut s = session();
         s.handle = 4;
-        assert!(gesture_scale(&mut s, 2.0, -4.0, true));
+        assert!(gesture_scale(&mut s, 2.0, -4.0, true, false));
         assert!((s.scale_x - 1.0).abs() < 1e-9, "x stays 1.0");
         assert!((s.scale_y - 2.0).abs() < 1e-9, "y scales to 2.0");
     }
@@ -1051,7 +1059,13 @@ mod tests {
     fn scale_clamps_to_at_least_one_pixel_per_axis() {
         let mut s = session();
         s.handle = 0;
-        assert!(gesture_scale(&mut s, 4.0 - 0.001, 4.0 - 0.001, false));
+        assert!(gesture_scale(
+            &mut s,
+            4.0 - 0.001,
+            4.0 - 0.001,
+            false,
+            false
+        ));
         assert!((s.scale_x.abs() - 0.25).abs() < 1e-9);
         assert!((s.scale_y.abs() - 0.25).abs() < 1e-9);
     }

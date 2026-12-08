@@ -99,7 +99,16 @@ transform:
   reference point; the shear SHALL be committed through the projective
   (affine quad) op.
 
-Handle drags in `Free` SHALL keep the opposite-handle anchor. A translation or
+Handle drags in `Free` SHALL keep the opposite-handle anchor, except with Alt
+held. With Alt held, a scale-handle drag in `Free` or `Scale` SHALL keep the
+reference point's document position fixed instead: a corner handle SHALL scale
+about it on both axes, and a side handle SHALL scale about it on that handle's
+axis only, leaving the other axis unchanged. Shift with Alt SHALL still lock a
+corner's aspect ratio. The anchor SHALL follow the Alt key throughout the drag:
+pressing or releasing Alt mid-drag SHALL switch between the opposite-handle and
+the reference-point anchor at once, without committing, even before the pointer
+moves again. The Ctrl gestures (distort, Ctrl+Shift skew, Ctrl+Alt+Shift
+perspective) SHALL take precedence over the Alt scale. A translation or
 a scale SHALL carry the reference point with the box so it keeps its place on
 the item; a rotation SHALL keep it at the rotation centre. A `Free` scale that
 edits a projective base SHALL carry the reference point by the box's projective
@@ -157,6 +166,50 @@ quad about the reference point.
 
 - **WHEN** a `Free` session rotates the box by dragging the rotate band
 - **THEN** the pivot's document position is unchanged and remains the rotation centre
+
+#### Scenario: Alt corner drag scales about the reference point [alt_scale_corner]
+
+- **WHEN** a `Free` session's reference point is moved off-centre and a corner
+  handle is dragged with Alt held
+- **THEN** the reference point's document position is unchanged, every corner
+  moves away from it by the same per-axis factor, and the opposite corner moves
+
+#### Scenario: Alt side drag scales one axis about the reference point [alt_scale_edge]
+
+- **WHEN** a side handle is dragged with Alt held, the pointer also moving
+  along the side
+- **THEN** the opposite side moves the other way, the reference point's document
+  position is unchanged, and the box's extent on the other axis is unchanged
+
+#### Scenario: Alt with Shift scales proportionally about the reference point [alt_scale_shift]
+
+- **WHEN** a corner handle is dragged with Alt and Shift held
+- **THEN** the horizontal and vertical scales are equal and the reference point's
+  document position is unchanged
+
+#### Scenario: Toggling Alt mid-drag switches the anchor without committing [alt_scale_toggle]
+
+- **WHEN** a corner drag is under way and Alt is pressed, released, and pressed
+  again with the pointer still
+- **THEN** the box switches to the reference-point scale, back to the
+  opposite-handle scale, and again to the reference-point scale, the session
+  stays open, and no history state is recorded
+
+#### Scenario: Alt scales about the reference point in Scale mode [alt_scale_mode]
+
+- **WHEN** an `Edit > Transform > Scale` session drags a corner with Alt held
+- **THEN** the reference point's document position is unchanged
+
+#### Scenario: Alt scales a projective-base box about the reference point [alt_scale_base]
+
+- **WHEN** a `Free` session with a projective base drags a handle with Alt held
+- **THEN** the reference point's document position is unchanged and the
+  opposite side moves
+
+#### Scenario: Ctrl with Alt still distorts a corner [alt_scale_ctrl]
+
+- **WHEN** a corner is dragged in `Free` with Ctrl and Alt held
+- **THEN** only the dragged corner moves, as in the Ctrl distort
 
 ### Requirement: Skew readouts
 

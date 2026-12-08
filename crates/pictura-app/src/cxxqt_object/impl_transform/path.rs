@@ -322,6 +322,7 @@ mod tests {
             &mut session,
             0.25,
             0.25,
+            false,
             false
         ));
         assert!((session.scale_x - 0.5).abs() < 1e-9);

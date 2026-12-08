@@ -198,6 +198,7 @@ set(PICTURA_QT_TEST_DRIVER_transform
     tst_transform_options
     tst_transform_controls
     tst_transform_skew
+    tst_transform_alt_scale
     tst_transform_distort
     tst_transform_perspective
     tst_transform_lock
