@@ -1,6 +1,6 @@
 ## 1. Brief and frozen asset contract (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m19-svg-icons.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m19-svg-icons/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze the asset id set and loader signatures in `design.md`
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

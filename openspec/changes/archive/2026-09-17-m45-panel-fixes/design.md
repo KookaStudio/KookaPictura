@@ -38,7 +38,7 @@ The relevant current state:
 Constraints: this change is docs/proposal only. No `.rs`, `.cpp`, `.h`,
 `CMakeLists.txt`, or asset change lands here; `theme.cpp` is untouched and
 `docs/` is unchanged except the new brief. No dependency is added. The frozen
-interfaces live in `docs/dev/m45-panel-fixes.md`.
+interfaces live in `openspec/changes/archive/2026-09-17-m45-panel-fixes/milestone-brief.md`.
 
 ## Goals / Non-Goals
 

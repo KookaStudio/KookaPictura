@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m33-composite-throughput.md` milestone brief (measured
+- [x] 1.1 Write `openspec/changes/archive/2026-09-16-m33-composite-throughput/milestone-brief.md` milestone brief (measured
   phase table, the five items, per-item byte-identity arguments, frozen
   interfaces, explicit non-goals)
 - [x] 1.2 Write `proposal.md`, `design.md`, and `tasks.md`

@@ -234,6 +234,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_channels_panel
     tst_channel_options
     tst_paths_panel
+    tst_paths_panel_menu
     tst_layer_style
     tst_blend_if
     tst_blend_mode_list

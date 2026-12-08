@@ -4,7 +4,7 @@ M9 created the `distort` module in `crates/pictura-filters` and filled five
 geometric warps — Twirl, Pinch, Spherize, Ripple, Wave — behind the existing
 `Filter` enum, with in-place planar 8-bit writes, untouched alpha,
 `FilterError` instead of panics, a shared bilinear inverse-mapping sampler, and
-a seeded `ChaCha8Rng` for Wave. `docs/dev/m11-distort2.md` extends that
+a seeded `ChaCha8Rng` for Wave. `openspec/changes/archive/2026-09-14-m11-distort2/milestone-brief.md` extends that
 contract with the four remaining Distort warps; `docs/06-filters/distort-
 filters.md` (`FILT-040`) describes the CS6 behavior and parameter ranges.
 

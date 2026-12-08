@@ -11,7 +11,7 @@ colour, corner-button clipping at minimum width, Tools fixed width and no width
 dragging, a bigger compact icon, strict inner-side flyouts, and the `D`
 default-colours reset. This is the fifth panel interruption; it pins the
 multi-column architecture down before the Layers-panel program resumes (see
-Non-Goals and §7 of `docs/dev/m43-panel-multicolumn.md`).
+Non-Goals and §7 of `openspec/changes/archive/2026-09-17-m43-panel-multicolumn/milestone-brief.md`).
 
 ## What Changes
 
@@ -135,5 +135,5 @@ archive.
   preservation; a v5 store loads a single right-hand column.
 - `crates/pictura-app/cpp/main.cpp` — the `m43_*` self-test steps, exit codes
   **140–150**.
-- `docs/dev/m43-panel-multicolumn.md` (brief). No Rust, bridge, document,
+- `openspec/changes/archive/2026-09-17-m43-panel-multicolumn/milestone-brief.md` (brief). No Rust, bridge, document,
   compositor, PSD, or dependency change.

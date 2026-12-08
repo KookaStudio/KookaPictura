@@ -115,7 +115,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 | PAN-7 | `panels/histogram-panel.md` | View modes, statistics, source menu, cache/refresh, 16/32-bit bins | PARTIAL | `histogram_panel.cpp:79-142` | #515 |
 | PAN-8 | `panels/info-panel.md` | Sampler persistence, sample-size readout, marquee/transform readouts, before/after, gamut exclamation | PARTIAL | `info_panel.cpp:623-685` | #516 |
 | PAN-12 | `panels/navigator-panel.md` | Proxy colour, Ctrl-drag proxy positioning, zoom buttons, typed zoom | SHIPPED | `crates/pictura-app/cpp/panels/navigator_panel.cpp` | #520 |
-| PAN-13 | `panels/paths-panel.md` | Make Work Path, clipping-path designation, Panel Options thumbnail size | MISSING | `paths_panel.h:24-25` | #521 |
+| PAN-13 | `panels/paths-panel.md` | Make Work Path, clipping-path designation (PSD, EPS and TIFF), Fill/Stroke Path and Subpath dialogs, Panel Options thumbnail size | SHIPPED | `panels/paths_panel_menu.cpp`; `crates/pictura-select/src/trace_path.rs`; `crates/pictura-codec/src/path_resources.rs`; `crates/pictura-codec/src/raster_metadata/mod.rs`; `crates/pictura-app/src/cxxqt_object/path_list/fill_stroke.rs`; `tst_paths_panel_menu` | #521, #1761, #1764 |
 | PAN-14 | `panels/note-panel.md` | Notes Author/Colour options + PSD/PDF/TIFF annotation round-trip | MISSING | `options_bar.cpp:593`; `annotations.rs:10` | #522 |
 | PAN-15 | `panels/layers-panel.md` | `00`/`Shift+00` layer opacity and fill shortcuts (Panel Options thumbnail size shipped in #586) | SHIPPED | `crates/pictura-app/cpp/panels/layers_panel_events.cpp` | #523 |
 

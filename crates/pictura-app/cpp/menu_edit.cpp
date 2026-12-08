@@ -341,6 +341,7 @@ void MenuRegistrar::registerEditHandlers()
             return;
         }
         const bool pattern = dialog.isPatternFill();
+        const bool history = dialog.isHistoryFill();
         const QColor color = dialog.fillColor();
         const int patternIndex = pattern ? dialog.selectedPatternIndex() : -1;
         const int argb = pattern ? 0 : int(color.rgba());
@@ -354,7 +355,10 @@ void MenuRegistrar::registerEditHandlers()
         const int script = pattern ? dialog.script() : 0;
         // A large document's fill runs as a job behind a progress window (#1300).
         const bool filled = runDocumentCommand(dialogParent(), *view, tr("Fill"), [&] {
-            if (pattern) {
+            if (history) {
+                edit_fill_history(*view, dialog.blendMode(), dialog.opacity(),
+                                  dialog.preserveTransparency());
+            } else if (pattern) {
                 const auto* data = reinterpret_cast<const std::uint8_t*>(patternBytes.constData());
                 edit_fill_preset(*view, ::rust::Slice<const std::uint8_t>(data, size_t(patternBytes.size())),
                                  script, dialog.blendMode(), dialog.opacity(), dialog.preserveTransparency());
@@ -367,7 +371,9 @@ void MenuRegistrar::registerEditHandlers()
             refresh();
             CommandParams command;
             command.values.insert(QStringLiteral("contents"),
-                                  pattern ? QStringLiteral("pattern") : QStringLiteral("color"));
+                                  history   ? QStringLiteral("history")
+                                  : pattern ? QStringLiteral("pattern")
+                                            : QStringLiteral("color"));
             command.values.insert(QStringLiteral("color"),
                                   static_cast<double>(uint32_t(argb)));
             command.values.insert(QStringLiteral("pattern"), patternIndex);
@@ -389,6 +395,14 @@ void MenuRegistrar::registerEditHandlers()
         const QString path = layerAnchor();
         if (!view || !view->has_document() || path.isEmpty()) {
             return false;
+        }
+        if (params.values.value(QStringLiteral("contents")).toString() == QLatin1String("history")) {
+            const bool applied = edit_fill_history(
+                *view, params.values.value(QStringLiteral("mode")).toString(QStringLiteral("normal")),
+                params.values.value(QStringLiteral("opacity")).toInt(100),
+                params.values.value(QStringLiteral("preserveTransparency")).toBool());
+            if (applied) refresh();
+            return applied;
         }
         const auto snapshotValue = params.values.value(QStringLiteral("patternSnapshot"));
         if (snapshotValue.isString()) {

@@ -1,15 +1,25 @@
 #include "notification_status_bar.h"
 
+#include <QtGui/QHelpEvent>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPaintEvent>
 #include <QtWidgets/QStyle>
 #include <QtWidgets/QStyleOption>
+#include <QtWidgets/QToolTip>
 
 namespace pictura {
 
 NotificationStatusBar::NotificationStatusBar(QWidget* parent)
     : QStatusBar(parent)
 {
+    // Hover tracking only swaps the cursor over the close control.
+    setMouseTracking(true);
+    connect(this, &QStatusBar::messageChanged, this, [this](const QString& message) {
+        if (message.isEmpty()) {
+            unsetCursor();
+        }
+    });
 }
 
 void NotificationStatusBar::paintEvent(QPaintEvent* event)
@@ -34,9 +44,64 @@ void NotificationStatusBar::paintEvent(QPaintEvent* event)
     painter.setPen(QPen(QColor(0xd4, 0xb1, 0x06), 1));
     painter.setBrush(QColor(0xff, 0xf3, 0xb0));
     painter.drawRoundedRect(rect.adjusted(0, 2, 0, -2), 4, 4);
-    painter.setPen(QColor(0x20, 0x18, 0x00));
-    painter.drawText(rect.adjusted(6, 0, -6, 0),
-                     Qt::AlignLeading | Qt::AlignVCenter | Qt::TextSingleLine, message);
+    const QColor ink(0x20, 0x18, 0x00);
+    const QRect close = closeRect();
+    const QRect textRect(rect.left() + 6, rect.top(), qMax(0, close.left() - 4 - rect.left() - 6),
+                         rect.height());
+    painter.setPen(ink);
+    painter.drawText(textRect, Qt::AlignLeading | Qt::AlignVCenter | Qt::TextSingleLine,
+                     fontMetrics().elidedText(message, Qt::ElideRight, textRect.width()));
+
+    const QRectF cross(QRectF(close).center() - QPointF(4, 4), QSizeF(8, 8));
+    painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(cross.topLeft(), cross.bottomRight());
+    painter.drawLine(cross.topRight(), cross.bottomLeft());
+}
+
+QRect NotificationStatusBar::closeRect() const
+{
+    const QRect banner = messageRect();
+    const int side = qMin(qMax(0, banner.height() - 4), banner.width());
+    return QRect(banner.right() - side - 1, banner.top() + (banner.height() - side) / 2, side,
+                 side);
+}
+
+void NotificationStatusBar::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && !currentMessage().isEmpty()
+        && closeRect().contains(event->position().toPoint())) {
+        clearMessage();
+        event->accept();
+        return;
+    }
+    QStatusBar::mousePressEvent(event);
+}
+
+void NotificationStatusBar::mouseMoveEvent(QMouseEvent* event)
+{
+    const bool overClose = !currentMessage().isEmpty()
+                           && closeRect().contains(event->position().toPoint());
+    if (overClose) {
+        setCursor(Qt::PointingHandCursor);
+    } else {
+        unsetCursor();
+    }
+    QStatusBar::mouseMoveEvent(event);
+}
+
+bool NotificationStatusBar::event(QEvent* event)
+{
+    if (event->type() == QEvent::ToolTip) {
+        auto* help = static_cast<QHelpEvent*>(event);
+        if (!currentMessage().isEmpty() && closeRect().contains(help->pos())) {
+            QToolTip::showText(help->globalPos(), tr("Close"), this, closeRect());
+        } else {
+            QToolTip::hideText();
+            event->ignore();
+        }
+        return true;
+    }
+    return QStatusBar::event(event);
 }
 
 QRect NotificationStatusBar::messageRect() const

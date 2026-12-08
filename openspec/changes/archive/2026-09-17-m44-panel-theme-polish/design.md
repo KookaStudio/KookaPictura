@@ -49,7 +49,7 @@ The relevant current state:
 Constraints: this change is docs/proposal only. No `.rs`, `.cpp`, `.h`,
 `CMakeLists.txt`, or asset change lands here; `docs/` stays untouched except the
 new brief. No dependency is added. The frozen interfaces live in
-`docs/dev/m44-panel-theme-polish.md`.
+`openspec/changes/archive/2026-09-17-m44-panel-theme-polish/milestone-brief.md`.
 
 ## Goals / Non-Goals
 

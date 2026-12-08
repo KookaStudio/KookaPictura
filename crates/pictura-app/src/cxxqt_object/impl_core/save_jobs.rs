@@ -23,6 +23,7 @@ pub(in crate::cxxqt_object) use super::document_job::{
     document_job_status, document_op_result,
 };
 pub(in crate::cxxqt_object) use crate::cxxqt_object::impl_layers_smart_object::start_place_job;
+pub(in crate::cxxqt_object) use crate::cxxqt_object::impl_pictura_raw::start_pictura_raw_job;
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -152,5 +153,14 @@ pub mod ffi {
         /// PSD/PSB): it lands as one "Place" state and its layer path is
         /// `document_op_result`. False when nothing started.
         fn start_place_job(view: Pin<&mut PictureView>, file_path: &QString, native: bool) -> bool;
+
+        /// Start `Filter > Pictura Raw…` on `path` with `settings` (bridge
+        /// text) as a document job: it lands as one "Pictura Raw" state. False
+        /// when nothing started (an ineligible target included).
+        fn start_pictura_raw_job(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            settings: &QString,
+        ) -> bool;
     }
 }

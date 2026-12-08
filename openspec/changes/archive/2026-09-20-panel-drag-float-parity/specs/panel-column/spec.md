@@ -5,7 +5,7 @@
 Each panel group's tab header SHALL carry a context-action button at its far
 right. Activating it SHALL show the menu of the panel that is current in the
 group, so the menu is per-widget rather than per-group. Each menu SHALL contain
-that panel's researched CS6 entries as recorded in `docs/dev/m42-panel-menus.md`,
+that panel's researched CS6 entries as recorded in `openspec/changes/archive/2026-09-17-m42-panel-refinements/panel-menu-research.md`,
 in a stable order, and SHALL also offer `Close` (close the group's active tab)
 and `Close Group` (close the whole group) at the end. An entry that is not
 implemented SHALL be shown disabled with the tooltip `<label> — not implemented

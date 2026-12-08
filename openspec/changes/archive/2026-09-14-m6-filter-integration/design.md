@@ -11,7 +11,7 @@ destructive ops. M5-C added a `selection_to_mask` helper in the app that turns a
 
 What is missing is the bridge: a render-level `apply_filter` that applies a
 finished filter to a pixel layer under a mask, and an app command that chooses
-the layer and feeds it the selection mask. `docs/dev/m6c-filter-integration.md`
+the layer and feeds it the selection mask. `openspec/changes/archive/2026-09-14-m6-filter-integration/milestone-brief.md`
 freezes the signature and semantics; this change records them as requirements.
 The code does not exist yet: M6-C is forward-looking.
 

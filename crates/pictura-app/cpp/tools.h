@@ -28,6 +28,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 class QMenu;
 class QTimer;
@@ -424,6 +425,18 @@ public:
     bool slicesLockedForTest() const { return slicesLocked_; }
     bool guideDragActiveForTest() const { return guideDrag_ >= 0; }
     void beginContentMove(PictureView* v, const QPointF& imagePos, bool duplicate) override;
+
+    // Stroke Path (tools_stroke_path.cpp): press, move and release `tool`'s
+    // handler along each run in image pixels, reporting each sample's
+    // pressure, so the stroke uses the tool's current options. Each run
+    // records the tool's own history state; the caller groups them. False
+    // during a live drag, without a document or a handler, or when the tool
+    // refuses the first press (it reports why through `refused`).
+    struct PathStrokeSample {
+        QPointF pos;
+        double pressure = 1.0;
+    };
+    bool strokeAlongPath(ToolId tool, const std::vector<std::vector<PathStrokeSample>>& runs);
 
     void setViewProvider(std::function<PictureView*()> provider);
 

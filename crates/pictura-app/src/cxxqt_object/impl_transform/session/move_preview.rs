@@ -13,13 +13,14 @@ use super::super::{
     build_move_preview_base, duplicate_move_target, link_members, movable_layer, move_group_key,
     move_group_union, move_origin_opacity, rendered_move_group, translate_move_group,
 };
+use super::blend_preview::BlendPreview;
 use super::preview::{backdrop_patch, single_layer_move_image};
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::helpers::memory_gate;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QImage;
-use pictura_core::layer_move_locked;
+use pictura_core::{layer_move_locked, BlendMode};
 
 impl qobject::PictureView {
     /// Cache the base composite (every move-group layer hidden), the moving
@@ -264,6 +265,15 @@ impl qobject::PictureView {
         let Some(doc) = rust.session.doc.as_ref() else {
             return false;
         };
+        // A non-Normal layer's moving image is a per-frame blend over the
+        // backdrop, not a reusable image, so it is rebuilt on every press.
+        if let [path] = paths {
+            if pictura_render::resolve_path(doc, path)
+                .is_some_and(|layer| layer.blend != BlendMode::Normal)
+            {
+                return false;
+            }
+        }
         if paths.len() > 1 && move_group_union(doc, paths) != rust.move_prepared_union {
             return false;
         }
@@ -282,10 +292,85 @@ impl qobject::PictureView {
             && rust.move_prepared_layer == move_group_key(paths)
     }
 
+    /// Store a non-Normal layer's blend preview: the cached hidden backdrop and
+    /// the moving layer, and the first frame at the press position. False unless
+    /// `paths` is exactly one non-Normal layer whose images can be built.
+    fn compute_blend_move_preview(mut self: Pin<&mut Self>, paths: &[String]) -> bool {
+        let [path] = paths else {
+            return false;
+        };
+        let mut guard = self.as_mut().rust_mut();
+        let rust = &mut *guard;
+        let gpu_compute = rust.gpu_compute;
+        let presented = (rust.presented_level, rust.presented_rect);
+        let Some(doc) = rust.session.doc.as_ref() else {
+            return false;
+        };
+        let Some(layer) = pictura_render::resolve_path(doc, path) else {
+            return false;
+        };
+        if layer.blend == BlendMode::Normal {
+            return false;
+        }
+        let above = super::view_preview::above_patch(
+            doc,
+            paths,
+            presented.0.max(0) as u32,
+            presented.1,
+            gpu_compute,
+        );
+        let (base, origin) = match backdrop_patch(doc, paths, gpu_compute) {
+            Some((base, origin)) => (base, Some(origin)),
+            None => {
+                let Some(doc) = rust.session.doc.as_mut() else {
+                    return false;
+                };
+                (build_move_preview_base(doc, paths, gpu_compute), None)
+            }
+        };
+        let Some(doc) = rust.session.doc.as_ref() else {
+            return false;
+        };
+        let Some(mut blend) = BlendPreview::new(doc, path, gpu_compute) else {
+            return false;
+        };
+        let Some((image, x, y)) = blend.render(0, 0, gpu_compute) else {
+            return false;
+        };
+        let union = move_group_union(doc, paths);
+        rust.move_base = Some(base);
+        rust.move_base_origin = origin;
+        rust.move_view = None;
+        rust.move_view_pixels = Default::default();
+        rust.move_layer = Some(image);
+        rust.move_x = x;
+        rust.move_y = y;
+        rust.move_layer_offset = (0, 0);
+        // The blend and opacity are baked into the image; C++ draws it with
+        // source composition, replacing the backdrop it already contains.
+        rust.move_opacity = 255;
+        rust.move_blend = Some(blend);
+        let (above_image, above_origin, above_scale) = match above {
+            Some((image, origin)) => (Some(image), Some(origin), 1i32 << presented.0.clamp(0, 16)),
+            None => (None, None, 1),
+        };
+        rust.move_above = above_image;
+        rust.move_above_origin = above_origin;
+        rust.move_above_scale = above_scale;
+        rust.move_above_presented = above_origin.map(|_| presented);
+        rust.move_prepared_revision = rust.session.content_revision;
+        rust.move_prepared_layer = move_group_key(paths);
+        rust.move_prepared_union = union;
+        true
+    }
+
     /// Compute and store the move-preview base/layer for `paths` and record the
     /// revision and group key they were built from.
     fn compute_move_preview(mut self: Pin<&mut Self>, paths: Vec<String>) -> bool {
         if self.as_mut().rust_mut().compute_view_move_preview(&paths) {
+            return true;
+        }
+        if self.as_mut().compute_blend_move_preview(&paths) {
             return true;
         }
         let mut guard = self.as_mut().rust_mut();
@@ -336,6 +421,7 @@ impl qobject::PictureView {
         rust.move_y = y;
         rust.move_layer_offset = offset;
         rust.move_opacity = opacity;
+        rust.move_blend = None;
         let (above_image, above_origin, above_scale) = match above {
             Some((image, origin)) => (Some(image), Some(origin), 1i32 << presented.0.clamp(0, 16)),
             None => (None, None, 1),
@@ -390,6 +476,17 @@ impl qobject::PictureView {
         }
         let mut guard = self.as_mut().rust_mut();
         let rust = &mut *guard;
+        if let Some(blend) = rust.move_blend.as_mut() {
+            let gpu_compute = rust.gpu_compute;
+            let Some((image, x, y)) = blend.render(dx, dy, gpu_compute) else {
+                return false;
+            };
+            rust.move_layer = Some(image);
+            rust.move_x = x;
+            rust.move_y = y;
+            rust.move_opacity = 255;
+            return true;
+        }
         let (Some(view), Some(doc)) = (rust.move_view, rust.session.doc.as_ref()) else {
             return false;
         };
@@ -414,8 +511,11 @@ impl qobject::PictureView {
         self.as_mut().end_mask_move();
         // Keep the cache: the next press reuses a full-resolution preview when
         // the revision, topmost layer, and clamped rect are unchanged. A view
-        // preview is rebuilt on every press (`move_cache_valid`).
-        self.as_mut().rust_mut().move_drag_active = false;
+        // preview and a blend preview are rebuilt on every press
+        // (`move_cache_valid`).
+        let mut rust = self.as_mut().rust_mut();
+        rust.move_blend = None;
+        rust.move_drag_active = false;
     }
 
     pub fn commit_move(mut self: Pin<&mut Self>, dx: i32, dy: i32) -> bool {

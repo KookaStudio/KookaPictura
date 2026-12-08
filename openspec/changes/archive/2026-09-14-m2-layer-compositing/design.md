@@ -2,7 +2,7 @@
 
 M1 landed the document model (`Document`, `Layer`, `LayerMask`, `BlendMode`, `PixelBuffer`) but no pixels. M2 turns the layer stack into a composited image. Adobe's compositing algorithms are closed, so the strategy is a deterministic, independently verifiable CPU reference first: the golden and differential oracle run on the CPU, and any GPU path is a later accelerator (`m2-gpu-compositing`) that is checked against this reference, never the reverse.
 
-The behavior contract is `docs/05-layers/blend-modes.md` (W3C *Compositing and Blending Level 1* plus community formulas for the Photoshop-only modes), with `layers-overview.md`, `layer-groups.md`, and `layer-masks.md` covering the stack, group, and mask semantics. `docs/dev/m2-compositing.md` scopes M2-A (compositor + mode tests) and M2-B (ImageMagick oracle + goldens).
+The behavior contract is `docs/05-layers/blend-modes.md` (W3C *Compositing and Blending Level 1* plus community formulas for the Photoshop-only modes), with `layers-overview.md`, `layer-groups.md`, and `layer-masks.md` covering the stack, group, and mask semantics. `openspec/changes/archive/2026-09-14-m2-layer-compositing/milestone-brief.md` scopes M2-A (compositor + mode tests) and M2-B (ImageMagick oracle + goldens).
 
 ## Goals / Non-Goals
 

@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m21-paint-engine.md` milestone brief
+- [x] 1.1 Write `openspec/changes/archive/2026-09-15-m21-paint-engine/milestone-brief.md` milestone brief
 - [x] 1.2 Freeze the `pictura-paint` public types and the bridge stroke API in `design.md`
 - [x] 1.3 Commit brief + proposal with a `TASK-ALLOWS-DOCS` message
 

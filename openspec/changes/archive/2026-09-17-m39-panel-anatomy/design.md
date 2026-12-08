@@ -13,7 +13,7 @@ nodes.
 
 `docs/05-layers/layer-management-ui.md` (`LAY-002`) and
 `docs/02-ui-ux/panels/layers-panel.md` (`PAN-001`) are the contracts; the frozen
-interfaces live in `docs/dev/m39-panel-anatomy.md`. Constraints: docs/proposal
+interfaces live in `openspec/changes/archive/2026-09-17-m39-panel-anatomy/milestone-brief.md`. Constraints: docs/proposal
 only in this change; no new dependency; `cxx-qt-lib` carries `QString`,
 `QStringList`, and `QImage` across the bridge; the CPU compositor and PSD I/O
 are untouched; every mutation keeps the M34 composite-then-record convention

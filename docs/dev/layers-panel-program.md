@@ -25,7 +25,7 @@
 > **Interruption note (M38).** A user-requested milestone — the full CS6 toolbox
 > icon/cursor library and the panel icons
 > (`openspec/changes/m38-icon-cursor-library`, contract
-> `docs/dev/m38-icon-cursor-library.md`) — takes **M38**, ahead of the panel
+> `openspec/changes/archive/2026-09-16-m38-icon-cursor-library/milestone-brief.md`) — takes **M38**, ahead of the panel
 > stages. The panel stages therefore shift by one from M38 onward: panel
 > anatomy → **M39**, filtering/search → **M40**, remaining management
 > operations → **M41**, styles/effects → **M42**, smart objects / vector masks /

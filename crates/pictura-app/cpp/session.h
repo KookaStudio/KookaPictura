@@ -22,6 +22,7 @@ struct SessionState {
     bool layersAddCopyOnDuplicate = true;   // name a duplicate "<name> copy"
     bool layersUseDefaultMasksOnFill = true;  // fill layer takes selection mask
     bool layersAddMaskByDefault = true;       // new adjustment gets a mask
+    int pathsThumbSize = 2;          // Paths Panel Options: 0 None ... 3 Large
     bool historyAutoFirstSnapshot = true;
     bool historyAutoSnapshotOnSave = false;
     bool historyAllowNonLinear = false;

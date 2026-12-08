@@ -1,6 +1,6 @@
 ## 1. Brief and frozen interfaces (orchestrator)
 
-- [x] 1.1 Write `docs/dev/m40-tools-panel.md`: the cited CS6 behavior, the
+- [x] 1.1 Write `openspec/changes/archive/2026-09-17-m40-tools-panel/milestone-brief.md`: the cited CS6 behavior, the
   current-state inventory with file refs, the frozen interfaces (flyout
   indicator/opening/keys, column toggle, standalone dock, generic `Shift` cycling
   + preference, session v4), the task split, and the non-goals

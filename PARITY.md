@@ -423,7 +423,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-PAN-01 | Layers panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/layers_panel.cpp | none | Numeric Opacity and Fill shortcuts (#523) and a Shape kind filter (#1735) | — |
 | P-PAN-02 | History panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-03 | Channels panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Spot channels, Split/Merge, and Panel Options remain | #513 |
-| P-PAN-04 | Paths panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Make Work Path, clipping-path designation, and thumbnail size remain | #521 |
+| P-PAN-04 | Paths panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels; crates/pictura-select/src/trace_path.rs; crates/pictura-codec/src/raster_metadata/mod.rs | automated:pictura-codec::psd_tools_reads_the_paths_in_tiff | Make Work Path (approximate Bézier fit), Clipping Path (PSD, EPS and TIFF), the panel menu, Panel Options thumbnail size, and the Fill/Stroke Path and Subpath dialogs (every CS6 stroke tool; approximate Simulate Pressure) ship | — |
 | P-PAN-05 | Colour panel | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | — |
 | P-PAN-06 | Swatches panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Swatch libraries, rename, and display modes remain | #605 |
 | P-PAN-07 | Info panel | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels | none | Individual sampler cells have independent readout menus; sampler persistence, sample size, marquee/transform readouts, before/after, and gamut warning remain | #516 |

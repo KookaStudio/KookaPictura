@@ -196,6 +196,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     pathsPanel_ = new PathsPanel(shell_);
     pathsPanel_->setObjectName(QStringLiteral("pathsPanel"));
+    setPanelMenuHook(QStringLiteral("pathsPanel"),
+                     [this](QMenu* menu) { pathsPanel_->updatePanelMenu(menu); });
 
     layerCompsPanel_ = new LayerCompsPanel(shell_);
     layerCompsPanel_->setObjectName(QStringLiteral("layerCompsPanel"));

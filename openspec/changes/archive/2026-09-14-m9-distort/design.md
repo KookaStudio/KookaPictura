@@ -5,7 +5,7 @@ Filter menu: one `Filter` enum plus `apply`, in-place planar 8-bit writes, alpha
 untouched, `FilterError` instead of panics, shared `kernel` / `luma` helpers, a
 seeded `ChaCha8Rng` used by the Noise family, and an ImageMagick differential
 oracle for the operators whose semantics match. M7 and M8 added the Other /
-Stylize and Pixelate families the same way. `docs/dev/m9-distort.md` extends that
+Stylize and Pixelate families the same way. `openspec/changes/archive/2026-09-14-m9-distort/milestone-brief.md` extends that
 contract with the **Distort** family; `docs/06-filters/distort-filters.md`
 (`FILT-040`) and `filters-overview.md` describe the CS6 behavior and parameter
 ranges.

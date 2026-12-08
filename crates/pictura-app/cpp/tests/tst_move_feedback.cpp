@@ -68,6 +68,7 @@ private slots:
     void maskedLayerPreviewsMasked();
     void moveThenFillOutsideTheLayer();
     void movedLayerStaysUnderTheLayersAbove();
+    void movedLayerKeepsItsBlendMode();
     void linkedSetStaysUnderTheLayersAbove();
     void antsRepaintClearsThePreviousFrame();
     void largeLayerUnderOthersLeavesNoResidue();
@@ -536,6 +537,48 @@ void MoveFeedbackTest::movedLayerStaysUnderTheLayersAbove()
     QCOMPARE(at(90.0, 45.0), QColor(Qt::blue));   // the moving content shows
     QCOMPARE(at(25.0, 25.0), QColor(Qt::white));  // the old place is the backdrop
     f.canvas->mouseReleased(QPointF(70.0, 50.0));
+}
+
+// [mvp_blend] a moved layer keeps its blend mode for the whole drag (#832)
+void MoveFeedbackTest::movedLayerKeepsItsBlendMode()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    QImage grey(200, 160, QImage::Format_RGB32);
+    grey.fill(QColor(128, 128, 128));
+    Fixture f(frame, grey, QStringLiteral("pictura_move_blend"));
+    QVERIFY2(f.ok(), "move fixture");
+    showFrame();
+    f.canvas->setSmartGuidesEnabled(false);
+
+    const int index = f.view->add_layer(0);
+    QVERIFY(index > 0);
+    const QString path = QString::number(index);
+    f.view->set_active_layer(path);
+    QVERIFY(f.view->select_rect(20, 20, 40, 40, QStringLiteral("new"), 0.0));
+    QVERIFY(pictura::edit_fill(*f.view, qRgba(200, 100, 50, 255), -1,
+                               QStringLiteral("normal"), 100, false));
+    f.view->deselect();
+    QVERIFY(f.view->set_layer_blend(index, QStringLiteral("mul ")));
+
+    frame.setActiveTool(pictura::ToolId::Move);
+    f.view->set_active_layer(path);
+    QCoreApplication::processEvents();
+
+    // The square at (20, 20)-(60, 60) lands at (60, 20)-(100, 60). Multiply of
+    // (200, 100, 50) over the grey backdrop is (100, 50, 25), not the source.
+    f.canvas->mousePressed(QPointF(30.0, 30.0), Qt::LeftButton, int(Qt::NoModifier));
+    QVERIFY(f.canvas->movePreviewActive());
+    f.canvas->mouseMoved(QPointF(70.0, 30.0));
+    const QImage shot = f.canvas->grab().toImage();
+    const auto at = [&](double x, double y) {
+        return shot.pixelColor(f.canvas->imageToWidget(QPointF(x, y)).toPoint());
+    };
+    QCOMPARE(at(90.0, 40.0), QColor(100, 50, 25));     // the blend applies mid-drag
+    QCOMPARE(at(30.0, 40.0), QColor(128, 128, 128));   // the old place is the backdrop
+    f.canvas->mouseReleased(QPointF(70.0, 30.0));
+
+    // The committed result agrees with the preview.
+    QCOMPARE(f.view->sample_argb(90, 40), qRgba(100, 50, 25, 255));
 }
 
 // [lct_move_preview_link_stack] a moved linked set keeps the layers above it on top

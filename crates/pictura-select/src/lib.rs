@@ -16,6 +16,8 @@ mod color_range;
 pub use color_range::{color_range, ColorRangeSelect, ColorRangeSettings};
 mod contour;
 pub use contour::{contour, contour_within};
+mod trace_path;
+pub use trace_path::{trace_path, TRACE_TOLERANCE_MAX, TRACE_TOLERANCE_MIN};
 
 mod blur;
 
