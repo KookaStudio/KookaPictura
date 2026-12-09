@@ -236,6 +236,11 @@ QString importPdfArtwork(PictureView& view, const QByteArray& bytes,
     return place_prepared_pdf(*target, prepared, pdfBytes(bytes), filename, smart, label);
 }
 
+int pdfArtworkPathCount(const QByteArray& bytes)
+{
+    return prepareOnWorker([&]() { return pdf_artwork_path_count(pdfBytes(bytes)); });
+}
+
 void placeDocuments(PicturaMainWindow& frame, const QStringList& paths)
 {
     PictureView* active = frame.activeView();

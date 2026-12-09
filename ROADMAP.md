@@ -98,7 +98,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Background Save, a durable crash journal, and PSD 1086/1087 (#637)
 - [x] Vector Smart Object placement and Edit Contents, PDF Paste As, and
       repair of supported external Smart Object links (#638)
-- [ ] Editable Illustrator clipboard paste as Paths or Shape Layer (#1789)
+- [x] PDF clipboard Paste As Paths or Shape Layer from the artwork's painted
+      paths, approximate: Illustrator's AICB clipboard data is not read (#1789)
 - [x] The Maximize PSD/PSB Compatibility preference (#639)
 - [x] The document-format version policy: `opDocumentVersion`,
       `minReaderVersion` and Version Info 1057 (#640)

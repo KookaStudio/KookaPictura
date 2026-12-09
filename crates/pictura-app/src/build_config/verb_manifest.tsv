@@ -231,7 +231,10 @@ free	lab_to_srgb	lab_to_srgb	api/engine_bridge.h	pictura_app/src/cxxqt_object/en
 free	layer_flattened	layer_flattened	api/engine_bridge.h	pictura_app/src/cxxqt_object/web_export.cxxqt.h
 free	mcp_run	mcp_run	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
 free	output_format	output_format	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	paste_pdf_shape_layer	paste_pdf_shape_layer	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
+free	paste_pdf_work_path	paste_pdf_work_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	pcx_requires_white_matte	pcx_requires_white_matte	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	pdf_artwork_path_count	pdf_artwork_path_count	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	pdf_builtin_preset	pdf_builtin_preset	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
 free	pdf_builtin_presets	pdf_builtin_presets	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
 free	pdf_default_options	pdf_default_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export.cxxqt.h
