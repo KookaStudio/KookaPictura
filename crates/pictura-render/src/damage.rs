@@ -57,13 +57,11 @@ pub fn content_influence(doc: &Document, path: &str) -> Option<PsdRect> {
         None => &doc.layers,
     };
     // A clipped member is confined to its base's rendered alpha, so the base's
-    // reach bounds the whole run. An unbased run (no non-clipped sibling, or a
-    // Background base) keeps the conservative union below.
+    // reach bounds the whole run. An unbased run (no non-clipped sibling) keeps
+    // the conservative union below.
     if layer.clipping {
         if let Some(base) = base_below(siblings, index) {
-            if !siblings[base].background {
-                return influence_of(doc, &siblings[base])?.clip_to(doc.width, doc.height);
-            }
+            return influence_of(doc, &siblings[base])?.clip_to(doc.width, doc.height);
         }
     }
     let mut rect = influence_of(doc, layer)?;

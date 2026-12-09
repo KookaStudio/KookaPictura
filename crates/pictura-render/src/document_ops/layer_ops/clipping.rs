@@ -9,7 +9,7 @@ use pictura_core::{Document, Layer};
 use super::paths::{container_of, parse_path};
 
 /// Whether `path` can clip to the layer below it: the layer resolves, is not
-/// the Background, is not already clipped, and has a non-Background base.
+/// the Background, is not already clipped, and has a sibling base below it.
 pub fn can_create_clipping_mask(doc: &Document, path: &str) -> bool {
     let Some(segments) = parse_path(path) else {
         return false;
@@ -23,10 +23,7 @@ pub fn can_create_clipping_mask(doc: &Document, path: &str) -> bool {
     let Some(layer) = container.get(index) else {
         return false;
     };
-    !layer.background
-        && !layer.clipping
-        && index > 0
-        && base_below(container, index).is_some_and(|base| !container[base].background)
+    !layer.background && !layer.clipping && index > 0 && base_below(container, index).is_some()
 }
 
 /// Clip each of `paths` to the layer below it. Returns how many changed.
@@ -121,8 +118,8 @@ mod tests {
     use super::*;
     use crate::document_ops::layer_ops::{
         add_group_in, add_layer, add_layer_full, add_layer_in, arrange_path, background_from_layer,
-        can_background_from_layer, delete_paths, group_paths, move_path_to, resolve_path,
-        reverse_paths, ungroup_layer, ungroup_paths, Arrange, NewLayerSpec,
+        can_background_from_layer, delete_paths, group_paths, insert_layer, move_path_to,
+        resolve_path, reverse_paths, ungroup_layer, ungroup_paths, Arrange, NewLayerSpec,
     };
     use pictura_core::{BitDepth, ColorMode};
 
@@ -395,14 +392,14 @@ mod tests {
     }
 
     #[test]
-    fn a_background_is_never_a_clipping_base() {
+    fn a_background_can_be_a_clipping_base() {
         let mut doc = stack();
         assert!(
-            !can_create_clipping_mask(&doc, "1"),
+            can_create_clipping_mask(&doc, "1"),
             "the layer above the Background"
         );
-        assert_eq!(create_clipping_mask(&mut doc, &["1"]), 0);
-        assert!(!doc.layers[1].clipping);
+        assert_eq!(create_clipping_mask(&mut doc, &["1"]), 1);
+        assert!(doc.layers[1].clipping);
         assert!(
             can_create_clipping_mask(&doc, "2"),
             "a normal base is still allowed"
@@ -415,7 +412,7 @@ mod tests {
         };
         let path = add_layer_full(&mut doc, "0", &spec);
         assert_eq!(path, "1");
-        assert!(!resolve_path(&doc, &path).is_some_and(|layer| layer.clipping));
+        assert!(resolve_path(&doc, &path).is_some_and(|layer| layer.clipping));
 
         let mut nested = empty_doc();
         let group = add_group_in(&mut nested, "", "G");
@@ -423,18 +420,31 @@ mod tests {
         add_layer_in(&mut nested, &group, "Above");
         nested.layers[0].children_mut().expect("group")[0].background = true;
         assert!(
-            !can_create_clipping_mask(&nested, "0/1"),
+            can_create_clipping_mask(&nested, "0/1"),
             "the nested Background"
         );
     }
 
     #[test]
-    fn reverse_releases_a_clip_on_the_background() {
+    fn an_adjustment_layer_clips_like_any_other_layer() {
+        let mut doc = doc_with(&["Base"]);
+        let adjustment = Layer::new(pictura_core::LayerContent::Adjustment(Some(
+            std::sync::Arc::new(pictura_core::Adjustment::Invert),
+        )));
+        let path = insert_layer(&mut doc, "0", adjustment);
+        assert_eq!(path, "1");
+        assert!(can_create_clipping_mask(&doc, &path));
+        assert_eq!(create_clipping_mask(&mut doc, &[&path]), 1);
+        assert!(resolve_path(&doc, &path).is_some_and(|layer| layer.clipping));
+    }
+
+    #[test]
+    fn reverse_keeps_a_clip_above_the_background() {
         let mut doc = stack();
         create_clipping_mask(&mut doc, &["2"]);
         assert!(reverse_paths(&mut doc, &["1", "2"]));
         assert_eq!(names(&doc), vec!["Background", "L2", "L1", "L3", "L4"]);
-        assert!(!doc.layers[1].clipping);
+        assert!(doc.layers[1].clipping);
     }
 
     #[test]

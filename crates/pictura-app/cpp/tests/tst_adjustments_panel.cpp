@@ -77,6 +77,9 @@ private slots:
     void narrowPanelWrapsGrid();
     void tilesAndMenuFollowCatalogue();
     void layersPanelAdjustmentMenuFollowsCatalogue();
+    void adjustmentClipsToRasterBase();
+    void adjustmentClipsToBackground();
+    void adjustmentClipNeedsABase();
     void panelSurfaceMatchesStylesPanel();
     void surfaceFollowsTheme();
 
@@ -601,6 +604,164 @@ void AdjustmentsPanelTest::layersPanelAdjustmentMenuFollowsCatalogue()
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
 }
+
+// Issue #1674: an adjustment layer clips to a regular raster base through the
+// Layer menu, the Layers row menu, and the Properties Clip to Layer control;
+// release and undo restore the previous scope.
+void AdjustmentsPanelTest::adjustmentClipsToRasterBase()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    pictura::ShapeSpec square{};
+    square.kind = 0;
+    square.boxed = true;
+    square.x0 = 2;
+    square.y0 = 2;
+    square.x1 = 8;
+    square.y1 = 8;
+    const QString base = pictura::shape_add_layer(*view, square, 0xffff0000u);
+    QVERIFY(!base.isEmpty());
+    QVERIFY(pictura::shape_rasterize(*view, base));
+    QVERIFY(view->add_adjustment(QStringLiteral("invert")));
+    const QString adjustment = pictura::layer_selection_anchor(*view);
+    QVERIFY(!adjustment.isEmpty());
+
+    auto* layers = this->layers();
+    auto* properties =
+        window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    QVERIFY(layers && properties);
+    layers->setView(view);
+    properties->setView(view);
+    QVERIFY(layers->selectRowForTest(adjustment));
+    properties->refresh();
+    QCoreApplication::processEvents();
+
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    QAction* create = registry->action(
+        QString::fromLatin1(pictura::command_ids::LayerCreateClippingMask));
+    QAction* release = registry->action(
+        QString::fromLatin1(pictura::command_ids::LayerReleaseClippingMask));
+    QVERIFY(create && release);
+    registry->refresh();
+    QVERIFY(create->isEnabled());
+    QVERIFY(!release->isEnabled());
+    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+                                                QStringLiteral("Create Clipping Mask")));
+    auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
+    QVERIFY(clip);
+    QVERIFY(clip->isEnabled());
+    QVERIFY(!clip->isChecked());
+
+    const int before = view->history_count();
+    create->trigger();
+    QCOMPARE(view->history_count(), before + 1);
+    QCOMPARE(view->history_label(view->history_index()), QStringLiteral("Create Clipping Mask"));
+    QVERIFY(pictura::layers_api::rowForPath(*view, adjustment).clipping);
+    QCOMPARE(view->sample_argb(4, 4), 0xff00ffffu);
+    QCOMPARE(view->sample_argb(12, 12), 0xffffffffu);
+
+    QCoreApplication::processEvents();
+    registry->refresh();
+    QVERIFY(release->isEnabled());
+    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+                                                QStringLiteral("Release Clipping Mask")));
+    properties->refresh();
+    QVERIFY(clip->isChecked() && clip->isEnabled());
+
+    QVERIFY(view->undo());
+    QVERIFY(!pictura::layers_api::rowForPath(*view, adjustment).clipping);
+    QCOMPARE(view->sample_argb(12, 12), 0xff000000u);
+
+    QVERIFY(view->redo());
+    QVERIFY(pictura::layers_api::rowForPath(*view, adjustment).clipping);
+    registry->refresh();
+    release->trigger();
+    QVERIFY(!pictura::layers_api::rowForPath(*view, adjustment).clipping);
+    QCOMPARE(view->sample_argb(12, 12), 0xff000000u);
+}
+
+// Issue #1674: the Background is a valid clipping base for an adjustment layer.
+void AdjustmentsPanelTest::adjustmentClipsToBackground()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    QVERIFY(view->background_from_layer(QStringLiteral("0")));
+    QVERIFY(view->add_adjustment(QStringLiteral("invert")));
+    const QString adjustment = pictura::layer_selection_anchor(*view);
+    QVERIFY(!adjustment.isEmpty());
+
+    auto* layers = this->layers();
+    auto* properties =
+        window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    QVERIFY(layers && properties);
+    layers->setView(view);
+    properties->setView(view);
+    QVERIFY(layers->selectRowForTest(adjustment));
+    properties->refresh();
+    QCoreApplication::processEvents();
+
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    QAction* create = registry->action(
+        QString::fromLatin1(pictura::command_ids::LayerCreateClippingMask));
+    QAction* release = registry->action(
+        QString::fromLatin1(pictura::command_ids::LayerReleaseClippingMask));
+    QVERIFY(create && release);
+    registry->refresh();
+    QVERIFY(create->isEnabled());
+    QVERIFY(layers->rowMenuEnabledForPathForTest(adjustment,
+                                                QStringLiteral("Create Clipping Mask")));
+    auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
+    QVERIFY(clip && clip->isEnabled());
+
+    const int before = view->history_count();
+    create->trigger();
+    QCOMPARE(view->history_count(), before + 1);
+    QVERIFY(pictura::layers_api::rowForPath(*view, adjustment).clipping);
+    registry->refresh();
+    release->trigger();
+    QVERIFY(!pictura::layers_api::rowForPath(*view, adjustment).clipping);
+}
+
+// Issue #1674: clipping is disabled when the selected layer has no base below.
+void AdjustmentsPanelTest::adjustmentClipNeedsABase()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    QVERIFY(view->add_adjustment(QStringLiteral("invert")));
+    const QString created = pictura::layer_selection_anchor(*view);
+    QVERIFY(!created.isEmpty());
+    QVERIFY(view->move_layer_path(created, -1));
+    const QString adjustment = pictura::layer_selection_anchor(*view);
+    QVERIFY(!adjustment.isEmpty());
+
+    auto* layers = this->layers();
+    auto* properties =
+        window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    QVERIFY(layers && properties);
+    layers->setView(view);
+    properties->setView(view);
+    QVERIFY(layers->selectRowForTest(adjustment));
+    properties->refresh();
+    QCoreApplication::processEvents();
+
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    QAction* create = registry->action(
+        QString::fromLatin1(pictura::command_ids::LayerCreateClippingMask));
+    QVERIFY(create);
+    registry->refresh();
+    QVERIFY(!create->isEnabled());
+    QVERIFY(!layers->rowMenuEnabledForPathForTest(adjustment,
+                                                 QStringLiteral("Create Clipping Mask")));
+    auto* clip = properties->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
+    QVERIFY(clip && !clip->isEnabled());
+    const int before = view->history_count();
+    QVERIFY(!pictura::clipping_can_create(*view, QStringList{adjustment}));
+    QCOMPARE(view->history_count(), before);
+}
+
 
 // Issue #1205: the grid's scroll viewport defaulted to QPalette::Base
 // (`surface-field`), darker than the panel surface. The panel, its viewport,

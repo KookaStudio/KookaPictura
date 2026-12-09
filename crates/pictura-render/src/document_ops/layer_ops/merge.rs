@@ -161,15 +161,15 @@ pub fn flatten(doc: &mut Document) -> Result<MergeOutcome, MergeError> {
     scratch.layers = pictura_core::LayerStack::from_layers(scratch_layers);
 
     let channels = bake(&scratch, rect);
-    let mut result = pixel_result(
+    let result = pixel_result(
         "Background".to_string(),
         rect,
         BlendMode::Normal,
         255,
         false,
+        true,
         channels,
     );
-    result.background = true;
     doc.layers = pictura_core::LayerStack::from_layers(vec![result]);
     doc.prune_variable_bindings();
 
@@ -223,6 +223,7 @@ fn merge_down(doc: &mut Document, path: &str) -> Result<MergeOutcome, MergeError
         blend,
         opacity,
         clipping,
+        false,
     )
 }
 
@@ -273,6 +274,7 @@ fn merge_selected(doc: &mut Document, paths: &[String]) -> Result<MergeOutcome, 
         name,
         BlendMode::Normal,
         255,
+        false,
         false,
     )
 }
@@ -331,6 +333,7 @@ fn merge_visible(doc: &mut Document, active: &str) -> Result<MergeOutcome, Merge
         blend,
         opacity,
         false,
+        false,
     )
 }
 
@@ -373,6 +376,7 @@ fn merge_clipping_mask(doc: &mut Document, path: &str) -> Result<MergeOutcome, M
         base.blend,
         base.opacity,
         false,
+        base.background,
     )
 }
 
@@ -444,6 +448,7 @@ fn bake_inputs(
     blend: BlendMode,
     opacity: u8,
     clipping: bool,
+    background: bool,
 ) -> Result<MergeOutcome, MergeError> {
     let mut scratch = Document::new(doc.width, doc.height, doc.mode, doc.depth);
     scratch.global_light = doc.global_light;
@@ -458,7 +463,7 @@ fn bake_inputs(
         .and_then(|r| r.clip_to(doc.width, doc.height))
         .unwrap_or_default();
     let channels = bake(&scratch, rect);
-    let node = pixel_result(name, rect, blend, opacity, clipping, channels);
+    let node = pixel_result(name, rect, blend, opacity, clipping, background, channels);
 
     let path = splice_result(doc, remove, anchor, node).ok_or(MergeError::InvalidTarget)?;
     Ok(MergeOutcome {
@@ -558,6 +563,7 @@ fn pixel_result(
     blend: BlendMode,
     opacity: u8,
     clipping: bool,
+    background: bool,
     channels: Vec<Channel>,
 ) -> Layer {
     pictura_codec::layer_from_parts(pictura_core::LayerParts {
@@ -575,7 +581,7 @@ fn pixel_result(
         channels,
         children: pictura_core::LayerStack::default(),
         is_group: false,
-        background: false,
+        background,
         ..Default::default()
     })
 }

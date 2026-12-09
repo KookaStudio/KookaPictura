@@ -64,12 +64,15 @@ fn clipped_bottom_is_reported() {
 }
 
 #[test]
-fn illegal_clip_base_is_reported() {
+fn a_background_is_a_valid_clip_base() {
     let tree = stack(vec![background("Background"), layer("clipped", true)]);
-    assert_eq!(
-        tree.well_formed(),
-        Err(StackViolation::ClippedWithoutBase(vec![1]))
-    );
+    assert_eq!(tree.well_formed(), Ok(()));
+    let tree = stack(vec![
+        background("Background"),
+        layer("base", false),
+        layer("clipped", true),
+    ]);
+    assert_eq!(tree.well_formed(), Ok(()));
 }
 
 #[test]
@@ -95,11 +98,11 @@ fn misplaced_or_duplicate_background_is_reported() {
 }
 
 #[test]
-fn insert_clears_a_clip_without_a_base_and_refuses_the_floor() {
+fn insert_keeps_a_clip_above_the_background_and_refuses_the_floor() {
     let mut tree = stack(vec![background("Background")]);
     assert!(tree.insert(&[], 1, layer("clipped", true)).is_ok());
     let removed = tree.remove(&[1]).expect("inserted");
-    assert!(!removed.clipping);
+    assert!(removed.clipping);
 
     let below = layer("below", false);
     assert_eq!(
@@ -112,6 +115,14 @@ fn insert_clears_a_clip_without_a_base_and_refuses_the_floor() {
         tree.insert(&[], 1, second).err(),
         Some(StackError::IllegalBackgroundNode)
     );
+}
+
+#[test]
+fn a_clip_above_the_background_survives_a_structural_edit() {
+    let mut tree = stack(vec![background("Background"), layer("clipped", true)]);
+    assert!(tree.insert(&[], 2, layer("top", false)).is_ok());
+    assert!(tree[1].clipping);
+    assert_eq!(tree.well_formed(), Ok(()));
 }
 
 #[test]
@@ -175,14 +186,16 @@ fn retain_tree_releases_a_run_above_a_removed_base() {
 }
 
 #[test]
-fn set_clipping_refuses_illegal_positions() {
+fn set_clipping_refuses_the_background_and_the_bottom() {
     let mut tree = stack(vec![background("Background"), layer("a", false)]);
     assert!(!tree.set_clipping(&[0], true));
-    assert!(!tree.set_clipping(&[1], true));
-    let mut tree = stack(vec![layer("a", false), layer("b", true)]);
+    assert!(tree.set_clipping(&[1], true));
     assert!(tree.set_clipping(&[1], false));
     assert!(!tree.set_clipping(&[1], false));
     assert!(tree.set_clipping(&[1], true));
+    let mut tree = stack(vec![layer("a", false), layer("b", true)]);
+    assert!(!tree.set_clipping(&[0], true));
+    assert!(tree.set_clipping(&[1], false));
 }
 
 #[test]

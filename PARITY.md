@@ -95,7 +95,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-03 | Layer masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-04 | Vector masks (rendering) | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-05 | Vector-mask path authoring | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_layer_ops.cpp | none | Current Path creates the vector mask from the selected path; the Paths panel row and mask thumbnail ship | #261 |
-| P-LAY-06 | Clipping masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
+| P-LAY-06 | Clipping masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Background is a valid clipping base (#1674) | — |
 | P-LAY-07 | Blend modes and Pass Through | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | members:27/27 | — |
 | P-LAY-08 | Layer styles | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | members:10/10; repeatable styles (read and written as Photoshop CC `lmfx`) and patterned bevel relief ship; Snap To Origin (Pattern Overlay and Bevel Texture) and the Satin and Glow Texture sub-options remain | #606 |
 | P-LAY-09 | Advanced Blending engine | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
@@ -113,7 +113,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-21 | Align and distribute | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-LAY-22 | Auto-Align Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Behavioural parity only | #582 |
 | P-LAY-23 | Auto-Blend Layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #583 |
-| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
+| P-LAY-24 | Merge, flatten, and Merge Clipping Mask | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Merge Clipping Mask preserves a Background base (#1674) | — |
 | P-LAY-25 | Merge Down appearance | Y | Y | Y | Unknown | in-scope | crates/pictura-render/src | none | Register records the result as UNRESOLVED when the target has non-default blend or opacity | #813 |
 | P-LAY-26 | Ctrl+J duplicate-group semantics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #590 |
 | P-LAY-27 | Smart-object stack modes | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #591 |
