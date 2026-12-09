@@ -56,6 +56,9 @@ pub mod ffi {
         /// ignores the cut's transparency-lock refusal.
         fn selection_content_movable(view: &PictureView, duplicate: bool) -> bool;
 
+        /// Whether a Move drag takes the whole layer and carries the selection.
+        fn move_carries_selection(view: &PictureView) -> bool;
+
         /// Move selected content by `(dx, dy)`; `duplicate` copies. One undo state.
         fn move_selection_content(
             view: Pin<&mut PictureView>,

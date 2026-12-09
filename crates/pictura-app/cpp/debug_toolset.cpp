@@ -1,4 +1,5 @@
 #include "debug_toolset.h"
+#include "debug_toolset_macos.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -412,6 +413,8 @@ std::optional<DebugReadings> readDebugSources()
         }
     }
     return r;
+#elif defined(Q_OS_MACOS)
+    return macReadings(readMacCounters());
 #else
     return std::nullopt;
 #endif
@@ -422,6 +425,12 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
     DebugSnapshot s;
     s.processRss = parseStatusKilobytes(now.status, QStringLiteral("VmRSS"));
     s.processSwap = parseStatusKilobytes(now.status, QStringLiteral("VmSwap"));
+    s.processSwapKnown = now.status.contains(QStringLiteral("VmSwap:"));
+    const QString voluntary = QStringLiteral("voluntary_ctxt_switches:");
+    const QString involuntary = QStringLiteral("nonvoluntary_ctxt_switches:");
+    s.contextSwitchesKnown =
+        std::any_of(now.tasks.begin(), now.tasks.end(),
+                    [&](const DebugTaskReading& task) { return task.status.contains(voluntary); });
     s.processThreads = parseStatusThreads(now.status);
 
     s.memTotal = parseStatusKilobytes(now.memInfo, QStringLiteral("MemTotal"));
@@ -437,13 +446,21 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
     s.openFds = now.openFds;
     s.rssAnon = parseStatusKilobytes(now.status, QStringLiteral("RssAnon"));
     s.rssFile = parseStatusKilobytes(now.status, QStringLiteral("RssFile"));
+    std::map<int, double> seen;
     for (const DebugTaskReading& task : now.tasks) {
+        if (!now.taskStartKnown) {
+            const auto old = firstSeen_.find(task.tid);
+            seen[task.tid] = old != firstSeen_.end() ? old->second : now.uptimeSeconds;
+        }
         const QString kind = jobKind(parseTaskComm(task.stat));
         if (!kind.isEmpty()) {
-            const double started = parseTaskStartSeconds(task.stat, now.clockTicksPerSecond);
+            const double started = now.taskStartKnown
+                ? parseTaskStartSeconds(task.stat, now.clockTicksPerSecond)
+                : seen[task.tid];
             s.jobs.append({kind, std::max(0.0, now.uptimeSeconds - started)});
         }
     }
+    firstSeen_ = std::move(seen);
     std::stable_sort(s.jobs.begin(), s.jobs.end(),
                      [](const JobInFlight& a, const JobInFlight& b) { return a.seconds > b.seconds; });
     const DrmTotals drm = drmTotals(now.drmFdinfo);
@@ -518,11 +535,12 @@ DebugSnapshot DebugSampler::sample(const DebugReadings& now)
             s.ioWriteBytesPerSec = perSecond(parseKeyedCounter(previous_.io, QStringLiteral("write_bytes:")),
                                              parseKeyedCounter(now.io, QStringLiteral("write_bytes:")));
         }
-        const QString voluntary = QStringLiteral("voluntary_ctxt_switches:");
-        const QString involuntary = QStringLiteral("nonvoluntary_ctxt_switches:");
-        s.ctxVoluntaryPerSec = perSecond(sumTaskCounter(previous_, voluntary), sumTaskCounter(now, voluntary));
-        s.ctxInvoluntaryPerSec =
-            perSecond(sumTaskCounter(previous_, involuntary), sumTaskCounter(now, involuntary));
+        if (s.contextSwitchesKnown) {
+            s.ctxVoluntaryPerSec =
+                perSecond(sumTaskCounter(previous_, voluntary), sumTaskCounter(now, voluntary));
+            s.ctxInvoluntaryPerSec =
+                perSecond(sumTaskCounter(previous_, involuntary), sumTaskCounter(now, involuntary));
+        }
         const DrmTotals drmBefore = drmTotals(previous_.drmFdinfo);
         if (drm.present && drmBefore.present) {
             const quint64 delta = drm.engineNs >= drmBefore.engineNs ? drm.engineNs - drmBefore.engineNs : 0;

@@ -800,8 +800,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       Activity (open files, disk I/O, page faults, context switches, jobs
       running, edit and paint p50/p95), Platform (OS, desktop, memory, swap, a
       per-CPU heat matrix, system GPU) and the build placeholder. Live process
-      and machine counters require Linux. Platform identity, application
-      timings and memory-governor diagnostics are available on other platforms.
+      and machine counters come from procfs on Linux and from Mach, `sysctl`
+      and `libproc` on macOS (#1778), where per-process swap, context switches
+      and the DRM GPU rows read `n/a`. Platform identity, application timings
+      and memory-governor diagnostics are available on other platforms.
       Added by owner decision as a Kooka extension.
       `crates/pictura-app/cpp/debug_toolset_panel.cpp`.
 - [ ] Status bar readouts and the status-bar options popup (#497)

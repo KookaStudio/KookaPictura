@@ -80,9 +80,11 @@ public:
     // to the icon row's width and height; expanded drops the icon floor and
     // grows to the hint. A whole-column overlay snaps when its column is iconic.
     void syncToContent();
-    // M47: dim the overlay while it hovers a valid drop target. A child widget
-    // ignores `setWindowOpacity`, so one shared `QGraphicsOpacityEffect` carries
-    // it and only its opacity changes.
+    // M47: dim the overlay while it hovers a valid drop target. A top-level
+    // float dims by window opacity. A child overlay ignores `setWindowOpacity`,
+    // so it carries a `QGraphicsOpacityEffect` only while dimmed: an effect kept
+    // on a top-level window repaints a hovered button through a pixmap that is
+    // transparent elsewhere, which macOS shows as a see-through panel (#1778).
     void setDragDimmed(bool dimmed);
     qreal dragOpacityForTest() const;
     // Phase 3: the shared `#2a7fff` insertion indicator, drawn over this float's

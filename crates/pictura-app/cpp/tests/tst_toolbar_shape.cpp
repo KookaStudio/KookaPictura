@@ -5,6 +5,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QGraphicsEffect>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSplitter>
@@ -79,6 +80,7 @@ private slots:
     void closeFloatingToolbarRemovesOverlay();
     void floatingDragOverAppWindowStaysFloating();
     void floatingDragBesideAppWindowStaysFloating();
+    void floatingPanelDimsWithoutIdleEffect();
 };
 
 void ToolbarShapeTest::compactLayoutHasOneColumnAndNoScrollbar()
@@ -564,5 +566,38 @@ void ToolbarShapeTest::floatingDragBesideAppWindowStaysFloating()
 }
 
 PICTURA_QT_TEST_MAIN(ToolbarShapeTest)
+
+// A floating panel carries no idle graphics effect: on a top-level window one
+// makes macOS show a partially repainted panel as see-through (#1778). A
+// top-level float dims by window opacity; an in-window one by a transient effect.
+void ToolbarShapeTest::floatingPanelDimsWithoutIdleEffect()
+{
+    QWidget host;
+    {
+        pictura::PanelFloat topLevel(&host);
+        QVERIFY(topLevel.isWindow());
+        QVERIFY(topLevel.graphicsEffect() == nullptr);
+        topLevel.setDragDimmed(true);
+        QVERIFY(topLevel.graphicsEffect() == nullptr);
+        QCOMPARE(topLevel.windowOpacity(), 0.6);
+        QCOMPARE(topLevel.dragOpacityForTest(), 0.6);
+        topLevel.setDragDimmed(false);
+        QCOMPARE(topLevel.windowOpacity(), 1.0);
+        QVERIFY(topLevel.graphicsEffect() == nullptr);
+    }
+
+    pictura::PanelFloat::setForceChildOverlayForTest(true);
+    pictura::PanelFloat child(&host);
+    pictura::PanelFloat::setForceChildOverlayForTest(false);
+    QVERIFY(!child.isWindow());
+    QVERIFY(child.graphicsEffect() == nullptr);
+    child.setDragDimmed(true);
+    auto* effect = qobject_cast<QGraphicsOpacityEffect*>(child.graphicsEffect());
+    QVERIFY(effect != nullptr);
+    QCOMPARE(effect->opacity(), 0.6);
+    child.setDragDimmed(false);
+    QVERIFY(child.graphicsEffect() == nullptr);
+    QCOMPARE(child.dragOpacityForTest(), 1.0);
+}
 
 #include "tst_toolbar_shape.moc"

@@ -1,6 +1,6 @@
 //! A Move on a canvas-sized layer around a small mark works at the mark's
 //! size (#1207): the moving image, the planes it reads, and the commit's
-//! damage.
+//! damage, and a layer with effects damages its painted bounds (#1778).
 
 use super::super::helpers_composite::{layer_buffer, layer_buffer_within};
 use super::super::impl_transform::translate_move_group;
@@ -109,4 +109,76 @@ fn a_move_damages_the_mark_before_and_after() {
     solid.layers = LayerStack::from_layers(vec![pixel_layer("solid", 8, 8, (1, 2, 3))]);
     let dirty = translate_move_group(&mut solid, &["0".to_string()], 2, 0).expect("moved");
     assert_eq!((dirty.left, dirty.right), (0, 10));
+}
+
+/// Whether `outer` contains every pixel of `inner`.
+fn covers(outer: PsdRect, inner: PsdRect) -> bool {
+    outer.left <= inner.left
+        && outer.top <= inner.top
+        && outer.right >= inner.right
+        && outer.bottom >= inner.bottom
+}
+
+#[test]
+fn a_move_damages_a_drop_shadow_before_and_after() {
+    // A 10×10 layer whose hard shadow falls 12 px below it, outside its rect.
+    let mut doc = Document::new(64, 40, ColorMode::Rgb, BitDepth::Eight);
+    let mut layer = pixel_layer("shadowed", 10, 10, (200, 40, 40));
+    for (key, value) in [
+        ("dropShadow.on", 1.0),
+        ("dropShadow.useGlobalLight", 0.0),
+        ("dropShadow.color", 0.0),
+        ("dropShadow.opacity", 100.0),
+        ("dropShadow.mode", 0.0),
+        ("dropShadow.angle", 90.0),
+        ("dropShadow.distance", 12.0),
+        ("dropShadow.spread", 0.0),
+        ("dropShadow.size", 0.0),
+    ] {
+        if !pictura_render::set_layer_style_value(&mut layer, key, value) {
+            assert_eq!(
+                pictura_render::layer_style_value(&layer, key),
+                Some(value),
+                "{key}"
+            );
+        }
+    }
+    doc.layers = LayerStack::from_layers(vec![layer]);
+    let path = "0".to_string();
+    let reach_before = pictura_render::layer_paint_bounds(&doc, &path).expect("reach before");
+    assert!(
+        !covers(doc.layers[0].rect, reach_before),
+        "the shadow must reach outside the layer rect for this test to mean anything"
+    );
+    let mut stale = pictura_render::composite_rgba(&doc);
+
+    let dirty = translate_move_group(&mut doc, std::slice::from_ref(&path), 30, 0).expect("moved");
+    let reach_after = pictura_render::layer_paint_bounds(&doc, &path).expect("reach after");
+    // Only on-canvas pixels can ghost; the damage is clipped to the canvas.
+    let reach_before = reach_before
+        .clip_to(doc.width, doc.height)
+        .expect("on canvas");
+    let reach_after = reach_after
+        .clip_to(doc.width, doc.height)
+        .expect("on canvas");
+    assert!(
+        covers(dirty, reach_before),
+        "damage {dirty:?} misses the old shadow {reach_before:?}"
+    );
+    assert!(
+        covers(dirty, reach_after),
+        "damage {dirty:?} misses the new shadow {reach_after:?}"
+    );
+
+    // Recompositing only the damage leaves no ghost of the old shadow.
+    let patch = pictura_render::composite_region(&doc, dirty);
+    pictura_render::patch_buffer_region(&mut stale, &patch, dirty.left, dirty.top);
+    let full = pictura_render::composite_rgba(&doc);
+    let len = 4 * (doc.width * doc.height) as usize;
+    for i in 0..len {
+        assert_eq!(
+            stale.data[i], full.data[i],
+            "byte {i} differs from a full recomposite"
+        );
+    }
 }

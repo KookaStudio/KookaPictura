@@ -30,6 +30,10 @@ pub(super) fn selection_content_movable(view: &PictureView, duplicate: bool) -> 
     view.selection_content_movable(duplicate)
 }
 
+pub(super) fn move_carries_selection(view: &PictureView) -> bool {
+    view.move_carries_selection()
+}
+
 pub(super) fn move_selection_content(
     view: Pin<&mut PictureView>,
     dx: i32,

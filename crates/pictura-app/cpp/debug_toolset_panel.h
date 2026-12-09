@@ -106,7 +106,7 @@ private:
                            std::function<QString(double)> format, double minSpan);
     void buildHeader(QVBoxLayout* column);
     void placeAtDefault();
-    void apply(const DebugSnapshot& s, bool hasLinuxReadings);
+    void apply(const DebugSnapshot& s, bool hasLiveReadings);
 
     QWidget* header_ = nullptr;
     CpuHeatmap* heat_ = nullptr;

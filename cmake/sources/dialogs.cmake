@@ -12,6 +12,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/channels_rows.h
     crates/pictura-app/cpp/debug_toolset.cpp
     crates/pictura-app/cpp/debug_toolset.h
+    crates/pictura-app/cpp/debug_toolset_macos.cpp
+    crates/pictura-app/cpp/debug_toolset_macos.h
     crates/pictura-app/cpp/debug_toolset_panel.cpp
     crates/pictura-app/cpp/debug_toolset_panel.h
     crates/pictura-app/cpp/design_system_dialog.cpp

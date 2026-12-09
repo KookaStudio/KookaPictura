@@ -86,6 +86,7 @@ public:
 
     void onSessionCancelled(ToolServices& ctx) override
     {
+        releaseCarriedSelection(ctx, false);
         pressed_ = false;
         pendingDuplicate_ = false;
         duplicated_ = false;
@@ -137,7 +138,12 @@ public:
         }
         grab_ = imagePos;
         const bool alt = mods.testFlag(Qt::AltModifier);
-        if (v->has_selection() && pictura::selection_content_movable(*v, alt)) {
+        // A selection reaching every pixel the layer shows (a fill made
+        // through a feathered selection) moves the whole layer and carries the
+        // selection along; a cut would leave the fringe behind (#1778).
+        carrySelection_ = !alt && v->has_selection() && pictura::move_carries_selection(*v);
+        if (v->has_selection() && !carrySelection_
+            && pictura::selection_content_movable(*v, alt)) {
             ctx.beginContentMove(v, imagePos, alt);
             return true;
         }
@@ -153,6 +159,8 @@ public:
                 *v, qRound(imagePos.x()), qRound(imagePos.y()), moveOptions.autoSelect == 0);
             if (!hit.isEmpty() && hit != layer_selection_anchor(*v)) {
                 ctx.selectLayer(hit);
+                carrySelection_ =
+                    !alt && v->has_selection() && pictura::move_carries_selection(*v);
             }
         }
         QElapsedTimer pressClock;
@@ -239,6 +247,10 @@ public:
                                             QPointF(v->move_preview_x(), v->move_preview_y()));
             }
             canvas->setMovePreviewDelta(totalDelta_);
+            if (carrySelection_) {
+                canvas->setSelectionContourOffset(
+                    QPointF(qRound(totalDelta_.x()), qRound(totalDelta_.y())));
+            }
             // ΔX / ΔY in the rulers' unit, by the pointer.
             canvas->setDragSizeHint(
                 canvas->offsetReadout(QPointF(qRound(totalDelta_.x()), qRound(totalDelta_.y()))),
@@ -254,6 +266,7 @@ public:
         }
         ctx.setDragging(false);
         bool committed = false;
+        bool moved = false;
         if (PictureView* v = ctx.view()) {
             v->end_move_preview();
             const int dx = qRound(totalDelta_.x());
@@ -261,12 +274,14 @@ public:
             if (dx != 0 || dy != 0) {
                 // A large commit composites on a worker and keeps the preview
                 // until `moveCommitted`; a small one reports it before returning.
-                committed = v->commit_move(dx, dy) && pictura::move_composite_pending(*v);
+                moved = v->commit_move(dx, dy);
+                committed = moved && pictura::move_composite_pending(*v);
                 if (edit_refused_for_memory()) {
                     ctx.refused(moveMemoryRefusalMessage());
                 }
             }
         }
+        releaseCarriedSelection(ctx, moved);
         pendingDuplicate_ = false;
         if (ImageView* canvas = ctx.canvas()) {
             if (!committed) {
@@ -278,6 +293,22 @@ public:
     }
 
 private:
+    // Drop the carried outline's drag offset; a committed move translated the
+    // selection itself, so the overlay rebuilds from it.
+    void releaseCarriedSelection(ToolServices& ctx, bool moved)
+    {
+        if (!carrySelection_) {
+            return;
+        }
+        carrySelection_ = false;
+        if (ImageView* canvas = ctx.canvas()) {
+            canvas->setSelectionContourOffset(QPointF());
+        }
+        if (moved) {
+            ctx.emitSelectionCommitted();
+        }
+    }
+
     // The pointer reached another document's tab or canvas: drop the in-canvas move and
     // carry the layer on as a Layers-panel drag, which the frame's drop router
     // copies into whichever document takes the drop.
@@ -287,6 +318,7 @@ private:
         ctx.setDragging(false);
         pressed_ = false;
         pendingDuplicate_ = false;
+        releaseCarriedSelection(ctx, false);
         PictureView* v = ctx.view();
         ImageView* canvas = ctx.canvas();
         if (!v || !canvas) {
@@ -363,6 +395,8 @@ private:
     bool duplicated_ = false;
     // The button went down with no selection: a drag may leave for a tab.
     bool pressed_ = false;
+    // The drag moves the whole layer and the selection with it (#1778).
+    bool carrySelection_ = false;
     std::shared_ptr<MoveGroup> move_;
 };
 

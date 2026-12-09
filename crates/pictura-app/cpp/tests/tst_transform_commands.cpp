@@ -552,7 +552,10 @@ void TransformCommandsTest::undoCancelsAndClearsTheTransform()
     QVERIFY(!view->transform_session_active());
     QVERIFY(canvas->transformPreviewLayerForTest().isNull());
     QVERIFY(pictura::transform_api::quad(*view).corners.isEmpty());
-    QVERIFY(!tools->transformControlsSession());
+    // The Move tool's idle box may come back round the selected pixels; no
+    // gesture or pending transform survives the undo.
+    QVERIFY(!tools->transformPending());
+    QVERIFY(!tools->transformControlsSession() || tools->transformControlsIdleForTest());
     QCOMPARE(view->history_index(), base - 1);
 }
 

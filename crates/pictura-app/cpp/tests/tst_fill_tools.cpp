@@ -566,7 +566,7 @@ void FillToolsTest::strokeCommand()
     QVERIFY2(f.ok(), "stroke fixture");
 
     // The dialog reports its widgets' values and defaults to Center 1 px black.
-    pictura::StrokeDialog dialog(QColor(Qt::black));
+    pictura::StrokeDialog dialog{QColor(Qt::black)};
     QCOMPARE(dialog.strokeWidth(), 1);
     QCOMPARE(dialog.strokeColor(), QColor(Qt::black));
     QCOMPARE(dialog.location(), 1);

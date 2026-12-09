@@ -302,15 +302,28 @@ impl qobject::PictureView {
                 selection.coverage(),
                 selection.translate(dx, dy),
                 move_dirty_rect(&selection, dx, dy),
+                // A selection reaching all the layer shows moves the whole
+                // layer, as the Move tool's whole-layer path does (#1778).
+                !duplicate && rust.selection_reaches_target(&selection),
             )
         };
-        let (path, mask, moved_selection, dirty) = prepared;
+        let (path, mask, moved_selection, mut dirty, whole) = prepared;
         let moved = {
             let mut rust = self.as_mut().rust_mut();
             let Some(doc) = rust.session.doc.as_mut() else {
                 return false;
             };
-            pictura_render::move_selection_content(doc, &path, &mask, dx, dy, duplicate)
+            if whole {
+                let paths = [path.clone()];
+                let reach = super::impl_transform::translate_move_group(doc, &paths, dx, dy);
+                if reach.is_some() {
+                    pictura_render::trim_to_content(doc, &path);
+                    dirty = reach;
+                }
+                reach.is_some()
+            } else {
+                pictura_render::move_selection_content(doc, &path, &mask, dx, dy, duplicate)
+            }
         };
         if !moved {
             return false;

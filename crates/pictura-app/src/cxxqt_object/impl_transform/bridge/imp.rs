@@ -242,6 +242,20 @@ pub(super) fn controls_box_extents(view: &PictureView, path: &QString) -> Vec<i3
         return Vec::new();
     };
     let path = path.to_string();
+    // With a selection that lifts, the box hugs the selected pixels a handle
+    // gesture would lift and transform, as CS6 draws it.
+    // A mask edit target under a selection keeps no box, as before the box
+    // showed with selections.
+    if rust.session.selection.is_some()
+        && super::super::super::helpers::active_mask_target(rust).is_some()
+    {
+        return Vec::new();
+    }
+    if let Some(lifted) = super::super::session::lift_box(rust, &path) {
+        return lifted.map_or_else(Vec::new, |rect| {
+            vec![rect.left, rect.top, rect.right, rect.bottom]
+        });
+    }
     let mut bounds: Option<pictura_core::PsdRect> = None;
     for member in transform_group(rust, doc, &path) {
         if let Some(rect) = pictura_render::content_rect(doc, &member) {

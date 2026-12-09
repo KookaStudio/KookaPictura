@@ -131,8 +131,9 @@ pub(super) fn translate_move_group(
 /// What a move of the layer at `path` can change: a shape layer's reach (its
 /// outline box with its effects and clipped run; its `rect` is the whole
 /// canvas), a plain pixel layer's visible pixels (its rect is often the whole
-/// canvas around a small mark, #1207), and any other layer's rect. `None` when
-/// the path does not resolve.
+/// canvas around a small mark, #1207), a layer with effects (or a group holding
+/// one) its painted bounds, and any other layer's rect. `None` when the path
+/// does not resolve.
 fn move_reach(doc: &Document, path: &str) -> Option<PsdRect> {
     let layer = pictura_render::resolve_path(doc, path)?;
     if pictura_render::is_shape_layer(layer) {
@@ -147,7 +148,15 @@ fn move_reach(doc: &Document, path: &str) -> Option<PsdRect> {
             return Some(ink);
         }
     }
-    let plain = !layer.is_group() && !layer.has_adjustment_content() && !layer_has_effects(layer);
+    // A drop shadow or glow paints outside the rect; damaging only the rect
+    // leaves the old effect pixels behind as ghosts (#1778).
+    let effects = layer_has_effects(layer);
+    if effects {
+        if let Some(reach) = pictura_render::damage::content_influence(doc, path) {
+            return Some(reach);
+        }
+    }
+    let plain = !layer.is_group() && !layer.has_adjustment_content() && !effects;
     if plain {
         if let Some(content) = pictura_render::content_rect(doc, path) {
             return Some(content);
