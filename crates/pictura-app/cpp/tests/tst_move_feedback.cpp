@@ -59,6 +59,8 @@ private slots:
     void dragShowsAntsAndReadout();
     void typeLayerMovesWholeWithASelection();
     void pixelSelectionStillContentMoves();
+    void featheredFillMovesWholeWithItsSelection();
+    void ctrlDragOfAFeatheredFillMovesItWhole();
     void positionLockedTypeLayerRefusesCleanly();
     void largeTypeMoveKeepsLayerEdgesOnTheText();
     void readoutFollowsTheRulerUnit();
@@ -207,6 +209,83 @@ void MoveFeedbackTest::pixelSelectionStillContentMoves()
     f.canvas->mouseMoved(QPointF(60, 50));
     f.canvas->mouseReleased(QPointF(60, 50));
     QVERIFY2(f.committedOnce(base, "Move Selection"), "one content-move state");
+}
+
+namespace {
+
+// A new layer filled black through a 10 px feathered selection at
+// (40, 30) 60 × 50; the selection stays active. Returns the layer's path.
+QString featheredFill(Fixture& f)
+{
+    const int index = f.view->add_layer(0);
+    if (index <= 0) {
+        return QString();
+    }
+    const QString path = QString::number(index);
+    f.view->set_active_layer(path);
+    if (!f.view->select_rect(40, 30, 60, 50, QStringLiteral("new"), 10.0)
+        || !pictura::edit_fill(*f.view, qRgba(0, 0, 0, 255), -1, QStringLiteral("normal"), 100,
+                               false)) {
+        return QString();
+    }
+    return path;
+}
+
+// Checks a (40, 20) move of featheredFill: the fringe went with the layer and
+// left white behind, the selection moved too, and one undo restores both.
+void verifyFeatheredFillMoved(Fixture& f, int base, const char* label, QRgb fringe)
+{
+    QVERIFY2(f.committedOnce(base, label), label);
+    QCOMPARE(f.view->sample_argb(35, 55), QColor(Qt::white).rgba());
+    QCOMPARE(f.view->sample_argb(75, 75), fringe);
+    QCOMPARE(f.view->selection_coverage(50, 55), 0);
+    QVERIFY(f.view->selection_coverage(110, 75) > 0);
+
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(35, 55), fringe);
+    QVERIFY(f.view->selection_coverage(50, 55) > 0);
+}
+
+} // namespace
+
+// [scm_feather_fill_whole] A fill made through a feathered selection moves
+// whole with the Move tool: the fringe outside the selection goes with it.
+void MoveFeedbackTest::featheredFillMovesWholeWithItsSelection()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_move_feather_fill"));
+    QVERIFY2(f.ok(), "move fixture");
+    showFrame();
+    f.canvas->setSmartGuidesEnabled(false);
+    QVERIFY(!featheredFill(f).isEmpty());
+    const QRgb fringe = f.view->sample_argb(35, 55);
+    QVERIFY2(fringe != QColor(Qt::white).rgba(), "the feather paints outside the rect");
+    frame.setActiveTool(pictura::ToolId::Move);
+    const int base = f.view->history_index();
+
+    f.canvas->mousePressed(QPointF(70, 55), Qt::LeftButton, int(Qt::NoModifier));
+    QVERIFY2(f.canvas->movePreviewActive(), "the whole layer previews");
+    f.canvas->mouseMoved(QPointF(110, 75));
+    f.canvas->mouseReleased(QPointF(110, 75));
+    verifyFeatheredFillMoved(f, base, "Move Layer", fringe);
+}
+
+// [scm_feather_fill_ctrl] Ctrl-dragging the same fill with a selection tool
+// moves it whole too.
+void MoveFeedbackTest::ctrlDragOfAFeatheredFillMovesItWhole()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_move_feather_ctrl"));
+    QVERIFY2(f.ok(), "move fixture");
+    showFrame();
+    f.canvas->setSmartGuidesEnabled(false);
+    QVERIFY(!featheredFill(f).isEmpty());
+    const QRgb fringe = f.view->sample_argb(35, 55);
+    frame.setActiveTool(pictura::ToolId::Marquee);
+    const int base = f.view->history_index();
+
+    f.drag({QPointF(70, 55), QPointF(90, 65), QPointF(110, 75)}, Qt::ControlModifier);
+    verifyFeatheredFillMoved(f, base, "Move Selection", fringe);
 }
 
 // [llk_position_drag] A position-locked type layer refuses the Move drag

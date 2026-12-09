@@ -37,6 +37,26 @@ pub(in crate::cxxqt_object) use preview::{
 use selection::{lift_coverage, lifts_selection};
 pub(in crate::cxxqt_object) use view_preview::{MoveView, MoveViewPixels};
 
+/// The box a Free Transform of `path` lifts when the live selection lifts its
+/// pixels: `Some` of the selected pixels the layer shows (`None` inside when
+/// none is shown), or `None` when the selection does not lift and the box is
+/// the layer's content.
+pub(super) fn lift_box(
+    rust: &PictureViewRust,
+    path: &str,
+) -> Option<Option<pictura_core::PsdRect>> {
+    if !lifts_selection(rust, path) {
+        return None;
+    }
+    let doc = rust.session.doc.as_ref()?;
+    let selection = rust.session.selection.as_ref()?;
+    Some(pictura_render::selected_content_bounds(
+        doc,
+        path,
+        &selection.data,
+    ))
+}
+
 /// Whether `mode` may begin on `path`: the Free Transform target rules, plus
 /// Distort's and Perspective's refusal for editable type (a lifted selection targets pixels, not
 /// the type layer).

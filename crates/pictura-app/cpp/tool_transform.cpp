@@ -688,9 +688,12 @@ void ToolController::resetTransformUi(bool keepPreview)
 // untouched, so filters and other edits see its full extent. A press on one of
 // its handles starts a Free Transform session for that gesture; releasing a
 // changed gesture promotes it to pending with the transform page up, while an
-// identity gesture returns to the idle box (`handleReleased`). Hidden for any
-// other tool, an unchecked box, an active selection, or an untransformable
-// layer; rebuilt when the target layer, its rect, or the history step changed.
+// identity gesture returns to the idle box (`handleReleased`). With a
+// selection the box hugs what a handle gesture transforms, as CS6 draws it:
+// the selected pixels it would lift, or the whole layer when the selection
+// reaches every pixel the layer shows (#1778). Hidden for any other tool, an
+// unchecked box, or an untransformable layer; rebuilt when the target layer,
+// its rect, the selection's bounds, or the history step changed.
 void ToolController::syncTransformControls()
 {
     if (puppetWarpActive()) {
@@ -709,17 +712,23 @@ void ToolController::syncTransformControls()
     if (transformControlsSession() && v->transform_session_active()) {
         return;
     }
-    const bool want = active_ == ToolId::Move && move_->get().showTransformControls
-        && !v->has_selection();
+    const bool want = active_ == ToolId::Move && move_->get().showTransformControls;
     const QString active = layer_selection_anchor(*v);
-    // The content scan runs only when the layer, its rect, or the history step
-    // changed; a refresh or a press on an unchanged box reuses the last one.
+    const QRectF selection = selectionBounds(v);
+    // The content and selection scans run only when the layer, its rect, the
+    // selection, or the history step changed; a refresh or a press on an
+    // unchanged box reuses the last one.
     const QString key = want && !active.isEmpty()
-        ? QStringLiteral("%1 %2 %3 %4 %5")
+        ? QStringLiteral("%1 %2 %3 %4 %5 %6")
               .arg(active, transform_api::layerRect(*v, active).toString())
               .arg(v->history_index())
               .arg(layers_api::rowForPath(*v, active).visible ? 1 : 0)
               .arg(layer_link_key(*v, active))
+              .arg(QStringLiteral("%1,%2,%3,%4")
+                       .arg(selection.x())
+                       .arg(selection.y())
+                       .arg(selection.width())
+                       .arg(selection.height()))
         : QString();
     if (controlsIdle_ && !key.isEmpty() && key == controlsKey_) {
         return;

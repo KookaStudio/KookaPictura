@@ -217,11 +217,6 @@ PanelFloat::PanelFloat(QWidget* parent)
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
-    // M47: one shared effect dims the whole overlay while it hovers a valid drop
-    // target; `setWindowOpacity` is a no-op on a child widget.
-    opacityEffect_ = new QGraphicsOpacityEffect(this);
-    opacityEffect_->setOpacity(1.0);
-    setGraphicsEffect(opacityEffect_);
     // The grip resizes this overlay, never the main window.
     sizeGrip_ = new PanelResizeGrip(this);
 }
@@ -344,13 +339,26 @@ void PanelFloat::syncToContent()
 
 void PanelFloat::setDragDimmed(bool dimmed)
 {
-    if (opacityEffect_) {
-        opacityEffect_->setOpacity(dimmed ? 0.6 : 1.0);
+    if (isWindow()) {
+        setWindowOpacity(dimmed ? 0.6 : 1.0);
+        return;
+    }
+    if (dimmed && !opacityEffect_) {
+        opacityEffect_ = new QGraphicsOpacityEffect(this);
+        opacityEffect_->setOpacity(0.6);
+        setGraphicsEffect(opacityEffect_);
+    } else if (!dimmed && opacityEffect_) {
+        // Deletes the effect.
+        setGraphicsEffect(nullptr);
+        opacityEffect_ = nullptr;
     }
 }
 
 qreal PanelFloat::dragOpacityForTest() const
 {
+    if (isWindow()) {
+        return windowOpacity();
+    }
     return opacityEffect_ ? opacityEffect_->opacity() : 1.0;
 }
 

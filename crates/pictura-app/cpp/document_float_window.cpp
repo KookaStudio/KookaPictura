@@ -1,6 +1,7 @@
 #include "document_float_window.h"
 #include "document_window.h"
 #include "icons.h"
+#include "native_window_macos.h"
 
 #include "panels/numeric_field.h"
 #include "panels/panel_column.h"
@@ -9,6 +10,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QTimer>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
@@ -623,6 +625,14 @@ bool DocumentFloatWindow::event(QEvent* event)
 {
     if (event->type() == QEvent::WindowActivate && isWindow() && onActivated) {
         onActivated();
+    }
+    if (event->type() == QEvent::Show && isWindow() && native_window::available()) {
+        // The show event precedes the native order-in; attach once it is done.
+        QTimer::singleShot(0, this, [this] {
+            if (isVisible()) {
+                native_window::attachAsNormalChild(this, parentWidget());
+            }
+        });
     }
     return QWidget::event(event);
 }

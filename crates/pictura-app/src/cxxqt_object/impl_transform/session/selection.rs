@@ -14,12 +14,15 @@ pub(super) fn lift_coverage(rust: &PictureViewRust) -> Option<pictura_core::Cove
 
 /// Whether a selection on `path` lifts its pixels for the transform (CS6
 /// transforms the selected pixels, a Background's included; a hidden layer's
-/// does not).
+/// does not). A selection that reaches every pixel the layer shows, as after
+/// filling a feathered selection, transforms the whole layer instead, as the
+/// Move tool moves it whole (#1778).
 pub(super) fn lifts_selection(rust: &PictureViewRust, path: &str) -> bool {
     rust.session.doc.as_ref().is_some_and(|doc| {
         pictura_render::resolve_path(doc, path)
             .is_some_and(|layer| layer.visible && pictura_render::can_lift_selection(layer))
     }) && selection_covers(rust)
+        && !(rust.layer_target.single() == Some(path) && rust.move_carries_selection())
 }
 
 /// Whether [`lift_coverage`] would find a selection, without copying it.

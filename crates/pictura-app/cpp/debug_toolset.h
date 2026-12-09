@@ -4,6 +4,7 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
+#include <map>
 #include <optional>
 
 namespace pictura {
@@ -38,6 +39,9 @@ struct DebugReadings {
     qint64 monotonicNs = 0;
     double clockTicksPerSecond = 100.0;
     quint64 pageBytes = 1;
+    // False where task stats carry no start time (macOS): a job's age then
+    // counts from the first sample that saw its thread.
+    bool taskStartKnown = true;
 };
 
 struct JobInFlight {
@@ -108,12 +112,16 @@ struct DebugSnapshot {
     std::optional<double> ioWriteBytesPerSec;
     std::optional<double> ctxVoluntaryPerSec;
     std::optional<double> ctxInvoluntaryPerSec;
+    // Whether the platform reports per-process swap and context switches.
+    bool processSwapKnown = false;
+    bool contextSwitchesKnown = false;
     QList<JobInFlight> jobs;
     ProcessGpu gpu;
     SystemGpu systemGpu;
 };
 
-// Read the live Linux metrics when the platform supports the collector.
+// Read the live metrics on Linux (procfs) and macOS (Mach, written in the same
+// procfs text); empty on any other platform.
 std::optional<DebugReadings> readDebugSources();
 
 // Turns successive readings into snapshots; the previous reading is the only
@@ -126,6 +134,8 @@ public:
 private:
     DebugReadings previous_;
     bool hasPrevious_ = false;
+    // Task id -> uptime when first seen, for readings without start times.
+    std::map<int, double> firstSeen_;
 };
 
 // "GUI", "Rayon workers", "Jobs" or "Other" for one task.

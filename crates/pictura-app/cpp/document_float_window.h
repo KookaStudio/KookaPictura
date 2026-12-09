@@ -50,9 +50,11 @@ private:
 // controls) over a tab strip of document pages and a status bar, with a corner
 // resize grip. It is a frameless `Qt::Window` top-level window parented to (so
 // transient for) the frame, so the desktop shows it as its own object with the
-// application icon; `PanelFloat::setForceChildOverlayForTest` makes it a child
-// overlay of the frame instead, for the offscreen geometry tests. The frame
-// owns the document state; the float only reports what the user does to it.
+// application icon; on macOS it is also a normal-level child window of the
+// frame's, so dialogs open above it. `PanelFloat::setForceChildOverlayForTest`
+// makes it a child overlay of the frame instead, for the offscreen geometry
+// tests. The frame owns the document state; the float only reports what the
+// user does to it.
 class DocumentFloatWindow : public QWidget {
     Q_OBJECT
 
