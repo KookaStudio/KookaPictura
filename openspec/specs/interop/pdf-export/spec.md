@@ -279,8 +279,70 @@ Channels off SHALL drop only non-spot extra channels; Spot Colors off SHALL drop
 only spot extra channels; the two options SHALL keep the other kind. The
 payload's channel-name and channel-display resources SHALL describe exactly the
 channels the payload carries. A layered document saved with the option off SHALL
-warn that the format cannot hold its features. This payload is Pictura's own and
-is not claimed to reopen layered in Photoshop.
+warn that the format cannot hold its features.
+
+For a Gray, RGB, CMYK, or Lab payload at 8 or 16 bits, the page SHALL also
+carry the editing data in the layout Photoshop writes, split from the same PSD
+serialization:
+
+- a `/PieceInfo /AdobePhotoshop` dictionary with `/LastModified` and a
+  `/Private` dictionary;
+- `/Private` SHALL hold an `/ImageResources` stream (the image-resources
+  section), a `/StandardImageFileData` stream (the layer information as an
+  `8BIM` `Layr` block, the global layer mask as `LMsk`, then each additional
+  layer information block, each padded to 4 bytes), and its inflated length as
+  `/StandardImageFileLength`;
+- `/Private` SHALL also hold a `/CompositeImage` image of the payload's colour
+  channels, Flate-compressed with TIFF predictor 2, in the payload's mode and
+  depth, CMYK written as ink amount;
+- `/Private` SHALL carry `/RoundTrip`, `/EmbedFonts`, `/SaveTransparency`, and
+  `/ExportCrispy` true and `/UseTextOutlines` false.
+
+Rebuilding a PSD from that data alone SHALL give the payload's layers and
+composite. Alpha and spot channels, and Indexed, Duotone, Bitmap, and
+Multichannel payloads, SHALL be carried only by the `/Pictura` stream.
+Photoshop reopening is claimed only for the Adobe subset and only once checked
+in Photoshop.
+
+#### Scenario: Photoshop's editing data is written [pdf_photoshop_piece_info]
+
+- **WHEN** a two-layer RGB document is written with Preserve Editing on
+- **THEN** the page's `/PieceInfo` holds both `/Pictura` and `/AdobePhotoshop`, whose `/Private` dictionary holds the three streams, the inflated length, and the five flags
+
+#### Scenario: Photoshop's data alone rebuilds the layers [pdf_photoshop_data_rebuilds]
+
+- **WHEN** a PSD is rebuilt from only the `/AdobePhotoshop` data of a written document with a pixel layer and a type layer
+- **THEN** it has the same layer names, layer pixels, type layer text, resolution, and composite as the embedded `/Pictura` PSD
+
+#### Scenario: psd-tools reads the rebuilt PSD [pdf_photoshop_data_psd_tools]
+
+- **WHEN** the rebuilt PSD is read by psd-tools
+- **THEN** it reports the document's size, mode, and layer names
+
+#### Scenario: Gray, CMYK, Lab, and 16-bit rebuild [pdf_photoshop_data_modes]
+
+- **WHEN** Gray, CMYK, and Lab documents at 8 bits, and an RGB document at 16 bits, are written with Preserve Editing on and rebuilt from the `/AdobePhotoshop` data
+- **THEN** each rebuilt PSD has the source's mode, depth, and composite samples
+
+#### Scenario: Data outside the subset stays in Pictura's payload [pdf_photoshop_data_ceiling]
+
+- **WHEN** an Indexed document, and an RGB document with an alpha channel, are written with Preserve Editing on
+- **THEN** the Indexed file has no `/AdobePhotoshop` data, and the RGB file's `/AdobePhotoshop` rebuild has no extra channel while its `/Pictura` PSD keeps the alpha channel
+
+#### Scenario: Encrypted files carry the data [pdf_photoshop_data_encrypted]
+
+- **WHEN** a two-layer document is written with Preserve Editing on and an open password, then decrypted with that password
+- **THEN** the `/AdobePhotoshop` data rebuilds the two layers
+
+#### Scenario: The layout matches Photoshop's own [pdf_photoshop_matches_reference]
+
+- **WHEN** a written file and each Photoshop-saved reference PDF in the corpus are compared
+- **THEN** both have the same `/Private` keys, the same stream filters and predictor, and `StandardImageFileData` blocks that start `Layr`, `LMsk`, and each reference also rebuilds to a PSD with layers
+
+#### Scenario: Photoshop reopens the file with its layers [pdf_photoshop_opens_in_photoshop]
+
+- **WHEN** a Pictura PDF of a document with a pixel layer, a type layer, and a hidden layer, saved with Preserve Editing on, is opened in Adobe Photoshop
+- **THEN** Photoshop shows the layers with their names and visibility, the type layer is editable, and Save keeps the file a Photoshop PDF
 
 #### Scenario: The PSD is embedded [pdf_embeds_psd]
 

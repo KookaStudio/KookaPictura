@@ -13,4 +13,4 @@
 ## 3. Trackers and docs
 
 - [x] 3.1 `PARITY.md` P-FMT-10 note, `ROADMAP.md`, and the WF-2 row of `docs/dev/doc-code-parity-gaps.md` (separate `TASK-ALLOWS-DOCS` commit) record the shipped subset and the ceiling; the row stays Partial until the owner's Photoshop check.
-- [ ] 3.2 Archive the change with `openspec archive photoshop-pdf-editing-interop`.
+- [x] 3.2 Archive the change with `openspec archive photoshop-pdf-editing-interop`.
