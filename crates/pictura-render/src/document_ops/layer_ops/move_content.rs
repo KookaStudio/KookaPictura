@@ -4,7 +4,7 @@
 
 use pictura_core::{
     layer_move_locked, layer_pixel_locked, layer_transparency_locked, BlendMode, Channel,
-    ColorLabel, Coverage, Document, Layer, LockFlags, PsdRect,
+    ColorLabel, Coverage, Document, Layer, LockFlags, Plane, PsdRect,
 };
 
 use std::borrow::Cow;
@@ -433,6 +433,65 @@ pub fn move_selection_content(
         let _ = merge_scope(doc, MergeScope::Down(&new_path));
     }
     true
+}
+
+/// Whether `selection` (document-sized, `0..=255`) reaches every pixel the
+/// layer at `path` shows on the canvas and covers at least one of them only in
+/// part. The Move tool then moves the whole layer and carries the selection
+/// along instead of cutting the selected pixels: CS6 drags a fill made through
+/// a feathered selection whole, fringe included, where a cut would leave the
+/// fringe behind (#1778). A selection covering every shown pixel fully cuts
+/// the same pixels a whole-layer move takes, so it keeps the cut. Approximated
+/// from captures of that case; pixels off the canvas are not checked, as CS6
+/// still moved such a layer whole. False when the path does not resolve, the
+/// layer is a group or has a mask, or it shows no pixel on the canvas.
+pub fn selection_reaches_layer(doc: &Document, path: &str, selection: &Plane<u8>) -> bool {
+    let Some(layer) = resolve_path(doc, path) else {
+        return false;
+    };
+    if layer.is_group() || layer.mask.is_some() {
+        return false;
+    }
+    let rect = layer.rect;
+    let (x0, x1) = (rect.left.max(0), rect.right.min(doc.width as i32));
+    let (y0, y1) = (rect.top.max(0), rect.bottom.min(doc.height as i32));
+    if x0 >= x1 || y0 >= y1 {
+        return false;
+    }
+    let alpha = layer
+        .channels()
+        .iter()
+        .find(|c| c.id == -1)
+        .map(|c| &c.data);
+    let layer_xs = (x0 - rect.left) as usize..(x1 - rect.left) as usize;
+    let doc_xs = x0 as usize..x1 as usize;
+    let mut partial = false;
+    for y in y0..y1 {
+        let Some(coverage) = selection.row_span(y as usize, doc_xs.clone(), doc.width as usize)
+        else {
+            return false;
+        };
+        let row = match alpha {
+            Some(plane) => {
+                let local = (y - rect.top) as usize;
+                let Some(row) = plane.row_span(local, layer_xs.clone(), rect.width() as usize)
+                else {
+                    return false;
+                };
+                Some(row)
+            }
+            None => None,
+        };
+        for (i, &covered) in coverage.iter().enumerate() {
+            if row.as_ref().map_or(255, |row| row[i]) > 0 {
+                if covered == 0 {
+                    return false;
+                }
+                partial |= covered < 255;
+            }
+        }
+    }
+    partial
 }
 
 #[cfg(test)]
@@ -972,6 +1031,76 @@ mod tests {
             false
         ));
         assert_eq!(doc, before, "zero coverage moves nothing");
+    }
+
+    #[test]
+    fn a_selection_reaching_every_shown_pixel_reaches_the_layer() {
+        // A 2x2 mark in the middle of a transparent 4x4 layer.
+        let mut layer = pixel_layer("mark", 4, 4, 40);
+        let mark = square_coverage();
+        layer
+            .channels_mut()
+            .iter_mut()
+            .find(|c| c.id == -1)
+            .unwrap()
+            .data = mark.clone();
+        let doc = doc_with(vec![layer]);
+
+        assert!(
+            !selection_reaches_layer(&doc, "0", &mark),
+            "a full cover cuts what a layer move would take"
+        );
+        let mut faint = vec![0u8; 16];
+        for i in [5, 6, 9, 10] {
+            faint[i] = 1;
+        }
+        assert!(
+            selection_reaches_layer(&doc, "0", &faint.into()),
+            "a feather's faint coverage still reaches"
+        );
+        let mut partial = vec![0u8; 16];
+        for i in [5, 6, 9] {
+            partial[i] = 128;
+        }
+        assert!(
+            !selection_reaches_layer(&doc, "0", &partial.into()),
+            "one shown pixel outside the selection cuts instead"
+        );
+        assert!(!selection_reaches_layer(&doc, "1", &mark), "no layer");
+    }
+
+    #[test]
+    fn only_on_canvas_pixels_need_the_selection() {
+        // An opaque layer hanging two columns off the left edge.
+        let mut layer = pixel_layer("wide", 4, 4, 40);
+        layer.rect = PsdRect {
+            top: 0,
+            left: -2,
+            bottom: 4,
+            right: 2,
+        };
+        let mut doc = doc_with(vec![layer]);
+        let mut left = vec![0u8; 16];
+        for y in 0..4 {
+            left[y * 4] = 255;
+            left[y * 4 + 1] = 255;
+        }
+        for y in 0..4 {
+            left[y * 4 + 1] = 128;
+        }
+        let left: Plane<u8> = left.into();
+        assert!(selection_reaches_layer(&doc, "0", &left));
+
+        doc.layers[0].rect = PsdRect {
+            top: 0,
+            left: 4,
+            bottom: 4,
+            right: 8,
+        };
+        assert!(
+            !selection_reaches_layer(&doc, "0", &left),
+            "a layer wholly off the canvas shows nothing to move whole"
+        );
     }
 
     #[test]

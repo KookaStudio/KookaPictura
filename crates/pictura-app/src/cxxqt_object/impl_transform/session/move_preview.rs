@@ -532,6 +532,19 @@ impl qobject::PictureView {
         let Some(paths) = self.as_ref().move_group_paths() else {
             return false;
         };
+        // Read before the layer moves: the moved selection rides in the same
+        // history state as the layer.
+        let carried = self
+            .rust()
+            .move_carries_selection()
+            .then(|| {
+                self.rust()
+                    .session
+                    .selection
+                    .as_ref()
+                    .map(|s| s.translate(dx, dy))
+            })
+            .flatten();
         let dirty = {
             let mut rust = self.as_mut().rust_mut();
             let Some(doc) = rust.session.doc.as_mut() else {
@@ -554,6 +567,12 @@ impl qobject::PictureView {
         let Some(dirty) = dirty else {
             return false;
         };
+        if let Some(selection) = carried {
+            self.as_mut()
+                .rust_mut()
+                .session
+                .set_selection_in_place(Some(selection));
+        }
         self.as_mut()
             .commit_move_edit("Move Layer", |_| Edit::regions(vec![dirty], false));
         if self.rust().lazy_move_pending {

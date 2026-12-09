@@ -147,7 +147,7 @@ pub use merge::{
 };
 pub use move_content::{
     can_lift_selection, content_rect, lift_selection, merge_lifted, move_selection_content,
-    trim_to_content, untrim_to,
+    selection_reaches_layer, trim_to_content, untrim_to,
 };
 pub use neutral::{
     duplicate_is_content_neutral, insertion_is_content_neutral, move_is_content_neutral,
