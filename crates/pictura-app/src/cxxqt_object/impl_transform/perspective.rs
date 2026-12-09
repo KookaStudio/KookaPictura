@@ -12,9 +12,10 @@
 use super::super::document_session::TransformSession;
 use super::distort::{carry_pivot as carry_projective_pivot, map_qtransform};
 use super::geometry::{
-    opposite_handle, projective_coefficients, session_quad, session_quad_is_degenerate, set_pivot,
-    store_quad, unmap_quad, MapParams,
+    projective_coefficients, session_quad, session_quad_is_degenerate, set_pivot, store_quad,
+    unmap_quad, MapParams,
 };
+use super::scale_about_pivot::scale_anchor;
 
 type Quad = [(f64, f64); 4];
 
@@ -162,7 +163,8 @@ pub(super) fn gesture_perspective(
 
 /// Scale a `Free` box that has a perspective base, in the box's own projective
 /// frame: the pointer is pulled back to source space, the source rect scales
-/// about the opposite handle there (Shift locks a corner's aspect ratio), and
+/// about the opposite handle there, or with Alt about the reference point's
+/// source image (Shift locks a corner's aspect ratio), and
 /// the result goes back through the press-time homography, so the opposite
 /// edge stays exactly where it is. The similarity is unchanged; the base takes
 /// the new box. Inferred (no Adobe oracle).
@@ -171,6 +173,7 @@ pub(super) fn gesture_scale_base(
     x: f64,
     y: f64,
     shift: bool,
+    alt: bool,
 ) -> bool {
     let h = session.handle;
     if !(0..=7).contains(&h) {
@@ -191,7 +194,16 @@ pub(super) fn gesture_scale_base(
     };
     let handles = super::geometry::handle_points(&source);
     let handle = handles[h as usize];
-    let anchor = handles[opposite_handle(h) as usize];
+    let pivot = if alt {
+        let p = session.start_pivot;
+        let Some(source_pivot) = map_qtransform(&inverse, p.0, p.1) else {
+            return false;
+        };
+        Some(source_pivot)
+    } else {
+        None
+    };
+    let anchor = scale_anchor(&handles, h, pivot);
     let drag = (
         handle.0 + pointer.0 - pressed.0,
         handle.1 + pointer.1 - pressed.1,
@@ -473,7 +485,13 @@ mod tests {
             (before[1].1 + before[2].1) / 2.0,
         );
         press(&mut s, 5, right.0, right.1);
-        assert!(gesture_scale_base(&mut s, right.0 + 30.0, right.1, false));
+        assert!(gesture_scale_base(
+            &mut s,
+            right.0 + 30.0,
+            right.1,
+            false,
+            false
+        ));
         let after = session_quad(&s);
         assert!(
             close(after[0], before[0]) && close(after[3], before[3]),
@@ -504,7 +522,13 @@ mod tests {
             (before[1].1 + before[2].1) / 2.0,
         );
         press(&mut s, 5, right.0, right.1);
-        assert!(gesture_scale_base(&mut s, right.0 + 30.0, right.1, false));
+        assert!(gesture_scale_base(
+            &mut s,
+            right.0 + 30.0,
+            right.1,
+            false,
+            false
+        ));
         let after = session_quad(&s);
         let pivot_after = pivot_point(&s);
         assert!(

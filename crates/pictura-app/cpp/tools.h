@@ -715,6 +715,10 @@ private:
     bool handleTransformPress(PictureView* v, const QPointF& imagePos,
                               Qt::KeyboardModifiers mods);
     void handleMoved(const QPointF& imagePos);
+    // Feed a live transform handle drag the pointer at `imagePos` with `mods`;
+    // a modifier change re-runs it at the last drag position, so Alt or Shift
+    // switches the gesture without a pointer move.
+    void dragTransform(PictureView& v, const QPointF& imagePos, Qt::KeyboardModifiers mods);
     void handleModifiers(int modifiers);
     void handleReleased(const QPointF& imagePos);
     QList<int> pathTransformSelection(bool points) const;
@@ -847,6 +851,7 @@ private:
     // point, the grabbed handle's press-time position, or for a move the box's
     // press-time bounds, and the transformed layers left out of the targets.
     QPointF transformPressPos_;
+    QPointF transformDragPos_;
     QPointF transformStartCorner_;
     QRectF transformStartBounds_;
     int transformSnapHit_ = -1;

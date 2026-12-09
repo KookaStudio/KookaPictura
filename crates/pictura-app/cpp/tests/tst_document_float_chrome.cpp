@@ -1,0 +1,282 @@
+// Floating document window chrome (#1771): the header's minimize and maximize
+// controls, and the bottom status bar's editable zoom field and Doc sizes
+// readout. The suite shares one frame; floats are hosted as in-frame child
+// overlays so their geometry is in the document area.
+
+#include <QtTest/QtTest>
+
+#include <QtCore/QPointF>
+#include <QtCore/QTemporaryDir>
+#include <QtGui/QAction>
+#include <QtGui/QGuiApplication>
+#include <QtGui/QScreen>
+#include <QtWidgets/QAbstractButton>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QStackedWidget>
+
+#include "api/document_api.h"
+#include "api/view_bridge.h"
+#include "commands.h"
+#include "document_float_window.h"
+#include "frame.h"
+#include "image_view.h"
+#include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "qt_test_support.h"
+
+using namespace pictura;
+
+namespace {
+
+const QString kNewWindow = QStringLiteral("window.arrange.new.window.for.file");
+const QString kFloatInWindow = QStringLiteral("window.arrange.float.in.window");
+
+bool trigger(PicturaMainWindow& window, const QString& id)
+{
+    window.registry()->refresh();
+    QAction* action = window.registry()->action(id);
+    if (!action || !action->isEnabled()) {
+        return false;
+    }
+    action->trigger();
+    QCoreApplication::processEvents();
+    return true;
+}
+
+bool writePsd(const QString& path)
+{
+    PictureView view;
+    return document_api::newDocument(view, 4, 4, QStringLiteral("rgb"), 8,
+                                     QStringLiteral("white"))
+        && document_api::save(view, path);
+}
+
+} // namespace
+
+class DocumentFloatChromeTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanup();
+    void cleanupTestCase();
+
+    void floatIsItsOwnWindow();
+    void minimizeSendsToTaskbar();
+    void maximizeFillsScreenAndRestores();
+    void statusZoomFollowsAndDrivesTheWindow();
+    void statusShowsDocumentSizes();
+    void newImageOpensAsTabInActiveFloat();
+    void openedFileJoinsActiveFloat();
+
+private:
+    bool newDoc(const QString& name);
+    DocumentFloatWindow* floatFirstDocument();
+    DocumentFloatWindow* floatFirstDocumentTopLevel();
+    pictura::test::ScopedStateHome stateHome_;
+    std::unique_ptr<PicturaMainWindow> window_;
+};
+
+bool DocumentFloatChromeTest::newDoc(const QString& name)
+{
+    return window_->newDocument(name, 64, 64, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white"));
+}
+
+DocumentFloatWindow* DocumentFloatChromeTest::floatFirstDocument()
+{
+    PanelFloat::setForceChildOverlayForTest(true);
+    if (!window_->floatDocumentForTest(0)) {
+        return nullptr;
+    }
+    QCoreApplication::processEvents();
+    return window_->floatWindowForTest(0);
+}
+
+DocumentFloatWindow* DocumentFloatChromeTest::floatFirstDocumentTopLevel()
+{
+    PanelFloat::setForceChildOverlayForTest(false);
+    if (!window_->floatDocumentForTest(0)) {
+        return nullptr;
+    }
+    QCoreApplication::processEvents();
+    return window_->floatWindowForTest(0);
+}
+
+void DocumentFloatChromeTest::initTestCase()
+{
+    QVERIFY(stateHome_.isValid());
+    window_ = pictura::test::makeMainWindow();
+    QVERIFY(window_ != nullptr);
+    window_->resize(1100, 700);
+    window_->show();
+}
+
+void DocumentFloatChromeTest::init()
+{
+    PanelFloat::setForceChildOverlayForTest(true);
+    QVERIFY(window_ != nullptr);
+    QCOMPARE(window_->documentCount(), 0);
+    window_->resize(1100, 700);
+    QTRY_COMPARE(window_->size(), QSize(1100, 700));
+    window_->activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+}
+
+void DocumentFloatChromeTest::cleanup()
+{
+    if (window_) {
+        while (window_->documentCount() > 0) {
+            window_->closeDocument(0, false);
+        }
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+    PanelFloat::setForceChildOverlayForTest(false);
+}
+
+void DocumentFloatChromeTest::cleanupTestCase()
+{
+    window_.reset();
+}
+
+void DocumentFloatChromeTest::floatIsItsOwnWindow()
+{
+    QVERIFY(newDoc(QStringLiteral("Own")));
+    DocumentFloatWindow* floating = floatFirstDocumentTopLevel();
+    QVERIFY(floating != nullptr);
+    QVERIFY(floating->isWindow());
+    QCOMPARE(floating->windowType(), Qt::Window);
+    QVERIFY(floating->windowFlags().testFlag(Qt::FramelessWindowHint));
+    QVERIFY2(!floating->windowIcon().isNull(), "the float carries the Pictura icon");
+}
+
+void DocumentFloatChromeTest::minimizeSendsToTaskbar()
+{
+    QVERIFY(newDoc(QStringLiteral("Min")));
+    DocumentFloatWindow* floating = floatFirstDocumentTopLevel();
+    QVERIFY(floating != nullptr);
+    QAbstractButton* minimize = floating->minimizeButton();
+    QVERIFY(minimize != nullptr);
+    QVERIFY(floating->isVisible());
+    QVERIFY(!floating->isMinimized());
+
+    QTest::mouseClick(minimize, Qt::LeftButton);
+    QVERIFY2(floating->isMinimized(), "minimize sends the window to the taskbar");
+
+    // Activating the document again (Window menu or cycling) restores it.
+    window_->documentRegistry()->activateWindowForTest(0, 0);
+    QCoreApplication::processEvents();
+    QVERIFY(!floating->isMinimized());
+    QVERIFY(floating->isVisible());
+}
+
+void DocumentFloatChromeTest::maximizeFillsScreenAndRestores()
+{
+    QVERIFY(newDoc(QStringLiteral("Max")));
+    DocumentFloatWindow* floating = floatFirstDocumentTopLevel();
+    QVERIFY(floating != nullptr);
+    QAbstractButton* maximize = floating->maximizeButton();
+    QVERIFY(maximize != nullptr);
+    const QRect before = floating->globalGeometry();
+    QScreen* screen = floating->screen() ? floating->screen() : QGuiApplication::primaryScreen();
+    QVERIFY(screen != nullptr);
+    const QRect available = screen->availableGeometry();
+    QVERIFY(available.isValid());
+
+    QTest::mouseClick(maximize, Qt::LeftButton);
+    QVERIFY(floating->isMaximized());
+    QCOMPARE(floating->globalGeometry(), available);
+
+    QTest::mouseClick(maximize, Qt::LeftButton);
+    QVERIFY(!floating->isMaximized());
+    QCOMPARE(floating->globalGeometry(), before);
+}
+
+void DocumentFloatChromeTest::statusZoomFollowsAndDrivesTheWindow()
+{
+    QVERIFY(newDoc(QStringLiteral("Zoom")));
+    QVERIFY(trigger(*window_, kNewWindow));
+    QCOMPARE(window_->windowCountForTest(0), 2);
+    QVERIFY(trigger(*window_, kFloatInWindow));
+    DocumentFloatWindow* floating = window_->windowFloatForTest(0, 1);
+    QVERIFY(floating != nullptr);
+    ImageView* floated = window_->windowCanvasForTest(0, 1);
+    ImageView* tabbed = window_->windowCanvasForTest(0, 0);
+    QVERIFY(floated && tabbed);
+    QCoreApplication::processEvents();
+
+    floated->setZoom(2.0, QPointF(floated->width() / 2.0, floated->height() / 2.0));
+    QCoreApplication::processEvents();
+    auto* field = qobject_cast<NumericField*>(floating->zoomField());
+    QVERIFY(field != nullptr);
+    QCOMPARE(qRound(field->value()), 200);
+
+    auto* edit = field->findChild<QLineEdit*>(QStringLiteral("documentFloatZoomEdit"));
+    QVERIFY(edit != nullptr);
+    edit->setText(QStringLiteral("50"));
+    QTest::keyClick(edit, Qt::Key_Return);
+    QCoreApplication::processEvents();
+    QCOMPARE(qRound(floated->zoom() * 100.0), 50);
+    QCOMPARE(qRound(tabbed->zoom() * 100.0), 100);
+}
+
+void DocumentFloatChromeTest::statusShowsDocumentSizes()
+{
+    QVERIFY(newDoc(QStringLiteral("Sizes")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    window_->registry()->refresh();
+    auto* label = qobject_cast<QLabel*>(floating->docSizesLabel());
+    QVERIFY(label != nullptr);
+    QVERIFY2(label->text().startsWith(QStringLiteral("Doc: ")), qPrintable(label->text()));
+    QVERIFY(label->text().contains(QLatin1Char('/')));
+}
+
+// A new document created while a float is active opens as a tab in that float,
+// not in the hidden tab strip behind it.
+void DocumentFloatChromeTest::newImageOpensAsTabInActiveFloat()
+{
+    QVERIFY(newDoc(QStringLiteral("First")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    QCOMPARE(floating->windows().size(), 1);
+
+    QVERIFY(newDoc(QStringLiteral("Second")));
+    QCoreApplication::processEvents();
+    QCOMPARE(window_->documentCount(), 2);
+    QCOMPARE(floating->windows().size(), 2);
+    QCOMPARE(window_->windowFloatForTest(1, 0), floating);
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+    QVERIFY(floating->isAncestorOf(window_->imageView()));
+    QCOMPARE(window_->tabOfDocumentForTest(0), -1);
+    QCOMPARE(window_->tabOfDocumentForTest(1), -1);
+}
+
+// Opening a file while a float is active adds the loaded document as a tab in
+// that float, so it is not hidden in the tab strip behind the float.
+void DocumentFloatChromeTest::openedFileJoinsActiveFloat()
+{
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("open.psd"));
+    QVERIFY(writePsd(path));
+    window_->startOpenPath(path);
+    QTRY_VERIFY(window_->isLoadingDocument(1));
+    QTRY_VERIFY(!window_->isLoadingDocument(1));
+
+    QTRY_COMPARE(floating->windows().size(), 2);
+    QCOMPARE(window_->windowFloatForTest(1, 0), floating);
+    QVERIFY(floating->isAncestorOf(window_->canvasAt(1)));
+    QVERIFY(floating->isAncestorOf(window_->canvasAt(0)));
+    QCOMPARE(window_->tabOfDocumentForTest(1), -1);
+}
+
+PICTURA_QT_TEST_MAIN(DocumentFloatChromeTest)
+#include "tst_document_float_chrome.moc"

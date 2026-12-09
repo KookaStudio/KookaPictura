@@ -1,11 +1,14 @@
 #include "status_readouts.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
 #include <algorithm>
 
+#include "api/document_bridge.h"
 #include "api/paint_bridge.h"
+#include "localization.h"
 
 namespace pictura {
 
@@ -81,6 +84,26 @@ QString statusReadoutText(const QString& key, PictureView* view, EfficiencyMeter
 bool statusReadoutIsLive(const QString& key)
 {
     return key == QStringLiteral("scratchSizes") || key == QStringLiteral("efficiency");
+}
+
+QString documentSizesText(PictureView* view)
+{
+    if (!view || !view->has_document()) {
+        return QString();
+    }
+    const ::rust::Vec<double> bytes = document_size_bytes(*view);
+    if (bytes.size() != 2) {
+        return QString();
+    }
+    const auto format = [](double value) {
+        constexpr double kMiB = 1024.0 * 1024.0;
+        if (value >= kMiB) {
+            return uiNumericLocale().toString(value / kMiB, 'f', 1) + QLatin1Char('M');
+        }
+        return uiNumericLocale().toString(value / 1024.0, 'f', 1) + QLatin1Char('K');
+    };
+    return QCoreApplication::translate("InfoPanel", "Doc: %1/%2")
+        .arg(format(bytes[0]), format(bytes[1]));
 }
 
 } // namespace pictura

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QHash>
+#include <QtCore/QList>
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
 #include <QtCore/QString>
@@ -9,10 +11,14 @@
 #include <functional>
 
 class QAbstractButton;
+class QTabWidget;
 class QToolButton;
 class QVBoxLayout;
 
 namespace pictura {
+
+class NumericField;
+struct DocWindow;
 
 // The MIME type of a floating window's dock drag (Ctrl+drag, and on Wayland
 // every header drag and tear-out): it carries the document window to the tab
@@ -40,13 +46,15 @@ private:
     QString marker_;
 };
 
-// A floating document window: a header (label, modified marker, close
-// control) over one document window's page, with a corner resize grip. It is a
-// frameless `Qt::Tool` top-level window parented to (so transient for) the
-// frame (on macOS a normal-level child window of the frame's, so dialogs open
-// above it); `PanelFloat::setForceChildOverlayForTest` makes it a child overlay of
-// the frame instead, for the offscreen geometry tests. The frame owns the
-// document state; the float only reports what the user does to it.
+// A floating document window: a header (label, modified marker, window
+// controls) over a tab strip of document pages and a status bar, with a corner
+// resize grip. It is a frameless `Qt::Window` top-level window parented to (so
+// transient for) the frame, so the desktop shows it as its own object with the
+// application icon; on macOS it is also a normal-level child window of the
+// frame's, so dialogs open above it. `PanelFloat::setForceChildOverlayForTest`
+// makes it a child overlay of the frame instead, for the offscreen geometry
+// tests. The frame owns the document state; the float only reports what the
+// user does to it.
 class DocumentFloatWindow : public QWidget {
     Q_OBJECT
 
@@ -56,9 +64,21 @@ public:
 
     explicit DocumentFloatWindow(QWidget* frame);
 
-    // Host `page` under the header. The page is reparented into the float.
-    void setPage(QWidget* page);
-    QWidget* page() const { return page_; }
+    // Host `page` for `window` as a tab. The page is reparented into the float.
+    void addPage(DocWindow* window, QWidget* page, const QString& label);
+    void removePage(DocWindow* window);
+    // Detach `window`'s page from the tabs without deleting it, and re-attach
+    // it at `index` (used when a full-screen mode borrows the page).
+    QWidget* takePage(DocWindow* window);
+    void insertPage(DocWindow* window, QWidget* page, int index, const QString& label);
+    int indexOfWindow(const DocWindow* window) const;
+    // The active page, or null when the float hosts none.
+    QWidget* page() const;
+    QList<DocWindow*> windows() const { return windows_; }
+    DocWindow* activeWindow() const;
+    void setActiveWindow(DocWindow* window);
+    // Update `window`'s tab text; when it is the active tab, the header too.
+    void setPageLabel(const DocWindow* window, const QString& label, bool dirty);
 
     // The header shows `label` elided to its width, then the modified marker.
     void setLabel(const QString& label, bool dirty);
@@ -66,6 +86,19 @@ public:
     QString headerText() const;
     QWidget* header() const { return header_; }
     QAbstractButton* closeButton() const;
+    QAbstractButton* minimizeButton() const;
+    QAbstractButton* maximizeButton() const;
+    QWidget* zoomField() const;
+    QWidget* docSizesLabel() const;
+
+    // The status bar's readouts: the window's zoom as an integer percent and
+    // its document-sizes line.
+    void setStatusReadouts(int zoomPercent, const QString& docSizes);
+
+    bool isMaximized() const { return maximized_; }
+    // Maximize to the screen's available area, or restore the previous
+    // geometry. Minimize sends the window to the taskbar.
+    void setMaximized(bool maximized);
 
     // Geometry in global coordinates, whichever way the float is hosted.
     QRect globalGeometry() const;
@@ -90,6 +123,8 @@ public:
 
     // The window was activated or its header pressed.
     std::function<void()> onActivated;
+    // The status bar's zoom field committed a percentage.
+    std::function<void(double)> onZoomCommitted;
     std::function<void()> onCloseRequested;
     std::function<void(const QPoint& globalPos)> onContextMenu;
     // A header drag moved the float by hand with the pointer at `globalPos`.
@@ -105,6 +140,10 @@ public:
     std::function<void()> onDockDragRequested;
     // The header was double-clicked.
     std::function<void()> onDockRequested;
+    // A tab became current.
+    std::function<void(DocWindow* window)> onTabActivated;
+    // A tab's close control was clicked.
+    std::function<void(DocWindow* window)> onTabCloseRequested;
 
 protected:
     bool event(QEvent* event) override;
@@ -113,15 +152,24 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    void updateWindowButtons();
+
     QWidget* header_ = nullptr;
     DocumentWindowTitle* title_ = nullptr;
+    QToolButton* minimize_ = nullptr;
+    QToolButton* maximize_ = nullptr;
     QToolButton* close_ = nullptr;
-    QWidget* body_ = nullptr;
-    QVBoxLayout* bodyLayout_ = nullptr;
-    QWidget* page_ = nullptr;
+    QTabWidget* tabs_ = nullptr;
+    QHash<DocWindow*, QWidget*> pages_;
+    QList<DocWindow*> windows_;
+    QWidget* statusBar_ = nullptr;
+    NumericField* zoom_ = nullptr;
+    QLabel* docSizes_ = nullptr;
     QWidget* grip_ = nullptr;
     bool dragging_ = false;
     bool dragMoved_ = false;
+    bool maximized_ = false;
+    QRect restoreGeometry_;
     QPoint dragStart_;
     QPoint grabOffset_;
 };
