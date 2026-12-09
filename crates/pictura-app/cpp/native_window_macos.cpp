@@ -4,6 +4,7 @@
 #include <QtWidgets/QWidget>
 
 #ifdef Q_OS_MACOS
+#include <CoreGraphics/CoreGraphics.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #endif
@@ -79,6 +80,26 @@ bool parentIs(QWidget* child, QWidget* parent)
     return window != nullptr && send<id>(window, "parentWindow") == nsWindow(parent);
 }
 
+bool canBecomeKey(QWidget* window)
+{
+    id native = nsWindow(window);
+    return native != nullptr && send<BOOL>(native, "canBecomeKeyWindow");
+}
+
+bool userResizable(QWidget* window)
+{
+    // AppKit offers an edge resize only within the content size range; Qt
+    // keeps the resizable style bit and pins a fixed size through that range.
+    constexpr unsigned long kResizable = 1UL << 3; // NSWindowStyleMaskResizable
+    id native = nsWindow(window);
+    if (native == nullptr || (send<unsigned long>(native, "styleMask") & kResizable) == 0) {
+        return false;
+    }
+    const CGSize low = send<CGSize>(native, "contentMinSize");
+    const CGSize high = send<CGSize>(native, "contentMaxSize");
+    return low.width != high.width || low.height != high.height;
+}
+
 #else
 
 bool available()
@@ -99,6 +120,16 @@ bool hidesOnDeactivate(QWidget*)
 }
 
 bool parentIs(QWidget*, QWidget*)
+{
+    return false;
+}
+
+bool canBecomeKey(QWidget*)
+{
+    return false;
+}
+
+bool userResizable(QWidget*)
 {
     return false;
 }

@@ -8,6 +8,7 @@
 #include "theme.h"
 
 #include <QtCore/QEvent>
+#include <QtCore/QTimer>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMetaObject>
 #include <QtCore/QRect>
@@ -35,6 +36,9 @@
 #include <QtWidgets/QSplitter>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
+
+#include <functional>
+#include <utility>
 
 namespace pictura {
 
@@ -551,6 +555,75 @@ void PanelColumn::setDragDimTarget(QWidget* target)
     }
 }
 
+namespace {
+
+// An application-wide filter that only observes; the column's own filter
+// serves its widgets and must not see every event twice.
+class DragReleaseWatcher : public QObject {
+public:
+    DragReleaseWatcher(QObject* parent, std::function<void(QEvent*)> onEvent)
+        : QObject(parent)
+        , onEvent_(std::move(onEvent))
+    {
+    }
+
+protected:
+    bool eventFilter(QObject*, QEvent* event) override
+    {
+        onEvent_(event);
+        return false;
+    }
+
+private:
+    std::function<void(QEvent*)> onEvent_;
+};
+
+} // namespace
+
+void PanelColumn::watchDragRelease(bool on)
+{
+    if (!releaseWatcher_) {
+        releaseWatcher_ = new DragReleaseWatcher(
+            this, [this](QEvent* event) { finishDragOnLostRelease(event); });
+    }
+    if (on) {
+        qApp->installEventFilter(releaseWatcher_);
+    } else {
+        qApp->removeEventFilter(releaseWatcher_);
+    }
+}
+
+void PanelColumn::finishDragOnLostRelease(QEvent* event)
+{
+    // The gesture's own release normally ends the drag. On macOS the release
+    // can reach another window when the cursor outruns the moving float, which
+    // left the drag live and the float dimmed (#1784). Any release, or a mouse
+    // event once the button is already up, ends it here, after the gesture's
+    // own handler has had its chance.
+    const QEvent::Type type = event->type();
+    if (type != QEvent::MouseButtonRelease && type != QEvent::MouseMove
+        && type != QEvent::MouseButtonPress) {
+        return;
+    }
+    auto* mouse = static_cast<QMouseEvent*>(event);
+    const bool release = type == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
+    // Only input from the window system says the button is really up; a
+    // synthetic move sent to a widget carries no button state.
+    const bool buttonUp = type != QEvent::MouseButtonRelease && event->spontaneous()
+        && !(QGuiApplication::mouseButtons() & Qt::LeftButton);
+    if (!dragActive_ || (!release && !buttonUp)) {
+        return;
+    }
+    const QPoint globalPos = mouse->globalPosition().toPoint();
+    watchDragRelease(false);
+    QTimer::singleShot(0, this, [this, globalPos]() {
+        if (dragActive_) {
+            updateDrag(globalPos);
+            commitDrop();
+        }
+    });
+}
+
 void PanelColumn::beginPanelDrag(PanelGroup* group, const QString& objectName,
                                  const QPoint& globalPos)
 {
@@ -565,6 +638,7 @@ void PanelColumn::beginPanelDrag(PanelGroup* group, const QString& objectName,
         return;
     }
     dragActive_ = true;
+    watchDragRelease(true);
     dragIsPanel_ = true;
     dragGroup_ = group;
     dragSourceGroup_ = group;
@@ -599,6 +673,7 @@ void PanelColumn::beginGroupDrag(PanelGroup* group, const QPoint& globalPos)
         closeIconFlyout();
     }
     dragActive_ = true;
+    watchDragRelease(true);
     dragIsPanel_ = false;
     dragGroup_ = group;
     dragSourceGroup_ = group;
@@ -731,6 +806,7 @@ bool PanelColumn::commitDrop()
     dragOriginalPanelIndex_ = -1;
     dragFloat_ = nullptr;
     dropTarget_ = {};
+    watchDragRelease(false);
     if (railMode_) {
         buildIconStrip();
     }
@@ -743,6 +819,7 @@ bool PanelColumn::commitDrop()
 
 void PanelColumn::cancelDrag()
 {
+    watchDragRelease(false);
     setDragDimTarget(nullptr);
     if (indicatorOwner_ && indicatorOwner_ != this) {
         indicatorOwner_->clearIndicator();

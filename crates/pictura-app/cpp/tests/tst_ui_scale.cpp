@@ -21,6 +21,10 @@
 #include "commands.h"
 #include "fonts.h"
 #include "frame.h"
+#include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
+#include "panels/properties_pixel_layer.h"
 #include "image_view.h"
 #include "preferences.h"
 #include "preferences_dialog.h"
@@ -49,6 +53,10 @@ private slots:
     void uiScaleShortcuts();
     void windowStaysResizableAtHighScale();
     void preferencesMirrorScale();
+    void platformClassFontsFollowScale();
+    void floatingPanelTabsFollowScale();
+    void detachedGroupTabsFollowScale();
+    void propertiesFieldsHugTheirLabels();
 
 private:
     std::unique_ptr<pictura::test::ScopedStateHome> stateHome_;
@@ -454,6 +462,89 @@ void UiScaleTest::preferencesMirrorScale()
     QVERIFY(window_->registry()->dispatch(QString::fromLatin1(WindowUiEnlarge)));
     QCOMPARE(window_->uiScalePercent(), 130);
     QCOMPARE(combo->currentData().toInt(), 130);
+}
+
+// A platform theme's class fonts (Cocoa: a 13 pt system face for labels,
+// buttons, item views) must not override the bundled face or the UI size, also
+// after the theme is re-applied, which rebuilds them (#1784).
+void UiScaleTest::platformClassFontsFollowScale()
+{
+    for (const int percent : {100, 75}) {
+        window_->setUiScalePercent(percent);
+        const int px = QApplication::font().pixelSize();
+        for (const char* className : {"QLabel", "QPushButton", "QCheckBox", "QAbstractItemView",
+                                      "QToolButton"}) {
+            const QFont font = QApplication::font(className);
+            QCOMPARE(font.family(), QString::fromLatin1(pictura::kBundledUiFamily));
+            QCOMPARE(font.pixelSize(), px);
+        }
+        auto* label = window_->findChild<QLabel*>(QStringLiteral("propertiesTransformWidthLabel"));
+        QVERIFY(label != nullptr);
+        QCOMPARE(label->font().pixelSize(), px);
+    }
+}
+
+// A floating panel group's tab bar takes the scaled tab font, so its labels do
+// not elide against the old, larger font once the UI shrinks (#1784).
+void UiScaleTest::floatingPanelTabsFollowScale()
+{
+    window_->resize(1400, 900);
+    window_->show();
+    QCoreApplication::processEvents();
+    pictura::PanelColumn* column = window_->columnForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(column != nullptr);
+    QVERIFY(column->tearOffPanelForTest(QStringLiteral("colorPanel")));
+    QCoreApplication::processEvents();
+    window_->setUiScalePercent(75);
+    QCoreApplication::processEvents();
+    const int expected = qMax(1, QApplication::font().pixelSize() - 2);
+    bool sawFloat = false;
+    for (QTabBar* bar : window_->findChildren<QTabBar*>(QStringLiteral("panelTabBar"))) {
+        if (bar->window() == window_.get() || !bar->isVisible()) {
+            continue;
+        }
+        sawFloat = true;
+        QCOMPARE(bar->font().pixelSize(), expected);
+        for (int i = 0; i < bar->count(); ++i) {
+            QVERIFY(bar->tabRect(i).width()
+                    > bar->fontMetrics().horizontalAdvance(bar->tabText(i)));
+        }
+    }
+    QVERIFY(sawFloat);
+}
+
+// The Properties transform fields keep their natural width in their stretched
+// grid columns, so a value box sits beside its W / H / X / Y label (#1784).
+void UiScaleTest::propertiesFieldsHugTheirLabels()
+{
+    pictura::PropertiesPixelLayer page;
+    page.resize(420, 400);
+    page.show();
+    QCoreApplication::processEvents();
+    for (const char* name : {"propertiesTransformWidth", "propertiesTransformX"}) {
+        auto* field = page.findChild<pictura::NumericField*>(QString::fromLatin1(name));
+        QVERIFY(field != nullptr);
+        QVERIFY(field->isVisible());
+        QCOMPARE(field->width(), field->sizeHint().width());
+    }
+}
+
+// A group outside the column's scale pass (an icon flyout, a float) still
+// takes the new tab font; otherwise the stylesheet sizes each tab for the
+// current font while the bar elides with the stale, larger one (#1784).
+void UiScaleTest::detachedGroupTabsFollowScale()
+{
+    pictura::PanelGroup group;
+    group.addPanel(new QWidget, QStringLiteral("Properties"), QIcon());
+    group.show();
+    QCoreApplication::processEvents();
+    QCOMPARE(group.tabBar()->font().pixelSize(), qMax(1, QApplication::font().pixelSize() - 2));
+    pictura::Theme::setUiScalePercent(75);
+    pictura::applyBundledUiFont();
+    QCoreApplication::processEvents();
+    QCOMPARE(group.tabBar()->font().pixelSize(), qMax(1, QApplication::font().pixelSize() - 2));
+    QVERIFY(group.tabBar()->tabRect(0).width()
+            > group.tabBar()->fontMetrics().horizontalAdvance(QStringLiteral("Properties")));
 }
 
 namespace picturaQtTest_UiScaleTest {

@@ -322,11 +322,11 @@ void PanelFloat::syncToContent()
         // for the height instead.
         const int w = qMax(content_->minimumWidth(), content_->minimumSizeHint().width());
         const int h = qMax(content_->minimumHeight(), column->toolsRequiredHeight());
-        setMinimumWidth(0);
-        // Pin the overlay's height so a later frame re-clamp cannot shrink the
-        // full tool grid back to the scroll host's small size hint.
-        setMinimumHeight(h);
-        resize(qMax(1, w), qMax(1, h));
+        // Fix the size: a pinned height keeps a frame re-clamp from shrinking
+        // the grid to the scroll host's hint, and a fixed width keeps the
+        // window from being dragged wider. Cocoa makes a frameless window with
+        // a size range user-resizable, which left an empty strip (#1784).
+        setFixedSize(qMax(1, w), qMax(1, h));
         return;
     }
     if (!column->railMode()) {

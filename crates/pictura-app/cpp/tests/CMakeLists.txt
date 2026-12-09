@@ -86,6 +86,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_workspaces
     tst_floating_workspaces
     tst_floating_workspaces_restart
+    tst_panel_drag_release
     tst_zoom_tool
     tst_large_document
     tst_tool_commit

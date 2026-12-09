@@ -396,10 +396,19 @@ void PresetManager::changeDisplay()
     model_->setDisplay(mode != 0, !grid || type() != PresetType::Swatches, mode == 5);
 }
 
+void PresetManager::reclaimFocus()
+{
+    // macOS hands focus to the frame when a native file panel closes, which
+    // can leave this dialog behind it with the frame's input blocked (#1784).
+    raise();
+    activateWindow();
+}
+
 void PresetManager::pickImport(bool replace)
 {
     const auto path = QFileDialog::getOpenFileName(this, tr("Open Preset Library"),
                                                   presetLibraryFolder(type()), presetFileFilter(type(), false));
+    reclaimFocus();
     if (!path.isEmpty()) {
         importFile(path, replace);
     }
@@ -468,6 +477,7 @@ void PresetManager::saveSet(const QString& format)
                                           : tr("Adobe Swatches (*.%1)").arg(format);
     auto path = QFileDialog::getSaveFileName(this, tr("Save Preset Set"), presetLibraryFolder(kind),
                                              filters, &filter);
+    reclaimFocus();
     if (path.isEmpty()) {
         return;
     }

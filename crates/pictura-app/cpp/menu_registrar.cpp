@@ -10,6 +10,7 @@
 #include "icons.h"
 #include "import_save_coordinator.h"
 #include "memory_refusal.h"
+#include "native_window_macos.h"
 #include "panel_host.h"
 #include "pictura_raw_dialog.h"
 #include "session.h"
@@ -1032,7 +1033,14 @@ void MenuRegistrar::buildMenus(QMenuBar* menuBar)
     for (const char* id : kIconCommands) {
         const QString commandId = QString::fromLatin1(id);
         if (QAction* action = commands_->action(commandId)) {
-            action->setIcon(icon(commandId));
+            QIcon glyph = icon(commandId);
+#ifdef Q_OS_MACOS
+            // The native menu bar follows the system appearance, not the
+            // Pictura theme: a theme-tinted glyph turns white on a light menu.
+            // A mask becomes a template image that Cocoa tints for its menu.
+            glyph.setIsMask(true);
+#endif
+            action->setIcon(glyph);
         }
     }
     wireWorkspaceCommands();
@@ -1076,6 +1084,12 @@ void MenuRegistrar::buildUiSizeMenu()
         return;
     }
     windowMenu_ = windowMenu;
+    if (native_window::available()) {
+        // An open native macOS menu neither redraws nor reliably clicks a hosted
+        // widget: keep the readout and the three commands as native rows (#1784).
+        connect(windowMenu, &QMenu::aboutToShow, this, [this]() { commands_->refresh(); });
+        return;
+    }
 
     auto* row = new QWidget(windowMenu);
     row->setObjectName(QStringLiteral("uiSizeControl"));

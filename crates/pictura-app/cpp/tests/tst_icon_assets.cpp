@@ -15,6 +15,7 @@
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPixmap>
+#include <QtGui/QGuiApplication>
 #include <QtSvg/QSvgRenderer>
 
 #include "api/view_bridge.h"
@@ -134,6 +135,8 @@ private slots:
     void mappedCursorHotspotsMatch();
     void samplingActionMarksMatchHotspots();
     void cursorOffsetsTranslateArtwork();
+    void cursorHotspotUsesPlatformUnits();
+    void macStandardShapesUseSystemCursors();
     void rotatedCursorOffsetKeepsHotspot();
     void workspaceCursorArrowsMatch();
     void explicitColour();
@@ -498,6 +501,10 @@ void IconAssetsTest::standardCursorShapesResolveFromLibrary()
     };
     for (const Qt::CursorShape shape : visible) {
         const QCursor mapped = pictura::cursor(shape);
+        if (pictura::cursor_detail::usesPlatformCursor(shape, QGuiApplication::platformName())) {
+            QCOMPARE(mapped.shape(), shape);
+            continue;
+        }
         QVERIFY2(!mapped.pixmap().isNull(), qPrintable(QString::number(int(shape))));
     }
     QVERIFY(pictura::cursor(Qt::OpenHandCursor) != pictura::cursor(Qt::ClosedHandCursor));
@@ -708,7 +715,7 @@ void IconAssetsTest::mappedCursorHotspotsMatch()
         const QPixmap pixmap = cursor.pixmap();
         QVERIFY2(!pixmap.isNull(), qPrintable(id));
         const qreal dpr = pixmap.devicePixelRatio();
-        const QPoint reported = cursor.hotSpot();
+        const QPoint reported = pictura::cursor_detail::hotspotPixel(cursor);
         QCOMPARE(reported, QPoint(qRound(info.hotspotX * dpr), qRound(info.hotspotY * dpr)));
         const QRect ink = nontransparentBounds(pixmap.toImage());
         QVERIFY2(ink.adjusted(-1, -1, 1, 1).contains(reported), qPrintable(id));
@@ -718,7 +725,7 @@ void IconAssetsTest::mappedCursorHotspotsMatch()
     const QCursor centred = pictura::cursor(fieldId);
     QVERIFY(!centred.pixmap().isNull());
     const int centre = qRound(12 * centred.pixmap().devicePixelRatio());
-    QCOMPARE(centred.hotSpot(), QPoint(centre, centre));
+    QCOMPARE(pictura::cursor_detail::hotspotPixel(centred), QPoint(centre, centre));
 }
 
 void IconAssetsTest::samplingActionMarksMatchHotspots()
@@ -734,13 +741,14 @@ void IconAssetsTest::samplingActionMarksMatchHotspots()
 
     const QCursor gradient = render(pictura::ToolId::Gradient);
     const QImage gradientImage = gradient.pixmap().toImage();
-    QVERIFY(gradientImage.valid(gradient.hotSpot()));
-    const QColor centerDot = gradientImage.pixelColor(gradient.hotSpot());
+    const QPoint gradientHotspot = pictura::cursor_detail::hotspotPixel(gradient);
+    QVERIFY(gradientImage.valid(gradientHotspot));
+    const QColor centerDot = gradientImage.pixelColor(gradientHotspot);
     QVERIFY(centerDot.alpha() > 200 && centerDot.red() < 128);
 
     const QCursor sampler = render(pictura::ToolId::ColorSampler);
     const QImage samplerImage = sampler.pixmap().toImage();
-    const QPoint target = sampler.hotSpot();
+    const QPoint target = pictura::cursor_detail::hotspotPixel(sampler);
     QVERIFY(samplerImage.valid(target));
     QCOMPARE(samplerImage.pixelColor(target).alpha(), 0);
     const auto darkInk = [&](const QPoint& point) {
@@ -788,9 +796,49 @@ void IconAssetsTest::cursorOffsetsTranslateArtwork()
         const QRect baseline = nontransparentBounds(base.pixmap().toImage());
         QCOMPARE(baseline, QRect(4 * dpr, 6 * dpr, 3 * dpr, 2 * dpr));
         QCOMPARE(nontransparentBounds(shifted.pixmap().toImage()), baseline.translated(3 * dpr, -2 * dpr));
-        QCOMPARE(base.hotSpot(), logicalHotspot * dpr);
+        QCOMPARE(pictura::cursor_detail::hotspotPixel(base), logicalHotspot * dpr);
         QCOMPARE(shifted.hotSpot(), base.hotSpot());
         QCOMPARE(shifted.pixmap().devicePixelRatio(), qreal(dpr));
+    }
+}
+
+// Cocoa reads a cursor hotspot in points and every other platform in pixmap
+// pixels; a pixel hotspot on a Retina Mac put the pointer off the arrow (#1784).
+void IconAssetsTest::cursorHotspotUsesPlatformUnits()
+{
+    using pictura::cursor_detail::renderMappedCursor;
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QVERIFY(writeCursorFixture(directory.path(), cursorFixture));
+    const QPoint logical(9, 2);
+    const QCursor cursor = renderMappedCursor(cursorFixtureBindings(), QStringLiteral("default"),
+                                              logical, 0, 2, directory.path());
+    QVERIFY(!cursor.pixmap().isNull());
+#ifdef Q_OS_MACOS
+    QCOMPARE(cursor.hotSpot(), logical);
+#else
+    QCOMPARE(cursor.hotSpot(), logical * 2);
+#endif
+    QCOMPARE(pictura::cursor_detail::hotspotPixel(cursor), logical * 2);
+}
+
+// On macOS the system shapes are Cocoa's own cursors, sized as Mac users
+// expect; tool cursors and the shapes Cocoa lacks keep the library artwork, and
+// every other platform keeps the library for all of them (#1784).
+void IconAssetsTest::macStandardShapesUseSystemCursors()
+{
+    using pictura::cursor_detail::usesPlatformCursor;
+    const QString cocoa = QStringLiteral("cocoa");
+    for (const Qt::CursorShape shape : {Qt::ArrowCursor, Qt::PointingHandCursor,
+                                        Qt::OpenHandCursor, Qt::ClosedHandCursor,
+                                        Qt::IBeamCursor, Qt::CrossCursor, Qt::SizeHorCursor,
+                                        Qt::SizeFDiagCursor, Qt::ForbiddenCursor}) {
+        QVERIFY(usesPlatformCursor(shape, cocoa));
+        QVERIFY(!usesPlatformCursor(shape, QStringLiteral("xcb")));
+        QVERIFY(!usesPlatformCursor(shape, QStringLiteral("offscreen")));
+    }
+    for (const Qt::CursorShape shape : {Qt::SizeAllCursor, Qt::WaitCursor, Qt::BusyCursor}) {
+        QVERIFY(!usesPlatformCursor(shape, cocoa));
     }
 }
 
@@ -810,7 +858,7 @@ void IconAssetsTest::rotatedCursorOffsetKeepsHotspot()
     QVERIFY(!shifted.pixmap().isNull());
     QCOMPARE(nontransparentBounds(shifted.pixmap().toImage()),
              nontransparentBounds(base.pixmap().toImage()).translated(4, 6));
-    QCOMPARE(shifted.hotSpot(), hotspot * 2);
+    QCOMPARE(pictura::cursor_detail::hotspotPixel(shifted), hotspot * 2);
 }
 
 void IconAssetsTest::workspaceCursorArrowsMatch()

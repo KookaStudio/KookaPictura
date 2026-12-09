@@ -12,6 +12,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QString>
 #include <QtGui/QCursor>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QIcon>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
@@ -128,7 +129,28 @@ QCursor cursor_detail::renderMappedCursor(const QJsonObject& map, const QString&
     }
     QPixmap pixmap = QPixmap::fromImage(image);
     pixmap.setDevicePixelRatio(dpr);
-    return QCursor(pixmap, qRound(physicalHotspot.x()), qRound(physicalHotspot.y()));
+    const QPointF given = QPointF(hotspot) * hotspotScale(dpr);
+    return QCursor(pixmap, qRound(given.x()), qRound(given.y()));
+}
+
+qreal cursor_detail::hotspotScale(qreal dpr)
+{
+#ifdef Q_OS_MACOS
+    // Cocoa sizes the cursor image in points from the pixmap's ratio and
+    // reads the hotspot in points too; a pixel hotspot would land dpr times
+    // too far from the image origin, off the arrow's tip on a Retina screen.
+    Q_UNUSED(dpr);
+    return 1.0;
+#else
+    return dpr;
+#endif
+}
+
+QPoint cursor_detail::hotspotPixel(const QCursor& cursor)
+{
+    const qreal dpr = cursor.pixmap().devicePixelRatio();
+    const QPointF pixel = QPointF(cursor.hotSpot()) * (dpr / hotspotScale(dpr));
+    return QPoint(qRound(pixel.x()), qRound(pixel.y()));
 }
 
 QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
@@ -153,8 +175,36 @@ QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
     return *it;
 }
 
+bool cursor_detail::usesPlatformCursor(Qt::CursorShape shape, const QString& platformName)
+{
+    if (platformName != QLatin1String("cocoa")) {
+        return false;
+    }
+    switch (shape) {
+    case Qt::ArrowCursor:
+    case Qt::OpenHandCursor:
+    case Qt::ClosedHandCursor:
+    case Qt::PointingHandCursor:
+    case Qt::CrossCursor:
+    case Qt::IBeamCursor:
+    case Qt::SizeHorCursor:
+    case Qt::SizeVerCursor:
+    case Qt::SizeFDiagCursor:
+    case Qt::SizeBDiagCursor:
+    case Qt::SplitHCursor:
+    case Qt::SplitVCursor:
+    case Qt::ForbiddenCursor:
+        return true;
+    default:
+        return false;
+    }
+}
+
 QCursor cursor(Qt::CursorShape shape)
 {
+    if (cursor_detail::usesPlatformCursor(shape, QGuiApplication::platformName())) {
+        return QCursor(shape);
+    }
     const char* id;
     QPoint hotspot(12, 12);
     switch (shape) {

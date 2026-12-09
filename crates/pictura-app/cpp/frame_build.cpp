@@ -383,6 +383,7 @@ void PicturaMainWindow::buildTools(const SessionState& state, bool useShiftKeyFo
     // The larger left inset leaves breathing room to the right of the toolbar's
     // drag grip.
     optionsBar_->setContentsMargins(9, 0, 3, 0);
+    placeMenuCorner();
     connect(optionsBar_, &OptionsBar::panelToggleRequested, this, &PicturaMainWindow::togglePanel);
     connect(optionsBar_, &OptionsBar::alignRequested, this,
             [this](int edge) {

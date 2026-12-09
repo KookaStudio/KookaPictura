@@ -4,6 +4,7 @@
 #include "preset_manager.h"
 #include "preset_store.h"
 
+#include <QtCore/QTimer>
 #include <QtCore/QEvent>
 #include <QtCore/QScopedValueRollback>
 #include <QtGui/QAction>
@@ -383,7 +384,12 @@ void SwatchesPanel::refreshPresetGrid()
 
 void SwatchesPanel::runPresetCommand(const QString& action)
 {
-    openPresetManager(window(), PresetType::Swatches, action);
+    // The panel menu triggers this inside its popup loop. A dialog loop, and a
+    // native file panel inside it, nested there left the menu button dead on
+    // macOS once both closed (#1784); start once the menu has unwound.
+    QTimer::singleShot(0, this, [this, action] {
+        openPresetManager(window(), PresetType::Swatches, action);
+    });
 }
 
 void SwatchesPanel::showContextMenu(const QPoint& at)
