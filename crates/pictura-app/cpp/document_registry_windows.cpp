@@ -304,9 +304,7 @@ QRect DocumentRegistry::defaultFloatGeometry() const
 void DocumentRegistry::raiseDocumentFloat(DocumentFloatWindow* floating)
 {
     floating->raise();
-    if (floating->isWindow()) {
-        return;
-    }
+    // The panel overlays sit above every document float, top-level or in-frame.
     if (hooks_.raisePanelOverlays) {
         hooks_.raisePanelOverlays();
     }

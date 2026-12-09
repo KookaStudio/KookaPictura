@@ -389,6 +389,14 @@ void PanelFloat::hideTabIndicator()
     }
 }
 
+bool PanelFloat::event(QEvent* event)
+{
+    if (event->type() == QEvent::ZOrderChange) {
+        ++raiseCount_;
+    }
+    return QWidget::event(event);
+}
+
 void PanelFloat::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);

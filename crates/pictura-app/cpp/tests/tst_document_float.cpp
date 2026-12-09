@@ -21,6 +21,7 @@
 #include <QtGui/QDragEnterEvent>
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QDropEvent>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QImage>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QWindow>
@@ -41,6 +42,7 @@
 #include "image_size_dialog.h"
 #include "image_view.h"
 #include "native_window_macos.h"
+#include "native_window_x11.h"
 #include "panels/panel_column.h"
 #include "preferences_dialog.h"
 #include "tool_options.h"
@@ -201,6 +203,8 @@ private slots:
     void inactiveCanvasShowsCursor();
     void floatHeaderShowsMarker();
     void floatHostingFollowsPlatform();
+    void panelFloatsStayAboveDocumentWindows();
+    void floatOnX11IsTransientForTheFrame();
     void floatOnMacosIsNormalLevelChild();
     void floatTopLevelUnderWayland();
     void floatCloseClosesDocument();
@@ -1002,6 +1006,77 @@ void DocumentFloatTest::floatHostingFollowsPlatform()
     QCOMPARE(topLevel->windowType(), Qt::Window);
     QVERIFY(topLevel->windowFlags().testFlag(Qt::FramelessWindowHint));
     QCOMPARE(topLevel->parentWidget(), static_cast<QWidget*>(window_.get()));
+}
+
+// A floating panel overlay stays above a floating document window (#1783): a
+// document float's activation raises the panel overlays after it.
+void DocumentFloatTest::panelFloatsStayAboveDocumentWindows()
+{
+    PanelFloat::setForceChildOverlayForTest(false);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window != nullptr);
+    window->resize(1100, 700);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+
+    PanelColumn* tools = window->toolsColumn();
+    QVERIFY(tools != nullptr);
+    QWidget* tabs = window->findChild<QWidget*>(QStringLiteral("documentTabs"));
+    const QPoint outside = tabs ? tabs->mapToGlobal(tabs->rect().center())
+                                : window->mapToGlobal(window->rect().center());
+    QVERIFY(tools->beginColumnHeaderDragForTest(
+        tools->mapToGlobal(QPoint(qMax(1, tools->width() / 2), 8))));
+    tools->dragColumnHeaderToForTest(outside);
+    QVERIFY(tools->dropColumnHeaderForTest(outside));
+    QCoreApplication::processEvents();
+    QVERIFY(tools->isColumnFloating());
+    PanelFloat* panel = tools->columnFloat();
+    QVERIFY(panel != nullptr);
+    QVERIFY(panel->isWindow());
+
+    QVERIFY(window->newDocument(QStringLiteral("Above"), 32, 32, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    QVERIFY(window->newDocument(QStringLiteral("Behind"), 32, 32, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    QVERIFY(window->floatDocumentForTest(0));
+    DocumentFloatWindow* floating = window->floatWindowForTest(0);
+    QVERIFY(floating != nullptr);
+    QVERIFY(floating->isWindow());
+
+    // Activate the tabbed document, then the float again. The float's
+    // activation raises the panel overlays after it, so the Tools float ends up
+    // on top.
+    window->setActiveDocumentIndex(1);
+    QCoreApplication::processEvents();
+    const int raised = panel->raiseCountForTest();
+    window->setActiveDocumentIndex(0);
+    QCoreApplication::processEvents();
+    QVERIFY2(panel->raiseCountForTest() > raised,
+             "activating a document float raises the panel overlays above it");
+}
+
+// On X11 a floating document window must be transient for the frame so the
+// window manager keeps it above the frame; Qt only writes that hint for tool
+// and dialog windows. The check needs the xcb platform plugin; CTest runs
+// offscreen, so there it is skipped.
+void DocumentFloatTest::floatOnX11IsTransientForTheFrame()
+{
+#ifndef Q_OS_LINUX
+    QSKIP("X11 window hints apply only to the Linux build");
+#else
+    if (QGuiApplication::platformName() != QLatin1String("xcb")) {
+        QSKIP("the X11 transient hint needs the xcb platform plugin");
+    }
+    QVERIFY(newDoc(QStringLiteral("X11"), 32, 32));
+    PanelFloat::setForceChildOverlayForTest(false);
+    QVERIFY(window_->floatDocumentForTest(0));
+    DocumentFloatWindow* floating = window_->floatWindowForTest(0);
+    QVERIFY(floating != nullptr);
+    QVERIFY(floating->isWindow());
+    QVERIFY(QTest::qWaitForWindowExposed(floating));
+    QTRY_COMPARE(pictura::native_window_x11::transientForForTest(floating),
+                 static_cast<WId>(window_->winId()));
+#endif
 }
 
 // On macOS the float is a normal-level child of the frame's window that stays

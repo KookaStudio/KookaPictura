@@ -19,6 +19,7 @@
 #include <functional>
 
 class QBoxLayout;
+class QEvent;
 class QGraphicsOpacityEffect;
 class QHBoxLayout;
 class QHideEvent;
@@ -92,12 +93,16 @@ public:
     void showTabIndicator(PanelGroup* group, int index);
     void hideTabIndicator();
     bool tabIndicatorVisibleForTest() const { return indicator_ && indicator_->isVisible(); }
+    // The number of times the overlay has been raised (a ZOrderChange); the
+    // document float raise test reads it to see the overlay ordered on top.
+    int raiseCountForTest() const { return raiseCount_; }
     static constexpr int kFloatIconMinHeight = 36;
     static constexpr int kFloatMinWidth = 300;
     static constexpr int kFloatMinHeight = 48;
     std::function<void()> onClose;
 
 protected:
+    bool event(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -107,6 +112,7 @@ private:
     QWidget* sizeGrip_ = nullptr;
     bool resizable_ = true;
     QWidget* indicator_ = nullptr;
+    int raiseCount_ = 0;
 };
 
 // The frameless overlay that hosts the whole `PanelGroup` a compact-strip icon
