@@ -498,6 +498,27 @@ if(APPLE)
     target_sources(pictura PRIVATE assets/icons/app.icns)
 endif()
 
+include(GNUInstallDirs)
+set(PICTURA_ARTWORK_BUILD_DIR "${CMAKE_BINARY_DIR}/artwork")
+set(PICTURA_ARTWORK_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/kooka-pictura/artwork")
+file(RELATIVE_PATH PICTURA_ARTWORK_INSTALL_RELATIVE "${CMAKE_INSTALL_FULL_BINDIR}"
+    "${CMAKE_INSTALL_FULL_DATADIR}/kooka-pictura/artwork")
+target_compile_definitions(pictura_shell PRIVATE
+    PICTURA_ARTWORK_INSTALL_RELATIVE="${PICTURA_ARTWORK_INSTALL_RELATIVE}")
+
+set(_artwork_stage_commands
+    COMMAND "${CMAKE_COMMAND}" "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+        "-Ddestination=${PICTURA_ARTWORK_BUILD_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_visual_artwork.cmake")
+if(APPLE)
+    list(APPEND _artwork_stage_commands
+        COMMAND "${CMAKE_COMMAND}" "-Dsource=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-Ddestination=${CMAKE_BINARY_DIR}/pictura.app/Contents/Resources/artwork"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_visual_artwork.cmake")
+endif()
+add_custom_target(pictura_artwork ALL ${_artwork_stage_commands} VERBATIM)
+add_dependencies(pictura pictura_artwork)
+
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_subdirectory(crates/pictura-app/cpp/tests)
@@ -507,10 +528,13 @@ endif()
 # AppDir; the macOS job (.github/workflows/macos.yml) stages the .app bundle.
 # The desktop file and icon share the binary's name so Wayland's default app_id
 # ("pictura") resolves to them.
-include(GNUInstallDirs)
 install(TARGETS pictura
     BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(NOT APPLE)
+    install(DIRECTORY "${PICTURA_ARTWORK_BUILD_DIR}/"
+        DESTINATION "${PICTURA_ARTWORK_INSTALL_DIR}")
+endif()
 if(NOT WIN32)
     install(FILES packaging/pictura.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES assets/icons/app.png

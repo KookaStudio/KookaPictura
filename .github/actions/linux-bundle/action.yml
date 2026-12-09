@@ -47,6 +47,7 @@ runs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
         cmake --build build --parallel
         DESTDIR="$PWD/AppDir" cmake --install build
+        python3 scripts/check-icon-provenance.py --staged-root AppDir/usr/share/kooka-pictura/artwork
         install -d AppDir/usr/share/kooka-pictura
         printf 'appimage\n' > AppDir/usr/share/kooka-pictura/package-method
 

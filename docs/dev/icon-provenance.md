@@ -1,276 +1,273 @@
-# Icon provenance and rename map
+# Icon provenance
 
-Generated from `assets/icons/app-map.json` by `scripts/sync-bootstrap-icons.py`.
+Generated from the app icon map by `scripts/sync-icon-assets.py`.
 
-## Icon artwork
+The map records the source, license, descriptions, and tags for every catalog entry.
+Project SVG artwork uses the project MIT artwork license. The GitHub and Discord
+glyphs retain their Simple Icons attribution under CC0-1.0.
 
-- Project SVG drawings are attributed in `assets/PROVENANCE.md` and licensed under `LICENSES/Kooka-Pictura-Icons-MIT.txt`.
-- Brand glyphs from Simple Icons v15 are recorded under CC0-1.0.
-- The Qt loader supplies tint at render time.
-- Sol source glyphs are in `assets/icon-library/glyphs/`. Shared render assets keep each app ID through Qt resource aliases.
-- The website copies the corresponding desktop SVGs. The stylesheet uses the desktop Down geometry with fixed color variants.
-- The pre-migration icons are in `assets/icon-comparison/lucide.json`, with `assets/icons/lucide-map.json` and `LICENSES/Lucide.txt` as historical references.
-
-## Inventory (256 icons)
-
-- `original` · 254
-- `simple-icons` · 2
-
-| Pictura ID | Source | Sol glyph | Shared asset | Notes |
+| App ID | Glyph | Render file | Source | License |
 |---|---|---|---|---|
-| `actions.delete` | `original` | delete |  |  |
-| `actions.modalOff` | `original` | slotdialogred |  |  |
-| `actions.modalOn` | `original` | slotdialog |  |  |
-| `actions.modalPartial` | `original` |  |  |  |
-| `actions.newAction` | `original` | plus |  |  |
-| `actions.newSet` | `original` | newfolder |  |  |
-| `actions.play` | `original` | compnext |  |  |
-| `actions.record` | `original` | record |  |  |
-| `actions.stop` | `original` | stop |  |  |
-| `adjustments.black-white` | `original` | blackandwhiteadj |  |  |
-| `adjustments.brightness-contrast` | `original` | brightnessadj |  |  |
-| `adjustments.channel-mixer` | `original` | channelmixeradj |  |  |
-| `adjustments.color-balance` | `original` | colorbalanceadj |  |  |
-| `adjustments.color-lookup` | `original` | colorlookupadj |  |  |
-| `adjustments.curves` | `original` | curvesadj |  |  |
-| `adjustments.exposure` | `original` | exposureadj |  |  |
-| `adjustments.gradient` | `original` | gradientlinear |  |  |
-| `adjustments.gradient-map` | `original` |  |  |  |
-| `adjustments.hue-saturation` | `original` | huesatadj |  |  |
-| `adjustments.invert` | `original` | invertadj |  |  |
-| `adjustments.levels` | `original` | levelsadj |  |  |
-| `adjustments.light` | `original` | lightbulb |  |  |
-| `adjustments.pattern` | `original` | contentgeneratorpattern |  |  |
-| `adjustments.photo-filter` | `original` | color2gray |  |  |
-| `adjustments.posterize` | `original` | p_adjustposterize_32x32 |  |  |
-| `adjustments.selective-color` | `original` | p_adjustselectivecolor_32x32 |  |  |
-| `adjustments.solid-color` | `original` | contentgeneratorsolidcolor |  |  |
-| `adjustments.threshold` | `original` | p_adjustthreshold_32x32 |  |  |
-| `adjustments.vibrance` | `original` | vibranceadj |  |  |
-| `chevron.down` | `original` | down |  |  |
-| `chevron.up` | `original` | up |  |  |
-| `count.newGroup` | `original` | newfolder | actions.newSet |  |
-| `crop.apply` | `original` | smallok |  |  |
-| `crop.cancel` | `original` | cancel |  |  |
-| `crop.cog` | `original` | smallgear |  |  |
-| `crop.overlay.diagonal` | `original` |  |  |  |
-| `crop.overlay.goldenRatio` | `original` |  |  |  |
-| `crop.overlay.goldenSpiral` | `original` |  |  |  |
-| `crop.overlay.grid` | `original` | sp_aballingrid |  |  |
-| `crop.overlay.ruleOfThirds` | `original` |  |  |  |
-| `crop.overlay.triangle` | `original` |  |  |  |
-| `crop.straighten` | `original` | croplevel |  |  |
-| `crop.swap` | `original` | fbswapper |  |  |
-| `curves.blackPoint` | `original` | toolblackpoint |  | Hand-drawn eyedropper with a low-opacity liquid fill for the black point. |
-| `curves.clipping` | `original` | histogramwarning |  |  |
-| `curves.grayPoint` | `original` | toolgraypoint |  | Hand-drawn eyedropper with a theme-tinted alpha gradient for the gray point. |
-| `curves.smooth` | `original` | smooth |  |  |
-| `curves.target` | `original` | scrubbyhoriz |  |  |
-| `curves.whitePoint` | `original` | toolwhitepoint |  | Hand-drawn eyedropper with an opaque liquid fill for the white point. |
-| `edit.redo` | `original` |  |  |  |
-| `edit.stepBackward` | `original` | timerewind |  |  |
-| `edit.stepForward` | `original` | timerewind-forward |  | Sol study glyph TIMEREWIND mirrored as the forward counterpart. |
-| `edit.undo` | `original` |  |  |  |
-| `ellipsis` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `file.close` | `original` | p_tabclose |  |  |
-| `file.closeAll` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `file.exit` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `file.new` | `original` | newdoc |  |  |
-| `file.open` | `original` | slotfolderopen |  |  |
-| `file.revert` | `original` | resettoprev |  |  |
-| `file.save` | `original` | save |  |  |
-| `file.saveAs` | `original` | saveas |  |  |
-| `file.scripts.layer.comps.to.files` | `original` |  |  |  |
-| `file.scripts.layer.comps.to.pdf` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `help.about` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `history.snapshot` | `original` | snapshot |  |  |
-| `image.crop` | `original` | toolcrop |  |  |
-| `image.flipHorizontal` | `original` | flipvert |  |  |
-| `image.flipVertical` | `original` | fliphorz |  |  |
-| `image.rotate180` | `original` |  |  |  |
-| `image.rotate90ccw` | `original` | rotateccw |  |  |
-| `image.rotate90cw` | `original` | rotatecw |  |  |
-| `info.bounds` | `original` | infowh |  |  |
-| `info.crosshair` | `original` |  |  |  |
-| `info.protractor` | `original` | transformrotate |  |  |
-| `layer.alignBottom` | `original` | alignedgebottom |  |  |
-| `layer.alignHorizontalCenter` | `original` | aligncenter |  |  |
-| `layer.alignLeft` | `original` | alignedgeleft |  |  |
-| `layer.alignRight` | `original` | alignedgeright |  |  |
-| `layer.alignTop` | `original` | alignedgetop |  |  |
-| `layer.alignVerticalCenter` | `original` | alignvcenter |  |  |
-| `layer.distributeBottom` | `original` | distributeedgebottom |  |  |
-| `layer.distributeHorizontalCenter` | `original` | distributecenter |  |  |
-| `layer.distributeLeft` | `original` | distributeedgeleft |  |  |
-| `layer.distributeRight` | `original` | distributeedgeright |  |  |
-| `layer.distributeTop` | `original` | distributeedgetop |  |  |
-| `layer.distributeVerticalCenter` | `original` | distributevcenter |  |  |
-| `layercomps.warning` | `original` | warningicon |  |  |
-| `layers.blend-if` | `original` |  |  |  |
-| `layers.clipMask` | `original` | clipadjustment |  |  |
-| `layers.delete` | `original` | delete | actions.delete |  |
-| `layers.disclosureDown` | `original` | popuparrowdown |  |  |
-| `layers.disclosureRight` | `original` | popuparrowright |  |  |
-| `layers.eyeOff` | `original` | slotnoeyeball |  |  |
-| `layers.eyeOn` | `original` | p_visible |  |  |
-| `layers.fillAdjustment` | `original` | adjustment |  |  |
-| `layers.filterOff` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `layers.filterOn` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `layers.fx` | `original` | addfx |  |  |
-| `layers.group` | `original` | newfolder | actions.newSet |  |
-| `layers.kindAdjustment` | `original` | adjustment | layers.fillAdjustment |  |
-| `layers.kindBackground` | `original` | slotvectormask | layers.kindShape | Compatibility artwork identical to layers.kindShape. |
-| `layers.kindGroup` | `original` | slotfolder |  |  |
-| `layers.kindPixel` | `original` | filteringlayerbitmap |  |  |
-| `layers.kindShape` | `original` | slotvectormask |  |  |
-| `layers.kindSmartObject` | `original` | filteringlayersmartobject |  |  |
-| `layers.kindType` | `original` | filteringlayertext |  |  |
-| `layers.link` | `original` | slotlink |  |  |
-| `layers.link2` | `original` | biglinkicon |  |  |
-| `layers.lockAll` | `original` | biglockallicon |  |  |
-| `layers.lockAlpha` | `original` |  |  |  |
-| `layers.lockNesting` | `original` |  |  |  |
-| `layers.lockPaint` | `original` | slotbrush |  |  |
-| `layers.lockPosition` | `original` | layerlockmove |  |  |
-| `layers.mask` | `original` | addmask |  |  |
-| `layers.newLayer` | `original` | plus | actions.newAction |  |
-| `layers.reset` | `original` | reset |  |  |
-| `layers.search` | `original` | filteringlayersearch |  |  |
-| `layers.unlink2` | `original` | biglinkicon-disabled |  |  |
-| `link.discord` | `simple-icons:discord` |  |  | Simple Icons v15 brand path, restored from the legacy comparison. |
-| `link.github` | `simple-icons:github` |  |  | Simple Icons v15 brand path, restored from the legacy comparison. |
-| `options.airbrush` | `original` | airbrushmode |  |  |
-| `options.dynamicText` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `options.pressureOpacity` | `original` | toolpenpressureopacity |  |  |
-| `options.pressureSize` | `original` | toolpenpressure |  |  |
-| `options.warp` | `original` | warpmodetoggle |  |  |
-| `options.warpText` | `original` | textwarp |  |  |
-| `panel.close` | `original` | p_tabclose | file.close |  |
-| `panel.columnsOne` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `panel.columnsTwo` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `panel.menu` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `panel.rightClose` | `original` |  |  |  |
-| `panel.rightOpen` | `original` |  |  |  |
-| `path.delete` | `original` | delete | actions.delete |  |
-| `path.fill` | `original` | fillpath |  |  |
-| `path.loadSelection` | `original` | loadpath |  |  |
-| `path.makeWorkPath` | `original` | workpath |  |  |
-| `path.newPath` | `original` | vectornewshape |  |  |
-| `path.stroke` | `original` | strokepath |  |  |
-| `path.thumbnail` | `original` | workpath | path.makeWorkPath |  |
-| `select.all` | `original` | loadpath | path.loadSelection |  |
-| `select.deselect` | `original` |  |  |  |
-| `select.mode.add` | `original` | marqueeadd |  |  |
-| `select.mode.intersect` | `original` | marqueeintersect |  |  |
-| `select.mode.new` | `original` | marqueenormal |  | Sol-style Marquee Normal tile with a shaded single selection. |
-| `select.mode.subtract` | `original` | marqueesubtract |  |  |
-| `tab.close` | `original` | p_tabclose_r |  |  |
-| `theme.moon` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `theme.sun` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `tool.addanchorpoint` | `original` | toolanchoradd |  |  |
-| `tool.arthistorybrush` | `original` | toolhistoryart |  |  |
-| `tool.backgrounderaser` | `original` | tooleraseback |  |  |
-| `tool.blur` | `original` | toolblur |  |  |
-| `tool.brush` | `original` | toolbrush |  |  |
-| `tool.burn` | `original` | toolburn |  |  |
-| `tool.camerapan` | `original` | tool3dcamerapan |  |  |
-| `tool.cameraroll` | `original` | tool3dcameraorbit |  |  |
-| `tool.camerarotate` | `original` | tool3dcamerarotate |  |  |
-| `tool.camerawalk` | `original` | tool3dcamerawalk |  |  |
-| `tool.camerazoom` | `original` | tool3dcamerazoom |  |  |
-| `tool.clonestamp` | `original` | toolstampclone |  |  |
-| `tool.colorreplacement` | `original` | toolcolorrepbrush |  |  |
-| `tool.colorsampler` | `original` | toolsampler |  | Hand-drawn eyedropper with a separate sampling target. |
-| `tool.contentawaremove` | `original` | toolrecompose |  |  |
-| `tool.convertpoint` | `original` | toolconvert |  |  |
-| `tool.count` | `original` | toolcount |  |  |
-| `tool.createplane` | `original` |  |  |  |
-| `tool.crop` | `original` | toolcrop |  |  |
-| `tool.customshape` | `original` | toolcustomshape |  |  |
-| `tool.deleteanchorpoint` | `original` | toolanchordel |  |  |
-| `tool.directselection` | `original` | tooldirectselect |  |  |
-| `tool.dodge` | `original` | tooldodge |  |  |
-| `tool.ellipse` | `original` | toolellipse |  |  |
-| `tool.ellipticalmarquee` | `original` | toolmarqueeellipse |  |  |
-| `tool.eraser` | `original` | toolerase |  |  |
-| `tool.eyedropper` | `original` | tooleyedropper |  | Hand-drawn eyedropper with a beveled collar and a narrow glass chamber. |
-| `tool.freeformpen` | `original` | toolfreepen |  |  |
-| `tool.gradient` | `original` | toolgradient |  |  |
-| `tool.hand` | `original` | toolhand |  |  |
-| `tool.healingbrush` | `original` | toolstampmagic |  |  |
-| `tool.historybrush` | `original` | toolhistory |  |  |
-| `tool.horizontaltype` | `original` | tooltypehoriz |  |  |
-| `tool.horizontaltypemask` | `original` | tooltypehorizmask |  |  |
-| `tool.lasso` | `original` | toollasso |  |  |
-| `tool.line` | `original` | toolline |  |  |
-| `tool.magiceraser` | `original` | toolerasemagic |  |  |
-| `tool.magicwand` | `original` | toolwand |  |  |
-| `tool.magneticlasso` | `original` | toollassomag |  |  |
-| `tool.marquee` | `original` | toolmarqueerect |  |  |
-| `tool.mixerbrush` | `original` | toolwetbrush |  |  |
-| `tool.move` | `original` | toolmove |  |  |
-| `tool.note` | `original` | toolnote |  |  |
-| `tool.objectpan` | `original` | tool3dmeshpan |  |  |
-| `tool.objectroll` | `original` | tool3dmeshorbit |  |  |
-| `tool.objectrotate` | `original` | tool3dmeshrotate |  |  |
-| `tool.objectscale` | `original` | tool3dmeshzoom |  |  |
-| `tool.objectslide` | `original` | tool3dmeshwalk |  |  |
-| `tool.paintbucket` | `original` | toolbucket |  |  |
-| `tool.patch` | `original` | toolpatch |  |  |
-| `tool.pathselection` | `original` | tooldirectselect |  | Direct Selection outline with a black fill and theme-colored edge. |
-| `tool.patternstamp` | `original` | toolstamppattern |  |  |
-| `tool.pen` | `original` | toolpen |  |  |
-| `tool.pencil` | `original` | toolpencil |  |  |
-| `tool.perspectivecrop` | `original` | toolcropperspective |  |  |
-| `tool.polygon` | `original` | toolpolygon |  |  |
-| `tool.polygonallasso` | `original` | toollassopoly |  |  |
-| `tool.quickselection` | `original` | quickselect |  |  |
-| `tool.rectangle` | `original` | toolrect |  |  |
-| `tool.redeye` | `original` | toolredeye |  |  |
-| `tool.rotateview` | `original` | toolrotateview |  |  |
-| `tool.roundedrectangle` | `original` | toolroundedrect |  |  |
-| `tool.ruler` | `original` | toolmeasure |  |  |
-| `tool.sharpen` | `original` | toolsharpen |  |  |
-| `tool.singlecolumnmarquee` | `original` | toolmarqueecol |  |  |
-| `tool.singlerowmarquee` | `original` | toolmarqueerow |  |  |
-| `tool.slice` | `original` | toolslice |  |  |
-| `tool.sliceselect` | `original` | toolsliceselect |  |  |
-| `tool.smudge` | `original` | toolsmudge |  |  |
-| `tool.sponge` | `original` | toolsponge |  |  |
-| `tool.spothealingbrush` | `original` | toolspotheal |  |  |
-| `tool.verticaltype` | `original` | tooltypevert |  |  |
-| `tool.verticaltypemask` | `original` | tooltypevertmask |  |  |
-| `tool.zoom` | `original` | toolzoom |  |  |
-| `view.actualPixels` | `original` |  |  |  |
-| `view.fitOnScreen` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `view.options` | `original` |  |  | Hand-drawn Sol-style project glyph. |
-| `view.quickCompare` | `original` |  |  |  |
-| `view.screenMode.full` | `original` | fullscreen |  |  |
-| `view.screenMode.fullWithMenuBar` | `original` | fullscreenmenu |  |  |
-| `view.screenMode.standard` | `original` | standardscreen |  |  |
-| `view.zoomIn` | `original` | zoomin |  |  |
-| `view.zoomOut` | `original` | zoomout |  |  |
-| `window.panels.actions` | `original` | pl_actions |  |  |
-| `window.panels.adjustments` | `original` | pl_adjustment |  |  |
-| `window.panels.brushes` | `original` | pl_brushes |  |  |
-| `window.panels.channels` | `original` | pl_channels |  |  |
-| `window.panels.character` | `original` | pl_character |  |  |
-| `window.panels.characterStyles` | `original` | pl_characterstyles |  |  |
-| `window.panels.cloneSource` | `original` | pl_clonesource |  |  |
-| `window.panels.color` | `original` | pl_color |  |  |
-| `window.panels.glyphs` | `original` | swash |  |  |
-| `window.panels.gradients` | `original` | gradientlinear | adjustments.gradient |  |
-| `window.panels.histogram` | `original` | pl_histogram |  |  |
-| `window.panels.history` | `original` | pl_history |  |  |
-| `window.panels.info` | `original` | pl_info |  |  |
-| `window.panels.layer.comps` | `original` | pl_layercomps |  |  |
-| `window.panels.layers` | `original` | pl_layers |  |  |
-| `window.panels.navigator` | `original` | pl_navigator |  |  |
-| `window.panels.notes` | `original` | pl_notes |  |  |
-| `window.panels.paragraph` | `original` | pl_paragraph |  |  |
-| `window.panels.paths` | `original` | pl_paths |  |  |
-| `window.panels.patterns` | `original` |  |  | Hand-drawn woven pattern tile based on the panel reference. |
-| `window.panels.properties` | `original` | pl_properties |  |  |
-| `window.panels.swatches` | `original` | pl_swatches |  |  |
-| `window.panels.tool.presets` | `original` | pl_toolpresets |  |  |
-| `window.panels.tools` | `original` | pl_toolpresets | window.panels.tool.presets |  |
+| `actions.delete` | `delete` | `icons/actions.delete.svg` | sol-study | MIT |
+| `actions.modalOff` | `slotdialogred` | `icons/actions.modalOff.svg` | sol-study | MIT |
+| `actions.modalOn` | `slotdialog` | `icons/actions.modalOn.svg` | sol-study | MIT |
+| `actions.modalPartial` | `app-actions-modalpartial` | `icons/actions.modalPartial.svg` | original | MIT |
+| `actions.newAction` | `plus` | `icons/actions.newAction.svg` | sol-study | MIT |
+| `actions.newSet` | `newfolder` | `icons/actions.newSet.svg` | sol-study | MIT |
+| `actions.play` | `compnext` | `icons/actions.play.svg` | sol-study | MIT |
+| `actions.record` | `record` | `icons/actions.record.svg` | sol-study | MIT |
+| `actions.stop` | `stop` | `icons/actions.stop.svg` | sol-study | MIT |
+| `adjustments.black-white` | `blackandwhiteadj` | `icons/adjustments.black-white.svg` | sol-study | MIT |
+| `adjustments.brightness-contrast` | `brightnessadj` | `icons/adjustments.brightness-contrast.svg` | sol-study | MIT |
+| `adjustments.channel-mixer` | `channelmixeradj` | `icons/adjustments.channel-mixer.svg` | sol-study | MIT |
+| `adjustments.color-balance` | `colorbalanceadj` | `icons/adjustments.color-balance.svg` | sol-study | MIT |
+| `adjustments.color-lookup` | `colorlookupadj` | `icons/adjustments.color-lookup.svg` | sol-study | MIT |
+| `adjustments.curves` | `curvesadj` | `icons/adjustments.curves.svg` | sol-study | MIT |
+| `adjustments.exposure` | `exposureadj` | `icons/adjustments.exposure.svg` | sol-study | MIT |
+| `adjustments.gradient` | `gradientlinear` | `icons/adjustments.gradient.svg` | sol-study | MIT |
+| `adjustments.gradient-map` | `app-adjustments-gradient-map` | `icons/adjustments.gradient-map.svg` | original | MIT |
+| `adjustments.hue-saturation` | `huesatadj` | `icons/adjustments.hue-saturation.svg` | sol-study | MIT |
+| `adjustments.invert` | `invertadj` | `icons/adjustments.invert.svg` | sol-study | MIT |
+| `adjustments.levels` | `levelsadj` | `icons/adjustments.levels.svg` | sol-study | MIT |
+| `adjustments.light` | `lightbulb` | `icons/adjustments.light.svg` | sol-study | MIT |
+| `adjustments.pattern` | `contentgeneratorpattern` | `icons/adjustments.pattern.svg` | sol-study | MIT |
+| `adjustments.photo-filter` | `color2gray` | `icons/adjustments.photo-filter.svg` | sol-study | MIT |
+| `adjustments.posterize` | `p_adjustposterize_32x32` | `icons/adjustments.posterize.svg` | sol-study | MIT |
+| `adjustments.selective-color` | `p_adjustselectivecolor_32x32` | `icons/adjustments.selective-color.svg` | sol-study | MIT |
+| `adjustments.solid-color` | `contentgeneratorsolidcolor` | `icons/adjustments.solid-color.svg` | sol-study | MIT |
+| `adjustments.threshold` | `p_adjustthreshold_32x32` | `icons/adjustments.threshold.svg` | sol-study | MIT |
+| `adjustments.vibrance` | `vibranceadj` | `icons/adjustments.vibrance.svg` | sol-study | MIT |
+| `chevron.down` | `down` | `icons/chevron.down.svg` | sol-study | MIT |
+| `chevron.up` | `up` | `icons/chevron.up.svg` | sol-study | MIT |
+| `count.newGroup` | `newfolder` | `icons/actions.newSet.svg` | sol-study | MIT |
+| `crop.apply` | `smallok` | `icons/crop.apply.svg` | sol-study | MIT |
+| `crop.cancel` | `cancel` | `icons/crop.cancel.svg` | sol-study | MIT |
+| `crop.cog` | `smallgear` | `icons/crop.cog.svg` | sol-study | MIT |
+| `crop.overlay.diagonal` | `app-crop-overlay-diagonal` | `icons/crop.overlay.diagonal.svg` | original | MIT |
+| `crop.overlay.goldenRatio` | `app-crop-overlay-goldenratio` | `icons/crop.overlay.goldenRatio.svg` | original | MIT |
+| `crop.overlay.goldenSpiral` | `app-crop-overlay-goldenspiral` | `icons/crop.overlay.goldenSpiral.svg` | original | MIT |
+| `crop.overlay.grid` | `sp_aballingrid` | `icons/crop.overlay.grid.svg` | sol-study | MIT |
+| `crop.overlay.ruleOfThirds` | `app-crop-overlay-ruleofthirds` | `icons/crop.overlay.ruleOfThirds.svg` | original | MIT |
+| `crop.overlay.triangle` | `app-crop-overlay-triangle` | `icons/crop.overlay.triangle.svg` | original | MIT |
+| `crop.straighten` | `croplevel` | `icons/crop.straighten.svg` | sol-study | MIT |
+| `crop.swap` | `fbswapper` | `icons/crop.swap.svg` | sol-study | MIT |
+| `curves.blackPoint` | `toolblackpoint` | `icons/curves.blackPoint.svg` | sol-study | MIT |
+| `curves.clipping` | `histogramwarning` | `icons/curves.clipping.svg` | sol-study | MIT |
+| `curves.grayPoint` | `toolgraypoint` | `icons/curves.grayPoint.svg` | sol-study | MIT |
+| `curves.smooth` | `smooth` | `icons/curves.smooth.svg` | sol-study | MIT |
+| `curves.target` | `scrubbyhoriz` | `icons/curves.target.svg` | sol-study | MIT |
+| `curves.whitePoint` | `toolwhitepoint` | `icons/curves.whitePoint.svg` | sol-study | MIT |
+| `edit.redo` | `app-edit-redo` | `icons/edit.redo.svg` | original | MIT |
+| `edit.stepBackward` | `timerewind` | `icons/edit.stepBackward.svg` | sol-study | MIT |
+| `edit.stepForward` | `timerewind-forward` | `icons/edit.stepForward.svg` | sol-study | MIT |
+| `edit.undo` | `app-edit-undo` | `icons/edit.undo.svg` | original | MIT |
+| `ellipsis` | `app-ellipsis` | `icons/ellipsis.svg` | original | MIT |
+| `file.close` | `p_tabclose` | `icons/file.close.svg` | sol-study | MIT |
+| `file.closeAll` | `app-file-closeall` | `icons/file.closeAll.svg` | original | MIT |
+| `file.exit` | `app-file-exit` | `icons/file.exit.svg` | original | MIT |
+| `file.new` | `newdoc` | `icons/file.new.svg` | sol-study | MIT |
+| `file.open` | `slotfolderopen` | `icons/file.open.svg` | sol-study | MIT |
+| `file.revert` | `resettoprev` | `icons/file.revert.svg` | sol-study | MIT |
+| `file.save` | `save` | `icons/file.save.svg` | sol-study | MIT |
+| `file.saveAs` | `saveas` | `icons/file.saveAs.svg` | sol-study | MIT |
+| `file.scripts.layer.comps.to.files` | `app-file-scripts-layer-comps-to-files` | `icons/file.scripts.layer.comps.to.files.svg` | original | MIT |
+| `file.scripts.layer.comps.to.pdf` | `app-file-scripts-layer-comps-to-pdf` | `icons/file.scripts.layer.comps.to.pdf.svg` | original | MIT |
+| `help.about` | `app-help-about` | `icons/help.about.svg` | original | MIT |
+| `history.snapshot` | `snapshot` | `icons/history.snapshot.svg` | sol-study | MIT |
+| `image.crop` | `toolcrop` | `icons/image.crop.svg` | sol-study | MIT |
+| `image.flipHorizontal` | `flipvert` | `icons/image.flipHorizontal.svg` | sol-study | MIT |
+| `image.flipVertical` | `fliphorz` | `icons/image.flipVertical.svg` | sol-study | MIT |
+| `image.rotate180` | `app-image-rotate180` | `icons/image.rotate180.svg` | original | MIT |
+| `image.rotate90ccw` | `rotateccw` | `icons/image.rotate90ccw.svg` | sol-study | MIT |
+| `image.rotate90cw` | `rotatecw` | `icons/image.rotate90cw.svg` | sol-study | MIT |
+| `info.bounds` | `infowh` | `icons/info.bounds.svg` | sol-study | MIT |
+| `info.crosshair` | `app-info-crosshair` | `icons/info.crosshair.svg` | original | MIT |
+| `info.protractor` | `transformrotate` | `icons/info.protractor.svg` | sol-study | MIT |
+| `layer.alignBottom` | `alignedgebottom` | `icons/layer.alignBottom.svg` | sol-study | MIT |
+| `layer.alignHorizontalCenter` | `aligncenter` | `icons/layer.alignHorizontalCenter.svg` | sol-study | MIT |
+| `layer.alignLeft` | `alignedgeleft` | `icons/layer.alignLeft.svg` | sol-study | MIT |
+| `layer.alignRight` | `alignedgeright` | `icons/layer.alignRight.svg` | sol-study | MIT |
+| `layer.alignTop` | `alignedgetop` | `icons/layer.alignTop.svg` | sol-study | MIT |
+| `layer.alignVerticalCenter` | `alignvcenter` | `icons/layer.alignVerticalCenter.svg` | sol-study | MIT |
+| `layer.distributeBottom` | `distributeedgebottom` | `icons/layer.distributeBottom.svg` | sol-study | MIT |
+| `layer.distributeHorizontalCenter` | `distributecenter` | `icons/layer.distributeHorizontalCenter.svg` | sol-study | MIT |
+| `layer.distributeLeft` | `distributeedgeleft` | `icons/layer.distributeLeft.svg` | sol-study | MIT |
+| `layer.distributeRight` | `distributeedgeright` | `icons/layer.distributeRight.svg` | sol-study | MIT |
+| `layer.distributeTop` | `distributeedgetop` | `icons/layer.distributeTop.svg` | sol-study | MIT |
+| `layer.distributeVerticalCenter` | `distributevcenter` | `icons/layer.distributeVerticalCenter.svg` | sol-study | MIT |
+| `layercomps.warning` | `warningicon` | `icons/layercomps.warning.svg` | sol-study | MIT |
+| `layers.blend-if` | `app-layers-blend-if` | `icons/layers.blend-if.svg` | original | MIT |
+| `layers.clipMask` | `clipadjustment` | `icons/layers.clipMask.svg` | sol-study | MIT |
+| `layers.delete` | `delete` | `icons/actions.delete.svg` | sol-study | MIT |
+| `layers.disclosureDown` | `popuparrowdown` | `icons/layers.disclosureDown.svg` | sol-study | MIT |
+| `layers.disclosureRight` | `popuparrowright` | `icons/layers.disclosureRight.svg` | sol-study | MIT |
+| `layers.eyeOff` | `slotnoeyeball` | `icons/layers.eyeOff.svg` | sol-study | MIT |
+| `layers.eyeOn` | `p_visible` | `icons/layers.eyeOn.svg` | sol-study | MIT |
+| `layers.fillAdjustment` | `adjustment` | `icons/layers.fillAdjustment.svg` | sol-study | MIT |
+| `layers.filterOff` | `app-layers-filteroff` | `icons/layers.filterOff.svg` | original | MIT |
+| `layers.filterOn` | `app-layers-filteron` | `icons/layers.filterOn.svg` | original | MIT |
+| `layers.fx` | `addfx` | `icons/layers.fx.svg` | sol-study | MIT |
+| `layers.group` | `newfolder` | `icons/actions.newSet.svg` | sol-study | MIT |
+| `layers.kindAdjustment` | `adjustment` | `icons/layers.fillAdjustment.svg` | sol-study | MIT |
+| `layers.kindBackground` | `slotvectormask` | `icons/layers.kindShape.svg` | sol-study | MIT |
+| `layers.kindGroup` | `slotfolder` | `icons/layers.kindGroup.svg` | sol-study | MIT |
+| `layers.kindPixel` | `filteringlayerbitmap` | `icons/layers.kindPixel.svg` | sol-study | MIT |
+| `layers.kindShape` | `slotvectormask` | `icons/layers.kindShape.svg` | sol-study | MIT |
+| `layers.kindSmartObject` | `filteringlayersmartobject` | `icons/layers.kindSmartObject.svg` | sol-study | MIT |
+| `layers.kindType` | `filteringlayertext` | `icons/layers.kindType.svg` | sol-study | MIT |
+| `layers.link` | `slotlink` | `icons/layers.link.svg` | sol-study | MIT |
+| `layers.link2` | `biglinkicon` | `icons/layers.link2.svg` | sol-study | MIT |
+| `layers.lockAll` | `biglockallicon` | `icons/layers.lockAll.svg` | sol-study | MIT |
+| `layers.lockAlpha` | `app-layers-lockalpha` | `icons/layers.lockAlpha.svg` | original | MIT |
+| `layers.lockNesting` | `app-layers-locknesting` | `icons/layers.lockNesting.svg` | original | MIT |
+| `layers.lockPaint` | `slotbrush` | `icons/layers.lockPaint.svg` | sol-study | MIT |
+| `layers.lockPosition` | `layerlockmove` | `icons/layers.lockPosition.svg` | sol-study | MIT |
+| `layers.mask` | `addmask` | `icons/layers.mask.svg` | sol-study | MIT |
+| `layers.newLayer` | `plus` | `icons/actions.newAction.svg` | sol-study | MIT |
+| `layers.reset` | `reset` | `icons/layers.reset.svg` | sol-study | MIT |
+| `layers.search` | `filteringlayersearch` | `icons/layers.search.svg` | sol-study | MIT |
+| `layers.unlink2` | `biglinkicon-disabled` | `icons/layers.unlink2.svg` | sol-study | MIT |
+| `link.discord` | `app-link-discord` | `icons/link.discord.svg` | simple-icons:discord | CC0-1.0 |
+| `link.github` | `app-link-github` | `icons/link.github.svg` | simple-icons:github | CC0-1.0 |
+| `options.airbrush` | `airbrushmode` | `icons/options.airbrush.svg` | sol-study | MIT |
+| `options.dynamicText` | `app-options-dynamictext` | `icons/options.dynamicText.svg` | original | MIT |
+| `options.pressureOpacity` | `toolpenpressureopacity` | `icons/options.pressureOpacity.svg` | sol-study | MIT |
+| `options.pressureSize` | `toolpenpressure` | `icons/options.pressureSize.svg` | sol-study | MIT |
+| `options.warp` | `warpmodetoggle` | `icons/options.warp.svg` | sol-study | MIT |
+| `options.warpText` | `textwarp` | `icons/options.warpText.svg` | sol-study | MIT |
+| `panel.close` | `p_tabclose` | `icons/file.close.svg` | sol-study | MIT |
+| `panel.columnsOne` | `app-panel-columnsone` | `icons/panel.columnsOne.svg` | original | MIT |
+| `panel.columnsTwo` | `app-panel-columnstwo` | `icons/panel.columnsTwo.svg` | original | MIT |
+| `panel.menu` | `app-panel-menu` | `icons/panel.menu.svg` | original | MIT |
+| `panel.rightClose` | `app-panel-rightclose` | `icons/panel.rightClose.svg` | original | MIT |
+| `panel.rightOpen` | `app-panel-rightopen` | `icons/panel.rightOpen.svg` | original | MIT |
+| `path.delete` | `delete` | `icons/actions.delete.svg` | sol-study | MIT |
+| `path.fill` | `fillpath` | `icons/path.fill.svg` | sol-study | MIT |
+| `path.loadSelection` | `loadpath` | `icons/path.loadSelection.svg` | sol-study | MIT |
+| `path.makeWorkPath` | `workpath` | `icons/path.makeWorkPath.svg` | sol-study | MIT |
+| `path.newPath` | `vectornewshape` | `icons/path.newPath.svg` | sol-study | MIT |
+| `path.stroke` | `strokepath` | `icons/path.stroke.svg` | sol-study | MIT |
+| `path.thumbnail` | `workpath` | `icons/path.makeWorkPath.svg` | sol-study | MIT |
+| `select.all` | `loadpath` | `icons/path.loadSelection.svg` | sol-study | MIT |
+| `select.deselect` | `app-select-deselect` | `icons/select.deselect.svg` | original | MIT |
+| `select.mode.add` | `marqueeadd` | `icons/select.mode.add.svg` | sol-study | MIT |
+| `select.mode.intersect` | `marqueeintersect` | `icons/select.mode.intersect.svg` | sol-study | MIT |
+| `select.mode.new` | `marqueenormal` | `icons/select.mode.new.svg` | sol-study | MIT |
+| `select.mode.subtract` | `marqueesubtract` | `icons/select.mode.subtract.svg` | sol-study | MIT |
+| `tab.close` | `p_tabclose_r` | `icons/tab.close.svg` | sol-study | MIT |
+| `theme.moon` | `app-theme-moon` | `icons/theme.moon.svg` | original | MIT |
+| `theme.sun` | `app-theme-sun` | `icons/theme.sun.svg` | original | MIT |
+| `tool.addanchorpoint` | `toolanchoradd` | `icons/tool.addanchorpoint.svg` | sol-study | MIT |
+| `tool.arthistorybrush` | `toolhistoryart` | `icons/tool.arthistorybrush.svg` | sol-study | MIT |
+| `tool.backgrounderaser` | `tooleraseback` | `icons/tool.backgrounderaser.svg` | sol-study | MIT |
+| `tool.blur` | `toolblur` | `icons/tool.blur.svg` | sol-study | MIT |
+| `tool.brush` | `toolbrush` | `icons/tool.brush.svg` | sol-study | MIT |
+| `tool.burn` | `toolburn` | `icons/tool.burn.svg` | sol-study | MIT |
+| `tool.camerapan` | `tool3dcamerapan` | `icons/tool.camerapan.svg` | sol-study | MIT |
+| `tool.cameraroll` | `tool3dcameraorbit` | `icons/tool.cameraroll.svg` | sol-study | MIT |
+| `tool.camerarotate` | `tool3dcamerarotate` | `icons/tool.camerarotate.svg` | sol-study | MIT |
+| `tool.camerawalk` | `tool3dcamerawalk` | `icons/tool.camerawalk.svg` | sol-study | MIT |
+| `tool.camerazoom` | `tool3dcamerazoom` | `icons/tool.camerazoom.svg` | sol-study | MIT |
+| `tool.clonestamp` | `toolstampclone` | `icons/tool.clonestamp.svg` | sol-study | MIT |
+| `tool.colorreplacement` | `toolcolorrepbrush` | `icons/tool.colorreplacement.svg` | sol-study | MIT |
+| `tool.colorsampler` | `toolsampler` | `icons/tool.colorsampler.svg` | sol-study | MIT |
+| `tool.contentawaremove` | `toolrecompose` | `icons/tool.contentawaremove.svg` | sol-study | MIT |
+| `tool.convertpoint` | `toolconvert` | `icons/tool.convertpoint.svg` | sol-study | MIT |
+| `tool.count` | `toolcount` | `icons/tool.count.svg` | sol-study | MIT |
+| `tool.createplane` | `app-tool-createplane` | `icons/tool.createplane.svg` | original | MIT |
+| `tool.crop` | `toolcrop` | `icons/tool.crop.svg` | sol-study | MIT |
+| `tool.customshape` | `toolcustomshape` | `icons/tool.customshape.svg` | sol-study | MIT |
+| `tool.deleteanchorpoint` | `toolanchordel` | `icons/tool.deleteanchorpoint.svg` | sol-study | MIT |
+| `tool.directselection` | `tooldirectselect` | `icons/tool.directselection.svg` | sol-study | MIT |
+| `tool.dodge` | `tooldodge` | `icons/tool.dodge.svg` | sol-study | MIT |
+| `tool.ellipse` | `toolellipse` | `icons/tool.ellipse.svg` | sol-study | MIT |
+| `tool.ellipticalmarquee` | `toolmarqueeellipse` | `icons/tool.ellipticalmarquee.svg` | sol-study | MIT |
+| `tool.eraser` | `toolerase` | `icons/tool.eraser.svg` | sol-study | MIT |
+| `tool.eyedropper` | `tooleyedropper` | `icons/tool.eyedropper.svg` | sol-study | MIT |
+| `tool.freeformpen` | `toolfreepen` | `icons/tool.freeformpen.svg` | sol-study | MIT |
+| `tool.gradient` | `toolgradient` | `icons/tool.gradient.svg` | sol-study | MIT |
+| `tool.hand` | `toolhand` | `icons/tool.hand.svg` | sol-study | MIT |
+| `tool.healingbrush` | `toolstampmagic` | `icons/tool.healingbrush.svg` | sol-study | MIT |
+| `tool.historybrush` | `toolhistory` | `icons/tool.historybrush.svg` | sol-study | MIT |
+| `tool.horizontaltype` | `tooltypehoriz` | `icons/tool.horizontaltype.svg` | sol-study | MIT |
+| `tool.horizontaltypemask` | `tooltypehorizmask` | `icons/tool.horizontaltypemask.svg` | sol-study | MIT |
+| `tool.lasso` | `toollasso` | `icons/tool.lasso.svg` | sol-study | MIT |
+| `tool.line` | `toolline` | `icons/tool.line.svg` | sol-study | MIT |
+| `tool.magiceraser` | `toolerasemagic` | `icons/tool.magiceraser.svg` | sol-study | MIT |
+| `tool.magicwand` | `toolwand` | `icons/tool.magicwand.svg` | sol-study | MIT |
+| `tool.magneticlasso` | `toollassomag` | `icons/tool.magneticlasso.svg` | sol-study | MIT |
+| `tool.marquee` | `toolmarqueerect` | `icons/tool.marquee.svg` | sol-study | MIT |
+| `tool.mixerbrush` | `toolwetbrush` | `icons/tool.mixerbrush.svg` | sol-study | MIT |
+| `tool.move` | `toolmove` | `icons/tool.move.svg` | sol-study | MIT |
+| `tool.note` | `toolnote` | `icons/tool.note.svg` | sol-study | MIT |
+| `tool.objectpan` | `tool3dmeshpan` | `icons/tool.objectpan.svg` | sol-study | MIT |
+| `tool.objectroll` | `tool3dmeshorbit` | `icons/tool.objectroll.svg` | sol-study | MIT |
+| `tool.objectrotate` | `tool3dmeshrotate` | `icons/tool.objectrotate.svg` | sol-study | MIT |
+| `tool.objectscale` | `tool3dmeshzoom` | `icons/tool.objectscale.svg` | sol-study | MIT |
+| `tool.objectslide` | `tool3dmeshwalk` | `icons/tool.objectslide.svg` | sol-study | MIT |
+| `tool.paintbucket` | `toolbucket` | `icons/tool.paintbucket.svg` | sol-study | MIT |
+| `tool.patch` | `toolpatch` | `icons/tool.patch.svg` | sol-study | MIT |
+| `tool.pathselection` | `tooldirectselect` | `icons/tool.pathselection.svg` | sol-study | MIT |
+| `tool.patternstamp` | `toolstamppattern` | `icons/tool.patternstamp.svg` | sol-study | MIT |
+| `tool.pen` | `toolpen` | `icons/tool.pen.svg` | sol-study | MIT |
+| `tool.pencil` | `toolpencil` | `icons/tool.pencil.svg` | sol-study | MIT |
+| `tool.perspectivecrop` | `toolcropperspective` | `icons/tool.perspectivecrop.svg` | sol-study | MIT |
+| `tool.polygon` | `toolpolygon` | `icons/tool.polygon.svg` | sol-study | MIT |
+| `tool.polygonallasso` | `toollassopoly` | `icons/tool.polygonallasso.svg` | sol-study | MIT |
+| `tool.quickselection` | `quickselect` | `icons/tool.quickselection.svg` | sol-study | MIT |
+| `tool.rectangle` | `toolrect` | `icons/tool.rectangle.svg` | sol-study | MIT |
+| `tool.redeye` | `toolredeye` | `icons/tool.redeye.svg` | sol-study | MIT |
+| `tool.rotateview` | `toolrotateview` | `icons/tool.rotateview.svg` | sol-study | MIT |
+| `tool.roundedrectangle` | `toolroundedrect` | `icons/tool.roundedrectangle.svg` | sol-study | MIT |
+| `tool.ruler` | `toolmeasure` | `icons/tool.ruler.svg` | sol-study | MIT |
+| `tool.sharpen` | `toolsharpen` | `icons/tool.sharpen.svg` | sol-study | MIT |
+| `tool.singlecolumnmarquee` | `toolmarqueecol` | `icons/tool.singlecolumnmarquee.svg` | sol-study | MIT |
+| `tool.singlerowmarquee` | `toolmarqueerow` | `icons/tool.singlerowmarquee.svg` | sol-study | MIT |
+| `tool.slice` | `toolslice` | `icons/tool.slice.svg` | sol-study | MIT |
+| `tool.sliceselect` | `toolsliceselect` | `icons/tool.sliceselect.svg` | sol-study | MIT |
+| `tool.smudge` | `toolsmudge` | `icons/tool.smudge.svg` | sol-study | MIT |
+| `tool.sponge` | `toolsponge` | `icons/tool.sponge.svg` | sol-study | MIT |
+| `tool.spothealingbrush` | `toolspotheal` | `icons/tool.spothealingbrush.svg` | sol-study | MIT |
+| `tool.verticaltype` | `tooltypevert` | `icons/tool.verticaltype.svg` | sol-study | MIT |
+| `tool.verticaltypemask` | `tooltypevertmask` | `icons/tool.verticaltypemask.svg` | sol-study | MIT |
+| `tool.zoom` | `toolzoom` | `icons/tool.zoom.svg` | sol-study | MIT |
+| `ui.checkbox-check` | `ui-checkbox-check` | `ui/checkbox-check.svg` | original | MIT |
+| `ui.select-chevron` | `down` | `ui/select-chevron.svg` | sol-study | MIT |
+| `ui.select-chevron-disabled` | `down` | `ui/select-chevron-disabled.svg` | sol-study | MIT |
+| `ui.select-chevron-light` | `down` | `ui/select-chevron-light.svg` | sol-study | MIT |
+| `view.actualPixels` | `app-view-actualpixels` | `icons/view.actualPixels.svg` | original | MIT |
+| `view.fitOnScreen` | `app-view-fitonscreen` | `icons/view.fitOnScreen.svg` | original | MIT |
+| `view.options` | `app-view-options` | `icons/view.options.svg` | original | MIT |
+| `view.quickCompare` | `app-view-quickcompare` | `icons/view.quickCompare.svg` | original | MIT |
+| `view.screenMode.full` | `fullscreen` | `icons/view.screenMode.full.svg` | sol-study | MIT |
+| `view.screenMode.fullWithMenuBar` | `fullscreenmenu` | `icons/view.screenMode.fullWithMenuBar.svg` | sol-study | MIT |
+| `view.screenMode.standard` | `standardscreen` | `icons/view.screenMode.standard.svg` | sol-study | MIT |
+| `view.zoomIn` | `zoomin` | `icons/view.zoomIn.svg` | sol-study | MIT |
+| `view.zoomOut` | `zoomout` | `icons/view.zoomOut.svg` | sol-study | MIT |
+| `window.maximize` | `flotillamaximize` | `icons/window.maximize.svg` | sol-study | MIT |
+| `window.minimize` | `flotillaminimize` | `icons/window.minimize.svg` | sol-study | MIT |
+| `window.panels.actions` | `pl_actions` | `icons/window.panels.actions.svg` | sol-study | MIT |
+| `window.panels.adjustments` | `pl_adjustment` | `icons/window.panels.adjustments.svg` | sol-study | MIT |
+| `window.panels.brushes` | `pl_brushes` | `icons/window.panels.brushes.svg` | sol-study | MIT |
+| `window.panels.channels` | `pl_channels` | `icons/window.panels.channels.svg` | sol-study | MIT |
+| `window.panels.character` | `pl_character` | `icons/window.panels.character.svg` | sol-study | MIT |
+| `window.panels.characterStyles` | `pl_characterstyles` | `icons/window.panels.characterStyles.svg` | sol-study | MIT |
+| `window.panels.cloneSource` | `pl_clonesource` | `icons/window.panels.cloneSource.svg` | sol-study | MIT |
+| `window.panels.color` | `pl_color` | `icons/window.panels.color.svg` | sol-study | MIT |
+| `window.panels.glyphs` | `swash` | `icons/window.panels.glyphs.svg` | sol-study | MIT |
+| `window.panels.gradients` | `gradientlinear` | `icons/adjustments.gradient.svg` | sol-study | MIT |
+| `window.panels.histogram` | `pl_histogram` | `icons/window.panels.histogram.svg` | sol-study | MIT |
+| `window.panels.history` | `pl_history` | `icons/window.panels.history.svg` | sol-study | MIT |
+| `window.panels.info` | `pl_info` | `icons/window.panels.info.svg` | sol-study | MIT |
+| `window.panels.layer.comps` | `pl_layercomps` | `icons/window.panels.layer.comps.svg` | sol-study | MIT |
+| `window.panels.layers` | `pl_layers` | `icons/window.panels.layers.svg` | sol-study | MIT |
+| `window.panels.navigator` | `pl_navigator` | `icons/window.panels.navigator.svg` | sol-study | MIT |
+| `window.panels.notes` | `pl_notes` | `icons/window.panels.notes.svg` | sol-study | MIT |
+| `window.panels.paragraph` | `pl_paragraph` | `icons/window.panels.paragraph.svg` | sol-study | MIT |
+| `window.panels.paths` | `pl_paths` | `icons/window.panels.paths.svg` | sol-study | MIT |
+| `window.panels.patterns` | `app-window-panels-patterns` | `icons/window.panels.patterns.svg` | original | MIT |
+| `window.panels.properties` | `pl_properties` | `icons/window.panels.properties.svg` | sol-study | MIT |
+| `window.panels.swatches` | `pl_swatches` | `icons/window.panels.swatches.svg` | sol-study | MIT |
+| `window.panels.tool.presets` | `pl_toolpresets` | `icons/window.panels.tool.presets.svg` | sol-study | MIT |
+| `window.panels.tools` | `pl_toolpresets` | `icons/window.panels.tool.presets.svg` | sol-study | MIT |
+| `window.restore` | `flotillamaximize` | `icons/window.restore.svg` | sol-study | MIT |

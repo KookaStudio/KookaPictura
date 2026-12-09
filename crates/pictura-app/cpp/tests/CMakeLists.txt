@@ -40,6 +40,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_debug_toolset
     tst_tool_hint_bar
     tst_icon_assets
+    tst_visual_asset_cache
     tst_selftest_report
     tst_dialog_chrome
     tst_keyboard_shortcuts
@@ -213,6 +214,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_last_layer
     tst_layers_panel
     tst_layer_target
+    tst_move_drag_documents
     tst_linked_layers
     tst_layers_panel_fixes
     tst_layers_panel_bundle
@@ -503,6 +505,7 @@ foreach(_driver IN LISTS PICTURA_QT_TEST_DRIVERS)
         list(APPEND _driver_sources ${_test_name}.cpp)
     endforeach()
     add_executable(tst_driver_${_driver} ${_driver_sources})
+    add_dependencies(tst_driver_${_driver} pictura_artwork)
     if(PICTURA_SHELL_SHARED)
         target_link_libraries(tst_driver_${_driver} PRIVATE pictura_shell Qt6::Test
             pictura_test_support)
@@ -539,7 +542,7 @@ foreach(test_name IN LISTS PICTURA_QT_TESTS)
                 ${_share_functions})
 
             set_tests_properties(${_entry} PROPERTIES
-                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PICTURA_TEST_SHARD=${_shard}/${_pictura_suite_shares}"
+                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PICTURA_ARTWORK_ROOT=${PICTURA_ARTWORK_BUILD_DIR};PICTURA_TEST_SHARD=${_shard}/${_pictura_suite_shares}"
                 TIMEOUT 120
             )
         endforeach()
@@ -548,14 +551,22 @@ foreach(test_name IN LISTS PICTURA_QT_TESTS)
             --suite ${test_name}
             -o ${CMAKE_BINARY_DIR}/qt-test-results/${test_name}.xml,junitxml)
         set_tests_properties(${test_name} PROPERTIES
-            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PICTURA_ARTWORK_ROOT=${PICTURA_ARTWORK_BUILD_DIR}"
             TIMEOUT 120
         )
     endif()
 endforeach()
 
+set_property(TEST tst_visual_asset_cache APPEND PROPERTY ENVIRONMENT
+    "PICTURA_ARTWORK_TEST_EXECUTABLE=$<TARGET_FILE:tst_driver_shell>")
+
 add_dependencies(tst_driver_io pictura)
-add_dependencies(tst_driver_shell pictura)
+add_custom_target(pictura_artwork_for_tests
+    COMMAND "${CMAKE_COMMAND}" "-Dsource=${PROJECT_SOURCE_DIR}"
+        "-Ddestination=$<TARGET_FILE_DIR:tst_driver_shell>/artwork"
+        -P "${PROJECT_SOURCE_DIR}/cmake/stage_visual_artwork.cmake"
+    VERBATIM)
+add_dependencies(tst_driver_shell pictura pictura_artwork_for_tests)
 set_property(TEST tst_scripting_host APPEND PROPERTY ENVIRONMENT
     "PICTURA_SCRIPT_TEST_EXECUTABLE=$<TARGET_FILE:pictura>")
 add_dependencies(tst_driver_ui pictura)
@@ -581,7 +592,7 @@ set_tests_properties(tst_ui_localization PROPERTIES TIMEOUT 240)
 # The brush-outline suite maps logical canvas coordinates to QImage device
 # indices; pin the device pixel ratio so the two agree.
 set_tests_properties(tst_brush_outline PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1")
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PICTURA_ARTWORK_ROOT=${PICTURA_ARTWORK_BUILD_DIR};QT_SCALE_FACTOR=1")
 
 
 # Quick Mask runs about 112 s under the 80% CPU budget; give it headroom over

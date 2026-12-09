@@ -188,6 +188,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 `crates/pictura-app/cpp/tool_catalog.cpp` is the list.
 
 - [x] Move
+- [x] Move-tool drags of layers and selected pixels onto another document's
+      tab or tiled or floating canvas, placed under the pointer (Shift
+      centres) and converted to its colour mode and depth (#1770)
 - [x] Rectangular and elliptical marquee
 - [x] Lasso, polygonal lasso and magnetic lasso
 - [x] Magic wand and quick selection
@@ -768,6 +771,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] **The application frame** and its ten top-level menus, with 413 live
       commands. `crates/pictura-app/cpp/commands.cpp`.
 - [x] **App cursor artwork** (#1736) — mapped tool and standard cursor states
+- [x] **External icon and cursor libraries** (#1737) — bundled SVG catalogs, stable JSON bindings, and a persistent render cache
       use the reusable 32×32 SVG library with per-binding hotspot offsets.
 - [x] **Preferences** — General, Interface, Performance, Units and Guides.
       `crates/pictura-app/cpp/preferences_dialog.cpp`.

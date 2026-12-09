@@ -35,6 +35,7 @@
 #include "panels/numeric_field.h"
 #include "panels/spectrum_bar.h"
 #include "theme.h"
+#include "visual_assets.h"
 
 using pictura::Theme;
 using pictura::ThemeToken;
@@ -554,10 +555,10 @@ void DesignSystemTest::lightFamilyTokensAreConsistent()
 
     // The baked select chevron (QSS cannot tint) is chosen per family.
     QVERIFY2(Theme::styleSheet(Theme::ThemeFamily::Dark, 1)
-                 .contains(QStringLiteral(":/ui/select-chevron.svg")),
+                 .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"))),
              "the dark family uses the light-coloured chevron asset");
     QVERIFY2(Theme::styleSheet(Theme::ThemeFamily::Light, 1)
-                 .contains(QStringLiteral(":/ui/select-chevron-light.svg")),
+                 .contains(pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"))),
              "the light family uses the dark-coloured chevron asset");
 }
 
@@ -577,7 +578,7 @@ void DesignSystemTest::contrastShadeFollowsFamily()
 }
 
 // The popup slider's arrow is an inset child of the value box (not a sibling
-// outside its frame), carries the Lucide chevron, and darkens while open.
+// outside its frame), carries the mapped chevron, and darkens while open.
 void DesignSystemTest::numericFieldArrowIsInset()
 {
     pictura::NumericFieldConfig config;
@@ -667,9 +668,9 @@ void DesignSystemTest::inputFamilySharesSurfaceAndFont()
 
 void DesignSystemTest::inputChevronsFollowTheme()
 {
-    const QString dark = QStringLiteral(":/ui/select-chevron.svg");
-    const QString light = QStringLiteral(":/ui/select-chevron-light.svg");
-    const QString disabled = QStringLiteral(":/ui/select-chevron-disabled.svg");
+    const QString dark = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron"));
+    const QString light = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-light"));
+    const QString disabled = pictura::visual_assets::iconPath(QStringLiteral("ui.select-chevron-disabled"));
     for (const auto& [family, resource] : {
              std::pair{Theme::ThemeFamily::Dark, dark},
              std::pair{Theme::ThemeFamily::Light, light},

@@ -29,7 +29,7 @@ bundled icon.
 
 - **WHEN** `icon("panel.menu")` is called
 - **THEN** it returns a non-null icon whose pixmap is non-null at 16 px and the
-  asset is recorded in `assets/icons/lucide-map.json`
+  asset is recorded in `the archived icon source map`
 
 #### Scenario: An unknown id stays null [plg_unknown_null]
 

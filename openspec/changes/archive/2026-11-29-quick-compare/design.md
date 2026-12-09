@@ -111,9 +111,9 @@ with no shortcut, and to `NON_RECORDABLE` (a view, never an action step).
 
 ## Icon
 
-`assets/icons/view.quickCompare.svg` is a custom Lucide-style icon: a rounded
+`assets/icons/view.quickCompare.svg` is a custom outline-style icon: a rounded
 rectangle split by a vertical line, with the left half lightly filled
-(`fill-opacity`). Its entry goes in `lucide-map.json` (custom, base
+(`fill-opacity`). Its entry goes in `the previous outline set-map.json` (custom, base
 `square-split-horizontal`), and it is added to `pictura.qrc`.
 `scripts/check-icon-provenance.py` verifies the mapping.
 `docs/dev/icon-provenance.md` was already behind the map before this change,

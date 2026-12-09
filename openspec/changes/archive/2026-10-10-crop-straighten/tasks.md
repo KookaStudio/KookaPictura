@@ -36,7 +36,7 @@
 
 - [x] 7.1 Preview: the canvas grows to the rotated content's axis-aligned bounding box and the content is not clipped at the old canvas edges; the straighten pivot is fixed at the box centre when the angle is set so moving the box leaves the composite in place (`image_view.cpp`, `image_view_overlays.cpp`, `tools.*`).
 - [x] 7.2 Rotate cursor/gesture: outside the crop box (beyond an 8px resize margin, inside the canvas) always rotates; the crosshair/new-box mode is only outside the canvas; the margin keeps the rotate zone from fighting the resize handles (`crop_grip.h`, `tool_crop.cpp`).
-- [x] 7.3 Crop options-bar icons use Lucide SVGs (swap `arrow-left-right`, spirit-level `angle`, grid `grid-3x3`, cog `settings`, reset `undo-2`, cancel `ban`, apply `check`) instead of text glyphs (`options_bar.cpp`, new `crop.*` assets + `lucide-map.json` + `pictura.qrc`).
+- [x] 7.3 Crop options-bar icons use the previous outline set SVGs (swap `arrow-left-right`, spirit-level `angle`, grid `grid-3x3`, cog `settings`, reset `undo-2`, cancel `ban`, apply `check`) instead of text glyphs (`options_bar.cpp`, new `crop.*` assets + `the previous outline set-map.json` + `pictura.qrc`).
 - [x] 7.4 Crop sub-history refreshes the Edit Undo/Redo enabled state on every session change, so Ctrl+Z reaches the session when the document history is empty (`ToolController::notifyToolSessionChanged`, `frame_build.cpp`).
 - [x] 7.5 Cancel/Escape clears the crop box and angle, discards the session, and stays in the Crop tool with no box drawn, so a fresh drag draws a new box honoring the ratio; the straighten commit uses the stored pivot (`tool_crop.cpp`, `crop_group.rs`).
 - [x] 7.6 Qt Test coverage for the canvas growth, fixed pivot, cancel→init mode, and command-level session undo (`tst_crop_preview.cpp`, `tst_crop_session.cpp`, `tst_crop_grip.cpp`).
@@ -96,7 +96,7 @@
 - [x] 13.6 Folder rows: no brackets around the group icon, 50% smaller glyph, reduced right-column padding (child eyes unaffected).
 - [x] 13.7 Make the visibility toggle responsive (patch the row in place rather than a deferred full model reset).
 - [x] 13.8 Give a group row a chevron so an empty/new nested folder is expandable (`impl_layers.rs`); decide the `group_paths` cross-container rule.
-- [x] 13.9 Qt Test coverage for the new cursors, lock toggle, thumb layout, active thumb, folder rows, and nested-group chevron; add the `link-2`/`unlink-2` assets via `lucide-map.json` + `pictura.qrc`.
+- [x] 13.9 Qt Test coverage for the new cursors, lock toggle, thumb layout, active thumb, folder rows, and nested-group chevron; add the `link-2`/`unlink-2` assets via `the previous outline set-map.json` + `pictura.qrc`.
 
 ## 14. Channels panel parity (#252)
 
@@ -127,7 +127,7 @@
 
 ## 19. Footer chevrons (#252)
 
-- [x] 19.1 Replace the painted chevrons with tinted Lucide icons; add `chevron-up`/`chevron-left` assets via `lucide-map.json` + `pictura.qrc` + the sync script. Keep the existing test hooks. Verify with a Qt Test.
+- [x] 19.1 Replace the painted chevrons with tinted the previous outline set icons; add `chevron-up`/`chevron-left` assets via `the previous outline set-map.json` + `pictura.qrc` + the sync script. Keep the existing test hooks. Verify with a Qt Test.
 
 ## 20. Integration verification
 

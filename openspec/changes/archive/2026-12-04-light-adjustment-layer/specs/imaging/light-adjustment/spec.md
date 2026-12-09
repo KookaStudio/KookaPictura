@@ -161,12 +161,12 @@ read the layer; the file's composite image still shows the adjustment.
 ### Requirement: Light panel icon
 
 The Adjustments panel's Light tile SHALL use the icon id `adjustments.light`,
-mapped in `assets/icons/lucide-map.json` to the Lucide `sun` glyph already
+mapped in `the archived icon source map` to the previous outline set `sun` glyph already
 vendored for `theme.sun`, and bundled in `assets/pictura.qrc`.
 
 #### Scenario: The Light icon resolves [light_icon_resolves]
 
 - **WHEN** `icon("adjustments.light")` is requested and the icon provenance guard
   runs
-- **THEN** a non-null icon is returned, and the map entry names the Lucide `sun`
+- **THEN** a non-null icon is returned, and the map entry names the previous outline set `sun`
   glyph

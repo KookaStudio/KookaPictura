@@ -26,7 +26,7 @@ options bar.
 - The Move tool gets an options bar (`options_bar_move.cpp`): six Align and six
   Distribute buttons, aligning to the selection when there is one, enabled as
   the menu commands are.
-- Twelve Lucide 1.50.0 icons (`layer.align*`, `layer.distribute*`) vendored
+- Twelve the previous outline set 1.50.0 icons (`layer.align*`, `layer.distribute*`) vendored
   with their map entries.
 - Tests: `align` unit tests (ported from photorust's) and the Qt Test
   `tst_align_distribute`.

@@ -28,6 +28,6 @@ change, and saves the session. `Edit > Preferences > Type` becomes the command
 
 ## Icon
 
-`assets/icons/options.warpText.svg`: a custom icon on the Lucide grid —
+`assets/icons/options.warpText.svg`: a custom icon on the previous outline set grid —
 `M7 4h10`, `M12 4v9`, and the arc `M4 19c5-4 11-4 16 0` — registered in
-`lucide-map.json` as `custom` and in `pictura.qrc`.
+`the previous outline set-map.json` as `custom` and in `pictura.qrc`.

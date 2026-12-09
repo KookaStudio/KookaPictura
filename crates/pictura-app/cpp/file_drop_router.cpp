@@ -2,19 +2,24 @@
 
 #include "frame.h"
 #include "frame_place.h"
+#include "frame_transfer.h"
 #include "channel_drag.h"
 #include "document_window.h"
 #include "image_view.h"
+#include "move_drag.h"
 #include "selection_drag.h"
 #include "panels/layers_panel_internal.h"
 
 #include "api/layers_bridge.h"
 #include "api/selection_bridge.h"
+#include "api/engine_bridge.h"
 #include "api/view_bridge.h"
 
 #include <QtCore/QEvent>
 #include <algorithm>
 #include <cstddef>
+#include <optional>
+#include <utility>
 #include <QtCore/QFileInfo>
 #include <QtCore/QMimeData>
 #include <QtCore/QTimer>
@@ -127,6 +132,30 @@ bool FileDropRouter::isOpenView(const void* view) const
     return false;
 }
 
+namespace {
+
+// Where a drop of a Move-tool payload puts its copies: centred on a tab, under
+// the pointer on a canvas (the grab point carried in `mime`), or by the Shift
+// rule. A payload without a grab point (a Layers-panel drag) keeps positions.
+std::pair<DropPlacement, QPoint> dropPlacement(QObject* watched, const QDropEvent* drop)
+{
+    const std::optional<QPointF> grab = moveGrab(drop->mimeData());
+    if (!grab) {
+        return {DropPlacement::Keep, QPoint()};
+    }
+    if (drop->modifiers().testFlag(Qt::ShiftModifier)) {
+        return {DropPlacement::Shift, QPoint()};
+    }
+    auto* canvas = qobject_cast<ImageView*>(watched);
+    if (!canvas) {
+        return {DropPlacement::Centre, QPoint()};
+    }
+    const QPointF travel = canvas->widgetToImage(drop->position()) - *grab;
+    return {DropPlacement::Offset, QPoint(qRound(travel.x()), qRound(travel.y()))};
+}
+
+} // namespace
+
 bool FileDropRouter::routeLayerDrag(QObject* watched, QEvent* event)
 {
     auto* drag = static_cast<QDropEvent*>(event);
@@ -134,41 +163,82 @@ bool FileDropRouter::routeLayerDrag(QObject* watched, QEvent* event)
     if (!mime->hasFormat(kLayerMimeType)) {
         return false;
     }
-    auto* bar = qobject_cast<QTabBar*>(watched);
-    if (!bar && !qobject_cast<ImageView*>(watched)) {
+    if (!qobject_cast<QTabBar*>(watched) && !qobject_cast<ImageView*>(watched)) {
         return false;
     }
     const void* source = layerDragSource(mime);
     if (!isOpenView(source)) {
+        showDropZone(nullptr);
         drag->ignore();
         return true;
     }
     // Hovering a tab brings its document forward, as CS6 does, so the drop can
     // land on its tab or its canvas. The source tab is activated too, so a drag
     // that returns to it targets nothing rather than the last-hovered document.
-    if (bar) {
-        const int tab = bar->tabAt(drag->position().toPoint());
-        if (tab < 0) {
-            drag->ignore();
-            return true;
-        }
-        frame_->setActiveDocumentIndex(tab);
-    }
-    const PictureView* target = frame_->activeView();
-    if (!target || target == source) {
+    // A canvas is its own document's, whichever document is active (#1770).
+    PictureView* target = dragTarget(watched, event);
+    // A target that refuses the source's mode shows no frame and takes no drop.
+    if (!target || target == source
+        || refusesTransfer(*frame_, *static_cast<const PictureView*>(source), *target)) {
+        showDropZone(nullptr);
         drag->ignore();
         return true;
     }
     if (event->type() == QEvent::Drop) {
         const QStringList paths =
             QString::fromUtf8(mime->data(kLayerMimeType)).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        const auto [placement, offset] = dropPlacement(watched, drag);
         // The frame expands the dragged row to the source document's target;
         // the payload still carries one path.
-        if (paths.isEmpty() || !frame_->copyLayersFromDocument(source, paths.first())) {
+        if (paths.isEmpty()
+            || !frame_->copyLayersFromDocument(source, paths.first(), target, placement,
+                                               offset)) {
+            showDropZone(nullptr);
             drag->ignore();
             return true;
         }
     }
+    // The white frame marks where the drop lands until it is released.
+    showDropZone(event->type() == QEvent::Drop ? nullptr : canvasOf(watched));
+    drag->setDropAction(Qt::CopyAction);
+    drag->accept();
+    return true;
+}
+
+bool FileDropRouter::routeMovePixelsDrag(QObject* watched, QEvent* event)
+{
+    auto* drag = static_cast<QDropEvent*>(event);
+    const QMimeData* mime = drag->mimeData();
+    if (!mime->hasFormat(kMovePixelsMime)) {
+        return false;
+    }
+    if (!qobject_cast<QTabBar*>(watched) && !qobject_cast<ImageView*>(watched)) {
+        return false;
+    }
+    auto* source = static_cast<PictureView*>(const_cast<void*>(movePixelsSource(mime)));
+    if (!isOpenView(source)) {
+        showDropZone(nullptr);
+        drag->ignore();
+        return true;
+    }
+    PictureView* target = dragTarget(watched, event);
+    // A target that refuses the source's mode shows no frame and takes no drop.
+    if (!target || target == source
+        || refusesTransfer(*frame_, *static_cast<const PictureView*>(source), *target)) {
+        showDropZone(nullptr);
+        drag->ignore();
+        return true;
+    }
+    if (event->type() == QEvent::Drop) {
+        const auto [placement, offset] = dropPlacement(watched, drag);
+        if (!copySelectionFromDocument(*frame_, source, target, placement, offset)) {
+            showDropZone(nullptr);
+            drag->ignore();
+            return true;
+        }
+    }
+    // The white frame marks where the drop lands until it is released.
+    showDropZone(event->type() == QEvent::Drop ? nullptr : canvasOf(watched));
     drag->setDropAction(Qt::CopyAction);
     drag->accept();
     return true;
@@ -268,13 +338,37 @@ bool FileDropRouter::routeSelectionDrag(QObject* watched, QEvent* event)
     return true;
 }
 
+ImageView* FileDropRouter::canvasOf(QObject* watched) const
+{
+    if (auto* canvas = qobject_cast<ImageView*>(watched)) {
+        return canvas;
+    }
+    // A hovered tab has brought its document forward.
+    return frame_->imageView();
+}
+
+void FileDropRouter::showDropZone(ImageView* canvas)
+{
+    if (dropZone_ && dropZone_ != canvas) {
+        dropZone_->setDropZone(false);
+    }
+    dropZone_ = canvas;
+    if (canvas) {
+        canvas->setDropZone(true);
+    }
+}
+
 bool FileDropRouter::eventFilter(QObject* watched, QEvent* event)
 {
+    if (event->type() == QEvent::DragLeave
+        && (qobject_cast<ImageView*>(watched) || qobject_cast<QTabBar*>(watched))) {
+        showDropZone(nullptr);
+    }
     const bool dragEvent = event->type() == QEvent::DragEnter
         || event->type() == QEvent::DragMove || event->type() == QEvent::Drop;
     if (dragEvent
-        && (routeLayerDrag(watched, event) || routeChannelDrag(watched, event)
-            || routeSelectionDrag(watched, event))) {
+        && (routeLayerDrag(watched, event) || routeMovePixelsDrag(watched, event)
+            || routeChannelDrag(watched, event) || routeSelectionDrag(watched, event))) {
         return true;
     }
     if (event->type() == QEvent::DragEnter || event->type() == QEvent::DragMove) {

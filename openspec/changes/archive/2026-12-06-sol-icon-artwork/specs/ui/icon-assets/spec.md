@@ -150,7 +150,7 @@ on panel backgrounds.
 - **THEN** tool SVGs use the 24×20 viewBox and other SVGs use 24×24. Each
   uses tintable vector geometry and follows the stroke convention
 
-#### Scenario: A gap in Bootstrap has a purpose-drawn glyph [bis_custom_gaps]
+#### Scenario: A gap in upstream has a purpose-drawn glyph [bis_custom_gaps]
 - **WHEN** a control lacks a faithful match in the existing catalog
 - **THEN** its SVG depicts the intended function at 16 and 20 px, reads
   distinctly from adjacent glyphs with different functions, and records the
@@ -161,10 +161,10 @@ on panel backgrounds.
 The system SHALL record every desktop SVG ID and its derivation in
 `assets/icons/app-map.json`. Project SVGs SHALL carry Kooka Pictura's
 MIT artwork license in the source tree, distribution notices, and website
-copies. The previous Lucide-era icon database, its map, and its license
+copies. The previous legacy icon database, its map, and its license
 SHALL be preserved with their provenance for the comparison.
 
-When artwork derives from Bootstrap, its record SHALL include the upstream
+When artwork derives from upstream, its record SHALL include the upstream
 slug, the pinned release SHALL be recorded, and its upstream MIT notice
 SHALL accompany the artwork. Stock regeneration SHALL be deterministic.
 The guard SHALL check coverage of app IDs, public Qt URLs, catalog glyphs,
@@ -173,7 +173,7 @@ missing required attribution.
 
 #### Scenario: License text is present [lia_license]
 - **WHEN** the source tree and website bundle are checked
-- **THEN** the project MIT artwork is attributed, the retained Lucide art is
+- **THEN** the project MIT artwork is attributed, the retained the previous outline set art is
   attributed, and upstream notices accompany any shipped upstream glyphs
 
 #### Scenario: Every icon is mapped [lia_mapped]
@@ -185,7 +185,7 @@ missing required attribution.
 - **THEN** the guard reports the affected ID and exits non-zero
 
 #### Scenario: Pinned stock glyphs are reproducible [bis_sync_stock]
-- **WHEN** stock glyphs are regenerated from the pinned Bootstrap source
+- **WHEN** stock glyphs are regenerated from the pinned upstream source
 - **THEN** the normalized files match the checked-in stock files, and
   repeated regeneration yields identical bytes
 

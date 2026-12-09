@@ -48,19 +48,12 @@ def icon_asset_notices() -> list[str]:
         "",
         "Per-icon provenance is recorded in assets/icons/app-map.json.",
         "",
-        "The legacy comparison preserves Lucide 1.50.0 artwork under ISC",
-        "and Feather-derived artwork under MIT. See LICENSES/Lucide.txt",
-        "and assets/icons/lucide-map.json for the archived attribution.",
-        "",
         "The project-authored desktop and website SVG icons and cursor glyphs are under MIT.",
         "",
         project_mit.rstrip(),
         "",
         "The GitHub and Discord marks are from Simple Icons v15 under CC0-1.0.",
     ]
-    bootstrap_license = ROOT / "LICENSES/Bootstrap-Icons-MIT.txt"
-    if bootstrap_license.is_file():
-        lines += ["", "Bootstrap Icons", "", bootstrap_license.read_text(encoding="utf-8").rstrip()]
     return lines
 
 

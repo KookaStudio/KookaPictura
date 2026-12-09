@@ -65,6 +65,8 @@ jobs:
       - name: Verify the deployed folder
         shell: pwsh
         run: |
+          python scripts/check-icon-provenance.py --staged-root "$env:GITHUB_WORKSPACE\stage\share\kooka-pictura\artwork"
+          if ($LASTEXITCODE -ne 0) { throw "staged artwork check failed" }
           $bin = "$env:GITHUB_WORKSPACE\stage\bin"
           if (-not (Test-Path "$bin\pictura.exe")) { throw "pictura.exe missing from the staging folder" }
           if (-not (Test-Path "$bin\platforms\qwindows.dll")) { throw "qwindows.dll missing from the staging folder" }
@@ -124,6 +126,8 @@ jobs:
           $tmp = "$env:RUNNER_TEMP\portable"
           Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
           Expand-Archive -Path "KookaPictura-$ver-windows-x64-portable.zip" -DestinationPath $tmp
+          python scripts/check-icon-provenance.py --staged-root "$tmp\share\kooka-pictura\artwork"
+          if ($LASTEXITCODE -ne 0) { throw "portable artwork check failed" }
           $log = "$env:GITHUB_WORKSPACE\portable-selftest.log"
           & "$tmp\bin\pictura.exe" --headless --self-test 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "portable self-test exited $LASTEXITCODE" }
@@ -141,6 +145,8 @@ jobs:
           Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
           $install = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList '/S', "/D=$target"
           if ($install.ExitCode -ne 0) { throw "installer exited $($install.ExitCode)" }
+          python scripts/check-icon-provenance.py --staged-root "$target\share\kooka-pictura\artwork"
+          if ($LASTEXITCODE -ne 0) { throw "installed artwork check failed" }
           $log = "$env:GITHUB_WORKSPACE\installed-selftest.log"
           & "$target\bin\pictura.exe" --headless --self-test 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "installed self-test exited $LASTEXITCODE" }

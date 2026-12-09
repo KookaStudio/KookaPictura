@@ -322,7 +322,7 @@ mode to every column.
 
 While a group is hosted in a flyout, its header corner SHALL show a close
 control immediately to the left of the per-widget context-menu button. The
-control SHALL use the bundled Lucide `chevrons-right` glyph (asset id
+control SHALL use the bundled the previous outline set `chevrons-right` glyph (asset id
 `panel.columnsTwo`) and SHALL be hidden while the group is docked or hosted in a
 floating overlay. Activating it SHALL hide the flyout and restore the group to
 its column position. This control and clicking a panel icon in the same column
