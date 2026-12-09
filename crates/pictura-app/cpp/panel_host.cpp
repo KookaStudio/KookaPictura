@@ -185,30 +185,39 @@ PanelColumn* PanelHost::createToolsColumn()
     wirePanelColumn(toolsColumn_);
     centerSplitter_->insertWidget(0, toolsColumn_);
     connect(toolsColumn_, &PanelColumn::closeRequested, this, [this]() {
-        if (!toolsColumn_) {
-            return;
-        }
-        // Closing a floating toolbar must also tear its overlay down, or an
-        // empty grey window is left behind. Re-dock it first so the Window
-        // menu restores it as a splitter pane.
-        if (toolsColumn_->isColumnFloating()) {
-            const PanelSide side = toolsColumn_->side();
-            toolsColumn_->cancelColumnFloat();
-            if (centerSplitter_->indexOf(toolsColumn_) < 0) {
-                centerSplitter_->insertWidget(
-                    side == PanelSide::Left ? 0 : centerSplitter_->count(), toolsColumn_);
-                reapplyColumnStretch();
-            }
-        }
-        toolsColumn_->hide();
-        reapplyColumnStretch();
-        centerSplitter_->update();
+        setToolsVisible(false);
         if (commands_) {
             commands_->refresh();
         }
         requestSessionSave();
     });
     return toolsColumn_;
+}
+
+void PanelHost::setToolsVisible(bool visible)
+{
+    if (!toolsColumn_) {
+        return;
+    }
+    if (visible) {
+        toolsColumn_->show();
+        return;
+    }
+    // Hiding a floating toolbar must also tear its overlay down, or an empty
+    // grey window is left behind. Re-dock it first so the Window menu restores
+    // it as a splitter pane.
+    if (toolsColumn_->isColumnFloating()) {
+        const PanelSide side = toolsColumn_->side();
+        toolsColumn_->cancelColumnFloat();
+        if (centerSplitter_->indexOf(toolsColumn_) < 0) {
+            centerSplitter_->insertWidget(side == PanelSide::Left ? 0 : centerSplitter_->count(),
+                                          toolsColumn_);
+            reapplyColumnStretch();
+        }
+    }
+    toolsColumn_->hide();
+    reapplyColumnStretch();
+    centerSplitter_->update();
 }
 
 PanelColumn* PanelHost::adoptToolsColumn(PanelColumn* column)

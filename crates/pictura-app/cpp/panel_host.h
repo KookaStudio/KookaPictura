@@ -125,6 +125,9 @@ public:
     const QSet<QString>& panelObjectNames() const { return panelNames_; }
     PanelColumn* panelColumn() const { return panelColumn_; }
     PanelColumn* toolsColumn() const { return toolsColumn_; }
+    // Show or hide the Tools panel. Hiding a floating one re-docks it and
+    // removes its overlay, so no empty floating frame is left behind.
+    void setToolsVisible(bool visible);
     int dockRetargetCount() const { return dockRetargetCount_; }
     bool isRestoringSession() const { return restoringPanelSession_; }
 
