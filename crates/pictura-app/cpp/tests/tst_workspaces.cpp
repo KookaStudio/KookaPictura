@@ -757,6 +757,16 @@ void WorkspacesTest::optionsBarSwitcherShowsActive()
 
     window->switchWorkspaceForTest(QStringLiteral("Painting"));
     QCOMPARE(switcher->text(), QStringLiteral("Painting"));
+
+    // A new name re-fits the switcher at once: its text plus the chevron fits
+    // without eliding, and a longer name widens it (#1784).
+    const int narrow = switcher->width();
+    const QString longName = QStringLiteral("Essentials Retouching Long");
+    QVERIFY(window->createWorkspaceForTest(longName));
+    window->switchWorkspaceForTest(longName);
+    QCOMPARE(switcher->text(), longName);
+    QVERIFY(switcher->width() > narrow);
+    QVERIFY(switcher->width() >= switcher->fontMetrics().horizontalAdvance(longName) + 18);
 }
 
 void WorkspacesTest::workspaceMenuSections()

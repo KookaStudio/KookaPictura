@@ -17,5 +17,7 @@ bool available();
 long level(QWidget* window);
 bool hidesOnDeactivate(QWidget* window);
 bool parentIs(QWidget* child, QWidget* parent);
+bool canBecomeKey(QWidget* window);
+bool userResizable(QWidget* window);
 
 } // namespace pictura::native_window

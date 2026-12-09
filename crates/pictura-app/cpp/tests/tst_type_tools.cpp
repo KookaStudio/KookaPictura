@@ -4,13 +4,13 @@
 #include <QtTest/QtTest>
 
 #include "api/transform_api.h"
+#include "cursor_rendering.h"
 #include "icons.h"
 #include "panels/layers_panel.h"
 #include "type_fonts.h"
 #include "type_text_edit.h"
 #include "panels/numeric_field.h"
 #include "selftest_paint_fixture.h"
-
 #include "api/type_api.h"
 
 #include <algorithm>
@@ -599,7 +599,7 @@ void TypeToolsTest::freeTransformRotateCursor()
                 }
             }
         }
-        return n ? sum / n - QPointF(cursor.hotSpot()) : QPointF();
+        return n ? sum / n - QPointF(pictura::cursor_detail::hotspotPixel(cursor)) : QPointF();
     };
     const QPointF tl = inkOffset(atTopLeft);
     const QPointF br = inkOffset(f.canvas->cursor());

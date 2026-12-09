@@ -94,6 +94,11 @@ PanelGroup::PanelGroup(QWidget* parent)
     // QTabBar computes its elision from the bar's own font; match the painted
     // size and weight so a label only elides when it genuinely does not fit.
     applyTabBarFont(tabs_->tabBar());
+    // The stylesheet sizes a tab with the current tab font but the bar elides
+    // with its own; a group outside the column's scale pass (an icon flyout,
+    // a float) would keep a stale, larger font and elide every label (#1784).
+    connect(qApp, &QGuiApplication::fontChanged, this,
+            [this]() { applyTabBarFont(tabs_->tabBar()); });
     layout->addWidget(tabs_);
 
     // M47: a lowered band behind the tab bar and corner paints the header strip

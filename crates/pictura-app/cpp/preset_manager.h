@@ -27,6 +27,7 @@ private:
     void changePage();
     void changeDisplay();
     void pickImport(bool replace);
+    void reclaimFocus();
     void cancelImport();
     void saveSet(const QString& format = {});
     void resetType();

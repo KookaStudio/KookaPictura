@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#include "fonts.h"
+
 #include "visual_assets.h"
 
 #include <QtCore/QPointer>
@@ -859,6 +861,9 @@ void Theme::apply(Theme::ThemeFamily family, int level)
     qApp->setPalette(palette);
     qApp->setStyleSheet(sheet);
     g_appliedStyle = QApplication::style();
+    // Installing the style rebuilds Qt's per-class font table from the
+    // platform theme; put the bundled face back over it.
+    applyBundledClassFonts();
 }
 
 void Theme::apply(int level)

@@ -26,6 +26,11 @@ QFont bundledUiFont();
 // font. Call once after the QApplication exists and before the UI is built.
 void applyBundledUiFont();
 
+// Install the application font for every class the platform theme gives its
+// own font, so no platform class font overrides the bundled face or the UI
+// size. Run again after a style change, which rebuilds the class fonts.
+void applyBundledClassFonts();
+
 // Apply the shared tab-label chrome font to `bar`: the bundled family at the
 // app size minus two pixels, at regular weight as CS6 draws it. QTabBar computes elision from its own
 // font, so the bar font must match the painted label; doing it here keeps the

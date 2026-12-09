@@ -454,9 +454,9 @@ public:
     // Help > Submit Issue: copy the report and open the repository's new-issue
     // page prefilled with it.
     void submitIssue();
-    // The top-right menu-bar chrome: the theme toggle and the GitHub / Discord
-    // links.
+    // Theme and link buttons: the menu-bar corner, or the options bar under a native bar.
     void installMenuCornerButtons();
+    void placeMenuCorner();
     void updateThemeCornerIcon();
 
 Q_SIGNALS:

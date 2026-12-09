@@ -172,20 +172,50 @@ void OptionsBar::showActivePage()
 void OptionsBar::resizeEvent(QResizeEvent* event)
 {
     QToolBar::resizeEvent(event);
+    layoutRightEdge();
+}
+
+void OptionsBar::layoutRightEdge()
+{
     if (!workspaceSwitcher_) {
         return;
     }
     constexpr int kMargin = 4;
+    // Stylesheet 4 px left + 18 px chevron padding + 1 px border; the macOS hint omits them.
+    constexpr int kChrome = 4 + 18 + 2;
     const QSize hint = workspaceSwitcher_->sizeHint();
-    const int switcherWidth = qMin(hint.width(), qMax(0, width() - 2 * kMargin));
-    workspaceSwitcher_->setGeometry(width() - switcherWidth - kMargin,
-                                    (height() - hint.height()) / 2, switcherWidth,
+    const int textWidth = workspaceSwitcher_->fontMetrics().horizontalAdvance(
+        workspaceSwitcher_->text());
+    const int wanted = qMax(hint.width(), textWidth + kChrome);
+    const int switcherWidth = qMin(wanted, qMax(0, width() - 2 * kMargin));
+    int left = width() - switcherWidth - kMargin;
+    workspaceSwitcher_->setGeometry(left, (height() - hint.height()) / 2, switcherWidth,
                                     hint.height());
+    if (trailing_) {
+        const QSize size = trailing_->sizeHint();
+        left = qMax(0, left - size.width() - kMargin);
+        trailing_->setGeometry(left, (height() - size.height()) / 2, size.width(), size.height());
+    }
     if (stack_) {
-        const int reserve = qMax(0, width() - switcherWidth - 2 * kMargin);
+        const int reserve = qMax(0, left - kMargin);
         if (stack_->maximumWidth() != reserve) {
             stack_->setMaximumWidth(reserve);
         }
+    }
+}
+
+void OptionsBar::setTrailingWidget(QWidget* widget)
+{
+    if (trailing_ && trailing_ != widget) {
+        trailing_->hide();
+    }
+    trailing_ = widget;
+    if (widget) {
+        widget->setParent(this);
+        widget->show();
+    }
+    if (isVisible()) {
+        layoutRightEdge();
     }
 }
 
@@ -200,6 +230,10 @@ void OptionsBar::setActiveWorkspace(const QString& name)
 {
     if (workspaceSwitcher_) {
         workspaceSwitcher_->setText(name);
+        // Unshown, the bar has no width: a layout would shrink the window's minimum.
+        if (isVisible()) {
+            layoutRightEdge();
+        }
     }
 }
 

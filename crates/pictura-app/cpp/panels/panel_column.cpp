@@ -118,7 +118,7 @@ PanelColumn::PanelColumn(QWidget* parent)
     columnToggle_ = new QToolButton(header_);
     columnToggle_->setObjectName(QStringLiteral("panelColumnToggle"));
     columnToggle_->setAutoRaise(true);
-    columnToggle_->setFixedSize(18, 18);
+    columnToggle_->setFixedSize(Theme::scaled(18), Theme::scaled(18));
     connect(columnToggle_, &QToolButton::clicked, this, [this]() {
         if (toolsContent_) {
             if (toolsToggleAction_) {
@@ -133,7 +133,7 @@ PanelColumn::PanelColumn(QWidget* parent)
     closeButton_ = new QToolButton(header_);
     closeButton_->setObjectName(QStringLiteral("toolsCloseButton"));
     closeButton_->setAutoRaise(true);
-    closeButton_->setFixedSize(18, 18);
+    closeButton_->setFixedSize(Theme::scaled(18), Theme::scaled(18));
     closeButton_->setIcon(icon(QStringLiteral("panel.close")));
     closeButton_->setIconSize(QSize(Theme::scaled(14), Theme::scaled(14)));
     closeButton_->setToolTip(tr("Close the Tools panel"));
@@ -769,12 +769,23 @@ void PanelColumn::applyUiScale()
             group->applyUiScale();
         }
     }
+    // Floating groups are not in `groups_`; without this their tab bars keep
+    // the old font and elide every label once the UI shrinks (#1784).
+    for (PanelFloat* floatWindow : floats_) {
+        if (floatWindow && floatWindow->group()) {
+            floatWindow->group()->applyUiScale();
+        }
+    }
     if (railMode_) {
         buildIconStrip();
     }
     updateColumnToggle();
     updateMinimumWidth();
     updateResizeGrip();
+    // The tool grid changed size with the scale: re-fit its floating overlay
+    // or docked pane, or the old width leaves an empty, draggable strip
+    // beside the grid, or clips it (#1784).
+    refreshToolsWidth();
 }
 
 void PanelColumn::setPreferredWidth(int width)

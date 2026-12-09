@@ -2,6 +2,7 @@
 
 #include "fonts.h"
 #include "icons.h"
+#include "options_bar.h"
 #include "theme.h"
 
 #include <QtCore/QSize>
@@ -62,8 +63,21 @@ void PicturaMainWindow::installMenuCornerButtons()
     addLink(QStringLiteral("link.github"), tr("Kooka Pictura on GitHub"),
             QStringLiteral("https://github.com/KookaStudio/KookaPictura"));
 
-    menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
+    placeMenuCorner();
     updateThemeCornerIcon();
+}
+
+void PicturaMainWindow::placeMenuCorner()
+{
+    QWidget* corner = themeCornerButton_ ? themeCornerButton_->parentWidget() : nullptr;
+    if (!corner) {
+        return;
+    }
+    if (!menuBar()->isNativeMenuBar()) {
+        menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
+    } else if (optionsBar_) {
+        optionsBar_->setTrailingWidget(corner);
+    }
 }
 
 void PicturaMainWindow::updateThemeCornerIcon()
