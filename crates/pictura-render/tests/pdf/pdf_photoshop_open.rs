@@ -10,7 +10,7 @@
 
 use std::io::Write as _;
 
-use pictura_codec::pdf::photoshop_psd;
+use pictura_codec::pdf::{embedded_psd, photoshop_psd, write_pdf, JpegRequest, PdfEnv, PdfOptions};
 use pictura_core::{Document, TypeSpec};
 
 fn type_doc() -> Document {
@@ -183,4 +183,62 @@ fn photoshop_pdf_reopens_with_its_layers() {
 fn a_pdf_without_photoshop_data_is_not_rebuilt() {
     let pdf = b"%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\ntrailer\n<</Root 1 0 R>>\n%%EOF\n";
     assert!(photoshop_psd(pdf).is_none());
+}
+
+// pdf_photoshop_data_rebuilds
+#[test]
+fn pdf_photoshop_data_rebuilds_the_layers() {
+    let mut doc = type_doc();
+    pictura_codec::set_document_resolution(
+        &mut doc,
+        pictura_codec::Resolution {
+            ppi: 150.0,
+            per_cm: false,
+        },
+    );
+    let env = PdfEnv {
+        jpeg: &|_: &JpegRequest| None,
+        now: 1_792_240_496,
+        entropy: [9; 32],
+        title: "adobe".into(),
+        live_text: None,
+        proof: None,
+        editing_doc: None,
+    };
+    let options = PdfOptions {
+        preserve_editing: true,
+        embed_thumbnails: false,
+        ..PdfOptions::default()
+    };
+    let pdf = write_pdf(&doc, doc.composite.buffer(), &options, &env).expect("writes");
+    let pictura = pictura_codec::read_psd(&embedded_psd(&pdf).expect("Pictura's payload"))
+        .expect("the payload reads");
+    let adobe = pictura_codec::read_psd(&photoshop_psd(&pdf).expect("Photoshop's data"))
+        .expect("the rebuild reads");
+
+    let names = |d: &Document| d.layers.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&adobe), names(&pictura));
+    assert_eq!(names(&adobe), names(&doc));
+    for (a, p) in adobe.layers.iter().zip(pictura.layers.iter()) {
+        let planes = |l: &pictura_core::Layer| {
+            l.channels()
+                .iter()
+                .map(|c| c.data.as_ref().to_vec())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(planes(a), planes(p), "{} pixels", a.name);
+    }
+    let text = |d: &Document| {
+        d.layers
+            .iter()
+            .find_map(|l| l.type_tool().map(|t| t.text.clone()))
+    };
+    assert_eq!(text(&adobe).as_deref(), Some("PDF FROM PHOTOSHOP"));
+    let ppi = |d: &Document| pictura_codec::document_resolution(d).map(|r| r.ppi);
+    assert_eq!(ppi(&adobe), Some(150.0));
+    let plane = (doc.width * doc.height) as usize;
+    assert_eq!(
+        &adobe.composite.data[..3 * plane],
+        &pictura.composite.data[..3 * plane]
+    );
 }

@@ -12,6 +12,7 @@ mod jpx;
 mod linearize;
 mod object;
 mod options;
+mod photoshop;
 mod presets;
 mod print;
 mod read;
@@ -517,28 +518,32 @@ fn build(
         page_dict.set("Annots", Obj::Array(annots));
     }
     if options.preserve_editing {
-        // ponytail: Pictura's own payload (design D6), not Adobe's layout.
+        // Pictura's own payload (design D6) stays first for reopening here;
+        // Photoshop's layout of the same PSD follows for the subset it holds.
         let editing_doc = env.editing_doc.unwrap_or(doc);
+        let payload = editing_payload(editing_doc, composite, options)?;
         let psd = objects.add(Body::Stream(
             Dict::new()
                 .with("Subtype", Obj::name("PicturaPSD"))
                 .with("Filter", Obj::name("FlateDecode")),
-            flate(&editing_payload(editing_doc, composite, options)?),
+            flate(&payload),
         ));
         page_objects.push(psd);
-        page_dict.set("LastModified", Obj::text(&date));
-        page_dict.set(
-            "PieceInfo",
+        let mut piece_info = Dict::new().with(
+            "Pictura",
             Dict::new()
-                .with(
-                    "Pictura",
-                    Dict::new()
-                        .with("LastModified", Obj::text(&date))
-                        .with("Private", Dict::new().with("PSD", Obj::Ref(psd)).into())
-                        .into(),
-                )
+                .with("LastModified", Obj::text(&date))
+                .with("Private", Dict::new().with("PSD", Obj::Ref(psd)).into())
                 .into(),
         );
+        if let Some(data) = photoshop::split(&payload) {
+            piece_info.set(
+                "AdobePhotoshop",
+                photoshop::piece_info(&data, &mut objects, &mut page_objects, &date, minor),
+            );
+        }
+        page_dict.set("LastModified", Obj::text(&date));
+        page_dict.set("PieceInfo", piece_info.into());
     }
     objects.set(page, Body::Obj(page_dict.into()));
     objects.set(
