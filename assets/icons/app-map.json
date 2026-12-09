@@ -928,6 +928,14 @@
       "glyph": "zoomout",
       "asset": "icons/view.zoomOut.svg"
     },
+    "window.maximize": {
+      "glyph": "flotillamaximize",
+      "asset": "icons/window.maximize.svg"
+    },
+    "window.minimize": {
+      "glyph": "flotillaminimize",
+      "asset": "icons/window.minimize.svg"
+    },
     "window.panels.actions": {
       "glyph": "pl_actions",
       "asset": "icons/window.panels.actions.svg"
@@ -1023,6 +1031,10 @@
     "window.panels.tools": {
       "glyph": "pl_toolpresets",
       "asset": "icons/window.panels.tool.presets.svg"
+    },
+    "window.restore": {
+      "glyph": "flotillamaximize",
+      "asset": "icons/window.restore.svg"
     },
     "ui.checkbox-check": {
       "glyph": "ui-checkbox-check",

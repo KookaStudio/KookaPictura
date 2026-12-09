@@ -467,7 +467,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-06 | Status bar readouts and options | Y | Y | Y | Missing | in-scope | — | none | Status bar readouts and options popup remain | UI-1 |
 | P-SHELL-07 | Active layer name in the title bar | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/document_window.cpp; crates/pictura-app/cpp/frame.cpp | none | Multi-selection uses the anchor; title punctuation is approximate | #498 |
 | P-SHELL-08 | Window Arrange: Float, Tile, Cascade, Match, New Window | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #500 |
-| P-SHELL-09 | Document tabs and tear-out/floating windows | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #317 |
+| P-SHELL-09 | Document tabs and tear-out/floating windows | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Floating windows are separate taskbar windows with minimize/maximize, host opened documents as tabs, and carry a per-window zoom and Doc sizes status bar (#1771) | #317 |
 | P-SHELL-10 | Open-document list in the Window menu | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/menu_window_arrange.cpp | none | The open-document list at the bottom of the Window menu | #923 |
 | P-SHELL-11 | Workspaces | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | Essentials, Painting, Photography, and Typography | — |
 | P-SHELL-12 | Keyboard shortcuts editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | The Menus tab ships; the Panel Menus shortcut scope remains | UI-12 |

@@ -997,7 +997,7 @@ void DocumentFloatTest::floatHostingFollowsPlatform()
     DocumentFloatWindow* topLevel = window_->floatWindowForTest(0);
     QVERIFY(topLevel != nullptr);
     QVERIFY(topLevel->isWindow());
-    QCOMPARE(topLevel->windowType(), Qt::Tool);
+    QCOMPARE(topLevel->windowType(), Qt::Window);
     QVERIFY(topLevel->windowFlags().testFlag(Qt::FramelessWindowHint));
     QCOMPARE(topLevel->parentWidget(), static_cast<QWidget*>(window_.get()));
 }
@@ -1016,7 +1016,7 @@ void DocumentFloatTest::floatTopLevelUnderWayland()
     DocumentFloatWindow* floating = window_->floatWindowForTest(2);
     QVERIFY(floating != nullptr);
     QVERIFY(floating->isWindow());
-    QCOMPARE(floating->windowType(), Qt::Tool);
+    QCOMPARE(floating->windowType(), Qt::Window);
     QVERIFY(floating->windowHandle() != nullptr);
     QCOMPARE(floating->windowHandle()->transientParent(), window_->windowHandle());
     window_->setActiveDocumentIndex(0);
@@ -1122,11 +1122,11 @@ void DocumentFloatTest::menuShortcutInFloat()
     QVERIFY(newDoc(QStringLiteral("Floating"), 16, 16));
     DocumentFloatWindow* floating = floatTopLevel(1);
     QVERIFY2(floating != nullptr, "the top-level float becomes the active window");
-    // Offscreen, a parented Qt::Tool window reports active through its parent
+    // Offscreen, a parented top-level window reports active through its parent
     // while QApplication keeps the frame active, so the shortcut map never sees
     // the float as the active window; the reviewer checklist covers it.
     if (QApplication::activeWindow() != floating) {
-        QSKIP("the offscreen platform does not activate a Qt::Tool float");
+        QSKIP("the offscreen platform does not activate a top-level float");
     }
     QVERIFY(!window_->viewAt(0)->has_selection());
     QVERIFY(!window_->viewAt(1)->has_selection());

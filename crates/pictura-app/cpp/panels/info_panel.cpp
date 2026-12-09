@@ -1,5 +1,6 @@
 #include "info_panel.h"
 #include "localization.h"
+#include "status_readouts.h"
 
 #include "api/selection_api.h"
 #include "color_models.h"
@@ -39,16 +40,6 @@ QVector<int> cmykPercents(const QColor& color)
     const CmykPercent inks = rgbToCmyk(color);
     return {int(std::lround(inks.c)), int(std::lround(inks.m)), int(std::lround(inks.y)),
             int(std::lround(inks.k))};
-}
-
-// Photoshop's "Doc:" memory line: kilobytes below a megabyte, else megabytes.
-QString formatBytes(double bytes)
-{
-    if (bytes >= 1024.0 * 1024.0) {
-        return uiNumericLocale().toString(bytes / (1024.0 * 1024.0), 'f', 1)
-            + QLatin1Char('M');
-    }
-    return uiNumericLocale().toString(bytes / 1024.0, 'f', 1) + QLatin1Char('K');
 }
 
 QString capitaliseFirst(QString text)
@@ -766,12 +757,7 @@ void InfoPanel::refreshDocumentRows(int width, int height)
         scaleLabel_->setText(tr("%1 px = %2 %3").arg(pixels, logical, measurement_scale_units(*view_)));
         scaleLabel_->setVisible(showScale_);
     }
-    const ::rust::Vec<double> bytes = document_size_bytes(*view_);
-    if (bytes.size() == 2) {
-        docLabel_->setText(tr("Doc: %1/%2").arg(formatBytes(bytes[0]), formatBytes(bytes[1])));
-    } else {
-        docLabel_->clear();
-    }
+    docLabel_->setText(documentSizesText(view_));
 
     refreshSamplers();
 }

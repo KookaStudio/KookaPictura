@@ -39,6 +39,10 @@ private:
 // show `—` without a document; the memory ones need none.
 QString statusReadoutText(const QString& key, PictureView* view, EfficiencyMeter& efficiency);
 
+// CS6's document-sizes line, `Doc: <used>/<limit>`, or empty without a
+// document. Shared by the Info panel and a floating window's status bar.
+QString documentSizesText(PictureView* view);
+
 // Whether `key` reads the governor and so goes stale without an event.
 bool statusReadoutIsLive(const QString& key);
 

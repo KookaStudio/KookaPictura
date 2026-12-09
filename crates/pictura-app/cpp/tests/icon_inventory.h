@@ -57,7 +57,8 @@ inline constexpr const char* existingSvgIconIds[] = {
     "tool.smudge", "tool.sponge", "tool.spothealingbrush", "tool.verticaltype",
     "tool.verticaltypemask", "tool.zoom", "view.actualPixels", "view.fitOnScreen", "view.options",
     "view.quickCompare", "view.screenMode.full", "view.screenMode.fullWithMenuBar",
-    "view.screenMode.standard", "view.zoomIn", "view.zoomOut", "window.panels.actions",
+    "view.screenMode.standard", "view.zoomIn", "view.zoomOut", "window.maximize",
+    "window.minimize", "window.panels.actions",
     "window.panels.adjustments", "window.panels.brushes", "window.panels.channels",
     "window.panels.character", "window.panels.characterStyles", "window.panels.cloneSource",
     "window.panels.color", "window.panels.glyphs", "window.panels.gradients",
@@ -65,7 +66,7 @@ inline constexpr const char* existingSvgIconIds[] = {
     "window.panels.layer.comps", "window.panels.layers", "window.panels.navigator",
     "window.panels.notes", "window.panels.paragraph", "window.panels.paths",
     "window.panels.patterns", "window.panels.properties", "window.panels.swatches",
-    "window.panels.tool.presets", "window.panels.tools",
+    "window.panels.tool.presets", "window.panels.tools", "window.restore",
 };
 
 inline constexpr const char* existingStylesheetSvgIds[] = {

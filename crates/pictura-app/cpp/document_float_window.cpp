@@ -1,10 +1,14 @@
 #include "document_float_window.h"
+#include "document_window.h"
 #include "icons.h"
 
+#include "panels/numeric_field.h"
 #include "panels/panel_column.h"
 #include "tab_spinner.h"
+#include "theme.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QSignalBlocker>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
@@ -16,6 +20,9 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QTabBar>
+#include <QtWidgets/QTabWidget>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 namespace pictura {
@@ -41,6 +48,21 @@ QRect floatBounds(const QWidget* floating)
         screen = QGuiApplication::primaryScreen();
     }
     return screen ? screen->availableGeometry() : QRect();
+}
+
+// A 16 px header control drawn from `iconId`, like the tab close button.
+QToolButton* makeHeaderButton(const QString& objectName, const QString& iconId,
+                              const QString& tooltip, QWidget* parent)
+{
+    auto* button = new QToolButton(parent);
+    button->setObjectName(objectName);
+    button->setIcon(pictura::icon(iconId));
+    button->setIconSize(QSize(12, 12));
+    button->setFixedSize(16, 16);
+    button->setAutoRaise(true);
+    button->setCursor(pictura::cursor(Qt::ArrowCursor));
+    button->setToolTip(tooltip);
+    return button;
 }
 
 // The header: press activates the window and starts a drag (with Ctrl, a
@@ -222,7 +244,11 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     if (PanelFloat::childOverlayForcedForTest()) {
         setWindowFlags(Qt::Widget);
     } else {
-        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+        // A normal top-level window (not a tool window) so the desktop shows it
+        // as its own object, with the application icon, and can minimize it to
+        // the taskbar. It stays transient for the frame through its parent.
+        setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+        setWindowIcon(pictura::icon(QStringLiteral("app")));
     }
     setAttribute(Qt::WA_StyledBackground, true);
     setMinimumSize(kMinWidth, kMinHeight);
@@ -237,6 +263,22 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     headerLayout->setSpacing(4);
     title_ = new DocumentWindowTitle(header_);
     headerLayout->addWidget(title_, 1);
+    minimize_ = makeHeaderButton(QStringLiteral("documentFloatMinimize"),
+                                 QStringLiteral("window.minimize"), tr("Minimize"), header_);
+    connect(minimize_, &QToolButton::clicked, this, [this]() {
+        // Minimize to the taskbar, where the desktop shows this window as its
+        // own object. A child overlay (tests) has no taskbar, so it hides.
+        if (isWindow()) {
+            showMinimized();
+        } else {
+            hide();
+        }
+    });
+    headerLayout->addWidget(minimize_);
+    maximize_ = makeHeaderButton(QStringLiteral("documentFloatMaximize"),
+                                 QStringLiteral("window.maximize"), tr("Maximize"), header_);
+    connect(maximize_, &QToolButton::clicked, this, [this]() { setMaximized(!maximized_); });
+    headerLayout->addWidget(maximize_);
     auto* close = new TabCloseButton(header_);
     close->setObjectName(QStringLiteral("documentFloatClose"));
     close_ = close;
@@ -250,25 +292,164 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     headerLayout->addWidget(close);
     layout->addWidget(header_);
 
-    body_ = new QWidget(this);
-    body_->setObjectName(QStringLiteral("documentFloatBody"));
-    bodyLayout_ = new QVBoxLayout(body_);
-    bodyLayout_->setContentsMargins(0, 0, 0, 0);
-    bodyLayout_->setSpacing(0);
-    layout->addWidget(body_, 1);
+    tabs_ = new QTabWidget(this);
+    tabs_->setObjectName(QStringLiteral("documentFloatTabs"));
+    tabs_->setDocumentMode(true);
+    tabs_->setMovable(false);
+    tabs_->setTabsClosable(true);
+    layout->addWidget(tabs_, 1);
+    connect(tabs_, &QTabWidget::currentChanged, this, [this](int index) {
+        if (DocWindow* window = windows_.value(index)) {
+            if (onTabActivated) {
+                onTabActivated(window);
+            }
+        }
+    });
+    connect(tabs_->tabBar(), &QTabBar::tabCloseRequested, this, [this](int index) {
+        if (DocWindow* window = windows_.value(index)) {
+            if (onTabCloseRequested) {
+                onTabCloseRequested(window);
+            }
+        }
+    });
+
+    statusBar_ = new QWidget(this);
+    statusBar_->setObjectName(QStringLiteral("documentFloatStatusBar"));
+    statusBar_->setFixedHeight(Theme::scaled(24));
+    auto* statusLayout = new QHBoxLayout(statusBar_);
+    // Keep the readouts clear of the corner grip.
+    statusLayout->setContentsMargins(6, 0, kGripSize + 2, 0);
+    statusLayout->setSpacing(8);
+    NumericFieldConfig zoomConfig;
+    zoomConfig.minimum = 1;
+    zoomConfig.maximum = 3200;
+    zoomConfig.decimals = 0;
+    zoomConfig.suffix = QStringLiteral("%");
+    zoomConfig.namePrefix = QStringLiteral("documentFloatZoom");
+    zoomConfig.objectName = QStringLiteral("documentFloatZoomField");
+    zoom_ = new NumericField(QString(), zoomConfig, statusBar_);
+    zoom_->setFixedHeight(Theme::scaled(20));
+    zoom_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    statusLayout->addWidget(zoom_);
+    docSizes_ = new QLabel(statusBar_);
+    docSizes_->setObjectName(QStringLiteral("documentFloatDocSizes"));
+    docSizes_->setTextFormat(Qt::PlainText);
+    statusLayout->addWidget(docSizes_, 1);
+    layout->addWidget(statusBar_);
+    connect(zoom_, &NumericField::valueCommitted, this, [this](double percent) {
+        if (onZoomCommitted) {
+            onZoomCommitted(percent);
+        }
+    });
 
     grip_ = new DocumentFloatGrip(this);
 }
 
-void DocumentFloatWindow::setPage(QWidget* page)
+void DocumentFloatWindow::addPage(DocWindow* window, QWidget* page, const QString& label)
 {
+    if (!window || !page || pages_.contains(window)) {
+        return;
+    }
+    pages_.insert(window, page);
+    windows_.append(window);
+    {
+        const QSignalBlocker blocker(tabs_);
+        tabs_->addTab(page, label);
+    }
+    page->show();
+    grip_->raise();
+}
+
+void DocumentFloatWindow::removePage(DocWindow* window)
+{
+    QWidget* page = pages_.take(window);
+    windows_.removeOne(window);
+    if (page) {
+        const int index = tabs_->indexOf(page);
+        if (index >= 0) {
+            const QSignalBlocker blocker(tabs_);
+            tabs_->removeTab(index);
+        }
+    }
+    if (windows_.isEmpty()) {
+        setLabel(QString(), false);
+        setStatusReadouts(0, QString());
+    } else if (onTabActivated) {
+        // The tab that is now current takes over the header and status bar.
+        onTabActivated(activeWindow());
+    }
+}
+
+QWidget* DocumentFloatWindow::takePage(DocWindow* window)
+{
+    QWidget* page = pages_.value(window);
+    if (!page) {
+        return nullptr;
+    }
+    const int index = tabs_->indexOf(page);
+    if (index >= 0) {
+        const QSignalBlocker blocker(tabs_);
+        tabs_->removeTab(index);
+    }
+    pages_.remove(window);
+    windows_.removeOne(window);
+    return page;
+}
+
+void DocumentFloatWindow::insertPage(DocWindow* window, QWidget* page, int index,
+                                     const QString& label)
+{
+    if (!window || !page || pages_.contains(window)) {
+        return;
+    }
+    pages_.insert(window, page);
+    windows_.insert(qBound(0, index, windows_.size()), window);
+    {
+        const QSignalBlocker blocker(tabs_);
+        tabs_->insertTab(qBound(0, index, tabs_->count()), page, label);
+    }
+    page->show();
+    setActiveWindow(window);
+    grip_->raise();
+}
+
+int DocumentFloatWindow::indexOfWindow(const DocWindow* window) const
+{
+    return windows_.indexOf(const_cast<DocWindow*>(window));
+}
+
+QWidget* DocumentFloatWindow::page() const
+{
+    return tabs_->currentWidget();
+}
+
+DocWindow* DocumentFloatWindow::activeWindow() const
+{
+    return windows_.value(tabs_->currentIndex());
+}
+
+void DocumentFloatWindow::setActiveWindow(DocWindow* window)
+{
+    const int index = windows_.indexOf(window);
+    if (index >= 0 && tabs_->currentIndex() != index) {
+        tabs_->setCurrentIndex(index);
+    }
+}
+
+void DocumentFloatWindow::setPageLabel(const DocWindow* window, const QString& label, bool dirty)
+{
+    QWidget* page = pages_.value(const_cast<DocWindow*>(window));
     if (!page) {
         return;
     }
-    page_ = page;
-    bodyLayout_->addWidget(page);
-    page->show();
-    grip_->raise();
+    const int index = tabs_->indexOf(page);
+    if (index >= 0) {
+        tabs_->setTabText(index, label + (dirty ? QStringLiteral(" *") : QString()));
+        tabs_->setTabToolTip(index, label);
+    }
+    if (activeWindow() == window) {
+        setLabel(label, dirty);
+    }
 }
 
 void DocumentFloatWindow::setLabel(const QString& label, bool dirty)
@@ -285,6 +466,68 @@ QString DocumentFloatWindow::headerText() const
 QAbstractButton* DocumentFloatWindow::closeButton() const
 {
     return close_;
+}
+
+QAbstractButton* DocumentFloatWindow::minimizeButton() const
+{
+    return minimize_;
+}
+
+QAbstractButton* DocumentFloatWindow::maximizeButton() const
+{
+    return maximize_;
+}
+
+QWidget* DocumentFloatWindow::zoomField() const
+{
+    return zoom_;
+}
+
+QWidget* DocumentFloatWindow::docSizesLabel() const
+{
+    return docSizes_;
+}
+
+void DocumentFloatWindow::setStatusReadouts(int zoomPercent, const QString& docSizes)
+{
+    if (zoom_) {
+        zoom_->setValue(zoomPercent);
+    }
+    if (docSizes_) {
+        docSizes_->setText(docSizes);
+    }
+}
+
+void DocumentFloatWindow::setMaximized(bool maximized)
+{
+    if (maximized_ == maximized) {
+        return;
+    }
+    if (maximized) {
+        restoreGeometry_ = globalGeometry();
+        maximized_ = true;
+        grip_->hide();
+        // Full size above the application: the screen's available area for a
+        // top-level window, the host's rect for the child-overlay test mode.
+        const QRect bounds = floatBounds(this);
+        if (bounds.isValid()) {
+            setGlobalGeometry(bounds);
+        }
+    } else {
+        maximized_ = false;
+        grip_->show();
+        setGlobalGeometry(restoreGeometry_);
+    }
+    updateWindowButtons();
+}
+
+void DocumentFloatWindow::updateWindowButtons()
+{
+    if (maximize_) {
+        maximize_->setIcon(pictura::icon(maximized_ ? QStringLiteral("window.restore")
+                                                     : QStringLiteral("window.maximize")));
+        maximize_->setToolTip(maximized_ ? tr("Restore") : tr("Maximize"));
+    }
 }
 
 QRect DocumentFloatWindow::globalGeometry() const
@@ -307,6 +550,10 @@ void DocumentFloatWindow::setGlobalGeometry(const QRect& geometry)
 
 void DocumentFloatWindow::beginDrag(const QPoint& globalPos)
 {
+    // A maximized window stays in the document area; restore it to move it.
+    if (maximized_) {
+        return;
+    }
     dragging_ = true;
     dragMoved_ = false;
     dragStart_ = globalPos;

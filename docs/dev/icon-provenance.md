@@ -244,6 +244,8 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `view.screenMode.standard` | `standardscreen` | `icons/view.screenMode.standard.svg` | sol-study | MIT |
 | `view.zoomIn` | `zoomin` | `icons/view.zoomIn.svg` | sol-study | MIT |
 | `view.zoomOut` | `zoomout` | `icons/view.zoomOut.svg` | sol-study | MIT |
+| `window.maximize` | `flotillamaximize` | `icons/window.maximize.svg` | sol-study | MIT |
+| `window.minimize` | `flotillaminimize` | `icons/window.minimize.svg` | sol-study | MIT |
 | `window.panels.actions` | `pl_actions` | `icons/window.panels.actions.svg` | sol-study | MIT |
 | `window.panels.adjustments` | `pl_adjustment` | `icons/window.panels.adjustments.svg` | sol-study | MIT |
 | `window.panels.brushes` | `pl_brushes` | `icons/window.panels.brushes.svg` | sol-study | MIT |
@@ -268,3 +270,4 @@ glyphs retain their Simple Icons attribution under CC0-1.0.
 | `window.panels.swatches` | `pl_swatches` | `icons/window.panels.swatches.svg` | sol-study | MIT |
 | `window.panels.tool.presets` | `pl_toolpresets` | `icons/window.panels.tool.presets.svg` | sol-study | MIT |
 | `window.panels.tools` | `pl_toolpresets` | `icons/window.panels.tool.presets.svg` | sol-study | MIT |
+| `window.restore` | `flotillamaximize` | `icons/window.restore.svg` | sol-study | MIT |
