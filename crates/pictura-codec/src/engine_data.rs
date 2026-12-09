@@ -203,7 +203,9 @@ pub fn extract_style(root: &EngineValue, fonts: &[String]) -> TextStyle {
         faux_italic: pick_bool("FauxItalic").unwrap_or(false),
         standard_ligatures: pick_bool("Ligatures").unwrap_or(true),
         contextual_alternates: pick_bool("ContextualLigatures").unwrap_or(true),
-        discretionary_ligatures: pick_bool("DiscretionaryLigatures").unwrap_or(false),
+        discretionary_ligatures: pick_bool("DLigatures")
+            .or_else(|| pick_bool("DiscretionaryLigatures"))
+            .unwrap_or(false),
         swash: pick_bool("Swash").unwrap_or(false),
         oldstyle: pick_bool("OldStyle").unwrap_or(false),
         stylistic_alternates: pick_bool("StylisticAlternates").unwrap_or(false),

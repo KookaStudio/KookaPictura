@@ -72,6 +72,14 @@ solid fill, type, and smart object.
 | `vector_mask_vsms.psd` | RGB | 8x8 | `Base` pixel layer + `Shape` `vscg` solid-fill layer whose only vector mask is a closed `(1,1)-(5,5)` `vsms` (`VECTOR_MASK_SETTING2`); no `vmsk` |
 | `engine_data.bin` | — | 692 B | synthetic EngineData blob (not a PSD), authored by `scripts/generate-fixtures.py` through psd-tools' `EngineData` writer |
 
+`photoshop_type_layout.txt` is not authored by the script. It is the key layout
+of one point-type layer's EngineData in a PSD the owner saved from Adobe
+Photoshop CC 2015: every key path (list items written `[]`) and its value
+kind (`dict`, `list`, `int`, `real`, `bool`, `string`), sorted. It holds no
+values, text or Adobe bytes, only the structure the text engine expects. The
+`type_layout_matches_photoshop_reference` test (#1781) checks Pictura's
+from-scratch EngineData against it.
+
 `engine_data.bin` is a minimal, synthetic `EngineData` value: a font set
 (`AdobeInvisFont`, `MyriadPro-Regular`), one `StyleRun` whose first run resolves
 to `MyriadPro-Regular` at size `150.0` with fill `[1,1,1,1]`, a paragraph run
