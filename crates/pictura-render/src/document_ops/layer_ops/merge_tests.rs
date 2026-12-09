@@ -573,6 +573,21 @@ fn merge_clipping_mask_applies_coverage_once() {
 }
 
 #[test]
+fn merge_clipping_mask_keeps_a_background_base() {
+    let mut background = solid("Background", rect(4, 4), 100, 100, 100, 255);
+    background.background = true;
+    let mut clipped = solid("clipped", rect(4, 4), 200, 50, 0, 255);
+    clipped.clipping = true;
+    let mut doc = doc_with(4, 4, vec![background, clipped]);
+
+    let outcome = merge_scope(&mut doc, MergeScope::ClippingMask("1")).unwrap();
+    assert_eq!(outcome.replaced, 2);
+    assert_eq!(doc.layers.len(), 1);
+    assert!(doc.layers[0].background, "the Background flag survives");
+    assert_eq!(doc.layers[0].name, "Background");
+}
+
+#[test]
 fn clipping_mask_refuses_non_raster_base() {
     let mut doc = doc_with(
         4,

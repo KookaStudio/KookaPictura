@@ -114,6 +114,34 @@ fn codec_reads_and_round_trips_the_pixel_data_irrelevant_flag() {
 }
 
 #[test]
+fn codec_round_trips_a_clip_above_the_background() {
+    let mut doc = read_fixture("vector_fill.psd");
+    let mut background = doc.layers[0].clone();
+    background.name = "Background".into();
+    background.background = true;
+    let mut clipped = doc.layers[1].clone();
+    clipped.clipping = true;
+    doc.layers = pictura_core::LayerStack::from_layers(vec![background, clipped]);
+
+    for (bytes, format) in [
+        (pictura_codec::write_psd(&doc).expect("writes PSD"), "PSD"),
+        (pictura_codec::write_psb(&doc).expect("writes PSB"), "PSB"),
+    ] {
+        let back = pictura_codec::read_psd(&bytes).expect("re-reads");
+        assert_eq!(back.layers.len(), 2, "{format}");
+        assert!(
+            back.layers[0].background,
+            "{format}: the Background stays bottom-most"
+        );
+        assert_eq!(back.layers[0].name, "Background", "{format}");
+        assert!(
+            back.layers[1].clipping,
+            "{format}: the clip flag survives the round trip"
+        );
+    }
+}
+
+#[test]
 fn codec_preserves_a_clear_flag_on_vector_masked_fill_layers() {
     let doc = read_fixture("vector_mask.psd");
     assert!(doc.layers.iter().all(|layer| !layer.pixel_data_irrelevant));

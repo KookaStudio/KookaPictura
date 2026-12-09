@@ -143,12 +143,6 @@ Reverse, Delete, and Ungroup commands defined by
   bottom child
 - **THEN** its clipping flag is cleared and the parent container is normalized
 
-#### Scenario: Reverse never leaves a clip on the Background
-
-- **WHEN** Reverse places a clipped layer directly above the Background
-- **THEN** the Background itself is not clipped and the run above it remains
-  clipped to it
-
 #### Scenario: Reverse never leaves a clipped bottom layer
 
 - **WHEN** Reverse places a clipped layer at the bottom of a container
