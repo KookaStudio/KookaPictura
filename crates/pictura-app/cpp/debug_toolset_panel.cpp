@@ -633,7 +633,7 @@ void DebugToolsetPanel::refreshNow()
     apply(readings ? sampler_->sample(*readings) : DebugSnapshot{}, readings.has_value());
 }
 
-void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
+void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLiveReadings)
 {
     const auto set = [this](const QString& key, const QString& text) {
         if (QLabel* row = rows_.value(key)) {
@@ -642,7 +642,7 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
     };
     const QString unavailable = tr("n/a");
     const auto setCounter = [&](const QString& key, const QString& text) {
-        set(key, hasLinuxReadings ? text : unavailable);
+        set(key, hasLiveReadings ? text : unavailable);
     };
     const auto push = [this](const QString& key, double sample) {
         HistoryChart* chart = charts_.value(key);
@@ -654,7 +654,7 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
         chart->setSeries(series);
     };
     setCounter(QStringLiteral("ram"), formatBytes(s.processRss));
-    setCounter(QStringLiteral("swap"), formatBytes(s.processSwap));
+    setCounter(QStringLiteral("swap"), s.processSwapKnown ? formatBytes(s.processSwap) : unavailable);
     setCounter(QStringLiteral("cpu"), s.processCpu ? percentText(*s.processCpu) : waiting());
     setCounter(QStringLiteral("threads"), QString::number(s.processThreads));
     const QString metricsJson = metrics_ ? metrics_() : QString();
@@ -696,9 +696,11 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
     setCounter(QStringLiteral("faults"), tr("minor %1, major %2")
                                       .arg(countRateText(s.minorFaultsPerSec),
                                            countRateText(s.majorFaultsPerSec)));
-    setCounter(QStringLiteral("ctx"), tr("voluntary %1, involuntary %2")
-                                   .arg(countRateText(s.ctxVoluntaryPerSec),
-                                        countRateText(s.ctxInvoluntaryPerSec)));
+    setCounter(QStringLiteral("ctx"), !s.contextSwitchesKnown
+                                          ? unavailable
+                                          : tr("voluntary %1, involuntary %2")
+                                                .arg(countRateText(s.ctxVoluntaryPerSec),
+                                                     countRateText(s.ctxInvoluntaryPerSec)));
     QStringList jobLines;
     for (const JobInFlight& job : s.jobs) {
         jobLines << tr("%1 %2 s").arg(job.kind).arg(static_cast<int>(job.seconds));
@@ -723,7 +725,7 @@ void DebugToolsetPanel::apply(const DebugSnapshot& s, bool hasLinuxReadings)
             groupChart_->push(name, percent);
         }
     }
-    if (hasLinuxReadings) {
+    if (hasLiveReadings) {
         push(QStringLiteral("ram"), static_cast<double>(s.processRss));
     }
     if (s.processCpu) {

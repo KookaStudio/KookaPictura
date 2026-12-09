@@ -40,6 +40,7 @@
 #include "document_tabs.h"
 #include "image_size_dialog.h"
 #include "image_view.h"
+#include "native_window_macos.h"
 #include "panels/panel_column.h"
 #include "preferences_dialog.h"
 #include "tool_options.h"
@@ -200,6 +201,7 @@ private slots:
     void inactiveCanvasShowsCursor();
     void floatHeaderShowsMarker();
     void floatHostingFollowsPlatform();
+    void floatOnMacosIsNormalLevelChild();
     void floatTopLevelUnderWayland();
     void floatCloseClosesDocument();
     void headerMenuEntries();
@@ -1000,6 +1002,34 @@ void DocumentFloatTest::floatHostingFollowsPlatform()
     QCOMPARE(topLevel->windowType(), Qt::Tool);
     QVERIFY(topLevel->windowFlags().testFlag(Qt::FramelessWindowHint));
     QCOMPARE(topLevel->parentWidget(), static_cast<QWidget*>(window_.get()));
+}
+
+// On macOS the float is a normal-level child of the frame's window that stays
+// shown on deactivation, so dialogs open above it (#1778). The native checks
+// need the Cocoa plugin; CTest runs offscreen, so there only the request is
+// checked.
+void DocumentFloatTest::floatOnMacosIsNormalLevelChild()
+{
+#ifndef Q_OS_MACOS
+    QSKIP("macOS window levels apply only to the macOS build");
+#else
+    QVERIFY(newDoc(QStringLiteral("Mac"), 32, 32));
+    PanelFloat::setForceChildOverlayForTest(false);
+    QVERIFY(window_->floatDocumentForTest(0));
+    DocumentFloatWindow* floatWindow = window_->floatWindowForTest(0);
+    QVERIFY(floatWindow != nullptr);
+    QVERIFY(floatWindow->testAttribute(Qt::WA_MacAlwaysShowToolWindow));
+    if (!pictura::native_window::available()) {
+        QSKIP("the native level and parent need the cocoa platform plugin");
+    }
+    window_->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    floatWindow->show();
+    QVERIFY(QTest::qWaitForWindowExposed(floatWindow));
+    QTRY_VERIFY(pictura::native_window::parentIs(floatWindow, window_.get()));
+    QCOMPARE(pictura::native_window::level(floatWindow), 0L);
+    QVERIFY(!pictura::native_window::hidesOnDeactivate(floatWindow));
+#endif
 }
 
 // With the window drag forced the float is hosted as on Wayland, and a header

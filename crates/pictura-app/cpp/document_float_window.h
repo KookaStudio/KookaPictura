@@ -43,7 +43,8 @@ private:
 // A floating document window: a header (label, modified marker, close
 // control) over one document window's page, with a corner resize grip. It is a
 // frameless `Qt::Tool` top-level window parented to (so transient for) the
-// frame; `PanelFloat::setForceChildOverlayForTest` makes it a child overlay of
+// frame (on macOS a normal-level child window of the frame's, so dialogs open
+// above it); `PanelFloat::setForceChildOverlayForTest` makes it a child overlay of
 // the frame instead, for the offscreen geometry tests. The frame owns the
 // document state; the float only reports what the user does to it.
 class DocumentFloatWindow : public QWidget {

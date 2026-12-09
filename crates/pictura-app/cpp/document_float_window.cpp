@@ -1,10 +1,12 @@
 #include "document_float_window.h"
 #include "icons.h"
+#include "native_window_macos.h"
 
 #include "panels/panel_column.h"
 #include "tab_spinner.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QTimer>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
@@ -223,6 +225,10 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
         setWindowFlags(Qt::Widget);
     } else {
         setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+#ifdef Q_OS_MACOS
+        // Without it Cocoa hides a tool window whenever Pictura deactivates.
+        setAttribute(Qt::WA_MacAlwaysShowToolWindow, true);
+#endif
     }
     setAttribute(Qt::WA_StyledBackground, true);
     setMinimumSize(kMinWidth, kMinHeight);
@@ -376,6 +382,14 @@ bool DocumentFloatWindow::event(QEvent* event)
 {
     if (event->type() == QEvent::WindowActivate && isWindow() && onActivated) {
         onActivated();
+    }
+    if (event->type() == QEvent::Show && isWindow() && native_window::available()) {
+        // The show event precedes the native order-in; attach once it is done.
+        QTimer::singleShot(0, this, [this] {
+            if (isVisible()) {
+                native_window::attachAsNormalChild(this, parentWidget());
+            }
+        });
     }
     return QWidget::event(event);
 }
