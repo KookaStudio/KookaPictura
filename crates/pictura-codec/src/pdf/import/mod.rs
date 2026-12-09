@@ -2,6 +2,7 @@
 //! and page renders through Ghostscript (design D2, D3), and Images mode over
 //! a minimal object reader (D4).
 
+mod artwork_paths;
 #[cfg(test)]
 mod hostile_tests;
 mod images;
@@ -12,6 +13,7 @@ mod tests;
 
 use std::path::Path;
 
+pub use artwork_paths::artwork_paths;
 pub use images::PdfImage;
 pub use native::NativeRender;
 

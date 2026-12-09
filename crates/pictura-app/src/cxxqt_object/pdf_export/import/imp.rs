@@ -11,6 +11,8 @@ use ffi::ImportTarget;
 
 mod vector;
 pub use vector::*;
+mod paste_paths;
+pub use paste_paths::*;
 mod relink;
 pub use relink::*;
 

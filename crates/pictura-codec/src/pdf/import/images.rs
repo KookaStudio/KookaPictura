@@ -32,9 +32,9 @@ pub(crate) struct Listed {
     pub sources: Vec<ImageSource>,
 }
 
-struct PageEntry {
-    resources: Option<Object>,
-    contents: Option<Object>,
+pub(crate) struct PageEntry {
+    pub(crate) resources: Option<Object>,
+    pub(crate) contents: Option<Object>,
 }
 
 /// The distinct images of every page, in page order: XObjects (including those
@@ -106,7 +106,7 @@ pub(crate) fn list_images(file: &PdfObjects) -> Option<Listed> {
 
 /// Each leaf page's effective `/Resources` and `/Contents` (resources are
 /// inherited from its ancestors).
-fn collect_pages(
+pub(crate) fn collect_pages(
     file: &PdfObjects,
     node: &Object,
     inherited: Option<&Object>,
@@ -196,7 +196,7 @@ fn size(file: &PdfObjects, dict: &Dict, key: &str) -> Option<u32> {
     (value > 0 && value <= i64::from(u32::MAX)).then_some(value as u32)
 }
 
-fn content_bytes(file: &PdfObjects, contents: &Object) -> Option<Vec<u8>> {
+pub(crate) fn content_bytes(file: &PdfObjects, contents: &Object) -> Option<Vec<u8>> {
     let items: Vec<&Object> = match file.resolve(contents) {
         Object::Array(items) => items.iter().collect(),
         other => vec![other],
@@ -215,11 +215,11 @@ fn content_bytes(file: &PdfObjects, contents: &Object) -> Option<Vec<u8>> {
     (!out.is_empty()).then_some(out)
 }
 
-fn is_space(b: u8) -> bool {
+pub(crate) fn is_space(b: u8) -> bool {
     matches!(b, b'\0' | b'\t' | b'\n' | b'\x0c' | b'\r' | b' ')
 }
 
-fn is_delimiter(b: u8) -> bool {
+pub(crate) fn is_delimiter(b: u8) -> bool {
     matches!(
         b,
         b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
@@ -277,7 +277,7 @@ fn inline_images(data: &[u8], limit: usize) -> Vec<(Dict, Vec<u8>)> {
     out
 }
 
-fn skip_string(data: &[u8], mut at: usize) -> usize {
+pub(crate) fn skip_string(data: &[u8], mut at: usize) -> usize {
     at += 1;
     let mut depth = 1;
     while at < data.len() && depth > 0 {
@@ -297,7 +297,7 @@ fn skip_string(data: &[u8], mut at: usize) -> usize {
     at
 }
 
-fn skip_dict(data: &[u8], mut at: usize) -> usize {
+pub(crate) fn skip_dict(data: &[u8], mut at: usize) -> usize {
     at += 2;
     let mut depth = 1;
     while at < data.len() && depth > 0 {
