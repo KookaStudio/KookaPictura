@@ -25,13 +25,20 @@ pub struct PatternPixels {
     pub rgba: Vec<u8>,
 }
 
+const MODE_BITMAP: u32 = 0;
 const MODE_GRAYSCALE: u32 = 1;
+const MODE_INDEXED: u32 = 2;
 const MODE_RGB: u32 = 3;
+const MODE_CMYK: u32 = 4;
+const MODE_MULTICHANNEL: u32 = 7;
+const MODE_DUOTONE: u32 = 8;
+const MODE_LAB: u32 = 9;
 
 /// Photoshop writes every pattern with 24 colour slots plus two alpha slots,
 /// regardless of the image mode, and writes pixels only into the slots the
 /// pattern uses. The decoder accepts that layout and skips a larger count.
-const PHOTOSHOP_COLOR_SLOTS: usize = 24;
+pub(crate) const PHOTOSHOP_COLOR_SLOTS: usize = 24;
+const INDEXED_PALETTE_BYTES: usize = 768;
 
 /// Pattern planes are small, tileable images. This caps a pattern's (and each
 /// channel's) rectangle so a crafted one cannot drive an unbounded allocation;
@@ -149,22 +156,75 @@ pub(crate) fn parse_named_pattern(body: &[u8]) -> Option<(String, PatternPixels)
         return None;
     }
     let mode = r.u32().ok()?;
-    // Only Grayscale and RGB are decoded, and each mode fixes its colour-plane
-    // count. Resolve it before reading any channel so a crafted slot count
-    // cannot drive a large decode (only the leading colour slots and the two
-    // alpha slots are decompressed).
-    let expected_color = match mode {
-        MODE_GRAYSCALE => 1,
-        MODE_RGB => 3,
-        _ => return None,
-    };
+    // Resolve the colour-plane count before reading any channel so a crafted
+    // slot count cannot drive a large decode.
+    let expected_color = color_planes(mode)?;
     let _vertical = r.i16().ok()?;
     let _horizontal = r.i16().ok()?;
     let name = read_unicode_string(&mut r).ok()?;
     let pattern_id = read_pascal_id(&mut r).ok()?;
+    let palette = if mode == MODE_INDEXED {
+        read_indexed_palette(&mut r).ok()?
+    } else {
+        None
+    };
     let list = parse_channel_list(&mut r, expected_color).ok()?;
-    let pixels = build_pixels(mode, pattern_id, list)?;
+    let pixels = build_pixels(mode, pattern_id, list, palette.as_ref())?;
     Some((name.trim_end_matches('\0').to_string(), pixels))
+}
+
+/// The colour-plane count each documented pattern mode stores.
+fn color_planes(mode: u32) -> Option<usize> {
+    match mode {
+        MODE_BITMAP | MODE_GRAYSCALE | MODE_INDEXED | MODE_MULTICHANNEL | MODE_DUOTONE => Some(1),
+        MODE_RGB | MODE_LAB => Some(3),
+        MODE_CMYK => Some(4),
+        _ => None,
+    }
+}
+
+/// Skip the palette an Indexed record may carry, so a caller that only needs
+/// the record boundary stays aligned. The palette is 256 interleaved RGB
+/// entries; standalone files normally append a colour count and transparent
+/// index. A Virtual Memory Array version 3 immediately after the identifier
+/// means the embedded form has no palette.
+pub(crate) fn skip_indexed_palette(r: &mut Reader<'_>) -> Result<(), PsdError> {
+    read_indexed_palette(r).map(|_| ())
+}
+
+struct IndexedPalette {
+    colors: [u8; INDEXED_PALETTE_BYTES],
+    transparent: Option<u8>,
+}
+
+fn read_indexed_palette(r: &mut Reader<'_>) -> Result<Option<IndexedPalette>, PsdError> {
+    if next_u32(r) == Some(3) {
+        return Ok(None);
+    }
+    let colors: [u8; INDEXED_PALETTE_BYTES] = r
+        .take(INDEXED_PALETTE_BYTES)?
+        .try_into()
+        .map_err(|_| PsdError::Truncated)?;
+    let mut transparent = None;
+    // The optional footer is two u16 values; a following version 3 is the
+    // no-footer form.
+    if next_u32(r).is_some_and(|value| value != 3) {
+        let count = r.u16()?;
+        let index = r.u16()?;
+        if count > 0 && index < count {
+            transparent = Some(index as u8);
+        }
+    }
+    Ok(Some(IndexedPalette {
+        colors,
+        transparent,
+    }))
+}
+
+fn next_u32(r: &Reader<'_>) -> Option<u32> {
+    r.data
+        .get(r.pos..r.pos + 4)
+        .map(|bytes| u32::from_be_bytes(bytes.try_into().unwrap()))
 }
 
 /// A `VirtualMemoryArrayList`: a rectangle plus `num_channels + 2` channel
@@ -234,8 +294,8 @@ fn parse_channel_list(r: &mut Reader, expected_color: usize) -> Result<ChannelLi
 }
 
 /// One `VirtualMemoryArray` channel. `None` when the slot is unwritten; an
-/// error for a written channel this decoder cannot read (non-8-bit depth or an
-/// oversized rectangle), which skips the containing pattern. A slot whose
+/// error for a written channel this decoder cannot read (an unsupported depth
+/// or an oversized rectangle), which skips the containing pattern. A slot whose
 /// plane the caller does not need is skipped without decompression.
 fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChannel>, PsdError> {
     let is_written = r.u32()?;
@@ -246,7 +306,7 @@ fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChan
     if length == 0 {
         return Ok(None);
     }
-    let depth = r.u32()?;
+    let primary_depth = r.u32()?;
     let top = r.u32()?;
     let left = r.u32()?;
     let bottom = r.u32()?;
@@ -262,13 +322,14 @@ fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChan
     if !decode {
         return Ok(None);
     }
-    // Only 8-bit planes are decoded; 16/32-bit ones are skipped so they render
-    // the placeholder instead of garbage.
-    if depth != 8 || pixel_depth != 8 {
-        return Err(PsdError::Unsupported(format!(
-            "pattern channel depth {depth}/{pixel_depth}"
-        )));
-    }
+    let depth = [primary_depth, u32::from(pixel_depth)]
+        .into_iter()
+        .find(|depth| matches!(depth, 1 | 8 | 16 | 32))
+        .ok_or_else(|| {
+            PsdError::Unsupported(format!(
+                "pattern channel depth {primary_depth}/{pixel_depth}"
+            ))
+        })?;
     let w = right.saturating_sub(left) as usize;
     let h = bottom.saturating_sub(top) as usize;
     if w == 0 || h == 0 {
@@ -277,7 +338,7 @@ fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChan
     if w.checked_mul(h).is_none_or(|n| n > MAX_PATTERN_PIXELS) {
         return Err(PsdError::Invalid("pattern channel rectangle".into()));
     }
-    let plane = crate::read::decode_channel_data(compression as u16, data, w, h, false)?;
+    let plane = decode_pattern_plane(compression, data, w, h, depth)?;
     Ok(Some(PatternChannel {
         plane,
         width: w,
@@ -285,17 +346,110 @@ fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChan
     }))
 }
 
-fn build_pixels(mode: u32, pattern_id: String, list: ChannelList) -> Option<PatternPixels> {
-    if mode != MODE_GRAYSCALE && mode != MODE_RGB {
-        return None;
+/// Decode one channel plane at 1, 8, 16 or 32 bits and normalize it to one byte
+/// per sample. 8-bit channels keep the codec's ZIP support; higher and lower
+/// depths use the raw and PackBits encodings Photoshop writes for patterns.
+fn decode_pattern_plane(
+    compression: u8,
+    data: &[u8],
+    width: usize,
+    height: usize,
+    depth: u32,
+) -> Result<Vec<u8>, PsdError> {
+    match depth {
+        8 => crate::read::decode_channel_data(compression as u16, data, width, height, false),
+        1 => {
+            let packed = decode_pattern_rows(compression, data, width.div_ceil(8), height)?;
+            Ok(expand_one_bit(&packed, width, height))
+        }
+        16 => {
+            let packed = decode_pattern_rows(compression, data, width * 2, height)?;
+            Ok(packed
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|sample| normalize_16(u16::from_be_bytes(*sample)))
+                .collect())
+        }
+        32 => {
+            let packed = decode_pattern_rows(compression, data, width * 4, height)?;
+            Ok(packed
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|sample| normalize_32(f32::from_be_bytes(*sample)))
+                .collect())
+        }
+        _ => Err(PsdError::Unsupported(format!(
+            "pattern channel depth {depth}"
+        ))),
     }
+}
+
+fn decode_pattern_rows(
+    compression: u8,
+    data: &[u8],
+    row_bytes: usize,
+    height: usize,
+) -> Result<Vec<u8>, PsdError> {
+    match compression {
+        0 => {
+            let needed = row_bytes
+                .checked_mul(height)
+                .ok_or_else(|| PsdError::Invalid("pattern channel size".into()))?;
+            if data.len() < needed {
+                return Err(PsdError::Invalid("raw pattern channel too short".into()));
+            }
+            Ok(data[..needed].to_vec())
+        }
+        1 => crate::read::decode_rle_channel(data, row_bytes, height, false),
+        compression => Err(PsdError::Unsupported(format!(
+            "pattern channel compression {compression}"
+        ))),
+    }
+}
+
+fn expand_one_bit(bits: &[u8], width: usize, height: usize) -> Vec<u8> {
+    let row_bytes = width.div_ceil(8);
+    let mut out = vec![0u8; width * height];
+    for y in 0..height {
+        for x in 0..width {
+            let byte = bits.get(y * row_bytes + x / 8).copied().unwrap_or(0);
+            out[y * width + x] = if byte & (0x80 >> (x % 8)) != 0 {
+                255
+            } else {
+                0
+            };
+        }
+    }
+    out
+}
+
+fn normalize_16(sample: u16) -> u8 {
+    ((u32::from(sample).min(32_768) * 255 + 16_384) / 32_768) as u8
+}
+
+fn normalize_32(sample: f32) -> u8 {
+    if sample.is_finite() {
+        (sample.clamp(0.0, 1.0) * 255.0).round() as u8
+    } else {
+        0
+    }
+}
+
+fn build_pixels(
+    mode: u32,
+    pattern_id: String,
+    list: ChannelList,
+    palette: Option<&IndexedPalette>,
+) -> Option<PatternPixels> {
+    let expected_color = color_planes(mode)?;
     let width = list.width;
     let height = list.height;
     let n = (width as usize).checked_mul(height as usize)?;
     if n == 0 || n > MAX_PATTERN_PIXELS {
         return None;
     }
-    let expected_color = if mode == MODE_GRAYSCALE { 1 } else { 3 };
     if list.color.len() != expected_color {
         return None;
     }
@@ -324,15 +478,63 @@ fn build_pixels(mode: u32, pattern_id: String, list: ChannelList) -> Option<Patt
         None => None,
     };
 
+    let converted = match mode {
+        MODE_CMYK => {
+            let mut inks = Vec::with_capacity(n * 4);
+            for plane in &color {
+                inks.extend_from_slice(plane);
+            }
+            Some(crate::color_mode::cmyk_to_rgb(&inks))
+        }
+        MODE_LAB => {
+            let mut lab = Vec::with_capacity(n * 3);
+            for plane in &color {
+                lab.extend_from_slice(plane);
+            }
+            Some(crate::color_mode::lab_to_rgb(&lab))
+        }
+        _ => None,
+    };
+
     let mut rgba = vec![0u8; n.checked_mul(4)?];
     for i in 0..n {
-        let (r, g, b) = if mode == MODE_GRAYSCALE {
-            let v = *color[0].get(i)?;
-            (v, v, v)
-        } else {
-            (*color[0].get(i)?, *color[1].get(i)?, *color[2].get(i)?)
+        let (r, g, b) = match mode {
+            MODE_BITMAP => {
+                let value = 255 - *color[0].get(i)?;
+                (value, value, value)
+            }
+            MODE_GRAYSCALE | MODE_MULTICHANNEL | MODE_DUOTONE => {
+                let value = *color[0].get(i)?;
+                (value, value, value)
+            }
+            MODE_INDEXED => {
+                let index = *color[0].get(i)? as usize;
+                match palette {
+                    Some(palette) => (
+                        palette.colors[index * 3],
+                        palette.colors[index * 3 + 1],
+                        palette.colors[index * 3 + 2],
+                    ),
+                    None => (index as u8, index as u8, index as u8),
+                }
+            }
+            MODE_RGB => (*color[0].get(i)?, *color[1].get(i)?, *color[2].get(i)?),
+            MODE_CMYK | MODE_LAB => {
+                let rgb = converted.as_ref()?;
+                (rgb[i], rgb[n + i], rgb[2 * n + i])
+            }
+            _ => return None,
         };
-        let a = alpha.and_then(|p| p.get(i)).copied().unwrap_or(255);
+        let a = match alpha.and_then(|p| p.get(i)).copied() {
+            Some(value) => value,
+            None if mode == MODE_INDEXED
+                && palette
+                    .is_some_and(|palette| palette.transparent == color[0].get(i).copied()) =>
+            {
+                0
+            }
+            None => 255,
+        };
         let o = i * 4;
         rgba[o] = r;
         rgba[o + 1] = g;
@@ -361,554 +563,4 @@ fn arr4(s: &[u8]) -> [u8; 4] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use pictura_core::{BitDepth, ColorMode};
-
-    fn be32(v: u32) -> [u8; 4] {
-        v.to_be_bytes()
-    }
-
-    fn unicode(s: &str) -> Vec<u8> {
-        let units: Vec<u16> = s.encode_utf16().collect();
-        let mut v = be32(units.len() as u32).to_vec();
-        for u in units {
-            v.extend_from_slice(&u.to_be_bytes());
-        }
-        v
-    }
-
-    fn pascal(s: &str) -> Vec<u8> {
-        let mut v = vec![s.len() as u8];
-        v.extend_from_slice(s.as_bytes());
-        v
-    }
-
-    fn channel(data: &[u8], w: u32, h: u32) -> Vec<u8> {
-        channel_ex(data, w, h, 8, 8)
-    }
-
-    fn channel_ex(data: &[u8], w: u32, h: u32, depth: u16, pixel_depth: u16) -> Vec<u8> {
-        let mut v = Vec::new();
-        v.extend_from_slice(&be32(1)); // is_written
-        v.extend_from_slice(&be32((23 + data.len()) as u32)); // length
-        v.extend_from_slice(&be32(depth as u32)); // depth
-        v.extend_from_slice(&be32(0));
-        v.extend_from_slice(&be32(0));
-        v.extend_from_slice(&be32(h));
-        v.extend_from_slice(&be32(w));
-        v.extend_from_slice(&pixel_depth.to_be_bytes()); // pixel_depth
-        v.push(0); // compression raw
-        v.extend_from_slice(data);
-        v
-    }
-
-    fn unwritten() -> Vec<u8> {
-        be32(0).to_vec()
-    }
-
-    /// A written channel compressed with ZIP (compression 2).
-    fn channel_zip(payload: &[u8], w: u32, h: u32) -> Vec<u8> {
-        let mut v = Vec::new();
-        v.extend_from_slice(&be32(1)); // is_written
-        v.extend_from_slice(&be32((23 + payload.len()) as u32)); // length
-        v.extend_from_slice(&be32(8)); // depth
-        v.extend_from_slice(&be32(0));
-        v.extend_from_slice(&be32(0));
-        v.extend_from_slice(&be32(h));
-        v.extend_from_slice(&be32(w));
-        v.extend_from_slice(&8u16.to_be_bytes()); // pixel_depth
-        v.push(2); // compression ZIP
-        v.extend_from_slice(payload);
-        v
-    }
-
-    fn zlib(data: &[u8]) -> Vec<u8> {
-        use flate2::write::ZlibEncoder;
-        use flate2::Compression;
-        use std::io::Write;
-        let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
-        enc.write_all(data).unwrap();
-        enc.finish().unwrap()
-    }
-
-    /// A pattern body with explicit channel slots and pattern-level rectangle,
-    /// for malformed/edge cases `pattern` cannot express.
-    fn pattern_raw(
-        id: &str,
-        mode: u32,
-        num_color: u32,
-        channels: &[Vec<u8>],
-        pattern_rect: (u32, u32, u32, u32),
-    ) -> Vec<u8> {
-        let mut body = Vec::new();
-        body.extend_from_slice(&be32(1)); // version
-        body.extend_from_slice(&be32(mode));
-        body.extend_from_slice(&2u16.to_be_bytes());
-        body.extend_from_slice(&2u16.to_be_bytes());
-        body.extend_from_slice(&unicode("P"));
-        body.extend_from_slice(&pascal(id));
-        body.extend_from_slice(&be32(3)); // VirtualMemoryArrayList version
-        let (top, left, bottom, right) = pattern_rect;
-        let mut list = Vec::new();
-        list.extend_from_slice(&be32(top));
-        list.extend_from_slice(&be32(left));
-        list.extend_from_slice(&be32(bottom));
-        list.extend_from_slice(&be32(right));
-        list.extend_from_slice(&be32(num_color));
-        for c in channels {
-            list.extend_from_slice(c);
-        }
-        body.extend_from_slice(&be32(list.len() as u32));
-        body.extend_from_slice(&list);
-        body
-    }
-
-    fn pattern(
-        id: &str,
-        mode: u32,
-        planes: &[&[u8]],
-        w: u32,
-        h: u32,
-        alpha: Option<&[u8]>,
-    ) -> Vec<u8> {
-        let mut body = Vec::new();
-        body.extend_from_slice(&be32(1)); // version
-        body.extend_from_slice(&be32(mode));
-        body.extend_from_slice(&2u16.to_be_bytes()); // vertical point
-        body.extend_from_slice(&2u16.to_be_bytes()); // horizontal point
-        body.extend_from_slice(&unicode("P"));
-        body.extend_from_slice(&pascal(id));
-
-        let mut chans = Vec::new();
-        for p in planes {
-            chans.extend_from_slice(&channel(p, w, h));
-        }
-        chans.extend_from_slice(&unwritten()); // first alpha-region slot
-        match alpha {
-            Some(a) => chans.extend_from_slice(&channel(a, w, h)),
-            None => chans.extend_from_slice(&unwritten()),
-        }
-
-        body.extend_from_slice(&be32(3)); // VirtualMemoryArrayList version
-        let mut list = Vec::new();
-        list.extend_from_slice(&be32(0)); // top
-        list.extend_from_slice(&be32(0)); // left
-        list.extend_from_slice(&be32(h));
-        list.extend_from_slice(&be32(w));
-        list.extend_from_slice(&be32(planes.len() as u32)); // num colour channels
-        list.extend_from_slice(&chans);
-        body.extend_from_slice(&be32(list.len() as u32));
-        body.extend_from_slice(&list);
-        body
-    }
-
-    fn tagged_patt(data: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(b"8BIM");
-        out.extend_from_slice(b"Patt");
-        out.extend_from_slice(&be32(data.len() as u32));
-        out.extend_from_slice(data);
-        out.extend_from_slice(&vec![0u8; (4 - data.len() % 4) % 4]);
-        out
-    }
-
-    fn list_block(entries: &[Vec<u8>]) -> Vec<u8> {
-        let mut data = Vec::new();
-        for e in entries {
-            data.extend_from_slice(&be32(e.len() as u32));
-            data.extend_from_slice(e);
-            data.extend_from_slice(&vec![0u8; (4 - e.len() % 4) % 4]);
-        }
-        data
-    }
-
-    fn doc_with(extra: Vec<u8>) -> Document {
-        let mut d = Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight);
-        d.layer_section_extra = extra.into();
-        d
-    }
-
-    #[test]
-    fn rgb_pattern_decodes_id_size_and_rgba() {
-        let r = [255u8, 0, 0, 255];
-        let g = [0u8, 255, 0, 255];
-        let b = [0u8, 0, 255, 255];
-        let a = [10u8, 20, 30, 40];
-        let entry = pattern("pictura-pattern", MODE_RGB, &[&r, &g, &b], 2, 2, Some(&a));
-        let doc = doc_with(tagged_patt(&list_block(&[entry])));
-
-        let got = decode_patterns(&doc);
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].pattern_id, "pictura-pattern");
-        assert_eq!((got[0].width, got[0].height), (2, 2));
-        assert_eq!(
-            got[0].rgba,
-            vec![255, 0, 0, 10, 0, 255, 0, 20, 0, 0, 255, 30, 255, 255, 255, 40,]
-        );
-    }
-
-    #[test]
-    fn builtin_patterns_are_available() {
-        let patterns = builtin_patterns();
-        assert!(!patterns.is_empty(), "the library always has a pattern");
-        let mut ids: Vec<&str> = patterns.iter().map(|p| p.pattern_id.as_str()).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), patterns.len(), "ids are unique");
-        for pattern in patterns {
-            assert_eq!((pattern.width, pattern.height), (8, 8));
-            assert_eq!(pattern.rgba.len(), 8 * 8 * 4);
-            assert!(pattern.rgba.chunks(4).all(|p| p[3] == 255), "opaque");
-            let first = pattern.rgba[0];
-            assert!(
-                pattern.rgba.chunks(4).any(|p| p[0] != first),
-                "a tile is not flat"
-            );
-        }
-    }
-
-    #[test]
-    fn builtin_patterns_encode_into_a_document() {
-        let pattern = builtin_patterns()[0].clone();
-        let record = crate::encode_rgb_pattern(
-            &pattern.pattern_id,
-            &pattern.pattern_id,
-            pattern.width,
-            pattern.height,
-            &pattern.rgba,
-        )
-        .expect("encode a built-in");
-        let mut doc = doc_with(Vec::new());
-        assert!(crate::add_document_pattern(
-            &mut doc,
-            &pattern.pattern_id,
-            &record
-        ));
-        assert!(
-            !crate::add_document_pattern(&mut doc, &pattern.pattern_id, &record),
-            "already present"
-        );
-        let decoded = decode_patterns(&doc);
-        assert_eq!(decoded.len(), 1);
-        assert_eq!(decoded[0], pattern);
-    }
-
-    #[test]
-    fn grayscale_pattern_replicates_its_channel() {
-        let gray = [7u8, 8, 9, 10];
-        let entry = pattern("g", MODE_GRAYSCALE, &[&gray], 2, 2, None);
-        let doc = doc_with(tagged_patt(&list_block(&[entry])));
-
-        let got = decode_patterns(&doc);
-        assert_eq!(got.len(), 1);
-        for (i, v) in [7u8, 8, 9, 10].into_iter().enumerate() {
-            let o = i * 4;
-            assert_eq!(&got[0].rgba[o..o + 4], &[v, v, v, 255]);
-        }
-    }
-
-    #[test]
-    fn unsupported_mode_is_skipped_and_truncated_block_keeps_earlier() {
-        let cmyk = pattern("cmyk", 4, &[&[1, 2, 3, 4]], 2, 2, None);
-        let good = pattern("good", MODE_GRAYSCALE, &[&[5, 6, 7, 8]], 2, 2, None);
-        // A well-formed entry, then a length that overruns the block.
-        let mut data = list_block(&[cmyk, good]);
-        data.extend_from_slice(&be32(64));
-        data.extend_from_slice(&[0, 1, 2, 3]);
-        let doc = doc_with(tagged_patt(&data));
-
-        let got = decode_patterns(&doc);
-        assert_eq!(got.len(), 1, "only the supported pattern survives");
-        assert_eq!(got[0].pattern_id, "good");
-    }
-
-    #[test]
-    fn no_patterns_block_is_empty() {
-        assert!(decode_patterns(&doc_with(Vec::new())).is_empty());
-        assert!(decode_patterns(&doc_with(b"8BIMlnk2\0\0\0\0".to_vec())).is_empty());
-    }
-
-    #[test]
-    fn crafted_oversized_pattern_rect_is_skipped_without_allocating() {
-        // Three 1x1 colour planes under a declared 70000x70000 pattern
-        // rectangle: before the guard this drove `vec![0u8; n * 4]` into an
-        // abort instead of a skip. The 1x1 channel rects do not match the
-        // declared rect, so `pattern_pixel_cap_boundary` below pins the cap
-        // itself with matching rects.
-        let mut bad_channels = Vec::new();
-        for _ in 0..3 {
-            bad_channels.push(channel(&[1], 1, 1));
-        }
-        bad_channels.push(unwritten());
-        bad_channels.push(channel(&[255], 1, 1));
-        let bad = pattern_raw("bad", MODE_RGB, 3, &bad_channels, (0, 0, 70_000, 70_000));
-
-        let good_channels = [
-            channel(&[1, 2, 3, 4], 2, 2),
-            channel(&[5, 6, 7, 8], 2, 2),
-            channel(&[9, 10, 11, 12], 2, 2),
-            unwritten(),
-            unwritten(),
-        ];
-        let good = pattern_raw("good", MODE_RGB, 3, &good_channels, (0, 0, 2, 2));
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[bad, good]))));
-        assert_eq!(
-            got.len(),
-            1,
-            "the oversized pattern is skipped, not panicking"
-        );
-        assert_eq!(got[0].pattern_id, "good");
-    }
-
-    #[test]
-    fn pattern_rect_must_match_the_channel_rects() {
-        // The channel planes are 2x2 but the pattern declares 1x4 (same area).
-        let entry = pattern_raw(
-            "mismatch",
-            MODE_GRAYSCALE,
-            1,
-            &[channel(&[1, 2, 3, 4], 2, 2), unwritten(), unwritten()],
-            (0, 0, 1, 4),
-        );
-        assert!(decode_patterns(&doc_with(tagged_patt(&list_block(&[entry])))).is_empty());
-    }
-
-    #[test]
-    fn non_8_bit_pattern_is_skipped() {
-        let bad = pattern_raw(
-            "p16",
-            MODE_RGB,
-            3,
-            &[
-                channel_ex(&[0; 8], 2, 2, 16, 16),
-                channel(&[0; 4], 2, 2),
-                channel(&[0; 4], 2, 2),
-                unwritten(),
-                unwritten(),
-            ],
-            (0, 0, 2, 2),
-        );
-        let good = pattern("good", MODE_GRAYSCALE, &[&[1, 2, 3, 4]], 2, 2, None);
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[bad, good]))));
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].pattern_id, "good");
-    }
-
-    #[test]
-    fn both_alpha_slots_picks_the_last_written() {
-        let entry = pattern_raw(
-            "two-alpha",
-            MODE_RGB,
-            3,
-            &[
-                channel(&[1, 2, 3, 4], 2, 2),
-                channel(&[5, 6, 7, 8], 2, 2),
-                channel(&[9, 10, 11, 12], 2, 2),
-                channel(&[1, 1, 1, 1], 2, 2), // earlier alpha slot
-                channel(&[9, 9, 9, 9], 2, 2), // trailing alpha slot wins
-            ],
-            (0, 0, 2, 2),
-        );
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
-        assert_eq!(got.len(), 1);
-        assert_eq!(
-            got[0]
-                .rgba
-                .iter()
-                .skip(3)
-                .step_by(4)
-                .copied()
-                .collect::<Vec<_>>(),
-            vec![9, 9, 9, 9]
-        );
-    }
-
-    #[test]
-    fn pattern_pixel_cap_boundary() {
-        // The channel rects match the pattern rect, so this exercises the pixel
-        // cap rather than the rectangle-consistency guard.
-        let cap = MAX_PATTERN_PIXELS;
-
-        // One pixel under the cap decodes (a 1-pixel-tall strip keeps the plane
-        // and RGBA allocation well-defined).
-        let under_w = cap - 1;
-        let under = pattern_raw(
-            "under",
-            MODE_GRAYSCALE,
-            1,
-            &[
-                channel(&vec![7u8; under_w], under_w as u32, 1),
-                unwritten(),
-                unwritten(),
-            ],
-            (0, 0, 1, under_w as u32),
-        );
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[under]))));
-        assert_eq!(got.len(), 1, "a pattern just under the cap decodes");
-        assert_eq!(got[0].rgba.len(), under_w * 4);
-        assert_eq!(got[0].rgba[0], 7);
-
-        // One pixel over the cap is skipped; its channel is rejected before the
-        // (deliberately empty) payload is read, so nothing is allocated.
-        let over_w = cap + 1;
-        let over = pattern_raw(
-            "over",
-            MODE_GRAYSCALE,
-            1,
-            &[channel(&[], over_w as u32, 1), unwritten(), unwritten()],
-            (0, 0, 1, over_w as u32),
-        );
-        assert!(decode_patterns(&doc_with(tagged_patt(&list_block(&[over])))).is_empty());
-    }
-
-    #[test]
-    fn oversized_channel_count_is_rejected_before_decoding() {
-        // num_channels = 64 for an RGB pattern (3 expected) over a full-cap
-        // rect, with a ZIP channel that would inflate to the cap if read. Before
-        // the mode gate this decoded `num_channels + 2` cap-sized planes
-        // (~1-2 GiB); now the count is rejected before any plane is decoded.
-        let cap = MAX_PATTERN_PIXELS;
-        let flood = pattern_raw(
-            "flood",
-            MODE_RGB,
-            64,
-            &[channel_zip(&zlib(&vec![0u8; cap]), cap as u32, 1)],
-            (0, 0, 1, cap as u32),
-        );
-        let good = pattern("good", MODE_GRAYSCALE, &[&[1, 2, 3, 4]], 2, 2, None);
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[flood, good]))));
-        assert_eq!(
-            got.len(),
-            1,
-            "the over-count pattern is rejected before decoding"
-        );
-        assert_eq!(got[0].pattern_id, "good");
-    }
-
-    #[test]
-    fn photoshop_slot_layout_decodes_written_color_planes() {
-        // Photoshop writes 24 colour slots and two alpha slots for every
-        // pattern, writing only the RGB planes and the trailing alpha. Before
-        // the slot-layout fix the declared 24 was rejected against the mode's
-        // three planes, so a real Photoshop pattern rendered the grey
-        // placeholder.
-        let mut channels = vec![
-            channel(&[255, 0, 0, 255], 2, 2),
-            channel(&[0, 255, 0, 255], 2, 2),
-            channel(&[0, 0, 255, 255], 2, 2),
-        ];
-        channels.extend(std::iter::repeat_n(unwritten(), 21));
-        channels.push(unwritten());
-        channels.push(channel(&[9, 9, 9, 9], 2, 2));
-        let entry = pattern_raw("photoshop-slots", MODE_RGB, 24, &channels, (0, 0, 2, 2));
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
-        assert_eq!(got.len(), 1, "the 24-slot pattern decodes");
-        assert_eq!(got[0].pattern_id, "photoshop-slots");
-        assert_eq!(
-            got[0].rgba,
-            vec![255, 0, 0, 9, 0, 255, 0, 9, 0, 0, 255, 9, 255, 255, 255, 9,]
-        );
-    }
-
-    #[test]
-    fn photoshop_sample_geometry_decodes() {
-        // The supplied Photoshop sample's Patt block: 24 colour slots, a
-        // 219x265 rectangle, and written slots 0, 1, 2, 25. The pixels are
-        // synthetic; the geometry and slot layout are the sample's.
-        const W: u32 = 219;
-        const H: u32 = 265;
-        let n = (W * H) as usize;
-        let mut channels = vec![
-            channel(&vec![10u8; n], W, H),
-            channel(&vec![20u8; n], W, H),
-            channel(&vec![30u8; n], W, H),
-        ];
-        channels.extend(std::iter::repeat_n(unwritten(), 21));
-        channels.push(unwritten());
-        channels.push(channel(&vec![40u8; n], W, H));
-        let entry = pattern_raw("photoshop-sample", MODE_RGB, 24, &channels, (0, 0, H, W));
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
-        assert_eq!(got.len(), 1);
-        assert_eq!((got[0].width, got[0].height), (W, H));
-        assert_eq!(&got[0].rgba[0..4], &[10, 20, 30, 40]);
-        assert_eq!(&got[0].rgba[got[0].rgba.len() - 4..], &[10, 20, 30, 40]);
-    }
-
-    #[test]
-    fn unused_colour_slots_are_not_decoded() {
-        // The middle slots may hold anything; only the mode's leading planes and
-        // the alpha region are decompressed. A 16-bit plane in slot 3 would
-        // skip the pattern if the decoder read every written slot.
-        let mut channels = vec![
-            channel(&[1, 2, 3, 4], 2, 2),
-            channel(&[5, 6, 7, 8], 2, 2),
-            channel(&[9, 10, 11, 12], 2, 2),
-            channel_ex(&[0; 8], 2, 2, 16, 16),
-        ];
-        channels.extend(std::iter::repeat_n(unwritten(), 20));
-        channels.push(unwritten());
-        channels.push(channel(&[4, 4, 4, 4], 2, 2));
-        let entry = pattern_raw("middle-slot", MODE_RGB, 24, &channels, (0, 0, 2, 2));
-
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
-        assert_eq!(got.len(), 1);
-        assert_eq!(
-            got[0].rgba,
-            vec![1, 5, 9, 4, 2, 6, 10, 4, 3, 7, 11, 4, 4, 8, 12, 4,]
-        );
-    }
-
-    #[test]
-    fn a_colour_slot_count_above_photoshop_layout_is_skipped() {
-        let entry = pattern_raw("too-many", MODE_RGB, 25, &[], (0, 0, 2, 2));
-        assert!(decode_patterns(&doc_with(tagged_patt(&list_block(&[entry])))).is_empty());
-    }
-
-    #[test]
-    fn rgb_pattern_with_a_missing_colour_plane_is_skipped() {
-        let entry = pattern_raw(
-            "hole",
-            MODE_RGB,
-            3,
-            &[
-                channel(&[1, 2, 3, 4], 2, 2),
-                unwritten(),
-                channel(&[9, 10, 11, 12], 2, 2),
-                unwritten(),
-                unwritten(),
-            ],
-            (0, 0, 2, 2),
-        );
-        assert!(decode_patterns(&doc_with(tagged_patt(&list_block(&[entry])))).is_empty());
-    }
-
-    #[test]
-    fn grayscale_pattern_ignores_an_extra_colour_slot() {
-        // Two declared colour slots for a one-plane mode: the leading slot is
-        // the pattern's grey and the extra slot is ignored without decoding.
-        let entry = pattern_raw(
-            "g2",
-            MODE_GRAYSCALE,
-            2,
-            &[
-                channel(&[1, 2, 3, 4], 2, 2),
-                channel(&[5, 6, 7, 8], 2, 2),
-                unwritten(),
-                unwritten(),
-            ],
-            (0, 0, 2, 2),
-        );
-        let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
-        assert_eq!(got.len(), 1);
-        assert_eq!(
-            got[0].rgba,
-            vec![1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255,]
-        );
-    }
-}
+mod tests;

@@ -10,7 +10,7 @@ use crate::action_descriptor::ActionDescriptor;
 use crate::common::Reader;
 use crate::{PatternPixels, PsdError};
 
-pub use adobe::{item, key_bytes, list, number, object};
+pub use adobe::{encode_pat, item, key_bytes, list, number, object};
 pub use native::encode_native;
 pub use swatches::encode_swatches;
 

@@ -1,5 +1,5 @@
 use super::{
-    count, error, expect, finish, utf16, Contour, ContourPoint, Diagnostic, Import, Kind,
+    count, error, expect, finish, utf16, Contour, ContourPoint, Diagnostic, Import, Kind, Library,
     PatternPixels, Payload, Preset, Reader, Shape, MAX_LIBRARY_BYTES,
 };
 use crate::action_descriptor::{
@@ -117,7 +117,7 @@ pub(super) fn decode_pat(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
         let id_length = reader.u8()? as usize;
         reader.skip(id_length)?;
         if mode == 2 {
-            reader.skip(772)?;
+            crate::patterns::skip_indexed_palette(reader)?;
         }
         let version = reader.u32()?;
         let size = reader.u32()? as usize;
@@ -145,6 +145,123 @@ pub(super) fn decode_pat(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> 
             .push(error(reader.pos, "PAT trailer was not imported"));
     }
     Ok(out)
+}
+
+/// Write a standalone Adobe pattern library (`8BPT` version 1) from named
+/// pattern entries. Colour-equal tiles become Grayscale records; every other
+/// tile is written as RGB. The Virtual Memory Array declares Photoshop's 24
+/// colour slots plus two alpha slots, and the trailing alpha slot is written
+/// only when the tile is not fully opaque.
+pub fn encode_pat(library: &Library) -> Result<Vec<u8>, Diagnostic> {
+    if library.kind != Kind::Patterns {
+        return Err(error(0, "expected a pattern export"));
+    }
+    let count = u32::try_from(library.entries.len()).map_err(|_| error(0, "too many patterns"))?;
+    let mut out = b"8BPT\0\x01".to_vec();
+    out.extend_from_slice(&count.to_be_bytes());
+    let mut decoded = 0usize;
+    for entry in &library.entries {
+        let Payload::Pattern(pattern) = &entry.payload else {
+            return Err(error(
+                out.len(),
+                format!("{} is not a pattern tile", entry.name),
+            ));
+        };
+        let record = encode_pat_record(&entry.name, pattern)
+            .ok_or_else(|| error(out.len(), format!("invalid pattern tile {}", entry.name)))?;
+        decoded = decoded.saturating_add(pattern.rgba.len());
+        if decoded > MAX_LIBRARY_BYTES {
+            return Err(error(out.len(), "decoded patterns exceed the byte limit"));
+        }
+        out.extend_from_slice(&record);
+    }
+    Ok(out)
+}
+
+fn encode_pat_record(name: &str, pattern: &PatternPixels) -> Option<Vec<u8>> {
+    let width = pattern.width;
+    let height = pattern.height;
+    let n = (width as usize).checked_mul(height as usize)?;
+    if n == 0
+        || n.checked_mul(4)? != pattern.rgba.len()
+        || width > i16::MAX as u32
+        || height > i16::MAX as u32
+    {
+        return None;
+    }
+    let grayscale = pattern
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| pixel[0] == pixel[1] && pixel[1] == pixel[2]);
+    let color_count = if grayscale { 1 } else { 3 };
+    let id = pattern.pattern_id.as_bytes();
+    let id_len = u8::try_from(id.len()).ok()?;
+    let mut out = Vec::new();
+    be32(&mut out, 1);
+    be32(&mut out, if grayscale { 1 } else { 3 });
+    out.extend_from_slice(&(height as i16).to_be_bytes());
+    out.extend_from_slice(&(width as i16).to_be_bytes());
+    let units: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    be32(&mut out, units.len() as u32);
+    for unit in units {
+        out.extend_from_slice(&unit.to_be_bytes());
+    }
+    out.push(id_len);
+    out.extend_from_slice(id);
+
+    let mut list = Vec::new();
+    for value in [0, 0, height, width] {
+        be32(&mut list, value);
+    }
+    be32(&mut list, crate::patterns::PHOTOSHOP_COLOR_SLOTS as u32);
+    for slot in 0..crate::patterns::PHOTOSHOP_COLOR_SLOTS {
+        if slot < color_count {
+            push_pattern_channel(&mut list, &pattern.rgba, slot, width, height);
+        } else {
+            be32(&mut list, 0);
+        }
+    }
+    be32(&mut list, 0);
+    if pattern
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| pixel[3] == 255)
+    {
+        be32(&mut list, 0);
+    } else {
+        push_pattern_channel(&mut list, &pattern.rgba, 3, width, height);
+    }
+    be32(&mut out, 3);
+    be32(&mut out, list.len() as u32);
+    out.extend_from_slice(&list);
+    Some(out)
+}
+
+fn push_pattern_channel(
+    list: &mut Vec<u8>,
+    rgba: &[u8],
+    component: usize,
+    width: u32,
+    height: u32,
+) {
+    let pixels = (width as usize) * (height as usize);
+    be32(list, 1);
+    be32(list, (23 + pixels) as u32);
+    be32(list, 8);
+    for value in [0, 0, height, width] {
+        be32(list, value);
+    }
+    list.extend_from_slice(&8u16.to_be_bytes());
+    list.push(0);
+    list.extend(rgba.as_chunks::<4>().0.iter().map(|pixel| pixel[component]));
+}
+
+fn be32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_be_bytes());
 }
 
 pub(super) fn decode_grd(reader: &mut Reader<'_>) -> Result<Import, Diagnostic> {

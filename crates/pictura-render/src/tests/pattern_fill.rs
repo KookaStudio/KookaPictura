@@ -11,7 +11,7 @@ fn pattern_fill_output_remains_unchanged() {
     link_with_layer_false_anchors_at_document_origin();
     link_with_layer_true_anchors_at_layer_rect();
     non_zero_origin_shifts_the_tile();
-    fixture_16bit_pattern_falls_back_to_placeholder();
+    fixture_16bit_pattern_decodes();
     pattern_region_matches_the_full_tile_slice();
 }
 
@@ -275,15 +275,18 @@ fn non_zero_origin_shifts_the_tile() {
 }
 
 #[test]
-fn fixture_16bit_pattern_falls_back_to_placeholder() {
+fn fixture_16bit_pattern_decodes() {
     let bytes = include_bytes!("../../../pictura-codec/tests/fixtures/pattern_fill_16bit.psd");
     let doc = pictura_codec::read_psd(bytes).expect("fixture parses");
     let out = composite_rgba(&doc);
+    assert_eq!(rgb(&out, 0, 0), [255, 0, 0], "the 16-bit red tile decodes");
     assert_eq!(
-        rgb(&out, 0, 0),
-        [128, 128, 128],
-        "a skipped 16-bit pattern renders the placeholder"
+        rgb(&out, 1, 0),
+        [0, 255, 0],
+        "the 16-bit green tile decodes"
     );
+    assert_eq!(rgb(&out, 0, 1), [0, 0, 255], "the 16-bit blue tile decodes");
+    assert_eq!(rgb(&out, 1, 1), [2, 2, 2], "the 16-bit sample normalizes");
     assert_eq!(px(&out, 0, 0)[3], 255);
 }
 

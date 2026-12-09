@@ -1,8 +1,8 @@
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
-    decode, encode_native, encode_swatches, Color, Format, Kind, Library, Payload, Preset, Swatch,
-    SwatchRole,
+    decode, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library, Payload,
+    Preset, Swatch, SwatchRole,
 };
 use serde_json::{json, Value};
 
@@ -246,13 +246,21 @@ pub(super) fn preset_encode_set(
                 return Err("Multiple records in preset row".to_string());
             }
             entry.name = name.to_owned();
+            if format == Format::Pat {
+                if let Payload::BuiltIn(index) = &entry.payload {
+                    let pattern = pictura_render::builtin_pattern(*index as usize)
+                        .ok_or_else(|| format!("Cannot resolve built-in pattern {}", entry.name))?;
+                    entry.payload = Payload::Pattern(pattern);
+                }
+            }
             entries.push(entry);
         }
         let library = Library { kind, entries };
-        let encoded = if format == Format::Native {
-            encode_native(&library)
-        } else {
-            encode_swatches(format, &library)
+        let encoded = match format {
+            Format::Native => encode_native(&library),
+            Format::Aco | Format::Ase => encode_swatches(format, &library),
+            Format::Pat => encode_pat(&library),
+            _ => return Err(format!("{extension} export is not supported")),
         };
         encoded.map_err(|e| e.to_string())
     })();

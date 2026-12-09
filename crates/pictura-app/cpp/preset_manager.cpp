@@ -476,6 +476,8 @@ void PresetManager::saveSet(const QString& format)
             path += QStringLiteral(".aco");
         } else if (filter.contains(QStringLiteral("*.ase"))) {
             path += QStringLiteral(".ase");
+        } else if (filter.contains(QStringLiteral("*.pat"))) {
+            path += QStringLiteral(".pat");
         } else {
             path += QStringLiteral(".kpset");
         }
