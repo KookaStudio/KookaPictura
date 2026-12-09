@@ -12,7 +12,7 @@ their existing coverage.
 
 | Scenario | Steps | Expected | Coverage |
 |---|---|---|---|
-| `pdf_photoshop_piece_info` | Write a two-layer RGB doc with Preserve Editing on; resolve the page's `/PieceInfo` | `/Pictura` and `/AdobePhotoshop`; `/Private` has `CompositeImage`, `ImageResources`, `StandardImageFileData`, `StandardImageFileLength` = inflated length, and the five flags; composite has `/Predictor 2` | `pictura-codec::pdf_photoshop_piece_info_is_written` |
+| `pdf_photoshop_piece_info` | Write a two-layer RGB doc with Preserve Editing on; resolve the page's `/PieceInfo` | `/Pictura` and `/AdobePhotoshop`; `/Private` has `CompositeImage`, `ImageResources`, `StandardImageFileData`, `StandardImageFileLength` = inflated length, and the five flags; composite has `/Predictor 2`; a doc with no resolution or global mask gets the 14-byte default `LMsk` and resource 1005 | `pictura-codec::pdf_photoshop_piece_info_is_written`, `pictura-codec::pdf_photoshop_data_is_never_empty_where_photoshop_reads` |
 | `pdf_photoshop_data_rebuilds` | Write a pixel + type layer doc; `photoshop_psd` on the output; `read_psd` both it and `embedded_psd` | Same layer names, layer pixels, type text, resolution, composite | `pictura-render::pdf_photoshop_data_rebuilds_the_layers` |
 | `pdf_photoshop_data_psd_tools` | Save the rebuilt PSD; open with psd-tools | Size, mode, and layer names match | `pictura-codec::pdf_photoshop_data_matches_psd_tools` |
 | `pdf_photoshop_data_modes` | Write Gray, CMYK, Lab 8-bit and RGB 16-bit docs; rebuild | Mode, depth, and composite samples equal the source | `pictura-codec::pdf_photoshop_data_rebuilds_every_mode` |

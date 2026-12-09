@@ -292,6 +292,10 @@ serialization:
   `8BIM` `Layr` block, the global layer mask as `LMsk`, then each additional
   layer information block, each padded to 4 bytes), and its inflated length as
   `/StandardImageFileLength`;
+- a payload without a global layer mask SHALL get Photoshop's default (RGB red
+  overlay at 50% opacity, kind 128) in `LMsk`, and every payload SHALL carry a
+  ResolutionInfo resource, because Photoshop failed to open editing data with
+  either empty;
 - `/Private` SHALL also hold a `/CompositeImage` image of the payload's colour
   channels, Flate-compressed with TIFF predictor 2, in the payload's mode and
   depth, CMYK written as ink amount;
@@ -308,6 +312,7 @@ in Photoshop.
 
 - **WHEN** a two-layer RGB document is written with Preserve Editing on
 - **THEN** the page's `/PieceInfo` holds both `/Pictura` and `/AdobePhotoshop`, whose `/Private` dictionary holds the three streams, the inflated length, and the five flags
+- **AND** a document without a resolution or global layer mask still gets a 14-byte default `LMsk` block and a ResolutionInfo resource
 
 #### Scenario: Photoshop's data alone rebuilds the layers [pdf_photoshop_data_rebuilds]
 

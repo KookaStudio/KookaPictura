@@ -97,6 +97,34 @@ fn pdf_photoshop_piece_info_is_written() {
     assert!(composite.get("ColorSpace").unwrap().is_name("DeviceRGB"));
 }
 
+// pdf_photoshop_piece_info
+#[test]
+fn pdf_photoshop_data_is_never_empty_where_photoshop_reads() {
+    let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+    assert!(crate::image_resources::document_resolution(&doc).is_none());
+    doc.composite
+        .replace_data(vec![90; 48].into())
+        .expect("valid composite");
+    let pdf = write(&doc, &preserve());
+    let file = PdfObjects::parse(&pdf).expect("parses");
+    let private = private_data(&file, "AdobePhotoshop").expect("Photoshop's data");
+    let (_, blocks) = private_stream(&file, private, "StandardImageFileData");
+    let layr = u32::from_be_bytes(blocks[8..12].try_into().unwrap()) as usize;
+    let lmsk = (12 + layr).next_multiple_of(4);
+    assert_eq!(&blocks[lmsk + 4..lmsk + 8], b"LMsk");
+    assert_eq!(
+        &blocks[lmsk + 8..lmsk + 26],
+        &[0, 0, 0, 14, 0, 0, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0x32, 0x80, 0],
+        "Photoshop's default global mask"
+    );
+    let (_, resources) = private_stream(&file, private, "ImageResources");
+    let (ids, _) = crate::image_resources::decode_section(&resources);
+    assert!(
+        ids.iter().any(|r| r.id == 1005),
+        "ResolutionInfo is present"
+    );
+}
+
 /// The PSDs from Pictura's payload and from Photoshop's data alone.
 fn both_psds(doc: &Document, options: &PdfOptions) -> (Vec<u8>, Vec<u8>) {
     let pdf = write(doc, options);

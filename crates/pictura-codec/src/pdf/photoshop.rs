@@ -41,6 +41,26 @@ fn pad4(out: &mut Vec<u8>) {
     out.resize(out.len().next_multiple_of(4), 0);
 }
 
+/// The global layer mask Photoshop writes when the document sets none: RGB
+/// overlay, red, 50% opacity, kind 128, one pad byte. A PSD may leave the
+/// section empty, but editing data with an empty `LMsk` and no image resources
+/// failed to open in Photoshop CC 2015 with an end-of-file error.
+const DEFAULT_GLOBAL_MASK: [u8; 14] = [
+    0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x32, 0x80, 0x00,
+];
+
+fn global_mask_block(out: &mut Vec<u8>, mask: &[u8]) {
+    block(
+        out,
+        b"LMsk",
+        if mask.is_empty() {
+            &DEFAULT_GLOBAL_MASK
+        } else {
+            mask
+        },
+    );
+}
+
 fn block(out: &mut Vec<u8>, key: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(b"8BIM");
     out.extend_from_slice(key);
@@ -84,7 +104,7 @@ pub(crate) fn split(psd: &[u8]) -> Option<EditingData> {
         block(&mut blocks, b"Layr", layer_info);
         at += 4 + layer_info.len();
         let global_mask = psd.get(at + 4..at + 4 + be32(psd, at)?)?;
-        block(&mut blocks, b"LMsk", global_mask);
+        global_mask_block(&mut blocks, global_mask);
         at += 4 + global_mask.len();
         while at + 12 <= section_end && psd.get(at..at + 2)? == b"8B" {
             let len = be32(psd, at + 8)?;
@@ -98,7 +118,7 @@ pub(crate) fn split(psd: &[u8]) -> Option<EditingData> {
         }
     } else {
         block(&mut blocks, b"Layr", &[]);
-        block(&mut blocks, b"LMsk", &[]);
+        global_mask_block(&mut blocks, &[]);
     }
 
     let bytes = usize::from(depth / 8);
