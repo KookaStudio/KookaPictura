@@ -120,7 +120,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [ ] Adobe interoperability for editable Photoshop PDFs (#1513). Preserve
   Photoshop Editing writes Photoshop's `/AdobePhotoshop` layout beside Pictura's
   payload for Gray/RGB/CMYK/Lab at 8/16 bits. Photoshop CC 2015 opens it with
-  the layers, names, and visibility; type layers stay editable (#1781).
+  the layers, names, and visibility, and type layers stay editable (owner's
+  manual check, #1781).
   Alpha/spot channels and Indexed/Duotone/Bitmap stay in Pictura's payload.
 - [ ] The remaining Save for Web output settings (#1514)
 

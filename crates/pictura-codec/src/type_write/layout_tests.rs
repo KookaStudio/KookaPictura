@@ -292,6 +292,79 @@ fn type_private_style_survives_author_and_read() {
     assert!(style.character.fractions);
 }
 
+/// Rename every `/FontSet` face (other than `AdobeInvisFont`) to `face`, as
+/// a third-party tool that keeps unknown descriptor keys would.
+fn rename_faces(value: &mut EngineValue, face: &str) {
+    match value {
+        EngineValue::Dict(items) => {
+            for (k, v) in items {
+                if k == "FontSet" {
+                    if let EngineValue::List(entries) = v {
+                        for entry in entries {
+                            if let EngineValue::Dict(fields) = entry {
+                                for (name, value) in fields {
+                                    if name == "Name"
+                                        && !matches!(value, EngineValue::String(s) if s == "AdobeInvisFont")
+                                    {
+                                        *value = EngineValue::String(face.into());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    rename_faces(v, face);
+                }
+            }
+        }
+        EngineValue::List(items) => items.iter_mut().for_each(|v| rename_faces(v, face)),
+        _ => {}
+    }
+}
+
+#[test]
+fn type_private_style_ignored_after_font_rewrite() {
+    let mut s = spec("Serif");
+    s.character.font_family = "Times New Roman".into();
+    s.character.font_style = "Bold".into();
+    s.character.swash = true;
+    let mut tool = author_type_tool(&s, [0.0, -30.0, 100.0, 8.0], None, None);
+    let desc = tool.text_desc.as_slice().to_vec();
+    let mut reader = crate::common::Reader::new(&desc);
+    let DescValue::Object {
+        name,
+        class_id,
+        mut items,
+    } = crate::descriptor::read_descriptor(&mut reader).unwrap()
+    else {
+        panic!("text descriptor is an object");
+    };
+    for (k, v) in items.iter_mut() {
+        if k.as_slice() == b"EngineData" {
+            let DescValue::Raw(raw) = v else {
+                panic!("raw EngineData")
+            };
+            let mut root = parse_engine_data(engine_data_payload(raw)).unwrap();
+            rename_faces(&mut root, "ArialMT");
+            let engine = encode_engine_data(&root).unwrap();
+            let mut fresh = b"tdta".to_vec();
+            fresh.extend_from_slice(&(engine.len() as u32).to_be_bytes());
+            fresh.extend_from_slice(&engine);
+            *raw = fresh;
+        }
+    }
+    assert!(get_object_item(&items, TYPE_STYLE_KEY.as_bytes()).is_some());
+    tool.text_desc = write_descriptor(&DescValue::Object {
+        name,
+        class_id,
+        items,
+    })
+    .into();
+    let c = read_style(&tool).character;
+    assert_eq!(c.font_family, "ArialMT");
+    assert!(!c.swash, "stale private object applied");
+}
+
 #[test]
 fn type_legacy_block_still_reads() {
     let mut tool = author_type_tool(&spec("Hi"), [0.0, -30.0, 100.0, 8.0], None, None);

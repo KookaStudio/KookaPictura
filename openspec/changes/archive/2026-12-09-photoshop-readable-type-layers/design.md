@@ -71,7 +71,11 @@ The text descriptor gains `picturaTypeStyle` (an object, like
   `titlingAlternates`, `ornaments`, `ordinals`, `fractions`: booleans, always
   written.
 
-The reader applies the object over the EngineData-derived style when present.
+It also holds `fontName`: the face EngineData's first style run names, as
+the reader decodes it. The reader applies the object over the EngineData-derived
+style only while `fontName` still names that face. A tool that rewrites the font
+in EngineData but keeps the unknown key leaves a stale object, which is then
+ignored (review of #1787).
 Without it (Photoshop files, and files written before this change) the reader
 uses EngineData: `FontFamily`/`FontStyle` in the font set, the string
 `/Language`, and the old feature keys, so earlier Pictura files open as

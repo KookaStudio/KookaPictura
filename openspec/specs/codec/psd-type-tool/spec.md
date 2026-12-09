@@ -159,8 +159,10 @@ Pictura-modelled data without a confirmed Photoshop key SHALL go in a private
 - the contextual-alternates, swash, oldstyle, stylistic-alternates,
   titling-alternates, ornaments, ordinals and fractions toggles.
 
-The reader SHALL prefer that object and fall back to the EngineData keys when
-it is absent. Discretionary ligatures SHALL be read from `DLigatures`, falling
+The object SHALL also record, as `fontName`, the face that EngineData's first
+style run names. The reader SHALL prefer the object while its `fontName` still
+names that face, and SHALL fall back to the EngineData keys when the object is
+absent or its `fontName` differs. Discretionary ligatures SHALL be read from `DLigatures`, falling
 back to `DiscretionaryLigatures`.
 
 #### Scenario: The skeleton matches the Photoshop reference layout [type_layout_matches_reference]
@@ -187,6 +189,11 @@ back to `DiscretionaryLigatures`.
 
 - **WHEN** a block is authored with family `Times New Roman`, style `Bold`, swash and fractions on
 - **THEN** the EngineData holds no `FontFamily`, `FontStyle`, `Swash` or `Fractions` key, and reading the block back reports that family, style, swash and fractions
+
+#### Scenario: A stale private object is ignored [type_private_style_stale]
+
+- **WHEN** a block authored with family `Times New Roman` and swash on has its EngineData font renamed to `ArialMT` while the private object is kept
+- **THEN** reading the block back reports family `ArialMT` and swash off
 
 #### Scenario: An earlier Pictura block still opens [type_legacy_block_reads]
 

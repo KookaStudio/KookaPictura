@@ -31,7 +31,9 @@ use pictura_core::{
 
 use crate::descriptor::{get_object_item, write_descriptor, DescValue};
 use crate::encode_engine_data;
-use crate::engine_data::{as_str, get, parse_engine_data, EngineValue};
+use crate::engine_data::{
+    as_str, extract_fonts, extract_style, get, parse_engine_data, EngineValue,
+};
 use crate::type_tool::{ant_alias_spelling, decode_type_tool, engine_data_payload};
 use photoshop_layout::skeleton_engine_data;
 
@@ -162,7 +164,11 @@ fn text_descriptor(
         (key("TextIndex"), DescValue::Long(0)),
         (key("EngineData"), DescValue::Raw(raw)),
     ];
-    items.push((key(TYPE_STYLE_KEY), type_style_object(&spec.character)));
+    let face = written_face(&engine);
+    items.push((
+        key(TYPE_STYLE_KEY),
+        type_style_object(&spec.character, &face),
+    ));
     if let Some(dynamic) = spec.path.as_ref().and_then(|path| path.dynamic) {
         items.push((key(DYNAMIC_TEXT_KEY), dynamic_object(dynamic)));
     } else if let Some(block) = spec
@@ -181,14 +187,25 @@ pub(crate) const DYNAMIC_TEXT_KEY: &str = "picturaDynamicText";
 
 /// Pictura's private style object in the text descriptor: the modelled
 /// character data Photoshop's EngineData layout has no confirmed key for.
-/// Other readers ignore it; Pictura's reader prefers it.
+/// Other readers ignore it; Pictura's reader prefers it while `fontName`
+/// still names the face EngineData's first run uses.
 pub(crate) const TYPE_STYLE_KEY: &str = "picturaTypeStyle";
 
-fn type_style_object(c: &CharacterAttrs) -> DescValue {
+/// The face EngineData's first style run names, as the reader decodes it, so
+/// the private object can tell when another tool has changed the font.
+fn written_face(engine: &[u8]) -> String {
+    parse_engine_data(engine)
+        .ok()
+        .and_then(|root| extract_style(&root, &extract_fonts(&root)).font)
+        .unwrap_or_default()
+}
+
+fn type_style_object(c: &CharacterAttrs, face: &str) -> DescValue {
     let text = |value: &str| DescValue::Text(format!("{value}\0"));
     object(
         TYPE_STYLE_KEY,
         vec![
+            (key("fontName"), text(face)),
             (key("fontFamily"), text(&c.font_family)),
             (key("fontStyle"), text(&c.font_style)),
             (key("language"), text(&c.language)),
