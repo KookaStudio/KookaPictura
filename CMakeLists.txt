@@ -437,6 +437,19 @@ if(UNIX AND NOT APPLE)
         target_link_libraries(pictura_shell PUBLIC "${LCMS2_LIBRARY}")
     endif()
 endif()
+# The X11 transient hint on a floating document window needs libX11. A Wayland
+# or headless build without the X11 development files keeps the no-op path.
+if(UNIX AND NOT APPLE)
+    find_package(X11 QUIET)
+    if(X11_FOUND)
+        target_compile_definitions(pictura_shell PRIVATE PICTURA_HAVE_X11=1)
+        if(PICTURA_SHELL_SHARED)
+            target_link_libraries(pictura_shell PRIVATE X11::X11)
+        else()
+            target_link_libraries(pictura_shell PUBLIC X11::X11)
+        endif()
+    endif()
+endif()
 
 # The shell is a library so the Qt Test suites under cpp/tests can link the
 # UI without a second main. Only main.cpp and the self-test sources stay here.

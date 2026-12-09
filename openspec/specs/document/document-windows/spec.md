@@ -713,3 +713,27 @@ show a per-window status bar and SHALL keep the application status bar.
 
 - **WHEN** a document is shown in a floating window
 - **THEN** its status bar shows `Doc: <used>/<limit>` for that document
+
+### Requirement: Floating document windows stay below the panel overlays
+
+A floating document window SHALL stay below the application's floating panel
+overlays while it remains above the application frame. Raising or activating a
+floating document window SHALL NOT put it above a floating panel overlay.
+
+#### Scenario: A document float stays below the floating panels [dtw_float_below_panels]
+
+- **WHEN** the Tools column floats and a document window is floated and
+  activated
+- **THEN** the floating document window stays below the floating Tools overlay
+
+### Requirement: A floating document window is transient for the frame on X11
+
+On the X11 platform, a floating document window SHALL be transient for the
+application frame, so the window manager keeps it above the frame while it
+remains a normal top-level window with its taskbar entry. Other platforms SHALL
+be unchanged; on Wayland the compositor owns placement and stacking.
+
+#### Scenario: An X11 float is transient for the frame [dtw_float_x11_transient]
+
+- **WHEN** a document floats on X11 and its native window is shown
+- **THEN** its `WM_TRANSIENT_FOR` property is the application frame's window
