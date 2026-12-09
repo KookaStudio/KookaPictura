@@ -51,8 +51,13 @@ One serialization means the two payloads cannot drift, and the PSD writer stays
 the single place that knows the layer records. The composite comes from the
 PSD, not from the page raster: the page may be converted to a destination or
 proof space, while Photoshop reconstructs the header from the composite's
-space and depth. `Layr` and `LMsk` are always written, empty for a flat document, as every
-Photoshop sample has them.
+space and depth. `Layr` and `LMsk` are always written, as every Photoshop sample has them. An
+empty `LMsk` gets Photoshop's default mask, and resources without a
+ResolutionInfo get one at the page resolution, in this copy only: Photoshop
+CC 2015 refused editing data with either empty. The layer data and the
+composite are written to their Flate streams a piece or a row at a time from
+the borrowed PSD, so the Adobe copy adds no buffer the size of the layers or
+the composite.
 
 ### D3. Supported subset
 

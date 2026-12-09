@@ -156,10 +156,14 @@ fn pdf_photoshop_data_rebuilds_every_mode() {
             ..preserve()
         };
         let (pictura, adobe) = both_psds(&doc, &options);
-        let (expected, rebuilt) = (split(&pictura).expect(name), split(&adobe).expect(name));
+        let (expected, rebuilt) = (
+            split(&pictura, 72.0).expect(name),
+            split(&adobe, 72.0).expect(name),
+        );
         assert_eq!((rebuilt.mode, rebuilt.depth), (mode, depth), "{name}");
         assert_eq!(
-            rebuilt.samples, expected.samples,
+            rebuilt.samples(),
+            expected.samples(),
             "{name} composite samples"
         );
         assert_eq!(rebuilt.resources, expected.resources, "{name} resources");

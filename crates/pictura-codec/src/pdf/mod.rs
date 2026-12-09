@@ -299,17 +299,6 @@ fn editing_payload(
     if !options.notes {
         payload.annotations.clear(MarkerKind::Note);
     }
-    // Photoshop's own editing data always carries image resources, and editing
-    // data without them failed to open there; the page's resolution is known.
-    if crate::image_resources::document_resolution(&payload).is_none() {
-        crate::image_resources::set_document_resolution(
-            &mut payload,
-            crate::image_resources::Resolution {
-                ppi: document_ppi(doc),
-                per_cm: false,
-            },
-        );
-    }
     crate::write::write_psd(&payload)
 }
 
@@ -547,11 +536,10 @@ fn build(
                 .with("Private", Dict::new().with("PSD", Obj::Ref(psd)).into())
                 .into(),
         );
-        if let Some(data) = photoshop::split(&payload) {
-            piece_info.set(
-                "AdobePhotoshop",
-                photoshop::piece_info(&data, &mut objects, &mut page_objects, &date, minor),
-            );
+        if let Some(adobe) = photoshop::split(&payload, ppi).and_then(|data| {
+            photoshop::piece_info(&data, &mut objects, &mut page_objects, &date, minor)
+        }) {
+            piece_info.set("AdobePhotoshop", adobe);
         }
         page_dict.set("LastModified", Obj::text(&date));
         page_dict.set("PieceInfo", piece_info.into());
