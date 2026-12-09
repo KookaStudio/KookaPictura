@@ -61,6 +61,7 @@ private slots:
     void insideDragMovesAndRecordsMove();
     void clickInsideLeavesTheDocumentAlone();
     void selectionSuppressesTheBox();
+    void reachingSelectionKeepsTheLayerBox();
     void backgroundAndToolSwitchSuppressTheBox();
     void hiddenLayerShowsNoControlsOrMove();
     void hiddenLayerRefusesTransforms();
@@ -507,6 +508,38 @@ void TransformControlsTest::selectionSuppressesTheBox()
 
     view->deselect();
     QVERIFY(!boxRect(*canvas).isEmpty());
+}
+
+// [lmtc_box_reaching_selection] A feathered selection reaching every pixel of
+// the layer keeps the layer's box, and a handle drag transforms the whole layer
+// instead of cutting the selected pixels.
+void TransformControlsTest::reachingSelectionKeepsTheLayerBox()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    const QString layer = beginControls(frame, true);
+    QVERIFY(!layer.isEmpty());
+    pictura::PictureView* view = frame.activeView();
+    pictura::ImageView* canvas = frame.imageView();
+    auto* tools = frame.findChild<pictura::ToolController*>();
+    auto* bar = frame.findChild<pictura::OptionsBar*>(QStringLiteral("optionsBar"));
+    QVERIFY(view && canvas && tools && bar);
+
+    // The 20 × 20 square at (10, 8) sits inside the feather's partial band.
+    QVERIFY(view->select_rect(8, 6, 24, 24, QStringLiteral("new"), 4.0));
+    QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 30 28"));
+
+    // Shrink from the top-left handle; a cut would leave the square's partly
+    // selected edge behind at (11, 9).
+    canvas->mousePressed(QPointF(10.0, 8.0), Qt::LeftButton, int(Qt::NoModifier));
+    canvas->mouseMoved(QPointF(16.0, 14.0));
+    canvas->mouseReleased(QPointF(16.0, 14.0));
+    QVERIFY(tools->transformPending());
+    auto* apply = bar->findChild<QToolButton*>(QStringLiteral("optionsTransformApply"));
+    QVERIFY(apply);
+    apply->click();
+    QVERIFY(!view->transform_session_active());
+    QCOMPARE(view->sample_argb(11, 9), QColor(Qt::white).rgba());
+    QCOMPARE(view->sample_argb(20, 20), qRgba(0, 0, 0, 255));
 }
 
 void TransformControlsTest::backgroundAndToolSwitchSuppressTheBox()

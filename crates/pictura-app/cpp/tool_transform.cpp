@@ -13,6 +13,7 @@
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
+#include "api/selection_bridge.h"
 #include "api/transform_bridge.h"
 
 #include <QtCore/QStringList>
@@ -673,8 +674,11 @@ void ToolController::resetTransformUi(bool keepPreview)
 // its handles starts a Free Transform session for that gesture; releasing a
 // changed gesture promotes it to pending with the transform page up, while an
 // identity gesture returns to the idle box (`handleReleased`). Hidden for any
-// other tool, an unchecked box, an active selection, or an untransformable
-// layer; rebuilt when the target layer, its rect, or the history step changed.
+// other tool, an unchecked box, an untransformable layer, or a selection the
+// layer's pixels would be cut from; shown with a selection that reaches every
+// pixel the layer shows, which moves and transforms the whole layer (#1778).
+// Rebuilt when the target layer, its rect, the selection's bounds, or the
+// history step changed.
 void ToolController::syncTransformControls()
 {
     if (puppetWarpActive()) {
@@ -693,22 +697,30 @@ void ToolController::syncTransformControls()
     if (transformControlsSession() && v->transform_session_active()) {
         return;
     }
-    const bool want = active_ == ToolId::Move && move_->get().showTransformControls
-        && !v->has_selection();
+    const bool want = active_ == ToolId::Move && move_->get().showTransformControls;
     const QString active = layer_selection_anchor(*v);
-    // The content scan runs only when the layer, its rect, or the history step
-    // changed; a refresh or a press on an unchanged box reuses the last one.
+    const QRectF selection = selectionBounds(v);
+    // The content and selection scans run only when the layer, its rect, the
+    // selection, or the history step changed; a refresh or a press on an
+    // unchanged box reuses the last one.
     const QString key = want && !active.isEmpty()
-        ? QStringLiteral("%1 %2 %3 %4 %5")
+        ? QStringLiteral("%1 %2 %3 %4 %5 %6")
               .arg(active, transform_api::layerRect(*v, active).toString())
               .arg(v->history_index())
               .arg(layers_api::rowForPath(*v, active).visible ? 1 : 0)
               .arg(layer_link_key(*v, active))
+              .arg(QStringLiteral("%1,%2,%3,%4")
+                       .arg(selection.x())
+                       .arg(selection.y())
+                       .arg(selection.width())
+                       .arg(selection.height()))
         : QString();
     if (controlsIdle_ && !key.isEmpty() && key == controlsKey_) {
         return;
     }
-    const ::rust::Vec<int32_t> box = !key.isEmpty() && v->layer_can_free_transform(active)
+    const bool boxed = !key.isEmpty()
+        && (!v->has_selection() || pictura::move_carries_selection(*v));
+    const ::rust::Vec<int32_t> box = boxed && v->layer_can_free_transform(active)
         ? controls_box_extents(*v, active)
         : ::rust::Vec<int32_t>();
     if (box.size() != 4) {
