@@ -211,7 +211,56 @@ fn engine_data_view(text: &DescValue) -> (Vec<String>, Option<TextStyle>, Option
     if let Some(anti_alias) = descriptor_ant_alias(items) {
         style.character.anti_alias = anti_alias;
     }
+    apply_type_style(items, style.font.as_deref(), &mut style.character);
     (fonts, Some(style), crate::type_shape::extract_box(&root))
+}
+
+/// Overlay the private `picturaTypeStyle` object, when the descriptor carries
+/// one, on the style EngineData gave: it holds what Photoshop's layout has no
+/// key for. Without it (Photoshop files, earlier Pictura files) the EngineData
+/// values stand. The object is stale, and ignored, when its `fontName` no
+/// longer names `face`, the font EngineData's first run uses: another tool
+/// rewrote the font and kept the unknown key.
+fn apply_type_style(
+    items: &[(Vec<u8>, DescValue)],
+    face: Option<&str>,
+    c: &mut pictura_core::CharacterAttrs,
+) {
+    let Some(DescValue::Object { items, .. }) =
+        get_object_item(items, crate::type_write::TYPE_STYLE_KEY.as_bytes())
+    else {
+        return;
+    };
+    let text = |name: &[u8]| match get_object_item(items, name) {
+        Some(DescValue::Text(value)) => Some(value.trim_end_matches('\0').to_string()),
+        _ => None,
+    };
+    if text(b"fontName").as_deref() != Some(face.unwrap_or_default()) {
+        return;
+    }
+    if let Some(family) = text(b"fontFamily").filter(|v| !v.is_empty()) {
+        c.font_family = family;
+    }
+    if let Some(style) = text(b"fontStyle") {
+        c.font_style = style;
+    }
+    if let Some(language) = text(b"language").filter(|v| !v.is_empty()) {
+        c.language = language;
+    }
+    for (name, slot) in [
+        (&b"contextualAlternates"[..], &mut c.contextual_alternates),
+        (b"swash", &mut c.swash),
+        (b"oldstyle", &mut c.oldstyle),
+        (b"stylisticAlternates", &mut c.stylistic_alternates),
+        (b"titlingAlternates", &mut c.titling_alternates),
+        (b"ornaments", &mut c.ornaments),
+        (b"ordinals", &mut c.ordinals),
+        (b"fractions", &mut c.fractions),
+    ] {
+        if let Some(DescValue::Bool(value)) = get_object_item(items, name) {
+            *slot = *value;
+        }
+    }
 }
 
 /// The `AntA` enum value as an [`AntiAlias`], if the descriptor carries one.

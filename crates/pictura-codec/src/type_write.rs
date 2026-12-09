@@ -9,21 +9,38 @@
 //! font set — or it falls back to the pixels. `/Rendered` carries only the
 //! shape (point or paragraph box, [`crate::type_shape`]); its line cache is
 //! left for Photoshop to rebuild. The warp descriptor carries
-//! `TypeSpec::warp`. Not written: kinsoku / mojikumi sets (empty). Ported from photorust's `core/src/psd/text_write.rs`.
+//! `TypeSpec::warp`. The skeleton follows Photoshop CC 2015's key layout
+//! ([`photoshop_layout`]); modelled data with no confirmed Photoshop key goes
+//! in the text descriptor's private `picturaTypeStyle` object. Ported from
+//! photorust's `core/src/psd/text_write.rs`.
 //!
 //! When the layer already has a text descriptor, its EngineData is parsed and
 //! the modelled keys of the single style run, paragraph sheet, and text are
 //! overwritten in place; every other key survives. A block with more than one
 //! style run collapses to the single modelled run (`ponytail:` ceiling named
-//! below). With no parseable block, the from-scratch skeleton is emitted.
+//! below). With no parseable block, or one an earlier Pictura wrote in its own
+//! layout, the from-scratch skeleton is emitted.
+
+mod photoshop_layout;
 
 use pictura_core::warp::{TextWarp, WarpStyle};
-use pictura_core::{Composer, DynamicBlock, DynamicText, KerningMode, Leading, TypeSpec, TypeTool};
+use pictura_core::{
+    CharacterAttrs, Composer, DynamicBlock, DynamicText, KerningMode, Leading, TypeSpec, TypeTool,
+    DEFAULT_LANGUAGE,
+};
 
 use crate::descriptor::{get_object_item, write_descriptor, DescValue};
 use crate::encode_engine_data;
-use crate::engine_data::{as_str, get, parse_engine_data, EngineValue};
+use crate::engine_data::{
+    as_str, extract_fonts, extract_style, get, parse_engine_data, EngineValue,
+};
 use crate::type_tool::{ant_alias_spelling, decode_type_tool, engine_data_payload};
+use photoshop_layout::skeleton_engine_data;
+
+/// `/Language` as an EngineData index. Only English: USA's (0) is known;
+/// every language is written as it until Adobe's table is (#1785),
+/// and the name rides in `picturaTypeStyle`.
+const LANGUAGE_INDEX_DEFAULT: i64 = 0;
 
 /// The `TySh` view for `spec`, decoded back from the bytes it encodes to so the
 /// fonts and style match what a reopened file reports. `bounds` is the text box
@@ -48,9 +65,8 @@ pub fn author_type_tool(
             spec.origin.1,
         ],
         text: spec.text.clone(),
-        // ponytail: the trailing four integers are written as the rounded text
-        // box; photorust writes zeros. Settle against a CS6-authored corpus.
-        bounds: bounds.map(|v| v.round() as i32),
+        // Photoshop writes the trailing four integers as zeros (#1781).
+        bounds: [0; 4],
         text_desc: text_descriptor(spec, bounds, existing, font_name).into(),
         warp_desc: warp_descriptor(&spec.warp).into(),
         fonts: Vec::new(),
@@ -148,6 +164,11 @@ fn text_descriptor(
         (key("TextIndex"), DescValue::Long(0)),
         (key("EngineData"), DescValue::Raw(raw)),
     ];
+    let face = written_face(&engine);
+    items.push((
+        key(TYPE_STYLE_KEY),
+        type_style_object(&spec.character, &face),
+    ));
     if let Some(dynamic) = spec.path.as_ref().and_then(|path| path.dynamic) {
         items.push((key(DYNAMIC_TEXT_KEY), dynamic_object(dynamic)));
     } else if let Some(block) = spec
@@ -163,6 +184,51 @@ fn text_descriptor(
 /// own encoding is undocumented; other readers ignore this key and see plain
 /// type on a path.
 pub(crate) const DYNAMIC_TEXT_KEY: &str = "picturaDynamicText";
+
+/// Pictura's private style object in the text descriptor: the modelled
+/// character data Photoshop's EngineData layout has no confirmed key for.
+/// Other readers ignore it; Pictura's reader prefers it while `fontName`
+/// still names the face EngineData's first run uses.
+pub(crate) const TYPE_STYLE_KEY: &str = "picturaTypeStyle";
+
+/// The face EngineData's first style run names, as the reader decodes it, so
+/// the private object can tell when another tool has changed the font.
+fn written_face(engine: &[u8]) -> String {
+    parse_engine_data(engine)
+        .ok()
+        .and_then(|root| extract_style(&root, &extract_fonts(&root)).font)
+        .unwrap_or_default()
+}
+
+fn type_style_object(c: &CharacterAttrs, face: &str) -> DescValue {
+    let text = |value: &str| DescValue::Text(format!("{value}\0"));
+    object(
+        TYPE_STYLE_KEY,
+        vec![
+            (key("fontName"), text(face)),
+            (key("fontFamily"), text(&c.font_family)),
+            (key("fontStyle"), text(&c.font_style)),
+            (key("language"), text(&c.language)),
+            (
+                key("contextualAlternates"),
+                DescValue::Bool(c.contextual_alternates),
+            ),
+            (key("swash"), DescValue::Bool(c.swash)),
+            (key("oldstyle"), DescValue::Bool(c.oldstyle)),
+            (
+                key("stylisticAlternates"),
+                DescValue::Bool(c.stylistic_alternates),
+            ),
+            (
+                key("titlingAlternates"),
+                DescValue::Bool(c.titling_alternates),
+            ),
+            (key("ornaments"), DescValue::Bool(c.ornaments)),
+            (key("ordinals"), DescValue::Bool(c.ordinals)),
+            (key("fractions"), DescValue::Bool(c.fractions)),
+        ],
+    )
+}
 
 fn dynamic_object(dynamic: DynamicText) -> DescValue {
     object(
@@ -231,7 +297,10 @@ fn engine_body(text: &str) -> String {
 /// The EngineData for a re-set layer: merge over the existing tree when one
 /// parses, else the complete skeleton.
 fn engine_data(spec: &TypeSpec, existing: Option<&[u8]>, font_name: Option<&str>) -> Vec<u8> {
-    if let Some(root) = existing.and_then(existing_engine_tree) {
+    let existing = existing
+        .and_then(existing_engine_tree)
+        .filter(|root| !written_by_earlier_pictura(root));
+    if let Some(root) = existing {
         let mut root = root;
         merge_engine_data(&mut root, spec, font_name);
         // A parsed tree is bounded by the parser's depth cap, so encoding it
@@ -242,6 +311,21 @@ fn engine_data(spec: &TypeSpec, existing: Option<&[u8]>, font_name: Option<&str>
         }
     }
     skeleton_engine_data(spec, font_name)
+}
+
+/// Whether a block is in the layout Pictura wrote before #1781: its font set
+/// entries carry `FontFamily`, which Photoshop never writes. Every key of such
+/// a block is modelled, so it is rebuilt rather than merged.
+fn written_by_earlier_pictura(root: &EngineValue) -> bool {
+    ["ResourceDict", "DocumentResources"]
+        .into_iter()
+        .any(|container| {
+            matches!(
+                crate::engine_data::path(root, &[container, "FontSet"]),
+                Some(EngineValue::List(entries))
+                    if entries.iter().any(|entry| get(entry, "FontFamily").is_some())
+            )
+        })
 }
 
 /// The parsed EngineData of a text descriptor, or `None` when the descriptor or
@@ -281,12 +365,7 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
     let font = font_name
         .map(str::to_owned)
         .unwrap_or_else(|| postscript_name(&spec.character.font_family));
-    let font_index = ensure_font(
-        root,
-        &font,
-        &spec.character.font_family,
-        &spec.character.font_style,
-    );
+    let font_index = ensure_font(root, &font);
     let body = engine_body(&spec.text);
     let style_total = body.encode_utf16().count() as i64;
     let para_lengths: Vec<i64> = paragraph_lengths(&body)
@@ -322,9 +401,6 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
         merge_character(style_data_of(entry), spec, font_index);
         entry.clone()
     };
-    if let Some(default) = dict_get_mut(style_run, "DefaultRunData") {
-        merge_character(style_data_of(default), spec, font_index);
-    }
     set_child(
         style_run,
         "RunArray",
@@ -342,9 +418,6 @@ fn merge_engine_data(root: &mut EngineValue, spec: &TypeSpec, font_name: Option<
         merge_paragraph(paragraph_props_of(entry), spec);
         entry.clone()
     };
-    if let Some(default) = dict_get_mut(para_run, "DefaultRunData") {
-        merge_paragraph(paragraph_props_of(default), spec);
-    }
     let count = para_lengths.len().max(1);
     set_child(
         para_run,
@@ -411,41 +484,22 @@ fn merge_character(data: &mut EngineValue, spec: &TypeSpec, font_index: i64) {
     );
     set_child(data, "BaselineShift", EngineValue::Double(c.baseline_shift));
     set_child(data, "Tsume", EngineValue::Double(c.tsume));
-    set_child(data, "Language", EngineValue::String(c.language.clone()));
+    let language = language_index(get(data, "Language"), &c.language);
+    set_child(data, "Language", EngineValue::Int(language));
     set_child(data, "FontCaps", EngineValue::Int(font_caps(c)));
     set_child(data, "FontBaseline", EngineValue::Int(font_baseline(c)));
     set_child(data, "Underline", EngineValue::Bool(c.underline));
     set_child(data, "Strikethrough", EngineValue::Bool(c.strikethrough));
     set_child(data, "FauxBold", EngineValue::Bool(c.faux_bold));
     set_child(data, "FauxItalic", EngineValue::Bool(c.faux_italic));
-    // ponytail: the OpenType keys are the CS6 names; `vertical_roman_alignment`
-    // stays in the model (its EngineData encoding is not modelled).
+    // The other OpenType toggles have no confirmed Photoshop key and ride in
+    // `picturaTypeStyle`; `vertical_roman_alignment` is not encoded at all.
     set_child(data, "Ligatures", EngineValue::Bool(c.standard_ligatures));
     set_child(
         data,
-        "ContextualLigatures",
-        EngineValue::Bool(c.contextual_alternates),
-    );
-    set_child(
-        data,
-        "DiscretionaryLigatures",
+        "DLigatures",
         EngineValue::Bool(c.discretionary_ligatures),
     );
-    set_child(data, "Swash", EngineValue::Bool(c.swash));
-    set_child(data, "OldStyle", EngineValue::Bool(c.oldstyle));
-    set_child(
-        data,
-        "StylisticAlternates",
-        EngineValue::Bool(c.stylistic_alternates),
-    );
-    set_child(
-        data,
-        "TitlingAlternates",
-        EngineValue::Bool(c.titling_alternates),
-    );
-    set_child(data, "Ornaments", EngineValue::Bool(c.ornaments));
-    set_child(data, "Ordinals", EngineValue::Bool(c.ordinals));
-    set_child(data, "Fractions", EngineValue::Bool(c.fractions));
     let mut fill = EngineValue::Dict(Vec::new());
     set_child(&mut fill, "Type", EngineValue::Int(1));
     set_child(
@@ -529,7 +583,17 @@ fn merge_paragraph(props: &mut EngineValue, spec: &TypeSpec) {
     );
 }
 
-fn font_caps(c: &pictura_core::CharacterAttrs) -> i64 {
+/// The `/Language` index to write: an existing index is kept while the
+/// language is the default (all an index other than 0 decodes to), so a
+/// Photoshop layer's language survives a re-save; any other choice writes 0.
+fn language_index(existing: Option<&EngineValue>, language: &str) -> i64 {
+    match existing {
+        Some(EngineValue::Int(index)) if language == DEFAULT_LANGUAGE => *index,
+        _ => LANGUAGE_INDEX_DEFAULT,
+    }
+}
+
+fn font_caps(c: &CharacterAttrs) -> i64 {
     if c.all_caps {
         2
     } else if c.small_caps {
@@ -539,7 +603,7 @@ fn font_caps(c: &pictura_core::CharacterAttrs) -> i64 {
     }
 }
 
-fn font_baseline(c: &pictura_core::CharacterAttrs) -> i64 {
+fn font_baseline(c: &CharacterAttrs) -> i64 {
     if c.superscript {
         1
     } else if c.subscript {
@@ -565,52 +629,33 @@ fn reader_font_set(root: &mut EngineValue) -> &mut EngineValue {
     set
 }
 
-/// The index of the face in the reader's `FontSet`, appending a new entry when
-/// it is absent so the run can always name its font. An entry matches on either
-/// its `/Name` (the PostScript name) or its `/FontFamily`, so a reopened
-/// `Name=ArialMT / FontFamily=Arial` set is reused for family `Arial` rather
-/// than duplicated.
-fn ensure_font(root: &mut EngineValue, name: &str, family: &str, style: &str) -> i64 {
+/// The index of the face in the reader's `FontSet`, matched on its `/Name`
+/// (the PostScript name). An absent face is appended, after Photoshop's
+/// `AdobeInvisFont` when the set was empty, so the run can always name it.
+fn ensure_font(root: &mut EngineValue, name: &str) -> i64 {
     let set = reader_font_set(root);
     let EngineValue::List(items) = set else {
         unreachable!()
     };
-    let matches = |entry: &EngineValue| {
-        get(entry, "Name").and_then(as_str) == Some(name)
-            || (!family.is_empty() && get(entry, "FontFamily").and_then(as_str) == Some(family))
-    };
-    if let Some(index) = items.iter().position(matches) {
-        if !style.is_empty() {
-            set_child(
-                &mut items[index],
-                "FontStyle",
-                EngineValue::String(style.to_string()),
-            );
-        }
+    if let Some(index) = items
+        .iter()
+        .position(|entry| get(entry, "Name").and_then(as_str) == Some(name))
+    {
         return index as i64;
     }
-    let mut entry = EngineValue::Dict(Vec::new());
-    set_child(&mut entry, "Name", EngineValue::String(name.to_string()));
-    if !family.is_empty() {
-        set_child(
-            &mut entry,
-            "FontFamily",
-            EngineValue::String(family.to_string()),
-        );
+    let entry = |name: &str| {
+        let mut entry = EngineValue::Dict(Vec::new());
+        set_child(&mut entry, "Name", EngineValue::String(name.to_string()));
+        set_child(&mut entry, "Script", EngineValue::Int(0));
+        set_child(&mut entry, "FontType", EngineValue::Int(0));
+        set_child(&mut entry, "Synthetic", EngineValue::Int(0));
+        entry
+    };
+    if items.is_empty() {
+        items.push(entry("AdobeInvisFont"));
     }
-    if !style.is_empty() {
-        set_child(
-            &mut entry,
-            "FontStyle",
-            EngineValue::String(style.to_string()),
-        );
-    }
-    set_child(&mut entry, "Script", EngineValue::Int(0));
-    set_child(&mut entry, "FontType", EngineValue::Int(1));
-    set_child(&mut entry, "Synthetic", EngineValue::Int(0));
-    let index = items.len() as i64;
-    items.push(entry);
-    index
+    items.push(entry(name));
+    items.len() as i64 - 1
 }
 
 fn dict_get_mut<'a>(value: &'a mut EngineValue, key: &str) -> Option<&'a mut EngineValue> {
@@ -697,298 +742,6 @@ fn set_paragraph_props<'a>(res: &'a mut EngineValue, key: &str) -> Option<&'a mu
     dict_get_mut(entry, "ParagraphSheet").and_then(|sheet| dict_get_mut(sheet, "Properties"))
 }
 
-/// Assembles the from-scratch dump as raw bytes: string values are binary
-/// UTF-16.
-struct Dump {
-    out: Vec<u8>,
-}
-
-impl Dump {
-    fn line(&mut self, depth: usize, text: &str) {
-        self.out.extend(std::iter::repeat_n(b'\t', depth));
-        self.out.extend_from_slice(text.as_bytes());
-        self.out.push(b'\n');
-    }
-
-    fn open(&mut self, depth: usize, name: &str) {
-        self.line(depth, name);
-        self.line(depth, "<<");
-    }
-
-    fn close(&mut self, depth: usize) {
-        self.line(depth, ">>");
-    }
-
-    /// `key (…)` with the value as BOM-led UTF-16BE, `(`, `)` and `\` escaped.
-    fn string(&mut self, depth: usize, key: &str, text: &str) {
-        self.out.extend(std::iter::repeat_n(b'\t', depth));
-        self.out.extend_from_slice(key.as_bytes());
-        self.out.extend_from_slice(b" (\xFE\xFF");
-        for unit in text.encode_utf16() {
-            for byte in unit.to_be_bytes() {
-                if matches!(byte, b'(' | b')' | b'\\') {
-                    self.out.push(b'\\');
-                }
-                self.out.push(byte);
-            }
-        }
-        self.out.extend_from_slice(b")\n");
-    }
-}
-
-fn skeleton_engine_data(spec: &TypeSpec, font_name: Option<&str>) -> Vec<u8> {
-    let body = engine_body(&spec.text);
-    let font = font_name
-        .map(str::to_owned)
-        .unwrap_or_else(|| postscript_name(&spec.character.font_family));
-    let mut d = Dump {
-        out: b"\n\n".to_vec(),
-    };
-    d.line(0, "<<");
-    d.open(1, "/EngineDict");
-    d.open(2, "/Editor");
-    d.string(3, "/Text", &body);
-    d.close(2);
-    paragraph_run(&mut d, spec, &body);
-    style_run(&mut d, spec, &body);
-    grid_info(&mut d);
-    d.line(
-        2,
-        &format!("/AntiAlias {}", spec.character.anti_alias.index()),
-    );
-    d.line(
-        2,
-        &format!(
-            "/UseFractionalGlyphWidths {}",
-            spec.character.fractional_widths
-        ),
-    );
-    if let Ok(shape) = encode_engine_data(&crate::type_shape::rendered(
-        spec.box_bounds,
-        spec.paragraph.direction.index(),
-    )) {
-        d.line(2, &format!("/Rendered {}", String::from_utf8_lossy(&shape)));
-    }
-    d.close(1);
-    // `ResourceDict` is what this layer uses, `DocumentResources` what the
-    // document offers; identical is right for a lone text layer.
-    for name in ["/ResourceDict", "/DocumentResources"] {
-        d.open(1, name);
-        resources(&mut d, spec, &font);
-        d.close(1);
-    }
-    d.close(0);
-    // An even length keeps the `TySh` block aligned without a padding byte.
-    if d.out.len() % 2 == 1 {
-        d.out.push(b'\n');
-    }
-    d.out
-}
-
-fn paragraph_run(d: &mut Dump, spec: &TypeSpec, body: &str) {
-    d.open(2, "/ParagraphRun");
-    d.open(3, "/DefaultRunData");
-    paragraph_sheet(d, 4, spec);
-    d.close(3);
-    let lengths = paragraph_lengths(body);
-    d.line(3, "/RunArray [");
-    for _ in &lengths {
-        d.line(4, "<<");
-        paragraph_sheet(d, 5, spec);
-        d.line(4, ">>");
-    }
-    d.line(3, "]");
-    d.line(3, &format!("/RunLengthArray [ {} ]", join(&lengths)));
-    d.line(3, "/IsJoinable 1");
-    d.close(2);
-}
-
-fn paragraph_sheet(d: &mut Dump, depth: usize, spec: &TypeSpec) {
-    let p = &spec.paragraph;
-    let triplet = |v: [f64; 3]| format!("[ {} {} {} ]", number(v[0]), number(v[1]), number(v[2]));
-    d.open(depth, "/ParagraphSheet");
-    d.line(depth + 1, "/DefaultStyleSheet 0");
-    d.open(depth + 1, "/Properties");
-    for line in [
-        format!("/Justification {}", p.justify.index()),
-        format!("/FirstLineIndent {}", number(p.first_line_indent)),
-        format!("/StartIndent {}", number(p.start_indent)),
-        format!("/EndIndent {}", number(p.end_indent)),
-        format!("/SpaceBefore {}", number(p.space_before)),
-        format!("/SpaceAfter {}", number(p.space_after)),
-        format!("/AutoHyphenate {}", p.hyphenate),
-        format!("/HyphenatedWordSize {}", p.hyphenate_word_size),
-        format!("/PreHyphen {}", p.hyphenate_pre),
-        format!("/PostHyphen {}", p.hyphenate_post),
-        format!("/ConsecutiveHyphens {}", p.hyphen_limit),
-        format!("/Zone {}", number(p.hyphenation_zone)),
-        format!("/WordSpacing {}", triplet(p.word_spacing)),
-        format!("/LetterSpacing {}", triplet(p.letter_spacing)),
-        format!("/GlyphSpacing {}", triplet(p.glyph_spacing)),
-        format!("/AutoLeading {}", number(p.auto_leading / 100.0)),
-        "/LeadingType 0".into(),
-        format!("/Hanging {}", p.hanging),
-        "/Burasagari false".into(),
-        "/KinsokuOrder 0".into(),
-        format!("/EveryLineComposer {}", p.composer == Composer::EveryLine),
-    ] {
-        d.line(depth + 2, &line);
-    }
-    d.close(depth + 1);
-    d.close(depth);
-    d.open(depth, "/Adjustments");
-    d.line(depth + 1, "/Axis [ 1.0 0.0 1.0 ]");
-    d.line(depth + 1, "/XY [ 0.0 0.0 ]");
-    d.close(depth);
-}
-
-fn style_run(d: &mut Dump, spec: &TypeSpec, body: &str) {
-    d.open(2, "/StyleRun");
-    d.open(3, "/DefaultRunData");
-    style_sheet(d, 4, spec, 0);
-    d.close(3);
-    d.line(3, "/RunArray [");
-    d.line(4, "<<");
-    style_sheet(d, 5, spec, 0);
-    d.line(4, ">>");
-    d.line(3, "]");
-    d.line(
-        3,
-        &format!("/RunLengthArray [ {} ]", body.encode_utf16().count()),
-    );
-    d.line(3, "/IsJoinable 2");
-    d.close(2);
-}
-
-/// One style sheet; the font set holds the spec's single font, so `/Font` is 0.
-fn style_sheet(d: &mut Dump, depth: usize, spec: &TypeSpec, font_index: usize) {
-    let c = &spec.character;
-    let (auto_kerning, kerning) = match c.kerning {
-        KerningMode::Manual(value) => (false, value),
-        // ponytail: EngineData has no groundable Optical key; it reopens as Metrics.
-        KerningMode::Metrics | KerningMode::Optical => (true, 0),
-    };
-    let mut lines = vec![
-        format!("/Font {font_index}"),
-        format!("/FontSize {}", number(c.size)),
-    ];
-    match c.leading {
-        Leading::Auto => {
-            lines.push("/AutoLeading true".into());
-            lines.push(format!("/Leading {}", number(c.size * 1.2)));
-        }
-        Leading::Fixed(value) => {
-            lines.push("/AutoLeading false".into());
-            lines.push(format!("/Leading {}", number(value)));
-        }
-    }
-    lines.push(format!(
-        "/HorizontalScale {}",
-        number(c.horizontal_scale / 100.0)
-    ));
-    lines.push(format!(
-        "/VerticalScale {}",
-        number(c.vertical_scale / 100.0)
-    ));
-    lines.push(format!("/Tracking {}", c.tracking.round() as i64));
-    lines.push(format!("/BaselineShift {}", number(c.baseline_shift)));
-    lines.push(format!("/Tsume {}", number(c.tsume)));
-    lines.push(format!("/AutoKerning {auto_kerning}"));
-    lines.push(format!("/Kerning {kerning}"));
-    lines.push(format!("/FontCaps {}", font_caps(c)));
-    lines.push(format!("/FontBaseline {}", font_baseline(c)));
-    lines.push(format!("/Underline {}", c.underline));
-    lines.push(format!("/Strikethrough {}", c.strikethrough));
-    lines.push(format!("/FauxBold {}", c.faux_bold));
-    lines.push(format!("/FauxItalic {}", c.faux_italic));
-    lines.push(format!("/Ligatures {}", c.standard_ligatures));
-    lines.push(format!("/ContextualLigatures {}", c.contextual_alternates));
-    lines.push(format!(
-        "/DiscretionaryLigatures {}",
-        c.discretionary_ligatures
-    ));
-    lines.push(format!("/Swash {}", c.swash));
-    lines.push(format!("/OldStyle {}", c.oldstyle));
-    lines.push(format!("/StylisticAlternates {}", c.stylistic_alternates));
-    lines.push(format!("/TitlingAlternates {}", c.titling_alternates));
-    lines.push(format!("/Ornaments {}", c.ornaments));
-    lines.push(format!("/Ordinals {}", c.ordinals));
-    lines.push(format!("/Fractions {}", c.fractions));
-    lines.push("/StyleRunAlignment 2".into());
-    lines.push("/NoBreak false".into());
-    d.open(depth, "/StyleSheet");
-    d.open(depth + 1, "/StyleSheetData");
-    for line in lines {
-        d.line(depth + 2, &line);
-    }
-    d.string(depth + 2, "/Language", &c.language);
-    d.open(depth + 2, "/FillColor");
-    // Type 1 is RGB; the values run alpha first, as fractions.
-    d.line(depth + 3, "/Type 1");
-    let [a, r, g, b] = c.fill_color.map(number);
-    d.line(depth + 3, &format!("/Values [ {a} {r} {g} {b} ]"));
-    d.close(depth + 2);
-    d.line(depth + 2, "/FillFlag true");
-    d.line(depth + 2, "/StrokeFlag false");
-    d.close(depth + 1);
-    d.close(depth);
-}
-
-fn grid_info(d: &mut Dump) {
-    d.open(2, "/GridInfo");
-    d.line(3, "/GridIsOn false");
-    d.line(3, "/ShowGrid false");
-    d.line(3, "/GridSize 18.0");
-    d.line(3, "/GridLeading 22.0");
-    for name in ["/GridColor", "/GridLeadingFillColor"] {
-        d.open(3, name);
-        d.line(4, "/Type 1");
-        d.line(4, "/Values [ 0.0 0.0 0.0 1.0 ]");
-        d.close(3);
-    }
-    d.line(3, "/AlignLineHeightToGridFlags false");
-    d.close(2);
-}
-
-fn resources(d: &mut Dump, spec: &TypeSpec, font: &str) {
-    // Empty rather than absent: East Asian line breaking is not offered, but
-    // the keys are part of the shape Photoshop reads.
-    d.line(2, "/KinsokuSet [");
-    d.line(2, "]");
-    d.line(2, "/MojiKumiSet [");
-    d.line(2, "]");
-    d.line(2, "/TheNormalStyleSheet 0");
-    d.line(2, "/TheNormalParagraphSheet 0");
-    d.line(2, "/ParagraphSheetSet [");
-    d.line(3, "<<");
-    d.string(4, "/Name", "Normal RGB");
-    d.line(4, "/DefaultStyleSheet 0");
-    paragraph_sheet(d, 4, spec);
-    d.line(3, ">>");
-    d.line(2, "]");
-    d.line(2, "/StyleSheetSet [");
-    d.line(3, "<<");
-    d.string(4, "/Name", "Normal RGB");
-    style_sheet(d, 4, spec, 0);
-    d.line(3, ">>");
-    d.line(2, "]");
-    d.line(2, "/FontSet [");
-    d.line(3, "<<");
-    d.string(4, "/Name", font);
-    d.string(4, "/FontFamily", &spec.character.font_family);
-    d.string(4, "/FontStyle", &spec.character.font_style);
-    d.line(4, "/Script 0");
-    d.line(4, "/FontType 1");
-    d.line(4, "/Synthetic 0");
-    d.line(3, ">>");
-    d.line(2, "]");
-    d.line(2, "/SuperscriptSize .583");
-    d.line(2, "/SuperscriptPosition .333");
-    d.line(2, "/SubscriptSize .583");
-    d.line(2, "/SubscriptPosition .333");
-    d.line(2, "/SmallCapSize .7");
-}
-
 /// A family as one PostScript name: whitespace dropped, so `Times New Roman`
 /// is `TimesNewRoman`. ponytail: a heuristic — a family whose real PostScript
 /// name differs (`TimesNewRomanPSMT`) is substituted on reopening in Photoshop.
@@ -1019,28 +772,10 @@ fn paragraph_lengths(body: &str) -> Vec<usize> {
     lengths
 }
 
-fn join(values: &[usize]) -> String {
-    values
-        .iter()
-        .map(usize::to_string)
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// A real with its decimal point: an integer without one is another type to
-/// the engine.
-fn number(value: f64) -> String {
-    // Four decimals: a colour channel is a multiple of 1/255, which two
-    // decimals cannot carry back to the same byte.
-    let text = format!("{value:.4}");
-    let trimmed = text.trim_end_matches('0');
-    if trimmed.ends_with('.') {
-        format!("{trimmed}0")
-    } else {
-        trimmed.to_string()
-    }
-}
-
 #[cfg(test)]
 #[path = "type_write/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "type_write/layout_tests.rs"]
+mod layout_tests;
