@@ -66,7 +66,9 @@ bool systemClipboardHasPdf()
     return mime && mime->hasFormat(kPdfClipboard);
 }
 
-bool choosePdfPaste(QWidget* parent, bool& smart)
+enum class PdfPasteAs { SmartObject, Pixels, Paths, ShapeLayer };
+
+bool choosePdfPaste(QWidget* parent, bool editable, PdfPasteAs& choice)
 {
     QDialog dialog(parent);
     dialog.setObjectName(QStringLiteral("vectorPasteAs"));
@@ -81,9 +83,9 @@ bool choosePdfPaste(QWidget* parent, bool& smart)
     };
     auto* smartObject = addChoice(QObject::tr("Smart Object"), QStringLiteral("vectorPasteSmart"),
                                   true);
-    addChoice(QObject::tr("Pixels"), QStringLiteral("vectorPastePixels"), true);
-    addChoice(QObject::tr("Paths"), QStringLiteral("vectorPastePaths"), false);
-    addChoice(QObject::tr("Shape Layer"), QStringLiteral("vectorPasteShape"), false);
+    auto* pixels = addChoice(QObject::tr("Pixels"), QStringLiteral("vectorPastePixels"), true);
+    auto* paths = addChoice(QObject::tr("Paths"), QStringLiteral("vectorPastePaths"), editable);
+    addChoice(QObject::tr("Shape Layer"), QStringLiteral("vectorPasteShape"), editable);
     smartObject->setChecked(true);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -92,7 +94,10 @@ bool choosePdfPaste(QWidget* parent, bool& smart)
     if (runDialog(dialog, parent) != QDialog::Accepted) {
         return false;
     }
-    smart = smartObject->isChecked();
+    choice = smartObject->isChecked() ? PdfPasteAs::SmartObject
+        : pixels->isChecked()         ? PdfPasteAs::Pixels
+        : paths->isChecked()          ? PdfPasteAs::Paths
+                                      : PdfPasteAs::ShapeLayer;
     return true;
 }
 
@@ -268,14 +273,40 @@ void MenuRegistrar::registerEditHandlers()
         }
         const auto generation = view->document_generation();
         const QByteArray bytes = data->data(kPdfClipboard);
-        bool smart = true;
-        if (!choosePdfPaste(dialogParent(), smart) || !view
+        const bool editable = pdfArtworkPathCount(bytes) > 0;
+        PdfPasteAs choice = PdfPasteAs::SmartObject;
+        if (!view || view.data() != activeView() || view->document_generation() != generation
+            || !choosePdfPaste(dialogParent(), editable, choice) || !view
             || view.data() != activeView() || view->document_generation() != generation) {
             return;
         }
+        const auto bridgeBytes = ::rust::Slice<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(bytes.constData()), std::size_t(bytes.size()));
+        if (choice == PdfPasteAs::Paths) {
+            if (paste_pdf_work_path(*view, bridgeBytes)) {
+                refresh();
+            } else {
+                QMessageBox::warning(dialogParent(), tr("Paste As"),
+                                     tr("Could not paste the artwork as paths."));
+            }
+            return;
+        }
+        if (choice == PdfPasteAs::ShapeLayer) {
+            const QColor foreground = tools_ ? tools_->foreground() : QColor(Qt::black);
+            const QString created = paste_pdf_shape_layer(*view, bridgeBytes, foreground.rgba());
+            if (!created.isEmpty()) {
+                refresh();
+                selectLayerPath(created);
+            } else {
+                QMessageBox::warning(dialogParent(), tr("Paste As"),
+                                     tr("Could not paste the artwork as a shape layer."));
+            }
+            return;
+        }
         QString error;
-        const QString path = importPdfArtwork(*view, bytes, tr("Pasted Artwork.pdf"), smart, 1, 2,
-                                              QStringLiteral("Paste"), error);
+        const QString path =
+            importPdfArtwork(*view, bytes, tr("Pasted Artwork.pdf"),
+                             choice == PdfPasteAs::SmartObject, 1, 2, QStringLiteral("Paste"), error);
         if (!path.isEmpty()) {
             refresh();
             selectLayerPath(path);

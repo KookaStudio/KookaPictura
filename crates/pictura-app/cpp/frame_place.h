@@ -19,4 +19,7 @@ QString importPdfArtwork(PictureView& view, const QByteArray& bytes,
                          const QString& filename, bool smart, unsigned int page,
                          unsigned char crop, const QString& label, QString& error);
 
+// The paths the first page of clipboard PDF `bytes` paints, read on a worker.
+int pdfArtworkPathCount(const QByteArray& bytes);
+
 } // namespace pictura

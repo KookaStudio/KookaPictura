@@ -80,6 +80,19 @@ pub mod ffi {
             label: &QString,
         ) -> QString;
         fn vector_place_result(view: &PictureView) -> VectorPlaceResult;
+
+        /// The paths the first page of PDF `bytes` paints (clips, text and images excluded); 0 when none or unreadable.
+        fn pdf_artwork_path_count(bytes: &[u8]) -> i32;
+
+        /// Replace the Work Path with the PDF's painted paths, scaled to the document resolution and centred, and make it active; records "Paste". False when nothing was pasted.
+        fn paste_pdf_work_path(view: Pin<&mut PictureView>, bytes: &[u8]) -> bool;
+
+        /// Add one shape layer of the PDF's painted paths filled with `foreground` (`0xAARRGGBB`), placed as for the Work Path; records "Paste". The new layer's path, or empty.
+        fn paste_pdf_shape_layer(
+            view: Pin<&mut PictureView>,
+            bytes: &[u8],
+            foreground: u32,
+        ) -> QString;
         fn vector_smart_object_id(view: &PictureView, path: &QString) -> QString;
         fn vector_smart_object_suffix(view: &PictureView, path: &QString) -> QString;
         fn vector_edit_revision(view: &PictureView, id: &QString) -> u64;
