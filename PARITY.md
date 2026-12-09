@@ -45,7 +45,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-07 | BMP read and write | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
 | P-FMT-08 | PDF import through Ghostscript | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
 | P-FMT-09 | EPS import through Ghostscript | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
-| P-FMT-10 | Photoshop PDF export | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src | none | JPEG 2000, spot colours, proof setup ship; Preserve Photoshop Editing also writes Photoshop's `/AdobePhotoshop` layout for Gray/RGB/CMYK/Lab 8/16-bit; Photoshop opens its layers, but type layers rasterize (#1781); extra channels and Indexed/Duotone/Bitmap stay in Pictura's payload | #1513 |
+| P-FMT-10 | Photoshop PDF export | Y | Y | Y | Partial | in-scope | crates/pictura-codec/src | none | JPEG 2000, spot colours, proof setup ship; Preserve Photoshop Editing also writes Photoshop's `/AdobePhotoshop` layout for Gray/RGB/CMYK/Lab 8/16-bit; Photoshop opens its layers, type layers editable (#1781); extra channels and Indexed/Duotone/Bitmap stay in Pictura's payload | #1513 |
 | P-FMT-11 | EPS export | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
 | P-FMT-12 | SVG export | N/A | N/A | Y | Partial | in-scope | crates/pictura-codec/src/save/mod.rs | none | post-CS6:src:1; src:6; write only | #1511 |
 | P-FMT-13 | TGA export | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |

@@ -46,9 +46,12 @@ fn authored_type_tool_reads_back_as_written() {
     assert_eq!(back, tool);
     assert_eq!(back.text, "Hi (there)\rtwo");
     assert_eq!(back.transform, [1.0, 0.0, 0.0, 1.0, 40.0, 60.0]);
-    assert_eq!(back.bounds, [-50, -30, 50, 40]);
+    assert_eq!(
+        back.bounds, [0; 4],
+        "Photoshop writes the trailing rect as zeros"
+    );
     assert!(!back.vertical);
-    assert_eq!(back.fonts, ["LiberationSans"]);
+    assert_eq!(back.fonts, ["AdobeInvisFont", "LiberationSans"]);
     let style = back.style.expect("style");
     assert_eq!(style.font.as_deref(), Some("LiberationSans"));
     assert_eq!(style.character.font_family, "Liberation Sans");
@@ -313,12 +316,12 @@ fn run_font_index(root: &EngineValue) -> i64 {
 }
 
 #[test]
-fn re_author_matches_font_by_family_and_keeps_its_style() {
+fn re_author_matches_font_by_name() {
     let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00H\x00i\x00\r) >> \
             /StyleRun << /RunArray [ << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 20.0 \
             /FillColor << /Values [ 1.0 0.0 0.0 1.0 ] >> >> >> >> ] >> \
             /ParagraphRun << /RunArray [ << /ParagraphSheet << /Properties << /Justification 0 >> >> >> ] >> \
-            >> /ResourceDict << /FontSet [ << /Name (ArialMT) /FontFamily (Arial) /FontStyle (Bold) >> ] >> >>";
+            >> /ResourceDict << /FontSet [ << /Name (ArialMT) /Script 0 /FontType 0 /Synthetic 0 >> ] >> >>";
     let existing = descriptor_with_engine(source);
     let mut s = spec("Hi", false);
     s.character.font_family = "Arial".into();
@@ -326,36 +329,17 @@ fn re_author_matches_font_by_family_and_keeps_its_style() {
     let root = parse_engine_data(&engine_data(&s, Some(&existing), Some("ArialMT"))).unwrap();
 
     let fonts = font_set(&root, "ResourceDict");
-    assert_eq!(fonts.len(), 1, "the family match reuses the entry");
+    assert_eq!(fonts.len(), 1, "the name match reuses the entry");
     assert_eq!(
         get(&fonts[0].1, "FontStyle"),
-        Some(&EngineValue::String("Bold".into()))
+        None,
+        "style rides in picturaTypeStyle"
     );
     assert_eq!(run_font_index(&root), 0);
 }
 
 #[test]
-fn changing_font_style_updates_the_reused_font_entry() {
-    let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00H\x00i\x00\r) >> \
-            /StyleRun << /RunArray [ << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 20.0 \
-            /FillColor << /Values [ 1.0 0.0 0.0 1.0 ] >> >> >> >> ] >> \
-            /ParagraphRun << /RunArray [ << /ParagraphSheet << /Properties << /Justification 0 >> >> >> ] >> \
-            >> /ResourceDict << /FontSet [ << /Name (NotoSans) /FontFamily (Noto Sans) /FontStyle (Regular) >> ] >> >>";
-    let existing = descriptor_with_engine(source);
-    let mut s = spec("Hi", false);
-    s.character.font_family = "Noto Sans".into();
-    s.character.font_style = "Bold".into();
-    let root = parse_engine_data(&engine_data(&s, Some(&existing), Some("NotoSans"))).unwrap();
-    let fonts = font_set(&root, "ResourceDict");
-    assert_eq!(fonts.len(), 1, "the family match reuses the entry");
-    assert_eq!(
-        get(&fonts[0].1, "FontStyle"),
-        Some(&EngineValue::String("Bold".into()))
-    );
-}
-
-#[test]
-fn appended_font_entry_carries_family_and_style() {
+fn appended_font_entry_has_photoshop_keys_only() {
     let source = b"<< /EngineDict << /Editor << /Text (\xFE\xFF\x00H\x00i\x00\r) >> \
             /StyleRun << /RunArray [ << /StyleSheet << /StyleSheetData << /Font 0 /FontSize 20.0 \
             /FillColor << /Values [ 1.0 0.0 0.0 1.0 ] >> >> >> >> ] >> \
@@ -370,14 +354,11 @@ fn appended_font_entry_carries_family_and_style() {
     let fonts = font_set(&root, "ResourceDict");
     assert_eq!(fonts.len(), 2);
     assert_eq!(fonts[1].0, "Arial");
-    assert_eq!(
-        get(&fonts[1].1, "FontFamily"),
-        Some(&EngineValue::String("Arial".into()))
-    );
-    assert_eq!(
-        get(&fonts[1].1, "FontStyle"),
-        Some(&EngineValue::String("Bold".into()))
-    );
+    let EngineValue::Dict(keys) = &fonts[1].1 else {
+        panic!("font entry is a dict");
+    };
+    let keys: Vec<&str> = keys.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["Name", "Script", "FontType", "Synthetic"]);
     assert_eq!(run_font_index(&root), 1);
 }
 
