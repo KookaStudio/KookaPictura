@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QPointer>
 #include <QtWidgets/QToolBar>
 
 #include <functional>
@@ -236,7 +237,7 @@ private:
     ZoomGroup* zoom_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QToolButton* workspaceSwitcher_ = nullptr;
-    QWidget* trailing_ = nullptr;
+    QPointer<QWidget> trailing_;
     BrushPresetPicker* brushPicker_ = nullptr;
     // The Free Transform page, appended after the per-tool pages.
     QWidget* transformPage_ = nullptr;

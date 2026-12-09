@@ -29,8 +29,7 @@ const char* const kPlatformFontClasses[] = {
     "QLabel",          "QTipLabel",         "QStatusBar",      "QMdiSubWindowTitleBar",
     "QDockWidgetTitle", "QPushButton",      "QCheckBox",       "QRadioButton",
     "QToolButton",     "QAbstractItemView", "QListView",       "QHeaderView",
-    "QListBox",        "QComboMenuItem",    "QComboLineEdit",  "QSmallFont",
-    "QMiniFont",
+    "QListBox",        "QComboMenuItem",    "QComboLineEdit",
 };
 
 } // namespace

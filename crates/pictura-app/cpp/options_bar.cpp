@@ -181,8 +181,7 @@ void OptionsBar::layoutRightEdge()
         return;
     }
     constexpr int kMargin = 4;
-    // The stylesheet's 4 px left and 18 px chevron padding plus its 1 px
-    // border: the macOS style's hint leaves the padding out and elides the name.
+    // Stylesheet 4 px left + 18 px chevron padding + 1 px border; the macOS hint omits them.
     constexpr int kChrome = 4 + 18 + 2;
     const QSize hint = workspaceSwitcher_->sizeHint();
     const int textWidth = workspaceSwitcher_->fontMetrics().horizontalAdvance(
@@ -195,8 +194,7 @@ void OptionsBar::layoutRightEdge()
     if (trailing_) {
         const QSize size = trailing_->sizeHint();
         left = qMax(0, left - size.width() - kMargin);
-        trailing_->setGeometry(left, (height() - size.height()) / 2, size.width(),
-                               size.height());
+        trailing_->setGeometry(left, (height() - size.height()) / 2, size.width(), size.height());
     }
     if (stack_) {
         const int reserve = qMax(0, left - kMargin);
@@ -208,6 +206,9 @@ void OptionsBar::layoutRightEdge()
 
 void OptionsBar::setTrailingWidget(QWidget* widget)
 {
+    if (trailing_ && trailing_ != widget) {
+        trailing_->hide();
+    }
     trailing_ = widget;
     if (widget) {
         widget->setParent(this);
@@ -229,8 +230,7 @@ void OptionsBar::setActiveWorkspace(const QString& name)
 {
     if (workspaceSwitcher_) {
         workspaceSwitcher_->setText(name);
-        // Before the first show the bar has no width: laying out then would
-        // cap the page stack and shrink the window's minimum width.
+        // Unshown, the bar has no width: a layout would shrink the window's minimum.
         if (isVisible()) {
             layoutRightEdge();
         }

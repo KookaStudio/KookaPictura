@@ -115,6 +115,16 @@ void NativeMenuBarTest::trailingWidgetSitsLeftOfSwitcher()
     QVERIFY(probe->width() > 0);
     QVERIFY(probe->geometry().right() < switcher->geometry().left());
 
+    // Replacing the widget hides the old one; deleting the current one leaves
+    // the bar laying out without it.
+    auto* second = new QToolButton;
+    options->setTrailingWidget(second);
+    QVERIFY(!probe->isVisible());
+    QVERIFY(second->isVisible());
+    delete second;
+    options->resize(options->width() - 1, options->height());
+    QCoreApplication::processEvents();
+
     auto* theme = window_->findChild<QToolButton*>(QStringLiteral("menuThemeButton"));
     QVERIFY(theme != nullptr);
     options->setTrailingWidget(window_->menuBar()->isNativeMenuBar() ? theme->parentWidget()

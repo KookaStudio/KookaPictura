@@ -601,16 +601,20 @@ void PanelColumn::finishDragOnLostRelease(QEvent* event)
     // event once the button is already up, ends it here, after the gesture's
     // own handler has had its chance.
     const QEvent::Type type = event->type();
-    const bool release = type == QEvent::MouseButtonRelease
-        && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton;
-    const bool buttonUp = (type == QEvent::MouseMove || type == QEvent::MouseButtonPress)
+    if (type != QEvent::MouseButtonRelease && type != QEvent::MouseMove
+        && type != QEvent::MouseButtonPress) {
+        return;
+    }
+    auto* mouse = static_cast<QMouseEvent*>(event);
+    const bool release = type == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton;
+    // Only input from the window system says the button is really up; a
+    // synthetic move sent to a widget carries no button state.
+    const bool buttonUp = type != QEvent::MouseButtonRelease && event->spontaneous()
         && !(QGuiApplication::mouseButtons() & Qt::LeftButton);
     if (!dragActive_ || (!release && !buttonUp)) {
         return;
     }
-    const QPoint globalPos = release
-        ? static_cast<QMouseEvent*>(event)->globalPosition().toPoint()
-        : QCursor::pos();
+    const QPoint globalPos = mouse->globalPosition().toPoint();
     watchDragRelease(false);
     QTimer::singleShot(0, this, [this, globalPos]() {
         if (dragActive_) {

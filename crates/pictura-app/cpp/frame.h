@@ -454,11 +454,8 @@ public:
     // Help > Submit Issue: copy the report and open the repository's new-issue
     // page prefilled with it.
     void submitIssue();
-    // The top-right menu-bar chrome: the theme toggle and the GitHub / Discord
-    // links.
+    // Theme and link buttons: the menu-bar corner, or the options bar under a native bar.
     void installMenuCornerButtons();
-    // The macOS system menu bar shows no corner widget: there the buttons sit
-    // on the options bar's right edge, beside the workspace switcher.
     void placeMenuCorner();
     void updateThemeCornerIcon();
 
