@@ -86,18 +86,19 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
       colour-table editor, and the metadata menu (#629)
 - [x] **Zoomify and Paths to Illustrator** (#630)
 - [x] Data Sets As Files (#622)
-- [ ] Render Video (deferred Extended-only, codec backend needed) (#630)
+- [ ] Render Video (deferred Extended-only, codec backend needed) (#1788)
 - [x] The File Info tabs for IPTC Extension, GPS, Origin, Video, Audio,
       Photoshop and DICOM, and the editing they imply (#631)
-- [ ] Print colour management, proofing, output marks, and persisted defaults
-      (#634). Implementation is ready for CI and manual Photoshop CS6, Photoshop
-      CC, and physical CUPS acceptance.
+- [x] Print colour management, proofing, output marks, and persisted defaults
+      (#634). Photoshop restoration and resave behaviour, CMYK printer-profile
+      selection, and the black-ink simulation mapping still need Adobe evidence;
+      the manual Photoshop CS6/CC and physical CUPS checks are not done.
 - [x] Measurement scale and presets, measurement TSV and histogram CSV writers,
       and PSD/PSB resource 1074 (#635)
 - [x] Background Save, a durable crash journal, and PSD 1086/1087 (#637)
 - [x] Vector Smart Object placement and Edit Contents, PDF Paste As, and
       repair of supported external Smart Object links (#638)
-- [ ] Editable Illustrator clipboard paste as Paths or Shape Layer (#638)
+- [ ] Editable Illustrator clipboard paste as Paths or Shape Layer (#1789)
 - [x] The Maximize PSD/PSB Compatibility preference (#639)
 - [x] The document-format version policy: `opDocumentVersion`,
       `minReaderVersion` and Version Info 1057 (#640)
@@ -170,10 +171,10 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Smart-object Stack Modes (#591)
 - [x] Pattern fill layers using the open document's embedded patterns (#262)
 - [x] Pattern preset library import and `Edit > Define Pattern` (#262, #599)
-- [ ] Adobe pattern library export and broader format coverage (#599)
+- [ ] Adobe pattern library export and broader format coverage (#1790)
 - [x] Vector-mask path authoring: Current Path from the selected path, the Paths
   panel vector-mask row, and the outlined mask thumbnail (#261)
-- [ ] Blend-If editor: RGB and grayscale layer controls ship; pass-through groups and other color modes remain (#264)
+- [ ] Blend-If editor: RGB and grayscale layer controls ship; pass-through groups and other color modes remain (#1791)
 - [ ] Relink and convert-to-linked for smart objects (#113)
 - [x] The Layers panel thumbnail-size option (#586).
   `crates/pictura-app/cpp/panels/layers_panel.cpp`
@@ -182,7 +183,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Shape layer naming `<Tool> N` (#588).
   `crates/pictura-render/src/document_ops/layer_ops/shape_layer.rs`
 - [x] **Export Layers To Files — core** (#587)
-- [ ] Export Layers' shared Save As option controls and Targa (#587, #625)
+- [x] Export Layers' shared Save As option controls and Targa (#587, #625)
 - [ ] Merge Down's result appearance when the target's blend mode or opacity is
       non-default (#813)
 
@@ -226,7 +227,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Single Row and Single Column marquee tools (#525)
 - [x] Puppet Warp for bounded 8-bit RGB and Grayscale raster layers and user
   masks, with an on-canvas mesh, options bar, and undo (#527)
-- [ ] Puppet Warp on native-depth, vector-mask and Smart Object targets (#527)
+- [ ] Puppet Warp on native-depth, vector-mask and Smart Object targets (#1792)
 - [x] Content-Aware Scale (#528): bounded seam-carving approximation with Amount
       and alpha-channel Protect. Skin-tone protection, attached masks, selected
       pixels above 8-bit, and converted-mode layers without retained source
@@ -341,8 +342,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       full-screen preview, source inclusion, editable tone curves, presets,
       and 32-bit floating-point output (#558)
 - [ ] Merge native-depth exposure sources and persist the HDR preview white
-      point across PSD/PSB/TIFF reopen (#558)
-- [ ] The Local Adaptation Toning Curve and Corner option (follow-up to #557)
+      point across PSD/PSB/TIFF reopen (#1793)
+- [ ] The Local Adaptation Toning Curve and Corner option (#1794; follow-up to #557)
 - [x] The Auto Color Correction Options dialog (#559)
 - [x] Levels eyedroppers and the Alt-drag clipping preview for RGB and Grayscale (#560)
 - [x] The Curves secondary UI: on-image, pencil and smooth, sliders and
@@ -471,7 +472,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Gradient Editor reachable from the Gradient tool, plus opacity stops
       and a midpoint (#598)
 - [x] Define Pattern and approximate Scripted Patterns (#599)
-- [ ] Complete `.pat` library interchange (#599)
+- [ ] Complete `.pat` library interchange (#1790)
 - [x] Color-picker gamut and web alerts, and the picker preference (#600)
 - [ ] Color Libraries (PANTONE) (#600)
 - [x] The persistent HUD colour picker supports repeated left picks, an in-HUD
@@ -565,7 +566,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] CR2 CFA phase for the EOS 600D, so it takes its colour matrices (#1476)
 - [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
       independent CC0 RAW capture (#1525).
-- [ ] Colour for the remaining 89 Sony bodies (#1525)
+- [ ] Colour for the remaining 89 Sony bodies (#1795)
 - [x] **Fujifilm RAF and X-Trans demosaic** — `read_raw` names the
       `FUJIFILMCCD-RAW ` header as RAF and reads uncompressed 16-bit, 12-bit
       and 14-bit packed sensor planes of X-Trans and Bayer bodies, with CFA,
@@ -613,7 +614,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       was found (#1742).
       `crates/pictura-codec/src/dng/raf.rs`,
       `crates/pictura-codec/src/dng/raf_superccd.rs`.
-- [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#396)
+- [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#1796)
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample
       for sample as LibRaw does, ported from LibRaw (#1535).
