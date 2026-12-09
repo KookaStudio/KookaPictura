@@ -2,6 +2,7 @@
 //! external-tool oracles (`pdftoppm`, `qpdf`) in `oracle.rs`.
 
 mod oracle;
+mod photoshop;
 mod standards;
 
 use std::io::Read as _;
@@ -132,7 +133,7 @@ pub(super) fn image(pdf: &[u8]) -> (String, Vec<u8>) {
     (dict, samples)
 }
 
-fn options() -> PdfOptions {
+pub(super) fn options() -> PdfOptions {
     PdfOptions {
         icc_profile: false,
         embed_thumbnails: false,
@@ -473,7 +474,7 @@ fn pdf_downsample_below_threshold_keeps_size() {
     assert!(image(&pdf).0.contains("/Width 60/Height 30"));
 }
 
-fn sixteen_bit_doc() -> (Document, Vec<u16>) {
+pub(super) fn sixteen_bit_doc() -> (Document, Vec<u16>) {
     let mut doc = rgb_doc(3, 2, 72.0, None);
     doc.layers = pictura_core::LayerStack::default();
     doc.composite
@@ -530,7 +531,7 @@ fn pdf_sixteen_bit_forced_below_15() {
     assert!(image(&pdf).0.contains("/BitsPerComponent 8"));
 }
 
-fn two_layer_doc() -> Document {
+pub(super) fn two_layer_doc() -> Document {
     let mut doc = rgb_doc(4, 4, 72.0, None);
     let mut second = doc.layers[0].clone();
     second.name = "second".into();

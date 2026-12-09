@@ -47,7 +47,7 @@ pub fn editing_psd(pdf: &[u8], password: &str) -> EditingPsd {
 
 /// The first leaf page's `/PieceInfo /<owner> /Private` dictionary. A page
 /// tree that loops back on itself has no first leaf.
-fn private_data<'a>(file: &'a PdfObjects, owner: &str) -> Option<&'a Dict> {
+pub(super) fn private_data<'a>(file: &'a PdfObjects, owner: &str) -> Option<&'a Dict> {
     let catalog = file.resolve_dict(file.trailer.get("Root"))?;
     let mut node = file.resolve_dict(catalog.get("Pages"))?;
     let mut visited = HashSet::new();
@@ -145,7 +145,7 @@ pub fn photoshop_psd(pdf: &[u8]) -> Option<Vec<u8>> {
     photoshop_psd_in(&file)
 }
 
-fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
+pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
     let private = private_data(file, "AdobePhotoshop")?;
     let stream = |key: &str| -> Option<(Dict, Vec<u8>)> {
         match file.resolve(private.get(key)?) {

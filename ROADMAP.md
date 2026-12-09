@@ -117,7 +117,11 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [ ] OpenEXR, HEIC/HEIF and AVIF read and write (#1507, #1509, #1510)
 - [ ] SVG import (#1511)
 - [ ] Content Credentials (#1512)
-- [ ] Adobe interoperability for editable Photoshop PDFs (#1513)
+- [ ] Adobe interoperability for editable Photoshop PDFs (#1513). Preserve
+  Photoshop Editing writes Photoshop's `/AdobePhotoshop` layout beside Pictura's
+  payload for Gray/RGB/CMYK/Lab at 8/16 bits. Photoshop CC 2015 opens it with
+  the layers, names, and visibility; type layers open rasterized (#1781).
+  Alpha/spot channels and Indexed/Duotone/Bitmap stay in Pictura's payload.
 - [ ] The remaining Save for Web output settings (#1514)
 
 ## Layers
