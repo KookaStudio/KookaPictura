@@ -196,7 +196,7 @@ private slots:
     void fxButtonOpensBlendingOptions();
     void fxButtonAltTogglesAll();
     void dropBelowBackgroundRefused();
-    void cannotClipToBackground();
+    void canClipToBackground();
     void moveDownStopsAtBackground();
     void refreshKeepsCurrentRowOutsideSelection();
     void soloBelongsToItsDocument();
@@ -1020,9 +1020,9 @@ void LayersPanelFixesTest::dropBelowBackgroundRefused()
     QCOMPARE(pictura::layers_api::rowAt(*view_, 1).kind, QStringLiteral("background"));
 }
 
-// Issue #717: the Background cannot be a clipping base, through either the
-// menu predicate, the Alt-click toggle, or the New Layer dialog.
-void LayersPanelFixesTest::cannotClipToBackground()
+// Issue #1674: the Background is a valid clipping base through the menu
+// predicate, the Alt-click toggle, and the New Layer dialog.
+void LayersPanelFixesTest::canClipToBackground()
 {
     QVERIFY(window_->newDocument(QStringLiteral("BgClip"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
@@ -1033,17 +1033,20 @@ void LayersPanelFixesTest::cannotClipToBackground()
     QVERIFY(!layer.isEmpty());
     view_->set_layer_name_path(layer, QStringLiteral("L"));
     const int base = view_->history_count();
-    QVERIFY2(!pictura::clipping_can_create(*view_, QStringList{layer}),
-             "the menu predicate rejects the Background base");
-    QVERIFY2(!pictura::clipping_toggle(*view_, layer), "the Alt-click toggle is a no-op");
-    QCOMPARE(view_->history_count(), base);
+    QVERIFY2(pictura::clipping_can_create(*view_, QStringList{layer}),
+             "the menu predicate accepts the Background base");
+    QVERIFY2(pictura::clipping_toggle(*view_, layer), "the Alt-click toggle clips");
+    QCOMPARE(view_->history_count(), base + 1);
+    QVERIFY(rowNamed(*view_, QStringLiteral("L")).clipping);
+    QVERIFY(pictura::clipping_toggle(*view_, layer));
+    QVERIFY(!rowNamed(*view_, QStringLiteral("L")).clipping);
 
     const QString created = view_->new_layer_dialog(
         QStringLiteral("0"), QStringLiteral("Clipped"), 0, QStringLiteral("norm"), 255, 255,
         false, true);
     QVERIFY(!created.isEmpty());
-    QVERIFY2(!rowNamed(*view_, QStringLiteral("Clipped")).clipping,
-             "the New Layer clip is dropped above the Background");
+    QVERIFY2(rowNamed(*view_, QStringLiteral("Clipped")).clipping,
+             "the New Layer clip is kept above the Background");
 }
 
 // Issue #717: Move Layer Down on the layer directly above the Background is a

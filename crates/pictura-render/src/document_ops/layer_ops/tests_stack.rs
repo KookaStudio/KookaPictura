@@ -453,7 +453,7 @@ fn move_path_to_can_leave_a_source_below_the_background() {
 }
 
 #[test]
-fn smart_object_conversion_with_a_background_host() {
+fn smart_object_conversion_with_a_background_host_keeps_the_clip() {
     let mut source = Document::from_rgba("source", 2, 2, &[255; 16]);
     source.layers[0].clipping = true;
     let bytes = pictura_codec::write_psd(&source).expect("write source");
@@ -463,7 +463,7 @@ fn smart_object_conversion_with_a_background_host() {
     let path = place_smart_object(&mut host, "source.psd", &bytes).expect("place");
     assert!(convert_smart_object_to_layers(&mut host, &path));
     assert_eq!(host.layers.len(), 2);
-    assert!(!host.layers[1].clipping);
+    assert!(host.layers[1].clipping);
     assert_valid(&host, "smart object over a Background");
 }
 

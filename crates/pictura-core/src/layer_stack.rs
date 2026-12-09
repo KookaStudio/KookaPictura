@@ -26,8 +26,7 @@ impl Default for LayerStack {
 pub enum StackViolation {
     /// The bottom node of a container is clipped.
     ClippedBottom(Vec<usize>),
-    /// A clipped node has no non-clipped sibling below it, or is clipped to a
-    /// Background.
+    /// A clipped node has no non-clipped sibling below it.
     ClippedWithoutBase(Vec<usize>),
     /// A flagged Background is not the bottom-most node of its container.
     BackgroundNotBottom(Vec<usize>),
@@ -135,10 +134,7 @@ impl LayerStack {
                     return Err(StackViolation::BackgroundNotBottom(path.clone()));
                 }
             }
-            if layer.clipping
-                && index > 0
-                && nearest_non_clipped.is_none_or(|base| self.0[base].background)
-            {
+            if layer.clipping && index > 0 && nearest_non_clipped.is_none() {
                 return Err(StackViolation::ClippedWithoutBase(path.clone()));
             }
             if !layer.clipping {
@@ -557,8 +553,8 @@ impl LayerStack {
         removed_here + removed_children
     }
 
-    /// Set a node's clipping flag. Creating a clip at a container bottom or
-    /// above a Background is refused; clearing always applies.
+    /// Set a node's clipping flag. Creating a clip at a container bottom or on
+    /// the Background is refused; clearing always applies.
     pub fn set_clipping(&mut self, path: &[usize], clipped: bool) -> bool {
         let was_well_formed = self.snapshot_valid();
         let Some((&index, parent)) = path.split_last() else {
@@ -646,18 +642,8 @@ impl LayerStack {
             }
         }
         for background in (0..container.len()).rev() {
-            if !container[background].background {
-                continue;
-            }
-            if container[background].clipping {
+            if container[background].background && container[background].clipping {
                 container[background].clipping = false;
-                changed = true;
-            }
-            for layer in container.iter_mut().skip(background + 1) {
-                if !layer.clipping {
-                    break;
-                }
-                layer.clipping = false;
                 changed = true;
             }
         }
@@ -743,7 +729,7 @@ fn base_below(container: &[Layer], index: usize) -> Option<usize> {
 }
 
 fn clipping_base_allowed(container: &[Layer], index: usize) -> bool {
-    base_below(container, index).is_some_and(|base| !container[base].background)
+    base_below(container, index).is_some()
 }
 
 fn background_floor(container: &[Layer]) -> usize {
