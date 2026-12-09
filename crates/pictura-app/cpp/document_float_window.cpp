@@ -2,6 +2,7 @@
 #include "document_window.h"
 #include "icons.h"
 #include "native_window_macos.h"
+#include "native_window_x11.h"
 
 #include "panels/numeric_field.h"
 #include "panels/panel_column.h"
@@ -626,11 +627,18 @@ bool DocumentFloatWindow::event(QEvent* event)
     if (event->type() == QEvent::WindowActivate && isWindow() && onActivated) {
         onActivated();
     }
-    if (event->type() == QEvent::Show && isWindow() && native_window::available()) {
+    if (event->type() == QEvent::Show && isWindow()
+        && (native_window::available() || native_window_x11::available())) {
         // The show event precedes the native order-in; attach once it is done.
         QTimer::singleShot(0, this, [this] {
-            if (isVisible()) {
+            if (!isVisible()) {
+                return;
+            }
+            if (native_window::available()) {
                 native_window::attachAsNormalChild(this, parentWidget());
+            }
+            if (native_window_x11::available()) {
+                native_window_x11::attachTransientFor(this, parentWidget());
             }
         });
     }

@@ -79,9 +79,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
         hooks.activateShellWindow = [this]() { activateWindow(); };
         hooks.raisePanelOverlays = [this]() {
             for (PanelFloat* panel : findChildren<PanelFloat*>(Qt::FindDirectChildrenOnly)) {
-                if (!panel->isWindow()) {
-                    panel->raise();
-                }
+                // A top-level overlay is raised above the document float; a
+                // child overlay is raised above it inside the frame.
+                panel->raise();
             }
         };
         hooks.retargetPanels = [this]() {
