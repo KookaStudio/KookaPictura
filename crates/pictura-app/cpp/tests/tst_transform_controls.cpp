@@ -60,7 +60,7 @@ private slots:
     void previewsKeepTheCanvasPixels();
     void insideDragMovesAndRecordsMove();
     void clickInsideLeavesTheDocumentAlone();
-    void selectionSuppressesTheBox();
+    void selectionBoxesTheSelectedPixels();
     void reachingSelectionKeepsTheLayerBox();
     void backgroundAndToolSwitchSuppressTheBox();
     void hiddenLayerShowsNoControlsOrMove();
@@ -493,7 +493,10 @@ void TransformControlsTest::clickInsideLeavesTheDocumentAlone()
     QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 30 28"));
 }
 
-void TransformControlsTest::selectionSuppressesTheBox()
+// [lmtc_box_selected] [lmtc_box_selection] A selection over part of the layer
+// moves the box onto the selected pixels a handle gesture would lift; one over
+// none hides it.
+void TransformControlsTest::selectionBoxesTheSelectedPixels()
 {
     pictura::PicturaMainWindow& frame = *window_;
     const QString layer = beginControls(frame, true);
@@ -501,13 +504,21 @@ void TransformControlsTest::selectionSuppressesTheBox()
     pictura::PictureView* view = frame.activeView();
     pictura::ImageView* canvas = frame.imageView();
     QVERIFY(view && canvas);
-    QVERIFY(!boxRect(*canvas).isEmpty());
+    QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 30 28"));
 
+    // The square's top-left corner under a 6 × 6 selection at (5, 5).
     QVERIFY(view->select_rect(5, 5, 6, 6, QStringLiteral("new"), 0.0));
-    QVERIFY(boxRect(*canvas).isEmpty());
+    QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 11 11"));
+
+    // A hard selection round the whole square boxes the square.
+    QVERIFY(view->select_rect(10, 8, 20, 20, QStringLiteral("new"), 0.0));
+    QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 30 28"));
+
+    QVERIFY(view->select_rect(0, 0, 5, 5, QStringLiteral("new"), 0.0));
+    QVERIFY2(boxRect(*canvas).isEmpty(), "no shown pixel is selected");
 
     view->deselect();
-    QVERIFY(!boxRect(*canvas).isEmpty());
+    QCOMPARE(boxRect(*canvas), QStringLiteral("10 8 30 28"));
 }
 
 // [lmtc_box_reaching_selection] A feathered selection reaching every pixel of

@@ -5,6 +5,7 @@
 // becomes a new layer.
 
 #include <QtTest/QtTest>
+#include <QtWidgets/QCheckBox>
 
 #include <QtCore/QMimeData>
 #include <QtCore/QPoint>
@@ -368,6 +369,10 @@ void MoveDragDocumentsTest::pixelsHandOffRestoresTheSource()
     auto* tools = window_->findChild<pictura::ToolController*>();
     QVERIFY(tools);
     tools->setActiveTool(pictura::ToolId::Move);
+    // The transform box round a 4 × 4 square puts a handle under every press.
+    auto* controls = window_->findChild<QCheckBox*>(QStringLiteral("optionsMoveTransform"));
+    QVERIFY(controls);
+    controls->setChecked(false);
     pictura::ImageView* canvas = window_->imageView();
     QVERIFY(canvas);
     const int history = a->history_count();
@@ -381,6 +386,7 @@ void MoveDragDocumentsTest::pixelsHandOffRestoresTheSource()
     QCOMPARE(a->history_count(), history);
     QCOMPARE(a->selection_coverage(5, 5), 255);
     QCOMPARE(contentBox(*a, sky), QRect(4, 4, 4, 4));
+    controls->setChecked(true);
 }
 
 void MoveDragDocumentsTest::selectedPixelsDropBecomeALayer()

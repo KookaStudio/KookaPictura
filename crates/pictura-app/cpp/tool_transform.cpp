@@ -13,7 +13,6 @@
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
-#include "api/selection_bridge.h"
 #include "api/transform_bridge.h"
 
 #include <QtCore/QStringList>
@@ -673,12 +672,12 @@ void ToolController::resetTransformUi(bool keepPreview)
 // untouched, so filters and other edits see its full extent. A press on one of
 // its handles starts a Free Transform session for that gesture; releasing a
 // changed gesture promotes it to pending with the transform page up, while an
-// identity gesture returns to the idle box (`handleReleased`). Hidden for any
-// other tool, an unchecked box, an untransformable layer, or a selection the
-// layer's pixels would be cut from; shown with a selection that reaches every
-// pixel the layer shows, which moves and transforms the whole layer (#1778).
-// Rebuilt when the target layer, its rect, the selection's bounds, or the
-// history step changed.
+// identity gesture returns to the idle box (`handleReleased`). With a
+// selection the box hugs what a handle gesture transforms, as CS6 draws it:
+// the selected pixels it would lift, or the whole layer when the selection
+// reaches every pixel the layer shows (#1778). Hidden for any other tool, an
+// unchecked box, or an untransformable layer; rebuilt when the target layer,
+// its rect, the selection's bounds, or the history step changed.
 void ToolController::syncTransformControls()
 {
     if (puppetWarpActive()) {
@@ -718,9 +717,7 @@ void ToolController::syncTransformControls()
     if (controlsIdle_ && !key.isEmpty() && key == controlsKey_) {
         return;
     }
-    const bool boxed = !key.isEmpty()
-        && (!v->has_selection() || pictura::move_carries_selection(*v));
-    const ::rust::Vec<int32_t> box = boxed && v->layer_can_free_transform(active)
+    const ::rust::Vec<int32_t> box = !key.isEmpty() && v->layer_can_free_transform(active)
         ? controls_box_extents(*v, active)
         : ::rust::Vec<int32_t>();
     if (box.size() != 4) {
