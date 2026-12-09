@@ -71,6 +71,10 @@ struct DocEntry {
     // The document that was active when this open started; a failure or
     // cancel restores it. Guarded because the user may close it mid-load.
     QPointer<PictureView> previousActiveView;
+    // The floating window that was active when this open started, so the
+    // finished document opens as a tab in it. Guarded because the user may
+    // dock or close the float mid-load.
+    QPointer<DocumentFloatWindow> previousActiveFloat;
     // In ordinal order: window i is labelled `:i+1` from the second on.
     QList<DocWindow*> windows;
     // The window of this document that was active last; activating the
@@ -96,6 +100,9 @@ struct DocWindow {
     Host kind = Host::Tab;
     // The floating document window holding `page` while `kind` is Float.
     DocumentFloatWindow* floating = nullptr;
+    // The tab index in `floating` while a full-screen mode borrows the page
+    // into the document area; -1 otherwise.
+    int floatTabIndex = -1;
     // The tile pane holding `page` while `kind` is Tile.
     DocumentTilePane* tile = nullptr;
 };

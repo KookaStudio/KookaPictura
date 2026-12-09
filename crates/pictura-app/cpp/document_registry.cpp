@@ -13,6 +13,7 @@
 #include "fonts.h"
 #include "image_view.h"
 #include "loading_card.h"
+#include "status_readouts.h"
 #include "tab_spinner.h"
 
 #include <QtCore/QFileInfo>
@@ -283,6 +284,7 @@ int DocumentRegistry::addDocument(PictureView* view, const QString& path, bool a
     } else {
         entry->path = path;
     }
+    DocumentFloatWindow* previousFloat = activeWindow_ ? activeWindow_->floating : nullptr;
     auto* window = new DocWindow;
     window->doc = entry;
     entry->windows.append(window);
@@ -305,7 +307,7 @@ int DocumentRegistry::addDocument(PictureView* view, const QString& path, bool a
     installCloseButton(window);
     activateDocWindow(window);
     if (!asTab || tileHost_) {
-        hostReadyWindow(window, true);
+        hostReadyWindow(window, true, previousFloat);
     }
     if (!path.isEmpty() && hooks_.rememberRecent) {
         hooks_.rememberRecent(path);
@@ -346,6 +348,7 @@ int DocumentRegistry::addLoadingDocument(PictureView* view, const QString& path,
     entry->kind = kind;
     entry->loading = true;
     entry->previousActiveView = activeView();
+    entry->previousActiveFloat = activeWindow_ ? activeWindow_->floating : nullptr;
     auto* window = new DocWindow;
     window->doc = entry;
     entry->windows.append(window);
@@ -467,7 +470,8 @@ void DocumentRegistry::finishLoadingDocument(int index)
         activateDocWindow(window);
         suppressTabTracking_ = false;
     }
-    hostReadyWindow(window, false);
+    hostReadyWindow(window, false, entry.previousActiveFloat.data());
+    entry.previousActiveFloat = nullptr;
     if (hooks_.requestRefresh) {
         hooks_.requestRefresh();
     }
@@ -538,7 +542,12 @@ void DocumentRegistry::updateTabTitle(int index)
             label += tr(" (Read-only)");
         }
         if (window->floating) {
-            window->floating->setLabel(label, dirty);
+            window->floating->setPageLabel(window, label, dirty);
+            if (window->floating->activeWindow() == window) {
+                const int zoom = window->canvas ? qRound(window->canvas->zoom() * 100.0) : 0;
+                window->floating->setStatusReadouts(
+                    zoom, doc->loading ? QString() : documentSizesText(doc->view));
+            }
         }
         if (window->tile) {
             window->tile->setLabel(label, dirty);

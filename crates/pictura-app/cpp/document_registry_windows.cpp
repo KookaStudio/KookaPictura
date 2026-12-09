@@ -9,6 +9,7 @@
 #include "document_tile_host.h"
 #include "image_view.h"
 
+#include <QtCore/QPointF>
 #include <QtCore/QSizeF>
 #include <QtCore/QTimer>
 #include <QtGui/QKeySequence>
@@ -62,16 +63,59 @@ int DocumentRegistry::addTabWindow(DocWindow* window)
     return tabs_->addTab(window->page, documentDisplayName(*window->doc));
 }
 
-void DocumentRegistry::hostReadyWindow(DocWindow* window, bool activate)
+void DocumentRegistry::hostReadyWindow(DocWindow* window, bool activate,
+                                       DocumentFloatWindow* targetFloat)
 {
     if (tileHost_) {
         tileWindow(window, activate);
+        return;
+    }
+    // A document opened while a floating window was active becomes a tab in
+    // that window, so it appears where the user is working.
+    if (targetFloat && windows_.contains(window) && !targetFloat->windows().isEmpty()) {
+        addWindowToFloat(targetFloat, window, activate);
         return;
     }
     if ((!hooks_.openDocumentsAsTabs || !hooks_.openDocumentsAsTabs())
         && window->kind == DocWindow::Host::Tab) {
         floatWindow(window, QRect(), activate);
     }
+}
+
+bool DocumentRegistry::addWindowToFloat(DocumentFloatWindow* floating, DocWindow* window,
+                                        bool activate)
+{
+    if (!floating || !window || !windows_.contains(window)
+        || window->kind == DocWindow::Host::Float || window->doc->loading || !window->page) {
+        return false;
+    }
+    // The window was added to the tab strip; move it into the float's tabs.
+    movingHost_ = true;
+    const int tab = tabOf(window);
+    if (tab >= 0) {
+        tabs_->removeTab(tab);
+    }
+    movingHost_ = false;
+    untileWindow(window);
+    windows_.removeOne(window);
+    windows_.append(window);
+    window->kind = DocWindow::Host::Float;
+    window->floating = floating;
+    floating->addPage(window, window->page, documentDisplayName(*window->doc));
+    if (activate) {
+        floating->setActiveWindow(window);
+        activateDocWindow(window);
+    }
+    raiseDocumentFloat(floating);
+    updateTabTitle(indexOfDoc(window->doc));
+    if (hooks_.fullScreen && hooks_.fullScreen()) {
+        syncScreenModeWindows();
+    }
+    if (hooks_.requestRefresh) {
+        hooks_.requestRefresh();
+    }
+    emit windowsChanged();
+    return true;
 }
 
 bool DocumentRegistry::stripOwnsActivation() const
@@ -107,6 +151,14 @@ void DocumentRegistry::activateDocWindow(DocWindow* window)
             hooks_.activateShellWindow();
         }
     } else if (DocumentFloatWindow* floating = window->floating) {
+        // Selecting a document from the Window menu or cycling also selects its
+        // tab in the float.
+        floating->setActiveWindow(window);
+        // A window minimized to the taskbar comes back when its document is
+        // activated from the Window menu or cycling.
+        if (floating->isMinimized()) {
+            floating->showNormal();
+        }
         if (floating->isVisible()) {
             raiseDocumentFloat(floating);
             if (floating->isWindow() && !floating->isActiveWindow()) {
@@ -193,6 +245,7 @@ bool DocumentRegistry::addDocumentWindow(DocEntry* doc)
     if (!doc || !docs_.contains(doc) || doc->loading || !doc->view) {
         return false;
     }
+    DocumentFloatWindow* previousFloat = activeWindow_ ? activeWindow_->floating : nullptr;
     auto* window = new DocWindow;
     window->doc = doc;
     doc->windows.append(window);
@@ -206,7 +259,7 @@ bool DocumentRegistry::addDocumentWindow(DocEntry* doc)
     addTabWindow(window);
     installCloseButton(window);
     activateDocWindow(window);
-    hostReadyWindow(window, true);
+    hostReadyWindow(window, true, previousFloat);
     updateTabTitle(indexOfDoc(doc));
     if (hooks_.requestRefresh) {
         hooks_.requestRefresh();
@@ -278,47 +331,83 @@ bool DocumentRegistry::floatWindow(DocWindow* window, const QRect& globalGeometr
     windows_.append(window);
     window->kind = DocWindow::Host::Float;
     window->floating = floating;
-    floating->setPage(window->page);
-    floating->onActivated = [this, window, floating]() {
-        if (windows_.contains(window) && window->floating == floating) {
-            activateDocWindow(window);
+    floating->addPage(window, window->page, documentDisplayName(*window->doc));
+    floating->onZoomCommitted = [this, floating](double percent) {
+        DocWindow* active = floating->activeWindow();
+        if (active && windows_.contains(active) && active->floating == floating && active->canvas) {
+            active->canvas->setZoom(percent / 100.0,
+                                    QPointF(active->canvas->width() / 2.0,
+                                            active->canvas->height() / 2.0));
         }
     };
-    floating->onCloseRequested = [this, window, floating]() {
-        QTimer::singleShot(0, this, [this, window, guard = QPointer<DocumentFloatWindow>(floating)] {
-            if (guard && windows_.contains(window) && window->floating == guard) {
-                requestCloseWindow(window);
+    floating->onActivated = [this, floating]() {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                activateDocWindow(active);
+            }
+        }
+    };
+    floating->onCloseRequested = [this, floating]() {
+        QTimer::singleShot(0, this, [this, guard = QPointer<DocumentFloatWindow>(floating)] {
+            if (guard) {
+                if (DocWindow* active = guard->activeWindow()) {
+                    if (windows_.contains(active) && active->floating == guard) {
+                        requestCloseWindow(active);
+                    }
+                }
             }
         });
     };
-    floating->onContextMenu = [this, window, floating](const QPoint& globalPos) {
-        if (windows_.contains(window) && window->floating == floating) {
-            emit headerContextMenuRequested(window, globalPos);
+    floating->onContextMenu = [this, floating](const QPoint& globalPos) {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                emit headerContextMenuRequested(active, globalPos);
+            }
         }
     };
-    floating->onDragMoved = [this, window, floating](const QPoint& globalPos) {
-        if (windows_.contains(window) && window->floating == floating) {
+    floating->onDragMoved = [this, floating](const QPoint& globalPos) {
+        if (windows_.contains(floating->activeWindow())) {
             // The dock indicator is drawn by the drag path.
             updateDockIndicator(globalPos);
         }
     };
-    floating->onDragReleased = [this, window](const QPoint& globalPos) {
-        onFloatDragReleased(window, globalPos);
+    floating->onDragReleased = [this, floating](const QPoint& globalPos) {
+        onFloatDragReleased(floating->activeWindow(), globalPos);
     };
-    floating->onDockDragRequested = [this, window, floating]() {
-        if (windows_.contains(window) && window->floating == floating) {
-            startWindowDockDrag(window);
+    floating->onDockDragRequested = [this, floating]() {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                startWindowDockDrag(active);
+            }
         }
     };
-    floating->onWindowDragRequested = [this, window, floating](const QPoint& grabOffset) {
-        if (windows_.contains(window) && window->floating == floating) {
-            startWindowDockDrag(window, true, grabOffset);
+    floating->onWindowDragRequested = [this, floating](const QPoint& grabOffset) {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                startWindowDockDrag(active, true, grabOffset);
+            }
         }
     };
-    floating->onDockRequested = [this, window, floating]() {
-        if (windows_.contains(window) && window->floating == floating) {
-            dockWindow(window, -1);
+    floating->onDockRequested = [this, floating]() {
+        if (DocWindow* active = floating->activeWindow()) {
+            if (windows_.contains(active) && active->floating == floating) {
+                dockWindow(active, -1);
+            }
         }
+    };
+    floating->onTabActivated = [this, floating](DocWindow* active) {
+        if (active && windows_.contains(active) && active->floating == floating) {
+            activateDocWindow(active);
+            // The header and status bar follow the newly current tab.
+            updateTabTitle(indexOfDoc(active->doc));
+        }
+    };
+    floating->onTabCloseRequested = [this, floating](DocWindow* target) {
+        QTimer::singleShot(0, this, [this, target, guard = QPointer<DocumentFloatWindow>(floating)] {
+            if (guard && windows_.contains(target) && target->floating == guard) {
+                requestCloseWindow(target);
+            }
+        });
     };
     floating->setGlobalGeometry(
         clampFloatGeometry(globalGeometry.isEmpty() ? defaultFloatGeometry() : globalGeometry));
@@ -355,6 +444,9 @@ bool DocumentRegistry::dockWindow(DocWindow* window, int index)
     windows_.insert(at, window);
     untileWindow(window);
     window->kind = DocWindow::Host::Tab;
+    if (floating) {
+        floating->removePage(window);
+    }
     window->floating = nullptr;
     if (window->page->parentWidget() == documentArea_) {
         documentArea_->removeWidget(window->page);
@@ -363,7 +455,7 @@ bool DocumentRegistry::dockWindow(DocWindow* window, int index)
     tabs_->insertTab(at, window->page, documentDisplayName(*window->doc));
     movingHost_ = false;
     installCloseButton(window);
-    if (floating) {
+    if (floating && floating->windows().isEmpty()) {
         floating->hide();
         floating->deleteLater();
     }
@@ -397,12 +489,15 @@ bool DocumentRegistry::tileWindow(DocWindow* window, bool activate)
     }
     movingHost_ = false;
     if (DocumentFloatWindow* floating = window->floating) {
+        floating->removePage(window);
         if (window->page->parentWidget() == documentArea_) {
             documentArea_->removeWidget(window->page);
         }
-        floating->hide();
-        floating->deleteLater();
         window->floating = nullptr;
+        if (floating->windows().isEmpty()) {
+            floating->hide();
+            floating->deleteLater();
+        }
     }
     windows_.removeOne(window);
     windows_.append(window);
@@ -536,17 +631,20 @@ void DocumentRegistry::destroyWindowWidgets(DocWindow* window)
             hooks_.forgetCanvas(window->canvas);
         }
     }
+    if (DocumentFloatWindow* floating = window->floating) {
+        floating->removePage(window);
+        window->floating = nullptr;
+        if (floating->windows().isEmpty()) {
+            floating->hide();
+            floating->deleteLater();
+        }
+    }
     if (window->page && window->page != window->host) {
         delete window->page;
     } else if (window->host) {
         delete window->host;
     } else if (window->canvas) {
         delete window->canvas;
-    }
-    if (window->floating) {
-        window->floating->hide();
-        window->floating->deleteLater();
-        window->floating = nullptr;
     }
 }
 
@@ -578,9 +676,10 @@ void DocumentRegistry::presentWindows()
 
 void DocumentRegistry::syncScreenModeWindows()
 {
-    if (!documentArea_) {
+    if (!documentArea_ || syncingScreenMode_) {
         return;
     }
+    syncingScreenMode_ = true;
     const bool full = hooks_.fullScreen && hooks_.fullScreen();
     DocWindow* shown = full && !stripOwnsActivation() && activeWindow_->floating
                            ? activeWindow_
@@ -597,18 +696,23 @@ void DocumentRegistry::syncScreenModeWindows()
         const bool borrowed = window->page->parentWidget() == documentArea_;
         if (window == shown) {
             if (!borrowed) {
+                window->floatTabIndex = floating->indexOfWindow(window);
+                floating->takePage(window);
                 documentArea_->addWidget(window->page);
             }
             documentArea_->setCurrentWidget(window->page);
         } else if (borrowed) {
             documentArea_->removeWidget(window->page);
-            floating->setPage(window->page);
+            floating->insertPage(window, window->page, window->floatTabIndex,
+                                 documentDisplayName(*window->doc));
+            window->floatTabIndex = -1;
         }
         floating->setVisible(!full);
     }
     if (!shown) {
         documentArea_->setCurrentWidget(tileHost_ ? static_cast<QWidget*>(tileHost_) : tabs_);
     }
+    syncingScreenMode_ = false;
 }
 
 void DocumentRegistry::forEachCanvas(const DocEntry& doc,

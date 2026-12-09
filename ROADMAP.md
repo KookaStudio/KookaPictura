@@ -811,6 +811,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Document tab tear-out into floating windows, docking a floating window
       back by its header (drop, Ctrl+drag, or double-click), top-level
       floating windows on Wayland, and the tab and header context menus (#317)
+- [x] Floating document windows are separate taskbar windows with minimize and
+      maximize, host opened documents as tabs, and carry a per-window zoom and
+      Doc sizes status bar (#1771)
 - [x] The full document label in the tab tooltip (#917)
 - [x] The open-document list at the bottom of the Window menu (#923)
 - [x] Menu customization: Edit ▸ Menus, hidden and coloured items, Show All

@@ -121,7 +121,9 @@ public:
     bool addDocumentWindow(DocEntry* doc);
     int addTabWindow(DocWindow* window);
     void installCloseButton(DocWindow* window);
-    void hostReadyWindow(DocWindow* window, bool activate);
+    void hostReadyWindow(DocWindow* window, bool activate,
+                         DocumentFloatWindow* targetFloat = nullptr);
+    bool addWindowToFloat(DocumentFloatWindow* floating, DocWindow* window, bool activate);
     void activateDocWindow(DocWindow* window);
     bool floatWindow(DocWindow* window, const QRect& globalGeometry = QRect(),
                      bool activate = true);
@@ -217,6 +219,7 @@ private:
     DocumentTileHost* tileHost_ = nullptr;
     bool suppressTabTracking_ = false;
     bool movingHost_ = false;
+    bool syncingScreenMode_ = false;
     // A tab strip press that may become a tear-out, and the float a tear-out
     // handed the drag to.
     DocWindow* tearWindow_ = nullptr;
