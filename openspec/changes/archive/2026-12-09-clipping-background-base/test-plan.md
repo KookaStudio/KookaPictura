@@ -1,0 +1,18 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| Menu and Alt-click | Create a clipping mask from the Layer menu on a green fill above a red shape, release it from the base, then Alt-click the line twice | The fill clips with one "Create Clipping Mask" state and shows only over the square; release frees it; the Alt-clicks clip and release it again | `tst_layers_panel::clippingMasks` |
+| `adj_clip` | Add an Invert adjustment above a rasterized red square over white, select it, and use the Layer menu, the Layers row menu, and the Properties Clip to Layer control to clip, release, and undo | All three surfaces enable/check together; inside the square turns cyan and outside stays white; release makes the outside black; undo restores the clipped state | `tst_adjustments_panel::adjustmentClipsToRasterBase` |
+| `adj_clip_no_base` | Select the bottom layer and then the Background itself and ask each clipping surface to create | Create is disabled everywhere and history does not change | `tst_adjustments_panel::adjustmentClipNeedsABase` |
+| `bg_clip_base` | Convert the bottom layer to Background, add an Invert adjustment above it, and clip through the menu, Alt-click, and Properties | The command is enabled, the adjustment's clip flag is set, one history state is recorded, and release clears it | `tst_adjustments_panel::adjustmentClipsToBackground`, `tst_properties_panel::clipIsEnabledAboveABackground`, `pictura-render::a_background_can_be_a_clipping_base` |
+| `bg_clip_new` | Create a new layer above the Background with the New Layer dialog's clipping option on | The new layer keeps its clipping flag | `tst_layers_panel_fixes::canClipToBackground`, `pictura-render::a_background_can_be_a_clipping_base` |
+| Deleting the base releases its run | Delete a base with clipped layers above it | Every formerly clipped layer is released and does not clip to a lower layer | `pictura-render::deleting_the_base_releases_its_run` |
+| Moving the base out releases its run | Move a base away from directly below its clipped layers | Every layer clipped to it is released | `pictura-render::moving_the_base_out_releases_its_run` |
+| Converting the base to Background releases its run | Convert a base with a clipped run above it to the Background so it moves to the bottom | Its former clipped layers are released and the Background itself is not clipped | `pictura-render::converting_the_base_to_background_releases_its_run` |
+| Deleting a clipped layer keeps the run | Delete a clipped layer in the middle of a run | The layers above it stay clipped to the same base | `pictura-render::deleting_a_clipped_layer_keeps_the_run` |
+| Ungrouping a base group releases its run | Ungroup a group that is the clipping base | The run clipped to the group is released | `pictura-render::ungrouping_a_base_group_releases_its_run` |
+| Grouping a clipped layer clears the new bottom | Group a clipped layer so it becomes the new group's bottom child | Its clipping flag is cleared and the parent is normalized | `pictura-render::grouping_a_clipped_layer_clears_the_new_bottom` |
+| `bg_clip_reverse` | Reverse a stack so a clipped layer lands directly above the Background | The layer stays clipped to the Background | `pictura-render::reverse_keeps_a_clip_above_the_background` |
+| Ungrouping never leaves a clipped bottom layer | Ungroup so a clipped layer becomes the container bottom | The layer is released | `pictura-render::ungroup_clears_a_clipped_bottom` |
+| A new clipped layer at a container bottom is released | Insert a layer requested with clipping at the bottom of a container | Its clipping flag is false | `pictura-render::new_clipped_layer_at_container_bottom_is_released` |

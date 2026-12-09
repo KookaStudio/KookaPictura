@@ -78,7 +78,7 @@ private slots:
     void cleanup();
     void plainDocumentShowsNoProperties();
     void adjustmentLayerShowsItsName();
-    void clipIsDisabledAboveABackground();
+    void clipIsEnabledAboveABackground();
     void slidersEditLiveAndCommitOnce();
     void thresholdHistogramShowsLowerLayers();
     void thresholdHistogramRefreshesSourceAndSelection();
@@ -876,7 +876,7 @@ void PropertiesPanelTest::maskRefineEditsStayScoped()
     QCOMPARE(view_->history_count(), before);
 }
 
-void PropertiesPanelTest::clipIsDisabledAboveABackground()
+void PropertiesPanelTest::clipIsEnabledAboveABackground()
 {
     QVERIFY(window_->newDocument(QStringLiteral("ClipAboveBg"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
@@ -900,7 +900,13 @@ void PropertiesPanelTest::clipIsDisabledAboveABackground()
     panel_->refresh();
     auto* clip = panel_->findChild<QToolButton*>(QStringLiteral("propertiesClip"));
     QVERIFY(clip != nullptr);
-    QVERIFY2(!clip->isEnabled(), "clip is disabled above a Background");
+    QVERIFY2(clip->isEnabled(), "clip is enabled above a Background");
+    QVERIFY(!clip->isChecked());
+    const int base = view_->history_count();
+    clip->click();
+    QCOMPARE(view_->history_count(), base + 1);
+    QVERIFY(pictura::layers_api::rowForPath(*view_, path_).clipping);
+    QVERIFY(clip->isChecked());
 }
 
 

@@ -34,38 +34,6 @@ unclipped.
 - **WHEN** a clipped member extends past the base's content with Blend Clipped Layers as Group off
 - **THEN** the member appears only where the base has content
 
-### Requirement: Create and Release Clipping Mask
-
-Layer > Create Clipping Mask (Ctrl+Alt+G) SHALL clip each selected layer to the
-layer below it as one state; the resolved clipping base MUST NOT be the
-Background, and a selected layer MUST NOT be the bottom of its container or
-itself the Background. A layer that is already clipped SHALL be left unchanged.
-Release Clipping Mask SHALL free a selected clipped layer
-with the clipped layers above it, or a selected base with every layer clipped to
-it, as one state. Alt-clicking the line between two Layers rows SHALL clip the
-upper layer, or release it when clipped, under the same base rule. A new layer
-requested with clipping whose only possible base is a Background SHALL be
-created unclipped rather than refused.
-
-#### Scenario: Menu and Alt-click
-
-- **WHEN** the `tst_layers_panel` test creates a clipping mask from the menu on a green fill above a red shape, releases it from the base, and Alt-clicks the line between the rows twice
-- **THEN** the fill clips (one "Create Clipping Mask" state, green only over the square), releasing from the base frees it, and the Alt-clicks clip and release it again
-
-#### Scenario: The Background cannot be a clipping base
-
-- **WHEN** the layer directly above a Background is selected and Create
-  Clipping Mask, the Alt-click toggle, or the Properties clipping toggle runs
-- **THEN** the menu command is disabled, every gesture leaves the document
-  unchanged, and no history state is recorded
-
-#### Scenario: A new clipped layer above the Background lands unclipped
-
-- **WHEN** the New Layer dialog requests a clipping mask while the Background is
-  the selected layer
-- **THEN** the new layer is inserted above the Background with its clipping flag
-  clear
-
 ### Requirement: Clipping membership follows stack position
 
 A node dropped between a clipping base and its clipped layers SHALL join the
@@ -135,9 +103,9 @@ moving, deletion, conversion to Background, or ungrouping a group that is the ba
 re-base to another layer. Deleting a clipped layer that is not a base SHALL leave
 the rest of the run clipped. Reverse moves flags with their layers and MAY leave a
 reversed run re-based to a non-clipped sibling; it MUST still clear a clipped
-container bottom. A clipped run MUST NOT be based on a Background: a contiguous
-clipped run directly above a Background SHALL be released. These postconditions
-constrain the Arrange, Reverse, Delete, and Ungroup commands defined by
+container bottom. A contiguous clipped run directly above a Background SHALL
+remain clipped to the Background. These postconditions constrain the Arrange,
+Reverse, Delete, and Ungroup commands defined by
 `compositing/layer-management`.
 
 #### Scenario: Deleting the base releases its run
@@ -175,15 +143,21 @@ constrain the Arrange, Reverse, Delete, and Ungroup commands defined by
   bottom child
 - **THEN** its clipping flag is cleared and the parent container is normalized
 
+#### Scenario: Reverse never leaves a clip on the Background
+
+- **WHEN** Reverse places a clipped layer directly above the Background
+- **THEN** the Background itself is not clipped and the run above it remains
+  clipped to it
+
 #### Scenario: Reverse never leaves a clipped bottom layer
 
 - **WHEN** Reverse places a clipped layer at the bottom of a container
 - **THEN** that layer is released and the container's bottom layer is not clipped
 
-#### Scenario: Reverse never leaves a clip on the Background
+#### Scenario: Reverse keeps a clip above the Background [bg_clip_reverse]
 
 - **WHEN** Reverse would place a clipped layer directly above the Background
-- **THEN** that layer and the contiguous clipped run above it are released
+- **THEN** that layer remains clipped to the Background
 
 #### Scenario: Ungrouping never leaves a clipped bottom layer
 
@@ -262,3 +236,51 @@ when the base is a fill or shape layer.
 - **WHEN** the shape base's `'vsms'` mask has the disable flag set
 - **THEN** the clipped layer is confined to the base's rendered alpha without the
   mask, which is the fill base's rectangle
+
+### Requirement: Create and Release Clipping Mask over any base
+
+Layer > Create Clipping Mask (Ctrl+Alt+G) SHALL clip each selected layer to the
+layer below it as one state; a selected layer MUST NOT be the bottom of its
+container or itself the Background. A Background layer SHALL be a valid clipping
+base. A layer that is already clipped SHALL be left unchanged. Release Clipping
+Mask SHALL free a selected clipped layer with the clipped layers above it, or a
+selected base with every layer clipped to it, as one state. Alt-clicking the line
+between two Layers rows SHALL clip the upper layer, or release it when clipped,
+under the same base rule. A new layer requested with clipping directly above a
+Background SHALL keep its clipping flag rather than be refused.
+
+#### Scenario: Menu and Alt-click
+
+- **WHEN** the `tst_layers_panel` test creates a clipping mask from the menu on a green fill above a red shape, releases it from the base, and Alt-clicks the line between the rows twice
+- **THEN** the fill clips (one "Create Clipping Mask" state, green only over the square), releasing from the base frees it, and the Alt-clicks clip and release it again
+
+#### Scenario: An adjustment layer clips to the layer below [adj_clip]
+
+- **WHEN** an adjustment layer sits directly above a raster base and Create
+  Clipping Mask runs from the Layer menu, the Layers row menu, or the Properties
+  Clip to Layer control
+- **THEN** every surface reports the same clip state, the adjustment's effect is
+  confined to the base, Release Clipping Mask restores the unclipped scope, and
+  Undo restores the previous clip state
+
+#### Scenario: No eligible base disables clipping [adj_clip_no_base]
+
+- **WHEN** the selected layer is the bottom of its container or the Background
+  itself
+- **THEN** Create Clipping Mask is disabled on the Layer menu, the Layers row
+  menu, and the Properties Clip to Layer control, and no gesture records a
+  history state
+
+#### Scenario: The Background is a clipping base [bg_clip_base]
+
+- **WHEN** a layer directly above a Background is selected and Create Clipping
+  Mask, the Alt-click toggle, or the Properties clipping toggle runs
+- **THEN** the command is enabled, the layer clips to the Background, and one
+  history state is recorded
+
+#### Scenario: A new clipped layer above the Background stays clipped [bg_clip_new]
+
+- **WHEN** the New Layer dialog requests a clipping mask while the Background is
+  the selected layer
+- **THEN** the new layer is inserted above the Background with its clipping flag
+  set
