@@ -78,6 +78,7 @@ private slots:
     void floatingModeFlipKeepsFullHeight();
     void floatingExpandedToCompactKeepsAllTools();
     void closeFloatingToolbarRemovesOverlay();
+    void windowMenuHidesFloatingToolbarOverlay();
     void floatingDragOverAppWindowStaysFloating();
     void floatingDragBesideAppWindowStaysFloating();
     void floatingPanelDimsWithoutIdleEffect();
@@ -466,6 +467,46 @@ void ToolbarShapeTest::closeFloatingToolbarRemovesOverlay()
     QAction* action =
         window->registry()->action(QString::fromLatin1(pictura::command_ids::WindowPanelsTools));
     QVERIFY(action != nullptr);
+    action->trigger();
+    pump();
+    QVERIFY(tools->isVisible());
+    auto* splitter = window->findChild<QSplitter*>(QStringLiteral("centerSplitter"));
+    QVERIFY(splitter != nullptr);
+    QVERIFY(splitter->indexOf(tools) >= 0);
+}
+
+void ToolbarShapeTest::windowMenuHidesFloatingToolbarOverlay()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window != nullptr);
+    window->resize(1100, 1200);
+    window->show();
+    pump();
+
+    PanelColumn* tools = window->toolsColumn();
+    QVERIFY(tools != nullptr);
+    tools->show();
+    pump();
+
+    QVERIFY(beginGripDrag(tools, window->mapToGlobal(window->rect().center())));
+    pump();
+    QPointer<QWidget> overlay(tools->columnFloatForTest());
+    QVERIFY(overlay);
+
+    QAction* action =
+        window->registry()->action(QString::fromLatin1(pictura::command_ids::WindowPanelsTools));
+    QVERIFY(action != nullptr);
+    window->registry()->refresh();
+    QVERIFY(action->isChecked());
+    action->trigger();
+    pump();
+    QVERIFY(!tools->isVisible());
+    QVERIFY2(tools->columnFloatForTest() == nullptr,
+             "hiding a floating toolbar from the Window menu removes its overlay");
+    QVERIFY2(!overlay || !overlay->isVisible(), "no empty overlay stays on screen");
+
     action->trigger();
     pump();
     QVERIFY(tools->isVisible());

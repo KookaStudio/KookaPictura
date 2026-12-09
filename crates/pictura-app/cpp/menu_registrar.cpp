@@ -914,8 +914,8 @@ void MenuRegistrar::registerPanelCommands()
 {
     commands_->setHandler(command_ids::WindowPanelsTools, [this]() {
         QAction* action = commands_->action(command_ids::WindowPanelsTools);
-        if (panels_ && panels_->toolsColumn() && action) {
-            panels_->toolsColumn()->setVisible(action->isChecked());
+        if (panels_ && action) {
+            panels_->setToolsVisible(action->isChecked());
         }
     });
     commands_->setCheckedProvider(command_ids::WindowPanelsTools, [this]() {
