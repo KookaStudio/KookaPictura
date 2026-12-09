@@ -6,6 +6,7 @@
 #include "tool_options_json.h"
 #include "tool_presets.h"
 
+#include <QtCore/QTimer>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QScopedValueRollback>
@@ -473,11 +474,14 @@ void ToolPresetsPanel::runPresetCommand(const QString& action)
         setDisplayMode(DisplayMode::SmallList);
     } else if (action == QStringLiteral("toolPresets.display.large")) {
         setDisplayMode(DisplayMode::LargeList);
-    } else if (action.startsWith(QStringLiteral("toolPresets."))) {
-        openPresetManager(window(), PresetType::Tools, action);
-    } else if (action.startsWith(QStringLiteral("append:"))
+    } else if (action.startsWith(QStringLiteral("toolPresets."))
+               || action.startsWith(QStringLiteral("append:"))
                || action.startsWith(QStringLiteral("replace:"))) {
-        openPresetManager(window(), PresetType::Tools, action);
+        // Start once the panel menu's popup loop has unwound (see
+        // SwatchesPanel::runPresetCommand, #1784).
+        QTimer::singleShot(0, this, [this, action] {
+            openPresetManager(window(), PresetType::Tools, action);
+        });
     }
 }
 

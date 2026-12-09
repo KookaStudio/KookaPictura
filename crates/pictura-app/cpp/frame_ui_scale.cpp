@@ -91,7 +91,8 @@ void PicturaMainWindow::applyUiScaleToChrome(int oldPercent, int newPercent)
     panels_->refreshSharedFloor();
     updateColumnFrameEdges();
     applyStatusBarScale();
-    if (QWidget* corner = menuBar()->findChild<QWidget*>(QStringLiteral("menuCorner"))) {
+    // The corner sits in the Options bar when the menu bar is native (#1784).
+    if (QWidget* corner = findChild<QWidget*>(QStringLiteral("menuCorner"))) {
         const int side = Theme::scaled(16);
         for (QToolButton* button : corner->findChildren<QToolButton*>()) {
             button->setIconSize(QSize(side, side));

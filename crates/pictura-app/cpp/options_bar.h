@@ -64,6 +64,9 @@ public:
     void setWorkspaceMenu(QMenu* menu);
     void setActiveWorkspace(const QString& name);
     QToolButton* workspaceSwitcherForTest() const { return workspaceSwitcher_; }
+    // A widget pinned left of the workspace switcher: the theme and link
+    // buttons where the platform menu bar has no corner (macOS).
+    void setTrailingWidget(QWidget* widget);
 
 signals:
     // A panel toggle (Toggle the Brush panel, Toggle the Clone Source panel)
@@ -108,6 +111,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    void layoutRightEdge();
     QWidget* buildPage(ToolId id);
     QWidget* buildPageBody(ToolId id);
     QWidget* buildCombinePage(ToolId id, bool withTolerance);
@@ -232,6 +236,7 @@ private:
     ZoomGroup* zoom_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QToolButton* workspaceSwitcher_ = nullptr;
+    QWidget* trailing_ = nullptr;
     BrushPresetPicker* brushPicker_ = nullptr;
     // The Free Transform page, appended after the per-tool pages.
     QWidget* transformPage_ = nullptr;

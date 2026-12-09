@@ -606,9 +606,10 @@ ViewHostProvider& canvasView()
 class DialogInputBlocker : public QObject
 {
 public:
-    explicit DialogInputBlocker(QWidget* blocked, QObject* parent)
+    DialogInputBlocker(QWidget* blocked, QWidget* dialog, QObject* parent)
         : QObject(parent)
         , blocked_(blocked)
+        , dialog_(dialog)
     {
     }
 
@@ -653,7 +654,14 @@ protected:
             return QObject::eventFilter(watched, event);
         }
         // Swallow only input addressed to the blocked top-level window; the
-        // dialog and its popups are separate windows and pass through.
+        // dialog and its popups are separate windows and pass through. A click
+        // there brings the dialog forward, as a modal one would: on macOS it
+        // can fall behind the frame when a native file panel closes, and the
+        // frame then looked dead (#1784).
+        if (event->type() == QEvent::MouseButtonPress && dialog_) {
+            dialog_->raise();
+            dialog_->activateWindow();
+        }
         return true;
     }
 
@@ -712,6 +720,7 @@ private:
     }
 
     QPointer<QWidget> blocked_;
+    QPointer<QWidget> dialog_;
 };
 
 int runFileDialog(QFileDialog& dialog, QWidget* parent)
@@ -762,7 +771,7 @@ int runDialog(QDialog& dialog, QWidget* parent)
         return dialog.exec();
     }
     QPointer<QWidget> blocked = parent->window();
-    DialogInputBlocker blocker(blocked, qApp);
+    DialogInputBlocker blocker(blocked, &dialog, qApp);
     qApp->installEventFilter(&blocker);
     dialog.setWindowModality(Qt::NonModal);
     dialog.show();

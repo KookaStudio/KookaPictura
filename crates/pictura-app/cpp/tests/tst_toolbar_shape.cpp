@@ -17,6 +17,7 @@
 #include "commands.h"
 #include "frame.h"
 #include "icons.h"
+#include "native_window_macos.h"
 #include "panels/panel_column.h"
 #include "toolbox.h"
 
@@ -76,6 +77,8 @@ private slots:
     void toolbarVisibleOnStartupWhenWorkspaceIsShort();
     void closeHidesAndWindowMenuRestores();
     void floatingModeFlipKeepsFullHeight();
+    void floatingToolbarFixedAndNotKey();
+    void uiScaleRefitsToolbar();
     void floatingExpandedToCompactKeepsAllTools();
     void closeFloatingToolbarRemovesOverlay();
     void floatingDragOverAppWindowStaysFloating();
@@ -388,6 +391,102 @@ void ToolbarShapeTest::floatingModeFlipKeepsFullHeight()
     QTRY_VERIFY(floatWindow->height() >= tools->toolsRequiredHeight());
     QTRY_VERIFY(floatWindow->width() >= slotWidth + 4);
     QTRY_VERIFY(toolbox->width() >= slotWidth);
+}
+
+// Cocoa applies hover cursors only in the key window: a floating toolbar that
+// took key on a tool click left the canvas with a stale arrow over transform
+// handles until pressed (#1784). On macOS it refuses key status.
+void ToolbarShapeTest::floatingToolbarFixedAndNotKey()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window != nullptr);
+    window->resize(1100, 1200);
+    window->show();
+    pump();
+
+    PanelColumn* tools = window->toolsColumn();
+    QVERIFY(tools != nullptr);
+    tools->show();
+    pump();
+    QVERIFY(beginGripDrag(tools, window->mapToGlobal(window->rect().center())));
+    pump();
+    QWidget* floatWindow = tools->columnFloatForTest();
+    QVERIFY(floatWindow != nullptr);
+    if (!floatWindow->isWindow()) {
+        QSKIP("the floating toolbar is an in-window overlay on this platform");
+    }
+    // The window is exactly the tool grid's size, so no edge drag can widen
+    // it into an empty strip (#1784).
+    QCOMPARE(floatWindow->minimumSize(), floatWindow->maximumSize());
+    QVERIFY(!pictura::native_window::userResizable(floatWindow));
+#ifdef Q_OS_MACOS
+    QVERIFY(floatWindow->windowFlags().testFlag(Qt::WindowDoesNotAcceptFocus));
+    if (pictura::native_window::available()) {
+        QVERIFY(!pictura::native_window::canBecomeKey(floatWindow));
+    }
+#else
+    QVERIFY(!floatWindow->windowFlags().testFlag(Qt::WindowDoesNotAcceptFocus));
+#endif
+}
+
+// A UI size change resizes the tool grid; the docked pane and the floating
+// overlay re-fit it, rather than keeping an empty strip beside it or clipping
+// it (#1784).
+void ToolbarShapeTest::uiScaleRefitsToolbar()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window != nullptr);
+    window->resize(1100, 1200);
+    window->show();
+    pump();
+
+    PanelColumn* tools = window->toolsColumn();
+    auto* toolbox = window->findChild<Toolbox*>(QStringLiteral("toolsPanel"));
+    QVERIFY(tools != nullptr);
+    QVERIFY(toolbox != nullptr);
+    toolbox->setColumns(1);
+    tools->show();
+    pump();
+    const int dockedAt100 = tools->width();
+    window->setUiScalePercent(80);
+    pump();
+    QTRY_VERIFY(tools->width() < dockedAt100);
+    QTRY_VERIFY(tools->width() <= tools->minimumSizeHint().width() + 2);
+
+    QVERIFY(beginGripDrag(tools, window->mapToGlobal(window->rect().center())));
+    pump();
+    QVERIFY(tools->dropColumnHeaderForTest(window->mapToGlobal(window->rect().center())));
+    pump();
+    QWidget* floatWindow = tools->columnFloatForTest();
+    QVERIFY(floatWindow != nullptr);
+    window->setUiScalePercent(125);
+    pump();
+    QTRY_VERIFY(floatWindow->width() >= tools->minimumSizeHint().width());
+    QTRY_VERIFY(floatWindow->width() <= tools->minimumSizeHint().width() + 4);
+    window->setUiScalePercent(80);
+    pump();
+    QTRY_VERIFY(floatWindow->width() <= tools->minimumSizeHint().width() + 4);
+
+    // A relaunch at that size builds the column header already scaled, so the
+    // restored float hugs the grid too.
+    window->saveSessionNow();
+    window.reset();
+    pump();
+    auto relaunched = pictura::test::makeMainWindow();
+    QVERIFY(relaunched != nullptr);
+    relaunched->resize(1100, 1200);
+    relaunched->show();
+    pump();
+    QCOMPARE(relaunched->uiScalePercent(), 80);
+    PanelColumn* restored = relaunched->toolsColumn();
+    QVERIFY(restored != nullptr);
+    QWidget* restoredFloat = restored->columnFloatForTest();
+    QVERIFY(restoredFloat != nullptr);
+    QTRY_VERIFY(restoredFloat->width() <= restored->width() + 4);
 }
 
 void ToolbarShapeTest::floatingExpandedToCompactKeepsAllTools()

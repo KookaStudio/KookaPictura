@@ -24,6 +24,15 @@ const char* const kFaces[] = {
 
 bool g_registered = false;
 
+const char* const kPlatformFontClasses[] = {
+    "QMenu",           "QMenuBar",          "QMenuItem",       "QMessageBox",
+    "QLabel",          "QTipLabel",         "QStatusBar",      "QMdiSubWindowTitleBar",
+    "QDockWidgetTitle", "QPushButton",      "QCheckBox",       "QRadioButton",
+    "QToolButton",     "QAbstractItemView", "QListView",       "QHeaderView",
+    "QListBox",        "QComboMenuItem",    "QComboLineEdit",  "QSmallFont",
+    "QMiniFont",
+};
+
 } // namespace
 
 void registerBundledFonts()
@@ -49,6 +58,19 @@ void applyBundledUiFont()
 {
     registerBundledFonts();
     QApplication::setFont(bundledUiFont());
+    applyBundledClassFonts();
+}
+
+void applyBundledClassFonts()
+{
+    // A platform theme registers class fonts that win over the application
+    // font: Cocoa gives labels, buttons, and item views a 13 pt system face,
+    // so those ignored the bundled face and the UI size (#1784). These are
+    // the class names Qt's widget font hash uses.
+    const QFont font = QApplication::font();
+    for (const char* className : kPlatformFontClasses) {
+        QApplication::setFont(font, className);
+    }
 }
 
 void applyTabBarFont(QTabBar* bar)

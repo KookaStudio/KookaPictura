@@ -371,6 +371,14 @@ PanelFloat* PanelColumn::floatColumn(const QPoint& globalTopLeft)
         // the overlay to the full grid, so the host never shrinks the content.
         floatWindow->setMinimumWidth(0);
         floatWindow->setResizable(false);
+#ifdef Q_OS_MACOS
+        // Cocoa applies a hover cursor only in the key window. A clicked tool
+        // must leave the document window key, or the canvas keeps a stale
+        // arrow until pressed (#1784); the toolbox takes no typing.
+        if (floatWindow->isWindow()) {
+            floatWindow->setWindowFlag(Qt::WindowDoesNotAcceptFocus, true);
+        }
+#endif
     } else {
         // Keep the on-screen width (never below this column's minimum) so a
         // re-dock lands in the slot the column left; the overlay carries the

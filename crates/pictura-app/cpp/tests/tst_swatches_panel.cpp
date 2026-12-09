@@ -2,10 +2,14 @@
 
 #include <QtCore/QPoint>
 #include <QtGui/QColor>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QToolButton>
 
 #include "panels/color_panel.h"
 #include "panels/swatches_panel.h"
+#include "preset_manager.h"
 
 #include "frame.h"
 #include "qt_test_support.h"
@@ -23,6 +27,8 @@ private slots:
     void addedSwatchesSurviveARestart();
     void emptyPanelSurvivesARestart();
     void resetRestoresDefaults();
+    void presetManagerOpensAfterTheMenu();
+    void blockedFrameClickRaisesPresetManager();
 };
 
 void SwatchesPanelTest::gridReflowsToWidth()
@@ -164,6 +170,102 @@ void SwatchesPanelTest::resetRestoresDefaults()
     panel.resetSwatches();
     QCOMPARE(grid->swatches().size(), 48);
     QCOMPARE(grid->swatches().at(0).color.name(), QStringLiteral("#ff0000"));
+}
+
+// The panel menu triggers Preset Manager from inside its popup loop; the dialog
+// starts once that loop has unwound and can be opened again after it closes,
+// where a nested run left the menu button dead on macOS (#1784).
+void SwatchesPanelTest::presetManagerOpensAfterTheMenu()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    window->show();
+    auto* panel = window->findChild<pictura::SwatchesPanel*>(QStringLiteral("swatchesPanel"));
+    QVERIFY(panel);
+
+    const auto openManager = []() -> pictura::PresetManager* {
+        for (QWidget* top : QApplication::topLevelWidgets()) {
+            if (auto* manager = qobject_cast<pictura::PresetManager*>(top);
+                manager && manager->isVisible()) {
+                return manager;
+            }
+        }
+        return nullptr;
+    };
+    int opened = 0;
+    bool inCaller = false;
+    bool openedInCaller = false;
+    QTimer closer;
+    closer.setInterval(10);
+    connect(&closer, &QTimer::timeout, this, [&]() {
+        if (pictura::PresetManager* manager = openManager()) {
+            ++opened;
+            openedInCaller = openedInCaller || inCaller;
+            manager->reject();
+        }
+    });
+    closer.start();
+    for (int round = 1; round <= 2; ++round) {
+        inCaller = true;
+        panel->runPresetCommand(QStringLiteral("swatches.manager"));
+        inCaller = false;
+        QTRY_COMPARE(opened, round);
+        QVERIFY2(!openedInCaller, "the dialog must not run inside the caller");
+    }
+}
+
+// While Preset Manager runs, the frame's input is blocked. When the dialog
+// falls behind the frame (macOS does this as a native file panel closes), a
+// click on the frame brings it forward instead of the frame looking dead (#1784).
+void SwatchesPanelTest::blockedFrameClickRaisesPresetManager()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    auto* panel = window->findChild<pictura::SwatchesPanel*>(QStringLiteral("swatchesPanel"));
+    QVERIFY(panel);
+
+    QPointer<pictura::PresetManager> manager;
+    bool frameWasActive = false;
+    bool dialogReturned = false;
+    int step = 0;
+    QTimer driver;
+    driver.setInterval(50);
+    connect(&driver, &QTimer::timeout, this, [&]() {
+        if (!manager) {
+            for (QWidget* top : QApplication::topLevelWidgets()) {
+                if (auto* found = qobject_cast<pictura::PresetManager*>(top);
+                    found && found->isVisible()) {
+                    manager = found;
+                }
+            }
+            return;
+        }
+        switch (step++) {
+        case 0:
+            window->raise();
+            window->activateWindow();
+            break;
+        case 4:
+            frameWasActive = QApplication::activeWindow() == window.get();
+            QTest::mouseClick(window->centralWidget(), Qt::LeftButton);
+            break;
+        case 8:
+            dialogReturned = QApplication::activeWindow() == manager.data();
+            manager->reject();
+            break;
+        default:
+            break;
+        }
+    });
+    driver.start();
+    panel->runPresetCommand(QStringLiteral("swatches.manager"));
+    QTRY_VERIFY(step > 8);
+    QVERIFY2(frameWasActive, "the frame took activation from the dialog");
+    QVERIFY2(dialogReturned, "a blocked click brings the dialog forward");
 }
 
 PICTURA_QT_TEST_MAIN(SwatchesPanelTest)

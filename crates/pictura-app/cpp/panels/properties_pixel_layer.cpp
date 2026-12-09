@@ -157,11 +157,13 @@ PropertiesPixelLayer::PropertiesPixelLayer(QWidget* parent)
                            QCoreApplication::translate("PicturaUi", "Flip Vertical"));
 
     transformLayout->addWidget(lock_, 0, 0, 2, 1);
-    transformLayout->addWidget(width_, 0, 1);
-    transformLayout->addWidget(x_, 0, 2);
-    transformLayout->addWidget(height_, 1, 1);
-    transformLayout->addWidget(y_, 1, 2);
-    transformLayout->addWidget(angle_, 2, 1);
+    // Left-aligned in their stretched columns: a field's label takes any
+    // spare width, which would push the value box away from its label.
+    transformLayout->addWidget(width_, 0, 1, Qt::AlignLeft);
+    transformLayout->addWidget(x_, 0, 2, Qt::AlignLeft);
+    transformLayout->addWidget(height_, 1, 1, Qt::AlignLeft);
+    transformLayout->addWidget(y_, 1, 2, Qt::AlignLeft);
+    transformLayout->addWidget(angle_, 2, 1, Qt::AlignLeft);
     auto* mirrorRow = new QHBoxLayout();
     mirrorRow->setContentsMargins(0, 0, 0, 0);
     mirrorRow->addWidget(mirrorH_);

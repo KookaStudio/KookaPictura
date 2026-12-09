@@ -457,6 +457,9 @@ public:
     // The top-right menu-bar chrome: the theme toggle and the GitHub / Discord
     // links.
     void installMenuCornerButtons();
+    // The macOS system menu bar shows no corner widget: there the buttons sit
+    // on the options bar's right edge, beside the workspace switcher.
+    void placeMenuCorner();
     void updateThemeCornerIcon();
 
 Q_SIGNALS:

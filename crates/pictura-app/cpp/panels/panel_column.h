@@ -539,6 +539,8 @@ private:
     void setDragDimTarget(QWidget* target);
     bool commitDrop();
     void cancelDrag();
+    void watchDragRelease(bool on);
+    void finishDragOnLostRelease(QEvent* event);
     // M47: the header-drag column move reuses the edge-drop indicator.
     void updateColumnDrag(const QPoint& globalPos);
     bool finishColumnDrag(const QPoint& globalPos);
@@ -641,6 +643,7 @@ private:
     QList<PanelFloat*> floats_;
 
     bool dragActive_ = false;
+    QObject* releaseWatcher_ = nullptr;
     bool dragIsPanel_ = false;
     PanelGroup* dragGroup_ = nullptr;
     // M44 W4: the panel's original group is kept alive for the whole drag so the
