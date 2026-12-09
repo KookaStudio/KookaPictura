@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QtGlobal>
+#include <QtGui/qwindowdefs.h>
 
 class QWidget;
 
