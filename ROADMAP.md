@@ -267,6 +267,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Warp text (#684)
 - [x] Gamma blend and missing-font handling (#685)
 - [x] Missing Glyph Protection (#887)
+- [x] Variable-font named instances render at their axis coordinates (#1442)
 - [ ] Variable-font axis controls (#1518)
 - [x] Dynamic text on shapes and paths: Circle, Arch, Bow and On Path (#1519)
 - [x] Dynamic Text block auto-fit (#1683)
@@ -846,7 +847,11 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Type menu: work path, convert to shape, find and replace, and the
       remaining option rows (#502)
 - [ ] Check Spelling with a bundled dictionary (#1443)
-- [ ] Browse and install Google Fonts from the Type menu (#1442)
+- [x] Browse and install Google Fonts from the Type menu: a pinned, bundled
+      catalogue with search, filters and in-face previews; installs keep
+      their licence and provenance and survive a restart; the missing-font
+      alert offers the family. Not a CS6 feature (#1442).
+      `crates/pictura-app/cpp/google_fonts_dialog.cpp`.
 - [x] View ▸ Show/Extras, Show Extra Options, Grid, Pixel Grid, Layer Edges,
       Target Path, Lock/Clear Slices, 200% and Print Size (#503)
 - [x] View ▸ Gamut Warning, pixel aspect ratio presets and per-view correction (#503)

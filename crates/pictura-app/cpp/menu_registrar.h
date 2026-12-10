@@ -171,6 +171,7 @@ private:
     void wireTypeDefaults();
     void wireWarpText();
     void wireReplaceMissingFonts();
+    void wireGoogleFonts();
     void wirePanelMenuCommands();
     void applyFilterCommand(const FilterCommandSpec& spec);
     bool runAutoAlignJob(int projection, bool vignette, bool geometric);

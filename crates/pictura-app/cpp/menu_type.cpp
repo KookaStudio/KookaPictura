@@ -1,7 +1,7 @@
 // Type menu wiring: point/paragraph conversion, the structural commands, the
 // option rows (anti-alias, orientation, OpenType, font preview, language),
-// Paste Lorem Ipsum, default type styles, Warp Text, and Replace All Missing
-// Fonts. The menu rows reuse the type bridge; the panel toggles stay with the
+// Paste Lorem Ipsum, default type styles, Warp Text, Replace All Missing
+// Fonts, and Browse Google Fonts. The menu rows reuse the type bridge; the panel toggles stay with the
 // generic panel wiring.
 
 #include "menu_registrar.h"
@@ -17,6 +17,8 @@
 #include "tools.h"
 
 #include "api/type_api.h"
+#include "google_fonts_dialog.h"
+#include "google_fonts_store.h"
 #include "type_fonts.h"
 #include "warp_text_dialog.h"
 
@@ -182,6 +184,7 @@ void MenuRegistrar::wireTypeMenu()
     wireTypeDefaults();
     wireWarpText();
     wireReplaceMissingFonts();
+    wireGoogleFonts();
 }
 
 // Type > Create Work Path and Convert to Shape, over the current type layer.
@@ -624,6 +627,17 @@ void MenuRegistrar::wireReplaceMissingFonts()
             refresh();
         }
     });
+}
+
+// Type > Browse Google Fonts…, available with or without a document. The
+// families an earlier session installed join the font database here, as the
+// window is built, so the type surfaces list them from the start.
+void MenuRegistrar::wireGoogleFonts()
+{
+    GoogleFontsStore::instance().restore();
+    const QString id = QString::fromLatin1(command_ids::TypeBrowseGoogleFonts);
+    commands_->setImplemented(id, true);
+    commands_->setHandler(id, [this]() { showGoogleFontsDialog(dialogParent()); });
 }
 
 } // namespace pictura
