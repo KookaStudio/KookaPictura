@@ -179,5 +179,6 @@ pub(super) fn grid_cfa(fw: usize) -> CfaPattern {
         } else {
             vec![1, 2, 0, 1]
         },
+        reduction: None,
     }
 }

@@ -15,7 +15,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_codec::{
-    CameraRgb, DngCompatibility, DngPixels, DngRgb8, DngWrite, ImageBudget, RawLook, WhiteBalance,
+    CameraRgb, DngCompatibility, DngEncoding, DngPixels, DngRgb8, DngWrite, ImageBudget, RawLook,
+    WhiteBalance,
 };
 use pictura_core::PicturaRawSettings;
 use std::path::{Path, PathBuf};
@@ -50,6 +51,8 @@ pub(in crate::cxxqt_object) struct DngOptions {
     pub(super) preview: PreviewSize,
     pub(super) embed_original: bool,
     pub(super) linear: bool,
+    /// Use Lossy Compression (#1796): a linear lossy-JPEG DNG.
+    pub(super) lossy: bool,
 }
 
 /// What the worker needs from the pending raw, owned so it can leave the
@@ -180,8 +183,9 @@ fn read_image(bytes: &[u8], linear: bool, budget: &ImageBudget) -> Result<Image,
         });
     }
     let image = pictura_codec::read_raw(bytes, budget).map_err(reason)?;
-    // A mosaic DNG cannot carry a SuperCCD's turned lattice (#1621).
-    if image.fuji_width.is_some() {
+    // A mosaic DNG cannot carry a SuperCCD's turned lattice (#1621) or a
+    // non-RGB CFA's N-colour tags (#1796).
+    if image.fuji_width.is_some() || image.cfa.reduction.is_some() {
         let camera = pictura_codec::demosaic(&image, pictura_codec::DemosaicMethod::Ahd, budget)
             .map_err(reason)?;
         return Ok(Image {
@@ -275,7 +279,9 @@ pub(super) fn save_dng(
         return Ok(DngOutcome::Cancelled);
     }
     progress(100);
-    let image = read_image(&bytes, options.linear, budget)?;
+    // A linear source (a lossy DNG among them) has no mosaic to keep.
+    let linear = options.linear || options.lossy || pictura_codec::is_linear_dng(&bytes);
+    let image = read_image(&bytes, linear, budget)?;
     if cancelled() {
         return Ok(DngOutcome::Cancelled);
     }
@@ -336,6 +342,11 @@ pub(super) fn save_dng(
             .embed_original
             .then_some((original_name.as_str(), bytes.as_slice())),
         compatibility: options.compatibility,
+        encoding: if options.lossy {
+            DngEncoding::LossyJpeg
+        } else {
+            DngEncoding::LosslessJpeg
+        },
     };
     let Some(dng) =
         pictura_codec::write_dng(&write, &|f| progress(400 + (f * 500.0) as i32), cancelled)
@@ -378,6 +389,7 @@ pub fn raw_save_dng_start(
     preview: i32,
     embed_original: bool,
     linear: bool,
+    lossy: bool,
 ) -> bool {
     let settings = pictura_codec::pictura_raw_from_text(&settings.to_string());
     let options = DngOptions {
@@ -386,6 +398,7 @@ pub fn raw_save_dng_start(
         preview: PreviewSize::from_index(preview),
         embed_original,
         linear,
+        lossy,
     };
     let (budget, _) = open_budget();
     let mut rust = view.as_mut().rust_mut();

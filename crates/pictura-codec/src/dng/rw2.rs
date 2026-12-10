@@ -214,6 +214,7 @@ fn cfa(tags: &Tags, area: Area) -> Result<CfaPattern, PsdError> {
         width: 2,
         height: 2,
         colors,
+        reduction: None,
     })
 }
 

@@ -23,6 +23,7 @@ fn grbg() -> CfaPattern {
         width: 2,
         height: 2,
         colors: vec![1, 0, 2, 1],
+        reduction: None,
     }
 }
 
@@ -78,6 +79,7 @@ fn request<'a>(
         xmp: None,
         original: None,
         compatibility: DngCompatibility::default(),
+        encoding: DngEncoding::default(),
     }
 }
 
@@ -437,4 +439,182 @@ fn rationals_keep_short_decimals() {
     }
     let (n, d) = tiff_out::rational(4321.5);
     assert_eq!(n as f64 / d as f64, 4321.5);
+}
+
+/// A mosaic and a linear request in `encoding`.
+fn encoded<'a>(
+    pixels: DngPixels<'a>,
+    (width, height): (usize, usize),
+    color: &'a DngColor,
+    look: &'a [u8],
+    encoding: DngEncoding,
+) -> DngWrite<'a> {
+    let mut req = request(width, height, pixels, color, look);
+    req.encoding = encoding;
+    req
+}
+
+// dng_write_encodings
+#[test]
+fn exact_encodings_round_trip() {
+    let samples = noise(300 * 270, 7);
+    let rgb = noise(37 * 21 * 3, 8);
+    let cfa = grbg();
+    let color = color();
+    let look = look();
+    let cases = [
+        (DngEncoding::Deflate, 8, (34892, 2), None),
+        (DngEncoding::PackBits, 32773, (1, 1), None),
+        (DngEncoding::Float32, 8, (34894, 3), Some(3)),
+    ];
+    for (encoding, compression, (mosaic_predictor, linear_predictor), format) in cases {
+        let mosaic = DngPixels::Mosaic {
+            samples: &samples,
+            cfa: &cfa,
+        };
+        let bytes = write(&encoded(mosaic, (300, 270), &color, &look, encoding));
+        let (tiff, _, subs) = ifds(&bytes);
+        let raw = &subs[0];
+        assert_eq!(uints(&tiff, raw, COMPRESSION), Some(vec![compression]));
+        let predictor = uints(&tiff, raw, super::super::PREDICTOR).map_or(1, |p| p[0]);
+        assert_eq!(predictor, mosaic_predictor, "{encoding:?}");
+        assert_eq!(
+            uints(&tiff, raw, super::super::SAMPLE_FORMAT).map(|f| f[0]),
+            format,
+            "{encoding:?}"
+        );
+        let image = read_dng(&bytes, &budget()).unwrap();
+        assert_eq!(image.samples, samples, "{encoding:?} mosaic");
+
+        let linear = DngPixels::Linear { rgb: &rgb };
+        let bytes = write(&encoded(linear, (37, 21), &color, &look, encoding));
+        let (tiff, _, subs) = ifds(&bytes);
+        let predictor = uints(&tiff, &subs[0], super::super::PREDICTOR).map_or(1, |p| p[0]);
+        assert_eq!(predictor, linear_predictor, "{encoding:?} linear");
+        let camera = read_linear_dng(&bytes, &budget()).unwrap().camera;
+        assert_eq!(camera.rgb, rgb, "{encoding:?} linear");
+    }
+}
+
+// dng_write_float16
+#[test]
+fn half_floats_round_trip_within_precision() {
+    let samples = noise(300 * 270, 9);
+    let cfa = grbg();
+    let color = color();
+    let look = look();
+    let mosaic = DngPixels::Mosaic {
+        samples: &samples,
+        cfa: &cfa,
+    };
+    let bytes = write(&encoded(
+        mosaic,
+        (300, 270),
+        &color,
+        &look,
+        DngEncoding::Float16,
+    ));
+    let image = read_dng(&bytes, &budget()).unwrap();
+    let limit = 65535.0 * 2f64.powi(-11);
+    for (i, (&got, &want)) in image.samples.iter().zip(&samples).enumerate() {
+        assert!(
+            (got as f64 - want as f64).abs() <= limit,
+            "sample {i}: {got} vs {want}"
+        );
+    }
+}
+
+#[test]
+fn half_conversion_rounds_to_nearest_even() {
+    use super::encode::f32_to_half;
+    assert_eq!(f32_to_half(1.0), 0x3c00);
+    assert_eq!(f32_to_half(0.0), 0);
+    assert_eq!(f32_to_half(-2.0), 0xc000);
+    assert_eq!(f32_to_half(65504.0), 0x7bff);
+    assert_eq!(f32_to_half(1.0e6), 0x7c00);
+    assert_eq!(f32_to_half(2f32.powi(-24)), 0x0001);
+    // Halfway between 1 and the next half rounds to the even mantissa.
+    assert_eq!(f32_to_half(1.0 + 2f32.powi(-11)), 0x3c00);
+    assert_eq!(f32_to_half(1.0 + 3.0 * 2f32.powi(-11)), 0x3c02);
+}
+
+// dng_write_lossy
+#[test]
+fn lossy_linear_round_trips_approximately() {
+    let (w, h) = (300, 200);
+    let rgb: Vec<u16> = (0..w * h * 3)
+        .map(|i| {
+            let (x, y, c) = (i / 3 % w, i / 3 / w, i % 3);
+            (2000 + x * 150 + y * 80 + c * 3000) as u16
+        })
+        .collect();
+    let color = color();
+    let look = look();
+    let bytes = write(&encoded(
+        DngPixels::Linear { rgb: &rgb },
+        (w, h),
+        &color,
+        &look,
+        DngEncoding::LossyJpeg,
+    ));
+    let (tiff, _, subs) = ifds(&bytes);
+    let raw = &subs[0];
+    assert_eq!(uints(&tiff, raw, COMPRESSION), Some(vec![34892]));
+    assert_eq!(uints(&tiff, raw, BITS_PER_SAMPLE), Some(vec![8, 8, 8]));
+    assert_eq!(
+        uints(&tiff, raw, super::super::LINEARIZATION_TABLE).map(|t| t.len()),
+        Some(256)
+    );
+    let camera = read_linear_dng(&bytes, &budget()).unwrap().camera;
+    assert_eq!((camera.width, camera.height), (w, h));
+    let total: u64 = camera
+        .rgb
+        .iter()
+        .zip(&rgb)
+        .map(|(&a, &b)| (a as i64 - b as i64).unsigned_abs())
+        .sum();
+    let mean = total as f64 / rgb.len() as f64;
+    assert!(mean < 655.35, "mean absolute difference {mean}");
+}
+
+// dng_write_encoding_refuses
+#[test]
+fn refused_encoding_combinations() {
+    let samples = noise(40 * 30, 4);
+    let cfa = grbg();
+    let mut cmyg = grbg();
+    cmyg.colors = vec![0, 1, 3, 2];
+    cmyg.reduction = Some(vec![[0.25; 3]; 4]);
+    let color = color();
+    let look = look();
+    let mosaic = DngPixels::Mosaic {
+        samples: &samples,
+        cfa: &cfa,
+    };
+    let mut old = encoded(mosaic, (40, 30), &color, &look, DngEncoding::Deflate);
+    old.compatibility = DngCompatibility::CameraRaw5_4;
+    let lossy_mosaic = encoded(mosaic, (40, 30), &color, &look, DngEncoding::LossyJpeg);
+    let reduced = encoded(
+        DngPixels::Mosaic {
+            samples: &samples,
+            cfa: &cmyg,
+        },
+        (40, 30),
+        &color,
+        &look,
+        DngEncoding::LosslessJpeg,
+    );
+    for (name, req) in [
+        ("deflate at 5.4", old),
+        ("lossy mosaic", lossy_mosaic),
+        ("reduced mosaic", reduced),
+    ] {
+        assert!(
+            matches!(
+                write_dng(&req, &|_| {}, &|| false),
+                Err(PsdError::Invalid(_))
+            ),
+            "{name} must be refused"
+        );
+    }
 }

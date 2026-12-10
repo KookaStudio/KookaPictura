@@ -5,7 +5,8 @@
 //! then turned upright as LibRaw does (`superccd.rs`, #1621). Parity with Adobe
 //! Camera Raw is approximate. White balance and the colour
 //! matrix are the colour stage's job (#398); default crop and orientation are
-//! applied after this stage.
+//! applied after this stage. A non-RGB CFA (#1796) is interpolated bilinearly
+//! over its N planes and projected through its reduction.
 
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
@@ -68,8 +69,13 @@ pub fn demosaic(
     if cfa.width == 0 || cfa.height == 0 || cfa.colors.len() != cfa.width * cfa.height {
         return Err(invalid("CFA pattern size"));
     }
-    if (0..3u8).any(|c| !cfa.colors.contains(&c)) || cfa.colors.iter().any(|&c| c > 2) {
-        return Err(invalid("CFA pattern lacks red, green or blue"));
+    let planes = cfa.reduction.as_ref().map_or(3, Vec::len) as u8;
+    if (0..planes).any(|c| !cfa.colors.contains(&c)) || cfa.colors.iter().any(|&c| c >= planes) {
+        return Err(invalid(if cfa.reduction.is_some() {
+            "CFA pattern does not match its reduction"
+        } else {
+            "CFA pattern lacks red, green or blue"
+        }));
     }
     if image.samples.len() != width * height {
         return Err(invalid("sample count"));
@@ -102,9 +108,10 @@ pub fn demosaic(
         samples: &image.samples,
         cfa,
     };
-    let rgb = match method {
-        DemosaicMethod::Ahd if ahd::applies(&mosaic) => ahd::demosaic(&mosaic),
-        DemosaicMethod::Ahd if xtrans::applies(&mosaic) => xtrans::demosaic(&mosaic),
+    let rgb = match (method, &cfa.reduction) {
+        (_, Some(reduction)) => bilinear::demosaic_reduced(&mosaic, reduction),
+        (DemosaicMethod::Ahd, _) if ahd::applies(&mosaic) => ahd::demosaic(&mosaic),
+        (DemosaicMethod::Ahd, _) if xtrans::applies(&mosaic) => xtrans::demosaic(&mosaic),
         _ => bilinear::demosaic(&mosaic),
     };
     match (image.fuji_width, upright) {

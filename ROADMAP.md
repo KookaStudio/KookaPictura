@@ -617,7 +617,16 @@ gaps are the CS6 Extended 3D object and camera tools.
       was found (#1742).
       `crates/pictura-codec/src/dng/raf.rs`,
       `crates/pictura-codec/src/dng/raf_superccd.rs`.
-- [ ] Deflate, PackBits and lossy-JPEG DNGs and floating-point samples (#1796)
+- [x] **Deflate, PackBits and lossy-JPEG DNGs and floating-point samples** —
+      both DNG readers take deflate (with the TIFF and DNG predictors) and
+      PackBits, the linear reader lossy JPEG, and 16-, 24- and 32-bit float
+      samples clip at white; three- and four-colour CFAs (CMYG and others)
+      are reduced to three camera channels (approximate); the writer adds
+      deflate, PackBits, float and lossy-JPEG encodings, and Save Options
+      gains Use Lossy Compression (Preserve Pixel Count) (#1796).
+      `crates/pictura-codec/src/dng/codecs.rs`,
+      `crates/pictura-codec/src/dng/cfa_colors.rs`,
+      `crates/pictura-codec/src/dng/write/encode.rs`.
 - [x] **Olympus-compressed ORF sensor data** — the coding of most bodies
       since 2007, 12-bit and the 14-bit high-resolution shots, decodes sample
       for sample as LibRaw does, ported from LibRaw (#1535).

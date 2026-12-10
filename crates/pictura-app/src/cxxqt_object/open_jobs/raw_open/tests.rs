@@ -40,6 +40,37 @@ pub(super) fn fixture_dng(
     with_colour: bool,
     xmp: Option<&str>,
 ) -> Vec<u8> {
+    fixture_dng_edited(width, height, with_colour, xmp, |_| {})
+}
+
+/// The fixture as a CMYG sensor (#1796): planes cyan, magenta, yellow,
+/// green, a 4 × 3 `ColorMatrix1` (the sRGB primaries' sums, a third each)
+/// and a four-entry `AsShotNeutral`.
+pub(super) fn fixture_cmyg_dng(width: u32, height: u32) -> Vec<u8> {
+    fixture_dng_edited(width, height, false, None, |tags| {
+        tags.retain(|(tag, _)| ![33422, 50728].contains(tag));
+        let matrix: [i32; 12] = [
+            -303, 560, 367, 1100, -580, 187, 757, 113, -153, -323, 627, 13,
+        ];
+        tags.extend([
+            (33422, Value::Byte(vec![0, 1, 3, 2])),
+            (50710, Value::Byte(vec![3, 4, 5, 1])),
+            (
+                50721,
+                Value::SRational(matrix.iter().map(|&v| (v, 1000)).collect()),
+            ),
+            (50728, Value::Rational(vec![(1, 1), (1, 1), (1, 1), (1, 2)])),
+        ]);
+    })
+}
+
+fn fixture_dng_edited(
+    width: u32,
+    height: u32,
+    with_colour: bool,
+    xmp: Option<&str>,
+    edit: impl FnOnce(&mut Vec<(u16, Value)>),
+) -> Vec<u8> {
     let mut samples = Vec::with_capacity((width * height * 2) as usize);
     for y in 0..height {
         for x in 0..width {
@@ -79,6 +110,7 @@ pub(super) fn fixture_dng(
     if let Some(packet) = xmp {
         tags.push((700, Value::Byte(packet.as_bytes().to_vec())));
     }
+    edit(&mut tags);
     tags.sort_by_key(|(tag, _)| *tag);
 
     let mut out = b"II".to_vec();

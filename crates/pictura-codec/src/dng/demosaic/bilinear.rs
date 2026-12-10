@@ -24,6 +24,34 @@ pub(super) fn demosaic(m: &Mosaic) -> Vec<u16> {
     rgb
 }
 
+/// A non-RGB CFA: each pixel's N planes by the same window mean, then
+/// projected through `reduction` (plane `c`'s weights on red, green, blue).
+pub(super) fn demosaic_reduced(m: &Mosaic, reduction: &[[f64; 3]]) -> Vec<u16> {
+    let max_radius = m.cfa.width.max(m.cfa.height).max(1);
+    let mut rgb = vec![0u16; m.width * m.height * 3];
+    rgb.par_chunks_mut(m.width * 3)
+        .enumerate()
+        .for_each(|(y, row)| {
+            for x in 0..m.width {
+                let own = m.color(x, y);
+                let mut out = [0.0f64; 3];
+                for (c, weights) in reduction.iter().enumerate() {
+                    let v = if c == own {
+                        m.samples[y * m.width + x]
+                    } else {
+                        mean_of(m, x, y, c, max_radius)
+                    } as f64;
+                    out.iter_mut().zip(weights).for_each(|(o, w)| *o += w * v);
+                }
+                let px = &mut row[x * 3..x * 3 + 3];
+                px.iter_mut()
+                    .zip(out)
+                    .for_each(|(p, v)| *p = v.round().clamp(0.0, 65535.0) as u16);
+            }
+        });
+    rgb
+}
+
 /// The rounded mean of colour `c` in the smallest window around `(x, y)`
 /// holding one; 0 when the clipped image holds none.
 fn mean_of(m: &Mosaic, x: usize, y: usize, c: usize, max_radius: usize) -> u16 {

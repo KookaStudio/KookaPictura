@@ -2,10 +2,11 @@
 //! full-resolution CFA sensor plane normalized by its levels.
 //!
 //! Built from the DNG 1.6 specification and ITU T.81 only. Compression 1
-//! (uncompressed) and 7 (lossless JPEG) are read; deflate, PackBits and lossy
-//! JPEG, floating-point samples and non-RGB CFAs are refused. Three-sample
-//! linear DNGs are read by `read_linear_dng` (`linear.rs`); `write/` writes
-//! both kinds (#402).
+//! (uncompressed) and 7 (lossless JPEG) are read here; deflate, PackBits,
+//! lossy JPEG and floating-point samples by `codecs.rs` (#1796). A CFA of
+//! colours other than red, green and blue is reduced to three camera
+//! channels (`cfa_colors.rs`). Three-sample linear DNGs are read by
+//! `read_linear_dng` (`linear.rs`); `write/` writes both kinds (#402).
 //! The demosaic (`demosaic`, #397) and the colour transform
 //! (`as_shot_transform`, #398) consume the result. Vendor containers (#399,
 //! `vendor.rs`, `cr2.rs`, `cr3.rs`, `nef.rs`, `arw.rs`, `orf.rs`, `orf_decode.rs`, `rw2.rs`, `raf.rs`, `raf_compressed.rs`)
@@ -21,6 +22,8 @@ mod arw_decode;
 mod camera_color;
 mod camera_jpeg_matrices;
 mod camera_matrices;
+mod cfa_colors;
+mod codecs;
 mod cr2;
 mod cr3;
 mod crx;
@@ -34,6 +37,7 @@ mod linear;
 mod ljpeg;
 mod nef;
 mod nef_decode;
+mod opcodes;
 mod orf;
 mod orf_decode;
 mod orf_meta;
@@ -52,15 +56,18 @@ pub use camera_color::{
     as_shot_transform, to_pro_photo, white_balance_transform, CameraTransform, ProPhotoRgb,
     WhiteBalance,
 };
+use codecs::Format;
 pub use demosaic::{demosaic, CameraRgb, DemosaicMethod};
 pub use develop::{
     decode_raw_source, develop_raw, downscale_camera, raw_xmp, DevelopedRgb, RawLook, RawSource,
 };
 use levels::{Area, Levels};
-pub use linear::{read_linear_dng, LinearDng};
+pub use linear::{is_linear_dng, read_linear_dng, LinearDng};
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{raw_exif, read_raw, sniff_raw, sniff_raw_prefix, RawFormat};
-pub use write::{read_original_raw, write_dng, DngCompatibility, DngPixels, DngRgb8, DngWrite};
+pub use write::{
+    read_original_raw, write_dng, DngCompatibility, DngEncoding, DngPixels, DngRgb8, DngWrite,
+};
 
 const NEW_SUBFILE_TYPE: u16 = 254;
 const IMAGE_WIDTH: u16 = 256;
@@ -79,6 +86,7 @@ const TILE_LENGTH: u16 = 323;
 const TILE_OFFSETS: u16 = 324;
 const TILE_BYTE_COUNTS: u16 = 325;
 const SUB_IFDS: u16 = 330;
+const PREDICTOR: u16 = 317;
 const SAMPLE_FORMAT: u16 = 339;
 const CFA_REPEAT_PATTERN_DIM: u16 = 33421;
 const CFA_PATTERN: u16 = 33422;
@@ -108,12 +116,16 @@ const PHOTOMETRIC_LINEAR_RAW: u64 = 34892;
 const MAX_IFDS: usize = 64;
 
 /// The CFA repeat pattern, measured from the active area's top-left corner.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CfaPattern {
     pub width: usize,
     pub height: usize,
-    /// `height × width` row-major, 0 red, 1 green, 2 blue.
+    /// `height × width` row-major: 0 red, 1 green, 2 blue; with a
+    /// `reduction`, indices into its colour planes instead.
     pub colors: Vec<u8>,
+    /// A non-RGB CFA's projection (#1796): plane `c`'s weights on camera red,
+    /// green and blue, one entry per plane. Approximate.
+    pub reduction: Option<Vec<[f64; 3]>>,
 }
 
 /// `DefaultCropOrigin` and `DefaultCropSize`, relative to the active area.
@@ -226,7 +238,9 @@ fn raw_ifd(tiff: &Tiff, first: u64) -> Result<Ifd, PsdError> {
     Err(invalid("no full-resolution image"))
 }
 
-fn cfa_pattern(tags: &Tags) -> Result<CfaPattern, PsdError> {
+/// The pattern, and for a CFA whose planes are not exactly red, green and
+/// blue, its `CFAPlaneColor` codes (the pattern then indexes them).
+fn cfa_pattern(tags: &Tags) -> Result<(CfaPattern, Option<Vec<u8>>), PsdError> {
     if tags.uint(CFA_LAYOUT)?.unwrap_or(1) != 1 {
         return Err(unsupported("non-rectangular CFA layout"));
     }
@@ -244,23 +258,44 @@ fn cfa_pattern(tags: &Tags) -> Result<CfaPattern, PsdError> {
         return Err(invalid("CFAPattern count"));
     }
     let planes = tags.uints(CFA_PLANE_COLOR)?.unwrap_or(vec![0, 1, 2]);
+    if !(3..=4).contains(&planes.len()) {
+        return Err(unsupported(&format!("CFA of {} colours", planes.len())));
+    }
     let mut sorted = planes.clone();
     sorted.sort_unstable();
-    if sorted != [0, 1, 2] {
-        return Err(unsupported(
-            "CFA with colours other than red, green and blue",
-        ));
+    sorted.dedup();
+    if sorted.len() != planes.len() || sorted.iter().any(|&c| c > 6) {
+        return Err(invalid("CFAPlaneColor"));
     }
+    let rgb = sorted == [0, 1, 2];
     let colors = pattern
         .iter()
-        .map(|&i| planes.get(i as usize).map(|&c| c as u8))
+        .map(|&i| {
+            let plane = planes.get(i as usize)?;
+            Some(if rgb { *plane as u8 } else { i as u8 })
+        })
         .collect::<Option<Vec<u8>>>()
         .ok_or_else(|| invalid("CFAPattern plane index"))?;
-    Ok(CfaPattern {
+    let cfa = CfaPattern {
         width,
         height,
         colors,
-    })
+        reduction: None,
+    };
+    Ok((
+        cfa,
+        (!rgb).then(|| planes.iter().map(|&c| c as u8).collect()),
+    ))
+}
+
+/// `cfa_pattern` for the vendor readers, which carry no N-colour tags.
+fn rgb_cfa_pattern(tags: &Tags) -> Result<CfaPattern, PsdError> {
+    match cfa_pattern(tags)? {
+        (cfa, None) => Ok(cfa),
+        (_, Some(_)) => Err(unsupported(
+            "CFA with colours other than red, green and blue",
+        )),
+    }
 }
 
 /// The strip or tile grid: every chunk is `tile_w × tile_h`, strips being
@@ -364,35 +399,120 @@ fn unpack(
     Ok(())
 }
 
-/// Decodes every strip or tile into a `width × height` raw plane of `spp`
-/// interleaved samples per pixel, one band of tile rows per rayon task.
+/// A decoded plane before its levels.
+enum RawPlane {
+    Int(Vec<u16>),
+    Float(Vec<f32>),
+}
+
+impl RawPlane {
+    /// Bytes per sample, for the allocation budget.
+    fn sample_bytes(format: &Format) -> u64 {
+        if format.float {
+            4
+        } else {
+            2
+        }
+    }
+}
+
+/// An integer plane of compression 1 or 7, as the vendor readers decode it.
 fn decode_plane(
     tiff: &Tiff,
     layout: &Layout,
     compression: u64,
     bits: u32,
-    (width, height): (usize, usize),
+    size: (usize, usize),
     spp: usize,
 ) -> Result<Vec<u16>, PsdError> {
+    let format = Format::new(compression, bits, 1, 1, spp, false)?;
+    // Lossy JPEG is not admitted here, so no frame is ever charged.
+    match decode_raw_plane(tiff, layout, &format, size, 0)? {
+        RawPlane::Int(plane) => Ok(plane),
+        RawPlane::Float(_) => unreachable!("an integer format"),
+    }
+}
+
+/// Decodes every strip or tile into a `width × height` raw plane of
+/// `format.spp` interleaved samples per pixel. A lossy JPEG frame may decode
+/// into at most `max_frame_bytes`.
+fn decode_raw_plane(
+    tiff: &Tiff,
+    layout: &Layout,
+    format: &Format,
+    size: (usize, usize),
+    max_frame_bytes: u64,
+) -> Result<RawPlane, PsdError> {
+    let order = tiff.order;
+    let spp = format.spp;
+    if format.float {
+        return decode_chunks(
+            tiff,
+            layout,
+            format,
+            size,
+            |data, (tw, _, rows, cols), put| {
+                codecs::decode_float(data, format, order, (tw, rows, cols), put)
+            },
+        )
+        .map(RawPlane::Float);
+    }
+    decode_chunks(
+        tiff,
+        layout,
+        format,
+        size,
+        |data, (tw, th, rows, cols), put| match format.compression {
+            7 => ljpeg::decode(data, tw * th, |first, samples| {
+                for (k, &v) in samples.iter().enumerate() {
+                    let i = first + k;
+                    put(i / tw, i % tw, v);
+                }
+            }),
+            codecs::LOSSY_JPEG => {
+                codecs::decode_lossy_jpeg(data, spp, max_frame_bytes, (tw, th, rows, cols), put)
+            }
+            _ => codecs::decode_int(data, format, order, (tw, rows, cols), put),
+        },
+    )
+    .map(RawPlane::Int)
+}
+
+/// The chunk walk `decode_plane` shares: `decode` gets each chunk's bytes,
+/// its `(tile samples wide, tile rows, rows to keep, samples to keep)` and a
+/// `put(row, col, value)`; one band of tile rows per rayon task.
+fn decode_chunks<T: Copy + Default + Send + Sync>(
+    tiff: &Tiff,
+    layout: &Layout,
+    format: &Format,
+    (width, height): (usize, usize),
+    decode: impl Fn(
+            &[u8],
+            (usize, usize, usize, usize),
+            &mut dyn FnMut(usize, usize, T),
+        ) -> Result<(), PsdError>
+        + Sync,
+) -> Result<Vec<T>, PsdError> {
     let bytes = tiff.bytes();
     // Every width below counts samples, `spp` to a pixel.
-    let (tw, th) = (layout.tile_w * spp, layout.tile_h);
-    let width = width * spp;
+    let (tw, th) = (layout.tile_w * format.spp, layout.tile_h);
+    let width = width * format.spp;
     // Every chunk must hold its samples before the plane is allocated: a row
-    // of uncompressed bytes per row, or at least one bit per sample (the
-    // shortest Huffman code) for lossless JPEG.
+    // of uncompressed bytes per row, at least one bit per sample (the
+    // shortest Huffman code) for lossless JPEG, and one byte otherwise.
     for i in 0..layout.across * height.div_ceil(th) {
         let data = chunk(bytes, layout, i)?;
         let rows = th.min(height - (i / layout.across) * th);
-        let need = match compression {
-            1 => (tw * bits as usize).div_ceil(8) * rows,
-            _ => (tw.min(width - (i % layout.across) * tw) * rows).div_ceil(8),
+        let need = match format.compression {
+            1 => format.row_bytes(tw) * rows,
+            7 => (tw.min(width - (i % layout.across) * tw) * rows).div_ceil(8),
+            _ => 1,
         };
         if data.len() < need {
             return Err(PsdError::Truncated);
         }
     }
-    let mut raw = vec![0u16; width * height];
+    let mut raw = vec![T::default(); width * height];
     raw.par_chunks_mut(th * width)
         .enumerate()
         .try_for_each(|(band, dst)| {
@@ -401,21 +521,12 @@ fn decode_plane(
                 let data = chunk(bytes, layout, band * layout.across + t)?;
                 let x0 = t * tw;
                 let cols = tw.min(width - x0);
-                let mut put = |r: usize, c: usize, v: u16| {
+                let mut put = |r: usize, c: usize, v: T| {
                     if r < rows && c < cols {
                         dst[r * width + x0 + c] = v;
                     }
                 };
-                match compression {
-                    1 => unpack(data, bits, tiff.order, tw, rows.min(th), cols, put)?,
-                    7 => ljpeg::decode(data, tw * th, |first, samples| {
-                        for (k, &v) in samples.iter().enumerate() {
-                            let i = first + k;
-                            put(i / tw, i % tw, v);
-                        }
-                    })?,
-                    _ => unreachable!(),
-                }
+                decode(data, (tw, th, rows.min(th), cols), &mut put)?;
             }
             Ok::<(), PsdError>(())
         })?;
@@ -446,7 +557,16 @@ fn active_area(tags: &Tags, width: usize, height: usize) -> Result<Area, PsdErro
     })
 }
 
-fn levels(tags: &Tags, bits: u32, area: Area) -> Result<Levels, PsdError> {
+/// The DNG default `WhiteLevel`: 1.0 for floats, else the bit depth's maximum.
+fn default_white(format: &Format) -> f64 {
+    if format.float {
+        1.0
+    } else {
+        ((1u32 << format.bits) - 1) as f64
+    }
+}
+
+fn levels(tags: &Tags, format: &Format, area: Area) -> Result<Levels, PsdError> {
     let linearization = tags
         .uints(LINEARIZATION_TABLE)?
         .filter(|t| !t.is_empty())
@@ -471,7 +591,7 @@ fn levels(tags: &Tags, bits: u32, area: Area) -> Result<Levels, PsdError> {
     };
     let white = match tags.reals(WHITE_LEVEL)? {
         Some(v) => *v.first().ok_or_else(|| invalid("WhiteLevel"))?,
-        None => ((1u32 << bits) - 1) as f64,
+        None => default_white(format),
     };
     Ok(Levels {
         linearization,
@@ -484,27 +604,35 @@ fn levels(tags: &Tags, bits: u32, area: Area) -> Result<Levels, PsdError> {
     })
 }
 
+fn illuminants(ifd0: &Tags) -> Result<[Option<u16>; 2], PsdError> {
+    let illuminant = |tag| -> Result<Option<u16>, PsdError> {
+        Ok(ifd0.uint(tag)?.map(|v| v.min(u16::MAX as u64) as u16))
+    };
+    Ok([
+        illuminant(CALIBRATION_ILLUMINANT[0])?,
+        illuminant(CALIBRATION_ILLUMINANT[1])?,
+    ])
+}
+
+fn baseline_exposure(ifd0: &Tags) -> Result<f64, PsdError> {
+    Ok(ifd0
+        .reals(BASELINE_EXPOSURE)?
+        .and_then(|v| v.first().copied())
+        .unwrap_or(0.0))
+}
+
 fn color(ifd0: &Tags) -> Result<DngColor, PsdError> {
     let pair = |tags: [u16; 2]| -> Result<[Option<[f64; 9]>; 2], PsdError> {
         Ok([ifd0.fixed(tags[0])?, ifd0.fixed(tags[1])?])
-    };
-    let illuminant = |tag| -> Result<Option<u16>, PsdError> {
-        Ok(ifd0.uint(tag)?.map(|v| v.min(u16::MAX as u64) as u16))
     };
     Ok(DngColor {
         color_matrix: pair(COLOR_MATRIX)?,
         forward_matrix: pair(FORWARD_MATRIX)?,
         camera_calibration: pair(CAMERA_CALIBRATION)?,
-        calibration_illuminant: [
-            illuminant(CALIBRATION_ILLUMINANT[0])?,
-            illuminant(CALIBRATION_ILLUMINANT[1])?,
-        ],
+        calibration_illuminant: illuminants(ifd0)?,
         as_shot_neutral: ifd0.fixed(AS_SHOT_NEUTRAL)?,
         analog_balance: ifd0.fixed(ANALOG_BALANCE)?,
-        baseline_exposure: ifd0
-            .reals(BASELINE_EXPOSURE)?
-            .and_then(|v| v.first().copied())
-            .unwrap_or(0.0),
+        baseline_exposure: baseline_exposure(ifd0)?,
     })
 }
 
@@ -519,6 +647,20 @@ fn default_crop(tags: &Tags, area: Area) -> Result<DngCrop, PsdError> {
         width: size[0],
         height: size[1],
     })
+}
+
+/// The image's compression, bit depth, sample format and predictor, checked
+/// together; `lossy` admits lossy JPEG (linear images only).
+fn sample_format(tags: &Tags, spp: usize, lossy: bool) -> Result<Format, PsdError> {
+    let bits = tags.uint(BITS_PER_SAMPLE)?.unwrap_or(1).min(64) as u32;
+    Format::new(
+        tags.uint(COMPRESSION)?.unwrap_or(1),
+        bits,
+        tags.uint(SAMPLE_FORMAT)?.unwrap_or(1),
+        tags.uint(PREDICTOR)?.unwrap_or(1),
+        spp,
+        lossy,
+    )
 }
 
 /// Reads a DNG's full-resolution CFA plane, normalized and cropped to its
@@ -551,22 +693,8 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
     if tags.uint(SAMPLES_PER_PIXEL)?.unwrap_or(1) != 1 {
         return Err(unsupported("CFA with several samples per pixel"));
     }
-    if tags.uint(SAMPLE_FORMAT)?.unwrap_or(1) != 1 {
-        return Err(unsupported("floating-point or signed samples"));
-    }
-    let compression = tags.uint(COMPRESSION)?.unwrap_or(1);
-    if compression != 1 && compression != 7 {
-        return Err(unsupported(&format!("compression {compression}")));
-    }
-    let bits = tags.uint(BITS_PER_SAMPLE)?.unwrap_or(1) as u32;
-    let bits_ok = match compression {
-        1 => (8..=16).contains(&bits),
-        _ => (2..=16).contains(&bits),
-    };
-    if !bits_ok {
-        return Err(unsupported(&format!("{bits}-bit samples")));
-    }
-    let cfa = cfa_pattern(&tags)?;
+    let format = sample_format(&tags, 1, false)?;
+    let (mut cfa, planes) = cfa_pattern(&tags)?;
 
     let width = to_usize(
         tags.uint(IMAGE_WIDTH)?
@@ -583,18 +711,27 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
         )));
     }
     let area = active_area(&tags, width, height)?;
-    let plane = (width * height * 2) as u64;
+    let plane = (width * height) as u64 * RawPlane::sample_bytes(&format);
     let total = plane + (area.width * area.height * 2) as u64;
     if plane > budget.max_alloc_bytes || total > budget.max_document_bytes {
         return Err(invalid("sensor plane exceeds the allocation budget"));
     }
     let layout = layout(&tags, width, height, budget)?;
-    let levels = levels(&tags, bits, area)?;
+    let levels = levels(&tags, &format, area)?;
     let default_crop = default_crop(&tags, area)?;
-    let color = color(&ifd0)?;
+    let color = match planes {
+        None => color(&ifd0)?,
+        Some(planes) => {
+            let (reduction, color) = cfa_colors::reduce(&ifd0, &planes)?;
+            cfa.reduction = Some(reduction);
+            color
+        }
+    };
 
-    let raw_plane = decode_plane(&tiff, &layout, compression, bits, (width, height), 1)?;
-    let samples = levels::normalize(&raw_plane, width, area, &levels);
+    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height), 0)?;
+    let mut samples = levels::normalize_plane(&raw_plane, width, area, &levels);
+    drop(raw_plane);
+    opcodes::apply_list2(&tags, &mut samples, (area.width, area.height), 1)?;
     Ok(DngImage {
         width: area.width,
         height: area.height,

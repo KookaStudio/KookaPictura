@@ -27,6 +27,7 @@ fn pattern(colors: &[u8]) -> CfaPattern {
         width: side,
         height: side,
         colors: colors.to_vec(),
+        reduction: None,
     }
 }
 
@@ -278,6 +279,7 @@ fn ahd_falls_back_to_bilinear() {
         width: 3,
         height: 3,
         colors: vec![0, 1, 2, 1, 2, 0, 2, 0, 1],
+        reduction: None,
     };
     let cases = [
         (24, 24, three),
@@ -295,6 +297,7 @@ fn ahd_falls_back_to_bilinear() {
     }
 }
 
+// demosaic_refused
 #[test]
 fn invalid_patterns_and_budgets_are_refused() {
     let (w, h) = (16, 16);
@@ -305,6 +308,17 @@ fn invalid_patterns_and_budgets_are_refused() {
             Err(PsdError::Invalid(_))
         ));
     }
+    let mut short_reduction = pattern(&[0, 1, 3, 2]);
+    short_reduction.reduction = Some(vec![[1.0, 0.0, 0.0]; 3]);
+    let short_reduction = image(w, h, noise(w, h, 3), short_reduction);
+    assert!(matches!(
+        demosaic(
+            &short_reduction,
+            DemosaicMethod::Ahd,
+            &ImageBudget::default()
+        ),
+        Err(PsdError::Invalid(_))
+    ));
     let valid = image(w, h, noise(w, h, 3), pattern(&BAYER[0]));
     let tight = ImageBudget {
         max_alloc_bytes: (w * h * 6 - 1) as u64,
@@ -314,6 +328,38 @@ fn invalid_patterns_and_budgets_are_refused() {
         demosaic(&valid, DemosaicMethod::Ahd, &tight),
         Err(PsdError::Invalid(_))
     ));
+}
+
+// demosaic_cmyg_flat
+#[test]
+fn cmyg_flat_field_projects() {
+    let (w, h) = (12, 10);
+    let value = [20000.0, 30000.0, 40000.0, 50000.0];
+    // Columns: each plane's weights on red, green and blue.
+    let reduction = vec![
+        [0.1, 0.4, 0.5],
+        [0.6, -0.1, 0.4],
+        [0.5, 0.5, -0.2],
+        [-0.2, 0.3, 0.1],
+    ];
+    let mut cfa = pattern(&[0, 1, 3, 2]);
+    cfa.reduction = Some(reduction.clone());
+    let samples = (0..w * h)
+        .map(|i| value[cfa.colors[(i / w % 2) * 2 + i % w % 2] as usize] as u16)
+        .collect();
+    let out = run(&image(w, h, samples, cfa), DemosaicMethod::Ahd);
+    let expected: [u16; 3] = std::array::from_fn(|ch| {
+        (0..4)
+            .map(|c| reduction[c][ch] * value[c])
+            .sum::<f64>()
+            .round()
+            .clamp(0.0, 65535.0) as u16
+    });
+    for y in 0..h {
+        for x in 0..w {
+            assert_eq!(px(&out, x, y), expected, "({x}, {y})");
+        }
+    }
 }
 
 #[test]

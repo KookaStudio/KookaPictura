@@ -198,6 +198,7 @@ pub mod ffi {
             preview: i32,
             embed_original: bool,
             linear: bool,
+            lossy: bool,
         ) -> bool;
         fn raw_save_dng_running(view: &PictureView) -> bool;
         /// 0–1000; -1 without a save.
