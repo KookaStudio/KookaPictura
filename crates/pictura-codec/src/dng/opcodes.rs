@@ -6,7 +6,7 @@
 //! Built from the DNG 1.4 specification, chapter 7 (Opcode List Processing).
 //! `ponytail:` only `MapTable` and `MapPolynomial` are applied; every other
 //! opcode (gain maps, lens corrections, bad-pixel fixes) is skipped, as the
-//! readers did before.
+//! readers did before (#1814).
 
 use rayon::prelude::*;
 
