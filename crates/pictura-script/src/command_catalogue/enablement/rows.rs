@@ -441,6 +441,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("type.language.options.east.asian.features", NONE),
     ("type.update.all.text.layers", DOC),
     ("type.replace.all.missing.fonts", DOC),
+    ("type.browse.google.fonts", NONE),
     ("type.paste.lorem.ipsum", DOC),
     ("type.load.default.type.styles", DOC),
     ("type.save.default.type.styles", DOC),

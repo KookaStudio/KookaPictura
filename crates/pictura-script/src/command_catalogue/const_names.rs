@@ -347,6 +347,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("TypeUpdateAllTextLayers", "type.update.all.text.layers"),
     ("TypePasteLoremIpsum", "type.paste.lorem.ipsum"),
     ("TypeReplaceAllMissingFonts", "type.replace.all.missing.fonts"),
+    ("TypeBrowseGoogleFonts", "type.browse.google.fonts"),
     ("LayerAlignTop", "layer.align.top"),
     ("LayerAlignVerticalCenter", "layer.align.vertical.center"),
     ("LayerAlignBottom", "layer.align.bottom"),

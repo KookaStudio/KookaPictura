@@ -440,6 +440,10 @@ GPU-Treiber: %5</translation>
         <translation>Filter online suchen…</translation>
     </message>
     <message>
+        <source>Browse Google Fonts…</source>
+        <translation>Google Fonts durchsuchen…</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Durchsuchen…</translation>
     </message>

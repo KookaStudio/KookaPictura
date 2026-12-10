@@ -71,7 +71,8 @@ type styles.
 | Create Work Path | `—` | Creates a work path from the text outline. | [Guide](text-and-typography.md) |
 | Convert to Shape | `—` | Converts the text to a shape layer. | [Guide](text-and-typography.md) |
 | Update All Text Layers | `—` | Updates every text layer after a font or style change. | [Guide](text-and-typography.md) |
-| Replace All Missing Fonts | `—` | Replaces fonts that are not installed. | [Guide](text-and-typography.md) |
+| Replace All Missing Fonts | `—` | Replaces fonts that are not installed. | [Guide](google-fonts.md#when-a-document-uses-a-missing-font) |
+| Browse Google Fonts… | `—` | Searches, previews, and installs families from Google Fonts. | [Guide](google-fonts.md) |
 | Paste Lorem Ipsum | `—` | Pastes placeholder text into a text layer. | [Guide](text-and-typography.md) |
 | Load Default Type Styles | `—` | Loads the default type styles. | [Guide](text-and-typography.md) |
 | Save Default Type Styles | `—` | Saves the current type styles as the default. | [Guide](text-and-typography.md) |
@@ -141,6 +142,7 @@ type.language.options.middle.eastern.features
 type.language.options.east.asian.features
 type.update.all.text.layers
 type.replace.all.missing.fonts
+type.browse.google.fonts
 type.paste.lorem.ipsum
 type.load.default.type.styles
 type.save.default.type.styles

@@ -440,6 +440,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Selaa suotimia verkossa…</translation>
     </message>
     <message>
+        <source>Browse Google Fonts…</source>
+        <translation>Selaa Google Fonts -fontteja…</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Selaa…</translation>
     </message>

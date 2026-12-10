@@ -273,6 +273,7 @@ set(PICTURA_QT_TEST_DRIVER_type
     tst_dynamic_text
     tst_type_path_edit
     tst_type_menu
+    tst_google_fonts
     tst_find_replace
     tst_type_placeholder
     tst_text_gamma_fonts

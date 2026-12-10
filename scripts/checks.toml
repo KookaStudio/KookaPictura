@@ -186,6 +186,17 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "google-fonts-catalogue"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = "python3 scripts/gen-google-fonts-catalogue.py --self-check"
+script = "scripts/gen-google-fonts-catalogue.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "guard"
 scope = "guards"
 cost = "cheap"

@@ -75,9 +75,9 @@ ParagraphSetting defaultParagraphSetting()
 }
 
 bool registerFont(const QString& family, const QString& style,
-                  ::rust::Slice<const std::uint8_t> bytes)
+                  ::rust::Slice<const std::uint8_t> bytes, bool replace)
 {
-    return ::pictura::type_register_font(family, style, bytes);
+    return ::pictura::type_register_font(family, style, bytes, replace);
 }
 
 std::uint32_t openTypeFeatures(const QString& family, const QString& style)

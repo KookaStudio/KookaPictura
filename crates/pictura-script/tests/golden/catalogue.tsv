@@ -366,6 +366,7 @@ type.language.options.middle.eastern.features	Type/Language Options/Middle Easte
 type.language.options.east.asian.features	Type/Language Options/East Asian features	East Asian features		1	1
 type.update.all.text.layers	Type/Update All Text Layers	Update All Text Layers		1	0
 type.replace.all.missing.fonts	Type/Replace All Missing Fonts	Replace All Missing Fonts		1	0
+type.browse.google.fonts	Type/Browse Google Fonts…	Browse Google Fonts…		1	0
 type.paste.lorem.ipsum	Type/Paste Lorem Ipsum	Paste Lorem Ipsum		1	0
 type.load.default.type.styles	Type/Load Default Type Styles	Load Default Type Styles		1	0
 type.save.default.type.styles	Type/Save Default Type Styles	Save Default Type Styles		1	0

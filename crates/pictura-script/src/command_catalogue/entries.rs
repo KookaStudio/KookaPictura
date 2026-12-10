@@ -371,6 +371,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "type.language.options.east.asian.features", path: &["Type", "Language Options", "East Asian features"], label: "East Asian features", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "type.update.all.text.layers", path: &["Type", "Update All Text Layers"], label: "Update All Text Layers", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "type.replace.all.missing.fonts", path: &["Type", "Replace All Missing Fonts"], label: "Replace All Missing Fonts", shortcut: "", implemented: true, checkable: false },
+    CommandSpec { id: "type.browse.google.fonts", path: &["Type", "Browse Google Fonts…"], label: "Browse Google Fonts…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "type.paste.lorem.ipsum", path: &["Type", "Paste Lorem Ipsum"], label: "Paste Lorem Ipsum", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "type.load.default.type.styles", path: &["Type", "Load Default Type Styles"], label: "Load Default Type Styles", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "type.save.default.type.styles", path: &["Type", "Save Default Type Styles"], label: "Save Default Type Styles", shortcut: "", implemented: true, checkable: false },

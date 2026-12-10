@@ -34,6 +34,7 @@ Photoshop background.
 ## Text
 
 - [Text and the Typography workspace](text-and-typography.md)
+- [Google Fonts](google-fonts.md)
 
 ## Layers
 
