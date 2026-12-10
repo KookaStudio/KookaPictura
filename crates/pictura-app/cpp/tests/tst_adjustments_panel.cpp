@@ -102,8 +102,8 @@ private slots:
     void layerMenuOpensNewLayerDialog();
     void layerMenuDialogCancelCreatesNothing();
     void altClickIconOpensNewLayerDialog();
-    void panelMenuPlainCreatesWithoutDialog();
-    void panelMenuAltOpensNewLayerDialog();
+    void panelMenuOpensNewLayerDialog();
+    void panelMenuDialogCancelCreatesNothing();
     void documentClosedUnderDialogGetsNoLayer();
     void pendingTransformBlocksIcon();
 
@@ -887,8 +887,9 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
     const int before = pictura::layers_api::rowCount(*view);
 
     QString seededName;
+    bool nameSelected = false;
     bool neutralOffered = true;
-    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&seededName, &neutralOffered](QDialog* dialog) {
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&seededName, &nameSelected, &neutralOffered](QDialog* dialog) {
         auto* layerNew = qobject_cast<pictura::LayerNewDialog*>(dialog);
         if (!layerNew) {
             dialog->reject();
@@ -904,6 +905,7 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
             return;
         }
         seededName = name->text();
+        nameSelected = name->selectedText() == name->text();
         neutralOffered =
             layerNew->findChild<QCheckBox*>(QStringLiteral("layerNewNeutral")) != nullptr;
         name->setText(QStringLiteral("Tone"));
@@ -916,7 +918,8 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
     levels->trigger();
     QCoreApplication::processEvents();
 
-    QCOMPARE(seededName, QStringLiteral("Levels"));
+    QCOMPARE(seededName, QStringLiteral("Levels 1"));
+    QVERIFY(nameSelected);
     QVERIFY(!neutralOffered);
     QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
     QCOMPARE(view->history_count(), history + 1);
@@ -987,8 +990,10 @@ void AdjustmentsPanelTest::altClickIconOpensNewLayerDialog()
     QCOMPARE(layers()->currentPath(), row.path);
 }
 
-// A plain panel-menu choice creates at once; no dialog runs.
-void AdjustmentsPanelTest::panelMenuPlainCreatesWithoutDialog()
+// A panel-menu choice always runs the New Layer dialog, with or without Alt,
+// and the suggested name counts up: the second Levels layer is offered as
+// `Levels 2`.
+void AdjustmentsPanelTest::panelMenuOpensNewLayerDialog()
 {
     auto* view = newDocument();
     QVERIFY(view);
@@ -996,24 +1001,32 @@ void AdjustmentsPanelTest::panelMenuPlainCreatesWithoutDialog()
     QAction* levels = panelMenuAction(QStringLiteral("Levels"), &group);
     QVERIFY(levels && group);
     QVERIFY(levels->isEnabled());
-    group->setLastMenuModifiersForTest(Qt::NoModifier);
     const int before = pictura::layers_api::rowCount(*view);
+    const int history = view->history_count();
 
-    bool shown = false;
-    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
-        shown = true;
-        dialog->reject();
-    });
-    levels->trigger();
-    QCoreApplication::processEvents();
+    QStringList seeded;
+    const auto acceptSeeded = [&seeded](QDialog* dialog) {
+        auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("layerNewName"));
+        seeded << (name ? name->text() : QString());
+        dialog->accept();
+    };
+    for (const Qt::KeyboardModifiers modifiers : {Qt::NoModifier, Qt::AltModifier}) {
+        group->setLastMenuModifiersForTest(modifiers);
+        pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, acceptSeeded);
+        levels->trigger();
+        QCoreApplication::processEvents();
+    }
+    group->setLastMenuModifiersForTest(Qt::NoModifier);
 
-    QVERIFY(!shown);
-    QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
-    QVERIFY(!adjustmentRow(*view, QStringLiteral("Levels")).path.isEmpty());
+    QCOMPARE(seeded, (QStringList{QStringLiteral("Levels 1"), QStringLiteral("Levels 2")}));
+    QCOMPARE(pictura::layers_api::rowCount(*view), before + 2);
+    QCOMPARE(view->history_count(), history + 2);
+    QVERIFY(!adjustmentRow(*view, QStringLiteral("Levels 1")).path.isEmpty());
+    QVERIFY(!adjustmentRow(*view, QStringLiteral("Levels 2")).path.isEmpty());
 }
 
-// Alt held on a panel-menu choice runs the New Layer dialog; Cancel creates nothing.
-void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
+// Cancelling the panel menu's dialog creates nothing.
+void AdjustmentsPanelTest::panelMenuDialogCancelCreatesNothing()
 {
     auto* view = newDocument();
     QVERIFY(view);
@@ -1021,7 +1034,7 @@ void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
     QAction* curves = panelMenuAction(QStringLiteral("Curves"), &group);
     QVERIFY(curves && group);
     QVERIFY(curves->isEnabled());
-    group->setLastMenuModifiersForTest(Qt::AltModifier);
+    group->setLastMenuModifiersForTest(Qt::NoModifier);
     const int before = pictura::layers_api::rowCount(*view);
     const int history = view->history_count();
 
@@ -1032,7 +1045,6 @@ void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
     });
     curves->trigger();
     QCoreApplication::processEvents();
-    group->setLastMenuModifiersForTest(Qt::NoModifier);
 
     QVERIFY(shown);
     QCOMPARE(pictura::layers_api::rowCount(*view), before);

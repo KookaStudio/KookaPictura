@@ -35,16 +35,18 @@ bool createAdjustmentLayer(const QString& kind, QWidget* parent, bool showNewLay
     if (!showNewLayerDialog) {
         return initial->add_adjustment(kind);
     }
-    QString defaultName;
+    QString title;
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
         if (entry.kind == kind) {
-            defaultName = entry.title;
+            title = entry.title;
             break;
         }
     }
-    if (defaultName.isEmpty()) {
+    if (title.isEmpty()) {
         return false;
     }
+    // CS6 numbers the suggestion: the first Curves layer is offered as `Curves 1`.
+    const QString defaultName = initial->next_layer_name(title);
     QPointer<PictureView> target(initial);
     LayerNewSpec spec;
     if (!LayerNewDialog::getContentLayer(ownerWindow(parent), &spec, defaultName, initial)) {

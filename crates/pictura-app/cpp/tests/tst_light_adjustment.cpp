@@ -122,7 +122,7 @@ bool LightAdjustmentTest::selectLightLayer()
     QString path;
     for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
         const auto row = pictura::layers_api::rowAt(*view_, i);
-        if (row.hasAdjustment && row.name == QStringLiteral("Light")) {
+        if (row.hasAdjustment && row.name.startsWith(QStringLiteral("Light"))) {
             path = row.path;
             break;
         }

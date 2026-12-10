@@ -8,7 +8,7 @@
 ## 2. Shell
 - [x] 2.1 `adjustment_layer_create.{h,cpp}` helper; CMake fragment
 - [x] 2.2 Layer > New Adjustment Layer opens the dialog
-- [x] 2.3 `LayersPanel::createAdjustment`; `AdjustmentsPanel` Alt state on icon clicks and menu rows
+- [x] 2.3 `LayersPanel::createAdjustment`; `AdjustmentsPanel` Alt state on icon clicks; menu rows always ask
 - [x] 2.4 Panel-menu adjustment rows dispatch through the panel
 
 ## 3. Tests

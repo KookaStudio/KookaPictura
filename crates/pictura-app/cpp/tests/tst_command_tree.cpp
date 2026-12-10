@@ -680,7 +680,8 @@ void CommandTreeTest::layerAdjustmentMenu()
         QCOMPARE(action->text(), expected);
 
         const int before = pictura::layers_api::rowCount(*view);
-        // The Layer menu runs the New Layer dialog first; OK keeps its default name.
+        // The Layer menu runs the New Layer dialog first; OK keeps its numbered
+        // default name.
         bool dialogShown = false;
         pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&dialogShown](QDialog* dialog) {
             dialogShown = true;
@@ -691,7 +692,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
         bool named = false;
         for (int i = 0; i < pictura::layers_api::rowCount(*view); ++i) {
-            if (pictura::layers_api::rowAt(*view, i).name == name) {
+            if (pictura::layers_api::rowAt(*view, i).name == name + QStringLiteral(" 1")) {
                 named = true;
             }
         }

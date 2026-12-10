@@ -183,7 +183,9 @@ resolves to the `None` preset index, the same preset the dialog opens on.
 
 Choosing an adjustment kind from `Layer > New Adjustment Layer` SHALL open the
 New Layer dialog before any layer is created. The dialog's name SHALL default to
-the kind's layer name. Accepting the dialog SHALL create one adjustment layer of
+the kind's layer name followed by one more than the highest number already
+used after that name in the document (`Levels 1`, then `Levels 2`), selected
+so typing replaces it. Accepting the dialog SHALL create one adjustment layer of
 that kind, recorded as one history state, carrying the dialog's name, color
 label, blend mode, opacity, and Use Previous Layer to Create Clipping Mask
 choice. An empty name SHALL keep the kind's layer name. Cancelling the dialog
@@ -196,7 +198,7 @@ reported modal, so the control server refuses to dispatch them.
 #### Scenario: Accepting the dialog applies its options [adj_layer_menu_dialog]
 
 - **WHEN** Layer > New Adjustment Layer > Levels… is chosen and the New Layer dialog is accepted with name `Tone`, color Red, mode Multiply, opacity 128, and clipping checked
-- **THEN** the dialog offers no mode-neutral fill option, and one Levels adjustment layer named `Tone` is added and selected, with the Red label, Multiply mode, opacity 128 and clipping set, and one history state is recorded
+- **THEN** the dialog offers the selected name `Levels 1` and no mode-neutral fill option, and one Levels adjustment layer named `Tone` is added and selected, with the Red label, Multiply mode, opacity 128 and clipping set, and one history state is recorded
 
 #### Scenario: Cancelling the dialog creates nothing [adj_layer_menu_cancel]
 

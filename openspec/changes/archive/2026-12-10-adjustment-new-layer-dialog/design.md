@@ -21,8 +21,9 @@ The C++ entry point is a free function in the `adjustment_edit` bridge
 `adjustment_layer_create.{h,cpp}` is the one create helper:
 
 - without the dialog it calls `add_adjustment(kind)` on `activeView()`;
-- with it, it runs `LayerNewDialog::getContentLayer`, seeded with the
-  catalogue title. Then it calls `add_adjustment_layer` with the spec, or
+- with it, it runs `LayerNewDialog::getContentLayer`, seeded with
+  `next_layer_name(title)` (`Levels 1`, then `Levels 2`) and the name
+  selected. Then it calls `add_adjustment_layer` with the spec, or
   returns false on Cancel. `getContentLayer` removes the Fill With
   Mode-Neutral Color row, which CS6 omits for fill and adjustment layers. The
   fill-layer flow uses it too.
@@ -46,7 +47,7 @@ Callers keep their own availability gates:
 - The Adjustments panel menu rows keep `detachedAction` for label and enablement.
   They trigger the group's panel dispatch rather than `registry->dispatch`.
   `PanelGroup::runPanelPreference` forwards `adjustment:<kind>` to
-  `AdjustmentsPanel::requestAdjustment(kind, lastMenuModifiers() & Alt)`.
+  `AdjustmentsPanel::requestAdjustment(kind, true)`: a menu choice always asks.
 
 ## Control server
 

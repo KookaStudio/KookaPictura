@@ -692,8 +692,9 @@ void PanelGroup::runPanelPreference(const QString& actionId)
     if (actionId.startsWith(QStringLiteral("adjustment:"))) {
         // Through the host, so a floated panel group still reaches the panel.
         if (AdjustmentsPanel* adjustments = owningHost() ? owningHost()->adjustmentsPanel() : nullptr) {
-            adjustments->requestAdjustment(actionId.mid(QStringLiteral("adjustment:").size()),
-                                           lastMenuModifiers().testFlag(Qt::AltModifier));
+            // A panel-menu choice always asks first, as in CS6; only the icons
+            // create at once.
+            adjustments->requestAdjustment(actionId.mid(QStringLiteral("adjustment:").size()), true);
         }
         return;
     }

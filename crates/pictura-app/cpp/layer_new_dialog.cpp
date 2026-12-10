@@ -166,6 +166,8 @@ bool LayerNewDialog::getContentLayer(QWidget* parent, LayerNewSpec* out,
     LayerNewDialog dialog(false, parent, view);
     dialog.dropNeutralFill();
     dialog.nameEdit_->setText(defaultName);
+    dialog.nameEdit_->selectAll();
+    dialog.nameEdit_->setFocus();
     if (runDialog(dialog, parent) != QDialog::Accepted) {
         return false;
     }
