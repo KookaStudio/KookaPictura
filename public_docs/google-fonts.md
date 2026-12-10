@@ -58,15 +58,17 @@ Installed fonts are kept in Kooka Pictura's own folder, not with your system fon
 
 If `XDG_STATE_HOME` is set, the folder is under that path instead.
 
-- `files/` holds each downloaded font with its licence file next to it.
+- `files/` holds each downloaded font with its licence file next to it, in a folder named after the
+  catalogue version it came from.
 - `installed.json` lists the installed fonts. For each one it records the licence, where the file came
   from, and a fingerprint (SHA-256) of the file. A font whose file has changed since you installed it
-  is not loaded.
+  is not loaded, and installing it again downloads a fresh copy.
 
 Only Kooka Pictura uses these fonts. Other programs on your computer don't see them.
 
 To remove fonts, close Kooka Pictura, then delete the `google-fonts` folder, or remove a font's entry
-from `installed.json`. Restart, and those fonts are gone from the font menus.
+from `installed.json`. Restart, and those fonts are gone from the font menus. If `installed.json` is
+damaged, Kooka Pictura won't install fonts until you fix or delete it, so your other entries aren't lost.
 
 ## Good to know
 
