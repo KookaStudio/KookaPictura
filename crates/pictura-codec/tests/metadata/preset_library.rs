@@ -725,6 +725,34 @@ fn pat_export_round_trips() {
     assert_eq!(decoded.library.entries[1].payload, Payload::Pattern(gray));
 }
 
+#[test]
+fn pat_export_fills_an_empty_pattern_id() {
+    let pattern = PatternPixels {
+        pattern_id: String::new(),
+        width: 2,
+        height: 1,
+        rgba: vec![1, 2, 3, 255, 4, 5, 6, 255],
+    };
+    let library = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Defined".into(),
+            payload: Payload::Pattern(pattern.clone()),
+            opaque: Vec::new(),
+        }],
+    };
+    let file = encode_pat(&library).unwrap();
+    let decoded = decode(Kind::Patterns, Format::Pat, &file).unwrap();
+    let Payload::Pattern(exported) = &decoded.library.entries[0].payload else {
+        panic!("missing pattern")
+    };
+    assert!(!exported.pattern_id.is_empty());
+    assert_eq!(
+        exported.pattern_id,
+        pictura_codec::preset_library::document_pattern_id(&pattern)
+    );
+}
+
 fn pat_color_slots(bytes: &[u8]) -> u32 {
     let mut at = 10;
     at += 4;
@@ -769,6 +797,21 @@ fn pat_export_reports_unrepresentable_entries() {
     };
     assert!(encode_pat(&bad).is_err());
 
+    let oversized = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Oversized".into(),
+            payload: Payload::Pattern(PatternPixels {
+                pattern_id: "big".into(),
+                width: 4097,
+                height: 4096,
+                rgba: Vec::new(),
+            }),
+            opaque: Vec::new(),
+        }],
+    };
+    assert!(encode_pat(&oversized).is_err());
+
     let wrong_kind = Library {
         kind: Kind::Gradients,
         entries: Vec::new(),
@@ -779,8 +822,7 @@ fn pat_export_reports_unrepresentable_entries() {
 #[test]
 fn pat_indexed_standalone_decodes_palette_and_transparency() {
     let mut palette = [0u8; 768];
-    palette[..3].copy_from_slice(&[10, 20, 30]);
-    palette[3..6].copy_from_slice(&[40, 50, 60]);
+    palette[..6].copy_from_slice(&[0, 0, 0, 3, 0, 0]);
 
     let mut file = b"8BPT\0\x01".to_vec();
     number(&mut file, 1);
@@ -821,6 +863,6 @@ fn pat_indexed_standalone_decodes_palette_and_transparency() {
     };
     assert_eq!(
         pattern.rgba,
-        vec![10, 20, 30, 255, 40, 50, 60, 0, 40, 50, 60, 0, 10, 20, 30, 255,]
+        vec![0, 0, 0, 255, 3, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 255]
     );
 }

@@ -1460,7 +1460,7 @@ def _fixture_pattern() -> Pattern:
 def _fixture_pattern_16bit() -> Pattern:
     """The same 2x2 RGB pattern with 16-bit channel planes.
 
-    The decoder normalizes Photoshop's 0-32768 integer samples to 8-bit bytes;
+    The decoder normalizes Photoshop's 0-65535 integer samples to 8-bit bytes;
     the fixture proves a 16-bit payload is decoded rather than misread.
     """
     return Pattern(

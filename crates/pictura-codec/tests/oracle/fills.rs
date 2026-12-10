@@ -288,7 +288,7 @@ fn pattern_fill_16bit_pattern_decodes() {
     assert_eq!((patterns[0].width, patterns[0].height), (2, 2));
     assert_eq!(
         patterns[0].rgba,
-        vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 2, 2, 2, 255],
+        vec![254, 0, 0, 254, 0, 254, 0, 254, 0, 0, 254, 254, 1, 1, 1, 254],
         "16-bit samples are normalized to 8-bit bytes"
     );
 

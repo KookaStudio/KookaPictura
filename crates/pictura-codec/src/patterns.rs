@@ -46,7 +46,7 @@ const INDEXED_PALETTE_BYTES: usize = 768;
 /// 4096x4096, far above any realistic pattern (a few megapixels), and bounds a
 /// single pattern's RGBA buffer to 64 MiB. Larger patterns are skipped and
 /// render the placeholder.
-const MAX_PATTERN_PIXELS: usize = 1 << 24;
+pub(crate) const MAX_PATTERN_PIXELS: usize = 1 << 24;
 
 static BUILTIN_PATTERNS: OnceLock<Vec<PatternPixels>> = OnceLock::new();
 
@@ -198,7 +198,7 @@ struct IndexedPalette {
 }
 
 fn read_indexed_palette(r: &mut Reader<'_>) -> Result<Option<IndexedPalette>, PsdError> {
-    if next_u32(r) == Some(3) {
+    if looks_like_vma(r) {
         return Ok(None);
     }
     let colors: [u8; INDEXED_PALETTE_BYTES] = r
@@ -221,9 +221,47 @@ fn read_indexed_palette(r: &mut Reader<'_>) -> Result<Option<IndexedPalette>, Ps
     }))
 }
 
+/// Whether the bytes at the cursor are a plausible Virtual Memory Array header
+/// rather than the start of an Indexed palette. A real palette can begin with
+/// the version bytes `00 00 00 03`, so the version alone is not enough: the
+/// length, the list's rectangle and its colour-slot count must also be
+/// plausible.
+fn looks_like_vma(r: &Reader<'_>) -> bool {
+    if next_u32(r) != Some(3) {
+        return false;
+    }
+    let Some(length) = u32_at(r, 4) else {
+        return false;
+    };
+    let length = length as usize;
+    if length < 20 || length > r.remaining().saturating_sub(8) {
+        return false;
+    }
+    let Some(list) = r.data.get(r.pos + 8..r.pos + 8 + length) else {
+        return false;
+    };
+    let top = u32::from_be_bytes(list[0..4].try_into().unwrap());
+    let left = u32::from_be_bytes(list[4..8].try_into().unwrap());
+    let bottom = u32::from_be_bytes(list[8..12].try_into().unwrap());
+    let right = u32::from_be_bytes(list[12..16].try_into().unwrap());
+    let color_slots = u32::from_be_bytes(list[16..20].try_into().unwrap());
+    if !(1..=PHOTOSHOP_COLOR_SLOTS as u32).contains(&color_slots) {
+        return false;
+    }
+    let width = u64::from(right.saturating_sub(left));
+    let height = u64::from(bottom.saturating_sub(top));
+    width > 0 && height > 0 && width.saturating_mul(height) <= MAX_PATTERN_PIXELS as u64
+}
+
 fn next_u32(r: &Reader<'_>) -> Option<u32> {
     r.data
         .get(r.pos..r.pos + 4)
+        .map(|bytes| u32::from_be_bytes(bytes.try_into().unwrap()))
+}
+
+fn u32_at(r: &Reader<'_>, offset: usize) -> Option<u32> {
+    r.data
+        .get(r.pos + offset..r.pos + offset + 4)
         .map(|bytes| u32::from_be_bytes(bytes.try_into().unwrap()))
 }
 
@@ -322,14 +360,17 @@ fn read_channel_array(r: &mut Reader, decode: bool) -> Result<Option<PatternChan
     if !decode {
         return Ok(None);
     }
-    let depth = [primary_depth, u32::from(pixel_depth)]
-        .into_iter()
-        .find(|depth| matches!(depth, 1 | 8 | 16 | 32))
-        .ok_or_else(|| {
-            PsdError::Unsupported(format!(
-                "pattern channel depth {primary_depth}/{pixel_depth}"
-            ))
-        })?;
+    // `pixel_depth` is the field psd-tools uses to lay out the samples; the
+    // primary depth is only a fallback when the pixel depth is absent.
+    let depth = if matches!(pixel_depth, 1 | 8 | 16 | 32) {
+        u32::from(pixel_depth)
+    } else if matches!(primary_depth, 1 | 8 | 16 | 32) {
+        primary_depth
+    } else {
+        return Err(PsdError::Unsupported(format!(
+            "pattern channel depth {primary_depth}/{pixel_depth}"
+        )));
+    };
     let w = right.saturating_sub(left) as usize;
     let h = bottom.saturating_sub(top) as usize;
     if w == 0 || h == 0 {
@@ -426,7 +467,9 @@ fn expand_one_bit(bits: &[u8], width: usize, height: usize) -> Vec<u8> {
 }
 
 fn normalize_16(sample: u16) -> u8 {
-    ((u32::from(sample).min(32_768) * 255 + 16_384) / 32_768) as u8
+    // Photoshop stores 16-bit samples across the full unsigned range; the rest
+    // of the codec narrows the same way (`Samples::narrow_to_u8`).
+    ((u32::from(sample) * 255 + 32_767) / 65_535) as u8
 }
 
 fn normalize_32(sample: f32) -> u8 {

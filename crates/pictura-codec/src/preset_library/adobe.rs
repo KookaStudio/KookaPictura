@@ -174,6 +174,9 @@ pub fn encode_pat(library: &Library) -> Result<Vec<u8>, Diagnostic> {
             return Err(error(out.len(), "decoded patterns exceed the byte limit"));
         }
         out.extend_from_slice(&record);
+        if out.len() > MAX_LIBRARY_BYTES {
+            return Err(error(out.len(), "pattern library exceeds the byte limit"));
+        }
     }
     Ok(out)
 }
@@ -183,9 +186,10 @@ fn encode_pat_record(name: &str, pattern: &PatternPixels) -> Option<Vec<u8>> {
     let height = pattern.height;
     let n = (width as usize).checked_mul(height as usize)?;
     if n == 0
-        || n.checked_mul(4)? != pattern.rgba.len()
+        || n > crate::patterns::MAX_PATTERN_PIXELS
         || width > i16::MAX as u32
         || height > i16::MAX as u32
+        || n.checked_mul(4)? != pattern.rgba.len()
     {
         return None;
     }
@@ -196,7 +200,12 @@ fn encode_pat_record(name: &str, pattern: &PatternPixels) -> Option<Vec<u8>> {
         .iter()
         .all(|pixel| pixel[0] == pixel[1] && pixel[1] == pixel[2]);
     let color_count = if grayscale { 1 } else { 3 };
-    let id = pattern.pattern_id.as_bytes();
+    let id = if pattern.pattern_id.is_empty() {
+        super::document_pattern_id(pattern)
+    } else {
+        pattern.pattern_id.clone()
+    };
+    let id = id.as_bytes();
     let id_len = u8::try_from(id.len()).ok()?;
     let mut out = Vec::new();
     be32(&mut out, 1);

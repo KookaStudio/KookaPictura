@@ -21,7 +21,7 @@ Channel samples are normalized to bytes before the mode conversion:
 
 - 1-bit: MSB-first bits, expanded to 0/255.
 - 8-bit: unchanged.
-- 16-bit: big-endian unsigned, Photoshop's 0–32768 range, scaled to 0–255.
+- 16-bit: big-endian unsigned, the full 0–65535 range, scaled to 0–255.
 - 32-bit: big-endian IEEE float, clamped to 0–1, scaled to 0–255.
 
 Raw (0) and PackBits (1) channels are decoded at every depth; the existing

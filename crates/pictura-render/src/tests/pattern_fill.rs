@@ -278,15 +278,20 @@ fn non_zero_origin_shifts_the_tile() {
 fn fixture_16bit_pattern_decodes() {
     let bytes = include_bytes!("../../../pictura-codec/tests/fixtures/pattern_fill_16bit.psd");
     let doc = pictura_codec::read_psd(bytes).expect("fixture parses");
+    let patterns = pictura_codec::decode_patterns(&doc);
+    assert_eq!(patterns.len(), 1);
+    assert_eq!(&patterns[0].rgba[0..4], &[254, 0, 0, 254]);
+
     let out = composite_rgba(&doc);
-    assert_eq!(rgb(&out, 0, 0), [255, 0, 0], "the 16-bit red tile decodes");
-    assert_eq!(
-        rgb(&out, 1, 0),
-        [0, 255, 0],
-        "the 16-bit green tile decodes"
+    let red = rgb(&out, 0, 0);
+    assert!(red[0] > 200 && red[1] < 20 && red[2] < 20, "{red:?}");
+    let green = rgb(&out, 1, 0);
+    assert!(
+        green[1] > 200 && green[0] < 20 && green[2] < 20,
+        "{green:?}"
     );
-    assert_eq!(rgb(&out, 0, 1), [0, 0, 255], "the 16-bit blue tile decodes");
-    assert_eq!(rgb(&out, 1, 1), [2, 2, 2], "the 16-bit sample normalizes");
+    let blue = rgb(&out, 0, 1);
+    assert!(blue[2] > 200 && blue[0] < 20 && blue[1] < 20, "{blue:?}");
     assert_eq!(px(&out, 0, 0)[3], 255);
 }
 

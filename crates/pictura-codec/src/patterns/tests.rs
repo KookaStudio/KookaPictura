@@ -40,6 +40,26 @@ fn channel_ex(data: &[u8], w: u32, h: u32, depth: u16, pixel_depth: u16) -> Vec<
     v
 }
 
+fn channel_mismatched(
+    data: &[u8],
+    w: u32,
+    h: u32,
+    primary_depth: u16,
+    pixel_depth: u16,
+) -> Vec<u8> {
+    let mut v = Vec::new();
+    v.extend_from_slice(&be32(1));
+    v.extend_from_slice(&be32((23 + data.len()) as u32));
+    v.extend_from_slice(&be32(primary_depth as u32));
+    for value in [0, 0, h, w] {
+        v.extend_from_slice(&be32(value));
+    }
+    v.extend_from_slice(&pixel_depth.to_be_bytes());
+    v.push(0);
+    v.extend_from_slice(data);
+    v
+}
+
 fn unwritten() -> Vec<u8> {
     be32(0).to_vec()
 }
@@ -683,7 +703,7 @@ fn lab_mode_converts_through_d50() {
 }
 
 #[test]
-fn rgb16_samples_use_the_32768_range() {
+fn rgb16_samples_use_the_65535_range() {
     let red = [0x80, 0x00].repeat(4);
     let zero = [0u8; 8];
     let entry = two_by_two(
@@ -697,7 +717,7 @@ fn rgb16_samples_use_the_32768_range() {
     );
     let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
     assert_eq!(got.len(), 1);
-    assert_eq!(&got[0].rgba[0..4], &[255, 0, 0, 255]);
+    assert_eq!(&got[0].rgba[0..4], &[128, 0, 0, 255]);
 }
 
 #[test]
@@ -733,5 +753,48 @@ fn packbits_rgb16_decodes_rows() {
     );
     let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
     assert_eq!(got.len(), 1);
-    assert_eq!(&got[0].rgba[0..4], &[255, 0, 0, 255]);
+    assert_eq!(&got[0].rgba[0..4], &[128, 0, 0, 255]);
+}
+
+#[test]
+fn pixel_depth_wins_over_a_mismatched_primary_depth() {
+    let red = [0x80, 0x00].repeat(4);
+    let zero = [0u8; 8];
+    let entry = two_by_two(
+        MODE_RGB,
+        &[
+            channel_mismatched(&red, 2, 2, 8, 16),
+            channel_ex(&zero, 2, 2, 16, 16),
+            channel_ex(&zero, 2, 2, 16, 16),
+        ],
+        3,
+    );
+    let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
+    assert_eq!(got.len(), 1);
+    assert_eq!(&got[0].rgba[0..4], &[128, 0, 0, 255]);
+    assert_eq!(
+        &got[0].rgba[4..8],
+        &[128, 0, 0, 255],
+        "the second sample is 16-bit, not the first four bytes as 8-bit"
+    );
+}
+
+#[test]
+fn indexed_palette_starting_with_the_version_bytes_decodes() {
+    let mut palette = [0u8; INDEXED_PALETTE_BYTES];
+    palette[..6].copy_from_slice(&[0, 0, 0, 3, 0, 0]);
+    let entry = pattern_indexed(
+        "indexed-version",
+        &palette,
+        Some((2, 1)),
+        &[0, 1, 1, 0],
+        2,
+        2,
+    );
+    let got = decode_patterns(&doc_with(tagged_patt(&list_block(&[entry]))));
+    assert_eq!(got.len(), 1);
+    assert_eq!(
+        got[0].rgba,
+        vec![0, 0, 0, 255, 3, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 255]
+    );
 }

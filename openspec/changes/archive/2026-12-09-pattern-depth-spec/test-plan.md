@@ -1,0 +1,17 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| A Patt block decodes to pattern pixels | Decode an RGB `Patt` record with known 8-bit planes | One `PatternPixels` with the id, size and row-major RGBA | `pictura-codec::rgb_pattern_decodes_id_size_and_rgba` |
+| `pat_photoshop_slots` | Decode a 24-slot pattern with RGB planes and a trailing alpha | The written planes decode instead of the pattern being skipped | `pictura-codec::photoshop_slot_layout_decodes_written_color_planes` |
+| `pat_slot_count_cap` | Decode a pattern declaring more than 24 colour slots | The pattern is skipped without an unbounded decode | `pictura-codec::a_colour_slot_count_above_photoshop_layout_is_skipped` |
+| A grayscale pattern replicates its single channel | Decode a Grayscale pattern with one written plane | R, G and B all equal that plane | `pictura-codec::grayscale_pattern_replicates_its_channel` |
+| `pat_document_modes` | Decode Bitmap, Grayscale, Indexed, RGB, CMYK, Multichannel, Duotone and Lab records | Each mode yields the expected RGBA tile and a bad record does not discard the others | `pictura-codec::bitmap_mode_decodes_set_bits_as_black`, `pictura-codec::indexed_mode_uses_interleaved_palette`, `pictura-codec::cmyk_mode_uses_inverted_ink_samples`, `pictura-codec::multichannel_and_duotone_use_the_first_plane`, `pictura-codec::lab_mode_converts_through_d50`, `pictura-codec::unsupported_mode_is_skipped_and_truncated_block_keeps_earlier` |
+| `pat_document_depths` | Decode raw and PackBits records at 1, 8, 16 and 32 bits | The tile carries normalized 8-bit samples and the source dimensions | `pictura-codec::bitmap_mode_decodes_set_bits_as_black`, `pictura-codec::rgb16_samples_use_the_65535_range`, `pictura-codec::rgb32_samples_use_float_range`, `pictura-codec::packbits_rgb16_decodes_rows` |
+| `pat_document_indexed` | Decode Indexed records with an interleaved palette, including one starting with `00 00 00 03` | Palette colours resolve and the transparent index has zero alpha | `pictura-codec::indexed_mode_uses_interleaved_palette`, `pictura-codec::indexed_palette_starting_with_the_version_bytes_decodes` |
+| `pat_document_depth_mismatch` | Decode a channel whose primary depth is 8 and pixel depth is 16 | The 16-bit sample layout is used for both pixels | `pictura-codec::pixel_depth_wins_over_a_mismatched_primary_depth` |
+| A malformed Patt block is skipped | Decode a truncated block or a malformed channel list | Earlier patterns survive and the decoder does not panic | `pictura-codec::unsupported_mode_is_skipped_and_truncated_block_keeps_earlier` |
+| Non-8-bit pattern planes are skipped | Decode a channel with an unsupported depth | The pattern is skipped and earlier patterns survive | `pictura-codec::unsupported_depth_pattern_is_skipped` |
+| A crafted oversized pattern rectangle is skipped | Decode an inconsistent or over-cap rectangle | The pattern is skipped without an unbounded allocation | `pictura-codec::crafted_oversized_pattern_rect_is_skipped_without_allocating`, `pictura-codec::pattern_pixel_cap_boundary` |
+| The trailing alpha slot is the pattern transparency | Decode a pattern with both alpha slots written | The last written alpha slot wins | `pictura-codec::both_alpha_slots_picks_the_last_written` |
+| A pattern with a missing colour plane is skipped | Decode an RGB pattern with an unwritten leading colour plane | The pattern is skipped rather than zero-filled | `pictura-codec::rgb_pattern_with_a_missing_colour_plane_is_skipped` |
