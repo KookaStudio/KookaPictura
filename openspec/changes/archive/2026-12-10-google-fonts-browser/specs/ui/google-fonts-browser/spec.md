@@ -69,14 +69,20 @@ database. The command SHALL be enabled with no document open.
 
 Installing a selected family and variant SHALL download only that variant's
 font file and the family's licence file, from the catalogue's source, into
-`$XDG_STATE_HOME/kooka-pictura/google-fonts/files/<dir>/`. A file already in
-the cache SHALL NOT be downloaded again. A download that does not parse as a
+`$XDG_STATE_HOME/kooka-pictura/google-fonts/files/<commit>/<dir>/`, keyed by
+the catalogue commit. A file already cached at that commit SHALL NOT be
+downloaded again, unless its bytes no longer match the digest its install
+recorded; then it SHALL be downloaded again. A transfer that stalls for 30
+seconds SHALL fail. A download that does not parse as a
 font SHALL install nothing, and the dialog SHALL report the failure. A file
 over 128 MiB SHALL also install nothing. An installed file SHALL be added to
 the application font database. The Type options bar, the Character, Paragraph
 and Glyphs panels, and the style dialogs read that database, so they list the
 family. Type set in the installed family and variant SHALL render in that
-face. Headless and self-test processes SHALL refuse downloads from a remote
+face. A family installed while the application runs SHALL stop counting as
+missing at once. Type whose font was looked up before the install, under the
+family's name or one of its PostScript names, SHALL render in the installed
+face rather than the stand-in resolved earlier. Headless and self-test processes SHALL refuse downloads from a remote
 URL, but SHALL read `file://` sources.
 
 #### Scenario: Install downloads and registers the face [gf_install]
@@ -93,6 +99,16 @@ URL, but SHALL read `file://` sources.
 
 - **WHEN** a type layer is set in the installed fixture family, and another in the same text in the bundled face
 - **THEN** the two layers' pixels differ, and the installed family is not a missing font
+
+#### Scenario: A font installed while the app runs is no longer missing [gf_install_live]
+
+- **WHEN** a PSD whose type names an uninstalled fixture family's PostScript name is opened, its font is looked up, the document is closed, the family is installed, and the PSD is reopened
+- **THEN** no missing-font alert opens, and type in that PostScript name renders the same as type in the installed family
+
+#### Scenario: A cached file is recorded only for its own download [gf_install_provenance]
+
+- **WHEN** an installed file's cached bytes are changed and it is installed again, and then the catalogue moves to another commit and it is installed again
+- **THEN** each install downloads the font file again, the manifest digest is that of the source file, and the one manifest entry names the new commit
 
 #### Scenario: A corrupt download installs nothing [gf_bad_download]
 
@@ -111,7 +127,9 @@ Each installed file SHALL be recorded in
 variant, directory, file name, licence name and licence file, source
 repository and commit, download URL, and SHA-256. On start, the application
 SHALL add every recorded file whose bytes still match the recorded digest to
-the font database, and SHALL skip any other file. A PSD whose type uses an
+the font database, and SHALL skip any other file. When `installed.json`
+exists but cannot be read as a manifest, an install SHALL fail with an error
+and SHALL leave the file unchanged. A PSD whose type uses an
 installed family SHALL keep that font name and SHALL reopen without reporting
 the font missing.
 
@@ -130,6 +148,11 @@ the font missing.
 - **WHEN** a cached file's bytes no longer match its manifest digest at restore
 - **THEN** that family is not added to the font database
 
+#### Scenario: An unreadable manifest is not overwritten [gf_manifest_unreadable]
+
+- **WHEN** `installed.json` holds text that is not a complete manifest and a fixture variant is installed
+- **THEN** the install fails with an error and `installed.json` is unchanged
+
 #### Scenario: A PSD in an installed family round-trips [gf_psd_roundtrip]
 
 - **WHEN** a document whose type layer uses the installed fixture family is saved as PSD and reopened
@@ -141,13 +164,19 @@ When a document opens with missing fonts and the catalogue has a family for
 one of them, the missing-font alert SHALL offer **Find in Google Fonts…**. A
 name matches a family by family name, or by the family stem of a PostScript
 name, ignoring case and spaces. The button SHALL open the dialog with its
-search set to the first matched family. With no match, the alert SHALL offer
+search set to the first matched family and that family selected, even when
+the search also lists families whose designer or longer name contains it. With no match, the alert SHALL offer
 no such button.
 
 #### Scenario: A catalogued missing font is offered [gf_missing_offer]
 
 - **WHEN** a PSD whose type layer names a fixture family's PostScript name is opened before that family is installed, and the alert's Find in Google Fonts… is clicked
-- **THEN** the dialog opens with that family as its search, and it is the only family listed
+- **THEN** the dialog opens with that family as its search, it is the only family listed, and it is selected
+
+#### Scenario: The named family is selected among other matches [gf_find_selects]
+
+- **WHEN** the dialog is opened for a fixture family whose name another fixture family's designer contains
+- **THEN** both families are listed and the named family is selected
 
 #### Scenario: An uncatalogued missing font offers nothing [gf_missing_no_offer]
 

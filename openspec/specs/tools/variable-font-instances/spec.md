@@ -30,6 +30,30 @@ registered from one font file SHALL share a single copy of its bytes.
 - **WHEN** the generated variable font is registered for two styles
 - **THEN** both faces read the same byte buffer
 
+### Requirement: An installed font replaces its stand-in face
+
+Registering a family and style that is already registered SHALL keep the
+registered face. Replacing it SHALL keep the face when the bytes are the same,
+and otherwise SHALL replace the face under that family, style and PostScript
+name and SHALL invalidate cached type, so a font installed after a stand-in was
+registered under its name takes over.
+
+#### Scenario: New bytes replace a registered face [vf_replace]
+
+- **WHEN** a family is registered as Regular with one font, registered again with a bold font, then replaced with the bold font twice
+- **THEN** the second registration keeps the first face; after the first replacement its PostScript name is the bold font's and the registry generation has advanced, and the second replacement keeps the same face
+
+### Requirement: A non-default instance is not embedded as PDF live text
+
+Photoshop PDF export SHALL NOT embed a variable font's instance away from its
+default coordinates as live text, since the embedded file draws at its default
+coordinates; such a type layer SHALL stay in the page image.
+
+#### Scenario: Only the default instance embeds [vf_pdf_raster]
+
+- **WHEN** the generated variable font is registered as Regular and as Bold
+- **THEN** the Regular face can be embedded in a PDF and the Bold face cannot
+
 ### Requirement: A named instance carries its own PostScript name
 
 A face registered at a named instance SHALL report that instance's

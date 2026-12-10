@@ -60,6 +60,7 @@ public:
 
     // Test hooks.
     QStringList listedFamilies() const;
+    QString currentFamily() const;
     QRawFont previewFace(const QString& family) const;
     bool selectFamily(const QString& family);
     bool selectVariant(const QString& variant);
@@ -94,7 +95,8 @@ private:
 };
 
 // Show the parent's Google Fonts dialog, creating it on first use; a
-// non-empty `search` replaces its search text.
+// non-empty `search` replaces its search text and selects the family of that
+// name when one is listed.
 GoogleFontsDialog* showGoogleFontsDialog(QWidget* parent, const QString& search = QString());
 
 } // namespace pictura

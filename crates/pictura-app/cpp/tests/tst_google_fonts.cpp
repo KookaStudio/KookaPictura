@@ -43,8 +43,10 @@ using paint_fixture::Fixture;
 using pictura::GoogleFontsStore;
 
 const QString kCommit = QStringLiteral("0123456789abcdef0123456789abcdef01234567");
+const QString kNextCommit = QStringLiteral("fedcba9876543210fedcba9876543210fedcba98");
 const QString kBook = QStringLiteral("Pictura Fixture Book");
 const QString kBroken = QStringLiteral("Pictura Fixture Broken");
+const QString kLate = QStringLiteral("Pictura Fixture Late");
 const QString kRestore = QStringLiteral("Pictura Fixture Restore");
 const QString kSans = QStringLiteral("Pictura Fixture Sans");
 const QString kSerif = QStringLiteral("Pictura Fixture Serif");
@@ -175,9 +177,13 @@ QList<FixtureFamily> fixtureFamilies()
     broken.files.append({QStringLiteral("PicturaFixtureBroken-Regular.ttf"), false, 400,
                          QStringLiteral("Regular"), QByteArray("not a font file")});
     return {
-        {kBook, QStringLiteral("SERIF"), cyrillic, QStringLiteral("Cy Fixture"),
+        // The designer holds another family's name, as "Sen" sits inside
+        // "Andreas Rasmussen" in the real catalogue.
+        {kBook, QStringLiteral("SERIF"), cyrillic, QStringLiteral("Pictura Fixture Sans Foundry"),
          {file(kBook, QStringLiteral("Regular"), false, 400, QStringLiteral("NotoSans-SemiBold.ttf"))}},
         broken,
+        {kLate, QStringLiteral("DISPLAY"), latin, QStringLiteral("Dee Fixture"),
+         {file(kLate, QStringLiteral("Regular"), false, 400, QStringLiteral("NotoSans-Bold.ttf"))}},
         {kRestore, QStringLiteral("SANS_SERIF"), latin, QStringLiteral("Cy Fixture"),
          {file(kRestore, QStringLiteral("Regular"), false, 400,
                QStringLiteral("NotoSans-SemiBoldItalic.ttf"))}},
@@ -259,11 +265,15 @@ private slots:
     void restoreAddsInstalledFamilies();
     void restoreSkipsChangedFile();
     void psdRoundTripKeepsFont();
+    void installClearsMissingFont();
+    void installRecordsOnlyItsOwnDownload();
+    void unreadableManifestIsKept();
+    void findSelectsExactFamily();
     void missingFontOffersGoogleFonts();
     void unknownMissingFontOffersNothing();
 
 private:
-    QByteArray catalogueJson(const QString& base) const;
+    QByteArray catalogueJson(const QString& base, const QString& commit = kCommit) const;
     const pictura::GoogleFontFamily& family(const QString& name) const;
     // Install and wait; the error, empty on success.
     QString install(const QString& family, const QString& variant);
@@ -278,7 +288,7 @@ private:
     std::unique_ptr<pictura::PicturaMainWindow> window_;
 };
 
-QByteArray GoogleFontsTest::catalogueJson(const QString& base) const
+QByteArray GoogleFontsTest::catalogueJson(const QString& base, const QString& commit) const
 {
     QJsonArray families;
     for (const FixtureFamily& fixture : fixtureFamilies()) {
@@ -305,7 +315,7 @@ QByteArray GoogleFontsTest::catalogueJson(const QString& base) const
     const QJsonObject root{
         {QStringLiteral("source"),
          QJsonObject{{QStringLiteral("repository"), QStringLiteral("https://github.com/google/fonts")},
-                     {QStringLiteral("commit"), kCommit},
+                     {QStringLiteral("commit"), commit},
                      {QStringLiteral("base"), base}}},
         {QStringLiteral("families"), families}};
     return QJsonDocument(root).toJson();
@@ -332,7 +342,7 @@ void GoogleFontsTest::initTestCase()
     }
     catalogue_ = pictura::GoogleFontsCatalogue::fromJson(
         catalogueJson(QUrl::fromLocalFile(source_.path() + QLatin1Char('/')).toString()));
-    QCOMPARE(catalogue_.families().size(), 7);
+    QCOMPARE(catalogue_.families().size(), 8);
     GoogleFontsStore::instance().setCatalogueForTest(catalogue_);
     window_ = pictura::test::makeMainWindow();
     QVERIFY(window_ != nullptr);
@@ -416,6 +426,7 @@ void GoogleFontsTest::writeInstalled(const QString& familyName, const QByteArray
              {QStringLiteral("file"), entry.files.first().name},
              {QStringLiteral("license"), entry.license},
              {QStringLiteral("licenseFile"), entry.licenseFile},
+             {QStringLiteral("commit"), kCommit},
              {QStringLiteral("sha256"),
               QString::fromLatin1(
                   QCryptographicHash::hash(recorded, QCryptographicHash::Sha256).toHex())}}}}};
@@ -474,7 +485,7 @@ void GoogleFontsTest::dialogListsAndSearches()
 {
     auto* dialog = pictura::showGoogleFontsDialog(window_.get());
     QCOMPARE(dialog->listedFamilies(),
-             (QStringList{kBook, kBroken, kRestore, kSans, kSerif, kTampered, kVariable}));
+             (QStringList{kBook, kBroken, kLate, kRestore, kSans, kSerif, kTampered, kVariable}));
     auto* search = dialog->findChild<QLineEdit*>(QStringLiteral("googleFontsSearch"));
     QVERIFY(search);
     search->setText(QStringLiteral("serif"));
@@ -510,7 +521,7 @@ void GoogleFontsTest::visibleRowsPreview()
     dialog->resize(760, 700);
     QVERIFY(QTest::qWaitForWindowExposed(dialog));
     dialog->requestVisiblePreviewsForTest();
-    const QStringList fonts = {kBook, kRestore, kSans, kSerif, kTampered, kVariable};
+    const QStringList fonts = {kBook, kLate, kRestore, kSans, kSerif, kTampered, kVariable};
     for (const QString& name : fonts) {
         QTRY_VERIFY2(dialog->previewFace(name).isValid(), qPrintable(name));
         QCOMPARE(dialog->previewFace(name).familyName(), name);
@@ -708,6 +719,7 @@ void GoogleFontsTest::missingFontOffersGoogleFonts()
     QVERIFY(dialog && dialog->isVisible());
     QCOMPARE(dialog->findChild<QLineEdit*>(QStringLiteral("googleFontsSearch"))->text(), kBook);
     QCOMPARE(dialog->listedFamilies(), QStringList{kBook});
+    QCOMPARE(dialog->currentFamily(), kBook);
     window_->closeDocument(window_->activeDocumentIndex(), false);
 }
 
@@ -725,6 +737,115 @@ void GoogleFontsTest::unknownMissingFontOffersNothing()
     QCOMPARE(boxes.size(), 1);
     QVERIFY(!boxes.first()->findChild<QPushButton*>(QStringLiteral("missingFontsGoogleButton")));
     window_->closeDocument(window_->activeDocumentIndex(), false);
+}
+
+void GoogleFontsTest::installClearsMissingFont()
+{
+    const QString postscript = QStringLiteral("PicturaFixtureLate-Regular");
+    QVERIFY(!pictura::fontIsInstalled(postscript));
+    QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("late.psd"));
+    {
+        Fixture f(*window_, seed(), QStringLiteral("pictura_google_fonts_late"));
+        QVERIFY2(f.ok(), "fixture");
+        addType(f, QStringLiteral("HOME"), postscript, 120.0);
+        QVERIFY(pictura::document_api::save(*f.view, file));
+    }
+    QVERIFY(window_->openDocumentAtPath(file));
+    QCoreApplication::processEvents();
+    QCOMPARE(alerts(*window_).size(), 1);
+    for (QMessageBox* box : alerts(*window_)) {
+        delete box;
+    }
+    // The panels look the font up as the layer is shown; Qt answers with a
+    // stand-in face while the family is missing.
+    pictura::registerTypeFont(postscript, QStringLiteral("Regular"));
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+
+    QCOMPARE(install(kLate, QStringLiteral("Regular")), QString());
+    QVERIFY(window_->openDocumentAtPath(file));
+    QCoreApplication::processEvents();
+    QVERIFY(alerts(*window_).isEmpty());
+    QVERIFY(pictura::missingFonts(pictura::type_api::documentFonts(*window_->activeView())).isEmpty());
+    window_->closeDocument(window_->activeDocumentIndex(), false);
+
+    pictura::registerTypeFont(kLate, QStringLiteral("Regular"));
+    Fixture g(*window_, seed(), QStringLiteral("pictura_google_fonts_late_render"));
+    QVERIFY2(g.ok(), "fixture");
+    addType(g, QStringLiteral("HOME"), postscript, 90.0);
+    addType(g, QStringLiteral("HOME"), kLate, 200.0);
+    QCOMPARE(band(g, 40, 100), band(g, 150, 210));
+}
+
+void GoogleFontsTest::installRecordsOnlyItsOwnDownload()
+{
+    pictura::test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    auto& store = GoogleFontsStore::instance();
+    const auto& entry = family(kSerif);
+    const QString fontFile = entry.files.first().name;
+    const QByteArray original = fixtureBytes(kSerif);
+    const auto digest = [](const QByteArray& bytes) {
+        return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+    };
+    const auto fetchedFont = [&fontFile](const QSignalSpy& spy) {
+        for (const QList<QVariant>& args : spy) {
+            if (args.at(1).toString() == fontFile) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QCOMPARE(install(kSerif, QStringLiteral("Regular")), QString());
+    const QString path = store.cachedPath(entry.dir, fontFile);
+    QVERIFY(path.contains(kCommit));
+    {
+        QFile cached(path);
+        QVERIFY(cached.open(QIODevice::Append));
+        cached.write(QByteArray(4, '\0'));
+    }
+    QSignalSpy changed(&store, &GoogleFontsStore::fetched);
+    QCOMPARE(install(kSerif, QStringLiteral("Regular")), QString());
+    QVERIFY2(fetchedFont(changed), "a changed cached file was trusted");
+    QCOMPARE(store.manifest().first().toObject().value(QStringLiteral("sha256")).toString(),
+             digest(original));
+
+    store.setCatalogueForTest(pictura::GoogleFontsCatalogue::fromJson(catalogueJson(
+        QUrl::fromLocalFile(source_.path() + QLatin1Char('/')).toString(), kNextCommit)));
+    QSignalSpy moved(&store, &GoogleFontsStore::fetched);
+    QCOMPARE(install(kSerif, QStringLiteral("Regular")), QString());
+    QVERIFY2(fetchedFont(moved), "a file cached at the old commit was recorded as the new one");
+    QVERIFY(store.cachedPath(entry.dir, fontFile).contains(kNextCommit));
+    QCOMPARE(store.manifest().size(), 1);
+    QCOMPARE(store.manifest().first().toObject().value(QStringLiteral("commit")).toString(),
+             kNextCommit);
+}
+
+void GoogleFontsTest::unreadableManifestIsKept()
+{
+    pictura::test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    auto& store = GoogleFontsStore::instance();
+    QVERIFY(QDir().mkpath(store.cacheRoot()));
+    const QByteArray broken = "{\"installed\": [ {\"family\": \"Hand edited\" ";
+    const QString path = store.cacheRoot() + QStringLiteral("/installed.json");
+    {
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(broken);
+    }
+    QVERIFY(!store.readManifest().has_value());
+    QVERIFY(!install(kSerif, QStringLiteral("Regular")).isEmpty());
+    QFile kept(path);
+    QVERIFY(kept.open(QIODevice::ReadOnly));
+    QCOMPARE(kept.readAll(), broken);
+}
+
+void GoogleFontsTest::findSelectsExactFamily()
+{
+    auto* dialog = pictura::showGoogleFontsDialog(window_.get(), kSans);
+    QCOMPARE(dialog->listedFamilies(), (QStringList{kBook, kSans}));
+    QCOMPARE(dialog->currentFamily(), kSans);
 }
 
 PICTURA_QT_TEST_MAIN(GoogleFontsTest)

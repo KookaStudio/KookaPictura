@@ -26,7 +26,10 @@ namespace {
 // The largest Google Fonts files (CJK variable fonts) are a few tens of MiB.
 constexpr qint64 kMaxFontBytes = qint64(128) << 20;
 constexpr qint64 kMaxLicenseBytes = qint64(1) << 20;
+constexpr qint64 kMaxManifestBytes = qint64(16) << 20;
 constexpr int kParallelFetches = 4;
+// A transfer that stalls this long fails, so it frees its slot.
+constexpr int kTransferTimeoutMs = 30000;
 
 QString keyOf(const QString& dir, const QString& file)
 {
@@ -59,6 +62,7 @@ GoogleFontsStore& GoogleFontsStore::instance()
 GoogleFontsStore::GoogleFontsStore(QObject* parent)
     : QObject(parent), manager_(new QNetworkAccessManager(this))
 {
+    manager_->setTransferTimeout(kTransferTimeoutMs);
 }
 
 const GoogleFontsCatalogue& GoogleFontsStore::catalogue()
@@ -97,12 +101,21 @@ QString GoogleFontsStore::cacheRoot() const
     return root + QStringLiteral("/kooka-pictura/google-fonts");
 }
 
-QString GoogleFontsStore::cachedPath(const QString& dir, const QString& file) const
+QString GoogleFontsStore::cachedPath(const QString& dir, const QString& file)
 {
-    return cacheRoot() + QStringLiteral("/files/") + keyOf(dir, file);
+    return cachedPath(catalogue().commit(), dir, file);
 }
 
-bool GoogleFontsStore::isCached(const QString& dir, const QString& file) const
+QString GoogleFontsStore::cachedPath(const QString& commit, const QString& dir,
+                                     const QString& file) const
+{
+    // A cached file is only ever recorded as coming from the commit it was
+    // fetched at.
+    const QString source = commit.isEmpty() ? QStringLiteral("unpinned") : commit;
+    return cacheRoot() + QStringLiteral("/files/") + source + QLatin1Char('/') + keyOf(dir, file);
+}
+
+bool GoogleFontsStore::isCached(const QString& dir, const QString& file)
 {
     return QFileInfo(cachedPath(dir, file)).isFile();
 }
@@ -111,6 +124,8 @@ void GoogleFontsStore::fetch(const QString& dir, const QString& file, Done done,
 {
     // A catalogue path never climbs out of the cache.
     if (dir.contains(QStringLiteral("..")) || file.contains(QLatin1Char('/'))
+        || catalogue().commit().contains(QLatin1Char('/'))
+        || catalogue().commit().contains(QStringLiteral(".."))
         || file.contains(QStringLiteral(".."))) {
         done(tr("%1 is not a catalogue file.").arg(file));
         return;
@@ -247,6 +262,30 @@ void GoogleFontsStore::install(const GoogleFontFamily& family, const GoogleFontV
         emit installFinished(family.name, variant.name, tr("No file holds this variant."));
         return;
     }
+    const std::optional<QJsonArray> entries = readManifest();
+    if (!entries) {
+        emit installFinished(family.name, variant.name,
+                             tr("installed.json in the font cache cannot be read. Fix or remove "
+                                "it, then install again."));
+        return;
+    }
+    // A cached file that no longer matches the digest its install recorded is
+    // not that download; fetch it again rather than vouch for it.
+    for (const QJsonValue& value : *entries) {
+        const QJsonObject entry = value.toObject();
+        if (entry.value(QStringLiteral("dir")).toString() != family.dir
+            || entry.value(QStringLiteral("file")).toString() != variant.file
+            || entry.value(QStringLiteral("commit")).toString() != catalogue().commit()) {
+            continue;
+        }
+        const QString path = cachedPath(family.dir, variant.file);
+        QFile cached(path);
+        if (cached.open(QIODevice::ReadOnly)
+            && sha256(cached.readAll()) != entry.value(QStringLiteral("sha256")).toString()) {
+            cached.close();
+            QFile::remove(path);
+        }
+    }
     QPointer<GoogleFontsStore> self(this);
     fetch(family.dir, variant.file, [self, family, variant](const QString& error) {
         if (!self) {
@@ -280,8 +319,15 @@ void GoogleFontsStore::recordInstall(const GoogleFontFamily& family,
                              tr("Qt could not add %1 to the font database.").arg(variant.file));
         return;
     }
+    const std::optional<QJsonArray> current = readManifest();
+    if (!current) {
+        emit installFinished(family.name, variant.name,
+                             tr("installed.json in the font cache cannot be read. Fix or remove "
+                                "it, then install again."));
+        return;
+    }
     QJsonArray entries;
-    for (const QJsonValue& value : manifest()) {
+    for (const QJsonValue& value : *current) {
         const QJsonObject entry = value.toObject();
         if (entry.value(QStringLiteral("dir")).toString() != family.dir
             || entry.value(QStringLiteral("file")).toString() != variant.file) {
@@ -325,14 +371,25 @@ bool GoogleFontsStore::isInstalled(const QString& dir, const QString& file) cons
 
 QJsonArray GoogleFontsStore::manifest() const
 {
+    return readManifest().value_or(QJsonArray());
+}
+
+std::optional<QJsonArray> GoogleFontsStore::readManifest() const
+{
     QFile file(cacheRoot() + QStringLiteral("/installed.json"));
-    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxLicenseBytes) {
-        return {};
+    if (!file.exists()) {
+        return QJsonArray();
     }
-    return QJsonDocument::fromJson(file.readAll())
-        .object()
-        .value(QStringLiteral("installed"))
-        .toArray();
+    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxManifestBytes) {
+        return std::nullopt;
+    }
+    QJsonParseError error;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
+    const QJsonValue installed = document.object().value(QStringLiteral("installed"));
+    if (error.error != QJsonParseError::NoError || !document.isObject() || !installed.isArray()) {
+        return std::nullopt;
+    }
+    return installed.toArray();
 }
 
 bool GoogleFontsStore::writeManifest(const QJsonArray& entries)
@@ -356,7 +413,7 @@ bool GoogleFontsStore::addToFontDatabase(const QString& path, const QByteArray& 
     }
     fontIds_.insert(path, id);
     // A document opened before the install may have asked for this family.
-    retryMissingTypeFonts();
+    typeFontsAdded(QFontDatabase::applicationFontFamilies(id));
     return true;
 }
 
@@ -370,7 +427,8 @@ int GoogleFontsStore::restore()
     int added = 0;
     for (const QJsonValue& value : manifest()) {
         const QJsonObject entry = value.toObject();
-        const QString path = cachedPath(entry.value(QStringLiteral("dir")).toString(),
+        const QString path = cachedPath(entry.value(QStringLiteral("commit")).toString(),
+                                        entry.value(QStringLiteral("dir")).toString(),
                                         entry.value(QStringLiteral("file")).toString());
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxFontBytes) {

@@ -18,9 +18,9 @@ class QNetworkReply;
 namespace pictura {
 
 // The Google Fonts download cache and the record of installed families, under
-// $XDG_STATE_HOME/kooka-pictura/google-fonts/: `files/<dir>/<file>` holds
-// every fetched font and licence file, and `installed.json` the installed
-// ones with their provenance. One store per process: the font database it
+// $XDG_STATE_HOME/kooka-pictura/google-fonts/: `files/<commit>/<dir>/<file>`
+// holds every fetched font and licence file, by the catalogue commit it came
+// from, and `installed.json` the installed ones with their provenance. One store per process: the font database it
 // adds to is process-wide.
 class GoogleFontsStore : public QObject {
     Q_OBJECT
@@ -39,8 +39,10 @@ public:
     void setNetworkAllowedForTest(std::optional<bool> allowed);
 
     QString cacheRoot() const;
-    QString cachedPath(const QString& dir, const QString& file) const;
-    bool isCached(const QString& dir, const QString& file) const;
+    // Under the current catalogue's commit, or under `commit`.
+    QString cachedPath(const QString& dir, const QString& file);
+    QString cachedPath(const QString& commit, const QString& dir, const QString& file) const;
+    bool isCached(const QString& dir, const QString& file);
 
     // Fetch one file into the cache; `done` runs with an empty error on
     // success, at once when the file is already cached. A font file is kept
@@ -58,7 +60,13 @@ public:
     // the font to the application font database. installFinished follows.
     void install(const GoogleFontFamily& family, const GoogleFontVariant& variant);
     bool isInstalled(const QString& dir, const QString& file) const;
+    // The installed entries; empty when there are none or the file cannot be
+    // read.
     QJsonArray manifest() const;
+    // The installed entries, or nullopt when installed.json exists but cannot
+    // be read (unreadable, too large, or not a manifest), which an install
+    // must not overwrite.
+    std::optional<QJsonArray> readManifest() const;
 
     // Add every recorded file whose bytes match its digest to the font
     // database; returns how many were added. Runs once per cache root.

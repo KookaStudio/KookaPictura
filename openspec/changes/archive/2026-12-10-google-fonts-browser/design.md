@@ -41,8 +41,13 @@ those coordinates:
   sites.
 
 Bytes are deduplicated by content hash, so the instances of one file share a
-single leaked buffer. ponytail: PDF text export embeds the font file, so a
-variable instance exports at its default coordinates.
+single leaked buffer. `register_font` keeps a face already registered
+under a family and style, as before; `replace_font` swaps in different bytes,
+and only the install path (`typeFontsAdded`) calls it, so a font installed
+after Qt's stand-in was registered under its name takes over. PDF text export embeds the whole font file, which
+a viewer draws at its default coordinates, so `pdf_font` refuses a
+non-default instance and that layer stays in the page image (ponytail:
+instancing before embedding would keep it live).
 
 The shell's `typeFontBytes` already copies `fvar`, `gvar`, `avar` and `HVAR`.
 Only the engine's instance pick was missing, so system variable fonts render
@@ -53,12 +58,18 @@ their styles correctly too, and the header ponytail is removed.
 - `GoogleFontsCatalogue` (plain C++/Qt JSON): parse, variant expansion,
   search and filter, and the family lookup for a missing font name.
 - `GoogleFontsStore` (QObject): cache root, manifest, base URL, and a
-  `QNetworkAccessManager` download queue (four at a time, 128 MiB cap).
-  `fetch(dir, file)` serves both previews and installs. A file is cached only
+  `QNetworkAccessManager` download queue (four at a time, 128 MiB cap, 30 s
+  transfer timeout). `fetch(dir, file)` serves both previews and installs;
+  files sit under `files/<commit>/`, so a cached file is only recorded for the
+  commit it came from, and install fetches again a cached file whose bytes no
+  longer match its recorded digest. An unreadable `installed.json` refuses
+  the install instead of being overwritten. A file is cached only
   after `QRawFont` accepts its bytes. `install(family, variant)` fetches the
   font and licence files, records SHA-256 and provenance, then adds the bytes
   with `QFontDatabase::addApplicationFontFromData`. `restore()` runs at
-  start. The network gate reuses the update checker's
+  start, and `typeFontsAdded` clears the missing-font answers and hands the
+  engine the real face for names looked up before the install. The network
+  gate reuses the update checker's
   `processModeDisallowsNetwork`. A `file://` base is always read, and that is
   how the offline tests run.
 - `GoogleFontsDialog` (QDialog): search field, three filter combos, a family

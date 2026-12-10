@@ -452,6 +452,12 @@ QStringList GoogleFontsDialog::listedFamilies() const
     return out;
 }
 
+QString GoogleFontsDialog::currentFamily() const
+{
+    const GoogleFontFamily* family = model_->family(list_->currentIndex().row());
+    return family ? family->name : QString();
+}
+
 QRawFont GoogleFontsDialog::previewFace(const QString& family) const
 {
     const GoogleFontFamily* entry = model_->family(model_->rowOf(family));
@@ -489,6 +495,9 @@ GoogleFontsDialog* showGoogleFontsDialog(QWidget* parent, const QString& search)
     }
     if (!search.isEmpty()) {
         dialog->setSearch(search);
+        // The search also matches designers and longer names, so the row a
+        // caller named is chosen rather than the first match.
+        dialog->selectFamily(search);
     }
     dialog->show();
     dialog->raise();
