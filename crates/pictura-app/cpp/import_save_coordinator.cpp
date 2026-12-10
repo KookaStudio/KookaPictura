@@ -68,6 +68,7 @@ void ImportSaveCoordinator::loadState(const SessionState& state, const Preferenc
 {
     recent_ = state.recent;
     setFileDialogRecentPaths(recent_);
+    emit recentFilesChanged();
     saveFormatOptions_ = state.saveFormatOptions;
     autoSaveRecovery_ = prefs.autoSaveRecovery;
     saveInBackground_ = prefs.saveInBackground;

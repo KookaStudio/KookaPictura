@@ -3947,6 +3947,10 @@ Näytönohjaimen ajuri: %5</translation>
 <context>
     <name>PicturaUi</name>
     <message>
+        <source>Recent Files</source>
+        <translation>Viimeisimmät tiedostot</translation>
+    </message>
+    <message>
         <source>Protect alpha channel</source>
         <translation>Suojattava alfakanava</translation>
     </message>
