@@ -13,6 +13,19 @@ namespace pictura {
 // "Could not <action>: not enough memory. …"
 QString memoryRefusalMessage(const QString& action);
 
+// When the Memory Usage preference's ceiling is the limit that leaves no room
+// (#1820): a sentence naming it, its percent and ceiling, and Edit >
+// Preferences > Performance. Empty when another limit binds.
+QString memoryLimitNote();
+
+// A memory refusal's message: "Could not <action>: not enough memory." and
+// memoryLimitNote() when the Memory Usage limit binds, else `hostWording`.
+QString memoryShortfallMessage(const QString& action, const QString& hostWording);
+
+// The control server's `refused` message for a memory shortfall: "not enough
+// memory", naming the Memory Usage limit when it binds. Not translated.
+QString controlMemoryRefusal();
+
 // "Could not <action>: image data could not be read back from the scratch
 // disk. …" (#1217)
 QString scratchRefusalMessage(const QString& action);

@@ -64,6 +64,30 @@ impl Pressure {
     }
 }
 
+/// The limit that leaves the least room (#1820).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    /// The host reports no figure.
+    None,
+    /// The Memory Usage preference's share of total memory.
+    Usage,
+    /// A cgroup's `memory.max` or `memory.high`.
+    Cgroup,
+    /// The host's available memory.
+    Host,
+}
+
+impl Limit {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Usage => "usage",
+            Self::Cgroup => "cgroup",
+            Self::Host => "host",
+        }
+    }
+}
+
 /// What the governor sees now, for reporting.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MemoryStatus {
@@ -73,6 +97,7 @@ pub struct MemoryStatus {
     pub room: Option<u64>,
     pub pressure: Pressure,
     pub usage_percent: u8,
+    pub limit: Limit,
 }
 
 /// `limit` less the larger of 5 % of it or 256 MiB.
@@ -109,6 +134,12 @@ pub fn used_of(reading: &HostReading) -> Option<u64> {
 
 /// The bytes a new reservation may take, or `None` for no limit.
 pub fn room_of(reading: &HostReading, percent: u8, reserved: u64) -> Option<u64> {
+    let (under_ceiling, under_available) = rooms(reading, percent, reserved);
+    [under_ceiling, under_available].into_iter().flatten().min()
+}
+
+/// The room under the ceiling and the room under the host's available memory.
+fn rooms(reading: &HostReading, percent: u8, reserved: u64) -> (Option<u64>, Option<u64>) {
     let under_ceiling = ceiling_of(reading, percent).map(|ceiling| {
         ceiling
             .saturating_sub(used_of(reading).unwrap_or(0))
@@ -117,7 +148,34 @@ pub fn room_of(reading: &HostReading, percent: u8, reserved: u64) -> Option<u64>
     let under_available = reading
         .available
         .map(|available| less_headroom(available).saturating_sub(reserved));
-    [under_ceiling, under_available].into_iter().flatten().min()
+    (under_ceiling, under_available)
+}
+
+/// The limit behind [`room_of`]'s room. A tie goes to the limit the Memory
+/// Usage setting cannot lift: the host over the ceiling, a cgroup over the
+/// setting's share.
+pub fn limit_of(reading: &HostReading, percent: u8, reserved: u64) -> Limit {
+    let usage = reading
+        .total
+        .map(|total| (total as u128 * u128::from(percent) / 100) as u64);
+    let cgroup = [reading.cgroup_max, reading.cgroup_high]
+        .into_iter()
+        .flatten()
+        .min();
+    let ceiling = match (usage, cgroup) {
+        (Some(usage), Some(cgroup)) if usage < cgroup => Limit::Usage,
+        (_, Some(_)) => Limit::Cgroup,
+        (Some(_), None) => Limit::Usage,
+        (None, None) => Limit::None,
+    };
+    match rooms(reading, percent, reserved) {
+        (Some(under_ceiling), Some(under_available)) if under_available <= under_ceiling => {
+            Limit::Host
+        }
+        (Some(_), _) => ceiling,
+        (None, Some(_)) => Limit::Host,
+        (None, None) => Limit::None,
+    }
 }
 
 /// The pressure level of `reading`: PSI where present, else the free share.
@@ -248,6 +306,7 @@ impl Governor {
             room: room_of(&reading, percent, reserved),
             pressure: pressure_of(&reading),
             usage_percent: percent,
+            limit: limit_of(&reading, percent, reserved),
         }
     }
 

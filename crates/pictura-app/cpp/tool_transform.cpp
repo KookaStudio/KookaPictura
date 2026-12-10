@@ -951,9 +951,10 @@ bool ToolController::setTransformWarpVertical(bool vertical)
 
 QString transformMemoryRefusalMessage()
 {
-    const QString memory = QObject::tr("Could not transform: not enough memory. Make the result "
-                                       "smaller, close other documents, or free memory and try "
-                                       "again.");
+    const QString memory = memoryShortfallMessage(
+        QObject::tr("transform"),
+        QObject::tr("Could not transform: not enough memory. Make the result smaller, close other "
+                    "documents, or free memory and try again."));
     const QString scratchFull = QObject::tr("Could not transform: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not transform: image data could not be read back "

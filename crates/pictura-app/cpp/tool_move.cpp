@@ -409,8 +409,9 @@ std::unique_ptr<ToolHandler> makeMoveToolHandler(std::shared_ptr<MoveGroup> move
 
 QString moveMemoryRefusalMessage()
 {
-    const QString memory = QObject::tr("Could not move: not enough memory. Close other documents "
-                                       "or free memory and try again.");
+    const QString memory = memoryShortfallMessage(
+        QObject::tr("move"), QObject::tr("Could not move: not enough memory. Close other "
+                                         "documents or free memory and try again."));
     const QString scratchFull = QObject::tr("Could not move: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not move: image data could not be read back "

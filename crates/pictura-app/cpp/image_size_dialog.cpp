@@ -222,11 +222,12 @@ bool imageSizeFitsBudget(PictureView& view, int width, int height)
 
 QString imageSizeBudgetMessage(int width, int height)
 {
-    const QString memory = ImageSizeDialog::tr(
-                               "Not enough memory to resize to %1 × %2 pixels. Close other "
-                               "documents or free memory and try again.")
-                               .arg(width)
-                               .arg(height);
+    const QString memory = memoryShortfallMessage(
+        ImageSizeDialog::tr("resize to %1 × %2 pixels").arg(width).arg(height),
+        ImageSizeDialog::tr("Not enough memory to resize to %1 × %2 pixels. Close other "
+                            "documents or free memory and try again.")
+            .arg(width)
+            .arg(height));
     const QString scratchFull = ImageSizeDialog::tr(
                                     "Could not resize to %1 × %2 pixels: the scratch disks are "
                                     "full. Free space on the scratch disks, then try again.")

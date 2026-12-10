@@ -190,9 +190,10 @@ private:
 QString fillMemoryRefusalMessage()
 {
     // The reason comes from the seam; only the wording is the fill's.
-    const QString memory = QObject::tr("Could not fill: not enough memory. Make a smaller "
-                                       "selection, close other documents, or free memory and try "
-                                       "again.");
+    const QString memory = memoryShortfallMessage(
+        QObject::tr("fill"), QObject::tr("Could not fill: not enough memory. Make a smaller "
+                                         "selection, close other documents, or free memory and "
+                                         "try again."));
     const QString scratchFull = QObject::tr("Could not fill: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not fill: image data could not be read back "

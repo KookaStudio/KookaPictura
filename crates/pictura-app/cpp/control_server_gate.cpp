@@ -2,6 +2,7 @@
 // for a person or for a document to load. In-process dispatch() skips all this.
 
 #include "control_server.h"
+#include "memory_refusal.h"
 #include "control_server_support.h"
 
 #include <QtCore/QFileInfo>
@@ -259,7 +260,7 @@ void ControlServer::onOpenFinished(quint64 token, int outcome, bool memoryRefuse
         reply(finished.socket, finished.id, documentResult(true));
     } else if (memoryRefused && outcome == int(PicturaMainWindow::OpenOutcome::Failed)) {
         reply(finished.socket, finished.id,
-              error(QStringLiteral("refused"), QStringLiteral("not enough memory")));
+              error(QStringLiteral("refused"), controlMemoryRefusal()));
     } else {
         const bool cancelled = static_cast<PicturaMainWindow::OpenOutcome>(outcome)
             == PicturaMainWindow::OpenOutcome::Cancelled;

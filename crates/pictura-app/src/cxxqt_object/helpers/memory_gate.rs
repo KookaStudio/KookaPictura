@@ -488,6 +488,17 @@ pub(in crate::cxxqt_object) mod test_pins {
         }));
     }
 
+    /// Pin the host to `total` bytes of memory, `rss` in use by the process and
+    /// `available` free, with no cgroup; a negative `total` reads the host again.
+    pub(in crate::cxxqt_object) fn set_host_for_test(total: i64, rss: i64, available: i64) {
+        memory::set_host_for_test(u64::try_from(total).ok().map(|total| HostReading {
+            total: Some(total),
+            rss: Some(rss.max(0) as u64),
+            available: Some(available.max(0) as u64),
+            ..HostReading::default()
+        }));
+    }
+
     /// Pin this thread's scratch disks to `bytes` free; a negative value reads
     /// them again.
     pub(in crate::cxxqt_object) fn set_scratch_available_for_test(bytes: i64) {
@@ -496,7 +507,8 @@ pub(in crate::cxxqt_object) mod test_pins {
 }
 
 pub(in crate::cxxqt_object) use test_pins::{
-    set_available_memory_for_test, set_cgroup_for_test, set_scratch_available_for_test,
+    set_available_memory_for_test, set_cgroup_for_test, set_host_for_test,
+    set_scratch_available_for_test,
 };
 
 #[cfg(test)]

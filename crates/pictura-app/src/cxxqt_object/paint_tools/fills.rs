@@ -15,8 +15,8 @@ use super::super::helpers::memory_gate::{
 use super::super::helpers::memory_report::{
     cache_levels, fail_next_plane_for_test, history_states, inject_scratch_fault_for_test,
     memory_status_json, memory_usage_percent, open_refused_for_memory, scratch_volumes,
-    set_cache_levels, set_history_states, set_memory_cgroup_for_test, set_memory_usage_percent,
-    set_scratch_volumes, start_memory_eviction,
+    set_cache_levels, set_history_states, set_memory_cgroup_for_test, set_memory_host_for_test,
+    set_memory_usage_percent, set_scratch_volumes, start_memory_eviction,
 };
 use super::super::qobject::PictureView;
 pub(crate) use imp::*;
@@ -235,6 +235,11 @@ pub mod ffi {
         /// Test hook: pin this thread's host to a cgroup limited to `max` bytes
         /// with `current` in use; a negative `max` reads the host again.
         fn set_memory_cgroup_for_test(max: i64, current: i64);
+
+        /// Test hook: pin this thread's host to `total` bytes of memory, `rss`
+        /// in use and `available` free, with no cgroup; a negative `total`
+        /// reads the host again.
+        fn set_memory_host_for_test(total: i64, rss: i64, available: i64);
 
         /// Test hook: fail the next fallible plane allocation on this thread.
         fn fail_next_plane_for_test();

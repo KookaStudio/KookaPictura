@@ -7307,6 +7307,18 @@ GPU-Treiber: %5</translation>
 <context>
     <name>QObject</name>
     <message>
+        <source>fill</source>
+        <translation>füllen</translation>
+    </message>
+    <message>
+        <source>transform</source>
+        <translation>transformieren</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>bewegen</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -8105,6 +8117,14 @@ Während Sie sich im Vollbildmodus befinden, können Sie zum Standardbildschirmm
 </context>
 <context>
     <name>pictura</name>
+    <message>
+        <source>Could not %1: not enough memory.</source>
+        <translation>Konnte nicht %1: nicht genug Speicher.</translation>
+    </message>
+    <message>
+        <source>Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung oder schließen Sie andere Dokumente und versuchen Sie es dann erneut.</translation>
+    </message>
     <message>
         <source>Could not %1: not enough memory. Close other documents or free memory, then try again.</source>
         <translation>Konnte nicht %1: nicht genug Speicher. Schließen Sie andere Dokumente oder freien Speicher, dann versuchen Sie es erneut.</translation>

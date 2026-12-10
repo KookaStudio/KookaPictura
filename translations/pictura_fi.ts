@@ -7307,6 +7307,18 @@ Näytönohjaimen ajuri: %5</translation>
 <context>
     <name>QObject</name>
     <message>
+        <source>fill</source>
+        <translation>täyttää</translation>
+    </message>
+    <message>
+        <source>transform</source>
+        <translation>muuntaa</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>siirtää</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Peruuta</translation>
     </message>
@@ -8105,6 +8117,14 @@ Full Screen Mode -tilassa voit palata Standard Screen Mode -tilaan painamalla &a
 </context>
 <context>
     <name>pictura</name>
+    <message>
+        <source>Could not %1: not enough memory.</source>
+        <translation>Ei voinut %1: ei tarpeeksi muistia.</translation>
+    </message>
+    <message>
+        <source>Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Kooka Picturan muistinkäytön raja (%1 % muistista, %2) on saavutettu. Nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky tai sulje muita asiakirjoja ja yritä sitten uudelleen.</translation>
+    </message>
     <message>
         <source>Could not %1: not enough memory. Close other documents or free memory, then try again.</source>
         <translation>Ei voitu%1: ei tarpeeksi muistia. Sulje muut asiakirjat tai vapaa muisti, yritä sitten uudelleen.</translation>
