@@ -5,13 +5,35 @@
 
 #include "api/layers_bridge.h"
 
+#include <QtCore/QPointer>
+#include <QtWidgets/QWidget>
+
 namespace pictura {
 
-bool createAdjustmentLayer(PictureView& view, const QString& kind, QWidget* parent,
-                           bool showNewLayerDialog)
+namespace {
+
+// The main window that owns `widget`, past any floating panel or document
+// window: the dialog then blocks the document tabs and menus.
+QWidget* ownerWindow(QWidget* widget)
 {
+    QWidget* window = widget ? widget->window() : nullptr;
+    while (window && window->parentWidget()) {
+        window = window->parentWidget()->window();
+    }
+    return window;
+}
+
+} // namespace
+
+bool createAdjustmentLayer(const QString& kind, QWidget* parent, bool showNewLayerDialog,
+                           const std::function<PictureView*()>& activeView)
+{
+    PictureView* initial = activeView ? activeView() : nullptr;
+    if (!initial) {
+        return false;
+    }
     if (!showNewLayerDialog) {
-        return view.add_adjustment(kind);
+        return initial->add_adjustment(kind);
     }
     QString defaultName;
     for (const AdjustmentKind& entry : adjustmentCatalogue()) {
@@ -23,12 +45,17 @@ bool createAdjustmentLayer(PictureView& view, const QString& kind, QWidget* pare
     if (defaultName.isEmpty()) {
         return false;
     }
+    QPointer<PictureView> target(initial);
     LayerNewSpec spec;
-    if (!LayerNewDialog::get(false, parent, &spec, defaultName, &view)) {
+    if (!LayerNewDialog::getContentLayer(ownerWindow(parent), &spec, defaultName, initial)) {
         return false;
     }
-    // The mode-neutral fill has no meaning for an adjustment layer.
-    return add_adjustment_layer(view, kind, spec.name, spec.color, spec.blend, spec.opacity,
+    // Floating document windows stay usable under the dialog, so the document
+    // may have closed or another one become active meanwhile.
+    if (!target || activeView() != target.data()) {
+        return false;
+    }
+    return add_adjustment_layer(*target, kind, spec.name, spec.color, spec.blend, spec.opacity,
                                 spec.clipping);
 }
 

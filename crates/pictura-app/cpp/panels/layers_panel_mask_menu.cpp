@@ -48,14 +48,16 @@ void LayersPanel::updateSelectiveColorAvailability()
 
 bool LayersPanel::canCreateAdjustment(const QString& kind) const
 {
-    return view_ && adjustment_document_takes(*view_, kind, true)
+    // A pending transform locks layer creation, as it locks the Layer menu.
+    return view_ && !transformPending_ && adjustment_document_takes(*view_, kind, true)
         && (!adjustmentRequiresCompositeChannel(kind) || !channels_
                      || channels_->isCompositeChannelActive(view_));
 }
 
 bool LayersPanel::createAdjustment(const QString& kind, bool showNewLayerDialog)
 {
-    if (!canCreateAdjustment(kind) || !createAdjustmentLayer(*view_, kind, this, showNewLayerDialog)) {
+    if (!canCreateAdjustment(kind)
+        || !createAdjustmentLayer(kind, this, showNewLayerDialog, [this]() { return view_; })) {
         return false;
     }
     refresh();

@@ -257,7 +257,8 @@ void MenuRegistrar::wireLayerAdjustments()
         commands_->setHandler(id, [this, kind]() {
             PictureView* view = activeView();
             if (view && adjustmentChannelAvailable(kind, view, panels_)
-                && createAdjustmentLayer(*view, kind, dialogParent(), true)) {
+                && createAdjustmentLayer(kind, dialogParent(), true,
+                                         [this]() { return activeView(); })) {
                 refresh();
             }
         });

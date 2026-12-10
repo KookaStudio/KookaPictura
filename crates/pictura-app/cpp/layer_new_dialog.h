@@ -42,6 +42,11 @@ public:
     static bool get(bool group, QWidget* parent, LayerNewSpec* out,
                     const QString& defaultName = {}, PictureView* view = nullptr);
 
+    // Run the dialog for a fill or adjustment layer: the mode-neutral fill has
+    // no meaning there, so CS6 omits it. `defaultName` seeds the name edit.
+    static bool getContentLayer(QWidget* parent, LayerNewSpec* out, const QString& defaultName,
+                                PictureView* view);
+
     // Run the name-and-color-only dialog modally.
     static bool getNameColor(QWidget* parent, const QString& defaultName, LayerNewSpec* out);
 
@@ -53,6 +58,7 @@ public:
 
 private:
     void syncNeutralForMode();
+    void dropNeutralFill();
 
     bool group_ = false;
     bool nameColorOnly_ = false;

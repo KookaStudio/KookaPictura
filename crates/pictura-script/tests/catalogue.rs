@@ -192,3 +192,21 @@ fn every_command_has_a_shortcut_editor_category() {
         );
     }
 }
+
+// Layer > New Adjustment Layer runs the New Layer dialog, so the control server
+// must refuse to dispatch every one of its entries.
+#[test]
+fn adjustment_layer_commands_are_modal() {
+    let entries: Vec<&str> = pictura_script::command_catalogue::command_catalogue()
+        .iter()
+        .filter(|spec| spec.id.starts_with("layer.new.adjustment.layer."))
+        .map(|spec| spec.id)
+        .collect();
+    assert_eq!(entries.len(), 17);
+    for id in entries {
+        assert!(
+            pictura_script::command_catalogue::modal_ids().contains(&id),
+            "{id} is not modal"
+        );
+    }
+}

@@ -19,6 +19,7 @@
 #include "commands.h"
 #include "defringe_dialog.h"
 #include "frame.h"
+#include "layer_new_dialog.h"
 #include "icons.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"
@@ -681,7 +682,7 @@ void CommandTreeTest::layerAdjustmentMenu()
         const int before = pictura::layers_api::rowCount(*view);
         // The Layer menu runs the New Layer dialog first; OK keeps its default name.
         bool dialogShown = false;
-        pictura::test::driveNextDialog([&dialogShown](QDialog* dialog) {
+        pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&dialogShown](QDialog* dialog) {
             dialogShown = true;
             dialog->accept();
         });

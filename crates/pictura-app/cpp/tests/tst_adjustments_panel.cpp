@@ -104,6 +104,8 @@ private slots:
     void altClickIconOpensNewLayerDialog();
     void panelMenuPlainCreatesWithoutDialog();
     void panelMenuAltOpensNewLayerDialog();
+    void documentClosedUnderDialogGetsNoLayer();
+    void pendingTransformBlocksIcon();
 
 private:
     QAction* panelMenuAction(const QString& kindTitle, pictura::PanelGroup** group);
@@ -885,7 +887,8 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
     const int before = pictura::layers_api::rowCount(*view);
 
     QString seededName;
-    pictura::test::driveNextDialog([&seededName](QDialog* dialog) {
+    bool neutralOffered = true;
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&seededName, &neutralOffered](QDialog* dialog) {
         auto* layerNew = qobject_cast<pictura::LayerNewDialog*>(dialog);
         if (!layerNew) {
             dialog->reject();
@@ -901,6 +904,8 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
             return;
         }
         seededName = name->text();
+        neutralOffered =
+            layerNew->findChild<QCheckBox*>(QStringLiteral("layerNewNeutral")) != nullptr;
         name->setText(QStringLiteral("Tone"));
         color->setCurrentIndex(color->findData(1));
         layerNew->setModeForTest(QStringLiteral("mul "));
@@ -912,6 +917,7 @@ void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
     QCoreApplication::processEvents();
 
     QCOMPARE(seededName, QStringLiteral("Levels"));
+    QVERIFY(!neutralOffered);
     QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
     QCOMPARE(view->history_count(), history + 1);
     const pictura::layers_api::LayerRow row = adjustmentRow(*view, QStringLiteral("Tone"));
@@ -937,7 +943,7 @@ void AdjustmentsPanelTest::layerMenuDialogCancelCreatesNothing()
     const int before = pictura::layers_api::rowCount(*view);
 
     bool shown = false;
-    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
         shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr;
         dialog->reject();
     });
@@ -960,7 +966,7 @@ void AdjustmentsPanelTest::altClickIconOpensNewLayerDialog()
     const int before = pictura::layers_api::rowCount(*view);
 
     bool shown = false;
-    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
         auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("layerNewName"));
         shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr && name;
         if (name) {
@@ -994,7 +1000,7 @@ void AdjustmentsPanelTest::panelMenuPlainCreatesWithoutDialog()
     const int before = pictura::layers_api::rowCount(*view);
 
     bool shown = false;
-    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
         shown = true;
         dialog->reject();
     });
@@ -1020,7 +1026,7 @@ void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
     const int history = view->history_count();
 
     bool shown = false;
-    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
         shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr;
         dialog->reject();
     });
@@ -1031,6 +1037,62 @@ void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
     QVERIFY(shown);
     QCOMPARE(pictura::layers_api::rowCount(*view), before);
     QCOMPARE(view->history_count(), history);
+}
+
+// Closing the target document while the dialog is open leaves OK with nothing
+// to create, and the document that becomes active gets no layer.
+void AdjustmentsPanelTest::documentClosedUnderDialogGetsNoLayer()
+{
+    auto* first = newDocument();
+    QVERIFY(first);
+    const int firstRows = pictura::layers_api::rowCount(*first);
+    auto* second = newDocument();
+    QVERIFY(second && second != first);
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    registry->refresh();
+    QAction* levels = registry->action(layerAdjustmentId(QStringLiteral("Levels")));
+    QVERIFY(levels && levels->isEnabled());
+
+    bool shown = false;
+    pictura::PicturaMainWindow* window = window_.get();
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown, window](QDialog* dialog) {
+        shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr;
+        window->closeDocument(window->activeDocumentIndex(), false);
+        dialog->accept();
+    });
+    levels->trigger();
+    QCoreApplication::processEvents();
+
+    QVERIFY(shown);
+    QCOMPARE(window_->activeView(), first);
+    QCOMPARE(pictura::layers_api::rowCount(*first), firstRows);
+}
+
+// While a transform is pending an adjustment icon creates nothing, and an
+// Alt-click opens no dialog.
+void AdjustmentsPanelTest::pendingTransformBlocksIcon()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    QToolButton* button = panel()->buttonByIdForTest(QStringLiteral("levels"));
+    QVERIFY(button);
+    QTRY_VERIFY(button->isEnabled());
+    const int before = pictura::layers_api::rowCount(*view);
+
+    layers()->setTransformPending(true);
+    bool shown = false;
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&shown](QDialog* dialog) {
+        shown = true;
+        dialog->reject();
+    });
+    QTest::mouseClick(button, Qt::LeftButton, Qt::AltModifier);
+    QCoreApplication::processEvents();
+    QTest::mouseClick(panel(), Qt::LeftButton, Qt::NoModifier, QPoint(1, 1));
+    layers()->setTransformPending(false);
+
+    QVERIFY(!shown);
+    QCOMPARE(pictura::layers_api::rowCount(*view), before);
 }
 
 PICTURA_QT_TEST_MAIN(AdjustmentsPanelTest)

@@ -9,6 +9,7 @@
 #include "api/layers_bridge.h"
 #include "commands.h"
 #include "frame.h"
+#include "layer_new_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/properties_panel.h"
 #include "tools.h"
@@ -156,7 +157,7 @@ void LightAdjustmentTest::createsLightLayer()
     QVERIFY(action && action->isEnabled());
     QCOMPARE(action->text(), QStringLiteral("Light…"));
     const int before = pictura::layers_api::rowCount(*view_);
-    pictura::test::driveNextDialog([](QDialog* dialog) { dialog->accept(); });
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [](QDialog* dialog) { dialog->accept(); });
     action->trigger();
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowCount(*view_), before + 1);

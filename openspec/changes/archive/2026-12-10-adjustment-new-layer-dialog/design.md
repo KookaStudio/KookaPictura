@@ -17,20 +17,28 @@ The C++ entry point is a free function in the `adjustment_edit` bridge
 
 ## Shell
 
-`createAdjustmentLayer(view, kind, parent, showNewLayerDialog)` in
+`createAdjustmentLayer(kind, parent, showNewLayerDialog, activeView)` in
 `adjustment_layer_create.{h,cpp}` is the one create helper:
 
-- without the dialog it calls `add_adjustment(kind)`;
-- with it, it runs `LayerNewDialog::get(false, …)` seeded with the catalogue
-  title. Then it calls `add_adjustment_layer` with the spec, or returns false
-  on Cancel. The dialog's Fill With Mode-Neutral Color option is ignored, as
-  the fill-layer flow already does.
+- without the dialog it calls `add_adjustment(kind)` on `activeView()`;
+- with it, it runs `LayerNewDialog::getContentLayer`, seeded with the
+  catalogue title. Then it calls `add_adjustment_layer` with the spec, or
+  returns false on Cancel. `getContentLayer` removes the Fill With
+  Mode-Neutral Color row, which CS6 omits for fill and adjustment layers. The
+  fill-layer flow uses it too.
+- The dialog is parented to the main window that owns `parent`, past any
+  floating panel. `runDialog` blocks only that window, and floating document
+  windows stay usable. So the helper holds the view in a `QPointer`, and after
+  the dialog returns it creates nothing unless `activeView()` is still that
+  view.
 
 Callers keep their own availability gates:
 
 - `MenuRegistrar::wireLayerAdjustments` passes `true`.
 - `LayersPanel::createAdjustment(kind, showDialog)` wraps
-  `canCreateAdjustment` and refresh. `performPanelMenuAction("adjustment:…")`
+  `canCreateAdjustment` and refresh. `canCreateAdjustment` also refuses while a
+  transform is pending, as the registry already locks the Layer menu then; the
+  Adjustments icons were the one path without that lock. `performPanelMenuAction("adjustment:…")`
   calls it with `false`, and the panel host calls it with the Alt state.
 - `AdjustmentsPanel::adjustmentRequested(kind, withDialog)` carries the Alt
   state read from `QApplication::keyboardModifiers()` at the click, as the
@@ -40,6 +48,9 @@ Callers keep their own availability gates:
   `PanelGroup::runPanelPreference` forwards `adjustment:<kind>` to
   `AdjustmentsPanel::requestAdjustment(kind, lastMenuModifiers() & Alt)`.
 
-`ponytail:` the dialog is the shared New Layer dialog, so it still shows the
-Fill With Mode-Neutral Color check, which has no effect on an adjustment
-layer. CS6 omits it there. The same limit applies to the fill-layer flow.
+## Control server
+
+The 17 `layer.new.adjustment.layer.*` ids join `modal_ids()` in
+`pictura-script`, next to `layer.new.layer` and `layer.new.fill.*`. Otherwise
+`dispatch_command` would run the handler, enter the dialog's event loop, and
+send no reply until a person closed the dialog.

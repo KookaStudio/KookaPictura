@@ -68,17 +68,21 @@ bool startWithSnapOff()
     return saveSession(state);
 }
 
-void driveNextDialog(std::function<void(QDialog*)> drive)
+void driveNextDialog(const QMetaObject& type, std::function<void(QDialog*)> drive)
 {
-    QTimer::singleShot(0, [drive = std::move(drive)] {
-        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
-        if (!dialog) {
-            for (QWidget* widget : QApplication::topLevelWidgets()) {
-                auto* candidate = qobject_cast<QDialog*>(widget);
-                if (candidate && candidate->isVisible()) {
-                    dialog = candidate;
-                    break;
-                }
+    QTimer::singleShot(0, [&type, drive = std::move(drive)] {
+        // Match the type: an earlier test function may leave another dialog
+        // visible, and top-level order is not stable.
+        auto matches = [&type](QWidget* widget) {
+            auto* dialog = qobject_cast<QDialog*>(widget);
+            return dialog && dialog->isVisible() && dialog->metaObject()->inherits(&type)
+                ? dialog
+                : nullptr;
+        };
+        QDialog* dialog = matches(QApplication::activeModalWidget());
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            if (!dialog) {
+                dialog = matches(widget);
             }
         }
         if (dialog) {
