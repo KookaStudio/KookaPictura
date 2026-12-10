@@ -12,7 +12,11 @@ four colour planes, a CFA other than red, green and blue without a
 `ImageBudget` before any plane is allocated. Offsets, counts, lossless JPEG
 frames, inflated and PackBits output, and lossy JPEG frame sizes SHALL be
 bounded by the file and the tile, so a truncated or hostile file fails with
-an error rather than panicking or allocating its declared size.
+an error rather than panicking or allocating its declared size. Deflate,
+PackBits and uncompressed chunks SHALL be decoded one row at a time, so a
+declared tile wider or taller than its data costs at most one row of memory
+before the data runs out, and a lossy JPEG frame's decoded bytes SHALL be
+checked against `ImageBudget::max_alloc_bytes` before it is decoded.
 
 #### Scenario: Deferred features are refused [dng_unsupported]
 
@@ -28,6 +32,16 @@ an error rather than panicking or allocating its declared size.
 
 - **WHEN** a deflate tile inflates to fewer bytes than its tile, a PackBits strip runs short, a deflate stream is truncated, and a lossy JPEG tile declares a frame larger than its tile, and every prefix of a valid deflate DNG is read
 - **THEN** each read returns an error and none panics
+
+#### Scenario: Oversized tiles fail on their data [dng_chunk_rows]
+
+- **WHEN** a 2 × 30000 DNG declares one 30000 × 30000 tile holding 100 deflated, or PackBits-packed, zero bytes
+- **THEN** the read fails with `PsdError::Truncated` at the first row the data cannot fill
+
+#### Scenario: A lossy frame is charged to the budget [dng_lossy_frame_budget]
+
+- **WHEN** a 16 × 8 lossy linear DNG in one 256 × 256 tile is read with the default budget and with `max_alloc_bytes` 100000
+- **THEN** the first read succeeds and the second fails with `PsdError::Invalid` naming the budget, the 196608-byte frame exceeding it
 
 ### Requirement: A linear DNG is read as camera RGB
 
@@ -72,7 +86,14 @@ be laid out as compression 1 lays them out. The TIFF `Predictor` SHALL be
 undone after decompression: 1 is none; 2, 34892 and 34893 add each sample to
 the sample `spp`, `2·spp` or `4·spp` positions earlier in its row, wrapping
 at the bit depth. Predictors other than 1 SHALL need 8 or 16 bits per
-sample. Any other predictor SHALL fail with `PsdError::Unsupported`.
+sample. Any other predictor SHALL fail with `PsdError::Unsupported`. A
+`Predictor` tag on compression 7 or 34892 SHALL be ignored, as the readers
+before #1796 ignored it.
+
+#### Scenario: A stray predictor on lossless JPEG [dng_jpeg_predictor_ignored]
+
+- **WHEN** a lossless JPEG CFA DNG carries `Predictor` 2
+- **THEN** it reads the same samples as without the tag
 
 #### Scenario: Deflate tiles with each integer predictor [dng_deflate]
 
@@ -137,7 +158,9 @@ has at least one `ColorMatrix` of N × 3 entries. The colour tags SHALL be
 read at their N-colour counts. With `A_k = AnalogBalance · CameraCalibration_k · ColorMatrix_k`,
 the reference `A` (the matrix whose illuminant temperature is nearest
 6500 K), its pseudo-inverse `P = (AᵀA)⁻¹Aᵀ`, and
-`R = diag(1 / Σⱼ max(P_rj, 0)) · P`, the image SHALL report
+`R = diag(1 / sᵣ) · P` with `sᵣ = Σⱼ P_rj` (so a clipped sensor, all ones,
+reaches white in every channel; a row whose sum is not positive uses the sum
+of its positive weights), the image SHALL report
 `ColorMatrix_k = R · A_k`, `AsShotNeutral = R · n` (absent when any entry is
 not positive), and no `CameraCalibration`, `AnalogBalance` or
 `ForwardMatrix`. `CfaPattern.reduction` SHALL hold `R`'s N columns, and
@@ -147,12 +170,30 @@ approximate.
 #### Scenario: CMYG reduction [dng_cfa_cmyg]
 
 - **WHEN** a 2 × 2 CMYG DNG (planes 3, 4, 5, 1) with a 4 × 3 `ColorMatrix1` under illuminant 21 and a four-entry `AsShotNeutral` is read
-- **THEN** `cfa.colors` is the pattern's plane indices, `reduction` has four columns equal to `R` computed independently in the test, the reported `ColorMatrix1` equals `R · CM` (diagonal within 1e-9), and `ForwardMatrix` is absent
+- **THEN** `cfa.colors` is the pattern's plane indices, `reduction` has four columns equal to `R` computed independently in the test, whose weights on each channel sum to 1, the reported `ColorMatrix1` equals `R · CM` (diagonal within 1e-9), and `ForwardMatrix` is absent
 
 #### Scenario: Permuted RGB planes keep the direct path [dng_cfa_rgb_order]
 
 - **WHEN** a DNG lists `CFAPlaneColor` 2, 1, 0 with pattern 0, 1, 1, 2
 - **THEN** `cfa.colors` is 2, 1, 1, 0 and `reduction` is absent
+
+### Requirement: OpcodeList2 map opcodes are applied
+
+Both readers SHALL apply the raw IFD's `OpcodeList2` `MapTable` (id 7) and
+`MapPolynomial` (id 8) opcodes, in list order, to the normalized 16-bit
+active-area plane, whose origin is the opcodes' origin. Each reaches the
+samples of planes `Plane` to `Plane + Planes − 1` in rows `Top` to
+`Bottom − 1` stepped by `RowPitch` and columns `Left` to `Right − 1` stepped
+by `ColPitch`. `MapPolynomial` SHALL map `x = v / 65535` to
+`Σ cᵢ xⁱ` clipped to 0–1; `MapTable` SHALL map `v` to its table entry, the
+last entry past the table's end. Other opcodes SHALL be skipped. A
+truncated list, a zero pitch, a degree above 8, an empty table, or more than
+64 map opcodes SHALL fail with `PsdError::Invalid` or `PsdError::Truncated`.
+
+#### Scenario: Map polynomials after the levels [dng_opcode_maps]
+
+- **WHEN** a 4 × 2 16-bit linear DNG carries `MapPolynomial` x² on red and 0.6 + 0.5x on blue, and a 16 × 12 CFA DNG carries x² on plane 0
+- **THEN** each mapped sample equals the polynomial of its levelled value, rounded, blue clipped at 65535, and green unmapped
 
 ### Requirement: Real deflate, float and lossy DNGs decode when supplied
 
@@ -162,4 +203,4 @@ check is opt-in because such files are not committed.
 #### Scenario: Downloaded samples [dng_codec_corpus]
 
 - **WHEN** `PICTURA_RAW_CORPUS` names a directory holding the raw.pixls.us Canon EOS 5D Mark III float (deflate predictor 34894, and uncompressed) and lossy DNG samples listed in the test
-- **THEN** each decodes with the size and spot samples recorded from an independent parse, or the test skips the file when it is absent
+- **THEN** each decodes with the size and spot samples recorded from an independent parse (for the lossy samples, Pillow's tile decode through their `MapPolynomial` opcodes, which LibRaw matches within one code), or the test skips the file when it is absent

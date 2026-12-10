@@ -73,6 +73,8 @@ Linear Image says:
 - A non-RGB CFA, since the writer cannot carry its N-colour tags.
 - A save with Use Lossy Compression, which is written with the
   `LossyJpeg` encoding.
+- A linear DNG source (a lossy DNG among them), which has no mosaic. Its
+  camera RGB is written as read.
 
 The file SHALL be written under a temporary name in the target folder and
 renamed into place.
@@ -106,6 +108,11 @@ renamed into place.
 
 - **WHEN** a pending raw from a synthetic CMYG DNG is saved without Convert to Linear Image
 - **THEN** `read_linear_dng` of the output equals the source's demosaiced camera RGB
+
+#### Scenario: A linear source saves with default options [raw_save_linear_source]
+
+- **WHEN** a lossy DNG written by Save Image is reopened and saved again with every Save Options box off
+- **THEN** the save succeeds, the output's image IFD has compression 7, and `read_linear_dng` of it equals the lossy DNG's camera RGB
 
 #### Scenario: The dialog passes Use Lossy Compression [raw_save_lossy_dialog]
 

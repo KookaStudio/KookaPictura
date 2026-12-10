@@ -66,8 +66,10 @@ fn read(ifd0: &Tags, tag: u16, rows: usize, cols: usize) -> Result<Option<Matrix
     }
 }
 
-/// `R = diag(1 / Σⱼ max(P_rj, 0)) · P` with `P = (AᵀA)⁻¹Aᵀ`, for an `N × 3`
-/// camera-from-XYZ matrix `A`: every input in [0, 1]ᴺ maps to at most 1.
+/// `R = diag(1 / sᵣ) · P` with `P = (AᵀA)⁻¹Aᵀ`, for an `N × 3` camera-from-XYZ
+/// matrix `A`, and `sᵣ = Σⱼ P_rj`: a clipped sensor (all ones) reaches white in
+/// every channel, as on an RGB sensor. A row whose sum is not positive falls
+/// back to the sum of its positive weights.
 fn projection(a: &Matrix) -> Result<Matrix, PsdError> {
     let ata: Mat3 = std::array::from_fn(|r| {
         std::array::from_fn(|c| (0..a.rows).map(|i| a.at(i, r) * a.at(i, c)).sum())
@@ -81,7 +83,13 @@ fn projection(a: &Matrix) -> Result<Matrix, PsdError> {
             .collect(),
     };
     for r in 0..3 {
-        let sum: f64 = (0..p.cols).map(|j| p.at(r, j).max(0.0)).sum();
+        let row = &p.v[r * p.cols..][..p.cols];
+        let signed: f64 = row.iter().sum();
+        let sum = if signed > 0.0 && signed.is_finite() {
+            signed
+        } else {
+            row.iter().map(|x| x.max(0.0)).sum()
+        };
         if !(sum > 0.0 && sum.is_finite()) {
             return Err(invalid("ColorMatrix has no positive response"));
         }

@@ -35,6 +35,25 @@ bytes per sample against the budget. `levels::normalize` takes a
 per-sample `f64` fetch, so the `LinearizationTable` applies to integers
 only.
 
+## Review fixes (PR #1809)
+
+- **Row-streamed chunks.** Deflate, PackBits and uncompressed chunks decode
+  one row at a time (`codecs::Rows`, with a PackBits reader whose runs may
+  cross rows), so a tile declared far larger than its data allocates one
+  row, not its declared size. Lossless JPEG already decoded row by row. A
+  lossy JPEG frame's bytes are checked against `max_alloc_bytes`.
+- **OpcodeList2 maps** (`dng/opcodes.rs`). The real lossy samples carry no
+  `LinearizationTable` and three non-optional `MapPolynomial` opcodes, their
+  decoding curve. Both readers apply `MapTable` and `MapPolynomial` to the
+  normalized active-area plane (the DNG stage-2 image, whose origin is the
+  opcodes'). Each map becomes a 65536-entry lookup; a list may hold 64.
+  Other opcodes stay skipped, as before (follow-up issue).
+- **Stray predictors.** `Predictor` is ignored on compression 7 and 34892,
+  as the readers before this change ignored it.
+- **Linear sources save linear.** Save Image takes the linear path whenever
+  the source is a linear DNG (`pictura_codec::is_linear_dng`), so a lossy
+  DNG saves with the default options.
+
 ## Non-RGB CFAs (`dng/cfa_colors.rs`)
 
 The DNG colour planes for `CFAPlaneColor` codes are 0 R, 1 G, 2 B, 3 C,
@@ -45,9 +64,13 @@ existing path. Otherwise, with N = 3 or 4 distinct colours:
    `AnalogBalance` and `AsShotNeutral` (N) at their N-colour counts.
 2. `A_k = AB · CC_k · CM_k` (N × 3). The reference `k` is the matrix whose
    illuminant temperature is nearest 6500 K, or whichever matrix exists.
-3. `P = (AᵀA)⁻¹ Aᵀ` (3 × N, camera-N → XYZ). Then `D = diag(1 / Σⱼ max(P_rj, 0))`,
-   so any input in [0, 1]ᴺ maps to at most 1 in each synthetic channel.
-   `R = D · P`.
+3. `P = (AᵀA)⁻¹ Aᵀ` (3 × N, camera-N → XYZ). Then `D = diag(1 / Σⱼ P_rj)`,
+   so a clipped sensor (every plane at 1) reaches white in each synthetic
+   channel, as on an RGB sensor; a row whose sum is not positive falls back
+   to the sum of its positive weights. `R = D · P`. (Review of PR #1809: the
+   first version divided by the positive weights alone, which left clipped
+   highlights below white by a different amount per channel, so they could
+   come out tinted.)
 4. Rewritten tags: `CM'_k = R · A_k` (3 × 3), `AsShotNeutral' = R · n`
    (absent when any entry ≤ 0), with `CameraCalibration`, `AnalogBalance`
    and `ForwardMatrix` absent.

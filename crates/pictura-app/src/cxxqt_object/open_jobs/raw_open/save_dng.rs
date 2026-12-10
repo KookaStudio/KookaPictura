@@ -279,7 +279,9 @@ pub(super) fn save_dng(
         return Ok(DngOutcome::Cancelled);
     }
     progress(100);
-    let image = read_image(&bytes, options.linear || options.lossy, budget)?;
+    // A linear source (a lossy DNG among them) has no mosaic to keep.
+    let linear = options.linear || options.lossy || pictura_codec::is_linear_dng(&bytes);
+    let image = read_image(&bytes, linear, budget)?;
     if cancelled() {
         return Ok(DngOutcome::Cancelled);
     }

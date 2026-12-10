@@ -1,7 +1,7 @@
 //! Save Image (`document/raw-save-image`, #402): the worker's output, its
 //! refusals and cancellation, and the default name, on the minimal DNG of
-//! `tests.rs`, a minimal SuperCCD RAF (#1621), and a CMYG and a lossy save
-//! (#1796).
+//! `tests.rs`, a minimal SuperCCD RAF (#1621), and a CMYG and a lossy save,
+//! and a lossy source saved again (#1796).
 
 use super::imp::PendingRaw;
 use super::save_dng::{
@@ -262,6 +262,38 @@ fn lossy_save_writes_linear_lossy() {
         (written.camera.width, written.camera.height),
         (source.camera.width, source.camera.height)
     );
+}
+
+// raw_save_linear_source
+#[test]
+fn lossy_source_saves_with_default_options() {
+    let (dir, _, _, pending) = setup("shot.dng");
+    let lossy = dir.join("lossy.dng");
+    let mut opts = options(lossy.clone(), PreviewSize::None, false, false);
+    opts.lossy = true;
+    assert_eq!(
+        save(&pending, pending.seed.clone(), opts, false),
+        Ok(DngOutcome::Written)
+    );
+    // Reopened, the lossy DNG is linear: Save Image with every box off keeps
+    // it linear instead of asking it for a mosaic.
+    let reopened = pending_with(&lossy, &stores(&dir, StoreKind::Database));
+    let target = dir.join("again.dng");
+    assert_eq!(
+        save(
+            &reopened,
+            reopened.seed.clone(),
+            options(target.clone(), PreviewSize::None, false, false),
+            false
+        ),
+        Ok(DngOutcome::Written)
+    );
+    let out = std::fs::read(&target).unwrap();
+    assert_eq!(image_compression(&out), Some(7));
+    let budget = ImageBudget::default();
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    let source = pictura_codec::read_linear_dng(&std::fs::read(&lossy).unwrap(), &budget).unwrap();
+    assert_eq!(written.camera, source.camera);
 }
 
 // raw_save_cmyg_linear

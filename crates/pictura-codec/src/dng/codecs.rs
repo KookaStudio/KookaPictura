@@ -5,7 +5,6 @@
 //! Built from the DNG 1.4 specification, TIFF 6.0 and Adobe's TIFF Technical
 //! Note 3 (the floating-point predictor).
 
-use std::borrow::Cow;
 use std::io::Read;
 
 use image::ImageDecoder;
@@ -47,6 +46,13 @@ impl Format {
             SAMPLE_FORMAT_FLOAT => true,
             _ => return Err(unsupported("signed samples")),
         };
+        // Lossless and lossy JPEG carry their own prediction; earlier readers
+        // ignored a stray Predictor tag on them, so these do too.
+        let predictor = if matches!(compression, 7 | LOSSY_JPEG) {
+            1
+        } else {
+            predictor
+        };
         let format = Self {
             compression,
             bits,
@@ -72,7 +78,6 @@ impl Format {
         }
         let predictor_ok = match predictor {
             1 => true,
-            _ if matches!(compression, 7 | LOSSY_JPEG) => false,
             2 | 34892 | 34893 => !float && matches!(bits, 8 | 16),
             3 | 34894 | 34895 => float,
             _ => false,
@@ -107,30 +112,90 @@ impl Format {
     }
 }
 
-/// The first `len` decompressed bytes of a chunk: shorter output fails, and
-/// longer output is never produced.
-fn decompress<'a>(data: &'a [u8], format: &Format, len: usize) -> Result<Cow<'a, [u8]>, PsdError> {
-    match format.compression {
-        DEFLATE => {
-            let mut out = Vec::with_capacity(len);
-            flate2::read::ZlibDecoder::new(data)
-                .take(len as u64)
-                .read_to_end(&mut out)
-                .map_err(|e| invalid(&format!("deflate: {e}")))?;
-            if out.len() < len {
-                return Err(PsdError::Truncated);
+/// A chunk's decompressed bytes, read one row at a time: a declared tile far
+/// larger than its data never costs more than a row of memory.
+enum Rows<'a> {
+    Raw(&'a [u8]),
+    Deflate(flate2::read::ZlibDecoder<&'a [u8]>),
+    PackBits(PackBits<'a>),
+}
+
+impl<'a> Rows<'a> {
+    fn new(data: &'a [u8], format: &Format) -> Self {
+        match format.compression {
+            DEFLATE => Self::Deflate(flate2::read::ZlibDecoder::new(data)),
+            PACKBITS => Self::PackBits(PackBits {
+                src: data,
+                at: 0,
+                run: 0,
+                repeat: None,
+            }),
+            _ => Self::Raw(data),
+        }
+    }
+
+    /// Fills `row` with the next decompressed bytes; short data fails.
+    fn fill(&mut self, row: &mut [u8]) -> Result<(), PsdError> {
+        match self {
+            Self::Raw(data) => {
+                let (head, rest) = data
+                    .split_at_checked(row.len())
+                    .ok_or(PsdError::Truncated)?;
+                row.copy_from_slice(head);
+                *data = rest;
+                Ok(())
             }
-            Ok(Cow::Owned(out))
+            Self::Deflate(decoder) => decoder.read_exact(row).map_err(|e| match e.kind() {
+                std::io::ErrorKind::UnexpectedEof => PsdError::Truncated,
+                _ => invalid(&format!("deflate: {e}")),
+            }),
+            Self::PackBits(packbits) => packbits.fill(row),
         }
-        PACKBITS => {
-            let mut out = vec![0u8; len];
-            crate::read::decode_packbits(data, &mut out).map_err(|_| PsdError::Truncated)?;
-            Ok(Cow::Owned(out))
+    }
+}
+
+/// A PackBits stream whose runs may cross the rows it is read in.
+struct PackBits<'a> {
+    src: &'a [u8],
+    at: usize,
+    /// Bytes left in the current run: a repeat of `repeat`, else a literal.
+    run: usize,
+    repeat: Option<u8>,
+}
+
+impl PackBits<'_> {
+    fn byte(&mut self) -> Result<u8, PsdError> {
+        let b = *self.src.get(self.at).ok_or(PsdError::Truncated)?;
+        self.at += 1;
+        Ok(b)
+    }
+
+    fn fill(&mut self, out: &mut [u8]) -> Result<(), PsdError> {
+        let mut di = 0;
+        while di < out.len() {
+            if self.run == 0 {
+                match self.byte()? as i8 {
+                    -128 => continue,
+                    c if c >= 0 => (self.run, self.repeat) = (c as usize + 1, None),
+                    c => (self.run, self.repeat) = ((1 - c as i32) as usize, Some(self.byte()?)),
+                }
+            }
+            let n = self.run.min(out.len() - di);
+            match self.repeat {
+                Some(v) => out[di..di + n].fill(v),
+                None => {
+                    let src = self
+                        .src
+                        .get(self.at..self.at + n)
+                        .ok_or(PsdError::Truncated)?;
+                    out[di..di + n].copy_from_slice(src);
+                    self.at += n;
+                }
+            }
+            self.run -= n;
+            di += n;
         }
-        _ => {
-            let bytes = data.get(..len).ok_or(PsdError::Truncated)?;
-            Ok(Cow::Borrowed(bytes))
-        }
+        Ok(())
     }
 }
 
@@ -143,16 +208,22 @@ pub(super) fn decode_int(
     (tw, rows, cols): (usize, usize, usize),
     mut put: impl FnMut(usize, usize, u16),
 ) -> Result<(), PsdError> {
-    let bytes = decompress(data, format, format.row_bytes(tw) * rows)?;
+    let mut source = Rows::new(data, format);
+    let mut bytes = vec![0u8; format.row_bytes(tw)];
     if format.predictor == 1 {
-        return unpack(&bytes, format.bits, order, tw, rows, cols, put);
+        for r in 0..rows {
+            source.fill(&mut bytes)?;
+            unpack(&bytes, format.bits, order, tw, 1, cols, |_, c, v| {
+                put(r, c, v)
+            })?;
+        }
+        return Ok(());
     }
-    let mut tile = vec![0u16; tw * rows];
-    unpack(&bytes, format.bits, order, tw, rows, tw, |r, c, v| {
-        tile[r * tw + c] = v
-    })?;
+    let mut row = vec![0u16; tw];
     let (stride, mask) = (format.stride(), ((1u32 << format.bits) - 1) as u16);
-    for (r, row) in tile.chunks_exact_mut(tw).enumerate() {
+    for r in 0..rows {
+        source.fill(&mut bytes)?;
+        unpack(&bytes, format.bits, order, tw, 1, tw, |_, c, v| row[c] = v)?;
         for i in stride..tw {
             row[i] = row[i].wrapping_add(row[i - stride]) & mask;
         }
@@ -173,9 +244,11 @@ pub(super) fn decode_float(
     mut put: impl FnMut(usize, usize, f32),
 ) -> Result<(), PsdError> {
     let (wb, row_bytes) = (format.word_bytes(), format.row_bytes(tw));
-    let mut bytes = decompress(data, format, row_bytes * rows)?.into_owned();
+    let mut source = Rows::new(data, format);
+    let mut row = vec![0u8; row_bytes];
     let mut word = [0u8; 4];
-    for (r, row) in bytes.chunks_exact_mut(row_bytes).enumerate() {
+    for r in 0..rows {
+        source.fill(&mut row)?;
         if format.predictor == 1 {
             for c in 0..cols {
                 let w = &row[c * wb..][..wb];
@@ -257,10 +330,12 @@ fn fp24_to_f32(b: [u8; 3]) -> f32 {
 
 /// Decodes a lossy JPEG chunk of `tw` samples (`tw / spp` pixels) by `th`
 /// rows into `put`, keeping `rows` rows of `cols` samples. The frame must
-/// cover those and fit inside the chunk before it is decoded.
+/// cover those and fit inside the chunk, and its pixels fit `max_bytes`,
+/// before it is decoded.
 pub(super) fn decode_lossy_jpeg(
     data: &[u8],
     spp: usize,
+    max_bytes: u64,
     (tw, th, rows, cols): (usize, usize, usize, usize),
     mut put: impl FnMut(usize, usize, u16),
 ) -> Result<(), PsdError> {
@@ -275,6 +350,9 @@ pub(super) fn decode_lossy_jpeg(
     let bytes_per = decoder.color_type().bytes_per_pixel() as usize;
     if channels != spp || bytes_per != spp {
         return Err(invalid("lossy JPEG component count"));
+    }
+    if decoder.total_bytes() > max_bytes {
+        return Err(invalid("lossy JPEG frame exceeds the allocation budget"));
     }
     let mut pixels = vec![0u8; decoder.total_bytes() as usize];
     decoder
@@ -311,7 +389,12 @@ mod tests {
         assert!(Format::new(DEFLATE, 12, 1, 2, 1, false).is_err());
         assert!(Format::new(DEFLATE, 32, 3, 34894, 1, false).is_ok());
         assert!(Format::new(DEFLATE, 16, 1, 3, 1, false).is_err());
-        assert!(Format::new(7, 16, 1, 2, 1, false).is_err());
+        // A stray predictor on lossless or lossy JPEG is ignored.
+        assert_eq!(Format::new(7, 16, 1, 2, 1, false).unwrap().predictor, 1);
+        assert_eq!(
+            Format::new(LOSSY_JPEG, 8, 1, 2, 3, true).unwrap().predictor,
+            1
+        );
         assert!(Format::new(LOSSY_JPEG, 8, 1, 1, 3, false).is_err());
         assert!(Format::new(LOSSY_JPEG, 8, 1, 1, 3, true).is_ok());
         assert!(Format::new(1, 16, 2, 1, 1, false).is_err());

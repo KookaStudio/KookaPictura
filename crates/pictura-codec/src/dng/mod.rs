@@ -37,6 +37,7 @@ mod linear;
 mod ljpeg;
 mod nef;
 mod nef_decode;
+mod opcodes;
 mod orf;
 mod orf_decode;
 mod orf_meta;
@@ -61,7 +62,7 @@ pub use develop::{
     decode_raw_source, develop_raw, downscale_camera, raw_xmp, DevelopedRgb, RawLook, RawSource,
 };
 use levels::{Area, Levels};
-pub use linear::{read_linear_dng, LinearDng};
+pub use linear::{is_linear_dng, read_linear_dng, LinearDng};
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{raw_exif, read_raw, sniff_raw, sniff_raw_prefix, RawFormat};
 pub use write::{
@@ -425,19 +426,22 @@ fn decode_plane(
     spp: usize,
 ) -> Result<Vec<u16>, PsdError> {
     let format = Format::new(compression, bits, 1, 1, spp, false)?;
-    match decode_raw_plane(tiff, layout, &format, size)? {
+    // Lossy JPEG is not admitted here, so no frame is ever charged.
+    match decode_raw_plane(tiff, layout, &format, size, 0)? {
         RawPlane::Int(plane) => Ok(plane),
         RawPlane::Float(_) => unreachable!("an integer format"),
     }
 }
 
 /// Decodes every strip or tile into a `width × height` raw plane of
-/// `format.spp` interleaved samples per pixel.
+/// `format.spp` interleaved samples per pixel. A lossy JPEG frame may decode
+/// into at most `max_frame_bytes`.
 fn decode_raw_plane(
     tiff: &Tiff,
     layout: &Layout,
     format: &Format,
     size: (usize, usize),
+    max_frame_bytes: u64,
 ) -> Result<RawPlane, PsdError> {
     let order = tiff.order;
     let spp = format.spp;
@@ -465,7 +469,9 @@ fn decode_raw_plane(
                     put(i / tw, i % tw, v);
                 }
             }),
-            codecs::LOSSY_JPEG => codecs::decode_lossy_jpeg(data, spp, (tw, th, rows, cols), put),
+            codecs::LOSSY_JPEG => {
+                codecs::decode_lossy_jpeg(data, spp, max_frame_bytes, (tw, th, rows, cols), put)
+            }
             _ => codecs::decode_int(data, format, order, (tw, rows, cols), put),
         },
     )
@@ -722,8 +728,10 @@ pub fn read_dng(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError
         }
     };
 
-    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height))?;
-    let samples = levels::normalize_plane(&raw_plane, width, area, &levels);
+    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height), 0)?;
+    let mut samples = levels::normalize_plane(&raw_plane, width, area, &levels);
+    drop(raw_plane);
+    opcodes::apply_list2(&tags, &mut samples, (area.width, area.height), 1)?;
     Ok(DngImage {
         width: area.width,
         height: area.height,

@@ -24,3 +24,10 @@
 ## 6. Close
 - [x] 6.1 ROADMAP, PARITY, parity-gap register
 - [x] 6.2 Archive the change
+
+## 7. Review fixes (PR #1809)
+- [x] 7.1 Row-streamed deflate, PackBits and uncompressed chunks; lossy frame charged to the budget
+- [x] 7.2 `OpcodeList2` `MapTable` and `MapPolynomial` in both readers; corpus spots re-derived
+- [x] 7.3 Ignore `Predictor` on compression 7 and 34892
+- [x] 7.4 Non-RGB reduction rows scaled so clipped sensors reach white
+- [x] 7.5 Save Image keeps a linear DNG source linear

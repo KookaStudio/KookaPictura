@@ -31,7 +31,7 @@ pub struct LinearDng {
 }
 
 /// Whether `bytes` is a DNG whose full-resolution image is `LinearRaw`.
-pub(super) fn is_linear_dng(bytes: &[u8]) -> bool {
+pub fn is_linear_dng(bytes: &[u8]) -> bool {
     let Ok((tiff, first)) = Tiff::parse(bytes) else {
         return false;
     };
@@ -150,8 +150,14 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
     let default_crop = default_crop(&tags, area)?;
     let color = color(&ifd0)?;
 
-    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height))?;
-    let rgb = match &raw_plane {
+    let raw_plane = decode_raw_plane(
+        &tiff,
+        &layout,
+        &format,
+        (width, height),
+        budget.max_alloc_bytes,
+    )?;
+    let mut rgb = match &raw_plane {
         RawPlane::Int(plane) => levelled(plane, width, area, |v: u16, c| {
             let v = match &linearization {
                 Some(table) => table[(v as usize).min(table.len() - 1)],
@@ -163,6 +169,8 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
             level(v as f64, black[c], white[c])
         }),
     };
+    drop(raw_plane);
+    super::opcodes::apply_list2(&tags, &mut rgb, (area.width, area.height), SPP)?;
     Ok(LinearDng {
         camera: CameraRgb {
             width: area.width,

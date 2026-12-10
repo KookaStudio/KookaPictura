@@ -402,6 +402,154 @@ fn hostile_compressed_chunks_fail_cleanly() {
     }
 }
 
+// dng_chunk_rows
+#[test]
+fn oversized_tiles_fail_on_their_data() {
+    // A 2 × 30000 image declaring one 30000² tile behind 20 deflated bytes:
+    // whole-chunk decoding would ask for 1.8 GB before finding the data short.
+    for (compression, chunk) in [(8u16, zlib(&[0u8; 100])), (32773, packbits(&[0u8; 100]))] {
+        let bytes = custom(
+            vec![chunk],
+            30000,
+            vec![
+                (256, Val::Long(vec![2])),
+                (257, Val::Long(vec![30000])),
+                (259, Val::Short(vec![compression])),
+            ],
+        );
+        assert!(
+            matches!(read(&bytes), Err(PsdError::Truncated)),
+            "compression {compression}: {:?}",
+            read(&bytes).err()
+        );
+    }
+}
+
+// dng_jpeg_predictor_ignored
+#[test]
+fn stray_predictor_on_lossless_jpeg_is_ignored() {
+    let plane = noise_plane(16, 12, 65535, 5);
+    let opts = |raw_tags| Options {
+        codec: Codec::Ljpeg {
+            bits: 16,
+            predictor: 1,
+            components: 2,
+            restart: 0,
+        },
+        raw_tags,
+        ..Options::default()
+    };
+    let plain = read(&dng(&plane, opts(Vec::new()))).expect("plain reads");
+    let stray = read(&dng(&plane, opts(vec![(317, Val::Short(vec![2]))])))
+        .expect("a stray Predictor is ignored");
+    assert_eq!(stray.samples, plain.samples);
+}
+
+// dng_lossy_frame_budget
+#[test]
+fn lossy_frame_is_charged_to_the_budget() {
+    // 16 × 8 pixels in one 256² tile: the plane fits, the frame does not.
+    let (w, h) = (16, 8);
+    let plane = Plane {
+        width: w * 3,
+        height: h,
+        samples: vec![128; w * h * 3],
+    };
+    let bytes = linear(
+        &plane,
+        w,
+        8,
+        Options {
+            codec: Codec::LossyJpeg { quality: 90 },
+            tile: Some((256 * 3, 256)),
+            ..Options::default()
+        },
+    );
+    read_linear(&bytes).expect("reads within the default budget");
+    let budget = ImageBudget {
+        max_alloc_bytes: 100_000,
+        ..ImageBudget::default()
+    };
+    assert!(
+        matches!(read_linear_dng(&bytes, &budget), Err(PsdError::Invalid(m)) if m.contains("budget")),
+        "a 196 608-byte frame over a 100 000-byte budget"
+    );
+}
+
+/// An `OpcodeList2` of `MapPolynomial` opcodes over `area`, one per
+/// `(plane, coefficients)`, big-endian as the specification fixes.
+fn map_polynomials(area: [u32; 4], maps: &[(u32, &[f64])]) -> Vec<u8> {
+    let mut out = (maps.len() as u32).to_be_bytes().to_vec();
+    for (plane, c) in maps {
+        let mut params: Vec<u8> = area
+            .iter()
+            .chain(&[*plane, 1, 1, 1, c.len() as u32 - 1])
+            .flat_map(|v| v.to_be_bytes())
+            .collect();
+        c.iter().for_each(|v| params.extend(v.to_be_bytes()));
+        for v in [8u32, 0x0103_0000, 0, params.len() as u32] {
+            out.extend(v.to_be_bytes());
+        }
+        out.extend(params);
+    }
+    out
+}
+
+// dng_opcode_maps
+#[test]
+fn map_polynomials_apply_after_the_levels() {
+    // A 4 × 2 linear image: red squared, green unmapped, blue halved and
+    // offset; the curve clips at 1.
+    let (w, h) = (4, 2);
+    let codes: Vec<u16> = (0..w * h * 3).map(|i| (i * 2731 % 65536) as u16).collect();
+    let plane = Plane {
+        width: w * 3,
+        height: h,
+        samples: codes.clone(),
+    };
+    let list = map_polynomials(
+        [0, 0, h as u32, w as u32],
+        &[(0, &[0.0, 0.0, 1.0]), (2, &[0.6, 0.5])],
+    );
+    let bytes = linear(
+        &plane,
+        w,
+        16,
+        Options {
+            codec: Codec::Raw { bits: 16 },
+            raw_tags: vec![(51009, Val::Undefined(list))],
+            ..Options::default()
+        },
+    );
+    let rgb = read_linear(&bytes).expect("reads").camera.rgb;
+    for (i, (&got, &code)) in rgb.iter().zip(&codes).enumerate() {
+        let x = code as f64 / 65535.0;
+        let y = match i % 3 {
+            0 => x * x,
+            1 => x,
+            _ => (0.6 + 0.5 * x).min(1.0),
+        };
+        assert_eq!(got, (y * 65535.0).round() as u16, "sample {i}");
+    }
+
+    // The CFA reader applies its plane-0 maps to the mosaic.
+    let mosaic = noise_plane(16, 12, 65535, 3);
+    let list = map_polynomials([0, 0, 12, 16], &[(0, &[0.0, 0.0, 1.0])]);
+    let mapped = read(&dng(
+        &mosaic,
+        Options {
+            raw_tags: vec![(51009, Val::Undefined(list))],
+            ..Options::default()
+        },
+    ))
+    .expect("mapped reads");
+    let plain = uncompressed(&mosaic, 16);
+    for (&got, &v) in mapped.samples.iter().zip(&plain) {
+        let x = v as f64 / 65535.0;
+        assert_eq!(got, (x * x * 65535.0).round() as u16);
+    }
+}
+
 /// A 3 × 3 inverse by cofactors, independent of the reader's.
 fn invert3(m: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
     let c = |r: usize, k: usize| {
@@ -463,11 +611,17 @@ fn cmyg_pattern_is_reduced() {
         .map(|r| std::array::from_fn(|j| (0..3).map(|k| inv[r][k] * a[j][k]).sum()))
         .collect();
     for row in &mut p {
-        let sum: f64 = row.iter().map(|v| v.max(0.0)).sum();
+        let sum: f64 = row.iter().sum();
+        assert!(sum > 0.0, "the fixture's rows sum positive");
         row.iter_mut().for_each(|v| *v /= sum);
     }
     let reduction = image.cfa.reduction.as_ref().expect("a reduction");
     assert_eq!(reduction.len(), 4);
+    // A clipped sensor (every plane at 1) reaches white in every channel.
+    for ch in 0..3 {
+        let white: f64 = reduction.iter().map(|column| column[ch]).sum();
+        assert!((white - 1.0).abs() < 1e-9, "channel {ch} clips at {white}");
+    }
     for (c, column) in reduction.iter().enumerate() {
         for ch in 0..3 {
             assert!(
@@ -562,30 +716,31 @@ fn downloaded_codec_samples_decode() {
             assert_eq!(image.samples[y * 5796 + x], expected, "{name} ({x}, {y})");
         }
     }
-    // Pillow's decode of the same tiles, `v · 65535 / 255`; JPEG decoders may
-    // differ by a code or two.
+    // Pillow's decode of the same tiles through each plane's `MapPolynomial`
+    // (`OpcodeList2`), `p(v / 255) · 65535`; LibRaw agrees within one code.
+    // JPEG decoders may differ by a code or two before the curve.
     type LossySpot = (usize, usize, usize, u16);
     let lossy: [(&str, (usize, usize), [LossySpot; 5]); 2] = [
         (
             "5D3_lossy_3960.dng",
             (3960, 2640),
             [
-                (0, 0, 0, 14906),
-                (1, 0, 1, 13878),
-                (1980, 1320, 2, 24415),
-                (3959, 2639, 0, 22873),
-                (1000, 1000, 1, 24672),
+                (0, 0, 0, 1664),
+                (1, 0, 1, 1505),
+                (1980, 1320, 2, 4703),
+                (3959, 2639, 0, 4051),
+                (1000, 1000, 1, 4871),
             ],
         ),
         (
             "5D3_lossy_5760.dng",
             (5760, 3840),
             [
-                (0, 0, 0, 14135),
-                (1, 0, 1, 15420),
-                (2880, 1920, 2, 16705),
-                (5759, 3839, 0, 22102),
-                (1000, 1000, 1, 20046),
+                (0, 0, 0, 1500),
+                (1, 0, 1, 1782),
+                (2880, 1920, 2, 2062),
+                (5759, 3839, 0, 3738),
+                (1000, 1000, 1, 3028),
             ],
         ),
     ];
