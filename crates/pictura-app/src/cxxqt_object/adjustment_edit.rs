@@ -99,5 +99,20 @@ pub mod ffi {
 
         /// Abandon a live adjustment preview and restore the pre-gesture display.
         fn adjustment_cancel(view: Pin<&mut PictureView>);
+
+        /// Create an adjustment layer of `kind` with the New Layer dialog's
+        /// options, as `add_adjustment` does otherwise. An empty `name` keeps
+        /// the kind's layer name; `color` is the label byte (0-7); `opacity` is
+        /// 0-255. One history state; false when refused.
+        #[allow(clippy::too_many_arguments)]
+        fn add_adjustment_layer(
+            view: Pin<&mut PictureView>,
+            kind: &QString,
+            name: &QString,
+            color: i32,
+            blend_key: &QString,
+            opacity: i32,
+            clipping: bool,
+        ) -> bool;
     }
 }

@@ -10,6 +10,7 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPalette>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QSpinBox>
@@ -18,6 +19,7 @@
 #include "commands.h"
 #include "defringe_dialog.h"
 #include "frame.h"
+#include "layer_new_dialog.h"
 #include "icons.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"
@@ -678,11 +680,19 @@ void CommandTreeTest::layerAdjustmentMenu()
         QCOMPARE(action->text(), expected);
 
         const int before = pictura::layers_api::rowCount(*view);
+        // The Layer menu runs the New Layer dialog first; OK keeps its numbered
+        // default name.
+        bool dialogShown = false;
+        pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [&dialogShown](QDialog* dialog) {
+            dialogShown = true;
+            dialog->accept();
+        });
         action->trigger();
+        QVERIFY2(dialogShown, qPrintable(name));
         QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
         bool named = false;
         for (int i = 0; i < pictura::layers_api::rowCount(*view); ++i) {
-            if (pictura::layers_api::rowAt(*view, i).name == name) {
+            if (pictura::layers_api::rowAt(*view, i).name == name + QStringLiteral(" 1")) {
                 named = true;
             }
         }

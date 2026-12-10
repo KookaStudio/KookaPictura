@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 
 #include <QtCore/QByteArray>
@@ -13,6 +14,7 @@
 #include <QtTest/QTest>
 #include <QtWidgets/QApplication>
 
+class QDialog;
 class QFontComboBox;
 class QWidget;
 
@@ -58,6 +60,12 @@ private:
 };
 
 std::unique_ptr<PicturaMainWindow> makeMainWindow(QWidget* parent = nullptr);
+
+// On the next event-loop turn, hand the visible dialog of `type` (e.g.
+// LayerNewDialog::staticMetaObject) to `drive`, which fills it and accepts or
+// rejects it. runDialog shows a dialog without a modal hint, so the active
+// modal widget is not enough on its own.
+void driveNextDialog(const QMetaObject& type, std::function<void(QDialog*)> drive);
 
 // Store View > Snap off in the scoped session, before makeMainWindow(), for a
 // suite whose drags measure exact geometry near the document edges or other

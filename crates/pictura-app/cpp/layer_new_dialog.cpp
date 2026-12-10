@@ -21,8 +21,10 @@ LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
     setWindowTitle(group ? QStringLiteral("New Group") : QStringLiteral("New Layer"));
 
     nameEdit_ = new QLineEdit(this);
+    nameEdit_->setObjectName(QStringLiteral("layerNewName"));
 
     colorCombo_ = new QComboBox(this);
+    colorCombo_->setObjectName(QStringLiteral("layerNewColor"));
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "None"), 0);
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Red"), 1);
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Orange"), 2);
@@ -48,8 +50,10 @@ LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
 
     if (!group_) {
         neutralCheck_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Fill With Mode-Neutral Color"), this);
+        neutralCheck_->setObjectName(QStringLiteral("layerNewNeutral"));
         clippingCheck_ =
             new QCheckBox(QCoreApplication::translate("PicturaUi", "Use Previous Layer to Create Clipping Mask"), this);
+        clippingCheck_->setObjectName(QStringLiteral("layerNewClipping"));
     }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -154,6 +158,34 @@ bool LayerNewDialog::get(bool group, QWidget* parent, LayerNewSpec* out,
     }
     *out = dialog.spec();
     return true;
+}
+
+bool LayerNewDialog::getContentLayer(QWidget* parent, LayerNewSpec* out,
+                                     const QString& defaultName, PictureView* view)
+{
+    LayerNewDialog dialog(false, parent, view);
+    dialog.dropNeutralFill();
+    dialog.nameEdit_->setText(defaultName);
+    dialog.nameEdit_->selectAll();
+    dialog.nameEdit_->setFocus();
+    if (runDialog(dialog, parent) != QDialog::Accepted) {
+        return false;
+    }
+    *out = dialog.spec();
+    return true;
+}
+
+void LayerNewDialog::dropNeutralFill()
+{
+    if (!neutralCheck_) {
+        return;
+    }
+    if (auto* form = qobject_cast<QFormLayout*>(layout())) {
+        form->removeRow(neutralCheck_);
+    } else {
+        delete neutralCheck_;
+    }
+    neutralCheck_ = nullptr;
 }
 
 bool LayerNewDialog::neutralEnabledForTest() const

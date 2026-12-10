@@ -9,6 +9,7 @@
 
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QScrollArea>
@@ -71,10 +72,17 @@ QToolButton* AdjustmentsPanel::makeButton(const AdjustmentKind& entry)
         connect(button, &QToolButton::clicked, this,
                 [this, id = entry.kind] { emit fillRequested(id); });
     } else {
-        connect(button, &QToolButton::clicked, this,
-                [this, id = entry.kind] { emit adjustmentRequested(id); });
+        connect(button, &QToolButton::clicked, this, [this, id = entry.kind] {
+            requestAdjustment(id,
+                              QApplication::keyboardModifiers().testFlag(Qt::AltModifier));
+        });
     }
     return button;
+}
+
+void AdjustmentsPanel::requestAdjustment(const QString& kind, bool withDialog)
+{
+    emit adjustmentRequested(kind, withDialog);
 }
 
 void AdjustmentsPanel::setView(PictureView* view)
