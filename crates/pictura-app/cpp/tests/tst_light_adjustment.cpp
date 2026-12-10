@@ -19,6 +19,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QSlider>
 
 #include "qt_test_support.h"
@@ -155,6 +156,7 @@ void LightAdjustmentTest::createsLightLayer()
     QVERIFY(action && action->isEnabled());
     QCOMPARE(action->text(), QStringLiteral("Light…"));
     const int before = pictura::layers_api::rowCount(*view_);
+    pictura::test::driveNextDialog([](QDialog* dialog) { dialog->accept(); });
     action->trigger();
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowCount(*view_), before + 1);

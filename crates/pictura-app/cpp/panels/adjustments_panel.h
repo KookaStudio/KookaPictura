@@ -15,7 +15,8 @@ struct AdjustmentKind;
 
 // CS6 Adjustments panel content: an always-visible launch grid of fill and
 // adjustment icons. Clicking an entry emits a request; the frame creates the
-// layer and selects it so the Properties panel opens.
+// layer and selects it so the Properties panel opens. An Alt-clicked
+// adjustment asks for the New Layer dialog first.
 class AdjustmentsPanel : public QWidget {
     Q_OBJECT
 
@@ -28,6 +29,8 @@ public:
     void updateSelectiveColorAvailability();
     // Refresh the document-dependent entries without changing the view.
     void refresh();
+    // The panel menu's adjustment rows land here, with the menu click's Alt state.
+    void requestAdjustment(const QString& kind, bool withDialog);
 
     int buttonCountForTest() const;
     QToolButton* buttonForTest(int index) const;
@@ -36,7 +39,7 @@ public:
     QToolButton* buttonByIdForTest(const QString& id) const;
 
 signals:
-    void adjustmentRequested(const QString& kind);
+    void adjustmentRequested(const QString& kind, bool withDialog);
     void fillRequested(const QString& type);
 
 private:

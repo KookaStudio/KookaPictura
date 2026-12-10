@@ -16,6 +16,7 @@
 
 #include "adjustment_catalogue.h"
 #include "adjustment_dialog.h"
+#include "adjustment_layer_create.h"
 #include "panels/channels_panel.h"
 #include "auto_correction_options.h"
 #include "preferences.h"
@@ -233,8 +234,9 @@ void MenuRegistrar::wireImageAdjustments()
     }
 }
 
-// Layer > New Adjustment Layer: the same add_adjustment bridge the Adjustments
-// panel uses, one entry per CS6 kind over the active document.
+// Layer > New Adjustment Layer: one entry per CS6 kind over the active
+// document. Each runs the New Layer dialog before creating the layer, as CS6
+// does; the Adjustments panel creates directly unless Alt-clicked.
 void MenuRegistrar::wireLayerAdjustments()
 {
     const auto ready = [this]() {
@@ -255,7 +257,7 @@ void MenuRegistrar::wireLayerAdjustments()
         commands_->setHandler(id, [this, kind]() {
             PictureView* view = activeView();
             if (view && adjustmentChannelAvailable(kind, view, panels_)
-                && view->add_adjustment(kind)) {
+                && createAdjustmentLayer(*view, kind, dialogParent(), true)) {
                 refresh();
             }
         });

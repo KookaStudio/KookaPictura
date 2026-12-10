@@ -1,0 +1,19 @@
+# Test plan
+
+This plan covers `adjustment-new-layer-dialog` (#1810): changes to
+`imaging/adjustment-layers` and `ui/adjustments-panel`.
+
+The Qt cases drive the real main window offscreen. A `QTimer::singleShot`
+finds the visible `LayerNewDialog` (runDialog shows it without a modal hint),
+fills its fields, and accepts or rejects it. Alt on an icon is a
+`QTest::mouseClick` with `Qt::AltModifier`. Alt on a panel-menu row is
+`PanelGroup::setLastMenuModifiersForTest`.
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `adj_layer_menu_dialog` | Trigger Layer > New Adjustment Layer > Levels…; in the dialog set name `Tone`, Red, Multiply, opacity 128, clipping; OK | One Levels layer `Tone`, selected, Red, `mul `, opacity 128, clipped; history +1 | `tst_adjustments_panel::layerMenuOpensNewLayerDialog` |
+| `adj_layer_menu_cancel` | Trigger Layer > New Adjustment Layer > Curves…; Cancel | Dialog seen; layer and history counts unchanged | `tst_adjustments_panel::layerMenuDialogCancelCreatesNothing` |
+| `adj_new_layer_options` | Build a Levels layer with options, then with an empty name and an unknown blend key | Options applied; defaults kept | `pictura-app::new_layer_options_apply_to_adjustment_layer` |
+| `adj_icon_alt_dialog` | Alt-click the Levels icon; name `Alt Levels`; OK | One Levels layer `Alt Levels`, selected | `tst_adjustments_panel::altClickIconOpensNewLayerDialog` |
+| `adj_panel_menu_plain` | Trigger the panel menu's Levels row with no modifier | Layer added; no dialog | `tst_adjustments_panel::panelMenuPlainCreatesWithoutDialog` |
+| `adj_panel_menu_alt` | Set Alt as the last menu modifier; trigger the panel menu's Curves row; Cancel | Dialog seen; layer count unchanged | `tst_adjustments_panel::panelMenuAltOpensNewLayerDialog` |

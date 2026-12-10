@@ -11,9 +11,11 @@
 #include "adjustment_dialog.h"
 #include "commands.h"
 #include "frame.h"
+#include "layer_new_dialog.h"
 #include "panels/adjustments_panel.h"
 #include "panels/channels_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/numeric_field.h"
 #include "panels/panel_group.h"
 #include "panels/properties_panel.h"
 #include "api/view_bridge.h"
@@ -21,6 +23,9 @@
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
@@ -53,6 +58,18 @@ QString layerAdjustmentId(const QString& name)
         {QStringLiteral("Layer"), QStringLiteral("New Adjustment Layer"), name});
 }
 
+// The row for the adjustment layer named `name`, or an empty row.
+pictura::layers_api::LayerRow adjustmentRow(pictura::PictureView& view, const QString& name)
+{
+    for (int i = 0; i < pictura::layers_api::rowCount(view); ++i) {
+        const pictura::layers_api::LayerRow row = pictura::layers_api::rowAt(view, i);
+        if (row.hasAdjustment && row.name == name) {
+            return row;
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 class AdjustmentsPanelTest : public QObject {
@@ -82,8 +99,14 @@ private slots:
     void adjustmentClipNeedsABase();
     void panelSurfaceMatchesStylesPanel();
     void surfaceFollowsTheme();
+    void layerMenuOpensNewLayerDialog();
+    void layerMenuDialogCancelCreatesNothing();
+    void altClickIconOpensNewLayerDialog();
+    void panelMenuPlainCreatesWithoutDialog();
+    void panelMenuAltOpensNewLayerDialog();
 
 private:
+    QAction* panelMenuAction(const QString& kindTitle, pictura::PanelGroup** group);
     pictura::AdjustmentsPanel* panel() const;
     pictura::ChannelsPanel* channels() const;
     pictura::LayersPanel* layers() const;
@@ -822,6 +845,192 @@ void AdjustmentsPanelTest::surfaceFollowsTheme()
     QTest::qWait(0);
 
     QCOMPARE(painted.rgba(), expected.rgba());
+}
+
+// The Adjustments panel menu's row for the Layer command `kindTitle`, with the
+// menu's state refreshed as on opening; `group` receives the owning group.
+QAction* AdjustmentsPanelTest::panelMenuAction(const QString& kindTitle, pictura::PanelGroup** group)
+{
+    auto* column = window_->columnForPanel(QStringLiteral("adjustmentsPanel"));
+    *group = column ? column->groupForPanel(QStringLiteral("adjustmentsPanel")) : nullptr;
+    if (!*group) {
+        return nullptr;
+    }
+    (*group)->setCurrentPanel(QStringLiteral("adjustmentsPanel"));
+    QMenu* menu = (*group)->headerMenuButtonForTest()->menu();
+    if (!menu) {
+        return nullptr;
+    }
+    QMetaObject::invokeMethod(menu, "aboutToShow", Qt::DirectConnection);
+    for (QAction* action : menu->actions()) {
+        if (action->data().toString() == layerAdjustmentId(kindTitle)) {
+            return action;
+        }
+    }
+    return nullptr;
+}
+
+// Layer > New Adjustment Layer runs the New Layer dialog; its options shape
+// the created layer in one history state.
+void AdjustmentsPanelTest::layerMenuOpensNewLayerDialog()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    registry->refresh();
+    QAction* levels = registry->action(layerAdjustmentId(QStringLiteral("Levels")));
+    QVERIFY(levels && levels->isEnabled());
+    const int history = view->history_count();
+    const int before = pictura::layers_api::rowCount(*view);
+
+    QString seededName;
+    pictura::test::driveNextDialog([&seededName](QDialog* dialog) {
+        auto* layerNew = qobject_cast<pictura::LayerNewDialog*>(dialog);
+        if (!layerNew) {
+            dialog->reject();
+            return;
+        }
+        auto* name = layerNew->findChild<QLineEdit*>(QStringLiteral("layerNewName"));
+        auto* color = layerNew->findChild<QComboBox*>(QStringLiteral("layerNewColor"));
+        auto* opacity =
+            layerNew->findChild<pictura::NumericField*>(QStringLiteral("layerNewOpacity"));
+        auto* clipping = layerNew->findChild<QCheckBox*>(QStringLiteral("layerNewClipping"));
+        if (!name || !color || !opacity || !clipping) {
+            dialog->reject();
+            return;
+        }
+        seededName = name->text();
+        name->setText(QStringLiteral("Tone"));
+        color->setCurrentIndex(color->findData(1));
+        layerNew->setModeForTest(QStringLiteral("mul "));
+        opacity->setValue(128);
+        clipping->setChecked(true);
+        dialog->accept();
+    });
+    levels->trigger();
+    QCoreApplication::processEvents();
+
+    QCOMPARE(seededName, QStringLiteral("Levels"));
+    QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
+    QCOMPARE(view->history_count(), history + 1);
+    const pictura::layers_api::LayerRow row = adjustmentRow(*view, QStringLiteral("Tone"));
+    QVERIFY(!row.path.isEmpty());
+    QCOMPARE(row.adjustmentKind, QStringLiteral("levels"));
+    QCOMPARE(row.color, 1);
+    QCOMPARE(row.blend, QStringLiteral("mul "));
+    QCOMPARE(row.opacity, 128);
+    QVERIFY(row.clipping);
+    QCOMPARE(layers()->currentPath(), row.path);
+}
+
+void AdjustmentsPanelTest::layerMenuDialogCancelCreatesNothing()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    auto* registry = window_->registry();
+    QVERIFY(registry);
+    registry->refresh();
+    QAction* curves = registry->action(layerAdjustmentId(QStringLiteral("Curves")));
+    QVERIFY(curves && curves->isEnabled());
+    const int history = view->history_count();
+    const int before = pictura::layers_api::rowCount(*view);
+
+    bool shown = false;
+    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+        shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr;
+        dialog->reject();
+    });
+    curves->trigger();
+    QCoreApplication::processEvents();
+
+    QVERIFY(shown);
+    QCOMPARE(pictura::layers_api::rowCount(*view), before);
+    QCOMPARE(view->history_count(), history);
+}
+
+// Alt-clicking an adjustment icon runs the New Layer dialog before creating.
+void AdjustmentsPanelTest::altClickIconOpensNewLayerDialog()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    QToolButton* button = panel()->buttonByIdForTest(QStringLiteral("levels"));
+    QVERIFY(button);
+    QTRY_VERIFY(button->isEnabled());
+    const int before = pictura::layers_api::rowCount(*view);
+
+    bool shown = false;
+    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+        auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("layerNewName"));
+        shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr && name;
+        if (name) {
+            name->setText(QStringLiteral("Alt Levels"));
+        }
+        dialog->accept();
+    });
+    QTest::mouseClick(button, Qt::LeftButton, Qt::AltModifier);
+    QCoreApplication::processEvents();
+    // Leave the application modifier state clear for the next plain click.
+    QTest::mouseClick(panel(), Qt::LeftButton, Qt::NoModifier, QPoint(1, 1));
+
+    QVERIFY(shown);
+    QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
+    const pictura::layers_api::LayerRow row = adjustmentRow(*view, QStringLiteral("Alt Levels"));
+    QVERIFY(!row.path.isEmpty());
+    QCOMPARE(row.adjustmentKind, QStringLiteral("levels"));
+    QCOMPARE(layers()->currentPath(), row.path);
+}
+
+// A plain panel-menu choice creates at once; no dialog runs.
+void AdjustmentsPanelTest::panelMenuPlainCreatesWithoutDialog()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    pictura::PanelGroup* group = nullptr;
+    QAction* levels = panelMenuAction(QStringLiteral("Levels"), &group);
+    QVERIFY(levels && group);
+    QVERIFY(levels->isEnabled());
+    group->setLastMenuModifiersForTest(Qt::NoModifier);
+    const int before = pictura::layers_api::rowCount(*view);
+
+    bool shown = false;
+    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+        shown = true;
+        dialog->reject();
+    });
+    levels->trigger();
+    QCoreApplication::processEvents();
+
+    QVERIFY(!shown);
+    QCOMPARE(pictura::layers_api::rowCount(*view), before + 1);
+    QVERIFY(!adjustmentRow(*view, QStringLiteral("Levels")).path.isEmpty());
+}
+
+// Alt held on a panel-menu choice runs the New Layer dialog; Cancel creates nothing.
+void AdjustmentsPanelTest::panelMenuAltOpensNewLayerDialog()
+{
+    auto* view = newDocument();
+    QVERIFY(view);
+    pictura::PanelGroup* group = nullptr;
+    QAction* curves = panelMenuAction(QStringLiteral("Curves"), &group);
+    QVERIFY(curves && group);
+    QVERIFY(curves->isEnabled());
+    group->setLastMenuModifiersForTest(Qt::AltModifier);
+    const int before = pictura::layers_api::rowCount(*view);
+    const int history = view->history_count();
+
+    bool shown = false;
+    pictura::test::driveNextDialog([&shown](QDialog* dialog) {
+        shown = qobject_cast<pictura::LayerNewDialog*>(dialog) != nullptr;
+        dialog->reject();
+    });
+    curves->trigger();
+    QCoreApplication::processEvents();
+    group->setLastMenuModifiersForTest(Qt::NoModifier);
+
+    QVERIFY(shown);
+    QCOMPARE(pictura::layers_api::rowCount(*view), before);
+    QCOMPARE(view->history_count(), history);
 }
 
 PICTURA_QT_TEST_MAIN(AdjustmentsPanelTest)

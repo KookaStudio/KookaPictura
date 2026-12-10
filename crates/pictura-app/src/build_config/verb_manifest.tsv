@@ -656,6 +656,7 @@ free	variables_available	variables_available	api/layer_comps_bridge.h	pictura_ap
 free	variables_command	variables_command	api/layer_comps_bridge.h	pictura_app/src/cxxqt_object/layer_comps.cxxqt.h
 free	variables_preview	variables_preview	api/layer_comps_bridge.h	pictura_app/src/cxxqt_object/layer_comps.cxxqt.h
 free	variables_state	variables_state	api/layer_comps_bridge.h	pictura_app/src/cxxqt_object/layer_comps.cxxqt.h
+free	add_adjustment_layer	add_adjustment_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	add_fill_layer	add_fill_layer	api/layers_bridge.h	pictura_app/src/cxxqt_object/impl_layers/fill_content.cxxqt.h
 free	adjustment_auto_block	adjustment_auto_block	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h
 free	adjustment_auto_source	adjustment_auto_source	api/layers_bridge.h	pictura_app/src/cxxqt_object/adjustment_edit.cxxqt.h

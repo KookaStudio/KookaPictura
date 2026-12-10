@@ -21,8 +21,10 @@ LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
     setWindowTitle(group ? QStringLiteral("New Group") : QStringLiteral("New Layer"));
 
     nameEdit_ = new QLineEdit(this);
+    nameEdit_->setObjectName(QStringLiteral("layerNewName"));
 
     colorCombo_ = new QComboBox(this);
+    colorCombo_->setObjectName(QStringLiteral("layerNewColor"));
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "None"), 0);
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Red"), 1);
     colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Orange"), 2);
@@ -50,6 +52,7 @@ LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
         neutralCheck_ = new QCheckBox(QCoreApplication::translate("PicturaUi", "Fill With Mode-Neutral Color"), this);
         clippingCheck_ =
             new QCheckBox(QCoreApplication::translate("PicturaUi", "Use Previous Layer to Create Clipping Mask"), this);
+        clippingCheck_->setObjectName(QStringLiteral("layerNewClipping"));
     }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

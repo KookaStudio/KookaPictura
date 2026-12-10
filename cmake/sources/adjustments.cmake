@@ -3,6 +3,8 @@
 list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/adjustment_catalogue.cpp
     crates/pictura-app/cpp/adjustment_catalogue.h
+    crates/pictura-app/cpp/adjustment_layer_create.cpp
+    crates/pictura-app/cpp/adjustment_layer_create.h
     crates/pictura-app/cpp/adjustment_dialog.cpp
     crates/pictura-app/cpp/auto_correction_options.cpp
     crates/pictura-app/cpp/adjustment_presets.cpp
