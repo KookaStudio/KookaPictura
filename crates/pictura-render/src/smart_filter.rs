@@ -8,7 +8,8 @@
 use pictura_adjust::render_pictura_raw;
 use pictura_codec::{
     decode_lens_correction_slots, decode_pictura_filter, decode_pictura_raw_settings,
-    CAMERA_RAW_FILTER_ID, LENS_CORRECTION_FILTER_ID, PICTURA_FILTER_ID,
+    decode_puppet_warp_filter, PuppetWarpFilter, CAMERA_RAW_FILTER_ID, LENS_CORRECTION_FILTER_ID,
+    PICTURA_FILTER_ID, PUPPET_WARP_FILTER_ID,
 };
 use pictura_core::{
     Channel, Document, Layer, PicturaRawSettings, PixelBuffer, PsdRect, SmartFilter, SmartObject,
@@ -27,6 +28,8 @@ pub enum SmartFilterOp {
     LensCorrection(Box<LensCorrectionParams>),
     /// A generic record's filters, applied in order.
     Filters(Vec<Filter>),
+    /// A non-destructive Puppet Warp over the chain input.
+    PuppetWarp(Box<PuppetWarpFilter>),
 }
 
 /// A stored step's own resources: Adaptive Wide Angle's constraints, whatever
@@ -85,6 +88,9 @@ pub fn decode_smart_filter(filter: &SmartFilter) -> Option<SmartFilterOp> {
                 .collect::<Option<Vec<_>>>()?;
             Some(SmartFilterOp::Filters(filters))
         }
+        PUPPET_WARP_FILTER_ID => Some(SmartFilterOp::PuppetWarp(Box::new(
+            decode_puppet_warp_filter(&filter.options)?,
+        ))),
         _ => None,
     }
 }
@@ -121,7 +127,73 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp) -> Option<PixelBuffer> {
                 .ok()
         }
         SmartFilterOp::Filters(filters) => apply_filters(base, &filters),
+        SmartFilterOp::PuppetWarp(filter) => apply_puppet_warp(base, &filter),
     }
+}
+
+/// Warp a Smart Filter chain's RGBA input through the stored pins. The filter
+/// sees the source at `filter.source`; pins are scaled to the current buffer so
+/// a later placement keeps the deformation in register. The result is the full
+/// chain-input size, with transparent pixels outside the warped bounds.
+fn apply_puppet_warp(base: &PixelBuffer, filter: &PuppetWarpFilter) -> Option<PixelBuffer> {
+    if base.channels != 4 || filter.source[0] == 0 || filter.source[1] == 0 {
+        return None;
+    }
+    let sx = f64::from(base.width) / f64::from(filter.source[0]);
+    let sy = f64::from(base.height) / f64::from(filter.source[1]);
+    let pins: Vec<pictura_ops::puppet_warp::Pin> = filter
+        .pins
+        .iter()
+        .map(|pin| pictura_ops::puppet_warp::Pin {
+            rest: [pin.rest[0] * sx, pin.rest[1] * sy],
+            target: [pin.target[0] * sx, pin.target[1] * sy],
+            angle: pin.angle,
+            ordinal: pin.ordinal,
+        })
+        .collect();
+    let mesh = pictura_ops::puppet_warp::Mesh::solve(
+        base.width,
+        base.height,
+        &pins,
+        filter.mode,
+        filter.density,
+        filter.expansion,
+    )?;
+    if mesh.is_identity() {
+        return Some(base.clone());
+    }
+    let bounds = mesh.bounds();
+    let width = u32::try_from(bounds.width()).ok()?;
+    let height = u32::try_from(bounds.height()).ok()?;
+    let warped = mesh.raster(
+        base,
+        None,
+        [f64::from(bounds.left), f64::from(bounds.top)],
+        1.0,
+        width,
+        height,
+    )?;
+    let mut out = PixelBuffer::new(base.width, base.height, 4);
+    let plane = base.pixel_count();
+    let warped_plane = warped.pixel_count();
+    let left = bounds.left.max(0);
+    let top = bounds.top.max(0);
+    let right = bounds.right.min(base.width as i32);
+    let bottom = bounds.bottom.min(base.height as i32);
+    if left >= right || top >= bottom {
+        return Some(out);
+    }
+    for channel in 0..4 {
+        for y in top..bottom {
+            let src_row = (y - bounds.top) as usize * width as usize;
+            let dst_row = y as usize * base.width as usize;
+            let from = channel * warped_plane + src_row + (left - bounds.left) as usize;
+            let to = channel * plane + dst_row + left as usize;
+            let len = (right - left) as usize;
+            out.data[to..to + len].copy_from_slice(&warped.data[from..from + len]);
+        }
+    }
+    Some(out)
 }
 
 /// `filters` applied in order to `base` through the destructive path on a
