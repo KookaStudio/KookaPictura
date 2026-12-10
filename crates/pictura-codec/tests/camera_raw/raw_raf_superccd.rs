@@ -245,6 +245,7 @@ fn grid_image(width: usize, height: usize, fw: usize, samples: Vec<u16>) -> DngI
             width: 2,
             height: 2,
             colors,
+            reduction: None,
         },
         fuji_width: Some(fw),
         default_crop: DngCrop {

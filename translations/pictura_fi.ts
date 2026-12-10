@@ -17098,6 +17098,10 @@ Adobe, Photoshop ja Camera Raw ovat Adobe Inc.:n tavaramerkkejä; Kooka Pictura 
         <translation>Muunna Linear-kuvaksi</translation>
     </message>
     <message>
+        <source>Use Lossy Compression</source>
+        <translation>Käytä häviöllistä pakkausta</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Tallenna</translation>
     </message>

@@ -1,13 +1,16 @@
 //! Save Image (`document/raw-save-image`, #402): the worker's output, its
 //! refusals and cancellation, and the default name, on the minimal DNG of
-//! `tests.rs` and a minimal SuperCCD RAF (#1621).
+//! `tests.rs`, a minimal SuperCCD RAF (#1621), and a CMYG and a lossy save
+//! (#1796).
 
 use super::imp::PendingRaw;
 use super::save_dng::{
     default_dng_path, save_dng, DngOptions, DngOutcome, DngRequest, PreviewSize,
 };
 use super::store::StoreKind;
-use super::tests::{crs_packet, fixture_dng, pending_with, stores, temp_dir, write};
+use super::tests::{
+    crs_packet, fixture_cmyg_dng, fixture_dng, pending_with, stores, temp_dir, write,
+};
 use pictura_codec::{DngCompatibility, ImageBudget};
 use pictura_core::PicturaRawSettings;
 use std::path::{Path, PathBuf};
@@ -28,6 +31,7 @@ fn options(
         preview,
         embed_original,
         linear,
+        lossy: false,
     }
 }
 
@@ -214,6 +218,73 @@ fn superccd_raw_saves_linear() {
     let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
     let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
     assert_eq!((source.camera.width, source.camera.height), (21, 16));
+    assert_eq!(written.camera, source.camera);
+}
+
+/// The compression of the writer's full-resolution image: IFD0's first
+/// SubIFD, little-endian, its tag 259 (SHORT) read from the entry table.
+fn image_compression(dng: &[u8]) -> Option<u64> {
+    let le = |at: usize, n: usize| -> u64 {
+        dng[at..at + n]
+            .iter()
+            .rev()
+            .fold(0, |acc, &b| (acc << 8) | b as u64)
+    };
+    let entries = |ifd: usize| (0..le(ifd, 2) as usize).map(move |i| ifd + 2 + 12 * i);
+    let ifd0 = le(4, 4) as usize;
+    let sub = entries(ifd0).find(|&e| le(e, 2) == 330)?;
+    let first = match le(sub + 4, 4) {
+        1 => le(sub + 8, 4),
+        _ => le(le(sub + 8, 4) as usize, 4),
+    } as usize;
+    entries(first)
+        .find(|&e| le(e, 2) == 259)
+        .map(|e| le(e + 8, 2))
+}
+
+// raw_save_lossy
+#[test]
+fn lossy_save_writes_linear_lossy() {
+    let (dir, _, bytes, pending) = setup("shot.dng");
+    let target = dir.join("lossy.dng");
+    let mut opts = options(target.clone(), PreviewSize::None, false, false);
+    opts.lossy = true;
+    assert_eq!(
+        save(&pending, pending.seed.clone(), opts, false),
+        Ok(DngOutcome::Written)
+    );
+    let out = std::fs::read(&target).unwrap();
+    assert_eq!(image_compression(&out), Some(34892));
+    let budget = ImageBudget::default();
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
+    assert_eq!(
+        (written.camera.width, written.camera.height),
+        (source.camera.width, source.camera.height)
+    );
+}
+
+// raw_save_cmyg_linear
+#[test]
+fn cmyg_raw_saves_linear() {
+    let dir = temp_dir();
+    let bytes = fixture_cmyg_dng(16, 12);
+    let path = write(&dir, "cmyg.dng", &bytes);
+    let pending = pending_with(&path, &stores(&dir, StoreKind::Database));
+    let target = dir.join("out.dng");
+    assert_eq!(
+        save(
+            &pending,
+            pending.seed.clone(),
+            options(target.clone(), PreviewSize::None, false, false),
+            false
+        ),
+        Ok(DngOutcome::Written)
+    );
+    let out = std::fs::read(&target).unwrap();
+    let budget = ImageBudget::default();
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    let source = pictura_codec::decode_raw_source(&bytes, &budget).unwrap();
     assert_eq!(written.camera, source.camera);
 }
 

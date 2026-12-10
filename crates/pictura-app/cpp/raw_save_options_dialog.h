@@ -15,7 +15,7 @@ class PictureView;
 
 // Save Options for a raw open's Save Image (#402): the destination folder and
 // file name, and the DNG options Compatibility, JPEG Preview, Embed Original
-// Raw File and Convert to Linear Image.
+// Raw File, Convert to Linear Image and Use Lossy Compression (#1796).
 class RawSaveOptionsDialog : public QDialog {
     Q_OBJECT
 
@@ -31,6 +31,11 @@ public:
     int preview() const;
     bool embedOriginal() const;
     bool linear() const;
+    // Enabled only at Camera Raw 6.6 and later; a linear lossy-JPEG DNG.
+    bool lossy() const;
+
+    // The Compatibility index of Camera Raw 6.6 and later.
+    static constexpr int kCameraRaw66 = 4;
 
 private:
     QLineEdit* folder_ = nullptr;
@@ -39,6 +44,7 @@ private:
     QComboBox* preview_ = nullptr;
     QCheckBox* embedOriginal_ = nullptr;
     QCheckBox* linear_ = nullptr;
+    QCheckBox* lossy_ = nullptr;
 };
 
 // Runs Save Image for `view`'s pending raw with `settings` (Pictura Raw text):

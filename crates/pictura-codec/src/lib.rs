@@ -132,8 +132,9 @@ pub use dng::{
     as_shot_transform, decode_raw_source, demosaic, develop_raw, downscale_camera, raw_exif,
     raw_xmp, read_dng, read_linear_dng, read_original_raw, read_raw, sniff_raw, sniff_raw_prefix,
     to_pro_photo, white_balance_transform, write_dng, CameraRgb, CameraTransform, CfaPattern,
-    DemosaicMethod, DevelopedRgb, DngColor, DngCompatibility, DngCrop, DngImage, DngPixels,
-    DngRgb8, DngWrite, LinearDng, ProPhotoRgb, RawFormat, RawLook, RawSource, WhiteBalance,
+    DemosaicMethod, DevelopedRgb, DngColor, DngCompatibility, DngCrop, DngEncoding, DngImage,
+    DngPixels, DngRgb8, DngWrite, LinearDng, ProPhotoRgb, RawFormat, RawLook, RawSource,
+    WhiteBalance,
 };
 pub use document_version::{
     document_version, native_merged_has_transparency, unsupported_document_feature,

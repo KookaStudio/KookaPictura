@@ -60,13 +60,15 @@ bilinear result.
 
 ### Requirement: Invalid patterns and oversize outputs are refused
 
-A CFA pattern missing red, green or blue SHALL fail with `PsdError::Invalid`.
-The `width · height · 6` byte output SHALL be checked against `ImageBudget`
-before it is allocated, and fail with `PsdError::Invalid` when it does not fit.
+A CFA pattern without a reduction that misses red, green or blue SHALL fail
+with `PsdError::Invalid`. So SHALL a pattern with a reduction that misses one
+of its planes or indexes past them. The `width · height · 6` byte output
+SHALL be checked against `ImageBudget` before it is allocated, and fail with
+`PsdError::Invalid` when it does not fit.
 
 #### Scenario: Refused inputs [demosaic_refused]
 
-- **WHEN** a plane with a red-green-only pattern is demosaiced, and a valid plane is demosaiced under a budget smaller than its output
+- **WHEN** a plane with a red-green-only pattern is demosaiced, a four-colour pattern whose reduction has three columns is demosaiced, and a valid plane is demosaiced under a budget smaller than its output
 - **THEN** each fails with `PsdError::Invalid`
 
 ### Requirement: Camera-authored DNGs demosaic
@@ -136,3 +138,17 @@ demosaic itself is ours.
 
 - **WHEN** `PICTURA_RAW_CORPUS` holds SuperCCD RAFs and python3 with rawpy is available, the SR files read with header offset `0x80` cleared so only their primary frame is read, as LibRaw reads them
 - **THEN** each demosaiced and oriented image has the size of LibRaw's linear, unscaled camera-RGB rendering, and each channel's 8 × 8 block means correlate with LibRaw's at 0.99 or more
+
+### Requirement: An N-colour CFA is projected to camera RGB
+
+When `CfaPattern.reduction` is present, `demosaic` SHALL fill every
+pixel's N colours by the bilinear method's same-colour window mean, keeping
+its own sampled colour. Each output channel SHALL then be
+`Σ_c reduction[c][channel] · value_c`, rounded and clamped to 0–65535. AHD
+and the X-Trans method SHALL NOT apply to such a pattern, whatever method is
+asked for.
+
+#### Scenario: Flat CMYG field [demosaic_cmyg_flat]
+
+- **WHEN** a plane mosaiced from one constant four-colour value under a 2 × 2 CMYG pattern with a reduction is demosaiced with AHD
+- **THEN** every output pixel equals the reduction applied to that value, rounded and clamped

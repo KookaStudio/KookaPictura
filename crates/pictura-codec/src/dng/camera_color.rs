@@ -48,7 +48,7 @@ fn invalid(what: &str) -> PsdError {
 }
 
 /// Nominal colour temperature of an EXIF `LightSource` code.
-fn illuminant_temperature(code: u16) -> Option<f64> {
+pub(super) fn illuminant_temperature(code: u16) -> Option<f64> {
     Some(match code {
         17 => 2856.0,
         18 => 4874.0,

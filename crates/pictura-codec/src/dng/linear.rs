@@ -1,16 +1,17 @@
 //! Linear DNGs (#402): a three-sample `LinearRaw` image read as camera RGB,
 //! normalized per sample and cropped to the active area. The container walk,
-//! layout and tile decode are the CFA reader's.
+//! layout and tile decode are the CFA reader's, plus lossy JPEG (#1796).
 
 use rayon::prelude::*;
 
+use super::levels::{level, Area};
 use super::tiff::Tiff;
 use super::{
-    active_area, color, decode_plane, default_crop, invalid, layout, raw_ifd, to_usize,
-    unsupported, CameraRgb, DngColor, DngCrop, Tags, BITS_PER_SAMPLE, BLACK_LEVEL,
-    BLACK_LEVEL_DELTA_H, BLACK_LEVEL_DELTA_V, BLACK_LEVEL_REPEAT_DIM, COMPRESSION, DNG_VERSION,
+    active_area, color, decode_raw_plane, default_crop, default_white, invalid, layout, raw_ifd,
+    sample_format, to_usize, unsupported, CameraRgb, DngColor, DngCrop, RawPlane, Tags,
+    BLACK_LEVEL, BLACK_LEVEL_DELTA_H, BLACK_LEVEL_DELTA_V, BLACK_LEVEL_REPEAT_DIM, DNG_VERSION,
     IMAGE_LENGTH, IMAGE_WIDTH, LINEARIZATION_TABLE, MAKE, ORIENTATION, PHOTOMETRIC,
-    PHOTOMETRIC_LINEAR_RAW, SAMPLES_PER_PIXEL, SAMPLE_FORMAT, UNIQUE_CAMERA_MODEL, WHITE_LEVEL,
+    PHOTOMETRIC_LINEAR_RAW, SAMPLES_PER_PIXEL, UNIQUE_CAMERA_MODEL, WHITE_LEVEL,
 };
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
@@ -59,6 +60,29 @@ fn per_sample(values: Option<Vec<f64>>, default: f64, what: &str) -> Result<[f64
     }
 }
 
+/// The active area of `raw` (`width` pixels wide), each sample mapped by
+/// `level(value, sample index)`.
+fn levelled<T: Copy + Sync>(
+    raw: &[T],
+    width: usize,
+    area: Area,
+    level: impl Fn(T, usize) -> u16 + Sync,
+) -> Vec<u16> {
+    let mut rgb = vec![0u16; area.width * area.height * SPP];
+    if area.width == 0 {
+        return rgb;
+    }
+    rgb.par_chunks_mut(area.width * SPP)
+        .enumerate()
+        .for_each(|(y, dst)| {
+            let src = &raw[((area.top + y) * width + area.left) * SPP..][..dst.len()];
+            for (i, (d, &v)) in dst.iter_mut().zip(src).enumerate() {
+                *d = level(v, i % SPP);
+            }
+        });
+    rgb
+}
+
 /// Reads a linear DNG's full-resolution camera RGB, normalized and cropped to
 /// its active area. Declared sizes are charged against `budget` first.
 pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, PsdError> {
@@ -82,9 +106,6 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
     if tags.uint(SAMPLES_PER_PIXEL)?.unwrap_or(1) != SPP as u64 {
         return Err(unsupported("linear raw image without three samples"));
     }
-    if tags.uint(SAMPLE_FORMAT)?.unwrap_or(1) != 1 {
-        return Err(unsupported("floating-point or signed samples"));
-    }
     if raw.get(BLACK_LEVEL_DELTA_H).is_some() || raw.get(BLACK_LEVEL_DELTA_V).is_some() {
         return Err(unsupported("linear raw black-level deltas"));
     }
@@ -93,18 +114,7 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
             return Err(unsupported("linear raw black-level repeat pattern"));
         }
     }
-    let compression = tags.uint(COMPRESSION)?.unwrap_or(1);
-    if compression != 1 && compression != 7 {
-        return Err(unsupported(&format!("compression {compression}")));
-    }
-    let bits = tags.uint(BITS_PER_SAMPLE)?.unwrap_or(1) as u32;
-    let bits_ok = match compression {
-        1 => (8..=16).contains(&bits),
-        _ => (2..=16).contains(&bits),
-    };
-    if !bits_ok {
-        return Err(unsupported(&format!("{bits}-bit samples")));
-    }
+    let format = sample_format(&tags, SPP, true)?;
 
     let width = to_usize(
         tags.uint(IMAGE_WIDTH)?
@@ -121,7 +131,7 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
         )));
     }
     let area = active_area(&tags, width, height)?;
-    let plane = (width * height * SPP * 2) as u64;
+    let plane = (width * height * SPP) as u64 * RawPlane::sample_bytes(&format);
     let total = plane + (area.width * area.height * SPP * 2) as u64;
     if plane > budget.max_alloc_bytes || total > budget.max_document_bytes {
         return Err(invalid("image exceeds the allocation budget"));
@@ -134,35 +144,25 @@ pub fn read_linear_dng(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, 
     let black = per_sample(tags.reals(BLACK_LEVEL)?, 0.0, "BlackLevel")?;
     let white = per_sample(
         tags.reals(WHITE_LEVEL)?,
-        ((1u32 << bits) - 1) as f64,
+        default_white(&format),
         "WhiteLevel",
     )?;
     let default_crop = default_crop(&tags, area)?;
     let color = color(&ifd0)?;
 
-    let raw_plane = decode_plane(&tiff, &layout, compression, bits, (width, height), SPP)?;
-    let mut rgb = vec![0u16; area.width * area.height * SPP];
-    rgb.par_chunks_mut(area.width * SPP)
-        .enumerate()
-        .for_each(|(y, dst)| {
-            let src = &raw_plane[((area.top + y) * width + area.left) * SPP..][..dst.len()];
-            for (i, (d, &v)) in dst.iter_mut().zip(src).enumerate() {
-                let v = match &linearization {
-                    Some(table) => table[(v as usize).min(table.len() - 1)],
-                    None => v,
-                } as f64;
-                let c = i % SPP;
-                let range = white[c] - black[c];
-                let n = if range > 0.0 {
-                    ((v - black[c]) * 65535.0 / range).round()
-                } else if v >= white[c] {
-                    65535.0
-                } else {
-                    0.0
-                };
-                *d = n.clamp(0.0, 65535.0) as u16;
-            }
-        });
+    let raw_plane = decode_raw_plane(&tiff, &layout, &format, (width, height))?;
+    let rgb = match &raw_plane {
+        RawPlane::Int(plane) => levelled(plane, width, area, |v: u16, c| {
+            let v = match &linearization {
+                Some(table) => table[(v as usize).min(table.len() - 1)],
+                None => v,
+            };
+            level(v as f64, black[c], white[c])
+        }),
+        RawPlane::Float(plane) => levelled(plane, width, area, |v: f32, c| {
+            level(v as f64, black[c], white[c])
+        }),
+    };
     Ok(LinearDng {
         camera: CameraRgb {
             width: area.width,

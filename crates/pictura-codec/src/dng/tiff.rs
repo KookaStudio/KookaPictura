@@ -261,18 +261,20 @@ impl<'a> Tiff<'a> {
         Ok(Ifd { entries, next })
     }
 
-    /// Unsigned integer values (BYTE, SHORT, LONG, LONG8, IFD, IFD8).
+    /// Unsigned integer values (BYTE, SHORT, LONG, LONG8, IFD, IFD8), and
+    /// non-negative SSHORT and SLONG values (Adobe writes `NewSubFileType`
+    /// as SLONG in some float DNGs, #1796).
     pub fn uints(&self, e: &Entry) -> Result<Vec<u64>, PsdError> {
+        let not_unsigned = || invalid(&format!("tag {} is not an unsigned integer", e.tag));
         (0..e.count)
             .map(|i| match e.typ {
                 1 | 7 => Ok(self.bytes[e.at + i] as u64),
                 3 => self.u16_at(e.at + 2 * i).map(u64::from),
                 4 | 13 => self.u32_at(e.at + 4 * i).map(u64::from),
                 16 | 18 => self.u64_at(e.at + 8 * i),
-                _ => Err(invalid(&format!(
-                    "tag {} is not an unsigned integer",
-                    e.tag
-                ))),
+                8 => u64::try_from(self.u16_at(e.at + 2 * i)? as i16).map_err(|_| not_unsigned()),
+                9 => u64::try_from(self.u32_at(e.at + 4 * i)? as i32).map_err(|_| not_unsigned()),
+                _ => Err(not_unsigned()),
             })
             .collect()
     }

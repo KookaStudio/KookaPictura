@@ -12,16 +12,19 @@ use rayon::prelude::*;
 
 use super::{
     CfaPattern, DngColor, DngCrop, ANALOG_BALANCE, AS_SHOT_NEUTRAL, BASELINE_EXPOSURE,
-    BITS_PER_SAMPLE, BLACK_LEVEL, CALIBRATION_ILLUMINANT, CAMERA_CALIBRATION, CFA_LAYOUT,
-    CFA_PATTERN, CFA_PLANE_COLOR, CFA_REPEAT_PATTERN_DIM, COLOR_MATRIX, COMPRESSION,
-    DEFAULT_CROP_ORIGIN, DEFAULT_CROP_SIZE, DNG_VERSION, FORWARD_MATRIX, IMAGE_LENGTH, IMAGE_WIDTH,
-    MAKE, NEW_SUBFILE_TYPE, ORIENTATION, PHOTOMETRIC, PHOTOMETRIC_CFA, PHOTOMETRIC_LINEAR_RAW,
+    BITS_PER_SAMPLE, CALIBRATION_ILLUMINANT, CAMERA_CALIBRATION, CFA_LAYOUT, CFA_PATTERN,
+    CFA_PLANE_COLOR, CFA_REPEAT_PATTERN_DIM, COLOR_MATRIX, COMPRESSION, DEFAULT_CROP_ORIGIN,
+    DEFAULT_CROP_SIZE, DNG_VERSION, FORWARD_MATRIX, IMAGE_LENGTH, IMAGE_WIDTH, MAKE,
+    NEW_SUBFILE_TYPE, ORIENTATION, PHOTOMETRIC, PHOTOMETRIC_CFA, PHOTOMETRIC_LINEAR_RAW,
     ROWS_PER_STRIP, SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS, STRIP_OFFSETS, SUB_IFDS,
-    TILE_BYTE_COUNTS, TILE_LENGTH, TILE_OFFSETS, TILE_WIDTH, UNIQUE_CAMERA_MODEL, WHITE_LEVEL,
+    TILE_BYTE_COUNTS, TILE_LENGTH, TILE_OFFSETS, TILE_WIDTH, UNIQUE_CAMERA_MODEL,
 };
 use crate::error::PsdError;
 use tiff_out::{rational, srational, Value};
 
+pub use encode::DngEncoding;
+
+mod encode;
 mod ljpeg_encode;
 mod original;
 #[cfg(test)]
@@ -121,6 +124,8 @@ pub struct DngWrite<'a> {
     /// The original raw file's name and bytes.
     pub original: Option<(&'a str, &'a [u8])>,
     pub compatibility: DngCompatibility,
+    /// How the full-resolution tiles are stored (#1796).
+    pub encoding: DngEncoding,
 }
 
 fn invalid(what: &str) -> PsdError {
@@ -149,6 +154,17 @@ fn check(request: &DngWrite) -> Result<(), PsdError> {
     };
     if !ok {
         return Err(invalid("the samples do not match the image size"));
+    }
+    if request.encoding.needs_dng_1_4() && request.compatibility.version() < [1, 4, 0, 0] {
+        return Err(invalid("the encoding needs Camera Raw 6.6 and later"));
+    }
+    if let DngPixels::Mosaic { cfa, .. } = request.pixels {
+        if cfa.reduction.is_some() {
+            return Err(invalid("a non-RGB mosaic cannot be written"));
+        }
+        if request.encoding == DngEncoding::LossyJpeg {
+            return Err(invalid("lossy JPEG needs a linear image"));
+        }
     }
     check_rgb8(&request.look, "the look")?;
     if let Some(preview) = &request.preview {
@@ -179,22 +195,23 @@ fn tile_samples(
     out
 }
 
-/// Lossless-JPEG tiles of the full image, in parallel. A mosaic row is coded
-/// as two components of half width, so the predictor sees the same CFA
-/// colour; the decoder's sample order is the same either way.
+/// The full image's tiles in `request.encoding`, in parallel. A
+/// lossless-JPEG mosaic row is coded as two components of half width, so the
+/// predictor sees the same CFA colour; the decoder's sample order is the same
+/// either way.
 fn encode_tiles(
     request: &DngWrite,
     progress: &(dyn Fn(f32) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
-) -> Option<Vec<Vec<u8>>> {
-    let (plane, spp, frame_width, components) = match request.pixels {
-        DngPixels::Mosaic { samples, .. } => (samples, 1, TILE / 2, 2),
-        DngPixels::Linear { rgb } => (rgb, 3, TILE, 3),
+) -> Result<Option<Vec<Vec<u8>>>, PsdError> {
+    let (plane, spp, mosaic) = match request.pixels {
+        DngPixels::Mosaic { samples, .. } => (samples, 1, true),
+        DngPixels::Linear { rgb } => (rgb, 3, false),
     };
     let across = request.width.div_ceil(TILE);
     let total = across * request.height.div_ceil(TILE);
     let done = AtomicUsize::new(0);
-    (0..total)
+    let tiles: Option<Vec<Result<Vec<u8>, PsdError>>> = (0..total)
         .into_par_iter()
         .map(|i| {
             if cancelled() {
@@ -208,11 +225,12 @@ fn encode_tiles(
                 i % across,
                 i / across,
             );
-            let coded = ljpeg_encode::encode(&tile, frame_width, TILE, components);
+            let coded = encode::encode_tile(request.encoding, &tile, spp, mosaic);
             progress((done.fetch_add(1, Ordering::Relaxed) + 1) as f32 / total as f32);
             Some(coded)
         })
-        .collect()
+        .collect();
+    tiles.map(|t| t.into_iter().collect()).transpose()
 }
 
 /// A box-averaged copy whose long side is at most `edge`.
@@ -335,7 +353,7 @@ fn image_tags(request: &DngWrite) -> Vec<(u16, Value)> {
         (NEW_SUBFILE_TYPE, long(0)),
         (IMAGE_WIDTH, long(request.width)),
         (IMAGE_LENGTH, long(request.height)),
-        (COMPRESSION, short(COMPRESSION_JPEG)),
+        (COMPRESSION, short(request.encoding.compression())),
         (PLANAR_CONFIGURATION, short(1)),
         (TILE_WIDTH, long(TILE)),
         (TILE_LENGTH, long(TILE)),
@@ -352,7 +370,7 @@ fn image_tags(request: &DngWrite) -> Vec<(u16, Value)> {
             Value::Rational(vec![rational(crop.width), rational(crop.height)]),
         ),
     ];
-    let spp = match request.pixels {
+    let (spp, mosaic) = match request.pixels {
         DngPixels::Mosaic { cfa, .. } => {
             tags.extend([
                 (PHOTOMETRIC, short(PHOTOMETRIC_CFA as u16)),
@@ -364,19 +382,15 @@ fn image_tags(request: &DngWrite) -> Vec<(u16, Value)> {
                 (CFA_PLANE_COLOR, Value::Byte(vec![0, 1, 2])),
                 (CFA_LAYOUT, short(1)),
             ]);
-            1
+            (1, true)
         }
         DngPixels::Linear { .. } => {
             tags.push((PHOTOMETRIC, short(PHOTOMETRIC_LINEAR_RAW as u16)));
-            3
+            (3, false)
         }
     };
-    tags.extend([
-        (SAMPLES_PER_PIXEL, short(spp as u16)),
-        (BITS_PER_SAMPLE, Value::Short(vec![16; spp])),
-        (BLACK_LEVEL, Value::Long(vec![0; spp])),
-        (WHITE_LEVEL, Value::Long(vec![65535; spp])),
-    ]);
+    tags.push((SAMPLES_PER_PIXEL, short(spp as u16)));
+    tags.extend(request.encoding.sample_tags(spp, mosaic));
     tags
 }
 
@@ -424,7 +438,7 @@ pub fn write_dng(
         return Ok(None);
     }
     let newer = request.compatibility.version()[1] >= 2;
-    let Some(tiles) = encode_tiles(request, progress, cancelled) else {
+    let Some(tiles) = encode_tiles(request, progress, cancelled)? else {
         return Ok(None);
     };
     let preview = request.preview.as_ref().map(jpeg).transpose()?;

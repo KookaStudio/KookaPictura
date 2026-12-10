@@ -218,6 +218,7 @@ fn cfa(tiff: &Tiff, ifd0: &Tags) -> Result<CfaPattern, PsdError> {
         width: 2,
         height: 2,
         colors: vec![a, b, c, d],
+        reduction: None,
     })
 }
 

@@ -13,7 +13,7 @@ use super::nef_decode::{
 use super::tiff::{Ifd, Order, Tiff};
 use super::vendor::{camera_color, maker_note_bytes};
 use super::{
-    cfa_pattern, decode_plane, layout, to_usize, DngCrop, DngImage, Tags, BITS_PER_SAMPLE,
+    decode_plane, layout, rgb_cfa_pattern, to_usize, DngCrop, DngImage, Tags, BITS_PER_SAMPLE,
     COMPRESSION, DNG_VERSION, IMAGE_LENGTH, IMAGE_WIDTH, MAKE, NEW_SUBFILE_TYPE, ORIENTATION,
     PHOTOMETRIC, PHOTOMETRIC_CFA, ROWS_PER_STRIP, STRIP_BYTE_COUNTS, STRIP_OFFSETS, SUB_IFDS,
 };
@@ -180,7 +180,7 @@ pub(super) fn read_nef(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
     if !(12..=16).contains(&bits) {
         return Err(unsupported(&format!("{bits}-bit samples")));
     }
-    let cfa = cfa_pattern(&tags)?;
+    let cfa = rgb_cfa_pattern(&tags)?;
     let width = to_usize(
         tags.uint(IMAGE_WIDTH)?
             .ok_or_else(|| invalid("missing ImageWidth"))?,
