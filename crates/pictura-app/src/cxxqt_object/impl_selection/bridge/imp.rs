@@ -638,12 +638,13 @@ pub(super) fn selection_pattern_preset(view: &PictureView, name: &QString) -> Ve
         return Vec::new();
     }
     let pixels = picture_region(doc, rust, bounds);
-    let pattern = pictura_codec::PatternPixels {
+    let mut pattern = pictura_codec::PatternPixels {
         pattern_id: String::new(),
         width: bounds.width() as u32,
         height: bounds.height() as u32,
         rgba: buffer_to_rgba_bytes(&pixels),
     };
+    pattern.pattern_id = pictura_codec::preset_library::document_pattern_id(&pattern);
     encode_native(&Library {
         kind: Kind::Patterns,
         entries: vec![Preset {

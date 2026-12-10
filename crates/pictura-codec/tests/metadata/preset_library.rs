@@ -2,9 +2,10 @@ use pictura_codec::action_descriptor::{
     write_action_descriptor, ActionClass, ActionDescriptor, ActionKey, ActionValue,
 };
 use pictura_codec::preset_library::{
-    decode, encode_native, encode_swatches, Color, Format, Kind, Library, Payload, Preset, Swatch,
-    SwatchRole,
+    decode, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library, Payload,
+    Preset, Swatch, SwatchRole,
 };
+use pictura_codec::PatternPixels;
 
 fn swatch(name: &str, color: Color) -> Preset {
     Preset {
@@ -660,5 +661,208 @@ fn native_tool_preset_keeps_unknown_opaque_bytes() {
             .entries[0]
             .opaque,
         opaque
+    );
+}
+
+#[test]
+fn pat_export_round_trips() {
+    let rgb = PatternPixels {
+        pattern_id: "rgb-id".into(),
+        width: 2,
+        height: 2,
+        rgba: vec![
+            10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 255, 100, 110, 120, 0,
+        ],
+    };
+    let gray = PatternPixels {
+        pattern_id: "gray-id".into(),
+        width: 2,
+        height: 2,
+        rgba: vec![
+            10, 10, 10, 255, 40, 40, 40, 255, 70, 70, 70, 255, 100, 100, 100, 255,
+        ],
+    };
+    let entry = |name: &str, pattern: PatternPixels| Preset {
+        name: name.into(),
+        payload: Payload::Pattern(pattern),
+        opaque: Vec::new(),
+    };
+
+    let rgb_file = encode_pat(&Library {
+        kind: Kind::Patterns,
+        entries: vec![entry("Rgb", rgb.clone())],
+    })
+    .unwrap();
+    assert_eq!(&rgb_file[..6], b"8BPT\0\x01");
+    assert_eq!(
+        u32::from_be_bytes(rgb_file[14..18].try_into().unwrap()),
+        3,
+        "RGB mode"
+    );
+    assert_eq!(pat_color_slots(&rgb_file), 24);
+
+    let gray_file = encode_pat(&Library {
+        kind: Kind::Patterns,
+        entries: vec![entry("Gray", gray.clone())],
+    })
+    .unwrap();
+    assert_eq!(
+        u32::from_be_bytes(gray_file[14..18].try_into().unwrap()),
+        1,
+        "Grayscale mode"
+    );
+
+    let library = Library {
+        kind: Kind::Patterns,
+        entries: vec![entry("Rgb", rgb.clone()), entry("Gray", gray.clone())],
+    };
+    let file = encode_pat(&library).unwrap();
+    let decoded = decode(Kind::Patterns, Format::Pat, &file).unwrap();
+    assert_eq!(decoded.library.entries.len(), 2);
+    assert_eq!(decoded.library.entries[0].name, "Rgb");
+    assert_eq!(decoded.library.entries[1].name, "Gray");
+    assert_eq!(decoded.library.entries[0].payload, Payload::Pattern(rgb));
+    assert_eq!(decoded.library.entries[1].payload, Payload::Pattern(gray));
+}
+
+#[test]
+fn pat_export_fills_an_empty_pattern_id() {
+    let pattern = PatternPixels {
+        pattern_id: String::new(),
+        width: 2,
+        height: 1,
+        rgba: vec![1, 2, 3, 255, 4, 5, 6, 255],
+    };
+    let library = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Defined".into(),
+            payload: Payload::Pattern(pattern.clone()),
+            opaque: Vec::new(),
+        }],
+    };
+    let file = encode_pat(&library).unwrap();
+    let decoded = decode(Kind::Patterns, Format::Pat, &file).unwrap();
+    let Payload::Pattern(exported) = &decoded.library.entries[0].payload else {
+        panic!("missing pattern")
+    };
+    assert!(!exported.pattern_id.is_empty());
+    assert_eq!(
+        exported.pattern_id,
+        pictura_codec::preset_library::document_pattern_id(&pattern)
+    );
+}
+
+fn pat_color_slots(bytes: &[u8]) -> u32 {
+    let mut at = 10;
+    at += 4;
+    at += 4;
+    at += 4;
+    let name_len = u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    at += 4 + name_len * 2;
+    let id_len = bytes[at] as usize;
+    at += 1 + id_len;
+    assert_eq!(u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()), 3);
+    at += 4;
+    let list_len = u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    at += 4;
+    assert_eq!(at + list_len, bytes.len());
+    u32::from_be_bytes(bytes[at + 16..at + 20].try_into().unwrap())
+}
+
+#[test]
+fn pat_export_reports_unrepresentable_entries() {
+    let builtin = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Built-in".into(),
+            payload: Payload::BuiltIn(0),
+            opaque: Vec::new(),
+        }],
+    };
+    assert!(encode_pat(&builtin).is_err());
+
+    let bad = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Bad".into(),
+            payload: Payload::Pattern(PatternPixels {
+                pattern_id: "x".into(),
+                width: 2,
+                height: 2,
+                rgba: vec![0; 15],
+            }),
+            opaque: Vec::new(),
+        }],
+    };
+    assert!(encode_pat(&bad).is_err());
+
+    let oversized = Library {
+        kind: Kind::Patterns,
+        entries: vec![Preset {
+            name: "Oversized".into(),
+            payload: Payload::Pattern(PatternPixels {
+                pattern_id: "big".into(),
+                width: 4097,
+                height: 4096,
+                rgba: Vec::new(),
+            }),
+            opaque: Vec::new(),
+        }],
+    };
+    assert!(encode_pat(&oversized).is_err());
+
+    let wrong_kind = Library {
+        kind: Kind::Gradients,
+        entries: Vec::new(),
+    };
+    assert!(encode_pat(&wrong_kind).is_err());
+}
+
+#[test]
+fn pat_indexed_standalone_decodes_palette_and_transparency() {
+    let mut palette = [0u8; 768];
+    palette[..6].copy_from_slice(&[0, 0, 0, 3, 0, 0]);
+
+    let mut file = b"8BPT\0\x01".to_vec();
+    number(&mut file, 1);
+    number(&mut file, 1);
+    number(&mut file, 2);
+    word(&mut file, 2);
+    word(&mut file, 2);
+    wide(&mut file, "Indexed", false);
+    file.push(3);
+    file.extend_from_slice(b"idx");
+    file.extend_from_slice(&palette);
+    word(&mut file, 2);
+    word(&mut file, 1);
+    number(&mut file, 3);
+    let mut list = Vec::new();
+    for value in [0, 0, 2, 2, 1] {
+        number(&mut list, value);
+    }
+    number(&mut list, 1);
+    number(&mut list, 27);
+    number(&mut list, 8);
+    for value in [0, 0, 2, 2] {
+        number(&mut list, value);
+    }
+    word(&mut list, 8);
+    list.push(0);
+    list.extend_from_slice(&[0, 1, 1, 0]);
+    number(&mut list, 0);
+    number(&mut list, 0);
+    number(&mut file, list.len() as u32);
+    file.extend_from_slice(&list);
+
+    let decoded = decode(Kind::Patterns, Format::Pat, &file).unwrap();
+    assert_eq!(decoded.library.entries.len(), 1);
+    assert_eq!(decoded.library.entries[0].name, "Indexed");
+    let Payload::Pattern(pattern) = &decoded.library.entries[0].payload else {
+        panic!("missing pattern")
+    };
+    assert_eq!(
+        pattern.rgba,
+        vec![0, 0, 0, 255, 3, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 255]
     );
 }

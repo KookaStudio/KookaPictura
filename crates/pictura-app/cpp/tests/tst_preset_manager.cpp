@@ -52,6 +52,7 @@ private slots:
     void commitsOnlyAcceptedImports();
     void ignoresCancelledOrSupersededImport();
     void savesSelectedSetsAtomically();
+    void savesPatternsAsAdobePat();
     void migratesAndPersistsCurrentSets();
     void discoversLibrariesAcrossPreferenceReset();
     void emptyNativeSetLoadAndReplace();
@@ -336,6 +337,40 @@ void PresetManagerTest::savesSelectedSetsAtomically()
     QCOMPARE(names(readPresetFile(all, PresetType::Swatches).rows), names(entries));
     QVERIFY(!savePresetFile(path, PresetType::Gradients, entries));
     QCOMPARE(names(readPresetFile(path, PresetType::Swatches).rows), names(saved.rows));
+}
+
+void PresetManagerTest::savesPatternsAsAdobePat()
+{
+    test::ScopedStateHome home;
+    QTemporaryDir files;
+    PresetStore store;
+    const auto blue = patternPreset();
+    const auto gray = importPreset(PresetType::Patterns, "Gray tile", 4,
+        number(2) + number(2) + blob("gray-tile")
+            + blob(QByteArray::fromHex("808080ff808080ff808080ff808080ff")));
+    QVERIFY(blue.ok);
+    QVERIFY(gray.ok);
+    QVERIFY(store.replace(PresetType::Patterns, blue.rows + gray.rows));
+
+    const QString path = files.filePath(QStringLiteral("patterns.pat"));
+    QVERIFY(savePresetFile(path, PresetType::Patterns, store.rows(PresetType::Patterns)));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.read(6), QByteArray("8BPT\0\1", 6));
+    const auto imported = readPresetFile(path, PresetType::Patterns);
+    QVERIFY2(imported.ok, qPrintable(imported.diagnostics));
+    QCOMPARE(names(imported.rows), (QStringList{QStringLiteral("Blue tile"), QStringLiteral("Gray tile")}));
+    QCOMPARE(imported.rows[0].preview.pixelColor(0, 0), QColor(0x22, 0x55, 0xcc));
+    QCOMPARE(imported.rows[1].preview.pixelColor(0, 0), QColor(0x80, 0x80, 0x80));
+
+    QVERIFY(store.reset(PresetType::Patterns, false));
+    const auto defaults = store.rows(PresetType::Patterns);
+    QVERIFY(!defaults.isEmpty());
+    const QString defaultsPath = files.filePath(QStringLiteral("defaults.pat"));
+    QVERIFY(savePresetFile(defaultsPath, PresetType::Patterns, defaults));
+    const auto defaultImport = readPresetFile(defaultsPath, PresetType::Patterns);
+    QVERIFY2(defaultImport.ok, qPrintable(defaultImport.diagnostics));
+    QCOMPARE(names(defaultImport.rows), names(defaults));
 }
 
 void PresetManagerTest::migratesAndPersistsCurrentSets()

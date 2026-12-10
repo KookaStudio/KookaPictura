@@ -1460,9 +1460,8 @@ def _fixture_pattern() -> Pattern:
 def _fixture_pattern_16bit() -> Pattern:
     """The same 2x2 RGB pattern with 16-bit channel planes.
 
-    The decoder only reads 8-bit pattern planes, so this pattern is skipped and
-    the fill renders the placeholder; the fixture proves a 16-bit payload is not
-    misdecoded as 8-bit pixels.
+    The decoder normalizes Photoshop's 0-65535 integer samples to 8-bit bytes;
+    the fixture proves a 16-bit payload is decoded rather than misread.
     """
     return Pattern(
         version=1,
@@ -1565,7 +1564,7 @@ def pattern_fill() -> PSDImage:
 def pattern_fill_16bit() -> PSDImage:
     """RGB, a Base layer plus a PtFl fill whose pattern planes are 16-bit.
 
-    The decoder skips the 16-bit pattern, so the fill renders the placeholder.
+    The decoder normalizes the 16-bit samples and the fill uses the tile.
     """
     return _pattern_fill("Pattern Fill 16", _fixture_pattern_16bit())
 

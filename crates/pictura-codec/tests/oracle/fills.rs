@@ -269,11 +269,11 @@ fn pattern_fill_masked_fixture_decodes_pattern_and_mask() {
     assert_eq!(back, doc, "the pattern and mask round-trip");
 }
 
-/// The 16-bit pattern fixture: the `PtFl` block is still recognised, but the
-/// 16-bit pattern planes are skipped (not misdecoded as 8-bit pixels), and the
-/// document still round-trips.
+/// The 16-bit pattern fixture: the `PtFl` block is recognised and the 16-bit
+/// planes decode to their normalized 8-bit samples, and the document still
+/// round-trips.
 #[test]
-fn pattern_fill_16bit_pattern_is_skipped() {
+fn pattern_fill_16bit_pattern_decodes() {
     let doc = load("pattern_fill_16bit.psd");
     let adj = doc
         .layers
@@ -282,9 +282,14 @@ fn pattern_fill_16bit_pattern_is_skipped() {
         .and_then(|l| l.adjustment())
         .expect("pattern fill adjustment block");
     assert_eq!(adj.key, *b"PtFl");
-    assert!(
-        pictura_codec::decode_patterns(&doc).is_empty(),
-        "16-bit pattern planes are skipped"
+    let patterns = pictura_codec::decode_patterns(&doc);
+    assert_eq!(patterns.len(), 1, "the 16-bit pattern decodes");
+    assert_eq!(patterns[0].pattern_id, "pictura-pattern-16");
+    assert_eq!((patterns[0].width, patterns[0].height), (2, 2));
+    assert_eq!(
+        patterns[0].rgba,
+        vec![254, 0, 0, 254, 0, 254, 0, 254, 0, 0, 254, 254, 1, 1, 1, 254],
+        "16-bit samples are normalized to 8-bit bytes"
     );
 
     let back = read_psd(&write_psd(&doc).unwrap()).unwrap();

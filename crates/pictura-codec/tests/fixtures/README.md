@@ -53,7 +53,7 @@ solid fill, type, and smart object.
 | `solid_fill.psd` | RGB | 8x8 | `Base` pixel layer + `Solid Fill` (`SoCo`) descriptor fill layer |
 | `gradient_fill.psd` | RGB | 8x8 | `Base` pixel layer + `Gradient Fill` (`GdFl`) Linear black-to-white descriptor fill layer |
 | `pattern_fill.psd` | RGB | 8x8 | `Base` pixel layer + `Pattern Fill` (`PtFl`) descriptor fill layer referencing a 2x2 RGB pattern in the `Patt` block |
-| `pattern_fill_16bit.psd` | RGB | 8x8 | same, but the `Patt` pattern planes are 16-bit (the decoder skips them) |
+| `pattern_fill_16bit.psd` | RGB | 8x8 | same, but the `Patt` pattern planes are 16-bit (decoded to normalized 8-bit samples) |
 | `pattern_fill_masked.psd` | RGB | 8x8 | `Base` pixel layer + `Pattern Fill` (`PtFl`) fill layer referencing a 2x2 RGB pattern in Photoshop's 24-colour-slot layout, with a painted diagonal layer mask |
 | `drop_shadow.psd` | RGB | 8x8 | `Base` pixel layer + `Shadowed` layer carrying an `lfx2` `DrSh` drop shadow |
 | `outer_glow.psd` | RGB | 8x8 | `Base` pixel layer + `Glowing` layer carrying an `lfx2` `OrGl` outer glow |
