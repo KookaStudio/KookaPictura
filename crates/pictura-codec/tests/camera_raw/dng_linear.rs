@@ -25,6 +25,7 @@ fn linear(plane: &Plane, width: usize, mut opts: Options) -> Vec<u8> {
     let bits = match opts.codec {
         Codec::Raw { bits } => bits,
         Codec::Ljpeg { bits, .. } => bits as u16,
+        _ => unreachable!("this suite writes uncompressed and lossless-JPEG DNGs"),
     };
     let mut tags = vec![
         (256, Val::Long(vec![width as u32])),

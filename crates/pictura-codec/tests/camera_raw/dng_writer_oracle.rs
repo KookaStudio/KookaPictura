@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use pictura_codec::{
-    write_dng, CfaPattern, DngColor, DngCompatibility, DngCrop, DngPixels, DngRgb8, DngWrite,
+    write_dng, CfaPattern, DngColor, DngCompatibility, DngCrop, DngEncoding, DngPixels, DngRgb8,
+    DngWrite,
 };
 use pictura_testkit::oracle;
 
@@ -36,7 +37,7 @@ fn color() -> DngColor {
     }
 }
 
-fn write(path: &Path, pixels: DngPixels, original: Option<(&str, &[u8])>) {
+fn write(path: &Path, pixels: DngPixels, original: Option<(&str, &[u8])>, encoding: DngEncoding) {
     let look = vec![128u8; W * H * 3];
     let color = color();
     let request = DngWrite {
@@ -66,6 +67,43 @@ fn write(path: &Path, pixels: DngPixels, original: Option<(&str, &[u8])>) {
         xmp: None,
         original,
         compatibility: DngCompatibility::CameraRaw6_6,
+        encoding,
+    };
+    let bytes = write_dng(&request, &|_| {}, &|| false).unwrap().unwrap();
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// The encodings oracle's size: several tiles, ragged at both edges.
+const BW: usize = 300;
+const BH: usize = 270;
+
+fn write_sized(path: &Path, pixels: DngPixels, encoding: DngEncoding) {
+    let look = vec![128u8; BW * BH * 3];
+    let color = color();
+    let request = DngWrite {
+        width: BW,
+        height: BH,
+        pixels,
+        color: &color,
+        crop: DngCrop {
+            x: 0.0,
+            y: 0.0,
+            width: BW as f64,
+            height: BH as f64,
+        },
+        orientation: 1,
+        make: Some("Kooka"),
+        model: Some("Kooka Test"),
+        look: DngRgb8 {
+            width: BW,
+            height: BH,
+            rgb: &look,
+        },
+        preview: None,
+        xmp: None,
+        original: None,
+        compatibility: DngCompatibility::CameraRaw6_6,
+        encoding,
     };
     let bytes = write_dng(&request, &|_| {}, &|| false).unwrap().unwrap();
     std::fs::write(path, bytes).unwrap();
@@ -90,6 +128,31 @@ fn rawpy_size(path: &Path) -> Option<(usize, usize)> {
     let text = String::from_utf8_lossy(&out.stdout);
     let mut it = text.split_whitespace().map(|v| v.parse().ok());
     Some((it.next()??, it.next()??))
+}
+
+/// LibRaw's raw size and the sum of its `raw_image` over the visible area.
+fn rawpy_raw(path: &Path) -> (usize, usize, u64) {
+    let out = oracle::Command::new("python3")
+        .args([
+            "-c",
+            "import rawpy, sys\nr = rawpy.imread(sys.argv[1])\n\
+             print(r.sizes.raw_width, r.sizes.raw_height, int(r.raw_image_visible.astype('uint64').sum()))",
+        ])
+        .arg(path)
+        .output()
+        .expect("python3 runs");
+    assert!(
+        out.status.success(),
+        "LibRaw refused {}: {}",
+        path.display(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    let v: Vec<u64> = text
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    (v[0] as usize, v[1] as usize, v[2])
 }
 
 fn exiftool(args: &[&str], path: &Path) -> Vec<u8> {
@@ -119,6 +182,7 @@ fn reference_tools_read_written_dngs() {
         width: 2,
         height: 2,
         colors: vec![0, 1, 1, 2],
+        reduction: None,
     };
     write(
         &mosaic_path,
@@ -127,8 +191,14 @@ fn reference_tools_read_written_dngs() {
             cfa: &cfa,
         },
         Some(("shot.cr2", &original)),
+        DngEncoding::LosslessJpeg,
     );
-    write(&linear_path, DngPixels::Linear { rgb: &rgb }, None);
+    write(
+        &linear_path,
+        DngPixels::Linear { rgb: &rgb },
+        None,
+        DngEncoding::LosslessJpeg,
+    );
 
     if available("python3", &["-c", "import rawpy"]) {
         assert_eq!(rawpy_size(&mosaic_path), Some((W, H)));
@@ -149,5 +219,107 @@ fn reference_tools_read_written_dngs() {
     } else {
         eprintln!("skipping ExifTool check: exiftool is not available");
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An independent decode of a written integer DNG's full-resolution tiles
+/// (zlib or PackBits, then predictor 34892): the sum of its samples.
+const PY_TILE_SUM: &str = r#"
+import struct, sys, zlib
+b = open(sys.argv[1], 'rb').read()
+def ifd(off):
+    n, = struct.unpack('<H', b[off:off+2]); t = {}
+    for i in range(n):
+        tag, typ, cnt, val = struct.unpack('<HHII', b[off+2+12*i:off+14+12*i])
+        size = {3: 2, 4: 4}.get(typ, 1) * cnt
+        at = off + 10 + 12*i if size <= 4 else val
+        f = {3: 'H', 4: 'I'}.get(typ, 'B')
+        t[tag] = list(struct.unpack('<' + f*cnt, b[at:at+size]))
+    return t
+first, = struct.unpack('<I', b[4:8])
+raw = ifd(ifd(first)[330][0])
+w, h, tw, th = raw[256][0], raw[257][0], raw[322][0], raw[323][0]
+pred = raw.get(317, [1])[0]
+def unpackbits(src, n):
+    out = bytearray(); i = 0
+    while len(out) < n:
+        c = src[i]; i += 1
+        if c < 128: out += src[i:i+c+1]; i += c + 1
+        elif c > 128: out += bytes([src[i]]) * (257 - c); i += 1
+    return bytes(out)
+total = 0; across = (w + tw - 1) // tw
+for k, (off, cnt) in enumerate(zip(raw[324], raw[325])):
+    data = b[off:off+cnt]
+    data = zlib.decompress(data) if raw[259][0] == 8 else unpackbits(data, tw*th*2)
+    s = list(struct.unpack('<%dH' % (tw*th), data[:tw*th*2]))
+    for r in range(th):
+        row = s[r*tw:(r+1)*tw]
+        if pred == 34892:
+            for i in range(2, tw): row[i] = (row[i] + row[i-2]) & 0xFFFF
+        y = (k // across) * th + r
+        x0 = (k % across) * tw
+        if y < h: total += sum(row[:max(0, min(tw, w - x0))])
+print(total)
+"#;
+
+fn python_tile_sum(path: &Path) -> u64 {
+    let out = Command::new("python3")
+        .args(["-I", "-c", PY_TILE_SUM])
+        .arg(path)
+        .output()
+        .expect("python3 runs");
+    assert!(
+        out.status.success(),
+        "{}: {}",
+        path.display(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().parse().unwrap()
+}
+
+// dng_write_encodings_reference
+#[test]
+fn rawpy_reads_new_encodings() {
+    if !available("python3", &["-c", "import rawpy"]) {
+        eprintln!("skipping LibRaw check: python3 with rawpy is not available");
+        return;
+    }
+    // Its own folder: the other test removes `scratch()` when it finishes.
+    let dir = std::env::temp_dir().join(format!("pictura-dng-encodings-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let samples: Vec<u16> = (0..BW * BH).map(|i| (i * 131 % 60000) as u16).collect();
+    let sum: u64 = samples.iter().map(|&v| v as u64).sum();
+    let rgb: Vec<u16> = (0..BW * BH * 3).map(|i| (i * 71 % 60000) as u16).collect();
+    let cfa = CfaPattern {
+        width: 2,
+        height: 2,
+        colors: vec![0, 1, 1, 2],
+        reduction: None,
+    };
+    let mosaic = DngPixels::Mosaic {
+        samples: &samples,
+        cfa: &cfa,
+    };
+    // LibRaw implements neither integer deflate nor PackBits DNGs; Python
+    // decodes those tiles instead.
+    for (name, encoding) in [
+        ("deflate", DngEncoding::Deflate),
+        ("packbits", DngEncoding::PackBits),
+    ] {
+        let path = dir.join(format!("{name}.dng"));
+        write_sized(&path, mosaic, encoding);
+        assert_eq!(python_tile_sum(&path), sum, "{name} samples");
+    }
+    let float = dir.join("float32.dng");
+    write_sized(&float, mosaic, DngEncoding::Float32);
+    let (w, h, _) = rawpy_raw(&float);
+    assert_eq!((w, h), (BW, BH), "float32");
+    let lossy = dir.join("lossy.dng");
+    write_sized(
+        &lossy,
+        DngPixels::Linear { rgb: &rgb },
+        DngEncoding::LossyJpeg,
+    );
+    assert_eq!(rawpy_size(&lossy), Some((BW, BH)));
     let _ = std::fs::remove_dir_all(&dir);
 }

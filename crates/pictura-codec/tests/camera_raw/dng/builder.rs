@@ -246,6 +246,30 @@ pub enum Codec {
         components: usize,
         restart: usize,
     },
+    /// Compression 8; `predictor` 1, 2, 34892 or 34893 differencing samples
+    /// `stride` apart (8 or 16 bits when it is not 1).
+    Deflate {
+        bits: u16,
+        predictor: u16,
+        stride: usize,
+    },
+    /// Compression 32773, packed bits as `Raw`.
+    PackBits {
+        bits: u16,
+    },
+    /// `SampleFormat` 3 words of `bits` (16, 24, 32), uncompressed or
+    /// deflated; `predictor` 1, 3, 34894 or 34895 with byte stride `stride`.
+    /// Plane samples are indices into `Options::floats`.
+    Float {
+        bits: u16,
+        predictor: u16,
+        stride: usize,
+        deflate: bool,
+    },
+    /// Compression 34892: 8-bit samples, three to a pixel, as baseline JPEG.
+    LossyJpeg {
+        quality: u8,
+    },
 }
 
 pub struct Options {
@@ -261,6 +285,8 @@ pub struct Options {
     pub ifd0_tags: Vec<(u16, Val)>,
     /// Extra zero rows encoded into every lossless JPEG frame.
     pub ljpeg_pad_rows: usize,
+    /// The values `Codec::Float` samples index.
+    pub floats: Vec<f32>,
 }
 
 impl Default for Options {
@@ -276,6 +302,7 @@ impl Default for Options {
             raw_tags: Vec::new(),
             ifd0_tags: Vec::new(),
             ljpeg_pad_rows: 0,
+            floats: Vec::new(),
         }
     }
 }
@@ -307,6 +334,118 @@ fn pack(samples: &[u16], width: usize, rows: usize, bits: u16, be: bool) -> Vec<
     out
 }
 
+pub fn zlib(bytes: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut e = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    e.write_all(bytes).unwrap();
+    e.finish().unwrap()
+}
+
+/// TIFF PackBits: repeat packets for runs of three or more, literals else.
+pub fn packbits(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let run = bytes[i..]
+            .iter()
+            .take(128)
+            .take_while(|&&b| b == bytes[i])
+            .count();
+        if run >= 3 {
+            out.push((1 - run as i32) as u8);
+            out.push(bytes[i]);
+            i += run;
+            continue;
+        }
+        let start = i;
+        while i < bytes.len() && i - start < 128 {
+            let ahead = bytes[i..]
+                .iter()
+                .take(3)
+                .take_while(|&&b| b == bytes[i])
+                .count();
+            if ahead >= 3 {
+                break;
+            }
+            i += 1;
+        }
+        out.push((i - start - 1) as u8);
+        out.extend(&bytes[start..i]);
+    }
+    out
+}
+
+/// `v` as a big-endian word of a float with `exp_bits` biased by `bias` and
+/// `man_bits` of mantissa, rounded half away from zero; `v` is finite.
+pub fn float_bits(v: f32, exp_bits: u32, man_bits: u32, bias: i32) -> u32 {
+    let sign = if v.is_sign_negative() { 1u32 } else { 0 };
+    let a = (v as f64).abs();
+    if a == 0.0 {
+        return sign << (exp_bits + man_bits);
+    }
+    let mut e = a.log2().floor() as i32;
+    let (exp, man) = if e < 1 - bias {
+        (
+            0,
+            (a / 2f64.powi(1 - bias - man_bits as i32)).round() as u32,
+        )
+    } else {
+        let mut m = ((a / 2f64.powi(e) - 1.0) * (1u64 << man_bits) as f64).round() as u32;
+        if m == 1 << man_bits {
+            e += 1;
+            m = 0;
+        }
+        ((e + bias) as u32, m)
+    };
+    (sign << (exp_bits + man_bits)) | (exp << man_bits) | man
+}
+
+/// The value of a word `float_bits` produced.
+pub fn float_value(word: u32, exp_bits: u32, man_bits: u32, bias: i32) -> f32 {
+    let sign = if word >> (exp_bits + man_bits) & 1 == 1 {
+        -1.0
+    } else {
+        1.0
+    };
+    let exp = (word >> man_bits) & ((1 << exp_bits) - 1);
+    let frac = (word & ((1 << man_bits) - 1)) as f64 / (1u64 << man_bits) as f64;
+    let v = if exp == 0 {
+        frac * 2f64.powi(1 - bias)
+    } else {
+        (1.0 + frac) * 2f64.powi(exp as i32 - bias)
+    };
+    (sign * v) as f32
+}
+
+/// A float as the big-endian word bytes of a `bits`-wide format.
+pub fn float_word(v: f32, bits: u16) -> Vec<u8> {
+    match bits {
+        16 => (float_bits(v, 5, 10, 15) as u16).to_be_bytes().to_vec(),
+        24 => float_bits(v, 7, 16, 63).to_be_bytes()[1..].to_vec(),
+        _ => v.to_be_bytes().to_vec(),
+    }
+}
+
+/// What a `bits`-wide float word decodes to.
+pub fn float_rounded(v: f32, bits: u16) -> f32 {
+    match bits {
+        16 => float_value(float_bits(v, 5, 10, 15), 5, 10, 15),
+        24 => float_value(float_bits(v, 7, 16, 63), 7, 16, 63),
+        _ => v,
+    }
+}
+
+fn difference(samples: &[u16], width: usize, rows: usize, stride: usize) -> Vec<u16> {
+    let mut out = samples[..width * rows].to_vec();
+    for r in 0..rows {
+        let row = &mut out[r * width..][..width];
+        for i in (stride..width).rev() {
+            row[i] = row[i].wrapping_sub(row[i - stride]);
+        }
+    }
+    out
+}
+
 fn encode_chunk(samples: &[u16], tw: usize, rows: usize, opts: &Options) -> Vec<u8> {
     match opts.codec {
         Codec::Raw { bits } => pack(samples, tw, rows, bits, opts.big_endian),
@@ -328,14 +467,89 @@ fn encode_chunk(samples: &[u16], tw: usize, rows: usize, opts: &Options) -> Vec<
                 restart,
             )
         }
+        Codec::Deflate {
+            bits,
+            predictor,
+            stride,
+        } => {
+            let samples = if predictor == 1 {
+                samples[..tw * rows].to_vec()
+            } else {
+                difference(samples, tw, rows, stride)
+            };
+            zlib(&pack(&samples, tw, rows, bits, opts.big_endian))
+        }
+        Codec::PackBits { bits } => packbits(&pack(samples, tw, rows, bits, opts.big_endian)),
+        Codec::Float {
+            bits,
+            predictor,
+            stride,
+            deflate,
+        } => {
+            let wb = bits as usize / 8;
+            let mut out = Vec::new();
+            for r in 0..rows {
+                let words: Vec<Vec<u8>> = samples[r * tw..][..tw]
+                    .iter()
+                    .map(|&i| float_word(opts.floats[i as usize], bits))
+                    .collect();
+                if predictor == 1 {
+                    for w in words {
+                        if opts.big_endian {
+                            out.extend(w);
+                        } else {
+                            out.extend(w.into_iter().rev());
+                        }
+                    }
+                    continue;
+                }
+                let mut row = vec![0u8; tw * wb];
+                for (i, w) in words.iter().enumerate() {
+                    (0..wb).for_each(|k| row[k * tw + i] = w[k]);
+                }
+                for i in (stride..row.len()).rev() {
+                    row[i] = row[i].wrapping_sub(row[i - stride]);
+                }
+                out.extend(row);
+            }
+            if deflate {
+                zlib(&out)
+            } else {
+                out
+            }
+        }
+        Codec::LossyJpeg { quality } => {
+            let rgb: Vec<u8> = samples[..tw * rows].iter().map(|&v| v as u8).collect();
+            let mut out = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
+                .encode(
+                    &rgb,
+                    (tw / 3) as u32,
+                    rows as u32,
+                    image::ExtendedColorType::Rgb8,
+                )
+                .unwrap();
+            out
+        }
     }
 }
 
 pub fn dng(plane: &Plane, opts: Options) -> Vec<u8> {
     let (w, h) = (plane.width, plane.height);
-    let (bits, compression) = match opts.codec {
-        Codec::Raw { bits } => (bits, 1),
-        Codec::Ljpeg { bits, .. } => (bits as u16, 7),
+    let (bits, compression, predictor, float) = match opts.codec {
+        Codec::Raw { bits } => (bits, 1, 1, false),
+        Codec::Ljpeg { bits, .. } => (bits as u16, 7, 1, false),
+        Codec::Deflate {
+            bits, predictor, ..
+        } => (bits, 8, predictor, false),
+        Codec::PackBits { bits } => (bits, 32773, 1, false),
+        Codec::Float {
+            bits,
+            predictor,
+            deflate,
+            ..
+        } => (bits, if deflate { 8 } else { 1 }, predictor, true),
+        Codec::LossyJpeg { .. } => (8, 34892, 1, false),
     };
     let chunks = match opts.tile {
         Some((tw, th)) => {
@@ -376,6 +590,12 @@ pub fn dng(plane: &Plane, opts: Options) -> Vec<u8> {
         (33421, Val::Short(vec![2, 2])),
         (33422, Val::Byte(vec![0, 1, 1, 2])),
     ];
+    if predictor != 1 {
+        raw_tags.push((317, Val::Short(vec![predictor])));
+    }
+    if float {
+        raw_tags.push((339, Val::Short(vec![3])));
+    }
     match opts.tile {
         Some((tw, th)) => {
             raw_tags.push((322, Val::Long(vec![tw as u32])));

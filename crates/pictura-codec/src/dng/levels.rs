@@ -3,6 +3,8 @@
 
 use rayon::prelude::*;
 
+use super::RawPlane;
+
 pub(super) struct Levels {
     pub linearization: Option<Vec<u16>>,
     /// `BlackLevel`, `rows × cols`, row-major.
@@ -24,8 +26,53 @@ pub(super) struct Area {
     pub height: usize,
 }
 
-/// Normalizes `raw` (`raw_width` wide) into a new active-area plane.
+/// `round((v − black) · 65535 / (white − black))` clamped to 0–65535; a
+/// zero range is a step at white. NaN reads 0 (a saturating cast).
+pub(super) fn level(v: f64, black: f64, white: f64) -> u16 {
+    let range = white - black;
+    let n = if range > 0.0 {
+        ((v - black) * 65535.0 / range).round()
+    } else if v >= white {
+        65535.0
+    } else {
+        0.0
+    };
+    n.clamp(0.0, 65535.0) as u16
+}
+
+/// Normalizes `raw` (`raw_width` wide) into a new active-area plane. The
+/// `LinearizationTable` applies to integer samples only; float values above
+/// white clip. `ponytail:` no above-white (HDR) range is kept.
+pub(super) fn normalize_plane(
+    raw: &RawPlane,
+    raw_width: usize,
+    area: Area,
+    levels: &Levels,
+) -> Vec<u16> {
+    match raw {
+        RawPlane::Int(plane) => normalize(plane, raw_width, area, levels),
+        RawPlane::Float(plane) => normalize_with(plane, raw_width, area, levels, |v: f32| v as f64),
+    }
+}
+
+/// `normalize_plane` for an integer plane, as the vendor readers decode it.
 pub(super) fn normalize(raw: &[u16], raw_width: usize, area: Area, levels: &Levels) -> Vec<u16> {
+    normalize_with(raw, raw_width, area, levels, |v: u16| {
+        let v = match &levels.linearization {
+            Some(table) => table[(v as usize).min(table.len() - 1)],
+            None => v,
+        };
+        v as f64
+    })
+}
+
+fn normalize_with<T: Copy + Sync>(
+    raw: &[T],
+    raw_width: usize,
+    area: Area,
+    levels: &Levels,
+    value: impl Fn(T) -> f64 + Sync,
+) -> Vec<u16> {
     let mut out = vec![0u16; area.width * area.height];
     if area.width == 0 {
         return out;
@@ -38,22 +85,10 @@ pub(super) fn normalize(raw: &[u16], raw_width: usize, area: Area, levels: &Leve
                 &levels.black[(y % levels.black_rows) * levels.black_cols..][..levels.black_cols];
             let delta_v = levels.delta_v.get(y).copied().unwrap_or(0.0);
             for (x, (d, &v)) in dst.iter_mut().zip(src).enumerate() {
-                let v = match &levels.linearization {
-                    Some(table) => table[(v as usize).min(table.len() - 1)],
-                    None => v,
-                } as f64;
                 let black = row_black[x % levels.black_cols]
                     + delta_v
                     + levels.delta_h.get(x).copied().unwrap_or(0.0);
-                let range = levels.white - black;
-                let n = if range > 0.0 {
-                    ((v - black) * 65535.0 / range).round()
-                } else if v >= levels.white {
-                    65535.0
-                } else {
-                    0.0
-                };
-                *d = n.clamp(0.0, 65535.0) as u16;
+                *d = level(value(v), black, levels.white);
             }
         });
     out

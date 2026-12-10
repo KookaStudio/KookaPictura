@@ -3,6 +3,7 @@
 
 use pictura_codec::{read_dng, DngImage, ImageBudget, PsdError};
 
+#[allow(dead_code)]
 #[path = "dng/builder.rs"]
 mod builder;
 #[path = "dng/ljpeg_encode.rs"]
@@ -312,15 +313,20 @@ fn color_tags_are_reported() {
     assert_eq!(image.model.as_deref(), Some("Test Camera"));
 }
 
+// dng_unsupported
 #[test]
 fn deferred_features_are_refused() {
     let plane = noise_plane(8, 8, 65535, 4);
+    // Deflate, PackBits, floats and CMYG with a matrix read since #1796.
     let unsupported = [
-        vec![(259, Val::Short(vec![8]))],
-        vec![(259, Val::Short(vec![32773]))],
+        vec![(259, Val::Short(vec![5]))],
         vec![(259, Val::Short(vec![34892]))],
         vec![(262, Val::Short(vec![34892]))],
-        vec![(339, Val::Short(vec![3]))],
+        vec![(339, Val::Short(vec![2]))],
+        vec![
+            (50710, Val::Byte(vec![0, 1])),
+            (33422, Val::Byte(vec![0, 1, 1, 0])),
+        ],
         vec![
             (50710, Val::Byte(vec![3, 4, 5, 1])),
             (33422, Val::Byte(vec![0, 1, 2, 3])),

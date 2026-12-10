@@ -17098,6 +17098,10 @@ Adobe, Photoshop und Camera Raw sind Marken von Adobe Inc.; Kooka Pictura ist ni
         <translation>Konvertieren in lineares Bild</translation>
     </message>
     <message>
+        <source>Use Lossy Compression</source>
+        <translation>Verlustbehaftete Komprimierung verwenden</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>

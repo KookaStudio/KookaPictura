@@ -13,9 +13,9 @@ use super::levels::{self, Area, Levels};
 use super::tiff::{Order, Tiff};
 use super::vendor::camera_color;
 use super::{
-    cfa_pattern, chunk, decode_plane, default_crop, layout, ljpeg, raw_ifd, to_usize, CfaPattern,
-    DngImage, Layout, Tags, BITS_PER_SAMPLE, CFA_PATTERN, COMPRESSION, DNG_VERSION, IMAGE_LENGTH,
-    IMAGE_WIDTH, MAKE, ORIENTATION, PHOTOMETRIC, PHOTOMETRIC_CFA, SAMPLES_PER_PIXEL,
+    chunk, decode_plane, default_crop, layout, ljpeg, raw_ifd, rgb_cfa_pattern, to_usize,
+    CfaPattern, DngImage, Layout, Tags, BITS_PER_SAMPLE, CFA_PATTERN, COMPRESSION, DNG_VERSION,
+    IMAGE_LENGTH, IMAGE_WIDTH, MAKE, ORIENTATION, PHOTOMETRIC, PHOTOMETRIC_CFA, SAMPLES_PER_PIXEL,
     STRIP_BYTE_COUNTS, STRIP_OFFSETS,
 };
 use rayon::prelude::*;
@@ -305,12 +305,13 @@ pub(super) fn read_arw(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         return Err(invalid("sensor plane exceeds the allocation budget"));
     }
     let cfa = if tags.ifd.get(CFA_PATTERN).is_some() {
-        cfa_pattern(&tags)?
+        rgb_cfa_pattern(&tags)?
     } else {
         CfaPattern {
             width: 2,
             height: 2,
             colors: vec![0, 1, 1, 2],
+            reduction: None,
         }
     };
     if cfa.width != 2 || cfa.height != 2 {

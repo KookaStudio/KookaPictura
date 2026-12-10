@@ -169,6 +169,7 @@ fn layout(records: &[(u16, &[u8])]) -> Result<Layout, PsdError> {
             width: 6,
             height: 6,
             colors,
+            reduction: None,
         }));
     }
     if second & 8 == 0 {
@@ -198,6 +199,7 @@ fn layout(records: &[(u16, &[u8])]) -> Result<Layout, PsdError> {
         width: 2,
         height: 2,
         colors,
+        reduction: None,
     }))
 }
 
@@ -742,6 +744,7 @@ fn libraw_cfa(
         width: 2,
         height: 2,
         colors,
+        reduction: None,
     }
 }
 

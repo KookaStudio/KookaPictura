@@ -136,6 +136,8 @@ private slots:
     void saveOptionsDefaults();
     void saveImageWritesDng();
     void declinedReplaceWritesNothing();
+    void lossyNeedsCameraRaw66();
+    void lossyCheckboxWritesLossyDng();
 
 private:
     std::function<bool(QDialog&)> driver(Seen* seen, bool accept);
@@ -530,7 +532,7 @@ void RawOpenTest::saveOptionsDefaults()
     const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
     QString folder, name, status;
     int compatibility = -1, preview = -1, rawDialogs = 0;
-    bool embed = true, linear = true;
+    bool embed = true, linear = true, lossy = true, lossyEnabled = false;
     window_->setImportDialogDriverForTest(saveImageDriver(
         [&](RawSaveOptionsDialog& options) {
             folder = options.findChild<QLineEdit*>(QStringLiteral("rawSaveFolder"))->text();
@@ -539,6 +541,9 @@ void RawOpenTest::saveOptionsDefaults()
             preview = options.preview();
             embed = options.embedOriginal();
             linear = options.linear();
+            lossy = options.lossy();
+            lossyEnabled =
+                options.findChild<QCheckBox*>(QStringLiteral("rawSaveLossy"))->isEnabled();
             return false;
         },
         false, &status, &rawDialogs));
@@ -552,6 +557,8 @@ void RawOpenTest::saveOptionsDefaults()
     QCOMPARE(preview, 1);
     QVERIFY(!embed);
     QVERIFY(!linear);
+    QVERIFY(!lossy);
+    QVERIFY(lossyEnabled);
     QVERIFY(status.isEmpty());
 }
 
@@ -600,6 +607,85 @@ void RawOpenTest::declinedReplaceWritesNothing()
     QCOMPARE(rawDialogs, 1);
     QCOMPARE(readFile(taken), QByteArray("keep"));
     QVERIFY(status.isEmpty());
+}
+
+// raw_save_lossy_compatibility
+void RawOpenTest::lossyNeedsCameraRaw66()
+{
+    QTemporaryDir dir;
+    RawSaveOptionsDialog options(dir.filePath(QStringLiteral("shot.dng")));
+    auto* lossy = options.findChild<QCheckBox*>(QStringLiteral("rawSaveLossy"));
+    auto* compatibility = options.findChild<QComboBox*>(QStringLiteral("rawSaveCompatibility"));
+    QVERIFY(lossy && compatibility);
+    lossy->setChecked(true);
+    QVERIFY(options.lossy());
+    compatibility->setCurrentIndex(3);
+    QVERIFY(!lossy->isChecked());
+    QVERIFY(!lossy->isEnabled());
+    compatibility->setCurrentIndex(RawSaveOptionsDialog::kCameraRaw66);
+    QVERIFY(lossy->isEnabled());
+    QVERIFY(!lossy->isChecked());
+}
+
+namespace {
+
+// The compression (tag 259) of a little-endian DNG's first SubIFD, the image
+// the writer stores there; -1 when the layout is not found.
+int imageCompression(const QByteArray& dng)
+{
+    const auto le = [&dng](qsizetype at, int n) -> quint64 {
+        if (at < 0 || at + n > dng.size()) {
+            return 0;
+        }
+        quint64 v = 0;
+        for (int i = n - 1; i >= 0; --i) {
+            v = (v << 8) | static_cast<quint8>(dng[at + i]);
+        }
+        return v;
+    };
+    const auto find = [&](qsizetype ifd, quint16 tag) -> qsizetype {
+        const auto count = static_cast<qsizetype>(le(ifd, 2));
+        for (qsizetype i = 0; i < count; ++i) {
+            const qsizetype entry = ifd + 2 + 12 * i;
+            if (le(entry, 2) == tag) {
+                return entry;
+            }
+        }
+        return -1;
+    };
+    const auto ifd0 = static_cast<qsizetype>(le(4, 4));
+    const qsizetype sub = find(ifd0, 330);
+    if (sub < 0) {
+        return -1;
+    }
+    const auto first = static_cast<qsizetype>(
+        le(sub + 4, 4) == 1 ? le(sub + 8, 4) : le(static_cast<qsizetype>(le(sub + 8, 4)), 4));
+    const qsizetype compression = find(first, 259);
+    return compression < 0 ? -1 : static_cast<int>(le(compression + 8, 2));
+}
+
+} // namespace
+
+// raw_save_lossy_dialog
+void RawOpenTest::lossyCheckboxWritesLossyDng()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
+    QString status;
+    int rawDialogs = 0;
+    window_->setImportDialogDriverForTest(saveImageDriver(
+        [](RawSaveOptionsDialog& options) {
+            options.findChild<QLineEdit*>(QStringLiteral("rawSaveName"))
+                ->setText(QStringLiteral("lossy"));
+            options.findChild<QCheckBox*>(QStringLiteral("rawSaveLossy"))->setChecked(true);
+            return true;
+        },
+        false, &status, &rawDialogs));
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true),
+             PicturaMainWindow::OpenOutcome::Cancelled);
+    const QByteArray written = readFile(dir.filePath(QStringLiteral("lossy.dng")));
+    QVERIFY2(written.startsWith(QByteArray("II*\0", 4)), qPrintable(status));
+    QCOMPARE(imageCompression(written), 34892);
 }
 
 namespace picturaQtTest_RawOpenTest {

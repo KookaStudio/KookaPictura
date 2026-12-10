@@ -3,6 +3,7 @@
 #![allow(clippy::duplicate_mod)]
 
 mod dng_camera_colour;
+mod dng_codecs;
 mod dng_demosaic;
 mod dng_linear;
 mod dng_reader;

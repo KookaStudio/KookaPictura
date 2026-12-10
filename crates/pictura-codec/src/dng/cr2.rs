@@ -291,6 +291,7 @@ pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
             width: 2,
             height: 2,
             colors: rggb_from_sensor_corner(area),
+            reduction: None,
         },
         fuji_width: None,
         default_crop: DngCrop {

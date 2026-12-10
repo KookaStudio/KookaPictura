@@ -56,7 +56,7 @@ RawSaveOptionsDialog::RawSaveOptionsDialog(const QString& defaultPath, QWidget* 
     compatibility_->addItems({tr("Camera Raw 2.4 and later"), tr("Camera Raw 4.1 and later"),
                               tr("Camera Raw 4.6 and later"), tr("Camera Raw 5.4 and later"),
                               tr("Camera Raw 6.6 and later")});
-    compatibility_->setCurrentIndex(4);
+    compatibility_->setCurrentIndex(kCameraRaw66);
     formatForm->addRow(tr("Compatibility:"), compatibility_);
     preview_ = new QComboBox(format);
     preview_->setObjectName(QStringLiteral("rawSavePreview"));
@@ -69,6 +69,19 @@ RawSaveOptionsDialog::RawSaveOptionsDialog(const QString& defaultPath, QWidget* 
     linear_ = new QCheckBox(tr("Convert to Linear Image"), format);
     linear_->setObjectName(QStringLiteral("rawSaveLinear"));
     formatForm->addRow(linear_);
+    // CS6 offers only Preserve Pixel Count; lossy DNGs are DNG 1.4 (#1796).
+    lossy_ = new QCheckBox(tr("Use Lossy Compression"), format);
+    lossy_->setObjectName(QStringLiteral("rawSaveLossy"));
+    formatForm->addRow(lossy_);
+    const auto gateLossy = [this](int index) {
+        const bool allowed = index == kCameraRaw66;
+        if (!allowed) {
+            lossy_->setChecked(false);
+        }
+        lossy_->setEnabled(allowed);
+    };
+    connect(compatibility_, &QComboBox::currentIndexChanged, this, gateLossy);
+    gateLossy(compatibility_->currentIndex());
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     auto* save = buttons->addButton(tr("Save"), QDialogButtonBox::AcceptRole);
@@ -102,6 +115,7 @@ int RawSaveOptionsDialog::compatibility() const { return compatibility_->current
 int RawSaveOptionsDialog::preview() const { return preview_->currentIndex(); }
 bool RawSaveOptionsDialog::embedOriginal() const { return embedOriginal_->isChecked(); }
 bool RawSaveOptionsDialog::linear() const { return linear_->isChecked(); }
+bool RawSaveOptionsDialog::lossy() const { return lossy_->isChecked(); }
 
 QString runRawSaveImage(QWidget* parent, PictureView* view, const QString& settings,
                         const std::function<bool(QDialog&)>& runDialog)
@@ -131,7 +145,7 @@ QString runRawSaveImage(QWidget* parent, PictureView* view, const QString& setti
         }
     }
     if (!raw_save_dng_start(*view, target, settings, options.compatibility(), options.preview(),
-                            options.embedOriginal(), options.linear())) {
+                            options.embedOriginal(), options.linear(), options.lossy())) {
         return QObject::tr("%1 was not saved: a save is already running.").arg(name);
     }
     runCancellableJob(
