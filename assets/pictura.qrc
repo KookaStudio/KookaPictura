@@ -8,6 +8,8 @@
     <file>fonts/NotoSans-MediumItalic.ttf</file>
     <file>fonts/NotoSans-SemiBoldItalic.ttf</file>
     <file>fonts/NotoSans-BoldItalic.ttf</file>
+    <file>fonts/Cantarell-Light.otf</file>
+    <file>fonts/Cinzel-Black.ttf</file>
     <file>icons/app.png</file>
     <file>icons/panel.close.light.png</file>
   </qresource>

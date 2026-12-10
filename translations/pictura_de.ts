@@ -3947,6 +3947,10 @@ GPU-Treiber: %5</translation>
 <context>
     <name>PicturaUi</name>
     <message>
+        <source>Recent Files</source>
+        <translation>Zuletzt verwendete Dateien</translation>
+    </message>
+    <message>
         <source>Protect alpha channel</source>
         <translation>Alphakanal zum Schutz</translation>
     </message>
