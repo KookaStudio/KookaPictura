@@ -113,7 +113,18 @@ void drawFitted(QPainter& painter, QRawFont face, const QString& text, qreal wid
     }
     face.setPixelSize(kProbe * width / advance);
     const QGlyphRun run = glyphRun(face, text, &advance);
-    painter.drawGlyphRun(QPointF(centreX - advance / 2.0, baseline), run);
+    // Filled outlines rather than drawGlyphRun: above Qt's glyph-cache size the
+    // raster engine's outline fallback draws nothing for a raw font, which
+    // dropped the title on a large card (#1816).
+    const QList<quint32> glyphs = run.glyphIndexes();
+    const QList<QPointF> positions = run.positions();
+    QPainterPath outline;
+    // Glyph contours may overlap (Cinzel's A), which odd-even filling would hollow.
+    outline.setFillRule(Qt::WindingFill);
+    for (qsizetype i = 0; i < glyphs.size(); ++i) {
+        outline.addPath(face.pathForGlyph(glyphs[i]).translated(positions[i]));
+    }
+    painter.fillPath(outline.translated(centreX - advance / 2.0, baseline), painter.pen().color());
 }
 
 } // namespace
