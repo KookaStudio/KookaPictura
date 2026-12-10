@@ -278,6 +278,8 @@ QString presetFileFilter(PresetType type, bool save)
     QString filters = QObject::tr("Pictura Preset Sets (*.kpset)");
     if (type == PresetType::Swatches && save) {
         filters += QObject::tr(";;Adobe Color Swatches (*.aco);;Adobe Swatch Exchange (*.ase)");
+    } else if (type == PresetType::Patterns && save) {
+        filters += QObject::tr(";;Adobe Pattern Library (*.pat)");
     } else if (!save) {
         filters += QObject::tr(";;Photoshop preset libraries (%1)").arg(QString::fromLatin1(extensions.at(int(type))));
     }

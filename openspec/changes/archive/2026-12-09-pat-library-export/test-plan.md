@@ -1,0 +1,10 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `pat_codec_modes` | Decode one independently generated `.pat` record for each documented mode, with an unsupported record between two usable ones | Every usable mode yields the expected RGBA tile and the unsupported record is skipped | `pictura-codec::bitmap_mode_decodes_set_bits_as_black`, `pictura-codec::indexed_mode_uses_interleaved_palette`, `pictura-codec::cmyk_mode_uses_inverted_ink_samples`, `pictura-codec::multichannel_and_duotone_use_the_first_plane`, `pictura-codec::lab_mode_converts_through_d50`, `pictura-codec::unsupported_mode_is_skipped_and_truncated_block_keeps_earlier` |
+| `pat_codec_depths` | Decode raw and PackBits RGB records at 1, 8, 16 and 32 bits | Each tile carries the normalized 8-bit samples and the source dimensions | `pictura-codec::bitmap_mode_decodes_set_bits_as_black`, `pictura-codec::rgb16_samples_use_the_65535_range`, `pictura-codec::rgb32_samples_use_float_range`, `pictura-codec::packbits_rgb16_decodes_rows` |
+| `pat_codec_indexed` | Decode an Indexed record with a 768-byte interleaved palette, a palette footer and no alpha plane | Palette entries resolve to their RGB values and the transparent index has zero alpha | `pictura-codec::indexed_mode_uses_interleaved_palette`, `pictura-codec::pat_indexed_standalone_decodes_palette_and_transparency` |
+| `pat_codec_export` | Write an RGB and a grayscale tile with alpha to a `.pat` library, then read it back | Order, names, dimensions, pixels and alpha match, and the records use RGB and Grayscale modes | `pictura-codec::pat_export_round_trips` |
+| `pat_codec_export_limits` | Ask the writer to export a non-pattern payload and an inconsistent raster | Both return a diagnostic and no bytes | `pictura-codec::pat_export_reports_unrepresentable_entries` |
+| `preset_ui_pattern_pat` | Save the current Patterns list (including a built-in) through the `.pat` filter and reload it | The reloaded list has the same order, names and tile pixels | `tst_preset_manager::savesPatternsAsAdobePat` |

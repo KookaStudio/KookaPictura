@@ -172,7 +172,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Smart-object Stack Modes (#591)
 - [x] Pattern fill layers using the open document's embedded patterns (#262)
 - [x] Pattern preset library import and `Edit > Define Pattern` (#262, #599)
-- [ ] Adobe pattern library export and broader format coverage (#1790)
+- [x] Adobe pattern library export and broader format coverage (#1790)
 - [x] Vector-mask path authoring: Current Path from the selected path, the Paths
   panel vector-mask row, and the outlined mask thumbnail (#261)
 - [ ] Blend-If editor: RGB and grayscale layer controls ship; pass-through groups and other color modes remain (#1791)
@@ -473,7 +473,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Gradient Editor reachable from the Gradient tool, plus opacity stops
       and a midpoint (#598)
 - [x] Define Pattern and approximate Scripted Patterns (#599)
-- [ ] Complete `.pat` library interchange (#1790)
+- [x] Complete `.pat` library interchange (#1790)
 - [x] Color-picker gamut and web alerts, and the picker preference (#600)
 - [ ] Color Libraries (PANTONE) (#600)
 - [x] The persistent HUD colour picker supports repeated left picks, an in-HUD

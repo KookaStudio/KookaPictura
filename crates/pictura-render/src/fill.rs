@@ -260,8 +260,8 @@ pub(crate) fn composite_gradient_fill(
 }
 
 /// Fallback when a pattern id is not in the document's decoded pattern library:
-/// a missing pattern, or one the decoder skipped (a non-RGB mode, a non-8-bit
-/// plane, or a malformed rectangle). It composites an opaque 50 %-grey tile so
+/// a missing pattern, or one the decoder skipped (an unsupported mode or depth,
+/// or a malformed rectangle). It composites an opaque 50 %-grey tile so
 /// the layer is visible rather than a no-op. The docs describe a
 /// placeholder-or-last-known plus a warning; this uses the grey placeholder and
 /// has no warning surface.
@@ -275,9 +275,8 @@ const PATTERN_PLACEHOLDER: [u8; 4] = [128, 128, 128, 255];
 /// is exact at scale 100.
 ///
 /// ponytail: scale != 100 uses nearest-neighbour rather than CS6's resample
-/// filter; non-RGB pattern modes and 16/32-bit planes never reach here (the
-/// codec skips them, so the placeholder renders); `phase`/origin is inferred
-/// from the layer-style convention and unverified for `PtFl`.
+/// filter; `phase`/origin is inferred from the layer-style convention and
+/// unverified for `PtFl`.
 struct Tile<'a> {
     rgba: &'a [u8],
     pw: i64,

@@ -18,7 +18,6 @@ use record::read_layer_record;
 mod stream;
 mod tagged_layers;
 
-#[cfg(test)]
 pub(crate) use decode::decode_rle_channel;
 pub(crate) use decode::inflate;
 pub(crate) use decode::{count_bytes, decode_channel_data, decode_packbits, read_rle_count};
