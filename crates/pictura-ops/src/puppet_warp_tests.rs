@@ -78,19 +78,59 @@ fn fold_depth_order() {
 #[test]
 fn warp_sampling_and_bounds() {
     let mesh = Mesh::solve(2, 1, &[pin([0.0, 0.0], [0.5, 0.0], Some(0.0), 0)], 1, 1, 0).unwrap();
-    let mut src = PixelBuffer::new(2, 1, 4);
+    let mut src = PixelBuffer::<u8>::new(2, 1, 4);
     src.data.copy_from_slice(&[255, 0, 0, 0, 0, 255, 255, 0]);
     let out = mesh.raster(&src, None, [0.0, 0.0], 1.0, 3, 1).unwrap();
     assert_eq!(out.data[1], 255);
     assert_eq!(out.data[5], 0);
     assert!((out.data[9] as i32 - 128).abs() <= 1);
-    let mask = PixelBuffer::new(2, 1, 1);
+    let mask = PixelBuffer::<u8>::new(2, 1, 1);
     let padded = Mesh::solve(2, 1, &[], 1, 1, 1).unwrap();
     let out = padded
         .raster(&mask, Some(255), [-1.0, -1.0], 1.0, 4, 3)
         .unwrap();
     assert_eq!(out.data[0], 255);
     assert_eq!(out.data[5], 0);
+}
+
+#[test]
+fn native_depth_sampling_preserves_float() {
+    let pins = [pin([0.0, 0.0], [0.0, 0.0], Some(0.0), 0)];
+    let mesh = Mesh::solve(2, 1, &pins, 1, 1, 0).unwrap();
+    let mut u16_src = PixelBuffer::<u16>::new(2, 1, 2);
+    u16_src.data.copy_from_slice(&[0, 65535, 65535, 65535]);
+    let u16_out = mesh.raster(&u16_src, None, [0.0, 0.0], 1.0, 2, 1).unwrap();
+    assert_eq!(&u16_out.data.as_slice()[..2], &[0, 65535]);
+
+    let mut f32_src = PixelBuffer::<f32>::new(2, 1, 2);
+    f32_src.data.copy_from_slice(&[-0.5, 1.5, 1.0, 1.0]);
+    let f32_out = mesh.raster(&f32_src, None, [0.0, 0.0], 1.0, 2, 1).unwrap();
+    assert_eq!(&f32_out.data.as_slice()[..2], &[-0.5, 1.5]);
+}
+
+#[test]
+fn forward_map_moves_source_points() {
+    let pins = [
+        pin([0.0, 0.0], [0.0, 0.0], Some(0.0), 0),
+        pin([10.0, 0.0], [12.0, 0.0], Some(0.0), 1),
+    ];
+    let mesh = Mesh::solve(10, 10, &pins, 1, 1, 0).unwrap();
+    assert_eq!(mesh.map_point([0.0, 0.0]), Some([0.0, 0.0]));
+    let moved = mesh.map_point([10.0, 0.0]).unwrap();
+    assert!((moved[0] - 12.0).abs() < 1e-9 && moved[1].abs() < 1e-9);
+    assert!(mesh.map_point([100.0, 100.0]).is_none());
+}
+
+#[test]
+fn outward_content_is_detected() {
+    let pins = [
+        pin([0.0, 0.0], [0.0, 0.0], Some(0.0), 0),
+        pin([10.0, 10.0], [12.0, 12.0], Some(0.0), 1),
+    ];
+    let mesh = Mesh::solve(10, 10, &pins, 1, 1, 0).unwrap();
+    assert!(!mesh.maps_inside(10, 10, 0.0));
+    let identity = Mesh::solve(10, 10, &[], 1, 1, 0).unwrap();
+    assert!(identity.maps_inside(10, 10, 0.0));
 }
 
 #[test]

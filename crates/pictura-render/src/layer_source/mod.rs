@@ -13,6 +13,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
+use pictura_codec::PUPPET_WARP_FILTER_ID;
 use pictura_core::{Document, Layer, PixelBuffer, PsdRect, SmartObject};
 
 use crate::layer_effects::{EffectPass, LayerEffects};
@@ -444,6 +445,11 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     crate::composite_plan::counters::note_source_lookup(layer);
     let so = layer.smart_object()?;
     let rect = layer.rect.clip_to(doc.width, doc.height)?;
+    let puppet = so
+        .smart_filters
+        .iter()
+        .any(|filter| filter.enabled && filter.filter_id == PUPPET_WARP_FILTER_ID);
+    let source_rect = if puppet { layer.rect } else { rect };
     let mut hasher = DefaultHasher::new();
     so.payload_digest().hash(&mut hasher);
     rect_key(layer.rect).hash(&mut hasher);
@@ -453,12 +459,17 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     key::text_state_hash().hash(&mut hasher);
     let hash = hasher.finish();
     let buffer = cached_buffer(Kind::Filtered, hash, || {
-        let base = crate::smart_source::render_smart_source(so, layer.rect, rect)?;
-        Some(crate::smart_filter::apply_smart_filter_chain(
+        let base = crate::smart_source::render_smart_source(so, layer.rect, source_rect)?;
+        let filtered = crate::smart_filter::apply_smart_filter_chain(
             &base,
             &so.smart_filters,
             so.smart_filters_enabled,
-        ))
+        );
+        if source_rect == rect {
+            Some(filtered)
+        } else {
+            crop_buffer(&filtered, source_rect, rect)
+        }
     })?;
     Some(CachedBuffer {
         rect,
@@ -466,6 +477,29 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         content: hash,
         retain: true,
     })
+}
+
+fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Option<PixelBuffer> {
+    let x = usize::try_from(rect.left.checked_sub(source_rect.left)?).ok()?;
+    let y = usize::try_from(rect.top.checked_sub(source_rect.top)?).ok()?;
+    let width = usize::try_from(rect.width()).ok()?;
+    let height = usize::try_from(rect.height()).ok()?;
+    if x.checked_add(width)? > source.width as usize
+        || y.checked_add(height)? > source.height as usize
+    {
+        return None;
+    }
+    let mut out = PixelBuffer::new(width as u32, height as u32, source.channels);
+    let source_plane = source.pixel_count();
+    let dest_plane = width * height;
+    for channel in 0..source.channels as usize {
+        for row in 0..height {
+            let from = channel * source_plane + (y + row) * source.width as usize + x;
+            let to = channel * dest_plane + row * width;
+            out.data[to..to + width].copy_from_slice(&source.data[from..from + width]);
+        }
+    }
+    Some(out)
 }
 
 /// Which cached raster a GPU route needs.

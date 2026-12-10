@@ -12,6 +12,7 @@
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QSpinBox>
 
+#include "api/document_bridge.h"
 #include "api/history_api.h"
 #include "api/paint_bridge.h"
 #include "api/layers_bridge.h"
@@ -72,6 +73,9 @@ private slots:
     void autoRotationGesture();
     void foldPreviewCommit();
     void samplingPreviewCommit();
+    void nativeDepthTarget();
+    void vectorMaskTarget();
+    void smartObjectTarget();
 private:
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -625,6 +629,94 @@ void PuppetWarpTest::samplingPreviewCommit()
     painter.drawImage(QPoint(bounds[0], bounds[1]), preview);
     painter.end();
     QCOMPARE(view->image().convertToFormat(expected.format()), expected);
+}
+
+void PuppetWarpTest::nativeDepthTarget()
+{
+    auto* view = window_->activeView();
+    QVERIFY(pictura::convert_image_depth(*view, 16));
+    window_->registry()->refresh();
+    const int history = view->history_count();
+    const QImage before = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    deform(canvas);
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(pictura::image_depth_bits(*view), 16);
+    QCOMPARE(view->history_count(), history + 1);
+    QVERIFY(view->image() != before);
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), before);
+
+    QVERIFY(pictura::convert_image_depth(*view, 32));
+    window_->registry()->refresh();
+    const int deepHistory = view->history_count();
+    const QImage deepBefore = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    deform(canvas);
+    apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(pictura::image_depth_bits(*view), 32);
+    QCOMPARE(view->history_count(), deepHistory + 1);
+    QVERIFY(view->image() != deepBefore);
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), deepBefore);
+}
+
+void PuppetWarpTest::vectorMaskTarget()
+{
+    auto* view = window_->activeView();
+    const QString path = pictura::layer_selection_anchor(*view);
+    QVERIFY(!path.isEmpty());
+    QVERIFY(pictura::vector_mask_add(*view, QStringLiteral("reveal-all")));
+    QVERIFY(pictura::paths_set_active(*view, -4));
+    window_->registry()->refresh();
+    auto* action = window_->registry()->action(QString::fromLatin1(kCommand));
+    QVERIFY(action && action->isEnabled());
+    const int history = view->history_count();
+    const QImage before = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    deform(canvas);
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(view->history_count(), history + 1);
+    QVERIFY(pictura::vector_mask_present(*view));
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), before);
+}
+
+void PuppetWarpTest::smartObjectTarget()
+{
+    auto* view = window_->activeView();
+    const QString path = pictura::layer_selection_anchor(*view);
+    QVERIFY(!path.isEmpty());
+    QVERIFY(view->convert_to_smart_object(path));
+    window_->registry()->refresh();
+    auto* action = window_->registry()->action(QString::fromLatin1(kCommand));
+    QVERIFY(action && action->isEnabled());
+    const int history = view->history_count();
+    const QImage before = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    auto* canvas = window_->imageView();
+    QVERIFY(canvas);
+    deform(canvas);
+    auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(view->history_count(), history + 1);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Puppet Warp"));
+    QVERIFY(view->image() != before);
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
+    QCOMPARE(view->image(), before);
 }
 
 PICTURA_QT_TEST_MAIN(PuppetWarpTest)
