@@ -27,8 +27,6 @@
 #include "api/engine_bridge.h"
 
 #include "fonts.h"
-#include "import_save_coordinator.h"
-#include "start_screen.h"
 #include "panels/actions_engine_bridge.h"
 #include "panels/actions_panel.h"
 
@@ -781,41 +779,6 @@ void PicturaMainWindow::installWorkspaceOpenGesture()
     if (auto* workspace = documents_->tabs()->findChild<QStackedWidget*>()) {
         workspace->installEventFilter(this);
     }
-}
-
-void PicturaMainWindow::installStartScreen()
-{
-    QStackedWidget* area = documents_->documentArea();
-    startScreen_ = new StartScreen(area);
-    connect(startScreen_, &StartScreen::newRequested, this,
-            [this]() { registry()->dispatch(QString::fromLatin1(command_ids::FileNew)); });
-    connect(startScreen_, &StartScreen::openRequested, this,
-            [this]() { registry()->dispatch(QString::fromLatin1(command_ids::FileOpen)); });
-    connect(startScreen_, &StartScreen::recentRequested, this, [this](const QString& path) {
-        if (importSave_) {
-            importSave_->openRecent(path);
-        }
-    });
-    const auto sync = [this]() {
-        if (!startScreen_ || !documents_ || !importSave_) {
-            return;
-        }
-        const bool empty = documents_->count() == 0;
-        if (empty) {
-            startScreen_->setRecentFiles(importSave_->recentFiles());
-            startScreen_->raise();
-        }
-        startScreen_->setVisible(empty);
-    };
-    connect(documents_.get(), &DocumentRegistry::documentsChanged, startScreen_, sync);
-    connect(importSave_.get(), &ImportSaveCoordinator::recentFilesChanged, startScreen_, sync);
-    // A page change raises the new page; the card stays above the empty pane.
-    connect(area, &QStackedWidget::currentChanged, startScreen_, [this]() {
-        if (startScreen_ && startScreen_->isVisible()) {
-            startScreen_->raise();
-        }
-    });
-    sync();
 }
 
 bool PicturaMainWindow::eventFilter(QObject* watched, QEvent* event)

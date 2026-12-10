@@ -153,6 +153,8 @@ public:
 
     // Recent files (the menu actions stay on the frame until the registrar).
     const QStringList& recentFiles() const { return recent_; }
+    // Whether an open (including a PDF probe that has no tab yet) is running.
+    bool opensPending() const { return openCount_ > 0; }
     void setRecentFiles(const QStringList& files);
     void rememberRecent(const QString& path);
     void openRecent(const QString& path);
@@ -224,6 +226,7 @@ public:
 
 Q_SIGNALS:
     void recentFilesChanged();
+    void opensPendingChanged();
     void documentOpenFinished(quint64 token, int outcome, const QString& error,
                               quint32 code, bool memoryRefused);
 

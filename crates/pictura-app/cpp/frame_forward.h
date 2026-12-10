@@ -75,7 +75,6 @@ class PropertiesPanel;
 class ScriptHost;
 class SearchBar;
 struct SearchEntry;
-class StartScreen;
 class SystemInfoDialog;
 class SwatchesPanel;
 class Toolbox;

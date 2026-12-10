@@ -50,6 +50,7 @@ void ImportSaveCoordinator::beginOpenCursor()
 {
     if (openCount_++ == 0) {
         QApplication::setOverrideCursor(pictura::cursor(Qt::BusyCursor));
+        emit opensPendingChanged();
     }
 }
 
@@ -60,6 +61,7 @@ void ImportSaveCoordinator::endOpenCursor()
     }
     if (--openCount_ == 0) {
         QApplication::restoreOverrideCursor();
+        emit opensPendingChanged();
     }
 }
 

@@ -39,6 +39,7 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QFontMetrics>
+#include "start_screen.h"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QFrame>
 #include <QtGui/QResizeEvent>
@@ -313,7 +314,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     const SessionState state = pictura::loadSession();
     restoreHistoryLog(prefs);
     importSave_->loadState(state, prefs);
-    installStartScreen();
+    installStartScreen(*documents_, *importSave_, *registry());
     gpuCompute_ = prefs.gpuCompute;
     set_memory_usage_percent(prefs.memoryUsagePercent);
     set_scratch_volumes(prefs.scratchVolumes.join(QLatin1Char('\n')));
@@ -430,8 +431,9 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     // is its shortcut, so teardown disconnects it with the shortcut.
     for (QShortcut* shortcut : {hidePanels, hidePanelsBack}) {
         shortcut->setEnabled(!isTextInput(QApplication::focusWidget()));
-        connect(qApp, &QApplication::focusChanged, shortcut,
-                [shortcut](QWidget*, QWidget* now) { shortcut->setEnabled(!isTextInput(now)); });
+        connect(qApp, &QApplication::focusChanged, shortcut, [shortcut](QWidget*, QWidget* now) {
+            shortcut->setEnabled(!isTextInput(now) && !StartScreen::ownsFocus(now));
+        });
     }
     menu_->wireDocumentMenus();
     menu_->wireWindowArrange();

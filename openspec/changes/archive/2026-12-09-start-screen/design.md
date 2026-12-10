@@ -5,14 +5,15 @@
 The document area is a `QStackedWidget` whose pages change for tiling, full
 screen pages and the tab pane. The start screen is not a page: it is a plain
 child of the area, sized to the area by an event filter on its resize, and
-raised above the pages. A page change raises the new page, so the frame raises
-the card again on `currentChanged`. This keeps the stack's page logic and the
+raised above the pages. A page change raises the new page, so the card is
+raised again on `currentChanged`. This keeps the stack's page logic and the
 empty tab pane (which holds the splitter stretch) unchanged.
 
 The frame owns visibility. On `DocumentRegistry::documentsChanged` and the new
 `ImportSaveCoordinator::recentFilesChanged`, it shows the card when the
 registry has no documents and refreshes its recent list. A loading document is
-a registry entry, so the card hides as soon as an open starts.
+a registry entry, and a PDF probe holds the pending-open count, so the card
+hides as soon as an open starts.
 
 ## Drawing
 
@@ -34,7 +35,21 @@ still owns pruning.
 
 ## Fonts
 
-The two faces register lazily on first use through
-`QFontDatabase::addApplicationFont`, and the family name the database reports
-is used. The upright Noto Sans set stays the only face installed as the
-application font.
+The two faces load as `QRawFont`s from the bundled resource bytes and draw as
+kerned glyph runs. They are never registered with `QFontDatabase`, so they do
+not join the Type font pickers, and a type layer can never come to depend on a
+face that only the card loaded. The upright Noto Sans set stays the only
+registered bundled family.
+
+## Pending opens, focus and existence checks
+
+The frame-level wiring lives in `installStartScreen` (in `start_screen.cpp`),
+so the frame header stays inside its seam budget. The card hides while
+`ImportSaveCoordinator::opensPending()` holds: every open, including a PDF
+probe that has no registry entry yet, holds the open-cursor count, and the new
+`opensPendingChanged` signal fires on its edges. The window's Tab and Shift+Tab
+panel shortcuts yield while focus is inside the card, and the card cycles focus
+through its own controls. The card does not take focus on its own, so Tab still
+hides the panels in an empty workspace until a card control is focused. The
+recent paths' existence checks run on a detached thread and return through a
+`QFutureWatcher`, so a hung network stat stalls neither the GUI nor exit.
