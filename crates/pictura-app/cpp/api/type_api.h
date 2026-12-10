@@ -58,8 +58,10 @@ QVector<double> pathAt(const PictureView& view, double x, double y, double toler
 
 CharacterSetting defaultCharacterSetting();
 ParagraphSetting defaultParagraphSetting();
+/// Register `bytes` as `family`/`style`; a face registered from other bytes is
+/// kept unless `replace`.
 bool registerFont(const QString& family, const QString& style,
-                  ::rust::Slice<const std::uint8_t> bytes);
+                  ::rust::Slice<const std::uint8_t> bytes, bool replace = false);
 void setMissingGlyphProtection(bool on);
 bool missingGlyphProtection();
 void refreshMissingGlyphProtection(PictureView& view);

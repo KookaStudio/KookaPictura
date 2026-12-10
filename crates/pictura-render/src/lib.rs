@@ -321,7 +321,8 @@ mod font_instance;
 mod fonts;
 pub use fonts::{
     font_family, font_has_outlines, font_postscript_name, generation as font_registry_generation,
-    missing_glyph_protection, opentype_features, register_font, set_missing_glyph_protection,
+    missing_glyph_protection, opentype_features, register_font, replace_font,
+    set_missing_glyph_protection,
 };
 mod missing_fonts;
 pub use missing_fonts::{replace_type_fonts, REPLACEMENT_FONT};

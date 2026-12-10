@@ -78,6 +78,17 @@ impl BundledText {
         scaler_for(self.swash, &self.coords, context, size)
     }
 
+    /// Whether this face is a variable font away from its default
+    /// coordinates, whose file alone does not draw it.
+    pub(crate) fn is_non_default_instance(&self) -> bool {
+        let axes = self.ttf.variation_axes();
+        self.coords.iter().any(|&(tag, value)| {
+            axes.into_iter()
+                .find(|axis| axis.tag == tag)
+                .is_some_and(|axis| (axis.def_value - value).abs() > f32::EPSILON)
+        })
+    }
+
     /// The font file this face was parsed from.
     pub(crate) fn bytes(&self) -> &'static [u8] {
         self.bytes

@@ -275,3 +275,14 @@ fn instance_postscript_name_resolves() {
     );
     assert_eq!(font_family("GenVar-Bold").as_deref(), Some("GenVar Names"));
 }
+
+#[test]
+fn non_default_instance_is_not_embedded_in_pdf() {
+    let font = generated_variable_font("GenPdf");
+    assert!(register_font("GenVar Pdf", "Regular", font.clone()));
+    assert!(register_font("GenVar Pdf", "Bold", font));
+    let regular = face_for("GenVar Pdf", "Regular").expect("regular");
+    let bold = face_for("GenVar Pdf", "Bold").expect("bold");
+    assert!(crate::pdf_text::pdf_font(regular).is_some());
+    assert!(crate::pdf_text::pdf_font(bold).is_none());
+}
