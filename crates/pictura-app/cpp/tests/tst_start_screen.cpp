@@ -133,6 +133,7 @@ private slots:
     void brandFontsAreBundled();
     void brandFacesStayPrivate();
     void cardScalesWithArea();
+    void wordmarkDrawsAtEveryCardSize();
     void tabCyclesInsideCard();
     void pendingOpenHidesCard();
 
@@ -432,6 +433,45 @@ void StartScreenTest::cardScalesWithArea()
     checkCard(1200.0);
     // The height binds: the card keeps its aspect and its margin.
     QVERIFY(start.cardRect().height() <= 400.0 * 0.9 + 0.5);
+}
+
+void StartScreenTest::wordmarkDrawsAtEveryCardSize()
+{
+    // A large card runs the title face above Qt's glyph-cache size, where
+    // drawGlyphRun drew nothing (#1816).
+    QWidget host;
+    StartScreen start(&host);
+    host.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&host));
+    for (const QSize size : {QSize(800, 500), QSize(2400, 1600)}) {
+        host.resize(size);
+        QCOMPARE(start.geometry(), host.rect());
+        const QImage image = start.grab().toImage().convertToFormat(QImage::Format_RGB32);
+        const QRectF card = start.cardRect();
+        const qreal s = card.width() / 1112.0;
+        // The title band under "Kooka Studio": mockup x 654..1020, y 540..615.
+        const QRect band = QRectF(card.left() + 654.0 * s, card.top() + 540.0 * s,
+                                  366.0 * s, 75.0 * s)
+                               .toAlignedRect()
+                               .intersected(image.rect());
+        int titleInk = 0;
+        for (int y = band.top(); y <= band.bottom(); ++y) {
+            for (int x = band.left(); x <= band.right(); ++x) {
+                const QColor c = QColor::fromRgb(image.pixel(x, y));
+                if (qAbs(c.red() - 0x1e) < 24 && qAbs(c.green() - 0x24) < 24
+                    && qAbs(c.blue() - 0x33) < 24) {
+                    ++titleInk;
+                }
+            }
+        }
+        QVERIFY2(titleInk > band.width() * band.height() / 20,
+                 qPrintable(QStringLiteral("%1x%2: %3 title pixels in %4x%5")
+                                .arg(size.width())
+                                .arg(size.height())
+                                .arg(titleInk)
+                                .arg(band.width())
+                                .arg(band.height())));
+    }
 }
 
 namespace picturaQtTest_StartScreenTest {
