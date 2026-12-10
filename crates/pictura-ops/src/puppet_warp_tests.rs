@@ -122,6 +122,18 @@ fn forward_map_moves_source_points() {
 }
 
 #[test]
+fn outward_content_is_detected() {
+    let pins = [
+        pin([0.0, 0.0], [0.0, 0.0], Some(0.0), 0),
+        pin([10.0, 10.0], [12.0, 12.0], Some(0.0), 1),
+    ];
+    let mesh = Mesh::solve(10, 10, &pins, 1, 1, 0).unwrap();
+    assert!(!mesh.maps_inside(10, 10, 0.0));
+    let identity = Mesh::solve(10, 10, &[], 1, 1, 0).unwrap();
+    assert!(identity.maps_inside(10, 10, 0.0));
+}
+
+#[test]
 fn oversized_mesh_is_refused() {
     assert!(Mesh::solve(4_194_305, 1, &[], 1, 1, 0).is_none());
     assert!(Mesh::solve(10, 10, &[], 1, 1, i32::MAX).is_none());

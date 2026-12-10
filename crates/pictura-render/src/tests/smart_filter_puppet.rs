@@ -57,3 +57,78 @@ fn puppet_smart_filter_decodes_only_its_record() {
     };
     assert!(decode_smart_filter(&filter).is_none());
 }
+
+#[test]
+fn puppet_filter_renders_the_unclipped_source() {
+    use super::smart_object::{embedded, payload_2x2, smart_layer};
+    use pictura_core::{BitDepth, ColorMode, Document, LayerStack, PsdRect};
+
+    let layer = smart_layer(
+        "smart",
+        PsdRect {
+            left: -2,
+            top: -2,
+            right: 2,
+            bottom: 2,
+        },
+        embedded(payload_2x2([
+            [255, 0, 0],
+            [0, 255, 0],
+            [0, 0, 255],
+            [255, 255, 255],
+        ])),
+        Vec::new(),
+    );
+    let filter = SmartFilter {
+        filter_id: PUPPET_WARP_FILTER_ID,
+        name: PUPPET_WARP_FILTER_NAME.to_string(),
+        enabled: true,
+        options: encode_puppet_warp_filter(&PuppetWarpFilter {
+            pins: vec![PuppetWarpPin {
+                rest: [1.0, 1.0],
+                target: [3.0, 3.0],
+                angle: Some(0.0),
+                ordinal: 0,
+            }],
+            mode: 1,
+            density: 1,
+            expansion: 0,
+            source: [4, 4],
+        })
+        .into(),
+    };
+    let mut layer = layer;
+    assert!(pictura_codec::append_smart_filter(&mut layer, filter).is_ok());
+    let mut doc = Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers = LayerStack::from_layers(vec![layer.clone()]);
+
+    let so = layer.smart_object().expect("smart object");
+    let full =
+        crate::smart_source::render_smart_source(so, layer.rect, layer.rect).expect("full source");
+    let chained = crate::smart_filter::apply_smart_filter_chain(
+        &full,
+        &so.smart_filters,
+        so.smart_filters_enabled,
+    );
+    let mut expected = PixelBuffer::new(2, 2, chained.channels);
+    let source_plane = chained.pixel_count();
+    for channel in 0..chained.channels as usize {
+        for row in 0..2usize {
+            let from = channel * source_plane + (row + 2) * 4 + 2;
+            let to = channel * 4 + row * 2;
+            expected.data[to..to + 2].copy_from_slice(&chained.data[from..from + 2]);
+        }
+    }
+
+    let filtered = crate::layer_source::filtered_source(&layer, &doc).expect("filtered source");
+    assert_eq!(
+        filtered.rect,
+        PsdRect {
+            left: 0,
+            top: 0,
+            right: 2,
+            bottom: 2,
+        }
+    );
+    assert_eq!(filtered.buffer.data.as_slice(), expected.data.as_slice());
+}

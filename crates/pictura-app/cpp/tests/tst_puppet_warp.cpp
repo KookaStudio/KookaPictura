@@ -650,6 +650,21 @@ void PuppetWarpTest::nativeDepthTarget()
     QVERIFY(view->image() != before);
     QVERIFY(view->undo());
     QCOMPARE(view->image(), before);
+
+    QVERIFY(pictura::convert_image_depth(*view, 32));
+    window_->registry()->refresh();
+    const int deepHistory = view->history_count();
+    const QImage deepBefore = view->image();
+    QVERIFY(window_->registry()->dispatch(QString::fromLatin1(kCommand)));
+    deform(canvas);
+    apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+    QVERIFY(apply && apply->isEnabled());
+    apply->click();
+    QCOMPARE(pictura::image_depth_bits(*view), 32);
+    QCOMPARE(view->history_count(), deepHistory + 1);
+    QVERIFY(view->image() != deepBefore);
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), deepBefore);
 }
 
 void PuppetWarpTest::vectorMaskTarget()

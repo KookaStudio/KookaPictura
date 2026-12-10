@@ -333,6 +333,10 @@ pub(super) fn replace_color(
     let depth = pixels.depth();
     let planes = samples_for(pixels);
     pictura_codec::edit_layer(layer, |parts| {
+        let old_mask = parts
+            .source_channels
+            .as_ref()
+            .and_then(|store| store.planes.iter().find(|(id, _)| *id == -2).cloned());
         parts.rect = rect;
         parts.channels = planes
             .iter()
@@ -345,7 +349,13 @@ pub(super) fn replace_color(
         if depth == BitDepth::Eight {
             parts.source_channels = None;
         } else {
-            parts.source_channels = Some(SourceChannels::new(depth, rect, planes.clone()));
+            let mut next = planes;
+            if linked_mask.is_none() {
+                if let Some(mask) = old_mask {
+                    next.push(mask);
+                }
+            }
+            parts.source_channels = Some(SourceChannels::new(depth, rect, next));
         }
         if let Some(mask) = linked_mask {
             if let Some(existing) = &mut parts.mask {
@@ -385,7 +395,12 @@ pub(super) fn replace_mask(layer: &mut Layer, rect: PsdRect, pixels: &Pixels) {
     });
 }
 
-pub(super) fn replace_vector(layer: &mut Layer, subpaths: Vec<VectorSubpath>) -> bool {
+pub(super) fn replace_vector(
+    layer: &mut Layer,
+    subpaths: Vec<VectorSubpath>,
+    width: u32,
+    height: u32,
+) -> bool {
     let Some(old) = layer.vector_mask.as_ref() else {
         return false;
     };
@@ -397,5 +412,6 @@ pub(super) fn replace_vector(layer: &mut Layer, subpaths: Vec<VectorSubpath>) ->
         feather_bits: old.feather_bits,
         rows: Default::default(),
     });
+    pictura_render::sync_vector_mask_block(layer, width, height);
     true
 }

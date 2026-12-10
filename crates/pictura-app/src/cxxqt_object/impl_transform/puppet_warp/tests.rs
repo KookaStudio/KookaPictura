@@ -4,8 +4,8 @@ use crate::cxxqt_object::paths::ActivePath;
 use crate::cxxqt_object::tests::pixel_layer;
 use crate::layer_target::LayerTarget;
 use pictura_core::{
-    BitDepth, Channel, ColorMode, Document, Layer, LayerMask, LayerStack, Samples, SourceChannels,
-    VectorFillRule, VectorMask, VectorSubpath,
+    BitDepth, Channel, ColorMode, Document, Layer, LayerContent, LayerMask, LayerStack, Samples,
+    SourceChannels, VectorFillRule, VectorMask, VectorSubpath,
 };
 use pictura_ops::puppet_warp::Pin;
 
@@ -249,6 +249,7 @@ fn native_depth_target_and_commit() {
             (0, Samples::U16(vec![100, 200].into())),
             (1, Samples::U16(vec![300, 400].into())),
             (2, Samples::U16(vec![500, 600].into())),
+            (-2, Samples::U16(vec![700, 800].into())),
         ],
     );
     let rust = rust_with(doc);
@@ -270,6 +271,10 @@ fn native_depth_target_and_commit() {
         store.planes.iter().find(|(id, _)| *id == 0).unwrap().1,
         Samples::U16(vec![100, 200].into())
     );
+    assert_eq!(
+        store.planes.iter().find(|(id, _)| *id == -2).unwrap().1,
+        Samples::U16(vec![700, 800].into())
+    );
 }
 
 #[test]
@@ -289,12 +294,23 @@ fn native_depth_commit_preserves_float() {
     let pixels = pixels.unwrap();
     let pins = [Pin {
         rest: [0.0, 0.0],
-        target: [0.0, 0.0],
+        target: [1.0, 0.0],
         angle: Some(0.0),
         ordinal: 0,
     }];
     let mesh = Mesh::solve(2, 1, &pins, 1, 1, 0).unwrap();
-    let warped = pixels.raster(&mesh, None, [0.0, 0.0], 1.0, 2, 1).unwrap();
+    assert!(!mesh.is_identity());
+    let bounds = mesh.bounds();
+    let warped = pixels
+        .raster(
+            &mesh,
+            None,
+            [f64::from(bounds.left), f64::from(bounds.top)],
+            1.0,
+            bounds.width() as u32,
+            bounds.height() as u32,
+        )
+        .unwrap();
     let mut doc = rust.session.doc.as_ref().unwrap().clone();
     let layer = &mut doc.layers[0];
     replace_color(layer, layer.rect, &warped, None, None);
@@ -335,7 +351,7 @@ fn vector_mask_target_and_commit() {
             closed: true,
             operation: 1,
             fill_rule: VectorFillRule::EvenOdd,
-            points: vec![[0, 0], [10 * 256, 0], [10 * 256, 10 * 256]],
+            points: vec![[0, 0], [20 * 256, 0], [20 * 256, 20 * 256], [0, 20 * 256]],
         }],
         ..Default::default()
     });
@@ -349,20 +365,57 @@ fn vector_mask_target_and_commit() {
     assert!(pixels.is_none());
     let vector = vector.unwrap();
     let pins = [Pin {
-        rest: [0.0, 0.0],
-        target: [5.0, 5.0],
+        rest: [8.0, 0.0],
+        target: [8.0, 5.0],
         angle: Some(0.0),
         ordinal: 0,
     }];
     let mesh = Mesh::solve(20, 20, &pins, 1, 1, 0).unwrap();
     let subpaths = warped_subpaths(&vector, binding.rect, &mesh).unwrap();
-    assert_ne!(subpaths[0].points[0], [0, 0]);
+    assert!(subpaths[0].points.len() > vector.subpaths[0].points.len());
+    assert!(subpaths[0]
+        .points
+        .iter()
+        .any(|p| (p[0] as f64 / 256.0 - 8.0).abs() < 1.0 && p[1] > 256));
     let layer = &mut rust.session.doc.as_mut().unwrap().layers[0];
-    assert!(replace_vector(layer, subpaths.clone()));
+    assert!(replace_vector(layer, subpaths.clone(), 20, 20));
     assert_eq!(
-        layer.vector_mask.as_ref().unwrap().subpaths[0].points[0],
-        subpaths[0].points[0]
+        layer.vector_mask.as_ref().unwrap().subpaths[0].points,
+        subpaths[0].points
     );
+    let block = layer.extra_block(b"vmsk").expect("synced block");
+    let decoded = pictura_codec::decode_vector_mask(&block.data, 20, 20).unwrap();
+    assert!(decoded.subpaths[0].points.len() >= subpaths[0].points.len());
+    for (decoded, expected) in decoded.subpaths[0].points.iter().zip(&subpaths[0].points) {
+        assert!((decoded[0] - expected[0]).abs() <= 2);
+        assert!((decoded[1] - expected[1]).abs() <= 2);
+    }
+}
+
+#[test]
+fn target_rejects_non_pixel_masks_and_linked_sets() {
+    let mut adjustment = Layer::new(LayerContent::Adjustment(None));
+    adjustment.rect = PsdRect {
+        left: 0,
+        top: 0,
+        right: 20,
+        bottom: 20,
+    };
+    adjustment.vector_mask = Some(VectorMask::default());
+    let mut doc = Document::new(20, 20, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers = LayerStack::from_layers(vec![adjustment]);
+    let mut rust = rust_with(doc);
+    rust.active_path = ActivePath::VectorMask;
+    assert!(target::target(&rust).is_none(), "adjustment layer mask");
+
+    let mut doc = Document::new(20, 20, ColorMode::Rgb, BitDepth::Eight);
+    let mut layer = pixel_layer("px", 20, 20, (40, 120, 200));
+    layer.vector_mask = Some(VectorMask::default());
+    doc.layers = LayerStack::from_layers(vec![layer]);
+    let mut rust = rust_with(doc);
+    rust.active_path = ActivePath::VectorMask;
+    rust.session.link_sets.insert("0".to_string(), 1);
+    assert!(target::target(&rust).is_none(), "linked layer set");
 }
 
 #[test]
@@ -373,6 +426,18 @@ fn smart_object_target_and_commit() {
     let rust = rust_with(doc);
     let (binding, layer) = target::target(&rust).unwrap();
     assert_eq!(binding.kind, TargetKind::SmartObject);
+    let mut hidden = rust_with(rust.session.doc.as_ref().unwrap().clone());
+    pictura_codec::edit_layer(
+        &mut hidden.session.doc.as_mut().unwrap().layers[0],
+        |parts| {
+            parts
+                .smart_object
+                .as_mut()
+                .expect("smart object")
+                .smart_filters_enabled = false;
+        },
+    );
+    assert!(target::target(&hidden).is_none(), "hidden Smart Filters");
     let (pixels, _, _) =
         target::source_pixels(&binding, layer, rust.session.doc.as_ref().unwrap()).unwrap();
     assert!(pixels.is_some());

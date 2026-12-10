@@ -117,6 +117,17 @@ fn solved(
     if !mesh.can_raster(origin, 1.0, w, h) || offset(bounds, snap.binding.rect).is_none() {
         return None;
     }
+    if snap.binding.kind == TargetKind::SmartObject {
+        let (width, height) = snap.size();
+        if pins.iter().any(|pin| {
+            pin.target[0] < 0.0
+                || pin.target[1] < 0.0
+                || pin.target[0] > f64::from(width)
+                || pin.target[1] > f64::from(height)
+        }) {
+            return None;
+        }
+    }
     Some((
         mesh,
         Spec {
@@ -297,40 +308,74 @@ fn smart_filter(width: u32, height: u32, spec: &Spec) -> Option<SmartFilter> {
     })
 }
 
+const VECTOR_STEP_PX: f64 = 4.0;
+const VECTOR_MAX_STEPS: usize = 512;
+
 fn warped_subpaths(
     vector: &pictura_core::VectorMask,
     rect: PsdRect,
     mesh: &Mesh,
 ) -> Option<Vec<VectorSubpath>> {
     let origin = [f64::from(rect.left), f64::from(rect.top)];
-    let map_point = |point: &[i32; 2]| -> [i32; 2] {
-        let local = [
-            f64::from(point[0]) / 256.0 - origin[0],
-            f64::from(point[1]) / 256.0 - origin[1],
-        ];
+    let map_doc = |point: [f64; 2]| -> [f64; 2] {
+        let local = [point[0] - origin[0], point[1] - origin[1]];
         let moved = mesh.map_point(local).unwrap_or(local);
-        let x = (moved[0] + origin[0]) * 256.0;
-        let y = (moved[1] + origin[1]) * 256.0;
-        if !x.is_finite() || !y.is_finite() {
-            return *point;
+        [moved[0] + origin[0], moved[1] + origin[1]]
+    };
+    let to_units = |point: [f64; 2]| -> [i32; 2] {
+        if !point[0].is_finite() || !point[1].is_finite() {
+            return [0, 0];
         }
         [
-            x.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32,
-            y.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32,
+            (point[0] * 256.0)
+                .round()
+                .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32,
+            (point[1] * 256.0)
+                .round()
+                .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32,
         ]
     };
-    Some(
-        vector
-            .subpaths
-            .iter()
-            .map(|subpath| VectorSubpath {
+    let subpaths = vector
+        .subpaths
+        .iter()
+        .map(|subpath| {
+            let count = subpath.points.len();
+            let mut points = Vec::new();
+            if count > 0 {
+                let segments = if subpath.closed {
+                    count
+                } else {
+                    count.saturating_sub(1)
+                };
+                for index in 0..segments {
+                    let a = subpath.points[index];
+                    let b = subpath.points[(index + 1) % count];
+                    let (ax, ay) = (f64::from(a[0]) / 256.0, f64::from(a[1]) / 256.0);
+                    let (bx, by) = (f64::from(b[0]) / 256.0, f64::from(b[1]) / 256.0);
+                    let steps = (((bx - ax).hypot(by - ay) / VECTOR_STEP_PX).ceil() as usize)
+                        .clamp(1, VECTOR_MAX_STEPS);
+                    for step in 0..steps {
+                        let t = step as f64 / steps as f64;
+                        points.push(to_units(map_doc([ax + (bx - ax) * t, ay + (by - ay) * t])));
+                    }
+                }
+                if !subpath.closed {
+                    let a = subpath.points[count - 1];
+                    points.push(to_units(map_doc([
+                        f64::from(a[0]) / 256.0,
+                        f64::from(a[1]) / 256.0,
+                    ])));
+                }
+            }
+            VectorSubpath {
                 closed: subpath.closed,
                 operation: subpath.operation,
                 fill_rule: subpath.fill_rule,
-                points: subpath.points.iter().map(map_point).collect(),
-            })
-            .collect(),
-    )
+                points,
+            }
+        })
+        .collect();
+    Some(subpaths)
 }
 
 fn preview_rect(area: &QRect, level: u32) -> Option<(PsdRect, u64)> {
@@ -415,8 +460,9 @@ fn prepare_workspace_preview(view: &PictureView, session: &mut PuppetWarpSession
             }
             TargetKind::VectorMask => {
                 let subpaths = warped_subpaths(snap.vector.as_ref()?, snap.binding.rect, mesh)?;
+                let (width, height) = (doc.width, doc.height);
                 let layer = pictura_render::resolve_path_mut(&mut doc, &snap.binding.path)?;
-                if !replace_vector(layer, subpaths) {
+                if !replace_vector(layer, subpaths, width, height) {
                     return None;
                 }
                 governor()
@@ -616,6 +662,11 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                 if !valid(rust) {
                     return Edit::None;
                 }
+                let (width, height) = rust
+                    .session
+                    .doc
+                    .as_ref()
+                    .map_or((0, 0), |doc| (doc.width, doc.height));
                 let Some(layer) = rust
                     .session
                     .doc
@@ -624,7 +675,7 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
                 else {
                     return Edit::None;
                 };
-                if !replace_vector(layer, subpaths.clone()) {
+                if !replace_vector(layer, subpaths.clone(), width, height) {
                     return Edit::None;
                 }
                 rust.session.last_transform = None;

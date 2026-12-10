@@ -145,6 +145,8 @@ pub(super) fn target(rust: &PictureViewRust) -> Option<(Binding, &Layer)> {
     if layer.background
         || !pictura_render::is_visible_in_panel(doc, path)
         || layer.lock.contains(LockFlags::PIXELS | LockFlags::POSITION)
+        || rust.session.link_sets.contains_key(path)
+        || !matches!(layer.kind(), LayerKind::Pixel | LayerKind::SmartObject)
     {
         return None;
     }
@@ -181,10 +183,13 @@ pub(super) fn target(rust: &PictureViewRust) -> Option<(Binding, &Layer)> {
         binding.kind = TargetKind::VectorMask;
         return Some((binding, layer));
     }
-    if layer.kind() == LayerKind::SmartObject
-        && layer.smart_object().is_some()
-        && pictura_render::can_replace_smart_object_contents(doc, path)
-    {
+    if layer.kind() == LayerKind::SmartObject {
+        let object = layer.smart_object()?;
+        if !object.smart_filters_enabled
+            || !pictura_render::can_replace_smart_object_contents(doc, path)
+        {
+            return None;
+        }
         dimensions(layer.rect)?;
         binding.kind = TargetKind::SmartObject;
         return Some((binding, layer));
@@ -192,7 +197,6 @@ pub(super) fn target(rust: &PictureViewRust) -> Option<(Binding, &Layer)> {
     if layer.kind() != LayerKind::Pixel
         || layer.pixel_data_irrelevant
         || layer.lock.contains(LockFlags::TRANSPARENCY)
-        || rust.session.link_sets.contains_key(path)
         || layer.vector_mask.is_some()
     {
         return None;

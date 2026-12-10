@@ -358,6 +358,32 @@ impl Mesh {
         self.triangles.iter().rev().find_map(|t| forward(t, point))
     }
 
+    /// Whether every sampled point of the source rect maps back inside it
+    /// within `tolerance` pixels. A Smart Filter cannot grow the object's
+    /// placement, so a solve that carries source content well outside the rect
+    /// is refused.
+    pub fn maps_inside(&self, width: u32, height: u32, tolerance: f64) -> bool {
+        const GRID: usize = 16;
+        let w = f64::from(width);
+        let h = f64::from(height);
+        for row in 0..=GRID {
+            for col in 0..=GRID {
+                let point = [w * col as f64 / GRID as f64, h * row as f64 / GRID as f64];
+                let Some(mapped) = self.map_point(point) else {
+                    continue;
+                };
+                if mapped[0] < -tolerance
+                    || mapped[1] < -tolerance
+                    || mapped[0] > w + tolerance
+                    || mapped[1] > h + tolerance
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     pub fn can_raster(&self, origin: [f64; 2], scale: f64, width: u32, height: u32) -> bool {
         if !finite(origin)
             || !scale.is_finite()

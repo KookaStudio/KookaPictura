@@ -67,4 +67,7 @@ limit; the governor reserves them before allocation. Smart Filter warping is
 their existing 8-bit proxy behavior. A vector point outside the mesh keeps its
 position, which can leave distant subpaths unmoved; this is a bounded
 approximation, not Photoshop parity. A later Smart Object transform rescales
-stored pins but does not re-solve a rotated or warped placement.
+stored pins but does not re-solve a rotated or warped placement. A Smart Object
+pin target outside the object placement is refused; content pushed past the
+placement by an interior pin is clipped, because a Smart Filter cannot grow the
+layer rect.
