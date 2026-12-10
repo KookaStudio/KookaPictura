@@ -146,6 +146,16 @@ qreal cursor_detail::hotspotScale(qreal dpr)
 #endif
 }
 
+qreal cursor_detail::cursorPixelRatio(qreal deviceRatio)
+{
+#ifdef Q_OS_MACOS
+    Q_UNUSED(deviceRatio);
+    return 1.0;
+#else
+    return deviceRatio;
+#endif
+}
+
 QPoint cursor_detail::hotspotPixel(const QCursor& cursor)
 {
     const qreal dpr = cursor.pixmap().devicePixelRatio();
@@ -160,7 +170,7 @@ QCursor cursor(const QString& id, int hotX, int hotY, double degrees)
     // rather than creating one per move. Leaked so no pixmap is destroyed after
     // the application in static destruction.
     static auto* cache = new QHash<QString, QCursor>();
-    const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
+    const qreal dpr = cursor_detail::cursorPixelRatio(qApp ? qApp->devicePixelRatio() : 1.0);
     const QString key = QStringLiteral("%1|%2|%3|%4|%5")
                             .arg(id)
                             .arg(hotX)

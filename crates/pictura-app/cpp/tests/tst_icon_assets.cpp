@@ -136,6 +136,7 @@ private slots:
     void samplingActionMarksMatchHotspots();
     void cursorOffsetsTranslateArtwork();
     void cursorHotspotUsesPlatformUnits();
+    void macCursorsRenderAtOneX();
     void macStandardShapesUseSystemCursors();
     void rotatedCursorOffsetKeepsHotspot();
     void workspaceCursorArrowsMatch();
@@ -820,6 +821,24 @@ void IconAssetsTest::cursorHotspotUsesPlatformUnits()
     QCOMPARE(cursor.hotSpot(), logical * 2);
 #endif
     QCOMPARE(pictura::cursor_detail::hotspotPixel(cursor), logical * 2);
+}
+
+// AppKit drew a cursor's lone 2x representation at a pixel per point, clipped
+// to its 32 pt size, so a Retina cursor showed doubled and cut off (#1784).
+void IconAssetsTest::macCursorsRenderAtOneX()
+{
+    using pictura::cursor_detail::cursorPixelRatio;
+#ifdef Q_OS_MACOS
+    QCOMPARE(cursorPixelRatio(2.0), 1.0);
+    QCOMPARE(cursorPixelRatio(1.0), 1.0);
+    const QCursor crosshair = pictura::cursor(QStringLiteral("cursor.crosshair"));
+    QVERIFY(!crosshair.pixmap().isNull());
+    QCOMPARE(crosshair.pixmap().devicePixelRatio(), 1.0);
+    QCOMPARE(crosshair.pixmap().size(), QSize(32, 32));
+#else
+    QCOMPARE(cursorPixelRatio(2.0), 2.0);
+    QCOMPARE(cursorPixelRatio(1.0), 1.0);
+#endif
 }
 
 // On macOS the system shapes are Cocoa's own cursors, sized as Mac users
