@@ -317,6 +317,7 @@ mod type_decor;
 mod type_dynamic;
 mod type_style;
 pub use text_render::{materialize_text_rgba, render_text_layer, BundledRasterizer, BundledText};
+mod font_instance;
 mod fonts;
 pub use fonts::{
     font_family, font_has_outlines, font_postscript_name, generation as font_registry_generation,

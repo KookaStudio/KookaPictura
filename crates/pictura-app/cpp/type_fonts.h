@@ -15,6 +15,10 @@ QByteArray typeFontBytes(const QString& family, const QString& style);
 // process, so type set in it renders in it rather than in the bundled face.
 void registerTypeFont(const QString& family, const QString& style = QString());
 
+// Let the next registerTypeFont retry every face Qt could not resolve, after
+// fonts were added to the font database (a Google Fonts install).
+void retryMissingTypeFonts();
+
 // Test hooks: count the faces actually handed to the engine, and make one face
 // look unloaded so the next `registerTypeFont` resolves it again. The engine
 // keeps its copy; registering the same face twice is a no-op there.

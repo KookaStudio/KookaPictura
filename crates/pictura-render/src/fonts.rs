@@ -3,13 +3,20 @@
 //! lays out, and places its caret in the font the Character panel names.
 //! Anything not registered falls back to the bundled face.
 //!
+//! A variable font registered in a style that names one of its `fvar`
+//! instances renders at that instance's coordinates; its instances share one
+//! copy of the file's bytes.
+//!
 //! ponytail: a registered font's bytes and parsed face live for the process —
 //! bounded by the faces a user actually picks.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 
+use crate::font_instance::named_instance;
 use crate::text_render::{bundled, BundledText};
 
 struct Registered {
@@ -30,6 +37,8 @@ struct Registry {
     postscript: HashMap<String, &'static Registered>,
     /// Registration order, for deterministic fallback selection.
     order: Vec<&'static Registered>,
+    /// Font files by content hash, so a variable font's instances share one.
+    files: HashMap<u64, Vec<&'static [u8]>>,
 }
 
 /// Missing Glyph Protection is application-wide, not document or history state.
@@ -100,13 +109,20 @@ pub fn register_font(family: &str, style: &str, bytes: Vec<u8>) -> bool {
             return true;
         }
     }
-    let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+    let bytes = shared_bytes(bytes);
     let Some(face) = BundledText::from_bytes(bytes) else {
         return false;
     };
     let postscript = face
         .postscript_name()
         .unwrap_or_else(|| family.split_whitespace().collect());
+    let (face, postscript) = match named_instance(face.ttf(), style, &postscript) {
+        Some(instance) => match BundledText::at_coords(bytes, instance.coords) {
+            Some(at) => (at, instance.postscript),
+            None => return false,
+        },
+        None => (face, postscript),
+    };
     let entry: &'static Registered = Box::leak(Box::new(Registered {
         family: family.to_string(),
         postscript,
@@ -125,6 +141,28 @@ pub fn register_font(family: &str, style: &str, bytes: Vec<u8>) -> bool {
     registry.order.push(entry);
     REGISTRY_GENERATION.fetch_add(1, Ordering::Relaxed);
     true
+}
+
+/// One process-lifetime copy of `bytes`, shared by every face registered
+/// from the same file.
+fn shared_bytes(bytes: Vec<u8>) -> &'static [u8] {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let hash = hasher.finish();
+    if let Ok(registry) = registry().read() {
+        if let Some(same) = registry
+            .files
+            .get(&hash)
+            .and_then(|files| files.iter().find(|f| **f == bytes.as_slice()))
+        {
+            return same;
+        }
+    }
+    let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+    if let Ok(mut registry) = registry().write() {
+        registry.files.entry(hash).or_default().push(leaked);
+    }
+    leaked
 }
 
 /// The face for a family (or PostScript name) and style, else the family's

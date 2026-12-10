@@ -1,7 +1,7 @@
 // Host fonts for the Type tools: Qt resolves the family the options bar names,
 // and its tables are reassembled into an sfnt the engine shapes and
-// rasterizes. ponytail: a variable font's named instance arrives as the
-// variable font, so it renders as the default instance.
+// rasterizes. A variable font arrives whole; the engine picks the named
+// instance its style names.
 
 #include "type_fonts.h"
 
@@ -60,6 +60,13 @@ quint32 checksum(const QByteArray& data)
 
 // Family+style faces already handed to the engine (or tried).
 QSet<QString>& tried()
+{
+    static QSet<QString> faces;
+    return faces;
+}
+
+// Family+style faces Qt could not resolve when tried.
+QSet<QString>& failed()
 {
     static QSet<QString> faces;
     return faces;
@@ -166,12 +173,22 @@ void registerTypeFont(const QString& family, const QString& style)
     tried().insert(key);
     familiesTried().insert(family);
     const QByteArray bytes = typeFontBytes(family, style);
-    if (!bytes.isEmpty()) {
+    if (bytes.isEmpty()) {
+        failed().insert(key);
+    } else {
         ++loadCount();
         pictura::type_api::registerFont(family, style, ::rust::Slice<const std::uint8_t>(
                                        reinterpret_cast<const std::uint8_t*>(bytes.constData()),
                                        std::size_t(bytes.size())));
     }
+}
+
+void retryMissingTypeFonts()
+{
+    for (const QString& key : std::as_const(failed())) {
+        tried().remove(key);
+    }
+    failed().clear();
 }
 
 int typeFontLoadCountForTest()

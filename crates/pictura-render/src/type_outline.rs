@@ -96,11 +96,7 @@ fn flat_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
             let (x, y) = (f64::from(p.x), -f64::from(p.y));
             to_doc((pen_x + m[0] * x + m[2] * y, pen_y + m[1] * x + m[3] * y))
         };
-        let mut scaler = context
-            .builder(face.swash())
-            .size(run.size)
-            .hint(false)
-            .build();
+        let mut scaler = face.scaler(&mut context, run.size);
         let Some(mut outline) = scaler.scale_outline(glyph.id) else {
             continue;
         };
@@ -144,11 +140,7 @@ fn on_path_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
             let (mx, my) = (m[0] * x + m[2] * y, m[1] * x + m[3] * y);
             (glyph.x + cos * mx - sin * my, glyph.y + sin * mx + cos * my)
         };
-        let mut scaler = context
-            .builder(face.swash())
-            .size(run.size)
-            .hint(false)
-            .build();
+        let mut scaler = face.scaler(&mut context, run.size);
         let Some(mut outline) = scaler.scale_outline(glyph.id) else {
             continue;
         };
@@ -179,11 +171,7 @@ fn block_paths(spec: &TypeSpec) -> Option<Vec<Subpath>> {
             let (x, y) = (f64::from(p.x), -f64::from(p.y));
             (pen_x + m[0] * x + m[2] * y, pen_y + m[1] * x + m[3] * y)
         };
-        let mut scaler = context
-            .builder(face.swash())
-            .size(layout.run.size)
-            .hint(false)
-            .build();
+        let mut scaler = face.scaler(&mut context, layout.run.size);
         let Some(mut outline) = scaler.scale_outline(glyph.glyph.id) else {
             continue;
         };

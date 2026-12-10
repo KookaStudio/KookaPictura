@@ -32,6 +32,9 @@ pub struct BundledText {
     ttf: ttf_parser::Face<'static>,
     face: rustybuzz::Face<'static>,
     swash: FontRef<'static>,
+    /// A variable font's axis coordinates (user units); empty for the
+    /// default instance.
+    coords: Vec<(ttf_parser::Tag, f32)>,
 }
 
 impl BundledText {
@@ -42,15 +45,37 @@ impl BundledText {
 
     /// Parse any font's bytes (face 0) the same way as the bundled face.
     pub(crate) fn from_bytes(bytes: &'static [u8]) -> Option<Self> {
-        let ttf = ttf_parser::Face::parse(bytes, 0).ok()?;
-        let face = rustybuzz::Face::from_slice(bytes, 0)?;
+        Self::at_coords(bytes, Vec::new())
+    }
+
+    /// [`Self::from_bytes`] at a variable font's axis coordinates.
+    pub(crate) fn at_coords(
+        bytes: &'static [u8],
+        coords: Vec<(ttf_parser::Tag, f32)>,
+    ) -> Option<Self> {
+        let mut ttf = ttf_parser::Face::parse(bytes, 0).ok()?;
+        let mut face = rustybuzz::Face::from_slice(bytes, 0)?;
         let swash = FontRef::from_index(bytes, 0)?;
+        for &(tag, value) in &coords {
+            ttf.set_variation(tag, value);
+            face.set_variation(tag, value);
+        }
         Some(Self {
             bytes,
             ttf,
             face,
             swash,
+            coords,
         })
+    }
+
+    /// An unhinted swash scaler at `size` and this face's coordinates.
+    pub(crate) fn scaler<'a>(
+        &self,
+        context: &'a mut ScaleContext,
+        size: f32,
+    ) -> swash::scale::Scaler<'a> {
+        scaler_for(self.swash, &self.coords, context, size)
     }
 
     /// The font file this face was parsed from.
@@ -60,10 +85,6 @@ impl BundledText {
 
     pub(crate) fn ttf(&self) -> &ttf_parser::Face<'static> {
         &self.ttf
-    }
-
-    pub(crate) fn swash(&self) -> FontRef<'static> {
-        self.swash
     }
 
     pub(crate) fn shaper(&self) -> &rustybuzz::Face<'static> {
@@ -84,6 +105,7 @@ impl BundledText {
         BundledRasterizer {
             ttf: &self.ttf,
             swash: self.swash,
+            coords: &self.coords,
         }
     }
 
@@ -186,6 +208,21 @@ impl BundledText {
 pub struct BundledRasterizer<'a> {
     ttf: &'a ttf_parser::Face<'static>,
     swash: FontRef<'static>,
+    coords: &'a [(ttf_parser::Tag, f32)],
+}
+
+fn scaler_for<'a>(
+    font: FontRef<'static>,
+    coords: &[(ttf_parser::Tag, f32)],
+    context: &'a mut ScaleContext,
+    size: f32,
+) -> swash::scale::Scaler<'a> {
+    context
+        .builder(font)
+        .size(size)
+        .hint(false)
+        .variations(coords.iter().map(|&(tag, value)| (tag.0, value)))
+        .build()
 }
 
 impl BundledRasterizer<'_> {
@@ -220,11 +257,7 @@ impl BundledRasterizer<'_> {
         // ponytail: fresh ScaleContext per glyph under `rasterize(&self)`; cache
         // one per thread if profiling shows scaling cost.
         let mut context = ScaleContext::new();
-        let mut scaler = context
-            .builder(self.swash)
-            .size(request.px_size)
-            .hint(false)
-            .build();
+        let mut scaler = scaler_for(self.swash, self.coords, &mut context, request.px_size);
         let mut render = Render::new(&[Source::Outline]);
         render.transform(transform).embolden(embolden);
         render.offset(Vector::new(request.subpixel_x, request.subpixel_y));
