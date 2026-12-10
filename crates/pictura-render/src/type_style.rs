@@ -468,7 +468,9 @@ type ProfileCache = Mutex<HashMap<(usize, u16), Option<Profile>>>;
 /// `glyph`'s band profile, cached per face and glyph for the process.
 fn profile(face: &BundledText, glyph: u16) -> Option<Profile> {
     static CACHE: OnceLock<ProfileCache> = OnceLock::new();
-    let key = (face.bytes().as_ptr() as usize, glyph);
+    // Instances of one variable font share bytes, so key on the face itself
+    // (registered faces live for the process).
+    let key = (std::ptr::from_ref(face) as usize, glyph);
     let cache = CACHE.get_or_init(Default::default);
     if let Some(hit) = cache.lock().ok()?.get(&key) {
         return *hit;

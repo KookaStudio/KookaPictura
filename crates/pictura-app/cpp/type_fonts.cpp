@@ -1,7 +1,7 @@
 // Host fonts for the Type tools: Qt resolves the family the options bar names,
 // and its tables are reassembled into an sfnt the engine shapes and
-// rasterizes. ponytail: a variable font's named instance arrives as the
-// variable font, so it renders as the default instance.
+// rasterizes. A variable font arrives whole; the engine picks the named
+// instance its style names.
 
 #include "type_fonts.h"
 
@@ -60,6 +60,13 @@ quint32 checksum(const QByteArray& data)
 
 // Family+style faces already handed to the engine (or tried).
 QSet<QString>& tried()
+{
+    static QSet<QString> faces;
+    return faces;
+}
+
+// Family+style faces Qt could not resolve when tried.
+QSet<QString>& failed()
 {
     static QSet<QString> faces;
     return faces;
@@ -166,11 +173,64 @@ void registerTypeFont(const QString& family, const QString& style)
     tried().insert(key);
     familiesTried().insert(family);
     const QByteArray bytes = typeFontBytes(family, style);
-    if (!bytes.isEmpty()) {
+    if (bytes.isEmpty()) {
+        failed().insert(key);
+    } else {
         ++loadCount();
         pictura::type_api::registerFont(family, style, ::rust::Slice<const std::uint8_t>(
                                        reinterpret_cast<const std::uint8_t*>(bytes.constData()),
                                        std::size_t(bytes.size())));
+    }
+}
+
+namespace {
+
+// fontIsInstalled's answers, kept for the process until fonts are added.
+QHash<QString, bool>& installedCache()
+{
+    static QHash<QString, bool> cache;
+    return cache;
+}
+
+QString spacelessLower(QString name)
+{
+    return name.remove(QLatin1Char(' ')).toLower();
+}
+
+} // namespace
+
+void typeFontsAdded(const QStringList& families)
+{
+    installedCache().clear();
+    QSet<QString> added;
+    for (const QString& family : families) {
+        added.insert(spacelessLower(family));
+    }
+    const QSet<QString> keys = tried();
+    for (const QString& key : keys) {
+        const QString family = key.section(QLatin1Char('|'), 0, 0);
+        const QString style = key.section(QLatin1Char('|'), 1);
+        const bool named = added.contains(spacelessLower(family))
+            || added.contains(spacelessLower(family.section(QLatin1Char('-'), 0, 0)));
+        if (!named && !failed().contains(key)) {
+            continue;
+        }
+        failed().remove(key);
+        familiesTried().remove(family);
+        // Under the name it was asked for, which may be a PostScript name, so
+        // the engine replaces the stand-in Qt resolved before the install.
+        const QByteArray bytes = typeFontBytes(familyForFontName(family), style);
+        if (bytes.isEmpty()) {
+            failed().insert(key);
+            continue;
+        }
+        familiesTried().insert(family);
+        ++loadCount();
+        pictura::type_api::registerFont(family, style,
+                                        ::rust::Slice<const std::uint8_t>(
+                                            reinterpret_cast<const std::uint8_t*>(bytes.constData()),
+                                            std::size_t(bytes.size())),
+                                        true);
     }
 }
 
@@ -258,9 +318,8 @@ QString familyForFontName(const QString& name)
 
 bool fontIsInstalled(const QString& name)
 {
-    // ponytail: cached for the process; a font installed while Pictura runs
-    // stays missing until a restart.
-    static QHash<QString, bool> cache;
+    // Cached for the process; typeFontsAdded() clears it after an install.
+    QHash<QString, bool>& cache = installedCache();
     if (name.isEmpty()) {
         return true;
     }

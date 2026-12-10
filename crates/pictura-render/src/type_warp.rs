@@ -103,11 +103,7 @@ fn geometry(spec: &TypeSpec, normalize_winding: bool) -> Option<Geometry> {
     let mut glyphs = Vec::new();
     for glyph in layout.lines.iter().flat_map(|line| &line.glyphs) {
         let face = faces.get(glyph.face as usize).copied().unwrap_or(bundled);
-        let mut scaler = context
-            .builder(face.swash())
-            .size(run.size)
-            .hint(false)
-            .build();
+        let mut scaler = face.scaler(&mut context, run.size);
         let Some(mut outline) = scaler.scale_outline(glyph.id) else {
             continue;
         };

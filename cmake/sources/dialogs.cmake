@@ -18,6 +18,12 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/debug_toolset_panel.h
     crates/pictura-app/cpp/design_system_dialog.cpp
     crates/pictura-app/cpp/design_system_dialog.h
+    crates/pictura-app/cpp/google_fonts_catalogue.cpp
+    crates/pictura-app/cpp/google_fonts_catalogue.h
+    crates/pictura-app/cpp/google_fonts_dialog.cpp
+    crates/pictura-app/cpp/google_fonts_dialog.h
+    crates/pictura-app/cpp/google_fonts_store.cpp
+    crates/pictura-app/cpp/google_fonts_store.h
     crates/pictura-app/cpp/design_system_dialog_pages.cpp
     crates/pictura-app/cpp/dialog_chrome.cpp
     crates/pictura-app/cpp/dialog_chrome.h

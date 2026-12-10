@@ -192,8 +192,13 @@ pub mod ffi {
         /// The default paragraph attribute set for new type, matching the model.
         fn type_default_paragraph_setting() -> ParagraphSetting;
 
-        /// Register `bytes` (an sfnt Qt resolved for `family` and `style`) so type set in that face renders in it; false for bytes that do not parse.
-        fn type_register_font(family: &QString, style: &QString, bytes: &[u8]) -> bool;
+        /// Register `bytes` (an sfnt Qt resolved for `family` and `style`) so type set in that face renders in it; `replace` swaps out a face registered from other bytes, otherwise it is kept. False for bytes that do not parse.
+        fn type_register_font(
+            family: &QString,
+            style: &QString,
+            bytes: &[u8],
+            replace: bool,
+        ) -> bool;
 
         /// Which of the Character panel's eight OpenType features
         /// `family`/`style`'s face carries: bit 0 Standard Ligatures,

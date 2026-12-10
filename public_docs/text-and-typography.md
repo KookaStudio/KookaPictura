@@ -34,6 +34,8 @@ Select the text you want to change, by dragging over it or pressing `Ctrl+A` for
 
   ![The font style list](images/font-style-list.png)
 
+To get more fonts, choose **Type ▸ Browse Google Fonts…**. See [Google Fonts](google-fonts.md).
+
 Here is the same text in a script font:
 
 ![League Script at 72 px](images/type-font-script.jpg)
@@ -85,3 +87,4 @@ copy of the text layer if you may need to edit it later.
   except with History.
 - Use **Paragraph Styles** and **Character Styles** to apply the same look to many pieces of text.
 - Open the **Glyphs** panel to insert symbols and special characters.
+- If a document uses a font you don't have, the warning on opening can find it in [Google Fonts](google-fonts.md).

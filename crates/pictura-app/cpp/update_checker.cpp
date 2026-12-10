@@ -30,6 +30,8 @@ bool endpointAllowed(const QUrl& url)
         || host == QStringLiteral("::1") || host == QStringLiteral("[::1]");
 }
 
+} // namespace
+
 bool processModeDisallowsNetwork()
 {
     for (const QString& argument : QCoreApplication::arguments()) {
@@ -41,8 +43,6 @@ bool processModeDisallowsNetwork()
     }
     return false;
 }
-
-} // namespace
 
 UpdateCheckSettings updateCheckSettingsFromEnvironment(bool automaticChecksEnabled,
                                                         PackageMethod packageMethod,

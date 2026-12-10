@@ -39,8 +39,18 @@ pub(super) fn type_preview_rect(
         })
 }
 
-pub(super) fn type_register_font(family: &QString, style: &QString, bytes: &[u8]) -> bool {
-    pictura_render::register_font(&family.to_string(), &style.to_string(), bytes.to_vec())
+pub(super) fn type_register_font(
+    family: &QString,
+    style: &QString,
+    bytes: &[u8],
+    replace: bool,
+) -> bool {
+    let (family, style) = (family.to_string(), style.to_string());
+    if replace {
+        pictura_render::replace_font(&family, &style, bytes.to_vec())
+    } else {
+        pictura_render::register_font(&family, &style, bytes.to_vec())
+    }
 }
 
 pub(super) fn type_font_opentype_features(family: &QString, style: &QString) -> u32 {

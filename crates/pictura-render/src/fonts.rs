@@ -3,13 +3,20 @@
 //! lays out, and places its caret in the font the Character panel names.
 //! Anything not registered falls back to the bundled face.
 //!
+//! A variable font registered in a style that names one of its `fvar`
+//! instances renders at that instance's coordinates; its instances share one
+//! copy of the file's bytes.
+//!
 //! ponytail: a registered font's bytes and parsed face live for the process —
 //! bounded by the faces a user actually picks.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 
+use crate::font_instance::named_instance;
 use crate::text_render::{bundled, BundledText};
 
 struct Registered {
@@ -30,6 +37,8 @@ struct Registry {
     postscript: HashMap<String, &'static Registered>,
     /// Registration order, for deterministic fallback selection.
     order: Vec<&'static Registered>,
+    /// Font files by content hash, so a variable font's instances share one.
+    files: HashMap<u64, Vec<&'static [u8]>>,
 }
 
 /// Missing Glyph Protection is application-wide, not document or history state.
@@ -86,27 +95,47 @@ fn lookup(family: &str, style: &str) -> Option<&'static Registered> {
 }
 
 /// Register `bytes` (an sfnt) as `family` in `style`, also reachable by its
-/// PostScript name. True when the face is (already) registered; false for
-/// bytes that do not parse.
+/// PostScript name. A face already registered under that family and style is
+/// kept. True when a face is registered; false for bytes that do not parse.
 pub fn register_font(family: &str, style: &str, bytes: Vec<u8>) -> bool {
+    register(family, style, bytes, false)
+}
+
+/// Register `bytes` as `family` in `style` like [`register_font`], replacing
+/// a face registered from different bytes, so a font installed after a
+/// stand-in was registered under its name takes over. The same bytes again
+/// change nothing.
+pub fn replace_font(family: &str, style: &str, bytes: Vec<u8>) -> bool {
+    register(family, style, bytes, true)
+}
+
+fn register(family: &str, style: &str, bytes: Vec<u8>, replace: bool) -> bool {
     if family.trim().is_empty() {
         return false;
     }
-    {
+    let bytes = shared_bytes(bytes);
+    let existing = {
         let Ok(registry) = registry().read() else {
             return false;
         };
-        if registry.faces.contains_key(&face_key(family, style)) {
-            return true;
-        }
+        registry.faces.get(&face_key(family, style)).copied()
+    };
+    if existing.is_some_and(|entry| !replace || std::ptr::eq(entry.face.bytes(), bytes)) {
+        return true;
     }
-    let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
     let Some(face) = BundledText::from_bytes(bytes) else {
         return false;
     };
     let postscript = face
         .postscript_name()
         .unwrap_or_else(|| family.split_whitespace().collect());
+    let (face, postscript) = match named_instance(face.ttf(), style, &postscript) {
+        Some(instance) => match BundledText::at_coords(bytes, instance.coords) {
+            Some(at) => (at, instance.postscript),
+            None => return false,
+        },
+        None => (face, postscript),
+    };
     let entry: &'static Registered = Box::leak(Box::new(Registered {
         family: family.to_string(),
         postscript,
@@ -115,16 +144,52 @@ pub fn register_font(family: &str, style: &str, bytes: Vec<u8>) -> bool {
     let Ok(mut registry) = registry().write() else {
         return false;
     };
-    registry.faces.insert(face_key(family, style), entry);
+    let replaced = registry.faces.insert(face_key(family, style), entry);
     let normalized_style = key(style);
     if normalized_style.is_empty() || normalized_style == "regular" {
         registry.regular.insert(key(family), entry);
     }
-    registry.families.entry(key(family)).or_insert(entry);
+    let first = registry.families.entry(key(family)).or_insert(entry);
+    if replaced.is_some_and(|old| std::ptr::eq(*first, old)) {
+        *first = entry;
+    }
+    if let Some(old) = replaced {
+        if registry
+            .postscript
+            .get(&key(&old.postscript))
+            .is_some_and(|e| std::ptr::eq(*e, old))
+        {
+            registry.postscript.remove(&key(&old.postscript));
+        }
+        registry.regular.retain(|_, e| !std::ptr::eq(*e, old));
+        registry.order.retain(|e| !std::ptr::eq(*e, old));
+    }
     registry.postscript.insert(key(&entry.postscript), entry);
     registry.order.push(entry);
     REGISTRY_GENERATION.fetch_add(1, Ordering::Relaxed);
     true
+}
+
+/// One process-lifetime copy of `bytes`, shared by every face registered
+/// from the same file.
+fn shared_bytes(bytes: Vec<u8>) -> &'static [u8] {
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let hash = hasher.finish();
+    if let Ok(registry) = registry().read() {
+        if let Some(same) = registry
+            .files
+            .get(&hash)
+            .and_then(|files| files.iter().find(|f| **f == bytes.as_slice()))
+        {
+            return same;
+        }
+    }
+    let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+    if let Ok(mut registry) = registry().write() {
+        registry.files.entry(hash).or_default().push(leaked);
+    }
+    leaked
 }
 
 /// The face for a family (or PostScript name) and style, else the family's
@@ -217,6 +282,40 @@ mod tests {
             face_for("Unregistered Family", "").is_some(),
             "falls back to the bundled face"
         );
+    }
+
+    #[test]
+    fn new_bytes_replace_a_registered_face() {
+        let regular = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/NotoSans-Regular.ttf"
+        ))
+        .to_vec();
+        let bold = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/NotoSans-Bold.ttf"
+        ))
+        .to_vec();
+        assert!(register_font("Swap Face", "Regular", regular));
+        assert_eq!(
+            font_postscript_name("Swap Face", "Regular").as_deref(),
+            Some("NotoSans-Regular")
+        );
+        assert!(register_font("Swap Face", "Regular", bold.clone()));
+        assert_eq!(
+            font_postscript_name("Swap Face", "Regular").as_deref(),
+            Some("NotoSans-Regular")
+        );
+        let before = generation();
+        assert!(replace_font("Swap Face", "Regular", bold.clone()));
+        assert!(generation() > before);
+        assert_eq!(
+            font_postscript_name("Swap Face", "Regular").as_deref(),
+            Some("NotoSans-Bold")
+        );
+        let face = face_for("Swap Face", "").expect("face") as *const BundledText;
+        assert!(replace_font("Swap Face", "Regular", bold));
+        assert!(std::ptr::eq(face_for("Swap Face", "").expect("face"), face));
     }
 
     fn register_style_faces() {

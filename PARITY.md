@@ -340,13 +340,14 @@ Source list: Type menu and Character/Paragraph capabilities plus type on path, w
 | P-TYP-11 | Type colour picker | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TYP-12 | RTL paragraph direction and justification | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #518 |
 | P-TYP-13 | Faux bold, italic, underline, fractional widths, and tsume | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels | none | — | #517 |
-| P-TYP-14 | Variable fonts | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1518 |
+| P-TYP-14 | Variable fonts | N/A | N/A | Y | Partial | in-scope | crates/pictura-render/src/font_instance.rs | automated:pictura-render::bold_instance_renders_heavier | post-CS6:src:4; a named instance the font picker lists renders at its fvar coordinates; no axis sliders yet (#1442) | #1518 |
 | P-TYP-15 | OpenType feature UI | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp/panels/character_panel.cpp; crates/pictura-app/cpp/menu_type.cpp; crates/pictura-render/src/type_style.rs | none | The Character panel exposes eight shared toggles with per-font gating; the Type menu adds Oldstyle and Ornaments and gates on the editable target. The engine shapes all ten. | — |
 | P-TYP-16 | Dynamic text on shapes and paths | N/A | N/A | Y | Complete | in-scope | crates/pictura-render/src/type_dynamic.rs; crates/pictura-app/cpp/panels/properties_dynamic_text.cpp | none | post-CS6:src:4; Circle, Arch, Bow and On Path with an auto-fitted size, Position and Reverse Direction; preset geometry and fit are approximated; saved as plain type on a path plus a private key | — |
 | P-TYP-17 | Type masks | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-TYP-18 | Font family picker | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-TYP-19 | Type rasterisation | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | — |
 | P-TYP-20 | Dynamic Text block auto-fit | N/A | N/A | Y | Complete | in-scope | crates/pictura-render/src/type_block.rs; crates/pictura-app/cpp/panels/properties_dynamic_text.cpp | none | post-CS6:src:4; Block sizes each line to span the box and fits the stack to it, with Word Gap and Line Gap; the break and fit are approximated; horizontal type only; saved as plain paragraph type plus a private key | — |
+| P-TYP-21 | Install fonts from a font service | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/google_fonts_dialog.cpp; crates/pictura-app/cpp/google_fonts_store.cpp | automated:tst_google_fonts::installRegistersFace | post-CS6:src:4; Google Fonts from a pinned github.com/google/fonts commit in place of CC's Adobe Fonts activation: search, category/language/style filters, in-face previews, per-variant install with licence and SHA-256 provenance, restore at start, and a Find in Google Fonts route from the missing-font alert | #1442 |
 
 ### Color & bit depth
 

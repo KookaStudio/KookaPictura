@@ -25,6 +25,10 @@ struct UpdateCheckSettings {
         QStringLiteral("https://api.github.com/repos/KookaStudio/KookaPictura/releases/latest"));
 };
 
+// Whether this process's mode (headless, self-test, theme dump, MCP, GPU
+// probe) forbids network requests.
+bool processModeDisallowsNetwork();
+
 // The production settings: the endpoint can be overridden with
 // PICTURA_UPDATE_URL, automatic checks can be disabled with
 // PICTURA_DISABLE_UPDATE_CHECK, and headless/test modes disallow the network.

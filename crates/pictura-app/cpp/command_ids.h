@@ -347,6 +347,7 @@ inline constexpr char TypeRasterizeTypeLayer[] = "type.rasterize.type.layer";
 inline constexpr char TypeUpdateAllTextLayers[] = "type.update.all.text.layers";
 inline constexpr char TypePasteLoremIpsum[] = "type.paste.lorem.ipsum";
 inline constexpr char TypeReplaceAllMissingFonts[] = "type.replace.all.missing.fonts";
+inline constexpr char TypeBrowseGoogleFonts[] = "type.browse.google.fonts";
 inline constexpr char LayerAlignTop[] = "layer.align.top";
 inline constexpr char LayerAlignVerticalCenter[] = "layer.align.vertical.center";
 inline constexpr char LayerAlignBottom[] = "layer.align.bottom";

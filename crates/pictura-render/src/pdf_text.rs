@@ -191,8 +191,16 @@ fn neutral_group(group: &Layer) -> bool {
 }
 
 /// `face` as an embeddable font, without glyphs yet; `None` when its licence
-/// forbids embedding or it has neither TrueType nor CFF outlines.
-fn pdf_font(face: &BundledText) -> Option<PdfFont<'static>> {
+/// forbids embedding, it has neither TrueType nor CFF outlines, or it is a
+/// variable font's non-default instance.
+///
+/// ponytail: the embedded program is the whole font file, which a viewer
+/// draws at its default coordinates, so a named instance stays in the page
+/// image; instancing the font before embedding would let it be live text.
+pub(crate) fn pdf_font(face: &BundledText) -> Option<PdfFont<'static>> {
+    if face.is_non_default_instance() {
+        return None;
+    }
     let ttf = face.ttf();
     if ttf.permissions() == Some(ttf_parser::Permissions::Restricted) {
         return None;

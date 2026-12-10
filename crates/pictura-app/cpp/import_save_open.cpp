@@ -17,6 +17,8 @@
 #include "command_ids.h"
 #include "dialogs.h"
 #include "document_registry.h"
+#include "google_fonts_dialog.h"
+#include "google_fonts_store.h"
 #include "loading_card.h"
 #include "memory_refusal.h"
 #include "pictura_raw_dialog.h"
@@ -31,6 +33,7 @@
 #include <QtGui/QPalette>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QPushButton>
 
 #include <utility>
 
@@ -353,6 +356,21 @@ void ImportSaveCoordinator::alertMissingFonts(PictureView* view)
         QMessageBox::Ok, dialogParent_);
     box->setObjectName(QStringLiteral("missingFontsAlert"));
     box->setAttribute(Qt::WA_DeleteOnClose);
+    const GoogleFontsCatalogue& catalogue = GoogleFontsStore::instance().catalogue();
+    for (const QString& name : missing) {
+        const int index = catalogue.familyForFontName(name);
+        if (index < 0) {
+            continue;
+        }
+        const QString family = catalogue.families().at(index).name;
+        QPushButton* find = box->addButton(tr("Find in Google Fonts…"), QMessageBox::ActionRole);
+        find->setObjectName(QStringLiteral("missingFontsGoogleButton"));
+        QWidget* parent = dialogParent_;
+        connect(find, &QPushButton::clicked, box, [parent, family]() {
+            showGoogleFontsDialog(parent, family);
+        });
+        break;
+    }
     box->open();
 }
 
