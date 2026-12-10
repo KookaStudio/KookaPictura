@@ -219,7 +219,7 @@ Source list: CS6 toolbox tools (73 catalogue entries) plus named brush-engine, b
 | P-TOOL-80 | Airbrush held dabs | Y | Y | Y | Complete | in-scope | crates/pictura-paint/src | none | 20 dabs/s approximation | #1120 |
 | P-TOOL-81 | Measurement scale, presets, and exporters | N/A | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | edition:Extended-only; shipped #635 | — |
 | P-TOOL-82 | Content-Aware Scale | Y | Y | Y | Partial | in-scope | crates/pictura-render/src/document_ops/layer_ops/content_aware/; crates/pictura-app/src/cxxqt_object/impl_transform/content_aware.rs | none | Unverified forward-energy approximation with Amount and alpha-channel Protect; bounded work, no skin-tone protection; attached masks, selected pixels above 8-bit, and converted-mode layers without retained source channels are refused | #528 |
-| P-TOOL-83 | Puppet Warp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/puppet_warp_editor.cpp; crates/pictura-ops/src/puppet_warp.rs | automated:tst_puppet_warp::applyCancelUndo | Approximate CPU mesh for bounded 8-bit RGB/Gray pixels and raster user masks. Vector masks, Smart Objects, higher depths and Action replay remain | #527 |
+| P-TOOL-83 | Puppet Warp | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/puppet_warp_editor.cpp; crates/pictura-ops/src/puppet_warp.rs | automated:tst_puppet_warp::applyCancelUndo, nativeDepthTarget, vectorMaskTarget, smartObjectTarget | Approximate CPU mesh for bounded 8/16/32-bit RGB/Gray pixels, raster and vector masks, and embedded Smart Objects through a non-destructive Smart Filter. Action replay remains | #1792 |
 
 ### Selections & masking
 

@@ -83,6 +83,7 @@ pub mod preset_library;
 pub mod print_resources;
 mod probe;
 mod profile_probe;
+mod puppet_warp_filter;
 pub(crate) mod raster_metadata;
 mod read;
 mod save;
@@ -187,6 +188,10 @@ pub use pictura_raw::{
     attach_pictura_raw_filter, decode_pictura_raw_settings, encode_pictura_raw_fltr,
     pictura_raw_from_text, pictura_raw_from_xmp, pictura_raw_to_text, pictura_raw_to_xmp,
     raw_settings_key, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
+};
+pub use puppet_warp_filter::{
+    decode_puppet_warp_filter, encode_puppet_warp_filter, PuppetWarpFilter, PuppetWarpPin,
+    PUPPET_WARP_FILTER_ID, PUPPET_WARP_FILTER_NAME,
 };
 pub use read::read_psd_layer_structure;
 pub use smart_object::{
