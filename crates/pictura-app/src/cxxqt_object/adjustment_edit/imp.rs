@@ -439,6 +439,26 @@ pub(super) fn adjustment_cancel(mut view: Pin<&mut PictureView>) {
     view.as_mut().changed();
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(super) fn add_adjustment_layer(
+    view: Pin<&mut PictureView>,
+    kind: &QString,
+    name: &QString,
+    color: i32,
+    blend_key: &QString,
+    opacity: i32,
+    clipping: bool,
+) -> bool {
+    let options = super::super::impl_filters::NewLayerOptions {
+        name: name.to_string(),
+        color,
+        blend_key: blend_key.to_string(),
+        opacity,
+        clipping,
+    };
+    view.add_adjustment_with(&kind.to_string(), Some(&options))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

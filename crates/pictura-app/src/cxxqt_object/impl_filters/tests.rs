@@ -1075,3 +1075,45 @@ fn configured_auto_refuses_short_working_plane_without_mutation() {
     assert!(apply_op_active_region(&mut rust, &op, true, None, false).is_none());
     assert_eq!(rust.session.doc.as_ref().unwrap().layers[0], before);
 }
+
+#[test]
+fn new_layer_options_apply_to_adjustment_layer() {
+    use super::adjustment::{apply_new_layer_options, NewLayerOptions};
+    use pictura_core::{BlendMode, ColorLabel};
+
+    let mut layer = adjustment_layer("levels", None).expect("levels");
+    let default_name = layer.name.clone();
+    apply_new_layer_options(
+        &mut layer,
+        &NewLayerOptions {
+            name: "Tone".into(),
+            color: 1,
+            blend_key: "mul ".into(),
+            opacity: 128,
+            clipping: true,
+        },
+    );
+    assert_eq!(layer.name, "Tone");
+    assert_eq!(layer.color, ColorLabel::from_byte(1));
+    assert_eq!(layer.blend, BlendMode::Multiply);
+    assert_eq!(layer.opacity, 128);
+    assert!(layer.clipping);
+    assert!(layer.adjustment().is_some());
+
+    let mut layer = adjustment_layer("levels", None).expect("levels");
+    apply_new_layer_options(
+        &mut layer,
+        &NewLayerOptions {
+            name: String::new(),
+            color: 99,
+            blend_key: "bogus".into(),
+            opacity: 400,
+            clipping: false,
+        },
+    );
+    assert_eq!(layer.name, default_name);
+    assert_eq!(layer.color, ColorLabel::None);
+    assert_eq!(layer.blend, BlendMode::Normal);
+    assert_eq!(layer.opacity, 255);
+    assert!(!layer.clipping);
+}

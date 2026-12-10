@@ -4,6 +4,7 @@
 #include "actions_panel.h"
 #include "commands.h"
 #include "adjustment_catalogue.h"
+#include "adjustments_panel.h"
 #include "character_panel.h"
 #include "panel_host.h"
 #include "history_panel.h"
@@ -495,7 +496,15 @@ void populatePanelMenu(QMenu* menu, const QString& panelName,
                     }
                 }
             }
-            if (!command.isEmpty() && action && registry) {
+            // Adjustment rows borrow the Layer command's label and enablement
+            // but run through the panel, which reads the click's Alt state
+            // (Alt opens the New Layer dialog; the Layer command always does).
+            const bool panelRouted = row.action.startsWith(QStringLiteral("adjustment:"));
+            if (panelRouted && action && dispatch && !command.isEmpty()) {
+                const QString id = row.action;
+                QObject::connect(action, &QAction::triggered, menu,
+                                 [dispatch, id]() { dispatch(id); });
+            } else if (!command.isEmpty() && action && registry) {
                 QObject::connect(action, &QAction::triggered, menu,
                                  [registry, command]() { registry->dispatch(command); });
             }
@@ -678,6 +687,15 @@ void PanelGroup::runPanelPreference(const QString& actionId)
     }
     if (actionId == QStringLiteral("closeGroup")) {
         emit closeGroupRequested();
+        return;
+    }
+    if (actionId.startsWith(QStringLiteral("adjustment:"))) {
+        // Through the host, so a floated panel group still reaches the panel.
+        if (AdjustmentsPanel* adjustments = owningHost() ? owningHost()->adjustmentsPanel() : nullptr) {
+            // A panel-menu choice always asks first, as in CS6; only the icons
+            // create at once.
+            adjustments->requestAdjustment(actionId.mid(QStringLiteral("adjustment:").size()), true);
+        }
         return;
     }
     if (actionId == QStringLiteral("addMaskByDefault")) {

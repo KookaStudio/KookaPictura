@@ -3,6 +3,8 @@
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QMetaMethod>
 #include <QtCore/QString>
+#include <QtCore/QTimer>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QCompleter>
 #include <QtWidgets/QFontComboBox>
 
@@ -64,6 +66,29 @@ bool startWithSnapOff()
     SessionState state = loadSession();
     state.snap = false;
     return saveSession(state);
+}
+
+void driveNextDialog(const QMetaObject& type, std::function<void(QDialog*)> drive)
+{
+    QTimer::singleShot(0, [&type, drive = std::move(drive)] {
+        // Match the type: an earlier test function may leave another dialog
+        // visible, and top-level order is not stable.
+        auto matches = [&type](QWidget* widget) {
+            auto* dialog = qobject_cast<QDialog*>(widget);
+            return dialog && dialog->isVisible() && dialog->metaObject()->inherits(&type)
+                ? dialog
+                : nullptr;
+        };
+        QDialog* dialog = matches(QApplication::activeModalWidget());
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            if (!dialog) {
+                dialog = matches(widget);
+            }
+        }
+        if (dialog) {
+            drive(dialog);
+        }
+    });
 }
 
 std::unique_ptr<PicturaMainWindow> makeMainWindow(QWidget* parent)

@@ -9,6 +9,7 @@
 #include "api/layers_bridge.h"
 #include "commands.h"
 #include "frame.h"
+#include "layer_new_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/properties_panel.h"
 #include "tools.h"
@@ -19,6 +20,7 @@
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QSlider>
 
 #include "qt_test_support.h"
@@ -120,7 +122,7 @@ bool LightAdjustmentTest::selectLightLayer()
     QString path;
     for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
         const auto row = pictura::layers_api::rowAt(*view_, i);
-        if (row.hasAdjustment && row.name == QStringLiteral("Light")) {
+        if (row.hasAdjustment && row.name.startsWith(QStringLiteral("Light"))) {
             path = row.path;
             break;
         }
@@ -155,6 +157,7 @@ void LightAdjustmentTest::createsLightLayer()
     QVERIFY(action && action->isEnabled());
     QCOMPARE(action->text(), QStringLiteral("Light…"));
     const int before = pictura::layers_api::rowCount(*view_);
+    pictura::test::driveNextDialog(pictura::LayerNewDialog::staticMetaObject, [](QDialog* dialog) { dialog->accept(); });
     action->trigger();
     QCoreApplication::processEvents();
     QCOMPARE(pictura::layers_api::rowCount(*view_), before + 1);

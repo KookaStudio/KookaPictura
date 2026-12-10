@@ -798,10 +798,7 @@ bool LayersPanel::performPanelMenuAction(const QString& actionId)
     } else if (actionId == QLatin1String("panelOptions")) {
         openPanelOptions();
     } else if (actionId.startsWith(QLatin1String("adjustment:"))) {
-        const QString kind = actionId.mid(QLatin1String("adjustment:").size());
-        if (canCreateAdjustment(kind) && view_->add_adjustment(kind)) {
-            refresh();
-        }
+        createAdjustment(actionId.mid(QLatin1String("adjustment:").size()), false);
     } else {
         return false;
     }

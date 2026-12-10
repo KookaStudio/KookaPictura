@@ -1,5 +1,7 @@
 mod adjustment;
 
+pub(super) use adjustment::NewLayerOptions;
+
 use super::document_session::{FilterPreview, PreviewBaseline};
 use super::filter_map::filter_from_kind_params;
 use super::helpers::*;

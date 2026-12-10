@@ -117,15 +117,15 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     adjustmentsPanel_ = new AdjustmentsPanel(shell_);
     adjustmentsPanel_->setObjectName(QStringLiteral("adjustmentsPanel"));
-    // The grid is a launcher: an adjustment icon creates the layer through the
-    // panel-menu path, and the engine selects the created layer so the
-    // Properties panel opens its controls.
+    // The grid is a launcher: an adjustment icon creates the layer (through the
+    // New Layer dialog when Alt-clicked), and the engine selects the created
+    // layer so the Properties panel opens its controls.
     connect(adjustmentsPanel_, &AdjustmentsPanel::adjustmentRequested, this,
-            [this](const QString& kind) {
+            [this](const QString& kind, bool withDialog) {
                 if (!layersPanel_ || !hooks_.activeView || !hooks_.activeView()) {
                     return;
                 }
-                layersPanel_->performPanelMenuAction(QStringLiteral("adjustment:") + kind);
+                layersPanel_->createAdjustment(kind, withDialog);
             });
     // Fill icons are the quick-add path: create with defaults, then open the
     // type editor on the new layer.

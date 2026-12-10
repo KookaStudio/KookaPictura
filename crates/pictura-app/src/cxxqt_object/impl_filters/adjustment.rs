@@ -1,18 +1,48 @@
 use crate::cxxqt_object::edit::Edit;
 use crate::cxxqt_object::helpers::*;
 use crate::cxxqt_object::helpers_composite::*;
+use crate::cxxqt_object::impl_layers_create::{decode_blend_key, decode_color};
 use crate::cxxqt_object::qobject;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
+use pictura_core::{BlendMode, Layer};
+
+/// The New Layer dialog's choices for an adjustment layer.
+pub(in crate::cxxqt_object) struct NewLayerOptions {
+    pub name: String,
+    pub color: i32,
+    pub blend_key: String,
+    pub opacity: i32,
+    pub clipping: bool,
+}
+
+/// An empty name keeps the catalogue title; an unknown blend key falls back to
+/// Normal.
+pub(in crate::cxxqt_object) fn apply_new_layer_options(
+    layer: &mut Layer,
+    options: &NewLayerOptions,
+) {
+    if !options.name.is_empty() {
+        layer.name = options.name.clone();
+    }
+    layer.color = decode_color(options.color);
+    layer.blend = decode_blend_key(&options.blend_key).unwrap_or(BlendMode::Normal);
+    layer.opacity = options.opacity.clamp(0, 255) as u8;
+    layer.clipping = options.clipping;
+}
 
 impl qobject::PictureView {
-    pub fn add_adjustment(mut self: Pin<&mut Self>, kind: &QString) -> bool {
-        if !crate::cxxqt_object::image_adjust::adjustment_permitted(
-            self.rust(),
-            &kind.to_string(),
-            true,
-        ) {
+    pub fn add_adjustment(self: Pin<&mut Self>, kind: &QString) -> bool {
+        self.add_adjustment_with(&kind.to_string(), None)
+    }
+
+    pub(in crate::cxxqt_object) fn add_adjustment_with(
+        mut self: Pin<&mut Self>,
+        kind: &str,
+        options: Option<&NewLayerOptions>,
+    ) -> bool {
+        if !crate::cxxqt_object::image_adjust::adjustment_permitted(self.rust(), kind, true) {
             return false;
         }
         if self.rust().modal_transform_blocks_edit() {
@@ -41,9 +71,12 @@ impl qobject::PictureView {
                 pictura_render::document_color_mode(doc) == pictura_core::ColorMode::Cmyk,
             )
         };
-        let Some(layer) = adjustment_layer_in_mode(&kind.to_string(), mask, cmyk) else {
+        let Some(mut layer) = adjustment_layer_in_mode(kind, mask, cmyk) else {
             return false;
         };
+        if let Some(options) = options {
+            apply_new_layer_options(&mut layer, options);
+        }
         let mut created = String::new();
         let pushed = match self.as_mut().rust_mut().session.doc.as_mut() {
             Some(doc) => {

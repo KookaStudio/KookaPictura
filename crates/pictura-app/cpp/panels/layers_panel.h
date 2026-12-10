@@ -388,6 +388,10 @@ public:
     // Returns false for ids this panel does not own.
     bool performPanelMenuAction(const QString& actionId);
 
+    // Create an adjustment layer of `kind` when the document and channel state
+    // allow it, through the New Layer dialog when `showNewLayerDialog`.
+    bool createAdjustment(const QString& kind, bool showNewLayerDialog);
+
     // The command table the row and flyout menus dispatch through.
     void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     CommandRegistry* commandRegistry() const { return registry_; }
