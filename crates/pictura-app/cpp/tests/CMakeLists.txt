@@ -54,6 +54,7 @@ set(PICTURA_QT_TEST_DRIVER_shell
     tst_test_support
     tst_app_updater
     tst_notification_status_bar
+    tst_start_screen
 )
 set(PICTURA_QT_TEST_DRIVER_document
     tst_active_layer_title

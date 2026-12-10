@@ -223,6 +223,7 @@ public:
     }
 
 Q_SIGNALS:
+    void recentFilesChanged();
     void documentOpenFinished(quint64 token, int outcome, const QString& error,
                               quint32 code, bool memoryRefused);
 

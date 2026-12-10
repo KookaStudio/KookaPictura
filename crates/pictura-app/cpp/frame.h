@@ -499,6 +499,8 @@ private:
     // Filter the tab pane so a double-click on the empty workspace (no document
     // open) opens the Open dialog.
     void installWorkspaceOpenGesture();
+    // The start screen covers the empty document area (#1804).
+    void installStartScreen();
     void wirePdfCommands();
     void openSaveSelectionDialog();
     void openLoadSelectionDialog();
@@ -586,6 +588,7 @@ private:
     void restoreHistoryLog(const Preferences& prefs);
     QPointer<DesignSystemDialog> designSystemDialog_;
     QPointer<SystemInfoDialog> systemInfoDialog_;
+    QPointer<StartScreen> startScreen_;
     DebugToolsetPanel* debugToolset_ = nullptr;
     ToolController* tools_ = nullptr;
     QuickMaskUiState quickMaskUi_;

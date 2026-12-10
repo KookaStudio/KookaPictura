@@ -31,6 +31,7 @@ void ImportSaveCoordinator::setRecentFiles(const QStringList& files)
     recent_ = files.mid(0, kRecentLimit);
     // Keep the file dialogs' Places sidebar in step with the recent list.
     setFileDialogRecentPaths(recent_);
+    emit recentFilesChanged();
     if (hooks_.saveSession) {
         hooks_.saveSession();
         return;

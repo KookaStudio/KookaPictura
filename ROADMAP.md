@@ -813,6 +813,10 @@ gaps are the CS6 Extended 3D object and camera tools.
       and memory-governor diagnostics are available on other platforms.
       Added by owner decision as a Kooka extension.
       `crates/pictura-app/cpp/debug_toolset_panel.cpp`.
+- [x] **Start screen** — a branded card over the empty document area with
+      New, Open, and the ten most recent files, shown at launch and after the
+      last document closes. Not a CS6 feature; added by owner decision (#1804).
+      `crates/pictura-app/cpp/start_screen.cpp`.
 - [ ] Status bar readouts and the status-bar options popup (#497)
 - [x] The active layer name in the title bar (#498)
 - [x] `Ctrl+Tab` and `Shift+Ctrl+Tab` document cycling (#499)

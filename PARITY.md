@@ -484,6 +484,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-23 | Isolation mode | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-24 | Canvas rotation | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Arbitrary supports direction, ruler prefill, and the General interpolation choice | — |
 | P-SHELL-25 | Panel column and rail | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
+| P-SHELL-26 | Home screen with New, Open, and recent files | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/start_screen.cpp | automated:tst_start_screen::recentListShowsTenExisting | post-CS6:src:4; an owner-designed start screen over the empty document area (New, Open, the ten most recent files, bundled Cantarell Light and Cinzel Black wordmark) rather than CC's Home screen layout (#1804) | — |
 
 ## Worked examples
 

@@ -313,6 +313,7 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     const SessionState state = pictura::loadSession();
     restoreHistoryLog(prefs);
     importSave_->loadState(state, prefs);
+    installStartScreen();
     gpuCompute_ = prefs.gpuCompute;
     set_memory_usage_percent(prefs.memoryUsagePercent);
     set_scratch_volumes(prefs.scratchVolumes.join(QLatin1Char('\n')));

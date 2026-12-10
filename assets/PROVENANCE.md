@@ -126,6 +126,18 @@ here.
   application UI font, embedded via `assets/pictura.qrc` and registered at
   startup. **SIL Open Font License 1.1**; license text at
   `LICENSES/NotoSans-OFL.txt`.
+- `assets/fonts/Cantarell-Light.otf` — Cantarell Light, version 0.301,
+  copyright 2019 The Cantarell Project Authors
+  (https://gitlab.gnome.org/GNOME/cantarell-fonts), copied unmodified from the
+  Fedora `abattis-cantarell-fonts-0.301` package's static instance. The start
+  screen's "Kooka Studio" line, embedded via `assets/pictura.qrc`.
+  **SIL Open Font License 1.1**; license text (the package's `COPYING`) at
+  `LICENSES/Cantarell-OFL.txt`.
+- `assets/fonts/Cinzel-Black.ttf` — Cinzel Black, version 2.000, copyright 2020
+  The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel), the
+  upstream static instance, unmodified. The start screen's "Pictura" wordmark,
+  embedded via `assets/pictura.qrc`. **SIL Open Font License 1.1**; license
+  text at `LICENSES/Cinzel-OFL.txt`.
 
 ## Lens Correction catalogues (`crates/pictura-filters/src/distort/lens_correction/*.tsv`)
 

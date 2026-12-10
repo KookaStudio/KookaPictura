@@ -75,6 +75,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/menu_measurement_scale.cpp
     crates/pictura-app/cpp/menu_panel_commands.cpp
     crates/pictura-app/cpp/menu_recent.cpp
+    crates/pictura-app/cpp/start_screen.cpp
+    crates/pictura-app/cpp/start_screen.h
     crates/pictura-app/cpp/menu_registrar.cpp
     crates/pictura-app/cpp/menu_registrar.h
     crates/pictura-app/cpp/menu_registrar_internal.h
