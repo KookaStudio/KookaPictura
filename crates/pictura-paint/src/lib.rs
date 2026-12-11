@@ -14,6 +14,7 @@ pub mod healing;
 pub mod mixer;
 pub mod pattern;
 pub mod replace;
+pub mod scripted;
 pub mod smudge;
 pub mod spacing;
 pub mod stamp;

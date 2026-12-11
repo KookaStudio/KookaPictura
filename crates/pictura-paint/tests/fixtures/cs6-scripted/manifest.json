@@ -1,0 +1,142 @@
+{
+  "tile": {
+    "file": "tile_geometry.png",
+    "rgba": "tile_geometry.rgba",
+    "width": 7,
+    "height": 5,
+    "sha256": "a7b926b8645375dfd257661bc00608a6323d787f3a1abc75dc391e278bed8a25",
+    "rgba_sha256": "75d8b956dfda565133ecf7440faf6cc34bc6a9d9a9123eb21831e1167c1f7706"
+  },
+  "captures": {
+    "brick_256x256": {
+      "png": "brick_256x256.png",
+      "rgba": "brick_256x256.rgba",
+      "script": "brick",
+      "width": 256,
+      "height": 256,
+      "run": null,
+      "png_sha256": "91449c061c95750cd31d59a3b0ac683e7f8e35559d1ff7b13ae0b8e562bed548",
+      "rgba_sha256": "f11bc5a39d78930a19293118b6f436088941d21fff72d0691722572f4320dc08"
+    },
+    "brick_257x193": {
+      "png": "brick_257x193.png",
+      "rgba": "brick_257x193.rgba",
+      "script": "brick",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "9cb769d0833d9d2f8ff5380891bb7c7a59e2d4addeff4fb5ec1554e5beed6326",
+      "rgba_sha256": "fa5915add8c94991561d62e806b63a7868f74f96278f59b2d25d92249f5e9627"
+    },
+    "crossweave_256x256": {
+      "png": "crossweave_256x256.png",
+      "rgba": "crossweave_256x256.rgba",
+      "script": "crossweave",
+      "width": 256,
+      "height": 256,
+      "run": null,
+      "png_sha256": "3bd05e326c6aaf1335d8842fb4c62b9ef5185a7f2cbe08bf669da9baf34ff286",
+      "rgba_sha256": "b49bcdb018f7e17dbc212feb3c9d136961a94dcd4bc639e5ef6acd44671b2b3b"
+    },
+    "crossweave_257x193": {
+      "png": "crossweave_257x193.png",
+      "rgba": "crossweave_257x193.rgba",
+      "script": "crossweave",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "575c5fe9fea64dbe6b4bf7127523be1cfa322e7bff93add496f94362b55c93ec",
+      "rgba_sha256": "7ee329be03404da796ddb3018d5832934576ac8eabc62c825c85e133c835d2f1"
+    },
+    "plain_256x256": {
+      "png": "plain_256x256.png",
+      "rgba": "plain_256x256.rgba",
+      "script": "plain",
+      "width": 256,
+      "height": 256,
+      "run": null,
+      "png_sha256": "88d066d11b2f9e47a3cbf5caa2ed3c9f69396633beeee90366122bb2ffc6ebcf",
+      "rgba_sha256": "bca3dfd894413911e616957c39e18b97cf66d8a04b0eb63a2b1bcf37afca5ab8"
+    },
+    "plain_257x193": {
+      "png": "plain_257x193.png",
+      "rgba": "plain_257x193.rgba",
+      "script": "plain",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "ab238cef20ad4e932e995c9bb98dcda8987d83bce0993c3ead4e7948ded40eed",
+      "rgba_sha256": "6c1c00996a68b276021fd54301650afeb0b8fe3dffbce25f2f98eefbfebfb973"
+    },
+    "random_256x256_run1": {
+      "png": "random_256x256_run1.png",
+      "rgba": "random_256x256_run1.rgba",
+      "script": "random",
+      "width": 256,
+      "height": 256,
+      "run": 1,
+      "png_sha256": "bdaeee07ccb63ec1ed57a651280084558bb828fcccb4b9a38a8604a887757235",
+      "rgba_sha256": "f92b8e1789b35b265f08b95566a5a0546825a5b3fa08e99cc54f6c208b520abd"
+    },
+    "random_256x256_run2": {
+      "png": "random_256x256_run2.png",
+      "rgba": "random_256x256_run2.rgba",
+      "script": "random",
+      "width": 256,
+      "height": 256,
+      "run": 2,
+      "png_sha256": "871267c7bda366377ed872bc8456da4b9497f44bc47f93ec87a6a97c1c54e594",
+      "rgba_sha256": "dcd76e0ca84265eee543a88c2d93f47c794e6a8611da453db0f74f9833bdf6e2"
+    },
+    "random_257x193": {
+      "png": "random_257x193.png",
+      "rgba": "random_257x193.rgba",
+      "script": "random",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "38624a6d3e6d9222c7c1f3f2eee805f1669ec3809fadd9f274c88a66c3015ae8",
+      "rgba_sha256": "5b121d88cb0d4db576f099b694ba9cdd9ea752daaebaec9c578fc76db10ab087"
+    },
+    "spiral_256x256": {
+      "png": "spiral_256x256.png",
+      "rgba": "spiral_256x256.rgba",
+      "script": "spiral",
+      "width": 256,
+      "height": 256,
+      "run": null,
+      "png_sha256": "20351cd564c275404c12bea72615abe0156b02f20fd2dd263c63d2e9f904d4ac",
+      "rgba_sha256": "b7e890db03df2bb116c99a8fba9542c7ee9b177456994cceb7c9f335ab4dd310"
+    },
+    "spiral_257x193": {
+      "png": "spiral_257x193.png",
+      "rgba": "spiral_257x193.rgba",
+      "script": "spiral",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "b61bac4f542d9620e07bd4ec64a11e00b8ba8b7d813c4fbd98e4fb3eeb32b203",
+      "rgba_sha256": "3e4ac268e50c71cbbee250cbd2b30ad5b5a6152866d01e20bf09d391303dd848"
+    },
+    "symmetry_256x256": {
+      "png": "symmetry_256x256.png",
+      "rgba": "symmetry_256x256.rgba",
+      "script": "symmetry",
+      "width": 256,
+      "height": 256,
+      "run": null,
+      "png_sha256": "9b1f4dd4fb479a13118e4e7509d320401978e87f8bfb9dba566c7374c36453f9",
+      "rgba_sha256": "d9f01a188b5804e4ee196334828e51ecde0c26cd824c1b2aafdfb39684cc24fe"
+    },
+    "symmetry_257x193": {
+      "png": "symmetry_257x193.png",
+      "rgba": "symmetry_257x193.rgba",
+      "script": "symmetry",
+      "width": 257,
+      "height": 193,
+      "run": null,
+      "png_sha256": "a655d65cee9aa176cdb797e8148bfd72cbde412a06e466091dcbe6b8a6d1d6f6",
+      "rgba_sha256": "14b00841cfac1fb59f7b253af71d26d38e2c77b31b7c3e4b7dc2cd0571df02f9"
+    }
+  }
+}

@@ -1192,10 +1192,12 @@ fn local_pattern_surface_uses_document_origin() {
 #[test]
 fn scripted_clear_leaves_gaps_untouched() {
     let mut d = doc(4, 4, WHITE);
+    // A two-pixel tile with one transparent sample: Brick repeats it, and Clear
+    // must skip the transparent sample while clearing the opaque one.
     let tile = RgbaImage {
-        width: 1,
+        width: 2,
         height: 1,
-        data: vec![[0, 0, 0, 255]],
+        data: vec![[0, 0, 0, 255], [0, 0, 0, 0]],
     };
     let bounds = canvas(&d);
     assert!(fill_within(
@@ -1203,7 +1205,7 @@ fn scripted_clear_leaves_gaps_untouched() {
         "0",
         bounds,
         None,
-        BucketPaint::Scripted(&tile, 3, (0, 0), (2, 2)),
+        BucketPaint::Scripted(&tile, 1, (0, 0), (2.0, 2.0)),
         PaintMode::Clear,
         1.0,
         None,
