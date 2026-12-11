@@ -24,26 +24,79 @@ pub(crate) struct DocInfo<'a> {
     pub creator: &'a str,
     pub now: i64,
     pub document_id: &'a str,
+    /// Set when the page carries Photoshop's editing data (design D1 of
+    /// `photoshop-pdf-remaining-editing-data`).
+    pub photoshop: Option<&'a PhotoshopXmp>,
+}
+
+/// The `photoshop:` properties Photoshop writes beside its editing data.
+pub(crate) struct PhotoshopXmp {
+    /// The PSD colour-mode number.
+    pub color_mode: u16,
+    pub icc_profile: Option<String>,
+    /// `(name, text)` per type layer, bottom first.
+    pub text_layers: Vec<(String, String)>,
+}
+
+/// One description in Photoshop's nesting: a `TextLayers` bag of
+/// `parseType="Resource"` entries, an empty text as a self-closed element.
+fn photoshop_description(ps: &PhotoshopXmp) -> String {
+    let mut out = format!(
+        "   <rdf:Description rdf:about=\"\" xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\">\n\
+         \x20   <photoshop:ColorMode>{}</photoshop:ColorMode>\n",
+        ps.color_mode
+    );
+    if let Some(name) = &ps.icc_profile {
+        out += &format!(
+            "    <photoshop:ICCProfile>{}</photoshop:ICCProfile>\n",
+            escape(name)
+        );
+    }
+    if !ps.text_layers.is_empty() {
+        out += "    <photoshop:TextLayers>\n     <rdf:Bag>\n";
+        for (name, text) in &ps.text_layers {
+            out += &format!(
+                "      <rdf:li rdf:parseType=\"Resource\">\n\
+                 \x20      <photoshop:LayerName>{}</photoshop:LayerName>\n",
+                escape(name)
+            );
+            out += &if text.is_empty() {
+                "       <photoshop:LayerText/>\n".to_string()
+            } else {
+                format!(
+                    "       <photoshop:LayerText>{}</photoshop:LayerText>\n",
+                    escape(text)
+                )
+            };
+            out += "      </rdf:li>\n";
+        }
+        out += "     </rdf:Bag>\n    </photoshop:TextLayers>\n";
+    }
+    out + "   </rdf:Description>\n"
 }
 
 /// A complete XMP packet with Dublin Core, XMP basic, PDF, media management,
-/// and the standard's identification schema.
+/// the standard's identification schema, and Photoshop's properties.
 pub(crate) fn packet(info: &DocInfo, standard: Standard) -> String {
     let date = xmp_date(info.now);
-    let mut identification = String::new();
+    let mut descriptions = String::new();
     match standard {
-        Standard::A1b2005 => identification.push_str(
+        Standard::A1b2005 => descriptions.push_str(
             "   <rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\">\n\
              \x20   <pdfaid:part>1</pdfaid:part>\n\
              \x20   <pdfaid:conformance>B</pdfaid:conformance>\n\
              \x20  </rdf:Description>\n",
         ),
-        Standard::X42008 => identification.push_str(
+        Standard::X42008 => descriptions.push_str(
             "   <rdf:Description rdf:about=\"\" xmlns:pdfxid=\"http://www.npes.org/pdfx/ns/id/\">\n\
              \x20   <pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>\n\
              \x20  </rdf:Description>\n",
         ),
         _ => {}
+    }
+    // PDF/A-1 admits only predefined schemas, and TextLayers is not one (D2).
+    if let Some(ps) = info.photoshop.filter(|_| standard != Standard::A1b2005) {
+        descriptions.push_str(&photoshop_description(ps));
     }
     format!(
         "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n\
@@ -69,7 +122,7 @@ pub(crate) fn packet(info: &DocInfo, standard: Standard) -> String {
     <xmpMM:VersionID>1</xmpMM:VersionID>\n\
     <xmpMM:RenditionClass>default</xmpMM:RenditionClass>\n\
    </rdf:Description>\n\
-{identification} </rdf:RDF>\n\
+{descriptions} </rdf:RDF>\n\
 </x:xmpmeta>\n\
 <?xpacket end=\"w\"?>",
         title = escape(info.title),
@@ -100,6 +153,7 @@ mod tests {
             creator: "Kooka Pictura",
             now: 0,
             document_id: "00",
+            photoshop: None,
         };
         let a = packet(&info, Standard::A1b2005);
         assert!(a.contains("<pdfaid:part>1</pdfaid:part>"));

@@ -7,6 +7,9 @@
 use std::collections::HashSet;
 
 use super::import::objects::{decode_stream, Dict, Object, PdfObjects, Unlock};
+use super::photoshop_channels::{
+    channel_resources, read_alph, without_channel_resources, ExtraChannel,
+};
 use crate::probe::ImageBudget;
 
 /// The widest or tallest composite a rebuilt PSD header can carry (version 1).
@@ -155,7 +158,11 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
     };
     let (_, resources) = stream("ImageResources")?;
     let (_, blocks) = stream("StandardImageFileData")?;
-    let (composite_dict, composite) = stream("CompositeImage")?;
+    let Object::Stream(composite_dict, composite_raw) =
+        file.resolve(private.get("CompositeImage")?)
+    else {
+        return None;
+    };
 
     let int = |key: &str| {
         composite_dict
@@ -164,22 +171,34 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
             .and_then(Object::as_int)
     };
     let (width, height, depth) = (int("Width")?, int("Height")?, int("BitsPerComponent")?);
-    if !(depth == 8 || depth == 16)
+    if !matches!(depth, 1 | 8 | 16)
         || !(1..=MAX_EDITING_DIMENSION).contains(&width)
         || !(1..=MAX_EDITING_DIMENSION).contains(&height)
     {
         return None;
     }
-    let (channels, mode) = composite_mode(file, composite_dict.get("ColorSpace")?)?;
+    let space = composite_dict.get("ColorSpace")?;
+    let Composite {
+        channels,
+        mode,
+        color_mode_data,
+    } = composite_mode(file, space, depth, &resources)?;
+    let (w, h) = (width as usize, height as usize);
+    let composite = if mode == MODE_BITMAP {
+        bitmap_rows(file, composite_dict, composite_raw, w, h)?
+    } else {
+        decode_stream(file, composite_dict, composite_raw)?
+    };
     let bytes = depth as usize / 8;
-    let pixels = width as usize * height as usize;
-    let plane = pixels.checked_mul(bytes)?;
+    let pixels = w * h;
+    let plane = (w * depth as usize).div_ceil(8) * h;
     if composite.len() < plane.checked_mul(channels)? {
         return None;
     }
 
     let mut layer_info = None;
     let mut global_mask = Vec::new();
+    let mut alph = None;
     let mut tagged = Vec::new();
     let mut at = 0;
     while at + 12 <= blocks.len() {
@@ -193,6 +212,7 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
         match key {
             b"Layr" => layer_info = Some(data.to_vec()),
             b"LMsk" => global_mask = data.to_vec(),
+            b"Alph" => alph = Some(data),
             _ => {
                 tagged.extend_from_slice(&blocks[at..at + 12]);
                 tagged.extend_from_slice(data);
@@ -206,6 +226,20 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
     if layer_info.len() % 2 == 1 {
         layer_info.push(0);
     }
+    let extras = match alph {
+        Some(block) if depth == 8 => extra_planes(file, private, block, w, h)?,
+        _ => Vec::new(),
+    };
+    let resources = if extras.is_empty() {
+        resources
+    } else {
+        let described: Vec<_> = extras.iter().map(|(c, _)| c.clone()).collect();
+        [
+            without_channel_resources(&resources),
+            channel_resources(&described),
+        ]
+        .concat()
+    };
 
     // Every length below must fit its PSD field; a larger one is refused,
     // never truncated into a different file.
@@ -217,12 +251,13 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
     let mut psd = b"8BPS".to_vec();
     psd.extend_from_slice(&u16b(1));
     psd.extend_from_slice(&[0; 6]);
-    psd.extend_from_slice(&u16b(channels));
+    psd.extend_from_slice(&u16b(channels + extras.len()));
     psd.extend_from_slice(&u32b(height as usize));
     psd.extend_from_slice(&u32b(width as usize));
     psd.extend_from_slice(&u16b(depth as usize));
     psd.extend_from_slice(&u16b(mode));
-    psd.extend_from_slice(&u32b(0));
+    psd.extend_from_slice(&u32b(color_mode_data.len()));
+    psd.extend_from_slice(&color_mode_data);
     psd.extend_from_slice(&u32b(resources.len()));
     psd.extend_from_slice(&resources);
     psd.extend_from_slice(&u32b(section));
@@ -233,45 +268,188 @@ pub(super) fn photoshop_psd_in(file: &PdfObjects) -> Option<Vec<u8>> {
     psd.extend_from_slice(&tagged);
     // Raw planar image data from the interleaved composite.
     psd.extend_from_slice(&u16b(0));
-    // PSD stores CMYK as ink-inverted values; PDF DeviceCMYK is ink amount.
-    let invert = mode == 4;
-    for c in 0..channels {
-        for p in 0..pixels {
-            let at = (p * channels + c) * bytes;
-            for b in 0..bytes {
-                let v = composite[at + b];
-                psd.push(if invert { 255 - v } else { v });
+    if channels == 1 {
+        psd.extend_from_slice(&composite[..plane]);
+    } else {
+        // PSD stores CMYK as ink-inverted values; PDF DeviceCMYK is ink amount.
+        let invert = mode == 4;
+        for c in 0..channels {
+            for p in 0..pixels {
+                let at = (p * channels + c) * bytes;
+                for b in 0..bytes {
+                    let v = composite[at + b];
+                    psd.push(if invert { 255 - v } else { v });
+                }
             }
         }
+    }
+    for (_, plane) in &extras {
+        psd.extend_from_slice(plane);
     }
     Some(psd)
 }
 
-/// The PSD channel count and colour-mode number for a composite's colour
-/// space, or `None` for a space the rebuild does not handle.
-fn composite_mode(file: &PdfObjects, space: &Object) -> Option<(usize, usize)> {
-    match file.resolve(space) {
-        Object::Name(n) if n == b"DeviceGray" => Some((1, 1)),
-        Object::Name(n) if n == b"DeviceRGB" => Some((3, 3)),
-        Object::Name(n) if n == b"DeviceCMYK" => Some((4, 4)),
+/// The extra channels of an `Alph` block with their planes: an alpha's from
+/// its `data` item, each spot's from the next `/SpotChannels` image, whose
+/// samples are the PSD's stored values (OpenSpec change
+/// `photoshop-pdf-remaining-editing-data`, design D7).
+fn extra_planes(
+    file: &PdfObjects,
+    private: &Dict,
+    block: &[u8],
+    width: usize,
+    height: usize,
+) -> Option<Vec<(ExtraChannel, Vec<u8>)>> {
+    let mut spots = match private.get("SpotChannels") {
+        Some(spots) => {
+            let images = file.resolve_dict(file.resolve_dict(Some(spots))?.get("XObject"))?;
+            images
+                .0
+                .iter()
+                .map(|(_, image)| match file.resolve(image) {
+                    Object::Stream(dict, data) => decode_stream(file, dict, data),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()?
+        }
+        None => Vec::new(),
+    }
+    .into_iter();
+    read_alph(block, width, height)?
+        .into_iter()
+        .map(|read| {
+            let plane = match read.plane {
+                Some(plane) => plane,
+                None => spots.next()?,
+            };
+            (plane.len() >= width * height)
+                .then(|| (read.channel, plane[..width * height].to_vec()))
+        })
+        .collect()
+}
+
+const MODE_BITMAP: usize = 0;
+
+/// What the composite's colour space says about the PSD it came from.
+struct Composite {
+    channels: usize,
+    mode: usize,
+    color_mode_data: Vec<u8>,
+}
+
+/// The PSD channel count, colour-mode number, and colour-mode data for a
+/// composite's colour space and depth, or `None` for a space the rebuild does
+/// not handle. Indexed over `DeviceN` is Duotone, whose options travel in
+/// image resource 1018 (OpenSpec change `photoshop-pdf-remaining-editing-data`).
+fn composite_mode(
+    file: &PdfObjects,
+    space: &Object,
+    depth: i64,
+    resources: &[u8],
+) -> Option<Composite> {
+    let plain = |channels, mode| {
+        Some(Composite {
+            channels,
+            mode,
+            color_mode_data: Vec::new(),
+        })
+    };
+    let found = match file.resolve(space) {
+        Object::Name(n) if n == b"DeviceGray" && depth == 1 => plain(1, MODE_BITMAP),
+        Object::Name(n) if n == b"DeviceGray" => plain(1, 1),
+        Object::Name(n) if n == b"DeviceRGB" => plain(3, 3),
+        Object::Name(n) if n == b"DeviceCMYK" => plain(4, 4),
         Object::Array(items) => match items.first() {
-            Some(name) if name.is_name("Lab") => Some((3, 9)),
+            Some(name) if name.is_name("Lab") => plain(3, 9),
             Some(name) if name.is_name("ICCBased") => {
                 let n = file
                     .resolve_dict(items.get(1))?
                     .get("N")
                     .and_then(Object::as_int)?;
                 match n {
-                    1 => Some((1, 1)),
-                    3 => Some((3, 3)),
-                    4 => Some((4, 4)),
+                    1 => plain(1, 1),
+                    3 => plain(3, 3),
+                    4 => plain(4, 4),
                     _ => None,
                 }
             }
+            Some(name) if name.is_name("Indexed") && depth == 8 => indexed(file, items, resources),
             _ => None,
         },
         _ => None,
+    }?;
+    // Depth 1 is Bitmap's alone, and Bitmap has no other depth.
+    ((depth == 1) == (found.mode == MODE_BITMAP)).then_some(found)
+}
+
+/// Indexed over `DeviceN` is Duotone; any other base is an Indexed palette,
+/// rebuilt plane-major as the PSD's colour-mode data.
+fn indexed(file: &PdfObjects, items: &[Object], resources: &[u8]) -> Option<Composite> {
+    let base = file.resolve(items.get(1)?);
+    if let Object::Array(base) = base {
+        if base.first().is_some_and(|n| n.is_name("DeviceN")) {
+            let (found, _) = crate::image_resources::decode_section(resources);
+            let options = found.into_iter().find(|r| r.id == 1018)?.data;
+            // The PSD section leads with the version the resource leaves out.
+            return Some(Composite {
+                channels: 1,
+                mode: 8,
+                color_mode_data: [&1u16.to_be_bytes()[..], &options].concat(),
+            });
+        }
     }
+    let hival = usize::try_from(file.resolve(items.get(2)?).as_int()?)
+        .ok()?
+        .min(255);
+    let lookup = match file.resolve(items.get(3)?) {
+        Object::Str(bytes) => bytes.clone(),
+        Object::Stream(dict, data) => decode_stream(file, dict, data)?,
+        _ => return None,
+    };
+    let mut palette = vec![0u8; 768];
+    for (i, rgb) in lookup.as_chunks::<3>().0.iter().take(hival + 1).enumerate() {
+        for (c, &v) in rgb.iter().enumerate() {
+            palette[c * 256 + i] = v;
+        }
+    }
+    Some(Composite {
+        channels: 1,
+        mode: 2,
+        color_mode_data: palette,
+    })
+}
+
+/// A Bitmap composite as PSD rows, packed with 1 = black: Photoshop writes it
+/// as CCITT Group 4 with `BlackIs1 false`; an unfiltered or Flate 1-bit
+/// DeviceGray image has 1 = white.
+fn bitmap_rows(
+    file: &PdfObjects,
+    dict: &Dict,
+    data: &[u8],
+    width: usize,
+    height: usize,
+) -> Option<Vec<u8>> {
+    let row = width.div_ceil(8);
+    let ccitt = dict
+        .get("Filter")
+        .is_some_and(|f| file.resolve(f).is_name("CCITTFaxDecode"));
+    if !ccitt {
+        let mut rows = decode_stream(file, dict, data)?;
+        rows.iter_mut().for_each(|b| *b = !*b);
+        return Some(rows);
+    }
+    let parms = file.resolve_dict(dict.get("DecodeParms"))?;
+    let int = |key| parms.get(key).and_then(Object::as_int);
+    if int("K") != Some(-1) || matches!(parms.get("BlackIs1"), Some(Object::Bool(true))) {
+        return None;
+    }
+    let pixels = super::ccitt::decode_g4(data, width, height)?;
+    let mut out = vec![0u8; row * height];
+    for (i, _) in pixels.iter().enumerate().filter(|(_, black)| **black) {
+        let (y, x) = (i / width, i % width);
+        out[y * row + x / 8] |= 0x80 >> (x % 8);
+    }
+    Some(out)
 }
 
 #[cfg(test)]

@@ -124,9 +124,11 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   payload for Gray/RGB/CMYK/Lab at 8/16 bits. Photoshop CC 2015 opens it with
   the layers, names, and visibility, and type layers stay editable (owner's
   manual check, #1781).
-- [ ] Alpha/spot channels, Indexed/Duotone/Bitmap/Multichannel and XMP layer
-  properties in Photoshop PDF editing data; they stay in Pictura's payload
-  (#1812)
+- [ ] Photoshop PDF editing data for Bitmap, Indexed, Duotone, 8-bit alpha
+  and spot channels, and `photoshop:` XMP layer properties, matched to
+  owner-saved Photoshop references; open until the owner's Photoshop check,
+  and 16-bit extra channels stay in Pictura's payload. Multichannel has no
+  Photoshop PDF in Photoshop either (#1812)
 - [ ] The remaining Save for Web output settings (#1514)
 
 ## Layers

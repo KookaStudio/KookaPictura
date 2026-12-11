@@ -252,6 +252,146 @@ pub(crate) fn encode_g4(pixels: &[bool], width: usize) -> Vec<u8> {
     bits.bytes
 }
 
+/// Run lengths by `(code length, code value)`, for one colour.
+struct RunCodes(std::collections::HashMap<(u8, u16), usize>);
+
+impl RunCodes {
+    fn new(black: bool) -> Self {
+        let (term, makeup) = if black {
+            (&BLACK_TERM, &BLACK_MAKEUP)
+        } else {
+            (&WHITE_TERM, &WHITE_MAKEUP)
+        };
+        let key = |code: &str| {
+            (
+                code.len() as u8,
+                u16::from_str_radix(code, 2).expect("binary"),
+            )
+        };
+        let mut map = std::collections::HashMap::new();
+        for (run, code) in term.iter().enumerate() {
+            map.insert(key(code), run);
+        }
+        for (i, code) in makeup.iter().enumerate() {
+            map.insert(key(code), (i + 1) * 64);
+        }
+        for (i, code) in EXTENDED_MAKEUP.iter().enumerate() {
+            map.insert(key(code), 1792 + i * 64);
+        }
+        Self(map)
+    }
+}
+
+struct Reader<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl Reader<'_> {
+    fn bit(&mut self) -> Option<u16> {
+        let byte = *self.data.get(self.at / 8)?;
+        let bit = (byte >> (7 - self.at % 8)) & 1;
+        self.at += 1;
+        Some(u16::from(bit))
+    }
+
+    /// The next code of `codes`, read bit by bit; `None` past 13 bits.
+    fn code(&mut self, codes: &RunCodes) -> Option<usize> {
+        let mut value = 0;
+        for len in 1..=13u8 {
+            value = value << 1 | self.bit()?;
+            if let Some(&run) = codes.0.get(&(len, value)) {
+                return Some(run);
+            }
+        }
+        None
+    }
+
+    /// One run: make-up codes, then a terminating code.
+    fn run(&mut self, codes: &RunCodes) -> Option<usize> {
+        let mut total = 0;
+        loop {
+            let part = self.code(codes)?;
+            total += part;
+            if part < 64 {
+                return Some(total);
+            }
+        }
+    }
+
+    /// The mode code: pass (`None` offset, `true`), horizontal (`None`,
+    /// `false`), or vertical with `a1 - b1`.
+    fn mode(&mut self) -> Option<(Option<isize>, bool)> {
+        let mut code = String::new();
+        while code.len() < 7 {
+            code.push(if self.bit()? == 1 { '1' } else { '0' });
+            if code == "0001" {
+                return Some((None, true));
+            }
+            if code == "001" {
+                return Some((None, false));
+            }
+            if let Some(i) = VERTICAL.iter().position(|v| *v == code) {
+                return Some((Some(i as isize - 3), false));
+            }
+        }
+        None
+    }
+}
+
+/// Decode a T.6 stream of `rows` rows of `width` pixels (`true` = black), the
+/// inverse of [`encode_g4`]. `None` for a damaged stream or an extension code.
+pub(crate) fn decode_g4(data: &[u8], width: usize, rows: usize) -> Option<Vec<bool>> {
+    let (white_codes, black_codes) = (RunCodes::new(false), RunCodes::new(true));
+    let mut bits = Reader { data, at: 0 };
+    let mut out = vec![false; width.checked_mul(rows)?];
+    let white = vec![false; width];
+    for y in 0..rows {
+        let (done, rest) = out.split_at_mut(y * width);
+        let reference: &[bool] = if y == 0 {
+            &white
+        } else {
+            &done[(y - 1) * width..]
+        };
+        let line = &mut rest[..width];
+        let mut a0: isize = -1;
+        let mut black = false;
+        while a0 < width as isize {
+            let mut b1 = next_change(reference, a0);
+            if b1 < width && reference[b1] == black {
+                b1 = next_change(reference, b1 as isize);
+            }
+            let b2 = next_change(reference, b1 as isize);
+            let start = a0.max(0) as usize;
+            match bits.mode()? {
+                (None, true) => {
+                    line.get_mut(start..b2)?.fill(black);
+                    a0 = b2 as isize;
+                }
+                (None, false) => {
+                    let codes = |b| if b { &black_codes } else { &white_codes };
+                    let first = bits.run(codes(black))?;
+                    let second = bits.run(codes(!black))?;
+                    line.get_mut(start..start + first)?.fill(black);
+                    line.get_mut(start + first..start + first + second)?
+                        .fill(!black);
+                    a0 = (start + first + second) as isize;
+                }
+                (Some(offset), _) => {
+                    let a1 = b1 as isize + offset;
+                    if a1 < start as isize || a1 > width as isize {
+                        return None;
+                    }
+                    line[start..a1 as usize].fill(black);
+                    a0 = a1;
+                    black = !black;
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,6 +416,30 @@ mod tests {
         bits.run(10, true);
         let out = encode_g4(&row, 20);
         assert_eq!(&out[..2], &bits.bytes[..2]);
+    }
+
+    #[test]
+    fn decoding_inverts_encoding() {
+        let (width, rows) = (3100, 9);
+        let mut seed = 0x2545_f491_u32;
+        let mut pixels = Vec::with_capacity(width * rows);
+        for y in 0..rows {
+            for x in 0..width {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                pixels.push(match y {
+                    0 => false,
+                    1 => x >= 3000,
+                    2 => !(x / (y + 1)).is_multiple_of(2),
+                    3 => x % 7 < 3,
+                    _ => seed.is_multiple_of(5),
+                });
+            }
+        }
+        let stream = encode_g4(&pixels, width);
+        assert_eq!(decode_g4(&stream, width, rows), Some(pixels));
+        assert_eq!(decode_g4(&stream[..4], width, rows), None, "truncated");
     }
 
     #[test]
