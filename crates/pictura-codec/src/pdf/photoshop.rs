@@ -241,7 +241,9 @@ pub(crate) fn split(psd: &[u8], ppi: f64, user_channels: usize) -> Option<Editin
     } else {
         Vec::new()
     };
-    if !extras.is_empty() {
+    // Channels not carried (16-bit, or a mode without them) take their
+    // resources with them, so the data never names a channel it lacks.
+    if channels > first_extra {
         resources = Cow::Owned([&without_channel_resources(section)[..], &added].concat());
     }
     let row = width.checked_mul(usize::from(depth))?.div_ceil(8);
@@ -368,19 +370,21 @@ impl EditingData<'_> {
         z.finish().ok()
     }
 
-    /// A Bitmap composite as a CCITT Group 4 stream, PSD's 1 = black.
-    ///
-    /// ponytail: holds one flag per pixel for the encoder; Photoshop limits
-    /// Bitmap documents to sizes where that stays small.
+    /// A Bitmap composite as a CCITT Group 4 stream, PSD's 1 = black,
+    /// encoded a row at a time.
     fn bitmap_stream(&self) -> Option<Vec<u8>> {
         let width = self.width as usize;
         let mut plane = vec![0u8; self.row_bytes()];
-        let mut pixels = Vec::with_capacity(width * self.height as usize);
+        let mut pixels = vec![false; width];
+        let mut encoder = super::ccitt::G4Encoder::new(width);
         for y in 0..self.height as usize {
             let row = self.plane_row(0, y, &mut plane)?;
-            pixels.extend((0..width).map(|x| row[x / 8] & (0x80 >> (x % 8)) != 0));
+            for (x, pixel) in pixels.iter_mut().enumerate() {
+                *pixel = row[x / 8] & (0x80 >> (x % 8)) != 0;
+            }
+            encoder.row(&pixels);
         }
-        Some(super::ccitt::encode_g4(&pixels, width))
+        Some(encoder.finish())
     }
 
     /// The layer data's inflated length and its Flate stream.

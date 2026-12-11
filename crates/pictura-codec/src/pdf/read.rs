@@ -443,12 +443,16 @@ fn bitmap_rows(
     if int("K") != Some(-1) || matches!(parms.get("BlackIs1"), Some(Object::Bool(true))) {
         return None;
     }
-    let pixels = super::ccitt::decode_g4(data, width, height)?;
-    let mut out = vec![0u8; row * height];
-    for (i, _) in pixels.iter().enumerate().filter(|(_, black)| **black) {
-        let (y, x) = (i / width, i % width);
-        out[y * row + x / 8] |= 0x80 >> (x % 8);
-    }
+    // Rows are packed as they decode, so a damaged or short stream fails
+    // before the whole image is allocated.
+    let mut out = Vec::new();
+    super::ccitt::decode_g4(data, width, height, |pixels| {
+        let at = out.len();
+        out.resize(at + row, 0);
+        for (x, _) in pixels.iter().enumerate().filter(|(_, black)| **black) {
+            out[at + x / 8] |= 0x80 >> (x % 8);
+        }
+    })?;
     Some(out)
 }
 

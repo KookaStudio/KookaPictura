@@ -215,13 +215,24 @@ fn next_change(line: &[bool], from: isize) -> usize {
         .unwrap_or(line.len())
 }
 
-/// Encode rows of `width` pixels (`true` = black), `rows.len() / width` rows,
-/// as a T.6 stream ending with EOFB.
-pub(crate) fn encode_g4(pixels: &[bool], width: usize) -> Vec<u8> {
-    let mut bits = Bits::default();
-    let white = vec![false; width];
-    let mut reference: &[bool] = &white;
-    for line in pixels.chunks_exact(width.max(1)) {
+/// A T.6 encoder fed one row at a time, holding only the row above.
+pub(crate) struct G4Encoder {
+    bits: Bits,
+    reference: Vec<bool>,
+}
+
+impl G4Encoder {
+    pub(crate) fn new(width: usize) -> Self {
+        Self {
+            bits: Bits::default(),
+            reference: vec![false; width],
+        }
+    }
+
+    /// Encode one row (`true` = black) the width the encoder was made for.
+    pub(crate) fn row(&mut self, line: &[bool]) {
+        let (bits, reference) = (&mut self.bits, &self.reference[..]);
+        let width = line.len();
         let mut a0: isize = -1;
         let mut black = false;
         while a0 < width as isize {
@@ -246,10 +257,25 @@ pub(crate) fn encode_g4(pixels: &[bool], width: usize) -> Vec<u8> {
                 a0 = a2 as isize;
             }
         }
-        reference = line;
+        self.reference.clear();
+        self.reference.extend_from_slice(line);
     }
-    bits.put("000000000001000000000001");
-    bits.bytes
+
+    /// The stream, ended with EOFB.
+    pub(crate) fn finish(mut self) -> Vec<u8> {
+        self.bits.put("000000000001000000000001");
+        self.bits.bytes
+    }
+}
+
+/// Encode rows of `width` pixels (`true` = black), `rows.len() / width` rows,
+/// as a T.6 stream ending with EOFB.
+pub(crate) fn encode_g4(pixels: &[bool], width: usize) -> Vec<u8> {
+    let mut encoder = G4Encoder::new(width);
+    for line in pixels.chunks_exact(width.max(1)) {
+        encoder.row(line);
+    }
+    encoder.finish()
 }
 
 /// Run lengths by `(code length, code value)`, for one colour.
@@ -340,28 +366,28 @@ impl Reader<'_> {
 }
 
 /// Decode a T.6 stream of `rows` rows of `width` pixels (`true` = black), the
-/// inverse of [`encode_g4`]. `None` for a damaged stream or an extension code.
-pub(crate) fn decode_g4(data: &[u8], width: usize, rows: usize) -> Option<Vec<bool>> {
+/// inverse of [`encode_g4`], handing each row to `emit` as it is decoded so
+/// only two rows are held. `None` for a damaged stream or an extension code.
+pub(crate) fn decode_g4(
+    data: &[u8],
+    width: usize,
+    rows: usize,
+    mut emit: impl FnMut(&[bool]),
+) -> Option<()> {
     let (white_codes, black_codes) = (RunCodes::new(false), RunCodes::new(true));
     let mut bits = Reader { data, at: 0 };
-    let mut out = vec![false; width.checked_mul(rows)?];
-    let white = vec![false; width];
-    for y in 0..rows {
-        let (done, rest) = out.split_at_mut(y * width);
-        let reference: &[bool] = if y == 0 {
-            &white
-        } else {
-            &done[(y - 1) * width..]
-        };
-        let line = &mut rest[..width];
+    let mut reference = vec![false; width];
+    let mut line = vec![false; width];
+    for _ in 0..rows {
+        line.fill(false);
         let mut a0: isize = -1;
         let mut black = false;
         while a0 < width as isize {
-            let mut b1 = next_change(reference, a0);
+            let mut b1 = next_change(&reference, a0);
             if b1 < width && reference[b1] == black {
-                b1 = next_change(reference, b1 as isize);
+                b1 = next_change(&reference, b1 as isize);
             }
-            let b2 = next_change(reference, b1 as isize);
+            let b2 = next_change(&reference, b1 as isize);
             let start = a0.max(0) as usize;
             match bits.mode()? {
                 (None, true) => {
@@ -388,8 +414,10 @@ pub(crate) fn decode_g4(data: &[u8], width: usize, rows: usize) -> Option<Vec<bo
                 }
             }
         }
+        emit(&line);
+        std::mem::swap(&mut reference, &mut line);
     }
-    Some(out)
+    Some(())
 }
 
 #[cfg(test)]
@@ -438,8 +466,12 @@ mod tests {
             }
         }
         let stream = encode_g4(&pixels, width);
-        assert_eq!(decode_g4(&stream, width, rows), Some(pixels));
-        assert_eq!(decode_g4(&stream[..4], width, rows), None, "truncated");
+        let decode = |data: &[u8]| {
+            let mut out = Vec::new();
+            decode_g4(data, width, rows, |row| out.extend_from_slice(row)).map(|()| out)
+        };
+        assert_eq!(decode(&stream), Some(pixels));
+        assert_eq!(decode(&stream[..4]), None, "truncated");
     }
 
     #[test]

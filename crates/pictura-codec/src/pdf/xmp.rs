@@ -11,6 +11,16 @@ pub(crate) fn pdf_date(unix: i64) -> String {
 }
 
 fn escape(text: &str) -> String {
+    // XML 1.0 has no place for most control characters (Photoshop's type
+    // text holds U+0003 for a soft line break): drop them so the packet stays
+    // well-formed.
+    let text: String = text
+        .chars()
+        .filter(|&c| {
+            matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}')
+                || c >= '\u{10000}'
+        })
+        .collect();
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -135,6 +145,14 @@ pub(crate) fn packet(info: &DocInfo, standard: Standard) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escaping_drops_what_xml_cannot_hold() {
+        assert_eq!(
+            escape("a\u{3}b\0<c>\t\u{FFFE}\u{1F600}"),
+            "ab&lt;c&gt;\t\u{1F600}"
+        );
+    }
 
     #[test]
     fn dates_format_in_utc() {

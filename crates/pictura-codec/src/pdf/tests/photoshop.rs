@@ -189,6 +189,11 @@ fn pdf_photoshop_data_leaves_the_ceiling_to_pictura() {
         id: 0,
         data: vec![0x80; plane].into(),
     });
+    crate::image_resources::set_alpha_names(&mut doc, &["Hair".to_string()]);
+    crate::image_resources::set_display_info(
+        &mut doc,
+        &[crate::image_resources::masked_display_info()],
+    );
     let options = PdfOptions {
         convert_16_to_8: false,
         alpha_channels: true,
@@ -198,7 +203,22 @@ fn pdf_photoshop_data_leaves_the_ceiling_to_pictura() {
     let pictura = crate::read::read_psd(&pictura).expect("a PSD");
     let adobe = crate::read::read_psd(&adobe).expect("a PSD");
     assert_eq!(pictura.channels.len(), 1, "Pictura keeps the 16-bit alpha");
+    assert!(
+        !crate::image_resources::alpha_names(&pictura).is_empty(),
+        "Pictura's data names it"
+    );
     assert!(adobe.channels.is_empty(), "Photoshop's data has none");
+    let pdf = write(&doc, &options);
+    let file = PdfObjects::parse(&pdf).expect("parses");
+    let private = private_data(&file, "AdobePhotoshop").expect("Photoshop's data");
+    let (_, resources) = private_stream(&file, private, "ImageResources");
+    let (found, _) = crate::image_resources::decode_section(&resources);
+    for id in [1006, 1045, 1053, 1077] {
+        assert!(
+            found.iter().all(|r| r.id != id),
+            "resource {id} names no channel"
+        );
+    }
 }
 
 // pdf_photoshop_data_encrypted
