@@ -13,45 +13,40 @@ namespace pictura {
 
 QString memoryRefusalMessage(const QString& action)
 {
-    return memoryShortfallMessage(
-        action, QCoreApplication::translate("pictura",
-                                            "Could not %1: not enough memory. Close other "
-                                            "documents or free memory, then try again.")
-                    .arg(action));
-}
-
-QString memoryLimitNote()
-{
-    const QJsonObject status = QJsonDocument::fromJson(memory_status_json().toUtf8()).object();
-    if (status.value(QStringLiteral("limit")).toString() != QStringLiteral("usage")) {
-        return {};
+    if (const auto limit = memoryLimitRefusal()) {
+        return QCoreApplication::translate(
+                   "pictura",
+                   "Could not %1: Kooka Pictura's Memory Usage limit (%2 % of memory, %3) is "
+                   "reached. Raise Memory Usage in Edit > Preferences > Performance, or close "
+                   "other documents, then try again.")
+            .arg(action)
+            .arg(limit->percent)
+            .arg(limit->ceiling);
     }
     return QCoreApplication::translate("pictura",
-                                       "Kooka Pictura's Memory Usage limit (%1 % of memory, %2) "
-                                       "is reached. Raise Memory Usage in Edit > Preferences > "
-                                       "Performance, or close other documents, then try again.")
-        .arg(status.value(QStringLiteral("usage_percent")).toInt())
-        .arg(formatBytes(quint64(status.value(QStringLiteral("ceiling")).toDouble())));
+                                       "Could not %1: not enough memory. Close other documents "
+                                       "or free memory, then try again.")
+        .arg(action);
+}
+
+std::optional<MemoryLimit> memoryLimitRefusal()
+{
+    if (last_refusal() != Refusal::Memory || !memory_refused_by_setting()) {
+        return std::nullopt;
+    }
+    const QJsonObject status = QJsonDocument::fromJson(memory_status_json().toUtf8()).object();
+    return MemoryLimit{memory_usage_percent(),
+                       formatBytes(quint64(status.value(QStringLiteral("ceiling")).toDouble()))};
 }
 
 QString controlMemoryRefusal()
 {
-    if (memoryLimitNote().isEmpty()) {
-        return QStringLiteral("not enough memory");
+    if (const auto limit = memoryLimitRefusal()) {
+        return QStringLiteral("not enough memory: the Memory Usage limit (%1 %) is reached; "
+                              "raise it in Edit > Preferences > Performance")
+            .arg(limit->percent);
     }
-    return QStringLiteral("not enough memory: the Memory Usage limit (%1 %) is reached; raise it "
-                          "in Edit > Preferences > Performance")
-        .arg(memory_usage_percent());
-}
-
-QString memoryShortfallMessage(const QString& action, const QString& hostWording)
-{
-    const QString note = memoryLimitNote();
-    if (note.isEmpty()) {
-        return hostWording;
-    }
-    return QCoreApplication::translate("pictura", "Could not %1: not enough memory.").arg(action)
-        + QLatin1Char(' ') + note;
+    return QStringLiteral("not enough memory");
 }
 
 QString scratchRefusalMessage(const QString& action)

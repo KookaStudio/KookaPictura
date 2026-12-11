@@ -951,10 +951,15 @@ bool ToolController::setTransformWarpVertical(bool vertical)
 
 QString transformMemoryRefusalMessage()
 {
-    const QString memory = memoryShortfallMessage(
-        QObject::tr("transform"),
-        QObject::tr("Could not transform: not enough memory. Make the result smaller, close other "
-                    "documents, or free memory and try again."));
+    const auto limit = memoryLimitRefusal();
+    const QString memory = limit
+        ? QObject::tr("Could not transform: Kooka Pictura's Memory Usage limit (%1 % of memory, "
+                      "%2) is reached. Make the result smaller, or raise Memory Usage in Edit > "
+                      "Preferences > Performance, then try again.")
+              .arg(limit->percent)
+              .arg(limit->ceiling)
+        : QObject::tr("Could not transform: not enough memory. Make the result smaller, close "
+                      "other documents, or free memory and try again.");
     const QString scratchFull = QObject::tr("Could not transform: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not transform: image data could not be read back "

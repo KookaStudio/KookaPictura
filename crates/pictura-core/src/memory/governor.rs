@@ -151,6 +151,15 @@ fn rooms(reading: &HostReading, percent: u8, reserved: u64) -> (Option<u64>, Opt
     (under_ceiling, under_available)
 }
 
+/// Whether the Memory Usage setting is what refuses `bytes`: they exceed the
+/// room at `percent` but would fit at 100 %, under the cgroup and the host's
+/// available memory (#1820).
+pub fn setting_refuses(reading: &HostReading, percent: u8, reserved: u64, bytes: u64) -> bool {
+    percent < 100
+        && room_of(reading, percent, reserved).is_some_and(|room| bytes > room)
+        && room_of(reading, 100, reserved).is_none_or(|room| bytes <= room)
+}
+
 /// The limit behind [`room_of`]'s room. A tie goes to the limit the Memory
 /// Usage setting cannot lift: the host over the ceiling, a cgroup over the
 /// setting's share.
@@ -202,6 +211,8 @@ std::thread_local! {
     static PINNED: Cell<Option<HostReading>> = const { Cell::new(None) };
     /// The last refusal on this thread.
     static REFUSAL: Cell<Option<MemoryError>> = const { Cell::new(None) };
+    /// Whether the Memory Usage setting is what refused it (#1820).
+    static REFUSED_BY_SETTING: Cell<bool> = const { Cell::new(false) };
     /// Fail the next [`try_plane`] on this thread.
     static FAIL_NEXT_PLANE: Cell<bool> = const { Cell::new(false) };
 }
@@ -330,7 +341,14 @@ impl Governor {
         if freed > 0 && self.try_reserve(&self.reading_fresh(), bytes, freed) {
             return Ok(self.reservation(bytes));
         }
-        Err(refuse(purpose, bytes))
+        let error = refuse(purpose, bytes);
+        REFUSED_BY_SETTING.set(setting_refuses(
+            &self.reading(),
+            self.usage_percent(),
+            self.reserved(),
+            bytes,
+        ));
+        Err(error)
     }
 
     /// Add `bytes` to the reservations if they fit `reading`'s room plus
@@ -392,7 +410,15 @@ impl Drop for Reservation<'_> {
 fn refuse(purpose: &'static str, bytes: u64) -> MemoryError {
     let error = MemoryError::Insufficient { purpose, bytes };
     REFUSAL.set(Some(error));
+    REFUSED_BY_SETTING.set(false);
     error
+}
+
+/// Whether this thread's last refusal was the governor's room refusing bytes
+/// that would fit at 100 % Memory Usage. False for an allocation that failed
+/// after the gate admitted it, and for a refusal another gate recorded.
+pub fn refused_by_setting() -> bool {
+    REFUSAL.get().is_some() && REFUSED_BY_SETTING.get()
 }
 
 /// Record a refusal of `bytes` for `purpose` on this thread, for a gate that
@@ -409,6 +435,7 @@ pub fn last_refusal() -> Option<MemoryError> {
 /// Forget this thread's last refusal; a gated edit starts here.
 pub fn clear_refusal() {
     REFUSAL.set(None);
+    REFUSED_BY_SETTING.set(false);
 }
 
 /// Pin the reading this thread's governor calls see; `None` reads the host

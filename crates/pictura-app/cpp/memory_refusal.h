@@ -4,6 +4,8 @@
 
 #include <QtCore/QString>
 
+#include <optional>
+
 #include "api/paint_bridge.h"
 
 class QWidget;
@@ -13,14 +15,15 @@ namespace pictura {
 // "Could not <action>: not enough memory. …"
 QString memoryRefusalMessage(const QString& action);
 
-// When the Memory Usage preference's ceiling is the limit that leaves no room
-// (#1820): a sentence naming it, its percent and ceiling, and Edit >
-// Preferences > Performance. Empty when another limit binds.
-QString memoryLimitNote();
-
-// A memory refusal's message: "Could not <action>: not enough memory." and
-// memoryLimitNote() when the Memory Usage limit binds, else `hostWording`.
-QString memoryShortfallMessage(const QString& action, const QString& hostWording);
+// The Memory Usage limit behind this thread's last refusal (#1820): its percent
+// and its ceiling as text. Set only when the last refusal is a memory refusal
+// the governor's room made of bytes that would fit at 100 % Memory Usage, so
+// raising the setting would admit the edit; each presenter then names it.
+struct MemoryLimit {
+    int percent = 0;
+    QString ceiling;
+};
+std::optional<MemoryLimit> memoryLimitRefusal();
 
 // The control server's `refused` message for a memory shortfall: "not enough
 // memory", naming the Memory Usage limit when it binds. Not translated.

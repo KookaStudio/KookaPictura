@@ -7307,16 +7307,16 @@ GPU-Treiber: %5</translation>
 <context>
     <name>QObject</name>
     <message>
-        <source>fill</source>
-        <translation>füllen</translation>
+        <source>Could not transform: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make the result smaller, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Konnte nicht transformieren: Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Verkleinern Sie das Ergebnis oder erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung und versuchen Sie es dann erneut.</translation>
     </message>
     <message>
-        <source>transform</source>
-        <translation>transformieren</translation>
+        <source>Could not fill: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make a smaller selection, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Konnte nicht füllen: Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Wählen Sie einen kleineren Bereich aus oder erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung und versuchen Sie es dann erneut.</translation>
     </message>
     <message>
-        <source>move</source>
-        <translation>bewegen</translation>
+        <source>Could not move: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Konnte nicht bewegen: Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung oder schließen Sie andere Dokumente und versuchen Sie es dann erneut.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -8118,12 +8118,8 @@ Während Sie sich im Vollbildmodus befinden, können Sie zum Standardbildschirmm
 <context>
     <name>pictura</name>
     <message>
-        <source>Could not %1: not enough memory.</source>
-        <translation>Konnte nicht %1: nicht genug Speicher.</translation>
-    </message>
-    <message>
-        <source>Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
-        <translation>Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung oder schließen Sie andere Dokumente und versuchen Sie es dann erneut.</translation>
+        <source>Could not %1: Kooka Pictura&apos;s Memory Usage limit (%2 % of memory, %3) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Konnte nicht %1: Das Speichernutzungslimit von Kooka Pictura (%2 % des Speichers, %3) ist erreicht. Erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung oder schließen Sie andere Dokumente und versuchen Sie es dann erneut.</translation>
     </message>
     <message>
         <source>Could not %1: not enough memory. Close other documents or free memory, then try again.</source>
@@ -11505,6 +11501,10 @@ ID: %3</translation>
 <context>
     <name>pictura::ImageSizeDialog</name>
     <message>
+        <source>Could not resize to %1 × %2 pixels: Kooka Pictura&apos;s Memory Usage limit (%3 % of memory, %4) is reached. Choose a smaller size, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Die Größe konnte nicht auf %1 × %2 Pixel geändert werden: Das Speichernutzungslimit von Kooka Pictura (%3 % des Speichers, %4) ist erreicht. Wählen Sie eine kleinere Größe oder erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung und versuchen Sie es dann erneut.</translation>
+    </message>
+    <message>
         <source>Could not resize to %1 × %2 pixels: the scratch disks are full. Free space on the scratch disks, then try again.</source>
         <translation>Konnte die Größe nicht auf %1 × %2 Pixel ändern: Die Kratzerscheiben sind voll. Freier Platz auf den Kratzerscheiben, dann versuchen Sie es erneut.</translation>
     </message>
@@ -13551,6 +13551,10 @@ ID: %3</translation>
 </context>
 <context>
     <name>pictura::MenuRegistrar</name>
+    <message>
+        <source>Could not create the pattern: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make a smaller selection, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Das Muster konnte nicht erstellt werden: Das Speichernutzungslimit von Kooka Pictura (%1 % des Speichers, %2) ist erreicht. Wählen Sie einen kleineren Bereich aus oder erhöhen Sie die Speichernutzung unter Bearbeiten &gt; Voreinstellungen &gt; Leistung und versuchen Sie es dann erneut.</translation>
+    </message>
     <message>
         <source>Auto-Align Layers</source>
         <translation>Auto-Align-Ebenen</translation>

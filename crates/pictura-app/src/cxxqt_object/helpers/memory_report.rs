@@ -164,6 +164,10 @@ pub(in crate::cxxqt_object) fn inject_scratch_fault_for_test(kind: i32, volume: 
     }
 }
 
+pub(in crate::cxxqt_object) fn memory_refused_by_setting() -> bool {
+    memory::refused_by_setting()
+}
+
 pub(in crate::cxxqt_object) fn open_refused_for_memory() -> bool {
     super::super::open_jobs::open_refused_for_memory()
 }

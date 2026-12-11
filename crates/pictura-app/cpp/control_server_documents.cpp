@@ -99,7 +99,9 @@ QJsonObject ControlServer::methodDocument(const QJsonObject& params)
             frame_->openDocumentAtPathOutcome(path, false, &memoryRefused);
         applied = outcome == PicturaMainWindow::OpenOutcome::Opened;
         if (outcome == PicturaMainWindow::OpenOutcome::Failed && memoryRefused) {
-            return error(QStringLiteral("refused"), controlMemoryRefusal());
+            // An open is refused by its decode budget, which records no
+            // governor refusal, so it never names the Memory Usage limit.
+            return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
         }
         if (!applied) {
             return error(outcome == PicturaMainWindow::OpenOutcome::Cancelled

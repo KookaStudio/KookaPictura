@@ -274,7 +274,7 @@ void MemoryGovernorTest::controlAnswersRefused()
     QCOMPARE(view->layer_count(), layers);
 }
 
-// [mlr_names_setting] [mlr_host_wording] [mlr_control]
+// [mlr_names_setting] [mlr_oversize] [mlr_host_wording] [mlr_control]
 void MemoryGovernorTest::refusalNamesMemoryUsageLimit()
 {
     pictura::PictureView* view = newDocument();
@@ -298,16 +298,24 @@ void MemoryGovernorTest::refusalNamesMemoryUsageLimit()
     const QJsonObject control = call(QStringLiteral("layer_op"),
                                      {{QStringLiteral("op"), QStringLiteral("add")},
                                       {QStringLiteral("index"), 0}});
+    // Over 8 GiB at any setting: raising Memory Usage would not admit it.
+    QVERIFY(!pictura::image_size_apply(*view, QStringLiteral("bicubic"), 60000, 60000, 72.0,
+                                       false));
+    const QString oversize = pictura::imageSizeBudgetMessage(60000, 60000);
     unpin();
     for (const QString& message : {fill, move, resize, add}) {
-        QVERIFY2(message.contains(QStringLiteral("not enough memory"), Qt::CaseInsensitive)
-                     && message.contains(QStringLiteral("Memory Usage limit (5 %"))
+        QVERIFY2(message.contains(QStringLiteral("Memory Usage limit (5 %"))
                      && message.contains(QStringLiteral("256.0 MB"))
                      && message.contains(QStringLiteral("Edit > Preferences > Performance"))
                      && !message.contains(QStringLiteral("free memory")),
                  qPrintable(message));
     }
     QVERIFY2(move.startsWith(QStringLiteral("Could not move:")), qPrintable(move));
+    QVERIFY2(fill.contains(QStringLiteral("Make a smaller selection")), qPrintable(fill));
+    QVERIFY2(resize.contains(QStringLiteral("Choose a smaller size")), qPrintable(resize));
+    QVERIFY2(oversize.contains(QStringLiteral("Not enough memory"))
+                 && !oversize.contains(QStringLiteral("Memory Usage")),
+             qPrintable(oversize));
     const QJsonObject error = control.value(QStringLiteral("error")).toObject();
     QCOMPARE(error.value(QStringLiteral("code")).toString(), QStringLiteral("refused"));
     QVERIFY2(error.value(QStringLiteral("message"))

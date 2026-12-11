@@ -10,7 +10,8 @@
 
 The ceiling itself is the smallest of three limits: Memory Usage % of total
 memory, `memory.max` and `memory.high`. The new pure function
-`limit_of(reading, percent, reserved)` returns the `Limit` behind the room
+`limit_of(reading, percent, reserved)` returns, for reporting in
+`status.memory.limit`, the `Limit` behind the room
 that `room_of` would use:
 
 - `Host` when the available figure is the smaller;
@@ -18,29 +19,43 @@ that `room_of` would use:
   since raising the setting cannot lift a cgroup limit equal to it;
 - `None` when the host reports nothing.
 
-## Reading it at presentation
+## Whether raising the setting would help
 
-The refusal is typed (`Refusal::Memory`) but does not carry the limit. The
-presenter reads `status.memory.limit` from `memory_status_json()` when it
-builds the message. That is the same GUI-thread event as the refusal, so the
-reading is current. The presenters need no new bridge function. A refusal
-that comes back from a worker (Open, Save) reads the GUI thread's host,
-which is the real host outside tests.
+The binding limit alone is not enough. A request larger than the room at
+any setting would be told to raise Memory Usage and still be refused. So
+`Governor::reserve` decides at refusal time, with
+`setting_refuses(reading, percent, reserved, bytes)`: the bytes exceed the
+room at the current percent but fit the room at 100 %. It stores the answer
+in a thread-local next to the refusal. `refuse()` resets the flag for every
+other refusal path, so these never name the setting:
+
+- an allocation that fails after the gate admitted it (`try_plane`);
+- a scratch-full refusal (`record_refusal`).
+
+`clear_refusal` forgets the flag. The bridge exposes it as
+`memory_refused_by_setting()`.
+
+`memoryLimitRefusal()` returns the percent and ceiling only when
+`last_refusal()` is `Refusal::Memory` and that flag is set. So a scratch-full
+refusal is never reported as the Memory Usage limit.
+
+An open is refused by its decode budget on a worker, which records no
+governor refusal. Crash recovery and the control server's open replies
+therefore keep their wording.
 
 ## Wording
 
-`memoryLimitNote()` returns one whole, translatable sentence pair when the
-Memory Usage limit binds, and an empty string otherwise:
+Each presenter has one whole translatable sentence for the limit case, which
+keeps the command's remedy, for example:
 
-> Kooka Pictura's Memory Usage limit (5 % of memory, 1.2 GB) is reached.
-> Raise Memory Usage in Edit > Preferences > Performance, or close other
-> documents, then try again.
+> Could not fill: Kooka Pictura's Memory Usage limit (5 % of memory,
+> 1.2 GB) is reached. Make a smaller selection, or raise Memory Usage in
+> Edit > Preferences > Performance, then try again.
 
-`memoryRefusalMessage(action)` and the Move, fill, Free Transform and Image
-Size presenters use "Could not %1: not enough memory." followed by the note,
-instead of their host-memory advice. Crash recovery appends the note to its
-own sentence. The control server's `refused` message becomes "not enough
-memory: the Memory Usage limit is reached" in that case.
+The shared `memoryRefusalMessage(action)`, Move, fill, Free Transform,
+Image Size and Define Pattern each have one. The control server's `refused`
+message for a gated edit becomes "not enough memory: the Memory Usage limit
+(5 %) is reached; raise it in Edit > Preferences > Performance".
 
 ## Test pin
 

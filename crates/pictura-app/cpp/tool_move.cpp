@@ -409,9 +409,15 @@ std::unique_ptr<ToolHandler> makeMoveToolHandler(std::shared_ptr<MoveGroup> move
 
 QString moveMemoryRefusalMessage()
 {
-    const QString memory = memoryShortfallMessage(
-        QObject::tr("move"), QObject::tr("Could not move: not enough memory. Close other "
-                                         "documents or free memory and try again."));
+    const auto limit = memoryLimitRefusal();
+    const QString memory = limit
+        ? QObject::tr("Could not move: Kooka Pictura's Memory Usage limit (%1 % of memory, %2) is "
+                      "reached. Raise Memory Usage in Edit > Preferences > Performance, or close "
+                      "other documents, then try again.")
+              .arg(limit->percent)
+              .arg(limit->ceiling)
+        : QObject::tr("Could not move: not enough memory. Close other documents or free memory "
+                      "and try again.");
     const QString scratchFull = QObject::tr("Could not move: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not move: image data could not be read back "

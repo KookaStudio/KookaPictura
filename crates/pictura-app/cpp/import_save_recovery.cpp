@@ -1,7 +1,6 @@
 // Crash recovery session lifecycle and startup recovery UI.
 
 #include "import_save_coordinator.h"
-#include "memory_refusal.h"
 
 #include "api/document_api.h"
 #include "api/document_bridge.h"
@@ -190,11 +189,9 @@ int ImportSaveCoordinator::recoverOrphans()
                 }
                 if (open_refused_for_memory()) {
                     retain = true;
-                    const QString note = memoryLimitNote();
                     failures.append(tr("%1: not enough memory to open it. Its snapshot is kept "
                                        "at %2 and will be offered again at the next launch.")
-                                        .arg(doc.name, QDir::toNativeSeparators(doc.snapshot))
-                                    + (note.isEmpty() ? QString() : QLatin1Char(' ') + note));
+                                        .arg(doc.name, QDir::toNativeSeparators(doc.snapshot)));
                     continue;
                 }
                 const QString quarantined = QDir(RecoveryStore::quarantineRoot())

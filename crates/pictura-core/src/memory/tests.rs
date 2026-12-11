@@ -454,3 +454,31 @@ fn the_binding_limit_is_reported() {
 
     assert_eq!(limit_of(&HostReading::default(), 60, 0), Limit::None);
 }
+
+// [mlr_fits_raised] [mlr_oversize]
+#[test]
+fn the_setting_refuses_only_what_a_higher_setting_would_admit() {
+    let mut reading = host(10 * GIB);
+    reading.rss = Some(256 * MIB);
+    reading.available = Some(8 * GIB);
+    assert!(setting_refuses(&reading, 5, 0, 100 * MIB));
+    assert!(
+        !setting_refuses(&reading, 5, 0, 20 * GIB),
+        "no setting admits it"
+    );
+    assert!(!setting_refuses(&reading, 100, 0, 100 * MIB));
+
+    let governor = Governor::new(HostPaths::default());
+    governor.set_usage_percent(5);
+    set_host_for_test(Some(reading));
+    assert!(governor.reserve(100 * MIB, "a move").is_err());
+    assert!(refused_by_setting());
+    assert!(governor.reserve(20 * GIB, "a resize").is_err());
+    assert!(!refused_by_setting(), "too large for any setting");
+    assert!(governor.reserve(100 * MIB, "a move").is_err());
+    let _ = record_refusal("a scratch-full edit", MIB);
+    assert!(!refused_by_setting(), "another gate's refusal");
+    clear_refusal();
+    assert!(!refused_by_setting());
+    set_host_for_test(None);
+}

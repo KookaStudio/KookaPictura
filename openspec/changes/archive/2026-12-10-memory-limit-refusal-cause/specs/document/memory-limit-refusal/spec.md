@@ -19,20 +19,34 @@ as `limit`.
 - **WHEN** the memory status JSON is written for a status whose limit is the Memory Usage ceiling
 - **THEN** it carries `"limit":"usage"`
 
-### Requirement: A refusal names the Memory Usage limit when it binds
+### Requirement: A refusal names the Memory Usage limit when raising it would help
 
-When an edit is refused for a memory shortfall and the Memory Usage ceiling
-is the binding limit, the presented message SHALL name Memory Usage, its
-percent and its ceiling, and SHALL point to Edit > Preferences > Performance.
-The shared refusal message, the Move, fill, Free Transform, Image Size and
-crash-recovery wording, and the control server's `refused` error SHALL all
-do so. When another limit binds, the message SHALL keep its host-memory
-wording.
+When the governor's room refuses an edit, it SHALL record whether the
+requested bytes would fit at 100 % Memory Usage, under the cgroup and the
+host's available memory. When the last refusal is a memory refusal so
+recorded, the presented message SHALL name Memory Usage, its percent and its
+ceiling, and SHALL point to Edit > Preferences > Performance, while keeping
+the command's own remedy. The shared refusal message, the Move, fill, Free
+Transform, Image Size and Define Pattern wording, and the control server's
+`refused` error for a gated edit SHALL all do so. A request too large for
+any setting, an allocation that failed after the gate admitted it, a
+scratch-full refusal, and an open refused by its decode budget SHALL keep
+their existing wording.
 
 #### Scenario: Refusals under a low setting name it [mlr_names_setting]
 
 - **WHEN** Memory Usage is 5 %, the host is pinned to 10 GiB total, 256 MiB in use and 8 GiB available, and a fill, a Move, an Image Size and an Add Layer are refused
-- **THEN** each message names Memory Usage, "5 %" and Edit > Preferences > Performance, and none tells the user to free memory
+- **THEN** each message names Memory Usage, "5 %" and Edit > Preferences > Performance, none tells the user to free memory, the fill still offers a smaller selection, and the Image Size still offers a smaller size
+
+#### Scenario: Only what a higher setting would admit names it [mlr_fits_raised]
+
+- **WHEN** at 5 % on that host the governor refuses 100 MiB, then 20 GiB, then a refusal is recorded by another gate
+- **THEN** only the 100 MiB refusal is recorded as refused by the setting
+
+#### Scenario: A request too large for any setting keeps its wording [mlr_oversize]
+
+- **WHEN** under the same pin an Image Size to 60000 × 60000 pixels is refused
+- **THEN** its message says there is not enough memory and does not mention Memory Usage
 
 #### Scenario: A host shortfall keeps its wording [mlr_host_wording]
 

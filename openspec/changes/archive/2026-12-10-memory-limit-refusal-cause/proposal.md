@@ -15,12 +15,13 @@ message never mentions it.
 - The governor reports which limit leaves the least room: the Memory Usage
   ceiling, a cgroup limit, the host's available memory, or none.
 - The control server's `status.memory` object carries that limit as `limit`.
-- When the Memory Usage ceiling is the binding limit, every "not enough
-  memory" refusal the application presents names the setting, its percent
-  and its ceiling, and points to Edit > Preferences > Performance. This
-  covers the shared message and the Move, fill, Free Transform, Image Size
-  and crash-recovery wording. A control-server `refused` error says the
-  Memory Usage limit is reached. Other limits keep today's wording.
+- The governor records, with each refusal, whether the request would fit at
+  100 % Memory Usage. When it would, the refusal names the setting, its
+  percent and its ceiling, points to Edit > Preferences > Performance, and
+  keeps the command's own remedy. This covers the shared message and the
+  Move, fill, Free Transform, Image Size and Define Pattern wording. A
+  control-server `refused` error for a gated edit says the Memory Usage
+  limit is reached. Everything else keeps today's wording.
 
 ## Capabilities
 
@@ -28,8 +29,8 @@ message never mentions it.
 
 ## Impact
 
-- `pictura-core` memory governor: `Limit`, `limit_of`, and `MemoryStatus::limit`.
+- `pictura-core` memory governor: `Limit`, `limit_of`, `MemoryStatus::limit`, `setting_refuses`, `refused_by_setting`.
 - `pictura-app`: the status JSON field, one test pin
-  (`set_memory_host_for_test`), the refusal presenters and their wording.
+  (`set_memory_host_for_test`), `memory_refused_by_setting`, the refusal presenters and their wording.
 - Public docs: `performance.md`.
 - No governor policy change: the same edits are refused.
