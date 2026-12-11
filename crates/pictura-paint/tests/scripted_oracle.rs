@@ -55,7 +55,7 @@ fn capture(name: &str, width: usize, height: usize) -> Capture {
 }
 
 fn render(tile: &RgbaImage, script: i32, width: usize, height: usize) -> Vec<[u8; 4]> {
-    let center = ((width / 2) as i32, (height / 2) as i32);
+    let center = (width as f32 / 2.0, height as f32 / 2.0);
     let mut out = Vec::with_capacity(width * height);
     for y in 0..height as i32 {
         for x in 0..width as i32 {
@@ -316,10 +316,10 @@ fn brick_matches_capture() {
     for (name, width, height) in [("brick_256x256", 256, 256), ("brick_257x193", 257, 193)] {
         let capture = capture(name, width, height);
         let ours = render(&tile, 1, width, height);
-        assert_envelope(name, &ours, &capture, 12.0, 22.0);
-        assert_lattice(name, &ours, &capture, &[(7, 0), (0, 5), (0, 10)], 0.2);
+        assert_envelope(name, &ours, &capture, 3.0, 12.0);
+        assert_lattice(name, &ours, &capture, &[(7, 0), (0, 5), (0, 10)], 0.05);
         assert!(
-            blurred_mae(&ours, &capture.pixels, width, height, 1) < 30.0,
+            blurred_mae(&ours, &capture.pixels, width, height, 1) < 15.0,
             "{name}: blurred difference"
         );
     }
@@ -334,7 +334,7 @@ fn crossweave_matches_capture() {
     ] {
         let capture = capture(name, width, height);
         let ours = render(&tile, 2, width, height);
-        assert_envelope(name, &ours, &capture, 15.0, 22.0);
+        assert_envelope(name, &ours, &capture, 6.0, 5.0);
         let ours_markers = marker_map(&ours);
         let capture_markers = marker_map(&capture.pixels);
         for (dx, dy) in [(12, 0), (0, 12), (24, 0), (0, 24)] {
@@ -346,7 +346,7 @@ fn crossweave_matches_capture() {
             );
         }
         assert!(
-            blurred_mae(&ours, &capture.pixels, width, height, 2) < 65.0,
+            blurred_mae(&ours, &capture.pixels, width, height, 1) < 40.0,
             "{name}: blurred difference"
         );
     }
@@ -362,9 +362,9 @@ fn random_matches_capture_envelope() {
     ] {
         let capture = capture(name, width, height);
         let ours = render(&tile, 3, width, height);
-        assert_envelope(name, &ours, &capture, 15.0, 25.0);
+        assert_envelope(name, &ours, &capture, 9.0, 18.0);
         assert!(
-            blurred_mae(&ours, &capture.pixels, width, height, 2) < 60.0,
+            blurred_mae(&ours, &capture.pixels, width, height, 2) < 22.0,
             "{name}: blurred difference"
         );
     }
@@ -376,13 +376,17 @@ fn spiral_matches_capture() {
     for (name, width, height) in [("spiral_256x256", 256, 256), ("spiral_257x193", 257, 193)] {
         let capture = capture(name, width, height);
         let ours = render(&tile, 4, width, height);
-        assert_envelope(name, &ours, &capture, 18.0, 30.0);
+        assert_envelope(name, &ours, &capture, 20.0, 25.0);
         let profile = smooth(&radial_profile(&ours, width, height), 5);
         let expected = smooth(&radial_profile(&capture.pixels, width, height), 5);
         assert!(
             correlation(&profile, &expected) > 0.8,
             "{name}: radial profile correlation {:.2}",
             correlation(&profile, &expected)
+        );
+        assert!(
+            blurred_mae(&ours, &capture.pixels, width, height, 2) < 22.0,
+            "{name}: blurred difference"
         );
     }
 }
@@ -396,11 +400,28 @@ fn symmetry_matches_capture() {
     ] {
         let capture = capture(name, width, height);
         let ours = render(&tile, 5, width, height);
-        assert_envelope(name, &ours, &capture, 15.0, 25.0);
-        assert_lattice(name, &ours, &capture, &[(20, 0), (10, 17), (0, 35)], 0.25);
+        assert_envelope(name, &ours, &capture, 9.0, 18.0);
+        assert_lattice(name, &ours, &capture, &[(20, 0), (10, 17), (0, 35)], 0.18);
         assert!(
             blurred_mae(&ours, &capture.pixels, width, height, 2) < 60.0,
             "{name}: blurred difference"
+        );
+    }
+}
+
+#[test]
+#[ignore = "profiling: scripted layout per-pixel cost"]
+fn scripted_layout_cost() {
+    let tile = tile();
+    for script in 1..=5 {
+        let start = std::time::Instant::now();
+        let rendered = render(&tile, script, 1024, 1024);
+        let elapsed = start.elapsed();
+        let pixels = 1024.0 * 1024.0;
+        println!(
+            "script {script}: {elapsed:?} ({:.1} ns/px, {} pixels)",
+            elapsed.as_nanos() as f64 / pixels,
+            rendered.len()
         );
     }
 }

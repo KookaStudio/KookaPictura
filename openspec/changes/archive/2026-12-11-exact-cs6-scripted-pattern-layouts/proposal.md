@@ -7,11 +7,12 @@ approximations of their names, not as matches of Adobe's output. #1806 asks for
 the exact Brick Fill, Cross Weave, Random Fill, Spiral and Symmetry Fill
 geometry. The algorithms are closed, and `CONTRIBUTING.md` forbids deriving them
 from Adobe source, so the only lawful reference is black-box output from a real
-Photoshop CS6 install.
+Photoshop install. The committed set was exported from Photoshop CC 2015; a CS6
+install was not available, and the five scripts are assumed unchanged from CS6.
 
 ## What Changes
 
-- Commit a fixed asymmetric source tile and a CS6 capture set for all five
+- Commit a fixed asymmetric source tile and a Photoshop capture set for all five
   scripts, at an even square and an odd non-square canvas, with a plain pattern
   fill baseline.
 - Add a normalization script and a Rust oracle that compare the engine's layouts
@@ -32,11 +33,11 @@ None.
 ### Modified Capabilities
 
 - `ui/pattern-authoring`: the Scripted pattern layouts requirement changes from
-  deterministic approximations to capture-fitted CS6 parity within a stated
-  visual-similarity tolerance.
+  deterministic approximations to capture-fitted parity with the committed
+  Photoshop set within a stated visual-similarity tolerance.
 
 ## Impact
 
-`crates/pictura-paint` (layout engine and oracle test), the CS6 fixtures under
+`crates/pictura-paint` (layout engine and oracle test), the Photoshop fixtures under
 `crates/pictura-paint/tests/fixtures/cs6-scripted/`, a capture-normalization
 script, and the existing scripted-fill bridge and Qt tests. No new dependency.

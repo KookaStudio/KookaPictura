@@ -1,13 +1,16 @@
-# CS6 scripted-pattern capture set (#1806)
+# Photoshop scripted-pattern capture set (#1806)
 
 The five scripted layouts are closed Adobe algorithms. Exact geometry can only
-be fitted against lawful black-box captures from a real Photoshop CS6 install;
-the shipped Deco `.js` scripts are Adobe source and must not be consulted
-(`CONTRIBUTING.md`).
+be fitted against lawful black-box captures from a real Photoshop install; the
+available set was exported from Photoshop CC 2015, and a CS6 install was not
+available. The five scripts are assumed unchanged from CS6. The shipped Deco
+`.js` scripts are Adobe source and must not be consulted (`CONTRIBUTING.md`).
 
 This directory holds the fixed source tile and the normalized capture fixtures.
 The Rust oracle test reads the `.rgba` files (raw interleaved RGBA8, top-down).
-The `.png` files are the untouched CS6 exports and are kept for provenance.
+The `.png` files are the untouched exports (with metadata stripped to satisfy
+the repository's asset guard) and are kept for provenance. The pixel data is
+unchanged.
 
 ## Source tile
 
@@ -25,7 +28,7 @@ reveals placement, rotation, and mirroring. The corners are markers:
 `tile_geometry_16x.png` is a 16x nearest-neighbour preview for humans; do **not**
 define the pattern from it.
 
-## Capture procedure (Photoshop CS6)
+## Capture procedure (Photoshop; CS6 or the available CC 2015 build)
 
 Use one sRGB, 8-bit RGB workflow for every capture so colour management does not
 shift the tile:

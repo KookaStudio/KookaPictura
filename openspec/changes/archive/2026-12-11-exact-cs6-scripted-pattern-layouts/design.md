@@ -6,7 +6,8 @@
 pixel to a tile pixel with five closed-form approximations. #1806 requires the
 layouts to match CS6, whose Deco algorithms are closed. `CONTRIBUTING.md`
 forbids using Adobe source (including the shipped Deco `.js`), so the change is
-driven entirely by black-box captures from a real CS6 install.
+driven entirely by black-box captures from a real Photoshop install. The committed set is CC 2015;
+Photoshop CS6 was not available, and the five scripts are assumed unchanged.
 
 The capture kit already lives at
 `crates/pictura-paint/tests/fixtures/cs6-scripted/`: a 7x5 opaque tile whose
@@ -66,8 +67,10 @@ replayed twice and asserted identical.
 **D5 — Bounded work and fixed seed stay first-class.** Stamp generation uses
 checked arithmetic, a fixed seed and the existing
 `scripted_pattern_work_admitted` gate; an over-budget request is refused before
-the document changes, as today. No allocation is proportional to an unvalidated
-document dimension.
+the document changes, as today. The fitted samplers are trig-heavy, so the gate
+admits up to 8 Mpx: the release profiling test measures Random at about
+525 ns/px, keeping the worst script near four seconds. No allocation is
+proportional to an unvalidated document dimension.
 
 **D6 — Missing captures do not weaken the suite.** The capture oracle reads the
 committed `.rgba` fixtures directly, so it runs in CI without ImageMagick or
@@ -78,10 +81,10 @@ bounds, edit and cancel tests remain.
 
 - Colour management or PNG export may shift captured colours → nearest-tile
   classification with a distance ceiling, not exact RGB equality.
-- Rotated stamps may be resampled by CS6 (nearest vs bilinear) → tolerance is
+- Rotated stamps may be resampled by Photoshop (nearest vs bilinear) → tolerance is
   stated as visual similarity, not bit equality; the classification ignores
   interpolated edge pixels.
-- CS6 Random Fill may not be reproducible even with a fixed seed → the oracle
+- Photoshop Random Fill may not be reproducible even with a fixed seed → the oracle
   uses the statistical envelope and only our implementation promises fixed-seed
   determinism.
 - A fitted constant may overfit one capture pair → both canvas sizes are checked,

@@ -1,13 +1,15 @@
-# CS6 capture notes
+# Photoshop scripted-pattern capture notes
 
-- Photoshop: CS6 (13.x); OS: not recorded
+- Photoshop: CC 2015 (Windows), per the PNG metadata; a CS6 install was not
+  available. The five scripts are assumed unchanged from CS6.
 - Working space: sRGB IEC61966-2.1 (per the capture instructions), RGB 8-bit
 - Pattern: `Kooka Geometry 7x5` defined from `tile_geometry.png`
 - Canvas: transparent background, `Edit > Fill > Pattern`, Mode Normal,
   Opacity 100%, Preserve Transparency off
-- Output: PNG with alpha, no resizing
+- Output: PNG with alpha, no resizing; metadata stripped after capture, pixel
+  data unchanged
 
-## Script options used (defaults shown by the CS6 dialogs)
+## Script options used (defaults shown by the Photoshop dialogs)
 
 | script | options |
 |---|---|

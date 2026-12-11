@@ -33,7 +33,7 @@ pub enum BucketPaint<'a> {
     /// A tile repeated from the document origin.
     Pattern(&'a RgbaImage),
     /// Original deterministic approximations of the scripted fill layouts.
-    Scripted(&'a RgbaImage, i32, (i32, i32), (i32, i32)),
+    Scripted(&'a RgbaImage, i32, (i32, i32), (f32, f32)),
     /// A pattern sampled at document coordinates from a local surface.
     PatternOffset(&'a RgbaImage, (i32, i32)),
 }
@@ -627,14 +627,17 @@ fn paint_at(paint: BucketPaint<'_>, x: i32, y: i32) -> Rgba {
 }
 
 /// Bound the amount of work in a scripted fill before editing the document.
+///
+/// The fitted samplers are trig-heavy: the release-mode profiling test measures
+/// Random at ~525 ns/px, so 8 Mpx keeps the worst script near four seconds.
 pub fn scripted_pattern_work_admitted(width: i32, height: i32) -> bool {
-    width > 0 && height > 0 && i64::from(width) * i64::from(height) <= 64 * 1024 * 1024
+    width > 0 && height > 0 && i64::from(width) * i64::from(height) <= 8 * 1024 * 1024
 }
 
 /// Sample a deterministic approximation of one of the five scripted layouts.
 /// Coordinates are document anchored and work per sample is bounded.
 pub fn scripted_pattern_at(tile: &RgbaImage, script: i32, x: i32, y: i32) -> Rgba {
-    scripted_pattern_at_center(tile, script, x, y, (0, 0))
+    scripted_pattern_at_center(tile, script, x, y, (0.0, 0.0))
 }
 
 /// Sample a scripted layout around its document-space center.
@@ -643,7 +646,7 @@ pub fn scripted_pattern_at_center(
     script: i32,
     x: i32,
     y: i32,
-    center: (i32, i32),
+    center: (f32, f32),
 ) -> Rgba {
     crate::scripted::sample(tile, script, x, y, center)
 }

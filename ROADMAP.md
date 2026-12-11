@@ -476,7 +476,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-paint/src/pattern.rs`.
 - [x] The Gradient Editor reachable from the Gradient tool, plus opacity stops
       and a midpoint (#598)
-- [x] Define Pattern and capture-fitted Scripted Patterns (#599, #1806)
+- [x] Define Pattern and Photoshop-capture-fitted Scripted Patterns (#599, #1806)
 - [x] Complete `.pat` library interchange (#1790)
 - [x] Color-picker gamut and web alerts, and the picker preference (#600)
 - [ ] Color Libraries (PANTONE) (#600)

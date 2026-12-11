@@ -1205,7 +1205,7 @@ fn scripted_clear_leaves_gaps_untouched() {
         "0",
         bounds,
         None,
-        BucketPaint::Scripted(&tile, 1, (0, 0), (2, 2)),
+        BucketPaint::Scripted(&tile, 1, (0, 0), (2.0, 2.0)),
         PaintMode::Clear,
         1.0,
         None,

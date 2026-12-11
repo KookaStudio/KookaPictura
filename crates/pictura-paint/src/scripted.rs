@@ -78,7 +78,7 @@ fn over(dst: &mut [u8; 4], src: [u8; 4]) {
     dst[3] = (oa * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
-/// A tile sample softened with a half-tile neighbour. The CS6 captures overlap
+/// A tile sample softened with a half-tile neighbour. The Photoshop captures overlap
 /// semi-transparent stamps, so their spread is lower than a single opaque tile;
 /// this reproduces that envelope without changing the mean.
 fn softened(tile: &RgbaImage, u: i32, v: i32) -> [u8; 4] {
@@ -93,22 +93,19 @@ fn softened(tile: &RgbaImage, u: i32, v: i32) -> [u8; 4] {
     out
 }
 
-/// Sample the tile through an inverse rotation about its centre. `dx`/`dy` are
-/// already divided by the scale and measured from the stamp centre.
-fn sample_rotated(
-    tile: &RgbaImage,
-    dx: f32,
-    dy: f32,
-    angle: f32,
-    mirror: bool,
-    soften: bool,
-) -> Option<[u8; 4]> {
+/// The inverse rotation about the tile centre. `dx`/`dy` are already divided
+/// by the scale and measured from the stamp centre.
+fn inverse_rotated(tile: &RgbaImage, dx: f32, dy: f32, angle: f32) -> (f32, f32) {
     let (sin, cos) = (-angle).sin_cos();
-    let mut rx = cos * dx - sin * dy + tile.width as f32 * 0.5;
-    let ry = sin * dx + cos * dy + tile.height as f32 * 0.5;
-    if mirror {
-        rx = tile.width as f32 - rx;
-    }
+    (
+        cos * dx - sin * dy + tile.width as f32 * 0.5,
+        sin * dx + cos * dy + tile.height as f32 * 0.5,
+    )
+}
+
+/// Sample the tile through an inverse rotation about its centre.
+fn sample_rotated(tile: &RgbaImage, dx: f32, dy: f32, angle: f32, soften: bool) -> Option<[u8; 4]> {
+    let (rx, ry) = inverse_rotated(tile, dx, dy, angle);
     let u = rx.floor() as i32;
     let v = ry.floor() as i32;
     (u >= 0 && v >= 0 && u < tile.width && v < tile.height).then(|| {
@@ -126,9 +123,10 @@ fn brick(tile: &RgbaImage, x: i32, y: i32) -> [u8; 4] {
     let h = tile.height.max(1);
     let band = y.div_euclid(h);
     let shift = if band.rem_euclid(2) == 1 { w / 2 } else { 0 };
-    let u = (x + shift).rem_euclid(w);
+    let sx = x.saturating_add(shift);
+    let u = sx.rem_euclid(w);
     let v = y.rem_euclid(h);
-    let seed = hash2(x.div_euclid(w) as i64, band as i64, 1);
+    let seed = hash2(sx.div_euclid(w) as i64, band as i64, 1);
     tinted(tile.get(u, v), tint(seed))
 }
 
@@ -203,7 +201,7 @@ fn random(tile: &RgbaImage, x: i32, y: i32) -> [u8; 4] {
             let center_y = (gy * CELL) as f32 + jitter_y;
             let dxp = (x as f32 + 0.5 - center_x) / scale;
             let dyp = (y as f32 + 0.5 - center_y) / scale;
-            if let Some(pixel) = sample_rotated(tile, dxp, dyp, angle, false, true) {
+            if let Some(pixel) = sample_rotated(tile, dxp, dyp, angle, true) {
                 over(&mut out, tinted(pixel, tint(seed)));
             }
         }
@@ -212,17 +210,19 @@ fn random(tile: &RgbaImage, x: i32, y: i32) -> [u8; 4] {
 }
 
 /// Spiral: an Archimedean spiral around the target centre, tiles turned to the
-/// tangent. A small set of sub-turn candidates keeps the rings dense.
-fn spiral(tile: &RgbaImage, x: i32, y: i32, center: (i32, i32)) -> [u8; 4] {
-    let dx = x as f32 + 0.5 - center.0 as f32;
-    let dy = y as f32 + 0.5 - center.1 as f32;
+/// tangent. A small set of sub-turn candidates keeps the rings dense; the
+/// nearest wrapped stamp fills the few gaps the candidate ring leaves.
+fn spiral(tile: &RgbaImage, x: i32, y: i32, center: (f32, f32)) -> [u8; 4] {
+    let dx = x as f32 + 0.5 - center.0;
+    let dy = y as f32 + 0.5 - center.1;
     let radius = dx.hypot(dy);
     let angle = dy.atan2(dx);
-    let pitch = (tile.width.max(tile.height) - 1).max(1) as f32;
+    let pitch = tile.width.max(tile.height).max(1) as f32;
     let a = pitch / TAU;
     let step = 3.0 / radius.max(1.0);
     let base_turn = ((radius / a - angle) / TAU).round();
     let mut best: Option<(f32, u64, [u8; 4])> = None;
+    let mut nearest: Option<(f32, u64, i32, i32)> = None;
     for turn in -1..=1 {
         for sub in -1..=1 {
             let t = angle + (base_turn + turn as f32) * TAU + sub as f32 * step;
@@ -230,19 +230,36 @@ fn spiral(tile: &RgbaImage, x: i32, y: i32, center: (i32, i32)) -> [u8; 4] {
                 continue;
             }
             let r = a * t;
-            let lx = dx - r * t.cos();
-            let ly = dy - r * t.sin();
-            if let Some(pixel) =
-                sample_rotated(tile, lx, ly, t - std::f32::consts::FRAC_PI_2, false, true)
+            let sx = r * t.cos();
+            let sy = r * t.sin();
+            let lx = dx - sx;
+            let ly = dy - sy;
+            let distance = lx * lx + ly * ly;
+            let stamp = hash3(sx.round() as i64, sy.round() as i64, 4);
+            let angle = t + 19.0 * std::f32::consts::PI / 12.0;
+            let (rx, ry) = inverse_rotated(tile, lx, ly, angle);
+            let u = rx.floor() as i32;
+            let v = ry.floor() as i32;
+            if u >= 0
+                && v >= 0
+                && u < tile.width
+                && v < tile.height
+                && best.is_none_or(|(current, _, _)| distance < current)
             {
-                let distance = lx * lx + ly * ly;
-                if best.is_none_or(|(current, _, _)| distance < current) {
-                    best = Some((distance, hash3(turn as i64, sub as i64, 4), pixel));
-                }
+                best = Some((distance, stamp, softened(tile, u, v)));
+            }
+            if nearest.is_none_or(|(current, _, _, _)| distance < current) {
+                nearest = Some((distance, stamp, u, v));
             }
         }
     }
-    best.map_or([0; 4], |(_, seed, pixel)| tinted(pixel, tint(seed)))
+    if let Some((_, seed, pixel)) = best {
+        tinted(pixel, tint(seed))
+    } else if let Some((_, seed, u, v)) = nearest {
+        tinted(softened(tile, u, v), tint(seed))
+    } else {
+        [0; 4]
+    }
 }
 
 /// Symmetry Fill's default `wallpaperP6M`: a hexagonal lattice with a mirrored
@@ -270,7 +287,7 @@ fn symmetry(tile: &RgbaImage, x: i32, y: i32) -> [u8; 4] {
 }
 
 /// The colour a scripted fill lays at document pixel `(x, y)`.
-pub fn sample(tile: &RgbaImage, script: i32, x: i32, y: i32, center: (i32, i32)) -> Rgba {
+pub fn sample(tile: &RgbaImage, script: i32, x: i32, y: i32, center: (f32, f32)) -> Rgba {
     if tile.width <= 0 || tile.height <= 0 {
         return Rgba {
             r: 0,
@@ -315,7 +332,7 @@ mod tests {
         let render = |script| {
             (-24..24)
                 .flat_map(|y| (-24..24).map(move |x| (x, y)))
-                .map(|(x, y)| sample(&tile, script, x, y, (0, 0)))
+                .map(|(x, y)| sample(&tile, script, x, y, (0.0, 0.0)))
                 .collect::<Vec<_>>()
         };
         let layouts: Vec<_> = (1..=5).map(render).collect();
@@ -328,11 +345,79 @@ mod tests {
     }
 
     #[test]
+    fn brick_tint_matches_the_shifted_tile() {
+        let tile = RgbaImage {
+            width: 7,
+            height: 5,
+            data: vec![[100, 100, 100, 255]; 35],
+        };
+        // Odd rows shift by three pixels, so the tile starting at x = 4 spans
+        // x = 4..=10; both samples must share the same tint cell.
+        assert_eq!(
+            sample(&tile, 1, 4, 5, (0.0, 0.0)),
+            sample(&tile, 1, 9, 5, (0.0, 0.0))
+        );
+        assert_ne!(
+            sample(&tile, 1, 3, 5, (0.0, 0.0)),
+            sample(&tile, 1, 4, 5, (0.0, 0.0))
+        );
+    }
+
+    #[test]
+    fn cross_weave_places_the_four_markers() {
+        let mut data = vec![[0, 0, 0, 255]; 35];
+        data[0] = [255, 0, 0, 255];
+        let tile = RgbaImage {
+            width: 7,
+            height: 5,
+            data,
+        };
+        let mut reds = Vec::new();
+        for y in 0..12 {
+            for x in 0..12 {
+                let pixel = sample(&tile, 2, x, y, (0.0, 0.0));
+                if pixel.r > 100 && pixel.r > pixel.g + 50 && pixel.r > pixel.b + 50 {
+                    reds.push((x, y));
+                }
+            }
+        }
+        assert_eq!(reds, vec![(0, 5), (1, 6), (11, 6), (6, 11)]);
+    }
+
+    #[test]
+    fn random_is_dense_and_spiral_covers_the_canvas() {
+        let tile = RgbaImage {
+            width: 7,
+            height: 5,
+            data: vec![[100, 100, 100, 255]; 35],
+        };
+        let mut random_covered = 0;
+        for y in -24..24 {
+            for x in -24..24 {
+                if sample(&tile, 3, x, y, (0.0, 0.0)).a != 0 {
+                    random_covered += 1;
+                }
+                assert_ne!(
+                    sample(&tile, 4, x, y, (0.0, 0.0)).a,
+                    0,
+                    "spiral leaves ({x},{y}) empty"
+                );
+            }
+        }
+        // The capture is fully covered; the jittered scatter is dense rather
+        // than a sparse set of stamps.
+        assert!(
+            random_covered as f32 / (48.0 * 48.0) > 0.9,
+            "random fill covered only {random_covered} of 2304 pixels"
+        );
+    }
+
+    #[test]
     fn symmetry_covers_every_pixel() {
         let tile = tile();
         for y in -20..20 {
             for x in -20..20 {
-                assert_ne!(sample(&tile, 5, x, y, (0, 0)).a, 0);
+                assert_ne!(sample(&tile, 5, x, y, (0.0, 0.0)).a, 0);
             }
         }
     }

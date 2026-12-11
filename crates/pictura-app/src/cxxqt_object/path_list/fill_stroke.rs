@@ -153,14 +153,14 @@ enum PathPaint {
 }
 
 /// The centre of `mask`'s nonzero box, in document pixels.
-fn mask_center(mask: &[u8], width: u32) -> (i32, i32) {
+fn mask_center(mask: &[u8], width: u32) -> (f32, f32) {
     let w = width.max(1) as usize;
     let (mut l, mut t, mut r, mut b) = (usize::MAX, usize::MAX, 0, 0);
     for (i, _) in mask.iter().enumerate().filter(|(_, &v)| v > 0) {
         let (x, y) = (i % w, i / w);
         (l, t, r, b) = (l.min(x), t.min(y), r.max(x), b.max(y));
     }
-    (((l + r) / 2) as i32, ((t + b) / 2) as i32)
+    ((l + r) as f32 / 2.0, (t + b) as f32 / 2.0)
 }
 
 #[allow(clippy::too_many_arguments)]
