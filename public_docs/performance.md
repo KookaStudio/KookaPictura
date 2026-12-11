@@ -41,10 +41,11 @@ a brush stroke on a huge layer, now have room to run.
   your computer run out of memory, Kooka Pictura stops the edit and shows a
   message such as *"Could not paint: not enough memory"*. Your document is not
   changed. Raise Memory Usage, close other documents, or use **Edit ▸ Purge**
-  to free memory, then try again. When it is the Memory Usage limit that has
-  run out, not your computer's memory, the message says so and names the
-  limit. For example: *"Kooka Pictura's Memory Usage limit (5 % of memory,
-  1.2 GB) is reached"*. Raising Memory Usage is then the fix.
+  to free memory, then try again. When raising Memory Usage would let the
+  edit through, because your computer still has the memory and only the
+  setting is in the way, the message says so and names the limit. For
+  example: *"Kooka Pictura's Memory Usage limit (5 % of memory, 1.2 GB) is
+  reached"*.
 - **Undo history** is trimmed at your next edit, not straight away: the
   oldest steps go first until history fits its share of the new limit.
 - Documents that are already open keep the size of their drawing cache until
