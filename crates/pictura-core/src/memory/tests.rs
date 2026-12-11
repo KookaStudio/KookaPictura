@@ -432,3 +432,53 @@ fn the_display_budget_is_a_quarter_of_the_ceiling() {
     set_host_for_test(None);
     assert_eq!(large, DISPLAY_CAP, "a large host is capped");
 }
+
+// [mlr_limit_kind]
+#[test]
+fn the_binding_limit_is_reported() {
+    let mut low_setting = host(10 * GIB);
+    low_setting.rss = Some(256 * MIB);
+    low_setting.available = Some(8 * GIB);
+    assert_eq!(limit_of(&low_setting, 5, 0), Limit::Usage);
+    assert_eq!(room_of(&low_setting, 5, 0), Some(0));
+
+    let mut host_short = low_setting;
+    host_short.available = Some(100 * MIB);
+    assert_eq!(limit_of(&host_short, 5, 0), Limit::Host);
+
+    let mut cgroup = host(10 * GIB);
+    cgroup.cgroup_max = Some(200 * MIB);
+    cgroup.cgroup_current = Some(0);
+    cgroup.available = Some(8 * GIB);
+    assert_eq!(limit_of(&cgroup, 60, 0), Limit::Cgroup);
+
+    assert_eq!(limit_of(&HostReading::default(), 60, 0), Limit::None);
+}
+
+// [mlr_fits_raised] [mlr_oversize]
+#[test]
+fn the_setting_refuses_only_what_a_higher_setting_would_admit() {
+    let mut reading = host(10 * GIB);
+    reading.rss = Some(256 * MIB);
+    reading.available = Some(8 * GIB);
+    assert!(setting_refuses(&reading, 5, 0, 100 * MIB));
+    assert!(
+        !setting_refuses(&reading, 5, 0, 20 * GIB),
+        "no setting admits it"
+    );
+    assert!(!setting_refuses(&reading, 100, 0, 100 * MIB));
+
+    let governor = Governor::new(HostPaths::default());
+    governor.set_usage_percent(5);
+    set_host_for_test(Some(reading));
+    assert!(governor.reserve(100 * MIB, "a move").is_err());
+    assert!(refused_by_setting());
+    assert!(governor.reserve(20 * GIB, "a resize").is_err());
+    assert!(!refused_by_setting(), "too large for any setting");
+    assert!(governor.reserve(100 * MIB, "a move").is_err());
+    let _ = record_refusal("a scratch-full edit", MIB);
+    assert!(!refused_by_setting(), "another gate's refusal");
+    clear_refusal();
+    assert!(!refused_by_setting());
+    set_host_for_test(None);
+}

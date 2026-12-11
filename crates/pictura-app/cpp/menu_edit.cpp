@@ -345,7 +345,15 @@ void MenuRegistrar::registerEditHandlers()
         }
         const auto encoded = selection_pattern_preset(*view, dialog.textValue());
         if (encoded.empty() && edit_refused_for_memory()) {
-            QMessageBox::warning(dialogParent(), tr("Define Pattern"), tr("Not enough memory to create the pattern."));
+            const auto limit = memoryLimitRefusal();
+            QMessageBox::warning(
+                dialogParent(), tr("Define Pattern"),
+                limit ? tr("Could not create the pattern: Kooka Pictura's Memory Usage limit (%1 % "
+                           "of memory, %2) is reached. Make a smaller selection, or raise Memory "
+                           "Usage in Edit > Preferences > Performance, then try again.")
+                            .arg(limit->percent)
+                            .arg(limit->ceiling)
+                      : tr("Not enough memory to create the pattern."));
             return;
         }
         const QByteArray bytes(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));

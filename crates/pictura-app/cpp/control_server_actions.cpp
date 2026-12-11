@@ -1,4 +1,5 @@
 #include "control_server.h"
+#include "memory_refusal.h"
 
 #include <QtCore/QJsonArray>
 
@@ -349,7 +350,7 @@ QJsonObject ControlServer::methodLayerOp(const QJsonObject& params)
         }
         if (view->add_layer(index) < 0) {
             if (edit_refused_for_memory()) {
-                return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
+                return error(QStringLiteral("refused"), controlMemoryRefusal());
             }
             return error(QStringLiteral("internal"), QStringLiteral("add_layer failed"));
         }

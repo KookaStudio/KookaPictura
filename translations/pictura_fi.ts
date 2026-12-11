@@ -7307,6 +7307,18 @@ Näytönohjaimen ajuri: %5</translation>
 <context>
     <name>QObject</name>
     <message>
+        <source>Could not transform: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make the result smaller, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Muunnos ei onnistunut: Kooka Picturan muistinkäytön raja (%1 % muistista, %2) on saavutettu. Pienennä tulosta tai nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky ja yritä sitten uudelleen.</translation>
+    </message>
+    <message>
+        <source>Could not fill: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make a smaller selection, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Täyttö ei onnistunut: Kooka Picturan muistinkäytön raja (%1 % muistista, %2) on saavutettu. Tee pienempi valinta tai nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky ja yritä sitten uudelleen.</translation>
+    </message>
+    <message>
+        <source>Could not move: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Siirto ei onnistunut: Kooka Picturan muistinkäytön raja (%1 % muistista, %2) on saavutettu. Nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky tai sulje muita asiakirjoja ja yritä sitten uudelleen.</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Peruuta</translation>
     </message>
@@ -8105,6 +8117,10 @@ Full Screen Mode -tilassa voit palata Standard Screen Mode -tilaan painamalla &a
 </context>
 <context>
     <name>pictura</name>
+    <message>
+        <source>Could not %1: Kooka Pictura&apos;s Memory Usage limit (%2 % of memory, %3) is reached. Raise Memory Usage in Edit &gt; Preferences &gt; Performance, or close other documents, then try again.</source>
+        <translation>Ei voinut %1: Kooka Picturan muistinkäytön raja (%2 % muistista, %3) on saavutettu. Nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky tai sulje muita asiakirjoja ja yritä sitten uudelleen.</translation>
+    </message>
     <message>
         <source>Could not %1: not enough memory. Close other documents or free memory, then try again.</source>
         <translation>Ei voitu%1: ei tarpeeksi muistia. Sulje muut asiakirjat tai vapaa muisti, yritä sitten uudelleen.</translation>
@@ -11485,6 +11501,10 @@ ID:%3</translation>
 <context>
     <name>pictura::ImageSizeDialog</name>
     <message>
+        <source>Could not resize to %1 × %2 pixels: Kooka Pictura&apos;s Memory Usage limit (%3 % of memory, %4) is reached. Choose a smaller size, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Kokoa ei voitu muuttaa kokoon %1 × %2 pikseliä: Kooka Picturan muistinkäytön raja (%3 % muistista, %4) on saavutettu. Valitse pienempi koko tai nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky ja yritä sitten uudelleen.</translation>
+    </message>
+    <message>
         <source>Could not resize to %1 × %2 pixels: the scratch disks are full. Free space on the scratch disks, then try again.</source>
         <translation>Kokoa%1 ×%2 pikseliä ei voitu muuttaa: naarmulevyt ovat täynnä. Naarmulevyillä on vapaa tila, minkä jälkeen yritä uudelleen.</translation>
     </message>
@@ -13531,6 +13551,10 @@ ID:%3</translation>
 </context>
 <context>
     <name>pictura::MenuRegistrar</name>
+    <message>
+        <source>Could not create the pattern: Kooka Pictura&apos;s Memory Usage limit (%1 % of memory, %2) is reached. Make a smaller selection, or raise Memory Usage in Edit &gt; Preferences &gt; Performance, then try again.</source>
+        <translation>Kuviota ei voitu luoda: Kooka Picturan muistinkäytön raja (%1 % muistista, %2) on saavutettu. Tee pienempi valinta tai nosta muistinkäyttöä kohdassa Muokkaa &gt; Asetukset &gt; Suorituskyky ja yritä sitten uudelleen.</translation>
+    </message>
     <message>
         <source>Auto-Align Layers</source>
         <translation>Automaattiset tasot</translation>

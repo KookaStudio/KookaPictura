@@ -1,4 +1,5 @@
 #include "control_server.h"
+#include "memory_refusal.h"
 #include "control_server_support.h"
 
 #include "api/history_api.h"
@@ -98,6 +99,8 @@ QJsonObject ControlServer::methodDocument(const QJsonObject& params)
             frame_->openDocumentAtPathOutcome(path, false, &memoryRefused);
         applied = outcome == PicturaMainWindow::OpenOutcome::Opened;
         if (outcome == PicturaMainWindow::OpenOutcome::Failed && memoryRefused) {
+            // An open is refused by its decode budget, which records no
+            // governor refusal, so it never names the Memory Usage limit.
             return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
         }
         if (!applied) {
@@ -147,7 +150,7 @@ QJsonObject ControlServer::methodDocument(const QJsonObject& params)
             applied = frame_->newDocument(name, width, height, mode, depth, background);
         }
         if (!applied && edit_refused_for_memory()) {
-            return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
+            return error(QStringLiteral("refused"), controlMemoryRefusal());
         }
         if (!applied) {
             return error(QStringLiteral("internal"), QStringLiteral("could not create document"));
@@ -187,7 +190,7 @@ QJsonObject ControlServer::methodDocument(const QJsonObject& params)
             applied = frame_->saveActiveAsWithRememberedOptions(path);
         }
         if (!applied && edit_refused_for_memory()) {
-            return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
+            return error(QStringLiteral("refused"), controlMemoryRefusal());
         }
         if (!applied) {
             return error(QStringLiteral("io_error"), QStringLiteral("save failed"));
@@ -259,7 +262,7 @@ QJsonObject ControlServer::methodEdit(const QJsonObject& params)
                      QStringLiteral("op must be undo or redo"));
     }
     if (!applied && edit_refused_for_memory()) {
-        return error(QStringLiteral("refused"), QStringLiteral("not enough memory"));
+        return error(QStringLiteral("refused"), controlMemoryRefusal());
     }
     QJsonObject result;
     result.insert(QStringLiteral("success"), applied);

@@ -69,6 +69,7 @@ private slots:
     void quickMaskStrokeAfterRefusalShowsNoMemoryMessage();
     void scratchFullRefusalThroughTheGenericPathNamesTheScratchDisks();
     void everyCommandFamilyShowsItsOwnWording();
+    void refusalNamesMemoryUsageLimit();
 
 private:
     // A white 40×40 document, made active.
@@ -271,6 +272,64 @@ void MemoryGovernorTest::controlAnswersRefused()
                           {QStringLiteral("index"), 0}})));
     QCOMPARE(window_->documentCount(), documents);
     QCOMPARE(view->layer_count(), layers);
+}
+
+// [mlr_names_setting] [mlr_oversize] [mlr_host_wording] [mlr_control]
+void MemoryGovernorTest::refusalNamesMemoryUsageLimit()
+{
+    pictura::PictureView* view = newDocument();
+    QVERIFY(view);
+    QCOMPARE(view->duplicate_layer(0), 1);
+    view->set_active_layer(QStringLiteral("1"));
+    // 5 % of 10 GiB, less 256 MiB of headroom, is a 256 MiB ceiling that
+    // 256 MiB in use fills, while 8 GiB stays available on the host.
+    constexpr qint64 mib = 1024 * 1024;
+    pictura::set_memory_usage_percent(5);
+    pictura::set_memory_host_for_test(10240 * mib, 256 * mib, 8192 * mib);
+    QVERIFY(!pictura::edit_fill(*view, 0xFF808080u, -1, QStringLiteral("normal"), 100, false));
+    const QString fill = pictura::fillMemoryRefusalMessage();
+    QVERIFY(!view->commit_move(1, 0));
+    const QString move = pictura::moveMemoryRefusalMessage();
+    QVERIFY(!pictura::image_size_apply(*view, QStringLiteral("bicubic"), 80, 80, 72.0, false));
+    const QString resize = pictura::imageSizeBudgetMessage(80, 80);
+    QVERIFY(view->add_layer(-1) < 0);
+    const QString add =
+        pictura::refusalMessage(pictura::last_refusal(), QStringLiteral("add a layer"));
+    const QJsonObject control = call(QStringLiteral("layer_op"),
+                                     {{QStringLiteral("op"), QStringLiteral("add")},
+                                      {QStringLiteral("index"), 0}});
+    // Over 8 GiB at any setting: raising Memory Usage would not admit it.
+    QVERIFY(!pictura::image_size_apply(*view, QStringLiteral("bicubic"), 60000, 60000, 72.0,
+                                       false));
+    const QString oversize = pictura::imageSizeBudgetMessage(60000, 60000);
+    unpin();
+    for (const QString& message : {fill, move, resize, add}) {
+        QVERIFY2(message.contains(QStringLiteral("Memory Usage limit (5 %"))
+                     && message.contains(QStringLiteral("256.0 MB"))
+                     && message.contains(QStringLiteral("Edit > Preferences > Performance"))
+                     && !message.contains(QStringLiteral("free memory")),
+                 qPrintable(message));
+    }
+    QVERIFY2(move.startsWith(QStringLiteral("Could not move:")), qPrintable(move));
+    QVERIFY2(fill.contains(QStringLiteral("Make a smaller selection")), qPrintable(fill));
+    QVERIFY2(resize.contains(QStringLiteral("Choose a smaller size")), qPrintable(resize));
+    QVERIFY2(oversize.contains(QStringLiteral("Not enough memory"))
+                 && !oversize.contains(QStringLiteral("Memory Usage")),
+             qPrintable(oversize));
+    const QJsonObject error = control.value(QStringLiteral("error")).toObject();
+    QCOMPARE(error.value(QStringLiteral("code")).toString(), QStringLiteral("refused"));
+    QVERIFY2(error.value(QStringLiteral("message"))
+                 .toString()
+                 .contains(QStringLiteral("Memory Usage limit (5 %)")),
+             qPrintable(error.value(QStringLiteral("message")).toString()));
+
+    pinNoRoom();
+    QVERIFY(!view->commit_move(1, 0));
+    const QString host = pictura::moveMemoryRefusalMessage();
+    unpin();
+    QVERIFY2(host.contains(QStringLiteral("not enough memory"))
+                 && !host.contains(QStringLiteral("Memory Usage")),
+             qPrintable(host));
 }
 
 void MemoryGovernorTest::statusReportsTheGovernor()
