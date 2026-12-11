@@ -85,7 +85,7 @@ pub fn multichannel_preview(doc: &Document) -> PixelBuffer {
     }
 }
 
-fn preview_rgb(info: &ChannelDisplayInfo) -> [u8; 3] {
+pub(crate) fn preview_rgb(info: &ChannelDisplayInfo) -> [u8; 3] {
     let [a, b, c, d] = info.components.map(|component| (component >> 8) as u8);
     match info.color_space {
         0 => [a, b, c],

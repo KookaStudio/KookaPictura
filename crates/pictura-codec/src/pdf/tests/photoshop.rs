@@ -4,28 +4,36 @@
 use pictura_core::{BitDepth, ColorMode, Document};
 use pictura_testkit::oracle as testkit_oracle;
 
-use super::{cmyk_doc, indexed_doc, options, sixteen_bit_doc, spot_doc, two_layer_doc, write};
+use super::{cmyk_doc, indexed_doc, options, sixteen_bit_doc, two_layer_doc, write};
 use crate::pdf::import::objects::{decode_stream, Dict, Object, PdfObjects, Unlock};
 use crate::pdf::photoshop::split;
 use crate::pdf::read::{photoshop_psd_in, private_data};
 use crate::pdf::{embedded_psd, photoshop_psd, PdfOptions, Security};
 
-fn preserve() -> PdfOptions {
+pub(super) fn preserve() -> PdfOptions {
     PdfOptions {
         preserve_editing: true,
         ..options()
     }
 }
 
-/// `key`'s stream in `/Private`: its dictionary and decoded data.
-fn private_stream<'a>(file: &'a PdfObjects, private: &'a Dict, key: &str) -> (&'a Dict, Vec<u8>) {
+/// `key`'s stream in `/Private`: its dictionary and Flate-decoded data.
+pub(super) fn private_stream<'a>(
+    file: &'a PdfObjects,
+    private: &'a Dict,
+    key: &str,
+) -> (&'a Dict, Vec<u8>) {
     match file.resolve(private.get(key).expect(key)) {
-        Object::Stream(dict, data) => (dict, decode_stream(file, dict, data).expect("decodes")),
+        // A CCITT composite stays encoded.
+        Object::Stream(dict, data) => (
+            dict,
+            decode_stream(file, dict, data).unwrap_or_else(|| data.clone()),
+        ),
         other => panic!("{key} is not a stream: {other:?}"),
     }
 }
 
-fn keys(dict: &Dict) -> Vec<String> {
+pub(super) fn keys(dict: &Dict) -> Vec<String> {
     let mut keys: Vec<String> = dict
         .0
         .iter()
@@ -36,7 +44,7 @@ fn keys(dict: &Dict) -> Vec<String> {
 }
 
 /// The four-character keys of `StandardImageFileData`'s blocks, in order.
-fn block_keys(blocks: &[u8]) -> Vec<String> {
+pub(super) fn block_keys(blocks: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let mut at = 0;
     while at + 12 <= blocks.len() {
@@ -47,7 +55,7 @@ fn block_keys(blocks: &[u8]) -> Vec<String> {
     out
 }
 
-const PRIVATE_KEYS: [&str; 9] = [
+pub(super) const PRIVATE_KEYS: [&str; 9] = [
     "CompositeImage",
     "EmbedFonts",
     "ExportCrispy",
@@ -126,7 +134,7 @@ fn pdf_photoshop_data_is_never_empty_where_photoshop_reads() {
 }
 
 /// The PSDs from Pictura's payload and from Photoshop's data alone.
-fn both_psds(doc: &Document, options: &PdfOptions) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn both_psds(doc: &Document, options: &PdfOptions) -> (Vec<u8>, Vec<u8>) {
     let pdf = write(doc, options);
     let pictura = embedded_psd(&pdf).expect("Pictura's payload");
     let adobe = photoshop_psd(&pdf).expect("Photoshop's data rebuilds");
@@ -157,8 +165,8 @@ fn pdf_photoshop_data_rebuilds_every_mode() {
         };
         let (pictura, adobe) = both_psds(&doc, &options);
         let (expected, rebuilt) = (
-            split(&pictura, 72.0).expect(name),
-            split(&adobe, 72.0).expect(name),
+            split(&pictura, 72.0, 0).expect(name),
+            split(&adobe, 72.0, 0).expect(name),
         );
         assert_eq!((rebuilt.mode, rebuilt.depth), (mode, depth), "{name}");
         assert_eq!(
@@ -174,28 +182,43 @@ fn pdf_photoshop_data_rebuilds_every_mode() {
 // pdf_photoshop_data_ceiling
 #[test]
 fn pdf_photoshop_data_leaves_the_ceiling_to_pictura() {
-    let indexed = write(&indexed_doc(), &preserve());
-    assert!(embedded_psd(&indexed).is_some());
-    assert!(
-        photoshop_psd(&indexed).is_none(),
-        "Indexed has no Adobe data"
+    // Photoshop's references show extra channels in 8-bit documents only.
+    let (mut doc, _) = sixteen_bit_doc();
+    let plane = (doc.width * doc.height) as usize;
+    doc.channels.push(pictura_core::Channel {
+        id: 0,
+        data: vec![0x80; plane].into(),
+    });
+    crate::image_resources::set_alpha_names(&mut doc, &["Hair".to_string()]);
+    crate::image_resources::set_display_info(
+        &mut doc,
+        &[crate::image_resources::masked_display_info()],
     );
-    assert!(!super::text(&indexed).contains("/AdobePhotoshop"));
-
     let options = PdfOptions {
+        convert_16_to_8: false,
         alpha_channels: true,
-        spot_colors: true,
         ..preserve()
     };
-    let (pictura, adobe) = both_psds(&spot_doc(), &options);
+    let (pictura, adobe) = both_psds(&doc, &options);
     let pictura = crate::read::read_psd(&pictura).expect("a PSD");
     let adobe = crate::read::read_psd(&adobe).expect("a PSD");
-    assert_eq!(
-        pictura.channels.len(),
-        2,
-        "Pictura keeps the extra channels"
+    assert_eq!(pictura.channels.len(), 1, "Pictura keeps the 16-bit alpha");
+    assert!(
+        !crate::image_resources::alpha_names(&pictura).is_empty(),
+        "Pictura's data names it"
     );
     assert!(adobe.channels.is_empty(), "Photoshop's data has none");
+    let pdf = write(&doc, &options);
+    let file = PdfObjects::parse(&pdf).expect("parses");
+    let private = private_data(&file, "AdobePhotoshop").expect("Photoshop's data");
+    let (_, resources) = private_stream(&file, private, "ImageResources");
+    let (found, _) = crate::image_resources::decode_section(&resources);
+    for id in [1006, 1045, 1053, 1077] {
+        assert!(
+            found.iter().all(|r| r.id != id),
+            "resource {id} names no channel"
+        );
+    }
 }
 
 // pdf_photoshop_data_encrypted
@@ -251,8 +274,10 @@ fn pdf_photoshop_data_matches_psd_tools() {
 }
 
 /// The Photoshop-saved PDFs under `PICTURA_PDF_CORPUS` that carry editing
-/// data, decrypted where the empty password opens them; never committed.
-fn reference_corpus() -> Option<Vec<(String, PdfObjects)>> {
+/// data and no Pictura payload, decrypted where the empty password opens
+/// them, with their bytes;
+/// never committed.
+pub(super) fn reference_corpus() -> Option<Vec<(String, PdfObjects, Vec<u8>)>> {
     let dir = std::env::var_os("PICTURA_PDF_CORPUS")?;
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).ok()?.flatten() {
@@ -266,7 +291,10 @@ fn reference_corpus() -> Option<Vec<(String, PdfObjects)>> {
         let Ok(bytes) = std::fs::read(&path) else {
             continue;
         };
-        if super::find(&bytes, b"/AdobePhotoshop", 0).is_none() {
+        // Pictura's own output, which may share the folder, is no reference.
+        if super::find(&bytes, b"/AdobePhotoshop", 0).is_none()
+            || super::find(&bytes, b"/PicturaPSD", 0).is_some()
+        {
             continue;
         }
         let name = path.display().to_string();
@@ -277,7 +305,7 @@ fn reference_corpus() -> Option<Vec<(String, PdfObjects)>> {
             eprintln!("SKIP: {name} needs a password");
             continue;
         }
-        out.push((name, file));
+        out.push((name, file, bytes));
     }
     Some(out)
 }
@@ -285,37 +313,67 @@ fn reference_corpus() -> Option<Vec<(String, PdfObjects)>> {
 // pdf_photoshop_matches_reference
 #[test]
 fn pdf_photoshop_layout_matches_the_reference_corpus() {
+    use super::photoshop_modes::{duotone_doc, space_family};
     let Some(references) = reference_corpus() else {
         eprintln!("SKIP: PICTURA_PDF_CORPUS is not set");
         return;
     };
     assert!(!references.is_empty(), "no Photoshop PDF in the corpus");
-    let ours = write(&two_layer_doc(), &preserve());
-    let ours = PdfObjects::parse(&ours).expect("parses");
-    let ours_private = private_data(&ours, "AdobePhotoshop").expect("ours");
-    for (name, file) in &references {
+    for (name, file, _) in &references {
+        let psd = photoshop_psd_in(file).unwrap_or_else(|| panic!("{name}: no rebuild"));
+        let mode = u16::from_be_bytes([psd[24], psd[25]]);
+        let doc = crate::read::read_psd(&psd).unwrap_or_else(|e| panic!("{name}: {e}"));
+        // Ours, for a document of the reference's mode.
+        let source = match mode {
+            0 => super::bitmap_doc(),
+            2 => indexed_doc(),
+            8 => duotone_doc(),
+            _ => two_layer_doc(),
+        };
+        let ours = write(&source, &preserve());
+        let ours = PdfObjects::parse(&ours).expect("parses");
+        let ours_private = private_data(&ours, "AdobePhotoshop").expect("ours");
         let private = private_data(file, "AdobePhotoshop").expect(name);
-        assert_eq!(keys(private), keys(ours_private), "{name}: /Private keys");
-        for key in ["CompositeImage", "ImageResources", "StandardImageFileData"] {
+        // Spot channels add `/SpotChannels`; the rest must match.
+        let mut theirs_keys = keys(private);
+        theirs_keys.retain(|k| k != "SpotChannels");
+        assert_eq!(theirs_keys, keys(ours_private), "{name}: /Private keys");
+        for key in ["ImageResources", "StandardImageFileData"] {
             let (theirs, _) = private_stream(file, private, key);
-            let (mine, _) = private_stream(&ours, ours_private, key);
             assert!(
                 theirs.get("Filter").unwrap().is_name("FlateDecode"),
                 "{name} {key}"
             );
-            assert!(mine.get("Filter").unwrap().is_name("FlateDecode"), "{key}");
         }
-        let (composite, _) = private_stream(file, private, "CompositeImage");
-        let parms = file.resolve_dict(composite.get("DecodeParms")).expect(name);
+        let (theirs, _) = private_stream(file, private, "CompositeImage");
+        let (mine, _) = private_stream(&ours, ours_private, "CompositeImage");
         assert_eq!(
-            parms.get("Predictor").and_then(Object::as_int),
-            Some(2),
-            "{name}"
+            theirs.get("Filter"),
+            mine.get("Filter"),
+            "{name}: composite filter"
+        );
+        assert_eq!(
+            space_family(file, theirs.get("ColorSpace").unwrap()),
+            space_family(&ours, mine.get("ColorSpace").unwrap()),
+            "{name}: composite space"
         );
         let (_, blocks) = private_stream(file, private, "StandardImageFileData");
-        assert_eq!(block_keys(&blocks)[..2], ["Layr", "LMsk"], "{name}");
-        let psd = photoshop_psd_in(file).unwrap_or_else(|| panic!("{name}: no rebuild"));
-        let doc = crate::read::read_psd(&psd).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert!(!doc.layers.is_empty(), "{name}: rebuilt without layers");
+        let (_, our_blocks) = private_stream(&ours, ours_private, "StandardImageFileData");
+        assert_eq!(
+            block_keys(&blocks).first(),
+            block_keys(&our_blocks).first(),
+            "{name}: first block"
+        );
+        assert!(block_keys(&blocks).contains(&"FMsk".to_string()), "{name}");
+        if !matches!(mode, 0 | 2) {
+            assert!(!doc.layers.is_empty(), "{name}: rebuilt without layers");
+        }
+        if mode == 0 {
+            let samples = doc.composite.data.as_slice();
+            assert!(
+                samples.contains(&0) && samples.contains(&255),
+                "{name}: the G4 composite decodes to black and white"
+            );
+        }
     }
 }

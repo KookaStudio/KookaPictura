@@ -3,6 +3,9 @@
 
 mod oracle;
 mod photoshop;
+mod photoshop_channels;
+mod photoshop_modes;
+mod photoshop_xmp;
 mod standards;
 
 use std::io::Read as _;
@@ -683,7 +686,7 @@ fn pdf_preserve_editing_defaults_to_masked() {
         alpha_channels: true,
         ..options()
     };
-    let psd = super::editing_payload(&doc, doc.composite.buffer(), &options).expect("payload");
+    let (psd, _) = super::editing_payload(&doc, doc.composite.buffer(), &options).expect("payload");
     let reread = crate::read::read_psd(&psd).expect("a PSD");
     assert_eq!(reread.channels.len(), 2);
     let infos = crate::image_resources::display_info(&reread);

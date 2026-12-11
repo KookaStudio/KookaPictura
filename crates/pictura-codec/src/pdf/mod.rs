@@ -13,6 +13,8 @@ mod linearize;
 mod object;
 mod options;
 mod photoshop;
+mod photoshop_channels;
+mod photoshop_modes;
 mod presets;
 mod print;
 mod read;
@@ -226,12 +228,13 @@ fn document_ppi(doc: &Document) -> f64 {
 }
 
 /// The PSD payload Preserve Photoshop Editing Capabilities embeds, honouring
-/// the Layers, Alpha Channels, and Notes options (design D6).
+/// the Layers, Alpha Channels, and Notes options (design D6), and the number
+/// of extra channels it keeps.
 fn editing_payload(
     doc: &Document,
     composite: &PixelBuffer,
     options: &PdfOptions,
-) -> Result<Vec<u8>, PsdError> {
+) -> Result<(Vec<u8>, usize), PsdError> {
     let mut payload = doc.clone();
     if !options.layers {
         let color = doc.mode.color_channels() as usize;
@@ -299,7 +302,7 @@ fn editing_payload(
     if !options.notes {
         payload.annotations.clear(MarkerKind::Note);
     }
-    crate::write::write_psd(&payload)
+    Ok((crate::write::write_psd(&payload)?, payload.channels.len()))
 }
 
 /// Serialize `doc` (the save view) and its rendered `composite` as a Photoshop
@@ -517,11 +520,12 @@ fn build(
         }
         page_dict.set("Annots", Obj::Array(annots));
     }
+    let mut photoshop_xmp = None;
     if options.preserve_editing {
         // Pictura's own payload (design D6) stays first for reopening here;
         // Photoshop's layout of the same PSD follows for the subset it holds.
         let editing_doc = env.editing_doc.unwrap_or(doc);
-        let payload = editing_payload(editing_doc, composite, options)?;
+        let (payload, user_channels) = editing_payload(editing_doc, composite, options)?;
         let psd = objects.add(Body::Stream(
             Dict::new()
                 .with("Subtype", Obj::name("PicturaPSD"))
@@ -536,10 +540,18 @@ fn build(
                 .with("Private", Dict::new().with("PSD", Obj::Ref(psd)).into())
                 .into(),
         );
-        if let Some(adobe) = photoshop::split(&payload, ppi).and_then(|data| {
-            photoshop::piece_info(&data, &mut objects, &mut page_objects, &date, minor)
-        }) {
-            piece_info.set("AdobePhotoshop", adobe);
+        if let Some(data) = photoshop::split(&payload, ppi, user_channels) {
+            if let Some(adobe) =
+                photoshop::piece_info(&data, &mut objects, &mut page_objects, &date, minor)
+            {
+                piece_info.set("AdobePhotoshop", adobe);
+                let no_layers = pictura_core::LayerStack::default();
+                photoshop_xmp = Some(data.xmp(if options.layers {
+                    &editing_doc.layers
+                } else {
+                    &no_layers
+                }));
+            }
         }
         page_dict.set("LastModified", Obj::text(&date));
         page_dict.set("PieceInfo", piece_info.into());
@@ -585,6 +597,7 @@ fn build(
                 creator: PRODUCER,
                 now: env.now,
                 document_id: &document_id,
+                photoshop: photoshop_xmp.as_ref(),
             },
             standard,
         );
