@@ -89,6 +89,21 @@ public:
     bool isCollapsedToIcons() const { return collapsedToIcons_; }
     void setCollapsedToIcons(bool collapsed);
 
+    // The group's splitter height as last persisted or captured. It bridges the
+    // pre-layout restore and the iconic strip, where the normal splitter is
+    // hidden and its live sizes cannot be read.
+    int persistedHeight() const { return persistedHeight_; }
+    void setPersistedHeight(int height, bool pending)
+    {
+        if (height <= 0) {
+            return;
+        }
+        persistedHeight_ = height;
+        heightRestorePending_ = pending;
+    }
+    bool heightRestorePending() const { return heightRestorePending_; }
+    void clearHeightRestorePending() { heightRestorePending_ = false; }
+
     // M44: make the first visible panel current (a stored layout used to leave
     // the last visible panel active after `setPanelVisible` walked the tabs).
     void setCurrentToFirstVisible();
@@ -206,6 +221,8 @@ private:
     QHash<QString, QIcon> panelIcons_;
     bool collapsedToIcons_ = false;
     bool minimized_ = false;
+    int persistedHeight_ = 0;
+    bool heightRestorePending_ = false;
     int savedMaxHeight_ = QWIDGETSIZE_MAX;
     int savedGroupMaxHeight_ = QWIDGETSIZE_MAX;
     int savedMinHeight_ = 0;

@@ -517,6 +517,8 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
         item.group->setCollapsedToIcons(
             item.spec.value(QStringLiteral("collapsed")).toBool(false));
         item.group->setCurrentToFirstVisible();
+        item.column->setRestoredGroupHeight(
+            item.group, item.spec.value(QStringLiteral("height")).toInt(0));
     }
 
     // Detach the stored floats after the docked layout is fully built. The
@@ -550,6 +552,14 @@ void PanelHost::regroupAndApply(const QJsonArray& columns, bool persist,
 
     refreshSharedFloor();
     reapplyColumnStretch();
+    // Apply stored divider positions once the groups exist. On a visible window
+    // this restores immediately; at startup the columns defer it to their first
+    // show/resize, when the splitter has a real height.
+    for (PanelColumn* column : allPanelColumns()) {
+        if (column) {
+            column->applyPendingGroupHeights();
+        }
+    }
     restoringPanelSession_ = wasRestoring;
     if (persist && !wasRestoring && pendingFloatRestores_.isEmpty()) {
         requestSessionSave();

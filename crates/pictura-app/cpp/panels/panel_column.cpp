@@ -162,6 +162,13 @@ PanelColumn::PanelColumn(QWidget* parent)
     splitter_->setObjectName(QStringLiteral("panelColumnSplitter"));
     splitter_->setHandleWidth(Theme::scaled(Theme::kGroupDividerWidth));
     splitter_->setChildrenCollapsible(false);
+    // A group-height drag has no other save trigger; the host coalesces the
+    // resulting state changes into one session write.
+    connect(splitter_, &QSplitter::splitterMoved, this, [this](int, int) {
+        if (!applyingGroupHeights_) {
+            emit stateChanged();
+        }
+    });
     scroll_->setWidget(splitter_);
     layout->addWidget(scroll_, 1);
 
@@ -838,6 +845,7 @@ void PanelColumn::showEvent(QShowEvent* event)
         pendingWidth_ = 0;
         setPreferredWidth(width);
     }
+    applyPendingGroupHeights();
     updateResizeGrip();
 }
 
@@ -866,6 +874,7 @@ void PanelColumn::resizeEvent(QResizeEvent* event)
     if (!railMode_ && width() > 0) {
         widthFlipPending_ = false;
     }
+    applyPendingGroupHeights();
     updateResizeGrip();
 }
 
@@ -881,7 +890,8 @@ void PanelColumn::setBorderEdgeSuppressed(bool left, bool right)
 
 QJsonArray PanelColumn::savePanelState() const
 {
-    auto serialize = [this](PanelGroup* group, bool floating) {
+    const QList<int> sizes = splitter_ ? splitter_->sizes() : QList<int>();
+    auto serialize = [this, &sizes](PanelGroup* group, bool floating) {
         QJsonObject entry;
         entry.insert(QStringLiteral("name"), group->objectName());
         QJsonArray order;
@@ -901,6 +911,22 @@ QJsonArray PanelColumn::savePanelState() const
         entry.insert(QStringLiteral("collapsed"),
                      group == flyoutGroup_ ? flyoutWasCollapsed_
                                            : group->isCollapsedToIcons());
+        if (!floating) {
+            // Prefer the live splitter size; before the first layout (and while
+            // the iconic strip hides the splitter) fall back to the height the
+            // group remembered when it was restored or last captured.
+            int height = 0;
+            const int index = splitter_ ? splitter_->indexOf(group) : -1;
+            if (splitter_ && splitter_->height() > 0 && index >= 0
+                && index < sizes.size()) {
+                height = sizes.at(index);
+            } else {
+                height = group->persistedHeight();
+            }
+            if (height > 0 && !group->isHidden()) {
+                entry.insert(QStringLiteral("height"), height);
+            }
+        }
         // A floated group has left `groups_`; record it additively so its panels
         // are kept visible on restore without hiding the group's docked siblings.
         if (floating) {
@@ -936,6 +962,68 @@ QJsonArray PanelColumn::savePanelState() const
         }
     }
     return groups;
+}
+
+void PanelColumn::setRestoredGroupHeight(PanelGroup* group, int height)
+{
+    if (!group || height <= 0) {
+        return;
+    }
+    group->setPersistedHeight(height, true);
+}
+
+void PanelColumn::captureGroupHeights()
+{
+    if (!splitter_ || splitter_->height() <= 0) {
+        return;
+    }
+    const QList<int> sizes = splitter_->sizes();
+    for (PanelGroup* group : groups_) {
+        if (!group || group->isHidden()) {
+            continue;
+        }
+        const int index = splitter_->indexOf(group);
+        if (index < 0 || index >= sizes.size() || sizes.at(index) <= 0) {
+            continue;
+        }
+        group->setPersistedHeight(sizes.at(index), false);
+    }
+}
+
+void PanelColumn::applyPendingGroupHeights()
+{
+    // Before the first layout the splitter has no height; the pending heights
+    // wait for the show/resize pass that follows.
+    if (!isVisible() || !splitter_ || splitter_->height() <= 0) {
+        return;
+    }
+    QList<int> sizes = splitter_->sizes();
+    bool anyPending = false;
+    bool changed = false;
+    for (PanelGroup* group : groups_) {
+        if (!group || !group->heightRestorePending()) {
+            continue;
+        }
+        anyPending = true;
+        if (group->isHidden()) {
+            continue;
+        }
+        const int index = splitter_->indexOf(group);
+        if (index < 0 || index >= sizes.size()) {
+            continue;
+        }
+        sizes[index] = group->persistedHeight();
+        group->clearHeightRestorePending();
+        changed = true;
+    }
+    if (!anyPending) {
+        return;
+    }
+    if (changed) {
+        applyingGroupHeights_ = true;
+        splitter_->setSizes(sizes);
+        applyingGroupHeights_ = false;
+    }
 }
 
 void PanelColumn::restorePanelState(const QJsonArray& state)
@@ -986,11 +1074,13 @@ void PanelColumn::restorePanelState(const QJsonArray& state)
         // M44: `setPanelVisible` makes each shown panel current, so the last
         // visible panel would win; restore the first visible as the active tab.
         group->setCurrentToFirstVisible();
+        setRestoredGroupHeight(group, entry.value(QStringLiteral("height")).toInt(0));
     }
     if (railMode_) {
         buildIconStrip();
     }
     updateMinimumWidth();
+    applyPendingGroupHeights();
 }
 
 } // namespace pictura

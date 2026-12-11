@@ -281,6 +281,10 @@ public:
     // round-trips exactly and skips groups whose stored name is gone.
     QJsonArray savePanelState() const;
     void restorePanelState(const QJsonArray& state);
+    // Seed a group's persisted splitter height from a stored layout. The height
+    // is applied on the next layout pass, when the splitter has real geometry.
+    void setRestoredGroupHeight(PanelGroup* group, int height);
+    void applyPendingGroupHeights();
 
     // Test hooks.
     QString groupOfForTest(const QString& objectName) const;
@@ -418,6 +422,11 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    // Remember the live splitter heights before the normal splitter is hidden
+    // (iconic mode), so a session saved from the strip keeps the divider
+    // positions the user chose.
+    void captureGroupHeights();
+
     // The frozen M43 drop-target grammar. `onTabBar`/`onStrip`/`outside` are
     // kept alongside `kind` so the M41/M42 hooks keep their meaning.
     enum class DropKind {
@@ -613,6 +622,9 @@ private:
     mutable PanelSide lastSide_ = PanelSide::Right;
     int pendingWidth_ = 0;
     int normalWidthBeforeIconic_ = 0;
+    // True while applying restored group heights, so the splitter's own
+    // move signal does not turn a restore into a user save.
+    bool applyingGroupHeights_ = false;
     // Set while an iconic->normal flip waits for the widening to be laid out, so
     // `persistedWidth` does not write the icon-strip width in the meantime.
     bool widthFlipPending_ = false;
