@@ -12,6 +12,7 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
@@ -66,6 +67,9 @@ void PanelColumn::setRailMode(bool iconic)
         if (width() > 0) {
             normalWidthBeforeIconic_ = width();
         }
+        // The normal splitter is about to be hidden; remember its group heights
+        // so a save from the strip keeps the divider positions.
+        captureGroupHeights();
         buildIconStrip();
         iconStrip_->setVisible(true);
         scroll_->setVisible(false);
@@ -92,6 +96,11 @@ void PanelColumn::setRailMode(bool iconic)
     // Re-place the workspace-edge width grip for the new mode/width (a rail
     // column is resizable from its workspace-facing edge like a normal one).
     updateResizeGrip();
+    if (!railMode_) {
+        // The normal splitter has just been re-shown; apply any restored heights
+        // once layout has given it a real height again.
+        QTimer::singleShot(0, this, [this]() { applyPendingGroupHeights(); });
+    }
     // A whole-column overlay snaps to the icon strip's content when the rail
     // mode flips while the column is floating.
     if (columnFloat_) {
