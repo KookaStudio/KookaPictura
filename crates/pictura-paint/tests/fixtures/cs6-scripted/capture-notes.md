@@ -7,7 +7,8 @@
 - Canvas: transparent background, `Edit > Fill > Pattern`, Mode Normal,
   Opacity 100%, Preserve Transparency off
 - Output: PNG with alpha, no resizing; metadata stripped after capture, pixel
-  data unchanged
+  data unchanged. The PNG exports are not committed; the `.rgba` fixtures and
+  `manifest.json` are the committed reference.
 
 ## Script options used (defaults shown by the Photoshop dialogs)
 

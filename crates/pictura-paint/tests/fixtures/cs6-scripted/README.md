@@ -7,10 +7,10 @@ available. The five scripts are assumed unchanged from CS6. The shipped Deco
 `.js` scripts are Adobe source and must not be consulted (`CONTRIBUTING.md`).
 
 This directory holds the fixed source tile and the normalized capture fixtures.
-The Rust oracle test reads the `.rgba` files (raw interleaved RGBA8, top-down).
-The `.png` files are the untouched exports (with metadata stripped to satisfy
-the repository's asset guard) and are kept for provenance. The pixel data is
-unchanged.
+The Rust oracle test reads the `.rgba` files (raw interleaved RGBA8, top-down),
+and `manifest.json` records the source export names and hashes. The original
+Photoshop `.png` exports are not committed (the repository's asset guard rejects
+their metadata); the committed `.rgba` files are the normalized pixel data.
 
 ## Source tile
 
@@ -87,5 +87,6 @@ python3 scripts/cs6_scripted_capture.py crates/pictura-paint/tests/fixtures/cs6-
 ```
 
 The script validates dimensions and the source tile, writes one `.rgba` beside
-each `.png`, and regenerates `manifest.json` with sizes and SHA-256 hashes. Run
-`cargo test -p pictura-paint --test scripted_oracle` afterwards.
+each source `.png`, and regenerates `manifest.json` with sizes and SHA-256
+hashes. It needs the original exports (not committed) to regenerate the
+fixtures. Run `cargo test -p pictura-paint --test scripted_oracle` afterwards.
