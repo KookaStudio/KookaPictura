@@ -127,6 +127,12 @@ bool PanelColumn::eventFilter(QObject* watched, QEvent* event)
     if (watched == iconStrip_ && event->type() == QEvent::Resize) {
         updateIconStripLabels();
     }
+    // The splitter gets its real height only after the scroll host is shown
+    // again (a rail->normal flip or the first window layout). Apply any stored
+    // divider positions then, not against the stale pre-show geometry.
+    if (watched == splitter_ && event->type() == QEvent::Resize) {
+        applyPendingGroupHeights();
+    }
     // M44 C3: the group drag-handle grip drags the whole group through the same
     // begin/update/commit path as a panel button.
     if (auto* grip = qobject_cast<QWidget*>(watched);

@@ -241,6 +241,9 @@ public:
     bool dockNeedsRebind() const;
     void refreshDock(bool includeSelfRefreshing, bool includeLayers);
     void refreshPanels();
+    // Coalesce a state change that can fire continuously (a splitter drag) into
+    // one session write instead of saving on every pixel.
+    void scheduleSessionSave();
 
 Q_SIGNALS:
     void layoutChanged();
