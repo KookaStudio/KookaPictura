@@ -245,6 +245,15 @@ void PanelHost::requestSessionSave()
     }
 }
 
+void PanelHost::scheduleSessionSave()
+{
+    if (!sessionSaveTimer_) {
+        requestSessionSave();
+        return;
+    }
+    sessionSaveTimer_->start();
+}
+
 void PanelHost::wirePanelColumn(PanelColumn* column)
 {
     if (!column) {

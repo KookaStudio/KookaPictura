@@ -162,14 +162,23 @@ PanelColumn::PanelColumn(QWidget* parent)
     splitter_->setObjectName(QStringLiteral("panelColumnSplitter"));
     splitter_->setHandleWidth(Theme::scaled(Theme::kGroupDividerWidth));
     splitter_->setChildrenCollapsible(false);
-    // A group-height drag has no other save trigger; the host coalesces the
-    // resulting state changes into one session write.
+    // A group-height drag can fire continuously; coalesce it into one session
+    // write. Only a drag with the button held supersedes a pending restore:
+    // showing the splitter or a window resize also emits splitterMoved, and
+    // must not consume the stored heights before they are applied.
     connect(splitter_, &QSplitter::splitterMoved, this, [this](int, int) {
-        if (!applyingGroupHeights_) {
-            emit stateChanged();
+        if (applyingGroupHeights_) {
+            return;
+        }
+        if (QApplication::mouseButtons() & Qt::LeftButton) {
+            captureGroupHeights(true);
+        }
+        if (PanelHost* host = owningHost()) {
+            host->scheduleSessionSave();
         }
     });
     scroll_->setWidget(splitter_);
+    splitter_->installEventFilter(this);
     layout->addWidget(scroll_, 1);
 
     iconStrip_ = new QWidget(this);
@@ -912,13 +921,15 @@ QJsonArray PanelColumn::savePanelState() const
                      group == flyoutGroup_ ? flyoutWasCollapsed_
                                            : group->isCollapsedToIcons());
         if (!floating) {
-            // Prefer the live splitter size; before the first layout (and while
-            // the iconic strip hides the splitter) fall back to the height the
-            // group remembered when it was restored or last captured.
+            // Prefer the stored height while a restore is pending or the iconic
+            // strip hides the splitter (a hidden splitter keeps a stale height).
+            // Otherwise the live size is the user's latest divider position.
             int height = 0;
             const int index = splitter_ ? splitter_->indexOf(group) : -1;
-            if (splitter_ && splitter_->height() > 0 && index >= 0
-                && index < sizes.size()) {
+            if (group->heightRestorePending() || railMode_) {
+                height = group->persistedHeight();
+            } else if (splitter_ && splitter_->height() > 0 && index >= 0
+                       && index < sizes.size()) {
                 height = sizes.at(index);
             } else {
                 height = group->persistedHeight();
@@ -972,7 +983,7 @@ void PanelColumn::setRestoredGroupHeight(PanelGroup* group, int height)
     group->setPersistedHeight(height, true);
 }
 
-void PanelColumn::captureGroupHeights()
+void PanelColumn::captureGroupHeights(bool includePending)
 {
     if (!splitter_ || splitter_->height() <= 0) {
         return;
@@ -980,6 +991,9 @@ void PanelColumn::captureGroupHeights()
     const QList<int> sizes = splitter_->sizes();
     for (PanelGroup* group : groups_) {
         if (!group || group->isHidden()) {
+            continue;
+        }
+        if (!includePending && group->heightRestorePending()) {
             continue;
         }
         const int index = splitter_->indexOf(group);
@@ -993,8 +1007,13 @@ void PanelColumn::captureGroupHeights()
 void PanelColumn::applyPendingGroupHeights()
 {
     // Before the first layout the splitter has no height; the pending heights
-    // wait for the show/resize pass that follows.
-    if (!isVisible() || !splitter_ || splitter_->height() <= 0) {
+    // wait for the show/resize pass that follows. In rail mode the splitter is
+    // hidden, so its retained height is stale; leave the restore pending for the
+    // expand path. The pending marker survives until the user drags a divider:
+    // until then every resize re-applies the stored heights, so a window that
+    // maximizes after its first small layout still lands on the intended
+    // positions.
+    if (railMode_ || !isVisible() || !splitter_ || splitter_->height() <= 0) {
         return;
     }
     QList<int> sizes = splitter_->sizes();
@@ -1013,7 +1032,6 @@ void PanelColumn::applyPendingGroupHeights()
             continue;
         }
         sizes[index] = group->persistedHeight();
-        group->clearHeightRestorePending();
         changed = true;
     }
     if (!anyPending) {

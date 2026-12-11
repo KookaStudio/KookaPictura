@@ -424,8 +424,9 @@ protected:
 private:
     // Remember the live splitter heights before the normal splitter is hidden
     // (iconic mode), so a session saved from the strip keeps the divider
-    // positions the user chose.
-    void captureGroupHeights();
+    // positions the user chose. A pending restore is left untouched unless
+    // `includePending` is set (a user drag supersedes the stored layout).
+    void captureGroupHeights(bool includePending = false);
 
     // The frozen M43 drop-target grammar. `onTabBar`/`onStrip`/`outside` are
     // kept alongside `kind` so the M41/M42 hooks keep their meaning.

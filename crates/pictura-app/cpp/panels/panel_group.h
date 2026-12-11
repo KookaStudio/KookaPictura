@@ -102,7 +102,6 @@ public:
         heightRestorePending_ = pending;
     }
     bool heightRestorePending() const { return heightRestorePending_; }
-    void clearHeightRestorePending() { heightRestorePending_ = false; }
 
     // M44: make the first visible panel current (a stored layout used to leave
     // the last visible panel active after `setPanelVisible` walked the tabs).
