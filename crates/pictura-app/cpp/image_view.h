@@ -913,7 +913,7 @@ private:
     bool notesVisible_ = true;
     bool countVisible_ = true;
     bool samplersVisible_ = true;
-    bool slicesVisible_ = true;
+    bool slicesVisible_ = false;
     TypeOverlay typeOverlay_;
     QTimer* typeCaretBlink_ = nullptr;
     bool typeCaretShown_ = true;

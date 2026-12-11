@@ -239,6 +239,7 @@ void RulersGuidesTest::movedGuideSnaps()
     QVERIFY(f.ok());
     f.canvas->setZoom(1.0, f.canvas->rect().center());
     pictura::add_user_slice(*f.view, 60, 10, 10, 10);
+    action(*window_, pictura::command_ids::ViewShowSlices)->trigger();
     QCOMPARE(pictura::add_guide(*f.view, true, 30.0), 0);
     QCoreApplication::processEvents();
     window_->setActiveTool(pictura::ToolId::Move);

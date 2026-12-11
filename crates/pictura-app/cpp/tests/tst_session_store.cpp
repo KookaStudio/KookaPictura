@@ -40,6 +40,7 @@ private slots:
     void swatchesAbsentByDefault();
     void swatchesRoundTrip();
     void swatchesSurviveAnUnrelatedSave();
+    void olderSessionResetsSlicesOnce();
 
 private:
     void writeStore(int railWidth, const QString& writer, qint64 writtenAt);
@@ -275,6 +276,27 @@ void SessionStoreTest::columnRailModePersistsIndependently()
                                       {QStringLiteral("railMode"), QStringLiteral("iconic")}}};
     QVERIFY(pictura::saveSession(state));
     QCOMPARE(pictura::loadSession().panelColumns, state.panelColumns);
+}
+
+void SessionStoreTest::olderSessionResetsSlicesOnce()
+{
+    pictura::test::ScopedStateHome isolated;
+    QVERIFY(isolated.isValid());
+    QVERIFY(!pictura::loadSession().showSlices);
+    QVERIFY(pictura::test::writeProfileJson(
+        pictura::sessionFilePath(), QJsonObject{{QStringLiteral("schemaVersion"), 12},
+                                                {QStringLiteral("showSlices"), true},
+                                                {QStringLiteral("showNotes"), false}}));
+    pictura::SessionState state = pictura::loadSession();
+    QVERIFY(!state.showSlices);
+    QVERIFY(!state.showNotes);
+
+    state.showSlices = true;
+    state.schemaVersion = pictura::SessionState{}.schemaVersion;
+    QVERIFY(pictura::saveSession(state));
+    QCOMPARE(pictura::test::readProfileJson(pictura::sessionFilePath())
+                 .value(QStringLiteral("schemaVersion")).toInt(), 13);
+    QVERIFY(pictura::loadSession().showSlices);
 }
 
 PICTURA_QT_TEST_MAIN(SessionStoreTest)
