@@ -546,14 +546,8 @@ pub(super) fn edit_fill_preset(
         },
         move |doc, path, t, selection| {
             let center = (
-                t.origin
-                    .0
-                    .saturating_add(t.bounds.left)
-                    .saturating_add(t.bounds.width() / 2),
-                t.origin
-                    .1
-                    .saturating_add(t.bounds.top)
-                    .saturating_add(t.bounds.height() / 2),
+                t.origin.0 as f32 + t.bounds.left as f32 + t.bounds.width() as f32 / 2.0,
+                t.origin.1 as f32 + t.bounds.top as f32 + t.bounds.height() as f32 / 2.0,
             );
             let paint = if script == 0 {
                 BucketPaint::PatternOffset(&tile, t.origin)
