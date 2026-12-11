@@ -2,6 +2,7 @@
 // filters, adjustments and commands, layer paths, export, and history.
 
 #include "control_server.h"
+#include "memory_refusal.h"
 
 #include "control_server_support.h"
 
@@ -498,7 +499,7 @@ QJsonObject ControlServer::methodHistory(const QJsonObject& params)
     }
     if (!applied) {
         return error(QStringLiteral("refused"), edit_refused_for_memory()
-                                                    ? QStringLiteral("not enough memory")
+                                                    ? controlMemoryRefusal()
                                                     : QStringLiteral("history op did not apply"));
     }
     frame_->refresh();

@@ -190,9 +190,15 @@ private:
 QString fillMemoryRefusalMessage()
 {
     // The reason comes from the seam; only the wording is the fill's.
-    const QString memory = QObject::tr("Could not fill: not enough memory. Make a smaller "
-                                       "selection, close other documents, or free memory and try "
-                                       "again.");
+    const auto limit = memoryLimitRefusal();
+    const QString memory = limit
+        ? QObject::tr("Could not fill: Kooka Pictura's Memory Usage limit (%1 % of memory, %2) is "
+                      "reached. Make a smaller selection, or raise Memory Usage in Edit > "
+                      "Preferences > Performance, then try again.")
+              .arg(limit->percent)
+              .arg(limit->ceiling)
+        : QObject::tr("Could not fill: not enough memory. Make a smaller selection, close other "
+                      "documents, or free memory and try again.");
     const QString scratchFull = QObject::tr("Could not fill: the scratch disks are full. Free "
                                             "space on the scratch disks, then try again.");
     const QString unreadable = QObject::tr("Could not fill: image data could not be read back "

@@ -36,13 +36,14 @@ pub(in crate::cxxqt_object) fn set_cache_levels(levels: i32) {
 fn status_json(status: &MemoryStatus) -> String {
     let bytes = |value: Option<u64>| value.map_or_else(|| "null".to_string(), |v| v.to_string());
     format!(
-        r#"{{"ceiling":{},"used":{},"reserved":{},"room":{},"pressure":"{}","usage_percent":{}}}"#,
+        r#"{{"ceiling":{},"used":{},"reserved":{},"room":{},"pressure":"{}","usage_percent":{},"limit":"{}"}}"#,
         bytes(status.ceiling),
         bytes(status.used),
         status.reserved,
         bytes(status.room),
         status.pressure.name(),
-        status.usage_percent
+        status.usage_percent,
+        status.limit.name()
     )
 }
 
@@ -163,12 +164,20 @@ pub(in crate::cxxqt_object) fn inject_scratch_fault_for_test(kind: i32, volume: 
     }
 }
 
+pub(in crate::cxxqt_object) fn memory_refused_by_setting() -> bool {
+    memory::refused_by_setting()
+}
+
 pub(in crate::cxxqt_object) fn open_refused_for_memory() -> bool {
     super::super::open_jobs::open_refused_for_memory()
 }
 
 pub(in crate::cxxqt_object) fn set_memory_cgroup_for_test(max: i64, current: i64) {
     super::memory_gate::set_cgroup_for_test(max, current);
+}
+
+pub(in crate::cxxqt_object) fn set_memory_host_for_test(total: i64, rss: i64, available: i64) {
+    super::memory_gate::set_host_for_test(total, rss, available);
 }
 
 pub(in crate::cxxqt_object) fn fail_next_plane_for_test() {
@@ -178,7 +187,7 @@ pub(in crate::cxxqt_object) fn fail_next_plane_for_test() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pictura_core::memory::Pressure;
+    use pictura_core::memory::{Limit, Pressure};
 
     #[test]
     fn the_status_json_carries_scratch_readouts() {
@@ -234,10 +243,11 @@ mod tests {
             room: Some(1),
             pressure: Pressure::Elevated,
             usage_percent: 60,
+            limit: Limit::Usage,
         };
         assert_eq!(
             status_json(&status),
-            r#"{"ceiling":3,"used":null,"reserved":2,"room":1,"pressure":"elevated","usage_percent":60}"#
+            r#"{"ceiling":3,"used":null,"reserved":2,"room":1,"pressure":"elevated","usage_percent":60,"limit":"usage"}"#
         );
     }
 }

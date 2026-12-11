@@ -1080,6 +1080,7 @@ free	measurement_scale_text	measurement_scale_text	api/paint_bridge.h	pictura_ap
 free	measurement_scale_units	measurement_scale_units	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	measurement_scale_valid	measurement_scale_valid	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	measurement_scale_values	measurement_scale_values	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
+free	memory_refused_by_setting	memory_refused_by_setting	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	memory_status_json	memory_status_json	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	memory_usage_percent	memory_usage_percent	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	mixer_reservoir	mixer_reservoir	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
@@ -1104,6 +1105,7 @@ free	set_cache_levels	set_cache_levels	api/paint_bridge.h	pictura_app/src/cxxqt_
 free	set_history_brush_source	set_history_brush_source	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools.cxxqt.h
 free	set_history_states	set_history_states	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	set_memory_cgroup_for_test	set_memory_cgroup_for_test	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
+free	set_memory_host_for_test	set_memory_host_for_test	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	set_memory_usage_percent	set_memory_usage_percent	api/paint_bridge.h	pictura_app/src/cxxqt_object/paint_tools/fills.cxxqt.h
 free	set_note_text	set_note_text	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
 free	set_ruler	set_ruler	api/paint_bridge.h	pictura_app/src/cxxqt_object/annotations.cxxqt.h
