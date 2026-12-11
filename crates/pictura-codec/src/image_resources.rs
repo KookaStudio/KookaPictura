@@ -150,7 +150,7 @@ fn stored_alpha_names(document: &Document) -> Option<Vec<String>> {
     channel_names_from_resources(&resources)
 }
 
-fn channel_names_from_resources(resources: &[ImageResource]) -> Option<Vec<String>> {
+pub(crate) fn channel_names_from_resources(resources: &[ImageResource]) -> Option<Vec<String>> {
     let unicode = resources
         .iter()
         .find(|r| r.id == ALPHA_NAMES_UNICODE)
@@ -268,7 +268,7 @@ pub(crate) fn has_multichannel_metadata(section: &[u8], channels: u16) -> bool {
         })
 }
 
-fn decode_display_info(data: &[u8]) -> Vec<ChannelDisplayInfo> {
+pub(crate) fn decode_display_info(data: &[u8]) -> Vec<ChannelDisplayInfo> {
     let mut entries = Vec::new();
     for entry in data.get(4..).unwrap_or_default().as_chunks::<13>().0 {
         let word = |at: usize| u16::from_be_bytes([entry[at], entry[at + 1]]);
@@ -282,7 +282,7 @@ fn decode_display_info(data: &[u8]) -> Vec<ChannelDisplayInfo> {
     entries
 }
 
-fn encode_display_info(entries: &[ChannelDisplayInfo]) -> Vec<u8> {
+pub(crate) fn encode_display_info(entries: &[ChannelDisplayInfo]) -> Vec<u8> {
     let mut out = 1u32.to_be_bytes().to_vec();
     for entry in entries {
         for word in [
@@ -420,7 +420,7 @@ fn decode_pascal_names(data: &[u8]) -> Option<Vec<String>> {
     Some(names)
 }
 
-fn encode_pascal_names(names: &[String]) -> Vec<u8> {
+pub(crate) fn encode_pascal_names(names: &[String]) -> Vec<u8> {
     let mut out = Vec::new();
     for name in names {
         let mut bytes: Vec<u8> = name
@@ -453,7 +453,7 @@ fn decode_unicode_names(data: &[u8]) -> Option<Vec<String>> {
     Some(names)
 }
 
-fn encode_unicode_names(names: &[String]) -> Vec<u8> {
+pub(crate) fn encode_unicode_names(names: &[String]) -> Vec<u8> {
     let mut out = Vec::new();
     for name in names {
         let units: Vec<u16> = name.encode_utf16().collect();
