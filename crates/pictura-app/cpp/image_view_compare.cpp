@@ -116,7 +116,14 @@ QString QuickCompare::singleLabel() const
 
 double QuickCompare::dividerWidgetPos() const
 {
-    return divider_ * (mode_ == TopBottom ? view_->height() : view_->width());
+    const double extent = mode_ == TopBottom ? view_->height() : view_->width();
+    double pos = divider_ * extent;
+    const QRectF doc = view_->documentWidgetRect();
+    if (!doc.isEmpty()) {
+        pos = mode_ == TopBottom ? std::clamp(pos, doc.top(), doc.bottom())
+                                 : std::clamp(pos, doc.left(), doc.right());
+    }
+    return pos;
 }
 
 QRectF QuickCompare::beforeRegion() const
@@ -197,8 +204,15 @@ void QuickCompare::paintChrome(QPainter& painter)
     }
     const double at = std::round(dividerWidgetPos()) + 0.5;
     const bool vertical = mode_ == LeftRight;
-    const QLineF line = vertical ? QLineF(at, 0.0, at, view_->height())
-                                 : QLineF(0.0, at, view_->width(), at);
+    // Span only the document where it is visible, so the line and its handle
+    // never reach into the empty canvas margin.
+    const QRectF doc = view_->documentWidgetRect();
+    const QRectF visibleDoc = doc.intersected(QRectF(view_->rect()));
+    const QRectF span = doc.isEmpty() ? QRectF(view_->rect())
+                         : visibleDoc.isEmpty() ? doc
+                                                : visibleDoc;
+    const QLineF line = vertical ? QLineF(at, span.top(), at, span.bottom())
+                                 : QLineF(span.left(), at, span.right(), at);
     painter.setPen(QPen(QColor(0, 0, 0, 90), 3.0));
     painter.drawLine(line);
     painter.setPen(QPen(Qt::white, 1.0));
@@ -219,6 +233,16 @@ bool QuickCompare::nearDivider(const QPointF& pos) const
 {
     if (mode_ == Single) {
         return false;
+    }
+    // The grab zone covers the drawn line, not the whole canvas strip.
+    const QRectF doc = view_->documentWidgetRect();
+    if (!doc.isEmpty()) {
+        const double across = mode_ == LeftRight ? pos.y() : pos.x();
+        const double lo = mode_ == LeftRight ? doc.top() : doc.left();
+        const double hi = mode_ == LeftRight ? doc.bottom() : doc.right();
+        if (across < lo || across > hi) {
+            return false;
+        }
     }
     const double along = mode_ == LeftRight ? pos.x() : pos.y();
     return std::abs(along - dividerWidgetPos()) <= kDividerGrab;

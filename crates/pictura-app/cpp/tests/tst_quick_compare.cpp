@@ -40,6 +40,9 @@ private slots:
     void leftRightSplit();
     void topBottomSplit();
     void dividerDrag();
+    void dividerClampsToDocumentBounds();
+    void dividerChromeStaysInsideDocument();
+    void dividerClampsWithRotatedView();
     void dividerStaysWhilePanning();
     void singleViewFlips();
     void barsStayInSync();
@@ -333,6 +336,87 @@ void QuickCompareTest::dividerDrag()
     const double docX = canvas()->widgetToImage(QPointF(canvas()->width() * 0.35, 0)).x();
     const QColor right = sample(shot(), {docX, 24});
     QVERIFY2(isRed(right), name(right));
+}
+
+void QuickCompareTest::dividerClampsToDocumentBounds()
+{
+    QVERIFY(fill(qRgba(255, 0, 0, 255)));
+    QVERIFY(enter());
+    const QPointF topLeft = canvas()->imageToWidget(QPointF(0, 0));
+    const QPointF bottomRight = canvas()->imageToWidget(QPointF(32, 32));
+    const double docLeft = topLeft.x();
+    const double docRight = bottomRight.x();
+    const double docTop = topLeft.y();
+    const double docBottom = bottomRight.y();
+    QVERIFY(docLeft > 10 && docRight < canvas()->width() - 10);
+    QVERIFY(docTop > 10 && docBottom < canvas()->height() - 10);
+    const double midY = canvas()->height() / 2.0;
+    drag(canvas(), QPointF(compare()->dividerWidgetPos(), midY), QPointF(2, midY));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docLeft) <= 1.0, "pinned to the left edge");
+    QVERIFY2(isRed(sample(shot(), {16, 16})), "the whole document shows the after side");
+    drag(canvas(), QPointF(compare()->dividerWidgetPos(), midY),
+         QPointF(canvas()->width() - 2, midY));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docRight) <= 1.0, "pinned to the right edge");
+    QVERIFY2(isWhite(sample(shot(), {16, 16})), "the whole document shows the before side");
+    // Top/Bottom clamps the other axis the same way.
+    compare()->setMode(QuickCompare::TopBottom);
+    const double midX = canvas()->width() / 2.0;
+    drag(canvas(), QPointF(midX, compare()->dividerWidgetPos()), QPointF(midX, 2));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docTop) <= 1.0, "pinned to the top edge");
+    QVERIFY2(isRed(sample(shot(), {16, 16})), "the whole document shows the after side");
+    drag(canvas(), QPointF(midX, compare()->dividerWidgetPos()),
+         QPointF(midX, canvas()->height() - 2));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docBottom) <= 1.0, "pinned to the bottom edge");
+    QVERIFY2(isWhite(sample(shot(), {16, 16})), "the whole document shows the before side");
+}
+
+void QuickCompareTest::dividerChromeStaysInsideDocument()
+{
+    QVERIFY(fill(qRgba(255, 0, 0, 255)));
+    QVERIFY(enter());
+    const double docTop = canvas()->imageToWidget(QPointF(0, 0)).y();
+    QVERIFY(docTop > 6);
+    const QImage image = shot();
+    const qreal dpr = image.devicePixelRatio();
+    const auto pixel = [&](double x, double y) {
+        return image.pixelColor(qRound(x * dpr), qRound(y * dpr));
+    };
+    const int at = qRound(compare()->dividerWidgetPos());
+    const double row = docTop - 4.0;
+    const QColor margin = pixel(5, row);
+    for (int dx = -3; dx <= 3; ++dx) {
+        QVERIFY2(pixel(at + dx, row) == margin,
+                 "the divider line stops at the document's top edge");
+    }
+    // The grab zone matches the line: a press in the margin at the divider
+    // column pans instead of moving the divider.
+    const QPointF offset = canvas()->offset();
+    drag(canvas(), QPointF(at, row), QPointF(at + 40, row));
+    QVERIFY2(qAbs(canvas()->offset().x() - (offset.x() + 40)) < 1.0, "the margin drag pans");
+    QVERIFY(qAbs(compare()->dividerWidgetPos() - at) < 1.0);
+}
+
+void QuickCompareTest::dividerClampsWithRotatedView()
+{
+    PictureView* view = window_->activeView();
+    QVERIFY(canvas_size_apply(*view, QStringLiteral("top-left"), 48, 24, 0xff0000u));
+    canvas()->fitOnScreen();
+    QVERIFY(enter());
+    canvas()->setRotation(90.0);
+    QCoreApplication::processEvents();
+    const QPointF a = canvas()->imageToWidget(QPointF(0, 0));
+    const QPointF b = canvas()->imageToWidget(QPointF(48, 24));
+    const double docLeft = qMin(a.x(), b.x());
+    const double docRight = qMax(a.x(), b.x());
+    QVERIFY(docLeft > 10 && docRight < canvas()->width() - 10);
+    const double midY = canvas()->height() / 2.0;
+    drag(canvas(), QPointF(compare()->dividerWidgetPos(), midY), QPointF(2, midY));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docLeft) <= 1.0,
+             "the rotated document's left edge bounds the divider");
+    drag(canvas(), QPointF(compare()->dividerWidgetPos(), midY),
+         QPointF(canvas()->width() - 2, midY));
+    QVERIFY2(qAbs(compare()->dividerWidgetPos() - docRight) <= 1.0,
+             "the rotated document's right edge bounds the divider");
 }
 
 void QuickCompareTest::dividerStaysWhilePanning()
