@@ -67,6 +67,8 @@ private slots:
     void decontaminateForbidsInPlaceOutput();
     void layerMaskOutputWritesTheMask();
     void previewMatchesCommitWithinProxyTolerance();
+    void largeDocumentDialogPreviewsAndApplies();
+    void largeDocumentPreviewMatchesCommit();
     void brushDabsApplyThroughTheBridge();
     void brushBandPreviewMatchesTheEngine();
     void canvasDragAddsBrushDabs();
@@ -304,6 +306,105 @@ void RefineEdgeTest::previewMatchesCommitWithinProxyTolerance()
                             .arg(maxWidthDifference)));
 }
 
+// #915: the preview used to build a whole-document composite, which crashed on
+// a large document. It now reads a reduced view-pyramid level (#1274); this
+// opens the dialog at 4000 px and applies, the manual repro that crashed.
+void RefineEdgeTest::largeDocumentDialogPreviewsAndApplies()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("LargeDialog"), 4000, 4000,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    view_ = window_->activeView();
+    QVERIFY(view_);
+    const QString path = view_->add_solid_fill(0xffff0000u);
+    if (!path.isEmpty()) {
+        pictura::layer_mask_delete_path(*view_, path);
+    }
+    QVERIFY(!path.isEmpty());
+    QVERIFY(view_->rasterize_fill_content(path));
+    window_->selectLayerPath(path);
+    QVERIFY(view_->select_rect(200, 200, 3600, 3600, QStringLiteral("new"), 0.0));
+
+    int previewWidth = 0;
+    int previewHeight = 0;
+    const int before = view_->history_count();
+    QTimer::singleShot(0, [&] {
+        pictura::RefineEdgeDialog* dialog = activeRefineDialog();
+        if (!dialog) {
+            return;
+        }
+        if (auto* radius = dialog->findChild<QSpinBox*>(QStringLiteral("refineRadius"))) {
+            radius->setValue(10);
+        }
+        previewWidth = dialog->previewForTest().width();
+        previewHeight = dialog->previewForTest().height();
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    });
+    QVERIFY(window_->registry()->dispatch(commandId()));
+    // The preview is the 220 px proxy, not the 4000 px document: the reduced
+    // level is what keeps the preview bounded.
+    QCOMPARE(previewWidth, 220);
+    QCOMPARE(previewHeight, 220);
+    QCOMPARE(view_->history_count(), before + 1);
+    QCOMPARE(view_->history_label(view_->history_index()), QStringLiteral("Refine Edge"));
+    QVERIFY(view_->has_selection());
+}
+
+// #915: preview and commit agree at the reduced proxy level too, so a large
+// document is not just crash-free but still shows the committed edge.
+void RefineEdgeTest::largeDocumentPreviewMatchesCommit()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("LargeProxy"), 4000, 4000,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    view_ = window_->activeView();
+    QVERIFY(view_);
+    const QString path = view_->add_solid_fill(0xffff0000u);
+    if (!path.isEmpty()) {
+        pictura::layer_mask_delete_path(*view_, path);
+    }
+    QVERIFY(!path.isEmpty());
+    QVERIFY(view_->rasterize_fill_content(path));
+    window_->selectLayerPath(path);
+    QVERIFY(view_->select_rect(200, 200, 3600, 3600, QStringLiteral("new"), 0.0));
+
+    int pw = 0;
+    int ph = 0;
+    const ::rust::Vec<uint8_t> preview = pictura::refine_edge_preview(
+        *view_, false, 10, 0, 8, 0, 0, noDabs(), 220, pw, ph);
+    QVERIFY(pw > 0 && ph > 0);
+    QCOMPARE(int(preview.size()), pw * ph);
+
+    const int before = view_->history_count();
+    QVERIFY(pictura::refine_edge_apply(*view_, false, 10, 0, 8, 0, 0, noDabs(), false, 0, 0));
+    QCOMPARE(view_->history_count(), before + 1);
+
+    const auto previewAt = [&](int x, int y) {
+        return int(preview.data()[size_t(y) * size_t(pw) + size_t(x)]);
+    };
+    const auto committedAt = [&](int x, int y) {
+        return view_->selection_coverage(x * 4000 / pw, y * 4000 / ph);
+    };
+    const auto firstHalf = [](auto sample, int width, int y) {
+        for (int x = 0; x < width; ++x) {
+            if (sample(x, y) >= 128) {
+                return x;
+            }
+        }
+        return -1;
+    };
+    int maxEdgeDifference = 0;
+    int compared = 0;
+    for (int y = 5; y + 5 < ph; ++y) {
+        const int pe = firstHalf(previewAt, pw, y);
+        const int ce = firstHalf(committedAt, pw, y);
+        if (pe >= 0 && ce >= 0) {
+            maxEdgeDifference = qMax(maxEdgeDifference, qAbs(pe - ce));
+            ++compared;
+        }
+    }
+    QVERIFY2(compared > 0, "the preview and the commit both have an edge");
+    QVERIFY2(maxEdgeDifference <= 2,
+             qPrintable(QStringLiteral("edge differs by %1 proxy px").arg(maxEdgeDifference)));
+}
 
 void RefineEdgeTest::brushDabsApplyThroughTheBridge()
 {
