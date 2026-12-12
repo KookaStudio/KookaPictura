@@ -313,6 +313,14 @@ QTransform ImageView::imageToUnrotated() const
         * QTransform::fromTranslate(offset_.x(), offset_.y());
 }
 
+QRectF ImageView::documentWidgetRect() const
+{
+    const QRectF canvasDoc = cropBox_.isNull()
+        ? QRectF(QPointF(0.0, 0.0), QSizeF(docSize_))
+        : cropCanvasImageRect();
+    return viewRotation().mapRect(imageToUnrotated().mapRect(canvasDoc));
+}
+
 void ImageView::setPixelAspectRatio(double ratio)
 {
     if (pixelAspectRatio_ == ratio) {

@@ -733,6 +733,9 @@ public:
     // Map a widget-space point to document/image coordinates.
     QPointF widgetToImage(const QPointF& widgetPos) const;
     QPointF imageToWidget(const QPointF& imagePos) const;
+    // The document's widget-space rect: the crop canvas when a crop box is
+    // active, turned by Rotate View. Overlays that stop at the image use it.
+    QRectF documentWidgetRect() const;
 
     // Rotate View: the canvas turns about the widget centre, the document
     // untouched. Zoom and offset are kept in the unrotated "view" frame, so
