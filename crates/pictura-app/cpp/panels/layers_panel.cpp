@@ -1127,7 +1127,6 @@ void LayersPanel::persistOptions()
     state.layersAddCopyOnDuplicate = addCopyOnDuplicate_;
     state.layersUseDefaultMasksOnFill = useDefaultMasksOnFill_;
     state.layersAddMaskByDefault = addMaskByDefault_;
-    state.schemaVersion = 3;
     pictura::saveSession(state);
 }
 

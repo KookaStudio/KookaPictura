@@ -742,7 +742,7 @@ private:
     bool showLayerEdges_ = true;
     bool showGrid_ = false;
     bool showCount_ = true;
-    bool showSlices_ = true;
+    bool showSlices_ = false;
     bool showNotes_ = true;
     bool showPixelGrid_ = true;
     bool showColorSamplers_ = true;

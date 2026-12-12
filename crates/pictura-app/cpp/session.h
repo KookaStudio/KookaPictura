@@ -49,7 +49,7 @@ struct SessionState {
     bool showLayerEdges = true;
     bool showGrid = false;
     bool showCount = true;
-    bool showSlices = true;
+    bool showSlices = false;
     bool showNotes = true;
     bool showPixelGrid = true;
     bool showColorSamplers = true;
@@ -122,7 +122,7 @@ struct SessionState {
     bool autoShowHidden = false;
     QJsonArray panelGroups;
     QJsonArray panelColumns;
-    int schemaVersion = 12;
+    int schemaVersion = 13;
     QStringList recent;
     QByteArray windowGeometry;       // QMainWindow::saveGeometry(), empty = default
     bool windowMaximized = false;    // restored as Qt::WindowMaximized on launch
