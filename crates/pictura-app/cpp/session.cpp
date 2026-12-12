@@ -151,7 +151,9 @@ SessionState loadSession()
     state.showLayerEdges = obj.value(QStringLiteral("showLayerEdges")).toBool(true);
     state.showGrid = obj.value(QStringLiteral("showGrid")).toBool(false);
     state.showCount = obj.value(QStringLiteral("showCount")).toBool(true);
-    state.showSlices = obj.value(QStringLiteral("showSlices")).toBool(true);
+    // Sessions before schema 13 stored the old on-by-default Slices flag (#1547).
+    state.showSlices = state.schemaVersion >= 13
+        && obj.value(QStringLiteral("showSlices")).toBool(false);
     state.showNotes = obj.value(QStringLiteral("showNotes")).toBool(true);
     state.showPixelGrid = obj.value(QStringLiteral("showPixelGrid")).toBool(true);
     state.showColorSamplers = obj.value(QStringLiteral("showColorSamplers")).toBool(true);

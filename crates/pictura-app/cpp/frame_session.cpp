@@ -398,7 +398,7 @@ void PicturaMainWindow::saveSession()
     }
     panels_->saveState(state);
     importSave_->saveState(state, prefs);
-    state.schemaVersion = 12;
+    state.schemaVersion = 13;
     if (auto* checker = findChild<UpdateChecker*>(QStringLiteral("updateChecker"))) {
         prefs.checkForUpdatesOnLaunch = checker->settings().automaticChecksEnabled;
     }

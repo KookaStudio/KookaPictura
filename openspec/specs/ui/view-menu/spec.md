@@ -12,9 +12,10 @@ enabled flag for each `View > Show` entry available in the running edition
 (Selection Edges, Target Path, Layer Edges, Guides, Grid, Count in Extended,
 Smart Guides, Slices, Notes, Pixel Grid), one color-sampler visibility flag, one
 `Extras` master flag, and one membership set for the `Show Extra Options`
-window. The defaults SHALL be enabled for every entry except Grid, samplers on,
+window. The defaults SHALL be enabled for every entry except Grid and Slices, samplers on,
 `Extras` on, and every listed entry a member. The state SHALL persist in the
-session store, SHALL apply to every open canvas and to documents opened later,
+session store; a session stored before Slices defaulted off SHALL load with Slices
+disabled once, and the stored value SHALL be honoured after that; SHALL apply to every open canvas and to documents opened later,
 and MUST NOT change document pixels, history, or saved output. The Show entries,
 `Extras`, `Show > All`, `Show > None` and the zoom presets SHALL be disabled when
 no document is open; a disabled dispatch SHALL leave the stored state unchanged.
@@ -26,7 +27,12 @@ enabled state.
 #### Scenario: Fresh defaults [vm_defaults]
 
 - **WHEN** the application starts with no stored View state
-- **THEN** every Show entry available in the running edition except Grid is enabled, Grid is disabled, color samplers are enabled, Extras is checked, and every listed entry is a member of the Extras set
+- **THEN** every Show entry available in the running edition except Grid and Slices is enabled, Grid and Slices are disabled, no slice badge is drawn on a new document's canvas, color samplers are enabled, Extras is checked, and every listed entry is a member of the Extras set
+
+#### Scenario: An older session starts with Slices off once [vm_slices_reset]
+
+- **WHEN** a session stored before Slices defaulted off holds Slices enabled and is loaded, the user turns Slices on, and the session is saved and loaded again
+- **THEN** the first load has Slices disabled and the second load keeps Slices enabled
 
 #### Scenario: The state survives a restart [vm_persist]
 

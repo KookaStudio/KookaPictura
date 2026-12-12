@@ -142,6 +142,7 @@ private slots:
     void shapeTargetPathFollowsMove();
     void shapeTargetPathFollowsActiveShape();
     void contentMoveLeavesOverlays();
+    void slicesHiddenByDefault();
     void sliceVisibility();
     void sliceLock();
     void clearSlices();
@@ -193,6 +194,7 @@ void ViewMenuTest::defaultsAndPersistence()
 
     QVERIFY(action(*window_, pictura::command_ids::ViewShowTargetPath)->isChecked());
     QVERIFY(!action(*window_, pictura::command_ids::ViewShowGrid)->isChecked());
+    QVERIFY(!action(*window_, pictura::command_ids::ViewShowSlices)->isChecked());
     QVERIFY(action(*window_, pictura::command_ids::ViewExtras)->isChecked());
     QVERIFY(!action(*window_, pictura::command_ids::ViewLockSlices)->isChecked());
     QVERIFY(action(*window_, pictura::command_ids::View200)->isEnabled());
@@ -207,6 +209,11 @@ void ViewMenuTest::defaultsAndPersistence()
     QVERIFY(dispatch(*window_, pictura::command_ids::ViewShowLayerEdges));
     for (ImageView* item : all) {
         QVERIFY(!item->layerEdgesVisibleForTest());
+    }
+
+    QVERIFY(dispatch(*window_, pictura::command_ids::ViewShowSlices));
+    for (ImageView* item : all) {
+        QVERIFY(item->slicesVisibleForTest());
     }
 
     const int historyBefore = window_->activeView()->history_index();
@@ -836,6 +843,21 @@ void ViewMenuTest::contentMoveLeavesOverlays()
     canvas->endMovePreview();
 }
 
+void ViewMenuTest::slicesHiddenByDefault()
+{
+    ImageView* canvas = window_->imageView();
+    QVERIFY(canvas);
+    window_->setActiveTool(pictura::ToolId::Move);
+    window_->refresh();
+    QVERIFY(!action(*window_, pictura::command_ids::ViewShowSlices)->isChecked());
+    QVERIFY(!canvas->slicesVisibleForTest());
+
+    QVERIFY(dispatch(*window_, pictura::command_ids::ViewShowSlices));
+    QVERIFY(action(*window_, pictura::command_ids::ViewShowSlices)->isChecked());
+    QVERIFY(canvas->slicesVisibleForTest());
+    QCOMPARE(canvas->sliceOverlayCountForTest(), 1);
+}
+
 void ViewMenuTest::sliceVisibility()
 {
     PictureView* view = window_->activeView();
@@ -844,6 +866,8 @@ void ViewMenuTest::sliceVisibility()
     QVERIFY(pictura::add_user_slice(*view, 0, 0, 32, 24) >= 0);
     window_->setActiveTool(pictura::ToolId::Move);
     window_->refresh();
+    QVERIFY(!canvas->slicesVisibleForTest());
+    QVERIFY(dispatch(*window_, pictura::command_ids::ViewShowSlices));
     QVERIFY(canvas->slicesVisibleForTest());
     QVERIFY(canvas->sliceOverlayCountForTest() > 0);
 
