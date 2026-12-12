@@ -11,6 +11,7 @@
 
 class QButtonGroup;
 class QComboBox;
+class QEvent;
 class QStackedWidget;
 class QHBoxLayout;
 class QIcon;
@@ -110,6 +111,7 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void layoutRightEdge();
@@ -249,6 +251,8 @@ private:
     bool moveCtrlFlip_ = false;
     std::vector<QToolButton*> alignButtons_;
     std::vector<QToolButton*> distributeButtons_;
+    // The brush tip buttons on every paint page, redrawn when the family changes.
+    std::vector<std::function<void()>> brushTipRefreshers_;
     // The selection tools' `Select and Mask…` buttons, enabled together.
     std::vector<QToolButton*> refineEdgeButtons_;
     // The type tools' Warp Text buttons, enabled together.

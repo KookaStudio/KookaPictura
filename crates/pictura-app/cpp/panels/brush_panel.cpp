@@ -94,6 +94,15 @@ QIcon padlockIcon(bool locked)
     return QIcon(pm);
 }
 
+QColor tipInk(const QWidget& widget)
+{
+    QColor ink = Theme::tokenColor(QStringLiteral("icon"));
+    if (!ink.isValid()) {
+        ink = widget.palette().color(QPalette::WindowText);
+    }
+    return ink;
+}
+
 struct StandardTip {
     int size;
     int hardness;
@@ -1018,9 +1027,16 @@ void BrushPanel::refresh()
         flipY_->setChecked(paint_->flipY());
     }
     shape_->setShape(paint_->angle(), paint_->roundness());
+    refreshPreview();
+}
 
+void BrushPanel::refreshPreview()
+{
+    if (!paint_ || !preview_) {
+        return;
+    }
     // The preview paints the tip through the engine, capped so a huge brush
-    // still fits the strip.
+    // still fits the strip, then takes the active theme's ink.
     PaintTip tip = paintTip(*paint_);
     tip.diameter = std::min(tip.diameter, preview_->height() - 12);
     const int w = std::max(preview_->width(), 120);
@@ -1028,7 +1044,7 @@ void BrushPanel::refresh()
     const ::rust::Vec<std::uint8_t> rgba = brush_tip_preview(tip, w, h);
     if (rgba.size() == static_cast<size_t>(w) * h * 4) {
         const QImage image(rgba.data(), w, h, w * 4, QImage::Format_RGBA8888);
-        preview_->setPixmap(QPixmap::fromImage(image.copy()));
+        preview_->setPixmap(QPixmap::fromImage(brushPreviewInk(image.copy(), tipInk(*this))));
     }
 }
 
@@ -1039,10 +1055,7 @@ QImage BrushPanel::previewForTest() const
 
 void BrushPanel::updateTipIcons()
 {
-    QColor ink = Theme::tokenColor(QStringLiteral("icon"));
-    if (!ink.isValid()) {
-        ink = palette().color(QPalette::WindowText);
-    }
+    const QColor ink = tipInk(*this);
     for (size_t i = 0; i < tipButtons_.size() && i < kStandardTips.size(); ++i) {
         tipButtons_[i]->setIcon(tipIcon(kStandardTips[i], ink));
     }
@@ -1053,6 +1066,7 @@ void BrushPanel::changeEvent(QEvent* event)
     QWidget::changeEvent(event);
     if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
         updateTipIcons();
+        refreshPreview();
     }
 }
 
