@@ -70,6 +70,7 @@ private slots:
     void layerEdge();
     void threshold();
     void typeMove();
+    void typeMoveDashedBox();
     void moveToolTextLayers();
     void gapReadout();
     void twoLines();
@@ -264,6 +265,33 @@ void SmartGuidesTest::typeMove()
     QVERIFY2(qAbs(centre.x() - 100.0) <= 1.0 && qAbs(centre.y() - 80.0) <= 1.0,
              qPrintable(QStringLiteral("centred at %1,%2").arg(centre.x()).arg(centre.y())));
     f.tools->optionsFor<pictura::TypeGroup>(pictura::ToolId::HorizontalType)->set(saved);
+}
+
+void SmartGuidesTest::typeMoveDashedBox()
+{
+    pictura::PicturaMainWindow& frame = *window_;
+    Fixture f(frame, seed(), QStringLiteral("pictura_sg_type_box"));
+    QVERIFY2(f.ok(), "type fixture");
+    showFrame();
+    frame.setActiveTool(pictura::ToolId::HorizontalType);
+    // A 120x80 paragraph box centred at (80, 60) with its ink in the top left.
+    f.drag({QPointF(20, 20), QPointF(80, 60), QPointF(140, 100)});
+    QTest::keyClicks(f.canvas, QStringLiteral("HH"));
+    QVERIFY2(f.tools->textSession() && f.tools->textSession()->textActive(), "editing");
+    QCOMPARE(f.canvas->typeOverlayBoxForTest().boundingRect().center(), QPointF(80, 60));
+
+    // The dashed box's centre lands two pixels short of the document centre.
+    f.canvas->mousePressed(QPointF(180, 140), Qt::LeftButton, int(Qt::NoModifier));
+    f.canvas->mouseMoved(QPointF(190, 150));
+    f.canvas->mouseMoved(QPointF(198, 158));
+    QVERIFY2(hasLine(f.canvas->smartGuidesForTest(), true, 100.0), "the vertical guide");
+    QVERIFY2(hasLine(f.canvas->smartGuidesForTest(), false, 80.0), "the horizontal guide");
+    const QPointF centre = f.canvas->typeOverlayBoxForTest().boundingRect().center();
+    QVERIFY2(qAbs(centre.x() - 100.0) < 0.01 && qAbs(centre.y() - 80.0) < 0.01,
+             qPrintable(QStringLiteral("box centred at %1,%2").arg(centre.x()).arg(centre.y())));
+    f.canvas->mouseReleased(QPointF(198, 158));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    QVERIFY2(!f.tools->textSession()->textActive(), "committed");
 }
 
 void SmartGuidesTest::moveToolTextLayers()

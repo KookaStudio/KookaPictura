@@ -30,7 +30,7 @@
 #include "image_view.h"
 #include "paragraph_text_size_dialog.h"
 #include "path_overlay.h"
-#include "smart_guides.h"
+#include "snap.h"
 #include "tools.h"
 #include "type_fonts.h"
 #include "type_frame.h"
@@ -258,6 +258,7 @@ public:
                         ? QByteArray()
                         : pictura::type_api::previewRgba({edit_.text(), type_->get().family, edit.placement, edit.character, edit.paragraph});
                 movingInk_ = typeInkBox(rect, rgba);
+                movingBox_ = (frame_.pathKind == 2 ? frame_.pathPolygon : frame_.polygon()).boundingRect();
                 movingInkOrigin_ = frame_.origin;
                 referenceRects_ = ctx_ && ctx_->view() && ctx_->canvas()
                         && ctx_->canvas()->smartGuidesEnabled()
@@ -268,12 +269,12 @@ public:
             SmartGuideResult guides;
             if (ctx_ && ctx_->view() && ctx_->canvas()) {
                 PictureView* v = ctx_->view();
-                if (ctx_->canvas()->smartGuidesEnabled()) {
-                    guides = smartGuideSnap(
-                        movingInk_.translated(next - movingInkOrigin_), referenceRects_,
-                        QSizeF(v->document_width(), v->document_height()),
-                        ctx_->canvas()->zoom(), ctx_->smartGuidePullPx());
-                }
+                const QPointF offset = next - movingInkOrigin_;
+                guides = snapTypeBoxes(movingInk_.translated(offset), movingBox_.translated(offset),
+                                       referenceRects_, QSizeF(v->document_width(), v->document_height()),
+                                       ctx_->canvas()->zoom(), ctx_->smartGuidePullPx(),
+                                       ctx_->canvas()->smartGuidesEnabled(),
+                                       ctx_->snapTargets(SnapQuery{{editPath_}, {}, true}));
                 ctx_->canvas()->setSmartGuides(guides.lines, guides.gaps);
             }
             const QPointF snapped = next + guides.snap;
@@ -1166,6 +1167,7 @@ private:
     // The text's ink box when the move began, and the origin it was measured
     // at; the reference boxes gathered then.
     QRectF movingInk_;
+    QRectF movingBox_; // the dashed type box at the press
     QPointF movingInkOrigin_;
     QList<QRectF> referenceRects_;
     QElapsedTimer lastPress_;

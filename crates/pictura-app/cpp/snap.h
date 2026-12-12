@@ -105,4 +105,13 @@ SnapTargets collectSnapTargets(const SnapSettings& settings, const ImageView& ca
 SmartGuideResult mergeSnap(SmartGuideResult smart, const QRectF& moving,
                            const SnapTargets& targets);
 
+// The Type tool's text move (#1550): the ink box and the dashed type box move
+// together, and each snaps as `mergeSnap` snaps the Move tool's box (Smart
+// Guides only when `smartGuides`). On each axis the box needing the smaller
+// adjustment wins, the ink box on a tie; a dashed box with no area is skipped.
+SmartGuideResult snapTypeBoxes(const QRectF& ink, const QRectF& dashed,
+                               const QList<QRectF>& references, const QSizeF& document,
+                               double zoom, double pullPx, bool smartGuides,
+                               const SnapTargets& targets);
+
 } // namespace pictura
