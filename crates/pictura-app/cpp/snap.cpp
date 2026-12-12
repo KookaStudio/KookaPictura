@@ -195,4 +195,75 @@ SmartGuideResult mergeSnap(SmartGuideResult smart, const QRectF& moving,
     return smart;
 }
 
+namespace {
+
+struct BoxSnap {
+    SmartGuideResult result;
+    bool foundX = false;
+    bool foundY = false;
+};
+
+BoxSnap snapOneBox(const QRectF& box, const QList<QRectF>& references, const QSizeF& document,
+                   double zoom, double pullPx, bool smartGuides, const SnapTargets& targets)
+{
+    BoxSnap out;
+    out.result = mergeSnap(smartGuides ? smartGuideSnap(box, references, document, zoom, pullPx)
+                                       : SmartGuideResult{},
+                           box, targets);
+    const auto hasLine = [&out](bool vertical) {
+        return std::any_of(out.result.lines.cbegin(), out.result.lines.cend(),
+                           [vertical](const SmartGuideLine& l) { return l.vertical == vertical; });
+    };
+    out.foundX = hasLine(true) || targets.axisX({box.left(), box.right()}).found;
+    out.foundY = hasLine(false) || targets.axisY({box.top(), box.bottom()}).found;
+    return out;
+}
+
+} // namespace
+
+SmartGuideResult snapTypeBoxes(const QRectF& ink, const QRectF& dashed,
+                               const QList<QRectF>& references, const QSizeF& document,
+                               double zoom, double pullPx, bool smartGuides,
+                               const SnapTargets& targets)
+{
+    QList<BoxSnap> boxes{snapOneBox(ink, references, document, zoom, pullPx, smartGuides, targets)};
+    if (dashed.width() > 0.0 && dashed.height() > 0.0) {
+        boxes.append(snapOneBox(dashed, references, document, zoom, pullPx, smartGuides, targets));
+    }
+    SmartGuideResult out;
+    const auto takeAxis = [&boxes, &out](bool vertical) {
+        const BoxSnap* best = nullptr;
+        for (const BoxSnap& box : boxes) {
+            const bool found = vertical ? box.foundX : box.foundY;
+            const double delta = vertical ? box.result.snap.x() : box.result.snap.y();
+            const double bestDelta =
+                best ? (vertical ? best->result.snap.x() : best->result.snap.y()) : 0.0;
+            if (found && (!best || std::abs(delta) < std::abs(bestDelta) - kEpsilon)) {
+                best = &box;
+            }
+        }
+        if (!best) {
+            return;
+        }
+        if (vertical) {
+            out.snap.setX(best->result.snap.x());
+        } else {
+            out.snap.setY(best->result.snap.y());
+        }
+        for (const SmartGuideLine& line : best->result.lines) {
+            if (line.vertical == vertical) {
+                out.lines.append(line);
+            }
+        }
+        for (const SmartGuideGap& gap : best->result.gaps) {
+            if (gap.verticalGuide == vertical) {
+                out.gaps.append(gap);
+            }
+        }
+    };
+    takeAxis(true);
+    takeAxis(false);
+    return out;
+}
+
 } // namespace pictura

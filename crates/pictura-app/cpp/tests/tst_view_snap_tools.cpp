@@ -9,6 +9,7 @@
 #include "api/transform_bridge.h"
 #include "commands.h"
 #include "selftest_paint_fixture.h"
+#include "session.h"
 #include "smart_guides.h"
 
 #include <QtGui/QAction>
@@ -100,6 +101,14 @@ double contentLeft(const Fixture& f, const QString& path)
     return pictura::transform_api::contentRect(*f.view, path).left;
 }
 
+// A paragraph type box from `from` to `to` holding "HH", still being edited.
+void startParagraph(Fixture& f, const QPointF& from, const QPointF& to)
+{
+    f.frame.setActiveTool(pictura::ToolId::HorizontalType);
+    f.drag({from, (from + to) / 2.0, to});
+    QTest::keyClicks(f.canvas, QStringLiteral("HH"));
+}
+
 void setPenPathMode(Fixture& f)
 {
     auto* group = f.tools->optionsFor<pictura::PenGroup>(pictura::ToolId::Pen);
@@ -130,6 +139,8 @@ private slots:
     void transformMove();
     void smartGuidesSnapOff();
     void nearerTargetWins();
+    void typeMoveDashedBox();
+    void typeMoveInkBox();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -344,6 +355,46 @@ void ViewSnapToolsTest::nearerTargetWins()
     }
     f.canvas->mouseReleased(QPointF(177, 140));
     QCOMPARE(contentLeft(f, layer), 88.0);
+}
+
+void ViewSnapToolsTest::typeMoveDashedBox()
+{
+    Fixture f(*window_, seed(), QStringLiteral("snap_tools_type_box"));
+    QVERIFY(f.ok());
+    Toggled smartOff(*window_, pictura::command_ids::ViewShowSmartGuides);
+    prepare(f, true, 170);
+    startParagraph(f, QPointF(20, 20), QPointF(140, 100));
+    QCOMPARE(f.canvas->typeOverlayBoxForTest().boundingRect().right(), 140.0);
+    // The dashed right edge moves to 167, three pixels short of the guide.
+    f.drag({QPointF(150, 180), QPointF(160, 180), QPointF(177, 180)});
+    const double right = f.canvas->typeOverlayBoxForTest().boundingRect().right();
+    QVERIFY2(qAbs(right - 170.0) < 0.01, qPrintable(QString::number(right)));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+}
+
+void ViewSnapToolsTest::typeMoveInkBox()
+{
+    Fixture f(*window_, seed(), QStringLiteral("snap_tools_type_ink"));
+    QVERIFY(f.ok());
+    Toggled smartOff(*window_, pictura::command_ids::ViewShowSmartGuides);
+    startParagraph(f, QPointF(20, 20), QPointF(160, 100));
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    const QString path = QString(f.view->active_layer_path());
+    const pictura::transform_api::LayerRect ink = pictura::transform_api::contentRect(*f.view, path);
+    QVERIFY2(ink.valid, "the text has ink");
+    // The guide sits 30 pixels right of the ink; the dashed edges stay out of reach.
+    const double guide = ink.right + 30.0;
+    prepare(f, true, guide);
+    f.drag({QPointF(60, 40)});
+    QVERIFY2(f.tools->textSession() && f.tools->textSession()->textActive(), "reopened");
+    f.drag({QPointF(150, 180), QPointF(160, 180), QPointF(178, 180)});
+    QTest::keyClick(f.canvas, Qt::Key_Return, Qt::ControlModifier);
+    const pictura::transform_api::LayerRect moved =
+        pictura::transform_api::contentRect(*f.view, path);
+    QVERIFY2(qAbs(moved.right - guide) <= 1.0,
+             qPrintable(QStringLiteral("ink right %1, guide %2")
+                            .arg(moved.right)
+                            .arg(guide)));
 }
 
 PICTURA_QT_TEST_MAIN(ViewSnapToolsTest)

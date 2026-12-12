@@ -70,6 +70,7 @@ private slots:
     void tieOrder();
     void layerAndDocumentBounds();
     void boxOffsetNearestEdge();
+    void typeBoxesNearestWins();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -244,6 +245,24 @@ void ViewSnapTest::boxOffsetNearestEdge()
     QCOMPARE(targets.snapOffset(QRectF(10, 0, 30, 10), {25, 0}), QPointF(24, 0));
     // A point is a zero-size box.
     QCOMPARE(targets.snapOffset(QRectF(60, 5, 0, 0), {1, 0}), QPointF(4, 0));
+}
+
+void ViewSnapTest::typeBoxesNearestWins()
+{
+    pictura::SnapTargets targets;
+    targets.xs = {{50.0, pictura::SnapKind::Guide}, {103.0, pictura::SnapKind::Guide}};
+    const QRectF ink(47, 10, 20, 10);
+    const auto snap = [&targets, &ink](const QRectF& dashed) {
+        return pictura::snapTypeBoxes(ink, dashed, {}, QSizeF(200, 200), 1.0, 8.0, false, targets)
+            .snap;
+    };
+    // Ink left 47 -> 50 is +3; dashed right 102 -> 103 is +1: the dashed box wins.
+    QCOMPARE(snap(QRectF(40, 0, 62, 40)), QPointF(1, 0));
+    // Dashed right 106 -> 103 is -3, a tie: the ink box wins.
+    QCOMPARE(snap(QRectF(40, 0, 66, 40)), QPointF(3, 0));
+    // A dashed box with no area takes no part.
+    QCOMPARE(snap(QRectF()), QPointF(3, 0));
+    QCOMPARE(snap(QRectF(101, 0, 0, 40)), QPointF(3, 0));
 }
 
 PICTURA_QT_TEST_MAIN(ViewSnapTest)
