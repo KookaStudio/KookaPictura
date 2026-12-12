@@ -49,7 +49,8 @@ public:
     QuickCompareBar* bar() const { return bar_; }
     // "Before" or "After": the side Single View shows.
     QString singleLabel() const;
-    // The divider's position along its axis, in canvas widget pixels.
+    // The divider's position along its axis, in canvas widget pixels, clamped
+    // to the document's visible extent.
     double dividerWidgetPos() const;
 
     // ImageView hooks. `paintBefore` runs with the painter in document space,
