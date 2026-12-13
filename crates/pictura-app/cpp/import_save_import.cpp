@@ -32,7 +32,7 @@ namespace {
 // accepts (empty: checked by the decoder itself).
 struct OpenAsFormat {
     const char* filter;
-    const char* kind; // "psd", "pdf", "eps", or "image"
+    const char* kind; // "psd", "pdf", "eps", "pict", "avif", or "image"
     QByteArrayList signatures;
 };
 
@@ -53,6 +53,7 @@ const QVector<OpenAsFormat>& openAsFormats()
         {"BMP (*.BMP)", "image", {QByteArray("BM")}},
         {"PICT (*.PCT *.PIC *.PICT)", "pict", {}},
         {"PCX (*.PCX)", "image", {QByteArray("\x0a", 1)}},
+        {"AVIF (*.AVIF)", "avif", {}},
     };
     return formats;
 }
@@ -314,6 +315,10 @@ quint64 ImportSaveCoordinator::startOpenAsPath(const QString& path, int formatIn
     }
     if (kind == QStringLiteral("pdf") || kind == QStringLiteral("eps")) {
         matches = QString(vector_sniff(path)) == kind;
+    }
+    if (kind == QStringLiteral("avif")) {
+        // The `ftyp` box follows a 4-byte size; the engine checks the brand.
+        matches = head.size() >= 12 && head.mid(4, 4) == QByteArrayLiteral("ftyp");
     }
     if (kind == QStringLiteral("pict")) {
         QFile file(path);

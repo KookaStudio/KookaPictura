@@ -72,6 +72,9 @@ const QVector<SaveFormatRow>& saveFormatRows()
         {17, SaveFormatKind::J2k, QStringLiteral("j2k"),
          QT_TRANSLATE_NOOP("PicturaFiles", "JPEG 2000 Codestream"), QStringLiteral(" (*.J2K *.J2C *.JPC)"),
          QStringLiteral(".j2k")},
+        {18, SaveFormatKind::Avif, QStringLiteral("avif"),
+         QT_TRANSLATE_NOOP("PicturaFiles", "AVIF"), QStringLiteral(" (*.AVIF)"),
+         QStringLiteral(".avif")},
     };
     return rows;
 }
@@ -266,6 +269,12 @@ QJsonObject saveFormatOptionsToJson(const SaveFormatOptions& options)
     root.insert(QStringLiteral("tga"), tga);
     root.insert(QStringLiteral("cineon"), cineon);
     root.insert(QStringLiteral("pict"), pict);
+    root.insert(QStringLiteral("avif"), QJsonObject{
+                                            {QStringLiteral("quality"), options.avifQuality},
+                                            {QStringLiteral("speed"), options.avifSpeed},
+                                            {QStringLiteral("lossless"), options.avifLossless},
+                                            {QStringLiteral("chroma444"), options.avifChroma444},
+                                        });
     return root;
 }
 
@@ -356,6 +365,12 @@ SaveFormatOptions saveFormatOptionsFromJson(const QJsonObject& root)
         options.pictResolution = 32;
     }
     options.pictCompression = clamped(pict.value(QStringLiteral("compression")).toInt(options.pictCompression), 0, 4);
+
+    const QJsonObject avif = root.value(QStringLiteral("avif")).toObject();
+    options.avifQuality = clamped(avif.value(QStringLiteral("quality")).toInt(options.avifQuality), 0, 100);
+    options.avifSpeed = clamped(avif.value(QStringLiteral("speed")).toInt(options.avifSpeed), 0, 10);
+    options.avifLossless = avif.value(QStringLiteral("lossless")).toBool(options.avifLossless);
+    options.avifChroma444 = avif.value(QStringLiteral("chroma444")).toBool(options.avifChroma444);
     return options;
 }
 

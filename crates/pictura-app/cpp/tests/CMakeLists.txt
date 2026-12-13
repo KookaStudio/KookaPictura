@@ -124,6 +124,7 @@ set(PICTURA_QT_TEST_DRIVER_io
     tst_merge_to_hdr
     tst_statistics
     tst_webp
+    tst_avif
     tst_save_options
     tst_psd_compatibility
     tst_save_format_options

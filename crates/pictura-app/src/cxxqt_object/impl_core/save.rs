@@ -314,7 +314,9 @@ impl qobject::PictureView {
         };
         let embed_profile = if matches!(
             kind,
-            pictura_codec::SaveKind::Tiff | pictura_codec::SaveKind::Jp2
+            pictura_codec::SaveKind::Tiff
+                | pictura_codec::SaveKind::Jp2
+                | pictura_codec::SaveKind::Avif
         ) {
             let rust = self.rust();
             transient_embed_profile
@@ -382,18 +384,31 @@ impl qobject::PictureView {
                 ColorMode::Cmyk if kind == pictura_codec::SaveKind::Tiff => {
                     pictura_codec::document_cmyk_profile(&doc).map(|profile| profile.to_icc())
                 }
-                ColorMode::Grayscale if kind == pictura_codec::SaveKind::Jp2 => doc
-                    .source
-                    .working_profile()
-                    .as_ref()
-                    .map(|profile| profile.to_vec()),
-                ColorMode::Indexed if kind == pictura_codec::SaveKind::Jp2 => Some(
+                ColorMode::Grayscale
+                    if matches!(
+                        kind,
+                        pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::Avif
+                    ) =>
+                {
                     doc.source
                         .working_profile()
-                        .clone()
-                        .unwrap_or_else(|| pictura_codec::Profile::srgb().to_icc().into())
-                        .to_vec(),
-                ),
+                        .as_ref()
+                        .map(|profile| profile.to_vec())
+                }
+                ColorMode::Indexed
+                    if matches!(
+                        kind,
+                        pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::Avif
+                    ) =>
+                {
+                    Some(
+                        doc.source
+                            .working_profile()
+                            .clone()
+                            .unwrap_or_else(|| pictura_codec::Profile::srgb().to_icc().into())
+                            .to_vec(),
+                    )
+                }
                 ColorMode::Rgb => Some(
                     doc.source
                         .working_profile()

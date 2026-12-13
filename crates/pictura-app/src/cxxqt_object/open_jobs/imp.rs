@@ -318,6 +318,8 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
     progress(25, "Decoding");
     let mut doc = if pictura_codec::is_jpeg2000(&bytes) {
         jpeg2000::open(&bytes, &name, policy, options)?
+    } else if pictura_codec::is_avif(&bytes) {
+        jpeg2000::open_avif(&bytes, &name, policy, options)?
     } else {
         let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
             Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => Some(
@@ -403,6 +405,8 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
             } else {
                 "jp2".to_string()
             }
+        } else if pictura_codec::is_avif(&bytes) {
+            "avif".to_string()
         } else {
             format_for_path(path)
         },

@@ -25,6 +25,7 @@ enum class SaveFormatKind {
     Pcx = 12,
     Jp2 = 13,
     J2k = 14,
+    Avif = 15,
 };
 
 // The options kind for a path suffix (without the dot, any case); None for a
@@ -156,6 +157,12 @@ struct SaveFormatOptions {
     // PICT Options.
     int pictResolution = 32;   // 16 or 32 bits per pixel
     int pictCompression = 0;   // 0 None, 1 JPEG Low, 2 JPEG Medium, 3 JPEG High, 4 JPEG Maximum
+
+    // AVIF Options (post-CS6, #1834).
+    int avifQuality = 80;      // 0-100
+    int avifSpeed = 6;         // 0 slowest - 10 fastest
+    bool avifLossless = false;
+    bool avifChroma444 = true; // false: 4:2:0
 };
 
 // The whole value as a session object keyed by the per-format keys.
