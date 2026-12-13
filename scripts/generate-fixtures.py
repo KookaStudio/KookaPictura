@@ -18,6 +18,11 @@ if sys.argv[1:] == ["--jpeg2000"]:
     from pathlib import Path
     runpy.run_path(str(Path(__file__).with_name("generate-jpeg2000-fixtures.py")), run_name="__main__")
     raise SystemExit(0)
+if sys.argv[1:] == ["--avif"]:
+    import runpy
+    from pathlib import Path
+    runpy.run_path(str(Path(__file__).with_name("generate-avif-fixtures.py")), run_name="__main__")
+    raise SystemExit(0)
 
 import io
 import struct

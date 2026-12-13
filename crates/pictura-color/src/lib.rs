@@ -14,6 +14,7 @@ use lcms2::{
 };
 
 pub mod chroma;
+mod cicp;
 pub mod model;
 pub mod ntsc;
 pub mod proof;

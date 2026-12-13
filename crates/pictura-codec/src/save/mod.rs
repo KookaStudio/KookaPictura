@@ -47,6 +47,7 @@ pub enum SaveKind {
     Pcx,
     Jp2,
     J2k,
+    Avif,
 }
 
 impl SaveKind {
@@ -66,6 +67,7 @@ impl SaveKind {
             12 => Self::Pcx,
             13 => Self::Jp2,
             14 => Self::J2k,
+            15 => Self::Avif,
             _ => return None,
         })
     }
@@ -86,6 +88,7 @@ impl SaveKind {
             Self::Pcx => 12,
             Self::Jp2 => 13,
             Self::J2k => 14,
+            Self::Avif => 15,
         }
     }
 }
@@ -139,7 +142,9 @@ pub struct SaveOptions {
     /// PICT compression: 0 None, 1 JPEG Low, 2 JPEG Medium, 3 JPEG High,
     /// 4 JPEG Maximum.
     pub pict_compression: u8,
-    /// The working Gray or RGB profile to embed in TIFF or JP2; `None` writes no profile.
+    /// AVIF Options (#1834).
+    pub avif: crate::AvifOptions,
+    /// The working Gray or RGB profile to embed in TIFF, JP2 or AVIF; `None` writes no profile.
     pub icc: Option<Vec<u8>>,
 }
 
@@ -189,6 +194,7 @@ impl Default for SaveOptions {
             dcs_preview: 2,
             pict_resolution: 32,
             pict_compression: 0,
+            avif: crate::AvifOptions::default(),
             icc: None,
         }
     }
@@ -479,6 +485,10 @@ pub fn save_document_with_jpeg_guarded(
             &options,
         )
         .ok_or_else(|| PsdError::Unsupported("JPEG 2000 encoding failed".into()))?,
+        SaveKind::Avif => {
+            crate::avif::encode_document(doc, &raster, options.icc.as_deref(), &options.avif)
+                .ok_or_else(|| PsdError::Unsupported("AVIF encoding failed".into()))?
+        }
         SaveKind::Dcs => {
             return eps::write_dcs_guarded(path, &raster, &options, doc, jpeg, before_write);
         }
@@ -511,7 +521,8 @@ pub fn streams(kind: SaveKind, doc: &Document, options: &SaveOptions) -> bool {
         | SaveKind::Pict
         | SaveKind::Pcx
         | SaveKind::Jp2
-        | SaveKind::J2k => false,
+        | SaveKind::J2k
+        | SaveKind::Avif => false,
     }
 }
 

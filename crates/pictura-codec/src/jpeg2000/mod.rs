@@ -1,6 +1,6 @@
 //! Standalone JPEG 2000 import and lossless export.
 mod boxes;
-mod native;
+pub(crate) mod native;
 mod write;
 
 use crate::probe::ImageBudget;
