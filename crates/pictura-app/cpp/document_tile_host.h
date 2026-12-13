@@ -52,13 +52,27 @@ private:
     QWidget* page_ = nullptr;
 };
 
-// Window > Arrange > Tile: the panes in a grid of `ceil(sqrt(n))` columns and
-// as many rows as needed, filled row by row in the order they were added, that
-// fills the host.
+// Window > Arrange's tile layouts: the panes fill the host in the chosen
+// arrangement. Grid is `Tile`'s `ceil(sqrt(n))` columns; the other modes are
+// the Arrange Documents presets, each a block of fixed cells repeated below
+// for extra panes.
 class DocumentTileHost : public QWidget {
     Q_OBJECT
 
 public:
+    enum class Layout {
+        Grid,
+        TileAllVertically,
+        TileAllHorizontally,
+        TwoUpHorizontal,
+        TwoUpVertical,
+        ThreeUpHorizontal,
+        ThreeUpVertical,
+        ThreeUpStacked,
+        FourUp,
+        SixUp,
+    };
+
     explicit DocumentTileHost(QWidget* parent = nullptr);
 
     // Add a pane holding `page` after the others and re-tile.
@@ -69,12 +83,20 @@ public:
     QList<DocumentTilePane*> panes() const { return panes_; }
     int paneCount() const { return int(panes_.size()); }
     int columnCount() const;
+    int rowCount() const;
+
+    // Choose the arrangement and re-tile. `lead`, when set for ThreeUpStacked,
+    // is the pane in the large left cell (the active window).
+    void setLayout(Layout layout, DocumentTilePane* lead = nullptr);
+    Layout layout() const { return layout_; }
 
 private:
     void relayout();
 
     QGridLayout* grid_ = nullptr;
     QList<DocumentTilePane*> panes_;
+    Layout layout_ = Layout::Grid;
+    DocumentTilePane* lead_ = nullptr;
 };
 
 } // namespace pictura

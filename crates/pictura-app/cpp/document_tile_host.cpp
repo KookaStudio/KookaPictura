@@ -147,6 +147,9 @@ QWidget* DocumentTileHost::removePane(DocumentTilePane* pane)
     if (!panes_.removeOne(pane)) {
         return nullptr;
     }
+    if (lead_ == pane) {
+        lead_ = nullptr;
+    }
     QWidget* page = pane->takePage();
     relayout();
     pane->hide();
@@ -155,9 +158,101 @@ QWidget* DocumentTileHost::removePane(DocumentTilePane* pane)
     return page;
 }
 
+namespace {
+
+struct Cell {
+    int row = 0;
+    int column = 0;
+    int rowSpan = 1;
+    int columnSpan = 1;
+};
+
+struct Block {
+    int columns = 1;
+    int rows = 1;
+    int slotCount = 1;
+    QList<Cell> cells;
+};
+
+Block blockFor(DocumentTileHost::Layout layout)
+{
+    using Layout = DocumentTileHost::Layout;
+    switch (layout) {
+    case Layout::TwoUpHorizontal:
+        return {1, 2, 2, {{0, 0}, {1, 0}}};
+    case Layout::TwoUpVertical:
+        return {2, 1, 2, {{0, 0}, {0, 1}}};
+    case Layout::ThreeUpHorizontal:
+        return {1, 3, 3, {{0, 0}, {1, 0}, {2, 0}}};
+    case Layout::ThreeUpVertical:
+        return {3, 1, 3, {{0, 0}, {0, 1}, {0, 2}}};
+    case Layout::ThreeUpStacked:
+        return {2, 2, 3, {{0, 0, 2, 1}, {0, 1}, {1, 1}}};
+    case Layout::FourUp:
+        return {2, 2, 4, {{0, 0}, {0, 1}, {1, 0}, {1, 1}}};
+    case Layout::SixUp:
+        return {3, 2, 6, {{0, 0}, {0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}}};
+    default:
+        break;
+    }
+    return {};
+}
+
+int blockRowsFor(const Block& block, int count)
+{
+    int rows = 0;
+    for (int i = 0; i < count; ++i) {
+        const Cell& cell = block.cells.at(i % block.slotCount);
+        rows = qMax(rows, (i / block.slotCount) * block.rows + cell.row + cell.rowSpan);
+    }
+    return rows;
+}
+
+} // namespace
+
 int DocumentTileHost::columnCount() const
 {
-    return panes_.isEmpty() ? 0 : int(std::ceil(std::sqrt(double(panes_.size()))));
+    const int count = int(panes_.size());
+    if (count == 0) {
+        return 0;
+    }
+    switch (layout_) {
+    case Layout::Grid:
+        return int(std::ceil(std::sqrt(double(count))));
+    case Layout::TileAllVertically:
+        return count;
+    case Layout::TileAllHorizontally:
+        return 1;
+    default:
+        return blockFor(layout_).columns;
+    }
+}
+
+int DocumentTileHost::rowCount() const
+{
+    const int count = int(panes_.size());
+    if (count == 0) {
+        return 0;
+    }
+    switch (layout_) {
+    case Layout::Grid: {
+        const int columns = columnCount();
+        return (count + columns - 1) / columns;
+    }
+    case Layout::TileAllVertically:
+        return 1;
+    case Layout::TileAllHorizontally:
+        return count;
+    default:
+        return blockRowsFor(blockFor(layout_), count);
+    }
+}
+
+void DocumentTileHost::setLayout(Layout layout, DocumentTilePane* lead)
+{
+    layout_ = layout;
+    lead_ = layout == Layout::ThreeUpStacked ? lead : nullptr;
+    relayout();
 }
 
 void DocumentTileHost::relayout()
@@ -168,14 +263,47 @@ void DocumentTileHost::relayout()
     grid_ = new QGridLayout(this);
     grid_->setContentsMargins(0, 0, 0, 0);
     grid_->setSpacing(1);
-    const int columns = columnCount();
-    for (int i = 0; i < panes_.size(); ++i) {
-        grid_->addWidget(panes_.at(i), i / columns, i % columns);
+
+    // The lead pane occupies the stacked layout's large cell without moving it
+    // in `panes_`, which stays in document order.
+    QList<DocumentTilePane*> order = panes_;
+    if (layout_ == Layout::ThreeUpStacked && lead_ && order.contains(lead_)) {
+        order.removeOne(lead_);
+        order.prepend(lead_);
     }
-    for (int column = 0; column < columns; ++column) {
+    const int count = int(order.size());
+    if (count == 0) {
+        return;
+    }
+
+    if (layout_ == Layout::Grid || layout_ == Layout::TileAllVertically
+        || layout_ == Layout::TileAllHorizontally) {
+        const int columns = columnCount();
+        for (int i = 0; i < count; ++i) {
+            grid_->addWidget(order.at(i), i / columns, i % columns);
+        }
+        for (int column = 0; column < columns; ++column) {
+            grid_->setColumnStretch(column, 1);
+        }
+        const int rows = rowCount();
+        for (int row = 0; row < rows; ++row) {
+            grid_->setRowStretch(row, 1);
+        }
+        return;
+    }
+
+    const Block block = blockFor(layout_);
+    int rows = 0;
+    for (int i = 0; i < count; ++i) {
+        const Cell& cell = block.cells.at(i % block.slotCount);
+        const int row = (i / block.slotCount) * block.rows + cell.row;
+        grid_->addWidget(order.at(i), row, cell.column, cell.rowSpan, cell.columnSpan);
+        rows = qMax(rows, row + cell.rowSpan);
+    }
+    for (int column = 0; column < block.columns; ++column) {
         grid_->setColumnStretch(column, 1);
     }
-    for (int row = 0; columns > 0 && row * columns < panes_.size(); ++row) {
+    for (int row = 0; row < rows; ++row) {
         grid_->setRowStretch(row, 1);
     }
 }

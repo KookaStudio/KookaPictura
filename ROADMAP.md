@@ -836,6 +836,10 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The active layer name in the title bar (#498)
 - [x] `Ctrl+Tab` and `Shift+Ctrl+Tab` document cycling (#499)
 - [x] Window ▸ Arrange: Float, Tile, Cascade, Match and New Window (#500)
+- [x] Window ▸ Arrange layout presets: Tile All Vertically/Horizontally, 2-up,
+      3-up H/V/Stacked, 4-up, 6-up, Match Rotation, and the section separators
+      (#1836). The CC-era menu placement of Photoshop's Arrange Documents
+      layouts; an owner-requested extension.
 - [x] Document tab tear-out into floating windows, docking a floating window
       back by its header (drop, Ctrl+drag, or double-click), top-level
       floating windows on Wayland, and the tab and header context menus (#317)
