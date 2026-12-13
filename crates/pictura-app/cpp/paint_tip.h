@@ -4,10 +4,27 @@
 
 #include "api/paint_bridge.h"
 
+#include <QtGui/QColor>
+#include <QtGui/QImage>
+#include <QtGui/QPainter>
+
 #include <cstddef>
 #include <cstdint>
 
 namespace pictura {
+
+// The engine's brush previews paint white coverage on a transparent layer.
+// Recolour that coverage to the active theme's ink so a tip stays visible on
+// the light family as well as the dark one.
+inline QImage brushPreviewInk(const QImage& preview, const QColor& ink)
+{
+    QImage tinted = preview.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&tinted);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(tinted.rect(), ink);
+    painter.end();
+    return tinted;
+}
 
 // The intern key of a sampled Dual Brush tip's library bytes (0: round), with
 // the sample's longer side in `sampleSize` when asked.

@@ -2,6 +2,7 @@
 #include "preset_store.h"
 
 #include "../paint_tip.h"
+#include "../theme.h"
 #include "../tools.h"
 #include "jump_slider.h"
 
@@ -198,7 +199,11 @@ QPixmap BrushPresetPicker::tipIcon(const PaintTip& tip, int edge)
         return QPixmap();
     }
     const QImage image(rgba.data(), edge, edge, edge * 4, QImage::Format_RGBA8888);
-    return QPixmap::fromImage(image.copy());
+    QColor ink = Theme::tokenColor(QStringLiteral("icon"));
+    if (!ink.isValid()) {
+        ink = QApplication::palette().color(QPalette::WindowText);
+    }
+    return QPixmap::fromImage(brushPreviewInk(image.copy(), ink));
 }
 
 BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent)
@@ -428,7 +433,11 @@ void BrushPresetPicker::buildGrid()
             QFont small = painter.font();
             small.setPixelSize(8);
             painter.setFont(small);
-            painter.setPen(QColor(0xc0, 0xc0, 0xc0));
+            QColor label = Theme::tokenColor(QStringLiteral("content"));
+            if (!label.isValid()) {
+                label = palette().color(QPalette::WindowText);
+            }
+            painter.setPen(label);
             painter.drawText(QRect(0, kCell - 10, kCell, 10), Qt::AlignHCenter | Qt::AlignBottom,
                              QString::number(preset.size));
         }
@@ -647,6 +656,19 @@ void BrushPresetPicker::hideEvent(QHideEvent* event)
 {
     QWidget::hideEvent(event);
     emit closed();
+}
+
+void BrushPresetPicker::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
+        if (grid_) {
+            buildGrid();
+        }
+        if (grid_ && paint_) {
+            sync();
+        }
+    }
 }
 
 bool BrushPresetPicker::eventFilter(QObject* watched, QEvent* event)
