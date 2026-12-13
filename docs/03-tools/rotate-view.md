@@ -37,7 +37,9 @@ single-letter shortcut is `R`.
 The CS6 Help does **not** document **Rotate All Windows** or
 `Window > Arrange > Match Rotation`; those appear in a CC-era tutorial that also
 claims CS6 compatibility, so they are treated as present-in-CC / unverified-in-CS6
-(see `## Open questions`). Community sources also add **`Esc`** as a Reset View
+(see `## Open questions`). Pictura ships `Window > Arrange > Match Rotation` as
+an owner-requested extension: it copies the active canvas's rotation to every
+other document window. Community sources also add **`Esc`** as a Reset View
 shortcut, **`Shift` while dragging = 15° steps**, a **Scrubby Slider** on the
 "Rotation Angle" label (1° per unit, 10° with `Shift`), and a **spring-loaded**
 `R` (hold to rotate, release to return to the previous tool).
@@ -53,7 +55,7 @@ shortcut, **`Shift` while dragging = 15° steps**, a **Scrubby Slider** on the
 | Reset View | Button / `Esc` | `Esc` *(community)* | Restores 0° |
 | Spring-loaded tool | Modifier | hold `R` | Switch, rotate, release; options bar inaccessible while held *(community)* |
 | Mac trackpad gesture | Gesture | n/a | `Preferences > Interface > Enable Gestures` to disable |
-| Window > Arrange > Match Rotation | Menu | n/a | *Unverified in CS6; present in CC* |
+| Window > Arrange > Match Rotation | Menu | n/a | Implemented in Pictura as an owner-requested extension; unverified in CS6, present in CC |
 | Preferences > Performance | Pane | n/a | Enable OpenGL Drawing gates the tool |
 
 ## Parameters & ranges
