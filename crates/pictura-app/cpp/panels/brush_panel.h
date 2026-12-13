@@ -53,6 +53,8 @@ protected:
 
 private:
     void refreshAirbrush();
+    // Redraw the engine stroke preview in the active family's ink.
+    void refreshPreview();
     // Rebuild the preset glyphs in the active family's icon ink.
     void updateTipIcons();
     void buildDynamicsPages();

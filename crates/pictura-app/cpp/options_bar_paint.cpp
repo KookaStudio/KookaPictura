@@ -13,6 +13,7 @@
 #include "panels/brush_preset_picker.h"
 #include "panels/numeric_field.h"
 
+#include <QtCore/QEvent>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
@@ -128,10 +129,21 @@ void OptionsBar::addBrushTipFields(QHBoxLayout* layout, QWidget* page)
         button->setIcon(QIcon(BrushPresetPicker::tipIcon(paintTip(*paint_), 16)));
     };
     refresh();
+    brushTipRefreshers_.push_back(refresh);
     connect(controller_, &ToolController::brushSizeChanged, button, refresh);
     connect(controller_, &ToolController::brushTipChanged, button, refresh);
     connect(button, &QToolButton::clicked, this,
             [this, button] { brushPicker()->popUpUnder(button); });
+}
+
+void OptionsBar::changeEvent(QEvent* event)
+{
+    QToolBar::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
+        for (const auto& refresh : brushTipRefreshers_) {
+            refresh();
+        }
+    }
 }
 
 BrushPresetPicker* OptionsBar::brushPicker()

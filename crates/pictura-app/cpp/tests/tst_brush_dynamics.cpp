@@ -85,6 +85,7 @@ private slots:
     void roundnessReachesTheBrush();
     void flattenedTipPaintsWide();
     void tipPresetsFollowLightFamily();
+    void brushTipPreviewsFollowLightFamily();
 
 private:
     pictura::test::ScopedStateHome stateHome_;
@@ -349,6 +350,68 @@ void BrushDynamicsTest::tipPresetsFollowLightFamily()
     pictura::Theme::apply(pictura::Theme::ThemeFamily::Light, pictura::Theme::kDefaultLevel);
     QCoreApplication::processEvents();
     QVERIFY2(ink().lightness() < 96, "the light family repaints the tip in dark ink");
+}
+
+void BrushDynamicsTest::brushTipPreviewsFollowLightFamily()
+{
+    pictura::Theme::apply(pictura::Theme::ThemeFamily::Dark, pictura::Theme::kDefaultLevel);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    auto* paint = brushOptions(*window);
+    QVERIFY(paint);
+    paint->setSize(20);
+    paint->setHardness(100);
+    auto* panel = window->findChild<pictura::BrushPanel*>(QStringLiteral("brushPanel"));
+    QVERIFY(panel);
+    auto* button = window->findChild<QToolButton*>(QStringLiteral("optionsBrushTip"));
+    QVERIFY(button);
+    auto* tools = window->findChild<pictura::ToolController*>();
+    QVERIFY(tools);
+    pictura::BrushPresetPicker picker(tools, window.get());
+    auto* grid = picker.findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid && grid->count() > 0);
+
+    const auto inkOf = [](const QImage& image, int firstRow = 0) {
+        int best = -1;
+        QColor ink;
+        for (int y = firstRow; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor pixel = image.pixelColor(x, y);
+                if (pixel.alpha() > best) {
+                    best = pixel.alpha();
+                    ink = pixel;
+                }
+            }
+        }
+        return ink;
+    };
+    const auto panelInk = [panel, &inkOf]() { return inkOf(panel->previewForTest()); };
+    const auto buttonInk = [button, &inkOf]() {
+        return inkOf(button->icon().pixmap(16, 16).toImage());
+    };
+    const auto presetInk = [paint, &inkOf]() {
+        return inkOf(pictura::BrushPresetPicker::tipIcon(pictura::paintTip(*paint), 32).toImage());
+    };
+    const auto gridInk = [grid, &inkOf]() {
+        return inkOf(grid->item(0)->icon().pixmap(32, 32).toImage());
+    };
+    // The tip icon stops above the bottom 8 px, where the size label sits.
+    const auto labelInk = [grid, &inkOf]() {
+        return inkOf(grid->item(0)->icon().pixmap(32, 32).toImage(), 24);
+    };
+    QVERIFY2(panelInk().lightness() > 200, "the dark family paints a light panel preview");
+    QVERIFY2(buttonInk().lightness() > 200, "the dark family paints a light tip button");
+    QVERIFY2(presetInk().lightness() > 200, "the dark family paints a light preset tip");
+    QVERIFY2(gridInk().lightness() > 200, "the dark family paints light grid thumbnails");
+    QVERIFY2(labelInk().lightness() > 200, "the dark family paints light grid labels");
+
+    pictura::Theme::apply(pictura::Theme::ThemeFamily::Light, pictura::Theme::kDefaultLevel);
+    QCoreApplication::processEvents();
+    QVERIFY2(panelInk().lightness() < 96, "the light family repaints the panel preview dark");
+    QVERIFY2(buttonInk().lightness() < 96, "the light family repaints the tip button dark");
+    QVERIFY2(presetInk().lightness() < 96, "the light family paints the preset tip dark");
+    QVERIFY2(gridInk().lightness() < 96, "the light family paints dark grid thumbnails");
+    QVERIFY2(labelInk().lightness() < 96, "the light family paints dark grid labels");
 }
 
 PICTURA_QT_TEST_MAIN(BrushDynamicsTest)
