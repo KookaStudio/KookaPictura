@@ -21,6 +21,7 @@
 pub mod action_descriptor;
 pub mod action_file;
 mod advanced_blending;
+mod avif;
 mod budget;
 mod color_mode;
 mod common;
@@ -47,6 +48,9 @@ pub mod illustrator;
 mod image_resources;
 mod indexed_metadata;
 mod iptc;
+pub use avif::{
+    decode as decode_avif, decode_document as decode_avif_document, is_avif, AvifOptions,
+};
 mod jpeg2000;
 pub use jpeg2000::{
     decode as decode_jpeg2000, decode_document as decode_jpeg2000_document,

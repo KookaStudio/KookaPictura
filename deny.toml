@@ -31,6 +31,12 @@ confidence-threshold = 0.8
 crate = "libfuzzer-sys"
 allow = ["NCSA"]
 
+# rav1d (the AVIF decoder, #1834) depends on the one-function `to_method` crate,
+# dedicated to the public domain under CC0-1.0.
+[[licenses.exceptions]]
+crate = "to_method"
+allow = ["CC0-1.0"]
+
 [advisories]
 # rustybuzz is the project's chosen pure-Rust text shaper and carries a RUSTSEC
 # "unmaintained" advisory with no CVE. A direct dependency is still checked

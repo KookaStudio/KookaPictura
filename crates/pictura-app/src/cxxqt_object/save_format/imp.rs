@@ -89,6 +89,14 @@ fn parse_save_options(kind: i32, json: &str) -> SaveSettings {
     let dcs = root.get("dcs").cloned().unwrap_or_default();
     options.dcs_version = int(&dcs, "version", 2) as u8;
     options.dcs_preview = int(&dcs, "preview", 2) as u8;
+    let avif = root.get("avif").cloned().unwrap_or_default();
+    let defaults = pictura_codec::AvifOptions::default();
+    options.avif = pictura_codec::AvifOptions {
+        quality: int(&avif, "quality", defaults.quality.into()).clamp(0, 100) as u8,
+        speed: int(&avif, "speed", defaults.speed.into()).clamp(0, 10) as u8,
+        lossless: boolean(&avif, "lossless", defaults.lossless),
+        chroma444: boolean(&avif, "chroma444", defaults.chroma444),
+    };
     let copy_only = matches!(
         pictura_codec::SaveKind::from_code(kind),
         Some(pictura_codec::SaveKind::Jp2 | pictura_codec::SaveKind::J2k)
@@ -367,6 +375,27 @@ mod tests {
         assert!(!options.optimized);
         assert!(!options.progressive);
         assert_eq!(options.matte, -1);
+    }
+
+    #[test]
+    fn avif_save_options_parse_dialog_json() {
+        let kind = pictura_codec::SaveKind::Avif.code();
+        let o = parse_save_options(
+            kind,
+            r#"{"avif":{"quality":37,"speed":9,"lossless":true,"chroma444":false}}"#,
+        )
+        .options
+        .avif;
+        assert_eq!(
+            (o.quality, o.speed, o.lossless, o.chroma444),
+            (37, 9, true, false)
+        );
+        let defaults = parse_save_options(kind, "{}").options.avif;
+        assert_eq!(defaults, pictura_codec::AvifOptions::default());
+        let clamped = parse_save_options(kind, r#"{"avif":{"quality":400,"speed":-3}}"#)
+            .options
+            .avif;
+        assert_eq!((clamped.quality, clamped.speed), (100, 0));
     }
 
     #[test]

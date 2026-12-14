@@ -142,7 +142,7 @@ pictura::PictureView* SaveFormatCatalogTest::newView(const QString& background)
 void SaveFormatCatalogTest::everyDisplayedFormatResolvesItsPathAndKind()
 {
     const QVector<pictura::SaveFormatRow>& rows = pictura::saveFormatRows();
-    QCOMPARE(static_cast<int>(rows.size()), 18);
+    QCOMPARE(static_cast<int>(rows.size()), 19);
     for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
         const pictura::SaveFormatRow& row = rows.at(i);
         QCOMPARE(row.id, i);
@@ -202,7 +202,8 @@ void SaveFormatCatalogTest::profilePromptFollowsTheCatalog()
     for (const pictura::SaveFormatRow& row : pictura::saveFormatRows()) {
         const bool expected = row.name == QStringLiteral("psd")
             || row.name == QStringLiteral("psb") || row.name == QStringLiteral("jpeg")
-            || row.name == QStringLiteral("tiff") || row.name == QStringLiteral("jp2");
+            || row.name == QStringLiteral("tiff") || row.name == QStringLiteral("jp2")
+            || row.name == QStringLiteral("avif");
         QCOMPARE(pictura::saveFormatOffersProfile(row.canonicalSuffix.mid(1)), expected);
     }
 
@@ -273,6 +274,8 @@ void SaveFormatCatalogTest::eachDisplayedFormatWritesItsRoute()
             for (int i = 0; i < 4; ++i) {
                 QCOMPARE(static_cast<quint8>(bytes.at(i)), 0);
             }
+        } else if (row.name == QStringLiteral("avif")) {
+            QVERIFY2(bytes.mid(4, 8) == QByteArrayLiteral("ftypavif"), "AVIF ftyp box");
         } else if (row.name == QStringLiteral("tga")) {
             QVERIFY2(bytes.size() > 18, "the TGA header precedes the samples");
             QCOMPARE(static_cast<quint8>(bytes.at(2)), 2);
