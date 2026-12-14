@@ -1,7 +1,13 @@
-//! AVIF export through rav1e (#1834): the document's Gray or RGB samples are
-//! converted to YCbCr (or kept as GBR for near lossless), encoded as AV1 still
-//! frames, and wrapped by [`super::writer`].
+//! AVIF export (#1834): the document's Gray or RGB samples are converted to
+//! YCbCr (or kept as GBR for lossless), encoded as AV1 still frames through
+//! rav1e (lossy) or gamut-av1 (lossless), and wrapped by [`super::writer`].
 
+use gamut_av1::{encode_still_intra16_with, encode_still_intra_with, Av1Colour, Av1StillConfig};
+use gamut_color::{
+    BitDepth as GamutBitDepth, ChromaSubsampling, ColorRange, ColourPrimaries,
+    MatrixCoefficients as GamutMatrixCoefficients, Planar16, Planar8,
+    TransferCharacteristics as GamutTransferCharacteristics,
+};
 use pictura_core::{BitDepth, ColorMode, Document, Samples};
 use rav1e::color::{ChromaSampling, ColorDescription, PixelRange};
 use rav1e::config::{EncoderConfig, SpeedSettings};
@@ -20,8 +26,8 @@ pub struct AvifOptions {
     pub quality: u8,
     /// rav1e speed preset: 0 slowest to 10 fastest.
     pub speed: u8,
-    /// Near lossless: GBR 4:4:4 at rav1e's finest quantizer, within one step
-    /// per sample at the written depth.
+    /// Lossless: GBR 4:4:4 (or monochrome) AV1 at quantizer index 0 on the WHT
+    /// path, exact at the written depth.
     pub lossless: bool,
     /// Full-resolution chroma; 4:2:0 otherwise. Ignored when lossless.
     pub chroma444: bool,
@@ -42,8 +48,8 @@ impl Default for AvifOptions {
 const KR: f64 = 0.299;
 const KB: f64 = 0.114;
 
-/// One plane set ready for rav1e: Y and, unless monochrome, U and V at the
-/// chroma size.
+/// One plane set ready for an AV1 encoder: Y and, unless monochrome, U and V
+/// at the chroma size.
 struct Planes {
     width: usize,
     height: usize,
@@ -189,6 +195,94 @@ fn encode_image(
     Some(Image { data, config })
 }
 
+/// gamut's sampling for the lossless layouts: 4:4:4 or monochrome.
+fn gamut_chroma(chroma: ChromaSampling) -> ChromaSubsampling {
+    match chroma {
+        ChromaSampling::Cs400 => ChromaSubsampling::Cs400,
+        _ => ChromaSubsampling::Cs444,
+    }
+}
+
+fn planar8(planes: &Planes) -> Option<Planar8> {
+    let data = [
+        planes.data[0].iter().map(|&v| v as u8).collect(),
+        planes.data[1].iter().map(|&v| v as u8).collect(),
+        planes.data[2].iter().map(|&v| v as u8).collect(),
+    ];
+    Planar8::from_planes_subsampled(
+        planes.width as u32,
+        planes.height as u32,
+        gamut_chroma(planes.chroma),
+        data,
+    )
+    .ok()
+}
+
+fn planar16(planes: &Planes) -> Option<Planar16> {
+    Planar16::from_planes_subsampled(
+        planes.width as u32,
+        planes.height as u32,
+        gamut_chroma(planes.chroma),
+        GamutBitDepth::Ten,
+        planes.data.clone(),
+    )
+    .ok()
+}
+
+/// The four-byte AV1CodecConfigurationRecord gamut's config describes.
+fn av1c(config: &Av1StillConfig) -> [u8; 4] {
+    [
+        0x81,
+        (config.seq_profile << 5) | (config.seq_level_idx_0 & 0x1f),
+        (config.seq_tier_0 << 7)
+            | (u8::from(config.high_bitdepth) << 6)
+            | (u8::from(config.twelve_bit) << 5)
+            | (u8::from(config.monochrome) << 4)
+            | (config.chroma_subsampling_x << 3)
+            | (config.chroma_subsampling_y << 2)
+            | (config.chroma_sample_position & 0x3),
+        0,
+    ]
+}
+
+fn lossless_colour(srgb: bool, gray: bool) -> Av1Colour {
+    let (primaries, transfer) = if srgb {
+        (ColourPrimaries::Bt709, GamutTransferCharacteristics::Srgb)
+    } else {
+        (
+            ColourPrimaries::Unspecified,
+            GamutTransferCharacteristics::Unspecified,
+        )
+    };
+    Av1Colour {
+        primaries,
+        transfer,
+        matrix: if gray {
+            GamutMatrixCoefficients::Unspecified
+        } else {
+            GamutMatrixCoefficients::Identity
+        },
+        range: ColorRange::Full,
+    }
+}
+
+/// Encode `planes` as a true lossless AV1 still through gamut-av1.
+fn encode_lossless(planes: &Planes, bits: u8, colour: Av1Colour) -> Option<Image> {
+    let still = if bits > 8 {
+        encode_still_intra16_with(&planar16(planes)?, 0, colour)
+            .ok()?
+            .0
+    } else {
+        encode_still_intra_with(&planar8(planes)?, 0, colour)
+            .ok()?
+            .0
+    };
+    Some(Image {
+        data: still.obus,
+        config: av1c(&still.config).to_vec(),
+    })
+}
+
 /// Colour planes, the optional alpha plane, and their bit depth.
 type SourcePlanes = (Vec<Vec<u16>>, Option<Vec<u16>>, u8);
 
@@ -250,14 +344,7 @@ pub(crate) fn encode_document(
     let (colours, alpha, bits) = document_planes(doc, raster)?;
     let (width, height) = (doc.width as usize, doc.height as usize);
     let gray = colours.len() == 1;
-    // ponytail: rav1e 0.8 clamps the quantizer index to at least 1 and cannot
-    // code lossless AV1, so "lossless" is near lossless (at most one step per
-    // sample); true lossless needs an encoder with quantizer index 0 (#1838).
-    let quantizer = if options.lossless {
-        0
-    } else {
-        ((255 * (100 - u32::from(options.quality.min(100)))) / 100) as u8
-    };
+    let quantizer = ((255 * (100 - u32::from(options.quality.min(100)))) / 100) as u8;
     let speed = options.speed.min(10);
     let (planes, matrix) = if gray {
         let [y] = <[Vec<u16>; 1]>::try_from(colours).ok()?;
@@ -272,7 +359,7 @@ pub(crate) fn encode_document(
         )
     } else if options.lossless {
         // GBR coding: Y carries green, U blue and V red, so no colour
-        // conversion rounds the samples; only the quantizer does.
+        // conversion rounds the samples.
         let [r, g, b] = <[Vec<u16>; 3]>::try_from(colours).ok()?;
         (
             Planes {
@@ -301,25 +388,30 @@ pub(crate) fn encode_document(
             TransferCharacteristics::Unspecified,
         )
     };
-    let colour = ColorDescription {
-        color_primaries: primaries,
-        transfer_characteristics: transfer,
-        matrix_coefficients: matrix,
+    let color = if options.lossless {
+        encode_lossless(&planes, bits, lossless_colour(srgb, gray))?
+    } else {
+        let colour = ColorDescription {
+            color_primaries: primaries,
+            transfer_characteristics: transfer,
+            matrix_coefficients: matrix,
+        };
+        encode_image(&planes, bits, quantizer, speed, Some(colour))?
     };
-    let color = encode_image(&planes, bits, quantizer, speed, Some(colour))?;
     let alpha = match alpha {
-        Some(alpha) => Some(encode_image(
-            &Planes {
+        Some(alpha) => {
+            let alpha = Planes {
                 width,
                 height,
                 chroma: ChromaSampling::Cs400,
                 data: [alpha, Vec::new(), Vec::new()],
-            },
-            bits,
-            quantizer,
-            speed,
-            None,
-        )?),
+            };
+            Some(if options.lossless {
+                encode_lossless(&alpha, bits, lossless_colour(false, true))?
+            } else {
+                encode_image(&alpha, bits, quantizer, speed, None)?
+            })
+        }
         None => None,
     };
     let resources = crate::decode_image_resources(doc);

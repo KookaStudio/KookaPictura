@@ -913,6 +913,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamut-av1"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95ebf174ce67b7796b580bc6512a64b7dac0c369180b9a4e6bf7095e0f5ea5af"
+dependencies = [
+ "gamut-bitstream",
+ "gamut-color 3.0.0",
+ "gamut-core 3.0.0",
+ "gamut-dsp",
+]
+
+[[package]]
 name = "gamut-bitstream"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -934,6 +946,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fde55ae76aee646990fd4f353574fbcfaf9f37a5f3e54ba0907c7d384936e56a"
 dependencies = [
  "gamut-core 2.0.1",
+]
+
+[[package]]
+name = "gamut-color"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddb24e2d715d6419af3ce2118fe32901790bb1955c668dcfa761574432458543"
+dependencies = [
+ "gamut-core 3.0.0",
 ]
 
 [[package]]
@@ -977,7 +998,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2a3f801c048a65edfb6282bdadd8221faf148a08cc1d88513066fb926f91090"
 dependencies = [
  "gamut-codec-abi",
- "gamut-color",
+ "gamut-color 2.0.0",
  "gamut-core 2.0.1",
  "gamut-dsp",
  "gamut-riff",
@@ -1692,6 +1713,8 @@ version = "0.5.0"
 dependencies = [
  "aes",
  "flate2",
+ "gamut-av1",
+ "gamut-color 3.0.0",
  "gamut-core 2.0.1",
  "gamut-webp",
  "getrandom 0.4.3",

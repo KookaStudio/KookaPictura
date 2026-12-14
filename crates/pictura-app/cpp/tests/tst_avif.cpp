@@ -41,8 +41,7 @@ bool isAvifFile(const QString& path)
     return head.mid(4, 4) == "ftyp" && head.mid(8, 4) == "avif";
 }
 
-// Near Lossless keeps each sample within one step, as does any comparison of
-// a lossy decode with a tolerance.
+// A tolerance comparison for lossy output and placement.
 bool near(QRgb a, QRgb b, int tolerance)
 {
     return qAbs(qRed(a) - qRed(b)) <= tolerance && qAbs(qGreen(a) - qGreen(b)) <= tolerance
@@ -147,8 +146,8 @@ void AvifTest::contentDeterminesFormat()
     QCOMPARE(window_->documentCount(), documents);
 }
 
-// The dialog's controls set the AVIF options: Near Lossless disables Quality
-// and Chroma, the chosen options drive the encoder, and they are remembered.
+// The dialog's controls set the AVIF options: Lossless disables Quality and
+// Chroma, the chosen options drive the encoder, and they are remembered.
 void AvifTest::optionsDialogDrivesSave()
 {
     pictura::SaveFormatOptions initial;
@@ -159,6 +158,7 @@ void AvifTest::optionsDialogDrivesSave()
     auto* chroma = dialog.findChild<QComboBox*>(QStringLiteral("avifOptionsChroma"));
     auto* lossless = dialog.findChild<QCheckBox*>(QStringLiteral("avifOptionsLossless"));
     QVERIFY(quality && slider && speed && chroma && lossless);
+    QCOMPARE(lossless->text(), QStringLiteral("Lossless"));
     QCOMPARE(dialog.quality(), 80);
     QCOMPARE(dialog.speed(), 6);
     QVERIFY(dialog.chroma444());
@@ -194,7 +194,7 @@ void AvifTest::optionsDialogDrivesSave()
     closeActive();
 
     QVERIFY(window_->openImagePath(path));
-    QVERIFY(near(window_->activeView()->sample_argb(3, 3), painted, 1));
+    QCOMPARE(window_->activeView()->sample_argb(3, 3), painted);
     closeActive();
 
     const pictura::SaveFormatOptions stored =
@@ -227,7 +227,7 @@ void AvifTest::optionsCancelWritesNothing()
 }
 
 // File > Save on an AVIF document rewrites AVIF with the remembered options:
-// near lossless here, so the edited pixel reopens within one step.
+// lossless here, so the edited pixel reopens exactly.
 void AvifTest::plainSaveReusesAvif()
 {
     pictura::PictureView* view = newPainted();
@@ -255,7 +255,7 @@ void AvifTest::plainSaveReusesAvif()
     closeActive();
 
     QVERIFY(window_->openImagePath(path));
-    QVERIFY(near(window_->activeView()->sample_argb(5, 5), edited, 1));
+    QCOMPARE(window_->activeView()->sample_argb(5, 5), edited);
     closeActive();
 }
 
