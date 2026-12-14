@@ -43,6 +43,11 @@ sha2 = "0.10"
 # The operating system's random source for PDF salts, file IDs, and scratch
 # names (#844 M7); already in Cargo.lock as a transitive dependency.
 getrandom = "0.4"
+# AVIF (#1834): AV1 decode through rav1d, the memory-safe Rust port of dav1d,
+# and encode through rav1e, both BSD-2-Clause and pure Rust, so AVIF needs no
+# Qt plugin or C library. `asm` stays off on both so the build needs no nasm.
+rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+rav1e = { version = "0.8", default-features = false, features = ["threading"] }
 
 # setrlimit for the Ghostscript child (#844 H7); already in Cargo.lock.
 [target.'cfg(unix)'.dependencies]

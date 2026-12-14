@@ -6,7 +6,7 @@ use pictura_core::{
     BitDepth, ColorMode, Document, PixelBuffer, PsdRect, Samples, SourceChannels, SourcePlanes,
 };
 
-pub(super) struct NativeImage {
+pub(crate) struct NativeImage {
     pub width: u32,
     pub height: u32,
     pub depth: BitDepth,
@@ -287,7 +287,7 @@ fn indexed_representation(
 }
 
 impl NativeImage {
-    pub(super) fn rgba8(&self) -> Option<Vec<u8>> {
+    pub(crate) fn rgba8(&self) -> Option<Vec<u8>> {
         let n = (self.width as usize).checked_mul(self.height as usize)?;
         let mut out = Vec::with_capacity(n.checked_mul(4)?);
         let narrow = |v: u16| {
@@ -324,14 +324,30 @@ impl NativeImage {
 
 pub fn document(bytes: &[u8], name: &str, budget: ImageBudget) -> Option<Document> {
     let native = decode(bytes, budget)?;
-    let rgba = native.rgba8()?;
-    let mut doc = Document::from_rgba(name, native.width, native.height, &rgba);
     let metadata_limit = usize::try_from(budget.max_alloc_bytes / 4)
         .unwrap_or(usize::MAX)
         .min(super::boxes::METADATA_LIMIT);
     let resources = super::boxes::document_metadata(bytes, metadata_limit)?;
+    let retain_indexed = native.retain_indexed;
+    let mut doc = build(native, name, &resources)?;
+    if retain_indexed {
+        doc.source.set_jpeg2000_indexed(Some(bytes.to_vec().into()));
+    }
+    Some(doc)
+}
+
+/// A Gray or RGB document from native planes: the 8-bit composite, the
+/// 16-bit source planes when `native.depth` is 16, a retained palette, the
+/// profile, and `resources` as its image resources. Shared with AVIF.
+pub(crate) fn build(
+    native: NativeImage,
+    name: &str,
+    resources: &[crate::ImageResource],
+) -> Option<Document> {
+    let rgba = native.rgba8()?;
+    let mut doc = Document::from_rgba(name, native.width, native.height, &rgba);
     if !resources.is_empty() {
-        doc.image_resources = crate::encode_image_resources(&resources).into();
+        doc.image_resources = crate::encode_image_resources(resources).into();
     }
     let gray = native.colours.len() == 1;
     if gray {
@@ -416,9 +432,6 @@ pub fn document(bytes: &[u8], name: &str, budget: ImageBudget) -> Option<Documen
     }
     if let Some(icc) = native.icc {
         doc.source.set_working_profile(Some(icc.into()));
-    }
-    if native.retain_indexed {
-        doc.source.set_jpeg2000_indexed(Some(bytes.to_vec().into()));
     }
     Some(doc)
 }

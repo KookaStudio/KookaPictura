@@ -103,8 +103,14 @@ pub(in crate::cxxqt_object) fn raster_save_cost(
         } else {
             0
         };
+        let avif = if kind == pictura_codec::SaveKind::Avif {
+            AVIF_BYTES * n
+        } else {
+            0
+        };
         base + whole_raster_bytes(doc)
             + jpeg2000
+            + avif
             + encoded_bound(kind, n)
             + if quantizes { QUANTIZE_BYTES * n } else { 0 }
     };
@@ -113,6 +119,12 @@ pub(in crate::cxxqt_object) fn raster_save_cost(
         spillable: 4 * n,
     }
 }
+
+/// The AVIF encoder's working set per pixel: 16-bit colour, alpha and YCbCr
+/// planes, the floating-point chroma before subsampling, and rav1e's frame
+/// and reconstruction buffers. ponytail: estimated from the planes the
+/// encoder allocates, not fitted to a measured heap peak.
+const AVIF_BYTES: u64 = 48;
 
 /// The quantizer's working set and indices per pixel, fitted to the heap peak
 /// of the GIF save (30 bytes a pixel in all at 4250², 8 of them the flat

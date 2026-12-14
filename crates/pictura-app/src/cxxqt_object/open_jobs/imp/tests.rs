@@ -926,3 +926,61 @@ fn jpeg2000_indexed_profile_off_keeps_palette() {
     std::fs::remove_file(path).unwrap();
     assert!(saved.windows(4).any(|window| window == b"pclr"));
 }
+
+fn avif_fixture(name: &str) -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../pictura-codec/tests/fixtures/avif")
+            .join(name),
+    )
+    .expect("AVIF fixture")
+}
+
+#[test]
+fn avif_open_applies_profile_policy() {
+    let icc = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../pictura-codec/tests/fixtures/psd_icc_rgb.icc"),
+    )
+    .expect("profile fixture");
+    // Content decides: the AVIF opens under a PNG name.
+    let open = |policy: Policy| {
+        let path = temp_path("png");
+        std::fs::write(&path, avif_fixture("meta.avif")).expect("write fixture");
+        let opened = decode_image_with_policy(path.to_str().unwrap(), policy, false, &|_, _| {})
+            .expect("open AVIF");
+        std::fs::remove_file(path).expect("remove fixture");
+        opened
+    };
+    let preserved = open(Policy::Preserve);
+    assert_eq!(preserved.source_format, "avif");
+    assert_eq!(
+        preserved.doc.source.working_profile().as_deref(),
+        Some(icc.as_slice())
+    );
+    let converted = open(Policy::Convert);
+    assert_eq!(
+        converted.doc.source.original_profile().as_deref(),
+        Some(icc.as_slice())
+    );
+    assert_ne!(
+        converted.doc.layers[0].channels(),
+        preserved.doc.layers[0].channels(),
+        "Adobe RGB pixels are converted to the working space"
+    );
+    let off = open(Policy::Off);
+    assert!(off.doc.source.working_profile().is_none());
+    assert_eq!(
+        off.doc.layers[0].channels(),
+        preserved.doc.layers[0].channels()
+    );
+}
+
+#[test]
+fn decode_import_routes_avif_to_engine() {
+    let (rgba, width, height) =
+        decode_import(&avif_fixture("rgba8.avif")).expect("the engine decodes AVIF");
+    assert_eq!((width, height), (16, 12));
+    assert!(rgba[3] <= 4, "column 0 is transparent");
+    assert!(rgba[15 * 4 + 3] >= 251, "column 15 is opaque");
+}

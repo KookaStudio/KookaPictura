@@ -1,4 +1,4 @@
-//! Native JPEG 2000 open and incoming-profile handling.
+//! Native JPEG 2000 and AVIF open, and their incoming-profile handling.
 use super::*;
 
 pub(super) fn open(
@@ -8,7 +8,30 @@ pub(super) fn open(
     options: pictura_codec::ConversionOptions,
 ) -> Option<Document> {
     let (budget, _) = open_budget();
-    let mut doc = pictura_codec::decode_jpeg2000_document(bytes, name, budget)?;
+    let doc = pictura_codec::decode_jpeg2000_document(bytes, name, budget)?;
+    apply_policy(doc, name, policy, options)
+}
+
+/// Open an AVIF (#1834): native depth and profile, as JPEG 2000.
+pub(super) fn open_avif(
+    bytes: &[u8],
+    name: &str,
+    policy: Policy,
+    options: pictura_codec::ConversionOptions,
+) -> Option<Document> {
+    let (budget, _) = open_budget();
+    let doc = pictura_codec::decode_avif_document(bytes, name, budget)?;
+    apply_policy(doc, name, policy, options)
+}
+
+/// Apply the incoming profile policy to a natively decoded Gray or RGB
+/// document whose working profile is the file's own.
+fn apply_policy(
+    mut doc: Document,
+    name: &str,
+    policy: Policy,
+    options: pictura_codec::ConversionOptions,
+) -> Option<Document> {
     let profile = doc.source.working_profile().as_deref().map(|p| p.to_vec());
     match (policy, profile) {
         (Policy::Off, _) => {
