@@ -120,10 +120,11 @@ pub(in crate::cxxqt_object) fn raster_save_cost(
     }
 }
 
-/// The AVIF encoder's working set per pixel: 16-bit colour, alpha and YCbCr
-/// planes, the floating-point chroma before subsampling, and rav1e's frame
-/// and reconstruction buffers. ponytail: estimated from the planes the
-/// encoder allocates, not fitted to a measured heap peak.
+/// The AVIF encoders' working set per pixel: 16-bit colour, alpha and YCbCr
+/// planes, the floating-point chroma before subsampling, and the frame and
+/// reconstruction buffers of rav1e (lossy) or gamut-av1 (lossless). ponytail:
+/// estimated from the planes the encoder allocates, not fitted to a measured
+/// heap peak.
 const AVIF_BYTES: u64 = 48;
 
 /// The quantizer's working set and indices per pixel, fitted to the heap peak
