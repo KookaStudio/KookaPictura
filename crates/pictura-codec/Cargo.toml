@@ -48,6 +48,13 @@ getrandom = "0.4"
 # Qt plugin or C library. `asm` stays off on both so the build needs no nasm.
 rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 rav1e = { version = "0.8", default-features = false, features = ["threading"] }
+# Lossless AVIF (#1838): rav1e 0.8 clamps its quantizer index to at least 1
+# and lacks the WHT transform, so it cannot code lossless AV1. gamut-av1 is a
+# pure-Rust MIT/Apache-2.0 still-image encoder whose quantizer-index-0 WHT path
+# is verified against libaom and dav1d; only the lossless path uses it.
+# gamut-color supplies the planar buffers it codes.
+gamut-av1 = { version = "0.5", default-features = false }
+gamut-color = "3"
 
 # setrlimit for the Ghostscript child (#844 H7); already in Cargo.lock.
 [target.'cfg(unix)'.dependencies]

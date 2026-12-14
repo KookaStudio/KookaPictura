@@ -11,9 +11,9 @@ class QSpinBox;
 
 namespace pictura {
 
-// AVIF Options (#1834, post-CS6): Quality 0-100, encoder Speed 0-10, Near
-// Lossless, and 4:4:4 or 4:2:0 chroma. Near Lossless disables Quality and
-// Chroma; the encoder codes no true lossless AV1 (see avif/encode.rs).
+// AVIF Options (#1834, post-CS6): Quality 0-100, encoder Speed 0-10, Lossless,
+// and 4:4:4 or 4:2:0 chroma. Lossless disables Quality and Chroma and writes
+// quantizer-index-0 AV1 (see avif/encode.rs).
 class AvifOptionsDialog : public QDialog {
     Q_OBJECT
 public:

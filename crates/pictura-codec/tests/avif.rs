@@ -12,7 +12,7 @@ use pictura_codec::{
     save_document_with_jpeg_guarded, AvifOptions, ImageBudget, SaveKind, SaveOptions, EXIF_DATA_1,
     XMP_METADATA,
 };
-use pictura_core::{BitDepth, ColorMode, Document, Samples};
+use pictura_core::{BitDepth, ColorMode, Document, Samples, SourcePlanes};
 use pictura_testkit::oracle;
 
 const W: usize = 16;
@@ -145,6 +145,48 @@ fn picture(width: u32, height: u32, alpha: bool) -> Document {
         }
     }
     Document::from_rgba("picture", width, height, &data)
+}
+
+/// A deterministic 16-bit RGBA document whose native planes carry a graded
+/// alpha edge. The 8-bit composite only satisfies the save raster; the AVIF
+/// writer reads the native planes.
+fn picture16(width: u32, height: u32) -> Document {
+    let (w, h) = (width as usize, height as usize);
+    let n = w * h;
+    let mut rgba = Vec::with_capacity(n * 4);
+    let mut planes = vec![0u16; n * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            let r = ((x * 7 + y * 3) % 256) as u16 * 257;
+            let g = (((x ^ y) * 11) % 256) as u16 * 257;
+            let b = (200 - (x + y) % 180) as u16 * 257;
+            let a = (x * 65535 / w.max(1)) as u16;
+            planes[i] = r;
+            planes[n + i] = g;
+            planes[2 * n + i] = b;
+            planes[3 * n + i] = a;
+            rgba.extend_from_slice(&[
+                (r >> 8) as u8,
+                (g >> 8) as u8,
+                (b >> 8) as u8,
+                (a >> 8) as u8,
+            ]);
+        }
+    }
+    let mut doc = Document::from_rgba("picture16", width, height, &rgba);
+    doc.source
+        .set_native(
+            Some(BitDepth::Sixteen),
+            Some(SourcePlanes {
+                depth: BitDepth::Sixteen,
+                width,
+                height,
+                samples: Samples::U16(planes.into()),
+            }),
+        )
+        .expect("valid 16-bit native source");
+    doc
 }
 
 // ---- Pillow, the independent decoder ----
@@ -523,29 +565,19 @@ fn avif_refuses_sequence_without_still() {
 
 // ---- export ----
 
-/// rav1e codes no lossless AV1 (its quantizer index stays at 1 or above), so
-/// the Lossless option is near lossless: every sample within one step.
-fn assert_within(actual: &[u16], expected: &[u16], step: i32, what: &str) {
-    assert_eq!(actual.len(), expected.len(), "{what}: sample count");
-    for (i, (&a, &e)) in actual.iter().zip(expected).enumerate() {
-        assert!(
-            (i32::from(a) - i32::from(e)).abs() <= step,
-            "{what}: sample {i} is {a}, expected {e} within {step}"
-        );
-    }
-}
-
+/// Lossless AVIF codes AV1 quantizer index 0 on the WHT path, so the round trip
+/// is exact at the written depth.
 fn samples8(doc: &Document) -> Vec<u16> {
     rgba(doc).into_iter().flatten().map(u16::from).collect()
 }
 
 #[test]
-fn avif_near_lossless_8bit_within_one_step() {
+fn avif_lossless_8bit_is_exact() {
     let lossless = avif_options(|o| o.lossless = true);
     let source = picture(23, 17, true);
     let reopened = reopen(&save(&source, &lossless, "lossless-rgba"));
     assert_eq!(reopened.document_bit_depth(), BitDepth::Eight);
-    assert_within(&samples8(&reopened), &samples8(&source), 1, "rgba");
+    assert_eq!(samples8(&reopened), samples8(&source), "rgba");
 
     let opaque = picture(9, 5, false);
     let bytes = save(&opaque, &lossless, "lossless-rgb");
@@ -554,33 +586,48 @@ fn avif_near_lossless_8bit_within_one_step() {
         "opaque saves no alpha item"
     );
     let reopened = reopen(&bytes);
-    assert_within(&samples8(&reopened), &samples8(&opaque), 1, "rgb");
+    assert_eq!(samples8(&reopened), samples8(&opaque), "rgb");
 
     let gray = open("mono8.avif");
     let reopened = reopen(&save(&gray, &lossless, "lossless-gray"));
     assert_eq!(reopened.document_color_mode(), ColorMode::Grayscale);
-    assert_within(&samples8(&reopened), &samples8(&gray), 1, "gray");
+    assert_eq!(samples8(&reopened), samples8(&gray), "gray");
+
+    // A non-sRGB profile leaves the sRGB CICP shortcut: the lossless stream
+    // carries unspecified primaries/transfer and the profile carries colour.
+    let tagged = open("meta.avif");
+    let icc = tagged.source.working_profile().as_deref().unwrap().to_vec();
+    let options = SaveOptions {
+        icc: Some(icc.clone()),
+        ..lossless
+    };
+    let reopened = reopen(&save(&tagged, &options, "lossless-icc"));
+    assert_eq!(samples8(&reopened), samples8(&tagged), "icc");
+    assert_eq!(
+        reopened.source.working_profile().as_deref(),
+        Some(icc.as_slice())
+    );
 }
 
 #[test]
-fn avif_near_lossless_16bit_within_one_10bit_step() {
-    let source = open("rgb12.avif");
+fn avif_lossless_10bit_is_exact() {
     let lossless = avif_options(|o| o.lossless = true);
-    let reopened = reopen(&save(&source, &lossless, "lossless-16"));
-    assert_eq!(reopened.document_bit_depth(), BitDepth::Sixteen);
     // The 10-bit value each sample rounds to, scaled back to 16 bits.
     let to_ten_and_back = |v: u16| {
         let ten = (u32::from(v) * 1023 + 32767) / 65535;
         ((ten * 65535 + 511) / 1023) as u16
     };
+
+    let source = open("rgb12.avif");
+    let reopened = reopen(&save(&source, &lossless, "lossless-16"));
+    assert_eq!(reopened.document_bit_depth(), BitDepth::Sixteen);
     let expected: Vec<u16> = native16(&source).into_iter().map(to_ten_and_back).collect();
-    let actual = native16(&reopened);
-    assert!(
-        actual.iter().all(|&v| to_ten_and_back(v) == v),
-        "reopened samples sit on the 10-bit grid"
-    );
-    // One 10-bit step is 65535 / 1023, just over 64 sixteen-bit levels.
-    assert_within(&actual, &expected, 65, "10-bit");
+    assert_eq!(native16(&reopened), expected, "10-bit colour");
+
+    let source = picture16(23, 17);
+    let reopened = reopen(&save(&source, &lossless, "lossless-16-rgba"));
+    let expected: Vec<u16> = native16(&source).into_iter().map(to_ten_and_back).collect();
+    assert_eq!(native16(&reopened), expected, "10-bit colour and alpha");
 }
 
 #[test]
@@ -661,6 +708,7 @@ fn avif_output_reads_in_pillow() {
         ),
     ];
     for (tag, doc, options, mode) in cases {
+        let tolerance = if options.avif.lossless { 0 } else { 10 };
         let bytes = save(&doc, &options, tag);
         let pillow = pillow_of(&bytes, tag);
         assert_eq!(pillow.mode, mode, "{tag}");
@@ -673,7 +721,6 @@ fn avif_output_reads_in_pillow() {
         for (i, p) in ours.iter().enumerate() {
             for c in 0..channels {
                 let theirs = pillow.pixels[i * channels + c];
-                let tolerance = if tag == "rgb" || tag == "ten" { 10 } else { 1 };
                 let mine = if mode == "L" { p[0] } else { p[c] };
                 assert_near(
                     i32::from(theirs),
@@ -737,8 +784,13 @@ fn avif_embeds_profile_exif_xmp() {
 #[test]
 fn avif_encode_is_deterministic() {
     let doc = picture(40, 30, true);
-    let options = avif_options(|o| o.quality = 70);
-    assert_eq!(save(&doc, &options, "det-a"), save(&doc, &options, "det-b"));
+    let lossy = avif_options(|o| o.quality = 70);
+    assert_eq!(save(&doc, &lossy, "det-a"), save(&doc, &lossy, "det-b"));
+    let lossless = avif_options(|o| o.lossless = true);
+    assert_eq!(
+        save(&doc, &lossless, "det-lossless-a"),
+        save(&doc, &lossless, "det-lossless-b")
+    );
 }
 
 #[test]

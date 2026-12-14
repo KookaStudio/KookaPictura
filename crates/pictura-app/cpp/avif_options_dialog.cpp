@@ -49,10 +49,9 @@ AvifOptionsDialog::AvifOptionsDialog(const SaveFormatOptions& initial, QWidget* 
     form->addRow(tr("Chroma:"), chroma_);
     root->addLayout(form);
 
-    lossless_ = new QCheckBox(tr("Near Lossless"), this);
+    lossless_ = new QCheckBox(tr("Lossless"), this);
     lossless_->setObjectName(QStringLiteral("avifOptionsLossless"));
-    lossless_->setToolTip(tr("Full colour resolution at the finest quantizer: "
-                             "each sample stays within one step of the original"));
+    lossless_->setToolTip(tr("Exact at the written depth; 16-bit documents use the 10-bit grid"));
     const auto syncLossless = [this](bool on) {
         qualitySlider_->setEnabled(!on);
         quality_->setEnabled(!on);

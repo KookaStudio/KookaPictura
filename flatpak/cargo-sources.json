@@ -1289,6 +1289,19 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gamut-av1/gamut-av1-0.5.0.crate",
+        "sha256": "95ebf174ce67b7796b580bc6512a64b7dac0c369180b9a4e6bf7095e0f5ea5af",
+        "dest": "cargo/vendor/gamut-av1-0.5.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"95ebf174ce67b7796b580bc6512a64b7dac0c369180b9a4e6bf7095e0f5ea5af\", \"files\": {}}",
+        "dest": "cargo/vendor/gamut-av1-0.5.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/gamut-bitstream/gamut-bitstream-0.2.4.crate",
         "sha256": "d2f630fb25f1d4292631fa1bf15f2d4fcdb016941d223556972be54e9043155b",
         "dest": "cargo/vendor/gamut-bitstream-0.2.4"
@@ -1323,6 +1336,19 @@
         "type": "inline",
         "contents": "{\"package\": \"fde55ae76aee646990fd4f353574fbcfaf9f37a5f3e54ba0907c7d384936e56a\", \"files\": {}}",
         "dest": "cargo/vendor/gamut-color-2.0.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gamut-color/gamut-color-3.0.0.crate",
+        "sha256": "ddb24e2d715d6419af3ce2118fe32901790bb1955c668dcfa761574432458543",
+        "dest": "cargo/vendor/gamut-color-3.0.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"ddb24e2d715d6419af3ce2118fe32901790bb1955c668dcfa761574432458543\", \"files\": {}}",
+        "dest": "cargo/vendor/gamut-color-3.0.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {

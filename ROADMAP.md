@@ -118,9 +118,9 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] Standalone JPEG 2000 JP2 and J2K (#1508). Supports 8/16-bit Gray/RGB, JP2 alpha and indexed palettes, matching ICC profiles, configurable compression and tiling, and a zoomable pyramid preview in Save As and Save a Copy. Raw J2K flattens alpha and omits palette and profile metadata.
 - [x] AVIF read and write (#1834, #1510). Still images at 8/10/12 bits with
   alpha, monochrome, grids and ICC/CICP colour through pure Rust rav1d/rav1e;
-  Save As writes 8-bit or 10-bit with quality, speed, near-lossless and chroma
+  Save As writes 8-bit or 10-bit with quality, speed, lossless and chroma
   choices.
-- [ ] True lossless AVIF save (#1838)
+- [x] True lossless AVIF save (#1838)
 - [ ] OpenEXR and HEIC/HEIF read and write (#1507, #1509)
 - [ ] SVG import (#1511)
 - [ ] Content Credentials (#1512)
