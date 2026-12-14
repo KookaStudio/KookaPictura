@@ -134,6 +134,42 @@ fn fill_scene_matches_cpu() {
     eprintln!("fill parity: max delta {max_delta} LSB, alpha unchanged");
 }
 
+/// The eight modes whose Fill acts inside the blend (#1835) match the CPU
+/// oracle within ±1 LSB, over an opaque backdrop and over transparency.
+#[test]
+#[ignore = "requires a Vulkan device; run with --profile gpu --run-ignored all"]
+fn fill_inside_modes_match_cpu() {
+    require_gpu();
+    let modes = [
+        BlendMode::ColorBurn,
+        BlendMode::LinearBurn,
+        BlendMode::ColorDodge,
+        BlendMode::LinearDodge,
+        BlendMode::VividLight,
+        BlendMode::LinearLight,
+        BlendMode::HardMix,
+        BlendMode::Difference,
+    ];
+    let mut max_delta = 0i32;
+    for mode in modes {
+        for with_base in [true, false] {
+            let mut top = layer("fill", mode, |x, y| {
+                (x as u8 * 30 + 10, y as u8 * 30 + 5, 200 - x as u8 * 20, 220)
+            });
+            top.fill = 128;
+            let mut doc = Document::new(SIZE, SIZE, ColorMode::Rgb, BitDepth::Eight);
+            let layers = if with_base {
+                vec![base_layer(), top]
+            } else {
+                vec![top]
+            };
+            doc.layers = pictura_core::LayerStack::from_layers(layers);
+            check_scene_parity(&doc, &mut max_delta);
+        }
+    }
+    eprintln!("fill-inside parity: max delta {max_delta} LSB");
+}
+
 /// Every catalogue kind that declares a GPU route, composited at its declared
 /// layer default. Iterating the rows means a new GPU-applicable kind is covered
 /// without editing this list; the non-default payloads live in

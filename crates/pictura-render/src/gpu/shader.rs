@@ -434,6 +434,27 @@ fn adjust(kind: u32, rgb: vec3<f32>, p0: i32, p1: i32, p2: i32) -> vec3<f32> {
     return rgb;
 }
 
+// The CPU `BlendMode::fill_inside` set: Color/Linear Burn, Color/Linear Dodge,
+// Vivid/Linear Light, Hard Mix, Difference.
+fn fill_inside(mode: u32) -> bool {
+    return mode == 4u || mode == 5u || mode == 9u || mode == 10u || mode == 15u
+        || mode == 16u || mode == 18u || mode == 19u;
+}
+
+// A port of `pictura_core::blend::blend_fill` for a fill-inside mode, f < 1.
+fn blend_fill(mode: u32, cb: vec3<f32>, cs: vec3<f32>, f: f32) -> vec3<f32> {
+    if (mode == 18u) {
+        return clamp((cb - f * (vec3<f32>(1.0) - cs)) / (1.0 - f), vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    var toward = f * cs;
+    if (mode == 4u || mode == 5u) {
+        toward = vec3<f32>(1.0) - f * (vec3<f32>(1.0) - cs);
+    } else if (mode == 15u || mode == 16u) {
+        toward = vec3<f32>(0.5) + f * (cs - vec3<f32>(0.5));
+    }
+    return blend(mode, cb, toward);
+}
+
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.x + gid.y * params.stride;
@@ -444,38 +465,54 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let cb = unpack_word(canvas[i]);
         let ab = cb.a;
         if (ab <= 0.0) { return; }
-        var content = ab * params.opacity * params.fill;
+        let inside = fill_inside(params.mode) && params.fill < 1.0;
+        if (inside && params.fill <= 0.0) { return; }
+        var content = ab * params.opacity;
+        if (!inside) { content = content * params.fill; }
         if (params.text_on != 0u) { content = text_curve(content); }
         let as_ = content * mask_a;
         if (as_ <= 0.0) { return; }
         let cs = adjust(params.adj_kind, cb.rgb, params.p0, params.p1, params.p2);
-        let b = blend(params.mode, cb.rgb, cs);
-        let ao = as_ + ab * (1.0 - as_);
+        var b = blend(params.mode, cb.rgb, cs);
+        var af = as_;
+        if (inside) {
+            b = blend_fill(params.mode, cb.rgb, cs, params.fill);
+            af = as_ * params.fill;
+        }
+        let ao = af + ab * (1.0 - af);
         if (ao <= 0.0) {
             canvas[i] = 0u;
             return;
         }
-        let co = ((1.0 - ab) * as_ * cs + as_ * ab * b + (1.0 - as_) * ab * cb.rgb) / ao;
+        let co = ((1.0 - ab) * af * cs + as_ * ab * b + (1.0 - as_) * ab * cb.rgb) / ao;
         canvas[i] = pack_word(co, ao);
         return;
     }
 
     let s = sample_src(i);
     if (s.a <= 0.0) { return; }
-    var content = s.a * params.opacity * params.fill;
+    let inside = fill_inside(params.mode) && params.fill < 1.0;
+    if (inside && params.fill <= 0.0) { return; }
+    var content = s.a * params.opacity;
+    if (!inside) { content = content * params.fill; }
     if (params.text_on != 0u) { content = text_curve(content); }
     let as_ = content * mask_a;
     if (as_ <= 0.0) { return; }
 
     let cb = unpack_word(canvas[i]);
     let ab = cb.a;
-    let b = blend(params.mode, cb.rgb, s.rgb);
-    let ao = as_ + ab * (1.0 - as_);
+    var b = blend(params.mode, cb.rgb, s.rgb);
+    var af = as_;
+    if (inside) {
+        b = blend_fill(params.mode, cb.rgb, s.rgb, params.fill);
+        af = as_ * params.fill;
+    }
+    let ao = af + ab * (1.0 - af);
     if (ao <= 0.0) {
         canvas[i] = 0u;
         return;
     }
-    let co = ((1.0 - ab) * as_ * s.rgb + as_ * ab * b + (1.0 - as_) * ab * cb.rgb) / ao;
+    let co = ((1.0 - ab) * af * s.rgb + as_ * ab * b + (1.0 - as_) * ab * cb.rgb) / ao;
     canvas[i] = pack_word(co, ao);
 }
 "#;
