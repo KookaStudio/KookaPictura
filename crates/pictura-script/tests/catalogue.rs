@@ -40,6 +40,30 @@ fn view_state_commands_match_their_ui_roles() {
 }
 
 #[test]
+fn arrange_layout_commands_are_non_recordable() {
+    use pictura_script::command::{definition, CommandClass};
+
+    for id in [
+        "window.arrange.tile.all.vertically",
+        "window.arrange.tile.all.horizontally",
+        "window.arrange.2.up.horizontal",
+        "window.arrange.2.up.vertical",
+        "window.arrange.3.up.horizontal",
+        "window.arrange.3.up.vertical",
+        "window.arrange.3.up.stacked",
+        "window.arrange.4.up",
+        "window.arrange.6.up",
+        "window.arrange.match.rotation",
+    ] {
+        assert_eq!(
+            definition(id).unwrap().class,
+            CommandClass::NonRecordable,
+            "{id}"
+        );
+    }
+}
+
+#[test]
 fn golden_catalogue_matches_the_captured_table() {
     let golden = include_str!("golden/catalogue.tsv");
     let rows: Vec<&str> = golden.lines().filter(|line| !line.is_empty()).collect();

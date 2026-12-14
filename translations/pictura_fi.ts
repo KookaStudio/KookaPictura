@@ -2967,6 +2967,46 @@ Näytönohjaimen ajuri: %5</translation>
         <source>Zoomify…</source>
         <translation>Zoomify…</translation>
     </message>
+    <message>
+        <source>Tile All Vertically</source>
+        <translation>Laatoita kaikki pystysuunnassa</translation>
+    </message>
+    <message>
+        <source>Tile All Horizontally</source>
+        <translation>Laatoita kaikki vaakasuunnassa</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2-osainen vaakasuunnassa</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2-osainen pystysuunnassa</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3-osainen vaakasuunnassa</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3-osainen pystysuunnassa</translation>
+    </message>
+    <message>
+        <source>3-up Stacked</source>
+        <translation>3-osainen pinottu</translation>
+    </message>
+    <message>
+        <source>4-up</source>
+        <translation>4-osainen</translation>
+    </message>
+    <message>
+        <source>6-up</source>
+        <translation>6-osainen</translation>
+    </message>
+    <message>
+        <source>Match Rotation</source>
+        <translation>Sovita kierto</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>
