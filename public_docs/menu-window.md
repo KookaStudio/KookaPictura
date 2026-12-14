@@ -9,13 +9,23 @@ panels. See [Showing and hiding panels](panels-menu.md) for the panel list.
 
 | Command | Shortcut | What it does | More |
 |---|---|---|---|
+| Tile All Vertically | `—` | Tiles every document in one row of columns. | [Guide](panels-menu.md) |
+| Tile All Horizontally | `—` | Tiles every document in one column of rows. | [Guide](panels-menu.md) |
+| 2-up Horizontal | `—` | Stacks the documents in two rows. | [Guide](panels-menu.md) |
+| 2-up Vertical | `—` | Places the documents side by side in two columns. | [Guide](panels-menu.md) |
+| 3-up Horizontal | `—` | Stacks the documents in three rows. | [Guide](panels-menu.md) |
+| 3-up Vertical | `—` | Places the documents side by side in three columns. | [Guide](panels-menu.md) |
+| 3-up Stacked | `—` | Gives the active document a large pane with two stacked beside it. | [Guide](panels-menu.md) |
+| 4-up | `—` | Tiles the documents in a 2×2 grid. | [Guide](panels-menu.md) |
+| 6-up | `—` | Tiles the documents in a 3×2 grid. | [Guide](panels-menu.md) |
+| Consolidate All to Tabs | `—` | Puts every floating document back into tabs. | [Guide](panels-menu.md) |
 | Cascade | `—` | Stacks the document windows. | [Guide](panels-menu.md) |
 | Tile | `—` | Tiles the document windows. | [Guide](panels-menu.md) |
-| Consolidate All to Tabs | `—` | Puts every floating document back into tabs. | [Guide](panels-menu.md) |
 | Float in Window | `—` | Floats the active document in its own window. | [Guide](panels-menu.md) |
 | Float All in Windows | `—` | Floats every document in its own window. | [Guide](panels-menu.md) |
 | Match Zoom | `—` | Gives every document the active document's zoom. | [Guide](panels-menu.md) |
 | Match Location | `—` | Gives every document the active document's view position. | [Guide](panels-menu.md) |
+| Match Rotation | `—` | Gives every document the active document's canvas rotation. | [Guide](panels-menu.md) |
 | Match All | `—` | Matches zoom and position in every document. | [Guide](panels-menu.md) |
 | New Window For [file] | `—` | Opens a second window on the same document. | [Guide](panels-menu.md) |
 
@@ -93,6 +103,15 @@ These commands appear in the menu but are greyed out for now. They are listed he
 - **Window ▸ Panels ▸ Timeline**
 
 <!-- pictura-commands
+window.arrange.tile.all.vertically
+window.arrange.tile.all.horizontally
+window.arrange.2.up.horizontal
+window.arrange.2.up.vertical
+window.arrange.3.up.horizontal
+window.arrange.3.up.vertical
+window.arrange.3.up.stacked
+window.arrange.4.up
+window.arrange.6.up
 window.arrange.cascade
 window.arrange.tile
 window.arrange.consolidate.all.to.tabs
@@ -100,6 +119,7 @@ window.arrange.float.in.window
 window.arrange.float.all.in.windows
 window.arrange.match.zoom
 window.arrange.match.location
+window.arrange.match.rotation
 window.arrange.match.all
 window.arrange.new.window.for.file
 window.workspace.essentials
