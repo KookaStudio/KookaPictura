@@ -277,7 +277,6 @@ def make_manifest(root, build, fingerprint, cache_key, source_commit, ctest_json
     required_files = {
         "CMakeCache.txt",
         "build.ninja",
-        "rules.ninja",
         ".ninja_log",
         ".ninja_deps",
         "compile_commands.json",
@@ -544,7 +543,7 @@ def make_fixture(base):
         f"FETCHCONTENT_BASE_DIR:PATH={build / 'fetchcontent'}\n",
         encoding="utf-8",
     )
-    for name in ("build.ninja", "rules.ninja", ".ninja_log", ".ninja_deps"):
+    for name in ("build.ninja", ".ninja_log", ".ninja_deps"):
         (build / name).write_text("fixture\n", encoding="utf-8")
     include = build / "cargo" / "build" / "pictura-app-fixture" / "out" / "crates" / "pictura_app" / "include"
     include.mkdir(parents=True)
@@ -694,6 +693,16 @@ def self_test_configure_policy_rejected():
             raise AssertionError("a PCH-enabled configure policy was accepted")
 
 
+def self_test_manifest_accepts_inlined_ninja_rules():
+    with tempfile.TemporaryDirectory() as temporary:
+        root, build, ctest_json = make_fixture(Path(temporary))
+        assert not (build / "rules.ninja").exists()
+        manifest = make_manifest(
+            root, build, "fixture", "fixture-key", "fixture-commit", ctest_json
+        )
+        assert "rules.ninja" not in manifest["required_files"]
+
+
 def self_test_build_summary():
     assert ninja_edges("[1/3] compile\n[3/3] link\n") == 3
     assert ninja_edges("ninja: no work to do.\n") == 0
@@ -716,6 +725,7 @@ def run_self_test():
         self_test_identity_changes_with_build_input,
         self_test_source_times_normalized,
         self_test_configure_policy_rejected,
+        self_test_manifest_accepts_inlined_ninja_rules,
         self_test_build_summary,
     )
     for test in tests:
