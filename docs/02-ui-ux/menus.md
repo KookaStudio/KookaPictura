@@ -361,9 +361,16 @@ CS6 reworked the 3D engine; each command below is named in the CS6 Help
 #### Window
 
 - Options ✓ (toggles the options bar — `Window > Options`)
-- Arrange ▸ ✓ (Cascade ✓; Tile ✓; Float in Window ✓; Float All in Windows ✓;
-  Consolidate All to Tabs ✓; Match Zoom ✓; Match Location ✓; Match All ✓;
-  New Window For [file] ✓)
+- Arrange ▸ ✓ in four sections. The layout presets and Consolidate All to Tabs
+  form the first section: Tile All Vertically ✓; Tile All Horizontally ✓;
+  2-up Horizontal ✓; 2-up Vertical ✓; 3-up Horizontal ✓; 3-up Vertical ✓;
+  3-up Stacked ✓; 4-up ✓; 6-up ✓; Consolidate All to Tabs ✓. The second is
+  Cascade ✓; Tile ✓; Float in Window ✓; Float All in Windows ✓. The third is
+  Match Zoom ✓; Match Location ✓; Match Rotation ✓; Match All ✓. The fourth is
+  New Window For [file] ✓. The presets are the CC-era menu placement of
+  Photoshop's Arrange Documents layouts, and Match Rotation is likewise a
+  CC-era extension; the CS6 Help PDF documents neither, so they are an
+  owner-requested extension.
 - Workspace ▸ ✓ (Essentials ✓; New in CS6 ✓; 3D; Motion; Painting;
   Photography; Typography; Advanced 3D ✓; New Workspace… ✓;
   Delete Workspace… ✓; Reset [Workspace] ✓;

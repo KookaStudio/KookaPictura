@@ -23,8 +23,19 @@ const QString kArrangeFloat = QStringLiteral("window.arrange.float.in.window");
 const QString kArrangeFloatAll = QStringLiteral("window.arrange.float.all.in.windows");
 const QString kArrangeMatchZoom = QStringLiteral("window.arrange.match.zoom");
 const QString kArrangeMatchLocation = QStringLiteral("window.arrange.match.location");
+const QString kArrangeMatchRotation = QStringLiteral("window.arrange.match.rotation");
 const QString kArrangeMatchAll = QStringLiteral("window.arrange.match.all");
 const QString kArrangeNewWindow = QStringLiteral("window.arrange.new.window.for.file");
+const QString kArrangeTileAllVertically = QStringLiteral("window.arrange.tile.all.vertically");
+const QString kArrangeTileAllHorizontally =
+    QStringLiteral("window.arrange.tile.all.horizontally");
+const QString kArrangeTwoUpHorizontal = QStringLiteral("window.arrange.2.up.horizontal");
+const QString kArrangeTwoUpVertical = QStringLiteral("window.arrange.2.up.vertical");
+const QString kArrangeThreeUpHorizontal = QStringLiteral("window.arrange.3.up.horizontal");
+const QString kArrangeThreeUpVertical = QStringLiteral("window.arrange.3.up.vertical");
+const QString kArrangeThreeUpStacked = QStringLiteral("window.arrange.3.up.stacked");
+const QString kArrangeFourUp = QStringLiteral("window.arrange.4.up");
+const QString kArrangeSixUp = QStringLiteral("window.arrange.6.up");
 
 } // namespace
 
@@ -45,9 +56,25 @@ void MenuRegistrar::wireWindowArrange()
     commands_->setEnabledProvider(kArrangeConsolidate, hasDocuments);
     commands_->setHandler(kArrangeCascade, [this]() { documents_->cascadeWindows(); });
     commands_->setEnabledProvider(kArrangeCascade, hasDocuments);
-    commands_->setHandler(kArrangeTile, [this]() { documents_->tileWindows(); });
-    commands_->setEnabledProvider(
-        kArrangeTile, [this]() { return documents_ && documents_->windows().size() > 1; });
+
+    const auto canArrange = [this]() {
+        return documents_ && documents_->windows().size() > 1;
+    };
+    const auto arrange = [this, canArrange](const QString& id,
+                                            DocumentTileHost::Layout layout) {
+        commands_->setHandler(id, [this, layout]() { documents_->tileWindows(layout); });
+        commands_->setEnabledProvider(id, canArrange);
+    };
+    arrange(kArrangeTile, DocumentTileHost::Layout::Grid);
+    arrange(kArrangeTileAllVertically, DocumentTileHost::Layout::TileAllVertically);
+    arrange(kArrangeTileAllHorizontally, DocumentTileHost::Layout::TileAllHorizontally);
+    arrange(kArrangeTwoUpHorizontal, DocumentTileHost::Layout::TwoUpHorizontal);
+    arrange(kArrangeTwoUpVertical, DocumentTileHost::Layout::TwoUpVertical);
+    arrange(kArrangeThreeUpHorizontal, DocumentTileHost::Layout::ThreeUpHorizontal);
+    arrange(kArrangeThreeUpVertical, DocumentTileHost::Layout::ThreeUpVertical);
+    arrange(kArrangeThreeUpStacked, DocumentTileHost::Layout::ThreeUpStacked);
+    arrange(kArrangeFourUp, DocumentTileHost::Layout::FourUp);
+    arrange(kArrangeSixUp, DocumentTileHost::Layout::SixUp);
 
     const auto canMatch = [this]() {
         DocWindow* active = documents_ ? documents_->activeWindow() : nullptr;
@@ -59,6 +86,9 @@ void MenuRegistrar::wireWindowArrange()
     commands_->setHandler(kArrangeMatchLocation,
                           [this]() { documents_->matchWindows(false, true); });
     commands_->setEnabledProvider(kArrangeMatchLocation, canMatch);
+    commands_->setHandler(kArrangeMatchRotation,
+                          [this]() { documents_->matchWindows(false, false, true); });
+    commands_->setEnabledProvider(kArrangeMatchRotation, canMatch);
     commands_->setHandler(kArrangeMatchAll,
                           [this]() { documents_->matchWindows(true, true); });
     commands_->setEnabledProvider(kArrangeMatchAll, canMatch);

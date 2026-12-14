@@ -2967,6 +2967,46 @@ GPU-Treiber: %5</translation>
         <source>Zoomify…</source>
         <translation>Zoomify…</translation>
     </message>
+    <message>
+        <source>Tile All Vertically</source>
+        <translation>Alle vertikal anordnen</translation>
+    </message>
+    <message>
+        <source>Tile All Horizontally</source>
+        <translation>Alle horizontal anordnen</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2-fach horizontal</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2-fach vertikal</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3-fach horizontal</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3-fach vertikal</translation>
+    </message>
+    <message>
+        <source>3-up Stacked</source>
+        <translation>3-fach gestapelt</translation>
+    </message>
+    <message>
+        <source>4-up</source>
+        <translation>4-fach</translation>
+    </message>
+    <message>
+        <source>6-up</source>
+        <translation>6-fach</translation>
+    </message>
+    <message>
+        <source>Match Rotation</source>
+        <translation>Drehung angleichen</translation>
+    </message>
 </context>
 <context>
     <name>PicturaFiles</name>

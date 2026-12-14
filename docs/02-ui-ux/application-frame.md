@@ -58,8 +58,14 @@ generic workspace chapter still describes the pre-CS6 Application-bar layout)*.
   Drag a tab to reorder; drag a tab out of the group to untab/float it.
 - `Window > Arrange > Float in Window` floats one document; `Window > Arrange >
   Float All In Windows` floats all. `Window > Arrange` also has `Tile`,
-  `Consolidate All to Tabs`, `Match Zoom`, `Match Location`, `Match All`, and
-  `New Window For [file]`.
+  `Consolidate All to Tabs`, `Match Zoom`, `Match Location`, `Match Rotation`,
+  `Match All`, and `New Window For [file]`. The first section adds the Arrange
+  Documents layout presets: `Tile All Vertically`, `Tile All Horizontally`,
+  `2-up Horizontal`, `2-up Vertical`, `3-up Horizontal`, `3-up Vertical`,
+  `3-up Stacked`, `4-up`, and `6-up`. The presets are the CC-era menu
+  placement of those layouts; the CS6 Help PDF does not document them. They
+  tile every document, repeat the block for extra documents, and put the
+  active window in `3-up Stacked`'s large pane.
 - Documents can be grouped and docked; CS6 also supports **stacked/tiled
   groups** of documents via drop zones along a window's top/bottom/sides. The
   generic CS6 workspace chapter still describes a Layout button on the Application
