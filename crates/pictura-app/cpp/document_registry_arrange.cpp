@@ -62,17 +62,20 @@ void DocumentRegistry::cascadeWindows()
     activateDocWindow(active);
 }
 
-void DocumentRegistry::tileWindows()
+void DocumentRegistry::tileWindows(DocumentTileHost::Layout layout)
 {
     DocWindow* active = activeWindow();
     const QList<DocWindow*> windows = this->windows();
     for (DocWindow* window : windows) {
         tileWindow(window, false);
     }
+    if (tileHost_) {
+        tileHost_->setLayout(layout, active ? active->tile : nullptr);
+    }
     activateDocWindow(active);
 }
 
-void DocumentRegistry::matchWindows(bool zoom, bool location)
+void DocumentRegistry::matchWindows(bool zoom, bool location, bool rotation)
 {
     DocWindow* active = activeWindow();
     ImageView* source = active ? active->canvas : nullptr;
@@ -95,6 +98,9 @@ void DocumentRegistry::matchWindows(bool zoom, bool location)
             const QSize size = canvas->documentSize();
             const QPointF target(fraction.x() * size.width(), fraction.y() * size.height());
             canvas->centerOnImageRect(QRectF(target - QPointF(0.5, 0.5), QSizeF(1.0, 1.0)));
+        }
+        if (rotation) {
+            canvas->setRotation(source->rotation());
         }
     }
 }

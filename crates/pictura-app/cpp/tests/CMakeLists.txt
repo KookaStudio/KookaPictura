@@ -106,6 +106,7 @@ set(PICTURA_QT_TEST_DRIVER_document
     tst_document_float
     tst_document_float_chrome
     tst_document_arrange
+    tst_document_arrange_layouts
     tst_document_navigate
     tst_canvas_context_menus
 )

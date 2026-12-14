@@ -486,6 +486,7 @@ Source list: Window-menu panels, Preferences panes, workspaces, shortcuts, and a
 | P-SHELL-24 | Canvas rotation | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | Arbitrary supports direction, ruler prefill, and the General interpolation choice | — |
 | P-SHELL-25 | Panel column and rail | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-SHELL-26 | Home screen with New, Open, and recent files | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/start_screen.cpp | automated:tst_start_screen::recentListShowsTenExisting | post-CS6:src:4; an owner-designed start screen over the empty document area (New, Open, the ten most recent files, bundled Cantarell Light and Cinzel Black wordmark) rather than CC's Home screen layout (#1804) | — |
+| P-SHELL-27 | Arrange document layout presets | N/A | N/A | Y | Complete | in-scope | crates/pictura-app/cpp/document_tile_host.cpp; crates/pictura-app/cpp/menu_window_arrange.cpp | automated:tst_document_arrange_layouts::arrangeLayoutsColumns | post-CS6:src:4; Tile All Vertically/Horizontally, 2-up, 3-up H/V/Stacked, 4-up, 6-up, Match Rotation, and the Arrange section separators; extra documents repeat the block and 3-up Stacked puts the active window in the large pane (#1836) | #1836 |
 
 ## Worked examples
 

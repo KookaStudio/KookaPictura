@@ -14,6 +14,7 @@
 #include <functional>
 #include <memory>
 
+#include "document_tile_host.h"
 #include "document_window.h"
 #include "document_tabs.h"
 
@@ -27,8 +28,6 @@ class QWidget;
 namespace pictura {
 
 class DocumentFloatWindow;
-class DocumentTileHost;
-class DocumentTilePane;
 class ImageView;
 class PictureView;
 
@@ -150,8 +149,8 @@ public:
     QRect cascadeGeometry(int slot) const;
     void floatAllWindows();
     void cascadeWindows();
-    void tileWindows();
-    void matchWindows(bool zoom, bool location);
+    void tileWindows(DocumentTileHost::Layout layout = DocumentTileHost::Layout::Grid);
+    void matchWindows(bool zoom, bool location, bool rotation = false);
     void scrollOtherWindows(const ImageView* source, const QPointF& delta,
                             Qt::KeyboardModifiers mods);
     void onToolZoomed(double factor, bool allWindows, bool resizeToFit);

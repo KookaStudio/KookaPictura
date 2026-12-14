@@ -569,13 +569,23 @@ view.show.none	View/Show/None	None		1	0
 view.show.extraOptions	View/Show/Show Extra Options	Show Extra Options		1	0
 view.extras	View/Extras	Extras	Ctrl+H	1	1
 view.toolHints	View/Tool Hints	Tool Hints		1	1
+window.arrange.tile.all.vertically	Window/Arrange/Tile All Vertically	Tile All Vertically		1	0
+window.arrange.tile.all.horizontally	Window/Arrange/Tile All Horizontally	Tile All Horizontally		1	0
+window.arrange.2.up.horizontal	Window/Arrange/2-up Horizontal	2-up Horizontal		1	0
+window.arrange.2.up.vertical	Window/Arrange/2-up Vertical	2-up Vertical		1	0
+window.arrange.3.up.horizontal	Window/Arrange/3-up Horizontal	3-up Horizontal		1	0
+window.arrange.3.up.vertical	Window/Arrange/3-up Vertical	3-up Vertical		1	0
+window.arrange.3.up.stacked	Window/Arrange/3-up Stacked	3-up Stacked		1	0
+window.arrange.4.up	Window/Arrange/4-up	4-up		1	0
+window.arrange.6.up	Window/Arrange/6-up	6-up		1	0
+window.arrange.consolidate.all.to.tabs	Window/Arrange/Consolidate All to Tabs	Consolidate All to Tabs		1	0
 window.arrange.cascade	Window/Arrange/Cascade	Cascade		1	0
 window.arrange.tile	Window/Arrange/Tile	Tile		1	0
-window.arrange.consolidate.all.to.tabs	Window/Arrange/Consolidate All to Tabs	Consolidate All to Tabs		1	0
 window.arrange.float.in.window	Window/Arrange/Float in Window	Float in Window		1	0
 window.arrange.float.all.in.windows	Window/Arrange/Float All in Windows	Float All in Windows		1	0
 window.arrange.match.zoom	Window/Arrange/Match Zoom	Match Zoom		1	0
 window.arrange.match.location	Window/Arrange/Match Location	Match Location		1	0
+window.arrange.match.rotation	Window/Arrange/Match Rotation	Match Rotation		1	0
 window.arrange.match.all	Window/Arrange/Match All	Match All		1	0
 window.arrange.new.window.for.file	Window/Arrange/New Window For [file]	New Window For [file]		1	0
 window.workspace.essentials	Window/Workspace/Essentials	Essentials		1	1
