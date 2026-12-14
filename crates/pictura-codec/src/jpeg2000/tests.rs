@@ -312,3 +312,218 @@ fn jpeg2000_explicit_options_do_not_reuse_retained_codestream() {
         decode(&original, ImageBudget::default()).unwrap().0
     );
 }
+
+fn subsampled_jp2(dx: u32, dy: u32) -> Vec<u8> {
+    let (w, h) = (8u32, 8u32);
+    let comps = (0..3u32)
+        .map(|c| {
+            let (cdx, cdy) = if c == 0 { (1, 1) } else { (dx, dy) };
+            let (cw, ch) = (w.div_ceil(cdx), h.div_ceil(cdy));
+            let data = (0..cw * ch).map(|i| (i % 256) as i32).collect();
+            jpeg2k::CoreImageComp {
+                dx: cdx,
+                dy: cdy,
+                w: cw,
+                h: ch,
+                x0: 0,
+                y0: 0,
+                prec: 8,
+                bpp: 8,
+                sgnd: 0,
+                resno_decoded: 0,
+                factor: 0,
+                alpha: 0,
+                data,
+            }
+        })
+        .collect();
+    jpeg2k::Image::from_core_image(jpeg2k::CoreImage {
+        x0: 0,
+        y0: 0,
+        x1: w,
+        y1: h,
+        numcomps: 3,
+        color_space: jpeg2k::ColorSpace::Srgb,
+        comps,
+        icc_profile_buf: Vec::new(),
+        icc_profile_is_cielab: false,
+    })
+    .encode_jp2(
+        jpeg2k::EncodeParameters::new()
+            .num_resolutions(2)
+            .layer_rate(0.0),
+    )
+    .unwrap()
+}
+
+fn signed_j2k() -> Vec<u8> {
+    let (w, h) = (8u32, 8u32);
+    let data = (0..w * h).map(|i| (i % 128) as i32).collect();
+    jpeg2k::Image::from_core_image(jpeg2k::CoreImage {
+        x0: 0,
+        y0: 0,
+        x1: w,
+        y1: h,
+        numcomps: 1,
+        color_space: jpeg2k::ColorSpace::Gray,
+        comps: vec![jpeg2k::CoreImageComp {
+            dx: 1,
+            dy: 1,
+            w,
+            h,
+            x0: 0,
+            y0: 0,
+            prec: 8,
+            bpp: 8,
+            sgnd: 1,
+            resno_decoded: 0,
+            factor: 0,
+            alpha: 0,
+            data,
+        }],
+        icc_profile_buf: Vec::new(),
+        icc_profile_is_cielab: false,
+    })
+    .encode(
+        jpeg2k::EncodeParameters::new()
+            .num_resolutions(2)
+            .layer_rate(0.0),
+    )
+    .unwrap()
+}
+
+fn signed_alpha_jp2() -> Vec<u8> {
+    let (w, h) = (8u32, 8u32);
+    let comps = (0..4u32)
+        .map(|c| jpeg2k::CoreImageComp {
+            dx: 1,
+            dy: 1,
+            w,
+            h,
+            x0: 0,
+            y0: 0,
+            prec: 8,
+            bpp: 8,
+            sgnd: u32::from(c == 3),
+            resno_decoded: 0,
+            factor: 0,
+            alpha: u16::from(c == 3),
+            data: (0..w * h).map(|i| (i % 128) as i32).collect(),
+        })
+        .collect();
+    jpeg2k::Image::from_core_image(jpeg2k::CoreImage {
+        x0: 0,
+        y0: 0,
+        x1: w,
+        y1: h,
+        numcomps: 4,
+        color_space: jpeg2k::ColorSpace::Srgb,
+        comps,
+        icc_profile_buf: Vec::new(),
+        icc_profile_is_cielab: false,
+    })
+    .encode_jp2(
+        jpeg2k::EncodeParameters::new()
+            .num_resolutions(2)
+            .layer_rate(0.0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn jpeg2000_refuses_nonzero_origin() {
+    // The SIZ grid origin also fixes every component origin, so refusing it is
+    // the guard that keeps a nonzero origin from being absorbed by sampling.
+    let mut input = RGB_J2K.to_vec();
+    input[19] = 1;
+    input[23] = 1;
+    assert!(decode(&input, ImageBudget::default()).is_none());
+}
+
+#[test]
+fn jpeg2000_refuses_subsampled_components() {
+    for (dx, dy) in [(2, 1), (2, 2)] {
+        let input = subsampled_jp2(dx, dy);
+        assert!(
+            decode(&input, ImageBudget::default()).is_none(),
+            "subsampling {dx}x{dy}"
+        );
+    }
+}
+
+#[test]
+fn jpeg2000_refuses_signed_samples() {
+    assert!(decode(&signed_j2k(), ImageBudget::default()).is_none());
+    assert!(decode(&signed_alpha_jp2(), ImageBudget::default()).is_none());
+}
+
+#[test]
+fn jpeg2000_refuses_unsupported_colorspaces() {
+    for enumcs in [18u32, 12, 14] {
+        let mut input = RGB_JP2.to_vec();
+        let colr = input.windows(4).position(|w| w == b"colr").unwrap();
+        input[colr + 7..colr + 11].copy_from_slice(&enumcs.to_be_bytes());
+        assert!(
+            decode(&input, ImageBudget::default()).is_none(),
+            "colourspace {enumcs}"
+        );
+    }
+}
+
+fn cod_transform(output: &[u8]) -> u8 {
+    let cod = output.windows(2).position(|w| w == [0xff, 0x52]).unwrap();
+    output[cod + 13]
+}
+
+#[test]
+fn jpeg2000_transform_is_independent_of_lossless() {
+    use crate::save::{Raster, SaveOptions};
+    let (w, h) = (64, 64);
+    let mut random = 0x1234_5678u32;
+    let rgba: Vec<u8> = (0..w * h)
+        .flat_map(|_| {
+            let mut next = || {
+                random ^= random << 13;
+                random ^= random >> 17;
+                random ^= random << 5;
+                random as u8
+            };
+            [next(), next(), next(), 255]
+        })
+        .collect();
+    let doc = pictura_core::Document::from_rgba("transform", w, h, &rgba);
+    let raster = Raster::from_document(&doc).unwrap();
+    let encode_with = |lossless: bool, wavelet: u8| {
+        let options = SaveOptions {
+            jpeg2000_explicit: true,
+            jpeg2000_lossless: lossless,
+            jpeg2000_wavelet: wavelet,
+            ..SaveOptions::default()
+        };
+        super::write::document(&doc, &raster, None, false, &options).unwrap()
+    };
+    let reversible_lossless = encode_with(true, 1);
+    assert_eq!(cod_transform(&reversible_lossless), 1);
+    assert_eq!(
+        decode(&reversible_lossless, ImageBudget::default())
+            .unwrap()
+            .0,
+        rgba
+    );
+    let irreversible_lossless = encode_with(true, 2);
+    assert_eq!(cod_transform(&irreversible_lossless), 0);
+    assert_ne!(
+        decode(&irreversible_lossless, ImageBudget::default())
+            .unwrap()
+            .0,
+        rgba
+    );
+    let reversible_lossy = encode_with(false, 1);
+    assert_eq!(cod_transform(&reversible_lossy), 1);
+    assert_ne!(
+        decode(&reversible_lossy, ImageBudget::default()).unwrap().0,
+        rgba
+    );
+    assert_eq!(cod_transform(&encode_with(true, 0)), 1);
+    assert_eq!(cod_transform(&encode_with(false, 0)), 0);
+}

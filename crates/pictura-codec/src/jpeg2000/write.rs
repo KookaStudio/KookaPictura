@@ -70,7 +70,11 @@ fn codestream(
         4 => ProgressionOrder::Cprl,
         _ => ProgressionOrder::Lrcp,
     };
-    let irreversible = !options.jpeg2000_lossless && options.jpeg2000_wavelet != 1;
+    let irreversible = match options.jpeg2000_wavelet {
+        1 => false,
+        2 => true,
+        _ => !options.jpeg2000_lossless,
+    };
     let rate = if options.jpeg2000_lossless {
         0.0
     } else if options.jpeg2000_target_kib > 0 {

@@ -14,7 +14,6 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QWheelEvent>
 #include <QtGui/QScreen>
-#include <QtGui/QStandardItemModel>
 #include <QtGui/QShowEvent>
 #include <QtWidgets/QAbstractScrollArea>
 #include <QtWidgets/QCheckBox>
@@ -411,12 +410,9 @@ Jpeg2000OptionsDialog::Jpeg2000OptionsDialog(PictureView* view, bool jp2, bool e
     connect(wavelet, &QComboBox::currentIndexChanged, this, [this](int value) {
         options_.wavelet = value;
     });
-    const auto syncCompression = [this, lossless, qualityBox, target, wavelet]() {
+    const auto syncCompression = [this, lossless, qualityBox, target]() {
         options_.lossless = lossless->isChecked();
         options_.targetKiB = target->value();
-        if (options_.lossless && wavelet->currentIndex() == 2) wavelet->setCurrentIndex(0);
-        auto* model = qobject_cast<QStandardItemModel*>(wavelet->model());
-        if (model) model->item(2)->setEnabled(!options_.lossless);
         target->setEnabled(!options_.lossless);
         qualityBox->setEnabled(!options_.lossless && target->value() == 0);
     };
