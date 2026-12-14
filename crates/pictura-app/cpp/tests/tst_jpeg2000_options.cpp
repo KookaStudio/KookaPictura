@@ -42,6 +42,7 @@ private slots:
     void jpeg2000PreviewTargetChange();
     void jpeg2000CopyKeepsSaveSettings();
     void jpeg2000EncoderOptions();
+    void jpeg2000TransformIndependentOfLossless();
 private:
     pictura::PictureView* makeView(int width, int height, const QString& background);
     pictura::Jpeg2000OptionsDialog* activeDialog() const;
@@ -282,6 +283,38 @@ void Jpeg2000OptionsTest::jpeg2000EncoderOptions()
     const auto cod = bytes.indexOf(QByteArray::fromHex("ff52"), siz + 2);
     QVERIFY(cod >= 0);
     QCOMPARE(int(uchar(bytes.at(cod + 5))), 1);
+    closeActive();
+}
+
+void Jpeg2000OptionsTest::jpeg2000TransformIndependentOfLossless()
+{
+    QVERIFY(makeView(64, 64, QStringLiteral("white")));
+    const QString file = dir_.filePath(QStringLiteral("irreversible-lossless.jp2"));
+    bool selected = false;
+    QTimer::singleShot(0, this, [&] {
+        auto* dialog = activeDialog();
+        if (!dialog) return;
+        auto* lossless = dialog->findChild<QCheckBox*>(QStringLiteral("jpeg2000Lossless"));
+        auto* wavelet = dialog->findChild<QComboBox*>(QStringLiteral("jpeg2000Wavelet"));
+        if (!(lossless && wavelet)) {
+            dialog->reject();
+            return;
+        }
+        lossless->setChecked(true);
+        wavelet->setCurrentIndex(2);
+        selected = wavelet->currentIndex() == 2;
+        dialog->accept();
+    });
+    QVERIFY(window_->saveActiveAsWithOptions(file, pictura::SaveFormatKind::Jp2));
+    QVERIFY(selected);
+    QFile saved(file);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    const QByteArray bytes = saved.readAll();
+    const auto siz = bytes.indexOf(QByteArray::fromHex("ff51"));
+    QVERIFY(siz >= 0);
+    const auto cod = bytes.indexOf(QByteArray::fromHex("ff52"), siz + 2);
+    QVERIFY(cod >= 0);
+    QCOMPARE(int(uchar(bytes.at(cod + 13))), 0);
     closeActive();
 }
 

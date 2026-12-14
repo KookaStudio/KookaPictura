@@ -115,7 +115,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
   retained indexed/gray samples, lossless low-bit output where representable,
   and white compositing for transparency. Ambiguous 8-bit fourth planes are refused.
 - [ ] IFF and SGI read and write (#1504, #1506)
-- [x] Standalone JPEG 2000 JP2 and J2K (#1508). Supports 8/16-bit Gray/RGB, JP2 alpha and indexed palettes, matching ICC profiles, configurable compression and tiling, and a zoomable pyramid preview in Save As and Save a Copy. Raw J2K flattens alpha and omits palette and profile metadata.
+- [x] Standalone JPEG 2000 JP2 and J2K (#1508). Supports 8/16-bit Gray/RGB, JP2 alpha and indexed palettes, matching ICC profiles, configurable compression and tiling with a reversible or irreversible transform selectable independently of the lossless rate, and a zoomable pyramid preview in Save As and Save a Copy. Raw J2K flattens alpha and omits palette and profile metadata. Signed, subsampled, nonzero-origin and non-Gray/RGB input stays refused and is pinned by tests (#1727).
 - [x] AVIF read and write (#1834, #1510). Still images at 8/10/12 bits with
   alpha, monochrome, grids and ICC/CICP colour through pure Rust rav1d/rav1e;
   Save As writes 8-bit or 10-bit with quality, speed, lossless and chroma
