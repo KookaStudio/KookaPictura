@@ -211,6 +211,14 @@ bool CommandRegistry::executeRecorded(const QString& id, CommandParams* params,
     return executeRecordedImpl(id, *params, mode, params);
 }
 
+namespace {
+QString replayRefusal(const QString& id, const QString& reason)
+{
+    const QString base = QStringLiteral("command %1 refused replay").arg(id);
+    return reason.isEmpty() ? base : QStringLiteral("%1: %2").arg(base, reason);
+}
+} // namespace
+
 bool CommandRegistry::executeRecordedImpl(const QString& id, const CommandParams& params,
                                           CommandMode mode, CommandParams* editedOut)
 {
@@ -254,8 +262,9 @@ bool CommandRegistry::executeRecordedImpl(const QString& id, const CommandParams
         }
         auto executor = executors_.find(id);
         if (executor != executors_.end()) {
+            replayReason_.clear();
             if (!executor.value()(params)) {
-                lastError_ = QStringLiteral("command %1 refused replay").arg(id);
+                lastError_ = replayRefusal(id, replayReason_);
                 qWarning().noquote() << lastError_;
                 return false;
             }
@@ -272,8 +281,9 @@ bool CommandRegistry::executeRecordedImpl(const QString& id, const CommandParams
         qWarning().noquote() << lastError_;
         return false;
     }
+    replayReason_.clear();
     if (!executor.value()(params)) {
-        lastError_ = QStringLiteral("command %1 refused replay").arg(id);
+        lastError_ = replayRefusal(id, replayReason_);
         qWarning().noquote() << lastError_;
         return false;
     }

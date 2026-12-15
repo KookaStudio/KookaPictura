@@ -2,6 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
+#include <QtCore/QString>
 #include <memory>
 
 class QWidget;
@@ -18,6 +19,10 @@ public:
     bool active() const;
     bool current() const;
     bool commit();
+    bool seed(const QString& params);
+    // Whether the solved mesh deforms its target, and its Action params.
+    bool changed() const;
+    QString recorded() const;
     void press(QPointF document, Qt::KeyboardModifiers modifiers);
     void move(QPointF document);
     void release(QPointF document);
