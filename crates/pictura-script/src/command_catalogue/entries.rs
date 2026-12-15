@@ -154,6 +154,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "image.adjustments.match.color", path: &["Image", "Adjustments", "Match Color"], label: "Match Color", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "image.adjustments.replace.color", path: &["Image", "Adjustments", "Replace Color"], label: "Replace Color", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "image.adjustments.equalize", path: &["Image", "Adjustments", "Equalize"], label: "Equalize", shortcut: "", implemented: false, checkable: false },
+    CommandSpec { id: "image.adjustments.variations", path: &["Image", "Adjustments", "Variations"], label: "Variations", shortcut: "", implemented: false, checkable: false },
     CommandSpec { id: "image.auto.tone", path: &["Image", "Auto Tone"], label: "Auto Tone", shortcut: "Shift+Ctrl+L", implemented: false, checkable: false },
     CommandSpec { id: "image.auto.contrast", path: &["Image", "Auto Contrast"], label: "Auto Contrast", shortcut: "Alt+Shift+Ctrl+L", implemented: false, checkable: false },
     CommandSpec { id: "image.auto.color", path: &["Image", "Auto Color"], label: "Auto Color", shortcut: "Shift+Ctrl+B", implemented: false, checkable: false },

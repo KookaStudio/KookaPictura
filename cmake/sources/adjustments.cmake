@@ -53,4 +53,6 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/indexed_color_dialog.h
     crates/pictura-app/cpp/levels_dialog.cpp
     crates/pictura-app/cpp/levels_dialog.h
+    crates/pictura-app/cpp/variations_dialog.cpp
+    crates/pictura-app/cpp/variations_dialog.h
 )

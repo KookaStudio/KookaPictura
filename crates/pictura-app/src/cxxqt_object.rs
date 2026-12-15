@@ -37,6 +37,7 @@ mod image_apply_image;
 mod image_hdr_toning;
 mod image_match_color;
 mod image_replace_color;
+mod image_variations;
 mod impl_core;
 mod impl_filters;
 mod impl_history;
@@ -329,7 +330,6 @@ pub mod qobject {
         /// Visibility flag of layer `i` (false when out of range).
         #[qinvokable]
         fn layer_visible(&self, i: i32) -> bool;
-
         /// Blend mode of layer `i` as its 4-byte PSD key (e.g. `"mul "`), or empty when out of range.
         #[qinvokable]
         fn layer_blend(&self, i: i32) -> QString;

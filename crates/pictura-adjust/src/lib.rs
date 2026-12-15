@@ -25,6 +25,7 @@ mod replace_color;
 mod shadow_highlight;
 mod tonal;
 mod types;
+mod variations;
 
 #[cfg(test)]
 mod tests;
@@ -51,5 +52,6 @@ pub use types::{
     CurvesParams, ExposureParams, GradientFillParams, GradientKind, GradientMapParams,
     GradientStop, HueRange, HueSaturationParams, LevelsChannel, LevelsParams, LightParams, Lut3d,
     OpacityStop, PatternFillParams, PhotoFilterParams, SelectiveColorMethod, SelectiveColorParams,
-    SelectiveRange, ShadowsHighlightsOptions, ShadowsHighlightsParams, VibranceParams,
+    SelectiveRange, ShadowsHighlightsOptions, ShadowsHighlightsParams, VariationsBand,
+    VariationsParams, VibranceParams,
 };

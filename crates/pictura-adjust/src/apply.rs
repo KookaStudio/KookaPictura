@@ -13,6 +13,7 @@ use crate::tonal::{
     shadows_highlights, threshold,
 };
 use crate::types::{AdjustError, Adjustment, ColorBalanceMode};
+use crate::variations::variations;
 
 /// Apply `adjustment` in place to a planar 8-bit buffer (alpha untouched).
 pub fn apply(adjustment: &Adjustment, buf: &mut PixelBuffer) -> Result<(), AdjustError> {
@@ -110,6 +111,7 @@ pub fn apply_with_coverage_in_mode(
         Adjustment::Light(p) => crate::light::light(p, buf, n),
         Adjustment::ReplaceColor(p) => replace_color(p, buf, n),
         Adjustment::MatchColor(p) => match_color(p, buf, n),
+        Adjustment::Variations(p) => variations(p, buf, n, mode),
     }
 }
 

@@ -252,7 +252,7 @@ void ImageAdjustmentsTest::menuIsLiveOnAnOpenedImage()
           "Color Balance", "Black & White", "Photo Filter", "Channel Mixer", "Invert",
           "Posterize", "Threshold", "Gradient Map", "Selective Color", "Shadows/Highlights",
           "Color Lookup", "Desaturate", "Equalize",
-          "HDR Toning", "Match Color"}) {
+          "HDR Toning", "Match Color", "Variations"}) {
         QAction* action = leaf(QString::fromUtf8(name));
         QVERIFY2(action && action->isEnabled(), name);
     }
@@ -284,7 +284,7 @@ void ImageAdjustmentsTest::menuIsLiveOnAnOpenedImage()
     QCOMPARE(sections, QStringList({QStringLiteral("Color Lookup…"),
                                     QStringLiteral("Selective Color…"),
                                     QStringLiteral("HDR Toning…"),
-                                    QStringLiteral("Equalize")}));
+                                    QStringLiteral("Variations…")}));
 }
 
 void ImageAdjustmentsTest::dialogPreviewsCancelsAndApplies()

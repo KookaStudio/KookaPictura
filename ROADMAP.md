@@ -364,6 +364,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       eyedroppers, display options, and the CMYK and Lab graphs (#561)
 - [x] The Shadows/Highlights local-surround operator and its eight controls
       (#562)
+- [x] The Variations thumbnail-grid dialog and its approximated 8-bit
+      adjustment (#1859)
 - [x] The Threshold histogram under the slider (#563)
 - [x] Vibrance Auto and presets (#564)
 - [x] Smoother, Sharper and Automatic image-size kernels, Scale Styles, Auto
@@ -445,7 +447,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       Shadows/Highlights stays enabled on a Smart Object; its dialog previews on
       the chain, OK appends a Pictura-only "Shadows/Highlights" Smart Filter, and
       a double-click re-edits it
-- [ ] Variations as a Smart Filter (#1860), after the Variations adjustment (#1859)
+- [ ] Variations as a Smart Filter (#1860), after the Variations adjustment (#1859, shipped)
 - [x] Re-edit generic and Filter Gallery Smart Filters (#997): double-click
       reopens the dialog prefilled, after CS6's stacked-filters notice
 - [ ] Per-Smart-Filter blend mode and opacity (#998)

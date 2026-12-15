@@ -612,7 +612,8 @@ fn layout(data: &AdjustmentData, adjustment: &Adjustment, cmyk: bool) -> Option<
         | Adjustment::Auto(_)
         | Adjustment::ConfiguredAuto(_)
         | Adjustment::ReplaceColor(_)
-        | Adjustment::MatchColor(_) => None,
+        | Adjustment::MatchColor(_)
+        | Adjustment::Variations(_) => None,
     }
 }
 

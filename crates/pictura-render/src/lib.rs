@@ -99,11 +99,11 @@ pub use composite_native::{refresh_native_composite, restore_native_composite};
 pub use hdr_scene::{hdr_scene_region, supports_hdr_scene};
 pub use pictura_adjust::render_pictura_raw_rgb16;
 pub use pictura_adjust::{
-    match_color_stats, replace_color_mask, replace_color_result, replace_color_shift_for,
-    Adjustment, AutoKind, ColorBalanceMode, ExposureGamma, GradientFillParams, GradientKind,
-    GradientMapParams, GradientStop, HdrToneMap, LocalAdaptationParams, MatchColorAccumulator,
-    MatchColorParams, MatchColorStats, OpacityStop, PatternFillParams, ReplaceColorParams,
-    ReplaceColorSample,
+    apply as apply_adjustment_buffer, match_color_stats, replace_color_mask, replace_color_result,
+    replace_color_shift_for, Adjustment, AutoKind, ColorBalanceMode, ExposureGamma,
+    GradientFillParams, GradientKind, GradientMapParams, GradientStop, HdrToneMap,
+    LocalAdaptationParams, MatchColorAccumulator, MatchColorParams, MatchColorStats, OpacityStop,
+    PatternFillParams, ReplaceColorParams, ReplaceColorSample, VariationsBand, VariationsParams,
 };
 pub use pictura_core::AdjustmentKind;
 
