@@ -110,7 +110,9 @@ pub fn raw_sniff_path(path: &QString) -> bool {
     if pictura_codec::sniff_raw_prefix(&prefix) {
         return true;
     }
-    let Some(ifd0_at) = pictura_codec::raw_ifd0_past_prefix(&prefix) else {
+    // The prefix sniff can fail when IFD0, its table, or its Make value runs
+    // past the prefix, so retry at IFD0 whenever the header parses.
+    let Some(ifd0_at) = pictura_codec::raw_ifd0_offset(&prefix) else {
         return false;
     };
     let start = ifd0_at.saturating_sub(IFD0_BEFORE);

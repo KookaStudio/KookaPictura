@@ -4,8 +4,8 @@
 //! camera files.
 
 use pictura_codec::{
-    demosaic, raw_ifd0_past_prefix, read_dng, read_raw, sniff_raw, sniff_raw_ifd0,
-    sniff_raw_prefix, DemosaicMethod, DngImage, ImageBudget, PsdError, RawFormat,
+    demosaic, raw_ifd0_offset, read_dng, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix,
+    DemosaicMethod, DngImage, ImageBudget, PsdError, RawFormat,
 };
 
 #[allow(dead_code)]
@@ -130,7 +130,7 @@ fn sniff_raw_ifd0_reads_a_past_prefix_dng() {
             assert_eq!(sniff_raw(&bytes), Some(RawFormat::Dng));
             let prefix = &bytes[..SNIFF_BYTES];
             assert!(!sniff_raw_prefix(prefix));
-            let at = raw_ifd0_past_prefix(prefix).expect("IFD0 lies past the prefix");
+            let at = raw_ifd0_offset(prefix).expect("TIFF header");
             let window_at = at.saturating_sub(4096);
             assert!(sniff_raw_ifd0(
                 prefix,
@@ -171,7 +171,7 @@ fn sniff_raw_ifd0_names_a_past_prefix_nef_arw() {
                 assert_eq!(sniff_raw(&bytes), Some(format));
                 let prefix = &bytes[..SNIFF_BYTES];
                 assert!(!sniff_raw_prefix(prefix));
-                let at = raw_ifd0_past_prefix(prefix).expect("IFD0 lies past the prefix");
+                let at = raw_ifd0_offset(prefix).expect("TIFF header");
                 let window_at = at.saturating_sub(4096);
                 assert!(
                     sniff_raw_ifd0(prefix, at, window_at, &bytes[window_at as usize..]),
@@ -189,13 +189,41 @@ fn sniff_raw_ifd0_names_a_past_prefix_nef_arw() {
         },
     );
     let prefix = &plain[..SNIFF_BYTES];
-    let at = raw_ifd0_past_prefix(prefix).expect("IFD0 lies past the prefix");
+    let at = raw_ifd0_offset(prefix).expect("TIFF header");
     let window_at = at.saturating_sub(4096);
     assert!(!sniff_raw_ifd0(
         prefix,
         at,
         window_at,
         &plain[window_at as usize..]
+    ));
+}
+
+#[test]
+fn sniff_raw_ifd0_reads_a_table_that_runs_past_the_prefix() {
+    let plane = noise_plane(360, 320, 65535, 13);
+    let tags: Vec<(u16, Val)> = (1000..4000u16)
+        .map(|tag| (tag, Val::Long(vec![0])))
+        .collect();
+    let bytes = dng(
+        &plane,
+        Options {
+            ifd0_tags: tags,
+            ..Options::default()
+        },
+    );
+    assert_eq!(sniff_raw(&bytes), Some(RawFormat::Dng));
+    let prefix = &bytes[..SNIFF_BYTES];
+    assert!(!sniff_raw_prefix(prefix));
+    let at = raw_ifd0_offset(prefix).expect("TIFF header");
+    assert!(at < SNIFF_BYTES as u64, "IFD0 starts inside the prefix");
+    let window_at = at.saturating_sub(64 * 1024);
+    let end = (at + 64 * 1024).min(bytes.len() as u64);
+    assert!(sniff_raw_ifd0(
+        prefix,
+        at,
+        window_at,
+        &bytes[window_at as usize..end as usize]
     ));
 }
 

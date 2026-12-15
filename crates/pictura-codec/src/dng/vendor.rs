@@ -76,11 +76,12 @@ pub fn sniff_raw_prefix(prefix: &[u8]) -> bool {
     })
 }
 
-/// The offset of IFD0 when `prefix` holds a TIFF or BigTIFF header whose IFD0
-/// starts at or beyond the prefix's end, so `sniff_raw_prefix` cannot read it.
-pub fn raw_ifd0_past_prefix(prefix: &[u8]) -> Option<u64> {
-    let (_, first) = Tiff::parse(prefix).ok()?;
-    (first >= prefix.len() as u64).then_some(first)
+/// The offset of IFD0 when `prefix` holds a TIFF or BigTIFF header. A failed
+/// `sniff_raw_prefix` may mean IFD0 starts past the prefix, that its table runs
+/// past the prefix's end, or that its `Make` value does, so the caller retries
+/// at this offset whenever the header parses.
+pub fn raw_ifd0_offset(prefix: &[u8]) -> Option<u64> {
+    Tiff::parse(prefix).ok().map(|(_, first)| first)
 }
 
 /// Whether `prefix` and `window`, the file bytes from `window_at` on, name a

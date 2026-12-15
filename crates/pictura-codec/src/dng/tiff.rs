@@ -285,7 +285,7 @@ impl<'a> Tiff<'a> {
         let not_unsigned = || invalid(&format!("tag {} is not an unsigned integer", e.tag));
         (0..e.count)
             .map(|i| match e.typ {
-                1 | 7 => Ok(self.bytes[e.at.saturating_sub(self.base) + i] as u64),
+                1 | 7 => Ok(u64::from(self.slice(e.at + i, 1)?[0])),
                 3 => self.u16_at(e.at + 2 * i).map(u64::from),
                 4 | 13 => self.u32_at(e.at + 4 * i).map(u64::from),
                 16 | 18 => self.u64_at(e.at + 8 * i),
@@ -329,8 +329,8 @@ impl<'a> Tiff<'a> {
         (0..e.count)
             .map(|i| {
                 Ok(match e.typ {
-                    1 | 7 => self.bytes[e.at.saturating_sub(self.base) + i] as f64,
-                    6 => self.bytes[e.at.saturating_sub(self.base) + i] as i8 as f64,
+                    1 | 7 => self.slice(e.at + i, 1)?[0] as f64,
+                    6 => self.slice(e.at + i, 1)?[0] as i8 as f64,
                     3 => self.u16_at(e.at + 2 * i)? as f64,
                     8 => self.u16_at(e.at + 2 * i)? as i16 as f64,
                     4 | 13 => self.u32_at(e.at + 4 * i)? as f64,
@@ -361,8 +361,7 @@ impl<'a> Tiff<'a> {
 
     pub fn raw(&self, e: &Entry) -> &'a [u8] {
         let len = e.count * type_size(e.typ).unwrap_or(1);
-        let at = e.at.saturating_sub(self.base);
-        &self.bytes[at..at + len]
+        self.slice(e.at, len).unwrap_or(&[])
     }
 
     pub fn ascii(&self, e: &Entry) -> Option<String> {
