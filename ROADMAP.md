@@ -189,6 +189,8 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 - [x] The Layers panel thumbnail-size option (#586).
   `crates/pictura-app/cpp/panels/layers_panel.cpp`
 - [x] Numeric shortcuts for layer Opacity and Fill (#523)
+- [x] Fill inside the blend for the eight special modes, approximate (#1835)
+- [x] Label colour swatches in the New Layer Color drop-down (#1835)
 - [x] Shape kind filter in the Layers panel (#1735)
 - [x] Shape layer naming `<Tool> N` (#588).
   `crates/pictura-render/src/document_ops/layer_ops/shape_layer.rs`
