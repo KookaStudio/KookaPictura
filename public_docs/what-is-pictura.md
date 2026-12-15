@@ -1,6 +1,6 @@
 # What is Kooka Pictura?
 
-Kooka Pictura is a free, open-source photo editor for Linux. It works with
+Kooka Pictura is a free, open-source photo and image editor for Linux, Mac and Windows. It works with
 layers, so you can paint, retouch, add text and apply effects without changing
 the original photo underneath. It is licensed under the GPL v3 or later.
 
