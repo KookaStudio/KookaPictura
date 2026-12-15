@@ -64,7 +64,9 @@ pub use develop::{
 use levels::{Area, Levels};
 pub use linear::{is_linear_dng, read_linear_dng, LinearDng};
 use tiff::{Ifd, Order, Tiff};
-pub use vendor::{raw_exif, read_raw, sniff_raw, sniff_raw_prefix, RawFormat};
+pub use vendor::{
+    raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix, RawFormat,
+};
 pub use write::{
     read_original_raw, write_dng, DngCompatibility, DngEncoding, DngPixels, DngRgb8, DngWrite,
 };

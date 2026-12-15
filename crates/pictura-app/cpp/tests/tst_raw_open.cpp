@@ -121,6 +121,7 @@ private slots:
     void dialogOkOpensSixteenBit();
     void dialogCancelOpensNothing();
     void openWithoutDialog();
+    void openPastPrefixIfd0();
     void unsupportedColourFailsClearly();
     void rawDialogShowsAbsoluteSliders();
     void rawDialogShowsPhotoInfo();
@@ -291,6 +292,24 @@ void RawOpenTest::openWithoutDialog()
     QCOMPARE(window_->documentCount(), 1);
     QCOMPARE(window_->viewAt(0)->document_depth_bits(), 16);
     QCOMPARE(window_->viewAt(0)->document_width(), 16);
+}
+
+// raw_open_sniff_past_prefix
+void RawOpenTest::openPastPrefixIfd0()
+{
+    QTemporaryDir dir;
+    // The pixel data precedes IFD0, so the 256 KiB sniff prefix misses it.
+    const QString path =
+        writeFile(dir, QStringLiteral("late.dng"), test::rawDng(480, 320, true));
+    QVERIFY(!path.isEmpty());
+    Seen seen;
+    window_->setImportDialogDriverForTest(driver(&seen, true));
+    QCOMPARE(window_->openDocumentAtPathOutcome(path, true),
+             PicturaMainWindow::OpenOutcome::Opened);
+    QCOMPARE(seen.rawDialogs, 1);
+    QCOMPARE(window_->documentCount(), 1);
+    QCOMPARE(window_->viewAt(0)->document_width(), 480);
+    QCOMPARE(window_->viewAt(0)->document_height(), 320);
 }
 
 // raw_open_unsupported

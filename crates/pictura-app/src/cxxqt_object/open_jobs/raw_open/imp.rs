@@ -15,11 +15,14 @@ use pictura_core::{
     BitDepth, Document, PicturaRawSettings, PsdRect, Samples, SourceChannels, SourcePlanes,
 };
 use pictura_render::DocumentComposite;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// The prefix read to recognise a raw container.
 const SNIFF_BYTES: u64 = 256 * 1024;
+/// The IFD0 bytes read before and after its offset when the prefix misses it.
+const IFD0_BEFORE: u64 = 64 * 1024;
+const IFD0_AFTER: u64 = 64 * 1024;
 /// The long side of the preview copy kept beside the full source.
 const PREVIEW_EDGE: usize = 1024;
 const MIN_TEMPERATURE: f64 = 2000.0;
@@ -92,12 +95,32 @@ fn raw_photo_info(path: &str, bytes: &[u8], width: usize, height: usize) -> RawP
 }
 
 pub fn raw_sniff_path(path: &QString) -> bool {
-    let Ok(file) = std::fs::File::open(path.to_string()) else {
+    let Ok(mut file) = std::fs::File::open(path.to_string()) else {
         return false;
     };
     let mut prefix = Vec::new();
-    file.take(SNIFF_BYTES).read_to_end(&mut prefix).is_ok()
-        && pictura_codec::sniff_raw_prefix(&prefix)
+    if file
+        .by_ref()
+        .take(SNIFF_BYTES)
+        .read_to_end(&mut prefix)
+        .is_err()
+    {
+        return false;
+    }
+    if pictura_codec::sniff_raw_prefix(&prefix) {
+        return true;
+    }
+    // The prefix sniff can fail when IFD0, its table, or its Make value runs
+    // past the prefix, so retry at IFD0 whenever the header parses.
+    let Some(ifd0_at) = pictura_codec::raw_ifd0_offset(&prefix) else {
+        return false;
+    };
+    let start = ifd0_at.saturating_sub(IFD0_BEFORE);
+    let len = ifd0_at.saturating_add(IFD0_AFTER) - start;
+    let mut window = Vec::new();
+    file.seek(SeekFrom::Start(start)).is_ok()
+        && file.by_ref().take(len).read_to_end(&mut window).is_ok()
+        && pictura_codec::sniff_raw_ifd0(&prefix, ifd0_at, start, &window)
 }
 
 pub(super) fn reason(error: PsdError) -> String {
