@@ -12,6 +12,7 @@
 
 #include <functional>
 
+#include "adjustment_dialog.h"
 #include "commands.h"
 #include "filter_commands.h"
 #include "filter_preview_dialog.h"
@@ -23,6 +24,7 @@
 #include "panels/layers_panel.h"
 #include "session.h"
 #include "preferences.h"
+#include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/filters_bridge.h"
 
@@ -51,12 +53,22 @@ private slots:
     void coloredPencilBackgroundRoundTrip();
     void coloredPencilMixedGalleryRoundTrip();
     void coloredPencilEditRetainsColor();
+    void shadowHighlightAppendsSmartFilter();
+    void shadowHighlightEnabledOnSmartObject();
+    void doubleClickReopensShadowHighlightDialog();
 
 private:
     // A new document whose active layer is an embedded Smart Object; returns
     // its layer path.
     QString smartObject(const QString& name);
     bool applyGaussianBlur(double radius);
+    // Image > Adjustments > Shadows/Highlights with `shadows` %, as its
+    // dialog's OK commits it.
+    bool applyShadowHighlight(double shadows);
+    // Run `trigger`, OK-ing the Shadows/Highlights dialog it opens after
+    // `onDialog` sees it; true when the dialog appeared.
+    bool runShadowHighlightDialog(const std::function<void()>& trigger,
+                                  const std::function<void(pictura::AdjustmentDialog&)>& onDialog);
     bool applyEmboss();
     pictura::LayersPanel* panelOn(pictura::PictureView* view, const QString& path);
     QAction* action(const QStringList& path);
@@ -521,6 +533,137 @@ void SmartFilterApplyTest::coloredPencilEditRetainsColor()
     recolored.append(edited.mid(4));
     QVERIFY(pictura::apply_filter_stack(*otherGallery, recoloredKinds, recolored));
     QVERIFY(otherGallery->image() != galleryImage);
+}
+
+namespace {
+
+::rust::Slice<const std::uint8_t> slice(const QByteArray& bytes)
+{
+    return {reinterpret_cast<const std::uint8_t*>(bytes.constData()), std::size_t(bytes.size())};
+}
+
+QByteArray toBytes(const ::rust::Vec<std::uint8_t>& v)
+{
+    return QByteArray(reinterpret_cast<const char*>(v.data()), qsizetype(v.size()));
+}
+
+QDoubleSpinBox* spinFor(const pictura::AdjustmentDialog& dialog, const QString& key)
+{
+    const QWidget* slider = dialog.controlForTest(key);
+    return slider ? slider->parentWidget()->findChild<QDoubleSpinBox*>() : nullptr;
+}
+
+} // namespace
+
+bool SmartFilterApplyTest::applyShadowHighlight(double shadows)
+{
+    pictura::PictureView* view = window_->activeView();
+    const QString kind = QStringLiteral("shadows-highlights");
+    QByteArray block = toBytes(pictura::image_adjustment_default(kind, 0, 0xffffffu, false));
+    block = toBytes(pictura::image_adjustment_set(slice(block), QStringLiteral("shadowAmount"),
+                                                  shadows, false));
+    return !block.isEmpty()
+        && pictura::image_adjust_apply_start(*view, slice(block), QStringLiteral("Shadows/Highlights"))
+        && !pictura::filter_commit_running(*view) && pictura::filter_commit_finish(*view);
+}
+
+bool SmartFilterApplyTest::runShadowHighlightDialog(
+    const std::function<void()>& trigger,
+    const std::function<void(pictura::AdjustmentDialog&)>& onDialog)
+{
+    bool opened = false;
+    QTimer poll;
+    poll.setInterval(20);
+    connect(&poll, &QTimer::timeout, [&] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<pictura::AdjustmentDialog*>(widget);
+            if (dialog && dialog->isVisible() && !opened) {
+                opened = true;
+                onDialog(*dialog);
+                dialog->accept();
+            }
+        }
+    });
+    poll.start();
+    trigger();
+    poll.stop();
+    return opened;
+}
+
+void SmartFilterApplyTest::shadowHighlightAppendsSmartFilter()
+{
+    const QString path = smartObject(QStringLiteral("ShadowHighlight"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    const QStringList command{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                              QStringLiteral("Shadows/Highlights")};
+    window_->registry()->refresh();
+    QVERIFY(action(command) && action(command)->isEnabled());
+    const bool opened = runShadowHighlightDialog([&] { action(command)->trigger(); },
+                                                 [](pictura::AdjustmentDialog& dialog) {
+        if (QDoubleSpinBox* amount = spinFor(dialog, QStringLiteral("shadowAmount"))) {
+            amount->setValue(60.0);
+        }
+    });
+    QVERIFY2(opened, "the Shadows/Highlights dialog opened");
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0),
+             QStringLiteral("Shadows/Highlights"));
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0),
+             QStringList{QStringLiteral("shadows-highlights")});
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0).value(0), 60.0);
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
+}
+
+void SmartFilterApplyTest::shadowHighlightEnabledOnSmartObject()
+{
+    const QStringList shadowHighlight{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                                      QStringLiteral("Shadows/Highlights")};
+    const QStringList levels{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                             QStringLiteral("Levels")};
+    QVERIFY(!smartObject(QStringLiteral("Enabled8")).isEmpty());
+    window_->registry()->refresh();
+    QVERIFY(action(shadowHighlight) && action(shadowHighlight)->isEnabled());
+    QVERIFY(action(levels) && !action(levels)->isEnabled());
+
+    // Shadows/Highlights takes 8 and 16 bpc only, on a Smart Object too.
+    // The window's New Document is 8 bpc here; recreate it at 32 bpc in place.
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(pictura::create_document(*view, 16, 16, QStringLiteral("rgb"), 32, 0xffffffu, false,
+                                     72.0, false));
+    QCOMPARE(view->document_depth_bits(), 32);
+    const QString path = view->add_solid_fill(0xff808080u);
+    QVERIFY(!path.isEmpty());
+    QVERIFY(view->rasterize_fill_content(path));
+    QVERIFY(view->convert_to_smart_object(path));
+    view->set_active_layer(path);
+    QVERIFY(pictura::filter_target_smart(*view));
+    window_->registry()->refresh();
+    QVERIFY(!action(shadowHighlight)->isEnabled());
+}
+
+void SmartFilterApplyTest::doubleClickReopensShadowHighlightDialog()
+{
+    const QString path = smartObject(QStringLiteral("ShadowHighlightEdit"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(applyShadowHighlight(45.0));
+    QCOMPARE(pictura::layer_smart_filter_edit_kind(*view, path, 0), 5);
+    pictura::LayersPanel* panel = panelOn(view, path);
+    QVERIFY(panel);
+    double prefilled = -1.0;
+    const bool opened = runShadowHighlightDialog(
+        [&] { QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
+        [&](pictura::AdjustmentDialog& dialog) {
+            if (QDoubleSpinBox* amount = spinFor(dialog, QStringLiteral("shadowAmount"))) {
+                prefilled = amount->value();
+            }
+        });
+    QVERIFY2(opened, "the Shadows/Highlights dialog reopened");
+    QCOMPARE(prefilled, 45.0);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0).value(0), 45.0);
 }
 
 PICTURA_QT_TEST_MAIN(SmartFilterApplyTest)

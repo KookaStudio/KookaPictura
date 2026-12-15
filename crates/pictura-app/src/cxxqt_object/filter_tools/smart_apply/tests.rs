@@ -7,7 +7,7 @@ use crate::layer_target::LayerTarget;
 use pictura_core::{BitDepth, ColorMode, Document};
 
 /// A 16×16 embedded Smart Object with a left/right step, so a blur shows.
-fn smart_state() -> PictureViewRust {
+pub(super) fn smart_state() -> PictureViewRust {
     let mut doc = Document::new(16, 16, ColorMode::Rgb, BitDepth::Eight);
     let mut layer = pixel_layer("px", 16, 16, (40, 120, 200));
     for ch in layer.channels_mut().iter_mut().filter(|c| c.id >= 0) {
@@ -25,7 +25,7 @@ fn smart_state() -> PictureViewRust {
     }
 }
 
-fn filters(rust: &PictureViewRust) -> Vec<pictura_core::SmartFilter> {
+pub(super) fn filters(rust: &PictureViewRust) -> Vec<pictura_core::SmartFilter> {
     rust.session.doc.as_ref().unwrap().layers[0]
         .smart_object()
         .unwrap()

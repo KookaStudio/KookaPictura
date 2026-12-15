@@ -1108,3 +1108,22 @@ fn a_written_store_forks_alone() {
         .unwrap();
     assert!(a.shares(b), "an unrelated store must keep sharing");
 }
+
+#[test]
+fn shadows_highlights_slots_round_trip() {
+    let params = ShadowsHighlightsParams {
+        shadows_amount: 60.0,
+        highlights_amount: 15.0,
+        local: Some(ShadowsHighlightsOptions {
+            shadows_radius: 120.0,
+            midtone_contrast: -25.0,
+            ..ShadowsHighlightsOptions::FACTORY
+        }),
+    };
+    let slots = params.to_slots();
+    assert_eq!(ShadowsHighlightsParams::from_slots(&slots), Some(params));
+    assert_eq!(ShadowsHighlightsParams::from_slots(&slots[..10]), None);
+    let mut out_of_range = slots;
+    out_of_range[0] = 101.0;
+    assert_eq!(ShadowsHighlightsParams::from_slots(&out_of_range), None);
+}

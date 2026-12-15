@@ -22,6 +22,8 @@ mod threshold_histogram;
 use super::hdr_conversion::convert_depth_method;
 use super::image_hdr_toning::{hdr_toning_apply, hdr_toning_preview};
 use super::qobject::PictureView;
+#[cfg(test)]
+pub(in crate::cxxqt_object) use imp::adjustment_block_from_slots;
 pub(in crate::cxxqt_object) use imp::adjustment_permitted;
 pub(super) use imp::configured_direct;
 use imp::*;
@@ -35,6 +37,8 @@ pub mod ffi {
         type QStringList = cxx_qt_lib::QStringList;
         include!("cxx-qt-lib/qimage.h");
         type QImage = cxx_qt_lib::QImage;
+        include!("cxx-qt-lib/qlist.h");
+        type QList_f64 = cxx_qt_lib::QList<f64>;
 
         include!("pictura_app/src/cxxqt_object.cxxqt.h");
         #[namespace = "pictura"]
@@ -101,6 +105,14 @@ pub mod ffi {
 
         fn adjustment_document_takes(view: &PictureView, kind: &QString, layer: bool) -> bool;
 
+        /// Whether the Image > Adjustments `kind` applies to a Smart Object as
+        /// a Smart Filter (Shadows/Highlights).
+        fn adjustment_smart_capable(kind: &QString) -> bool;
+
+        /// The `kind` dialog's block for a stored Smart Filter step's slot `values`
+        /// (`layer_smart_filter_params`), or empty when they do not decode.
+        fn image_adjustment_from_slots(kind: &QString, values: &QList_f64) -> Vec<u8>;
+
         /// Convert a 32-bit document with the selected HDR Conversion method
         /// (0 Local Adaptation, 1 Equalize Histogram, 2 Exposure and Gamma,
         /// 3 Highlight Compression), recomposite, and record one
@@ -146,7 +158,7 @@ pub mod ffi {
             h: i32,
         ) -> bool;
 
-        /// Apply HDR Toning's Local Adaptation to the whole active layer as one
+        /// Apply H DR Toning's Local Adaptation to the whole active layer as one
         /// `label` state (an open preview is replaced). False when refused.
         #[allow(clippy::too_many_arguments)]
         fn hdr_toning_apply(

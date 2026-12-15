@@ -1,6 +1,6 @@
 # Kooka Pictura Roadmap
 
-Kooka Pictura is a photo editor for Linux with Photoshop-format (PSD/PSB) files
+Kooka Pictura is a photo and image editor with Photoshop-format (PSD/PSB) files
 at its core. This page lists what works today, what is still open, and what is
 out of scope by design.
 
@@ -441,7 +441,11 @@ gaps are the CS6 Extended 3D object and camera tools.
       filter mask, authored as `FEid`/`FMsk` on save; Liquify, Vanishing Point,
       Lens Blur, Displace, Adaptive Wide Angle and Image > Adjustments were
       greyed out on a Smart Object
-- [ ] Shadow/Highlight and Variations as Smart Filters (#996)
+- [x] Shadow/Highlight as a Smart Filter (#996): Image > Adjustments >
+      Shadows/Highlights stays enabled on a Smart Object; its dialog previews on
+      the chain, OK appends a Pictura-only "Shadows/Highlights" Smart Filter, and
+      a double-click re-edits it
+- [ ] Variations as a Smart Filter (#1860), after the Variations adjustment (#1859)
 - [x] Re-edit generic and Filter Gallery Smart Filters (#997): double-click
       reopens the dialog prefilled, after CS6's stacked-filters notice
 - [ ] Per-Smart-Filter blend mode and opacity (#998)

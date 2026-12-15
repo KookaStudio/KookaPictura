@@ -17,6 +17,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QStatusBar>
 
+#include "adjustment_dialog.h"
 #include "awa_dialog.h"
 #include "blur_gallery_dialog.h"
 #include "digimarc_read_dialog.h"
@@ -288,8 +289,9 @@ void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
     }
 }
 
-// Re-edit a generic or Filter Gallery Smart Filter: CS6's notice when filters
-// are stacked above it, then its dialog prefilled; OK replaces it in place.
+// Re-edit a generic, Filter Gallery, or Shadows/Highlights Smart Filter: CS6's
+// notice when filters are stacked above it, then its dialog prefilled; OK
+// replaces it in place.
 void MenuRegistrar::editSmartFilter(const QString& path, int index)
 {
     PictureView* view = activeView();
@@ -299,19 +301,28 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
     const int editKind = layer_smart_filter_edit_kind(*view, path, index);
     const QStringList kinds = layer_smart_filter_kinds(*view, path, index);
     const QList<double> params = layer_smart_filter_params(*view, path, index);
-    if ((editKind != 3 && editKind != 4) || kinds.isEmpty()) {
+    if (editKind < 3 || editKind > 5 || kinds.isEmpty()) {
         return;
     }
     if (index < layer_smart_filter_count(*view, path) - 1) {
         noteStackedSmartFilterEdit(dialogParent());
     }
-    if (!filter_document_takes(*view, editKind == 4 ? QStringLiteral("cutout") : kinds.first())
-        || !smart_filter_edit_begin(*view, path, index)) {
+    const bool takes = editKind == 5
+        ? adjustment_document_takes(*view, kinds.first(), false)
+        : filter_document_takes(*view, editKind == 4 ? QStringLiteral("cutout") : kinds.first());
+    if (!takes || !smart_filter_edit_begin(*view, path, index)) {
         return;
     }
     QPointer<PictureView> origin(view);
     const auto generation = view->document_generation();
-    if (editKind == 4) {
+    if (editKind == 5) {
+        const ::rust::Vec<std::uint8_t> stored = image_adjustment_from_slots(kinds.first(), params);
+        const QByteArray block(reinterpret_cast<const char*>(stored.data()),
+                               static_cast<qsizetype>(stored.size()));
+        if (!block.isEmpty()) {
+            runAdjustmentDialog(dialogParent(), view, kinds.first(), tools_, imageView(), block);
+        }
+    } else if (editKind == 4) {
         QList<FilterGalleryDialog::Effect> effects;
         int at = 0;
         for (const QString& kind : kinds) {

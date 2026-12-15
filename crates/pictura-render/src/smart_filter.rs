@@ -2,10 +2,11 @@
 //!
 //! Models the camera-raw smart filter, the Pictura-only Lens Correction smart
 //! filter, and the Pictura-only generic record (any smart-capable catalogue
-//! filter or a Filter Gallery stack). Unknown ids are skipped, so an
+//! filter, a Filter Gallery stack, or Shadows/Highlights). Unknown ids are
+//! skipped, so an
 //! unsupported stack leaves the caller on its proxy/source path unchanged.
 
-use pictura_adjust::render_pictura_raw;
+use pictura_adjust::{render_pictura_raw, Adjustment, ColorBalanceMode};
 use pictura_codec::{
     decode_lens_correction_slots, decode_pictura_filter, decode_pictura_raw_settings,
     decode_puppet_warp_filter, PuppetWarpFilter, CAMERA_RAW_FILTER_ID, LENS_CORRECTION_FILTER_ID,
@@ -30,6 +31,19 @@ pub enum SmartFilterOp {
     Filters(Vec<Filter>),
     /// A non-destructive Puppet Warp over the chain input.
     PuppetWarp(Box<PuppetWarpFilter>),
+    /// A generic record's one adjustment step (Shadows/Highlights).
+    Adjustment(Box<Adjustment>),
+}
+
+/// The adjustment a generic record's step names, when its kind is a
+/// smart-capable adjustment and its slots are valid.
+pub fn adjustment_step(step: &pictura_codec::FilterStep) -> Option<Adjustment> {
+    match step.kind.as_str() {
+        "shadows-highlights" => Some(Adjustment::ShadowsHighlights(
+            pictura_core::ShadowsHighlightsParams::from_slots(&step.slots)?,
+        )),
+        _ => None,
+    }
 }
 
 /// A stored step's own resources: Adaptive Wide Angle's constraints, whatever
@@ -77,7 +91,12 @@ pub fn decode_smart_filter(filter: &SmartFilter) -> Option<SmartFilterOp> {
             LensCorrectionParams::from_slots(&decode_lens_correction_slots(&filter.options))?,
         ))),
         PICTURA_FILTER_ID => {
-            let (steps, _) = decode_pictura_filter(&filter.options)?;
+            let (steps, gallery) = decode_pictura_filter(&filter.options)?;
+            if let [step] = steps.as_slice() {
+                if let Some(adjustment) = adjustment_step(step).filter(|_| !gallery) {
+                    return Some(SmartFilterOp::Adjustment(Box::new(adjustment)));
+                }
+            }
             let filters = steps
                 .iter()
                 .map(|step| {
@@ -128,6 +147,19 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp) -> Option<PixelBuffer> {
         }
         SmartFilterOp::Filters(filters) => apply_filters(base, &filters),
         SmartFilterOp::PuppetWarp(filter) => apply_puppet_warp(base, &filter),
+        SmartFilterOp::Adjustment(adjustment) => on_scratch(base, |layer| {
+            let rect = layer.rect;
+            crate::filter::apply_adjustment_region_with_native(
+                layer,
+                &adjustment,
+                None,
+                rect,
+                None,
+                ColorBalanceMode::Rgb,
+                false,
+            )
+            .ok()
+        }),
     }
 }
 
@@ -200,6 +232,20 @@ fn apply_puppet_warp(base: &PixelBuffer, filter: &PuppetWarpFilter) -> Option<Pi
 /// scratch layer, so the alpha handling matches a destructive apply. CPU only:
 /// the composite is a golden oracle, and GPU is an accelerator.
 fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
+    on_scratch(base, |layer| {
+        for filter in filters {
+            crate::filter::apply_filter(layer, filter, None, false).ok()?;
+        }
+        Some(())
+    })
+}
+
+/// Run `edit` on an RGBA scratch layer holding `base`, as the destructive path
+/// sees a pixel layer; `None` when `edit` refuses.
+fn on_scratch(
+    base: &PixelBuffer,
+    edit: impl FnOnce(&mut Layer) -> Option<()>,
+) -> Option<PixelBuffer> {
     let (w, h) = (base.width as usize, base.height as usize);
     let plane = w * h;
     if base.channels != 4 || base.data.len() != 4 * plane {
@@ -220,9 +266,7 @@ fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> 
             data: base.data[c * plane..(c + 1) * plane].to_vec().into(),
         });
     }
-    for filter in filters {
-        crate::filter::apply_filter(&mut layer, filter, None, false).ok()?;
-    }
+    edit(&mut layer)?;
     let mut out = base.clone();
     for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
         if let Some(channel) = layer.channels().iter().find(|ch| ch.id == id) {

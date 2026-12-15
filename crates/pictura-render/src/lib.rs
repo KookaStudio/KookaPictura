@@ -208,7 +208,8 @@ pub use filter::{
 mod shadow_highlight;
 mod smart_filter;
 pub use smart_filter::{
-    apply_smart_filter_chain, bake_smart_source_preview, decode_smart_filter, SmartFilterOp,
+    adjustment_step, apply_smart_filter_chain, bake_smart_source_preview, decode_smart_filter,
+    SmartFilterOp,
 };
 
 pub mod locks;

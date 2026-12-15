@@ -58,15 +58,16 @@ catalogue's label otherwise.
   is false and `filter_commit_finish` reports success, as for a filter.
   `last_filter` is not touched: Last Filter repeats filters only.
 - `menu_adjust.cpp`: the Smart Object gate becomes
-  `!filter_target_smart(view) || image_adjust_smart_capable(kind)`. The
+  `!filter_target_smart(view) || adjustment_smart_capable(kind)`. The
   existing 8/16-bpc rule for Shadows/Highlights still applies.
 
 ## Re-edit
 
 `edit_kind` gains code 5, for a record whose single step is an adjustment.
-`edit_begin` accepts it. `layer_smart_filter_adjustment_block` returns the
-dialog block (`encode_shadows_highlights_local` + `to_block`) for a code-5
-row. `panel_host_build.cpp` routes code 5 to `editSmartFilter`.
+`edit_begin` accepts it. The existing `layer_smart_filter_kinds` and
+`layer_smart_filter_params` read the step back, and
+`image_adjustment_from_slots` turns its slots into the dialog block
+(`encode_shadows_highlights_local` + `to_block`). `panel_host_build.cpp` routes code 5 to `editSmartFilter`.
 `MenuRegistrar::editSmartFilter` shows the stacked-filters notice, calls
 `smart_filter_edit_begin`, and runs `runAdjustmentDialog` with the stored
 block. `runAdjustmentDialog` takes an optional initial block. While the edit
