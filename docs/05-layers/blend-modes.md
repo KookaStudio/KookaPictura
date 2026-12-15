@@ -237,6 +237,26 @@ Note the W3C luma weights `0.3/0.59/0.11`; Adobe uses the same coefficients for
 these four modes. Adobe's gamut mapping for out-of-range intermediate colors is
 not published, so parity for these modes is necessarily tolerant.
 
+### Fill inside the blend (eight modes) *(community-documented)*
+
+For Color Burn, Linear Burn, Color Dodge, Linear Dodge (Add), Vivid Light,
+Linear Light, Hard Mix, and Difference, CS6 gives a different result for a
+lowered `Fill` than for the same `Opacity`. For these modes `Fill` does not scale the source alpha. It enters the
+blend function `B_F(Cb, Cs)` instead. Adobe does not publish `B_F`. The forms
+below are community reverse-engineered approximations, with `F` in [0,1]:
+
+| Mode | `B_F(Cb, Cs)` |
+|---|---|
+| Color Burn, Linear Burn | `B(Cb, 1 - F·(1 - Cs))`: the source moves toward white |
+| Color Dodge, Linear Dodge, Difference | `B(Cb, F·Cs)`: the source moves toward black |
+| Vivid Light, Linear Light | `B(Cb, 0.5 + F·(Cs - 0.5))`: the source moves toward 50 % grey |
+| Hard Mix | `clamp((Cb - F·(1 - Cs)) / (1 - F))` for `F < 1`; the threshold at `F = 1` |
+
+`F = 0` returns `Cb`, and `F = 1` is the plain formula. At `F = ½`, Hard Mix
+becomes the smooth ramp `clamp(2·Cb + Cs - 1)`, not a binary threshold. Over a
+transparent backdrop the layer still covers `F` of the area, so a layer on
+transparency looks the same as in any other mode.
+
 ### Dissolve
 
 `Dissolve` is stochastic, not a color formula: for each pixel the result is either
@@ -251,7 +271,9 @@ reproduction requires reproducing the noise pattern *(inferred)*.
 Per layer, bottom-to-top; each step narrows alpha before the next blends:
 
 1. **Source build.** Layer pixels × layer mask × vector mask.
-2. **Fill opacity.** Scale source alpha by `Fill`.
+2. **Fill opacity.** Scale source alpha by `Fill`, except for the eight
+   fill-inside modes, where `Fill` enters `B_F` at step 5 instead (see "Fill
+   inside the blend").
 3. **Layer styles.** Render effects as separate passes with their own mode/opacity;
    interior effects respect `Blend Interior Effects As Group` and knockouts
    (`LAY-011`).
@@ -383,6 +405,8 @@ Widgets (consistent with `01-architecture/qt6-ui-design.md`).
   dispatch selects by mode string, with a CPU fallback.
 - **Opacity vs Fill.** `Opacity` scales effects and the layer; `Fill` scales only
   the layer pixels feeding the styles. Confusing the two visibly changes shadows.
+  For the eight fill-inside modes, `Fill` also changes the blend result itself,
+  so the same value of `Fill` and of `Opacity` gives different pixels.
 
 ## Parity acceptance criteria
 
@@ -406,12 +430,17 @@ Widgets (consistent with `01-architecture/qt6-ui-design.md`).
    235 do not blend; sources at the split-slider boundary blend partially.
 8. Given `Darker Color`/`Lighter Color`, the output is always one of the two input
    colors (never a new mixed color).
-9. Given `Hard Mix`, every output channel is exactly 0 or the channel maximum.
+9. Given `Hard Mix` at Fill 100 %, every output channel is exactly 0 or the
+   channel maximum. At Fill 50 %, the output is the smooth ramp
+   `clamp(2·Cb + Cs - 1)`.
 10. Given `Dissolve` at 50 % opacity, output pixels are binary (base or blend)
     with ~50 % coverage; the pattern is stable across re-renders with the same
     document seed.
 11. Given a PSD with a blend mode, saving and reopening preserves the exact 4-byte
     key, including modes unknown to the engine.
+12. Given one of the eight fill-inside modes, Fill 50 % and Opacity 50 % give
+    different composites, Fill 0 % leaves the backdrop unchanged, and over a
+    transparent backdrop the layer's coverage is Fill × alpha.
 
 ## Sources
 

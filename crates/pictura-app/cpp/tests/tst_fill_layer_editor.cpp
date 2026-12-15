@@ -15,6 +15,7 @@
 #include "layer_new_dialog.h"
 #include "panels/adjustments_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/layers_panel_model.h"
 #include "pattern_fill_dialog.h"
 #include "qt_test_support.h"
 
@@ -75,6 +76,22 @@ void rejectNextModal(bool* seen = nullptr)
     });
 }
 
+QComboBox* labelCombo(QDialog& dialog)
+{
+    return dialog.findChild<QComboBox*>(QStringLiteral("layerNewColor"));
+}
+
+// The colour at the centre of an item's icon; invalid when it has no icon.
+QColor iconCentre(const QComboBox* combo, int row)
+{
+    const QIcon icon = combo->itemIcon(row);
+    if (icon.isNull()) {
+        return {};
+    }
+    const QImage image = icon.pixmap(QSize(12, 12), 1.0).toImage();
+    return image.pixelColor(image.width() / 2, image.height() / 2);
+}
+
 } // namespace
 
 class FillLayerEditorTest : public QObject {
@@ -106,6 +123,9 @@ private slots:
     void adjustmentThumbOpensProperties();
     void maskThumbKeepsTarget();
     void backgroundDoubleClickConverts();
+    void labelColorSwatches();
+    void labelColorSwatchValue();
+    void labelColorSwatchesNameOnly();
 
 private:
     bool newDoc(const QString& name);
@@ -476,6 +496,62 @@ void FillLayerEditorTest::backgroundDoubleClickConverts()
     rejectNextModal();
     panel_->doubleClickAtForTest(QStringLiteral("0"), false);
     QVERIFY(true);
+}
+
+void FillLayerEditorTest::labelColorSwatches()
+{
+    pictura::LayerNewDialog dialog(false);
+    QComboBox* combo = labelCombo(dialog);
+    QVERIFY(combo);
+    const QStringList names{QStringLiteral("None"),   QString(),
+                            QStringLiteral("Red"),    QStringLiteral("Orange"),
+                            QStringLiteral("Yellow"), QStringLiteral("Green"),
+                            QStringLiteral("Blue"),   QStringLiteral("Violet"),
+                            QStringLiteral("Gray")};
+    QCOMPARE(combo->count(), names.size());
+    for (int row = 0; row < combo->count(); ++row) {
+        QCOMPARE(combo->itemText(row), names.at(row));
+    }
+    QCOMPARE(combo->itemData(1, Qt::AccessibleDescriptionRole).toString(),
+             QStringLiteral("separator"));
+    QVERIFY(!combo->itemData(1).isValid());
+    QCOMPARE(combo->itemData(0).toInt(), 0);
+    const QColor none = iconCentre(combo, 0);
+    QVERIFY(none.isValid());
+    for (int label = 1; label <= 7; ++label) {
+        const int row = label + 1;
+        QCOMPARE(combo->itemData(row).toInt(), label);
+        QCOMPARE(iconCentre(combo, row), pictura::layerLabelColor(label));
+        QVERIFY(none != pictura::layerLabelColor(label));
+    }
+    QCOMPARE(combo->currentData().toInt(), 0);
+}
+
+void FillLayerEditorTest::labelColorSwatchValue()
+{
+    pictura::LayerNewDialog dialog(false);
+    QComboBox* combo = labelCombo(dialog);
+    QVERIFY(combo);
+    combo->setCurrentIndex(combo->findData(6));
+    QCOMPARE(combo->currentText(), QStringLiteral("Violet"));
+    QCOMPARE(dialog.spec().color, 6);
+}
+
+void FillLayerEditorTest::labelColorSwatchesNameOnly()
+{
+    pictura::LayerNewDialog full(false);
+    pictura::LayerNewDialog nameOnly(QStringLiteral("Layer 0"));
+    QComboBox* a = labelCombo(full);
+    QComboBox* b = labelCombo(nameOnly);
+    QVERIFY(a && b);
+    QCOMPARE(b->count(), a->count());
+    for (int row = 0; row < a->count(); ++row) {
+        QCOMPARE(b->itemText(row), a->itemText(row));
+        QCOMPARE(b->itemData(row), a->itemData(row));
+        QCOMPARE(iconCentre(b, row), iconCentre(a, row));
+    }
+    b->setCurrentIndex(b->findData(3));
+    QCOMPARE(nameOnly.spec().color, 3);
 }
 
 PICTURA_QT_TEST_MAIN(FillLayerEditorTest)

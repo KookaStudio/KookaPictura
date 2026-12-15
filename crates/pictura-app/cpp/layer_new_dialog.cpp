@@ -2,10 +2,14 @@
 #include <QtCore/QCoreApplication>
 #include "blend_modes.h"
 #include "dialogs.h"
+#include "theme.h"
 
 #include "panels/layers_panel_internal.h"
 #include "panels/numeric_field.h"
 
+#include <QtGui/QIcon>
+#include <QtGui/QPainter>
+#include <QtGui/QPixmap>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialogButtonBox>
@@ -13,6 +17,54 @@
 #include <QtWidgets/QLineEdit>
 
 namespace pictura {
+
+namespace {
+
+constexpr int kSwatchSize = 12;
+
+// A label box as CS6 draws it in the Color drop-down: the label colour with a
+// darker outline, or an empty box crossed out for None.
+QIcon labelColorIcon(int label)
+{
+    QPixmap pixmap(kSwatchSize, kSwatchSize);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    const QRect box(0, 0, kSwatchSize - 1, kSwatchSize - 1);
+    const QColor color = layerLabelColor(label);
+    if (color.isValid()) {
+        painter.fillRect(box, color);
+        painter.setPen(color.darker(160));
+        painter.drawRect(box);
+    } else {
+        painter.setPen(Theme::tokenColor(QStringLiteral("icon")));
+        painter.drawRect(box);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.drawLine(QPointF(3, 3), QPointF(kSwatchSize - 4, kSwatchSize - 4));
+        painter.drawLine(QPointF(kSwatchSize - 4, 3), QPointF(3, kSwatchSize - 4));
+    }
+    return QIcon(pixmap);
+}
+
+// The CS6 label list: None, a separator, then labels 1..7. Item data is the
+// stored ColorLabel byte, so the separator row never shifts a value.
+void populateLabelColors(QComboBox* combo)
+{
+    static const char* const kNames[] = {
+        QT_TRANSLATE_NOOP("PicturaUi", "None"),   QT_TRANSLATE_NOOP("PicturaUi", "Red"),
+        QT_TRANSLATE_NOOP("PicturaUi", "Orange"), QT_TRANSLATE_NOOP("PicturaUi", "Yellow"),
+        QT_TRANSLATE_NOOP("PicturaUi", "Green"),  QT_TRANSLATE_NOOP("PicturaUi", "Blue"),
+        QT_TRANSLATE_NOOP("PicturaUi", "Violet"), QT_TRANSLATE_NOOP("PicturaUi", "Gray"),
+    };
+    combo->setObjectName(QStringLiteral("layerNewColor"));
+    combo->setIconSize(QSize(kSwatchSize, kSwatchSize));
+    for (int label = 0; label < 8; ++label) {
+        combo->addItem(labelColorIcon(label),
+                       QCoreApplication::translate("PicturaUi", kNames[label]), label);
+    }
+    combo->insertSeparator(1);
+}
+
+} // namespace
 
 LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
     : QDialog(parent)
@@ -24,15 +76,7 @@ LayerNewDialog::LayerNewDialog(bool group, QWidget* parent, PictureView* view)
     nameEdit_->setObjectName(QStringLiteral("layerNewName"));
 
     colorCombo_ = new QComboBox(this);
-    colorCombo_->setObjectName(QStringLiteral("layerNewColor"));
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "None"), 0);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Red"), 1);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Orange"), 2);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Yellow"), 3);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Green"), 4);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Blue"), 5);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Violet"), 6);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Gray"), 7);
+    populateLabelColors(colorCombo_);
 
     modeCombo_ = new QComboBox(this);
     modeCombo_->setObjectName(QStringLiteral("layerNewMode"));
@@ -105,14 +149,7 @@ LayerNewDialog::LayerNewDialog(const QString& defaultName, QWidget* parent)
     setWindowTitle(QStringLiteral("Layer from Background"));
     nameEdit_ = new QLineEdit(defaultName, this);
     colorCombo_ = new QComboBox(this);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "None"), 0);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Red"), 1);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Orange"), 2);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Yellow"), 3);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Green"), 4);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Blue"), 5);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Violet"), 6);
-    colorCombo_->addItem(QCoreApplication::translate("PicturaUi", "Gray"), 7);
+    populateLabelColors(colorCombo_);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &LayerNewDialog::accept);

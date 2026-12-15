@@ -8,7 +8,7 @@ use pictura_core::{BlendIf, BlendMode, ColorMode, Document, Layer, PsdRect, Samp
 
 use crate::composite::{blend_if_factor, unit_u8, Px};
 use crate::composite_native::resolve_native_mask;
-use crate::composite_rows::blend_parts_row;
+use crate::composite_rows::blend_parts_row_fill;
 use crate::mask_refine::{resolve_raster, resolve_vector, RasterGate, VectorGate};
 
 #[cfg(test)]
@@ -273,7 +273,16 @@ pub(crate) fn blend_into_row_ctx(
     if legacy_blend() {
         return blend_into_row_legacy(row, cover, ox, _layer, _doc, _clip, _over, x, y, cs, src_a);
     }
-    let mut content = (src_a * ctx.opacity) * ctx.fill;
+    // A fill-inside mode takes Fill in the blend, not in the coverage.
+    let inside = ctx.mode.fill_inside() && ctx.fill < 1.0;
+    let mut content = if inside {
+        if ctx.fill <= 0.0 {
+            return;
+        }
+        src_a * ctx.opacity
+    } else {
+        (src_a * ctx.opacity) * ctx.fill
+    };
     if content <= 0.0 {
         return;
     }
@@ -302,7 +311,18 @@ pub(crate) fn blend_into_row_ctx(
         }
         None => 1.0,
     };
-    blend_parts_row(row, cover, ox, x, y, cs, content * mask * gate, ctx.mode);
+    let fill = if inside { ctx.fill } else { 1.0 };
+    blend_parts_row_fill(
+        row,
+        cover,
+        ox,
+        x,
+        y,
+        cs,
+        content * mask * gate,
+        ctx.mode,
+        fill,
+    );
 }
 
 /// The pre-change per-pixel body, kept as the bitwise oracle.
@@ -352,15 +372,24 @@ pub(crate) fn blend_into_row_legacy(
         }
         _ => 1.0,
     };
-    let mut content = src_a * opacity * fill;
+    let mode = over.and_then(|over| over.mode).unwrap_or(layer.blend);
+    let inside = mode.fill_inside() && fill < 1.0;
+    if inside && fill <= 0.0 {
+        return;
+    }
+    let mut content = if inside {
+        src_a * opacity
+    } else {
+        src_a * opacity * fill
+    };
     if let Some(curve) = crate::text_gamma::applies_to(layer)
         .then(crate::text_gamma::current_curve)
         .flatten()
     {
         content = curve.apply(content);
     }
-    let mode = over.and_then(|over| over.mode).unwrap_or(layer.blend);
-    blend_parts_row(row, cover, ox, x, y, cs, content * mask * gate, mode);
+    let fill = if inside { fill } else { 1.0 };
+    blend_parts_row_fill(row, cover, ox, x, y, cs, content * mask * gate, mode, fill);
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@ use rayon::prelude::*;
 use crate::composite::{blend, channel_plane, unit_u8, Canvas, Px};
 use crate::composite_blend::{blend_into_row_ctx, BlendCtx, BlendOverride, Kernel};
 use crate::composite_plan::PlanNode;
+use pictura_core::blend::blend_fill;
 
 /// Test-only switch that routes [`for_each_row`] and the chunked kernels
 /// through their serial branch, so a test can compare the parallel and
@@ -186,6 +187,26 @@ pub(crate) fn blend_parts_row(
     alpha: f32,
     mode: BlendMode,
 ) {
+    blend_parts_row_fill(row, cover, ox, x, y, cs, alpha, mode, 1.0);
+}
+
+/// [`blend_parts_row`] for a mode whose Fill acts inside the blend
+/// ([`BlendMode::fill_inside`]): `alpha` excludes Fill, the blend result takes
+/// `fill` through [`blend_fill`], and only the part over a transparent backdrop
+/// is scaled by `fill`. `fill` 1 is [`blend_parts_row`].
+#[allow(clippy::too_many_arguments)]
+#[inline]
+pub(crate) fn blend_parts_row_fill(
+    row: &mut [Px],
+    cover: Option<&mut [bool]>,
+    ox: i32,
+    x: i32,
+    y: i32,
+    cs: [f32; 3],
+    alpha: f32,
+    mode: BlendMode,
+    fill: f32,
+) {
     let mut as_ = alpha;
     if as_ <= 0.0 {
         return;
@@ -208,6 +229,25 @@ pub(crate) fn blend_parts_row(
     }
 
     let ab = cb.a;
+    if fill < 1.0 {
+        let b = blend_fill(mode, [cb.r, cb.g, cb.b], cs, fill);
+        let af = as_ * fill;
+        let ao = af + ab * (1.0 - af);
+        if ao <= 0.0 {
+            row[i] = Px::default();
+            return;
+        }
+        let co = |idx: usize, c: f32| {
+            ((1.0 - ab) * af * cs[idx] + as_ * ab * b[idx] + (1.0 - as_) * ab * c) / ao
+        };
+        row[i] = Px {
+            r: co(0, cb.r),
+            g: co(1, cb.g),
+            b: co(2, cb.b),
+            a: ao,
+        };
+        return;
+    }
     let b = blend(mode, [cb.r, cb.g, cb.b], cs);
     let ao = as_ + ab * (1.0 - as_);
     if ao <= 0.0 {
