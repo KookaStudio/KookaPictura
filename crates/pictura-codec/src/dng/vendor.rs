@@ -76,6 +76,30 @@ pub fn sniff_raw_prefix(prefix: &[u8]) -> bool {
     })
 }
 
+/// The offset of IFD0 when `prefix` holds a TIFF or BigTIFF header. A failed
+/// `sniff_raw_prefix` may mean IFD0 starts past the prefix, that its table runs
+/// past the prefix's end, or that its `Make` value does, so the caller retries
+/// at this offset whenever the header parses.
+pub fn raw_ifd0_offset(prefix: &[u8]) -> Option<u64> {
+    Tiff::parse(prefix).ok().map(|(_, first)| first)
+}
+
+/// Whether `prefix` and `window`, the file bytes from `window_at` on, name a
+/// supported raw container whose IFD0 sits at `ifd0_at`. Reads IFD0's entry
+/// table and its `Make` value, so a DNG, NEF or ARW whose IFD0 lies past the
+/// prefix is still named.
+pub fn sniff_raw_ifd0(prefix: &[u8], ifd0_at: u64, window_at: u64, window: &[u8]) -> bool {
+    let Ok((header, _)) = Tiff::parse(prefix) else {
+        return false;
+    };
+    let Some(window) = header.window(window, window_at) else {
+        return false;
+    };
+    window.lists_tag(ifd0_at, DNG_VERSION)
+        || nef::is_nef(&window, ifd0_at)
+        || arw::is_arw(&window, ifd0_at)
+}
+
 /// The TIFF holding a raw file's shooting data (Exif IFD0 and its Exif IFD):
 /// a RAF's camera-JPEG Exif, else the file itself (the TIFF-based containers).
 pub fn raw_exif(bytes: &[u8]) -> &[u8] {

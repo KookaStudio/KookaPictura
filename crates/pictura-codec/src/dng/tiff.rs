@@ -55,6 +55,8 @@ pub(super) struct Tiff<'a> {
     bytes: &'a [u8],
     pub order: Order,
     big: bool,
+    /// The file offset `bytes` starts at; 0 for a full-file reader.
+    base: usize,
 }
 
 fn type_size(typ: u16) -> Option<usize> {
@@ -88,6 +90,7 @@ impl<'a> Tiff<'a> {
                     bytes,
                     order,
                     big: false,
+                    base: 0,
                 };
                 let first = tiff.u32_at(4)? as u64;
                 Ok((tiff, first))
@@ -103,6 +106,7 @@ impl<'a> Tiff<'a> {
                     bytes,
                     order,
                     big: true,
+                    base: 0,
                 };
                 let first = tiff.u64_at(8)?;
                 Ok((tiff, first))
@@ -118,7 +122,19 @@ impl<'a> Tiff<'a> {
             bytes,
             order,
             big: false,
+            base: 0,
         }
+    }
+
+    /// A reader over `window`, the file bytes from offset `at` on, keeping
+    /// the offsets the file records absolute.
+    pub fn window<'b>(&self, window: &'b [u8], at: u64) -> Option<Tiff<'b>> {
+        Some(Tiff {
+            bytes: window,
+            order: self.order,
+            big: self.big,
+            base: usize::try_from(at).ok()?,
+        })
     }
 
     /// The first IFD's offset, from the classic header's last four bytes.
@@ -131,8 +147,9 @@ impl<'a> Tiff<'a> {
     }
 
     fn slice(&self, at: usize, len: usize) -> Result<&'a [u8], PsdError> {
-        at.checked_add(len)
-            .and_then(|end| self.bytes.get(at..end))
+        at.checked_sub(self.base)
+            .and_then(|at| at.checked_add(len).map(|end| (at, end)))
+            .and_then(|(at, end)| self.bytes.get(at..end))
             .ok_or(PsdError::Truncated)
     }
 
@@ -268,7 +285,7 @@ impl<'a> Tiff<'a> {
         let not_unsigned = || invalid(&format!("tag {} is not an unsigned integer", e.tag));
         (0..e.count)
             .map(|i| match e.typ {
-                1 | 7 => Ok(self.bytes[e.at + i] as u64),
+                1 | 7 => Ok(u64::from(self.slice(e.at + i, 1)?[0])),
                 3 => self.u16_at(e.at + 2 * i).map(u64::from),
                 4 | 13 => self.u32_at(e.at + 4 * i).map(u64::from),
                 16 | 18 => self.u64_at(e.at + 8 * i),
@@ -312,8 +329,8 @@ impl<'a> Tiff<'a> {
         (0..e.count)
             .map(|i| {
                 Ok(match e.typ {
-                    1 | 7 => self.bytes[e.at + i] as f64,
-                    6 => self.bytes[e.at + i] as i8 as f64,
+                    1 | 7 => self.slice(e.at + i, 1)?[0] as f64,
+                    6 => self.slice(e.at + i, 1)?[0] as i8 as f64,
                     3 => self.u16_at(e.at + 2 * i)? as f64,
                     8 => self.u16_at(e.at + 2 * i)? as i16 as f64,
                     4 | 13 => self.u32_at(e.at + 4 * i)? as f64,
@@ -344,7 +361,7 @@ impl<'a> Tiff<'a> {
 
     pub fn raw(&self, e: &Entry) -> &'a [u8] {
         let len = e.count * type_size(e.typ).unwrap_or(1);
-        &self.bytes[e.at..e.at + len]
+        self.slice(e.at, len).unwrap_or(&[])
     }
 
     pub fn ascii(&self, e: &Entry) -> Option<String> {

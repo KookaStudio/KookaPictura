@@ -4,8 +4,8 @@
 //! camera files.
 
 use pictura_codec::{
-    demosaic, read_dng, read_raw, sniff_raw, sniff_raw_prefix, DemosaicMethod, DngImage,
-    ImageBudget, PsdError, RawFormat,
+    demosaic, raw_ifd0_offset, read_dng, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix,
+    DemosaicMethod, DngImage, ImageBudget, PsdError, RawFormat,
 };
 
 #[allow(dead_code)]
@@ -103,6 +103,128 @@ fn raw_containers_dispatch_by_signature() {
         assert!(!sniff_raw_prefix(&other));
         assert!(matches!(read(&other), Err(PsdError::Unsupported(_))));
     }
+}
+
+/// The prefix the application sniffs with.
+const SNIFF_BYTES: usize = 256 * 1024;
+
+/// A plane large enough that the builder's image chunk pushes IFD0 past the
+/// sniff prefix.
+fn large_plane(seed: u64) -> Plane {
+    noise_plane(480, 320, 65535, seed)
+}
+
+#[test]
+fn sniff_raw_ifd0_reads_a_past_prefix_dng() {
+    let plane = large_plane(11);
+    for big_endian in [false, true] {
+        for bigtiff in [false, true] {
+            let bytes = dng(
+                &plane,
+                Options {
+                    big_endian,
+                    bigtiff,
+                    ..Options::default()
+                },
+            );
+            assert_eq!(sniff_raw(&bytes), Some(RawFormat::Dng));
+            let prefix = &bytes[..SNIFF_BYTES];
+            assert!(!sniff_raw_prefix(prefix));
+            let at = raw_ifd0_offset(prefix).expect("TIFF header");
+            let window_at = at.saturating_sub(4096);
+            assert!(sniff_raw_ifd0(
+                prefix,
+                at,
+                window_at,
+                &bytes[window_at as usize..]
+            ));
+        }
+    }
+}
+
+#[test]
+fn sniff_raw_ifd0_names_a_past_prefix_nef_arw() {
+    let plane = large_plane(12);
+    let cases = [
+        (
+            RawFormat::Nef,
+            vec![
+                (271, Val::Ascii("NIKON CORPORATION")),
+                (330, Val::Long(vec![0])),
+            ],
+        ),
+        (RawFormat::Arw, vec![(271, Val::Ascii("SONY"))]),
+    ];
+    for (format, tags) in cases {
+        for big_endian in [false, true] {
+            for bigtiff in [false, true] {
+                let bytes = dng(
+                    &plane,
+                    Options {
+                        dng_version: false,
+                        ifd0_tags: tags.clone(),
+                        big_endian,
+                        bigtiff,
+                        ..Options::default()
+                    },
+                );
+                assert_eq!(sniff_raw(&bytes), Some(format));
+                let prefix = &bytes[..SNIFF_BYTES];
+                assert!(!sniff_raw_prefix(prefix));
+                let at = raw_ifd0_offset(prefix).expect("TIFF header");
+                let window_at = at.saturating_sub(4096);
+                assert!(
+                    sniff_raw_ifd0(prefix, at, window_at, &bytes[window_at as usize..]),
+                    "{format:?}"
+                );
+            }
+        }
+    }
+
+    let plain = dng(
+        &plane,
+        Options {
+            dng_version: false,
+            ..Options::default()
+        },
+    );
+    let prefix = &plain[..SNIFF_BYTES];
+    let at = raw_ifd0_offset(prefix).expect("TIFF header");
+    let window_at = at.saturating_sub(4096);
+    assert!(!sniff_raw_ifd0(
+        prefix,
+        at,
+        window_at,
+        &plain[window_at as usize..]
+    ));
+}
+
+#[test]
+fn sniff_raw_ifd0_reads_a_table_that_runs_past_the_prefix() {
+    let plane = noise_plane(360, 320, 65535, 13);
+    let tags: Vec<(u16, Val)> = (1000..4000u16)
+        .map(|tag| (tag, Val::Long(vec![0])))
+        .collect();
+    let bytes = dng(
+        &plane,
+        Options {
+            ifd0_tags: tags,
+            ..Options::default()
+        },
+    );
+    assert_eq!(sniff_raw(&bytes), Some(RawFormat::Dng));
+    let prefix = &bytes[..SNIFF_BYTES];
+    assert!(!sniff_raw_prefix(prefix));
+    let at = raw_ifd0_offset(prefix).expect("TIFF header");
+    assert!(at < SNIFF_BYTES as u64, "IFD0 starts inside the prefix");
+    let window_at = at.saturating_sub(64 * 1024);
+    let end = (at + 64 * 1024).min(bytes.len() as u64);
+    assert!(sniff_raw_ifd0(
+        prefix,
+        at,
+        window_at,
+        &bytes[window_at as usize..end as usize]
+    ));
 }
 
 #[test]
