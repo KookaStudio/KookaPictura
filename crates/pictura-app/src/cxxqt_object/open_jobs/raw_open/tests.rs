@@ -256,6 +256,15 @@ fn raw_sniff_detects_by_signature() {
 }
 
 #[test]
+fn raw_sniff_detects_past_prefix_ifd0() {
+    let dir = temp_dir();
+    let path = write(&dir, "late.dng", &fixture_dng(480, 320, true, None));
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(!pictura_codec::sniff_raw_prefix(&bytes[..256 * 1024]));
+    assert!(raw_sniff_path(&QString::from(path.to_str().unwrap())));
+}
+
+#[test]
 fn develop_matches_codec_at_seed() {
     let dir = temp_dir();
     let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
