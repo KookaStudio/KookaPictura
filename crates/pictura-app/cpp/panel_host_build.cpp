@@ -514,6 +514,7 @@ void PanelHost::wireStaticPanels()
                     break;
                 case 3:
                 case 4:
+                case 5:
                     if (hooks_.editSmartFilter) {
                         hooks_.editSmartFilter(path, index);
                     }

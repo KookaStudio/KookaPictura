@@ -28,6 +28,7 @@ mod raster_import;
 mod rasterize;
 mod region;
 mod shape_box;
+mod smart_filter_adjustment;
 mod smart_filter_puppet;
 mod smart_object;
 mod smart_object_actions;

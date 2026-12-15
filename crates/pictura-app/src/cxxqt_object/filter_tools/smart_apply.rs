@@ -3,6 +3,7 @@
 //! Smart Filter record instead of filtering the proxy, and the dialog previews
 //! it by pushing the record onto the live chain. Lens Correction keeps its own
 //! record, which a re-apply replaces so the dialog can re-edit it.
+//! Image > Adjustments > Shadows/Highlights becomes a Smart Filter too (#996).
 
 use core::pin::Pin;
 
@@ -10,6 +11,7 @@ use cxx_qt::CxxQtType;
 use pictura_codec::FilterStep;
 use pictura_core::{FilterMask, PsdRect, SmartFilter};
 use pictura_filters::catalogue;
+use pictura_render::Adjustment;
 
 use super::super::document_session::{FilterPreview, PreviewBaseline};
 use super::super::helpers::layer_has_effects;
@@ -41,10 +43,30 @@ pub(in crate::cxxqt_object) fn smart_filter_target(rust: &PictureViewRust) -> Op
     pictura_render::can_replace_smart_object_contents(doc, &path).then_some(path)
 }
 
+/// Whether the Image > Adjustments `kind` applies to a Smart Object as a
+/// Smart Filter, as CS6 offers for Shadows/Highlights.
+pub(in crate::cxxqt_object) fn smart_adjustment_kind(kind: &str) -> bool {
+    kind == pictura_render::AdjustmentKind::ShadowsHighlights.name()
+}
+
+/// The Smart Filter step of `adjustment`: local Shadows/Highlights only.
+pub(in crate::cxxqt_object) fn adjustment_step(adjustment: &Adjustment) -> Option<FilterStep> {
+    match adjustment {
+        Adjustment::ShadowsHighlights(params) if params.local.is_some() => Some(FilterStep {
+            kind: pictura_render::AdjustmentKind::ShadowsHighlights
+                .name()
+                .to_string(),
+            slots: params.to_slots().to_vec(),
+            resources: Vec::new(),
+        }),
+        _ => None,
+    }
+}
+
 /// Why `kind` may not apply to the active Smart Object: a kind that cannot be
 /// a Smart Filter (CS6 asks to rasterize first). `None` off a Smart Object.
 pub(in crate::cxxqt_object) fn smart_refusal(kind: &str, rust: &PictureViewRust) -> Option<String> {
-    if !on_smart_object(rust) || catalogue::smart_capable(kind) {
+    if !on_smart_object(rust) || catalogue::smart_capable(kind) || smart_adjustment_kind(kind) {
         return None;
     }
     let label = catalogue::descriptor(kind).map_or(kind, |spec| spec.label);
@@ -171,14 +193,20 @@ fn edit_index(rust: &PictureViewRust, path: &str) -> Option<usize> {
 }
 
 /// How a stored Smart Filter re-edits: 1 Camera Raw, 2 Lens Correction, 3 a
-/// generic filter with a dialog, 4 a Filter Gallery stack, 0 none (a filter
-/// with no dialog, or one this engine does not model).
+/// generic filter with a dialog, 4 a Filter Gallery stack, 5 an Image >
+/// Adjustments dialog, 0 none (a filter with no dialog, or one this engine
+/// does not model).
 pub(in crate::cxxqt_object) fn edit_kind(filter: &SmartFilter) -> i32 {
     match filter.filter_id {
         pictura_codec::CAMERA_RAW_FILTER_ID => 1,
         pictura_codec::LENS_CORRECTION_FILTER_ID => 2,
         pictura_codec::PICTURA_FILTER_ID => match record_steps(filter) {
             Some((_, true)) => 4,
+            Some((steps, false))
+                if steps.len() == 1 && pictura_render::adjustment_step(&steps[0]).is_some() =>
+            {
+                5
+            }
             Some((steps, false))
                 if steps.len() == 1
                     && catalogue::descriptor(&steps[0].kind)
@@ -219,7 +247,7 @@ pub(in crate::cxxqt_object) fn edit_begin(
             .and_then(|doc| pictura_render::resolve_path(doc, path))
             .and_then(|layer| layer.smart_object())
             .and_then(|so| so.smart_filters.get(index))
-            .is_some_and(|filter| matches!(edit_kind(filter), 3 | 4));
+            .is_some_and(|filter| matches!(edit_kind(filter), 3..=5));
     if editable {
         rust.smart_filter_edit = Some((path.to_string(), index));
     }
@@ -345,24 +373,87 @@ fn influence(rust: &PictureViewRust) -> Option<PsdRect> {
 
 /// [`commit_kind`] plus one `label` history state.
 pub(in crate::cxxqt_object) fn route_commit(
-    mut view: Pin<&mut PictureView>,
+    view: Pin<&mut PictureView>,
     kind: &str,
     params: &[f64],
     label: &str,
 ) -> Option<bool> {
+    let detail = crate::history_log::filter_detail(kind, params);
+    commit_state(view, label, detail, |rust| commit_kind(rust, kind, params))
+}
+
+/// Run `commit` and, when it applied, record one `label` history state
+/// bounded by what the Smart Object covers before and after. `None` when
+/// `commit` declines (not a Smart Object).
+fn commit_state(
+    mut view: Pin<&mut PictureView>,
+    label: &str,
+    detail: Option<String>,
+    commit: impl FnOnce(&mut PictureViewRust) -> Option<bool>,
+) -> Option<bool> {
     let before = influence(view.rust());
     let applied = {
         let mut rust = view.as_mut().rust_mut();
-        commit_kind(&mut rust, kind, params)?
+        commit(&mut rust)?
     };
     if applied {
         let after = influence(view.rust());
         view.as_mut().edit(label, |rust| {
-            rust.session.history_log_detail = crate::history_log::filter_detail(kind, params);
+            rust.session.history_log_detail = detail;
             structural(before, after)
         });
     }
     Some(applied)
+}
+
+/// An Image > Adjustments commit on a Smart Object as one `label` state:
+/// `None` off one (the destructive path runs), else whether it applied.
+/// Last Filter is left alone: it repeats filters only.
+pub(in crate::cxxqt_object) fn route_adjustment_commit(
+    view: Pin<&mut PictureView>,
+    adjustment: &Adjustment,
+    label: &str,
+) -> Option<bool> {
+    commit_state(view, label, None, |rust| {
+        commit_adjustment(rust, adjustment)
+    })
+}
+
+/// Append `adjustment` to the active Smart Object as a Smart Filter (or
+/// replace the one being re-edited): `None` off a Smart Object, else whether
+/// it applied.
+pub(in crate::cxxqt_object) fn commit_adjustment(
+    rust: &mut PictureViewRust,
+    adjustment: &Adjustment,
+) -> Option<bool> {
+    let step = adjustment_step_on_smart_object(rust, adjustment)?;
+    Some(step.is_some_and(|step| smart_commit(rust, &[step], false)))
+}
+
+/// An Image > Adjustments preview on a Smart Object: `None` off one, else as
+/// [`smart_preview`].
+pub(in crate::cxxqt_object) fn preview_adjustment(
+    rust: &mut PictureViewRust,
+    adjustment: &Adjustment,
+) -> Option<Option<Option<PsdRect>>> {
+    let step = adjustment_step_on_smart_object(rust, adjustment)?;
+    Some(step.and_then(|step| smart_preview(rust, &[step], false)))
+}
+
+/// `None` off a Smart Object; else the adjustment's step, or `None` inside
+/// with `filter_error` set when it cannot be a Smart Filter.
+fn adjustment_step_on_smart_object(
+    rust: &mut PictureViewRust,
+    adjustment: &Adjustment,
+) -> Option<Option<FilterStep>> {
+    if !on_smart_object(rust) {
+        return None;
+    }
+    let step = adjustment_step(adjustment);
+    if step.is_none() {
+        rust.filter_error = Some("Rasterize the Smart Object to apply the adjustment".to_string());
+    }
+    Some(step)
 }
 
 /// A Filter Gallery stack on a Smart Object, as one "Filter Gallery" Smart
@@ -425,3 +516,5 @@ pub(in crate::cxxqt_object) fn preview_kind(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_adjustment;

@@ -65,6 +65,33 @@ pub(super) fn adjustment_document_takes(view: &PictureView, kind: &QString, laye
     adjustment_permitted(view.rust(), &kind.to_string(), layer)
 }
 
+pub(super) fn adjustment_smart_capable(kind: &QString) -> bool {
+    crate::cxxqt_object::filter_tools::smart_apply::smart_adjustment_kind(&kind.to_string())
+}
+
+pub(super) fn image_adjustment_from_slots(
+    kind: &QString,
+    values: &cxx_qt_lib::QList<f64>,
+) -> Vec<u8> {
+    let slots: Vec<f64> = values.iter().copied().collect();
+    adjustment_block_from_slots(&kind.to_string(), &slots)
+}
+
+/// The dialog block of a stored adjustment step, or empty.
+pub(in crate::cxxqt_object) fn adjustment_block_from_slots(kind: &str, slots: &[f64]) -> Vec<u8> {
+    let step = pictura_codec::FilterStep {
+        kind: kind.to_string(),
+        slots: slots.to_vec(),
+        resources: Vec::new(),
+    };
+    match pictura_render::adjustment_step(&step) {
+        Some(Adjustment::ShadowsHighlights(params)) => {
+            to_block(pictura_codec::encode_shadows_highlights_local(params))
+        }
+        _ => Vec::new(),
+    }
+}
+
 pub(super) fn to_block(data: Option<AdjustmentData>) -> Vec<u8> {
     data.map(|d| {
         d.key
@@ -309,6 +336,9 @@ pub(super) fn run(
     if !adjustment_permitted(view.rust(), kind, false) {
         return false;
     }
+    if let Some(applied) = smart_route(view.as_mut(), &adjustment, label) {
+        return applied;
+    }
     let commit = label.is_some();
     let fade_capture = commit
         .then(|| crate::cxxqt_object::fade::capture(view.rust()))
@@ -347,6 +377,29 @@ pub(super) fn run(
         }
     }
     true
+}
+
+/// On a Smart Object, preview or commit `adjustment` as a Smart Filter
+/// (`smart_apply`); `None` elsewhere, so the destructive path runs.
+pub(super) fn smart_route(
+    mut view: Pin<&mut PictureView>,
+    adjustment: &Adjustment,
+    label: Option<&str>,
+) -> Option<bool> {
+    use crate::cxxqt_object::filter_tools::smart_apply;
+    if let Some(label) = label {
+        return smart_apply::route_adjustment_commit(view, adjustment, label);
+    }
+    let region = {
+        let mut rust = view.as_mut().rust_mut();
+        smart_apply::preview_adjustment(&mut rust, adjustment)?
+    };
+    match region {
+        Some(Some(rect)) => view.as_mut().refresh_region(rect),
+        Some(None) => view.as_mut().recomposite(),
+        None => return Some(false),
+    }
+    Some(true)
 }
 
 pub(super) fn decode(block: &[u8]) -> Option<Adjustment> {

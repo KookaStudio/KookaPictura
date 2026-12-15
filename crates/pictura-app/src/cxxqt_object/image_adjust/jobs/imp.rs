@@ -411,6 +411,12 @@ pub(super) fn image_adjust_apply_start(
     if !super::super::adjustment_permitted(view.rust(), kind, false) {
         return false;
     }
+    // On a Smart Object the adjustment becomes a Smart Filter, synchronously.
+    if let Some(applied) =
+        super::super::smart_route(view.as_mut(), &adjustment, Some(&label.to_string()))
+    {
+        return applied;
+    }
     if crate::cxxqt_object::helpers::mask_editing(view.rust()) {
         let label = label.to_string();
         return super::super::run(view, adjustment, None, Some(label.as_str()));
