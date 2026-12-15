@@ -42,7 +42,8 @@ Two command families feed the same panel:
   Color, Equalize.
 - **Color adjustments** — Hue/Saturation, Vibrance, Color Balance, Black & White,
   Photo Filter, Channel Mixer, Selective Color, Color Lookup (CS6), Gradient Map,
-  Invert, Posterize, Threshold, Desaturate, Match Color, Replace Color.
+  Invert, Posterize, Threshold, Desaturate, Match Color, Replace Color,
+  Variations (8-bit only).
 
 Availability split (CS6):
 
@@ -71,6 +72,7 @@ Availability split (CS6):
 | Equalize | **No** | Yes | command only |
 | Match Color | **No** | Yes | command only |
 | Replace Color | **No** | Yes | command only |
+| Variations | **No** | Yes | command only; 8-bit only, no PSD key |
 | Fill layers (Solid Color / Gradient / Pattern) | Yes (fill layer) | — | unlike adjustment layers, fill layers do not affect the layers underneath |
 
 The PSD adjustment keys above are the canonical serialization of adjustment-layer
