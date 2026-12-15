@@ -715,12 +715,12 @@ std::unique_ptr<AdjustmentDialog> makeAdjustmentDialog(const QString& kind, Pict
 }
 
 bool runAdjustmentDialog(QWidget* parent, PictureView* view, const QString& kind,
-                         ToolController* tools, ImageView* canvas)
+                         ToolController* tools, ImageView* canvas, const QByteArray& initial)
 {
     if (!view || !tools) {
         return false;
     }
-    const QByteArray block = bytes(image_adjustment_default(
+    const QByteArray block = !initial.isEmpty() ? initial : bytes(image_adjustment_default(
         kind, tools->foreground().rgb() & 0xffffffu, tools->background().rgb() & 0xffffffu,
         view && image_mode(*view) == QLatin1String("cmyk")));
     if (block.isEmpty()) {

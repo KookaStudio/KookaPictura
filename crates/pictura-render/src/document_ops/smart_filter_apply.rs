@@ -9,13 +9,17 @@ use pictura_core::{Document, FilterMask, SmartFilter};
 use super::layer_ops::{resolve_path, resolve_path_mut};
 
 /// The generic Smart Filter record for `steps`, named after the first step's
-/// catalogue label (without its ellipsis), or "Filter Gallery" for a gallery
-/// stack. `None` when a step is not smart-capable or its slots do not build.
+/// catalogue label (without its ellipsis), an adjustment step's menu title, or
+/// "Filter Gallery" for a gallery stack. `None` when a step is not
+/// smart-capable or its slots do not build.
 pub fn smart_filter_record(steps: &[FilterStep], gallery: bool) -> Option<SmartFilter> {
+    let first = steps.first()?;
     let name = if gallery {
         FILTER_GALLERY_NAME.to_string()
+    } else if let Some(adjustment) = crate::adjustment_step(first) {
+        crate::entry_of(adjustment.kind()?)?.title.to_string()
     } else {
-        let spec = pictura_filters::catalogue::descriptor(&steps.first()?.kind)?;
+        let spec = pictura_filters::catalogue::descriptor(&first.kind)?;
         spec.label.trim_end_matches('…').trim_end().to_string()
     };
     let filter = SmartFilter {

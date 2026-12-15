@@ -244,10 +244,54 @@ impl ShadowsHighlightsOptions {
 }
 
 impl ShadowsHighlightsParams {
+    /// The slot count of a Smart Filter step (`to_slots`).
+    pub const SLOTS: usize = 11;
+
     pub fn is_valid(self) -> bool {
         (0.0..=100.0).contains(&self.shadows_amount)
             && (0.0..=100.0).contains(&self.highlights_amount)
             && self.local.is_none_or(ShadowsHighlightsOptions::is_valid)
+    }
+
+    /// The Smart Filter step's slots: the amounts, then the local options in
+    /// declaration order. A legacy pointwise value takes the factory options.
+    pub fn to_slots(self) -> [f64; Self::SLOTS] {
+        let o = self.local.unwrap_or(ShadowsHighlightsOptions::FACTORY);
+        [
+            self.shadows_amount,
+            self.highlights_amount,
+            o.shadows_width,
+            o.shadows_radius,
+            o.highlights_width,
+            o.highlights_radius,
+            o.brightness,
+            o.color_correction,
+            o.midtone_contrast,
+            o.black_clip,
+            o.white_clip,
+        ]
+    }
+
+    /// The local parameters of `to_slots` output; `None` for the wrong length
+    /// or an invalid value.
+    pub fn from_slots(slots: &[f64]) -> Option<Self> {
+        let s: &[f64; Self::SLOTS] = slots.try_into().ok()?;
+        let params = Self {
+            shadows_amount: s[0],
+            highlights_amount: s[1],
+            local: Some(ShadowsHighlightsOptions {
+                shadows_width: s[2],
+                shadows_radius: s[3],
+                highlights_width: s[4],
+                highlights_radius: s[5],
+                brightness: s[6],
+                color_correction: s[7],
+                midtone_contrast: s[8],
+                black_clip: s[9],
+                white_clip: s[10],
+            }),
+        };
+        params.is_valid().then_some(params)
     }
 }
 

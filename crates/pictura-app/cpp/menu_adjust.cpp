@@ -80,8 +80,14 @@ void MenuRegistrar::wireImageAdjustments()
                                : commandIdForPath({QStringLiteral("Image"),
                                                    QStringLiteral("Adjustments"), entry.title});
         commands_->setImplemented(id, true);
-        const auto entryReady = [this, ready, kind]() {
-            return ready() && adjustment_document_takes(*activeView(), kind, false);
+        // Shadows/Highlights applies to a Smart Object as a Smart Filter.
+        const bool smartCapable = adjustment_smart_capable(kind);
+        const auto entryReady = [this, ready, kind, smartCapable]() {
+            PictureView* view = activeView();
+            const bool target = smartCapable
+                ? view && filter_target_ready(*view)
+                : ready();
+            return target && adjustment_document_takes(*view, kind, false);
         };
         const bool needsComposite = entry.image != QLatin1String("root")
                                     && compositeOnly.contains(entry.title);

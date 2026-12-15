@@ -200,8 +200,10 @@ std::unique_ptr<AdjustmentDialog> makeAdjustmentDialog(const QString& kind, Pict
 // with `tools`' foreground and background colours; true when it was applied.
 // A false result is a cancel or a dialog that could not open.
 // `canvas` may be panned or zoomed while the dialog is open (see `runDialog`);
-// the preview follows the section it shows.
+// the preview follows the section it shows. A non-empty `initial` block
+// prefills the dialog (a Smart Filter re-edit) instead of the defaults.
 bool runAdjustmentDialog(QWidget* parent, PictureView* view, const QString& kind,
-                         ToolController* tools, ImageView* canvas);
+                         ToolController* tools, ImageView* canvas,
+                         const QByteArray& initial = {});
 
 } // namespace pictura

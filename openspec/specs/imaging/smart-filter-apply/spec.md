@@ -124,7 +124,9 @@ On an embedded Smart Object, the Filter menu SHALL disable Liquify, Vanishing
 Point, Lens Blur, and Displace, and a direct request for one SHALL be refused
 with a message to rasterize the object. Adaptive Wide Angle SHALL stay enabled:
 its step carries its constraints (`imaging/adaptive-wide-angle-smart-filter`). Image >
-Adjustments SHALL be disabled. A layer-mask target SHALL keep both enabled.
+Adjustments SHALL be disabled, except Shadows/Highlights, which applies as a
+Smart Filter (`imaging/smart-filter-shadow-highlight`). A layer-mask target
+SHALL keep both enabled.
 
 #### Scenario: Excluded filters are disabled [sfa_excluded_disabled]
 
@@ -140,8 +142,8 @@ Adjustments SHALL be disabled. A layer-mask target SHALL keep both enabled.
 
 - **WHEN** `tst_smart_filter_apply::adjustmentsDisabledOnSmartObject` selects a
   Smart Object
-- **THEN** Image > Adjustments entries are disabled, and enabled again on a
-  raster layer
+- **THEN** Image > Adjustments entries other than Shadows/Highlights are
+  disabled, and enabled again on a raster layer
 
 ### Requirement: The dialog preview is non-destructive
 

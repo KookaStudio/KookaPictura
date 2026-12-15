@@ -392,6 +392,7 @@ qinvokable	set_windows_platform	set_windows_platform	api/engine_bridge.h	pictura
 qinvokable	snapshot	snapshot	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 qsignal	changed	changed	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	adjustment_document_takes	adjustment_document_takes	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
+free	adjustment_smart_capable	adjustment_smart_capable	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	apply_filter_params	apply_filter_params	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	apply_filter_stack	apply_filter_stack	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools.cxxqt.h
 free	apply_image_read	apply_image_read	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_apply_image.cxxqt.h
@@ -519,6 +520,7 @@ free	image_adjust_preview_start	image_adjust_preview_start	api/filters_bridge.h	
 free	image_adjust_sample	image_adjust_sample	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_curve	image_adjustment_curve	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_default	image_adjustment_default	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
+free	image_adjustment_from_slots	image_adjustment_from_slots	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_page	image_adjustment_page	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_set	image_adjustment_set	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_set_curve	image_adjustment_set_curve	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
