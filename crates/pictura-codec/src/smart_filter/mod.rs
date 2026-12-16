@@ -13,7 +13,9 @@
 //! adapter (`pictura_raw` for the Camera Raw `Fltr`, `lens_correction`,
 //! `pictura_filter`).
 
-use pictura_core::{BlendMode, FilterMask, Layer, LayerParts, PsdRect, SmartFilter, SmartObjectKind};
+use pictura_core::{
+    BlendMode, FilterMask, Layer, LayerParts, PsdRect, SmartFilter, SmartObjectKind,
+};
 
 use crate::common::Reader;
 use crate::descriptor::{self, get_object_item, get_object_item_mut, set_object_item, DescValue};
