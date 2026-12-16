@@ -183,6 +183,10 @@ free	clipboard_import	clipboard_import	api/engine_bridge.h	pictura_app/src/cxxqt
 free	clipboard_paste	clipboard_paste	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	clipboard_purge	clipboard_purge	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	cmyk_policy	cmyk_policy	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_profile_choices	color_profile_choices	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_profile_name	color_profile_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_settings_csf_load	color_settings_csf_load	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_settings_csf_save	color_settings_csf_save	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	command_catalogue	command_catalogue	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_id_for_path	command_id_for_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_is_modal	command_is_modal	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
@@ -212,6 +216,7 @@ free	gpu_probe	gpu_probe	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.
 free	gpu_probe_child	gpu_probe_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	gpu_set_backend	gpu_set_backend	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	gpu_set_safe_mode	gpu_set_safe_mode	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
+free	gray_policy	gray_policy	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_canvas_image	hdr_canvas_image	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_preview_options	hdr_preview_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	hdr_scene_pixel	hdr_scene_pixel	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
@@ -289,6 +294,7 @@ free	script_document_state	script_document_state	api/engine_bridge.h	pictura_app
 free	script_helper_child	script_helper_child	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	script_publish	script_publish	api/engine_bridge.h	pictura_app/src/app_runtime_bridge.cxxqt.h
 free	set_color_settings	set_color_settings	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	set_color_settings_profiles	set_color_settings_profiles	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_hdr_preview_options	set_hdr_preview_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_open_policy_override	set_open_policy_override	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	set_picker_choice	set_picker_choice	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h

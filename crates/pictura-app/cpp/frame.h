@@ -621,7 +621,7 @@ private:
     bool gpuCompute_ = true;
     int colorPolicy_ = 0;
     int cmykPolicy_ = 0;
-    int workingCmyk_ = 0;
+    ColorSettingsProfileState colorProfiles_;
     int renderIntent_ = 1;
     // View > Proof Setup / Proof Colors (frame_proof.cpp).
     int proofDevice_ = 0;

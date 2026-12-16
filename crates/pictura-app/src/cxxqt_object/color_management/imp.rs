@@ -1,6 +1,7 @@
 use super::*;
 
 use super::super::state::PictureViewRust;
+use super::profiles;
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -135,35 +136,28 @@ pub(super) fn packed(rgb: &[u8]) -> u32 {
 }
 
 pub fn set_color_settings(
-    mut view: Pin<&mut PictureView>,
+    view: Pin<&mut PictureView>,
     cmyk_policy: i32,
-    working_cmyk: i32,
+    _working_cmyk: i32,
     intent: i32,
     bpc: bool,
     dither: bool,
     ask_mismatch: bool,
     ask_missing: bool,
 ) {
-    let profile = match working_cmyk {
-        0 => Profile::coated_cmyk().to_icc(),
-        _ => Profile::coated_cmyk().to_icc(),
-    };
-    let options = ConversionOptions {
-        intent: intent_from_code(intent),
-        black_point_compensation: bpc,
+    super::set_color_settings_profiles(
+        view,
+        cmyk_policy,
+        0,
+        &QString::from(profiles::CMYK_DEFAULT),
+        &QString::from(profiles::GRAY_DEFAULT),
+        &QString::from(profiles::SPOT_DEFAULT),
+        intent,
+        bpc,
         dither,
-    };
-    {
-        let mut rust = view.as_mut().rust_mut();
-        if let Some(policy) = Policy::from_code(cmyk_policy) {
-            rust.cmyk_policy = policy;
-        }
-        rust.working_cmyk = profile.clone();
-        rust.conversion_options = options;
-        rust.ask_mismatch_open = ask_mismatch;
-        rust.ask_missing_open = ask_missing;
-    }
-    install_picker(&profile, options);
+        ask_mismatch,
+        ask_missing,
+    );
 }
 
 pub fn cmyk_policy(view: &PictureView) -> i32 {
