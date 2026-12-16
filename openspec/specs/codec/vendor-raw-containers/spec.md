@@ -107,7 +107,8 @@ SHALL be `2^precision − 1` of the JPEG frame; the white levels the maker
 note's colour data records (`NormalWhiteLevel`, `SpecularWhiteLevel`) SHALL
 NOT set it, because Canon files store clipped photosites at the ceiling. Samples SHALL be normalized as
 DNG samples are, the CFA SHALL be RGGB at the sensor plane's corner, or
-GBRG at the corner of a 5344 × 3516 plane (Canon's 18 MP APS-C sensor, whose
+GBRG at the corner of a 5344 × 3516 or 5360 × 3516 plane (Canon's 18 MP
+APS-C sensor in the EOS 550D, 600D, 60D and 1200D, and in the EOS 7D, whose
 phase sits one row lower, observed against the files' embedded previews), and
 reported from the active corner, shifted by the active area's offset,
 the default crop SHALL be the whole active area, make, model and orientation
@@ -127,8 +128,8 @@ are in the table, and the as-shot neutral from the maker note's colour data.
 
 #### Scenario: The 18 MP sensor's phase [cr2_18mp_phase]
 
-- **WHEN** a synthetic CR2 has a 5344 × 3516 sensor plane with an active area at left 152 and top 56, and another at left 153 and top 56
-- **THEN** the first reports the CFA GBRG and the second BGGR, while a 5280 × 3528 plane with an active area at left 84 and top 64 reports RGGB
+- **WHEN** a synthetic CR2 has a 5344 × 3516 sensor plane with an active area at left 152 and top 56, another at left 153 and top 56, and another has a 5360 × 3516 plane with an active area at left 168 and top 56
+- **THEN** the first and third report the CFA GBRG and the second BGGR, while a 5280 × 3528 plane with an active area at left 84 and top 64 reports RGGB
 
 #### Scenario: Hostile files [cr2_hostile]
 

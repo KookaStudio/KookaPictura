@@ -215,10 +215,11 @@ errors are recorded in `scripts/sony-camera-jpeg-fits.json`.
 The table seeds Canon CR2 bodies (#1465), Canon CR3 bodies (#1474), Nikon NEF bodies (#1469) and Sony
 ARW bodies (#1470), every body whose sensitivities rawtoaces-data publishes
 for those makes, plus the same-sensor aliases rawtoaces-data's own alias list
-names. Three
+names. Seven
 bodies without published sensitivities reuse a sibling's fitted numbers by
-owner decision (#1469): the D100 (D70), D7100 (D5300) and Coolpix P7100
-(PowerShot S90); the basis of each is commented in the generated file.
+owner decision (#1469, #1865): the D100 (D70), D7100 (D5300), Coolpix P7100
+(PowerShot S90), and the EOS 550D, 60D, 1200D and 7D (EOS 600D, the same
+18 MP sensor); the basis of each is commented in the generated file.
 
 The DC-GX9 is the only Panasonic body rawtoaces-data covers (#1542). No other
 openly licensed sensitivities were found for Panasonic bodies: Physlight
@@ -248,7 +249,15 @@ owner-supplied files from dpreview's public sample galleries, also not
 committed and named with their SHA-256 in `scripts/camera-jpeg-fits.json`.
 The PowerShot G1 X Mark III, a CR2 body, is fitted the same way (#1583) from
 an owner-supplied CR2: the camera JPEG is IFD0's full-size strip and the
-presets come from the Exif maker note's colour data.
+presets come from the Exif maker note's colour data. The EOS 550D, 60D,
+Rebel T5 and 1100D CR2s from raw.pixls.us and an owner-supplied 1100D CR2
+were fitted the same way (#1865) and rejected (the 18 MP fits because the
+600D's spectral matrices reproduce every 18 MP sample better); they are not
+committed and are named with their SHA-256 in
+`scripts/camera-jpeg-fits.json`. Two full-size EOS 7D CR2s from raw.pixls.us
+checked the 7D's CFA phase and the 600D proxy (#1865); they are not committed
+either, and the fit script's self-check holds only a 60-word excerpt of
+three files' colour data (numbers, not image content).
 
 Fujifilm RAF files embed no matrix and rawtoaces-data covers no Fujifilm
 body. By owner decision (#1473) Fujifilm rows are fitted from each body's own
