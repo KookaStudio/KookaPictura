@@ -56,5 +56,6 @@ fn new_filter(settings: &PicturaRawSettings) -> SmartFilter {
         name: CAMERA_RAW_FILTER_NAME.to_string(),
         enabled: true,
         options: crate::descriptor::write_descriptor(&encode_pictura_raw_fltr(settings)).into(),
+        ..Default::default()
     }
 }

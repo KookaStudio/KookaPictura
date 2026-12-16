@@ -1,11 +1,14 @@
 use super::*;
 
 use super::super::filter_tools::smart_apply;
+use crate::cxxqt_object::document_session::{FilterPreview, PreviewBaseline};
 use crate::cxxqt_object::edit::{structural, Edit};
+use crate::cxxqt_object::helpers::layer_has_effects;
+use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QList, QString, QStringList};
-use pictura_core::{Document, SmartFilter, SmartObject};
+use pictura_core::{BlendMode, Document, PsdRect, SmartFilter, SmartObject};
 
 /// The real layer path behind a synthetic smart-filter row path (`"0/@sf"` or
 /// `"0/@sf/2"`), so a stray synthetic path never reaches the tree resolver.
@@ -39,6 +42,38 @@ pub(super) fn smart_filter_visible(doc: &Document, path: &str, i: i32) -> bool {
     smart_object(doc, path)
         .and_then(|so| so.smart_filters.get(i as usize))
         .is_some_and(|filter| filter.enabled)
+}
+
+fn mode_key(mode: BlendMode) -> String {
+    String::from_utf8_lossy(&mode.to_psd_key()).into_owned()
+}
+
+fn parse_mode(key: &str) -> Option<BlendMode> {
+    let bytes: [u8; 4] = key.as_bytes().try_into().ok()?;
+    BlendMode::from_psd_key(bytes)
+}
+
+fn mode_allowed_doc(doc: &Document, mode: BlendMode) -> bool {
+    mode != BlendMode::PassThrough
+        && mode.allowed(
+            pictura_render::document_color_mode(doc),
+            pictura_render::document_bit_depth(doc),
+        )
+}
+
+pub(super) fn smart_filter_blend_mode(doc: &Document, path: &str, i: i32) -> String {
+    smart_object(doc, path)
+        .and_then(|so| so.smart_filters.get(i as usize))
+        .map_or_else(
+            || mode_key(BlendMode::Normal),
+            |filter| mode_key(filter.blend_mode),
+        )
+}
+
+pub(super) fn smart_filter_opacity(doc: &Document, path: &str, i: i32) -> i32 {
+    smart_object(doc, path)
+        .and_then(|so| so.smart_filters.get(i as usize))
+        .map_or(100, |filter| i32::from(filter.opacity))
 }
 
 pub(super) fn smart_filters_enabled(doc: &Document, path: &str) -> bool {
@@ -121,6 +156,155 @@ pub(super) fn layer_smart_filters_enabled(view: &PictureView, layer_path: &QStri
         .doc
         .as_ref()
         .is_some_and(|doc| smart_filters_enabled(doc, &layer_path.to_string()))
+}
+
+pub(super) fn layer_smart_filter_blend_mode(
+    view: &PictureView,
+    layer_path: &QString,
+    i: i32,
+) -> QString {
+    let mode = view.rust().session.doc.as_ref().map_or_else(
+        || mode_key(BlendMode::Normal),
+        |doc| smart_filter_blend_mode(doc, &layer_path.to_string(), i),
+    );
+    QString::from(mode.as_str())
+}
+
+pub(super) fn layer_smart_filter_opacity(view: &PictureView, layer_path: &QString, i: i32) -> i32 {
+    view.rust().session.doc.as_ref().map_or(100, |doc| {
+        smart_filter_opacity(doc, &layer_path.to_string(), i)
+    })
+}
+
+pub(super) fn smart_filter_blend_mode_allowed(view: &PictureView, key: &QString) -> bool {
+    let Some(mode) = parse_mode(&key.to_string()) else {
+        return false;
+    };
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .is_some_and(|doc| mode_allowed_doc(doc, mode))
+}
+
+pub(super) fn preview_blending(
+    rust: &mut PictureViewRust,
+    path: &str,
+    index: usize,
+    opacity: u8,
+    mode: BlendMode,
+) -> Option<(PsdRect, bool)> {
+    let path = base_path(path);
+    {
+        let doc = rust.session.doc.as_ref()?;
+        if !mode_allowed_doc(doc, mode) {
+            return None;
+        }
+        if let Some(preview) = rust.session.live.filter_preview() {
+            if preview.layer_path != path {
+                return None;
+            }
+        }
+        let valid = pictura_render::resolve_path(doc, path)
+            .and_then(|layer| layer.smart_object())
+            .and_then(|so| so.smart_filters.get(index))
+            .is_some();
+        if !valid {
+            return None;
+        }
+    }
+    let existing = rust.session.live.take_filter_preview();
+    let doc = rust.session.doc.as_mut()?;
+    let layer = pictura_render::resolve_path_mut(doc, path)?;
+    let baseline = match existing {
+        Some(preview) => {
+            preview.baseline.restore(layer);
+            preview.baseline
+        }
+        None => PreviewBaseline::save(layer, None),
+    };
+    let rect = layer.rect;
+    let opacity = opacity.min(100);
+    pictura_codec::edit_layer(layer, |parts| {
+        if let Some(filter) = parts
+            .smart_object
+            .as_mut()
+            .and_then(|so| so.smart_filters.get_mut(index))
+        {
+            filter.blend_mode = mode;
+            filter.opacity = opacity;
+        }
+    });
+    let full = layer_has_effects(layer);
+    rust.session.live.set_filter_preview(FilterPreview {
+        layer_path: path.to_string(),
+        baseline,
+        rect,
+    });
+    Some((rect, full))
+}
+
+pub(super) struct AppliedBlending {
+    pub(super) changed: bool,
+    pub(super) restored_preview: bool,
+    pub(super) region: Option<PsdRect>,
+    pub(super) full: bool,
+}
+
+pub(super) fn apply_blending(
+    rust: &mut PictureViewRust,
+    path: &str,
+    index: usize,
+    opacity: u8,
+    mode: BlendMode,
+) -> Option<AppliedBlending> {
+    let path = base_path(path);
+    let opacity = opacity.min(100);
+    {
+        let doc = rust.session.doc.as_ref()?;
+        if !mode_allowed_doc(doc, mode) {
+            return None;
+        }
+        if let Some(preview) = rust.session.live.filter_preview() {
+            if preview.layer_path != path {
+                return None;
+            }
+        }
+        let valid = pictura_render::resolve_path(doc, path)
+            .and_then(|layer| layer.smart_object())
+            .and_then(|so| so.smart_filters.get(index))
+            .is_some();
+        if !valid {
+            return None;
+        }
+    }
+    let existing = rust.session.live.take_filter_preview();
+    let restored_preview = existing.is_some();
+    let doc = rust.session.doc.as_mut()?;
+    let layer = pictura_render::resolve_path_mut(doc, path)?;
+    if let Some(preview) = existing {
+        preview.baseline.restore(layer);
+    }
+    let current = layer.smart_object()?.smart_filters.get(index)?.clone();
+    if current.blend_mode == mode && current.opacity == opacity {
+        return Some(AppliedBlending {
+            changed: false,
+            restored_preview,
+            region: None,
+            full: false,
+        });
+    }
+    if pictura_codec::set_smart_filter_blending(layer, index, mode, opacity).is_err() {
+        return None;
+    }
+    let full = layer_has_effects(layer);
+    let region = pictura_render::damage::influence(doc, path);
+    Some(AppliedBlending {
+        changed: true,
+        restored_preview,
+        region,
+        full,
+    })
 }
 
 /// Filter `i` on `layer_path`, when there is one.
@@ -398,10 +582,98 @@ pub(super) fn reorder_layer_smart_filter(
     changed
 }
 
+pub(super) fn smart_filter_blend_preview(
+    mut view: Pin<&mut PictureView>,
+    layer_path: &QString,
+    i: i32,
+    opacity: i32,
+    mode: &QString,
+) -> bool {
+    let Some(mode) = parse_mode(&mode.to_string()) else {
+        return false;
+    };
+    let Ok(index) = usize::try_from(i) else {
+        return false;
+    };
+    let opacity = opacity.clamp(0, 100) as u8;
+    let path = layer_path.to_string();
+    let region = {
+        let mut rust = view.as_mut().rust_mut();
+        preview_blending(&mut rust, &path, index, opacity, mode)
+    };
+    let Some((rect, full)) = region else {
+        return false;
+    };
+    view.preview(|_| {
+        if full {
+            Edit::Full
+        } else {
+            Edit::regions(vec![rect], false)
+        }
+    });
+    true
+}
+
+pub(super) fn smart_filter_blend_apply(
+    mut view: Pin<&mut PictureView>,
+    layer_path: &QString,
+    i: i32,
+    opacity: i32,
+    mode: &QString,
+) -> bool {
+    let Some(mode) = parse_mode(&mode.to_string()) else {
+        return false;
+    };
+    let Ok(index) = usize::try_from(i) else {
+        return false;
+    };
+    let opacity = opacity.clamp(0, 100) as u8;
+    let path = layer_path.to_string();
+    let outcome = {
+        let mut rust = view.as_mut().rust_mut();
+        apply_blending(&mut rust, &path, index, opacity, mode)
+    };
+    let Some(outcome) = outcome else {
+        return false;
+    };
+    if outcome.changed {
+        let edit = if outcome.full {
+            Edit::Full
+        } else {
+            match outcome.region {
+                Some(rect) => Edit::regions(vec![rect], true),
+                None => Edit::Full,
+            }
+        };
+        view.as_mut()
+            .edit("Smart Filter Blending Options", |_| edit);
+    } else if outcome.restored_preview {
+        view.preview(|_| Edit::Full);
+    }
+    true
+}
+
+pub(super) fn smart_filter_blend_cancel(mut view: Pin<&mut PictureView>) -> bool {
+    let restored = {
+        let mut rust = view.as_mut().rust_mut();
+        crate::cxxqt_object::impl_filters::cancel_filter_preview(&mut rust)
+    };
+    let Some(rect) = restored else {
+        return false;
+    };
+    view.preview(|_| match rect {
+        Some(rect) => Edit::regions(vec![rect], false),
+        None => Edit::Full,
+    });
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cxxqt_object::document_session::DocumentSession;
     use crate::history::{History, Snapshot};
+    use crate::layer_target::LayerTarget;
     use pictura_core::{BitDepth, ColorMode};
     use pictura_render::apply_smart_filter_chain;
 
@@ -445,6 +717,8 @@ mod tests {
         );
         assert!(smart_filter_visible(&doc, "0", 0));
         assert!(smart_filters_enabled(&doc, "0"));
+        assert_eq!(smart_filter_blend_mode(&doc, "0", 0), "norm");
+        assert_eq!(smart_filter_opacity(&doc, "0", 0), 100);
 
         assert!(set_smart_filter_visible(&mut doc, "0", 0, false));
         assert!(!smart_filter_visible(&doc, "0", 0));
@@ -566,5 +840,124 @@ mod tests {
 
         assert!(pictura_render::clear_smart_filters(&mut doc, "0"));
         assert!(ids(&doc).is_empty());
+    }
+
+    fn rust_with_doc(doc: Document) -> PictureViewRust {
+        PictureViewRust {
+            session: DocumentSession::with_document(doc),
+            layer_target: LayerTarget::only("0"),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn blending_mode_gating_follows_document() {
+        let lab = Document::new(4, 4, ColorMode::Lab, BitDepth::Eight);
+        for mode in [
+            BlendMode::ColorDodge,
+            BlendMode::ColorBurn,
+            BlendMode::Lighten,
+            BlendMode::Darken,
+            BlendMode::Difference,
+            BlendMode::Exclusion,
+            BlendMode::Subtract,
+            BlendMode::Divide,
+        ] {
+            assert!(!mode_allowed_doc(&lab, mode), "{mode:?}");
+        }
+        assert!(mode_allowed_doc(&lab, BlendMode::Normal));
+        assert!(mode_allowed_doc(&lab, BlendMode::Multiply));
+
+        let mut hdr = Document::new(4, 4, ColorMode::Rgb, BitDepth::ThirtyTwo);
+        hdr.source
+            .set_native(
+                Some(BitDepth::ThirtyTwo),
+                Some(pictura_core::SourcePlanes {
+                    depth: BitDepth::ThirtyTwo,
+                    width: 4,
+                    height: 4,
+                    samples: pictura_core::Samples::F32(vec![0.0; 4 * 4 * 4].into()),
+                }),
+            )
+            .expect("valid source planes");
+        assert!(!mode_allowed_doc(&hdr, BlendMode::Overlay));
+        assert!(!mode_allowed_doc(&hdr, BlendMode::ColorBurn));
+        assert!(!mode_allowed_doc(&hdr, BlendMode::Screen));
+        assert!(mode_allowed_doc(&hdr, BlendMode::Multiply));
+        assert!(!mode_allowed_doc(&hdr, BlendMode::PassThrough));
+    }
+
+    #[test]
+    fn preview_and_cancel_restore_blending() {
+        let doc = preserved_smart_filter_doc();
+        let base = pictura_render::composite_rgba(&doc);
+        let mut rust = rust_with_doc(doc);
+        let (rect, _) =
+            preview_blending(&mut rust, "0", 0, 25, BlendMode::Multiply).expect("preview");
+        assert_eq!(rect.width(), 4);
+        assert!(rust.session.live.filter_preview().is_some());
+        let previewed = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+        assert_ne!(previewed.data, base.data);
+        assert_eq!(
+            smart_filter_blend_mode(rust.session.doc.as_ref().unwrap(), "0", 0),
+            "mul "
+        );
+        assert_eq!(
+            smart_filter_opacity(rust.session.doc.as_ref().unwrap(), "0", 0),
+            25
+        );
+        let restored =
+            crate::cxxqt_object::impl_filters::cancel_filter_preview(&mut rust).expect("cancel");
+        assert!(restored.is_some(), "a preview was open");
+        assert!(rust.session.live.filter_preview().is_none());
+        let after = pictura_render::composite_rgba(rust.session.doc.as_ref().unwrap());
+        assert_eq!(after.data, base.data);
+        assert_eq!(
+            smart_filter_blend_mode(rust.session.doc.as_ref().unwrap(), "0", 0),
+            "norm"
+        );
+        assert_eq!(
+            smart_filter_opacity(rust.session.doc.as_ref().unwrap(), "0", 0),
+            100
+        );
+    }
+
+    #[test]
+    fn apply_blending_updates_chain_and_preserved_descriptor() {
+        let doc = preserved_smart_filter_doc();
+        let before_config = doc
+            .layers
+            .first()
+            .and_then(|layer| layer.smart_object())
+            .expect("smart object")
+            .config_descriptor
+            .clone();
+        let base = pictura_render::composite_rgba(&doc);
+        let mut rust = rust_with_doc(doc);
+        preview_blending(&mut rust, "0", 0, 25, BlendMode::Multiply).expect("preview");
+        let outcome = apply_blending(&mut rust, "0", 0, 40, BlendMode::Multiply).expect("apply");
+        assert!(outcome.changed);
+        assert!(outcome.restored_preview);
+        assert!(rust.session.live.filter_preview().is_none());
+        let doc = rust.session.doc.as_ref().unwrap();
+        let so = pictura_render::resolve_path(doc, "0")
+            .and_then(|layer| layer.smart_object())
+            .expect("smart object");
+        assert_eq!(so.smart_filters[0].blend_mode, BlendMode::Multiply);
+        assert_eq!(so.smart_filters[0].opacity, 40);
+        assert_ne!(
+            so.config_descriptor.as_slice(),
+            before_config.as_slice(),
+            "the preserved descriptor is rewritten"
+        );
+        assert_ne!(pictura_render::composite_rgba(doc).data, base.data);
+
+        let outcome = apply_blending(&mut rust, "0", 0, 40, BlendMode::Multiply).expect("no-op");
+        assert!(!outcome.changed);
+        assert!(!outcome.restored_preview);
+        preview_blending(&mut rust, "0", 0, 40, BlendMode::Multiply).expect("preview same");
+        let outcome = apply_blending(&mut rust, "0", 0, 40, BlendMode::Multiply).expect("no-op");
+        assert!(!outcome.changed);
+        assert!(outcome.restored_preview);
     }
 }

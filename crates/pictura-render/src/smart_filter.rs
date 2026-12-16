@@ -13,13 +13,15 @@ use pictura_codec::{
     PICTURA_FILTER_ID, PUPPET_WARP_FILTER_ID,
 };
 use pictura_core::{
-    Channel, Document, Layer, PicturaRawSettings, PixelBuffer, PsdRect, SmartFilter, SmartObject,
+    BlendMode, Channel, Document, Layer, PicturaRawSettings, PixelBuffer, PsdRect, SmartFilter,
+    SmartObject,
 };
 use pictura_filters::catalogue::{self, FilterResources, NullResources};
 use pictura_filters::{
     AwaConstraint, DepthMap, DisplaceMap, Filter, LensCorrectionParams, LiquifyMesh, VpEdit,
 };
 
+use crate::blend::blend;
 use crate::composite::{blend_into_ctx, Canvas};
 
 /// A decoded smart filter ready to render.
@@ -147,10 +149,72 @@ pub fn apply_smart_filter_chain_in_mode(
     for filter in filters.iter().filter(|f| f.enabled) {
         if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
         {
-            out = filtered;
+            out = blend_filter_output(&out, filtered, filter.blend_mode, filter.opacity);
         }
     }
     out
+}
+
+/// Composite a filter's output over its input with the filter's blend mode and
+/// opacity, using the same straight-alpha Fade semantics as `Edit > Fade`.
+fn blend_filter_output(
+    input: &PixelBuffer,
+    filtered: PixelBuffer,
+    mode: BlendMode,
+    opacity: u8,
+) -> PixelBuffer {
+    let opacity = opacity.min(100);
+    if opacity == 0 {
+        return input.clone();
+    }
+    if opacity == 100 && mode == BlendMode::Normal {
+        return filtered;
+    }
+    if input.width != filtered.width
+        || input.height != filtered.height
+        || input.channels != 4
+        || filtered.channels != 4
+    {
+        return filtered;
+    }
+    let plane = input.pixel_count();
+    if input.data.len() < 4 * plane || filtered.data.len() < 4 * plane {
+        return filtered;
+    }
+    let opacity = f32::from(opacity) / 100.0;
+    let mut out = PixelBuffer::new(input.width, input.height, 4);
+    for i in 0..plane {
+        let cb = [
+            f32::from(input.data[i]) / 255.0,
+            f32::from(input.data[plane + i]) / 255.0,
+            f32::from(input.data[2 * plane + i]) / 255.0,
+        ];
+        let cs = [
+            f32::from(filtered.data[i]) / 255.0,
+            f32::from(filtered.data[plane + i]) / 255.0,
+            f32::from(filtered.data[2 * plane + i]) / 255.0,
+        ];
+        let ab = f32::from(input.data[3 * plane + i]) / 255.0;
+        let ass = f32::from(filtered.data[3 * plane + i]) / 255.0;
+        let source = ass * opacity;
+        let out_alpha = source + ab * (1.0 - source);
+        let blended = blend(mode, cb, cs);
+        for c in 0..3 {
+            let value = if out_alpha > 0.0 {
+                ((1.0 - source) * ab * cb[c] + source * ((1.0 - ab) * cs[c] + ab * blended[c]))
+                    / out_alpha
+            } else {
+                0.0
+            };
+            out.data[c * plane + i] = to_u8(value);
+        }
+        out.data[3 * plane + i] = to_u8(out_alpha);
+    }
+    out
+}
+
+fn to_u8(value: f32) -> u8 {
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
 fn apply_op(base: &PixelBuffer, op: SmartFilterOp, mode: ColorBalanceMode) -> Option<PixelBuffer> {
@@ -325,7 +389,13 @@ pub fn bake_smart_source_preview(layer: &Layer, channels: Vec<Channel>) -> Optio
         ColorBalanceMode::Grayscale
     };
     let filtered = filters.try_fold(base.clone(), |input, filter| {
-        apply_op(&input, decode_smart_filter(filter)?, mode)
+        let filtered = apply_op(&input, decode_smart_filter(filter)?, mode)?;
+        Some(blend_filter_output(
+            &input,
+            filtered,
+            filter.blend_mode,
+            filter.opacity,
+        ))
     })?;
     let masked = mix_filter_mask(&base, filtered, object, [layer.rect.left, layer.rect.top]);
     Some(crate::type_channels::type_channels(&masked))
@@ -549,6 +619,7 @@ mod tests {
             name: LENS_CORRECTION_FILTER_NAME.to_string(),
             enabled: true,
             options: options.into(),
+            ..Default::default()
         };
         assert!(decode_smart_filter(&filter).is_none());
 
@@ -744,6 +815,7 @@ mod tests {
             name: "x".into(),
             enabled: true,
             options: pictura_codec::encode_pictura_filter(&steps, gallery).into(),
+            ..Default::default()
         }
     }
 
@@ -841,6 +913,7 @@ mod tests {
                 false,
             )
             .into(),
+            ..Default::default()
         };
         assert!(decode_smart_filter(&record).is_none());
         let unknown = SmartFilter {
@@ -856,5 +929,241 @@ mod tests {
             ..record
         };
         assert!(decode_smart_filter(&unknown).is_none());
+    }
+
+    fn as_layer(buffer: &PixelBuffer) -> Layer {
+        let plane = buffer.pixel_count();
+        let mut layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            rect: PsdRect {
+                top: 0,
+                left: 0,
+                bottom: buffer.height as i32,
+                right: buffer.width as i32,
+            },
+            ..Default::default()
+        });
+        for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
+            layer.channels_mut().push(Channel {
+                id,
+                data: buffer.data[c * plane..(c + 1) * plane].to_vec().into(),
+            });
+        }
+        layer
+    }
+
+    fn fade_reference(
+        input: &PixelBuffer,
+        output: &PixelBuffer,
+        mode: BlendMode,
+        opacity: u8,
+    ) -> PixelBuffer {
+        let faded = pictura_filters::fade_layer(
+            &as_layer(input),
+            &as_layer(output),
+            &pictura_filters::Fade { opacity, mode },
+        );
+        let plane = input.pixel_count();
+        let mut data = vec![0u8; 4 * plane];
+        for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
+            let channel = faded
+                .channels()
+                .iter()
+                .find(|channel| channel.id == id)
+                .expect("channel");
+            data[c * plane..(c + 1) * plane].copy_from_slice(&channel.data.as_slice()[..plane]);
+        }
+        PixelBuffer {
+            width: input.width,
+            height: input.height,
+            channels: 4,
+            data: data.into(),
+        }
+    }
+
+    #[test]
+    fn blend_mode_and_opacity_shape_the_chain() {
+        let base = translucent();
+        let mut record = generic_record(&["gaussian-blur"], false);
+        let filtered = apply_smart_filter_chain(&base, std::slice::from_ref(&record), true);
+        assert_eq!(
+            filtered.data.to_vec(),
+            destructive(&base, &["gaussian-blur"])
+        );
+
+        record.opacity = 0;
+        let none = apply_smart_filter_chain(&base, std::slice::from_ref(&record), true);
+        assert_eq!(none.data, base.data, "opacity 0 is the exact input");
+
+        record.blend_mode = BlendMode::Multiply;
+        record.opacity = 50;
+        let blended = apply_smart_filter_chain(&base, std::slice::from_ref(&record), true);
+        assert_eq!(
+            blended.data,
+            fade_reference(&base, &filtered, BlendMode::Multiply, 50).data,
+            "Multiply at 50% matches Fade semantics"
+        );
+
+        record.blend_mode = BlendMode::Normal;
+        let faded = apply_smart_filter_chain(&base, std::slice::from_ref(&record), true);
+        assert_eq!(
+            faded.data,
+            fade_reference(&base, &filtered, BlendMode::Normal, 50).data,
+            "Normal at 50% matches Fade semantics"
+        );
+    }
+
+    #[test]
+    fn bake_applies_blend_options() {
+        let base = translucent();
+        let mut record = generic_record(&["gaussian-blur"], false);
+        record.blend_mode = BlendMode::Multiply;
+        record.opacity = 50;
+        let mut so = SmartObject::default();
+        so.smart_filters = vec![record.clone()];
+        so.smart_filters_enabled = true;
+        let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            rect: PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 8,
+                right: 8,
+            },
+            smart_object: Some(so),
+            ..Default::default()
+        });
+        let plane = base.pixel_count();
+        let channels: Vec<Channel> = [0i16, 1, 2, -1]
+            .into_iter()
+            .enumerate()
+            .map(|(c, id)| Channel {
+                id,
+                data: base.data[c * plane..(c + 1) * plane].to_vec().into(),
+            })
+            .collect();
+        let baked = bake_smart_source_preview(&layer, channels).expect("bakes");
+        let expected = apply_smart_filter_chain(&base, &[record], true);
+        for (c, id) in [0i16, 1, 2, -1].into_iter().enumerate() {
+            let channel = baked
+                .iter()
+                .find(|channel| channel.id == id)
+                .expect("baked channel");
+            assert_eq!(
+                channel.data.as_slice(),
+                &expected.data[c * plane..(c + 1) * plane]
+            );
+        }
+    }
+
+    #[test]
+    fn bake_refuses_malformed_preserved_blend_options() {
+        use pictura_codec::DescValue;
+        let desc = DescValue::Object {
+            name: String::new(),
+            class_id: b"null".to_vec(),
+            items: vec![(
+                b"filterFX".to_vec(),
+                DescValue::Object {
+                    name: String::new(),
+                    class_id: b"null".to_vec(),
+                    items: vec![(
+                        b"filterFXList".to_vec(),
+                        DescValue::List(vec![DescValue::Object {
+                            name: String::new(),
+                            class_id: b"null".to_vec(),
+                            items: vec![
+                                (b"filterID".to_vec(), DescValue::Long(4242)),
+                                (
+                                    b"blendOptions".to_vec(),
+                                    DescValue::Object {
+                                        name: String::new(),
+                                        class_id: b"null".to_vec(),
+                                        items: vec![(
+                                            b"Md  ".to_vec(),
+                                            DescValue::Enum {
+                                                kind: b"BlnM".to_vec(),
+                                                value: b"Zzzz".to_vec(),
+                                            },
+                                        )],
+                                    },
+                                ),
+                            ],
+                        }]),
+                    )],
+                },
+            )],
+        };
+        let mut data = b"soLD".to_vec();
+        data.extend_from_slice(&4u32.to_be_bytes());
+        data.extend_from_slice(&pictura_codec::write_descriptor(&desc));
+        while !data.len().is_multiple_of(4) {
+            data.push(0);
+        }
+        let mut so = SmartObject::default();
+        so.config_descriptor = data.into();
+        let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            rect: PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 8,
+                right: 8,
+            },
+            smart_object: Some(so),
+            ..Default::default()
+        });
+        let base = translucent();
+        let plane = base.pixel_count();
+        let channels: Vec<Channel> = [0i16, 1, 2, -1]
+            .into_iter()
+            .enumerate()
+            .map(|(c, id)| Channel {
+                id,
+                data: base.data[c * plane..(c + 1) * plane].to_vec().into(),
+            })
+            .collect();
+        assert!(
+            bake_smart_source_preview(&layer, channels).is_none(),
+            "a malformed preserved blendOptions refuses to bake"
+        );
+    }
+
+    #[test]
+    fn typed_blend_change_invalidates_chain_cache() {
+        let mut so = SmartObject::default();
+        so.kind = SmartObjectKind::Embedded;
+        so.set_payload(source_payload());
+        so.smart_filters = vec![distortion_filter()];
+        so.smart_filters_enabled = true;
+        let layer = |object: SmartObject| {
+            pictura_codec::layer_from_parts(pictura_core::LayerParts {
+                rect: PsdRect {
+                    top: 0,
+                    left: 0,
+                    bottom: 4,
+                    right: 4,
+                },
+                smart_object: Some(object),
+                ..Default::default()
+            })
+        };
+        let render = |object: SmartObject| {
+            let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
+            doc.layers = LayerStack::from_layers(vec![layer(object)]);
+            crate::composite_rgba(&doc)
+        };
+        let mut plain = so.clone();
+        plain.smart_filters.clear();
+        let plain_out = render(plain);
+        let full = render(so.clone());
+        let mut faded = so;
+        faded.smart_filters[0].opacity = 0;
+        let faded_out = render(faded);
+        assert_ne!(
+            full.data, plain_out.data,
+            "the filter changes the composite"
+        );
+        assert_eq!(
+            faded_out.data, plain_out.data,
+            "the typed opacity edit invalidates the chain cache"
+        );
     }
 }

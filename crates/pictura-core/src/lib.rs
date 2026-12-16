@@ -748,12 +748,27 @@ pub enum SmartObjectKind {
 /// `options` is the canonical re-serialization of the filter's `Fltr`
 /// descriptor. The preserved `SoLd` descriptor bytes remain the source of truth
 /// for re-emission, so this view is ignored while they exist.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmartFilter {
     pub filter_id: i32,
     pub name: String,
     pub enabled: bool,
     pub options: Plane<u8>,
+    pub blend_mode: BlendMode,
+    pub opacity: u8,
+}
+
+impl Default for SmartFilter {
+    fn default() -> Self {
+        Self {
+            filter_id: 0,
+            name: String::new(),
+            enabled: false,
+            options: Plane::default(),
+            blend_mode: BlendMode::Normal,
+            opacity: 100,
+        }
+    }
 }
 
 /// A smart filter stack's mask: the coverage that limits where the filters

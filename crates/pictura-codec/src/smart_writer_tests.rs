@@ -135,6 +135,7 @@ fn authored_smart_object_with_filter_round_trips() {
         name: crate::CAMERA_RAW_FILTER_NAME.to_string(),
         enabled: false,
         options: options.into(),
+        ..Default::default()
     }];
     so.filter_mask_enabled = false;
     so.filter_mask_linked = true;
@@ -179,6 +180,7 @@ fn authored_disabled_filter_group_round_trips() {
         name: crate::CAMERA_RAW_FILTER_NAME.to_string(),
         enabled: true,
         options: options.into(),
+        ..Default::default()
     }];
     so.smart_filters_enabled = false;
 

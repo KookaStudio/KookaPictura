@@ -455,7 +455,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       re-edits it
 - [x] Re-edit generic and Filter Gallery Smart Filters (#997): double-click
       reopens the dialog prefilled, after CS6's stacked-filters notice
-- [ ] Per-Smart-Filter blend mode and opacity (#998)
+- [x] Per-Smart-Filter blend mode and opacity (#998): each filter's
+      `blendOptions` carry its blend mode and opacity, rendered with Fade
+      semantics; Edit Smart Filter Blending Options… previews and commits it
 - [ ] Photoshop validation of authored filter masks (#999)
 - [ ] White filter mask without a selection and Add Filter Mask (#1000)
 - [ ] Lens Blur and Displace as Smart Filters (#1001)

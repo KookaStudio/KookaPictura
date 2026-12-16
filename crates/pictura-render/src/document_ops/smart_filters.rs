@@ -42,6 +42,7 @@ pub fn add_smart_filter(
             name: name.to_string(),
             enabled: true,
             options: options.to_vec().into(),
+            ..Default::default()
         },
     )
     .is_ok()

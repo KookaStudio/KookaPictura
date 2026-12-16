@@ -7,7 +7,12 @@
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QStandardItemModel>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTreeView>
 
 #include <functional>
@@ -15,8 +20,10 @@
 #include "frame.h"
 #include "commands.h"
 #include "pictura_raw_dialog.h"
+#include "smart_filter_blending_dialog.h"
 #include "panels/layers_panel.h"
 #include "panels/layers_panel_internal.h"
+#include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
@@ -40,6 +47,16 @@ QModelIndex indexForPath(QAbstractItemModel* model, const QString& path,
     }
     return {};
 }
+
+pictura::SmartFilterBlendingDialog* activeBlendingDialog()
+{
+    for (QWidget* widget : QApplication::topLevelWidgets()) {
+        if (auto* dialog = qobject_cast<pictura::SmartFilterBlendingDialog*>(widget)) {
+            return dialog;
+        }
+    }
+    return nullptr;
+}
 } // namespace
 
 class LayersSmartFiltersTest : public QObject {
@@ -55,6 +72,10 @@ private slots:
     void deleteFilterMaskFollowsTheMask();
     void editSmartFilterIsGatedOnKind();
     void editSmartFilterRequestsTheDialog();
+    void blendingOptionsDialogOpensPrefilled();
+    void blendingOptionsGateModes();
+    void blendingOptionsPreviewAndCancel();
+    void blendingOptionsCommitAndUndo();
     void menuTogglesAndClearsFilters();
     void filterRowDisablesAndDeletes();
     void smartFiltersListToggleSitsOnTheLayerRow();
@@ -235,9 +256,8 @@ void LayersSmartFiltersTest::smartFilterRowMenu()
                           QStringLiteral("Edit Smart Filter…"),
                           QStringLiteral("Disable Smart Filter"),
                           QStringLiteral("Delete Smart Filter")}));
-    // Blending options is a follow-up: shown, disabled.
-    QVERIFY(!panel->smartFilterMenuEnabledForTest(path + QStringLiteral("/@sf/0"),
-                                                  QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY(panel->smartFilterMenuEnabledForTest(path + QStringLiteral("/@sf/0"),
+                                                 QStringLiteral("Edit Smart Filter Blending Options…")));
     QVERIFY(window_->closeActiveDocument(false));
 }
 
@@ -315,6 +335,208 @@ void LayersSmartFiltersTest::editSmartFilterRequestsTheDialog()
     QCOMPARE(gotPath, path);
     QCOMPARE(gotIndex, 0);
     QVERIFY2(opened, "Edit Smart Filter… reopened the filter dialog");
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LayersSmartFiltersTest::blendingOptionsDialogOpensPrefilled()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    pictura::LayersPanel* panel =
+        window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && panel);
+    panel->setView(view);
+    panel->refresh();
+    QVERIFY(pictura::smart_filter_blend_apply(*view, path, 0, 40, QStringLiteral("mul ")));
+
+    bool seen = false;
+    bool checked = false;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeBlendingDialog();
+        if (!dialog) {
+            return;
+        }
+        seen = true;
+        auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("smartFilterBlendMode"));
+        auto* opacity = dialog->findChild<QSpinBox*>(QStringLiteral("smartFilterBlendOpacity"));
+        auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("smartFilterBlendPreview"));
+        checked = mode && mode->currentData().toString() == QStringLiteral("mul ")
+                  && opacity && opacity->value() == 40 && preview && preview->isChecked();
+        dialog->reject();
+    });
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(
+        path + QStringLiteral("/@sf/0"),
+        QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY2(seen, "the blending options dialog opened");
+    QVERIFY2(checked, "the dialog shows the stored mode, opacity, and Preview");
+    QCOMPARE(pictura::layer_smart_filter_blend_mode(*view, path, 0), QStringLiteral("mul "));
+    QCOMPARE(pictura::layer_smart_filter_opacity(*view, path, 0), 40);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LayersSmartFiltersTest::blendingOptionsGateModes()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    pictura::LayersPanel* panel =
+        window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && panel);
+    QVERIFY(pictura::convert_image_mode(*view, QStringLiteral("lab")));
+    QVERIFY(!pictura::smart_filter_blend_mode_allowed(*view, QStringLiteral("idiv")));
+    QVERIFY(pictura::smart_filter_blend_mode_allowed(*view, QStringLiteral("mul ")));
+    panel->setView(view);
+    panel->refresh();
+
+    bool seen = false;
+    bool checked = false;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeBlendingDialog();
+        if (!dialog) {
+            return;
+        }
+        seen = true;
+        auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("smartFilterBlendMode"));
+        auto* model = mode ? qobject_cast<QStandardItemModel*>(mode->model()) : nullptr;
+        if (!mode || !model) {
+            dialog->reject();
+            return;
+        }
+        checked = true;
+        for (const QString& key :
+             {QStringLiteral("idiv"), QStringLiteral("div "), QStringLiteral("lite"),
+              QStringLiteral("dark"), QStringLiteral("diff"), QStringLiteral("smud"),
+              QStringLiteral("fsub"), QStringLiteral("fdiv")}) {
+            const int index = mode->findData(key);
+            if (index < 0 || !model->item(index) || model->item(index)->isEnabled()) {
+                checked = false;
+                break;
+            }
+        }
+        dialog->reject();
+    });
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(
+        path + QStringLiteral("/@sf/0"),
+        QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY2(seen, "the blending options dialog opened on a Lab document");
+    QVERIFY2(checked, "modes disallowed in Lab are disabled in the combo");
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LayersSmartFiltersTest::blendingOptionsPreviewAndCancel()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    pictura::LayersPanel* panel =
+        window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && panel);
+    panel->setView(view);
+    panel->refresh();
+    const QImage before = view->image();
+    const int states = view->history_count();
+
+    bool seen = false;
+    bool previewChanged = false;
+    bool historyStable = false;
+    bool offRestored = false;
+    bool onChanged = false;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeBlendingDialog();
+        if (!dialog) {
+            return;
+        }
+        seen = true;
+        auto* opacity = dialog->findChild<QSpinBox*>(QStringLiteral("smartFilterBlendOpacity"));
+        auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("smartFilterBlendPreview"));
+        if (!opacity || !preview) {
+            dialog->reject();
+            return;
+        }
+        opacity->setValue(25);
+        previewChanged = view->image() != before;
+        historyStable = view->history_count() == states;
+        preview->setChecked(false);
+        offRestored = view->image() == before;
+        preview->setChecked(true);
+        onChanged = view->image() != before;
+        dialog->reject();
+    });
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(
+        path + QStringLiteral("/@sf/0"),
+        QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY2(seen, "the blending options dialog opened");
+    QVERIFY2(previewChanged, "changing opacity previews on the canvas");
+    QVERIFY2(historyStable, "preview records no history");
+    QVERIFY2(offRestored, "unchecking Preview restores the committed image");
+    QVERIFY2(onChanged, "rechecking Preview previews again");
+    QVERIFY(view->image() == before);
+    QCOMPARE(view->history_count(), states);
+    QCOMPARE(pictura::layer_smart_filter_blend_mode(*view, path, 0), QStringLiteral("norm"));
+    QCOMPARE(pictura::layer_smart_filter_opacity(*view, path, 0), 100);
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void LayersSmartFiltersTest::blendingOptionsCommitAndUndo()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    pictura::LayersPanel* panel =
+        window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && panel);
+    panel->setView(view);
+    panel->refresh();
+    const QImage before = view->image();
+    const int states = view->history_count();
+
+    bool seen = false;
+    QTimer::singleShot(0, [&] {
+        auto* dialog = activeBlendingDialog();
+        if (!dialog) {
+            return;
+        }
+        seen = true;
+        auto* mode = dialog->findChild<QComboBox*>(QStringLiteral("smartFilterBlendMode"));
+        auto* opacity = dialog->findChild<QSpinBox*>(QStringLiteral("smartFilterBlendOpacity"));
+        if (mode) {
+            mode->setCurrentIndex(mode->findData(QStringLiteral("mul ")));
+        }
+        if (opacity) {
+            opacity->setValue(40);
+        }
+        dialog->accept();
+    });
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(
+        path + QStringLiteral("/@sf/0"),
+        QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY2(seen, "the blending options dialog opened");
+    QCOMPARE(view->history_count(), states + 1);
+    QCOMPARE(view->history_label(view->history_index()),
+             QStringLiteral("Smart Filter Blending Options"));
+    QCOMPARE(pictura::layer_smart_filter_blend_mode(*view, path, 0), QStringLiteral("mul "));
+    QCOMPARE(pictura::layer_smart_filter_opacity(*view, path, 0), 40);
+    QVERIFY(view->image() != before);
+
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::layer_smart_filter_blend_mode(*view, path, 0), QStringLiteral("norm"));
+    QCOMPARE(pictura::layer_smart_filter_opacity(*view, path, 0), 100);
+    QVERIFY(view->image() == before);
+
+    const int afterUndo = view->history_count();
+    bool seenAgain = false;
+    QTimer::singleShot(0, [&] {
+        if (auto* dialog = activeBlendingDialog()) {
+            seenAgain = true;
+            dialog->accept();
+        }
+    });
+    QVERIFY(panel->triggerSmartFilterMenuActionForTest(
+        path + QStringLiteral("/@sf/0"),
+        QStringLiteral("Edit Smart Filter Blending Options…")));
+    QVERIFY2(seenAgain, "the blending options dialog reopened");
+    QCOMPARE(view->history_count(), afterUndo);
     QVERIFY(window_->closeActiveDocument(false));
 }
 
