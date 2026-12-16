@@ -11,6 +11,7 @@
 #include <QtGui/QAction>
 
 #include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 
@@ -89,6 +90,38 @@ void MenuRegistrar::wireWorkspaceCommands()
             == QMessageBox::Yes) {
             panels_->deleteWorkspace(name);
         }
+    });
+
+    // Not a CS6 command (#1714): a renamed workspace keeps its command id, so
+    // its shortcut and menu item state follow it.
+    commands_->setHandler(command_ids::WindowWorkspaceRename, [this]() {
+        if (!panels_) {
+            return;
+        }
+        const QStringList names = panels_->userWorkspaces();
+        if (names.isEmpty()) {
+            return;
+        }
+        bool ok = false;
+        const QString name = QInputDialog::getItem(dialogParent(), tr("Rename Workspace"),
+                                                   tr("Workspace:"), names, 0, false, &ok);
+        if (!ok) {
+            return;
+        }
+        const QString newName = QInputDialog::getText(dialogParent(), tr("Rename Workspace"),
+                                                      tr("Name:"), QLineEdit::Normal, name, &ok);
+        if (!ok) {
+            return;
+        }
+        const QString error = panels_->renameWorkspaceNameError(name, newName);
+        if (!error.isEmpty()) {
+            QMessageBox::warning(dialogParent(), tr("Rename Workspace"), error);
+            return;
+        }
+        panels_->renameWorkspace(name, newName);
+    });
+    commands_->setEnabledProvider(command_ids::WindowWorkspaceRename, [this]() {
+        return panels_ && !panels_->userWorkspaces().isEmpty();
     });
 
     if (QAction* newAction = commands_->action(command_ids::WindowWorkspaceNew)) {

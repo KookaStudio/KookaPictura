@@ -337,6 +337,8 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     floatingDocumentDocking_ = prefs.enableFloatingDocumentDocking;
     zoomResizesWindows_ = prefs.zoomResizesWindows;
     flickPanning_ = prefs.flickPanning;
+    // User workspace commands first: the stored bindings and menu items name them.
+    panels_->registerWorkspaceCommands();
     applyShortcutOverrides(prefs);
     loadGuideSession(state, prefs);
     loadViewSession(state);

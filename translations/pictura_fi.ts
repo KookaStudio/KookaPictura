@@ -840,6 +840,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Poista työtila…</translation>
     </message>
     <message>
+        <source>Rename Workspace…</source>
+        <translation>Nimeä työtila uudelleen…</translation>
+    </message>
+    <message>
         <source>Desaturate</source>
         <translation>Poista kylläisyys</translation>
     </message>
@@ -13954,6 +13958,14 @@ ID:%3</translation>
     <message>
         <source>Delete workspace &quot;%1&quot;?</source>
         <translation>Poista työtila &quot;%1&quot;?</translation>
+    </message>
+    <message>
+        <source>Rename Workspace</source>
+        <translation>Nimeä työtila uudelleen</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nimi:</translation>
     </message>
 </context>
 <context>

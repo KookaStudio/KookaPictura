@@ -62,5 +62,8 @@ bool menuSetExists(const QString& name);
 bool loadMenuSet(const QString& name, MenuSet* out);
 bool saveMenuSet(const MenuSet& set, QString* error = nullptr);
 bool deleteMenuSet(const QString& name);
+// Drops `key` from every saved set that holds it; a set without it is not
+// rewritten. Returns the names of the sets that could not be rewritten.
+QStringList removeItemFromMenuSets(const QString& key);
 
 } // namespace pictura

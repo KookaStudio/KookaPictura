@@ -599,6 +599,7 @@ pub(super) static ROWS: &[CommandSpec] = &[
     CommandSpec { id: "window.workspace.typography", path: &["Window", "Workspace", "Typography"], label: "Typography", shortcut: "", implemented: true, checkable: true },
     CommandSpec { id: "window.workspace.new", path: &["Window", "Workspace", "New Workspace…"], label: "New Workspace…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "window.workspace.delete", path: &["Window", "Workspace", "Delete Workspace…"], label: "Delete Workspace…", shortcut: "", implemented: true, checkable: false },
+    CommandSpec { id: "window.workspace.rename", path: &["Window", "Workspace", "Rename Workspace…"], label: "Rename Workspace…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "window.workspace.reset", path: &["Window", "Workspace", "Reset [Workspace]"], label: "Reset [Workspace]", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "window.workspace.keyboardShortcuts", path: &["Window", "Workspace", "Keyboard Shortcuts & Menus…"], label: "Keyboard Shortcuts & Menus…", shortcut: "", implemented: true, checkable: false },
     CommandSpec { id: "window.panels.3d", path: &["Window", "Panels", "3D"], label: "3D", shortcut: "", implemented: false, checkable: false },

@@ -67,6 +67,10 @@ void addSetHooks(PanelHost::Hooks& hooks, const std::unique_ptr<ShortcutSetContr
     hooks.captureMenuSet = [&menus](const QString& ws) { return menus->capture(ws); };
     hooks.applyMenuSet = [&menus](const QString& set) { menus->applyByName(set); };
     hooks.prepareMenu = [&menus](QMenu* menu) { menus->prepareMenu(menu); };
+    hooks.forgetCommand = [&shortcuts, &menus](const QString& id) {
+        shortcuts->forgetCommand(id);
+        menus->forgetCommand(id);
+    };
 }
 
 // One plain and one Shift shortcut per distinct slot letter; the toolbox

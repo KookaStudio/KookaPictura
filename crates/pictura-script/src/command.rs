@@ -267,7 +267,7 @@ static NON_RECORDABLE: &[&str] = &[
     "view.options",
     "window.workspace.essentials", "window.workspace.painting", "window.workspace.photography",
     "window.workspace.typography", "window.workspace.new", "window.workspace.delete",
-    "window.workspace.reset", "window.workspace.keyboardShortcuts",
+    "window.workspace.rename", "window.workspace.reset", "window.workspace.keyboardShortcuts",
     "window.uiSize", "window.uiEnlarge", "window.uiDecrease", "window.uiReset",
     "window.arrange.tile.all.vertically", "window.arrange.tile.all.horizontally",
     "window.arrange.2.up.horizontal", "window.arrange.2.up.vertical",

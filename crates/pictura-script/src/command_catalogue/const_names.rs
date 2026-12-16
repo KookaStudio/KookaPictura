@@ -297,6 +297,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("WindowWorkspaceTypography", "window.workspace.typography"),
     ("WindowWorkspaceNew", "window.workspace.new"),
     ("WindowWorkspaceDelete", "window.workspace.delete"),
+    ("WindowWorkspaceRename", "window.workspace.rename"),
     ("WindowWorkspaceReset", "window.workspace.reset"),
     ("WindowWorkspaceKeyboardShortcuts", "window.workspace.keyboardShortcuts"),
     ("WindowUiSize", "window.uiSize"),

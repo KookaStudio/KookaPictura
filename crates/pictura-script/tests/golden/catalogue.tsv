@@ -594,6 +594,7 @@ window.workspace.photography	Window/Workspace/Photography	Photography		1	1
 window.workspace.typography	Window/Workspace/Typography	Typography		1	1
 window.workspace.new	Window/Workspace/New Workspace…	New Workspace…		1	0
 window.workspace.delete	Window/Workspace/Delete Workspace…	Delete Workspace…		1	0
+window.workspace.rename	Window/Workspace/Rename Workspace…	Rename Workspace…		1	0
 window.workspace.reset	Window/Workspace/Reset [Workspace]	Reset [Workspace]		1	0
 window.workspace.keyboardShortcuts	Window/Workspace/Keyboard Shortcuts & Menus…	Keyboard Shortcuts & Menus…		1	0
 window.panels.3d	Window/Panels/3D	3D		0	0

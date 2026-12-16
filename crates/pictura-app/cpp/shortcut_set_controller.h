@@ -51,6 +51,9 @@ public:
     // match the active set) and returns the name the workspace remembers.
     QString capture(const QString& workspaceName);
     void applyByName(const QString& name);
+    // A command that no longer exists (a deleted user workspace): drop it
+    // from every saved set, so a later command with its id starts unbound.
+    void forgetCommand(const QString& id);
     // Edit > Keyboard Shortcuts, or Edit > Menus on the Menus tab.
     void showDialog(bool menus = false);
 

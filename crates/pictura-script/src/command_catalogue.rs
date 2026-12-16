@@ -248,6 +248,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "actions.reset",
         "window.workspace.new",
         "window.workspace.delete",
+        "window.workspace.rename",
         "window.workspace.keyboardShortcuts",
         "help.checkForUpdates",
         "help.system.info",
