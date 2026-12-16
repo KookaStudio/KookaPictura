@@ -1124,6 +1124,10 @@ void WorkspacesTest::menuSectionsAreExact()
     QVERIFY2(newAction < shortcuts, "the actions precede the additional items");
     QVERIFY2(delAction > user && delAction < shortcuts, "delete sits in the actions section");
     QVERIFY2(resetAction > user && resetAction < shortcuts, "reset sits in the actions section");
+    // [wsr_menu_section]
+    const int renameAction = labels.indexOf(QStringLiteral("Rename Workspace…"));
+    QVERIFY2(renameAction > delAction && renameAction < shortcuts,
+             "rename follows delete in the actions section");
 }
 
 void WorkspacesTest::windowPanelsReflectAppliedWorkspace()

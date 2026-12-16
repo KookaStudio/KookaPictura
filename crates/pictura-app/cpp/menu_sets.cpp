@@ -219,4 +219,19 @@ bool deleteMenuSet(const QString& name)
     return !name.isEmpty() && QFile::remove(menuSetFilePath(name));
 }
 
+QStringList removeItemFromMenuSets(const QString& key)
+{
+    QStringList failed;
+    for (const QString& name : menuSetNames()) {
+        MenuSet set;
+        if (!loadMenuSet(name, &set) || set.items.remove(key) == 0) {
+            continue;
+        }
+        if (!saveMenuSet(set)) {
+            failed.append(name);
+        }
+    }
+    return failed;
+}
+
 } // namespace pictura

@@ -913,6 +913,9 @@ gaps are the CS6 Extended 3D object and camera tools.
       support (#507)
 - [x] Shortcut sets: save and load, workspace-assigned, Summarize HTML, and
       Legacy Channel Shortcuts (#508)
+- [x] Shortcuts and Menus-tab state for user workspaces, kept across rename
+      and scrubbed from every set on delete; Rename Workspace… is not in CS6
+      (#1714). `crates/pictura-app/cpp/panel_host_workspace_commands.cpp`.
 - [x] Quick fill with Alt+Backspace and Ctrl+Backspace (#524)
 
 ## Engine and performance

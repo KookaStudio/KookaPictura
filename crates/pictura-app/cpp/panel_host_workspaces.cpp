@@ -677,6 +677,7 @@ void PanelHost::initWorkspaces(bool sessionHadLayout)
 
     workspacesInitialized_ = true;
     saveWorkspaceStore(workspaceStore_);
+    syncWorkspaceCommands();
     if (commands_) {
         commands_->refresh();
     }
@@ -858,6 +859,7 @@ bool PanelHost::createWorkspace(const QString& name, bool captureShortcuts, bool
     workspaceStore_.activeWorkspace = trimmed;
 
     saveWorkspaceStore(workspaceStore_);
+    syncWorkspaceCommands();
     if (commands_) {
         commands_->refresh();
     }
@@ -876,11 +878,18 @@ bool PanelHost::deleteWorkspace(const QString& name)
         return false;
     }
     const QString id = workspaceStore_.workspaces.at(index).id;
+    const bool user = workspaceStore_.workspaces.at(index).kind == kUserKind;
     workspaceStore_.workspaces.removeAt(index);
     // The index rewrite drops the record from every listing; the per-id file is
     // removed too so it cannot resurface.
     QFile::remove(workspaceStoreDir() + QLatin1Char('/') + id + QStringLiteral(".json"));
     saveWorkspaceStore(workspaceStore_);
+    syncWorkspaceCommands();
+    // Ids are reused, so a later workspace must not inherit this one's
+    // bindings or menu item state from any set.
+    if (user && hooks_.forgetCommand) {
+        hooks_.forgetCommand(workspaceCommandId(id));
+    }
     if (commands_) {
         commands_->refresh();
     }
@@ -910,12 +919,6 @@ void PanelHost::refreshWorkspaceMenu(QMenu* menu)
     if (!menu) {
         return;
     }
-    for (QAction* action : workspaceMenuActions_) {
-        menu->removeAction(action);
-        delete action;
-    }
-    workspaceMenuActions_.clear();
-
     // A preset the user deleted is hidden, not shown as a dead entry.
     static const struct {
         const char* command;
@@ -939,31 +942,8 @@ void PanelHost::refreshWorkspaceMenu(QMenu* menu)
         }
     }
 
-    // User workspaces join the presets section: insert before the first separator
-    // (the one after the preset commands), not into the actions section.
-    QAction* before = nullptr;
-    for (QAction* action : menu->actions()) {
-        if (action->isSeparator()) {
-            before = action;
-            break;
-        }
-    }
-    if (!before && commands_) {
-        before = commands_->action(command_ids::WindowWorkspaceNew);
-    }
-    for (const WorkspaceRecord& record : workspaceStore_.workspaces) {
-        if (record.kind != kUserKind) {
-            continue;
-        }
-        auto* action = new QAction(record.name, menu);
-        action->setCheckable(true);
-        action->setChecked(workspaceStore_.activeWorkspace == record.name);
-        const QString name = record.name;
-        connect(action, &QAction::triggered, this, [this, name]() { switchWorkspace(name); });
-        menu->insertAction(before, action);
-        workspaceMenuActions_.append(action);
-    }
-
+    // User workspaces are registry commands (syncWorkspaceCommands), placed
+    // in the presets section by the registry itself.
     updateWorkspaceSwitcher();
 }
 

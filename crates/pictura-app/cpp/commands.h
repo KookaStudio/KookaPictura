@@ -114,6 +114,15 @@ public:
              const QKeySequence& shortcut = QKeySequence(), bool implemented = false);
     void addSeparator(const QStringList& path);
 
+    // Runtime commands (user workspaces): insertAfter places the entry, and its
+    // live menu action, right after `afterId`; remove drops the entry, its
+    // action and everything keyed by its id; setLabel shows `label` verbatim
+    // (never translated, `&` kept literal) as the menu text and last path
+    // segment. Insert and remove emit commandsChanged().
+    void insertAfter(const CommandSpec& spec, const QString& afterId);
+    void remove(const QString& id);
+    void setLabel(const QString& id, const QString& label);
+
     void setHandler(const QString& id, std::function<void()> handler);
 
     // The mode-aware UI handler: it receives the dispatch mode and any recorded
@@ -211,6 +220,8 @@ public:
 Q_SIGNALS:
     // A command's bindings changed through setShortcuts().
     void shortcutsChanged(const QString& id);
+    // A command was inserted or removed at runtime.
+    void commandsChanged();
 
 private:
     bool hasHandler(const QString& id) const;
@@ -227,8 +238,11 @@ private:
         QList<QKeySequence> shortcuts;
         QList<QKeySequence> defaults;
         QString displayLabel;
+        // A separator entry's menu action, so a runtime insert can anchor on it.
+        QPointer<QAction> separator;
     };
     const Entry* entry(const QString& id) const;
+    QAction* createMenuAction(Entry& entry, QMenu* menu, QAction* before);
     std::vector<Entry> entries_;
     QHash<QString, std::function<void()>> handlers_;
     QHash<QString, std::function<void(const CommandContext&)>> contextHandlers_;

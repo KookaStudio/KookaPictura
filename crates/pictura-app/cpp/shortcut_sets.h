@@ -28,6 +28,9 @@ bool shortcutSetExists(const QString& name);
 bool loadShortcutSet(const QString& name, ShortcutSet* out);
 bool saveShortcutSet(const ShortcutSet& set, QString* error = nullptr);
 bool deleteShortcutSet(const QString& name);
+// Drops `commandId` from every saved set that binds it; a set without it is
+// not rewritten. Returns the names of the sets that could not be rewritten.
+QStringList removeCommandFromShortcutSets(const QString& commandId);
 // Empty when `name` may be saved; otherwise the reason it may not.
 QString shortcutSetNameError(const QString& name);
 QString defaultShortcutSetLabel();

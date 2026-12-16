@@ -144,7 +144,7 @@ CommandRegistry::CommandRegistry(QObject* parent) : QObject(parent) {}
 void CommandRegistry::add(const CommandSpec& spec)
 {
     entries_.push_back(Entry{spec, nullptr, bindingList(spec.shortcut),
-                             bindingList(spec.shortcut), commandDisplayText(spec.label)});
+                             bindingList(spec.shortcut), commandDisplayText(spec.label), {}});
 }
 
 void CommandRegistry::add(const QString& id, const QStringList& path, const QString& label,
@@ -157,14 +157,14 @@ void CommandRegistry::add(const QString& id, const QStringList& path, const QStr
     spec.shortcut = shortcut;
     spec.implemented = implemented;
     entries_.push_back(Entry{spec, nullptr, bindingList(shortcut),
-                             bindingList(shortcut), commandDisplayText(spec.label)});
+                             bindingList(shortcut), commandDisplayText(spec.label), {}});
 }
 
 void CommandRegistry::addSeparator(const QStringList& path)
 {
     CommandSpec spec;
     spec.path = path;
-    entries_.push_back(Entry{spec, nullptr, {}, {}, {}});
+    entries_.push_back(Entry{spec, nullptr, {}, {}, {}, {}});
 }
 
 void CommandRegistry::setHandler(const QString& id, std::function<void()> handler)
@@ -498,20 +498,103 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
             continue;
         }
         if (separator) {
-            parent->addSeparator();
+            entry.separator = parent->addSeparator();
             continue;
         }
 
-        QAction* item = parent->addAction(entry.displayLabel);
-        item->setData(entry.spec.id);
-        item->setShortcuts(entry.shortcuts);
-        item->setCheckable(entry.spec.checkable);
-        const QString id = entry.spec.id;
-        connect(item, &QAction::triggered, this, [this, id] { dispatch(id); });
-        entry.action = item;
+        entry.action = createMenuAction(entry, parent, nullptr);
     }
 
     refresh();
+}
+
+QAction* CommandRegistry::createMenuAction(Entry& entry, QMenu* menu, QAction* before)
+{
+    auto* item = new QAction(entry.displayLabel, menu);
+    item->setData(entry.spec.id);
+    item->setShortcuts(entry.shortcuts);
+    item->setCheckable(entry.spec.checkable);
+    const QString id = entry.spec.id;
+    connect(item, &QAction::triggered, this, [this, id] { dispatch(id); });
+    menu->insertAction(before, item);
+    return item;
+}
+
+void CommandRegistry::insertAfter(const CommandSpec& spec, const QString& afterId)
+{
+    std::size_t index = entries_.size();
+    for (std::size_t i = 0; i < entries_.size(); ++i) {
+        if (!entries_[i].spec.id.isEmpty() && entries_[i].spec.id == afterId) {
+            index = i + 1;
+            break;
+        }
+    }
+    const auto inserted = entries_.insert(
+        entries_.begin() + static_cast<std::ptrdiff_t>(index),
+        Entry{spec, nullptr, bindingList(spec.shortcut), bindingList(spec.shortcut),
+              commandDisplayText(spec.label), {}});
+    Entry& entry = *inserted;
+    const QStringList parentPath = spec.path.mid(0, spec.path.size() - 1);
+    if (QMenu* parent = parentPath.isEmpty() ? nullptr : menu(parentPath)) {
+        // Before the first later item of this menu that is in it now: menu
+        // customization takes hidden items out while the menu is closed, and
+        // the separator ending a section is always there.
+        QAction* before = nullptr;
+        const QList<QAction*> present = parent->actions();
+        for (auto it = inserted + 1; it != entries_.end() && !before; ++it) {
+            const bool separator = it->spec.id.isEmpty();
+            const QStringList itParent = separator ? it->spec.path : it->spec.path.mid(0, it->spec.path.size() - 1);
+            if (itParent != parentPath) {
+                continue;
+            }
+            QAction* candidate = separator ? it->separator.data() : it->action;
+            if (candidate && present.contains(candidate)) {
+                before = candidate;
+            }
+        }
+        entry.action = createMenuAction(entry, parent, before);
+    }
+    Q_EMIT commandsChanged();
+}
+
+void CommandRegistry::remove(const QString& id)
+{
+    for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+        if (it->spec.id.isEmpty() || it->spec.id != id) {
+            continue;
+        }
+        if (it->action) {
+            shortcutActions_.removeAll(it->action);
+            delete it->action;
+        }
+        entries_.erase(it);
+        handlers_.remove(id);
+        contextHandlers_.remove(id);
+        executors_.remove(id);
+        enabledProviders_.remove(id);
+        checkedProviders_.remove(id);
+        labelProviders_.remove(id);
+        Q_EMIT commandsChanged();
+        return;
+    }
+}
+
+void CommandRegistry::setLabel(const QString& id, const QString& label)
+{
+    for (Entry& entry : entries_) {
+        if (entry.spec.id.isEmpty() || entry.spec.id != id) {
+            continue;
+        }
+        entry.spec.label = label;
+        if (!entry.spec.path.isEmpty()) {
+            entry.spec.path.last() = label;
+        }
+        entry.displayLabel = QString(label).replace(QLatin1Char('&'), QStringLiteral("&&"));
+        if (entry.action) {
+            entry.action->setText(entry.displayLabel);
+        }
+        return;
+    }
 }
 
 QMenu* CommandRegistry::menu(const QStringList& canonicalPath) const

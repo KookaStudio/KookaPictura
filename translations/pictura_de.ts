@@ -840,6 +840,10 @@ GPU-Treiber: %5</translation>
         <translation>Arbeitsbereich löschen…</translation>
     </message>
     <message>
+        <source>Rename Workspace…</source>
+        <translation>Arbeitsbereich umbenennen…</translation>
+    </message>
+    <message>
         <source>Desaturate</source>
         <translation>Sättigung verringern</translation>
     </message>
@@ -13954,6 +13958,14 @@ ID: %3</translation>
     <message>
         <source>Delete workspace &quot;%1&quot;?</source>
         <translation>Löschen Sie den Arbeitsbereich &quot;%1&quot;?</translation>
+    </message>
+    <message>
+        <source>Rename Workspace</source>
+        <translation>Arbeitsbereich umbenennen</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Name:</translation>
     </message>
 </context>
 <context>

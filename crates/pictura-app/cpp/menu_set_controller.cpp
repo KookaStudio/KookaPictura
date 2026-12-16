@@ -50,10 +50,18 @@ void MenuSetController::applyPreferences(const Preferences& prefs)
 void MenuSetController::attachMenuBar(QMenuBar* menuBar)
 {
     customization_.setShortcutHost(menuBar->window());
-    for (const CommandInfo& info : commands_->describe()) {
-        if (QAction* action = commands_->action(info.id)) {
-            action->setProperty(MenuCustomization::kMenuKeyProperty, appMenuKey(info.id));
+    const auto keyActions = [this]() {
+        for (const CommandInfo& info : commands_->describe()) {
+            if (QAction* action = commands_->action(info.id)) {
+                action->setProperty(MenuCustomization::kMenuKeyProperty, appMenuKey(info.id));
+            }
         }
+    };
+    keyActions();
+    // A user workspace created later gets its menu action then.
+    if (!keysRuntimeCommands_) {
+        keysRuntimeCommands_ = true;
+        QObject::connect(commands_, &CommandRegistry::commandsChanged, commands_, keyActions);
     }
     for (QAction* top : menuBar->actions()) {
         if (QMenu* menu = top->menu()) {
@@ -107,6 +115,22 @@ void MenuSetController::applyByName(const QString& name)
     }
     customization_.setItems(set.items);
     name_ = applied;
+    hooks_.saveSession();
+}
+
+void MenuSetController::forgetCommand(const QString& id)
+{
+    const QString key = appMenuKey(id);
+    if (customization_.items().contains(key)) {
+        MenuItems items = customization_.items();
+        items.remove(key);
+        customization_.setItems(items);
+    }
+    const QStringList failed = removeItemFromMenuSets(key);
+    if (!failed.isEmpty()) {
+        hooks_.showMessage(
+            tr("The menu sets %1 could not be updated.").arg(failed.join(QStringLiteral(", "))), 8000);
+    }
     hooks_.saveSession();
 }
 

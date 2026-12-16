@@ -48,6 +48,9 @@ public:
     // it matches the active set) and returns the name the workspace remembers.
     QString capture(const QString& workspaceName);
     void applyByName(const QString& name);
+    // A command that no longer exists (a deleted user workspace): drop its
+    // item from the live customization and from every saved set.
+    void forgetCommand(const QString& id);
 
     void setUpTab(MenusTab& tab) const;
     void accept(const MenusTab& tab);
@@ -60,6 +63,7 @@ private:
     QString name_;
     MenuCustomization customization_;
     QSet<QString> missingWarned_;
+    bool keysRuntimeCommands_ = false;
 };
 
 } // namespace pictura
