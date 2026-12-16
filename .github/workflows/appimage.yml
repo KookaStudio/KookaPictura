@@ -5,7 +5,7 @@ name: appimage
 # release-please.yml calls this after it cuts a release (a release created with
 # GITHUB_TOKEN cannot trigger a `release:` workflow). Run it by hand to rebuild
 # or re-upload the asset for an existing tag. The release-please Release PR runs
-# the same build as a dry run and keeps the AppImage as a workflow artifact.
+# the same build as a dry run and keeps the AppImage and .zsync as workflow artifacts.
 # Feature PRs never run it.
 on:
   pull_request:
@@ -19,6 +19,7 @@ on:
       - packaging/**
       - .github/workflows/appimage.yml
       - .github/actions/linux-bundle/action.yml
+      - scripts/check-appimage-metadata.py
   workflow_call:
     inputs:
       tag:
@@ -59,6 +60,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       VERSION: ${{ inputs.tag || format('0.0.0~pr{0}', github.event.number) }}
+      HOMEPAGE: "https://github.com/${{ github.repository }}"
       # sccache, the same setup ci.yml uses.
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
@@ -70,12 +72,40 @@ jobs:
 
       - uses: ./.github/actions/linux-bundle
 
+      - name: Install zsync
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsync
+
+      - name: Stage AppImage metadata
+        run: |
+          python3 scripts/check-appimage-metadata.py stage \
+            --source packaging/pictura.desktop \
+            --dest AppDir/usr/share/applications/pictura.desktop \
+            --version "${VERSION#v}" \
+            --arch "${{ matrix.arch }}" \
+            --homepage "$HOMEPAGE"
+
       - name: Pack the AppImage
         env:
           NO_STRIP: "1"
         run: |
-          OUTPUT="KookaPictura-${VERSION#v}-${{ matrix.arch }}.AppImage" \
+          appimage="KookaPictura-${VERSION#v}-${{ matrix.arch }}.AppImage"
+          upinfo=$(python3 scripts/check-appimage-metadata.py update-info \
+            --owner "${GITHUB_REPOSITORY_OWNER}" \
+            --repo "${GITHUB_REPOSITORY#*/}" \
+            --arch "${{ matrix.arch }}")
+          OUTPUT="$appimage" \
+            LDAI_VERSION="${VERSION#v}" \
+            LDAI_UPDATE_INFORMATION="$upinfo" \
             "./linuxdeploy-${{ matrix.arch }}.AppImage" --appdir AppDir --output appimage
+          python3 scripts/check-appimage-metadata.py verify \
+            --desktop AppDir/pictura.desktop \
+            --desktop AppDir/usr/share/applications/pictura.desktop \
+            --version "${VERSION#v}" \
+            --arch "${{ matrix.arch }}" \
+            --homepage "$HOMEPAGE"
+          python3 scripts/check-appimage-metadata.py verify-zsync \
+            --zsync "$appimage.zsync" --appimage "$appimage"
+          grep -aF "$upinfo" "$appimage" >/dev/null
 
       # The runner has install-qt-action's Qt on the loader path, which can hide
       # a library linuxdeploy failed to bundle. Run from a clean container with
@@ -96,7 +126,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: appimage-${{ matrix.arch }}
-          path: KookaPictura-*-${{ matrix.arch }}.AppImage
+          path: |
+            KookaPictura-*-${{ matrix.arch }}.AppImage
+            KookaPictura-*-${{ matrix.arch }}.AppImage.zsync
           retention-days: 7
           if-no-files-found: error
 
@@ -118,4 +150,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$RELEASE_TAG" KookaPictura-*.AppImage --clobber
+        run: gh release upload "$RELEASE_TAG" KookaPictura-*.AppImage KookaPictura-*.AppImage.zsync --clobber

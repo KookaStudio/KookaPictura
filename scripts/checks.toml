@@ -32,6 +32,20 @@ local_full = true
 ci_guards = true
 
 [[check]]
+id = "appimage-metadata"
+scope = "guards"
+cost = "cheap"
+phase = "parallel"
+command = '''
+python3 scripts/check-appimage-metadata.py --self-check &&
+  python3 scripts/check-appimage-metadata.py
+'''
+script = "scripts/check-appimage-metadata.py"
+local_fast = true
+local_full = true
+ci_guards = true
+
+[[check]]
 id = "archive"
 scope = "guards"
 cost = "cheap"
