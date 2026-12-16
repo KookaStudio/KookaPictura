@@ -64,3 +64,15 @@ fn csf_round_trips_supported_settings() {
     bad[9] = 99;
     assert!(decode(&bad).is_err());
 }
+
+#[test]
+fn csf_extension_round_trips() {
+    let mut settings = decode(&fixture()).unwrap();
+    let extension = b"KPCS\x01policies-and-advanced";
+    settings.set_extension(extension);
+    assert_eq!(settings.extension(), Some(&extension[..]));
+    assert_eq!(settings.unsupported_keys(), [*b"zzzz"]);
+    let round_trip = decode(&encode(&settings).unwrap()).unwrap();
+    assert_eq!(round_trip.extension(), Some(&extension[..]));
+    assert_eq!(round_trip.unsupported_keys(), [*b"zzzz"]);
+}

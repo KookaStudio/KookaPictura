@@ -68,9 +68,10 @@ void PicturaMainWindow::applyColorSettings(PictureView* view)
         return;
     }
     view->set_color_policy(colorPolicy_);
-    pictura::set_color_settings(*view, cmykPolicy_, workingCmyk_, renderIntent_,
-                                blackPointCompensation_, useDither_, askMismatchOpen_,
-                                askMissingOpen_);
+    pictura::set_color_settings_profiles(*view, cmykPolicy_, grayPolicy_, workingCmykProfile_,
+                                         workingGrayProfile_, workingSpotProfile_, renderIntent_,
+                                         blackPointCompensation_, useDither_, askMismatchOpen_,
+                                         askMissingOpen_);
     pictura::set_picker_choice(*view, pickerChoice_);
     applyProofState(view);
 }
@@ -80,7 +81,10 @@ void PicturaMainWindow::showColorSettings()
     ColorSettingsValues values;
     values.rgbPolicy = colorPolicy_;
     values.cmykPolicy = cmykPolicy_;
-    values.workingCmyk = workingCmyk_;
+    values.grayPolicy = grayPolicy_;
+    values.workingCmyk = workingCmykProfile_;
+    values.workingGray = workingGrayProfile_;
+    values.workingSpot = workingSpotProfile_;
     values.renderIntent = renderIntent_;
     values.blackPointCompensation = blackPointCompensation_;
     values.useDither = useDither_;
@@ -95,7 +99,10 @@ void PicturaMainWindow::showColorSettings()
     const ColorSettingsValues out = dialog.values();
     colorPolicy_ = out.rgbPolicy;
     cmykPolicy_ = out.cmykPolicy;
-    workingCmyk_ = out.workingCmyk;
+    grayPolicy_ = out.grayPolicy;
+    workingCmykProfile_ = out.workingCmyk;
+    workingGrayProfile_ = out.workingGray;
+    workingSpotProfile_ = out.workingSpot;
     renderIntent_ = out.renderIntent;
     blackPointCompensation_ = out.blackPointCompensation;
     useDither_ = out.useDither;

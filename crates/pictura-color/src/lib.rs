@@ -13,6 +13,7 @@ use lcms2::{
     Intent as LcmsIntent, Locale, PixelFormat, Profile as LcmsProfile, ToneCurve, Transform,
 };
 
+mod builtin;
 pub mod chroma;
 mod cicp;
 pub mod model;
@@ -197,20 +198,6 @@ impl Profile {
     /// the exact profile (a PDF output intent).
     pub fn coated_cmyk_icc() -> &'static [u8] {
         COATED_CMYK_ICC
-    }
-
-    /// Gray with a 2.2 gamma tone curve and a D50 white.
-    pub fn gray_gamma22() -> Profile {
-        let white = CIExyY {
-            x: 0.34567,
-            y: 0.35850,
-            Y: 1.0,
-        };
-        Profile(
-            LcmsProfile::new_gray(&white, &ToneCurve::new(2.2))
-                .expect("built-in gray profile is valid"),
-            None,
-        )
     }
 
     /// Colour channels of the profile's data space: 1 gray, 3 RGB/Lab, 4 CMYK;

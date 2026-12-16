@@ -323,7 +323,10 @@ PicturaMainWindow::PicturaMainWindow(QWidget* parent, bool enableUpdateCheck,
     start_memory_eviction();
     colorPolicy_ = prefs.colorPolicy;
     cmykPolicy_ = prefs.cmykPolicy;
-    workingCmyk_ = prefs.workingCmyk;
+    grayPolicy_ = prefs.grayPolicy;
+    workingCmykProfile_ = prefs.workingCmykProfile;
+    workingGrayProfile_ = prefs.workingGrayProfile;
+    workingSpotProfile_ = prefs.workingSpotProfile;
     renderIntent_ = prefs.renderIntent;
     blackPointCompensation_ = prefs.blackPointCompensation;
     useDither_ = prefs.useDither;

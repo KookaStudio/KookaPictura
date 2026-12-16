@@ -67,7 +67,11 @@ fields! {
     "autoCorrection" / "autoCorrectionHighlight": i32 = 0xff_ff_ff;
     "color" / "colorPolicy": i32 = 0;
     "color" / "cmykPolicy": i32 = 0;
+    "color" / "grayPolicy": i32 = 0;
     "color" / "workingCmyk": i32 = 0;
+    "color" / "workingCmykProfile": String = "builtin:coated-cmyk".into();
+    "color" / "workingGrayProfile": String = "builtin:gray-gamma-2.2".into();
+    "color" / "workingSpotProfile": String = "builtin:dot-gain-20".into();
     "color" / "renderIntent": i32 = 1;
     "color" / "blackPointCompensation": bool = true;
     "color" / "useDither": bool = true;
@@ -267,7 +271,9 @@ fn normalize(key: &str, value: Json) -> Result<Json, String> {
                 .cloned()
                 .collect(),
         ),
-        "colorPolicy" | "cmykPolicy" | "nativeSaveCompatibility" => Json::from(bounded(0..=2, 0)),
+        "colorPolicy" | "cmykPolicy" | "grayPolicy" | "nativeSaveCompatibility" => {
+            Json::from(bounded(0..=2, 0))
+        }
         "flickPanning" => Json::from(bounded(0..=2, 0)),
         "renderIntent" => Json::from(bounded(0..=3, 1)),
         "pickerChoice" | "hudColorPicker" | "rawSettingsStore" => Json::from(bounded(0..=1, 0)),

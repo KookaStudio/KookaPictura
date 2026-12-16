@@ -377,7 +377,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] CMYK conversions use the document or working ICC profile (#809)
 - [x] Color Settings: working CMYK space, RGB/CMYK policies, conversion options,
       and profile warnings (#569)
-- [ ] Color Settings `.csf` save/load, Gray/Spot working spaces, and installed
+- [x] Color Settings `.csf` save/load, Gray/Spot working spaces, and installed
       profile discovery (#569)
 - [x] 32-bit Preview Options, the HDR colour picker, and the 32-bit Info
       readout (#570)

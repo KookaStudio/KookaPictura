@@ -284,7 +284,10 @@ void PicturaMainWindow::saveSession()
     prefs.cacheLevels = cache_levels();
     prefs.colorPolicy = colorPolicy_;
     prefs.cmykPolicy = cmykPolicy_;
-    prefs.workingCmyk = workingCmyk_;
+    prefs.grayPolicy = grayPolicy_;
+    prefs.workingCmykProfile = workingCmykProfile_;
+    prefs.workingGrayProfile = workingGrayProfile_;
+    prefs.workingSpotProfile = workingSpotProfile_;
     prefs.renderIntent = renderIntent_;
     prefs.blackPointCompensation = blackPointCompensation_;
     prefs.useDither = useDither_;
