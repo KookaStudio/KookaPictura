@@ -17,6 +17,7 @@ mod brush_tip;
 pub(super) mod clone_overlay;
 pub(super) mod fills;
 mod imp;
+mod mixer;
 mod patterns;
 
 use super::eyedropper_sample::sample_argb_scoped;
@@ -24,6 +25,7 @@ use super::qobject::PictureView;
 use brush_tip::intern_brush_tip;
 use clone_overlay::*;
 use imp::*;
+use mixer::*;
 use patterns::*;
 
 #[cxx_qt::bridge]
