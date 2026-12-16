@@ -32,7 +32,9 @@ panels. See [Showing and hiding panels](panels-menu.md) for the panel list.
 ## Workspace
 
 **Workspace** switches between saved panel layouts. The four built-in
-workspaces are Essentials, Painting, Photography and Typography.
+workspaces are Essentials, Painting, Photography and Typography. Workspaces
+you save are listed with them, and each one can be given a keyboard shortcut
+in Keyboard Shortcuts & Menus.
 
 | Command | Shortcut | What it does | More |
 |---|---|---|---|
@@ -42,6 +44,7 @@ workspaces are Essentials, Painting, Photography and Typography.
 | Typography | `—` | Switches to the Typography workspace. | [Guide](panels-menu.md) |
 | New Workspace… | `—` | Saves the current layout as a workspace. | [Guide](panels-menu.md) |
 | Delete Workspace… | `—` | Deletes a saved workspace. | [Guide](panels-menu.md) |
+| Rename Workspace… | `—` | Renames a saved workspace; its shortcut stays with it. Not in Photoshop CS6. | [Guide](panels-menu.md) |
 | Reset [Workspace] | `—` | Restores the current workspace's saved layout. | [Guide](panels-menu.md) |
 | Keyboard Shortcuts & Menus… | `—` | Opens the shortcut and menu editor. | [Guide](panels-menu.md) |
 
@@ -128,6 +131,7 @@ window.workspace.photography
 window.workspace.typography
 window.workspace.new
 window.workspace.delete
+window.workspace.rename
 window.workspace.reset
 window.workspace.keyboardShortcuts
 window.panels.3d
