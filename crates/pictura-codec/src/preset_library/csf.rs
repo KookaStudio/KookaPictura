@@ -8,6 +8,7 @@ pub use pictura_color::Intent;
 const HEADER_LEN: usize = 128;
 const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TAGS: usize = 256;
+const EXTENSION_KEY: [u8; 4] = *b"PtCs";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Space {
@@ -110,6 +111,15 @@ impl ColorSettingsFile {
         self.set_u32(b"dith", enabled.into());
     }
 
+    /// Pictura's private extension record, opaque to the Adobe-evidenced fields.
+    pub fn extension(&self) -> Option<&[u8]> {
+        self.get(&EXTENSION_KEY)
+    }
+
+    pub fn set_extension(&mut self, bytes: &[u8]) {
+        self.set(&EXTENSION_KEY, bytes.to_vec());
+    }
+
     pub fn unsupported_keys(&self) -> Vec<[u8; 4]> {
         self.tags
             .iter()
@@ -121,6 +131,7 @@ impl ColorSettingsFile {
                     }
                     b"cInt" => self.intent().is_some(),
                     b"kpc " | b"dith" => self.boolean(key).is_some(),
+                    key if *key == EXTENSION_KEY => true,
                     _ => false,
                 };
                 (!understood).then_some(*key)

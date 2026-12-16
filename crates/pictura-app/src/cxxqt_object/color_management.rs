@@ -2,7 +2,12 @@
 //! (their own bridge) so the central qobject declaration list stays under its
 //! size cap.
 
+mod bridge;
 mod imp;
+mod profiles;
+mod settings_file;
+
+pub use bridge::*;
 
 use super::hdr_preview::{
     hdr_canvas_image, hdr_preview_options, hdr_scene_pixel, hdr_swatch_argb,
@@ -30,7 +35,65 @@ pub mod ffi {
     }
 
     #[namespace = "pictura"]
+    struct ColorProfileRow {
+        id: QString,
+        name: QString,
+        installed: bool,
+        /// 0 RGB, 1 CMYK, 2 Gray, 3 Spot.
+        space: i32,
+    }
+
+    #[namespace = "pictura"]
+    struct ColorSettingsCsf {
+        rgb_profile: QString,
+        cmyk_profile: QString,
+        gray_profile: QString,
+        spot_profile: QString,
+        rgb_policy: i32,
+        cmyk_policy: i32,
+        gray_policy: i32,
+        render_intent: i32,
+        bpc: bool,
+        dither: bool,
+        ask_mismatch_open: bool,
+        ask_missing_open: bool,
+        text_gamma_enabled: bool,
+        text_gamma: f64,
+        error: QString,
+        unsupported: QStringList,
+    }
+
+    #[namespace = "pictura"]
     extern "Rust" {
+        /// The working-profile choices for a space: 0 RGB, 1 CMYK, 2 Gray,
+        /// 3 Spot; `-1` returns every space. Installed profiles appear when
+        /// `include_installed` is true.
+        fn color_profile_choices(space: i32, include_installed: bool) -> Vec<ColorProfileRow>;
+
+        /// The display name of a built-in or file profile id, or empty.
+        fn color_profile_name(id: &QString) -> QString;
+
+        /// Write the dialog's values as a `.csf`; empty on success, else error.
+        fn color_settings_csf_save(path: &QString, values: &ColorSettingsCsf) -> QString;
+
+        /// Read a `.csf` into Color Settings values; `error` is set on failure.
+        fn color_settings_csf_load(path: &QString) -> ColorSettingsCsf;
+
+        /// Store the working-profile selections and Gray policy on the view.
+        fn set_color_settings_profiles(
+            view: Pin<&mut PictureView>,
+            cmyk_policy: i32,
+            gray_policy: i32,
+            working_cmyk: &QString,
+            working_gray: &QString,
+            working_spot: &QString,
+            intent: i32,
+            bpc: bool,
+            dither: bool,
+            ask_mismatch: bool,
+            ask_missing: bool,
+        );
+        fn gray_policy(view: &PictureView) -> i32;
         fn hdr_preview_options(view: &PictureView) -> Vec<f64>;
         fn set_hdr_preview_options(
             view: Pin<&mut PictureView>,
