@@ -23,8 +23,8 @@ grid of one-step colour and tonal variations around the current pick, so the
 user can click toward a correction and watch the result build up.
 
 - **Menu.** `Image > Adjustments > Variations…`. It is dialog-only: CS6 offers
-  no Variations adjustment layer and no Adjustments-panel tile. A Smart Object
-  can take it as a Smart Filter in CS6; Pictura leaves that for #1860.
+  no Variations adjustment layer and no Adjustments-panel tile. On a Smart
+  Object it applies as a Smart Filter; on a raster layer it is destructive.
 - **Thumbnail grid.** Two reference thumbnails, **Original** and **Current
   Pick**, sit beside six clickable colour variations: **More Green**, **More
   Yellow**, **More Cyan**, **More Red**, **More Blue**, and **More Magenta**.
@@ -148,32 +148,39 @@ CS6's exact warning colours and clipping test are not published.
 ## Rust module mapping
 
 - `pictura-core::VariationsBand` / `VariationsParams` — the three tonal bands
-  and global saturation, in percent.
+  and global saturation, in percent, and the Smart Filter step slots
+  (`to_slots` / `from_slots`).
 - `pictura-adjust::variations` — validation, the band/lightness/saturation
   kernel, Grayscale handling, and `Adjustment::Variations`. Dialog-only, so
   `apply_native` refuses it.
-- `pictura-app::image_variations` bridge — preview, destructive apply, and
-  thumbnail rendering over a `PictureView`; the 13-double value vector is
-  `[shadows r,g,b,lightness, midtones …, highlights …, saturation]`.
-- No PSD encoding, adjustment-layer content, or Smart Filter record in this
-  change.
+- `pictura-app::image_variations` bridge — preview, destructive apply, Smart
+  Filter routing, and thumbnail rendering over a `PictureView`; the 13-double
+  value vector is `[shadows r,g,b,lightness, midtones …, highlights …,
+  saturation]`.
+- No PSD adjustment-layer encoding; on a Smart Object it is stored in the
+  Pictura-only generic PTFL record with a `variations` adjustment step.
 
 ## Qt6 component mapping
 
 | Proposal | Base | Responsibility |
 |---|---|---|
 | `VariationsDialog` | `QDialog` | Thumbnail grid, tone/Saturation radio group, Fine–Coarse slider, Show Clipping, Preview, OK / Cancel. |
-| `Image > Adjustments > Variations…` | Menu command | Opens the dialog over the active pixel layer; disabled at 16/32 bpc, Bitmap/Indexed, and on Smart Objects. |
+| `Image > Adjustments > Variations…` | Menu command | Opens the dialog over the active pixel layer or embedded 8-bpc Smart Object; disabled at 16/32 bpc and Bitmap/Indexed. |
 
 ## Data-model impact
 
-- **No adjustment layer / no PSD node.** Destructive command only.
-- **Undo.** OK commits one `"Variations"` history state of tile deltas; Cancel
-  and the dialog destructor cancel the live preview and restore the pre-dialog
-  pixels.
+- **No adjustment layer / no PSD adjustment key.** Destructive on a raster
+  layer; a Smart Filter on an embedded Smart Object.
+- **Undo.** OK commits one `"Variations"` history state of tile deltas (or one
+  Smart Filter entry); Cancel and the dialog destructor cancel the live preview
+  and restore the pre-dialog pixels.
 - **Selection.** The destructive apply is confined to the active selection by
-  the shared adjustment pipeline, like the other Image > Adjustments commands.
-- **Smart Filter.** Deferred to #1860.
+  the shared adjustment pipeline, like the other Image > Adjustments commands;
+  on a Smart Object a selection becomes the filter mask.
+- **Smart Filter.** On an embedded 8-bpc Smart Object, OK appends one
+  "Variations" Smart Filter stored in the Pictura-only generic PTFL record with
+  a `variations` adjustment step. Double-clicking the row reopens the dialog
+  prefilled and OK replaces the entry in place.
 
 ## Edge cases
 
@@ -192,7 +199,8 @@ CS6's exact warning colours and clipping test are not published.
   Clipping marks those pixels in the thumbnails.
 - **1-px / empty / huge documents** — the kernel is pointwise and tile-safe;
   thumbnails render from a reduced preview level.
-- **Smart Object** — disabled; applying as a Smart Filter is #1860.
+- **Smart Object** — enabled on an embedded 8-bpc Smart Object as a Smart
+  Filter; linked and legacy placed Smart Objects refuse it.
 
 ## Parity acceptance criteria
 
@@ -215,8 +223,12 @@ CS6's exact warning colours and clipping test are not published.
    undo restores the prior pixels.
 8. Given the dialog open, Original stays unchanged while Current Pick and the
    neighbour thumbnails refresh; Show Clipping marks clipped thumbnail pixels.
-9. Given a Smart Object, the command is disabled and no adjustment-layer or
-   Adjustments-panel entry exists.
+9. Given a Smart Object, no adjustment-layer or Adjustments-panel entry
+   exists; at 16/32 bpc the command is disabled.
+10. Given an embedded 8-bpc Smart Object, Variations is enabled, Cancel
+    restores the chain, OK appends one "Variations" Smart Filter with a
+    selection as mask, and double-clicking the row reopens the dialog prefilled
+    and replaces the entry in place.
 
 ## Sources
 
@@ -241,5 +253,3 @@ CS6's exact warning colours and clipping test are not published.
   *(inferred)*. *Resolves with:* a CS6 dialog capture.
 - **Presets.** Whether CS6's Load/Save Preset buttons belong in this dialog
   was not part of #1859; they are not implemented here.
-- **Smart Filter representation.** Variations as a Smart Filter is tracked by
-  #1860; its generic-record step and re-edit behavior are defined there.
