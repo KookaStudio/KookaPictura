@@ -6,11 +6,14 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
+#include <QtCore/QPointer>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QToolButton>
 
@@ -62,6 +65,17 @@ bool inRegistry(pictura::PicturaMainWindow& window, const QString& id, pictura::
     return false;
 }
 
+// The named user workspace's registry command id (empty when none).
+QString commandIdFor(pictura::PicturaMainWindow& window, const QString& name)
+{
+    for (const pictura::CommandInfo& info : window.registry()->describe()) {
+        if (info.id.startsWith(QStringLiteral("window.workspace.user-")) && info.label == name) {
+            return info.id;
+        }
+    }
+    return QString();
+}
+
 QStringList menuTexts(pictura::PicturaMainWindow& window)
 {
     QStringList texts;
@@ -98,6 +112,42 @@ void answerModal(std::function<bool(QWidget*)> handler)
         }
     });
     timer->start();
+}
+
+// Runs Window > Workspace > Rename Workspace…: picks `name` in the chooser
+// and enters `newName`. Returns false when a warning refused the name; the
+// chooser's choices go to `choices`.
+bool renameViaMenu(pictura::PicturaMainWindow& window, const QString& name, const QString& newName,
+                   QStringList* choices = nullptr)
+{
+    int step = 0;
+    bool refused = false;
+    QPointer<QWidget> handled;
+    auto* timer = new QTimer(qApp);
+    timer->setInterval(5);
+    QObject::connect(timer, &QTimer::timeout, timer, [&]() {
+        QWidget* modal = QApplication::activeModalWidget();
+        if (!modal || modal == handled) {
+            return;
+        }
+        handled = modal;
+        if (auto* input = qobject_cast<QInputDialog*>(modal)) {
+            if (step == 0 && choices) {
+                *choices = input->comboBoxItems();
+            }
+            input->setTextValue(step == 0 ? name : newName);
+            ++step;
+            input->accept();
+        } else if (auto* box = qobject_cast<QMessageBox*>(modal)) {
+            refused = true;
+            box->accept();
+        }
+    });
+    timer->start();
+    window.registry()->dispatch(QString::fromLatin1(pictura::command_ids::WindowWorkspaceRename));
+    timer->stop();
+    timer->deleteLater();
+    return step == 2 && !refused;
 }
 
 void click(KeyboardShortcutsDialog& dialog, const char* button)
@@ -251,7 +301,7 @@ void WorkspaceShortcutsTest::creatingWorkspaceAddsCommand()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(id.startsWith(QStringLiteral("window.workspace.user-")));
     pictura::CommandInfo info;
     QVERIFY(inRegistry(*window, id, &info));
@@ -269,7 +319,7 @@ void WorkspaceShortcutsTest::commandSwitchesWorkspace()
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
     window->switchWorkspaceForTest(kEssentials);
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(window->registry()->dispatch(id));
     QCOMPARE(window->activeWorkspaceForTest(), kAlpha);
     window->registry()->refresh();
@@ -281,7 +331,7 @@ void WorkspaceShortcutsTest::deletingWorkspaceRemovesCommand()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     window->switchWorkspaceForTest(kEssentials);
     QVERIFY(window->deleteWorkspaceForTest(kAlpha));
     QVERIFY(!inRegistry(*window, id));
@@ -296,10 +346,10 @@ void WorkspaceShortcutsTest::commandExistsAfterRestart()
     {
         auto window = pictura::test::makeMainWindow();
         QVERIFY(window->createWorkspaceForTest(kAlpha));
-        id = window->workspaceCommandIdForTest(kAlpha);
+        id = commandIdFor(*window, kAlpha);
     }
     auto relaunched = pictura::test::makeMainWindow();
-    QCOMPARE(relaunched->workspaceCommandIdForTest(kAlpha), id);
+    QCOMPARE(commandIdFor(*relaunched, kAlpha), id);
     pictura::CommandInfo info;
     QVERIFY(inRegistry(*relaunched, id, &info));
     QCOMPARE(info.label, kAlpha);
@@ -312,13 +362,13 @@ void WorkspaceShortcutsTest::renameKeepsPositionAndId()
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Beta")));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     const int position = menuTexts(*window).indexOf(kAlpha);
-    QVERIFY(window->renameWorkspaceForTest(kAlpha, kGamma));
+    QVERIFY(renameViaMenu(*window, kAlpha, kGamma));
     const QStringList texts = menuTexts(*window);
     QCOMPARE(texts.indexOf(kGamma), position);
     QVERIFY(!texts.contains(kAlpha));
-    QCOMPARE(window->workspaceCommandIdForTest(kGamma), id);
+    QCOMPARE(commandIdFor(*window, kGamma), id);
     pictura::CommandInfo info;
     QVERIFY(inRegistry(*window, id, &info));
     QCOMPARE(info.label, kGamma);
@@ -330,10 +380,10 @@ void WorkspaceShortcutsTest::renamingActiveWorkspaceUpdatesChrome()
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
     QCOMPARE(window->activeWorkspaceForTest(), kAlpha);
-    QVERIFY(window->renameWorkspaceForTest(kAlpha, kGamma));
+    QVERIFY(renameViaMenu(*window, kAlpha, kGamma));
     QCOMPARE(window->activeWorkspaceForTest(), kGamma);
     window->registry()->refresh();
-    QVERIFY(window->registry()->action(window->workspaceCommandIdForTest(kGamma))->isChecked());
+    QVERIFY(window->registry()->action(commandIdFor(*window, kGamma))->isChecked());
     auto* switcher = window->findChild<QToolButton*>(QStringLiteral("workspaceSwitcher"));
     QVERIFY(switcher);
     QCOMPARE(switcher->text(), kGamma);
@@ -351,11 +401,13 @@ void WorkspaceShortcutsTest::invalidRenameIsRefused()
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Beta")));
     for (const QString& bad : {QString(), QStringLiteral("   "), QStringLiteral("Painting"),
                                QStringLiteral("Beta")}) {
-        QVERIFY2(!window->renameWorkspaceForTest(kAlpha, bad), qPrintable(bad));
+        QVERIFY2(!renameViaMenu(*window, kAlpha, bad), qPrintable(bad));
     }
     QVERIFY(window->userWorkspacesForTest().contains(kAlpha));
     QVERIFY(menuTexts(*window).contains(kAlpha));
-    QVERIFY(!window->renameWorkspaceForTest(QStringLiteral("Painting"), kGamma));
+    QStringList choices;
+    QVERIFY(renameViaMenu(*window, kAlpha, kAlpha, &choices));
+    QCOMPARE(choices, (QStringList{kAlpha, QStringLiteral("Beta")}));
 }
 
 // [wsr_unavailable]
@@ -389,7 +441,7 @@ void WorkspaceShortcutsTest::renameSurvivesRestart()
             }
         }
         QVERIFY(!recordId.isEmpty());
-        QVERIFY(window->renameWorkspaceForTest(kAlpha, kGamma));
+        QVERIFY(renameViaMenu(*window, kAlpha, kGamma));
     }
     auto relaunched = pictura::test::makeMainWindow();
     QVERIFY(relaunched->userWorkspacesForTest().contains(kGamma));
@@ -412,7 +464,7 @@ void WorkspaceShortcutsTest::shortcutsDialogListsUserWorkspace()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) {
         QVERIFY(dialog.selectRowForTest(id));
         QCOMPARE(dialog.rowLabelForTest(id), kAlpha);
@@ -425,7 +477,7 @@ void WorkspaceShortcutsTest::userWorkspaceTakesShortcut()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) { bindF8(dialog, id); }));
     QCOMPARE(window->registry()->shortcuts(id), QList<QKeySequence>{key("Ctrl+Shift+F8")});
     window->switchWorkspaceForTest(kEssentials);
@@ -440,7 +492,7 @@ void WorkspaceShortcutsTest::bindingSurvivesRelaunch()
     {
         auto window = pictura::test::makeMainWindow();
         QVERIFY(window->createWorkspaceForTest(kAlpha));
-        id = window->workspaceCommandIdForTest(kAlpha);
+        id = commandIdFor(*window, kAlpha);
         QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) { bindF8(dialog, id); }));
         window->switchWorkspaceForTest(kEssentials);
     }
@@ -459,14 +511,14 @@ void WorkspaceShortcutsTest::bindingFollowsRename()
     {
         auto window = pictura::test::makeMainWindow();
         QVERIFY(window->createWorkspaceForTest(kAlpha));
-        id = window->workspaceCommandIdForTest(kAlpha);
+        id = commandIdFor(*window, kAlpha);
         QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) { bindF8(dialog, id); }));
-        QVERIFY(window->renameWorkspaceForTest(kAlpha, kGamma));
+        QVERIFY(renameViaMenu(*window, kAlpha, kGamma));
         window->switchWorkspaceForTest(kEssentials);
     }
     pictura::resetToolShortcuts();
     auto relaunched = pictura::test::makeMainWindow();
-    QCOMPARE(relaunched->workspaceCommandIdForTest(kGamma), id);
+    QCOMPARE(commandIdFor(*relaunched, kGamma), id);
     QVERIFY(runShortcuts(*relaunched, [&id](KeyboardShortcutsDialog& dialog) {
         QCOMPARE(dialog.rowLabelForTest(id), kGamma);
         QCOMPARE(dialog.rowShortcutForTest(id), QStringLiteral("Ctrl+Shift+F8"));
@@ -480,7 +532,7 @@ void WorkspaceShortcutsTest::shortcutSetCarriesBinding()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(pictura::saveShortcutSet(
         bindingSet(QStringLiteral("Keys"), {{id, QStringLiteral("Ctrl+Shift+F8")}})));
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) {
@@ -497,7 +549,7 @@ void WorkspaceShortcutsTest::deleteFreesLiveBinding()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) { bindF8(dialog, id); }));
     QVERIFY(pictura::loadPreferences().shortcuts.contains(id));
     window->switchWorkspaceForTest(kEssentials);
@@ -511,7 +563,7 @@ void WorkspaceShortcutsTest::deleteScrubsSavedShortcutSets()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     for (const QString& name : {QStringLiteral("One"), QStringLiteral("Two")}) {
         QVERIFY(pictura::saveShortcutSet(bindingSet(
             name, {{id, QStringLiteral("Ctrl+Shift+F8")}, {kNew, QStringLiteral("Ctrl+Alt+N")}})));
@@ -537,7 +589,7 @@ void WorkspaceShortcutsTest::reusedIdStartsUnbound()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString id = window->workspaceCommandIdForTest(kAlpha);
+    const QString id = commandIdFor(*window, kAlpha);
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) { bindF8(dialog, id); }));
     QVERIFY(pictura::saveShortcutSet(
         bindingSet(QStringLiteral("Keys"), {{id, QStringLiteral("Ctrl+Shift+F8")}})));
@@ -545,7 +597,7 @@ void WorkspaceShortcutsTest::reusedIdStartsUnbound()
     QVERIFY(window->deleteWorkspaceForTest(kAlpha));
 
     QVERIFY(window->createWorkspaceForTest(QStringLiteral("Beta")));
-    QCOMPARE(window->workspaceCommandIdForTest(QStringLiteral("Beta")), id);
+    QCOMPARE(commandIdFor(*window, QStringLiteral("Beta")), id);
     QVERIFY(window->registry()->shortcuts(id).isEmpty());
     QVERIFY(runShortcuts(*window, [&id](KeyboardShortcutsDialog& dialog) {
         chooseSet(dialog, QStringLiteral("Keys"));
@@ -558,7 +610,7 @@ void WorkspaceShortcutsTest::menusTabListsUserWorkspace()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString itemKey = pictura::appMenuKey(window->workspaceCommandIdForTest(kAlpha));
+    const QString itemKey = pictura::appMenuKey(commandIdFor(*window, kAlpha));
     QVERIFY(runMenusTab(*window, [&itemKey](MenusTab& tab) {
         QVERIFY(tab.hasRowForTest(itemKey));
         QVERIFY(tab.rowGroupForTest(itemKey).contains(QStringLiteral("Workspace")));
@@ -573,7 +625,7 @@ void WorkspaceShortcutsTest::hiddenUserWorkspaceLeavesMenu()
         auto window = pictura::test::makeMainWindow();
         QVERIFY(window->createWorkspaceForTest(kAlpha));
         window->switchWorkspaceForTest(kEssentials);
-        id = window->workspaceCommandIdForTest(kAlpha);
+        id = commandIdFor(*window, kAlpha);
         const QString itemKey = pictura::appMenuKey(id);
         QVERIFY(runMenusTab(*window, [&itemKey](MenusTab& tab) {
             tab.setRowVisibleForTest(itemKey, false);
@@ -595,7 +647,7 @@ void WorkspaceShortcutsTest::deleteScrubsMenuSets()
 {
     auto window = pictura::test::makeMainWindow();
     QVERIFY(window->createWorkspaceForTest(kAlpha));
-    const QString itemKey = pictura::appMenuKey(window->workspaceCommandIdForTest(kAlpha));
+    const QString itemKey = pictura::appMenuKey(commandIdFor(*window, kAlpha));
     const QString newKey = pictura::appMenuKey(kNew);
     pictura::MenuSet set;
     set.name = QStringLiteral("Lean");

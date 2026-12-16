@@ -226,8 +226,6 @@ public:
     QString workspaceNameError(const QString& name) const;
     // `window.workspace.<record id>`: a user workspace's registry command.
     static QString workspaceCommandId(const QString& recordId);
-    // The named user workspace's command id; empty for a built-in or unknown name.
-    QString workspaceCommandIdFor(const QString& name) const;
     // Adds the stored user workspaces' commands before the menus exist, so the
     // stored key bindings and menu customization find them (initWorkspaces
     // syncs them to the loaded store again).

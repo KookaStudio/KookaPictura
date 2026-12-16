@@ -188,16 +188,6 @@ bool PicturaMainWindow::deleteWorkspaceForTest(const QString& name)
     return panels_ && panels_->deleteWorkspace(name);
 }
 
-bool PicturaMainWindow::renameWorkspaceForTest(const QString& name, const QString& newName)
-{
-    return panels_ && panels_->renameWorkspace(name, newName);
-}
-
-QString PicturaMainWindow::workspaceCommandIdForTest(const QString& name) const
-{
-    return panels_ ? panels_->workspaceCommandIdFor(name) : QString();
-}
-
 QString PicturaMainWindow::workspaceNameErrorForTest(const QString& name) const
 {
     return panels_ ? panels_->workspaceNameError(name) : QString();

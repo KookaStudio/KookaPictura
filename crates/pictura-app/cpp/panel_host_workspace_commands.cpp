@@ -21,15 +21,6 @@ QString PanelHost::workspaceCommandId(const QString& recordId)
     return QStringLiteral("window.workspace.") + recordId;
 }
 
-QString PanelHost::workspaceCommandIdFor(const QString& name) const
-{
-    const int index = workspaceIndexOf(name);
-    if (index < 0 || workspaceStore_.workspaces.at(index).kind != kUserKind) {
-        return QString();
-    }
-    return workspaceCommandId(workspaceStore_.workspaces.at(index).id);
-}
-
 void PanelHost::registerWorkspaceCommands()
 {
     if (!workspacesInitialized_) {
