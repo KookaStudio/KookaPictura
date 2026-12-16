@@ -126,10 +126,11 @@ PROXIES = [
         "Canon_PowerShot_S90",
         "same 10 MP 1/1.7-inch Sony ICX685 CCD",
     ),
-    # The 600D's 18 MP sensor: its spectral matrices fit every body's camera
-    # JPEG within 2 to 5 dE, where each body's own single-scene JPEG fit
-    # misses the others' scenes by up to 20 (#1865). The 7D's only samples
-    # are sRAW, with no mosaic to fit.
+    # The 600D's 18 MP sensor: its spectral matrices miss every body's camera
+    # JPEG by 2 to 8 dE median (over the fit script's 4.0 limit on some, so
+    # approximate), where each body's own single-scene JPEG fit misses the
+    # others' scenes by up to 20 (#1865). The 7D was scored on two full-size
+    # raw.pixls.us files once its 5360 x 3516 plane took the sensor's phase.
     *(
         ("Canon", model, "Canon_EOS_600D", "same 18 MP APS-C CMOS")
         for model in (

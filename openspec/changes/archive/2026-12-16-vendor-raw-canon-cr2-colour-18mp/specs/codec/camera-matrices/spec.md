@@ -9,9 +9,11 @@ closely related, each row commented with its basis. The proxies SHALL be the
 Nikon D100 (as the D70), the Nikon D7100 (as the D5300, lower confidence),
 the Nikon Coolpix P7100 (as the Canon PowerShot S90), and the Canon EOS
 550D (Rebel T2i, Kiss X4), 60D, 1200D (Rebel T5, Kiss X70) and 7D (as the
-EOS 600D, the same 18 MP APS-C sensor, whose matrices reproduce each of
-those bodies' camera JPEGs better than their own single-scene fits do). Such
-matrices are approximate by construction.
+EOS 600D, the same 18 MP APS-C sensor). On each of those bodies' samples the
+600D's matrices miss the camera JPEG by less than the body's own
+single-scene fit misses the other samples, but they are not within the
+camera-JPEG fit's acceptance limit of 4 ΔE median: up to 5.3 median and
+10.8 p90. Such matrices are approximate by construction.
 
 #### Scenario: Proxy bodies take their sibling's matrices [camera_matrices_proxies]
 

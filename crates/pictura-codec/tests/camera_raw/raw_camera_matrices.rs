@@ -454,6 +454,9 @@ fn g1_x_mark_iii_cr2_decodes() {
 fn canon_18mp_cr2_decodes() {
     for (model, version) in [("Canon EOS 60D", 9), ("Canon EOS 7D", 7)] {
         let mut spec = spec(Some("Canon"), Some(model));
+        // Synthetic colour data: only the version and the as-shot record at
+        // word 63 are real-shaped. This checks the as-shot read and the decode
+        // route, not either camera's full layout or its sensor plane.
         let mut data = vec![7u16; 1346];
         data[0] = version;
         data[63..67].copy_from_slice(&[2189, 1024, 1024, 1574]);

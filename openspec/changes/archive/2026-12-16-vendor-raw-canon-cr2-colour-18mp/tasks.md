@@ -12,6 +12,8 @@
 
 - [x] 2.3 GUI walkthrough: File ▸ Open of the 550D, 60D, Rebel T5 and 1200D samples through Pictura Raw; the 1100D refused
 
+- [x] 2.4 Review: the EOS 7D's 5360 × 3516 plane takes the 18 MP phase (`cr2.rs`, unit and synthetic tests, corpus on two raw.pixls.us 7D files); the fit script's self-check reads a real-file fixture; the synthetic decode test says it is synthetic; the spec says the proxy sits outside the fit limit
+
 ## 3. Close
 - [x] 3.1 Corpus check on the real CR2s (550D, 60D, 1200D, Rebel T5 decode at 4600–5300 K; 1100D refused; 7D sRAW unreadable)
 - [x] 3.2 Follow-up issues: EOS 1100D colour (#1874), sRAW / mRAW decode (#1875)

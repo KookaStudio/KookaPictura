@@ -254,7 +254,10 @@ Rebel T5 and 1100D CR2s from raw.pixls.us and an owner-supplied 1100D CR2
 were fitted the same way (#1865) and rejected (the 18 MP fits because the
 600D's spectral matrices reproduce every 18 MP sample better); they are not
 committed and are named with their SHA-256 in
-`scripts/camera-jpeg-fits.json`.
+`scripts/camera-jpeg-fits.json`. Two full-size EOS 7D CR2s from raw.pixls.us
+checked the 7D's CFA phase and the 600D proxy (#1865); they are not committed
+either, and the fit script's self-check holds only a 60-word excerpt of
+three files' colour data (numbers, not image content).
 
 Fujifilm RAF files embed no matrix and rawtoaces-data covers no Fujifilm
 body. By owner decision (#1473) Fujifilm rows are fitted from each body's own

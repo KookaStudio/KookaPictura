@@ -379,6 +379,8 @@ fn cr2_18mp_plane_takes_its_phase() {
     for (plane, active, colors) in [
         (flat(5344, 3516), [152, 56, 5335, 3511], [1, 2, 0, 1]),
         (flat(5344, 3516), [153, 56, 5335, 3511], [2, 1, 1, 0]),
+        // The EOS 7D's plane (#1865).
+        (flat(5360, 3516), [168, 56, 5351, 3511], [1, 2, 0, 1]),
         (flat(5280, 3528), [84, 64, 5267, 3519], [0, 1, 1, 2]),
     ] {
         let size = (plane.width, plane.height);

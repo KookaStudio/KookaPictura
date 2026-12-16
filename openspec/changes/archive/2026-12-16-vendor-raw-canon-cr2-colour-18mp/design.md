@@ -40,10 +40,38 @@ chromaticity ΔE, the fit's own measure, untrimmed):
 | Rebel T5 fit | 10.65 / 26.17 | 2.84 / 4.54 | 1.19 / 4.15 | 2.98 / 4.21 |
 
 Each fit wins only on its own scene; the 600D's spectral matrices stay within
-2 to 5 everywhere. By owner decision all four bodies, with their regional
+2 to 5 median everywhere. That is better than any fit carried to another
+scene, not within the fit script's acceptance limit: the 550D's median (5.28)
+is over the 4.0 limit, and the p90 reaches 10.76, so the rows stay marked
+approximate. By owner decision all four bodies, with their regional
 names, take the 600D's rows through `PROXIES`, which now writes one row per
 source and basis. The three fits stay in `camera-jpeg-fits.json`, rejected on
 review by SHA-256 with that reason, so a rerun reproduces the table.
+
+## The EOS 7D
+
+The owner's 7D samples are sRAW, so the first version of this change took
+the 7D on the shared-sensor assumption alone. Review asked for a scored
+full-size file and for the phase fix to be checked, since #1476 keys it on
+the 5344 × 3516 plane. raw.pixls.us has two full-size 7D CR2s
+(`RAW_CANON_EOS_7D-raw.CR2`, ISO 1250, a user-defined picture style;
+`_MG_0001.CR2`, ISO 100, Landscape). Their plane is **5360 × 3516** with the
+active area at left 168, top 56, so the #1476 rule did not apply, and the
+600D matrices scored 92.2 and 82.4 ΔE median against the JPEGs: the wrong
+phase. Scored with each candidate phase:
+
+| Phase rule on 5360 × 3516 | RAW_CANON_EOS_7D-raw | _MG_0001 |
+|---|---|---|
+| none (before) | 92.20 / 98.85 | 82.39 / 133.50 |
+| one row lower | **8.03 / 13.38** | **4.85 / 16.49** |
+| one column over | 80.20 / 102.83 | 44.38 / 96.32 |
+| both | 91.38 / 98.27 | 82.42 / 134.89 |
+
+The 7D plane takes the same one-row shift, and the corpus test's preview
+correlation and green agreement pass on both files (they failed before). The
+first file's 8.03 reflects its user-defined picture style; the Landscape file
+sits in the other bodies' range. As-shot temperatures are 5165 K and 6490 K
+against the camera's recorded 5212 K and 6245 K.
 
 ## The 1100D
 

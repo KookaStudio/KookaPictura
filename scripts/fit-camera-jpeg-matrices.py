@@ -808,6 +808,31 @@ def self_check() -> None:
         assert found[24] == [1024 / 1500, 1.0, 1024 / 2300], (version, length)
     # Version 10 at another length is ColorData7, whose layout is not read.
     assert canon_presets(canon_words(10, 1312, 103)) == {}
+    # Words 63 to 122 copied from real files (raw.pixls.us EOS 550D IMG_4047,
+    # 60D IMG_2014, Rebel T5 IMG_0764), checked against ExifTool's reading of
+    # the same files: Daylight, Cloudy and Tungsten levels. The offsets above
+    # build their own words, so these catch a wrong Daylight word on their own.
+    real = {
+        (7, 1338): [2097, 1024, 1024, 1678, 4806, 2097, 1024, 1024, 1678, 4806, 1849, 1026, 1020, 1975, 3928, 645, 1170, 1170, 605, 3928, 2175, 1024, 1024, 1570, 5200, 2509, 1024, 1024, 1339, 7000, 2346, 1024, 1024, 1446, 6000, 1556, 1024, 1024, 2362, 3200, 1928, 1024, 1024, 2203, 3763, 2175, 1024, 1024, 1570, 5212, 2411, 1024, 1024, 1434, 6226, 2583, 1024, 1024, 1189, 9068],
+        (9, 1346): [2189, 1024, 1024, 1574, 5212, 2064, 1024, 1024, 1675, 4742, 1752, 1025, 1022, 1894, 3900, 669, 1170, 1170, 619, 3907, 2189, 1024, 1024, 1574, 5200, 2545, 1024, 1024, 1336, 7000, 2362, 1024, 1024, 1446, 6000, 1547, 1024, 1024, 2399, 3200, 1956, 1024, 1024, 2226, 3807, 1859, 1024, 1024, 1938, 4000, 2439, 1024, 1024, 1434, 6245, 1444, 1024, 1024, 3616, 2647],
+        (10, 1275): [2060, 1024, 1024, 1531, 5108, 2060, 1024, 1024, 1531, 5108, 1975, 1024, 1024, 1621, 4730, 1975, 1024, 1024, 1621, 4730, 1975, 1024, 1024, 1621, 4730, 1975, 1024, 1024, 1621, 4730, 1849, 1023, 1023, 1696, 4374, 634, 1170, 1170, 694, 4391, 2131, 1024, 1024, 1540, 5200, 2461, 1024, 1024, 1309, 7000, 2294, 1024, 1024, 1415, 6000, 1529, 1024, 1024, 2315, 3200],
+    }
+    exiftool = {
+        # Daylight (R, B), Cloudy (R, B), Tungsten (R, B); G = 1024.
+        (7, 1338): ((2175, 1570), (2346, 1446), (1556, 2362)),
+        (9, 1346): ((2189, 1574), (2362, 1446), (1547, 2399)),
+        (10, 1275): ((2131, 1540), (2294, 1415), (1529, 2315)),
+    }
+    for (version, length), excerpt in real.items():
+        words = [0] * length
+        words[0] = version
+        words[63 : 63 + len(excerpt)] = excerpt
+        found = canon_presets(struct.pack(f"<{length}H", *words))
+        (dr, db), (cr, cb), (tr, tb) = exiftool[(version, length)]
+        assert found[24] == [1024 / tr, 1.0, 1024 / tb], (version, found)
+        f = (1 / 5200 - 1 / D55) / (1 / 5200 - 1 / 6000)
+        d55 = [1024 / dr + f * (1024 / cr - 1024 / dr), 1.0, 1024 / db + f * (1024 / cb - 1024 / db)]
+        assert all(abs(a - b) < 1e-12 for a, b in zip(found[20], d55)), (version, found)
     print("fit-camera-jpeg-matrices: self-check OK")
 
 
