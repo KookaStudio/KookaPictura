@@ -581,7 +581,11 @@ gaps are the CS6 Extended 3D object and camera tools.
       `crates/pictura-codec/src/dng/develop.rs`,
       `crates/pictura-app/src/cxxqt_object/open_jobs/raw_open.rs`.
 - [ ] Open a raw file as a smart object (Shift+Open Image) (#1466)
-- [ ] CR2 CFA phase for the EOS 600D, so it takes its colour matrices (#1476)
+- [x] **CR2 phase on the 18 MP sensor** — a 5344 × 3516 plane (EOS 550D,
+      600D, 60D, 7D, 1200D) reads GBRG at its corner, checked against embedded
+      previews; the EOS 600D (Rebel T3i, Kiss X5) takes its spectral matrices
+      (#1476). `crates/pictura-codec/src/dng/cr2.rs`.
+- [ ] Colour for the remaining 18 MP Canon CR2 bodies (#1865)
 - [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
       independent CC0 RAW capture (#1525).
 - [ ] Colour for the remaining 89 Sony bodies (#1795)

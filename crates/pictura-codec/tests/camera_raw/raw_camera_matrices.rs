@@ -32,7 +32,7 @@ const A_XY: [f64; 2] = [0.44757, 0.40745];
 const D65_XY: [f64; 2] = [0.31271, 0.32902];
 
 /// The Exif model names of every camera the table seeds.
-const TABLE_MODELS: [&str; 14] = [
+const TABLE_MODELS: [&str; 15] = [
     "Canon EOS 400D DIGITAL",
     "Canon EOS-1D X Mark II",
     "Canon EOS-1Ds Mark II",
@@ -44,6 +44,7 @@ const TABLE_MODELS: [&str; 14] = [
     "Canon EOS 5D Mark II",
     "Canon EOS 5D Mark III",
     "Canon EOS 5D Mark IV",
+    "Canon EOS 600D",
     "Canon EOS M",
     "Canon PowerShot S90",
     "Canon EOS 6D Mark II",
@@ -132,10 +133,12 @@ fn matrix(v: [f64; 9]) -> Mat3 {
 
 #[test]
 fn known_canon_models_take_fitted_matrices() {
-    for model in TABLE_MODELS
-        .into_iter()
-        .chain(["Canon EOS 5DS R", "Canon EOS DIGITAL REBEL XTi"])
-    {
+    for model in TABLE_MODELS.into_iter().chain([
+        "Canon EOS 5DS R",
+        "Canon EOS DIGITAL REBEL XTi",
+        "Canon EOS REBEL T3i",
+        "Canon EOS Kiss X5",
+    ]) {
         let color = canon(model);
         assert!(
             color.color_matrix.iter().all(Option::is_some),
@@ -155,6 +158,9 @@ fn known_canon_models_take_fitted_matrices() {
     assert_eq!(canon("Canon EOS DIGITAL REBEL XTi").color_matrix, xti);
     assert_eq!(canon("Canon EOS Kiss Digital X").color_matrix, xti);
     assert_ne!(canon("Canon EOS 5DS").color_matrix, xti);
+    let t3i = canon("Canon EOS 600D").color_matrix;
+    assert_eq!(canon("Canon EOS REBEL T3i").color_matrix, t3i);
+    assert_eq!(canon("Canon EOS Kiss X5").color_matrix, t3i);
 }
 
 #[test]

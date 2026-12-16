@@ -27,8 +27,8 @@ Raw is approximate.
 
 #### Scenario: Known Canon models get both matrices [camera_matrices_lookup]
 
-- **WHEN** synthetic CR2s name make "Canon" and the models "Canon EOS 5DS", "Canon EOS 5DS R", "Canon EOS 400D DIGITAL", "Canon EOS DIGITAL REBEL XTi", "Canon EOS Kiss Digital X" and "Canon EOS-1Ds Mark III"
-- **THEN** each has both colour matrices with illuminants 17 and 21; the 5DS and 5DS R matrices are equal, the three 400D names give one matrix pair, and it differs from the 5DS's
+- **WHEN** synthetic CR2s name make "Canon" and the models "Canon EOS 5DS", "Canon EOS 5DS R", "Canon EOS 400D DIGITAL", "Canon EOS DIGITAL REBEL XTi", "Canon EOS Kiss Digital X", "Canon EOS-1Ds Mark III", "Canon EOS 600D", "Canon EOS REBEL T3i" and "Canon EOS Kiss X5"
+- **THEN** each has both colour matrices with illuminants 17 and 21; the 5DS and 5DS R matrices are equal, the three 400D names give one matrix pair, and it differs from the 5DS's, and the three 600D names give one matrix pair
 
 #### Scenario: An unknown camera keeps no matrices [camera_matrices_unknown]
 

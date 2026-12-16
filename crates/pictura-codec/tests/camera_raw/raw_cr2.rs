@@ -18,6 +18,8 @@ mod ljpeg_encode;
 #[allow(dead_code)]
 #[path = "raw/nef_builder.rs"]
 mod nef_builder;
+#[path = "raw/preview_phase.rs"]
+mod preview_phase;
 
 use builder::{dng, noise_plane, Codec, Options, Plane, Val};
 use cr2_builder::{cr2, subsample, Cr2};
@@ -368,6 +370,26 @@ fn cr2_reports_camera_tags() {
 }
 
 #[test]
+fn cr2_18mp_plane_takes_its_phase() {
+    let flat = |width: usize, height: usize| Plane {
+        width,
+        height,
+        samples: vec![512; width * height],
+    };
+    for (plane, active, colors) in [
+        (flat(5344, 3516), [152, 56, 5335, 3511], [1, 2, 0, 1]),
+        (flat(5344, 3516), [153, 56, 5335, 3511], [2, 1, 1, 0]),
+        (flat(5280, 3528), [84, 64, 5267, 3519], [0, 1, 1, 2]),
+    ] {
+        let size = (plane.width, plane.height);
+        let mut spec = Cr2::new(plane, 14);
+        spec.active = Some(active);
+        let image = read(&cr2(&spec)).expect("full-size CR2 reads");
+        assert_eq!(image.cfa.colors, colors, "{size:?} active {active:?}");
+    }
+}
+
+#[test]
 fn hostile_cr2s_fail_cleanly() {
     let valid = cr2(&Cr2::new(noise_plane(32, 8, 4095, 9), 12));
     read(&valid).expect("the uncut file reads");
@@ -448,6 +470,18 @@ fn cr2_corpus_reads_when_present() {
             "{}: the reported green positions disagree, {means:?}",
             path.display()
         );
+        // Green means cannot tell R from B; the camera's preview can.
+        match preview_phase::ifd0_strip(&bytes).and_then(|jpeg| {
+            preview_phase::best_phase(&image.samples, image.width, image.height, jpeg)
+        }) {
+            Some(best) => assert_eq!(
+                image.cfa.colors,
+                best,
+                "{}: the preview prefers another phase",
+                path.display()
+            ),
+            None => eprintln!("{}: no preview of the plane's orientation", path.display()),
+        }
         let max = image.samples.iter().copied().max().unwrap_or(0);
         let clipped = image.samples.iter().filter(|&&v| v == 65535).count();
         eprintln!(
