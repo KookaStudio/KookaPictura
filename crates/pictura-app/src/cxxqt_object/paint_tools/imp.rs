@@ -1,5 +1,7 @@
 use super::*;
 
+use super::brush_tip::media_config;
+
 use super::super::helpers::{
     active_layer_visible, active_mask_target, active_pixel_layer, mask_stroke_config,
     paint_mode_from, rgba_from_argb, stroke_selection_clip,
@@ -23,7 +25,6 @@ use pictura_paint::eraser::{
     begin_erase, ensure_alpha, magic_erase, BackgroundEraseOptions, EraserMode,
 };
 use pictura_paint::focus::{Focus, FocusOptions, RetouchMode};
-use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::mixer::MixerOptions;
 use pictura_paint::replace::{Limits, ReplaceMode, Sampling};
 use pictura_paint::smudge::SmudgeOptions;
@@ -216,28 +217,6 @@ pub(super) fn tip_config(tip: &PaintTip) -> StrokeConfig {
         ..StrokeConfig::default()
     }
     .sanitized()
-}
-
-fn media_config(tip: &PaintTip) -> Option<MediaTip> {
-    let percent = |value: i32| value.clamp(0, 100) as u8;
-    match tip.media.kind {
-        1 => Some(MediaTip::Erodible(ErodibleTip {
-            shape: match tip.media.shape {
-                1 => ErodibleShape::Flat,
-                2 => ErodibleShape::Round,
-                _ => ErodibleShape::Point,
-            },
-            softness: percent(tip.media.softness),
-            wear: tip.media.wear as f32,
-        })),
-        2 => Some(MediaTip::Airbrush(AirbrushTip {
-            distortion: percent(tip.media.distortion),
-            granularity: percent(tip.media.granularity),
-            spatter_size: percent(tip.media.spatter_size),
-            spatter_amount: percent(tip.media.spatter_amount),
-        })),
-        _ => None,
-    }
 }
 
 pub(super) fn paint_dab_pose(
