@@ -138,6 +138,9 @@ public:
     // through `params`; a cancelled dialog returns false.
     bool executeRecorded(const QString& id, CommandParams* params, CommandMode mode);
     QString lastError() const { return lastError_; }
+    // An executor names why it refused replay before returning false;
+    // lastError() then carries the reason.
+    void refuseReplay(const QString& reason) { replayReason_ = reason; }
 
     // Mark an already-added command as implemented (used to light up leaves
     // registered as stubs once their handler is wired).
@@ -230,6 +233,7 @@ private:
     QHash<QString, std::function<void()>> handlers_;
     QHash<QString, std::function<void(const CommandContext&)>> contextHandlers_;
     QHash<QString, CommandExecutor> executors_;
+    QString replayReason_;
     CommandRecordingSink recordingSink_;
     QString lastError_;
     QHash<QString, std::function<bool()>> enabledProviders_;

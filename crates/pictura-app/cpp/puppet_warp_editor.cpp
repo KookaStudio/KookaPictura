@@ -364,6 +364,36 @@ void PuppetWarpEditor::end() {
 }
 bool PuppetWarpEditor::active() const { return state_->session.has_value(); }
 bool PuppetWarpEditor::current() const { const auto& s = *state_; return s.session && s.view && s.canvas && puppet_warp_current(*s.view, **s.session); }
+bool PuppetWarpEditor::seed(const QString& params) {
+    auto& s = *state_;
+    if (!current()) {
+        return false;
+    }
+    const auto packed = puppet_warp_seed(**s.session, params);
+    if (packed.size() < 3 || (packed.size() - 3) % 6 != 0) {
+        return false;
+    }
+    s.reset();
+    {
+        const QSignalBlocker a(s.mode), b(s.density), c(s.expansion);
+        s.mode->setCurrentIndex(int(packed[0]));
+        s.density->setCurrentIndex(int(packed[1]));
+        s.expansion->setValue(int(packed[2]));
+    }
+    for (std::size_t i = 3; i + 5 < packed.size(); i += 6) {
+        const double angle = packed[i + 4];
+        const auto ordinal = unsigned(packed[i + 5]);
+        s.pins.items.append(Pin{{packed[i], packed[i + 1]}, {packed[i + 2], packed[i + 3]},
+            std::isnan(angle) ? std::nullopt : std::optional<double>(angle), ordinal});
+        s.nextOrdinal = std::max(s.nextOrdinal, ordinal + 1);
+    }
+    s.meshDirty = true;
+    s.sync();
+    s.rebuild();
+    return s.ready;
+}
+bool PuppetWarpEditor::changed() const { return state_->ready && state_->changed; }
+QString PuppetWarpEditor::recorded() const { const auto& s = *state_; return s.session ? QString(puppet_warp_record(**s.session)) : QString(); }
 bool PuppetWarpEditor::commit() { auto& s = *state_; s.finishDrag(); s.rebuild(); return s.ready && current() && puppet_warp_commit(*s.view, **s.session); }
 void PuppetWarpEditor::press(QPointF doc, Qt::KeyboardModifiers modifiers) {
     auto& s = *state_; if (!current() || s.hidden) return;

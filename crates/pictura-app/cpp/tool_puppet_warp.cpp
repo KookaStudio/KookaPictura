@@ -66,6 +66,10 @@ bool ToolController::commitPuppetWarp()
     if (!puppetWarp_->commit()) {
         return false;
     }
+    const QString params = puppetWarp_->changed() ? puppetWarp_->recorded() : QString();
+    if (!params.isEmpty()) {
+        emit puppetWarpCommitted(params);
+    }
     cancelPuppetWarp();
     return true;
 }
@@ -76,7 +80,13 @@ bool ToolController::discardPuppetWarp()
         return false;
     }
     puppetWarp_->end();
+    emit puppetWarpEnded();
     return true;
+}
+
+bool ToolController::seedPuppetWarp(const QString& params)
+{
+    return puppetWarpActive() && puppetWarp_->seed(params);
 }
 
 void ToolController::cancelPuppetWarp()

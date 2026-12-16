@@ -194,6 +194,7 @@ private:
     ToolController* tools_ = nullptr;
     QMetaObject::Connection toolChangedConnection_;
     QMetaObject::Connection pathContextChangedConnection_;
+    QMetaObject::Connection puppetWarpRecordConnection_;
     QMenuBar* menuBar_ = nullptr;
     QPointer<QMenu> documentMenu_;
     QPointer<QMenu> windowMenu_;

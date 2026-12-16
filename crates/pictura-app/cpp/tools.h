@@ -510,6 +510,9 @@ public:
     bool beginFreeTransform(const QString& path);
     PuppetWarpEditor* puppetWarpEditor();
     bool beginPuppetWarp();
+    // Load a recorded Action step's params into the open session; false when
+    // they cannot apply to its target.
+    bool seedPuppetWarp(const QString& params);
     bool commitPuppetWarp();
     void cancelPuppetWarp();
     bool puppetWarpActive() const;
@@ -679,6 +682,10 @@ signals:
     // A Free Transform session began, ended, or changed (a canvas gesture, a
     // pivot press, or an options-bar setter); the options bar re-reads it.
     void transformChanged();
+    // A changed Puppet Warp mesh was applied; `params` is its Action step (JSON).
+    void puppetWarpCommitted(const QString& params);
+    // The Puppet Warp session ended by Apply, Cancel, or teardown.
+    void puppetWarpEnded();
     // A canvas context menu asks the frame to open the toolbox Zoom preset
     // menu, the options-bar Brush Preset picker, or isolation mode.
     void zoomMenuRequested(const QPoint& globalPos);

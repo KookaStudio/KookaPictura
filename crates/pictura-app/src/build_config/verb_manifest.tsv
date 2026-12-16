@@ -1264,7 +1264,10 @@ free	puppet_warp_current	puppet_warp_current	api/transform_bridge.h	pictura_app/
 free	puppet_warp_frame	puppet_warp_frame	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_hit	puppet_warp_hit	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_pin_angle	puppet_warp_pin_angle	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_record	puppet_warp_record	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_render	puppet_warp_render	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_replay	puppet_warp_replay	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
+free	puppet_warp_seed	puppet_warp_seed	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_size	puppet_warp_size	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_triangles	puppet_warp_triangles	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
 free	puppet_warp_workspace_damage	puppet_warp_workspace_damage	api/transform_bridge.h	pictura_app/src/cxxqt_object/impl_transform/bridge.cxxqt.h
