@@ -19,6 +19,8 @@
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
 
+#include <QtCore/QEventLoop>
+#include <QtCore/QJsonDocument>
 #include <QtWidgets/QMenu>
 
 namespace pictura {
@@ -27,12 +29,19 @@ void MenuRegistrar::setTools(ToolController* tools)
 {
     disconnect(toolChangedConnection_);
     disconnect(pathContextChangedConnection_);
+    disconnect(puppetWarpRecordConnection_);
     tools_ = tools;
     if (tools_) {
         toolChangedConnection_ = connect(tools_, &ToolController::activeToolChanged,
                                          commands_, &CommandRegistry::refresh);
         pathContextChangedConnection_ = connect(tools_, &ToolController::pathTransformContextChanged,
                                                 commands_, &CommandRegistry::refresh);
+        puppetWarpRecordConnection_ = connect(
+            tools_, &ToolController::puppetWarpCommitted, commands_, [this](const QString& params) {
+                CommandParams command;
+                command.values = QJsonDocument::fromJson(params.toUtf8()).object();
+                commands_->recordCommand(command_ids::EditPuppetWarp, command);
+            });
     }
     commands_->refresh();
 }
@@ -101,10 +110,53 @@ void MenuRegistrar::wireTransformMenu()
             && puppet_warp_available(*view);
     };
     commands_->setEnabledProvider(command_ids::EditPuppetWarp, puppetTargetable);
-    commands_->setHandler(command_ids::EditPuppetWarp, [this, puppetTargetable]() {
-        if (puppetTargetable() && tools_->beginPuppetWarp()) {
-            refresh();
+    // Modal replay seeds the workspace with the recorded step and waits for
+    // the session to end: Apply confirms the edited params, anything else
+    // cancels playback.
+    commands_->setContextHandler(command_ids::EditPuppetWarp,
+                                 [this, puppetTargetable](const CommandContext& context) {
+        if (!puppetTargetable() || !tools_->beginPuppetWarp()) {
+            return;
         }
+        refresh();
+        if (context.mode != CommandMode::Modal) {
+            return;
+        }
+        const QString recorded = QString::fromUtf8(
+            QJsonDocument(context.params.values).toJson(QJsonDocument::Compact));
+        if (!tools_->seedPuppetWarp(recorded)) {
+            tools_->cancelPuppetWarp();
+            refresh();
+            return;
+        }
+        QEventLoop loop;
+        QString confirmed;
+        connect(tools_, &ToolController::puppetWarpCommitted, &loop,
+                [&confirmed](const QString& params) { confirmed = params; });
+        connect(tools_, &ToolController::puppetWarpEnded, &loop, &QEventLoop::quit);
+        if (tools_->puppetWarpActive()) {
+            loop.exec();
+        }
+        refresh();
+        if (!confirmed.isEmpty() && context.outParams && context.applied) {
+            context.outParams->values = QJsonDocument::fromJson(confirmed.toUtf8()).object();
+            *context.applied = true;
+        }
+    });
+    commands_->setExecutor(command_ids::EditPuppetWarp, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document() || (tools_ && tools_->transformPending())) {
+            commands_->refuseReplay(QStringLiteral("no eligible Puppet Warp target is active"));
+            return false;
+        }
+        const QString reason = QString(puppet_warp_replay(
+            *view, QString::fromUtf8(QJsonDocument(params.values).toJson(QJsonDocument::Compact))));
+        if (!reason.isEmpty()) {
+            commands_->refuseReplay(reason);
+            return false;
+        }
+        refresh();
+        return true;
     });
 
     const struct {

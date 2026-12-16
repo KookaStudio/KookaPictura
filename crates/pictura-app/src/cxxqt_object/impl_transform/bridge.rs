@@ -275,5 +275,13 @@ pub mod ffi {
             h: i32,
         ) -> QImage;
         fn puppet_warp_commit(view: Pin<&mut PictureView>, session: &PuppetWarpSession) -> bool;
+        /// The applied session as Action params (JSON), empty without a solved mesh.
+        fn puppet_warp_record(session: &PuppetWarpSession) -> QString;
+        /// Recorded params mapped onto this session's target:
+        /// `[mode, density, expansion, pins…]`, empty when they cannot apply.
+        fn puppet_warp_seed(session: &PuppetWarpSession, params: &QString) -> Vec<f64>;
+        /// Apply recorded params to the current target headlessly; empty on
+        /// success, otherwise the reason nothing changed.
+        fn puppet_warp_replay(view: Pin<&mut PictureView>, params: &QString) -> QString;
     }
 }

@@ -7,7 +7,7 @@ use crate::cxxqt_object::qobject::PictureView;
 use crate::cxxqt_object::state::PictureViewRust;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QImage, QRect};
+use cxx_qt_lib::{QImage, QRect, QString};
 use pictura_codec::{
     encode_puppet_warp_filter, PuppetWarpFilter, PuppetWarpPin, PUPPET_WARP_FILTER_ID,
     PUPPET_WARP_FILTER_NAME,
@@ -16,6 +16,7 @@ use pictura_core::memory::{governor, Reservation};
 use pictura_core::{Document, PixelBuffer, PsdRect, SmartFilter, VectorSubpath};
 use pictura_ops::puppet_warp::{Mesh, Pin as MeshPin};
 
+mod replay;
 mod surface;
 mod target;
 
@@ -712,6 +713,51 @@ pub fn puppet_warp_commit(mut view: Pin<&mut PictureView>, session: &PuppetWarpS
             !matches!(outcome, Edit::None)
         }
     }
+}
+
+/// The applied session as an Action step's params (JSON), or empty when the
+/// session has no solved mesh.
+pub fn puppet_warp_record(session: &PuppetWarpSession) -> QString {
+    let encoded = session
+        .snapshot
+        .as_ref()
+        .zip(session.spec.as_ref())
+        .and_then(|(snap, spec)| replay::encode(spec, snap.size()));
+    QString::from(
+        encoded
+            .map_or_else(String::new, |value| value.to_string())
+            .as_str(),
+    )
+}
+
+/// A recorded step's options and pins for this session's target:
+/// `[mode, density, expansion, pins…]` with pins packed as for
+/// `puppet_warp_configure`, or empty when the params cannot apply.
+pub fn puppet_warp_seed(session: &PuppetWarpSession, params: &QString) -> Vec<f64> {
+    let Some(snap) = session.snapshot.as_ref() else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str(&params.to_string()) else {
+        return Vec::new();
+    };
+    replay::decode(&value, snap.size()).map_or_else(
+        |_| Vec::new(),
+        |decoded| {
+            let mut out = vec![
+                f64::from(decoded.mode),
+                f64::from(decoded.density),
+                f64::from(decoded.expansion),
+            ];
+            out.extend(decoded.pins);
+            out
+        },
+    )
+}
+
+/// Apply a recorded step to the current target without the workspace.
+/// Returns empty on success, otherwise the reason nothing changed.
+pub fn puppet_warp_replay(mut view: Pin<&mut PictureView>, params: &QString) -> QString {
+    QString::from(replay::apply(view.as_mut(), &params.to_string()).as_str())
 }
 
 fn unchanged(snap: &Snapshot, result: &Pixels, linked: Option<&PixelBuffer<u8>>) -> bool {

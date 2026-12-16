@@ -2,6 +2,8 @@
 
 #include <QtCore/QTimer>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtGui/QPainter>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
@@ -18,6 +20,9 @@
 #include "api/layers_bridge.h"
 #include "api/transform_bridge.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
 #include "commands.h"
 #include "frame.h"
@@ -46,6 +51,44 @@ void deform(pictura::ImageView* canvas)
     QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 40, 60));
     QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, point(canvas, 110, 60));
     drag(canvas, point(canvas, 110, 60), point(canvas, 125, 75));
+}
+
+// An Action step for the active target: pins are document rest/target
+// points, stored relative to the target's frame as the recorder does.
+QJsonObject stepParams(pictura::PictureView* view, const QList<std::array<double, 4>>& pins,
+                       int mode = 1, int density = 1)
+{
+    auto probe = pictura::puppet_warp_begin(*view);
+    const auto frame = pictura::puppet_warp_frame(*probe);
+    const auto size = pictura::puppet_warp_size(*probe);
+    if (frame.size() != 4 || size.size() != 2)
+        return {};
+    QJsonArray packed;
+    unsigned ordinal = 0;
+    for (const auto& pin : pins) {
+        packed.append(QJsonArray{(pin[0] - frame[0]) / size[0], (pin[1] - frame[1]) / size[1],
+                                 (pin[2] - frame[0]) / size[0], (pin[3] - frame[1]) / size[1],
+                                 QJsonValue(), int(ordinal++)});
+    }
+    return QJsonObject{{QStringLiteral("version"), 1}, {QStringLiteral("mode"), mode},
+                       {QStringLiteral("density"), density}, {QStringLiteral("expansion"), 0},
+                       {QStringLiteral("pins"), packed}};
+}
+
+int maxChannelDiff(const QImage& a, const QImage& b)
+{
+    if (a.size() != b.size())
+        return 256;
+    const QImage x = a.convertToFormat(QImage::Format_ARGB32);
+    const QImage y = b.convertToFormat(QImage::Format_ARGB32);
+    int worst = 0;
+    for (int row = 0; row < x.height(); ++row) {
+        const auto* p = reinterpret_cast<const uchar*>(x.constScanLine(row));
+        const auto* q = reinterpret_cast<const uchar*>(y.constScanLine(row));
+        for (int i = 0; i < x.width() * 4; ++i)
+            worst = std::max(worst, std::abs(int(p[i]) - int(q[i])));
+    }
+    return worst;
 }
 } // namespace
 
@@ -76,6 +119,10 @@ private slots:
     void nativeDepthTarget();
     void vectorMaskTarget();
     void smartObjectTarget();
+    void actionRecord();
+    void actionReplay();
+    void actionModalReplay();
+    void actionReplayRefused();
 private:
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -717,6 +764,148 @@ void PuppetWarpTest::smartObjectTarget()
     QVERIFY(view->undo());
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
     QCOMPARE(view->image(), before);
+}
+
+void PuppetWarpTest::actionRecord()
+{
+    auto* view = window_->activeView();
+    auto* registry = window_->registry();
+    auto probe = pictura::puppet_warp_begin(*view);
+    const auto frame = pictura::puppet_warp_frame(*probe);
+    const auto size = pictura::puppet_warp_size(*probe);
+    QCOMPARE(int(frame.size()), 4);
+    QCOMPARE(int(size.size()), 2);
+    QList<QPair<QString, QJsonObject>> recorded;
+    registry->setRecordingSink([&recorded](const QString& id, const pictura::CommandParams& params) {
+        recorded.append({id, params.values});
+    });
+    const auto unset = qScopeGuard([registry] { registry->setRecordingSink({}); });
+    QVERIFY(registry->dispatch(QString::fromLatin1(kCommand)));
+    deform(window_->imageView());
+    QTest::keyClick(window_->imageView(), Qt::Key_Return);
+    QVERIFY(registry->dispatch(QString::fromLatin1(kCommand)));
+    deform(window_->imageView());
+    QTest::keyClick(window_->imageView(), Qt::Key_Escape);
+    QCOMPARE(recorded.size(), 1);
+    QCOMPARE(recorded[0].first, QString::fromLatin1(kCommand));
+    const QJsonObject params = recorded[0].second;
+    QCOMPARE(params.value(QStringLiteral("version")).toInt(), 1);
+    QCOMPARE(params.value(QStringLiteral("mode")).toInt(), 1);
+    QCOMPARE(params.value(QStringLiteral("density")).toInt(), 1);
+    const QJsonArray pins = params.value(QStringLiteral("pins")).toArray();
+    QCOMPARE(pins.size(), 2);
+    // Clicks land on whole widget pixels, so allow one document pixel.
+    const auto near = [&](const QJsonArray& pin, int index, double document, int axis) {
+        const double actual = pin.at(index).toDouble() * size[axis] + frame[axis];
+        return std::abs(actual - document) <= 1.0;
+    };
+    const QJsonArray fixed = pins.at(0).toArray(), moved = pins.at(1).toArray();
+    QVERIFY(near(fixed, 0, 40, 0) && near(fixed, 1, 60, 1));
+    QVERIFY(near(moved, 0, 110, 0) && near(moved, 1, 60, 1));
+    QVERIFY(near(moved, 2, 125, 0) && near(moved, 3, 75, 1));
+    QVERIFY(fixed.at(4).isNull());
+}
+
+void PuppetWarpTest::actionReplay()
+{
+    auto* view = window_->activeView();
+    auto* registry = window_->registry();
+    pictura::CommandParams step;
+    registry->setRecordingSink([&step](const QString&, const pictura::CommandParams& params) {
+        step = params;
+    });
+    const auto unset = qScopeGuard([registry] { registry->setRecordingSink({}); });
+    QVERIFY(registry->dispatch(QString::fromLatin1(kCommand)));
+    deform(window_->imageView());
+    QTest::keyClick(window_->imageView(), Qt::Key_Return);
+    QVERIFY(!step.values.isEmpty());
+    const QImage applied = view->image();
+    QVERIFY(view->undo());
+    const QImage before = view->image();
+    registry->setRecordingSink({});
+    QVERIFY2(registry->executeRecorded(QString::fromLatin1(kCommand), step),
+             qPrintable(registry->lastError()));
+    QVERIFY(view->image() != before);
+    QVERIFY(maxChannelDiff(view->image(), applied) <= 1);
+    // The replay replaced the undone state; one undo restores the source.
+    QVERIFY(view->undo());
+    QCOMPARE(view->image(), before);
+    QVERIFY(!window_->findChild<QWidget*>(QStringLiteral("puppetWarpOptions"))->isVisible());
+}
+
+void PuppetWarpTest::actionModalReplay()
+{
+    auto* view = window_->activeView();
+    auto* registry = window_->registry();
+    const QImage before = view->image();
+    const int history = view->history_count();
+    pictura::CommandParams step{stepParams(view, {{40, 60, 40, 60}, {110, 60, 125, 75}}, 0, 2)};
+    QVERIFY(!step.values.isEmpty());
+
+    pictura::CommandParams cancelled = step;
+    QTimer::singleShot(0, this, [this] { QTest::keyClick(window_->imageView(), Qt::Key_Escape); });
+    QVERIFY(!registry->executeRecorded(QString::fromLatin1(kCommand), &cancelled,
+                                       pictura::CommandMode::Modal));
+    QVERIFY(registry->lastError().contains(QStringLiteral("cancelled")));
+    QCOMPARE(view->image(), before);
+    QCOMPARE(view->history_count(), history);
+
+    bool seeded = false;
+    QTimer::singleShot(0, this, [this, &seeded] {
+        auto* mode = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpMode"));
+        auto* density = window_->findChild<QComboBox*>(QStringLiteral("puppetWarpDensity"));
+        auto* apply = window_->findChild<QAbstractButton*>(QStringLiteral("puppetWarpApply"));
+        seeded = mode && density && apply && mode->currentIndex() == 0
+            && density->currentIndex() == 2 && apply->isEnabled();
+        if (apply) apply->click();
+    });
+    pictura::CommandParams confirmed = step;
+    QVERIFY2(registry->executeRecorded(QString::fromLatin1(kCommand), &confirmed,
+                                       pictura::CommandMode::Modal),
+             qPrintable(registry->lastError()));
+    QVERIFY(seeded);
+    QCOMPARE(view->history_count(), history + 1);
+    QVERIFY(view->image() != before);
+    QCOMPARE(confirmed.values.value(QStringLiteral("mode")).toInt(), 0);
+    QCOMPARE(confirmed.values.value(QStringLiteral("density")).toInt(), 2);
+    QCOMPARE(confirmed.values.value(QStringLiteral("pins")).toArray().size(), 2);
+}
+
+void PuppetWarpTest::actionReplayRefused()
+{
+    auto* view = window_->activeView();
+    auto* registry = window_->registry();
+    const QImage before = view->image();
+    const int history = view->history_count();
+    const QJsonObject good = stepParams(view, {{40, 60, 40, 60}, {110, 60, 125, 75}});
+    QVERIFY(!good.isEmpty());
+    const auto refused = [&](const QJsonObject& values, const char* reason) {
+        const bool ok = registry->executeRecorded(QString::fromLatin1(kCommand),
+                                                  pictura::CommandParams{values});
+        const bool named = registry->lastError().contains(QString::fromLatin1(reason));
+        if (ok || !named)
+            qWarning().noquote() << "unexpected replay result:" << registry->lastError();
+        return !ok && named && view->image() == before && view->history_count() == history;
+    };
+    QJsonObject newer = good;
+    newer.insert(QStringLiteral("version"), 2);
+    QVERIFY(refused(newer, "newer"));
+    QJsonObject malformed = good;
+    malformed.remove(QStringLiteral("pins"));
+    QVERIFY(refused(malformed, "pins"));
+    QVERIFY(refused(stepParams(view, {{40, 60, 40, 60}, {110, 60, 100000, 100000}}),
+                    "do not fit"));
+    QVERIFY(refused(stepParams(view, {{40, 60, 40, 60}, {110, 60, 110, 60}}), "unchanged"));
+    QVERIFY(view->select_rect(10, 10, 30, 30, QStringLiteral("new"), 0.0));
+    const int selected = view->history_count();
+    const QImage selectedImage = view->image();
+    const bool ok = registry->executeRecorded(QString::fromLatin1(kCommand),
+                                              pictura::CommandParams{good});
+    QVERIFY(!ok);
+    QVERIFY(registry->lastError().contains(QStringLiteral("no eligible")));
+    QCOMPARE(view->history_count(), selected);
+    QCOMPARE(view->image(), selectedImage);
+    view->deselect();
 }
 
 PICTURA_QT_TEST_MAIN(PuppetWarpTest)
