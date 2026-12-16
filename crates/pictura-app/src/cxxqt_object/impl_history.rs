@@ -45,7 +45,7 @@ impl PictureViewRust {
         }
         let (x0, y0, w, h) = clamp_region(rect, doc.width, doc.height)?;
         let crop = crop_planar(doc.composite.buffer(), x0, y0, w, h);
-        let srgb = into_rgba_frame(pictura_codec::buffer_to_srgb(doc, &crop).into_owned());
+        let srgb = into_rgba_frame(pictura_codec::display_to_srgb(doc, &crop).into_owned());
         let clipped = PsdRect {
             top: y0,
             left: x0,

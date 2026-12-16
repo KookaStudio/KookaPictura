@@ -856,7 +856,7 @@ fn jpeg2000_gray16_profile_policies() {
     let convert = open_jpeg2000_fixture(gray, Policy::Convert);
     assert_eq!(preserve.document_color_mode(), ColorMode::Grayscale);
     assert_eq!(off.document_color_mode(), ColorMode::Grayscale);
-    assert_eq!(convert.document_color_mode(), ColorMode::Rgb);
+    assert_eq!(convert.document_color_mode(), ColorMode::Grayscale);
     assert_eq!(convert.document_bit_depth(), BitDepth::Sixteen);
     assert!(preserve.source.working_profile().is_some());
     assert!(convert.source.original_profile().is_some());
@@ -890,6 +890,82 @@ fn jpeg2000_gray16_profile_policies() {
     let saved = std::fs::read(&path).unwrap();
     std::fs::remove_file(path).ok();
     assert!(saved.windows(marker.len()).any(|v| v == marker));
+}
+
+#[test]
+fn jpeg2000_gray_convert_stays_grayscale() {
+    let gray = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pictura-codec/tests/fixtures/jpeg2000/gray-alpha16-icc.jp2"
+    ));
+    let preserve = open_jpeg2000_fixture(gray, Policy::Preserve);
+    let embedded = preserve.source.working_profile().clone().expect("embedded");
+    let src = pictura_codec::Profile::from_icc(&embedded).expect("gray profile");
+    let convert = open_jpeg2000_fixture(gray, Policy::Convert);
+    assert_eq!(convert.document_color_mode(), ColorMode::Grayscale);
+    let working = pictura_codec::Profile::gray_gamma22().to_icc();
+    assert_eq!(
+        convert.source.working_profile().as_deref(),
+        Some(working.as_slice())
+    );
+    assert_eq!(
+        convert.source.original_profile().as_deref(),
+        Some(&embedded[..])
+    );
+    let options = pictura_codec::ConversionOptions::default();
+    let expected = pictura_codec::convert_space_16(
+        &src,
+        &pictura_codec::Profile::gray_gamma22(),
+        &native_values(&preserve, 0),
+        options.intent,
+        options.black_point_compensation,
+    )
+    .expect("lcms2 16-bit");
+    for (actual, expected) in native_values(&convert, 0).iter().zip(&expected) {
+        assert!((i32::from(*actual) - i32::from(*expected)).abs() <= 257);
+    }
+}
+
+#[test]
+fn gray_tagged_raster_converts_to_srgb() {
+    let icc = pictura_codec::Profile::gray_gamma18().to_icc();
+    let bytes = profile_jpeg(&icc);
+    let mut doc = Document::from_rgba("gray", 1, 1, &[128, 128, 128, 255]);
+    super::convert_gray_tagged_raster(
+        &mut doc,
+        &bytes,
+        Policy::Preserve,
+        pictura_codec::ConversionOptions::default(),
+    );
+    let options = pictura_codec::ConversionOptions::default();
+    let expected = pictura_codec::convert_space(
+        &pictura_codec::Profile::gray_gamma18(),
+        &pictura_codec::Profile::srgb(),
+        &[128],
+        options.intent,
+        options.black_point_compensation,
+    )
+    .expect("lcms2");
+    let channels: Vec<u8> = (0..3).map(|c| doc.composite.data[c]).collect();
+    for (actual, expected) in channels.iter().zip(&expected) {
+        assert!(
+            actual.abs_diff(*expected) <= 1,
+            "{channels:?} vs {expected:?}"
+        );
+    }
+    assert_ne!(channels[0], 128);
+    assert_eq!(
+        doc.source.original_profile().as_deref(),
+        Some(icc.as_slice())
+    );
+    let mut off = Document::from_rgba("gray", 1, 1, &[128, 128, 128, 255]);
+    super::convert_gray_tagged_raster(
+        &mut off,
+        &bytes,
+        Policy::Off,
+        pictura_codec::ConversionOptions::default(),
+    );
+    assert_eq!(off.composite.data[0], 128);
 }
 
 #[test]

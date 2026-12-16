@@ -45,6 +45,7 @@ pub fn set_color_settings_profiles(
         if let Some(policy) = Policy::from_code(gray_policy) {
             rust.gray_policy = policy;
         }
+        pictura_codec::set_working_spaces(Some(&gray), Some(&spot));
         rust.working_cmyk = profile.clone();
         rust.working_gray = gray;
         rust.working_spot = spot;
@@ -53,6 +54,21 @@ pub fn set_color_settings_profiles(
         rust.ask_missing_open = ask_missing;
     }
     install_picker(&profile, options);
+}
+
+pub fn registered_working_spaces() -> QStringList {
+    let name = |icc: Option<Vec<u8>>| {
+        icc.as_deref()
+            .and_then(pictura_codec::profile_description)
+            .unwrap_or_default()
+    };
+    [
+        name(pictura_codec::registered_working_gray()),
+        name(pictura_codec::registered_working_spot()),
+    ]
+    .iter()
+    .map(|name| QString::from(name.as_str()))
+    .collect()
 }
 
 pub fn gray_policy(view: &PictureView) -> i32 {

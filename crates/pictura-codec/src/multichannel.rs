@@ -33,9 +33,20 @@ pub(crate) fn complete_plate_display(doc: &mut Document) {
     crate::set_display_info(doc, &display);
 }
 
-/// Preview the named spot plates over white. The stored channel samples and
-/// DisplayInfo remain authoritative for output.
+/// Preview the named spot plates over white with the registered Spot dot gain.
+/// The stored channel samples and DisplayInfo remain authoritative for output.
 pub fn multichannel_preview(doc: &Document) -> PixelBuffer {
+    multichannel_preview_with(doc, crate::registered_dot_gain().as_ref())
+}
+
+/// [`multichannel_preview`] with an explicit dot-gain lookup (ink amount →
+/// shown ink amount); `None` shows each plate's ink unchanged.
+pub fn multichannel_preview_with(doc: &Document, dot_gain: Option<&[u8; 256]>) -> PixelBuffer {
+    // Stored plate samples are ink-inverted: 255 is no ink.
+    let gained: [u8; 256] = std::array::from_fn(|sample| match dot_gain {
+        Some(lut) => 255 - lut[255 - sample],
+        None => sample as u8,
+    });
     let width = doc.width as usize;
     let height = doc.height as usize;
     let pixels = width * height;
@@ -62,6 +73,9 @@ pub fn multichannel_preview(doc: &Document) -> PixelBuffer {
         }
         for (plane, color, opacity) in &inks {
             plane.read_into(y * width, &mut samples);
+            for sample in &mut samples {
+                *sample = gained[usize::from(*sample)];
+            }
             for (row, color) in shown.iter_mut().zip(color) {
                 let absorb = (255 - u32::from(*color)) * opacity;
                 for (out, &sample) in row.iter_mut().zip(&samples) {

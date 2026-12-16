@@ -7,7 +7,17 @@ pub(in crate::cxxqt_object) fn decode_psd(
     gpu: bool,
     progress: &dyn Fn(u8, &str),
 ) -> Option<OpenedDocument> {
-    decode_psd_with(path, open_options(policy), open_budget(), gpu, progress).ok()
+    decode_psd_options(path, open_options(policy), gpu, progress)
+}
+
+/// [`decode_psd`] with the view's per-model open options.
+pub(in crate::cxxqt_object) fn decode_psd_options(
+    path: &str,
+    options: pictura_codec::OpenOptions,
+    gpu: bool,
+    progress: &dyn Fn(u8, &str),
+) -> Option<OpenedDocument> {
+    decode_psd_with(path, options, open_budget(), gpu, progress).ok()
 }
 
 /// Whether the last PSD open was refused because its decode did not fit the

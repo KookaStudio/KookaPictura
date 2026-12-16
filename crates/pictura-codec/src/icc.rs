@@ -462,6 +462,18 @@ pub fn convert_document_with(
     true
 }
 
+/// [`buffer_to_srgb`] for the canvas and on-screen previews only: a Grayscale
+/// document also maps its gray through its Gray profile, or the registered
+/// working Gray when untagged, to sRGB. File writers keep [`buffer_to_srgb`],
+/// which leaves Grayscale samples as stored.
+pub fn display_to_srgb<'a>(doc: &Document, buf: &'a PixelBuffer) -> Cow<'a, PixelBuffer> {
+    if doc.mode == ColorMode::Grayscale && doc.source.mode().is_none() {
+        let working = crate::gray_profile::registered_working_gray();
+        return crate::gray_profile::gray_display_buffer(doc, buf, working.as_deref());
+    }
+    buffer_to_srgb(doc, buf)
+}
+
 /// Convert a document-space buffer to the sRGB working space for display.
 ///
 /// Borrows the input unchanged when the document has no working profile (the

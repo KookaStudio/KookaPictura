@@ -587,7 +587,7 @@ pub(in crate::cxxqt_object) fn variables_preview(view: &PictureView, payload: &Q
             bottom: height as i32,
         };
         let frame = pictura_render::composite_region_level(doc, rect, level, &|chunk| {
-            pictura_codec::buffer_to_srgb(doc, &chunk).into_owned()
+            pictura_codec::display_to_srgb(doc, &chunk).into_owned()
         });
         let mut bytes = Vec::with_capacity(8 + frame.data().len());
         bytes.extend_from_slice(&width.to_le_bytes());

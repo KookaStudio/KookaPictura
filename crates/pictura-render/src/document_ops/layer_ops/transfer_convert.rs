@@ -247,7 +247,7 @@ fn convert_scratch(
         convert_depth_exposure_gamma(doc, depth, ExposureGamma::default())?;
     }
     let convert = |doc: &mut Document, to: ColorMode| {
-        convert_mode_with_profiles(doc, to, working_cmyk, options)
+        convert_mode_with_profiles(doc, to, working_cmyk, None, options)
     };
     if document_color_mode(doc) == ColorMode::Bitmap {
         convert(doc, ColorMode::Grayscale)?;

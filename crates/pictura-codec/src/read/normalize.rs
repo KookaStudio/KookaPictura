@@ -3,6 +3,25 @@ use super::*;
 /// Fallback for an Indexed document's palette; unreachable because `palette_from` errors on a malformed Indexed palette before conversion.
 const EMPTY_PALETTE: [u8; 768] = [0; 768];
 
+/// Apply the incoming-profile policy of the file's colour model: the Gray
+/// policy to a Grayscale file, otherwise the RGB pass (a normalized CMYK or
+/// other source mode had its own pass in [`normalize`]).
+pub(super) fn apply_open_policy(
+    doc: Document,
+    header_mode: ColorMode,
+    options: &OpenOptions,
+) -> Document {
+    if header_mode == ColorMode::Grayscale {
+        return crate::gray_profile::apply_gray_policy(
+            doc,
+            options.gray_policy.unwrap_or(options.policy),
+            options.working_gray.as_deref(),
+            options.conversion,
+        );
+    }
+    crate::icc::apply_icc_policy_with_options(doc, options.policy, options.conversion)
+}
+
 /// Normalize a non-RGB document to the engine's working mode. Grayscale and RGB
 /// pass through untouched; Bitmap/Indexed/CMYK/Lab become RGB, record the source
 /// mode, and convert every color plane (composite and every layer, including a
@@ -46,7 +65,8 @@ pub(super) fn normalize(
         .working_cmyk
         .as_deref()
         .and_then(|bytes| Profile::from_icc(bytes).ok());
-    let decode_profile = if options.policy == Policy::Off {
+    let cmyk_policy = options.cmyk_policy.unwrap_or(options.policy);
+    let decode_profile = if cmyk_policy == Policy::Off {
         None
     } else {
         embedded_cmyk.as_ref().or(working_cmyk.as_ref())
@@ -120,7 +140,7 @@ pub(super) fn normalize(
     }
     if header_mode == ColorMode::Cmyk {
         doc.source.set_working_profile(None);
-        match options.policy {
+        match cmyk_policy {
             Policy::Off => {
                 crate::icc::set_icc_resource(&mut doc, None);
                 doc.source.set_original_profile(None);

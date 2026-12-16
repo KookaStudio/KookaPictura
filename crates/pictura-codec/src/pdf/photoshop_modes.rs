@@ -91,10 +91,13 @@ fn byte(v: f64) -> u8 {
 /// curve, then an RGB preview in the three `None` slots. PSD gray 0 is full
 /// ink.
 ///
+/// `dot_gain` (ink amount → shown ink amount) shapes only the preview slots;
+/// the ink amounts are written unchanged.
+///
 /// ponytail: approximate. Adobe's duotone rendering is unpublished; the
 /// preview multiplies the inks as filters, and colour-book inks preview as
 /// black (the preview colour has no book).
-pub(super) fn duotone_lookup(spec: &DuotoneSpec) -> Vec<u8> {
+pub(super) fn duotone_lookup(spec: &DuotoneSpec, dot_gain: Option<&[u8; 256]>) -> Vec<u8> {
     let rgbs: Vec<[f64; 3]> = spec.inks.iter().map(ink_rgb).collect();
     let mut out = Vec::with_capacity(256 * (spec.inks.len() + 3));
     for g in 0..256 {
@@ -103,8 +106,12 @@ pub(super) fn duotone_lookup(spec: &DuotoneSpec) -> Vec<u8> {
         for (ink, rgb) in spec.inks.iter().zip(&rgbs) {
             let amount = transfer(&ink.transfer, t);
             out.push(byte(amount));
+            let shown = match dot_gain {
+                Some(lut) => f64::from(lut[usize::from(byte(amount))]) / 255.0,
+                None => amount,
+            };
             for (p, c) in preview.iter_mut().zip(rgb) {
-                *p *= 1.0 - amount * (1.0 - c);
+                *p *= 1.0 - shown * (1.0 - c);
             }
         }
         out.extend(preview.map(byte));
@@ -149,7 +156,10 @@ pub(super) fn duotone_space(
             .with("Range", Obj::reals(&[0.0, 1.0, 0.0, 1.0, 0.0, 1.0])),
         keep_preview.into_bytes(),
     ));
-    let lookup = objects.add(Body::Stream(Dict::new(), duotone_lookup(spec)));
+    let lookup = objects.add(Body::Stream(
+        Dict::new(),
+        duotone_lookup(spec, crate::registered_dot_gain().as_ref()),
+    ));
     owned.extend([tint, lookup]);
     let device_n = Obj::Array(vec![
         Obj::name("DeviceN"),
@@ -182,5 +192,40 @@ mod tests {
         assert!((transfer(&curve, 0.5) - 0.8).abs() < 1e-9);
         assert!((transfer(&curve, 0.25) - 0.4).abs() < 1e-9);
         assert!((transfer(&curve, 0.75) - 0.9).abs() < 1e-9);
+    }
+
+    #[test]
+    fn pdf_duotone_preview_follows_dot_gain() {
+        let ink = DuotoneInk {
+            color: crate::InkColor {
+                space: 0,
+                components: [0; 4],
+            },
+            name: "Black".into(),
+            transfer: [-1; 13],
+            override_value: 0,
+        };
+        let spec = DuotoneSpec {
+            version: 1,
+            plates: 1,
+            inks: vec![ink],
+            dot_gain: 20,
+            overprints: Vec::new(),
+        };
+        let gain = |percent| {
+            crate::dot_gain_lookup(&pictura_color::Profile::dot_gain(percent)).expect("lookup")
+        };
+        let heavy = duotone_lookup(&spec, Some(&gain(30.0)));
+        let light = duotone_lookup(&spec, Some(&gain(10.0)));
+        // Per gray level: one ink amount, then three preview bytes.
+        let mid = 128 * 4;
+        assert_eq!(heavy[mid], light[mid]);
+        assert!(heavy[mid + 1] < light[mid + 1]);
+        let ink_amounts = |lookup: &[u8]| lookup.chunks(4).map(|row| row[0]).collect::<Vec<_>>();
+        assert_eq!(ink_amounts(&heavy), ink_amounts(&light));
+        assert_eq!(
+            ink_amounts(&heavy),
+            ink_amounts(&duotone_lookup(&spec, None))
+        );
     }
 }

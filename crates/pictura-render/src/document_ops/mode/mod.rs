@@ -13,6 +13,7 @@
 //! passes through the 8-bit working planes.
 
 mod flat;
+mod gray_map;
 mod indexed;
 mod multichannel;
 mod planes;
@@ -108,6 +109,7 @@ pub fn convert_mode(doc: &mut Document, target: ColorMode) -> Result<(), OpsErro
         doc,
         target,
         None,
+        None,
         ConversionOptions {
             dither: false,
             ..Default::default()
@@ -115,12 +117,17 @@ pub fn convert_mode(doc: &mut Document, target: ColorMode) -> Result<(), OpsErro
     )
 }
 
-/// [`convert_mode`] with the application's working CMYK profile and conversion
-/// options. The profile is attached to resource 1039 after a CMYK conversion.
+/// [`convert_mode`] with the application's working CMYK and Gray profiles and
+/// conversion options. The CMYK profile is attached to resource 1039 after a
+/// CMYK conversion. With a working Gray, RGB -> Grayscale converts the
+/// document's RGB profile to it and tags it, and Grayscale -> RGB converts the
+/// document's Gray profile (or the working Gray) to the untagged sRGB working
+/// space; without one, luma and replication are used.
 pub fn convert_mode_with_profiles(
     doc: &mut Document,
     target: ColorMode,
     working_cmyk: Option<&Profile>,
+    working_gray: Option<&Profile>,
     options: ConversionOptions,
 ) -> Result<(), OpsError> {
     if !can_convert_mode(doc, target) || matches!(target, ColorMode::Bitmap | ColorMode::Indexed) {
@@ -140,9 +147,18 @@ pub fn convert_mode_with_profiles(
     // it band by band into what they build (#1274), computed before any store
     // is reset, where the composite used to be materialized.
     let streamed = stream::streams_source(doc);
+    let from_gray = document_color_mode(doc) == ColorMode::Grayscale;
+    let gray_map = working_gray.and_then(|working| match target {
+        ColorMode::Grayscale if !from_gray => gray_map::GrayMap::to_gray(doc, working, options),
+        ColorMode::Grayscale => None,
+        _ if from_gray => gray_map::GrayMap::to_rgb(doc, working, options),
+        _ => None,
+    });
     let (mut gray, mut encoded) = (None, None);
     match target {
-        ColorMode::Grayscale if streamed => gray = Some(stream::gray_composite(doc)),
+        ColorMode::Grayscale if streamed => {
+            gray = Some(stream::gray_composite(doc, gray_map.as_ref()))
+        }
         ColorMode::Cmyk | ColorMode::Lab if streamed => {
             encoded = Some(stream::encoded_composite(
                 doc,
@@ -158,10 +174,20 @@ pub fn convert_mode_with_profiles(
     }
     planes::drop_source_state(doc);
     match target {
-        ColorMode::Grayscale => planes::reduce_to_gray(doc, gray),
-        ColorMode::Rgb => planes::expand_gray(doc),
+        ColorMode::Grayscale => {
+            planes::reduce_to_gray(doc, gray, gray_map.as_ref());
+            if let (Some(_), Some(working)) = (&gray_map, working_gray) {
+                pictura_codec::assign_gray_profile(doc, Some(working));
+            }
+        }
+        ColorMode::Rgb => {
+            planes::expand_gray(doc, gray_map.as_ref());
+            if gray_map.is_some() {
+                pictura_codec::strip_document_icc(doc);
+            }
+        }
         _ => {
-            planes::expand_gray(doc);
+            planes::expand_gray(doc, gray_map.as_ref());
             doc.source
                 .replace_planes(None)
                 .expect("valid source planes");

@@ -40,6 +40,7 @@ mod exif;
 mod filter_effects;
 mod ghostscript;
 mod global_light;
+mod gray_profile;
 mod guide_resources;
 pub mod hdr_preview;
 mod icc;
@@ -154,10 +155,15 @@ pub use exif::{camera_exposure_rows, exif_tag_name, parse_exif, resolution_ppi, 
 pub use filter_effects::remove_filter_mask;
 pub use ghostscript::{sniff_vector, Ghostscript, Raster, RasterError, VectorKind};
 pub use global_light::resolve_global_light;
+pub use gray_profile::{
+    assign_gray_profile, convert_gray_document_with, document_gray_profile, dot_gain_lookup,
+    gray_display_buffer, registered_dot_gain, registered_working_gray, registered_working_spot,
+    same_icc, set_working_spaces,
+};
 pub use icc::{
     assign_cmyk_profile, assign_document_profile, buffer_to_srgb, convert_document,
-    convert_document_with, document_cmyk_profile, embed_document_icc, profile_description,
-    remove_document_profile, strip_document_icc,
+    convert_document_with, display_to_srgb, document_cmyk_profile, embed_document_icc,
+    profile_description, remove_document_profile, strip_document_icc,
 };
 pub use image_resources::{
     alpha_names, append_channel_display_info, channel_selected_areas, decode_image_resources,
@@ -182,7 +188,7 @@ pub use metadata::{
     set_file_info_values, set_iptc_fields, set_iptc_values, set_xmp_fields, set_xmp_packet,
     set_xmp_values, xmp_properties, DocumentMetadata, MergeMode,
 };
-pub use multichannel::multichannel_preview;
+pub use multichannel::{multichannel_preview, multichannel_preview_with};
 pub use patterns::{builtin_patterns, decode_patterns, PatternPixels};
 pub use patterns_write::{add_document_pattern, encode_rgb_pattern, encode_rgba_pattern};
 pub use pictura_filter::{
@@ -216,7 +222,9 @@ pub use mapped::MappedFile;
 pub use path_resources::resolve_paths;
 pub use pcx::{decode_pcx, PcxError, PcxImage, PcxNative};
 pub use pict::{decode_pict, decode_pict_rgba, PictError, PictImage};
-pub use pictura_color::{ConversionOptions, Intent, Policy, Profile};
+pub use pictura_color::{
+    convert_space, convert_space_16, ConversionOptions, Intent, Policy, Profile,
+};
 pub use png::{encode_base64 as encode_png_base64, encode_rgba as encode_png_rgba};
 pub use probe::{probe_image, ImageBudget, ImageFormat, ImageProbe, ImportError, LimitKind};
 pub use profile_probe::{
