@@ -996,6 +996,10 @@ GPU-Treiber: %5</translation>
         <translation>Tonwerte angleichen</translation>
     </message>
     <message>
+        <source>Variations</source>
+        <translation>Variationen</translation>
+    </message>
+    <message>
         <source>Essentials</source>
         <translation>Grundlagen</translation>
     </message>
