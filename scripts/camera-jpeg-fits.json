@@ -91,6 +91,76 @@
  },
  {
   "make": "Canon",
+  "model": "Canon EOS 550D",
+  "aliases": [
+   "Canon EOS Rebel T2i",
+   "Canon EOS Kiss X4"
+  ],
+  "sample": "EOS_550D__IMG_4047.CR2",
+  "sha256": "f390e0ba566f0be9af2d8e7f955b815996630c0c3cb13fcfb95d98baec1890f6",
+  "blocks": 487,
+  "median_de": 2.81,
+  "p90_de": 7.32,
+  "chroma_spread": 25.6,
+  "illuminants": [
+   20,
+   24
+  ],
+  "matrices": [
+   [
+    0.8703,
+    -0.2875,
+    -0.096,
+    -0.1816,
+    0.889,
+    0.3092,
+    0.3654,
+    -0.1096,
+    0.4728
+   ],
+   [
+    1.1465,
+    -0.5307,
+    -0.0608,
+    -0.233,
+    0.9442,
+    0.68,
+    0.2271,
+    -0.1138,
+    0.6882
+   ]
+  ]
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS 60D",
+  "aliases": [],
+  "sample": "EOS_60D__IMG_2014.CR2",
+  "sha256": "865236ece3bf1f2f19a15001a8f0f99badf71e34b9eed1fead04d15daf87a154",
+  "blocks": 508,
+  "median_de": 1.26,
+  "p90_de": 2.43,
+  "chroma_spread": 7.0,
+  "note": "tungsten matrix dropped: the pair does not read back its lights",
+  "illuminants": [
+   20
+  ],
+  "matrices": [
+   [
+    0.4301,
+    0.2072,
+    -0.1791,
+    0.3332,
+    0.4371,
+    0.2651,
+    0.6636,
+    -0.5372,
+    0.6264
+   ]
+  ]
+ },
+ {
+  "make": "Canon",
   "model": "Canon EOS 850D",
   "aliases": [
    "Canon EOS Rebel T8i",
@@ -1698,6 +1768,108 @@
     1.1578,
     -1.1732,
     0.8949
+   ]
+  ]
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS REBEL T3",
+  "aliases": [
+   "Canon EOS 1100D",
+   "Canon EOS Kiss X50"
+  ],
+  "sample": "EOS_1100D__IMG_0962.CR2",
+  "sha256": "8f0ff8956ecf58de9fddda4b20d32f61576c46fa36460d358b83c42eee8d5fa8",
+  "blocks": 516,
+  "median_de": 0.27,
+  "p90_de": 0.52,
+  "chroma_spread": 4.5,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS REBEL T3",
+  "aliases": [
+   "Canon EOS 1100D",
+   "Canon EOS Kiss X50"
+  ],
+  "sample": "EOS_Rebel_T3__IMG_0294.CR2",
+  "sha256": "8106f288e22ca0510b2ebe36e58833afbf847db92e9e1ec6f651605bac0beb24",
+  "blocks": 321,
+  "median_de": 1.13,
+  "p90_de": 2.48,
+  "chroma_spread": 7.3,
+  "rejected": "ill-conditioned matrix from a narrow scene"
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS REBEL T3",
+  "aliases": [
+   "Canon EOS 1100D",
+   "Canon EOS Kiss X50"
+  ],
+  "sample": "RAW_CANON_EOS_1100D.CR2",
+  "sha256": "702e1d486d84caee0fd692638e8e41003e4ec4aa1c2d31095ffcf97fc44b0a04",
+  "blocks": 247,
+  "median_de": 4.27,
+  "p90_de": 9.25,
+  "chroma_spread": 17.3,
+  "rejected": "matrix does not reproduce the camera JPEG"
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS REBEL T5",
+  "aliases": [
+   "Canon EOS 1200D",
+   "Canon EOS Kiss X70"
+  ],
+  "sample": "EOS_1200D__IMG_0008.CR2",
+  "sha256": "afb9ad199a6ad2fcbf8b48fc6fda09add990f7fd23cae5b9a3b97540cdb0f299",
+  "blocks": 316,
+  "median_de": 0.62,
+  "p90_de": 1.4,
+  "chroma_spread": 3.1,
+  "rejected": "too little colour in the scene"
+ },
+ {
+  "make": "Canon",
+  "model": "Canon EOS REBEL T5",
+  "aliases": [
+   "Canon EOS 1200D",
+   "Canon EOS Kiss X70"
+  ],
+  "sample": "EOS_Rebel_T5__IMG_0764.CR2",
+  "sha256": "4f71c1416037d2212cc4847e978bffe874afc0f653260386e96dff704ca8bf51",
+  "blocks": 254,
+  "median_de": 1.04,
+  "p90_de": 2.42,
+  "chroma_spread": 12.4,
+  "illuminants": [
+   20,
+   24
+  ],
+  "matrices": [
+   [
+    0.6533,
+    -0.0331,
+    -0.1362,
+    0.1874,
+    0.6361,
+    0.2004,
+    0.4668,
+    -0.3226,
+    0.6139
+   ],
+   [
+    0.8288,
+    -0.11,
+    -0.2228,
+    0.114,
+    0.6526,
+    0.5086,
+    0.3014,
+    -0.2711,
+    0.8843
    ]
   ]
  },

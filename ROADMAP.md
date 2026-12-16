@@ -592,7 +592,13 @@ gaps are the CS6 Extended 3D object and camera tools.
       600D, 60D, 7D, 1200D) reads GBRG at its corner, checked against embedded
       previews; the EOS 600D (Rebel T3i, Kiss X5) takes its spectral matrices
       (#1476). `crates/pictura-codec/src/dng/cr2.rs`.
-- [ ] Colour for the remaining 18 MP Canon CR2 bodies (#1865)
+- [x] **Colour for the 18 MP Canon CR2 bodies** — the EOS 550D (Rebel T2i,
+      Kiss X4), 60D and 1200D (Rebel T5, Kiss X70) take approximate
+      camera-JPEG fits; the EOS 7D takes the 600D's spectral matrices as a
+      same-sensor proxy (#1865). `scripts/fit-camera-jpeg-matrices.py`,
+      `crates/pictura-codec/src/dng/camera_jpeg_matrices.rs`.
+- [ ] Colour for the Canon EOS 1100D (Rebel T3, Kiss X50) (#1874)
+- [ ] Decode Canon sRAW / mRAW CR2 files (#1875)
 - [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
       independent CC0 RAW capture (#1525).
 - [ ] Colour for the remaining 89 Sony bodies (#1795)

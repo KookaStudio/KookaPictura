@@ -215,10 +215,11 @@ errors are recorded in `scripts/sony-camera-jpeg-fits.json`.
 The table seeds Canon CR2 bodies (#1465), Canon CR3 bodies (#1474), Nikon NEF bodies (#1469) and Sony
 ARW bodies (#1470), every body whose sensitivities rawtoaces-data publishes
 for those makes, plus the same-sensor aliases rawtoaces-data's own alias list
-names. Three
+names. Four
 bodies without published sensitivities reuse a sibling's fitted numbers by
-owner decision (#1469): the D100 (D70), D7100 (D5300) and Coolpix P7100
-(PowerShot S90); the basis of each is commented in the generated file.
+owner decision (#1469, #1865): the D100 (D70), D7100 (D5300), Coolpix P7100
+(PowerShot S90) and EOS 7D (EOS 600D, the same 18 MP sensor); the basis of
+each is commented in the generated file.
 
 The DC-GX9 is the only Panasonic body rawtoaces-data covers (#1542). No other
 openly licensed sensitivities were found for Panasonic bodies: Physlight
@@ -248,7 +249,11 @@ owner-supplied files from dpreview's public sample galleries, also not
 committed and named with their SHA-256 in `scripts/camera-jpeg-fits.json`.
 The PowerShot G1 X Mark III, a CR2 body, is fitted the same way (#1583) from
 an owner-supplied CR2: the camera JPEG is IFD0's full-size strip and the
-presets come from the Exif maker note's colour data.
+presets come from the Exif maker note's colour data. The EOS 550D, 60D and
+1200D rows (#1865) are fitted the same way from raw.pixls.us CR2s (the 1200D
+from its Rebel T5 sample); an owner-supplied EOS 1100D CR2 was tried and
+failed the fit. None of these files is committed; each is named with its
+SHA-256 in `scripts/camera-jpeg-fits.json`.
 
 Fujifilm RAF files embed no matrix and rawtoaces-data covers no Fujifilm
 body. By owner decision (#1473) Fujifilm rows are fitted from each body's own

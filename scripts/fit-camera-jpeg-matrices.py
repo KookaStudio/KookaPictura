@@ -44,7 +44,8 @@ one directory per body, and for the EOS R1, R3, R6 Mark III and PowerShot
 V1 (#1579) files from
 https://www.dpreview.com/sample-galleries/, and for the Fujifilm X20, S2 Pro,
 S5000 and X-T2 (#1739) files from https://www.rawsamples.ch/ and
-https://www.raw-files.com/; the file names and SHA-256 sums
+https://www.raw-files.com/, and for the EOS 1100D (#1865) an owner-supplied
+file; the file names and SHA-256 sums
 used are in the output):
   cargo build --release -p pictura-codec --example raw_jpeg_blocks
   python3 scripts/fit-camera-jpeg-matrices.py SAMPLES_DIR \\
@@ -76,6 +77,16 @@ MIN_BLOCKS = 60
 MIN_CHROMA_SPREAD = 6.0
 MAX_MEDIAN_DE = 4.0
 
+# Samples that pass the limits above but whose fit was judged unsound by
+# review, by SHA-256. A global conditioning limit would strip shipped
+# small-sensor fits (the F770EXR's and SL1000's are worse), so this is per
+# sample.
+REVIEW_REJECTED = {
+    # EOS Rebel T3 IMG_0294 (raw.pixls.us): its D55 matrix has a 2-norm
+    # condition number of 12.8 from a barely colourful scene (#1865).
+    "8106f288e22ca0510b2ebe36e58833afbf847db92e9e1ec6f651605bac0beb24": "ill-conditioned matrix from a narrow scene",
+}
+
 SRGB_TO_XYZ = [
     [0.4124564, 0.3575761, 0.1804375],
     [0.2126729, 0.7151522, 0.0721750],
@@ -99,6 +110,9 @@ SAME_CAMERA = {
     "Canon EOS M50": ["Canon EOS Kiss M"],
     "Canon EOS M50m2": ["Canon EOS Kiss M2"],
     "Canon EOS 850D": ["Canon EOS Rebel T8i", "Canon EOS Kiss X10i"],
+    "Canon EOS 550D": ["Canon EOS Rebel T2i", "Canon EOS Kiss X4"],
+    "Canon EOS REBEL T5": ["Canon EOS 1200D", "Canon EOS Kiss X70"],
+    "Canon EOS REBEL T3": ["Canon EOS 1100D", "Canon EOS Kiss X50"],
     # Fujifilm's regional names of one camera (#1622).
     "FinePix S5600": ["FinePix S5200"],
     "FinePix S6500fd": ["FinePix S6000fd"],
@@ -256,6 +270,11 @@ CANON_DAYLIGHT = {v: (136, 5) for v in (16, 17, 18, 19)}
 CANON_DAYLIGHT |= {32: (150, 5), 33: (150, 5), 34: (205, 5), 48: (205, 5)}
 CANON_DAYLIGHT |= {v: (110, 5) for v in (64, 65, 66, 67)}
 CANON_DAYLIGHT |= {0x10000 - 4: (103, 8)}
+# Versions 7 and 9 (the 550D's, the 60D's and the 1100D's) are ExifTool's
+# ColorData4 layout. Version 10 names two layouts, told apart by length:
+# 1273 or 1275 words (the 600D's and the 1200D's) is ColorData6 (#1865).
+CANON_DAYLIGHT |= {7: (83, 5), 9: (83, 5)}
+CANON_DAYLIGHT_BY_LENGTH = {(10, 1273): (103, 5), (10, 1275): (103, 5)}
 D55 = 5503.0
 
 
@@ -317,7 +336,9 @@ def canon_presets(color_data: bytes) -> dict:
     """D55 (code 20), interpolated in mired between the Daylight and Cloudy
     presets, and Tungsten (code 24) when Canon recorded it at 3200 K."""
     words = struct.unpack(f"<{len(color_data) // 2}H", color_data)
-    at, stride = CANON_DAYLIGHT.get(words[0], (None, 0))
+    at, stride = CANON_DAYLIGHT_BY_LENGTH.get(
+        (words[0], len(words)), CANON_DAYLIGHT.get(words[0], (None, 0))
+    )
     if at is None or at + 4 * stride > len(words):
         return {}
 
@@ -705,6 +726,8 @@ def body(raw: Path, tool: str) -> dict:
         return entry | {"rejected": "too little colour in the scene"}
     if median > MAX_MEDIAN_DE:
         return entry | {"rejected": "matrix does not reproduce the camera JPEG"}
+    if why := REVIEW_REJECTED.get(entry["sha256"]):
+        return entry | {"rejected": why}
     pair = [daylight] + ([t] if (t := pick(found, tungsten_codes)) else [])
     matrices = [(code, color_matrix(m, n, code)) for code, n in pair]
     if len(matrices) == 2 and not reads_back(matrices):
@@ -763,6 +786,21 @@ def self_check() -> None:
     ]:
         cr, cb = raf_wb_correction(model)
         assert (int(167 * cr), int(119 * cb)) == (red, blue), model
+    # Canon colour data: Daylight 5200 K, Shade, Cloudy 6000 K, Tungsten
+    # 3200 K, five words each, from the layout's Daylight word (#1865).
+    def canon_words(version, length, at):
+        words = [0] * length
+        words[0] = version
+        for i, (r, b, k) in enumerate([(2000, 1500, 5200), (2400, 1300, 7000), (2200, 1400, 6000), (1500, 2300, 3200)]):
+            words[at + 5 * i : at + 5 * i + 5] = [r, 1024, 1024, b, k]
+        return struct.pack(f"<{length}H", *words)
+
+    for version, length, at in [(7, 1338, 83), (9, 1346, 83), (10, 1273, 103), (10, 1275, 103)]:
+        found = canon_presets(canon_words(version, length, at))
+        assert sorted(found) == [20, 24], (version, length, found)
+        assert found[24] == [1024 / 1500, 1.0, 1024 / 2300], (version, length)
+    # Version 10 at another length is ColorData7, whose layout is not read.
+    assert canon_presets(canon_words(10, 1312, 103)) == {}
     print("fit-camera-jpeg-matrices: self-check OK")
 
 

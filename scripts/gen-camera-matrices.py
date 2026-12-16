@@ -126,6 +126,8 @@ PROXIES = [
         "Canon_PowerShot_S90",
         "same 10 MP 1/1.7-inch Sony ICX685 CCD",
     ),
+    # The only 7D samples to hand are sRAW, with no mosaic to fit (#1865).
+    ("Canon", "Canon EOS 7D", "Canon_EOS_600D", "same 18 MP APS-C CMOS"),
 ]
 
 # Fujifilm bodies none of whose samples fits that take a camera-JPEG-fitted
