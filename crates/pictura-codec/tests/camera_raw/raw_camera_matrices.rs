@@ -223,6 +223,33 @@ fn proxy_bodies_take_their_siblings_matrices() {
         assert!(color.color_matrix.iter().all(Option::is_some), "{proxy}");
         assert_eq!(color.color_matrix, sibling.color_matrix, "{proxy}");
     }
+    let six = canon("Canon EOS 600D");
+    for name in [
+        "Canon EOS 550D",
+        "Canon EOS REBEL T2i",
+        "Canon EOS Kiss X4",
+        "Canon EOS 60D",
+        "Canon EOS 1200D",
+        "Canon EOS REBEL T5",
+        "Canon EOS Kiss X70",
+        "Canon EOS 7D",
+    ] {
+        let color = canon(name);
+        assert!(color.color_matrix.iter().all(Option::is_some), "{name}");
+        assert_eq!(color.color_matrix, six.color_matrix, "{name}");
+        assert_eq!(
+            color.calibration_illuminant, six.calibration_illuminant,
+            "{name}"
+        );
+    }
+    for name in [
+        "Canon EOS 7D Mark II",
+        "Canon EOS 1100D",
+        "Canon EOS REBEL T3",
+        "Canon EOS Kiss X50",
+    ] {
+        assert_eq!(canon(name).color_matrix, [None, None], "{name}");
+    }
 }
 
 #[test]
@@ -420,6 +447,35 @@ fn g1_x_mark_iii_cr2_decodes() {
         (2000.0..=12000.0).contains(&expected.temperature),
         "{expected:?}"
     );
+}
+
+// cr2_18mp_camera_decodes
+#[test]
+fn canon_18mp_cr2_decodes() {
+    for (model, version) in [("Canon EOS 60D", 9), ("Canon EOS 7D", 7)] {
+        let mut spec = spec(Some("Canon"), Some(model));
+        // Synthetic colour data: only the version and the as-shot record at
+        // word 63 are real-shaped. This checks the as-shot read and the decode
+        // route, not either camera's full layout or its sensor plane.
+        let mut data = vec![7u16; 1346];
+        data[0] = version;
+        data[63..67].copy_from_slice(&[2189, 1024, 1024, 1574]);
+        spec.color_data = Some(data);
+        let bytes = cr2(&spec);
+        let image = read_raw(&bytes, &ImageBudget::default()).expect("CR2 reads");
+        assert!(image.color.as_shot_neutral.is_some(), "{model}");
+        let source = match decode_raw_source(&bytes, &ImageBudget::default()) {
+            Ok(source) => source,
+            Err(PsdError::Unsupported(why)) => panic!("{model} refused: {why}"),
+            Err(e) => panic!("{model}: {e}"),
+        };
+        let expected = as_shot_transform(&image.color).unwrap().white_balance;
+        assert_eq!(source.as_shot, expected, "{model}");
+        assert!(
+            (2000.0..=12000.0).contains(&expected.temperature),
+            "{model}: {expected:?}"
+        );
+    }
 }
 
 #[test]
