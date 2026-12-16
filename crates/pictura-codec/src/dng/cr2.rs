@@ -157,11 +157,14 @@ pub(super) fn mask(area: Area) -> Option<Area> {
 
 /// The CFA at the active corner: RGGB at the sensor plane's corner, shifted
 /// by the active area's offset (observed: the EOS 450D's odd top border gives
-/// GBRG, the EOS 5DS's even borders RGGB).
-fn rggb_from_sensor_corner(area: Area) -> Vec<u8> {
+/// GBRG, the EOS 5DS's even borders RGGB). The 18 MP APS-C sensor's
+/// 5344 × 3516 plane (EOS 550D, 600D, 60D, 7D, 1200D) has RGGB one row lower:
+/// observed against the embedded previews of six bodies (#1476).
+fn cfa_at_active_corner(area: Area, width: usize, height: usize) -> Vec<u8> {
     const RGGB: [u8; 4] = [0, 1, 1, 2];
+    let top = area.top + usize::from((width, height) == (5344, 3516));
     (0..4)
-        .map(|i| RGGB[((i / 2 + area.top) % 2) * 2 + (i % 2 + area.left) % 2])
+        .map(|i| RGGB[((i / 2 + top) % 2) * 2 + (i % 2 + area.left) % 2])
         .collect()
 }
 
@@ -290,7 +293,7 @@ pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         cfa: CfaPattern {
             width: 2,
             height: 2,
-            colors: rggb_from_sensor_corner(area),
+            colors: cfa_at_active_corner(area, width, height),
             reduction: None,
         },
         fuji_width: None,
@@ -309,4 +312,24 @@ pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         make,
         model,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phase_by_plane_geometry() {
+        let at = |left, top| Area {
+            top,
+            left,
+            width: 2,
+            height: 2,
+        };
+        assert_eq!(cfa_at_active_corner(at(152, 56), 5344, 3516), [1, 2, 0, 1]);
+        assert_eq!(cfa_at_active_corner(at(153, 56), 5344, 3516), [2, 1, 1, 0]);
+        assert_eq!(cfa_at_active_corner(at(152, 57), 5344, 3516), [0, 1, 1, 2]);
+        assert_eq!(cfa_at_active_corner(at(84, 64), 5280, 3528), [0, 1, 1, 2]);
+        assert_eq!(cfa_at_active_corner(at(72, 23), 4352, 2874), [1, 2, 0, 1]);
+    }
 }

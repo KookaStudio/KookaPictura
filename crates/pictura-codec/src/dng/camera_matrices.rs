@@ -197,6 +197,22 @@ pub(super) const CAMERAS: &[CameraMatrices] = &[
     },
     CameraMatrices {
         make: "CANON",
+        models: &["600D", "KISS X5", "REBEL T3I"],
+        matrices: &[
+            (17, [
+                0.789763, -0.126814, -0.045354,
+                -0.508396, 1.426797, 0.370043,
+                -0.090961, 0.224226, 0.824503,
+            ]),
+            (21, [
+                0.544270, -0.020556, -0.069329,
+                -0.505830, 1.234684, 0.226003,
+                -0.158799, 0.272173, 0.591451,
+            ]),
+        ],
+    },
+    CameraMatrices {
+        make: "CANON",
         models: &["M"],
         matrices: &[
             (17, [

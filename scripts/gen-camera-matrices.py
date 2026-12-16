@@ -69,7 +69,7 @@ BODIES = [
     "Canon_EOS_5D_Mark_II",
     "Canon_EOS_5D_Mark_III",
     "Canon_EOS_5D_Mark_IV",
-    # Canon_EOS_600D waits: the CR2 reader misreads its CFA phase (#1476).
+    "Canon_EOS_600D",
     "Canon_EOS_M",
     "Canon_EOS_R",
     "Canon_EOS_R10",
