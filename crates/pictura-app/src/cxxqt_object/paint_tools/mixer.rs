@@ -4,6 +4,7 @@ use super::super::helpers_composite::{buffer_to_image, rgba_image};
 use super::super::picture::picture_region;
 use super::super::qobject::PictureView;
 use core::pin::Pin;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QImage;
 use pictura_core::PsdRect;
 use pictura_paint::healing::RgbaImage;
