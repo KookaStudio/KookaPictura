@@ -7,8 +7,9 @@ develops the file in Pictura Raw first, and **Filter ▸ Pictura Raw…** edits 
 ## Opening a raw file
 
 Choose **File ▸ Open…** and pick a raw file (the **Camera Raw** file type lists DNG, CR2, CR3, NEF, ARW,
-ORF, ORI, RW2, RWL and RAW). Pictura Raw opens with the photo at its as-shot white balance. Click **OK** to
-open it as a 16-bit image. **Save Image…** in the same window writes a DNG copy instead.
+ORF, ORI, RW2, RWL, RAW and RAF). Pictura Raw opens with the photo at its as-shot white balance. Click **OK** to
+open it as a 16-bit image. **Done** keeps your settings for the file and closes the window without opening
+it, and **Save Image…** in the same window writes a DNG copy instead.
 
 A raw file only opens if Pictura has colour for its camera; see **Supported cameras** below.
 Any other camera is refused, and the message names it. If your camera is missing, convert the file to
@@ -84,19 +85,23 @@ Saturation) and the **Shadows Tint**.
 
 ## Supported cameras
 
-**DNG** files open from any camera, because a DNG carries its own colour information. Other raw files
-open from the cameras below. A camera marked * has approximate colour: it is matched to the camera's own
-JPEGs, because no published sensor measurements exist for it. Names after a slash are the same camera
-sold under another name.
+**DNG** files open from any camera, because a DNG carries its own colour information. That includes
+compressed, lossy and floating-point DNGs and DNGs from cameras with four-colour sensors. Other raw files
+open from the cameras below. A camera marked * has approximate colour, because no published sensor
+measurements exist for it: it is matched to the camera's own JPEGs, or it borrows the colour of a camera
+with the same sensor. Names after a slash are the same camera sold under another name.
 
 ### Canon (CR2 and CR3)
 
 | Type | Cameras |
 |---|---|
 | EOS R mirrorless | EOS R, RP, R1\*, R3\*, R5, R5 C, R5 Mark II, R6, R6 Mark II, R6 Mark III\*, R7\*, R8, R8 Mark II\*, R10, R50, R50 V\*, R100\* |
-| EOS DSLR | EOS-1Ds Mark II, 1Ds Mark III, 1D X Mark II, 1D X Mark III\*, 5D, 5D Mark II, 5D Mark III, 5D Mark IV, 5DS, 5DS R, 6D Mark II, 90D\*, 100D / Rebel SL1 / Kiss X7, 200D / Rebel SL2 / Kiss X9, 250D / 200D II / Rebel SL3 / Kiss X10, 400D / Rebel XTi / Kiss X, 850D\* / Rebel T8i / Kiss X10i |
+| EOS DSLR | EOS-1Ds Mark II, 1Ds Mark III, 1D X Mark II, 1D X Mark III\*, 5D, 5D Mark II, 5D Mark III, 5D Mark IV, 5DS, 5DS R, 6D Mark II, 7D\*, 60D\*, 90D\*, 100D / Rebel SL1 / Kiss X7, 200D / Rebel SL2 / Kiss X9, 250D / 200D II / Rebel SL3 / Kiss X10, 400D / Rebel XTi / Kiss X, 550D\* / Rebel T2i / Kiss X4, 600D / Rebel T3i / Kiss X5, 850D\* / Rebel T8i / Kiss X10i, 1200D\* / Rebel T5 / Kiss X70 |
 | EOS M | EOS M, M50\* / Kiss M, M50 Mark II\* / Kiss M2, M6 Mark II\*, M200\* |
 | PowerShot | G1 X Mark III\*, G5 X Mark II\*, G7 X Mark III\*, S90, SX70 HS\*, V1\* |
+
+CR3 files open in both the full-quality and the compressed C-RAW setting. The small and medium CR2
+raws (sRAW and mRAW) are not supported yet, and the EOS 1100D / Rebel T3 / Kiss X50 has no colour yet.
 
 ### Nikon (NEF)
 
@@ -105,8 +110,8 @@ Coolpix P7100\*.
 
 ### Sony (ARW)
 
-α7 III, α7 IV, α7C II, α7R II, α7R III, α7R IIIA, α7R IV, α7R IVA, α7R V, α7S II, α7S III, α9, α6400,
-RX100 IV. Small and medium raws and the oldest ARW 1.0 files are not supported.
+α7 III, α7 IV, α7C II, α7R II, α7R III, α7R IIIA, α7R IV, α7R IVA, α7R V, α7S II, α7S III, α9, α6300\*,
+α6400, RX100 IV. Small and medium raws and the oldest ARW 1.0 files are not supported.
 
 ### Panasonic Lumix (RW2, RWL and RAW)
 
@@ -116,19 +121,21 @@ DMC-ZS100\* / TZ100 / TZ101 / TZ110.
 ### Fujifilm (RAF)
 
 Every Fujifilm camera has approximate colour, matched to the camera's standard (Provia) JPEGs. Some
-cameras share the colour of another camera with the same sensor.
+cameras share the colour of another camera with the same sensor. Uncompressed and compressed RAF files
+open, from X-Trans, ordinary Bayer, SuperCCD and EXR sensors; SuperCCD SR cameras merge their second
+sensor frame for extra highlight detail.
 
 | Type | Cameras |
 |---|---|
-| X mirrorless | X-A1\*, X-A2\*, X-A5\*, X-A7\*, X-E1\*, X-E2\*, X-E2S\*, X-E4\*, X-H2\*, X-H2S\*, X-M1\*, X-Pro1\*, X-Pro3\*, X-S10\*, X-S20\*, X-T1\*, X-T3\*, X-T4\*, X-T5\*, X-T10\*, X-T30\*, X-T30 II\*, X-T100\*, X-T200\* |
-| GFX | GFX 50S\*, GFX 50R\*, GFX50S II\*, GFX 100\*, GFX100S\*, GFX100 II\* |
-| Compact | X100\*, X100S\*, X100T\*, X100V\*, X100VI\*, X70\*, XF10\*, X10\*, X30\*, XQ1\*, XQ2\*, XF1\*, X-S1\* |
-| FinePix | E550\*, E900\*, F550EXR\*, F700\*, F770EXR\*, HS20EXR\*, HS33EXR\* / HS30EXR, HS50EXR\*, S1\*, S3 Pro\*, S5 Pro\*, S200EXR\*, S5500\*, S5600\* / S5200, S6500fd\* / S6000fd, S7000\*, S9500\*, S9600\*, SL1000\* |
+| X mirrorless | X-A1\*, X-A2\*, X-A3\*, X-A5\*, X-A7\*, X-A10\*, X-E1\*, X-E2\*, X-E2S\*, X-E3\*, X-E4\*, X-H1\*, X-H2\*, X-H2S\*, X-M1\*, X-Pro1\*, X-Pro2\*, X-Pro3\*, X-S10\*, X-S20\*, X-T1\*, X-T2\*, X-T3\*, X-T4\*, X-T5\*, X-T10\*, X-T20\*, X-T30\*, X-T30 II\*, X-T100\*, X-T200\* |
+| GFX and medium format | GFX 50S\*, GFX 50R\*, GFX50S II\*, GFX 100\*, GFX100S\*, GFX100 II\*, DBP for GX680\* |
+| Compact | X100\*, X100S\*, X100T\*, X100F\*, X100V\*, X100VI\*, X70\*, XF10\*, X10\*, X20\*, X30\*, XQ1\*, XQ2\*, XF1\*, X-S1\* |
+| FinePix | E550\*, E900\*, F550EXR\*, F600EXR\*, F700\*, F770EXR\*, F900EXR\*, HS10\* / HS11, HS20EXR\*, HS33EXR\* / HS30EXR, HS50EXR\*, S1\*, S2 Pro\*, S3 Pro\*, S5 Pro\*, S200EXR\*, S5000\*, S5500\*, S5600\* / S5200, S6500fd\* / S6000fd, S7000\*, S9500\*, S9600\*, SL1000\* |
 
 ### Olympus and OM System (ORF and ORI)
 
-Uncompressed ORF files from any camera, using the colour the camera records in the file. Compressed
-ORF files (the usual setting) are not supported yet.
+ORF files from any camera, compressed (the usual setting) or uncompressed, 12-bit or 14-bit, using the
+colour the camera records in the file.
 
 ## Tips
 
