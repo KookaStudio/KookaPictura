@@ -36,20 +36,22 @@ its action on the group's layer and refresh the panel.
 ### Requirement: A smart filter row's context menu
 
 Right-clicking a smart filter row SHALL open a menu with exactly `Edit Smart
-Filter Blending Options…` (disabled), `Edit Smart Filter…`, `Disable Smart
-Filter` (or `Enable Smart Filter`), and `Delete Smart Filter`. `Edit Smart
-Filter…` SHALL be enabled only for a filter whose dialog we can reopen (Camera
-Raw, Lens Correction, a generic filter with dialog parameters, or a Filter
-Gallery stack); choosing it SHALL reopen that filter's dialog and replace the
-entry. Double-clicking a smart filter row SHALL do the same as `Edit Smart
-Filter…`.
+Filter Blending Options…`, `Edit Smart Filter…`, `Disable Smart Filter` (or
+`Enable Smart Filter`), and `Delete Smart Filter`. `Edit Smart Filter Blending
+Options…` SHALL be enabled for an existing filter row and SHALL open the Smart
+Filter Blending Options dialog for that filter. `Edit Smart Filter…` SHALL be
+enabled only for a filter whose dialog we can reopen (Camera Raw, Lens
+Correction, a generic filter with dialog parameters, or a Filter Gallery
+stack); choosing it SHALL reopen that filter's dialog and replace the entry.
+Double-clicking a smart filter row SHALL do the same as `Edit Smart Filter…`.
 
 #### Scenario: The filter menu [sfcm_filter_menu]
 
 - **WHEN** `tst_layers_smart_filters::smartFilterRowMenu` opens a filter row's
   menu
 - **THEN** the items are Edit Smart Filter Blending Options…, Edit Smart Filter…,
-  Disable Smart Filter, Delete Smart Filter, in that order
+  Disable Smart Filter, Delete Smart Filter, in that order, and Edit Smart
+  Filter Blending Options… is enabled
 
 #### Scenario: Edit is gated on the filter kind [sfcm_edit_gate]
 

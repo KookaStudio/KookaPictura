@@ -28,6 +28,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/filter_preview_dialog.h
     crates/pictura-app/cpp/fade_dialog.cpp
     crates/pictura-app/cpp/fade_dialog.h
+    crates/pictura-app/cpp/smart_filter_blending_dialog.cpp
+    crates/pictura-app/cpp/smart_filter_blending_dialog.h
     crates/pictura-app/cpp/gradient_editor_dialog.cpp
     crates/pictura-app/cpp/gradient_editor_dialog.h
     crates/pictura-app/cpp/gradient_fill_dialog.cpp

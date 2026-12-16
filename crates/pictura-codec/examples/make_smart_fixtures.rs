@@ -515,6 +515,7 @@ fn camera_raw_filter() -> SmartFilter {
         name: pictura_codec::CAMERA_RAW_FILTER_NAME.to_string(),
         enabled: true,
         options: camera_raw_options().into(),
+        ..Default::default()
     }
 }
 

@@ -103,6 +103,7 @@ pub fn attach_lens_correction_filter(
             name: LENS_CORRECTION_FILTER_NAME.to_string(),
             enabled: true,
             options: options.into(),
+            ..Default::default()
         },
     )
 }

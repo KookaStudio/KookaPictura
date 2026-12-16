@@ -9,6 +9,7 @@
 #include "layer_style_dialog.h"
 #include "layers_panel_internal.h"
 #include "layers_row_actions.h"
+#include "smart_filter_blending_dialog.h"
 
 #include "api/layers_bridge.h"
 
@@ -413,11 +414,18 @@ void LayersPanel::populateSmartFilterMenu(QMenu& menu, const QString& path)
     const QString base = smartFilterBase(path);
     const int index = smartFilterIndex(path);
 
-    // A per-filter opacity/blend-mode dialog is a follow-up; the item is shown
-    // as CS6 has it but disabled.
     QAction* blend = menu.addAction(tr("Edit Smart Filter Blending Options…"));
-    blend->setEnabled(false);
-    blend->setToolTip(tr("Edit Smart Filter Blending Options… — not implemented yet"));
+    blend->setEnabled(view_ && index >= 0 && index < layer_smart_filter_count(*view_, base));
+    connect(blend, &QAction::triggered, this, [this, base, index] {
+        if (!view_) {
+            return;
+        }
+        SmartFilterBlendingDialog dialog(*view_, base, index, this);
+        if (dialog.exec() == QDialog::Accepted) {
+            dialog.apply();
+        }
+        refresh();
+    });
 
     const int editKind = view_ ? layer_smart_filter_edit_kind(*view_, base, index) : 0;
     QAction* edit = menu.addAction(tr("Edit Smart Filter…"));

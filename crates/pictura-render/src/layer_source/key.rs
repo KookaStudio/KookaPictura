@@ -84,6 +84,8 @@ pub(super) fn chain_hash(so: &SmartObject) -> u64 {
         filter.enabled.hash(&mut hasher);
         filter.filter_id.hash(&mut hasher);
         filter.options.ident().hash(&mut hasher);
+        filter.blend_mode.to_psd_key().hash(&mut hasher);
+        filter.opacity.hash(&mut hasher);
     }
     hasher.finish()
 }

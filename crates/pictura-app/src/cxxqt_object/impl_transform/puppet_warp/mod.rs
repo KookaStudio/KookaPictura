@@ -306,6 +306,7 @@ fn smart_filter(width: u32, height: u32, spec: &Spec) -> Option<SmartFilter> {
         name: PUPPET_WARP_FILTER_NAME.to_string(),
         enabled: true,
         options: encode_puppet_warp_filter(&filter).into(),
+        ..Default::default()
     })
 }
 

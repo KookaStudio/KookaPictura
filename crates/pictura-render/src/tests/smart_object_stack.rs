@@ -159,6 +159,7 @@ fn stack_mode_unknown_filter_keeps_the_proxy() {
                 name: "unknown".into(),
                 enabled: true,
                 options: Vec::new().into(),
+                ..Default::default()
             }];
     });
     assert_close(&composite_rgba(&d), 0, 0, [255, 0, 0, 255]);
