@@ -454,6 +454,7 @@ fn smart_preview_unknown_record() {
                 name: "unknown".to_string(),
                 enabled: true,
                 options: Vec::new().into(),
+                ..Default::default()
             });
     });
     let steps = preview_steps("gaussian-blur", &[2.0]);
