@@ -77,6 +77,9 @@ enum Field {
     F32(usize),
     /// A byte, 0 or 1.
     Flag(usize),
+    /// Hue/Saturation's Colorize flag: byte 2, off when the colorization
+    /// triple is all zero (legacy Kooka files wrote flag 1 unconditionally).
+    HueColorize,
     /// Three `u16` colour components (Photo Filter v2).
     Rgb16(usize),
     /// A descriptor `long` item, written when absent.
@@ -339,10 +342,36 @@ fn layout(data: &AdjustmentData, adjustment: &Adjustment, cmyk: bool) -> Option<
             }
             plain("Shadows/Highlights", specs)
         }
-        Adjustment::HueSaturation(_) => {
+        Adjustment::HueSaturation(params) => {
+            if params.colorize {
+                return Some((
+                    "Hue/Saturation",
+                    vec!["Colorize"],
+                    vec![
+                        check("colorize", "Colorize", HueColorize, false),
+                        slider("colorizeHue", "Hue", I16(4), (0.0, 360.0), 0.0),
+                        slider(
+                            "colorizeSaturation",
+                            "Saturation",
+                            I16(6),
+                            (0.0, 100.0),
+                            25.0,
+                        ),
+                        slider(
+                            "colorizeLightness",
+                            "Lightness",
+                            I16(8),
+                            (-100.0, 100.0),
+                            0.0,
+                        ),
+                    ],
+                    false,
+                    Some("Colorize uses absolute hue, saturation and lightness."),
+                ));
+            }
             // Master at 10..16, then range k's Hue/Saturation/Lightness at
             // 16 + 14k + 8. The Master keys stay unprefixed.
-            let mut specs = Vec::new();
+            let mut specs = vec![check("colorize", "Colorize", HueColorize, false)];
             for (k, prefix) in [
                 "",
                 "reds.",
@@ -381,7 +410,7 @@ fn layout(data: &AdjustmentData, adjustment: &Adjustment, cmyk: bool) -> Option<
                 ],
                 specs,
                 false,
-                Some("Colorize is kept as it is."),
+                None,
             ))
         }
         Adjustment::ColorBalance(_) => {
@@ -640,6 +669,13 @@ fn read(data: &AdjustmentData, field: Field) -> Option<f64> {
         Field::U32(at) => u32::from_be_bytes(be_bytes(d, at)?) as f64,
         Field::F32(at) => f32::from_be_bytes(be_bytes(d, at)?) as f64,
         Field::Flag(at) => f64::from(u8::from(*d.get(at)? != 0)),
+        Field::HueColorize => {
+            let flag = *d.get(2)? != 0;
+            let hue = i16::from_be_bytes(be_bytes(d, 4)?);
+            let saturation = i16::from_be_bytes(be_bytes(d, 6)?);
+            let lightness = i16::from_be_bytes(be_bytes(d, 8)?);
+            f64::from(u8::from(flag && (hue, saturation, lightness) != (0, 0, 0)))
+        }
         Field::Rgb16(at) => {
             let c = |i: usize| -> Option<u32> {
                 Some(u16::from_be_bytes(be_bytes(d, at + i * 2)?).min(255) as u32)
@@ -667,24 +703,45 @@ fn read(data: &AdjustmentData, field: Field) -> Option<f64> {
 }
 
 fn write(data: &mut AdjustmentData, field: Field, value: f64) -> Option<()> {
-    let d = &mut data.data;
-    let mut put = |at: usize, bytes: &[u8]| -> Option<()> {
+    fn put(d: &mut [u8], at: usize, bytes: &[u8]) -> Option<()> {
         d.get_mut(at..at + bytes.len())?.copy_from_slice(bytes);
         Some(())
-    };
+    }
+    let d = &mut data.data;
     match field {
-        Field::I16(at) => put(at, &(value.round() as i16).to_be_bytes()),
-        Field::U16(at) => put(at, &(value.round().max(0.0) as u16).to_be_bytes()),
-        Field::U16Hundredths(at) => {
-            put(at, &((value * 100.0).round().max(0.0) as u16).to_be_bytes())
+        Field::I16(at) => put(d, at, &(value.round() as i16).to_be_bytes()),
+        Field::U16(at) => put(d, at, &(value.round().max(0.0) as u16).to_be_bytes()),
+        Field::U16Hundredths(at) => put(
+            d,
+            at,
+            &((value * 100.0).round().max(0.0) as u16).to_be_bytes(),
+        ),
+        Field::U32(at) => put(d, at, &(value.round().max(0.0) as u32).to_be_bytes()),
+        Field::F32(at) => put(d, at, &(value as f32).to_be_bytes()),
+        Field::Flag(at) => put(d, at, &[u8::from(value != 0.0)]),
+        Field::HueColorize => {
+            let on = value != 0.0;
+            put(d, 2, &[u8::from(on)])?;
+            if on {
+                let hue = i16::from_be_bytes(be_bytes(d, 4)?);
+                let saturation = i16::from_be_bytes(be_bytes(d, 6)?);
+                let lightness = i16::from_be_bytes(be_bytes(d, 8)?);
+                if (hue, saturation, lightness) == (0, 0, 0) {
+                    put(d, 4, &0i16.to_be_bytes())?;
+                    put(d, 6, &25i16.to_be_bytes())?;
+                    put(d, 8, &0i16.to_be_bytes())?;
+                }
+            }
+            Some(())
         }
-        Field::U32(at) => put(at, &(value.round().max(0.0) as u32).to_be_bytes()),
-        Field::F32(at) => put(at, &(value as f32).to_be_bytes()),
-        Field::Flag(at) => put(at, &[u8::from(value != 0.0)]),
         Field::Rgb16(at) => {
             let rgb = value as u32;
             for (i, shift) in [16, 8, 0].into_iter().enumerate() {
-                put(at + i * 2, &(((rgb >> shift) & 0xff) as u16).to_be_bytes())?;
+                put(
+                    d,
+                    at + i * 2,
+                    &(((rgb >> shift) & 0xff) as u16).to_be_bytes(),
+                )?;
             }
             Some(())
         }
@@ -837,6 +894,9 @@ pub fn reset_adjustment(data: &AdjustmentData) -> Option<AdjustmentData> {
 /// As [`reset_adjustment`], reading the block as a CMYK document when `cmyk`.
 pub fn reset_adjustment_in_mode(data: &AdjustmentData, cmyk: bool) -> Option<AdjustmentData> {
     let editor = adjustment_editor_in_mode(data, cmyk)?;
+    if matches!(decode_adjustment(data)?, Adjustment::HueSaturation(_)) {
+        return Some(crate::encode_hue_saturation(0, 0, 0));
+    }
     let mut out = data.clone();
     if editor.curves {
         out = crate::encode_curves(&[(0, 0), (255, 255)], None, None, None);
@@ -845,6 +905,22 @@ pub fn reset_adjustment_in_mode(data: &AdjustmentData, cmyk: bool) -> Option<Adj
         out = set_adjustment_param_in_mode(&out, &param.key, param.default, cmyk).unwrap_or(out);
     }
     Some(out)
+}
+
+/// Read one Hue/Saturation colour range's band degrees (`0..=5`, Reds …
+/// Magentas).
+pub fn hue_saturation_band(data: &AdjustmentData, range: usize) -> Option<[i16; 4]> {
+    pictura_codec::hue_saturation_band(data, range)
+}
+
+/// Replace one Hue/Saturation colour range's band degrees when the cyclic
+/// geometry is valid.
+pub fn set_hue_saturation_band(
+    data: &AdjustmentData,
+    range: usize,
+    band: [i16; 4],
+) -> Option<AdjustmentData> {
+    pictura_codec::set_hue_saturation_band(data, range, band)
 }
 
 /// A Curves layer's points for `channel` (0 composite, 1 red, 2 green,

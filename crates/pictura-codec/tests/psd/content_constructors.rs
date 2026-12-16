@@ -48,22 +48,6 @@ fn unrepresentable_source_free_content_is_refused_explicitly() {
             },
         )))),
         LayerContent::Adjustment(Some(Arc::new(Adjustment::Threshold(0)))),
-        LayerContent::Adjustment(Some(Arc::new(Adjustment::HueSaturation(
-            HueSaturationParams {
-                hue: 0,
-                saturation: 0,
-                lightness: 0,
-                ranges: vec![HueRange {
-                    begin_ramp: 0,
-                    begin_sustain: 10,
-                    end_sustain: 20,
-                    end_ramp: 30,
-                    hue: 10,
-                    saturation: 0,
-                    lightness: 0,
-                }],
-            },
-        )))),
     ];
     for content in cases {
         let doc = host(content);

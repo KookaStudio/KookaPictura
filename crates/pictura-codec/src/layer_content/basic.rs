@@ -139,11 +139,13 @@ fn levels_record(d: &[u8], k: usize) -> Option<LevelsChannel> {
     })
 }
 
-/// `hue2` (and legacy `hue `): version `u16`, enable `u8`, pad, colorization
-/// (3×i16), the master Hue/Saturation/Lightness triplet (3×i16), then six
-/// 14-byte colour-range records (Reds … Magentas): the band's four hue points
-/// (4×i16) and its Hue/Saturation/Lightness (3×i16). Only ranges carrying
+/// `hue2` (and legacy `hue `): version `u16`, Colorize flag `u8`, pad,
+/// colorization (3×i16), the master Hue/Saturation/Lightness triplet (3×i16),
+/// then six 14-byte colour-range records (Reds … Magentas): the band's four hue
+/// points (4×i16) and its Hue/Saturation/Lightness (3×i16). Only ranges carrying
 /// an edit are kept; a band stored as all zeros reads as CS6's default band.
+/// A set Colorize flag with an all-zero triple reads as Colorize off, keeping
+/// older Kooka files (which wrote flag 1 unconditionally) relative.
 pub fn decode_hue_saturation(d: &[u8]) -> Option<Adjustment> {
     decode_hue_saturation_using(d, &mut ContentAlloc::new(None))
 }
@@ -153,6 +155,18 @@ pub(crate) fn decode_hue_saturation_using(
     alloc: &mut ContentAlloc,
 ) -> Option<Adjustment> {
     if be_u16(d, 0)? != 2 {
+        return None;
+    }
+    let flag = *d.get(2)? != 0;
+    let colorize_hue = be_i16(d, 4)?;
+    let colorize_saturation = be_i16(d, 6)?;
+    let colorize_lightness = be_i16(d, 8)?;
+    let colorize = flag && [colorize_hue, colorize_saturation, colorize_lightness] != [0, 0, 0];
+    if colorize
+        && (!(0..=360).contains(&colorize_hue)
+            || !(0..=100).contains(&colorize_saturation)
+            || !(-100..=100).contains(&colorize_lightness))
+    {
         return None;
     }
     let hue = be_i16(d, 10)?;
@@ -205,13 +219,17 @@ pub(crate) fn decode_hue_saturation_using(
         hue,
         saturation,
         lightness,
+        colorize,
+        colorize_hue,
+        colorize_saturation,
+        colorize_lightness,
         ranges,
     }))
 }
 
 /// CS6's default colour-range bands, Reds through Magentas, as (begin ramp,
 /// begin sustain, end sustain, end ramp) in degrees.
-pub(crate) const HUE_RANGE_BANDS: [[i16; 4]; 6] = [
+pub const HUE_RANGE_BANDS: [[i16; 4]; 6] = [
     [315, 345, 15, 45],
     [15, 45, 75, 105],
     [75, 105, 135, 165],
@@ -219,6 +237,50 @@ pub(crate) const HUE_RANGE_BANDS: [[i16; 4]; 6] = [
     [195, 225, 255, 285],
     [255, 285, 315, 345],
 ];
+
+/// Read one `hue2` range record's band degrees (`0..=5`, Reds … Magentas).
+pub fn hue_saturation_band(data: &AdjustmentData, range: usize) -> Option<[i16; 4]> {
+    if !matches!(&data.key, b"hue2" | b"hue ") || range >= HUE_RANGE_BANDS.len() {
+        return None;
+    }
+    let at = 16 + 14 * range;
+    let record = data.data.get(at..at + 8)?;
+    if record.iter().all(|&b| b == 0) {
+        return Some(HUE_RANGE_BANDS[range]);
+    }
+    let v = |i: usize| i16::from_be_bytes([record[2 * i], record[2 * i + 1]]);
+    Some([v(0), v(1), v(2), v(3)])
+}
+
+/// Replace one `hue2` range record's band degrees. The band must be in
+/// `0..=360` and ordered cyclically (`begin_ramp -> begin_sustain ->
+/// end_sustain -> end_ramp`) within one turn.
+pub fn set_hue_saturation_band(
+    data: &AdjustmentData,
+    range: usize,
+    band: [i16; 4],
+) -> Option<AdjustmentData> {
+    if !matches!(&data.key, b"hue2" | b"hue ") || range >= HUE_RANGE_BANDS.len() {
+        return None;
+    }
+    decode_hue_saturation(&data.data)?;
+    let at = 16 + 14 * range;
+    if data.data.len() < at + 8 || band.iter().any(|v| !(0..=360).contains(v)) {
+        return None;
+    }
+    let rel = |v: i16| (i32::from(v) - i32::from(band[0])).rem_euclid(360);
+    let (b, c, d) = (rel(band[1]), rel(band[2]), rel(band[3]));
+    if b > c || c > d || d >= 360 {
+        return None;
+    }
+    let mut out = data.clone();
+    let mut bytes: Vec<u8> = out.data.iter().copied().collect();
+    for (i, v) in band.iter().enumerate() {
+        bytes[at + 2 * i..at + 2 * i + 2].copy_from_slice(&v.to_be_bytes());
+    }
+    out.data = bytes.into();
+    decode_hue_saturation(&out.data).map(|_| out)
+}
 
 /// `expA`: `u16` version (= 1), then big-endian `f32` exposure, offset, and
 /// gamma.
@@ -474,26 +536,86 @@ pub fn encode_brightness_contrast(brightness: i16, contrast: i16) -> AdjustmentD
     }
 }
 
-/// `hue2`: version (2), enable (1), pad, colorization (3×i16), then the master
-/// Hue/Saturation/Lightness triplet (3×i16), followed by the six per-band range
-/// records (6 × 7 i16) that the reference stores. The decoder only reads the version
-/// and the master triplet; the trailing records are zeroed so the block matches
-/// the real 100-byte layout.
+/// `hue2`: version (2), Colorize flag (1), pad, colorization (3×i16), then the
+/// master Hue/Saturation/Lightness triplet (3×i16), followed by the six
+/// per-band range records (6 × 7 i16) that the reference stores.
 pub fn encode_hue_saturation(hue: i16, saturation: i16, lightness: i16) -> AdjustmentData {
-    let hue = hue.clamp(-180, 180);
-    let saturation = saturation.clamp(-100, 100);
-    let lightness = lightness.clamp(-100, 100);
+    encode_hue_saturation_params(&HueSaturationParams {
+        hue,
+        saturation,
+        lightness,
+        colorize: false,
+        colorize_hue: 0,
+        colorize_saturation: 0,
+        colorize_lightness: 0,
+        ranges: Vec::new(),
+    })
+}
+
+/// As [`encode_hue_saturation`], carrying Colorize and the edited range bands.
+pub fn encode_hue_saturation_params(p: &HueSaturationParams) -> AdjustmentData {
     let mut data = Vec::with_capacity(100);
     data.extend_from_slice(&2u16.to_be_bytes());
-    data.push(1);
+    data.push(u8::from(p.colorize));
     data.push(0);
-    data.extend_from_slice(&[0u8; 6]);
-    data.extend_from_slice(&hue.to_be_bytes());
-    data.extend_from_slice(&saturation.to_be_bytes());
-    data.extend_from_slice(&lightness.to_be_bytes());
-    // Each colour range: its default band, no edit.
-    for band in HUE_RANGE_BANDS {
-        for v in band.into_iter().chain([0; 3]) {
+    for v in [
+        p.colorize_hue.clamp(0, 360),
+        p.colorize_saturation.clamp(0, 100),
+        p.colorize_lightness.clamp(-100, 100),
+    ] {
+        data.extend_from_slice(&v.to_be_bytes());
+    }
+    for v in [
+        p.hue.clamp(-180, 180),
+        p.saturation.clamp(-100, 100),
+        p.lightness.clamp(-100, 100),
+    ] {
+        data.extend_from_slice(&v.to_be_bytes());
+    }
+    let centers = [0.0f64, 60.0, 120.0, 180.0, 240.0, 300.0];
+    let mid = |r: &HueRange| {
+        let span = (i32::from(r.end_sustain) - i32::from(r.begin_sustain)).rem_euclid(360);
+        (f64::from(r.begin_sustain) + f64::from(span) / 2.0).rem_euclid(360.0)
+    };
+    let dist = |a: f64, b: f64| {
+        let d = (a - b).abs().rem_euclid(360.0);
+        d.min(360.0 - d)
+    };
+    let mut assigned: [Option<usize>; 6] = [None; 6];
+    for (i, r) in p.ranges.iter().enumerate() {
+        let m = mid(r);
+        let mut best = None;
+        let mut best_dist = f64::INFINITY;
+        for (slot, center) in centers.iter().enumerate() {
+            if assigned[slot].is_some() {
+                continue;
+            }
+            let d = dist(m, *center);
+            if d < best_dist {
+                best_dist = d;
+                best = Some(slot);
+            }
+        }
+        if let Some(slot) = best {
+            assigned[slot] = Some(i);
+        }
+    }
+    for (slot, default_band) in HUE_RANGE_BANDS.iter().enumerate() {
+        let (band, edits) = match assigned[slot] {
+            Some(i) => {
+                let r = &p.ranges[i];
+                (
+                    [r.begin_ramp, r.begin_sustain, r.end_sustain, r.end_ramp],
+                    [
+                        r.hue.clamp(-180, 180),
+                        r.saturation.clamp(-100, 100),
+                        r.lightness.clamp(-100, 100),
+                    ],
+                )
+            }
+            None => (*default_band, [0, 0, 0]),
+        };
+        for v in band.into_iter().chain(edits) {
             data.extend_from_slice(&v.to_be_bytes());
         }
     }
@@ -560,5 +682,60 @@ fn encode_short(key: [u8; 4], value: u16) -> AdjustmentData {
     AdjustmentData {
         key,
         data: data.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hue_saturation_colorize_round_trips() {
+        let params = HueSaturationParams {
+            hue: 10,
+            saturation: 20,
+            lightness: 30,
+            colorize: true,
+            colorize_hue: 210,
+            colorize_saturation: 25,
+            colorize_lightness: -10,
+            ranges: vec![HueRange {
+                begin_ramp: 300,
+                begin_sustain: 330,
+                end_sustain: 0,
+                end_ramp: 30,
+                hue: 12,
+                saturation: 0,
+                lightness: 0,
+            }],
+        };
+        let block = encode_hue_saturation_params(&params);
+        assert_eq!(
+            crate::decode_adjustment(&block),
+            Some(Adjustment::HueSaturation(params))
+        );
+
+        let mut legacy = encode_hue_saturation(10, 20, 30);
+        legacy.data[2] = 1;
+        legacy.data[4..10].fill(0);
+        let Some(Adjustment::HueSaturation(decoded)) = crate::decode_adjustment(&legacy) else {
+            panic!("legacy hue2 decodes");
+        };
+        assert!(!decoded.colorize, "flag 1 with zero triple stays relative");
+        assert_eq!(
+            (decoded.hue, decoded.saturation, decoded.lightness),
+            (10, 20, 30)
+        );
+    }
+
+    #[test]
+    fn hue_saturation_band_round_trips() {
+        let block = encode_hue_saturation(0, 0, 0);
+        assert_eq!(hue_saturation_band(&block, 0), Some([315, 345, 15, 45]));
+        let edited = set_hue_saturation_band(&block, 0, [300, 330, 0, 30]).unwrap();
+        assert_eq!(hue_saturation_band(&edited, 0), Some([300, 330, 0, 30]));
+        assert!(set_hue_saturation_band(&block, 0, [0, 30, 20, 45]).is_none());
+        assert!(set_hue_saturation_band(&block, 0, [0, -1, 20, 45]).is_none());
+        assert!(set_hue_saturation_band(&block, 6, [0, 30, 60, 90]).is_none());
     }
 }

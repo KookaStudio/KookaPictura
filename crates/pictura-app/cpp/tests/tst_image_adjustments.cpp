@@ -550,7 +550,7 @@ void ImageAdjustmentsTest::hueSaturationEditsEachRangeAndPresets()
         dialog->controlForTest(QStringLiteral("hueSaturationColorize")));
     QVERIFY(preset && range && lightness && colorize);
     QVERIFY(dialog->minimumWidth() >= 500);
-    QVERIFY(!colorize->isEnabled());
+    QVERIFY(colorize->isEnabled());
     QCOMPARE(range->count(), 7);
 
     range->setCurrentIndex(range->findText(QStringLiteral("Blues")));

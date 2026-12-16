@@ -71,6 +71,14 @@ pub struct HueSaturationParams {
     pub hue: i16,
     pub saturation: i16,
     pub lightness: i16,
+    /// Absolute Colorize mode (PSD `hue2` flag plus colorization triple).
+    pub colorize: bool,
+    /// Absolute Colorize hue in degrees `0..=360`.
+    pub colorize_hue: i16,
+    /// Absolute Colorize saturation in percent `0..=100`.
+    pub colorize_saturation: i16,
+    /// Colorize lightness in percent `-100..=100`.
+    pub colorize_lightness: i16,
     /// The colour ranges (Reds … Magentas) that carry an edit; empty when only
     /// Master is set.
     pub ranges: Vec<HueRange>,

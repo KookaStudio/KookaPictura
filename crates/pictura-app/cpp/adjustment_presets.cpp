@@ -187,6 +187,59 @@ QList<BuiltinPreset> photoFilterPresets()
     return presets;
 }
 
+struct HueSaturationPreset {
+    const char* name;
+    int hue;
+    int saturation;
+    int lightness;
+    bool colorize;
+    int colorizeHue;
+    int colorizeSaturation;
+    int colorizeLightness;
+};
+
+constexpr HueSaturationPreset kHueSaturation[] = {
+    {"Increase Saturation More", 0, 60, 0, false, 0, 0, 0},
+    {"Increase Saturation", 0, 30, 0, false, 0, 0, 0},
+    {"Old Style", 0, -40, 5, false, 0, 0, 0},
+    {"Red Boost", -5, 20, 0, false, 0, 0, 0},
+    {"Strong Saturation", 0, 50, 0, false, 0, 0, 0},
+    {"Yellow Boost", 5, 20, 0, false, 0, 0, 0},
+    {"Sepia", 0, 0, 0, true, 35, 25, 0},
+    {"Cyanotype", 0, 0, 0, true, 210, 25, 0},
+};
+
+QByteArray hueSaturationBlock(const HueSaturationPreset& preset)
+{
+    QByteArray block = defaultPresetBlock(QStringLiteral("hue-saturation"));
+    if (preset.colorize) {
+        block = setParam(block, "colorize", 1);
+        block = setParam(block, "colorizeHue", preset.colorizeHue);
+        block = setParam(block, "colorizeSaturation", preset.colorizeSaturation);
+        block = setParam(block, "colorizeLightness", preset.colorizeLightness);
+    } else {
+        block = setParam(block, "hue", preset.hue);
+        block = setParam(block, "saturation", preset.saturation);
+        block = setParam(block, "lightness", preset.lightness);
+    }
+    return block;
+}
+
+QList<BuiltinPreset> hueSaturationPresets()
+{
+    QList<BuiltinPreset> presets;
+    for (const HueSaturationPreset& preset : kHueSaturation) {
+        const QByteArray canonical = hueSaturationBlock(preset);
+        presets.append(
+            {QString::fromLatin1(preset.name),
+             [preset](const QByteArray&) { return hueSaturationBlock(preset); },
+             [canonical](const QByteArray& block) {
+                 return adjustmentPresetMatches(block, canonical);
+             }});
+    }
+    return presets;
+}
+
 } // namespace
 
 const QList<BuiltinPreset>& builtinPresets(const QString& kind)
@@ -195,6 +248,7 @@ const QList<BuiltinPreset>& builtinPresets(const QString& kind)
         {QStringLiteral("levels"), levelPresets()},
         {QStringLiteral("curves"), curvePresets()},
         {QStringLiteral("photo-filter"), photoFilterPresets()},
+        {QStringLiteral("hue-saturation"), hueSaturationPresets()},
     };
     static const QList<BuiltinPreset> empty;
     const auto it = table.find(kind);

@@ -388,7 +388,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] The Channel Mixer Monochrome UI, and the CMYK and Gray output channels
       (#571)
 - [x] Color Balance numeric readouts, and Lab and CMYK mapping (#572)
-- [ ] Hue/Saturation Colorize, range-band editing, eyedroppers, and the
+- [x] Hue/Saturation Colorize, range-band editing, eyedroppers, and the
       on-image tool (#573)
 - [ ] Gradient Map dither, and the CS6 print-toning presets (#574)
 - [ ] The Match Color on-canvas eyedropper and live Info feedback (#575)

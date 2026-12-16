@@ -31,13 +31,23 @@ pub(crate) fn validate_hue_saturation(p: &HueSaturationParams) -> Result<(), Adj
             ));
         }
     }
+    if p.colorize
+        && (!(0..=360).contains(&p.colorize_hue)
+            || !(0..=100).contains(&p.colorize_saturation)
+            || !(-100..=100).contains(&p.colorize_lightness))
+    {
+        return Err(AdjustError::InvalidParams(
+            "colorize hue 0..=360, saturation 0..=100, lightness -100..=100".into(),
+        ));
+    }
     Ok(())
 }
 
 pub(crate) fn hue_saturation_is_identity(p: &HueSaturationParams) -> bool {
-    std::iter::once((p.hue, p.saturation, p.lightness))
-        .chain(p.ranges.iter().map(|r| (r.hue, r.saturation, r.lightness)))
-        .all(|t| t == (0, 0, 0))
+    !p.colorize
+        && std::iter::once((p.hue, p.saturation, p.lightness))
+            .chain(p.ranges.iter().map(|r| (r.hue, r.saturation, r.lightness)))
+            .all(|t| t == (0, 0, 0))
 }
 
 /// One pixel (`0.0..=1.0` RGB) through Hue/Saturation. Each colour range adds
@@ -47,6 +57,24 @@ pub(crate) fn hue_saturation_is_identity(p: &HueSaturationParams) -> bool {
 /// baseline carries a range edit.
 pub(crate) fn hue_saturation_rgb(p: &HueSaturationParams, r: f64, g: f64, b: f64) -> [f64; 3] {
     let (h, s, l) = rgb_to_hsl(r, g, b);
+    // Lightness blends each channel toward white or black after the hue and
+    // saturation move, as Photoshop does: scaling HSL L instead keeps S and
+    // turns near-neutral dark noise into saturated patches.
+    let lighten = |c: f64, dl: f64| {
+        if dl >= 0.0 {
+            c + dl * (1.0 - c)
+        } else {
+            c * (1.0 + dl)
+        }
+        .clamp(0.0, 1.0)
+    };
+    if p.colorize {
+        let h = (p.colorize_hue as f64).rem_euclid(360.0);
+        let s = (p.colorize_saturation as f64 / 100.0).clamp(0.0, 1.0);
+        let dl = p.colorize_lightness as f64 / 100.0;
+        let (nr, ng, nb) = hsl_to_rgb(h, s, l);
+        return [lighten(nr, dl), lighten(ng, dl), lighten(nb, dl)];
+    }
     let mut dh = p.hue as f64;
     let mut ds = p.saturation as f64 / 100.0;
     let mut dl = p.lightness as f64 / 100.0;
@@ -64,18 +92,7 @@ pub(crate) fn hue_saturation_rgb(p: &HueSaturationParams, r: f64, g: f64, b: f64
     let h = (h + dh).rem_euclid(360.0);
     let s = (s * (1.0 + ds)).clamp(0.0, 1.0);
     let (nr, ng, nb) = hsl_to_rgb(h, s, l);
-    // Lightness blends each channel toward white or black after the hue and
-    // saturation move, as Photoshop does: scaling HSL L instead keeps S and
-    // turns near-neutral dark noise into saturated patches.
-    let lighten = |c: f64| {
-        if dl >= 0.0 {
-            c + dl * (1.0 - c)
-        } else {
-            c * (1.0 + dl)
-        }
-        .clamp(0.0, 1.0)
-    };
-    [lighten(nr), lighten(ng), lighten(nb)]
+    [lighten(nr, dl), lighten(ng, dl), lighten(nb, dl)]
 }
 
 pub(crate) fn hue_saturation(

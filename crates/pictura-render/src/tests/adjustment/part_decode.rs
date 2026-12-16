@@ -52,6 +52,10 @@ fn decode_adjustment_subset_and_unknown() {
             hue: 10,
             saturation: 20,
             lightness: 30,
+            colorize: false,
+            colorize_hue: 0,
+            colorize_saturation: 0,
+            colorize_lightness: 0,
             ranges: Vec::new(),
         }))
     );
@@ -191,6 +195,10 @@ fn encode_decode_round_trips() {
             hue: 10,
             saturation: 20,
             lightness: 30,
+            colorize: false,
+            colorize_hue: 0,
+            colorize_saturation: 0,
+            colorize_lightness: 0,
             ranges: Vec::new(),
         }))
     );
