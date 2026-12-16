@@ -310,6 +310,53 @@ pub(crate) fn blend_mode_from_descriptor(value: &[u8]) -> Option<BlendMode> {
     Some(mode)
 }
 
+/// Whether a refreshed proxy may bake the modeled filter operators and mask.
+/// A preserved filter whose `blendOptions` are present but malformed is not
+/// interpretable, so baking refuses rather than substituting defaults.
+pub fn can_bake_smart_filter_blending(object: &SmartObject) -> bool {
+    if !object.smart_filters_enabled || object.config_descriptor.is_empty() {
+        return true;
+    }
+    let Ok(DescValue::Object { items, .. }) = read_layer_data_descriptor(&object.config_descriptor)
+    else {
+        return false;
+    };
+    let filters = match get_object_item(&items, b"filterFX") {
+        None => return true,
+        Some(DescValue::Object { items, .. }) => get_object_item(items, b"filterFXList"),
+        _ => return false,
+    };
+    let Some(DescValue::List(filters)) = filters else {
+        return false;
+    };
+    filters.iter().all(|filter| {
+        let DescValue::Object { items, .. } = filter else {
+            return false;
+        };
+        if !bool_item(items, b"enab", true) {
+            return true;
+        }
+        let blend = match get_object_item(items, b"blendOptions") {
+            None => return true,
+            Some(DescValue::Object { items, .. }) => items,
+            _ => return false,
+        };
+        let mode_ok = match get_object_item(blend, b"Md  ") {
+            None => true,
+            Some(DescValue::Enum { value, .. }) => blend_mode_from_descriptor(value).is_some(),
+            _ => false,
+        };
+        let opacity_ok = match get_object_item(blend, b"Opct") {
+            None => true,
+            Some(DescValue::UnitFloat { unit, value }) => {
+                unit == b"#Prc" && value.is_finite() && (0.0..=100.0).contains(value)
+            }
+            _ => false,
+        };
+        mode_ok && opacity_ok
+    })
+}
+
 /// The `BlnM` descriptor enum value for a blend mode.
 pub(crate) fn blend_mode_descriptor_key(mode: BlendMode) -> &'static [u8] {
     match mode {

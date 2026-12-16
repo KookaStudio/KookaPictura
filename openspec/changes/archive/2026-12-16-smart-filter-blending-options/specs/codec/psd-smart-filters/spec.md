@@ -13,7 +13,8 @@ typed view in step; without a preserved block it SHALL change only the typed
 view. The operation SHALL preserve unknown keys on the entry and inside
 `blendOptions`, SHALL refuse an out-of-range index or `PassThrough` without
 mutating the layer, and SHALL preserve an existing entry's blend options when
-that entry is re-attached or replaced.
+that entry is re-attached or replaced. A preserved entry whose `blendOptions`
+are present but malformed SHALL NOT be baked into a refreshed proxy.
 
 #### Scenario: Blend options round-trip and edit [psf_blend_round_trip]
 
@@ -36,3 +37,11 @@ that entry is re-attached or replaced.
   `pictura-codec::reattach_over_a_preserved_filter_keeps_unmodeled_keys` replace
   or re-attach an entry carrying Multiply at 40%
 - **THEN** the typed and preserved blend options stay Multiply at 40%
+
+#### Scenario: Malformed blend options refuse baking [psf_blend_bake_refuses]
+
+- **WHEN** `pictura-codec::can_bake_refuses_malformed_blend_options` and
+  `pictura-render::bake_refuses_malformed_preserved_blend_options` check an
+  entry whose preserved `blendOptions` has an unknown mode or wrong type
+- **THEN** the codec refuses to bake and the smart-source preview returns no
+  baked channels

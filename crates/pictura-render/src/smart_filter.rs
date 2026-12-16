@@ -363,6 +363,9 @@ fn on_scratch(
 /// must succeed before a caller replaces an existing baked preview.
 pub fn bake_smart_source_preview(layer: &Layer, channels: Vec<Channel>) -> Option<Vec<Channel>> {
     let object = layer.smart_object()?;
+    if !pictura_codec::can_bake_smart_filter_blending(object) {
+        return None;
+    }
     let mut filters = object.smart_filters.iter().filter(|filter| filter.enabled);
     if !object.smart_filters_enabled || filters.clone().next().is_none() {
         return Some(channels);
@@ -1049,6 +1052,78 @@ mod tests {
                 &expected.data[c * plane..(c + 1) * plane]
             );
         }
+    }
+
+    #[test]
+    fn bake_refuses_malformed_preserved_blend_options() {
+        use pictura_codec::DescValue;
+        let desc = DescValue::Object {
+            name: String::new(),
+            class_id: b"null".to_vec(),
+            items: vec![(
+                b"filterFX".to_vec(),
+                DescValue::Object {
+                    name: String::new(),
+                    class_id: b"null".to_vec(),
+                    items: vec![(
+                        b"filterFXList".to_vec(),
+                        DescValue::List(vec![DescValue::Object {
+                            name: String::new(),
+                            class_id: b"null".to_vec(),
+                            items: vec![
+                                (b"filterID".to_vec(), DescValue::Long(4242)),
+                                (
+                                    b"blendOptions".to_vec(),
+                                    DescValue::Object {
+                                        name: String::new(),
+                                        class_id: b"null".to_vec(),
+                                        items: vec![(
+                                            b"Md  ".to_vec(),
+                                            DescValue::Enum {
+                                                kind: b"BlnM".to_vec(),
+                                                value: b"Zzzz".to_vec(),
+                                            },
+                                        )],
+                                    },
+                                ),
+                            ],
+                        }]),
+                    )],
+                },
+            )],
+        };
+        let mut data = b"soLD".to_vec();
+        data.extend_from_slice(&4u32.to_be_bytes());
+        data.extend_from_slice(&pictura_codec::write_descriptor(&desc));
+        while !data.len().is_multiple_of(4) {
+            data.push(0);
+        }
+        let mut so = SmartObject::default();
+        so.config_descriptor = data.into();
+        let layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            rect: PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 8,
+                right: 8,
+            },
+            smart_object: Some(so),
+            ..Default::default()
+        });
+        let base = translucent();
+        let plane = base.pixel_count();
+        let channels: Vec<Channel> = [0i16, 1, 2, -1]
+            .into_iter()
+            .enumerate()
+            .map(|(c, id)| Channel {
+                id,
+                data: base.data[c * plane..(c + 1) * plane].to_vec().into(),
+            })
+            .collect();
+        assert!(
+            bake_smart_source_preview(&layer, channels).is_none(),
+            "a malformed preserved blendOptions refuses to bake"
+        );
     }
 
     #[test]

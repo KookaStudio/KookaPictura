@@ -1049,6 +1049,118 @@ fn blend_options_default_when_missing_or_unknown() {
 }
 
 #[test]
+fn can_bake_refuses_malformed_blend_options() {
+    let bake_object = |enab: bool, blend: Option<DescValue>| {
+        let mut entry = vec![
+            (b"filterID".to_vec(), DescValue::Long(2683)),
+            (b"enab".to_vec(), DescValue::Bool(enab)),
+        ];
+        if let Some(blend) = blend {
+            entry.push((b"blendOptions".to_vec(), blend));
+        }
+        let desc = object(vec![(
+            b"filterFX",
+            object(vec![(
+                b"filterFXList",
+                DescValue::List(vec![DescValue::Object {
+                    name: String::new(),
+                    class_id: b"null".to_vec(),
+                    items: entry,
+                }]),
+            )]),
+        )]);
+        let mut so = SmartObject::default();
+        so.config_descriptor = so_block(b"soLD", &desc).into();
+        so
+    };
+    let valid = object(vec![
+        (
+            b"Md  ",
+            DescValue::Enum {
+                kind: b"BlnM".to_vec(),
+                value: b"Mltp".to_vec(),
+            },
+        ),
+        (
+            b"Opct",
+            DescValue::UnitFloat {
+                unit: *b"#Prc",
+                value: 40.0,
+            },
+        ),
+    ]);
+    let bad_mode = object(vec![
+        (
+            b"Md  ",
+            DescValue::Enum {
+                kind: b"BlnM".to_vec(),
+                value: b"Zzzz".to_vec(),
+            },
+        ),
+        (
+            b"Opct",
+            DescValue::UnitFloat {
+                unit: *b"#Prc",
+                value: 40.0,
+            },
+        ),
+    ]);
+    let bad_opacity_type = object(vec![
+        (
+            b"Md  ",
+            DescValue::Enum {
+                kind: b"BlnM".to_vec(),
+                value: b"Mltp".to_vec(),
+            },
+        ),
+        (b"Opct", DescValue::Double(40.0)),
+    ]);
+    let out_of_range = object(vec![
+        (
+            b"Md  ",
+            DescValue::Enum {
+                kind: b"BlnM".to_vec(),
+                value: b"Mltp".to_vec(),
+            },
+        ),
+        (
+            b"Opct",
+            DescValue::UnitFloat {
+                unit: *b"#Prc",
+                value: 150.0,
+            },
+        ),
+    ]);
+    assert!(crate::can_bake_smart_filter_blending(&bake_object(
+        true, None
+    )));
+    assert!(crate::can_bake_smart_filter_blending(&bake_object(
+        true,
+        Some(valid)
+    )));
+    assert!(!crate::can_bake_smart_filter_blending(&bake_object(
+        true,
+        Some(bad_mode.clone())
+    )));
+    assert!(!crate::can_bake_smart_filter_blending(&bake_object(
+        true,
+        Some(bad_opacity_type)
+    )));
+    assert!(!crate::can_bake_smart_filter_blending(&bake_object(
+        true,
+        Some(out_of_range)
+    )));
+    assert!(!crate::can_bake_smart_filter_blending(&bake_object(
+        true,
+        Some(DescValue::Long(1))
+    )));
+    assert!(crate::can_bake_smart_filter_blending(&bake_object(
+        false,
+        Some(bad_mode)
+    )));
+}
+
+#[test]
 fn refused_edit_leaves_block_descriptor_and_typed_view_unchanged() {
     let mut layer = preserved_layer(
         b"soLE",
