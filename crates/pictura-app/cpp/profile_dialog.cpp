@@ -8,6 +8,8 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
 
+#include "api/engine_bridge.h"
+
 namespace pictura {
 
 namespace {
@@ -15,6 +17,7 @@ namespace {
 constexpr int kSrgb = 0;
 constexpr int kAdobeRgb = 1;
 constexpr int kProPhotoRgb = 2;
+constexpr int kSpaceGray = 2;
 
 } // namespace
 
@@ -24,10 +27,37 @@ ProfileDialog::ProfileDialog(bool convert, QWidget* parent)
 }
 
 ProfileDialog::ProfileDialog(bool convert, const QString& sourceSpace, QWidget* parent)
+    : ProfileDialog(convert, sourceSpace, false, parent)
+{
+}
+
+ProfileDialog::ProfileDialog(bool convert, const QString& sourceSpace, bool gray,
+                             QWidget* parent)
     : QDialog(parent)
     , convert_(convert)
+    , gray_(gray)
 {
     buildUi(convert, sourceSpace);
+}
+
+void ProfileDialog::addChoices(bool convert)
+{
+    if (gray_) {
+        if (!convert) {
+            combo_->addItem(tr("Don't Color Manage"), QString());
+        }
+        for (const ColorProfileRow& row : color_profile_choices(kSpaceGray, true)) {
+            combo_->addItem(row.name, row.id);
+        }
+        return;
+    }
+    if (convert) {
+        combo_->addItem(tr("sRGB IEC61966-2.1"), kSrgb);
+    } else {
+        combo_->addItem(tr("Don't Color Manage"), kSrgb);
+    }
+    combo_->addItem(tr("Adobe RGB (1998)"), kAdobeRgb);
+    combo_->addItem(tr("Pro Photo RGB"), kProPhotoRgb);
 }
 
 void ProfileDialog::buildUi(bool convert, const QString& sourceSpace)
@@ -44,15 +74,7 @@ void ProfileDialog::buildUi(bool convert, const QString& sourceSpace)
 
     combo_ = new QComboBox(this);
     combo_->setObjectName(QStringLiteral("profileDialogCombo"));
-    if (convert) {
-        combo_->addItem(tr("sRGB IEC61966-2.1"), kSrgb);
-        combo_->addItem(tr("Adobe RGB (1998)"), kAdobeRgb);
-        combo_->addItem(tr("Pro Photo RGB"), kProPhotoRgb);
-    } else {
-        combo_->addItem(tr("Don't Color Manage"), kSrgb);
-        combo_->addItem(tr("Adobe RGB (1998)"), kAdobeRgb);
-        combo_->addItem(tr("Pro Photo RGB"), kProPhotoRgb);
-    }
+    addChoices(convert);
     outer->addWidget(combo_);
 
     if (convert) {
@@ -106,6 +128,11 @@ void ProfileDialog::buildUi(bool convert, const QString& sourceSpace)
 int ProfileDialog::profileIndex() const
 {
     return combo_->currentData().toInt();
+}
+
+QString ProfileDialog::profileId() const
+{
+    return combo_->currentData().toString();
 }
 
 int ProfileDialog::renderIntent() const

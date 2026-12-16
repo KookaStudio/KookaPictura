@@ -20,6 +20,7 @@
 #include "indexed_color_dialog.h"
 
 #include "api/document_bridge.h"
+#include "api/engine_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/selection_bridge.h"
 #include "api/paint_bridge.h"
@@ -33,6 +34,7 @@ private slots:
     void initTestCase();
     void menuChecksTheModeAndDimsUnavailableTargets();
     void grayscaleIsOneStateAndUndoRestoresColor();
+    void grayscaleUsesWorkingGray();
     void multichannelPromptsAndUndoes();
     void multichannelDimsUnsupportedSources();
     void multichannelRejectsLayerInsertion();
@@ -143,9 +145,10 @@ void ImageModeTest::grayscaleIsOneStateAndUndoRestoresColor()
     QCOMPARE(pictura::image_mode(*view), QStringLiteral("grayscale"));
     QCOMPARE(view->history_count(), history + 1);
     QCOMPARE(view->history_label(view->history_count() - 1), QStringLiteral("Convert Mode"));
-    // 0.299 * 200 + 0.587 * 40 + 0.114 * 40 = 87.84.
-    QCOMPARE(qRed(view->composite_argb(4, 4)), 88);
-    QCOMPARE(qBlue(view->composite_argb(4, 4)), 88);
+    // Through the default working Gray (Gray Gamma 2.2): Y = 0.1453 from the
+    // linear sRGB, 255 * Y^(1 / 2.2) = 106 (Rec. 601 luma would be 88).
+    QVERIFY(qAbs(qRed(view->composite_argb(4, 4)) - 106) <= 2);
+    QCOMPARE(qBlue(view->composite_argb(4, 4)), qRed(view->composite_argb(4, 4)));
     window_->registry()->refresh();
     QVERIFY(action(pictura::command_ids::ImageModeBitmap)->isEnabled());
 
@@ -154,6 +157,27 @@ void ImageModeTest::grayscaleIsOneStateAndUndoRestoresColor()
     QCOMPARE(view->composite_argb(4, 4), before);
     // Converting to the current mode is refused and records nothing.
     QVERIFY(!pictura::convert_image_mode(*view, QStringLiteral("rgb")));
+    closeActive();
+}
+
+void ImageModeTest::grayscaleUsesWorkingGray()
+{
+    pictura::PictureView* view = newFilled(QColor(10, 200, 30));
+    QVERIFY(view);
+    pictura::set_color_settings_profiles(
+        *view, 0, 0, QStringLiteral("builtin:coated-cmyk"),
+        QStringLiteral("builtin:gray-gamma-1.8"), QStringLiteral("builtin:dot-gain-20"), 1, true,
+        false, false, false);
+    const QRgb before = view->composite_argb(4, 4);
+    QVERIFY(pictura::convert_image_mode(*view, QStringLiteral("grayscale")));
+    // Y = 0.4158 from the linear sRGB; 255 * Y^(1 / 1.8) = 157, where Rec. 601
+    // luma is 124.
+    const int gray = qRed(view->composite_argb(4, 4));
+    QVERIFY2(qAbs(gray - 157) <= 2, qPrintable(QString::number(gray)));
+    QCOMPARE(pictura::document_profile_name(*view), QStringLiteral("Gray Gamma 1.8"));
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::image_mode(*view), QStringLiteral("rgb"));
+    QCOMPARE(view->composite_argb(4, 4), before);
     closeActive();
 }
 

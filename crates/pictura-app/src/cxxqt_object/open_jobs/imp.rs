@@ -174,22 +174,17 @@ pub(super) fn store_opened_composite(doc: &mut Document, gpu: bool) {
     crate::cxxqt_object::helpers::paint_timing::record("opening_composite", started.elapsed());
 }
 
-/// The application's default open options. The working CMYK profile is the
-/// bundled synthetic coated profile until Color Settings carries a choice.
-pub(super) fn open_options(policy: Policy) -> pictura_codec::OpenOptions {
-    pictura_codec::OpenOptions {
-        policy,
-        working_cmyk: Some(pictura_codec::Profile::coated_cmyk().to_icc()),
-        conversion: pictura_codec::ConversionOptions::default(),
-        skip_layered_merged: true,
-        source: None,
-    }
-}
-
 mod jpeg2000;
 mod native;
+mod policy;
 use native::{decode_native, OPEN_REFUSED_FOR_MEMORY};
-pub(in crate::cxxqt_object) use native::{decode_psd, open_budget, open_refused_for_memory};
+pub(in crate::cxxqt_object) use native::{
+    decode_psd, decode_psd_options, open_budget, open_refused_for_memory,
+};
+use policy::apply_raster_policy;
+#[cfg(test)]
+use policy::{apply_raster_profile, convert_gray_tagged_raster};
+pub(in crate::cxxqt_object) use policy::{open_options, view_open_options};
 
 /// Finish an imported raster document. When every decoded pixel is opaque the
 /// single `from_rgba` layer becomes the locked `Background` and its redundant
@@ -213,34 +208,6 @@ pub(in crate::cxxqt_object) fn make_background(layer: &mut Layer) {
         .with(LockFlags::TRANSPARENCY, true)
         .with(LockFlags::POSITION, true);
     layer.channels_mut().retain(|channel| channel.id != -1);
-}
-
-/// Apply a raster's embedded RGB ICC profile under the incoming policy. A
-/// CMYK profile is not applied to the decoded RGB bytes; Qt has already
-/// produced RGB values and the profile cannot describe them.
-pub(super) fn apply_raster_profile(
-    doc: &mut Document,
-    bytes: &[u8],
-    policy: Policy,
-    options: pictura_codec::ConversionOptions,
-) {
-    let probe = pictura_codec::probe_raster_profile(bytes);
-    let Some(icc) = probe.embedded else {
-        return;
-    };
-    if probe.is_srgb || probe.channels != Some(3) {
-        return;
-    }
-    match policy {
-        Policy::Preserve => doc.source.set_working_profile(Some(icc.into())),
-        Policy::Convert => {
-            doc.source.set_working_profile(Some(icc.clone().into()));
-            let _ =
-                pictura_codec::convert_document_with(doc, &pictura_codec::Profile::srgb(), options);
-            doc.source.set_original_profile(Some(icc.into()));
-        }
-        Policy::Off => {}
-    }
 }
 
 /// Convert a placed raster's decoded pixels to the host sRGB working space
@@ -290,19 +257,12 @@ pub(in crate::cxxqt_object) fn decode_image_with_policy(
     gpu: bool,
     progress: &dyn Fn(u8, &str),
 ) -> Option<OpenedDocument> {
-    decode_image_with_options(
-        path,
-        policy,
-        pictura_codec::ConversionOptions::default(),
-        gpu,
-        progress,
-    )
+    decode_image_with_options(path, &open_options(policy), gpu, progress)
 }
 
 pub(in crate::cxxqt_object) fn decode_image_with_options(
     path: &str,
-    policy: Policy,
-    options: pictura_codec::ConversionOptions,
+    options: &pictura_codec::OpenOptions,
     gpu: bool,
     progress: &dyn Fn(u8, &str),
 ) -> Option<OpenedDocument> {
@@ -317,9 +277,9 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
     )?;
     progress(25, "Decoding");
     let mut doc = if pictura_codec::is_jpeg2000(&bytes) {
-        jpeg2000::open(&bytes, &name, policy, options)?
+        jpeg2000::open(&bytes, &name, options)?
     } else if pictura_codec::is_avif(&bytes) {
-        jpeg2000::open_avif(&bytes, &name, policy, options)?
+        jpeg2000::open_avif(&bytes, &name, options)?
     } else {
         let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
             Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => Some(
@@ -334,7 +294,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
             (rgba, width, height, None)
         };
         let mut doc = Document::from_rgba(&name, width, height, &rgba);
-        apply_raster_profile(&mut doc, &bytes, policy, options);
+        apply_raster_policy(&mut doc, &bytes, options);
         finalize_import(&mut doc, &rgba);
         if let Some(native) = native {
             let (mode, palette, samples, color_count) = match native {
@@ -420,7 +380,7 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
 pub(in crate::cxxqt_object) fn decode_for_revert(
     path: &str,
     pdf_password: Option<&str>,
-    policy: Policy,
+    options: pictura_codec::OpenOptions,
     gpu: bool,
 ) -> Option<OpenedDocument> {
     // Match the old C++ routing by the file's own extension: a path without a
@@ -430,11 +390,13 @@ pub(in crate::cxxqt_object) fn decode_for_revert(
         .and_then(|extension| extension.to_str())
         .map(str::to_ascii_lowercase);
     match suffix.as_deref() {
-        Some("psd" | "psb") => decode_psd(path, policy, gpu, &|_, _| {}),
-        Some("pdf" | "pdp") => match decode_pdf(path, pdf_password.unwrap_or(""), policy, gpu) {
-            PdfOpen::Ok(opened) => Some(*opened),
-            PdfOpen::None | PdfOpen::Password | PdfOpen::WrongPassword => None,
-        },
+        Some("pdf" | "pdp") => {
+            match decode_pdf(path, pdf_password.unwrap_or(""), options.policy, gpu) {
+                PdfOpen::Ok(opened) => Some(*opened),
+                PdfOpen::None | PdfOpen::Password | PdfOpen::WrongPassword => None,
+            }
+        }
+        Some("psd" | "psb") => decode_psd_options(path, options, gpu, &|_, _| {}),
         _ => decode_image(path, gpu, &|_, _| {}),
     }
 }
@@ -925,18 +887,8 @@ pub fn open_psd_start(mut view: Pin<&mut PictureView>, path: &QString, panic_for
     let path = path.to_string();
     let (options, gpu) = {
         let mut rust = view.as_mut().rust_mut();
-        let policy = rust
-            .open_policy_override
-            .take()
-            .unwrap_or(rust.color_policy);
-        let options = pictura_codec::OpenOptions {
-            policy,
-            working_cmyk: Some(rust.working_cmyk.clone()),
-            conversion: rust.conversion_options,
-            skip_layered_merged: true,
-            source: None,
-        };
-        (options, rust.gpu_compute)
+        let answer = rust.open_policy_override.take();
+        (view_open_options(&rust, answer), rust.gpu_compute)
     };
     let budget = open_budget();
     start_with_status(&mut view, move |progress| {
@@ -961,16 +913,13 @@ pub fn open_psd_start(mut view: Pin<&mut PictureView>, path: &QString, panic_for
 
 pub fn open_image_start(mut view: Pin<&mut PictureView>, path: &QString) {
     let path = path.to_string();
-    let (policy, options, gpu) = {
+    let (options, gpu) = {
         let mut rust = view.as_mut().rust_mut();
-        let policy = rust
-            .open_policy_override
-            .take()
-            .unwrap_or(rust.color_policy);
-        (policy, rust.conversion_options, rust.gpu_compute)
+        let answer = rust.open_policy_override.take();
+        (view_open_options(&rust, answer), rust.gpu_compute)
     };
     start(&mut view, move |progress| {
-        match decode_image_with_options(&path, policy, options, gpu, progress) {
+        match decode_image_with_options(&path, &options, gpu, progress) {
             Some(opened) => (Some(opened), "ok".to_string(), Vec::new()),
             None => (None, "error".to_string(), Vec::new()),
         }
@@ -991,16 +940,7 @@ pub fn open_smart_object_start(mut view: Pin<&mut PictureView>, path: &QString) 
 pub fn open_pdf_start(mut view: Pin<&mut PictureView>, path: &QString, password: &QString) {
     let path = path.to_string();
     let password = password.to_string();
-    let options = {
-        let rust = view.rust();
-        pictura_codec::OpenOptions {
-            policy: rust.color_policy,
-            working_cmyk: Some(rust.working_cmyk.clone()),
-            conversion: rust.conversion_options,
-            skip_layered_merged: true,
-            source: None,
-        }
-    };
+    let options = view_open_options(view.rust(), None);
     let gpu = view.rust().gpu_compute;
     let request = view.as_mut().rust_mut().begin_open_request();
     let delay_ms = view.rust().open_delay_for_test;

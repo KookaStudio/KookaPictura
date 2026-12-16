@@ -148,7 +148,7 @@ impl PictureViewRust {
         let frame = self
             .render_session
             .preview(doc, &targets, level as u32, rect, key)?;
-        let srgb = pictura_codec::buffer_to_srgb(doc, &frame).into_owned();
+        let srgb = pictura_codec::display_to_srgb(doc, &frame).into_owned();
         if level == 0 {
             let rows = pictura_render::interleave(&srgb);
             self.patch_display_level(0, rect, &rows);
@@ -358,7 +358,7 @@ mod tests {
         assert_eq!(view.session.doc.as_ref().expect("doc").composite, composite);
         let doc = view.session.doc.as_ref().expect("doc");
         let exact =
-            pictura_codec::buffer_to_srgb(doc, &pictura_render::composite_rgba(doc)).into_owned();
+            pictura_codec::display_to_srgb(doc, &pictura_render::composite_rgba(doc)).into_owned();
         assert_eq!(
             shown(&view, 0, view.presented_rect),
             pictura_render::premultiply_planar(&exact)

@@ -381,7 +381,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       and profile warnings (#569)
 - [x] Color Settings `.csf` save/load, Gray/Spot working spaces, and installed
       profile discovery (#569)
-- [ ] Apply the Gray policy and Gray/Spot working profiles on open and convert
+- [x] Apply the Gray policy and Gray/Spot working profiles on open and convert
       (#1868)
 - [x] 32-bit Preview Options, the HDR colour picker, and the 32-bit Info
       readout (#570)

@@ -43,14 +43,18 @@ fn for_each_band(doc: &Document, mut f: impl FnMut(usize, &[u8], &[u8])) {
 
 /// The composite as one gray plane through [`luma_u8`], as
 /// `planes::reduce_to_gray` derives it from a stored composite.
-pub(super) fn gray_composite(doc: &Document) -> PixelBuffer {
+pub(super) fn gray_composite(
+    doc: &Document,
+    map: Option<&super::gray_map::GrayMap>,
+) -> PixelBuffer {
     let (w, h) = (doc.width as usize, doc.height as usize);
     let mut gray = Plane::filled(w, h, 1, 0u8);
     for_each_band(doc, |top, rgb, _| {
         let n = rgb.len() / 3;
-        let rows: Vec<u8> = (0..n)
-            .map(|i| luma_u8(rgb[i], rgb[n + i], rgb[2 * n + i]))
-            .collect();
+        let (r, g, b) = (&rgb[..n], &rgb[n..2 * n], &rgb[2 * n..3 * n]);
+        let rows: Vec<u8> = map
+            .and_then(|map| map.gray8(r, g, b))
+            .unwrap_or_else(|| (0..n).map(|i| luma_u8(r[i], g[i], b[i])).collect());
         gray.write_rect_from(0..w, top..top + n / w.max(1), w, &rows);
         gray.settle();
     });

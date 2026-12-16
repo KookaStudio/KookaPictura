@@ -154,6 +154,7 @@ pub fn replace_variable_pixels(
             &mut source,
             mode,
             cmyk.as_ref(),
+            None,
             ConversionOptions::default(),
         )
         .map_err(|e| e.to_string())?;

@@ -14,6 +14,7 @@ use lcms2::{
 };
 
 mod builtin;
+pub use builtin::gray_lookup;
 pub mod chroma;
 mod cicp;
 pub mod model;

@@ -118,10 +118,14 @@ pub(crate) fn create_document(
             Some(ColorMode::Bitmap) => {
                 pictura_render::convert_to_bitmap(doc, BitmapMethod::Threshold).is_ok()
             }
-            Some(mode) => {
-                pictura_render::convert_mode_with_profiles(doc, mode, profile.as_ref(), options)
-                    .is_ok()
-            }
+            Some(mode) => pictura_render::convert_mode_with_profiles(
+                doc,
+                mode,
+                profile.as_ref(),
+                None,
+                options,
+            )
+            .is_ok(),
             None => true,
         } && depth
             .is_none_or(|d| pictura_render::convert_bit_depth(doc, d).is_ok());

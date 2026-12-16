@@ -65,6 +65,7 @@ private slots:
     void pickerFollowsConversionOptions();
     void workingSpaces();
     void workingSpacesPersist();
+    void grayAndSpotRegistered();
     void installedProfiles();
     void csfRoundTrip();
     void csfInvalid();
@@ -248,6 +249,23 @@ void ColorSettingsTest::workingSpacesPersist()
     QCOMPARE(dialog.grayPolicyCode(), 1);
     QCOMPARE(dialog.graySpaceForTest(), QStringLiteral("Gray Gamma 1.8"));
     QCOMPARE(dialog.spotSpaceForTest(), QStringLiteral("Dot Gain 30%"));
+}
+
+void ColorSettingsTest::grayAndSpotRegistered()
+{
+    pictura::PictureView view;
+    pictura::set_color_settings_profiles(
+        view, 0, 0, QStringLiteral("builtin:coated-cmyk"),
+        QStringLiteral("builtin:gray-gamma-1.8"), QStringLiteral("builtin:dot-gain-30"), 1, true,
+        true, false, false);
+    const QStringList registered = pictura::registered_working_spaces();
+    QCOMPARE(registered.value(0), QStringLiteral("Gray Gamma 1.8"));
+    QCOMPARE(registered.value(1), QStringLiteral("Dot Gain 30%"));
+    pictura::set_color_settings_profiles(
+        view, 0, 0, QStringLiteral("builtin:coated-cmyk"),
+        QStringLiteral("builtin:gray-gamma-2.2"), QStringLiteral("builtin:dot-gain-20"), 1, true,
+        true, false, false);
+    QCOMPARE(pictura::registered_working_spaces().value(0), QStringLiteral("Gray Gamma 2.2"));
 }
 
 void ColorSettingsTest::installedProfiles()

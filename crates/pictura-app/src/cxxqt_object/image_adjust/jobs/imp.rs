@@ -130,7 +130,7 @@ pub(super) fn adjust_preview(
                     &doc, rect, gpu,
                 ))
                 .0;
-                let srgb = pictura_codec::buffer_to_srgb(&doc, &buffer).into_owned();
+                let srgb = pictura_codec::display_to_srgb(&doc, &buffer).into_owned();
                 DocumentComposite::new(&mut doc).patch(&buffer, x0, y0);
                 WorkerAdjustRefresh::Region {
                     x0,

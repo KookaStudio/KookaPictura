@@ -163,6 +163,7 @@ free	adjustment_catalogue	adjustment_catalogue	api/engine_bridge.h	pictura_app/s
 free	allowed_blend_mode_keys	allowed_blend_mode_keys	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	ask_mismatch_open	ask_mismatch_open	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	ask_missing_open	ask_missing_open	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	assign_profile_id	assign_profile_id	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	batch_error_log_line	batch_error_log_line	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	batch_naming_has_unique_field	batch_naming_has_unique_field	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
 free	batch_override_save_path	batch_override_save_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/actions_engine.cxxqt.h
@@ -190,6 +191,7 @@ free	color_settings_csf_save	color_settings_csf_save	api/engine_bridge.h	pictura
 free	command_catalogue	command_catalogue	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_id_for_path	command_id_for_path	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
 free	command_is_modal	command_is_modal	api/engine_bridge.h	pictura_app/src/cxxqt_object/engine_tables.cxxqt.h
+free	convert_profile_id_with_options	convert_profile_id_with_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	convert_profile_with_options	convert_profile_with_options	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	copy_bytes	copy_bytes	api/engine_bridge.h	pictura_app/src/decode_bridge.cxxqt.h
 free	copy_layers_from_document	copy_layers_from_document	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
@@ -272,12 +274,14 @@ free	picker_rgb	picker_rgb	api/engine_bridge.h	pictura_app/src/cxxqt_object/colo
 free	place_prepared_pdf	place_prepared_pdf	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	prepare_vector_pdf	prepare_vector_pdf	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	preview_convert_profile	preview_convert_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	preview_convert_profile_id	preview_convert_profile_id	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	probe_file_profile	probe_file_profile	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	quick_compare_available	quick_compare_available	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	quick_compare_crop	quick_compare_crop	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	quick_compare_height	quick_compare_height	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	quick_compare_width	quick_compare_width	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	raster_preview_bytes	raster_preview_bytes	api/engine_bridge.h	pictura_app/src/cxxqt_object/export.cxxqt.h
+free	registered_working_spaces	registered_working_spaces	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	relink_fixture_for_test	relink_fixture_for_test	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	relink_source_id	relink_source_id	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h
 free	relink_source_location	relink_source_location	api/engine_bridge.h	pictura_app/src/cxxqt_object/pdf_export/import.cxxqt.h

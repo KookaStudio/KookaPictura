@@ -3,11 +3,13 @@
 //! size cap.
 
 mod bridge;
+mod gray_profiles;
 mod imp;
 mod profiles;
 mod settings_file;
 
 pub use bridge::*;
+pub use gray_profiles::*;
 
 use super::hdr_preview::{
     hdr_canvas_image, hdr_preview_options, hdr_scene_pixel, hdr_swatch_argb,
@@ -94,6 +96,11 @@ pub mod ffi {
             ask_missing: bool,
         );
         fn gray_policy(view: &PictureView) -> i32;
+
+        /// The descriptions of the working Gray and Spot profiles registered
+        /// with the codec for display and ink previews, `[gray, spot]`; empty
+        /// strings when none is registered.
+        fn registered_working_spaces() -> QStringList;
         fn hdr_preview_options(view: &PictureView) -> Vec<f64>;
         fn set_hdr_preview_options(
             view: Pin<&mut PictureView>,
@@ -174,6 +181,31 @@ pub mod ffi {
 
         /// Restore the pre-preview document.
         fn cancel_convert_preview(view: Pin<&mut PictureView>) -> bool;
+
+        /// Assign Profile for a Grayscale document by profile-catalogue id;
+        /// an empty id is Don't Color Manage. One history state.
+        fn assign_profile_id(view: Pin<&mut PictureView>, id: &QString) -> bool;
+
+        /// Convert to Profile for a Grayscale document to a Gray profile by
+        /// catalogue id, with options and optional flattening; one state.
+        fn convert_profile_id_with_options(
+            view: Pin<&mut PictureView>,
+            id: &QString,
+            intent: i32,
+            bpc: bool,
+            dither: bool,
+            flatten: bool,
+        ) -> bool;
+
+        /// Preview the same Grayscale conversion without history.
+        fn preview_convert_profile_id(
+            view: Pin<&mut PictureView>,
+            id: &QString,
+            intent: i32,
+            bpc: bool,
+            dither: bool,
+            flatten: bool,
+        ) -> bool;
 
         /// The working-CMYK projection of an sRGB colour as C,M,Y,K percentages.
         fn picker_cmyk(r: i32, g: i32, b: i32) -> Vec<i32>;

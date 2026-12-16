@@ -219,7 +219,7 @@ fn backdrop_pixels(
             FilterProxy::new(&hidden, None, patch, 1.0 / f64::from(1u32 << level))?.into_document();
         (current_buffer(&reduced, gpu_compute), reduced)
     };
-    Some(pictura_codec::buffer_to_srgb(&source, &buffer).into_owned())
+    Some(pictura_codec::display_to_srgb(&source, &buffer).into_owned())
 }
 
 /// The layers above the moving group at `paths`, composited over transparency
@@ -267,7 +267,7 @@ pub(super) fn above_patch(
             FilterProxy::new(&above, None, rect, 1.0 / f64::from(1u32 << level))?.into_document();
         (current_buffer(&reduced, gpu_compute), reduced)
     };
-    let image = buffer_to_image(&pictura_codec::buffer_to_srgb(&source, &buffer));
+    let image = buffer_to_image(&pictura_codec::display_to_srgb(&source, &buffer));
     Some((image, (rect.left, rect.top)))
 }
 

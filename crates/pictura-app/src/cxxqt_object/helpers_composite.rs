@@ -40,7 +40,7 @@ impl RegionComposite {
 fn display_copy(doc: &Document, raw: &PixelBuffer) -> PixelBuffer {
     #[cfg(test)]
     DISPLAY_COPIES.set(DISPLAY_COPIES.get() + 1);
-    buffer_to_srgb(doc, raw).into_owned()
+    pictura_codec::display_to_srgb(doc, raw).into_owned()
 }
 
 #[cfg(test)]

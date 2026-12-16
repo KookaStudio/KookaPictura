@@ -366,21 +366,48 @@ pub fn probe_file_profile(path: &QString) -> QStringList {
             .collect::<QStringList>();
     };
     let description = pictura_codec::profile_description(icc).unwrap_or_default();
-    let kind = if probe.is_srgb { "srgb" } else { "mismatch" };
+    let kind = probe_kind(&probe, pictura_codec::registered_working_gray().as_deref());
     [kind, description.as_str()]
         .into_iter()
         .map(QString::from)
         .collect::<QStringList>()
 }
 
+/// How an embedded profile compares with the working space of its model:
+/// `srgb` for sRGB or a Gray profile equal to the registered working Gray
+/// (Gray Gamma 2.2 when none is registered), otherwise `mismatch`.
+pub(super) fn probe_kind(
+    probe: &pictura_codec::ProfileProbe,
+    working_gray: Option<&[u8]>,
+) -> &'static str {
+    let Some(icc) = probe.embedded.as_deref() else {
+        return "missing";
+    };
+    let default_gray = Profile::gray_gamma22().to_icc();
+    let gray = probe.channels == Some(1)
+        && pictura_codec::same_icc(icc, working_gray.unwrap_or(&default_gray));
+    if probe.is_srgb || gray {
+        "srgb"
+    } else {
+        "mismatch"
+    }
+}
+
 pub fn document_profile_name(view: &PictureView) -> QString {
     let Some(doc) = view.rust().session.doc.as_ref() else {
         return QString::from("sRGB IEC61966-2.1");
+    };
+    // An untagged Grayscale document is shown in the working Gray.
+    let untagged = if doc.mode == ColorMode::Grayscale {
+        pictura_codec::profile_description(&view.rust().working_gray)
+    } else {
+        None
     };
     doc.source
         .working_profile()
         .as_deref()
         .and_then(pictura_codec::profile_description)
+        .or(untagged)
         .map(|name| QString::from(name.as_str()))
         .unwrap_or_else(|| QString::from("sRGB IEC61966-2.1"))
 }
@@ -440,6 +467,40 @@ pub fn picker_closest_rgb(r: i32, g: i32, b: i32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn gray_probe(icc: Vec<u8>) -> pictura_codec::ProfileProbe {
+        pictura_codec::ProfileProbe {
+            embedded: Some(icc),
+            channels: Some(1),
+            is_srgb: false,
+            present: true,
+        }
+    }
+
+    #[test]
+    fn probe_gray_working_is_not_mismatch() {
+        let working = Profile::gray_gamma18().to_icc();
+        assert_eq!(
+            probe_kind(&gray_probe(working.clone()), Some(&working)),
+            "srgb"
+        );
+        let default = gray_probe(Profile::gray_gamma22().to_icc());
+        assert_eq!(probe_kind(&default, None), "srgb");
+    }
+
+    #[test]
+    fn probe_gray_other_is_mismatch() {
+        let gamma18 = Profile::gray_gamma18().to_icc();
+        let working = Profile::gray_gamma22().to_icc();
+        assert_eq!(
+            probe_kind(&gray_probe(gamma18.clone()), Some(&working)),
+            "mismatch"
+        );
+        assert_eq!(
+            pictura_codec::profile_description(&gamma18).as_deref(),
+            Some("Gray Gamma 1.8")
+        );
+    }
 
     #[test]
     fn picker_service_cmyk_round_trips_through_the_working_profile() {

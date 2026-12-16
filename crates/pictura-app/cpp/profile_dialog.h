@@ -11,18 +11,23 @@ class QLabel;
 
 namespace pictura {
 
-// The built-in-profile chooser for Edit > Assign Profile… / Convert to
-// Profile…. The bridge index is the combo item's data: 0 sRGB, 1 Adobe RGB,
-// 2 Pro Photo RGB. Convert also exposes the conversion options, flatten, and
-// preview.
+// The profile chooser for Edit > Assign Profile… / Convert to Profile…. For
+// an RGB document the bridge index is the combo item's data: 0 sRGB, 1 Adobe
+// RGB, 2 Pro Photo RGB. For a Grayscale document the items are the Gray
+// profiles of the catalogue and the data is the catalogue id (empty for
+// Don't Color Manage). Convert also exposes the conversion options, flatten,
+// and preview.
 class ProfileDialog : public QDialog {
     Q_OBJECT
 
 public:
     explicit ProfileDialog(bool convert, QWidget* parent = nullptr);
     ProfileDialog(bool convert, const QString& sourceSpace, QWidget* parent = nullptr);
+    ProfileDialog(bool convert, const QString& sourceSpace, bool gray, QWidget* parent = nullptr);
 
+    bool gray() const { return gray_; }
     int profileIndex() const;
+    QString profileId() const;
     int renderIntent() const;          // 0 Perceptual, 1 Relative, 2 Saturation, 3 Absolute
     bool blackPointCompensation() const;
     bool useDither() const;
@@ -42,8 +47,10 @@ signals:
 
 private:
     void buildUi(bool convert, const QString& sourceSpace);
+    void addChoices(bool convert);
 
     bool convert_ = false;
+    bool gray_ = false;
     QComboBox* combo_ = nullptr;
     QComboBox* intent_ = nullptr;
     QCheckBox* bpc_ = nullptr;
