@@ -133,17 +133,17 @@ The six colour directions are complementary channel vectors:
 One click adds `Fine–Coarse` percent along the vector to the selected band, or
 adds ±`Fine–Coarse` to saturation in Saturation mode. Lighter / Darker add
 ±`Fine–Coarse` to the selected band's lightness (or Less / More Saturated
-change saturation). Accumulated values clamp to `−100…+100`. The thumbnail
-bridge applies one incremental step to the live preview picture for the
-neighbour thumbnails; with Preview off it applies the full accumulated state to
-the original picture.
+change saturation). Accumulated values clamp to `−100…+100`. Every
+thumbnail applies the full accumulated state plus its one-step delta to the
+pre-dialog picture, so Preview on/off and a partial visible preview rect cannot
+make a thumbnail disagree with what a click commits.
 
 ### Show Clipping
 
 The shipped thumbnail renderer is an approximation: when Show Clipping is on,
-any thumbnail pixel with a channel at 255 is marked red and any pixel with a
-channel at 0 is marked blue. CS6's exact warning colours and clipping test are
-not published.
+any thumbnail pixel whose variation newly clips a channel is marked red when a
+channel reaches 255 from below, or blue when a channel reaches 0 from above.
+CS6's exact warning colours and clipping test are not published.
 
 ## Rust module mapping
 
@@ -187,7 +187,7 @@ not published.
 - **Selection** — preview and commit follow the active selection; outside
   pixels stay unchanged.
 - **Identity** — zero parameters are a no-op; a fresh dialog with no clicks
-  changes nothing.
+  changes nothing, and OK with all-zero settings creates no history state.
 - **Clipping** — large Fine–Coarse steps clamp channels at 0 and 255; Show
   Clipping marks those pixels in the thumbnails.
 - **1-px / empty / huge documents** — the kernel is pointwise and tile-safe;

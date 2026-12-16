@@ -48,6 +48,7 @@ correction.
 | Match Color | Match the colour of another image |
 | Replace Color | Swap one colour for another |
 | Equalize | Even out the tonal range |
+| Variations | Preview one-step colour and tonal corrections in a thumbnail grid |
 
 ## A good order
 
