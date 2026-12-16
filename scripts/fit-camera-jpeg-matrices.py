@@ -85,6 +85,13 @@ REVIEW_REJECTED = {
     # EOS Rebel T3 IMG_0294 (raw.pixls.us): its D55 matrix has a 2-norm
     # condition number of 12.8 from a barely colourful scene (#1865).
     "8106f288e22ca0510b2ebe36e58833afbf847db92e9e1ec6f651605bac0beb24": "ill-conditioned matrix from a narrow scene",
+    # The 550D, 60D and Rebel T5 fits each reproduce their own scene but miss
+    # the other 18 MP samples' JPEGs by 3 to 20 dE median; the 600D's spectral
+    # matrices (same sensor) fit all of them within 2 to 5, so these bodies
+    # take it as a proxy in gen-camera-matrices.py (#1865).
+    "f390e0ba566f0be9af2d8e7f955b815996630c0c3cb13fcfb95d98baec1890f6": "same-sensor 600D spectral matrices generalize better",
+    "865236ece3bf1f2f19a15001a8f0f99badf71e34b9eed1fead04d15daf87a154": "same-sensor 600D spectral matrices generalize better",
+    "4f71c1416037d2212cc4847e978bffe874afc0f653260386e96dff704ca8bf51": "same-sensor 600D spectral matrices generalize better",
 }
 
 SRGB_TO_XYZ = [

@@ -11,35 +11,6 @@ use super::camera_matrices::CameraMatrices;
 
 #[rustfmt::skip]
 pub(super) const JPEG_CAMERAS: &[CameraMatrices] = &[
-    // Fitted from the camera JPEG in EOS_550D__IMG_4047.CR2; approximate.
-    CameraMatrices {
-        make: "CANON",
-        models: &["550D", "KISS X4", "REBEL T2I"],
-        matrices: &[
-            (20, [
-                0.870300, -0.287500, -0.096000,
-                -0.181600, 0.889000, 0.309200,
-                0.365400, -0.109600, 0.472800,
-            ]),
-            (24, [
-                1.146500, -0.530700, -0.060800,
-                -0.233000, 0.944200, 0.680000,
-                0.227100, -0.113800, 0.688200,
-            ]),
-        ],
-    },
-    // Fitted from the camera JPEG in EOS_60D__IMG_2014.CR2; approximate.
-    CameraMatrices {
-        make: "CANON",
-        models: &["60D"],
-        matrices: &[
-            (20, [
-                0.430100, 0.207200, -0.179100,
-                0.333200, 0.437100, 0.265100,
-                0.663600, -0.537200, 0.626400,
-            ]),
-        ],
-    },
     // Fitted from the camera JPEG in EOS_850D__IMG_1837.CR3; approximate.
     CameraMatrices {
         make: "CANON",
@@ -258,23 +229,6 @@ pub(super) const JPEG_CAMERAS: &[CameraMatrices] = &[
                 1.214200, -0.513600, -0.005300,
                 0.205100, 0.512300, 0.606700,
                 0.113000, 0.012700, 0.699800,
-            ]),
-        ],
-    },
-    // Fitted from the camera JPEG in EOS_Rebel_T5__IMG_0764.CR2; approximate.
-    CameraMatrices {
-        make: "CANON",
-        models: &["1200D", "KISS X70", "REBEL T5"],
-        matrices: &[
-            (20, [
-                0.653300, -0.033100, -0.136200,
-                0.187400, 0.636100, 0.200400,
-                0.466800, -0.322600, 0.613900,
-            ]),
-            (24, [
-                0.828800, -0.110000, -0.222800,
-                0.114000, 0.652600, 0.508600,
-                0.301400, -0.271100, 0.884300,
             ]),
         ],
     },

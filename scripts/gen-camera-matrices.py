@@ -126,8 +126,23 @@ PROXIES = [
         "Canon_PowerShot_S90",
         "same 10 MP 1/1.7-inch Sony ICX685 CCD",
     ),
-    # The only 7D samples to hand are sRAW, with no mosaic to fit (#1865).
-    ("Canon", "Canon EOS 7D", "Canon_EOS_600D", "same 18 MP APS-C CMOS"),
+    # The 600D's 18 MP sensor: its spectral matrices fit every body's camera
+    # JPEG within 2 to 5 dE, where each body's own single-scene JPEG fit
+    # misses the others' scenes by up to 20 (#1865). The 7D's only samples
+    # are sRAW, with no mosaic to fit.
+    *(
+        ("Canon", model, "Canon_EOS_600D", "same 18 MP APS-C CMOS")
+        for model in (
+            "Canon EOS 550D",
+            "Canon EOS Rebel T2i",
+            "Canon EOS Kiss X4",
+            "Canon EOS 60D",
+            "Canon EOS 1200D",
+            "Canon EOS Rebel T5",
+            "Canon EOS Kiss X70",
+            "Canon EOS 7D",
+        )
+    ),
 ]
 
 # Fujifilm bodies none of whose samples fits that take a camera-JPEG-fitted
@@ -492,9 +507,13 @@ def main() -> int:
         by_stem[stem] = fitted
         spectral.update((make_key(make), k) for k in keys)
         out.append(row(make, sorted(keys), fitted))
+    # One row per source and basis, naming every proxy of it.
+    proxy_rows = {}
     for make, model, stem, why in PROXIES:
+        proxy_rows.setdefault((make, stem, why), []).append(model_key(make, model))
+    for (make, stem, why), keys in proxy_rows.items():
         out.append(f"    // Proxy of {stem}: {why}.\n")
-        out.append(row(make, [model_key(make, model)], by_stem[stem]))
+        out.append(row(make, sorted(keys), by_stem[stem]))
     out.append("];\n")
     jpeg_fitted = {}
     jpeg_rows = jpeg_fit_rows(spectral, jpeg_fitted)

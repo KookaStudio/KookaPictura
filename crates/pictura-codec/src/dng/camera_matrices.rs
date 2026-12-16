@@ -793,7 +793,7 @@ pub(super) const CAMERAS: &[CameraMatrices] = &[
     // Proxy of Canon_EOS_600D: same 18 MP APS-C CMOS.
     CameraMatrices {
         make: "CANON",
-        models: &["7D"],
+        models: &["1200D", "550D", "60D", "7D", "KISS X4", "KISS X70", "REBEL T2I", "REBEL T5"],
         matrices: &[
             (17, [
                 0.789763, -0.126814, -0.045354,

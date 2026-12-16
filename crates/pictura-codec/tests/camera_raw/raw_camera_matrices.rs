@@ -223,14 +223,33 @@ fn proxy_bodies_take_their_siblings_matrices() {
         assert!(color.color_matrix.iter().all(Option::is_some), "{proxy}");
         assert_eq!(color.color_matrix, sibling.color_matrix, "{proxy}");
     }
-    let seven_d = canon("Canon EOS 7D");
-    assert!(seven_d.color_matrix.iter().all(Option::is_some));
-    assert_eq!(seven_d.color_matrix, canon("Canon EOS 600D").color_matrix);
-    assert_eq!(
-        seven_d.calibration_illuminant,
-        canon("Canon EOS 600D").calibration_illuminant
-    );
-    assert_eq!(canon("Canon EOS 7D Mark II").color_matrix, [None, None]);
+    let six = canon("Canon EOS 600D");
+    for name in [
+        "Canon EOS 550D",
+        "Canon EOS REBEL T2i",
+        "Canon EOS Kiss X4",
+        "Canon EOS 60D",
+        "Canon EOS 1200D",
+        "Canon EOS REBEL T5",
+        "Canon EOS Kiss X70",
+        "Canon EOS 7D",
+    ] {
+        let color = canon(name);
+        assert!(color.color_matrix.iter().all(Option::is_some), "{name}");
+        assert_eq!(color.color_matrix, six.color_matrix, "{name}");
+        assert_eq!(
+            color.calibration_illuminant, six.calibration_illuminant,
+            "{name}"
+        );
+    }
+    for name in [
+        "Canon EOS 7D Mark II",
+        "Canon EOS 1100D",
+        "Canon EOS REBEL T3",
+        "Canon EOS Kiss X50",
+    ] {
+        assert_eq!(canon(name).color_matrix, [None, None], "{name}");
+    }
 }
 
 #[test]
@@ -389,94 +408,20 @@ fn g1_x_mark_iii_takes_its_matrix() {
     assert!(color.color_matrix[0].is_some() && color.color_matrix[1].is_none());
 }
 
-/// The bodies `cr2_jpeg_matrices` and `cr2_18mp_jpeg_matrices` name, by
-/// their Exif model.
-const CR2_JPEG_BODIES: [&str; 4] = [
-    G1_X_MARK_III,
-    "Canon EOS 550D",
-    "Canon EOS 60D",
-    "Canon EOS 1200D",
-];
-
-// cr2_18mp_jpeg_matrices
-#[test]
-fn canon_18mp_cr2_bodies_take_their_matrices() {
-    for (body, names) in [
-        (
-            "Canon EOS 550D",
-            ["Canon EOS REBEL T2i", "Canon EOS Kiss X4"],
-        ),
-        (
-            "Canon EOS 1200D",
-            ["Canon EOS REBEL T5", "Canon EOS Kiss X70"],
-        ),
-    ] {
-        let color = canon(body);
-        assert_eq!(color.calibration_illuminant, [Some(20), Some(24)], "{body}");
-        assert!(color.color_matrix.iter().all(Option::is_some), "{body}");
-        for name in names {
-            let alias = canon(name);
-            assert_eq!(alias.color_matrix, color.color_matrix, "{name}");
-            assert_eq!(alias.calibration_illuminant, color.calibration_illuminant);
-        }
-    }
-    let sixty = canon("Canon EOS 60D");
-    assert_eq!(sixty.calibration_illuminant, [Some(20), None]);
-    assert!(sixty.color_matrix[0].is_some() && sixty.color_matrix[1].is_none());
-    let firsts: Vec<_> = [
-        "Canon EOS 550D",
-        "Canon EOS 60D",
-        "Canon EOS 1200D",
-        "Canon EOS 600D",
-    ]
-    .map(|m| canon(m).color_matrix[0].expect(m))
-    .into_iter()
-    .collect();
-    for (i, a) in firsts.iter().enumerate() {
-        for b in &firsts[i + 1..] {
-            assert_ne!(a, b);
-        }
-    }
-    for name in [
-        "Canon EOS 1100D",
-        "Canon EOS REBEL T3",
-        "Canon EOS Kiss X50",
-    ] {
-        assert_eq!(canon(name).color_matrix, [None, None], "{name}");
-    }
-}
-
 // cr2_jpeg_matrices_white
 #[test]
-fn canon_cr2_jpeg_matrices_keep_white_neutral() {
-    for body in CR2_JPEG_BODIES {
-        let color = canon(body);
-        let mut checked = 0;
-        for (cm, code) in color.color_matrix.iter().zip(color.calibration_illuminant) {
-            let (Some(cm), Some(code)) = (cm, code) else {
-                continue;
-            };
-            let kelvin = match code {
-                20 => 5503.0,
-                24 => 3200.0,
-                other => panic!("{body}: illuminant {other}"),
-            };
-            let white = chroma::temperature_tint_to_xy(kelvin, 0.0);
-            let neutral = chroma::mul_vec(&matrix(*cm), chroma::xy_to_xyz(white));
-            assert!(
-                neutral.iter().all(|&v| v > 0.0),
-                "{body} {code}: {neutral:?}"
-            );
-            let shot = DngColor {
-                as_shot_neutral: Some(neutral),
-                ..color.clone()
-            };
-            let t = as_shot_transform(&shot).unwrap().white_balance.temperature;
-            assert!((t - kelvin).abs() <= 0.02 * kelvin, "{body} {code}: {t} K");
-            checked += 1;
-        }
-        assert!(checked > 0, "{body} has no matrix");
-    }
+fn g1_x_mark_iii_matrix_keeps_white_neutral() {
+    let color = canon(G1_X_MARK_III);
+    let cm = color.color_matrix[0].expect("D55 matrix");
+    let white = chroma::temperature_tint_to_xy(5503.0, 0.0);
+    let neutral = chroma::mul_vec(&matrix(cm), chroma::xy_to_xyz(white));
+    assert!(neutral.iter().all(|&v| v > 0.0), "{neutral:?}");
+    let shot = DngColor {
+        as_shot_neutral: Some(neutral),
+        ..color
+    };
+    let t = as_shot_transform(&shot).unwrap().white_balance.temperature;
+    assert!((t - 5503.0).abs() <= 0.02 * 5503.0, "{t} K");
 }
 
 // cr2_jpeg_camera_decodes

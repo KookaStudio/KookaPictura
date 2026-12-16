@@ -102,34 +102,7 @@
   "median_de": 2.81,
   "p90_de": 7.32,
   "chroma_spread": 25.6,
-  "illuminants": [
-   20,
-   24
-  ],
-  "matrices": [
-   [
-    0.8703,
-    -0.2875,
-    -0.096,
-    -0.1816,
-    0.889,
-    0.3092,
-    0.3654,
-    -0.1096,
-    0.4728
-   ],
-   [
-    1.1465,
-    -0.5307,
-    -0.0608,
-    -0.233,
-    0.9442,
-    0.68,
-    0.2271,
-    -0.1138,
-    0.6882
-   ]
-  ]
+  "rejected": "same-sensor 600D spectral matrices generalize better"
  },
  {
   "make": "Canon",
@@ -141,23 +114,7 @@
   "median_de": 1.26,
   "p90_de": 2.43,
   "chroma_spread": 7.0,
-  "note": "tungsten matrix dropped: the pair does not read back its lights",
-  "illuminants": [
-   20
-  ],
-  "matrices": [
-   [
-    0.4301,
-    0.2072,
-    -0.1791,
-    0.3332,
-    0.4371,
-    0.2651,
-    0.6636,
-    -0.5372,
-    0.6264
-   ]
-  ]
+  "rejected": "same-sensor 600D spectral matrices generalize better"
  },
  {
   "make": "Canon",
@@ -1844,34 +1801,7 @@
   "median_de": 1.04,
   "p90_de": 2.42,
   "chroma_spread": 12.4,
-  "illuminants": [
-   20,
-   24
-  ],
-  "matrices": [
-   [
-    0.6533,
-    -0.0331,
-    -0.1362,
-    0.1874,
-    0.6361,
-    0.2004,
-    0.4668,
-    -0.3226,
-    0.6139
-   ],
-   [
-    0.8288,
-    -0.11,
-    -0.2228,
-    0.114,
-    0.6526,
-    0.5086,
-    0.3014,
-    -0.2711,
-    0.8843
-   ]
-  ]
+  "rejected": "same-sensor 600D spectral matrices generalize better"
  },
  {
   "make": "Canon",
