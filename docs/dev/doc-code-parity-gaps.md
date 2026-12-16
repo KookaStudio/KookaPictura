@@ -171,7 +171,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 | IMG-13 | `image-size.md` | Smoother/Sharper/Automatic kernels, Scale Styles, Auto resolution, picas/columns, float resample | DIVERGENT | `resize.rs:13`; `image_size_dialog.cpp:70` | #565 |
 | IMG-14 | `canvas-size.md` | picas/columns units + extension-fill availability gating | PARTIAL | `canvas_size_dialog.cpp:256,274` | #566 |
 | IMG-15 | `image-rotation-and-flip.md` | Arbitrary rotation dialog, interpolation preference, ruler-straighten prefill | DIVERGENT | `frame_menus_image.cpp:115` | #567 |
-| IMG-17 | `color-settings.md` | `.csf` save/load, Gray/Spot working spaces, and installed-profile discovery | SHIPPED | `color_settings_dialog.cpp`; `color_management/profiles.rs`; `color_management/settings_file.rs`; `tst_color_settings` | #569 |
+| IMG-17 | `color-settings.md` | Apply the Gray policy and Gray/Spot working profiles on open and convert; `.csf` save/load, spaces, and discovery shipped | PARTIAL | `color_settings_dialog.cpp`; `color_management/profiles.rs`; `color_management/settings_file.rs`; `tst_color_settings` | #1868 |
 | IMG-18 | `32-bit-hdr.md` | 32-bit Preview Options, HDR colour picker, 32-bit Info readout | MISSING | `info_panel.cpp:377` | #570 |
 | ADJ-3 | `adjustments/hue-saturation.md` | Colorize, range-band editing, eyedroppers, on-image tool | MISSING | `hue_saturation_dialog.h:17-21` | #573 |
 | ADJ-4 | `adjustments/gradient-map.md` | Dither + CS6 print-toning presets | MISSING | `gradient_map_dialog.cpp:82-91`; `gradient.rs:295-310` | #574 |
@@ -355,8 +355,9 @@ Pictura Raw · `#436`/`#437`/`#438` mask/channel click · `#448` slider recompos
   embed toggle, profile-aware CMYK conversion (#809), and raster ICC
   import/export now ship (`profile_dialog.cpp`, `profile_warning_dialog.cpp`,
   `save_options_dialog.cpp`, `color_management.rs`, `profile_probe.rs`).
-  `IMG-17` is removed: `.csf` save/load, Gray/Spot working spaces, and
-  installed-profile discovery ship (`color_settings_dialog.cpp`,
+  `IMG-17` is narrowed to applying the Gray policy and Gray/Spot working
+  profiles on open and convert (#1868); `.csf` save/load, Gray/Spot working
+  spaces, and installed-profile discovery ship (`color_settings_dialog.cpp`,
   `color_management/`, `tst_color_settings`). `CLR-3` and `CLR-7` are narrowed
   to the Color Libraries and 16/32-bit picker gaps.
 - **Corrections from the lens-correction smart-filter bundle.** `FILT-10` is
