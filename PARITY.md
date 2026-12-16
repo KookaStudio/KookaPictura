@@ -279,7 +279,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 | P-IMG-21 | Replace Colour | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
 | P-IMG-22 | Equalize | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
 | P-IMG-23 | Auto Tone, Auto Contrast, and Auto Colour | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | #578 |
-| P-IMG-24 | Variations | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src/variations.rs; crates/pictura-app/cpp/variations_dialog.cpp | automated:tst_variations::menuAndDepthAvailability | Destructive 8-bit thumbnail-grid dialog; the kernel is a documented approximation; Variations as a Smart Filter is #1860 | #1859 |
+| P-IMG-24 | Variations | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src/variations.rs; crates/pictura-app/cpp/variations_dialog.cpp | automated:tst_variations::menuAndDepthAvailability | 8-bit thumbnail-grid dialog; destructive on a raster layer and a Smart Filter on an embedded Smart Object (#1860); the kernel is a documented approximation | #1859 |
 | P-FLT-01 | Blur family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:8/8 | #594 |
 | P-FLT-02 | Blur Gallery | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:3/3 | — |
 | P-FLT-03 | Brush Strokes family | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | members:8/8 | — |
@@ -305,7 +305,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 | P-FLT-23 | Extract and Pattern Maker | Y | Y | Y | Missing | non-goal | — | none | Optional CS6 plug-ins; not a parity target | non-goal:ROADMAP.md:705 |
 | P-FLT-24 | Digimarc watermark | Y | Y | Y | Complete | in-scope | crates/pictura-filters/src | none | Approximate spread-spectrum carrier; not Digimarc-compatible | #350 |
 | P-FLT-25 | Fade | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #491 |
-| P-FLT-26 | Smart Filter chain | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Variations, per-filter blend/opacity, white masks, and some Smart Filter variants remain | LAY-15 |
+| P-FLT-26 | Smart Filter chain | Y | Y | Y | Partial | in-scope | crates/pictura-render/src | none | Per-filter blend/opacity, white masks, and some Smart Filter variants remain | LAY-15 |
 | P-FLT-27 | Per-Smart-Filter blend and opacity | Y | Y | Y | Missing | in-scope | — | none | No per-filter blend or opacity | #998 |
 | P-FLT-28 | Shadow/Highlight as a Smart Filter | Y | Y | Y | Complete | in-scope | crates/pictura-app/src/cxxqt_object/filter_tools/smart_apply.rs; crates/pictura-render/src/smart_filter.rs | automated:tst_smart_filter_apply::shadowHighlightAppendsSmartFilter | Applies, previews and re-edits as a Pictura-only generic record; Photoshop shows the row but does not render it | #996 |
 | P-FLT-29 | White filter mask and Add Filter Mask | Y | Y | Y | Missing | in-scope | — | none | No white mask or Add Filter Mask | #1000 |
@@ -321,7 +321,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 | P-FLT-39 | Enhance Edge and AI Assisted Editor | N/A | N/A | Y | Missing | non-goal | — | none | post-CS6:src:4; Adobe cloud/AI service | non-goal:feasibility:76 |
 | P-FLT-40 | Clarity and Dehaze adjustment layer | N/A | N/A | Y | Missing | in-scope | — | none | post-CS6:src:4 | #1516 |
 | P-FLT-41 | Light adjustment layer | N/A | N/A | Y | Complete | in-scope | crates/pictura-adjust/src/light.rs; crates/pictura-codec/src/layer_content/light.rs; crates/pictura-render/src/gpu/shader.rs | none | post-CS6:src:4; the Camera Raw Light group (Exposure, Contrast, Highlights, Shadows, Whites, Blacks) as an editable layer and an Image > Adjustments dialog at 8, 16 and 32 bits on the CPU, sharing Pictura Raw's tone kernel, with a GPU compositing route for 8-bit documents (#1724); the tone curves are approximated; saved under a project-owned key Photoshop does not read (#1517) | — |
-| P-FLT-42 | Variations as a Smart Filter | Y | Y | Y | Missing | in-scope | — | none | Variations adjustment shipped (#1859); Smart Filter support remains | #1860 |
+| P-FLT-42 | Variations as a Smart Filter | Y | Y | Y | Complete | in-scope | crates/pictura-app/src/cxxqt_object/filter_tools/smart_apply.rs; crates/pictura-render/src/smart_filter.rs | automated:tst_smart_filter_apply::variationAppendsSmartFilter | Applies, previews and re-edits as a Pictura-only generic record; Photoshop shows the row but does not render it | #1860 |
 
 ### Type & vector
 

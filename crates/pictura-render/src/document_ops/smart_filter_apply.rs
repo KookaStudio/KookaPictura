@@ -6,6 +6,8 @@
 use pictura_codec::{FilterStep, FILTER_GALLERY_NAME, PICTURA_FILTER_ID};
 use pictura_core::{Document, FilterMask, SmartFilter};
 
+use crate::Adjustment;
+
 use super::layer_ops::{resolve_path, resolve_path_mut};
 
 /// The generic Smart Filter record for `steps`, named after the first step's
@@ -17,7 +19,10 @@ pub fn smart_filter_record(steps: &[FilterStep], gallery: bool) -> Option<SmartF
     let name = if gallery {
         FILTER_GALLERY_NAME.to_string()
     } else if let Some(adjustment) = crate::adjustment_step(first) {
-        crate::entry_of(adjustment.kind()?)?.title.to_string()
+        match adjustment {
+            Adjustment::Variations(_) => "Variations".to_string(),
+            _ => crate::entry_of(adjustment.kind()?)?.title.to_string(),
+        }
     } else {
         let spec = pictura_filters::catalogue::descriptor(&first.kind)?;
         spec.label.trim_end_matches('…').trim_end().to_string()
@@ -81,10 +86,11 @@ pub fn smart_chain_input(
     let source = crate::smart_source_buffer(doc, path)?;
     let so = resolve_path(doc, path)?.smart_object()?;
     let below = &so.smart_filters[..upto.min(so.smart_filters.len())];
-    Some(crate::apply_smart_filter_chain(
+    Some(crate::apply_smart_filter_chain_in_mode(
         &source,
         below,
         so.smart_filters_enabled,
+        doc.document_color_mode().into(),
     ))
 }
 

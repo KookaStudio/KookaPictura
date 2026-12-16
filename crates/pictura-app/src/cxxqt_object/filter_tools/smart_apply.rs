@@ -44,18 +44,24 @@ pub(in crate::cxxqt_object) fn smart_filter_target(rust: &PictureViewRust) -> Op
 }
 
 /// Whether the Image > Adjustments `kind` applies to a Smart Object as a
-/// Smart Filter, as CS6 offers for Shadows/Highlights.
+/// Smart Filter, as CS6 offers for Shadows/Highlights and Variations.
 pub(in crate::cxxqt_object) fn smart_adjustment_kind(kind: &str) -> bool {
-    kind == pictura_render::AdjustmentKind::ShadowsHighlights.name()
+    kind == pictura_render::AdjustmentKind::ShadowsHighlights.name() || kind == "variations"
 }
 
-/// The Smart Filter step of `adjustment`: local Shadows/Highlights only.
+/// The Smart Filter step of `adjustment`: local Shadows/Highlights or
+/// Variations.
 pub(in crate::cxxqt_object) fn adjustment_step(adjustment: &Adjustment) -> Option<FilterStep> {
     match adjustment {
         Adjustment::ShadowsHighlights(params) if params.local.is_some() => Some(FilterStep {
             kind: pictura_render::AdjustmentKind::ShadowsHighlights
                 .name()
                 .to_string(),
+            slots: params.to_slots().to_vec(),
+            resources: Vec::new(),
+        }),
+        Adjustment::Variations(params) => Some(FilterStep {
+            kind: "variations".to_string(),
             slots: params.to_slots().to_vec(),
             resources: Vec::new(),
         }),
@@ -518,3 +524,5 @@ pub(in crate::cxxqt_object) fn preview_kind(
 mod tests;
 #[cfg(test)]
 mod tests_adjustment;
+#[cfg(test)]
+mod tests_variations;

@@ -25,7 +25,8 @@ class VariationsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    VariationsDialog(PictureView* view, ImageView* canvas, QWidget* parent = nullptr);
+    VariationsDialog(PictureView* view, ImageView* canvas, QWidget* parent = nullptr,
+                     const QList<double>& initial = QList<double>());
     ~VariationsDialog() override;
 
     QList<double> valuesForTest() const;
