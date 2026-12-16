@@ -37,6 +37,7 @@ mod image_apply_image;
 mod image_hdr_toning;
 mod image_match_color;
 mod image_replace_color;
+mod image_variations;
 mod impl_core;
 mod impl_filters;
 mod impl_history;
@@ -1177,8 +1178,7 @@ pub mod qobject {
         /// The persisted GPU-compute preference (true by default).
         #[qinvokable]
         fn gpu_compute(&self) -> bool;
-        /// Record a phase the Qt side timed into the `PICTURA_METRICS` totals;
-        /// a no-op when metrics are off.
+        /// Record a phase the Qt side timed into the `PICTURA_METRICS` totals; a no-op when metrics are off.
         #[qinvokable]
         fn record_metric_phase(&self, label: &QString, micros: i64);
         /// The metrics snapshot as JSON (phases, counters, recent edits), or empty when metrics are off; `reset` clears the totals and records.

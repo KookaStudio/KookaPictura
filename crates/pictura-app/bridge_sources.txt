@@ -35,6 +35,7 @@ src/cxxqt_object/image_adjust.rs
 src/cxxqt_object/image_apply_image.rs
 src/cxxqt_object/image_match_color.rs
 src/cxxqt_object/image_replace_color.rs
+src/cxxqt_object/image_variations.rs
 src/cxxqt_object/impl_core/recovery.rs
 src/cxxqt_object/impl_core/save_jobs.rs
 src/cxxqt_object/impl_history/purge.rs

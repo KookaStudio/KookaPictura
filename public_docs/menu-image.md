@@ -52,6 +52,7 @@ adjustments are available as adjustment layers, which stay editable; see
 | Match Color | `—` | Matches the colour of another image or selection. | [Guide](adjustments.md) |
 | Replace Color | `—` | Replaces one colour range with another. | [Guide](adjustments.md) |
 | Equalize | `—` | Redistributes the tones evenly across the histogram. | [Guide](adjustments.md) |
+| Variations | `—` | Previews a grid of one-step colour and tonal corrections around the current pick. | [Guide](adjustments.md) |
 
 ## Image-wide commands
 
@@ -150,6 +151,7 @@ image.adjustments.desaturate
 image.adjustments.match.color
 image.adjustments.replace.color
 image.adjustments.equalize
+image.adjustments.variations
 image.auto.tone
 image.auto.contrast
 image.auto.color

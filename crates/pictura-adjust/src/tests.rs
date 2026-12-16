@@ -1231,10 +1231,18 @@ fn alpha_is_never_modified() {
             color_intensity: 100.0,
             fade: 0.0,
         }),
+        Adjustment::Variations(VariationsParams {
+            midtones: VariationsBand {
+                color: [20.0, 0.0, -10.0],
+                lightness: 5.0,
+            },
+            saturation: 10.0,
+            ..VariationsParams::default()
+        }),
     ];
     assert_eq!(
         adjustments.len(),
-        22,
+        23,
         "every Adjustment variant is exercised"
     );
     for a in adjustments {

@@ -217,6 +217,24 @@ fn every_kernel() -> Vec<(&'static str, Adjustment)> {
                 fade: 0.0,
             }),
         ),
+        (
+            "variations",
+            Adjustment::Variations(VariationsParams {
+                shadows: VariationsBand {
+                    color: [10.0, 0.0, -5.0],
+                    lightness: 5.0,
+                },
+                midtones: VariationsBand {
+                    color: [0.0, 10.0, 0.0],
+                    lightness: 0.0,
+                },
+                highlights: VariationsBand {
+                    color: [0.0, 0.0, 10.0],
+                    lightness: -5.0,
+                },
+                saturation: 10.0,
+            }),
+        ),
     ]
 }
 

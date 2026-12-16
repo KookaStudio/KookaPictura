@@ -191,6 +191,13 @@ fn adjustments_follow_the_help_depth_lists() {
 }
 
 #[test]
+fn variations_requires_eight_bit() {
+    assert!(enabled("image.adjustments.variations", &state("rgb", 8)));
+    assert!(!enabled("image.adjustments.variations", &state("rgb", 16)));
+    assert!(!enabled("image.adjustments.variations", &state("rgb", 32)));
+}
+
+#[test]
 fn selection_commands_need_a_selection() {
     let mut rgb = state("rgb", 8);
     let ids = ["select.deselect", "select.inverse", "select.modify.feather"];

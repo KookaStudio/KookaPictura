@@ -528,6 +528,28 @@ pub enum Adjustment {
     /// intensity / fade modifiers. Dialog-only, so it has no PSD encoding;
     /// native-depth apply refuses it.
     MatchColor(MatchColorParams),
+    /// Image > Adjustments > Variations (#1859): an approximation of CS6's
+    /// thumbnail-grid tonal colour/lightness/saturation adjustment.
+    /// Dialog-only and 8-bit only; native-depth apply refuses it.
+    Variations(VariationsParams),
+}
+
+/// One tonal band of the Variations approximation: a signed RGB colour shift
+/// and a signed equal-channel lightness shift, both in percent `-100..=100`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct VariationsBand {
+    pub color: [f64; 3],
+    pub lightness: f64,
+}
+
+/// Variations' full parameter set: the three tonal bands plus a global
+/// saturation shift in percent `-100..=100`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct VariationsParams {
+    pub shadows: VariationsBand,
+    pub midtones: VariationsBand,
+    pub highlights: VariationsBand,
+    pub saturation: f64,
 }
 
 /// Per-channel Lab statistics (mean, then standard deviation) of an image,

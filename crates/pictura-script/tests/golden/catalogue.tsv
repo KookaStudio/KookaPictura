@@ -149,6 +149,7 @@ image.adjustments.desaturate	Image/Adjustments/Desaturate	Desaturate	Shift+Ctrl+
 image.adjustments.match.color	Image/Adjustments/Match Color	Match Color		0	0
 image.adjustments.replace.color	Image/Adjustments/Replace Color	Replace Color		0	0
 image.adjustments.equalize	Image/Adjustments/Equalize	Equalize		0	0
+image.adjustments.variations	Image/Adjustments/Variations	Variations		0	0
 image.auto.tone	Image/Auto Tone	Auto Tone	Shift+Ctrl+L	0	0
 image.auto.contrast	Image/Auto Contrast	Auto Contrast	Alt+Shift+Ctrl+L	0	0
 image.auto.color	Image/Auto Color	Auto Color	Shift+Ctrl+B	0	0

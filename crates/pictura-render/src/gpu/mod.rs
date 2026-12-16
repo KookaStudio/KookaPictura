@@ -524,7 +524,8 @@ pub(super) fn inline_params(adjustment: &Adjustment) -> Option<InlineAdjust> {
         | Adjustment::Auto(_)
         | Adjustment::ConfiguredAuto(_)
         | Adjustment::ReplaceColor(_)
-        | Adjustment::MatchColor(_) => return None,
+        | Adjustment::MatchColor(_)
+        | Adjustment::Variations(_) => return None,
     };
     Some(InlineAdjust::ints(id, [params.0, params.1, params.2]))
 }

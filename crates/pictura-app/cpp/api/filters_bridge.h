@@ -21,3 +21,4 @@
 #include "pictura_app/src/cxxqt_object/image_apply_image.cxxqt.h"
 #include "pictura_app/src/cxxqt_object/image_match_color.cxxqt.h"
 #include "pictura_app/src/cxxqt_object/image_replace_color.cxxqt.h"
+#include "pictura_app/src/cxxqt_object/image_variations.cxxqt.h"

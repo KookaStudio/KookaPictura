@@ -10,7 +10,7 @@ macro_rules! adjustment_kinds {
         /// CC Light layer, and five direct-only commands. Invert is both direct
         /// and a layer.
         ///
-        /// Replace Color and Match Color stay outside the catalogue.
+        /// Replace Color, Match Color, and Variations stay outside the catalogue.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum AdjustmentKind {
             $($variant),+
@@ -128,7 +128,7 @@ impl Adjustment {
             Self::GradientMap(_) => AdjustmentKind::GradientMap,
             Self::ColorLookup(_) => AdjustmentKind::ColorLookup,
             Self::Light(_) => AdjustmentKind::Light,
-            Self::ReplaceColor(_) | Self::MatchColor(_) => return None,
+            Self::ReplaceColor(_) | Self::MatchColor(_) | Self::Variations(_) => return None,
         })
     }
 }
@@ -211,6 +211,8 @@ mod tests {
             fade: 0.0,
         });
         assert_eq!(matched.kind(), None);
+        let variations = Adjustment::Variations(crate::VariationsParams::default());
+        assert_eq!(variations.kind(), None);
         for auto in [AutoKind::Tone, AutoKind::Contrast, AutoKind::Color] {
             assert!(Adjustment::Auto(auto).kind().is_some());
         }

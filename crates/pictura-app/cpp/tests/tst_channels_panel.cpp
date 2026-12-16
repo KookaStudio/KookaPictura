@@ -274,7 +274,7 @@ void ChannelsPanelTest::rgbAdjustmentAvailability()
         }
         for (const char* name : {"Brightness/Contrast", "Levels", "Curves", "Invert",
                                  "Posterize", "Threshold", "Shadows/Highlights", "HDR Toning",
-                                 "Replace Color", "Equalize"}) {
+                                 "Replace Color", "Equalize", "Variations"}) {
             QVERIFY2(action(name) && action(name)->isEnabled(), name);
         }
     };

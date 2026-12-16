@@ -65,7 +65,8 @@ pub(crate) fn adjustment(layer: &Layer) -> Result<Option<AdjustmentData>, PsdErr
         | Adjustment::Desaturate
         | Adjustment::Equalize
         | Adjustment::ReplaceColor(_)
-        | Adjustment::MatchColor(_) => return Err(unsupported()),
+        | Adjustment::MatchColor(_)
+        | Adjustment::Variations(_) => return Err(unsupported()),
     };
     // Existing encoders may clamp values or cover only a subset of a model.
     if layer_content::decode_adjustment(&encoded).as_ref() != Some(value) {
