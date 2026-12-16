@@ -198,6 +198,17 @@ void ShortcutSetController::applyByName(const QString& name)
     hooks_.saveSession();
 }
 
+void ShortcutSetController::forgetCommand(const QString& id)
+{
+    const QStringList failed = removeCommandFromShortcutSets(id);
+    if (!failed.isEmpty()) {
+        hooks_.showMessage(tr("The shortcut sets %1 could not be updated.")
+                               .arg(failed.join(QStringLiteral(", "))),
+                           8000);
+    }
+    hooks_.saveSession();
+}
+
 void ShortcutSetController::setLegacy(bool on)
 {
     legacy_ = on;

@@ -669,6 +669,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("window.workspace.typography", NONE),
     ("window.workspace.new", NONE),
     ("window.workspace.delete", NONE),
+    ("window.workspace.rename", NONE),
     ("window.workspace.reset", NONE),
     ("window.workspace.keyboardShortcuts", NONE),
     ("window.panels.3d", NONE),

@@ -297,6 +297,7 @@ inline constexpr char WindowWorkspacePhotography[] = "window.workspace.photograp
 inline constexpr char WindowWorkspaceTypography[] = "window.workspace.typography";
 inline constexpr char WindowWorkspaceNew[] = "window.workspace.new";
 inline constexpr char WindowWorkspaceDelete[] = "window.workspace.delete";
+inline constexpr char WindowWorkspaceRename[] = "window.workspace.rename";
 inline constexpr char WindowWorkspaceReset[] = "window.workspace.reset";
 inline constexpr char WindowWorkspaceKeyboardShortcuts[] = "window.workspace.keyboardShortcuts";
 inline constexpr char WindowUiSize[] = "window.uiSize";

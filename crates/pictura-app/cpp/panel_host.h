@@ -94,6 +94,9 @@ public:
         std::function<void(const QString&)> applyMenuSet;
         // Applies the menu customization to a panel flyout as it opens.
         std::function<void(QMenu*)> prepareMenu;
+        // A deleted user workspace's command: drop it from the live menu
+        // customization and from every saved shortcut and menu set.
+        std::function<void(const QString&)> forgetCommand;
     };
 
     PanelHost(QWidget* shell, DocumentRegistry* documents, CommandRegistry* commands,
@@ -215,7 +218,20 @@ public:
     bool createWorkspace(const QString& name, bool captureShortcuts = false,
                          bool captureMenus = false);
     bool deleteWorkspace(const QString& name);
+    // Rename a user workspace in place; its record id, and so its command id
+    // and bindings, stay. Returns false, changing nothing, for a built-in or
+    // unknown workspace or a name renameWorkspaceNameError() rejects.
+    bool renameWorkspace(const QString& name, const QString& newName);
+    QString renameWorkspaceNameError(const QString& name, const QString& newName) const;
     QString workspaceNameError(const QString& name) const;
+    // `window.workspace.<record id>`: a user workspace's registry command.
+    static QString workspaceCommandId(const QString& recordId);
+    // The named user workspace's command id; empty for a built-in or unknown name.
+    QString workspaceCommandIdFor(const QString& name) const;
+    // Adds the stored user workspaces' commands before the menus exist, so the
+    // stored key bindings and menu customization find them (initWorkspaces
+    // syncs them to the loaded store again).
+    void registerWorkspaceCommands();
     QString activeWorkspace() const;
     QStringList userWorkspaces() const;
     QJsonArray workspaceLayout() const { return serializeWorkspaceLayout(); }
@@ -257,6 +273,8 @@ private:
     void wireStaticPanels();
     void wireActionsPanel(const SessionState& state);
     int workspaceIndexOf(const QString& name) const;
+    // Adds, relabels and removes the user workspace commands to match the store.
+    void syncWorkspaceCommands();
 
     QWidget* shell_ = nullptr;
     DocumentRegistry* documents_ = nullptr;
@@ -302,7 +320,8 @@ private:
     QList<PendingFloatRestore> pendingFloatRestores_;
 
     WorkspaceStore workspaceStore_;
-    QList<QAction*> workspaceMenuActions_;
+    // The user workspace command ids in the registry, in menu order.
+    QStringList workspaceCommandIds_;
 
     LayersPanel* layersPanel_ = nullptr;
     HistoryPanel* historyPanel_ = nullptr;

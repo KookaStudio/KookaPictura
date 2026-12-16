@@ -143,6 +143,9 @@ public:
     const ShortcutSetController& shortcutSetsForTest() const { return *shortcutSets_; }
     MenuSetController& menuSetsForTest() { return *menuSets_; }
     bool deleteWorkspaceForTest(const QString& name);
+    bool renameWorkspaceForTest(const QString& name, const QString& newName);
+    // The named user workspace's registry command id (empty when none).
+    QString workspaceCommandIdForTest(const QString& name) const;
     QString workspaceNameErrorForTest(const QString& name) const;
     void switchWorkspaceForTest(const QString& name);
     QString activeWorkspaceForTest() const;

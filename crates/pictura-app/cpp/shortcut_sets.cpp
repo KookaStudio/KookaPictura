@@ -243,4 +243,19 @@ bool applyLegacyActualPixels(ShortcutBindings* commands, bool legacy,
     return true;
 }
 
+QStringList removeCommandFromShortcutSets(const QString& commandId)
+{
+    QStringList failed;
+    for (const QString& name : shortcutSetNames()) {
+        ShortcutSet set;
+        if (!loadShortcutSet(name, &set) || set.commands.remove(commandId) == 0) {
+            continue;
+        }
+        if (!saveShortcutSet(set)) {
+            failed.append(name);
+        }
+    }
+    return failed;
+}
+
 } // namespace pictura
