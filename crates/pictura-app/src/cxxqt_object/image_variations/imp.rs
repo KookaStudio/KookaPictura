@@ -2,7 +2,7 @@ use super::*;
 
 use super::super::helpers_composite::buffer_to_image;
 use super::super::impl_filters::{apply_op_active_region, cancel_filter_preview, ActiveOp};
-use super::super::picture::preview_picture;
+use super::super::picture::preview_picture_of;
 use crate::cxxqt_object::edit::Edit;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -126,18 +126,33 @@ pub(super) fn image_variations_thumbnail(
         return QImage::default();
     };
     let side = size.clamp(1, 512) as u32;
-    let mut buffer = preview_picture(doc, rust, side).into_owned();
+    // Thumbnails always show the pre-dialog picture plus the requested total
+    // settings, so a live preview (even a partial visible rect) cannot compound
+    // into the step a click commits.
+    let restored = rust.session.live.filter_preview().map(|preview| {
+        let mut copy = doc.clone();
+        if let Some(layer) = pictura_render::resolve_path_mut(&mut copy, &preview.layer_path) {
+            let original = preview.baseline.original(layer).into_owned();
+            *layer = original;
+        }
+        copy
+    });
+    let source = restored.as_ref().unwrap_or(doc);
+    let mut buffer = preview_picture_of(source, side);
+    let original = show_clipping.then(|| buffer.clone());
     if pictura_render::apply_adjustment_buffer(&Adjustment::Variations(p), &mut buffer).is_err() {
         return QImage::default();
     }
-    if show_clipping {
+    if let Some(original) = original {
         let n = buffer.pixel_count();
         for i in 0..n {
             let mut high = false;
             let mut low = false;
             for c in 0..3 {
-                high |= buffer.data[c * n + i] == 255;
-                low |= buffer.data[c * n + i] == 0;
+                let before = original.data[c * n + i];
+                let after = buffer.data[c * n + i];
+                high |= after == 255 && before < 255;
+                low |= after == 0 && before > 0;
             }
             if high {
                 for c in 0..3 {

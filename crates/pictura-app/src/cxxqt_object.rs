@@ -330,6 +330,7 @@ pub mod qobject {
         /// Visibility flag of layer `i` (false when out of range).
         #[qinvokable]
         fn layer_visible(&self, i: i32) -> bool;
+
         /// Blend mode of layer `i` as its 4-byte PSD key (e.g. `"mul "`), or empty when out of range.
         #[qinvokable]
         fn layer_blend(&self, i: i32) -> QString;
@@ -1177,8 +1178,7 @@ pub mod qobject {
         /// The persisted GPU-compute preference (true by default).
         #[qinvokable]
         fn gpu_compute(&self) -> bool;
-        /// Record a phase the Qt side timed into the `PICTURA_METRICS` totals;
-        /// a no-op when metrics are off.
+        /// Record a phase the Qt side timed into the `PICTURA_METRICS` totals; a no-op when metrics are off.
         #[qinvokable]
         fn record_metric_phase(&self, label: &QString, micros: i64);
         /// The metrics snapshot as JSON (phases, counters, recent edits), or empty when metrics are off; `reset` clears the totals and records.

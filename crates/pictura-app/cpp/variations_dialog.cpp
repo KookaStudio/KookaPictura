@@ -14,8 +14,10 @@
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QMainWindow>
 #include <QtWidgets/QRadioButton>
 #include <QtWidgets/QSlider>
+#include <QtWidgets/QStatusBar>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -342,8 +344,7 @@ void VariationsDialog::refreshThumbnails()
     if (!hasActiveOrigin()) {
         return;
     }
-    const bool previewOn = preview_ && preview_->isChecked();
-    const QList<double> base = previewOn ? zeroValues() : values();
+    const QList<double> base = values();
     const bool clipping = showClipping_ && showClipping_->isChecked();
     const auto thumb = [&](const QList<double>& delta) {
         QList<double> total = base;
@@ -375,10 +376,32 @@ void VariationsDialog::refreshThumbnails()
 
 void VariationsDialog::accept()
 {
-    if (hasActiveOrigin() && image_variations_apply(*view_, values())) {
+    if (!hasActiveOrigin()) {
+        cancelPreview();
+        QDialog::reject();
+        return;
+    }
+    const QList<double> current = values();
+    const bool identity = std::all_of(current.cbegin(), current.cend(),
+                                      [](double value) { return value == 0.0; });
+    if (identity) {
+        cancelPreview();
+        QDialog::accept();
+        return;
+    }
+    if (image_variations_apply(*view_, current)) {
         previewing_ = false;
         QDialog::accept();
         return;
+    }
+    const QString reason = filter_last_error(*view_);
+    const QString message = reason.isEmpty()
+        ? tr("Could not apply Variations.")
+        : tr("Could not apply Variations: %1").arg(reason);
+    if (auto* window = parentWidget()
+            ? qobject_cast<QMainWindow*>(parentWidget()->window())
+            : nullptr) {
+        window->statusBar()->showMessage(message, 6000);
     }
     cancelPreview();
     QDialog::reject();

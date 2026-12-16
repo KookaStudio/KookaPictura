@@ -104,9 +104,11 @@ one step of the selected band's lightness, becoming Less Saturated / More
 Saturated in Saturation mode. Preview SHALL update the canvas without adding
 history; Cancel SHALL restore the pre-dialog pixels exactly and add no history;
 OK SHALL commit the accumulated settings inside the active selection as exactly
-one `"Variations"` history state, and undo SHALL restore the prior pixels.
-Thumbnails SHALL refresh from the current pick, and Show Clipping SHALL mark
-clipped pixels in the returned thumbnails.
+one `"Variations"` history state, and undo SHALL restore the prior pixels; OK
+with all-zero settings SHALL close without creating a history state. Thumbnails
+SHALL be rendered from the pre-dialog picture with the accumulated settings plus
+their one-step delta, independent of Preview and the visible preview rect.
+Show Clipping SHALL mark pixels whose variation newly clips a channel.
 
 #### Scenario: Preview and Cancel restore exactly [variations_dialog_preview_cancel]
 

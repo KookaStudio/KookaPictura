@@ -52,6 +52,7 @@ private slots:
     void enabledInEightBitModes();
     void disabledOnSmartObjectAndNoLayerEntry();
     void previewAndCancelRestores();
+    void zeroValuesOkAddsNoHistory();
     void appliesWithinSelectionAsOneState();
     void fineCoarseScalesStep();
     void saturationModeChangesSaturation();
@@ -183,12 +184,28 @@ void VariationsTest::previewAndCancelRestores()
         QVERIFY(preview->isChecked());
         moreRed->click();
         QVERIFY(view_->composite_argb(5, 5) != before);
+        const QImage thumbOn = thumbnailOf(dialog, "variationCurrentPick");
         preview->setChecked(false);
         QCOMPARE(view_->composite_argb(5, 5), before);
+        const QImage thumbOff = thumbnailOf(dialog, "variationCurrentPick");
+        QCOMPARE(thumbOff, thumbOn);
         preview->setChecked(true);
         QVERIFY(view_->composite_argb(5, 5) != before);
+        QCOMPARE(thumbnailOf(dialog, "variationCurrentPick"), thumbOn);
         dialog.reject();
     }
+    QCOMPARE(view_->composite_argb(5, 5), before);
+    QCOMPARE(view_->history_count(), history);
+}
+
+void VariationsTest::zeroValuesOkAddsNoHistory()
+{
+    QVERIFY(openImage(QColor(100, 150, 200)));
+    const QRgb before = view_->composite_argb(5, 5);
+    const int history = view_->history_count();
+    pictura::VariationsDialog dialog(view_, window_->imageView());
+    dialog.accept();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
     QCOMPARE(view_->composite_argb(5, 5), before);
     QCOMPARE(view_->history_count(), history);
 }

@@ -210,6 +210,18 @@ pub(super) fn preview_picture<'a>(
     )))
 }
 
+/// The picture for a preview no larger than `side`, composited directly from
+/// `doc` rather than the live view's tiles or stored composite. A snapshot
+/// document (with a live preview restored) can be rendered this way.
+pub(super) fn preview_picture_of(doc: &Document, side: u32) -> PixelBuffer {
+    let level = preview_level(doc.width, doc.height, side);
+    if level == 0 {
+        return pictura_render::composite_rgba(doc);
+    }
+    let source = |r: PsdRect| pictura_render::composite_region(doc, r);
+    straight_planar(&level_from(&source, doc.width, doc.height, level))
+}
+
 /// The display picture (sRGB) for a preview no larger than `side`, as
 /// premultiplied interleaved RGBA and its size; `None` when the document is
 /// no larger, so the caller shows the whole display picture (#1274).
