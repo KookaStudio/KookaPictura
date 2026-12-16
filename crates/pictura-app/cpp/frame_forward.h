@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QString>
+
 #include <cstdint>
 
 class QDialog;
@@ -82,4 +84,11 @@ class QuickCompareUi;
 class ToolHintBar;
 struct FilterCommandSpec;
 struct SessionState;
+
+struct ColorSettingsProfileState {
+    int grayPolicy = 0;
+    QString workingCmyk = QStringLiteral("builtin:coated-cmyk");
+    QString workingGray = QStringLiteral("builtin:gray-gamma-2.2");
+    QString workingSpot = QStringLiteral("builtin:dot-gain-20");
+};
 }

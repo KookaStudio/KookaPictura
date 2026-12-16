@@ -68,6 +68,7 @@ fields! {
     "color" / "colorPolicy": i32 = 0;
     "color" / "cmykPolicy": i32 = 0;
     "color" / "grayPolicy": i32 = 0;
+    // Legacy dialog code, kept so older preference files validate; unused.
     "color" / "workingCmyk": i32 = 0;
     "color" / "workingCmykProfile": String = "builtin:coated-cmyk".into();
     "color" / "workingGrayProfile": String = "builtin:gray-gamma-2.2".into();

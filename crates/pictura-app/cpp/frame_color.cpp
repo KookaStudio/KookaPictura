@@ -68,10 +68,10 @@ void PicturaMainWindow::applyColorSettings(PictureView* view)
         return;
     }
     view->set_color_policy(colorPolicy_);
-    pictura::set_color_settings_profiles(*view, cmykPolicy_, grayPolicy_, workingCmykProfile_,
-                                         workingGrayProfile_, workingSpotProfile_, renderIntent_,
-                                         blackPointCompensation_, useDither_, askMismatchOpen_,
-                                         askMissingOpen_);
+    pictura::set_color_settings_profiles(
+        *view, cmykPolicy_, colorProfiles_.grayPolicy, colorProfiles_.workingCmyk,
+        colorProfiles_.workingGray, colorProfiles_.workingSpot, renderIntent_,
+        blackPointCompensation_, useDither_, askMismatchOpen_, askMissingOpen_);
     pictura::set_picker_choice(*view, pickerChoice_);
     applyProofState(view);
 }
@@ -81,10 +81,10 @@ void PicturaMainWindow::showColorSettings()
     ColorSettingsValues values;
     values.rgbPolicy = colorPolicy_;
     values.cmykPolicy = cmykPolicy_;
-    values.grayPolicy = grayPolicy_;
-    values.workingCmyk = workingCmykProfile_;
-    values.workingGray = workingGrayProfile_;
-    values.workingSpot = workingSpotProfile_;
+    values.grayPolicy = colorProfiles_.grayPolicy;
+    values.workingCmyk = colorProfiles_.workingCmyk;
+    values.workingGray = colorProfiles_.workingGray;
+    values.workingSpot = colorProfiles_.workingSpot;
     values.renderIntent = renderIntent_;
     values.blackPointCompensation = blackPointCompensation_;
     values.useDither = useDither_;
@@ -99,10 +99,10 @@ void PicturaMainWindow::showColorSettings()
     const ColorSettingsValues out = dialog.values();
     colorPolicy_ = out.rgbPolicy;
     cmykPolicy_ = out.cmykPolicy;
-    grayPolicy_ = out.grayPolicy;
-    workingCmykProfile_ = out.workingCmyk;
-    workingGrayProfile_ = out.workingGray;
-    workingSpotProfile_ = out.workingSpot;
+    colorProfiles_.grayPolicy = out.grayPolicy;
+    colorProfiles_.workingCmyk = out.workingCmyk;
+    colorProfiles_.workingGray = out.workingGray;
+    colorProfiles_.workingSpot = out.workingSpot;
     renderIntent_ = out.renderIntent;
     blackPointCompensation_ = out.blackPointCompensation;
     useDither_ = out.useDither;

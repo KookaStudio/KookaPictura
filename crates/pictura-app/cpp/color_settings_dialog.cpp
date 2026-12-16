@@ -77,49 +77,47 @@ void ColorSettingsDialog::fillProfileCombo(QComboBox* combo, int space, const QS
 {
     combo->clear();
     bool found = false;
-    for (const ColorProfileRow& row : color_profile_choices(space, true)) {
-        if (row.installed && row.id != selected) {
-            continue;
-        }
+    for (const ColorProfileRow& row : color_profile_choices(space, false)) {
         combo->addItem(row.name, row.id);
         found = found || row.id == selected;
     }
-    if (!found) {
-        combo->addItem(selected, selected);
+    if (found) {
+        selectId(combo, selected);
+    } else {
+        ensureProfileSelected(combo, space, selected);
     }
-    selectId(combo, selected);
 }
 
 void ColorSettingsDialog::ensureProfileSelected(QComboBox* combo, int space, const QString& id)
 {
     if (combo->findData(id) < 0) {
-        QString name = id;
+        QString name;
         for (const ColorProfileRow& row : color_profile_choices(space, true)) {
             if (row.id == id) {
                 name = row.name;
                 break;
             }
         }
-        combo->addItem(name, id);
+        if (name.isEmpty()) {
+            name = color_profile_name(id);
+        }
+        combo->addItem(name.isEmpty() ? id : name, id);
     }
     selectId(combo, id);
 }
 
 void ColorSettingsDialog::revealInstalledProfiles()
 {
-    const struct {
-        QComboBox* combo;
-        int space;
-    } combos[] = {
-        {cmykSpace_, kSpaceCmyk},
-        {graySpace_, kSpaceGray},
-        {spotSpace_, kSpaceSpot},
-    };
-    for (const auto& entry : combos) {
-        for (const ColorProfileRow& row : color_profile_choices(entry.space, true)) {
-            if (row.installed && entry.combo->findData(row.id) < 0) {
-                entry.combo->addItem(row.name, row.id);
-            }
+    for (const ColorProfileRow& row : color_profile_choices(-1, true)) {
+        if (!row.installed) {
+            continue;
+        }
+        QComboBox* combo = row.space == kSpaceCmyk ? cmykSpace_
+            : row.space == kSpaceGray      ? graySpace_
+            : row.space == kSpaceSpot      ? spotSpace_
+                                           : nullptr;
+        if (combo && combo->findData(row.id) < 0) {
+            combo->addItem(row.name, row.id);
         }
     }
 }

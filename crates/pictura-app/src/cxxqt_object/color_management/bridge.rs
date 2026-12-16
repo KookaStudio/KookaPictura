@@ -66,8 +66,15 @@ pub fn color_profile_choices(space: i32, include_installed: bool) -> Vec<ColorPr
             id: QString::from(row.id.as_str()),
             name: QString::from(row.name.as_str()),
             installed: row.installed,
+            space: row.space,
         })
         .collect()
+}
+
+pub fn color_profile_name(id: &QString) -> QString {
+    profiles::profile_name(&id.to_string())
+        .map(|name| QString::from(name.as_str()))
+        .unwrap_or_default()
 }
 
 pub fn color_settings_csf_save(path: &QString, values: &ColorSettingsCsf) -> QString {

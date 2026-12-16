@@ -39,6 +39,8 @@ pub mod ffi {
         id: QString,
         name: QString,
         installed: bool,
+        /// 0 RGB, 1 CMYK, 2 Gray, 3 Spot.
+        space: i32,
     }
 
     #[namespace = "pictura"]
@@ -64,8 +66,12 @@ pub mod ffi {
     #[namespace = "pictura"]
     extern "Rust" {
         /// The working-profile choices for a space: 0 RGB, 1 CMYK, 2 Gray,
-        /// 3 Spot. Installed profiles appear when `include_installed` is true.
+        /// 3 Spot; `-1` returns every space. Installed profiles appear when
+        /// `include_installed` is true.
         fn color_profile_choices(space: i32, include_installed: bool) -> Vec<ColorProfileRow>;
+
+        /// The display name of a built-in or file profile id, or empty.
+        fn color_profile_name(id: &QString) -> QString;
 
         /// Write the dialog's values as a `.csf`; empty on success, else error.
         fn color_settings_csf_save(path: &QString, values: &ColorSettingsCsf) -> QString;

@@ -621,10 +621,7 @@ private:
     bool gpuCompute_ = true;
     int colorPolicy_ = 0;
     int cmykPolicy_ = 0;
-    int grayPolicy_ = 0;
-    QString workingCmykProfile_ = QStringLiteral("builtin:coated-cmyk");
-    QString workingGrayProfile_ = QStringLiteral("builtin:gray-gamma-2.2");
-    QString workingSpotProfile_ = QStringLiteral("builtin:dot-gain-20");
+    ColorSettingsProfileState colorProfiles_;
     int renderIntent_ = 1;
     // View > Proof Setup / Proof Colors (frame_proof.cpp).
     int proofDevice_ = 0;
