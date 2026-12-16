@@ -32,7 +32,6 @@
 #include <utility>
 
 class QPainter;
-
 class QMouseEvent;
 class QKeyEvent;
 class QContextMenuEvent;
@@ -42,16 +41,13 @@ class QWheelEvent;
 class QShowEvent;
 class QHideEvent;
 class QTimer;
-
 namespace pictura {
 enum class RulerUnit;
 class PictureView;
 }
-
 namespace pictura::selection_api {
 struct SelectionContour;
 }
-
 namespace pictura {
 
 class QuickCompare;
