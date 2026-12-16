@@ -106,7 +106,9 @@ measured from the active area's corner, and 0 without a mask. The white level
 SHALL be `2^precision − 1` of the JPEG frame; the white levels the maker
 note's colour data records (`NormalWhiteLevel`, `SpecularWhiteLevel`) SHALL
 NOT set it, because Canon files store clipped photosites at the ceiling. Samples SHALL be normalized as
-DNG samples are, the CFA SHALL be RGGB at the sensor plane's corner and
+DNG samples are, the CFA SHALL be RGGB at the sensor plane's corner, or
+GBRG at the corner of a 5344 × 3516 plane (Canon's 18 MP APS-C sensor, whose
+phase sits one row lower, observed against the files' embedded previews), and
 reported from the active corner, shifted by the active area's offset,
 the default crop SHALL be the whole active area, make, model and orientation
 SHALL come from IFD0, and the colour tags SHALL be those of
@@ -123,6 +125,11 @@ are in the table, and the as-shot neutral from the maker note's colour data.
 - **WHEN** a CR2 carries make, model and orientation 6, with a model not in the matrix table and no colour data
 - **THEN** they are reported, the CFA is RGGB for an even active corner and shifted for an odd one, the default crop is the active area, the colour tags are empty, and the demosaic accepts the image
 
+#### Scenario: The 18 MP sensor's phase [cr2_18mp_phase]
+
+- **WHEN** a synthetic CR2 has a 5344 × 3516 sensor plane with an active area at left 152 and top 56, and another at left 153 and top 56
+- **THEN** the first reports the CFA GBRG and the second BGGR, while a 5280 × 3528 plane with an active area at left 84 and top 64 reports RGGB
+
 #### Scenario: Hostile files [cr2_hostile]
 
 - **WHEN** a CR2 is cut at every length, has slices that do not add up to the plane width, an active area outside the plane, or a frame beyond the image budget
@@ -131,7 +138,7 @@ are in the table, and the as-shot neutral from the maker note's colour data.
 #### Scenario: Real camera files [cr2_corpus]
 
 - **WHEN** `PICTURA_RAW_CORPUS` names a directory holding user-supplied `.CR2` files
-- **THEN** each one reads, its samples are not all equal, and the two positions reported green have means within 5 % of each other
+- **THEN** each one reads, its samples are not all equal, the two positions reported green have means within 5 % of each other, and, when its IFD0 strip holds a JPEG preview of the plane's orientation, the reported CFA is the one of the four 2 × 2 phases whose log chroma correlates best with the preview's
 
 #### Scenario: Colour-data white levels do not set the white [cr2_white_ceiling]
 
