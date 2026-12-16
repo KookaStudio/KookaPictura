@@ -35,7 +35,7 @@ fn smart_preview_cache_budget() {
         before,
         "a cold probe never schedules or builds"
     );
-    let (region, hash) = filtered_source_key(layer, &document).unwrap();
+    let (region, _, hash) = filtered_source_key(layer, &document).unwrap();
     let key = Key::new(Kind::Filtered, hash);
     let pixels = Arc::new(PixelBuffer::new(4, 4, 4));
     let inserted = Arc::clone(&pixels);
