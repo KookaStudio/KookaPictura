@@ -13,7 +13,7 @@
 //! adapter (`pictura_raw` for the Camera Raw `Fltr`, `lens_correction`,
 //! `pictura_filter`).
 
-use pictura_core::{Layer, LayerParts, SmartFilter, SmartObjectKind};
+use pictura_core::{BlendMode, Layer, LayerParts, SmartFilter, SmartObjectKind};
 
 use crate::common::Reader;
 use crate::descriptor::{self, get_object_item, get_object_item_mut, set_object_item, DescValue};
@@ -306,25 +306,7 @@ fn filter_item(filter: &SmartFilter) -> DescValue {
             (b"Nm  ", DescValue::Text(format!("{}\0", filter.name))),
             (
                 b"blendOptions",
-                object(
-                    b"blendOptions",
-                    vec![
-                        (
-                            b"Opct",
-                            DescValue::UnitFloat {
-                                unit: *b"#Prc",
-                                value: 100.0,
-                            },
-                        ),
-                        (
-                            b"Md  ",
-                            DescValue::Enum {
-                                kind: b"BlnM".to_vec(),
-                                value: b"Nrml".to_vec(),
-                            },
-                        ),
-                    ],
-                ),
+                blend_options_item(filter.blend_mode, filter.opacity),
             ),
             (b"enab", DescValue::Bool(filter.enabled)),
             (b"hasoptions", DescValue::Bool(true)),
@@ -352,6 +334,29 @@ fn filter_item(filter: &SmartFilter) -> DescValue {
             ),
             (b"Fltr", fltr),
             (b"filterID", DescValue::Long(filter.filter_id)),
+        ],
+    )
+}
+
+/// The `blendOptions` object for one filter entry.
+fn blend_options_item(mode: BlendMode, opacity: u8) -> DescValue {
+    object(
+        b"blendOptions",
+        vec![
+            (
+                b"Opct",
+                DescValue::UnitFloat {
+                    unit: *b"#Prc",
+                    value: f64::from(opacity.min(100)),
+                },
+            ),
+            (
+                b"Md  ",
+                DescValue::Enum {
+                    kind: b"BlnM".to_vec(),
+                    value: crate::smart_object::blend_mode_descriptor_key(mode).to_vec(),
+                },
+            ),
         ],
     )
 }
@@ -587,6 +592,83 @@ fn set_smart_filter_enabled_parts(
     Ok(())
 }
 
+/// Set the blend mode and opacity of the smart filter at `filter_index` on
+/// `layer`. A preserved `SoLd`/`SoLE` entry's `blendOptions` is rewritten in
+/// place, keeping its other keys; the typed view is synced in both cases.
+fn set_smart_filter_blending_parts(
+    layer: &mut LayerParts,
+    filter_index: usize,
+    mode: BlendMode,
+    opacity: u8,
+) -> Result<(), PsdError> {
+    if mode == BlendMode::PassThrough {
+        return Err(malformed("PassThrough is not a smart filter blend mode"));
+    }
+    let opacity = opacity.min(100);
+    if let Some(len) = layer.smart_object.as_ref().map(|so| so.smart_filters.len()) {
+        if filter_index >= len {
+            return Err(malformed("filter index out of range"));
+        }
+    }
+    let mut edit = Edit::open(layer)?;
+    let had_preserved = edit.has_preserved();
+    if had_preserved {
+        {
+            let entry = edit.entry_mut(filter_index)?;
+            set_entry_blend_options(entry, mode, opacity)?;
+        }
+        edit.commit()?;
+    }
+    if let Some(filter) = layer
+        .smart_object
+        .as_mut()
+        .and_then(|so| so.smart_filters.get_mut(filter_index))
+    {
+        filter.blend_mode = mode;
+        filter.opacity = opacity;
+        Ok(())
+    } else if had_preserved {
+        Ok(())
+    } else {
+        Err(malformed("filter index out of range"))
+    }
+}
+
+fn set_entry_blend_options(
+    entry: &mut Items,
+    mode: BlendMode,
+    opacity: u8,
+) -> Result<(), PsdError> {
+    match get_object_item_mut(entry, b"blendOptions") {
+        Some(DescValue::Object { .. }) => {}
+        Some(_) => return Err(malformed("blendOptions is not an object")),
+        None => set_object_item(entry, b"blendOptions", object(b"blendOptions", Vec::new())),
+    }
+    let Some(DescValue::Object {
+        items: blend_items, ..
+    }) = get_object_item_mut(entry, b"blendOptions")
+    else {
+        return Err(malformed("blendOptions is not an object"));
+    };
+    set_object_item(
+        blend_items,
+        b"Opct",
+        DescValue::UnitFloat {
+            unit: *b"#Prc",
+            value: f64::from(opacity),
+        },
+    );
+    set_object_item(
+        blend_items,
+        b"Md  ",
+        DescValue::Enum {
+            kind: b"BlnM".to_vec(),
+            value: crate::smart_object::blend_mode_descriptor_key(mode).to_vec(),
+        },
+    );
+    Ok(())
+}
+
 /// Enable or disable the whole smart-filter group on `layer`.
 ///
 /// A preserved `SoLd`/`SoLE` descriptor's `filterFX.enab` is rewritten in place;
@@ -683,7 +765,12 @@ fn attach(layer: &mut LayerParts, filter: SmartFilter, replace: bool) -> Result<
         .iter_mut()
         .find(|f| replace && f.filter_id == filter.filter_id)
     {
-        Some(existing) => *existing = filter,
+        Some(existing) => {
+            let (blend_mode, opacity) = (existing.blend_mode, existing.opacity);
+            *existing = filter;
+            existing.blend_mode = blend_mode;
+            existing.opacity = opacity;
+        }
         None => so.smart_filters.push(filter),
     }
     Ok(())
@@ -714,7 +801,12 @@ fn insert_into_config(
             .iter_mut()
             .find(|f| replace && f.filter_id == filter.filter_id)
         {
-            Some(existing) => *existing = filter.clone(),
+            Some(existing) => {
+                let (blend_mode, opacity) = (existing.blend_mode, existing.opacity);
+                *existing = filter.clone();
+                existing.blend_mode = blend_mode;
+                existing.opacity = opacity;
+            }
             None => so.smart_filters.push(filter.clone()),
         }
     }
@@ -739,6 +831,8 @@ fn replace_smart_filter_parts(
         return Err(malformed("filter index out of range"));
     };
     filter.enabled = existing.enabled;
+    filter.blend_mode = existing.blend_mode;
+    filter.opacity = existing.opacity;
     let mut edit = Edit::open(layer)?;
     if edit.has_preserved() {
         {
@@ -797,6 +891,17 @@ pub fn set_smart_filter_enabled(
 ) -> Result<(), PsdError> {
     crate::stage_content::try_edit_layer(layer, |parts| {
         set_smart_filter_enabled_parts(parts, filter_index, enabled)
+    })
+}
+
+pub fn set_smart_filter_blending(
+    layer: &mut Layer,
+    filter_index: usize,
+    mode: BlendMode,
+    opacity: u8,
+) -> Result<(), PsdError> {
+    crate::stage_content::try_edit_layer(layer, |parts| {
+        set_smart_filter_blending_parts(parts, filter_index, mode, opacity)
     })
 }
 

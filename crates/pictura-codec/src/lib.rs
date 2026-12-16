@@ -200,8 +200,8 @@ pub use puppet_warp_filter::{
 };
 pub use read::read_psd_layer_structure;
 pub use smart_object::{
-    can_bake_smart_filter_blending, external_link_location, read_placed_source,
-    repair_external_link, repairable_external_link, ExternalLinkReplacement, PlacedSource,
+    external_link_location, read_placed_source, repair_external_link, repairable_external_link,
+    ExternalLinkReplacement, PlacedSource,
 };
 pub use smart_writer::new_vector_source_id;
 // Re-exported so the app's profile commands can name a `Profile` without adding
@@ -240,7 +240,7 @@ pub use save::{
 pub use smart_filter::{
     append_smart_filter, attach_smart_filter, clear_smart_filters, delete_smart_filter,
     reorder_smart_filters, replace_smart_filter, set_camera_raw_option, set_filter_mask_enabled,
-    set_smart_filter_enabled, set_smart_filters_enabled,
+    set_smart_filter_blending, set_smart_filter_enabled, set_smart_filters_enabled,
 };
 pub use smart_object::{
     layer_references_smart_source, remove_linked_source, replace_embedded_payload,

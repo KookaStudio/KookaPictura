@@ -38,6 +38,7 @@ fn puppet_smart_filter_warps_chain_input() {
             source: [4, 4],
         })
         .into(),
+        ..Default::default()
     };
     assert!(apply_smart_filter(&mut doc, "0", filter, None));
     let after = composite_rgba(&doc);
@@ -54,6 +55,7 @@ fn puppet_smart_filter_decodes_only_its_record() {
         name: PUPPET_WARP_FILTER_NAME.to_string(),
         enabled: true,
         options: vec![1, 2, 3].into(),
+        ..Default::default()
     };
     assert!(decode_smart_filter(&filter).is_none());
 }
@@ -96,6 +98,7 @@ fn puppet_filter_renders_the_unclipped_source() {
             source: [4, 4],
         })
         .into(),
+        ..Default::default()
     };
     let mut layer = layer;
     assert!(pictura_codec::append_smart_filter(&mut layer, filter).is_ok());

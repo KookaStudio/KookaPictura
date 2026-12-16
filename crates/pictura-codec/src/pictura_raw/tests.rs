@@ -5,8 +5,9 @@ use crate::common::Reader;
 use crate::descriptor::{self, get_object_item, DescValue};
 use crate::smart_filter::{append_smart_filter, attach_smart_filter, object, replace_smart_filter};
 use pictura_core::{
-    CameraCalibration, CrsSettings, Detail, Document, Effects, Hsl, Layer, LayerBlock, Lens,
-    PicturaRawSettings, RawMode, SmartFilter, SmartObject, SmartObjectKind, SplitToning, ToneCurve,
+    BlendMode, CameraCalibration, CrsSettings, Detail, Document, Effects, Hsl, Layer, LayerBlock,
+    Lens, PicturaRawSettings, RawMode, SmartFilter, SmartObject, SmartObjectKind, SplitToning,
+    ToneCurve,
 };
 use std::path::PathBuf;
 
@@ -387,6 +388,8 @@ fn reattach_over_a_preserved_filter_keeps_unmodeled_keys() {
         .find(|l| l.name == "Layer 1 copy")
         .expect("Layer 1 copy present");
 
+    crate::set_smart_filter_blending(layer, 0, BlendMode::Multiply, 40)
+        .expect("sets blend options");
     let settings = PicturaRawSettings {
         basic: CrsSettings {
             exposure: Some(1.25),
@@ -415,6 +418,8 @@ fn reattach_over_a_preserved_filter_keeps_unmodeled_keys() {
         decode_pictura_raw_settings(&filter.options).basic.exposure,
         Some(1.25)
     );
+    assert_eq!(filter.blend_mode, BlendMode::Multiply);
+    assert_eq!(filter.opacity, 40);
 
     let entry = config_filter_entry(&so.config_descriptor);
     assert!(
@@ -445,6 +450,7 @@ fn reattach_a_generic_filter_replaces_only_its_own_entry() {
             name: "First".to_string(),
             enabled: true,
             options: options.into(),
+            ..Default::default()
         }];
         so
     }
@@ -465,6 +471,7 @@ fn reattach_a_generic_filter_replaces_only_its_own_entry() {
         enabled: false,
         options: descriptor::write_descriptor(&object(b"null", vec![(b"New", DescValue::Long(9))]))
             .into(),
+        ..Default::default()
     };
     attach_smart_filter(&mut layer, replacement).expect("same-id attach replaces the entry");
 
@@ -643,6 +650,7 @@ fn generic(name: &str) -> SmartFilter {
         name: name.into(),
         enabled: true,
         options: Vec::new().into(),
+        ..Default::default()
     }
 }
 
@@ -722,11 +730,14 @@ fn replace_keeps_position_flag_and_blend_options() {
     append_smart_filter(&mut layer, generic("A")).expect("appends");
     append_smart_filter(&mut layer, generic("B")).expect("appends");
     crate::set_smart_filter_enabled(&mut layer, 0, false).expect("disables");
+    crate::set_smart_filter_blending(&mut layer, 0, BlendMode::Multiply, 40)
+        .expect("sets blend options");
     let replacement = SmartFilter {
         filter_id: 77,
         name: "C".into(),
         enabled: true,
         options: Vec::new().into(),
+        ..Default::default()
     };
     assert!(replace_smart_filter(&mut layer, 5, replacement.clone()).is_err());
     replace_smart_filter(&mut layer, 0, replacement).expect("replaces");
@@ -734,6 +745,8 @@ fn replace_keeps_position_flag_and_blend_options() {
     let typed = &layer.smart_object().unwrap().smart_filters;
     assert_eq!((typed[0].name.as_str(), typed[0].filter_id), ("C", 77));
     assert!(!typed[0].enabled, "the entry keeps its enable flag");
+    assert_eq!(typed[0].blend_mode, BlendMode::Multiply);
+    assert_eq!(typed[0].opacity, 40);
     assert_eq!(typed[1].name, "B");
 
     let block = &layer
@@ -765,5 +778,24 @@ fn replace_keeps_position_flag_and_blend_options() {
         get_object_item(entry, b"enab"),
         Some(&DescValue::Bool(false))
     );
-    assert!(get_object_item(entry, b"blendOptions").is_some());
+    let Some(DescValue::Object {
+        items: blend_items, ..
+    }) = get_object_item(entry, b"blendOptions")
+    else {
+        panic!("blendOptions survives as an object");
+    };
+    assert_eq!(
+        get_object_item(blend_items, b"Md  "),
+        Some(&DescValue::Enum {
+            kind: b"BlnM".to_vec(),
+            value: b"Mltp".to_vec(),
+        })
+    );
+    assert_eq!(
+        get_object_item(blend_items, b"Opct"),
+        Some(&DescValue::UnitFloat {
+            unit: *b"#Prc",
+            value: 40.0,
+        })
+    );
 }

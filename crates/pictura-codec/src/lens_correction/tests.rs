@@ -198,6 +198,7 @@ fn reattaching_keeps_unmodeled_keys() {
             name: LENS_CORRECTION_FILTER_NAME.to_string(),
             enabled: true,
             options: crate::write_descriptor(&fltr).into(),
+            ..Default::default()
         }];
         so
     }
@@ -251,6 +252,7 @@ fn a_foreign_filter_id_is_left_alone() {
             items: vec![(b"Keep".to_vec(), DescValue::Long(7))],
         })
         .into(),
+        ..Default::default()
     };
     let so = {
         let mut so = SmartObject::default();

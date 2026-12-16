@@ -57,6 +57,7 @@ fn raw_record(steps: &[FilterStep], gallery: bool) -> SmartFilter {
         name: "x".into(),
         enabled: true,
         options: encode_pictura_filter(steps, gallery).into(),
+        ..Default::default()
     }
 }
 

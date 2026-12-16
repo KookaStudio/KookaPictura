@@ -1,7 +1,7 @@
 use super::*;
-use crate::descriptor::{self, get_object_item, set_object_item};
+use crate::descriptor::{self, get_object_item, get_object_item_mut, set_object_item};
 use crate::error::PsdError;
-use pictura_core::{Layer, LayerBlock, SmartFilter, SmartObject, SmartObjectKind};
+use pictura_core::{BlendMode, Layer, LayerBlock, SmartFilter, SmartObject, SmartObjectKind};
 use std::path::PathBuf;
 
 fn object(items: Vec<(&[u8], DescValue)>) -> DescValue {
@@ -120,6 +120,7 @@ fn toggle_without_a_preserved_block_updates_only_the_typed_view() {
                 name: "Camera Raw Filter".to_string(),
                 enabled: true,
                 options: Vec::new().into(),
+                ..Default::default()
             }];
             so.smart_filters_enabled = true;
             so
@@ -321,6 +322,7 @@ fn reorder_delete_and_clear_round_trip_on_the_fixture() {
         name: "Second".to_string(),
         enabled: true,
         options: Vec::new().into(),
+        ..Default::default()
     };
     crate::attach_smart_filter(fixture_layer_mut(&mut doc), second).expect("append second");
     assert_eq!(filter_ids(fixture_layer_mut(&mut doc)), vec![2683, 4242]);
@@ -347,6 +349,7 @@ fn reorder_delete_and_clear_round_trip_on_the_fixture() {
             name: "Second".to_string(),
             enabled: true,
             options: Vec::new().into(),
+            ..Default::default()
         },
     )
     .expect("append second");
@@ -391,6 +394,7 @@ fn out_of_range_delete_and_reorder_are_errors() {
                 name: "only".to_string(),
                 enabled: true,
                 options: Vec::new().into(),
+                ..Default::default()
             }];
             so
         }),
@@ -426,6 +430,7 @@ fn layer_with_preserved_filter_list(list_len: Option<usize>, typed_len: usize) -
                     name: "f".to_string(),
                     enabled: true,
                     options: Vec::new().into(),
+                    ..Default::default()
                 })
                 .collect();
             so.config_descriptor = data.into();
@@ -488,6 +493,7 @@ fn filter_mask_enable_flag_round_trips() {
             name: "F".into(),
             enabled: true,
             options: Vec::new().into(),
+            ..Default::default()
         },
     )
     .expect("appends");
@@ -536,6 +542,7 @@ fn exposure_filter(filter_id: i32, name: &str, exposure: f64) -> SmartFilter {
             DescValue::Double(exposure),
         )]))
         .into(),
+        ..Default::default()
     }
 }
 
@@ -734,6 +741,9 @@ fn assert_typed_matches_preserved(layer: &Layer) {
         assert_eq!(entry_id(entry), filter.filter_id, "filterID agrees");
         assert_eq!(entry_name(entry), filter.name, "Nm agrees");
         assert_eq!(entry_enabled(entry), filter.enabled, "enab agrees");
+        let (blend_mode, opacity) = crate::smart_object::parse_blend_options(entry_items(entry));
+        assert_eq!(blend_mode, filter.blend_mode, "blend mode agrees");
+        assert_eq!(opacity, filter.opacity, "opacity agrees");
     }
 }
 
@@ -880,6 +890,162 @@ fn edit_sequence_agrees_across_preserved_and_typed_only() {
         typed_only.extra_blocks().is_empty(),
         "the typed-only clear authors no block in memory"
     );
+}
+
+fn round_trip_layer(layer: &Layer) -> Layer {
+    let mut doc = pictura_core::Document::new(
+        2,
+        2,
+        pictura_core::ColorMode::Rgb,
+        pictura_core::BitDepth::Eight,
+    );
+    doc.layers = pictura_core::LayerStack::from_layers(vec![layer.clone()]);
+    let bytes = crate::write_psd(&doc).expect("writes");
+    crate::read_psd(&bytes).expect("reads").layers[0].clone()
+}
+
+fn add_blend_extra_key(layer: &mut Layer) {
+    crate::edit_layer(layer, |parts| {
+        let mut edit = Edit::open(parts).expect("opens");
+        {
+            let entry = edit.entry_mut(0).expect("entry");
+            let Some(DescValue::Object {
+                items: blend_items, ..
+            }) = get_object_item_mut(entry, b"blendOptions")
+            else {
+                panic!("blendOptions is an object");
+            };
+            set_object_item(blend_items, b"Extra", DescValue::Long(7));
+        }
+        edit.commit().expect("commits");
+    });
+}
+
+#[test]
+fn blend_options_round_trip_and_edit() {
+    let mut preserved = preserved_layer(b"soLE", &[exposure_filter(2683, "A", 1.5)]);
+    add_blend_extra_key(&mut preserved);
+    set_smart_filter_blending(&mut preserved, 0, BlendMode::Multiply, 40).expect("sets blend");
+    {
+        let filter = &preserved.smart_object().unwrap().smart_filters[0];
+        assert_eq!(filter.blend_mode, BlendMode::Multiply);
+        assert_eq!(filter.opacity, 40);
+        let mut parts = pictura_core::LayerParts::from(preserved.clone());
+        let mut edit = Edit::open(&mut parts).expect("opens");
+        let entry = edit.entry_mut(0).expect("entry");
+        assert!(
+            get_object_item(entry, b"Upri").is_some(),
+            "an unmodeled entry key survives"
+        );
+        let Some(DescValue::Object {
+            items: blend_items, ..
+        }) = get_object_item(entry, b"blendOptions")
+        else {
+            panic!("blendOptions is an object");
+        };
+        assert_eq!(
+            get_object_item(blend_items, b"Md  "),
+            Some(&DescValue::Enum {
+                kind: b"BlnM".to_vec(),
+                value: b"Mltp".to_vec(),
+            })
+        );
+        assert_eq!(
+            get_object_item(blend_items, b"Opct"),
+            Some(&DescValue::UnitFloat {
+                unit: *b"#Prc",
+                value: 40.0,
+            })
+        );
+        assert_eq!(
+            get_object_item(blend_items, b"Extra"),
+            Some(&DescValue::Long(7)),
+            "an unmodeled blendOptions key survives"
+        );
+    }
+    let back = round_trip_layer(&preserved);
+    let filter = &back.smart_object().unwrap().smart_filters[0];
+    assert_eq!(filter.blend_mode, BlendMode::Multiply);
+    assert_eq!(filter.opacity, 40);
+
+    let mut typed_only = typed_only_layer(&[exposure_filter(4242, "B", 0.5)]);
+    set_smart_filter_blending(&mut typed_only, 0, BlendMode::Screen, 25).expect("sets blend");
+    let back = round_trip_layer(&typed_only);
+    let filter = &back.smart_object().unwrap().smart_filters[0];
+    assert_eq!(filter.blend_mode, BlendMode::Screen);
+    assert_eq!(filter.opacity, 25);
+
+    let before = snapshot(&preserved);
+    assert!(set_smart_filter_blending(&mut preserved, 5, BlendMode::Multiply, 40).is_err());
+    assert_eq!(snapshot(&preserved), before, "out-of-range changes nothing");
+    let before_typed = snapshot(&typed_only);
+    assert!(set_smart_filter_blending(&mut typed_only, 0, BlendMode::PassThrough, 40).is_err());
+    assert_eq!(
+        snapshot(&typed_only),
+        before_typed,
+        "PassThrough changes nothing"
+    );
+}
+
+#[test]
+fn blend_options_default_when_missing_or_unknown() {
+    let no_blend = object(vec![(b"filterID", DescValue::Long(2683))]);
+    let bad_blend = object(vec![
+        (b"filterID", DescValue::Long(4242)),
+        (
+            b"blendOptions",
+            object(vec![
+                (
+                    b"Md  ",
+                    DescValue::Enum {
+                        kind: b"BlnM".to_vec(),
+                        value: b"Zzzz".to_vec(),
+                    },
+                ),
+                (b"Opct", DescValue::Double(55.0)),
+            ]),
+        ),
+    ]);
+    let layer_key_blend = object(vec![
+        (b"filterID", DescValue::Long(777)),
+        (
+            b"blendOptions",
+            object(vec![
+                (
+                    b"Md  ",
+                    DescValue::Enum {
+                        kind: b"BlnM".to_vec(),
+                        value: b"mul ".to_vec(),
+                    },
+                ),
+                (
+                    b"Opct",
+                    DescValue::UnitFloat {
+                        unit: *b"#Prc",
+                        value: 30.0,
+                    },
+                ),
+            ]),
+        ),
+    ]);
+    let desc = object(vec![(
+        b"filterFX",
+        object(vec![(
+            b"filterFXList",
+            DescValue::List(vec![no_blend, bad_blend, layer_key_blend]),
+        )]),
+    )]);
+    let DescValue::Object { items, .. } = desc else {
+        panic!("descriptor is an object");
+    };
+    let (filters, _) = crate::smart_object::parse_filter_fx(&items);
+    assert_eq!(filters.len(), 3);
+    for filter in &filters[..2] {
+        assert_eq!(filter.blend_mode, BlendMode::Normal);
+        assert_eq!(filter.opacity, 100);
+    }
+    assert_eq!(filters[2].blend_mode, BlendMode::Multiply);
+    assert_eq!(filters[2].opacity, 30);
 }
 
 #[test]

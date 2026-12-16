@@ -6,7 +6,9 @@
 //! view and degrades to [`SmartObjectKind::Unresolved`] rather than failing a
 //! file whose smart-object data is malformed but preserved.
 
-use pictura_core::{Layer, LayerBlock, LayerStack, SmartFilter, SmartObject, SmartObjectKind};
+use pictura_core::{
+    BlendMode, Layer, LayerBlock, LayerStack, SmartFilter, SmartObject, SmartObjectKind,
+};
 
 use crate::common::{is_psb_big_key, Reader};
 use crate::descriptor::DescValue;
@@ -173,7 +175,7 @@ fn build_smart_object(
 
 /// The group-level flags carried by a smart object's `filterFXStyle`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FilterFxFlags {
+pub(crate) struct FilterFxFlags {
     enabled: bool,
     mask_enabled: bool,
     mask_linked: bool,
@@ -195,7 +197,7 @@ impl Default for FilterFxFlags {
 /// Build the typed `SmartFilter` list from a parsed `SoLd`/`SoLE` descriptor:
 /// `filterFX` (Object) -> `filterFXList` (List of Objects) -> one entry each,
 /// plus the group-level `filterMask*` flags on the `filterFX` object.
-fn parse_filter_fx(items: &[(Vec<u8>, DescValue)]) -> (Vec<SmartFilter>, FilterFxFlags) {
+pub(crate) fn parse_filter_fx(items: &[(Vec<u8>, DescValue)]) -> (Vec<SmartFilter>, FilterFxFlags) {
     let Some(DescValue::Object {
         items: filter_fx, ..
     }) = get_object_item(items, b"filterFX")
@@ -234,59 +236,111 @@ fn parse_filter_fx(items: &[(Vec<u8>, DescValue)]) -> (Vec<SmartFilter>, FilterF
                 Some(value) => descriptor::write_descriptor(value),
                 None => Vec::new(),
             };
+            let (blend_mode, opacity) = parse_blend_options(item);
             Some(SmartFilter {
                 filter_id,
                 name,
                 enabled,
                 options: options.into(),
+                blend_mode,
+                opacity,
             })
         })
         .collect();
     (filters, flags)
 }
 
-/// A refreshed proxy can bake the modeled filter operators and mask, but
-/// cannot use a preserved filter's opacity or blend mode yet.
-pub fn can_bake_smart_filter_blending(object: &SmartObject) -> bool {
-    if !object.smart_filters_enabled || object.config_descriptor.is_empty() {
-        return true;
-    }
-    let Ok(DescValue::Object { items, .. }) = read_layer_data_descriptor(&object.config_descriptor)
+/// Read a filter entry's `blendOptions` into the typed blend mode and opacity,
+/// defaulting to Normal/100 when missing or malformed.
+pub(crate) fn parse_blend_options(items: &[(Vec<u8>, DescValue)]) -> (BlendMode, u8) {
+    let Some(DescValue::Object { items: blend, .. }) = get_object_item(items, b"blendOptions")
     else {
-        return false;
+        return (BlendMode::Normal, 100);
     };
-    let filters = match get_object_item(&items, b"filterFX") {
-        None => return true,
-        Some(DescValue::Object { items, .. }) => get_object_item(items, b"filterFXList"),
-        _ => return false,
-    };
-    let Some(DescValue::List(filters)) = filters else {
-        return false;
-    };
-    filters.iter().all(|filter| {
-        let DescValue::Object { items, .. } = filter else {
-            return false;
-        };
-        if !bool_item(items, b"enab", true) {
-            return true;
+    let mode = match get_object_item(blend, b"Md  ") {
+        Some(DescValue::Enum { value, .. }) => {
+            blend_mode_from_descriptor(value).unwrap_or(BlendMode::Normal)
         }
-        let blend = match get_object_item(items, b"blendOptions") {
-            None => return true,
-            Some(DescValue::Object { items, .. }) => items,
-            _ => return false,
-        };
-        let normal = match get_object_item(blend, b"Md  ") {
-            None => true,
-            Some(DescValue::Enum { value, .. }) => value == b"Nrml",
-            _ => false,
-        };
-        let opaque = match get_object_item(blend, b"Opct") {
-            None => true,
-            Some(DescValue::UnitFloat { unit, value }) => unit == b"#Prc" && *value == 100.0,
-            _ => false,
-        };
-        normal && opaque
-    })
+        _ => BlendMode::Normal,
+    };
+    let opacity = match get_object_item(blend, b"Opct") {
+        Some(DescValue::UnitFloat { unit, value }) if unit == b"#Prc" && value.is_finite() => {
+            value.round().clamp(0.0, 100.0) as u8
+        }
+        _ => 100,
+    };
+    (mode, opacity)
+}
+
+/// Map a `BlnM` descriptor enum value, or a 4-byte layer key, to a blend mode.
+pub(crate) fn blend_mode_from_descriptor(value: &[u8]) -> Option<BlendMode> {
+    let mode = match value {
+        b"Nrml" => BlendMode::Normal,
+        b"Dslv" => BlendMode::Dissolve,
+        b"Drkn" => BlendMode::Darken,
+        b"Mltp" => BlendMode::Multiply,
+        b"CBrn" => BlendMode::ColorBurn,
+        b"lbrn" | b"linearBurn" => BlendMode::LinearBurn,
+        b"dkCl" | b"darkerColor" => BlendMode::DarkerColor,
+        b"Lghn" => BlendMode::Lighten,
+        b"Scrn" => BlendMode::Screen,
+        b"CDdg" => BlendMode::ColorDodge,
+        b"lddg" | b"linearDodge" => BlendMode::LinearDodge,
+        b"lgCl" | b"lighterColor" => BlendMode::LighterColor,
+        b"Ovrl" => BlendMode::Overlay,
+        b"SftL" => BlendMode::SoftLight,
+        b"HrdL" => BlendMode::HardLight,
+        b"vLit" | b"vividLight" => BlendMode::VividLight,
+        b"lLit" | b"linearLight" => BlendMode::LinearLight,
+        b"pLit" | b"pinLight" => BlendMode::PinLight,
+        b"hMix" | b"hardMix" => BlendMode::HardMix,
+        b"Dfrn" => BlendMode::Difference,
+        b"Xclu" => BlendMode::Exclusion,
+        b"Sbtr" | b"fsub" | b"blendSubtraction" => BlendMode::Subtract,
+        b"fdiv" | b"blendDivide" => BlendMode::Divide,
+        b"H   " => BlendMode::Hue,
+        b"Strt" => BlendMode::Saturation,
+        b"Clr " => BlendMode::Color,
+        b"Lmns" => BlendMode::Luminosity,
+        _ => {
+            let key: [u8; 4] = value.try_into().ok()?;
+            return BlendMode::from_psd_key(key);
+        }
+    };
+    Some(mode)
+}
+
+/// The `BlnM` descriptor enum value for a blend mode.
+pub(crate) fn blend_mode_descriptor_key(mode: BlendMode) -> &'static [u8] {
+    match mode {
+        BlendMode::Normal | BlendMode::PassThrough => b"Nrml",
+        BlendMode::Dissolve => b"Dslv",
+        BlendMode::Darken => b"Drkn",
+        BlendMode::Multiply => b"Mltp",
+        BlendMode::ColorBurn => b"CBrn",
+        BlendMode::LinearBurn => b"linearBurn",
+        BlendMode::DarkerColor => b"darkerColor",
+        BlendMode::Lighten => b"Lghn",
+        BlendMode::Screen => b"Scrn",
+        BlendMode::ColorDodge => b"CDdg",
+        BlendMode::LinearDodge => b"linearDodge",
+        BlendMode::LighterColor => b"lighterColor",
+        BlendMode::Overlay => b"Ovrl",
+        BlendMode::SoftLight => b"SftL",
+        BlendMode::HardLight => b"HrdL",
+        BlendMode::VividLight => b"vividLight",
+        BlendMode::LinearLight => b"linearLight",
+        BlendMode::PinLight => b"pinLight",
+        BlendMode::HardMix => b"hardMix",
+        BlendMode::Difference => b"Dfrn",
+        BlendMode::Exclusion => b"Xclu",
+        BlendMode::Subtract => b"blendSubtraction",
+        BlendMode::Divide => b"blendDivide",
+        BlendMode::Hue => b"H   ",
+        BlendMode::Saturation => b"Strt",
+        BlendMode::Color => b"Clr ",
+        BlendMode::Luminosity => b"Lmns",
+    }
 }
 
 /// Read a bool item, falling back to `default` when missing or the wrong type.

@@ -32,6 +32,7 @@ pub fn smart_filter_record(steps: &[FilterStep], gallery: bool) -> Option<SmartF
         name,
         enabled: true,
         options: pictura_codec::encode_pictura_filter(steps, gallery).into(),
+        ..Default::default()
     };
     crate::smart_filter::decode_smart_filter(&filter).map(|_| filter)
 }

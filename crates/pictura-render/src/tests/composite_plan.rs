@@ -37,6 +37,7 @@ fn smart_filtered_layer() -> Layer {
         name: "f".into(),
         enabled: true,
         options: Vec::new().into(),
+        ..Default::default()
     }];
     smart.smart_filters_enabled = true;
     pictura_codec::layer_from_parts(pictura_core::LayerParts {

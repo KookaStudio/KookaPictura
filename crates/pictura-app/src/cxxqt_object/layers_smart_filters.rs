@@ -136,5 +136,44 @@ pub mod ffi {
             from: i32,
             to: i32,
         ) -> bool;
+
+        /// The stored blend mode of filter `i` on `layer_path` as a 4-byte PSD
+        /// layer key, or `norm`.
+        fn layer_smart_filter_blend_mode(
+            view: &PictureView,
+            layer_path: &QString,
+            i: i32,
+        ) -> QString;
+
+        /// The stored opacity of filter `i` on `layer_path`, or 100.
+        fn layer_smart_filter_opacity(view: &PictureView, layer_path: &QString, i: i32) -> i32;
+
+        /// Whether `key` is a blend mode allowed on the document, gated like
+        /// Edit > Fade.
+        fn smart_filter_blend_mode_allowed(view: &PictureView, key: &QString) -> bool;
+
+        /// Preview filter `i`'s blend mode and opacity on `layer_path` without
+        /// recording history. False for an invalid target or mode.
+        fn smart_filter_blend_preview(
+            view: Pin<&mut PictureView>,
+            layer_path: &QString,
+            i: i32,
+            opacity: i32,
+            mode: &QString,
+        ) -> bool;
+
+        /// Commit filter `i`'s blend mode and opacity, recording one "Smart
+        /// Filter Blending Options" state when they changed. False for an
+        /// invalid target or mode.
+        fn smart_filter_blend_apply(
+            view: Pin<&mut PictureView>,
+            layer_path: &QString,
+            i: i32,
+            opacity: i32,
+            mode: &QString,
+        ) -> bool;
+
+        /// Discard a blending-options preview, restoring the committed layer.
+        fn smart_filter_blend_cancel(view: Pin<&mut PictureView>) -> bool;
     }
 }

@@ -210,6 +210,7 @@ pub(crate) mod tests {
             name: "f".into(),
             enabled,
             options: Vec::new().into(),
+            ..Default::default()
         }
     }
 
