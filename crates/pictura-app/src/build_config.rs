@@ -735,7 +735,7 @@ fn build_script_derives_bridge_sources() {
 #[test]
 fn bridge_count_within_budget() {
     let count = bridge_files().len();
-    assert!(count <= 74, "bridge file count grew to {count} (budget 74)");
+    assert!(count <= 75, "bridge file count grew to {count} (budget 75)");
     let main = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cxxqt_object.rs"));
     assert!(
         main.lines().count() <= 1204,

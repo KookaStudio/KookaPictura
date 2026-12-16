@@ -541,6 +541,9 @@ free	image_replace_color_mask	image_replace_color_mask	api/filters_bridge.h	pict
 free	image_replace_color_preview	image_replace_color_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_replace_color.cxxqt.h
 free	image_replace_color_result	image_replace_color_result	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_replace_color.cxxqt.h
 free	image_replace_color_shift_for	image_replace_color_shift_for	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_replace_color.cxxqt.h
+free	image_variations_apply	image_variations_apply	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_variations.cxxqt.h
+free	image_variations_preview	image_variations_preview	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_variations.cxxqt.h
+free	image_variations_thumbnail	image_variations_thumbnail	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_variations.cxxqt.h
 free	lc_auto_subprofile	lc_auto_subprofile	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/lens_correction.cxxqt.h
 free	lc_begin	lc_begin	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/lens_correction.cxxqt.h
 free	lc_criteria_info	lc_criteria_info	api/filters_bridge.h	pictura_app/src/cxxqt_object/filter_tools/lens_correction.cxxqt.h

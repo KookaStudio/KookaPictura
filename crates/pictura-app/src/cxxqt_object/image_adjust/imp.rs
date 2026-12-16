@@ -29,6 +29,11 @@ pub(in crate::cxxqt_object) fn adjustment_permitted(
     if kind == "match-color" && doc.document_color_mode() != ColorMode::Rgb {
         return false;
     }
+    if kind == "variations" {
+        return !layer
+            && crate::cxxqt_object::helpers::effective_document_depth(doc)
+                == pictura_core::BitDepth::Eight;
+    }
     if crate::cxxqt_object::helpers::effective_document_depth(doc)
         != pictura_core::BitDepth::ThirtyTwo
     {

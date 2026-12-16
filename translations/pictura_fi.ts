@@ -996,6 +996,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tasaa sävyt</translation>
     </message>
     <message>
+        <source>Variations</source>
+        <translation>Muunnelmat</translation>
+    </message>
+    <message>
         <source>Essentials</source>
         <translation>Perustoiminnot</translation>
     </message>

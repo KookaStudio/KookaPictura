@@ -35,6 +35,11 @@ const FILTER_OWN: Requires = Requires {
 // Help: 16-bit images take every adjustment but Variations; 32-bit images
 // take Levels, Exposure, Hue/Saturation, Channel Mixer and Photo Filter, and
 // those plus Vibrance as adjustment layers (docs/04-image-ops/32-bit-hdr.md).
+const ADJUST_8: Requires = Requires {
+    depths: depth::ONE | depth::EIGHT,
+    source: Source::Help,
+    ..DOC
+};
 const ADJUST_16: Requires = Requires {
     depths: depth::ONE | depth::EIGHT | depth::SIXTEEN,
     source: Source::Help,
@@ -224,6 +229,7 @@ pub(super) static ROWS: &[(&str, Requires)] = &[
     ("image.adjustments.match.color", ADJUST_16),
     ("image.adjustments.replace.color", ADJUST_16),
     ("image.adjustments.equalize", ADJUST_16),
+    ("image.adjustments.variations", ADJUST_8),
     ("image.auto.tone", ADJUST_16),
     ("image.auto.contrast", ADJUST_16),
     ("image.auto.color", ADJUST_16),

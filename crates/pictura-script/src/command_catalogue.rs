@@ -162,6 +162,7 @@ pub fn modal_ids() -> &'static [&'static str] {
         "image.adjustments.hdr.toning",
         "image.adjustments.match.color",
         "image.adjustments.replace.color",
+        "image.adjustments.variations",
         "select.color.range",
         "select.refine.edge",
         "select.modify.border",

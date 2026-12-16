@@ -27,6 +27,7 @@
 #include "hdr_toning_dialog.h"
 #include "match_color_dialog.h"
 #include "replace_color_dialog.h"
+#include "variations_dialog.h"
 
 #include "api/layers_bridge.h"
 #include "api/filters_bridge.h"
@@ -236,6 +237,34 @@ void MenuRegistrar::wireImageAdjustments()
                 && adjustment_document_takes(*view, QStringLiteral("match-color"), false)
                 && document_api::documentMode(*view) == QStringLiteral("rgb")
                 && compositeRgb();
+        });
+    }
+
+    // Variations is dialog-only and 8-bit only: the dialog previews the
+    // thumbnail-grid approximation on the canvas and OK commits one
+    // "Variations" state. Smart Filter support is follow-up #1860.
+    {
+        const QString leaf = QStringLiteral("Variations");
+        const QString id =
+            commandIdForPath({QStringLiteral("Image"), QStringLiteral("Adjustments"), leaf});
+        commands_->setImplemented(id, true);
+        commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
+        commands_->setHandler(id, [this]() {
+            PictureView* view = activeView();
+            if (!view || !filter_target_ready(*view) || filter_target_smart(*view)) {
+                if (view) {
+                    reportFilterRefusal(view);
+                }
+                return;
+            }
+            VariationsDialog dialog(view, imageView(), dialogParent());
+            if (runDialog(dialog, dialogParent()) == QDialog::Accepted) {
+                refresh();
+            }
+        });
+        commands_->setEnabledProvider(id, [this, ready]() {
+            return ready()
+                && adjustment_document_takes(*activeView(), QStringLiteral("variations"), false);
         });
     }
 }

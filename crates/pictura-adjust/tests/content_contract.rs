@@ -161,6 +161,7 @@ fn neutral_adjustments() -> Vec<(Adjustment, u8)> {
             }),
             128,
         ),
+        (Adjustment::Variations(VariationsParams::default()), 128),
     ]
 }
 
@@ -180,7 +181,7 @@ fn buffer(channels: u8) -> PixelBuffer {
 #[test]
 fn every_destructive_variant_applies_to_valid_rgb_and_rgba() {
     let cases = neutral_adjustments();
-    assert_eq!(cases.len(), 24);
+    assert_eq!(cases.len(), 25);
     for (adjustment, expected) in cases {
         for channels in [3, 4] {
             let mut image = buffer(channels);
@@ -236,6 +237,7 @@ fn invalid_adjustment_parameters_leave_buffers_unchanged() {
             Adjustment::SelectiveColor(p) => p.ranges[0].c = 200,
             Adjustment::ReplaceColor(p) => p.fuzziness = f64::NAN,
             Adjustment::MatchColor(p) => p.fade = 200.0,
+            Adjustment::Variations(p) => p.midtones.lightness = f64::NAN,
             _ => continue,
         }
         invalid.push(value);
