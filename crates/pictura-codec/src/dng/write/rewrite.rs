@@ -47,8 +47,14 @@ fn read_graph(tiff: &Tiff<'_>, first: u64) -> Result<BTreeMap<u64, Directory>, P
         }
         let ifd = tiff.ifd(at)?;
         let tags = Tags { tiff, ifd: &ifd };
-        let orientation = tags.uint(ORIENTATION)?.unwrap_or(u64::from(root_orientation));
-        let orientation = if (1..=8).contains(&orientation) { orientation as u16 } else { 1 };
+        let orientation = tags
+            .uint(ORIENTATION)?
+            .unwrap_or(u64::from(root_orientation));
+        let orientation = if (1..=8).contains(&orientation) {
+            orientation as u16
+        } else {
+            1
+        };
         let image = if tags.uint(NEW_SUBFILE_TYPE)? == Some(1)
             && matches!(tags.uint(PHOTOMETRIC)?, Some(1..=3 | 6))
         {
@@ -62,18 +68,33 @@ fn read_graph(tiff: &Tiff<'_>, first: u64) -> Result<BTreeMap<u64, Directory>, P
         } else {
             None
         };
-        if ifd.get(SUB_IFDS).is_some_and(|entry| entry.count > MAX_IFDS) {
+        if ifd
+            .get(SUB_IFDS)
+            .is_some_and(|entry| entry.count > MAX_IFDS)
+        {
             return Err(invalid("too many image subdirectories"));
         }
         let subs = tags.uints(SUB_IFDS)?.unwrap_or_default();
         let jpeg = matches!(tags.uint(COMPRESSION)?, Some(6 | 7));
-        let inherited = if ancestors.is_empty() { orientation } else { root_orientation };
+        let inherited = if ancestors.is_empty() {
+            orientation
+        } else {
+            root_orientation
+        };
         ancestors.insert(at);
         for child in subs.iter().copied().chain([ifd.next]) {
             visit(tiff, child, seen, ancestors, inherited)?;
         }
         ancestors.remove(&at);
-        seen.insert(at, Directory { ifd, subs, image, jpeg });
+        seen.insert(
+            at,
+            Directory {
+                ifd,
+                subs,
+                image,
+                jpeg,
+            },
+        );
         Ok(())
     }
 
@@ -89,7 +110,8 @@ fn thumbnail_directory(graph: &BTreeMap<u64, Directory>, first: u64) -> Option<u
     if graph[&first].image.is_some() {
         return Some(first);
     }
-    graph.iter()
+    graph
+        .iter()
         .filter_map(|(&at, directory)| {
             let (edge, _) = directory.image?;
             (!directory.jpeg && edge <= THUMBNAIL_EDGE).then_some((edge, at))
@@ -99,7 +121,8 @@ fn thumbnail_directory(graph: &BTreeMap<u64, Directory>, first: u64) -> Option<u
 }
 
 fn preview_directory(graph: &BTreeMap<u64, Directory>, thumb: Option<u64>) -> Option<u64> {
-    graph.iter()
+    graph
+        .iter()
         .filter_map(|(&at, directory)| {
             let (edge, _) = directory.image?;
             (directory.jpeg && Some(at) != thumb).then_some((edge, at))
@@ -115,8 +138,12 @@ pub fn dng_preview_update_edge(bytes: &[u8]) -> Result<usize, PsdError> {
     let graph = read_graph(&tiff, first)?;
     let thumb = thumbnail_directory(&graph, first);
     let jpeg = preview_directory(&graph, thumb);
-    let preview_edge = jpeg.and_then(|at| graph[&at].image).map_or(MEDIUM_EDGE, |(edge, _)| edge);
-    Ok(thumb.and_then(|at| graph[&at].image).map_or(preview_edge, |(edge, _)| edge.max(preview_edge)))
+    let preview_edge = jpeg
+        .and_then(|at| graph[&at].image)
+        .map_or(MEDIUM_EDGE, |(edge, _)| edge);
+    Ok(thumb
+        .and_then(|at| graph[&at].image)
+        .map_or(preview_edge, |(edge, _)| edge.max(preview_edge)))
 }
 
 struct Tail {
@@ -138,11 +165,18 @@ impl Tail {
     }
 
     fn offset_size(&self) -> usize {
-        if self.big { 8 } else { 4 }
+        if self.big {
+            8
+        } else {
+            4
+        }
     }
 
     fn offset(&self) -> Result<u64, PsdError> {
-        let size = self.base.checked_add(self.data.len()).ok_or_else(|| invalid("file size"))?;
+        let size = self
+            .base
+            .checked_add(self.data.len())
+            .ok_or_else(|| invalid("file size"))?;
         if !self.big && size > u32::MAX as usize {
             return Err(invalid("classic TIFF size exceeds 4 GiB"));
         }
@@ -152,14 +186,21 @@ impl Tail {
     fn append(&mut self, data: &[u8]) -> Result<u64, PsdError> {
         let alignment = if self.big { 8 } else { 2 };
         let rem = self.offset()? as usize % alignment;
-        self.data.resize(self.data.len() + (alignment - rem) % alignment, 0);
+        self.data
+            .resize(self.data.len() + (alignment - rem) % alignment, 0);
         let offset = self.offset()?;
         self.data.extend_from_slice(data);
         self.offset()?;
         Ok(offset)
     }
 
-    fn entry(&mut self, tag: u16, kind: u16, count: usize, data: &[u8]) -> Result<Vec<u8>, PsdError> {
+    fn entry(
+        &mut self,
+        tag: u16,
+        kind: u16,
+        count: usize,
+        data: &[u8],
+    ) -> Result<Vec<u8>, PsdError> {
         let size = self.offset_size();
         let mut entry = self.number(u64::from(tag), 2)?;
         entry.extend(self.number(u64::from(kind), 2)?);
@@ -175,7 +216,11 @@ impl Tail {
     }
 
     fn scalar(&mut self, tag: u16, value: u64, size: usize) -> Result<Vec<u8>, PsdError> {
-        let kind = match size { 2 => 3, 4 => 4, _ => 16 };
+        let kind = match size {
+            2 => 3,
+            4 => 4,
+            _ => 16,
+        };
         self.entry(tag, kind, 1, &self.number(value, size)?)
     }
 
@@ -185,7 +230,12 @@ impl Tail {
         for &offset in offsets {
             data.extend(self.number(offset, size)?);
         }
-        self.entry(SUB_IFDS, if self.big { 18 } else { 4 }, offsets.len(), &data)
+        self.entry(
+            SUB_IFDS,
+            if self.big { 18 } else { 4 },
+            offsets.len(),
+            &data,
+        )
     }
 
     fn ifd(&mut self, entries: BTreeMap<u16, Vec<u8>>, next: u64) -> Result<u64, PsdError> {
@@ -199,9 +249,38 @@ impl Tail {
 // Storage and rendering hints specific to the pixels being replaced. The
 // directory's orientation and unrelated tags still describe the same file.
 const OLD_PREVIEW_FIELDS: &[u16] = &[
-    266, 280, 281, 317, 320, TILE_WIDTH, TILE_LENGTH, TILE_OFFSETS, TILE_BYTE_COUNTS,
-    338, SAMPLE_FORMAT, 347, 512, 513, 514, 515, 517, 518, 519, 520, 521,
-    529, 530, 531, 532, 34675, 50966, 50967, 50968, 50969, PREVIEW_COLOR_SPACE, 50971,
+    266,
+    280,
+    281,
+    317,
+    320,
+    TILE_WIDTH,
+    TILE_LENGTH,
+    TILE_OFFSETS,
+    TILE_BYTE_COUNTS,
+    338,
+    SAMPLE_FORMAT,
+    347,
+    512,
+    513,
+    514,
+    515,
+    517,
+    518,
+    519,
+    520,
+    521,
+    529,
+    530,
+    531,
+    532,
+    34675,
+    50966,
+    50967,
+    50968,
+    50969,
+    PREVIEW_COLOR_SPACE,
+    50971,
 ];
 
 fn preview_entries(
@@ -232,7 +311,11 @@ fn preview_entries(
     let data = if is_thumb {
         rgb
     } else {
-        jpeg(&DngRgb8 { width: sw, height: sh, rgb: &rgb })?
+        jpeg(&DngRgb8 {
+            width: sw,
+            height: sh,
+            rgb: &rgb,
+        })?
     };
     let strip = tail.append(&data)?;
     for &tag in OLD_PREVIEW_FIELDS {
@@ -279,8 +362,12 @@ impl Rewrite<'_, '_> {
         tail: &mut Tail,
         written: &mut BTreeMap<u64, u64>,
     ) -> Result<u64, PsdError> {
-        if at == 0 { return Ok(0); }
-        if let Some(&offset) = written.get(&at) { return Ok(offset); }
+        if at == 0 {
+            return Ok(0);
+        }
+        if let Some(&offset) = written.get(&at) {
+            return Ok(offset);
+        }
         let directory = &self.graph[&at];
         let mut subs = Vec::new();
         for &child in &directory.subs {
@@ -289,11 +376,17 @@ impl Rewrite<'_, '_> {
         let next = self.directory(directory.ifd.next, tail, written)?;
         let root = at == self.first;
         let update_packet = root && self.xmp.is_some();
-        let update_image = self.look.zip(directory.image)
+        let update_image = self
+            .look
+            .zip(directory.image)
             .filter(|_| self.thumb == Some(at) || self.preview == Some(at));
-        let add_images = root && self.look.is_some() && (self.thumb.is_none() || self.preview.is_none());
-        if !update_packet && update_image.is_none() && !add_images
-            && subs == directory.subs && next == directory.ifd.next
+        let add_images =
+            root && self.look.is_some() && (self.thumb.is_none() || self.preview.is_none());
+        if !update_packet
+            && update_image.is_none()
+            && !add_images
+            && subs == directory.subs
+            && next == directory.ifd.next
         {
             written.insert(at, at);
             return Ok(at);
@@ -307,7 +400,15 @@ impl Rewrite<'_, '_> {
             }
         }
         if let Some((look, (edge, orientation))) = update_image {
-            preview_entries(tail, &mut entries, look, edge, orientation, self.thumb == Some(at), self.has_color_space)?;
+            preview_entries(
+                tail,
+                &mut entries,
+                look,
+                edge,
+                orientation,
+                self.thumb == Some(at),
+                self.has_color_space,
+            )?;
         }
         if let Some(look) = self.look.filter(|_| add_images) {
             for (needed, edge, is_thumb) in [
@@ -316,7 +417,15 @@ impl Rewrite<'_, '_> {
             ] {
                 if needed {
                     let mut image = BTreeMap::new();
-                    preview_entries(tail, &mut image, look, edge, 1, is_thumb, self.has_color_space)?;
+                    preview_entries(
+                        tail,
+                        &mut image,
+                        look,
+                        edge,
+                        1,
+                        is_thumb,
+                        self.has_color_space,
+                    )?;
                     subs.push(tail.ifd(image, 0)?);
                 }
             }
@@ -342,8 +451,13 @@ pub fn rewrite_dng(
     look: Option<&DngRgb8<'_>>,
 ) -> Result<Vec<u8>, PsdError> {
     if let Some(look) = look {
-        if look.width == 0 || look.height == 0
-            || look.width.checked_mul(look.height).and_then(|n| n.checked_mul(3)) != Some(look.rgb.len())
+        if look.width == 0
+            || look.height == 0
+            || look
+                .width
+                .checked_mul(look.height)
+                .and_then(|n| n.checked_mul(3))
+                != Some(look.rgb.len())
         {
             return Err(invalid("developed preview dimensions"));
         }
@@ -357,9 +471,25 @@ pub fn rewrite_dng(
     }
     let thumb = thumbnail_directory(&graph, first);
     let preview = preview_directory(&graph, thumb);
-    let has_color_space = ifd0.get(DNG_VERSION).is_some_and(|tag| tiff.raw(tag).get(..2) >= Some(&[1, 2][..]));
-    let mut tail = Tail { base: bytes.len(), big: tiff.is_big(), order: tiff.order, data: Vec::new() };
-    let rewrite = Rewrite { tiff, graph, first, thumb, preview, has_color_space, xmp, look };
+    let has_color_space = ifd0
+        .get(DNG_VERSION)
+        .is_some_and(|tag| tiff.raw(tag).get(..2) >= Some(&[1, 2][..]));
+    let mut tail = Tail {
+        base: bytes.len(),
+        big: tiff.is_big(),
+        order: tiff.order,
+        data: Vec::new(),
+    };
+    let rewrite = Rewrite {
+        tiff,
+        graph,
+        first,
+        thumb,
+        preview,
+        has_color_space,
+        xmp,
+        look,
+    };
     let offset = rewrite.directory(first, &mut tail, &mut BTreeMap::new())?;
     let pointer = tail.number(offset, tail.offset_size())?;
     let start = if tail.big { 8 } else { 4 };

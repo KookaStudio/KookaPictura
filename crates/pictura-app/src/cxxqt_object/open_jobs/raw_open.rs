@@ -7,11 +7,11 @@ mod save_dng;
 #[cfg(test)]
 mod save_dng_tests;
 mod store;
-mod update;
 #[cfg(test)]
 mod store_tests;
 #[cfg(test)]
 mod tests;
+mod update;
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::PendingRaw;

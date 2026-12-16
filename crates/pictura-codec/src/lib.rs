@@ -136,12 +136,12 @@ pub use crs_xmp::{crs_settings_from_xmp, set_crs_property};
 pub use descriptor::{write_descriptor, DescValue};
 pub use dng::{
     as_shot_transform, decode_raw_source, demosaic, develop_raw, dng_preview_update_edge,
-    downscale_camera, is_linear_dng, raw_exif, raw_ifd0_offset, raw_xmp, read_dng,
-    read_linear_dng, read_original_raw, read_raw, rewrite_dng, sniff_raw, sniff_raw_ifd0,
-    sniff_raw_prefix, to_pro_photo, white_balance_transform, write_dng, CameraRgb,
-    CameraTransform, CfaPattern, DemosaicMethod, DevelopedRgb, DngColor, DngCompatibility,
-    DngCrop, DngEncoding, DngImage, DngPixels, DngRgb8, DngWrite, LinearDng, ProPhotoRgb,
-    RawFormat, RawLook, RawSource, WhiteBalance,
+    downscale_camera, is_linear_dng, raw_exif, raw_ifd0_offset, raw_xmp, read_dng, read_linear_dng,
+    read_original_raw, read_raw, rewrite_dng, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix,
+    to_pro_photo, white_balance_transform, write_dng, CameraRgb, CameraTransform, CfaPattern,
+    DemosaicMethod, DevelopedRgb, DngColor, DngCompatibility, DngCrop, DngEncoding, DngImage,
+    DngPixels, DngRgb8, DngWrite, LinearDng, ProPhotoRgb, RawFormat, RawLook, RawSource,
+    WhiteBalance,
 };
 pub use document_version::{
     document_version, native_merged_has_transparency, unsupported_document_feature,
@@ -197,7 +197,7 @@ pub use pictura_filter::{
     PICTURA_FILTER_ID,
 };
 pub use pictura_raw::{
-    attach_pictura_raw_filter, merge_raw_xmp, decode_pictura_raw_settings, encode_pictura_raw_fltr,
+    attach_pictura_raw_filter, decode_pictura_raw_settings, encode_pictura_raw_fltr, merge_raw_xmp,
     pictura_raw_from_text, pictura_raw_from_xmp, pictura_raw_to_text, pictura_raw_to_xmp,
     raw_settings_key, raw_xmp_has_settings, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
 };
