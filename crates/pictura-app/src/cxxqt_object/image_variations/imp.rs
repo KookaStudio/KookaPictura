@@ -44,12 +44,16 @@ pub(super) fn run(
     if !crate::cxxqt_object::image_adjust::adjustment_permitted(view.rust(), "variations", false) {
         return false;
     }
+    let adjustment = Adjustment::Variations(p);
+    if let Some(applied) = smart_route(view.as_mut(), &adjustment, label) {
+        return applied;
+    }
     let commit = label.is_some();
     let region = {
         let mut rust = view.as_mut().rust_mut();
         apply_op_active_region(
             &mut rust,
-            &ActiveOp::Adjustment(Adjustment::Variations(p)),
+            &ActiveOp::Adjustment(adjustment),
             commit,
             preview,
             false,
@@ -76,6 +80,29 @@ pub(super) fn run(
         }
     }
     true
+}
+
+/// On a Smart Object, preview or commit `adjustment` as a Smart Filter
+/// (`smart_apply`); `None` elsewhere, so the destructive path runs.
+fn smart_route(
+    mut view: Pin<&mut PictureView>,
+    adjustment: &Adjustment,
+    label: Option<&str>,
+) -> Option<bool> {
+    use crate::cxxqt_object::filter_tools::smart_apply;
+    if let Some(label) = label {
+        return smart_apply::route_adjustment_commit(view, adjustment, label);
+    }
+    let region = {
+        let mut rust = view.as_mut().rust_mut();
+        smart_apply::preview_adjustment(&mut rust, adjustment)?
+    };
+    match region {
+        Some(Some(rect)) => view.as_mut().refresh_region(rect),
+        Some(None) => view.as_mut().recomposite(),
+        None => return Some(false),
+    }
+    Some(true)
 }
 
 pub(super) fn image_variations_preview(

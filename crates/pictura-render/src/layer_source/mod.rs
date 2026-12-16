@@ -455,15 +455,17 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
     rect_key(layer.rect).hash(&mut hasher);
     doc.width.hash(&mut hasher);
     doc.height.hash(&mut hasher);
+    doc.document_color_mode().hash(&mut hasher);
     key::chain_hash(so).hash(&mut hasher);
     key::text_state_hash().hash(&mut hasher);
     let hash = hasher.finish();
     let buffer = cached_buffer(Kind::Filtered, hash, || {
         let base = crate::smart_source::render_smart_source(so, layer.rect, source_rect)?;
-        let filtered = crate::smart_filter::apply_smart_filter_chain(
+        let filtered = crate::smart_filter::apply_smart_filter_chain_in_mode(
             &base,
             &so.smart_filters,
             so.smart_filters_enabled,
+            doc.document_color_mode().into(),
         );
         if source_rect == rect {
             Some(filtered)

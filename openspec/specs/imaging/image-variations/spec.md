@@ -9,12 +9,14 @@ thumbnail-grid adjustment kernel, and dialog preview/apply behavior.
 ### Requirement: Variations command and availability
 
 The system SHALL provide `Image > Adjustments > Variations…` as a
-dialog-opening destructive command for the active pixel layer. It SHALL be
-enabled only on 8-bpc documents in RGB, CMYK, Lab, or Grayscale modes and SHALL
-be disabled at 16 and 32 bpc, in Bitmap and Indexed modes, and on a Smart
-Object. Variations SHALL remain dialog-only: it SHALL have no adjustment-layer
-entry, no Adjustments-panel tile, no PSD encoding, and SHALL stay outside the
-adjustment catalogue.
+dialog-opening command for the active pixel layer or embedded Smart Object. It
+SHALL be enabled only on 8-bpc documents in RGB, CMYK, Lab, or Grayscale modes
+and SHALL be disabled at 16 and 32 bpc and in Bitmap and Indexed modes. On an
+embedded Smart Object it SHALL apply as a Smart Filter
+(`imaging/smart-filter-variations`); on a raster layer it SHALL remain
+destructive. Variations SHALL remain dialog-only: it SHALL have no
+adjustment-layer entry, no Adjustments-panel tile, no PSD adjustment-layer
+encoding, and SHALL stay outside the adjustment catalogue.
 
 #### Scenario: Menu entry follows the 8-bit rule [variations_menu_depth]
 
@@ -33,9 +35,9 @@ adjustment catalogue.
 
 #### Scenario: No layer or Smart Object entry [variations_not_smart]
 
-- **WHEN** `tst_variations::disabledOnSmartObjectAndNoLayerEntry` selects a
-  Smart Object and opens the Layer and Adjustments menus
-- **THEN** Variations is disabled on the Smart Object and appears in no
+- **WHEN** `tst_variations::smartObjectEnabledAndNoLayerEntry` selects an
+  embedded Smart Object and opens the Layer and Adjustments menus
+- **THEN** Variations is enabled on the 8-bpc Smart Object and appears in no
   adjustment-layer or Adjustments-panel entry
 
 ### Requirement: Variations approximation kernel
