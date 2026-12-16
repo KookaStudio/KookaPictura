@@ -1,5 +1,6 @@
 use super::*;
 
+mod gray_profile;
 mod indexed;
 use pictura_codec::{
     read_psd, web_safe_palette, write_psd, ColorReduction, Dither, PaletteOptions,
@@ -602,7 +603,7 @@ fn mode_profile_uses_working_cmyk() {
         dither: false,
         ..ConversionOptions::default()
     };
-    convert_mode_with_profiles(&mut doc, ColorMode::Cmyk, Some(&profile), options)
+    convert_mode_with_profiles(&mut doc, ColorMode::Cmyk, Some(&profile), None, options)
         .expect("converts");
     let expected =
         pictura_codec::rgb_to_cmyk_with_profile(&source, &profile, options).expect("lcms2 encode");
@@ -643,7 +644,7 @@ fn mode_profile_round_trip() {
         dither: false,
         ..ConversionOptions::default()
     };
-    convert_mode_with_profiles(&mut doc, ColorMode::Cmyk, Some(&profile), options)
+    convert_mode_with_profiles(&mut doc, ColorMode::Cmyk, Some(&profile), None, options)
         .expect("converts");
     let shown = doc.composite.data[..6].to_vec();
     let written = write_psd(&save_view(&doc)).expect("writes");
@@ -653,6 +654,9 @@ fn mode_profile_round_trip() {
             policy: pictura_codec::Policy::Preserve,
             working_cmyk: Some(profile.to_icc()),
             conversion: options,
+            cmyk_policy: None,
+            gray_policy: None,
+            working_gray: None,
             skip_layered_merged: false,
             source: None,
         },
@@ -741,7 +745,8 @@ fn streamed_conversions_match_the_whole_path() {
         (
             "cmyk profile",
             Box::new(move |d| {
-                convert_mode_with_profiles(d, ColorMode::Cmyk, Some(&profile), dithered).unwrap()
+                convert_mode_with_profiles(d, ColorMode::Cmyk, Some(&profile), None, dithered)
+                    .unwrap()
             }),
         ),
         (

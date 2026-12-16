@@ -81,9 +81,9 @@ fn builtin_profile(index: i32) -> Option<pictura_codec::Profile> {
 impl qobject::PictureView {
     pub fn open(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let path = path.to_string();
-        let policy = self.rust().color_policy;
+        let options = super::open_jobs::view_open_options(self.rust(), None);
         let gpu_compute = self.rust().gpu_compute;
-        match super::open_jobs::decode_psd(&path, policy, gpu_compute, &|_, _| {}) {
+        match super::open_jobs::decode_psd_options(&path, options, gpu_compute, &|_, _| {}) {
             Some(opened) => {
                 super::open_jobs::apply_opened(&mut self.as_mut().rust_mut(), opened);
                 self.as_mut().session_cancelled();
@@ -109,14 +109,14 @@ impl qobject::PictureView {
     /// undoable `Revert` state is appended and marked saved.
     pub fn revert(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let path = path.to_string();
-        let (existing_path, pdf_password, pdf_options, source_format, policy, gpu_compute) = {
+        let (existing_path, pdf_password, pdf_options, source_format, options, gpu_compute) = {
             let rust = self.rust();
             (
                 rust.path.clone(),
                 rust.session.pdf_password.clone(),
                 rust.session.pdf_options.clone(),
                 rust.source_format.clone(),
-                rust.color_policy,
+                super::open_jobs::view_open_options(rust, None),
                 rust.gpu_compute,
             )
         };
@@ -126,7 +126,7 @@ impl qobject::PictureView {
         let Some(opened) = super::open_jobs::decode_for_revert(
             &path,
             pdf_password.as_deref(),
-            policy,
+            options,
             gpu_compute,
         ) else {
             return false;
@@ -188,8 +188,9 @@ impl qobject::PictureView {
     pub fn open_image(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let path = path.to_string();
         let gpu_compute = self.rust().gpu_compute;
-        let policy = self.rust().color_policy;
-        match super::open_jobs::decode_image_with_policy(&path, policy, gpu_compute, &|_, _| {}) {
+        let options = super::open_jobs::view_open_options(self.rust(), None);
+        match super::open_jobs::decode_image_with_options(&path, &options, gpu_compute, &|_, _| {})
+        {
             Some(opened) => {
                 super::open_jobs::apply_opened(&mut self.as_mut().rust_mut(), opened);
                 self.as_mut().session_cancelled();

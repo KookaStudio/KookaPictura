@@ -7,6 +7,8 @@ use pictura_core::{
     SourceChannels, SourcePlanes,
 };
 
+use super::gray_map::GrayMap;
+
 /// Apply `$body` to the vector inside a [`Samples`], rebuilding the same variant.
 macro_rules! map_samples {
     ($samples:expr, |$v:ident| $body:expr) => {
@@ -144,8 +146,9 @@ pub(super) fn background_from_composite(doc: &mut Document) {
 }
 
 /// Reshape a working Grayscale document to working RGB by replicating the gray
-/// plane: composite, layer color channels, and any retained native store.
-pub(super) fn expand_gray(doc: &mut Document) {
+/// plane, or through `map` when the caller supplies a working Gray: composite,
+/// layer color channels, and any retained native store.
+pub(super) fn expand_gray(doc: &mut Document, map: Option<&GrayMap>) {
     if doc.mode != ColorMode::Grayscale {
         return;
     }
@@ -160,12 +163,23 @@ pub(super) fn expand_gray(doc: &mut Document) {
             width: doc.width,
             height: doc.height,
             channels: 3,
-            data: [&gray[..], &gray[..], &gray[..]].concat().into(),
+            data: map
+                .and_then(|map| map.rgb8(&gray))
+                .unwrap_or_else(|| [&gray[..], &gray[..], &gray[..]].concat())
+                .into(),
         })
         .expect("valid composite");
     if let Some(mut store) = doc.source.planes().clone() {
         if store.samples.len() >= plane {
-            store.samples = map_samples!(&store.samples, |v| gray_store_to_rgb(v, plane).into());
+            let mapped = match (&store.samples, map) {
+                (Samples::U16(v), Some(map)) => map
+                    .rgb16(&v[..plane])
+                    .map(|rgb| Samples::U16([&rgb[..], &v[plane..]].concat().into())),
+                _ => None,
+            };
+            store.samples = mapped.unwrap_or_else(|| {
+                map_samples!(&store.samples, |v| gray_store_to_rgb(v, plane).into())
+            });
         }
 
         doc.source
@@ -180,20 +194,39 @@ pub(super) fn expand_gray(doc: &mut Document) {
             return;
         }
         let gray = layer.channels()[pos[0]].data.clone();
-        layer.channels_mut().insert(
-            pos[0] + 1,
-            Channel {
-                id: 1,
-                data: gray.clone(),
-            },
-        );
+        let n = gray.len();
+        let [r, g, b] = match map.and_then(|map| map.rgb8(&gray)) {
+            Some(rgb) => [0, 1, 2].map(|c| rgb[c * n..(c + 1) * n].to_vec().into()),
+            None => [gray.clone(), gray.clone(), gray],
+        };
+        layer.channels_mut()[pos[0]].data = r;
         layer
             .channels_mut()
-            .insert(pos[0] + 2, Channel { id: 2, data: gray });
+            .insert(pos[0] + 1, Channel { id: 1, data: g });
+        layer
+            .channels_mut()
+            .insert(pos[0] + 2, Channel { id: 2, data: b });
         if let Some(store) = layer.source_channels.as_mut() {
             if let Some(y) = layer_store_plane(store, 0).cloned() {
-                store.planes.push((1, y.clone()));
-                store.planes.push((2, y));
+                let mapped = match (&y, map) {
+                    (Samples::U16(v), Some(map)) => map.rgb16(v),
+                    _ => None,
+                };
+                store.planes.retain(|(id, _)| *id != 0);
+                match mapped {
+                    Some(rgb) => {
+                        let n = y.len();
+                        for c in 0..3 {
+                            let plane = rgb[c * n..(c + 1) * n].to_vec();
+                            store.planes.push((c as i16, Samples::U16(plane.into())));
+                        }
+                    }
+                    None => {
+                        store.planes.push((0, y.clone()));
+                        store.planes.push((1, y.clone()));
+                        store.planes.push((2, y));
+                    }
+                }
                 store.planes.sort_by_key(|(id, _)| *id);
             }
         }
@@ -204,8 +237,9 @@ pub(super) fn expand_gray(doc: &mut Document) {
 /// Reshape a working RGB document to working Grayscale through [`luma_u8`]:
 /// composite, layer color channels, and any retained native store (whose luma
 /// is computed at its own depth, so a 16/32-bit document keeps its precision).
-/// `gray` is the gray composite when the caller streamed it (#1274).
-pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>) {
+/// `gray` is the gray composite when the caller streamed it (#1274). With
+/// `map`, 8- and 16-bit planes convert to the working Gray instead of luma.
+pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>, map: Option<&GrayMap>) {
     if doc.mode != ColorMode::Rgb {
         return;
     }
@@ -214,9 +248,13 @@ pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>) {
         .replace(gray.unwrap_or_else(|| {
             let rgb = &doc.composite.data;
             let gray: Vec<u8> = if rgb.len() >= 3 * plane {
-                (0..plane)
-                    .map(|i| luma_u8(rgb[i], rgb[plane + i], rgb[2 * plane + i]))
-                    .collect()
+                let (r, g, b) = (
+                    &rgb[..plane],
+                    &rgb[plane..2 * plane],
+                    &rgb[2 * plane..3 * plane],
+                );
+                map.and_then(|map| map.gray8(r, g, b))
+                    .unwrap_or_else(|| (0..plane).map(|i| luma_u8(r[i], g[i], b[i])).collect())
             } else {
                 vec![0; plane]
             };
@@ -230,7 +268,15 @@ pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>) {
         .expect("valid composite");
     if let Some(mut store) = doc.source.planes().clone() {
         if store.samples.len() >= 3 * plane {
-            store.samples = map_samples!(&store.samples, |v| rgb_store_to_gray(v, plane).into());
+            let mapped = match (&store.samples, map) {
+                (Samples::U16(v), Some(map)) => map
+                    .gray16(&v[..plane], &v[plane..2 * plane], &v[2 * plane..3 * plane])
+                    .map(|y| Samples::U16([&y[..], &v[3 * plane..]].concat().into())),
+                _ => None,
+            };
+            store.samples = mapped.unwrap_or_else(|| {
+                map_samples!(&store.samples, |v| rgb_store_to_gray(v, plane).into())
+            });
         }
 
         doc.source
@@ -246,7 +292,9 @@ pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>) {
             &layer.channels()[pos[1]].data,
             &layer.channels()[pos[2]].data,
         );
-        let gray: Vec<u8> = (0..r.len()).map(|i| luma_u8(r[i], g[i], b[i])).collect();
+        let gray: Vec<u8> = map
+            .and_then(|map| map.gray8(r, g, b))
+            .unwrap_or_else(|| (0..r.len()).map(|i| luma_u8(r[i], g[i], b[i])).collect());
         layer.channels_mut()[pos[0]].data = gray.into();
         layer.channels_mut().retain(|c| c.id != 1 && c.id != 2);
         if let Some(store) = layer.source_channels.as_mut() {
@@ -259,9 +307,11 @@ pub(super) fn reduce_to_gray(doc: &mut Document, gray: Option<PixelBuffer>) {
                     (Samples::U8(r), Samples::U8(g), Samples::U8(b)) => {
                         Samples::U8(rgb_store_to_gray(&[&r[..], g, b].concat(), n).into())
                     }
-                    (Samples::U16(r), Samples::U16(g), Samples::U16(b)) => {
-                        Samples::U16(rgb_store_to_gray(&[&r[..], g, b].concat(), n).into())
-                    }
+                    (Samples::U16(r), Samples::U16(g), Samples::U16(b)) => Samples::U16(
+                        map.and_then(|map| map.gray16(r, g, b))
+                            .unwrap_or_else(|| rgb_store_to_gray(&[&r[..], g, b].concat(), n))
+                            .into(),
+                    ),
                     (Samples::F32(r), Samples::F32(g), Samples::F32(b)) => {
                         Samples::F32(rgb_store_to_gray(&[&r[..], g, b].concat(), n).into())
                     }

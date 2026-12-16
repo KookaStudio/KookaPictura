@@ -21,8 +21,11 @@ void PicturaMainWindow::wireColorManagementMenu()
     for (const char* id : {command_ids::EditAssignProfile, command_ids::EditConvertProfile}) {
         commandRegistry()->setEnabledProvider(id, [this]() {
             PictureView* view = activeView();
-            return view && view->has_document()
-                && document_api::documentMode(*view) == QStringLiteral("rgb");
+            if (!view || !view->has_document()) {
+                return false;
+            }
+            const QString mode = document_api::documentMode(*view);
+            return mode == QStringLiteral("rgb") || mode == QStringLiteral("grayscale");
         });
     }
 }
@@ -30,14 +33,23 @@ void PicturaMainWindow::wireColorManagementMenu()
 void PicturaMainWindow::showProfileCommand(bool convert)
 {
     PictureView* view = activeView();
-    if (!view || !view->has_document() || document_api::documentMode(*view) != QStringLiteral("rgb")) {
+    if (!view || !view->has_document()) {
         return;
     }
-    ProfileDialog dialog(convert, pictura::document_profile_name(*view), this);
+    const QString mode = document_api::documentMode(*view);
+    const bool gray = mode == QStringLiteral("grayscale");
+    if (!gray && mode != QStringLiteral("rgb")) {
+        return;
+    }
+    ProfileDialog dialog(convert, pictura::document_profile_name(*view), gray, this);
     if (convert) {
         dialog.setConversionOptions(renderIntent_, blackPointCompensation_, useDither_);
         connect(&dialog, &ProfileDialog::optionsChanged, this, [&dialog, view]() {
-            if (dialog.preview()) {
+            if (dialog.preview() && dialog.gray()) {
+                pictura::preview_convert_profile_id(
+                    *view, dialog.profileId(), dialog.renderIntent(),
+                    dialog.blackPointCompensation(), dialog.useDither(), dialog.flatten());
+            } else if (dialog.preview()) {
                 pictura::preview_convert_profile(
                     *view, dialog.profileIndex(), dialog.renderIntent(),
                     dialog.blackPointCompensation(), dialog.useDither(), dialog.flatten());
@@ -52,11 +64,18 @@ void PicturaMainWindow::showProfileCommand(bool convert)
         }
         return;
     }
-    const bool ok = convert
-        ? pictura::convert_profile_with_options(
-              *view, dialog.profileIndex(), dialog.renderIntent(),
-              dialog.blackPointCompensation(), dialog.useDither(), dialog.flatten())
-        : view->assign_profile(dialog.profileIndex());
+    bool ok = false;
+    if (gray) {
+        ok = convert ? pictura::convert_profile_id_with_options(
+                           *view, dialog.profileId(), dialog.renderIntent(),
+                           dialog.blackPointCompensation(), dialog.useDither(), dialog.flatten())
+                     : pictura::assign_profile_id(*view, dialog.profileId());
+    } else {
+        ok = convert ? pictura::convert_profile_with_options(
+                           *view, dialog.profileIndex(), dialog.renderIntent(),
+                           dialog.blackPointCompensation(), dialog.useDither(), dialog.flatten())
+                     : view->assign_profile(dialog.profileIndex());
+    }
     if (ok) {
         refresh();
     }

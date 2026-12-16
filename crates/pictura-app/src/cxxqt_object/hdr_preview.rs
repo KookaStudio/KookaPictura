@@ -45,7 +45,9 @@ pub(super) fn hdr_display_region(
         channels: 4,
         data: out.into(),
     };
-    super::helpers_composite::into_rgba_frame(pictura_codec::buffer_to_srgb(doc, &raw).into_owned())
+    super::helpers_composite::into_rgba_frame(
+        pictura_codec::display_to_srgb(doc, &raw).into_owned(),
+    )
 }
 
 fn display_byte(value: f32) -> u8 {

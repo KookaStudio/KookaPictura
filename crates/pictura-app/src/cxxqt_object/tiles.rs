@@ -119,7 +119,7 @@ pub(in crate::cxxqt_object) fn display_region(
     } else {
         pictura_render::composite_region(doc, rect)
     };
-    into_rgba_frame(pictura_codec::buffer_to_srgb(doc, &raw).into_owned())
+    into_rgba_frame(pictura_codec::display_to_srgb(doc, &raw).into_owned())
 }
 
 /// What a worker needs to build tiles off the GUI thread.
@@ -585,7 +585,9 @@ impl PictureViewRust {
         let doc = self.session.doc.as_ref()?;
         let (region, sample) = match refreshed.into_iter().next() {
             Some(refreshed) => (
-                into_rgba_frame(pictura_codec::buffer_to_srgb(doc, &refreshed.buffer).into_owned()),
+                into_rgba_frame(
+                    pictura_codec::display_to_srgb(doc, &refreshed.buffer).into_owned(),
+                ),
                 super::metrics::new_frame_sample(refreshed.blend_ns),
             ),
             // A layerless document has nothing to composite: its stored
@@ -1017,7 +1019,7 @@ impl PictureViewRust {
                 let reduced = proxy.into_document();
                 let (buffer, blend_ns) = current_buffer_with_blend_time(&reduced, gpu_compute);
                 (
-                    pictura_codec::buffer_to_srgb(&reduced, &buffer).into_owned(),
+                    pictura_codec::display_to_srgb(&reduced, &buffer).into_owned(),
                     super::metrics::new_frame_sample(blend_ns),
                 )
             };

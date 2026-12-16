@@ -101,6 +101,19 @@ impl Profile {
     }
 }
 
+/// The 8-bit lookup a relative-colorimetric conversion between two Gray
+/// profiles makes: entry `g` is `src` gray `g` in `dst`. `None` when either
+/// profile is not Gray or the transform cannot be built.
+pub fn gray_lookup(src: &Profile, dst: &Profile) -> Option<[u8; 256]> {
+    if !src.is_gray_space() || !dst.is_gray_space() {
+        return None;
+    }
+    let ramp: Vec<u8> = (0..=255).collect();
+    let out =
+        crate::convert_space(src, dst, &ramp, crate::Intent::RelativeColorimetric, false).ok()?;
+    out.try_into().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +139,23 @@ mod tests {
         );
         assert!(Profile::srgb().is_bidirectional());
         assert!(Profile::coated_cmyk().is_bidirectional());
+    }
+
+    #[test]
+    fn gray_lookup_follows_the_tone_curves() {
+        let same = gray_lookup(&Profile::gray_gamma22(), &Profile::gray_gamma22()).unwrap();
+        assert!(same
+            .iter()
+            .enumerate()
+            .all(|(i, &v)| (i32::from(v) - i as i32).abs() <= 1));
+        let lighter = gray_lookup(&Profile::gray_gamma18(), &Profile::gray_gamma22()).unwrap();
+        assert_eq!((lighter[0], lighter[255]), (0, 255));
+        let expected = ((128.0f64 / 255.0).powf(1.8 / 2.2) * 255.0).round() as i32;
+        assert!(
+            (i32::from(lighter[128]) - expected).abs() <= 1,
+            "{}",
+            lighter[128]
+        );
+        assert!(gray_lookup(&Profile::srgb(), &Profile::s_gray()).is_none());
     }
 }

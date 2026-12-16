@@ -1050,6 +1050,7 @@ fn lab_document_without_a_merged_composite_writes_lab() {
 // -- Indexed write-back -------------------------------------------------
 
 /// The fixture-style palette: index `i` maps to `(i, 255 - i, (i * 7) % 256)`.
+mod gray_profile;
 mod profile;
 
 mod indexed;

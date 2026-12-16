@@ -21,6 +21,9 @@ fn profile_options(policy: Policy) -> OpenOptions {
             dither: false,
             ..ConversionOptions::default()
         },
+        cmyk_policy: None,
+        gray_policy: None,
+        working_gray: None,
         skip_layered_merged: false,
         source: None,
     }

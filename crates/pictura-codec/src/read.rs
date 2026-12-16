@@ -23,7 +23,7 @@ pub(crate) use decode::inflate;
 pub(crate) use decode::{count_bytes, decode_channel_data, decode_packbits, read_rle_count};
 use decode::{plan_channel_tasks, read_rle, read_rle_from};
 use header_mode::{color_mode_from_code, palette_from};
-use normalize::normalize;
+use normalize::{apply_open_policy, normalize};
 
 /// The deepest group nesting a file may declare. CS6 nests groups ten deep;
 /// the cap keeps the recursive compositor and `Drop` off the stack limit.
@@ -33,8 +33,13 @@ pub(crate) const MAX_GROUP_DEPTH: usize = 64;
 /// working CMYK profile, and the conversion options used by a policy pass.
 #[derive(Debug, Clone, Default)]
 pub struct OpenOptions {
+    /// The RGB policy, and every model's when its own is `None`.
     pub policy: Policy,
+    pub cmyk_policy: Option<Policy>,
+    pub gray_policy: Option<Policy>,
     pub working_cmyk: Option<Vec<u8>>,
+    /// The working Gray profile a Gray Convert pass converts to.
+    pub working_gray: Option<Vec<u8>>,
     pub conversion: ConversionOptions,
     /// Skip decoding the merged image of an 8-bit RGB file with layers and no
     /// extra channels: the application keeps no composite for such a document
@@ -324,10 +329,10 @@ pub(crate) fn read_container(
         if owned_plates {
             doc.source.set_multichannel_plates();
         }
-        return Ok(crate::icc::apply_icc_policy_with_options(
+        return Ok(apply_open_policy(
             normalize(doc, mode, depth, palette.as_ref(), options, false),
-            options.policy,
-            options.conversion,
+            mode,
+            options,
         ));
     }
 
@@ -406,10 +411,10 @@ pub(crate) fn read_container(
         );
         doc.composite
             .set_signed_merged_alpha(merged_alpha && real_merged && header_channels > color_count);
-        return Ok(crate::icc::apply_icc_policy_with_options(
+        return Ok(apply_open_policy(
             normalize(doc, mode, depth, palette.as_ref(), options, false),
-            options.policy,
-            options.conversion,
+            mode,
+            options,
         ));
     }
     charge_composite(budget, header_channels)?;
@@ -516,7 +521,7 @@ pub(crate) fn read_container(
     if owned_plates {
         doc.source.set_multichannel_plates();
     }
-    Ok(crate::icc::apply_icc_policy_with_options(
+    Ok(apply_open_policy(
         normalize(
             doc,
             mode,
@@ -525,8 +530,8 @@ pub(crate) fn read_container(
             options,
             bitmap_composite_decoded,
         ),
-        options.policy,
-        options.conversion,
+        mode,
+        options,
     ))
 }
 

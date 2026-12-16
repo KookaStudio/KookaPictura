@@ -290,13 +290,24 @@ pub(super) fn convert_image_mode(view: Pin<&mut PictureView>, mode: &QString) ->
             | ColorMode::Lab
             | ColorMode::Multichannel),
         ) => {
-            let (icc, options) = {
+            let (icc, gray_icc, options) = {
                 let rust = view.rust();
-                (rust.working_cmyk.clone(), rust.conversion_options)
+                (
+                    rust.working_cmyk.clone(),
+                    rust.working_gray.clone(),
+                    rust.conversion_options,
+                )
             };
             commit(view, move |doc| {
                 let profile = pictura_codec::Profile::from_icc(&icc).ok();
-                pictura_render::convert_mode_with_profiles(doc, mode, profile.as_ref(), options)
+                let gray = pictura_codec::Profile::from_icc(&gray_icc).ok();
+                pictura_render::convert_mode_with_profiles(
+                    doc,
+                    mode,
+                    profile.as_ref(),
+                    gray.as_ref(),
+                    options,
+                )
             })
         }
         Some(_) => view.document_preflight_refusal(pictura_error::ErrorCode::Capability),
