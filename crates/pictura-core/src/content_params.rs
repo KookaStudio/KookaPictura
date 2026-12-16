@@ -552,6 +552,56 @@ pub struct VariationsParams {
     pub saturation: f64,
 }
 
+impl VariationsParams {
+    /// The slot count of a Smart Filter step (`to_slots`).
+    pub const SLOTS: usize = 13;
+
+    pub fn is_valid(self) -> bool {
+        let in_range = |v: f64| v.is_finite() && (-100.0..=100.0).contains(&v);
+        [self.shadows, self.midtones, self.highlights]
+            .into_iter()
+            .all(|band| band.color.into_iter().all(in_range) && in_range(band.lightness))
+            && in_range(self.saturation)
+    }
+
+    /// The Smart Filter step's slots: the three bands' colour and lightness,
+    /// then saturation.
+    pub fn to_slots(self) -> [f64; Self::SLOTS] {
+        [
+            self.shadows.color[0],
+            self.shadows.color[1],
+            self.shadows.color[2],
+            self.shadows.lightness,
+            self.midtones.color[0],
+            self.midtones.color[1],
+            self.midtones.color[2],
+            self.midtones.lightness,
+            self.highlights.color[0],
+            self.highlights.color[1],
+            self.highlights.color[2],
+            self.highlights.lightness,
+            self.saturation,
+        ]
+    }
+
+    /// The parameters of `to_slots` output; `None` for the wrong length or an
+    /// invalid value.
+    pub fn from_slots(slots: &[f64]) -> Option<Self> {
+        let s: &[f64; Self::SLOTS] = slots.try_into().ok()?;
+        let band = |at: usize| VariationsBand {
+            color: [s[at], s[at + 1], s[at + 2]],
+            lightness: s[at + 3],
+        };
+        let params = Self {
+            shadows: band(0),
+            midtones: band(4),
+            highlights: band(8),
+            saturation: s[12],
+        };
+        params.is_valid().then_some(params)
+    }
+}
+
 /// Per-channel Lab statistics (mean, then standard deviation) of an image,
 /// a layer, or a selection of one. Computed by the adjustment statistics kernel.
 #[derive(Debug, Clone, Copy, PartialEq)]

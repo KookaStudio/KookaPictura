@@ -20,8 +20,10 @@
 #include "panels/color_panel.h"
 #include <QtCore/QTemporaryDir>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QToolButton>
 #include "frame.h"
 #include "panels/layers_panel.h"
+#include "variations_dialog.h"
 #include "session.h"
 #include "preferences.h"
 #include "api/document_bridge.h"
@@ -56,6 +58,10 @@ private slots:
     void shadowHighlightAppendsSmartFilter();
     void shadowHighlightEnabledOnSmartObject();
     void doubleClickReopensShadowHighlightDialog();
+    void variationAppendsSmartFilter();
+    void variationEnabledOnSmartObject();
+    void variationPreviewCancelRestoresSmartObject();
+    void doubleClickReopensVariationDialog();
 
 private:
     // A new document whose active layer is an embedded Smart Object; returns
@@ -69,6 +75,11 @@ private:
     // `onDialog` sees it; true when the dialog appeared.
     bool runShadowHighlightDialog(const std::function<void()>& trigger,
                                   const std::function<void(pictura::AdjustmentDialog&)>& onDialog);
+    // Run `trigger`, OK-ing the Variations dialog it opens after `onDialog`
+    // sees it; true when the dialog appeared.
+    bool runVariationDialog(const std::function<void()>& trigger,
+                            const std::function<void(pictura::VariationsDialog&)>& onDialog);
+    bool applyVariation();
     bool applyEmboss();
     pictura::LayersPanel* panelOn(pictura::PictureView* view, const QString& path);
     QAction* action(const QStringList& path);
@@ -235,15 +246,19 @@ void SmartFilterApplyTest::adjustmentsDisabledOnSmartObject()
     pictura::PictureView* view = window_->activeView();
     const QStringList invert{QStringLiteral("Image"), QStringLiteral("Adjustments"),
                              QStringLiteral("Invert")};
+    const QStringList variations{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                                 QStringLiteral("Variations")};
     QVERIFY(pictura::filter_target_smart(*view));
     window_->registry()->refresh();
     QVERIFY(action(invert) && !action(invert)->isEnabled());
+    QVERIFY(action(variations) && action(variations)->isEnabled());
 
     // The Background is a raster layer, where the adjustments apply again.
     view->set_active_layer(QStringLiteral("0"));
     QVERIFY(!pictura::filter_target_smart(*view));
     window_->registry()->refresh();
     QVERIFY(action(invert)->isEnabled());
+    QVERIFY(action(variations) && action(variations)->isEnabled());
 }
 
 void SmartFilterApplyTest::editSmartFilterEnabledForGenericEntry()
@@ -590,6 +605,47 @@ bool SmartFilterApplyTest::runShadowHighlightDialog(
     return opened;
 }
 
+bool SmartFilterApplyTest::runVariationDialog(
+    const std::function<void()>& trigger,
+    const std::function<void(pictura::VariationsDialog&)>& onDialog)
+{
+    bool opened = false;
+    QTimer poll;
+    poll.setInterval(20);
+    connect(&poll, &QTimer::timeout, [&] {
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<pictura::VariationsDialog*>(widget);
+            if (dialog && dialog->isVisible() && !opened) {
+                opened = true;
+                onDialog(*dialog);
+                dialog->accept();
+            }
+        }
+    });
+    poll.start();
+    trigger();
+    poll.stop();
+    return opened;
+}
+
+bool SmartFilterApplyTest::applyVariation()
+{
+    const QStringList command{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                              QStringLiteral("Variations")};
+    window_->registry()->refresh();
+    QAction* entry = action(command);
+    if (!entry || !entry->isEnabled()) {
+        return false;
+    }
+    return runVariationDialog([&] { entry->trigger(); },
+                              [](pictura::VariationsDialog& dialog) {
+        if (auto* moreRed =
+                dialog.findChild<QToolButton*>(QStringLiteral("variationMoreRed"))) {
+            moreRed->click();
+        }
+    });
+}
+
 void SmartFilterApplyTest::shadowHighlightAppendsSmartFilter()
 {
     const QString path = smartObject(QStringLiteral("ShadowHighlight"));
@@ -664,6 +720,93 @@ void SmartFilterApplyTest::doubleClickReopensShadowHighlightDialog()
     QCOMPARE(prefilled, 45.0);
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0).value(0), 45.0);
+}
+
+void SmartFilterApplyTest::variationAppendsSmartFilter()
+{
+    const QString path = smartObject(QStringLiteral("Variation"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(applyVariation());
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_name(*view, path, 0), QStringLiteral("Variations"));
+    QCOMPARE(pictura::layer_smart_filter_kinds(*view, path, 0),
+             QStringList{QStringLiteral("variations")});
+    const QList<double> params = pictura::layer_smart_filter_params(*view, path, 0);
+    QCOMPARE(params.size(), 13);
+    QCOMPARE(params.value(4), 5.0);
+    QVERIFY(view->undo());
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
+}
+
+void SmartFilterApplyTest::variationEnabledOnSmartObject()
+{
+    QVERIFY(!smartObject(QStringLiteral("VariationEnabled")).isEmpty());
+    const QStringList variations{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                                 QStringLiteral("Variations")};
+    const QStringList levels{QStringLiteral("Image"), QStringLiteral("Adjustments"),
+                             QStringLiteral("Levels")};
+    window_->registry()->refresh();
+    QVERIFY(action(variations) && action(variations)->isEnabled());
+    QVERIFY(action(levels) && !action(levels)->isEnabled());
+
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(pictura::create_document(*view, 16, 16, QStringLiteral("rgb"), 16, 0xffffffu, false,
+                                     72.0, false));
+    QCOMPARE(view->document_depth_bits(), 16);
+    const QString path = view->add_solid_fill(0xff808080u);
+    QVERIFY(!path.isEmpty());
+    QVERIFY(view->rasterize_fill_content(path));
+    QVERIFY(view->convert_to_smart_object(path));
+    view->set_active_layer(path);
+    QVERIFY(pictura::filter_target_smart(*view));
+    window_->registry()->refresh();
+    QVERIFY(!action(variations)->isEnabled());
+}
+
+void SmartFilterApplyTest::variationPreviewCancelRestoresSmartObject()
+{
+    const QString path = smartObject(QStringLiteral("VariationPreview"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    const QImage before = view->image();
+    {
+        pictura::VariationsDialog dialog(view, window_->imageView());
+        auto* moreRed = dialog.findChild<QToolButton*>(QStringLiteral("variationMoreRed"));
+        QVERIFY(moreRed);
+        moreRed->click();
+        QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+        QVERIFY(view->image() != before);
+        dialog.reject();
+    }
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 0);
+    QCOMPARE(view->image(), before);
+}
+
+void SmartFilterApplyTest::doubleClickReopensVariationDialog()
+{
+    const QString path = smartObject(QStringLiteral("VariationEdit"));
+    QVERIFY(!path.isEmpty());
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(applyVariation());
+    const QList<double> stored = pictura::layer_smart_filter_params(*view, path, 0);
+    QCOMPARE(pictura::layer_smart_filter_edit_kind(*view, path, 0), 5);
+    pictura::LayersPanel* panel = panelOn(view, path);
+    QVERIFY(panel);
+    QList<double> prefilled;
+    const bool opened = runVariationDialog(
+        [&] { QVERIFY(panel->doubleClickRowCenterForTest(path + QStringLiteral("/@sf/0"))); },
+        [&](pictura::VariationsDialog& dialog) {
+            prefilled = dialog.valuesForTest();
+            if (auto* moreRed =
+                    dialog.findChild<QToolButton*>(QStringLiteral("variationMoreRed"))) {
+                moreRed->click();
+            }
+        });
+    QVERIFY2(opened, "the Variations dialog reopened");
+    QCOMPARE(prefilled, stored);
+    QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
+    QCOMPARE(pictura::layer_smart_filter_params(*view, path, 0).value(4), 10.0);
 }
 
 PICTURA_QT_TEST_MAIN(SmartFilterApplyTest)

@@ -242,7 +242,7 @@ void MenuRegistrar::wireImageAdjustments()
 
     // Variations is dialog-only and 8-bit only: the dialog previews the
     // thumbnail-grid approximation on the canvas and OK commits one
-    // "Variations" state. Smart Filter support is follow-up #1860.
+    // "Variations" state (or a Smart Filter on a Smart Object).
     {
         const QString leaf = QStringLiteral("Variations");
         const QString id =
@@ -251,7 +251,7 @@ void MenuRegistrar::wireImageAdjustments()
         commands_->setLabelProvider(id, [leaf]() { return commandDisplayText(leaf + QStringLiteral("…")); });
         commands_->setHandler(id, [this]() {
             PictureView* view = activeView();
-            if (!view || !filter_target_ready(*view) || filter_target_smart(*view)) {
+            if (!view || !filter_target_ready(*view)) {
                 if (view) {
                     reportFilterRefusal(view);
                 }
@@ -262,9 +262,10 @@ void MenuRegistrar::wireImageAdjustments()
                 refresh();
             }
         });
-        commands_->setEnabledProvider(id, [this, ready]() {
-            return ready()
-                && adjustment_document_takes(*activeView(), QStringLiteral("variations"), false);
+        commands_->setEnabledProvider(id, [this]() {
+            PictureView* view = activeView();
+            return view && filter_target_ready(*view)
+                && adjustment_document_takes(*view, QStringLiteral("variations"), false);
         });
     }
 }

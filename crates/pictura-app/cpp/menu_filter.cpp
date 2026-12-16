@@ -33,6 +33,7 @@
 #include "picture_frame_dialog.h"
 #include "reduce_noise_dialog.h"
 #include "preferences.h"
+#include "variations_dialog.h"
 #include "vp_dialog.h"
 
 #include "api/layers_bridge.h"
@@ -289,9 +290,9 @@ void MenuRegistrar::applyFilterCommand(const FilterCommandSpec& spec)
     }
 }
 
-// Re-edit a generic, Filter Gallery, or Shadows/Highlights Smart Filter: CS6's
-// notice when filters are stacked above it, then its dialog prefilled; OK
-// replaces it in place.
+// Re-edit a generic, Filter Gallery, Shadows/Highlights, or Variations Smart
+// Filter: CS6's notice when filters are stacked above it, then its dialog
+// prefilled; OK replaces it in place.
 void MenuRegistrar::editSmartFilter(const QString& path, int index)
 {
     PictureView* view = activeView();
@@ -316,11 +317,20 @@ void MenuRegistrar::editSmartFilter(const QString& path, int index)
     QPointer<PictureView> origin(view);
     const auto generation = view->document_generation();
     if (editKind == 5) {
-        const ::rust::Vec<std::uint8_t> stored = image_adjustment_from_slots(kinds.first(), params);
-        const QByteArray block(reinterpret_cast<const char*>(stored.data()),
-                               static_cast<qsizetype>(stored.size()));
-        if (!block.isEmpty()) {
-            runAdjustmentDialog(dialogParent(), view, kinds.first(), tools_, imageView(), block);
+        if (kinds.first() == QLatin1String("variations")) {
+            VariationsDialog dialog(view, imageView(), dialogParent(), params);
+            if (runDialog(dialog, dialogParent()) == QDialog::Accepted) {
+                refresh();
+            }
+        } else {
+            const ::rust::Vec<std::uint8_t> stored =
+                image_adjustment_from_slots(kinds.first(), params);
+            const QByteArray block(reinterpret_cast<const char*>(stored.data()),
+                                   static_cast<qsizetype>(stored.size()));
+            if (!block.isEmpty()) {
+                runAdjustmentDialog(dialogParent(), view, kinds.first(), tools_, imageView(),
+                                    block);
+            }
         }
     } else if (editKind == 4) {
         QList<FilterGalleryDialog::Effect> effects;

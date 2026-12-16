@@ -2,9 +2,9 @@
 //!
 //! Models the camera-raw smart filter, the Pictura-only Lens Correction smart
 //! filter, and the Pictura-only generic record (any smart-capable catalogue
-//! filter, a Filter Gallery stack, or Shadows/Highlights). Unknown ids are
-//! skipped, so an
-//! unsupported stack leaves the caller on its proxy/source path unchanged.
+//! filter, a Filter Gallery stack, Shadows/Highlights, or Variations). Unknown
+//! ids are skipped, so an unsupported stack leaves the caller on its
+//! proxy/source path unchanged.
 
 use pictura_adjust::{render_pictura_raw, Adjustment, ColorBalanceMode};
 use pictura_codec::{
@@ -31,7 +31,8 @@ pub enum SmartFilterOp {
     Filters(Vec<Filter>),
     /// A non-destructive Puppet Warp over the chain input.
     PuppetWarp(Box<PuppetWarpFilter>),
-    /// A generic record's one adjustment step (Shadows/Highlights).
+    /// A generic record's one adjustment step (Shadows/Highlights or
+    /// Variations).
     Adjustment(Box<Adjustment>),
 }
 
@@ -41,6 +42,9 @@ pub fn adjustment_step(step: &pictura_codec::FilterStep) -> Option<Adjustment> {
     match step.kind.as_str() {
         "shadows-highlights" => Some(Adjustment::ShadowsHighlights(
             pictura_core::ShadowsHighlightsParams::from_slots(&step.slots)?,
+        )),
+        "variations" => Some(Adjustment::Variations(
+            pictura_core::VariationsParams::from_slots(&step.slots)?,
         )),
         _ => None,
     }
@@ -124,19 +128,32 @@ pub fn apply_smart_filter_chain(
     filters: &[SmartFilter],
     enabled: bool,
 ) -> PixelBuffer {
+    apply_smart_filter_chain_in_mode(base, filters, enabled, ColorBalanceMode::Rgb)
+}
+
+/// As [`apply_smart_filter_chain`], with the document's colour mode for the
+/// adjustments whose kernel maps into it (Grayscale Variations ignores colour
+/// shifts).
+pub fn apply_smart_filter_chain_in_mode(
+    base: &PixelBuffer,
+    filters: &[SmartFilter],
+    enabled: bool,
+    mode: ColorBalanceMode,
+) -> PixelBuffer {
     if !enabled {
         return base.clone();
     }
     let mut out = base.clone();
     for filter in filters.iter().filter(|f| f.enabled) {
-        if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op)) {
+        if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
+        {
             out = filtered;
         }
     }
     out
 }
 
-fn apply_op(base: &PixelBuffer, op: SmartFilterOp) -> Option<PixelBuffer> {
+fn apply_op(base: &PixelBuffer, op: SmartFilterOp, mode: ColorBalanceMode) -> Option<PixelBuffer> {
     match op {
         SmartFilterOp::CameraRaw(settings) => render_pictura_raw(base, &settings).ok(),
         SmartFilterOp::LensCorrection(params) => {
@@ -155,7 +172,7 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp) -> Option<PixelBuffer> {
                 None,
                 rect,
                 None,
-                ColorBalanceMode::Rgb,
+                mode,
                 false,
             )
             .ok()
@@ -302,8 +319,13 @@ pub fn bake_smart_source_preview(layer: &Layer, channels: Vec<Channel>) -> Optio
             .data
             .read_into(0, &mut base.data[index * plane..(index + 1) * plane]);
     }
+    let mode = if channels.iter().any(|channel| channel.id == 1) {
+        ColorBalanceMode::Rgb
+    } else {
+        ColorBalanceMode::Grayscale
+    };
     let filtered = filters.try_fold(base.clone(), |input, filter| {
-        apply_op(&input, decode_smart_filter(filter)?)
+        apply_op(&input, decode_smart_filter(filter)?, mode)
     })?;
     let masked = mix_filter_mask(&base, filtered, object, [layer.rect.left, layer.rect.top]);
     Some(crate::type_channels::type_channels(&masked))
@@ -320,7 +342,12 @@ pub(crate) fn apply_masked_chain(
     so: &SmartObject,
     origin: [i32; 2],
 ) -> PixelBuffer {
-    let filtered = apply_smart_filter_chain(base, &so.smart_filters, so.smart_filters_enabled);
+    let filtered = apply_smart_filter_chain_in_mode(
+        base,
+        &so.smart_filters,
+        so.smart_filters_enabled,
+        ColorBalanceMode::Rgb,
+    );
     mix_filter_mask(base, filtered, so, origin)
 }
 

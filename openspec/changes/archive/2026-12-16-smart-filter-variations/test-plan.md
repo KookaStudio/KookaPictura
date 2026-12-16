@@ -1,0 +1,20 @@
+# Test plan
+
+| Scenario | Steps | Expected | Coverage |
+|---|---|---|---|
+| `sfv_append` | Select a Smart Object, Image > Adjustments > Variations…, click More Red, OK; then Edit > Undo | One "Variations" row; the source is unchanged; undo removes the row | `pictura-app::variation_commit_appends_a_smart_filter`, `tst_smart_filter_apply::variationAppendsSmartFilter` |
+| `sfv_mask` | Make a selection, apply Variations to a Smart Object | The Smart Filters row shows a mask equal to the selection | `pictura-app::variation_commit_takes_the_selection_as_mask` |
+| `sfv_preview` | Open Variations on a Smart Object, click More Red, Cancel | The canvas previews the change; Cancel leaves no row and the source unchanged | `pictura-app::variation_preview_then_cancel_restores`, `tst_smart_filter_apply::variationPreviewCancelRestoresSmartObject` |
+| `sfv_menu` | Select a Smart Object in an 8-bpc document, open Image > Adjustments; convert to 16 bpc | Variations is enabled while Levels is greyed out; at 16 bpc Variations is greyed out; no layer entry exists | `tst_smart_filter_apply::variationEnabledOnSmartObject`, `tst_variations::smartObjectEnabledAndNoLayerEntry` |
+| `sfv_slots_round_trip` | (engine) Convert parameters to slots and back; feed short and out-of-range slots | Same parameters; bad slots refused | `pictura-core::variations_slots_round_trip` |
+| `sfv_render_matches` | (engine) Render a Variations record over a buffer with transparency | Same pixels as the destructive command; named "Variations" | `pictura-render::variations_record_matches_destructive_apply` |
+| `sfv_undecodable` | (engine) Decode a short or out-of-range variations step, and a gallery record with a variations step | None of them decodes | `pictura-render::bad_variations_step_is_undecodable` |
+| `sfv_reedit_kind` | Right-click a Variations row | Edit Smart Filter… is enabled; the stored values read back | `pictura-app::edit_kind_reports_variations_step` |
+| `sfv_reedit_commit` | Apply Variations then Gaussian Blur; double-click the Variations row, change a value, OK | Two rows in the same order; the lower has the new value | `pictura-app::variation_edit_commit_replaces_in_place` |
+| `sfv_reedit_dialog` | Double-click a Variations row, click More Red, OK | The dialog opens with the stored values; still one row carrying the new values | `tst_smart_filter_apply::doubleClickReopensVariationDialog` |
+| `variations_not_smart` | Select an embedded 8-bpc Smart Object, open Layer and Adjustments menus | Variations is enabled and appears in no adjustment-layer or Adjustments-panel entry | `tst_variations::smartObjectEnabledAndNoLayerEntry` |
+| `variations_menu_depth` | Inspect Variations at 8, 16, and 32 bpc | Labelled "Variations…"; enabled at 8, disabled at 16 and 32 | `tst_variations::menuAndDepthAvailability`, `pictura-script::variations_requires_eight_bit` |
+| `variations_modes` | Switch an 8-bpc document through RGB, CMYK, Lab, Grayscale, Bitmap, Indexed | Enabled in the first four, disabled in Bitmap and Indexed | `tst_variations::enabledInEightBitModes` |
+| `sfa_excluded_disabled` | Select a Smart Object, open the Filter menu | Liquify, Vanishing Point, Lens Blur, Displace greyed; Gaussian Blur, Adaptive Wide Angle enabled | `pictura-filters::smart_capable_excludes_cs6_list`, `pictura-filters::resource_kinds_are_not_smart_capable`, `tst_smart_filter_apply::excludedFiltersDisabledOnSmartObject` |
+| `sfa_adjustments_disabled` | Select a Smart Object, then the Background | Invert greyed on the Smart Object, enabled on the Background; Shadows/Highlights and Variations enabled on the Smart Object | `tst_smart_filter_apply::adjustmentsDisabledOnSmartObject`, `tst_smart_filter_apply::variationEnabledOnSmartObject` |
+| Variations Smart Filter by hand | In `./build/pictura`, apply Variations to a Smart Object, toggle the row's eye, save, reopen, double-click the row | Eye toggles the effect; after reopen the row renders the same and the dialog opens with the saved values | manual: the real file dialog save/reopen and visual inspection are not driven offscreen |

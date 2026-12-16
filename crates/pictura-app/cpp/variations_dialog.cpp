@@ -22,6 +22,7 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 
 namespace pictura {
 
@@ -83,12 +84,26 @@ bool VariationsDialog::hasActiveOrigin() const
     return !frame || frame->activeView() == view_;
 }
 
-VariationsDialog::VariationsDialog(PictureView* view, ImageView* canvas, QWidget* parent)
+VariationsDialog::VariationsDialog(PictureView* view, ImageView* canvas, QWidget* parent,
+                                   const QList<double>& initial)
     : QDialog(parent)
     , view_(view)
     , documentGeneration_(view ? view->document_generation() : 0)
     , canvas_(canvas)
 {
+    if (initial.size() == 13
+        && std::all_of(initial.cbegin(), initial.cend(), [](double value) {
+               return std::isfinite(value) && value >= -100.0 && value <= 100.0;
+           })) {
+        for (int band = 0; band < 3; ++band) {
+            const int at = band * 4;
+            for (int c = 0; c < 3; ++c) {
+                bands_[band].color[c] = initial.at(at + c);
+            }
+            bands_[band].lightness = initial.at(at + 3);
+        }
+        saturation_ = initial.at(12);
+    }
     setObjectName(QStringLiteral("variationsDialog"));
     setWindowTitle(tr("Variations"));
     buildUi();
@@ -100,6 +115,9 @@ VariationsDialog::VariationsDialog(PictureView* view, ImageView* canvas, QWidget
     }
     updateModeUi();
     refreshThumbnails();
+    if (!initial.isEmpty() && preview_ && preview_->isChecked()) {
+        applyPreview();
+    }
 }
 
 VariationsDialog::~VariationsDialog()

@@ -1127,3 +1127,32 @@ fn shadows_highlights_slots_round_trip() {
     out_of_range[0] = 101.0;
     assert_eq!(ShadowsHighlightsParams::from_slots(&out_of_range), None);
 }
+
+#[test]
+fn variations_slots_round_trip() {
+    let params = VariationsParams {
+        shadows: VariationsBand {
+            color: [10.0, -20.0, 30.0],
+            lightness: 5.0,
+        },
+        midtones: VariationsBand {
+            color: [-15.0, 25.0, -35.0],
+            lightness: -10.0,
+        },
+        highlights: VariationsBand {
+            color: [40.0, 0.0, -50.0],
+            lightness: 15.0,
+        },
+        saturation: -25.0,
+    };
+    let slots = params.to_slots();
+    assert_eq!(slots.len(), VariationsParams::SLOTS);
+    assert_eq!(VariationsParams::from_slots(&slots), Some(params));
+    assert_eq!(VariationsParams::from_slots(&slots[..12]), None);
+    let mut out_of_range = slots;
+    out_of_range[12] = 101.0;
+    assert_eq!(VariationsParams::from_slots(&out_of_range), None);
+    let mut non_finite = slots;
+    non_finite[4] = f64::NAN;
+    assert_eq!(VariationsParams::from_slots(&non_finite), None);
+}

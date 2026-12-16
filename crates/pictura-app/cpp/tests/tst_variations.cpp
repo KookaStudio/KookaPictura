@@ -50,7 +50,7 @@ private slots:
     void cleanup();
     void menuAndDepthAvailability();
     void enabledInEightBitModes();
-    void disabledOnSmartObjectAndNoLayerEntry();
+    void smartObjectEnabledAndNoLayerEntry();
     void previewAndCancelRestores();
     void zeroValuesOkAddsNoHistory();
     void appliesWithinSelectionAsOneState();
@@ -148,7 +148,7 @@ void VariationsTest::enabledInEightBitModes()
     QVERIFY(!leaf()->isEnabled());
 }
 
-void VariationsTest::disabledOnSmartObjectAndNoLayerEntry()
+void VariationsTest::smartObjectEnabledAndNoLayerEntry()
 {
     QVERIFY(window_->newDocument(QStringLiteral("Smart"), 16, 16, QStringLiteral("rgb"), 8,
                                  QStringLiteral("white")));
@@ -162,7 +162,7 @@ void VariationsTest::disabledOnSmartObjectAndNoLayerEntry()
     window_->registry()->refresh();
     QAction* action = leaf();
     QVERIFY(action);
-    QVERIFY(!action->isEnabled());
+    QVERIFY(action->isEnabled());
     QVERIFY(!window_->registry()->action(pictura::commandIdForPath(
         {QStringLiteral("Layer"), QStringLiteral("New Adjustment Layer"),
          QStringLiteral("Variations")})));

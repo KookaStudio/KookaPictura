@@ -1,6 +1,9 @@
 use super::*;
 use pictura_codec::{encode_pictura_filter, FilterStep, PICTURA_FILTER_ID};
-use pictura_core::{ShadowsHighlightsOptions, ShadowsHighlightsParams, SmartFilter};
+use pictura_core::{
+    ShadowsHighlightsOptions, ShadowsHighlightsParams, SmartFilter, VariationsBand,
+    VariationsParams,
+};
 
 fn params() -> ShadowsHighlightsParams {
     ShadowsHighlightsParams {
@@ -14,9 +17,35 @@ fn params() -> ShadowsHighlightsParams {
     }
 }
 
+fn variations() -> VariationsParams {
+    VariationsParams {
+        shadows: VariationsBand {
+            color: [0.0, 10.0, 0.0],
+            lightness: 5.0,
+        },
+        midtones: VariationsBand {
+            color: [25.0, -10.0, 0.0],
+            lightness: -5.0,
+        },
+        highlights: VariationsBand {
+            color: [0.0, 0.0, -15.0],
+            lightness: 10.0,
+        },
+        saturation: 20.0,
+    }
+}
+
 fn step(slots: Vec<f64>) -> FilterStep {
     FilterStep {
         kind: "shadows-highlights".into(),
+        slots,
+        ..Default::default()
+    }
+}
+
+fn variations_step(slots: Vec<f64>) -> FilterStep {
+    FilterStep {
+        kind: "variations".into(),
         slots,
         ..Default::default()
     }
@@ -110,4 +139,56 @@ fn bad_adjustment_step_is_undecodable() {
     let gallery = raw_record(&[step(params().to_slots().to_vec())], true);
     assert!(decode_smart_filter(&gallery).is_none());
     assert!(smart_filter_record(&[step(vec![0.0; 3])], false).is_none());
+}
+
+#[test]
+fn variations_record_matches_destructive_apply() {
+    let base = translucent();
+    let record = smart_filter_record(&[variations_step(variations().to_slots().to_vec())], false)
+        .expect("record");
+    assert_eq!(record.name, "Variations");
+    assert!(matches!(
+        decode_smart_filter(&record),
+        Some(SmartFilterOp::Adjustment(_))
+    ));
+    let out = apply_smart_filter_chain(&base, std::slice::from_ref(&record), true);
+    assert_ne!(out.data.to_vec(), base.data.to_vec(), "the variation shows");
+    assert_eq!(
+        out.data.to_vec(),
+        destructive(&base, &Adjustment::Variations(variations()))
+    );
+}
+
+#[test]
+fn variations_record_respects_grayscale_mode() {
+    let base = translucent();
+    let record = smart_filter_record(&[variations_step(variations().to_slots().to_vec())], false)
+        .expect("record");
+    let rgb = apply_smart_filter_chain_in_mode(
+        &base,
+        std::slice::from_ref(&record),
+        true,
+        ColorBalanceMode::Rgb,
+    );
+    let gray = apply_smart_filter_chain_in_mode(
+        &base,
+        std::slice::from_ref(&record),
+        true,
+        ColorBalanceMode::Grayscale,
+    );
+    assert_ne!(rgb.data.to_vec(), gray.data.to_vec());
+}
+
+#[test]
+fn bad_variations_step_is_undecodable() {
+    let short = raw_record(
+        &[variations_step(variations().to_slots()[..12].to_vec())],
+        false,
+    );
+    assert!(decode_smart_filter(&short).is_none());
+    let mut out_of_range = variations().to_slots().to_vec();
+    out_of_range[12] = 101.0;
+    assert!(decode_smart_filter(&raw_record(&[variations_step(out_of_range)], false)).is_none());
+    let gallery = raw_record(&[variations_step(variations().to_slots().to_vec())], true);
+    assert!(decode_smart_filter(&gallery).is_none());
 }
