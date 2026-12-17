@@ -409,6 +409,31 @@ void CurveWidget::removeAt(int index)
     emit selectionChanged();
 }
 
+bool CurveWidget::absorbCrossed(int input)
+{
+    if (dragging_ < 0 || dragging_ >= points_.size()) {
+        return false;
+    }
+    const auto levelAt = [this](int i) { return qRound(points_[i].x() * 255.0); };
+    const int from = levelAt(dragging_);
+    bool absorbed = false;
+    for (int i = int(points_.size()) - 2; i >= 1; --i) {
+        const int at = levelAt(i);
+        if (i == dragging_ || !((from < at && at <= input) || (input <= at && at < from))) {
+            continue;
+        }
+        points_.removeAt(i);
+        if (i < dragging_) {
+            --dragging_;
+        }
+        absorbed = true;
+    }
+    if (absorbed) {
+        select(dragging_);
+    }
+    return absorbed;
+}
+
 void CurveWidget::moveSelected(int input, int output)
 {
     if (selected_ < 0 || selected_ >= points_.size()) {
@@ -616,11 +641,21 @@ void CurveWidget::mouseMoveEvent(QMouseEvent* event)
     }
     QPointF pos = fromWidget(event->position());
     if (secondaryControls_) {
-        moveSelected(qBound(0, qRound(pos.x() * 255.0), 255),
-                     qBound(0, qRound(pos.y() * 255.0), 255));
+        const int input = qBound(0, qRound(pos.x() * 255.0), 255);
+        const bool absorbed = absorbCrossed(input);
+        const QPointF before = points_[selected_];
+        moveSelected(input, qBound(0, qRound(pos.y() * 255.0), 255));
+        if (absorbed && points_[selected_] == before) {
+            interpolate();
+            update();
+            emit curveChanged();
+        }
         return;
     }
     pos = QPointF(qBound(0.0, pos.x(), 1.0), qBound(0.0, pos.y(), 1.0));
+    if (dragging_ > 0 && dragging_ < points_.size() - 1) {
+        absorbCrossed(qRound(pos.x() * 255.0));
+    }
     if (dragging_ == 0) {
         pos.setX(points_.first().x());
     } else if (dragging_ == points_.size() - 1) {

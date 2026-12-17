@@ -26,6 +26,10 @@ private slots:
     void curveWidgetDefaultsAndLut();
     void curvesEndpointAndDisplay();
     void curvesPencilSmooth();
+    void curveDragMergesNeighbour();
+    void curveDragMergesCrossedPoints();
+    void curveDragMergesWithoutCurvesControls();
+    void curveMergeKeepsEndpointsAndNumericClamp();
     void jumpSliderJumpsToClickAndTracks();
     void grooveSeekingPreservesNativeHandleDrag();
     void grooveSeekingFollowsStyleDirection();
@@ -162,6 +166,66 @@ void SharedWidgetsTest::curvesPencilSmooth()
     QVERIFY(smoothed != drawn);
     curve.smoothPencil();
     QVERIFY(curve.pointsText() != smoothed);
+}
+
+namespace {
+
+// A 265 px square leaves a 255 px plot inset by 5, so a level maps to one pixel.
+QPoint curvePixel(int input, int output) { return {5 + input, 260 - output}; }
+
+void dragCurve(pictura::CurveWidget& curve, QPoint from, QPoint to)
+{
+    QTest::mousePress(&curve, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(&curve, to);
+    QTest::mouseRelease(&curve, Qt::LeftButton, Qt::NoModifier, to);
+}
+
+} // namespace
+
+void SharedWidgetsTest::curveDragMergesNeighbour()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
+    QSignalSpy edits(&curve, &pictura::CurveWidget::curveChanged);
+    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 150));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,150 255,255"));
+    QCOMPARE(curve.selected(), 1);
+    QVERIFY(edits.count() >= 1);
+}
+
+void SharedWidgetsTest::curveDragMergesCrossedPoints()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 80,80 100,100 130,180 255,255"));
+    dragCurve(curve, curvePixel(130, 180), curvePixel(60, 60));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 60,60 255,255"));
+    QCOMPARE(curve.selected(), 1);
+}
+
+void SharedWidgetsTest::curveDragMergesWithoutCurvesControls()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
+    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 150));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,150 255,255"));
+}
+
+void SharedWidgetsTest::curveMergeKeepsEndpointsAndNumericClamp()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 200,200 255,255"));
+    dragCurve(curve, curvePixel(200, 200), curvePixel(255, 200));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 254,200 255,255"));
+    QCOMPARE(curve.selected(), 2);
+    curve.moveSelected(100, 120);
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 101,120 255,255"));
 }
 
 void SharedWidgetsTest::jumpSliderJumpsToClickAndTracks()
