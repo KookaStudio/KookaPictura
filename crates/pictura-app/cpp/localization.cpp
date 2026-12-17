@@ -289,6 +289,8 @@ QString systemLanguage(const QStringList& preferred)
         case QLocale::English: return QStringLiteral("en");
         case QLocale::German: return QStringLiteral("de");
         case QLocale::Finnish: return QStringLiteral("fi");
+        case QLocale::Arabic: return QStringLiteral("ar");
+        case QLocale::Hebrew: return QStringLiteral("he");
         default: break;
         }
     }
@@ -313,6 +315,8 @@ QList<UiLanguageOption> availableUiLanguages()
         {QStringLiteral("en"), QStringLiteral("English")},
         {QStringLiteral("de"), QStringLiteral("Deutsch")},
         {QStringLiteral("fi"), QStringLiteral("Suomi")},
+        {QStringLiteral("ar"), QStringLiteral("العربية")},
+        {QStringLiteral("he"), QStringLiteral("עברית")},
     };
     QHash<QString, int> labelCounts;
     const auto files = QDir(uiTranslationsDirectory()).entryInfoList(
@@ -376,18 +380,25 @@ std::unique_ptr<QTranslator> installUiTranslation(
     }
     const QString system = systemLanguage(systemLanguages);
     const bool bundled = selection == QLatin1String("en") || selection == QLatin1String("de")
-        || selection == QLatin1String("fi");
+        || selection == QLatin1String("fi") || selection == QLatin1String("ar")
+        || selection == QLatin1String("he");
     const QString selected = bundled ? selection : system;
+    const auto bundledDirection = [](const QString& language) {
+        return language == QLatin1String("ar") || language == QLatin1String("he")
+            ? Qt::RightToLeft : Qt::LeftToRight;
+    };
     if (selected != QLatin1String("en")) {
         initTranslationResources();
         auto translator = std::make_unique<QTranslator>();
         if (translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(selected))
             && QCoreApplication::installTranslator(translator.get())) {
+            QGuiApplication::setLayoutDirection(bundledDirection(selected));
             return translator;
         }
         if (selected != system && system != QLatin1String("en")
             && translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(system))
             && QCoreApplication::installTranslator(translator.get())) {
+            QGuiApplication::setLayoutDirection(bundledDirection(system));
             return translator;
         }
     }

@@ -30,6 +30,9 @@ class RtlInterfaceLayoutTest : public QObject {
     Q_OBJECT
 private slots:
     void importedRtl();
+    void bundledRtlCatalogs();
+    void bundledLanguageFallback();
+    void systemRtlSelection();
     void fallbackDirection();
     void selfTestDirection();
     void chromeMirrors();
@@ -73,6 +76,106 @@ void RtlInterfaceLayoutTest::importedRtl()
         QCOMPARE(QCoreApplication::translate("PicturaCommands", "Edit"), QStringLiteral("Edit"));
     }
 
+}
+
+void RtlInterfaceLayoutTest::bundledRtlCatalogs()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    const auto options = availableUiLanguages();
+    auto labelFor = [&options](const QString& selection) {
+        for (const auto& option : options) {
+            if (option.selection == selection) return option.label;
+        }
+        return QString();
+    };
+    QCOMPARE(labelFor(QStringLiteral("ar")), QStringLiteral("العربية"));
+    QCOMPARE(labelFor(QStringLiteral("he")), QStringLiteral("עברית"));
+    for (const auto& [language, arabic] : {qMakePair(QStringLiteral("ar"), true),
+                                           qMakePair(QStringLiteral("he"), false)}) {
+        qApp->setLayoutDirection(Qt::LeftToRight);
+        auto translator = installUiTranslation(language, {QStringLiteral("en")});
+        QVERIFY(translator);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        const QString file = QCoreApplication::translate("PicturaCommands", "File");
+        QVERIFY(file != QStringLiteral("File") && !file.isEmpty());
+        bool rightToLeftScript = false;
+        for (const QChar ch : file) {
+            const ushort codepoint = ch.unicode();
+            rightToLeftScript |= arabic ? (codepoint >= 0x0600 && codepoint <= 0x06ff)
+                                        : (codepoint >= 0x0590 && codepoint <= 0x05ff);
+        }
+        QVERIFY(rightToLeftScript);
+        QVERIFY(QCoreApplication::translate("PicturaUi", "Opacity:")
+                != QStringLiteral("Opacity:"));
+        auto window = test::makeMainWindow();
+        QCOMPARE(window->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(window->menuBar()->layoutDirection(), Qt::RightToLeft);
+    }
+}
+
+void RtlInterfaceLayoutTest::bundledLanguageFallback()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    for (const auto& language : {QStringLiteral("ar"), QStringLiteral("he")}) {
+        qApp->setLayoutDirection(Qt::LeftToRight);
+        auto rtl = installUiTranslation(language, {QStringLiteral("en")});
+        QVERIFY(rtl);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        for (const auto& ltr : {QStringLiteral("en"), QStringLiteral("de"), QStringLiteral("fi")}) {
+            qApp->setLayoutDirection(Qt::RightToLeft);
+            auto translator = installUiTranslation(ltr, {language});
+            if (ltr == QStringLiteral("en")) {
+                QVERIFY(!translator);
+            } else {
+                QVERIFY(translator);
+            }
+            QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+        }
+        qApp->setLayoutDirection(Qt::LeftToRight);
+        auto fallback = installUiTranslation(
+            QStringLiteral("import:00000000-0000-0000-0000-000000000001"), {language});
+        QVERIFY(fallback);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+    }
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    auto none = installUiTranslation(
+        QStringLiteral("import:00000000-0000-0000-0000-000000000001"), {QStringLiteral("en")});
+    QVERIFY(!none);
+    QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+}
+
+void RtlInterfaceLayoutTest::systemRtlSelection()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const auto restore = qScopeGuard([] { qApp->setLayoutDirection(Qt::LeftToRight); });
+    for (const auto& [languages, arabic] : {
+             qMakePair(QStringList{QStringLiteral("ar-EG")}, true),
+             qMakePair(QStringList{QStringLiteral("he-IL")}, false)}) {
+        qApp->setLayoutDirection(Qt::LeftToRight);
+        auto translator = installUiTranslation(QStringLiteral("system"), languages);
+        QVERIFY(translator);
+        QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+        const QString file = QCoreApplication::translate("PicturaCommands", "File");
+        QVERIFY(file != QStringLiteral("File") && !file.isEmpty());
+        bool rightToLeftScript = false;
+        for (const QChar ch : file) {
+            const ushort codepoint = ch.unicode();
+            rightToLeftScript |= arabic ? (codepoint >= 0x0600 && codepoint <= 0x06ff)
+                                        : (codepoint >= 0x0590 && codepoint <= 0x05ff);
+        }
+        QVERIFY(rightToLeftScript);
+    }
+    qApp->setLayoutDirection(Qt::RightToLeft);
+    auto english = installUiTranslation(
+        QStringLiteral("system"), {QStringLiteral("en-US"), QStringLiteral("ar")});
+    QVERIFY(!english);
+    QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(QCoreApplication::translate("PicturaCommands", "File"), QStringLiteral("File"));
 }
 
 void RtlInterfaceLayoutTest::fallbackDirection()

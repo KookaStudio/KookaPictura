@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh the Linguist sources for the supported Pictura UI surfaces."""
+"""Refresh the Linguist sources for the supported Pictura UI surfaces (de, fi, ar, he)."""
 
 import argparse
 from collections import Counter
@@ -74,7 +74,9 @@ def main():
                         help="check current coverage and placeholders without editing catalogs")
     parser.add_argument("catalogs", nargs="*", type=Path, help="TS files to update")
     args = parser.parse_args()
-    catalogs = args.catalogs or [TRANSLATIONS / f"pictura_{lang}.ts" for lang in ("de", "fi")]
+    catalogs = args.catalogs or [
+        TRANSLATIONS / f"pictura_{lang}.ts" for lang in ("de", "fi", "ar", "he")
+    ]
     sources = sorted(
         path for path in CPP.rglob("*")
         if path.suffix in {".cpp", ".h"}
