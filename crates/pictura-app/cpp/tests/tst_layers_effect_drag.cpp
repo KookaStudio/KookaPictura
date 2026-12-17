@@ -37,6 +37,7 @@ private slots:
     void mouseDragEffectsRowShowsBanner();
     void mouseDragEffectRowShowsBanner();
     void altSwapsTheBannerCursor();
+    void copyingAnEffectAgainNumbersTheInstances();
 
 private:
     // A white Background "0", layer A "1" and layer B "2" stacked over the
@@ -281,6 +282,25 @@ void LayersEffectDragTest::altSwapsTheBannerCursor()
              (QStringList{QStringLiteral("Move Drop Shadow"), QStringLiteral("Copy Drop Shadow")}));
     QCOMPARE(panel_->effectDragCursorTextsForTest(QStringLiteral("1/@fx")),
              (QStringList{QStringLiteral("Move Effects"), QStringLiteral("Copy Effects")}));
+}
+
+void LayersEffectDragTest::copyingAnEffectAgainNumbersTheInstances()
+{
+    setupLayers();
+    const int states = view_->history_count();
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(panel_->dropEffectForTest(QStringLiteral("1/@fx/stroke"), QStringLiteral("2"),
+                                          true));
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(view_->history_count(), states + 3);
+    QCOMPARE(pictura::layer_style_instance_count(*view_, QStringLiteral("2"),
+                                                 QStringLiteral("stroke")),
+             3);
+    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke")), QStringLiteral("Stroke 1"));
+    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke#1")), QStringLiteral("Stroke 2"));
+    QCOMPARE(panel_->rowNameForTest(QStringLiteral("2/@fx/stroke#2")), QStringLiteral("Stroke 3"));
+    QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
 }
 
 PICTURA_QT_TEST_MAIN(LayersEffectDragTest)

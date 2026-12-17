@@ -81,26 +81,45 @@ fn copy_single_effect_keeps_source() {
     assert!(has(&d, "2", "dropShadow"));
     assert_eq!(layer(&d, "1"), &source);
     assert!(
-        !move_layer_effects(&mut d, "1", "dropShadow", "2", true),
-        "a copy that changes nothing reports no change"
+        move_layer_effects(&mut d, "1", "dropShadow", "2", true),
+        "copying again adds a second instance"
     );
+    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 2);
 }
 
 #[test]
 fn dragged_effect_replaces_same_type() {
     let mut d = doc();
+    set(layer_mut(&mut d, "1"), "outerGlow.on", 1.0);
+    set(layer_mut(&mut d, "1"), "outerGlow.size", 12.0);
     let b = layer_mut(&mut d, "2");
-    set(b, "dropShadow.on", 1.0);
-    set(b, "dropShadow.distance", 20.0);
     set(b, "outerGlow.on", 1.0);
-    assert!(move_layer_effects(&mut d, "1", "dropShadow", "2", false));
-    assert_eq!(value(&d, "2", "dropShadow.distance"), 6.0);
-    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 1);
-    assert!(has(&d, "2", "outerGlow"));
+    set(b, "outerGlow.size", 30.0);
+    set(b, "stroke.on", 1.0);
+    assert!(move_layer_effects(&mut d, "1", "outerGlow", "2", false));
+    assert_eq!(value(&d, "2", "outerGlow.size"), 12.0);
+    assert!(has(&d, "2", "stroke"));
+    assert_eq!(layer_style_instance_count(layer(&d, "2"), "stroke"), 1);
 }
 
 #[test]
-fn dragged_repeat_instance_replaces_first() {
+fn dragged_repeatable_effect_adds_an_instance() {
+    let mut d = doc();
+    let b = layer_mut(&mut d, "2");
+    set(b, "dropShadow.on", 1.0);
+    set(b, "dropShadow.distance", 20.0);
+    assert!(move_layer_effects(&mut d, "1", "dropShadow", "2", true));
+    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 2);
+    assert_eq!(value(&d, "2", "dropShadow.distance"), 20.0);
+    assert_eq!(value(&d, "2", "dropShadow#1.distance"), 6.0);
+    assert!(move_layer_effects(&mut d, "1", "dropShadow", "2", true));
+    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 3);
+    assert_eq!(value(&d, "2", "dropShadow#2.distance"), 6.0);
+    assert!(has(&d, "1", "dropShadow"), "copies leave the source");
+}
+
+#[test]
+fn dragged_repeat_instance_joins_target_instances() {
     let mut d = doc();
     let a = layer_mut(&mut d, "1");
     assert!(edit_layer_style_instances(a, "dropShadow", 0, "add"));
@@ -109,10 +128,26 @@ fn dragged_repeat_instance_replaces_first() {
     set(b, "dropShadow.on", 1.0);
     set(b, "dropShadow.distance", 20.0);
     assert!(move_layer_effects(&mut d, "1", "dropShadow#1", "2", false));
-    assert_eq!(value(&d, "2", "dropShadow.distance"), 9.0);
-    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 1);
+    assert_eq!(layer_style_instance_count(layer(&d, "2"), "dropShadow"), 2);
+    assert_eq!(value(&d, "2", "dropShadow.distance"), 20.0);
+    assert_eq!(value(&d, "2", "dropShadow#1.distance"), 9.0);
     assert_eq!(layer_style_instance_count(layer(&d, "1"), "dropShadow"), 1);
     assert_eq!(value(&d, "1", "dropShadow.distance"), 6.0);
+}
+
+#[test]
+fn a_full_repeatable_type_refuses_another_instance() {
+    let mut d = doc();
+    let b = layer_mut(&mut d, "2");
+    set(b, "dropShadow.on", 1.0);
+    while layer_style_instance_count(b, "dropShadow") < 10 {
+        assert!(edit_layer_style_instances(b, "dropShadow", 0, "add"));
+    }
+    let before = layer(&d, "2").clone();
+    assert!(!can_move_layer_effects(&d, "1", "dropShadow", "2", true));
+    assert!(!move_layer_effects(&mut d, "1", "dropShadow", "2", false));
+    assert_eq!(layer(&d, "2"), &before);
+    assert!(has(&d, "1", "dropShadow"));
 }
 
 #[test]

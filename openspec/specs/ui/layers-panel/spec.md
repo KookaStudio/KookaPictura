@@ -3517,9 +3517,13 @@ label value as before, 0 for None and 1–7 for Red through Gray.
 A layer-effect row and a layer's Effects bar row SHALL be drag sources. Dropping
 one on any row of another layer that can carry a style SHALL move its effects to
 that layer. Dropping with `Alt` held SHALL copy them and leave the source
-unchanged. A dragged effect row SHALL replace the target's effect of the same
-type, or its first instance when the target has several, and SHALL be added when
-the target has none. A dragged Effects bar SHALL replace the target's whole
+unchanged. A dragged effect of a repeatable type (Drop Shadow, Inner Shadow,
+Stroke, Color Overlay, Gradient Overlay) that the target already has SHALL be
+added as another instance after the target's own, and the Layers panel and the
+Layer Style dialog SHALL number the instances (`Stroke 1`, `Stroke 2`, ...). A
+target that already has the maximum of ten instances of that type SHALL refuse
+the drop. A dragged effect of any other type SHALL replace the target's effect
+of that type. A dragged effect the target does not have SHALL be added. A dragged Effects bar SHALL replace the target's whole
 effect set. A drag SHALL NOT carry Blending Options. A move SHALL remove the
 dragged effect, or every effect for the Effects bar, from the source layer.
 
@@ -3545,8 +3549,18 @@ nothing.
 
 #### Scenario: A dragged effect replaces the same effect type [lpr_fx_drag_replace]
 
-- **WHEN** A and B both have a Drop Shadow with different distances, and the user drags A's Drop Shadow onto B
-- **THEN** B has a single Drop Shadow with A's distance, and B's other effects are unchanged
+- **WHEN** A and B both have an Outer Glow with different sizes, and the user drags A's Outer Glow onto B
+- **THEN** B has a single Outer Glow with A's size, and B's other effects are unchanged
+
+#### Scenario: A repeatable effect is added as another numbered instance [lpr_fx_drag_instance]
+
+- **WHEN** A has a Stroke and the user `Alt`-drags it onto B three times
+- **THEN** B has three Strokes, shown as `Stroke 1`, `Stroke 2` and `Stroke 3`, each drop recorded one history state, and A still has its Stroke
+
+#### Scenario: A full repeatable type refuses another instance [lpr_fx_drag_full]
+
+- **WHEN** B already has ten Drop Shadows and the user drags A's Drop Shadow onto B
+- **THEN** the drop is refused and neither layer changes
 
 #### Scenario: Dragging the Effects bar moves the whole style [lpr_fx_drag_bar]
 
