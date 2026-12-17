@@ -1,5 +1,7 @@
 #include "export_layers_dialog.h"
 
+#include "localization.h"
+
 #include "api/document_api.h"
 #include "api/engine_bridge.h"
 
@@ -153,7 +155,7 @@ ExportBatchSpec layersExportBatchSpec(PictureView& view, QWidget* parent,
         return export_layer_file(targetView, target.key, format, includeIcc, target.path);
     };
     spec.failureText = [](const ExportTarget& target) {
-        return QObject::tr("Could not write layer %1 to %2.").arg(target.key, target.path);
+        return QObject::tr("Could not write layer %1 to %2.").arg(isolateUiData(target.key), isolateUiData(target.path));
     };
     return spec;
 }

@@ -11,6 +11,7 @@
 #include <QtCore/QUuid>
 #include <QtCore/QXmlStreamReader>
 #include <QtGui/QTextDocument>
+#include <QtGui/QGuiApplication>
 
 #include <optional>
 #include <utility>
@@ -288,6 +289,8 @@ QString systemLanguage(const QStringList& preferred)
         case QLocale::English: return QStringLiteral("en");
         case QLocale::German: return QStringLiteral("de");
         case QLocale::Finnish: return QStringLiteral("fi");
+        case QLocale::Arabic: return QStringLiteral("ar");
+        case QLocale::Hebrew: return QStringLiteral("he");
         default: break;
         }
     }
@@ -312,6 +315,8 @@ QList<UiLanguageOption> availableUiLanguages()
         {QStringLiteral("en"), QStringLiteral("English")},
         {QStringLiteral("de"), QStringLiteral("Deutsch")},
         {QStringLiteral("fi"), QStringLiteral("Suomi")},
+        {QStringLiteral("ar"), QStringLiteral("العربية")},
+        {QStringLiteral("he"), QStringLiteral("עברית")},
     };
     QHash<QString, int> labelCounts;
     const auto files = QDir(uiTranslationsDirectory()).entryInfoList(
@@ -362,32 +367,52 @@ QString importUiTranslation(const QString& sourcePath, QString* error)
 std::unique_ptr<QTranslator> installUiTranslation(
     const QString& selection, const QStringList& systemLanguages)
 {
+    QGuiApplication::setLayoutDirection(Qt::LeftToRight);
     if (const auto path = importPath(selection); !path.isEmpty()) {
         if (auto catalog = parseCatalog(readCatalogFile(path))) {
+            const auto direction = catalog->language.textDirection();
             auto translator = std::make_unique<CommunityTranslator>(std::move(*catalog));
             if (QCoreApplication::installTranslator(translator.get())) {
+                QGuiApplication::setLayoutDirection(direction);
                 return translator;
             }
         }
     }
     const QString system = systemLanguage(systemLanguages);
     const bool bundled = selection == QLatin1String("en") || selection == QLatin1String("de")
-        || selection == QLatin1String("fi");
+        || selection == QLatin1String("fi") || selection == QLatin1String("ar")
+        || selection == QLatin1String("he");
     const QString selected = bundled ? selection : system;
+    const auto bundledDirection = [](const QString& language) {
+        return language == QLatin1String("ar") || language == QLatin1String("he")
+            ? Qt::RightToLeft : Qt::LeftToRight;
+    };
     if (selected != QLatin1String("en")) {
         initTranslationResources();
         auto translator = std::make_unique<QTranslator>();
         if (translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(selected))
             && QCoreApplication::installTranslator(translator.get())) {
+            QGuiApplication::setLayoutDirection(bundledDirection(selected));
             return translator;
         }
         if (selected != system && system != QLatin1String("en")
             && translator->load(QStringLiteral(":/i18n/pictura_%1.qm").arg(system))
             && QCoreApplication::installTranslator(translator.get())) {
+            QGuiApplication::setLayoutDirection(bundledDirection(system));
             return translator;
         }
     }
     return {};
+}
+
+std::unique_ptr<QTranslator> installStartupUiTranslation(
+    const QString& selection, bool selfTest, const QStringList& systemLanguages)
+{
+    if (selfTest) {
+        QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+        return {};
+    }
+    return installUiTranslation(selection, systemLanguages);
 }
 
 QLocale uiNumericLocale()
@@ -396,6 +421,22 @@ QLocale uiNumericLocale()
     locale.setNumberOptions(locale.numberOptions() | QLocale::OmitGroupSeparator
                             | QLocale::RejectGroupSeparator);
     return locale;
+}
+
+QString isolateUiData(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2068) + text + QChar(0x2069);
+}
+
+QString isolateUiNumber(const QString& text)
+{
+    if (QGuiApplication::layoutDirection() != Qt::RightToLeft || text.isEmpty()) {
+        return text;
+    }
+    return QChar(0x2066) + text + QChar(0x2069);
 }
 
 QString plainUiTooltip(const QString& text)

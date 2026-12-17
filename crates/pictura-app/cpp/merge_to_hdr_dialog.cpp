@@ -1,5 +1,7 @@
 #include "merge_to_hdr_dialog.h"
 
+#include "localization.h"
+
 #include "api/document_bridge.h"
 #include "dialogs.h"
 #include "frame.h"
@@ -181,8 +183,9 @@ MergePreview::MergePreview(QWidget* parent, const HdrBracket& bracket, const QSt
     base_ = new QComboBox(this);
     base_->setObjectName(QStringLiteral("hdrMergeBase"));
     for (qsizetype i = 0; i < paths.size(); ++i) {
-        base_->addItem(tr("%1 (%2 EV100)").arg(QFileInfo(paths[i]).fileName())
-                           .arg(ev100[size_t(i)], 0, 'f', 2));
+        base_->addItem(QCoreApplication::translate("MergeToHdrDialog", "%1 (%2 EV100)").arg(
+            isolateUiData(QFileInfo(paths[i]).fileName()),
+            isolateUiNumber(uiNumericLocale().toString(ev100[size_t(i)], 'f', 2))));
         base_->setItemData(int(i), paths[i], Qt::ToolTipRole);
     }
     preferredBase_ = hdr_bracket_base(asSlice(ev100));
