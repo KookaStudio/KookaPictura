@@ -185,6 +185,27 @@ pub mod ffi {
         /// Remove every effect from `paths`. Returns how many changed.
         fn layer_style_clear(view: Pin<&mut PictureView>, paths: &QStringList) -> i32;
 
+        /// Whether [`layer_effects_drop`] would apply, without changing anything.
+        fn layer_effects_can_drop(
+            view: &PictureView,
+            source: &QString,
+            effect: &QString,
+            target: &QString,
+            copy: bool,
+        ) -> bool;
+
+        /// Move (or, with `copy`, copy) the effect `effect` (a panel key such as
+        /// `dropShadow#1`, or empty for the whole Effects bar) from the layer at
+        /// `source` to the one at `target`, as one history state. False, with
+        /// nothing recorded, when the drop does not apply.
+        fn layer_effects_drop(
+            view: Pin<&mut PictureView>,
+            source: &QString,
+            effect: &QString,
+            target: &QString,
+            copy: bool,
+        ) -> bool;
+
         /// Scale the pixel-sized effect parameters on `paths` by `percent`. Returns how many changed.
         fn layer_style_scale(view: Pin<&mut PictureView>, paths: &QStringList, percent: f64)
             -> i32;

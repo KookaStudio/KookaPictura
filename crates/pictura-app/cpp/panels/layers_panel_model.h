@@ -61,6 +61,12 @@ inline constexpr char kLayerMimeType[] = "application/x-pictura-layer";
 /// address, compared but never dereferenced until a frame lookup vouches for it).
 inline constexpr char kLayerSourceMimeType[] = "application/x-pictura-layer-source";
 
+/// MIME type carrying one dragged layer-effect path (`<layer>/@fx` for the
+/// Effects bar, `<layer>/@fx/<key>` for one effect), tagged with its document
+/// by `kLayerSourceMimeType`. Kept apart from `kLayerMimeType` so an effect
+/// drag is never a layer reorder, a strip-button drop or a cross-document copy.
+inline constexpr char kLayerEffectMimeType[] = "application/x-pictura-layer-effect";
+
 inline const void* layerDragSource(const QMimeData* mime)
 {
     return mime ? reinterpret_cast<const void*>(static_cast<quintptr>(
@@ -75,6 +81,41 @@ inline QMimeData* makeLayerDragMime(const void* source, const QStringList& paths
     mime->setData(kLayerMimeType, paths.join(QLatin1Char('\n')).toUtf8());
     mime->setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(source)));
     return mime;
+}
+
+// An effect drag's payload: the dragged `/@fx` path tagged with its document.
+inline QMimeData* makeEffectDragMime(const void* source, const QString& path)
+{
+    auto* mime = new QMimeData();
+    mime->setData(kLayerEffectMimeType, path.toUtf8());
+    mime->setData(kLayerSourceMimeType, QByteArray::number(reinterpret_cast<quintptr>(source)));
+    return mime;
+}
+
+// The banner an effect drag shows beside the pointer, reading `text` (e.g.
+// "Move Inner Shadow"); defined in layers_panel_effects.cpp.
+QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette& palette,
+                         qreal devicePixelRatio);
+// Shows that banner as its own click-through window, which follows the pointer
+// and reads `copy` or `move` as `drag`'s drop action changes (`start` while the
+// drop is refused). It closes when the returned window is destroyed.
+std::unique_ptr<QWidget> showEffectDragBanner(const QDrag* drag, const QWidget* source,
+                                              const QString& start, const QString& move,
+                                              const QString& copy);
+
+// The owning layer of a panel path: the part before any synthetic `/@` suffix.
+inline QString owningLayerPath(const QString& path)
+{
+    const int at = path.indexOf(QLatin1String("/@"));
+    return at < 0 ? path : path.left(at);
+}
+
+// The effect key of a dragged `/@fx` path: `<key>` for `<layer>/@fx/<key>`,
+// empty for the Effects bar `<layer>/@fx`.
+inline QString draggedEffectKey(const QString& path)
+{
+    const int at = path.indexOf(QLatin1String("/@fx/"));
+    return at < 0 ? QString() : path.mid(at + 5);
 }
 
 // One bridge row, as read by refresh(). The model owns a tree of these.
@@ -667,6 +708,8 @@ public:
         setDropIndicatorShown(false);
         setDragDropMode(QAbstractItemView::DragDrop);
         setDefaultDropAction(Qt::MoveAction);
+        // Hover tracking feeds State_MouseOver to the effect rows' highlight.
+        viewport()->setAttribute(Qt::WA_Hover);
     }
 
     void setDragPathsProvider(std::function<QStringList()> provider)
@@ -694,6 +737,19 @@ public:
     {
         return mime->hasFormat(kLayerMimeType) && layerDragSource(mime) == dragSource_;
     }
+    // Effect drags (#692): `validator(dragged, target, copy)` says whether the
+    // layer at `target` takes the dragged `/@fx` path; `handler` (same
+    // arguments) applies the drop.
+    void setEffectDropHandlers(std::function<bool(const QString&, const QString&, bool)> validator,
+                               std::function<bool(const QString&, const QString&, bool)> handler)
+    {
+        effectDropValidator_ = std::move(validator);
+        effectDropHandler_ = std::move(handler);
+    }
+    bool isOwnEffectDrag(const QMimeData* mime) const
+    {
+        return mime->hasFormat(kLayerEffectMimeType) && layerDragSource(mime) == dragSource_;
+    }
 
     // Closed-hand cursor for the duration of a drag, restored when it ends.
     void enterDragCursor()
@@ -706,6 +762,11 @@ public:
     // Self-test hook: the paths startDrag() would carry, without executing a
     // blocking QDrag. Empty for a synthetic row that must not drag.
     QStringList dragPathsForTest() const { return dragPathsForStart(); }
+    // Test seam: runs a started QDrag in place of the blocking exec().
+    void setDragRunnerForTest(std::function<Qt::DropAction(QDrag*)> runner)
+    {
+        dragRunner_ = std::move(runner);
+    }
 
     // Self-test hooks: state() is protected on QAbstractItemView, and a model
     // reset can leave the view in EditingState with no live editor, which wedges
@@ -723,6 +784,7 @@ public:
         }
         return dropMode_ == 2 ? 2 : 1;
     }
+    QRect dropRectForTest() const { return dropRect_; }
     int dropModeAtForTest(const QPoint& pos) const
     {
         int mode = 0;
@@ -760,16 +822,15 @@ protected:
         if (event->button() == Qt::LeftButton && index.isValid()
             && index.data(SyntheticRole).toBool() && pathForIndex_) {
             pressedSyntheticPath_ = pathForIndex_(index);
+            pressedSyntheticText_ = index.data(Qt::DisplayRole).toString();
+            pressPos_ = event->position().toPoint();
         }
         QTreeView::mousePressEvent(event);
         if (event->button() != Qt::LeftButton || !index.isValid()
             || !index.data(SyntheticRole).toBool()) {
             return;
         }
-        QModelIndex layer = index.parent();
-        while (layer.isValid() && layer.data(SyntheticRole).toBool()) {
-            layer = layer.parent();
-        }
+        const QModelIndex layer = owningLayerIndex(index);
         if (layer.isValid()) {
             // Set current before selecting: the panel's writeTarget() ignores a
             // selection change while the current row is still synthetic, and a
@@ -779,6 +840,21 @@ protected:
             selectionModel()->setCurrentIndex(
                 layer, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
         }
+    }
+
+    // An effect row or the Effects bar starts its own drag: Qt's would only
+    // consider the selected (owning) layer, never the pressed synthetic row.
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        if (pressedSyntheticPath_.contains(QLatin1String("/@fx"))
+            && event->buttons().testFlag(Qt::LeftButton)) {
+            if ((event->position().toPoint() - pressPos_).manhattanLength()
+                >= QApplication::startDragDistance()) {
+                startDrag(Qt::MoveAction | Qt::CopyAction);
+            }
+            return;
+        }
+        QTreeView::mouseMoveEvent(event);
     }
 
     void mouseReleaseEvent(QMouseEvent* event) override
@@ -797,16 +873,57 @@ protected:
             return;
         }
         auto* drag = new QDrag(this);
-        drag->setMimeData(makeLayerDragMime(dragSource_, paths));
+        std::unique_ptr<QWidget> bannerWindow;
+        if (paths.first().contains(QLatin1String("/@fx"))) {
+            drag->setMimeData(makeEffectDragMime(dragSource_, paths.first()));
+            const auto banner = [this](const char* action) {
+                return QCoreApplication::translate("LayersPanel", action)
+                    .arg(pressedSyntheticText_);
+            };
+            const QString move = banner(QT_TRANSLATE_NOOP("LayersPanel", "Move %1"));
+            const QString copy = banner(QT_TRANSLATE_NOOP("LayersPanel", "Copy %1"));
+            const qreal ratio = devicePixelRatioF();
+            const bool altHeld =
+                QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier);
+            const QString start = altHeld ? copy : move;
+            const QString platform = QGuiApplication::platformName();
+            if (platform == QLatin1String("wayland") || platform == QLatin1String("cocoa")) {
+                // ponytail: Wayland does not let an application place a window at
+                // the pointer, so the banner is the drag pixmap here (and on
+                // macOS) and keeps its starting text.
+                drag->setPixmap(effectDragBanner(start, font(), palette(), ratio));
+                drag->setHotSpot(QPoint(-12, -12));
+            } else {
+                bannerWindow = showEffectDragBanner(drag, this, start, move, copy);
+            }
+            drag->setProperty("bannerText", start);
+        } else {
+            drag->setMimeData(makeLayerDragMime(dragSource_, paths));
+        }
         enterDragCursor();
         // Copy is offered for a drop on another document's tab or canvas.
-        drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        if (dragRunner_) {
+            dragRunner_(drag);
+            drag->deleteLater();
+        } else {
+            drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        }
+        bannerWindow.reset();
         leaveDragCursor();
         pressedSyntheticPath_.clear();
     }
 
     void dragEnterEvent(QDragEnterEvent* event) override
     {
+        if (event->mimeData()->hasFormat(kLayerEffectMimeType)) {
+            if (!isOwnEffectDrag(event->mimeData())) {
+                event->ignore();
+                return;
+            }
+            setState(QAbstractItemView::DraggingState);
+            event->acceptProposedAction();
+            return;
+        }
         if (event->mimeData()->hasFormat(kLayerMimeType) && !isOwnLayerDrag(event->mimeData())) {
             event->ignore();
             return;
@@ -829,6 +946,23 @@ protected:
 
     void dragMoveEvent(QDragMoveEvent* event) override
     {
+        if (event->mimeData()->hasFormat(kLayerEffectMimeType)) {
+            const QPoint pos = event->position().toPoint();
+            const Qt::DropAction action = effectDropAction(event->modifiers());
+            const QString target =
+                effectDropTarget(event->mimeData(), pos, action == Qt::CopyAction);
+            if (target.isEmpty()) {
+                clearDropIndicator();
+                event->ignore();
+                return;
+            }
+            dropRect_ = visualRect(owningLayerIndex(indexAt(pos)));
+            dropMode_ = 2;
+            viewport()->update();
+            event->setDropAction(action);
+            event->accept();
+            return;
+        }
         if (event->mimeData()->hasFormat(kLayerMimeType) && !isOwnLayerDrag(event->mimeData())) {
             clearDropIndicator();
             event->ignore();
@@ -863,6 +997,20 @@ protected:
     void dropEvent(QDropEvent* event) override
     {
         clearDropIndicator();
+        if (event->mimeData()->hasFormat(kLayerEffectMimeType)) {
+            const Qt::DropAction action = effectDropAction(event->modifiers());
+            const QString target = effectDropTarget(event->mimeData(), event->position().toPoint(),
+                                                    action == Qt::CopyAction);
+            if (target.isEmpty()
+                || !effectDropHandler_(QString::fromUtf8(event->mimeData()->data(kLayerEffectMimeType)),
+                                       target, action == Qt::CopyAction)) {
+                event->ignore();
+                return;
+            }
+            event->setDropAction(action);
+            event->accept();
+            return;
+        }
         if (event->mimeData()->hasFormat(kLayerMimeType) && !isOwnLayerDrag(event->mimeData())) {
             event->ignore();
             return;
@@ -887,14 +1035,46 @@ protected:
         event->accept();
     }
 
+public:
+    // `Alt` at the drop copies; otherwise an effect drag moves.
+    static Qt::DropAction effectDropAction(Qt::KeyboardModifiers modifiers)
+    {
+        return modifiers.testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction;
+    }
+
+    // The owning layer of the row under `pos` when it takes the effect drag in
+    // `mime`; empty when the drag is foreign or the row refuses it.
+    QString effectDropTarget(const QMimeData* mime, const QPoint& pos, bool copy) const
+    {
+        const QModelIndex index = indexAt(pos);
+        if (!isOwnEffectDrag(mime) || !index.isValid() || !pathForIndex_ || !effectDropValidator_
+            || !effectDropHandler_) {
+            return {};
+        }
+        const QString target = owningLayerPath(pathForIndex_(index));
+        const QString dragged = QString::fromUtf8(mime->data(kLayerEffectMimeType));
+        return effectDropValidator_(dragged, target, copy) ? target : QString();
+    }
+
 private:
-    // The paths a drag would carry. Only a filter row (a /@sf/ child) drags;
-    // every other synthetic row is a non-draggable header or effect row, so it
-    // returns empty instead of dragging the redirected owning layer.
+    // The layer row that `index` belongs to: itself unless it is synthetic.
+    static QModelIndex owningLayerIndex(QModelIndex index)
+    {
+        while (index.isValid() && index.data(SyntheticRole).toBool()) {
+            index = index.parent();
+        }
+        return index;
+    }
+
+    // The paths a drag would carry. A filter row (a /@sf/ child), an effect
+    // row or the Effects bar (/@fx) drags itself; the Smart Filters header is
+    // not draggable, so it returns empty instead of dragging the redirected
+    // owning layer.
     QStringList dragPathsForStart() const
     {
         if (!pressedSyntheticPath_.isEmpty()) {
-            if (!pressedSyntheticPath_.contains(QStringLiteral("/@sf/"))) {
+            if (!pressedSyntheticPath_.contains(QStringLiteral("/@sf/"))
+                && !pressedSyntheticPath_.contains(QStringLiteral("/@fx"))) {
                 return {};
             }
             return QStringList{pressedSyntheticPath_};
@@ -948,8 +1128,13 @@ private:
     std::function<QStringList()> dragPaths_;
     std::function<QString(const QModelIndex&)> pathForIndex_;
     QString pressedSyntheticPath_;
+    QString pressedSyntheticText_;
+    QPoint pressPos_;
+    std::function<Qt::DropAction(QDrag*)> dragRunner_;
     std::function<bool(const QString&, const QString&, int)> dropHandler_;
     std::function<bool(const QString&, const QString&, int)> dropValidator_;
+    std::function<bool(const QString&, const QString&, bool)> effectDropValidator_;
+    std::function<bool(const QString&, const QString&, bool)> effectDropHandler_;
     const void* dragSource_ = nullptr;
     QCursor dragCursor_;
     QRect dropRect_;

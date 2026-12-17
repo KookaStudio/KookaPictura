@@ -16,6 +16,7 @@
 #include "api/view_bridge.h"
 
 #include <QtCore/QEvent>
+#include <QtCore/QtMath>
 #include <algorithm>
 #include <cstddef>
 #include <optional>
@@ -205,6 +206,56 @@ bool FileDropRouter::routeLayerDrag(QObject* watched, QEvent* event)
     return true;
 }
 
+QString FileDropRouter::effectDropLayerAt(const PictureView& view, const QString& dragged,
+                                          const QPoint& imagePoint, bool copy)
+{
+    const QString target = auto_select_layer(view, imagePoint.x(), imagePoint.y(), false);
+    if (target.isEmpty()
+        || !layer_effects_can_drop(view, owningLayerPath(dragged), draggedEffectKey(dragged),
+                                   target, copy)) {
+        return {};
+    }
+    return target;
+}
+
+bool FileDropRouter::routeEffectDrag(QObject* watched, QEvent* event)
+{
+    auto* drag = static_cast<QDropEvent*>(event);
+    const QMimeData* mime = drag->mimeData();
+    if (!mime->hasFormat(kLayerEffectMimeType)) {
+        return false;
+    }
+    auto* canvas = qobject_cast<ImageView*>(watched);
+    PictureView* view = canvas ? frame_->viewForCanvas(canvas) : nullptr;
+    // Effects apply within their own document only; another document's
+    // canvas or a tab takes no effect drop.
+    if (!view || static_cast<const void*>(view) != layerDragSource(mime)) {
+        drag->ignore();
+        return true;
+    }
+    // Enter is always taken so moves keep arriving; each move and the drop
+    // judge the layer under the pointer.
+    if (event->type() == QEvent::DragEnter) {
+        drag->acceptProposedAction();
+        return true;
+    }
+    const QString dragged = QString::fromUtf8(mime->data(kLayerEffectMimeType));
+    const bool copy = drag->modifiers().testFlag(Qt::AltModifier);
+    const QPointF image = canvas->widgetToImage(drag->position());
+    const QPoint point(qFloor(image.x()), qFloor(image.y()));
+    const QString target = effectDropLayerAt(*view, dragged, point, copy);
+    if (target.isEmpty()
+        || (event->type() == QEvent::Drop
+            && !layer_effects_drop(*view, owningLayerPath(dragged), draggedEffectKey(dragged),
+                                   target, copy))) {
+        drag->ignore();
+        return true;
+    }
+    drag->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
+    drag->accept();
+    return true;
+}
+
 bool FileDropRouter::routeMovePixelsDrag(QObject* watched, QEvent* event)
 {
     auto* drag = static_cast<QDropEvent*>(event);
@@ -367,7 +418,8 @@ bool FileDropRouter::eventFilter(QObject* watched, QEvent* event)
     const bool dragEvent = event->type() == QEvent::DragEnter
         || event->type() == QEvent::DragMove || event->type() == QEvent::Drop;
     if (dragEvent
-        && (routeLayerDrag(watched, event) || routeMovePixelsDrag(watched, event)
+        && (routeLayerDrag(watched, event) || routeEffectDrag(watched, event)
+            || routeMovePixelsDrag(watched, event)
             || routeChannelDrag(watched, event) || routeSelectionDrag(watched, event))) {
         return true;
     }

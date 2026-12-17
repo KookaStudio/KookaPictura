@@ -76,7 +76,7 @@ private slots:
     void groupKeepsNestedLayersChevron();
     void shapeLayerWithEffectsShowsTheListToggle();
     void syntheticRowsAreNotSelectable();
-    void syntheticRowsDoNotDrag();
+    void effectRowsDragThemselves();
 
 private:
     // A 10x10 white square lifted onto layer "1" over a white Background.
@@ -727,14 +727,14 @@ void LayersEffectsTest::syntheticRowsAreNotSelectable()
     QVERIFY2(layer.flags() & Qt::ItemIsSelectable, "the owning layer stays selectable");
 }
 
-void LayersEffectsTest::syntheticRowsDoNotDrag()
+void LayersEffectsTest::effectRowsDragThemselves()
 {
     setupSquare();
     addDropShadow();
-    QVERIFY2(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx")).isEmpty(),
-             "the Effects header does not drag");
-    QVERIFY2(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx/dropShadow")).isEmpty(),
-             "an effect row does not drag");
+    QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx")),
+             QStringList{QStringLiteral("1/@fx")});
+    QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1/@fx/dropShadow")),
+             QStringList{QStringLiteral("1/@fx/dropShadow")});
     QCOMPARE(panel_->dragPathsForSyntheticForTest(QStringLiteral("1")),
              QStringList{QStringLiteral("1")});
 }

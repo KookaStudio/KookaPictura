@@ -905,6 +905,11 @@ mod commands;
 
 pub use commands::{clear_layer_style, copy_layer_style, paste_layer_style, LayerStyle};
 
+#[path = "layer_style_drag.rs"]
+mod drag;
+
+pub use drag::{can_move_layer_effects, move_layer_effects};
+
 /// Scale every pixel-sized effect parameter (and the overlay scales) on the
 /// layers at `paths` by `percent`, each clamped to its range. Returns how
 /// many layers changed.

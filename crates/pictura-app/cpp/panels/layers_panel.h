@@ -217,6 +217,26 @@ public:
     int dragMoveModeAtForTest(const QString& source, const QString& hover, bool above);
     bool dropAtForTest(const QString& source, const QString& hover, bool above);
     bool dropIntoForTest(const QString& source, const QString& hover);
+    // Drop the effect drag of `dragged` (a `/@fx` path) on the centre of the
+    // row at `hover`, `Alt` held when `alt`. True when the tree accepted it.
+    bool dropEffectForTest(const QString& dragged, const QString& hover, bool alt);
+    // Press on the row at `path` and move the mouse past the drag distance, as
+    // a user does; the drag that starts is dropped on the row at `hover` (`Alt`
+    // when `alt`). Returns the drag's banner text (empty when no effect drag
+    // started); `dropped` reports whether the drop was accepted.
+    QString mouseDragEffectForTest(const QString& path, const QString& hover, bool alt,
+                                   bool* dropped);
+    // The colour of the row at `path` just right of the eye gutter, painted with
+    // the pointer over it when `hovered`.
+    QColor rowHoverColorForTest(const QString& path, bool hovered) const;
+    // Start a mouse drag on the row at `path` and drop nothing: the banner
+    // window's texts as the drop action goes Move, Copy, Move (empty when no
+    // banner window shows). `largestImage` grows to every image the drag itself
+    // attaches to the pointer: its cursors and its drag pixmap.
+    QStringList effectDragBannerTextsForTest(const QString& path, QSize* largestImage);
+    // Hover the effect at `dragged` over the row at `hover`: the path of the row
+    // the drop outline frames (empty when the row refuses the drop).
+    QString effectDropOutlineForTest(const QString& dragged, const QString& hover, bool alt);
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 
@@ -534,6 +554,10 @@ private:
     // row moves the layer (layers_panel_menu.cpp).
     bool canDropRow(const QString& dragged, const QString& target, int mode) const;
     bool dropRow(const QString& dragged, const QString& target, int mode);
+    // Effect drags (#692): whether the layer at `target` takes the dragged
+    // `/@fx` path, and the drop itself (one history state).
+    bool canDropEffect(const QString& dragged, const QString& target, bool copy) const;
+    bool dropEffect(const QString& dragged, const QString& target, bool copy);
     // The synthetic layer-effects rows for `snap`'s styled layers. A layer that
     // first appears styled is appended to `autoExpand` unless `newDocument`.
     QVector<LayerRowNode> appendEffectRows(const layers_api::Snapshot& snap,
