@@ -36,7 +36,8 @@ private slots:
     void effectRowsHighlightOnHover();
     void mouseDragEffectsRowShowsBanner();
     void mouseDragEffectRowShowsBanner();
-    void altSwapsTheBannerCursor();
+    void altSwapsTheBannerText();
+    void dragCursorStaysHardwareSized();
     void copyingAnEffectAgainNumbersTheInstances();
 
 private:
@@ -275,13 +276,29 @@ void LayersEffectDragTest::mouseDragEffectRowShowsBanner()
     QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
 }
 
-void LayersEffectDragTest::altSwapsTheBannerCursor()
+void LayersEffectDragTest::altSwapsTheBannerText()
 {
     setupLayers();
-    QCOMPARE(panel_->effectDragCursorTextsForTest(QStringLiteral("1/@fx/dropShadow")),
-             (QStringList{QStringLiteral("Move Drop Shadow"), QStringLiteral("Copy Drop Shadow")}));
-    QCOMPARE(panel_->effectDragCursorTextsForTest(QStringLiteral("1/@fx")),
-             (QStringList{QStringLiteral("Move Effects"), QStringLiteral("Copy Effects")}));
+    QSize cursor(0, 0);
+    QCOMPARE(panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &cursor),
+             (QStringList{QStringLiteral("Move Drop Shadow"), QStringLiteral("Copy Drop Shadow"),
+                          QStringLiteral("Move Drop Shadow")}));
+    QCOMPARE(panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx"), &cursor),
+             (QStringList{QStringLiteral("Move Effects"), QStringLiteral("Copy Effects"),
+                          QStringLiteral("Move Effects")}));
+    for (QWidget* widget : QApplication::topLevelWidgets()) {
+        QVERIFY(widget->objectName() != QLatin1String("effectDragBanner"));
+    }
+}
+
+void LayersEffectDragTest::dragCursorStaysHardwareSized()
+{
+    setupLayers();
+    QSize cursor(0, 0);
+    QVERIFY(!panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &cursor)
+                 .isEmpty());
+    QVERIFY2(cursor.width() <= 64 && cursor.height() <= 64,
+             qPrintable(QStringLiteral("%1x%2").arg(cursor.width()).arg(cursor.height())));
 }
 
 void LayersEffectDragTest::copyingAnEffectAgainNumbersTheInstances()

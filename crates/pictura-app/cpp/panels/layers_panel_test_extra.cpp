@@ -391,7 +391,7 @@ QString LayersPanel::mouseDragEffectForTest(const QString& path, const QString& 
     return banner;
 }
 
-QStringList LayersPanel::effectDragCursorTextsForTest(const QString& path)
+QStringList LayersPanel::effectDragBannerTextsForTest(const QString& path, QSize* largestCursor)
 {
     const QModelIndex index = proxyIndexForPath(path);
     if (!index.isValid() || !tree_ || !delegate_) {
@@ -400,11 +400,21 @@ QStringList LayersPanel::effectDragCursorTextsForTest(const QString& path)
     tree_->scrollTo(index);
     QStringList texts;
     tree_->setDragRunnerForTest([&](QDrag* drag) {
-        const QPixmap move = drag->dragCursor(Qt::MoveAction);
-        const QPixmap copy = drag->dragCursor(Qt::CopyAction);
-        if (!move.isNull() && !copy.isNull() && move.toImage() != copy.toImage()) {
-            texts = {drag->property("moveBannerText").toString(),
-                     drag->property("copyBannerText").toString()};
+        QWidget* banner = nullptr;
+        for (QWidget* widget : QApplication::topLevelWidgets()) {
+            if (widget->objectName() == QLatin1String("effectDragBanner") && widget->isVisible()) {
+                banner = widget;
+            }
+        }
+        if (!banner) {
+            return Qt::IgnoreAction;
+        }
+        for (const Qt::DropAction action : {Qt::MoveAction, Qt::CopyAction, Qt::MoveAction}) {
+            emit drag->actionChanged(action);
+            texts.push_back(banner->accessibleName());
+        }
+        for (const Qt::DropAction action : {Qt::MoveAction, Qt::CopyAction, Qt::IgnoreAction}) {
+            *largestCursor = largestCursor->expandedTo(drag->dragCursor(action).size());
         }
         return Qt::IgnoreAction;
     });

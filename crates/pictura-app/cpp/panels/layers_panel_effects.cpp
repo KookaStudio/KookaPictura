@@ -11,12 +11,15 @@
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtGui/QCursor>
+#include <QtGui/QDrag>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
-#include <QtGui/QPolygonF>
-#include <QtCore/QtMath>
 #include <QtCore/QVector>
+#include <QtWidgets/QLabel>
+
+#include <memory>
 
 namespace pictura {
 
@@ -42,29 +45,44 @@ QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette&
     return banner;
 }
 
-QPixmap effectDragCursor(const QString& text, const QFont& font, const QPalette& palette,
-                         qreal devicePixelRatio)
+std::unique_ptr<QWidget> showEffectDragBanner(const QDrag* drag, const QWidget* source,
+                                              const QString& start, const QString& move,
+                                              const QString& copy)
 {
-    // Qt hot-spots a drag-cursor pixmap at its centre, so the arrow tip sits at
-    // the centre and the banner below-right of it; the rest stays transparent.
-    const qreal ratio = qMax<qreal>(1.0, devicePixelRatio);
-    const QPixmap banner = effectDragBanner(text, font, palette, ratio);
-    const QSizeF bannerSize = banner.deviceIndependentSize();
-    constexpr int kGap = 14;
-    const QSize size(2 * (qCeil(bannerSize.width()) + kGap), 2 * (qCeil(bannerSize.height()) + kGap));
-    QPixmap cursor(size * ratio);
-    cursor.setDevicePixelRatio(ratio);
-    cursor.fill(Qt::transparent);
-    QPainter painter(&cursor);
-    painter.setRenderHint(QPainter::Antialiasing);
-    const QPointF tip(size.width() / 2.0, size.height() / 2.0);
-    const QPolygonF arrow({tip, tip + QPointF(0, 16), tip + QPointF(4, 12), tip + QPointF(7, 18),
-                           tip + QPointF(9, 17), tip + QPointF(6, 11), tip + QPointF(11, 11)});
-    painter.setPen(QPen(Qt::white, 1));
-    painter.setBrush(Qt::black);
-    painter.drawPolygon(arrow);
-    painter.drawPixmap(tip + QPointF(kGap, kGap), banner);
-    return cursor;
+    // Never a QDrag::setDragCursor pixmap: a cursor larger than the hardware
+    // cursor (64 px on some GPUs) forces X.Org onto its software cursor, the
+    // suspected cause of an X server crash in its cursor update (#692).
+    auto window = std::make_unique<QLabel>(
+        nullptr, Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowTransparentForInput
+                     | Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint);
+    QLabel* label = window.get();
+    label->setObjectName(QStringLiteral("effectDragBanner"));
+    label->setAttribute(Qt::WA_TranslucentBackground);
+    label->setAttribute(Qt::WA_ShowWithoutActivating);
+    label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    label->setStyleSheet(QStringLiteral("background: transparent; border: none; padding: 0;"));
+    const auto setText = [label, font = source->font(), palette = source->palette(),
+                          ratio = source->devicePixelRatioF()](const QString& text) {
+        label->setAccessibleName(text);
+        label->setPixmap(effectDragBanner(text, font, palette, ratio));
+        label->adjustSize();
+    };
+    const auto follow = [label] { label->move(QCursor::pos() + QPoint(14, 14)); };
+    setText(start);
+    follow();
+    QObject::connect(drag, &QDrag::actionChanged, label,
+                     [setText, start, move, copy](Qt::DropAction action) {
+                         setText(action == Qt::CopyAction   ? copy
+                                 : action == Qt::MoveAction ? move
+                                                            : start);
+                     });
+    // The drag's own event loop swallows mouse moves, so poll the pointer.
+    auto* timer = new QTimer(label);
+    timer->setTimerType(Qt::PreciseTimer);
+    QObject::connect(timer, &QTimer::timeout, label, follow);
+    timer->start(16);
+    label->show();
+    return window;
 }
 
 QVector<LayerRowNode> LayersPanel::appendEffectRows(const layers_api::Snapshot& snap,

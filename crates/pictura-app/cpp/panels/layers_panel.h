@@ -229,10 +229,10 @@ public:
     // The colour of the row at `path` just right of the eye gutter, painted with
     // the pointer over it when `hovered`.
     QColor rowHoverColorForTest(const QString& path, bool hovered) const;
-    // Start a mouse drag on the row at `path` and drop nothing: the drag's
-    // Move and Copy banner texts, when it carries a distinct drag cursor for
-    // each action (empty otherwise).
-    QStringList effectDragCursorTextsForTest(const QString& path);
+    // Start a mouse drag on the row at `path` and drop nothing: the banner
+    // window's texts as the drop action goes Move, Copy, Move (empty when no
+    // banner window shows). `largestCursor` grows to the drag's cursor sizes.
+    QStringList effectDragBannerTextsForTest(const QString& path, QSize* largestCursor);
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 

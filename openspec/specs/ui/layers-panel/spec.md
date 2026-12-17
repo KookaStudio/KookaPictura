@@ -3602,8 +3602,10 @@ pointer SHALL name the action and the dragged row: `Move Effects` for the
 `Effects` row, `Move <effect name>` (for example `Move Inner Shadow`) for an
 effect row, and `Copy` in place of `Move` while the drop would copy. Pressing or releasing
 `Alt` during the drag SHALL switch the banner between `Move` and `Copy` along
-with the drop action where the platform lets the application set the drag
-cursor; elsewhere the banner SHALL keep the wording it started with.
+with the drop action where the platform lets the application place a window at
+the pointer; elsewhere the banner SHALL keep the wording it started with. The
+banner SHALL NOT be part of the mouse cursor, SHALL NOT receive pointer input,
+and SHALL disappear when the drag ends.
 
 #### Scenario: Effect rows highlight under the pointer [lpr_fx_hover]
 
@@ -3624,3 +3626,8 @@ cursor; elsewhere the banner SHALL keep the wording it started with.
 
 - **WHEN** the user drags A's `Drop Shadow` row over layer B and presses `Alt`
 - **THEN** the banner changes from `Move Drop Shadow` to `Copy Drop Shadow`, and releasing `Alt` changes it back
+
+#### Scenario: The drag cursor stays small [lpr_fx_banner_cursor]
+
+- **WHEN** the user drags an effect row while the banner shows
+- **THEN** the mouse cursor for every drop action is at most 64 by 64 pixels

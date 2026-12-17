@@ -96,9 +96,12 @@ inline QMimeData* makeEffectDragMime(const void* source, const QString& path)
 // "Move Inner Shadow"); defined in layers_panel_effects.cpp.
 QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette& palette,
                          qreal devicePixelRatio);
-// A drag cursor: a pointer arrow with the banner below-right of its tip.
-QPixmap effectDragCursor(const QString& text, const QFont& font, const QPalette& palette,
-                         qreal devicePixelRatio);
+// Shows that banner as its own click-through window, which follows the pointer
+// and reads `copy` or `move` as `drag`'s drop action changes (`start` while the
+// drop is refused). It closes when the returned window is destroyed.
+std::unique_ptr<QWidget> showEffectDragBanner(const QDrag* drag, const QWidget* source,
+                                              const QString& start, const QString& move,
+                                              const QString& copy);
 
 // The owning layer of a panel path: the part before any synthetic `/@` suffix.
 inline QString owningLayerPath(const QString& path)
@@ -872,6 +875,7 @@ protected:
             return;
         }
         auto* drag = new QDrag(this);
+        std::unique_ptr<QWidget> bannerWindow;
         if (paths.first().contains(QLatin1String("/@fx"))) {
             drag->setMimeData(makeEffectDragMime(dragSource_, paths.first()));
             const auto banner = [this](const char* action) {
@@ -886,23 +890,15 @@ protected:
             const QString start = altHeld ? copy : move;
             const QString platform = QGuiApplication::platformName();
             if (platform == QLatin1String("wayland") || platform == QLatin1String("cocoa")) {
-                // ponytail: these compositors own the drag cursor, so the banner
-                // is the drag pixmap and keeps its starting text for the drag.
+                // ponytail: Wayland does not let an application place a window at
+                // the pointer, so the banner is the drag pixmap here (and on
+                // macOS) and keeps its starting text.
                 drag->setPixmap(effectDragBanner(start, font(), palette(), ratio));
                 drag->setHotSpot(QPoint(-12, -12));
             } else {
-                // Qt swaps the cursor as the drop action changes, so the banner
-                // follows Alt live. A refused target keeps the starting text.
-                drag->setDragCursor(effectDragCursor(move, font(), palette(), ratio),
-                                    Qt::MoveAction);
-                drag->setDragCursor(effectDragCursor(copy, font(), palette(), ratio),
-                                    Qt::CopyAction);
-                drag->setDragCursor(effectDragCursor(start, font(), palette(), ratio),
-                                    Qt::IgnoreAction);
+                bannerWindow = showEffectDragBanner(drag, this, start, move, copy);
             }
             drag->setProperty("bannerText", start);
-            drag->setProperty("moveBannerText", move);
-            drag->setProperty("copyBannerText", copy);
         } else {
             drag->setMimeData(makeLayerDragMime(dragSource_, paths));
         }
@@ -914,6 +910,7 @@ protected:
         } else {
             drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
         }
+        bannerWindow.reset();
         leaveDragCursor();
         pressedSyntheticPath_.clear();
     }
