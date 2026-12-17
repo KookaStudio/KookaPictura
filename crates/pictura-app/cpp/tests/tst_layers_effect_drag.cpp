@@ -12,6 +12,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
+#include <QtGui/QColor>
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QDropEvent>
 
@@ -32,6 +33,9 @@ private slots:
     void effectDragUndoRestoresBoth();
     void effectDropOnCanvasTargetsTopmostPixels();
     void effectDropOnCanvasMissChangesNothing();
+    void effectRowsHighlightOnHover();
+    void mouseDragEffectsRowShowsBanner();
+    void mouseDragEffectRowShowsBanner();
 
 private:
     // A white Background "0", layer A "1" and layer B "2" stacked over the
@@ -225,6 +229,48 @@ void LayersEffectDragTest::effectDropOnCanvasMissChangesNothing()
     QCOMPARE(view_->history_count(), states);
     QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("stroke")));
+}
+
+void LayersEffectDragTest::effectRowsHighlightOnHover()
+{
+    setupLayers();
+    for (const QString& path : {QStringLiteral("1/@fx"), QStringLiteral("1/@fx/dropShadow")}) {
+        const QColor plain = panel_->rowHoverColorForTest(path, false);
+        QVERIFY2(plain.isValid(), qPrintable(path));
+        QVERIFY2(panel_->rowHoverColorForTest(path, true) != plain, qPrintable(path));
+    }
+    QCOMPARE(panel_->rowHoverColorForTest(QStringLiteral("2"), true),
+             panel_->rowHoverColorForTest(QStringLiteral("2"), false));
+}
+
+void LayersEffectDragTest::mouseDragEffectsRowShowsBanner()
+{
+    setupLayers();
+    const int states = view_->history_count();
+    bool dropped = false;
+    QCOMPARE(panel_->mouseDragEffectForTest(QStringLiteral("1/@fx"), QStringLiteral("2"), false,
+                                            &dropped),
+             QStringLiteral("Move Effects"));
+    QVERIFY(dropped);
+    QCoreApplication::processEvents();
+    QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
+    QVERIFY(has(QStringLiteral("2"), QStringLiteral("stroke")));
+    QVERIFY(!pictura::layer_style_has(*view_, QStringLiteral("1")));
+    QCOMPARE(view_->history_count(), states + 1);
+}
+
+void LayersEffectDragTest::mouseDragEffectRowShowsBanner()
+{
+    setupLayers();
+    bool dropped = false;
+    QCOMPARE(panel_->mouseDragEffectForTest(QStringLiteral("1/@fx/dropShadow"),
+                                            QStringLiteral("2"), false, &dropped),
+             QStringLiteral("Move Drop Shadow"));
+    QVERIFY(dropped);
+    QCoreApplication::processEvents();
+    QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
+    QVERIFY(!has(QStringLiteral("1"), QStringLiteral("dropShadow")));
+    QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
 }
 
 PICTURA_QT_TEST_MAIN(LayersEffectDragTest)

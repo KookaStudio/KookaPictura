@@ -92,6 +92,11 @@ inline QMimeData* makeEffectDragMime(const void* source, const QString& path)
     return mime;
 }
 
+// The banner an effect drag shows beside the pointer, reading `text` (e.g.
+// "Move Inner Shadow"); defined in layers_panel_effects.cpp.
+QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette& palette,
+                         qreal devicePixelRatio);
+
 // The owning layer of a panel path: the part before any synthetic `/@` suffix.
 inline QString owningLayerPath(const QString& path)
 {
@@ -697,6 +702,8 @@ public:
         setDropIndicatorShown(false);
         setDragDropMode(QAbstractItemView::DragDrop);
         setDefaultDropAction(Qt::MoveAction);
+        // Hover tracking feeds State_MouseOver to the effect rows' highlight.
+        viewport()->setAttribute(Qt::WA_Hover);
     }
 
     void setDragPathsProvider(std::function<QStringList()> provider)
@@ -749,6 +756,11 @@ public:
     // Self-test hook: the paths startDrag() would carry, without executing a
     // blocking QDrag. Empty for a synthetic row that must not drag.
     QStringList dragPathsForTest() const { return dragPathsForStart(); }
+    // Test seam: runs a started QDrag in place of the blocking exec().
+    void setDragRunnerForTest(std::function<Qt::DropAction(QDrag*)> runner)
+    {
+        dragRunner_ = std::move(runner);
+    }
 
     // Self-test hooks: state() is protected on QAbstractItemView, and a model
     // reset can leave the view in EditingState with no live editor, which wedges
@@ -803,6 +815,8 @@ protected:
         if (event->button() == Qt::LeftButton && index.isValid()
             && index.data(SyntheticRole).toBool() && pathForIndex_) {
             pressedSyntheticPath_ = pathForIndex_(index);
+            pressedSyntheticText_ = index.data(Qt::DisplayRole).toString();
+            pressPos_ = event->position().toPoint();
         }
         QTreeView::mousePressEvent(event);
         if (event->button() != Qt::LeftButton || !index.isValid()
@@ -824,6 +838,21 @@ protected:
         }
     }
 
+    // An effect row or the Effects bar starts its own drag: Qt's would only
+    // consider the selected (owning) layer, never the pressed synthetic row.
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        if (pressedSyntheticPath_.contains(QLatin1String("/@fx"))
+            && event->buttons().testFlag(Qt::LeftButton)) {
+            if ((event->position().toPoint() - pressPos_).manhattanLength()
+                >= QApplication::startDragDistance()) {
+                startDrag(Qt::MoveAction | Qt::CopyAction);
+            }
+            return;
+        }
+        QTreeView::mouseMoveEvent(event);
+    }
+
     void mouseReleaseEvent(QMouseEvent* event) override
     {
         QTreeView::mouseReleaseEvent(event);
@@ -840,12 +869,28 @@ protected:
             return;
         }
         auto* drag = new QDrag(this);
-        drag->setMimeData(paths.first().contains(QLatin1String("/@fx"))
-                              ? makeEffectDragMime(dragSource_, paths.first())
-                              : makeLayerDragMime(dragSource_, paths));
+        if (paths.first().contains(QLatin1String("/@fx"))) {
+            drag->setMimeData(makeEffectDragMime(dragSource_, paths.first()));
+            const bool copy = QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier);
+            const QString text =
+                (copy ? QCoreApplication::translate("LayersPanel", "Copy %1")
+                      : QCoreApplication::translate("LayersPanel", "Move %1"))
+                    .arg(pressedSyntheticText_);
+            drag->setPixmap(effectDragBanner(text, font(), palette(), devicePixelRatioF()));
+            // The banner sits below-right of the pointer, clear of the row under it.
+            drag->setHotSpot(QPoint(-12, -12));
+            drag->setProperty("bannerText", text);
+        } else {
+            drag->setMimeData(makeLayerDragMime(dragSource_, paths));
+        }
         enterDragCursor();
         // Copy is offered for a drop on another document's tab or canvas.
-        drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        if (dragRunner_) {
+            dragRunner_(drag);
+            drag->deleteLater();
+        } else {
+            drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        }
         leaveDragCursor();
         pressedSyntheticPath_.clear();
     }
@@ -1056,6 +1101,9 @@ private:
     std::function<QStringList()> dragPaths_;
     std::function<QString(const QModelIndex&)> pathForIndex_;
     QString pressedSyntheticPath_;
+    QString pressedSyntheticText_;
+    QPoint pressPos_;
+    std::function<Qt::DropAction(QDrag*)> dragRunner_;
     std::function<bool(const QString&, const QString&, int)> dropHandler_;
     std::function<bool(const QString&, const QString&, int)> dropValidator_;
     std::function<bool(const QString&, const QString&, bool)> effectDropValidator_;

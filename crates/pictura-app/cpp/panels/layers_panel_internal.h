@@ -714,6 +714,13 @@ public:
             ? selectionSurface
             : Theme::contrastShade(option.palette.color(QPalette::Window), 2);
         painter->fillRect(rect, selected ? selectionSurface : rowSurface);
+        // The Effects bar and effect rows drag (#692), so they light up under
+        // the pointer; the gutter below repaints over the eye column.
+        const QString rowKind = index.data(KindRole).toString();
+        if (!selected && option.state.testFlag(QStyle::State_MouseOver)
+            && (rowKind == QLatin1String("layer-effects") || rowKind == QLatin1String("layer-effect"))) {
+            painter->fillRect(rect, Theme::contrastShade(option.palette.color(QPalette::Window), 2));
+        }
         const QRect eye = eyeRect(rect, index);
         // The visibility gutter never takes the selection highlight.
         painter->fillRect(QRect(rect.left(), rect.top(), kEyeColumn, height), gutterSurface);

@@ -14,6 +14,12 @@
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QDropEvent>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QImage>
+#include <QtGui/QPainter>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QStyle>
+#include <QtWidgets/QStyleOptionViewItem>
+#include <QtGui/QDrag>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QTreeView>
 
@@ -342,6 +348,71 @@ bool LayersPanel::dropEffectForTest(const QString& dragged, const QString& hover
     QDropEvent drop(pos, actions, mime.get(), Qt::LeftButton, modifiers);
     QCoreApplication::sendEvent(tree_->viewport(), &drop);
     return move.isAccepted() && drop.isAccepted();
+}
+
+QString LayersPanel::mouseDragEffectForTest(const QString& path, const QString& hover, bool alt,
+                                            bool* dropped)
+{
+    *dropped = false;
+    const QModelIndex index = proxyIndexForPath(path);
+    const QModelIndex target = proxyIndexForPath(hover);
+    if (!index.isValid() || !target.isValid() || !tree_ || !delegate_) {
+        return {};
+    }
+    // The offscreen panel is short: bring the pressed row into view first.
+    tree_->scrollTo(index);
+    QString banner;
+    tree_->setDragRunnerForTest([&](QDrag* drag) {
+        banner = drag->property("bannerText").toString();
+        const QPoint pos = tree_->visualRect(target).center();
+        const Qt::KeyboardModifiers modifiers = alt ? Qt::AltModifier : Qt::NoModifier;
+        const Qt::DropActions actions = Qt::MoveAction | Qt::CopyAction;
+        QDragEnterEvent enter(pos, actions, drag->mimeData(), Qt::LeftButton, modifiers);
+        QCoreApplication::sendEvent(tree_->viewport(), &enter);
+        QDragMoveEvent move(pos, actions, drag->mimeData(), Qt::LeftButton, modifiers);
+        QCoreApplication::sendEvent(tree_->viewport(), &move);
+        QDropEvent drop(pos, actions, drag->mimeData(), Qt::LeftButton, modifiers);
+        QCoreApplication::sendEvent(tree_->viewport(), &drop);
+        *dropped = move.isAccepted() && drop.isAccepted();
+        return drop.dropAction();
+    });
+    const QPoint at = delegate_->nameRect(tree_->visualRect(index), index).center();
+    const QPoint to = at + QPoint(0, -(QApplication::startDragDistance() + 4));
+    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QMouseEvent move(QEvent::MouseMove, to, tree_->viewport()->mapToGlobal(to), Qt::NoButton,
+                     Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QMouseEvent release(QEvent::MouseButtonRelease, to, tree_->viewport()->mapToGlobal(to),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &release);
+    tree_->setDragRunnerForTest(nullptr);
+    return banner;
+}
+
+QColor LayersPanel::rowHoverColorForTest(const QString& path, bool hovered) const
+{
+    const QModelIndex index = proxyIndexForPath(path);
+    if (!index.isValid() || !delegate_ || !tree_) {
+        return {};
+    }
+    const QRect vr = tree_->visualRect(index);
+    QImage image(vr.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::black);
+    QPainter painter(&image);
+    QStyleOptionViewItem option;
+    option.rect = QRect(QPoint(0, 0), vr.size());
+    option.palette = tree_->palette();
+    option.widget = tree_;
+    option.state = QStyle::State_Enabled;
+    if (hovered) {
+        option.state |= QStyle::State_MouseOver;
+    }
+    delegate_->paint(&painter, option, index);
+    painter.end();
+    // Just right of the eye gutter, on the top pixel row (clear of any text).
+    return image.pixelColor(LayerRowDelegate::kEyeColumn + 2, 1);
 }
 
 bool LayersPanel::clickRowEyeForTest(const QString& path)

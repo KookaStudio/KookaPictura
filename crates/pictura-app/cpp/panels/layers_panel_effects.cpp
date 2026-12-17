@@ -11,9 +11,34 @@
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtGui/QFontMetrics>
+#include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtCore/QVector>
 
 namespace pictura {
+
+QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette& palette,
+                         qreal devicePixelRatio)
+{
+    const QFontMetrics metrics(font);
+    const QSize size(metrics.horizontalAdvance(text) + 16, metrics.height() + 8);
+    const qreal ratio = qMax<qreal>(1.0, devicePixelRatio);
+    QPixmap banner(size * ratio);
+    banner.setDevicePixelRatio(ratio);
+    banner.fill(Qt::transparent);
+    QPainter painter(&banner);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QPainterPath shape;
+    shape.addRoundedRect(QRectF(0.5, 0.5, size.width() - 1, size.height() - 1), 3, 3);
+    painter.fillPath(shape, Theme::contrastShade(palette.color(QPalette::Window), 4));
+    painter.setPen(palette.color(QPalette::Mid));
+    painter.drawPath(shape);
+    painter.setFont(font);
+    painter.setPen(palette.color(QPalette::Text));
+    painter.drawText(QRect(QPoint(0, 0), size), Qt::AlignCenter, text);
+    return banner;
+}
 
 QVector<LayerRowNode> LayersPanel::appendEffectRows(const layers_api::Snapshot& snap,
                                                     QStringList& autoExpand, bool newDocument)

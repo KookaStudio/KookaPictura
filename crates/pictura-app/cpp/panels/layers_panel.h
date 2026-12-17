@@ -220,6 +220,15 @@ public:
     // Drop the effect drag of `dragged` (a `/@fx` path) on the centre of the
     // row at `hover`, `Alt` held when `alt`. True when the tree accepted it.
     bool dropEffectForTest(const QString& dragged, const QString& hover, bool alt);
+    // Press on the row at `path` and move the mouse past the drag distance, as
+    // a user does; the drag that starts is dropped on the row at `hover` (`Alt`
+    // when `alt`). Returns the drag's banner text (empty when no effect drag
+    // started); `dropped` reports whether the drop was accepted.
+    QString mouseDragEffectForTest(const QString& path, const QString& hover, bool alt,
+                                   bool* dropped);
+    // The colour of the row at `path` just right of the eye gutter, painted with
+    // the pointer over it when `hovered`.
+    QColor rowHoverColorForTest(const QString& path, bool hovered) const;
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 
