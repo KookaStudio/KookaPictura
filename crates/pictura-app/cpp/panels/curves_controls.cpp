@@ -178,8 +178,9 @@ CurvesControls::CurvesControls(bool dialog, QWidget* parent)
     graph_->enableCurvesControls();
     graph_->setShowRamps(true);
     if (dialog) {
-        graph_->setFixedSize(graph_->sizeHint() + QSize(32, 32));
-        plotColumn->addWidget(graph_);
+        graph_->useStretchLayout();
+        graph_->setMinimumSize(graph_->sizeHint() + QSize(32, 32));
+        plotColumn->addWidget(graph_, 1);
         auto* endpoints = new QGridLayout;
         black_ = new QSlider(Qt::Horizontal, this);
         white_ = new QSlider(Qt::Horizontal, this);

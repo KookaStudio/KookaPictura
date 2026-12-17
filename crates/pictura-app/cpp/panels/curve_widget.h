@@ -83,6 +83,8 @@ public:
     int outputAt(int input) const;
 
     void useSquareLayout();
+    // Fill the whole widget, so the plot may be wider than it is tall.
+    void useStretchLayout() { stretch_ = true; }
     QMargins plotInsets() const;
     int heightForWidth(int width) const override;
     QSize sizeHint() const override;
@@ -109,7 +111,8 @@ private:
     // (exclusive) and `input` (inclusive); true when any went.
     bool absorbCrossed(int input);
     void drawPencilTo(QPointF position);
-    // The square the curve is drawn in, right of / above the ramps.
+    // The square the curve is drawn in, right of / above the ramps; under
+    // `useStretchLayout` the whole rectangle there instead.
     QRectF plot() const;
     QPointF toWidget(QPointF p) const;
     QPointF fromWidget(QPointF p) const;
@@ -128,6 +131,7 @@ private:
     bool guides_ = false;
     bool reversed_ = false;
     bool pencil_ = false;
+    bool stretch_ = false;
     bool gesture_ = false;
     int pencilLast_ = -1;
     QVector<QPair<QColor, QVector<float>>> overlays_;

@@ -475,8 +475,12 @@ QMargins CurveWidget::plotInsets() const
 QRectF CurveWidget::plot() const
 {
     const auto insets = plotInsets();
-    const int side = std::max(1, std::min(width() - insets.left() - insets.right(),
-                                          height() - insets.top() - insets.bottom()));
+    const int w = std::max(1, width() - insets.left() - insets.right());
+    const int h = std::max(1, height() - insets.top() - insets.bottom());
+    if (stretch_) {
+        return QRectF(insets.left(), insets.top(), w, h);
+    }
+    const int side = std::min(w, h);
     return QRectF(insets.left(), insets.top(), side, side);
 }
 
