@@ -229,6 +229,10 @@ public:
     // The colour of the row at `path` just right of the eye gutter, painted with
     // the pointer over it when `hovered`.
     QColor rowHoverColorForTest(const QString& path, bool hovered) const;
+    // Start a mouse drag on the row at `path` and drop nothing: the drag's
+    // Move and Copy banner texts, when it carries a distinct drag cursor for
+    // each action (empty otherwise).
+    QStringList effectDragCursorTextsForTest(const QString& path);
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 

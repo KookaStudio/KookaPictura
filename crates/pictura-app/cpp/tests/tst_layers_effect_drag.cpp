@@ -36,6 +36,7 @@ private slots:
     void effectRowsHighlightOnHover();
     void mouseDragEffectsRowShowsBanner();
     void mouseDragEffectRowShowsBanner();
+    void altSwapsTheBannerCursor();
 
 private:
     // A white Background "0", layer A "1" and layer B "2" stacked over the
@@ -271,6 +272,15 @@ void LayersEffectDragTest::mouseDragEffectRowShowsBanner()
     QVERIFY(has(QStringLiteral("2"), QStringLiteral("dropShadow")));
     QVERIFY(!has(QStringLiteral("1"), QStringLiteral("dropShadow")));
     QVERIFY(has(QStringLiteral("1"), QStringLiteral("stroke")));
+}
+
+void LayersEffectDragTest::altSwapsTheBannerCursor()
+{
+    setupLayers();
+    QCOMPARE(panel_->effectDragCursorTextsForTest(QStringLiteral("1/@fx/dropShadow")),
+             (QStringList{QStringLiteral("Move Drop Shadow"), QStringLiteral("Copy Drop Shadow")}));
+    QCOMPARE(panel_->effectDragCursorTextsForTest(QStringLiteral("1/@fx")),
+             (QStringList{QStringLiteral("Move Effects"), QStringLiteral("Copy Effects")}));
 }
 
 PICTURA_QT_TEST_MAIN(LayersEffectDragTest)

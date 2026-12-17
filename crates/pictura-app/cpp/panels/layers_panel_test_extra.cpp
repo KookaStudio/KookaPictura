@@ -391,6 +391,38 @@ QString LayersPanel::mouseDragEffectForTest(const QString& path, const QString& 
     return banner;
 }
 
+QStringList LayersPanel::effectDragCursorTextsForTest(const QString& path)
+{
+    const QModelIndex index = proxyIndexForPath(path);
+    if (!index.isValid() || !tree_ || !delegate_) {
+        return {};
+    }
+    tree_->scrollTo(index);
+    QStringList texts;
+    tree_->setDragRunnerForTest([&](QDrag* drag) {
+        const QPixmap move = drag->dragCursor(Qt::MoveAction);
+        const QPixmap copy = drag->dragCursor(Qt::CopyAction);
+        if (!move.isNull() && !copy.isNull() && move.toImage() != copy.toImage()) {
+            texts = {drag->property("moveBannerText").toString(),
+                     drag->property("copyBannerText").toString()};
+        }
+        return Qt::IgnoreAction;
+    });
+    const QPoint at = delegate_->nameRect(tree_->visualRect(index), index).center();
+    const QPoint to = at + QPoint(0, -(QApplication::startDragDistance() + 4));
+    QMouseEvent press(QEvent::MouseButtonPress, at, tree_->viewport()->mapToGlobal(at),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &press);
+    QMouseEvent move(QEvent::MouseMove, to, tree_->viewport()->mapToGlobal(to), Qt::NoButton,
+                     Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QMouseEvent release(QEvent::MouseButtonRelease, to, tree_->viewport()->mapToGlobal(to),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(tree_->viewport(), &release);
+    tree_->setDragRunnerForTest(nullptr);
+    return texts;
+}
+
 QColor LayersPanel::rowHoverColorForTest(const QString& path, bool hovered) const
 {
     const QModelIndex index = proxyIndexForPath(path);

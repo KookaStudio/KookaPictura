@@ -14,6 +14,8 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
+#include <QtGui/QPolygonF>
+#include <QtCore/QtMath>
 #include <QtCore/QVector>
 
 namespace pictura {
@@ -38,6 +40,31 @@ QPixmap effectDragBanner(const QString& text, const QFont& font, const QPalette&
     painter.setPen(palette.color(QPalette::Text));
     painter.drawText(QRect(QPoint(0, 0), size), Qt::AlignCenter, text);
     return banner;
+}
+
+QPixmap effectDragCursor(const QString& text, const QFont& font, const QPalette& palette,
+                         qreal devicePixelRatio)
+{
+    // Qt hot-spots a drag-cursor pixmap at its centre, so the arrow tip sits at
+    // the centre and the banner below-right of it; the rest stays transparent.
+    const qreal ratio = qMax<qreal>(1.0, devicePixelRatio);
+    const QPixmap banner = effectDragBanner(text, font, palette, ratio);
+    const QSizeF bannerSize = banner.deviceIndependentSize();
+    constexpr int kGap = 14;
+    const QSize size(2 * (qCeil(bannerSize.width()) + kGap), 2 * (qCeil(bannerSize.height()) + kGap));
+    QPixmap cursor(size * ratio);
+    cursor.setDevicePixelRatio(ratio);
+    cursor.fill(Qt::transparent);
+    QPainter painter(&cursor);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QPointF tip(size.width() / 2.0, size.height() / 2.0);
+    const QPolygonF arrow({tip, tip + QPointF(0, 16), tip + QPointF(4, 12), tip + QPointF(7, 18),
+                           tip + QPointF(9, 17), tip + QPointF(6, 11), tip + QPointF(11, 11)});
+    painter.setPen(QPen(Qt::white, 1));
+    painter.setBrush(Qt::black);
+    painter.drawPolygon(arrow);
+    painter.drawPixmap(tip + QPointF(kGap, kGap), banner);
+    return cursor;
 }
 
 QVector<LayerRowNode> LayersPanel::appendEffectRows(const layers_api::Snapshot& snap,

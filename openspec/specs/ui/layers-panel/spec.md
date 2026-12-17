@@ -3586,7 +3586,10 @@ button on one of these rows and moving the pointer at least the platform drag
 distance SHALL start that row's effect drag. While dragging, a banner beside the
 pointer SHALL name the action and the dragged row: `Move Effects` for the
 `Effects` row, `Move <effect name>` (for example `Move Inner Shadow`) for an
-effect row, and `Copy` in place of `Move` when `Alt` is held as the drag starts.
+effect row, and `Copy` in place of `Move` while the drop would copy. Pressing or releasing
+`Alt` during the drag SHALL switch the banner between `Move` and `Copy` along
+with the drop action where the platform lets the application set the drag
+cursor; elsewhere the banner SHALL keep the wording it started with.
 
 #### Scenario: Effect rows highlight under the pointer [lpr_fx_hover]
 
@@ -3602,3 +3605,8 @@ effect row, and `Copy` in place of `Move` when `Alt` is held as the drag starts.
 
 - **WHEN** the user presses on A's `Drop Shadow` row and drags it onto layer B
 - **THEN** the drag shows the banner `Move Drop Shadow` and B receives the Drop Shadow
+
+#### Scenario: Alt switches the banner to Copy [lpr_fx_banner_alt]
+
+- **WHEN** the user drags A's `Drop Shadow` row over layer B and presses `Alt`
+- **THEN** the banner changes from `Move Drop Shadow` to `Copy Drop Shadow`, and releasing `Alt` changes it back
