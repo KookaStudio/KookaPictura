@@ -87,6 +87,19 @@ pub mod ffi {
         /// A Curves `block` with `channel`'s points replaced, or empty when refused.
         fn image_adjustment_set_curve(block: &[u8], channel: i32, points: &QString) -> Vec<u8>;
 
+        /// A Hue/Saturation `block`'s colour band for `range` (0 Reds … 5 Magentas) as four space-separated degree values, or empty.
+        fn image_adjustment_hue_band(block: &[u8], range: i32) -> QString;
+
+        /// A Hue/Saturation `block` with `range`'s colour band replaced, or empty when refused.
+        fn image_adjustment_set_hue_band(
+            block: &[u8],
+            range: i32,
+            begin_ramp: i32,
+            begin_sustain: i32,
+            end_sustain: i32,
+            end_ramp: i32,
+        ) -> Vec<u8>;
+
         /// Preview `block` on the active layer over the document rect `(x, y, w, h)` (the whole layer when `w` is not positive), re-applied from the pre-preview pixels; no history. False when refused.
         fn image_adjust_preview(
             view: Pin<&mut PictureView>,

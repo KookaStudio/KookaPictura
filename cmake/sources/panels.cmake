@@ -118,6 +118,8 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/properties_pixel_layer.h
     crates/pictura-app/cpp/panels/ramp_slider.cpp
     crates/pictura-app/cpp/panels/ramp_slider.h
+    crates/pictura-app/cpp/panels/color_range_bar.cpp
+    crates/pictura-app/cpp/panels/color_range_bar.h
     crates/pictura-app/cpp/panels/spectrum_bar.cpp
     crates/pictura-app/cpp/panels/spectrum_bar.h
     crates/pictura-app/cpp/panels/swatches_panel.cpp

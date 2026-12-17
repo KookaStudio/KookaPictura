@@ -131,9 +131,9 @@ pub use adjustment_defaults::{dialog_default, layer_default, Defaults};
 mod adjustment_params;
 mod adjustment_presets;
 pub use adjustment_params::{
-    adjustment_editor, adjustment_editor_in_mode, curve_points, reset_adjustment,
-    reset_adjustment_in_mode, set_adjustment_param, set_adjustment_param_in_mode, set_curve_points,
-    AdjustmentEditor, AdjustmentParam, ParamKind,
+    adjustment_editor, adjustment_editor_in_mode, curve_points, hue_saturation_band,
+    reset_adjustment, reset_adjustment_in_mode, set_adjustment_param, set_adjustment_param_in_mode,
+    set_curve_points, set_hue_saturation_band, AdjustmentEditor, AdjustmentParam, ParamKind,
 };
 pub use adjustment_presets::{
     blocks_match as preset_blocks_match, delete as delete_preset,

@@ -53,15 +53,32 @@ fn unrepresentable_source_free_content_is_refused_explicitly() {
                 hue: 0,
                 saturation: 0,
                 lightness: 0,
-                ranges: vec![HueRange {
-                    begin_ramp: 0,
-                    begin_sustain: 10,
-                    end_sustain: 20,
-                    end_ramp: 30,
-                    hue: 10,
-                    saturation: 0,
-                    lightness: 0,
-                }],
+                colorize: false,
+                colorize_hue: 0,
+                colorize_saturation: 0,
+                colorize_lightness: 0,
+                ranges: vec![
+                    HueRange {
+                        slot: 0,
+                        begin_ramp: 0,
+                        begin_sustain: 10,
+                        end_sustain: 20,
+                        end_ramp: 30,
+                        hue: 10,
+                        saturation: 0,
+                        lightness: 0,
+                    },
+                    HueRange {
+                        slot: 0,
+                        begin_ramp: 0,
+                        begin_sustain: 10,
+                        end_sustain: 20,
+                        end_ramp: 30,
+                        hue: 10,
+                        saturation: 0,
+                        lightness: 0,
+                    },
+                ],
             },
         )))),
     ];
@@ -86,4 +103,38 @@ fn unrepresentable_source_free_content_is_refused_explicitly() {
         assert!(matches!(result, Err(PsdError::Unsupported(_))));
     }
     assert_eq!(doc, before);
+}
+
+#[test]
+fn source_free_hue_saturation_preserves_colorize_and_moved_band() {
+    let params = HueSaturationParams {
+        hue: 0,
+        saturation: 0,
+        lightness: 0,
+        colorize: true,
+        colorize_hue: 0,
+        colorize_saturation: 0,
+        colorize_lightness: 0,
+        ranges: vec![HueRange {
+            slot: 1,
+            begin_ramp: 300,
+            begin_sustain: 330,
+            end_sustain: 0,
+            end_ramp: 30,
+            hue: 0,
+            saturation: 0,
+            lightness: 0,
+        }],
+    };
+    let doc = host(LayerContent::Adjustment(Some(Arc::new(
+        Adjustment::HueSaturation(params.clone()),
+    ))));
+    for bytes in [write_psd(&doc).unwrap(), write_psb(&doc).unwrap()] {
+        let back = read_psd(&bytes).unwrap();
+        let raw = back.layers[1].adjustment().expect("hue2 block");
+        assert_eq!(
+            decode_adjustment(raw),
+            Some(Adjustment::HueSaturation(params.clone()))
+        );
+    }
 }

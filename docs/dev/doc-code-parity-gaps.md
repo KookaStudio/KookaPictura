@@ -173,7 +173,7 @@ CS6-faithful; the ceilings are marked in-source with `ponytail:` comments.
 | IMG-15 | `image-rotation-and-flip.md` | Arbitrary rotation dialog, interpolation preference, ruler-straighten prefill | DIVERGENT | `frame_menus_image.cpp:115` | #567 |
 | IMG-17 | `color-settings.md` | Gray policy and Gray/Spot working profiles applied on open, Image > Mode, Gray Assign/Convert, Grayscale display, and the spot-plate/Duotone previews; `.csf` save/load, spaces, and discovery | SHIPPED | `color_settings_dialog.cpp`; `color_management/gray_profiles.rs`; `pictura-codec/src/gray_profile.rs`; `document_ops/mode/gray_map.rs`; `tst_color_settings`; `tst_image_mode`; `tst_profile_dialog` | #1868 |
 | IMG-18 | `32-bit-hdr.md` | 32-bit Preview Options, HDR colour picker, 32-bit Info readout | MISSING | `info_panel.cpp:377` | #570 |
-| ADJ-3 | `adjustments/hue-saturation.md` | Colorize, range-band editing, eyedroppers, on-image tool | MISSING | `hue_saturation_dialog.h:17-21` | #573 |
+| ADJ-3 | `adjustments/hue-saturation.md` | Colorize, range-band editing, eyedroppers, on-image tool | SHIPPED | `crates/pictura-adjust/src/color.rs`; `crates/pictura-app/cpp/hue_saturation_dialog.cpp`; `crates/pictura-app/cpp/panels/color_range_bar.cpp`; `tst_hue_saturation_controls` | #573 |
 | ADJ-4 | `adjustments/gradient-map.md` | Dither + CS6 print-toning presets | MISSING | `gradient_map_dialog.cpp:82-91`; `gradient.rs:295-310` | #574 |
 | ADJ-5 | `adjustments/match-color.md` | On-canvas eyedropper + live Info feedback | MISSING | `match_color_dialog.cpp` | #575 |
 | ADJ-7 | `adjustments/selective-color.md` | Composite-channel-only gate + preset whitelist | MISSING | no channel gate | #577 |
