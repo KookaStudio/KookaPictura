@@ -27,7 +27,7 @@ private slots:
     void curvesEndpointAndDisplay();
     void curvesPencilSmooth();
     void curveDragMergesNeighbour();
-    void curveDragMergesCrossedPoints();
+    void curveDragPastPointKeepsIt();
     void curveDragMergesWithoutCurvesControls();
     void curveMergeKeepsEndpointsAndNumericClamp();
     void jumpSliderJumpsToClickAndTracks();
@@ -189,21 +189,23 @@ void SharedWidgetsTest::curveDragMergesNeighbour()
     curve.enableCurvesControls();
     curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
     QSignalSpy edits(&curve, &pictura::CurveWidget::curveChanged);
-    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 150));
-    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,150 255,255"));
+    dragCurve(curve, curvePixel(130, 180), curvePixel(102, 97));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 102,97 255,255"));
     QCOMPARE(curve.selected(), 1);
     QVERIFY(edits.count() >= 1);
 }
 
-void SharedWidgetsTest::curveDragMergesCrossedPoints()
+void SharedWidgetsTest::curveDragPastPointKeepsIt()
 {
     pictura::CurveWidget curve;
     curve.resize(265, 265);
     curve.enableCurvesControls();
-    curve.setPointsText(QStringLiteral("0,0 80,80 100,100 130,180 255,255"));
-    dragCurve(curve, curvePixel(130, 180), curvePixel(60, 60));
-    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 60,60 255,255"));
-    QCOMPARE(curve.selected(), 1);
+    curve.setPointsText(QStringLiteral("0,0 40,170 128,140 180,220 255,255"));
+    QTest::mousePress(&curve, Qt::LeftButton, Qt::NoModifier, curvePixel(128, 140));
+    QTest::mouseMove(&curve, curvePixel(200, 60));
+    QTest::mouseMove(&curve, curvePixel(150, 77));
+    QTest::mouseRelease(&curve, Qt::LeftButton, Qt::NoModifier, curvePixel(150, 77));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 40,170 150,77 180,220 255,255"));
 }
 
 void SharedWidgetsTest::curveDragMergesWithoutCurvesControls()
@@ -211,8 +213,8 @@ void SharedWidgetsTest::curveDragMergesWithoutCurvesControls()
     pictura::CurveWidget curve;
     curve.resize(265, 265);
     curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
-    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 150));
-    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,150 255,255"));
+    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 100));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 255,255"));
 }
 
 void SharedWidgetsTest::curveMergeKeepsEndpointsAndNumericClamp()
@@ -221,8 +223,8 @@ void SharedWidgetsTest::curveMergeKeepsEndpointsAndNumericClamp()
     curve.resize(265, 265);
     curve.enableCurvesControls();
     curve.setPointsText(QStringLiteral("0,0 100,100 200,200 255,255"));
-    dragCurve(curve, curvePixel(200, 200), curvePixel(255, 200));
-    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 254,200 255,255"));
+    dragCurve(curve, curvePixel(200, 200), curvePixel(255, 255));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 254,255 255,255"));
     QCOMPARE(curve.selected(), 2);
     curve.moveSelected(100, 120);
     QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 101,120 255,255"));

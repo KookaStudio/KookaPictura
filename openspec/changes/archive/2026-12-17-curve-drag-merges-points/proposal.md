@@ -11,10 +11,10 @@ one by dragging, and must delete the extra point by hand.
 
 ## What Changes
 
-- A mouse drag that reaches or crosses a neighbouring non-endpoint control
-  point removes that neighbour; the dragged point stays selected at the drag
-  position. Endpoints are never removed. A drag past an endpoint still clamps,
-  as before.
+- Dragging a point so the cursor overlaps another non-endpoint point's square
+  removes that point; the dragged point stays selected at the drag position.
+  A drag that only passes a neighbour's input, above or below it, removes
+  nothing and clamps as before. Endpoints are never removed.
 - This applies to every `CurveWidget` editor: the Curves dialog, Curves
   Properties, the layer-style Contour editor and Merge to HDR Pro.
 - Numeric Input entry, arrow-key nudges and on-image targeted drags keep the

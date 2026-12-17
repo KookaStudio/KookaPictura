@@ -409,29 +409,26 @@ void CurveWidget::removeAt(int index)
     emit selectionChanged();
 }
 
-bool CurveWidget::absorbCrossed(int input)
+bool CurveWidget::absorbUnder(QPointF cursor)
 {
     if (dragging_ < 0 || dragging_ >= points_.size()) {
         return false;
     }
-    const auto levelAt = [this](int i) { return qRound(points_[i].x() * 255.0); };
-    const int from = levelAt(dragging_);
-    bool absorbed = false;
-    for (int i = int(points_.size()) - 2; i >= 1; --i) {
-        const int at = levelAt(i);
-        if (i == dragging_ || !((from < at && at <= input) || (input <= at && at < from))) {
+    // Squares are drawn 6-8 px wide, so within 6 px on both axes they overlap.
+    constexpr qreal kOverlap = 6.0;
+    for (int i = 1; i < points_.size() - 1; ++i) {
+        const QPointF delta = cursor - toWidget(points_[i]);
+        if (i == dragging_ || std::abs(delta.x()) > kOverlap || std::abs(delta.y()) > kOverlap) {
             continue;
         }
         points_.removeAt(i);
         if (i < dragging_) {
             --dragging_;
         }
-        absorbed = true;
-    }
-    if (absorbed) {
         select(dragging_);
+        return true;
     }
-    return absorbed;
+    return false;
 }
 
 void CurveWidget::moveSelected(int input, int output)
@@ -646,7 +643,7 @@ void CurveWidget::mouseMoveEvent(QMouseEvent* event)
     QPointF pos = fromWidget(event->position());
     if (secondaryControls_) {
         const int input = qBound(0, qRound(pos.x() * 255.0), 255);
-        const bool absorbed = absorbCrossed(input);
+        const bool absorbed = absorbUnder(event->position());
         const QPointF before = points_[selected_];
         moveSelected(input, qBound(0, qRound(pos.y() * 255.0), 255));
         if (absorbed && points_[selected_] == before) {
@@ -657,9 +654,7 @@ void CurveWidget::mouseMoveEvent(QMouseEvent* event)
         return;
     }
     pos = QPointF(qBound(0.0, pos.x(), 1.0), qBound(0.0, pos.y(), 1.0));
-    if (dragging_ > 0 && dragging_ < points_.size() - 1) {
-        absorbCrossed(qRound(pos.x() * 255.0));
-    }
+    absorbUnder(event->position());
     if (dragging_ == 0) {
         pos.setX(points_.first().x());
     } else if (dragging_ == points_.size() - 1) {

@@ -1,10 +1,10 @@
 ## 1. Test sources
 
-- [x] 1.1 Add `tst_shared_widgets` cases for drag merging with and without the Curves controls, multi-point crossing, endpoint survival and the numeric clamp.
+- [x] 1.1 Add `tst_shared_widgets` cases for drag merging with and without the Curves controls, passing a point without overlap, endpoint survival and the numeric clamp.
 
 ## 2. Implementation
 
-- [x] 2.1 Add `CurveWidget::absorbCrossed` and call it from both drag paths in `mouseMoveEvent`.
+- [x] 2.1 Add `CurveWidget::absorbUnder` and call it from both drag paths in `mouseMoveEvent`.
 
 ## 3. Follow-up
 

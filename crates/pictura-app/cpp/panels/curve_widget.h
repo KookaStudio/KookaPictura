@@ -21,7 +21,7 @@ namespace pictura {
 // The Curves editor on a dark face: a histogram, a 4x4 grid, a baseline
 // diagonal, and the monotone cubic-spline curve through its control points.
 // Clicking adds a point (up to the `curv` block's 14) and selects it; dragging
-// moves it, absorbing any non-endpoint point it reaches or crosses; dragging a
+// moves it, merging it into any non-endpoint point it is dropped over; dragging a
 // non-endpoint off the face, Ctrl-clicking it, or Delete removes it. Optional ramps down the left and along the bottom show the
 // output and input tones. Each change emits `curveChanged`.
 class CurveWidget : public QWidget {
@@ -107,9 +107,9 @@ private:
     void interpolate();
     void select(int index);
     void removeAt(int index);
-    // Removes the non-endpoint points between the dragged point's input level
-    // (exclusive) and `input` (inclusive); true when any went.
-    bool absorbCrossed(int input);
+    // Removes the non-endpoint point whose square the cursor overlaps while
+    // dragging another; true when one went.
+    bool absorbUnder(QPointF cursor);
     void drawPencilTo(QPointF position);
     // The square the curve is drawn in, right of / above the ramps; under
     // `useStretchLayout` the whole rectangle there instead.
