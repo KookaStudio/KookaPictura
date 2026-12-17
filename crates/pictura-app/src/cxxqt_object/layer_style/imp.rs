@@ -836,6 +836,49 @@ pub(super) fn layer_style_clear(view: Pin<&mut PictureView>, paths: &QStringList
     )
 }
 
+pub(super) fn layer_effects_can_drop(
+    view: &PictureView,
+    source: &QString,
+    effect: &QString,
+    target: &QString,
+    copy: bool,
+) -> bool {
+    view.rust().session.doc.as_ref().is_some_and(|doc| {
+        pictura_render::can_move_layer_effects(
+            doc,
+            &source.to_string(),
+            &effect.to_string(),
+            &target.to_string(),
+            copy,
+        )
+    })
+}
+
+pub(super) fn layer_effects_drop(
+    mut view: Pin<&mut PictureView>,
+    source: &QString,
+    effect: &QString,
+    target: &QString,
+    copy: bool,
+) -> bool {
+    let (source, effect, target) = (source.to_string(), effect.to_string(), target.to_string());
+    // ponytail: CS6's exact History label for an effect drag is unverified.
+    let label = if copy { "Copy Effects" } else { "Move Effects" };
+    let mut changed = false;
+    view.as_mut().edit(label, |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        changed = pictura_render::move_layer_effects(doc, &source, &effect, &target, copy);
+        if changed {
+            Edit::Full
+        } else {
+            Edit::None
+        }
+    });
+    changed
+}
+
 pub(super) fn layer_style_scale(
     view: Pin<&mut PictureView>,
     paths: &QStringList,

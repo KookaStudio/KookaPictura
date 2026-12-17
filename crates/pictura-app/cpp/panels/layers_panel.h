@@ -217,6 +217,9 @@ public:
     int dragMoveModeAtForTest(const QString& source, const QString& hover, bool above);
     bool dropAtForTest(const QString& source, const QString& hover, bool above);
     bool dropIntoForTest(const QString& source, const QString& hover);
+    // Drop the effect drag of `dragged` (a `/@fx` path) on the centre of the
+    // row at `hover`, `Alt` held when `alt`. True when the tree accepted it.
+    bool dropEffectForTest(const QString& dragged, const QString& hover, bool alt);
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 
@@ -534,6 +537,10 @@ private:
     // row moves the layer (layers_panel_menu.cpp).
     bool canDropRow(const QString& dragged, const QString& target, int mode) const;
     bool dropRow(const QString& dragged, const QString& target, int mode);
+    // Effect drags (#692): whether the layer at `target` takes the dragged
+    // `/@fx` path, and the drop itself (one history state).
+    bool canDropEffect(const QString& dragged, const QString& target, bool copy) const;
+    bool dropEffect(const QString& dragged, const QString& target, bool copy);
     // The synthetic layer-effects rows for `snap`'s styled layers. A layer that
     // first appears styled is appended to `autoExpand` unless `newDocument`.
     QVector<LayerRowNode> appendEffectRows(const layers_api::Snapshot& snap,

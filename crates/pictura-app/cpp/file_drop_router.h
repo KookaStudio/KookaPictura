@@ -44,6 +44,11 @@ public:
     // selection drag that starts on `source`. `within` is the source canvas.
     static bool otherDocumentAt(const QPoint& globalPos, const PictureView* source,
                                 QWidget* within);
+    // The layer an effect drag of `dragged` (a `/@fx` path) dropped at
+    // document point `imagePoint` lands on: the topmost visible layer with
+    // pixels there, when it takes the drop. Empty otherwise (#692).
+    static QString effectDropLayerAt(const PictureView& view, const QString& dragged,
+                                     const QPoint& imagePoint, bool copy);
 
 private:
     // Whether `view` is one of the frame's open document views. Drag MIME data
@@ -53,6 +58,8 @@ private:
     bool routeLayerDrag(QObject* watched, QEvent* event);
     // A Move-tool drag of selected pixels: a new layer in the target (#1770).
     bool routeMovePixelsDrag(QObject* watched, QEvent* event);
+    // A Layers-panel effect drag over its own document's canvas (#692).
+    bool routeEffectDrag(QObject* watched, QEvent* event);
     // The Channels-panel and selection-outline drag branches.
     bool routeChannelDrag(QObject* watched, QEvent* event);
     bool routeSelectionDrag(QObject* watched, QEvent* event);

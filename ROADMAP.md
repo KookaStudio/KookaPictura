@@ -170,6 +170,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
       Effects as Group (#579)
 - [x] Layer Style dialog controls for the advanced-blending toggles (#695)
 - [x] Layer-style Global Light, Create Layers, and Rasterize Layer Style (#580)
+- [x] Drag and `Alt`-drag layer effects between layers and onto the canvas (#692)
 - [x] Bevel Contour, the style dialog's gradient editor, and channel include
       (#581)
 - [x] Auto-Align Layers (#582)

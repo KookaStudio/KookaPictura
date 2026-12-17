@@ -8,11 +8,16 @@
 #include "commands.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QMimeData>
 #include <QtCore/QModelIndex>
 #include <QtGui/QAction>
+#include <QtGui/QDragMoveEvent>
+#include <QtGui/QDropEvent>
 #include <QtGui/QMouseEvent>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QTreeView>
+
+#include <memory>
 
 namespace pictura {
 
@@ -318,6 +323,25 @@ QStringList LayersPanel::dragPathsForSyntheticForTest(const QString& path)
                         Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     QCoreApplication::sendEvent(tree_->viewport(), &release);
     return paths;
+}
+
+bool LayersPanel::dropEffectForTest(const QString& dragged, const QString& hover, bool alt)
+{
+    const QModelIndex index = proxyIndexForPath(hover);
+    if (!index.isValid() || !tree_) {
+        return false;
+    }
+    const QPoint pos = tree_->visualRect(index).center();
+    const Qt::KeyboardModifiers modifiers = alt ? Qt::AltModifier : Qt::NoModifier;
+    std::unique_ptr<QMimeData> mime(makeEffectDragMime(view_, dragged));
+    const Qt::DropActions actions = Qt::MoveAction | Qt::CopyAction;
+    QDragEnterEvent enter(pos, actions, mime.get(), Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QDragMoveEvent move(pos, actions, mime.get(), Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QDropEvent drop(pos, actions, mime.get(), Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &drop);
+    return move.isAccepted() && drop.isAccepted();
 }
 
 bool LayersPanel::clickRowEyeForTest(const QString& path)

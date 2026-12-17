@@ -4,11 +4,13 @@
 #include "layers_panel.h"
 
 #include "api/layers_api.h"
+#include "api/layers_bridge.h"
 #include "layer_style_dialog.h"
 #include "layers_panel_model.h"
 
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
+#include <QtCore/QTimer>
 #include <QtCore/QVector>
 
 namespace pictura {
@@ -82,6 +84,25 @@ void LayersPanel::toggleLists(const QString& path)
             }
         }
     }
+}
+
+bool LayersPanel::canDropEffect(const QString& dragged, const QString& target, bool copy) const
+{
+    return view_
+        && layer_effects_can_drop(*view_, owningLayerPath(dragged), draggedEffectKey(dragged),
+                                  target, copy);
+}
+
+bool LayersPanel::dropEffect(const QString& dragged, const QString& target, bool copy)
+{
+    if (!view_
+        || !layer_effects_drop(*view_, owningLayerPath(dragged), draggedEffectKey(dragged), target,
+                               copy)) {
+        return false;
+    }
+    // Rebuilt after the view finishes the drop.
+    QTimer::singleShot(0, this, [this] { refresh(); });
+    return true;
 }
 
 } // namespace pictura

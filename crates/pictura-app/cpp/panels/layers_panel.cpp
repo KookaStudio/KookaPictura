@@ -258,6 +258,9 @@ LayersPanel::LayersPanel(ColorState* colors, QWidget* parent)
     tree_->setDropValidator([this](const QString& dragged, const QString& target, int mode) {
         return canDropRow(dragged, target, mode);
     });
+    tree_->setEffectDropHandlers(
+        [this](const QString& d, const QString& t, bool copy) { return canDropEffect(d, t, copy); },
+        [this](const QString& d, const QString& t, bool copy) { return dropEffect(d, t, copy); });
     layout->addWidget(tree_, 1);
 
     auto* buttons = new QHBoxLayout();
