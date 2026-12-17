@@ -25,7 +25,7 @@ pub(crate) fn adjustment(layer: &Layer) -> Result<Option<AdjustmentData>, PsdErr
             crate::encode_brightness_contrast(p.brightness, p.contrast)
         }
         Adjustment::HueSaturation(p) => {
-            crate::encode_hue_saturation(p.hue, p.saturation, p.lightness)
+            crate::encode_hue_saturation_params(p).ok_or_else(unsupported)?
         }
         Adjustment::PhotoFilter(p) => {
             crate::encode_photo_filter(p.color, p.density, p.preserve_luminosity)

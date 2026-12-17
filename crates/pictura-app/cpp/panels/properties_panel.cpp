@@ -1110,9 +1110,10 @@ void PropertiesPanel::commit()
     if (view_) {
         adjustment_commit(*view_, title_);
     }
-    // Monochrome changes the page's group set; rebuild after the checkbox's
-    // own signal has returned, so its widget is not deleted mid-emit.
-    if (pendingKey_ == QLatin1String("monochrome")) {
+    // Monochrome and Colorize change the page's controls; rebuild after the
+    // checkbox's own signal has returned, so its widget is not deleted mid-emit.
+    if (pendingKey_ == QLatin1String("monochrome")
+        || pendingKey_ == QLatin1String("colorize")) {
         QTimer::singleShot(0, this, [this] { refresh(); });
     }
 }

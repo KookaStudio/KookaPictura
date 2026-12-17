@@ -71,8 +71,16 @@ pub struct HueSaturationParams {
     pub hue: i16,
     pub saturation: i16,
     pub lightness: i16,
-    /// The colour ranges (Reds … Magentas) that carry an edit; empty when only
-    /// Master is set.
+    /// Absolute Colorize mode (PSD `hue2` flag plus colorization triple).
+    pub colorize: bool,
+    /// Absolute Colorize hue in degrees `0..=360`.
+    pub colorize_hue: i16,
+    /// Absolute Colorize saturation in percent `0..=100`.
+    pub colorize_saturation: i16,
+    /// Colorize lightness in percent `-100..=100`.
+    pub colorize_lightness: i16,
+    /// The colour ranges (Reds … Magentas) that carry an edit or a moved band;
+    /// empty when every range is at its default band with no edit.
     pub ranges: Vec<HueRange>,
 }
 
@@ -81,6 +89,8 @@ pub struct HueSaturationParams {
 /// wrap through 0) and the Hue / Saturation / Lightness applied within it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HueRange {
+    /// Which PSD range record this is: Reds = 0 … Magentas = 5.
+    pub slot: u8,
     pub begin_ramp: i16,
     pub begin_sustain: i16,
     pub end_sustain: i16,

@@ -531,9 +531,11 @@ free	image_adjust_sample	image_adjust_sample	api/filters_bridge.h	pictura_app/sr
 free	image_adjustment_curve	image_adjustment_curve	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_default	image_adjustment_default	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_from_slots	image_adjustment_from_slots	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
+free	image_adjustment_hue_band	image_adjustment_hue_band	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_page	image_adjustment_page	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_set	image_adjustment_set	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_set_curve	image_adjustment_set_curve	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
+free	image_adjustment_set_hue_band	image_adjustment_set_hue_band	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_threshold_histogram	image_adjustment_threshold_histogram	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_adjustment_vibrance_auto	image_adjustment_vibrance_auto	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_adjust.cxxqt.h
 free	image_apply_image_apply	image_apply_image_apply	api/filters_bridge.h	pictura_app/src/cxxqt_object/image_apply_image.cxxqt.h

@@ -128,6 +128,10 @@ fn covered() -> Vec<Adjustment> {
             hue: 25,
             saturation: 35,
             lightness: -12,
+            colorize: false,
+            colorize_hue: 0,
+            colorize_saturation: 0,
+            colorize_lightness: 0,
             ranges: Vec::new(),
         }),
         Adjustment::Vibrance(VibranceParams {

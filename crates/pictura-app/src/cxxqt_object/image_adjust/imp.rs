@@ -329,6 +329,40 @@ pub(super) fn image_adjustment_set_curve(block: &[u8], channel: i32, points: &QS
     to_block(edited)
 }
 
+pub(super) fn image_adjustment_hue_band(block: &[u8], range: i32) -> QString {
+    let band = from_block(block).and_then(|data| {
+        let range = usize::try_from(range).ok()?;
+        pictura_render::hue_saturation_band(&data, range)
+    });
+    QString::from(
+        band.map(|band| {
+            band.iter()
+                .map(|v| v.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
+        .as_str(),
+    )
+}
+
+pub(super) fn image_adjustment_set_hue_band(
+    block: &[u8],
+    range: i32,
+    begin_ramp: i32,
+    begin_sustain: i32,
+    end_sustain: i32,
+    end_ramp: i32,
+) -> Vec<u8> {
+    let band = [begin_ramp, begin_sustain, end_sustain, end_ramp]
+        .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
+    let edited = (|| {
+        let range = usize::try_from(range).ok()?;
+        pictura_render::set_hue_saturation_band(&from_block(block)?, range, band)
+    })();
+    to_block(edited)
+}
+
 /// Run `adjustment` on the active layer (a preview over `region` when given)
 /// and refresh the canvas; records `label` on a commit.
 pub(super) fn run(

@@ -261,7 +261,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 | P-IMG-03 | Curves | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Secondary controls implemented; CMYK/Lab and histogram display are approximations | #561 |
 | P-IMG-04 | Exposure | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
 | P-IMG-05 | Vibrance | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Auto uses a bounded sample and presets use Pictura format | #564 |
-| P-IMG-06 | Hue/Saturation | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Colorize, range-band editing, eyedroppers, and on-image tool remain | #573 |
+| P-IMG-06 | Hue/Saturation | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src; crates/pictura-app/cpp/hue_saturation_dialog.cpp; crates/pictura-app/cpp/panels/color_range_bar.cpp | automated:tst_hue_saturation_controls::colorizePreviewsAndApplies | Colorize, range-band editing, eyedroppers, on-image tool, and Colorize presets ship; Colorize and range blending are approximations | #573 |
 | P-IMG-07 | Colour Balance | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | #572 |
 | P-IMG-08 | Black & White | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
 | P-IMG-09 | Photo Filter | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |
