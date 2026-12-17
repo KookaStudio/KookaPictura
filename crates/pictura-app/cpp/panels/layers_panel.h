@@ -231,8 +231,12 @@ public:
     QColor rowHoverColorForTest(const QString& path, bool hovered) const;
     // Start a mouse drag on the row at `path` and drop nothing: the banner
     // window's texts as the drop action goes Move, Copy, Move (empty when no
-    // banner window shows). `largestCursor` grows to the drag's cursor sizes.
-    QStringList effectDragBannerTextsForTest(const QString& path, QSize* largestCursor);
+    // banner window shows). `largestImage` grows to every image the drag itself
+    // attaches to the pointer: its cursors and its drag pixmap.
+    QStringList effectDragBannerTextsForTest(const QString& path, QSize* largestImage);
+    // Hover the effect at `dragged` over the row at `hover`: the path of the row
+    // the drop outline frames (empty when the row refuses the drop).
+    QString effectDropOutlineForTest(const QString& dragged, const QString& hover, bool alt);
     bool ctrlClickThumbnailForTest(const QString& path);
     bool inlineEditorOpenForTest() const;
 

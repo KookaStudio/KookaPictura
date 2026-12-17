@@ -1,6 +1,6 @@
 ## 1. Test sources
 
-- [x] 1.1 Add `tst_layers_effect_drag::altSwapsTheBannerCursor`.
+- [x] 1.1 Add `tst_layers_effect_drag::altSwapsTheBannerText` (named `altSwapsTheBannerCursor` until `effect-drag-banner-window`).
 
 ## 2. Implementation
 
@@ -9,4 +9,4 @@
 ## 3. Follow-up
 
 - [x] 3.1 Compile and run the affected tests and repository gates.
-- [ ] 3.2 Archive this change.
+- [x] 3.2 Archive this change.

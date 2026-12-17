@@ -784,6 +784,7 @@ public:
         }
         return dropMode_ == 2 ? 2 : 1;
     }
+    QRect dropRectForTest() const { return dropRect_; }
     int dropModeAtForTest(const QPoint& pos) const
     {
         int mode = 0;
@@ -829,10 +830,7 @@ protected:
             || !index.data(SyntheticRole).toBool()) {
             return;
         }
-        QModelIndex layer = index.parent();
-        while (layer.isValid() && layer.data(SyntheticRole).toBool()) {
-            layer = layer.parent();
-        }
+        const QModelIndex layer = owningLayerIndex(index);
         if (layer.isValid()) {
             // Set current before selecting: the panel's writeTarget() ignores a
             // selection change while the current row is still synthetic, and a
@@ -958,7 +956,7 @@ protected:
                 event->ignore();
                 return;
             }
-            dropRect_ = visualRect(indexAt(pos));
+            dropRect_ = visualRect(owningLayerIndex(indexAt(pos)));
             dropMode_ = 2;
             viewport()->update();
             event->setDropAction(action);
@@ -1059,6 +1057,15 @@ public:
     }
 
 private:
+    // The layer row that `index` belongs to: itself unless it is synthetic.
+    static QModelIndex owningLayerIndex(QModelIndex index)
+    {
+        while (index.isValid() && index.data(SyntheticRole).toBool()) {
+            index = index.parent();
+        }
+        return index;
+    }
+
     // The paths a drag would carry. A filter row (a /@sf/ child), an effect
     // row or the Effects bar (/@fx) drags itself; the Smart Filters header is
     // not draggable, so it returns empty instead of dragging the redirected

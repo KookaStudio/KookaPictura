@@ -3528,7 +3528,10 @@ effect set. A drag SHALL NOT carry Blending Options. A move SHALL remove the
 dragged effect, or every effect for the Effects bar, from the source layer.
 
 The Background, a group, a layer with Lock All set, and the source layer's own
-rows SHALL refuse the drop. A refused drop SHALL change nothing. An accepted drop
+rows SHALL refuse the drop. A copy that would leave the target unchanged SHALL
+be refused. While an effect drag is over a row of a layer that accepts it, that
+layer's own row SHALL be outlined, also when the pointer is over one of its
+effect rows; a refused target SHALL show no outline. A refused drop SHALL change nothing. An accepted drop
 SHALL record exactly one history state, and undoing that state SHALL restore
 both layers.
 
@@ -3592,6 +3595,16 @@ nothing.
 - **WHEN** the user drops an effect on a canvas point where no visible layer has pixels, or where the topmost such layer is the source
 - **THEN** the document is unchanged and no history state is recorded
 
+#### Scenario: A copy that changes nothing is refused [lpr_fx_drag_same]
+
+- **WHEN** B already has exactly A's effects and the user `Alt`-drags A's Effects bar over B and drops it
+- **THEN** B shows no drop outline, the drop is refused, and no history state is recorded
+
+#### Scenario: The outline frames the layer that receives the effects [lpr_fx_drag_outline]
+
+- **WHEN** the user drags A's Drop Shadow over B's Outer Glow row
+- **THEN** B's layer row is outlined, not its Outer Glow row
+
 ### Requirement: Effect row drag feedback
 
 The `Effects` row and each layer-effect row SHALL highlight while the pointer is
@@ -3603,9 +3616,10 @@ pointer SHALL name the action and the dragged row: `Move Effects` for the
 effect row, and `Copy` in place of `Move` while the drop would copy. Pressing or releasing
 `Alt` during the drag SHALL switch the banner between `Move` and `Copy` along
 with the drop action where the platform lets the application place a window at
-the pointer; elsewhere the banner SHALL keep the wording it started with. The
-banner SHALL NOT be part of the mouse cursor, SHALL NOT receive pointer input,
-and SHALL disappear when the drag ends.
+the pointer; on those platforms the banner SHALL NOT be part of the mouse cursor or
+the drag image. Elsewhere (Wayland and macOS) the banner SHALL be the drag image
+and SHALL keep the wording it started with. The banner SHALL NOT receive pointer
+input and SHALL disappear when the drag ends.
 
 #### Scenario: Effect rows highlight under the pointer [lpr_fx_hover]
 
@@ -3629,5 +3643,5 @@ and SHALL disappear when the drag ends.
 
 #### Scenario: The drag cursor stays small [lpr_fx_banner_cursor]
 
-- **WHEN** the user drags an effect row while the banner shows
-- **THEN** the mouse cursor for every drop action is at most 64 by 64 pixels
+- **WHEN** the user drags an effect row on a platform where the banner is a window at the pointer
+- **THEN** the mouse cursor for every drop action, and any drag image, is at most 64 by 64 pixels

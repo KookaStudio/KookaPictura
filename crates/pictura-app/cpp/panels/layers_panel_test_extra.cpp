@@ -350,6 +350,33 @@ bool LayersPanel::dropEffectForTest(const QString& dragged, const QString& hover
     return move.isAccepted() && drop.isAccepted();
 }
 
+QString LayersPanel::effectDropOutlineForTest(const QString& dragged, const QString& hover,
+                                              bool alt)
+{
+    const QModelIndex index = proxyIndexForPath(hover);
+    if (!index.isValid() || !tree_) {
+        return {};
+    }
+    tree_->scrollTo(index);
+    const QPoint pos = tree_->visualRect(index).center();
+    const Qt::KeyboardModifiers modifiers = alt ? Qt::AltModifier : Qt::NoModifier;
+    std::unique_ptr<QMimeData> mime(makeEffectDragMime(view_, dragged));
+    const Qt::DropActions actions = Qt::MoveAction | Qt::CopyAction;
+    QDragEnterEvent enter(pos, actions, mime.get(), Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QDragMoveEvent move(pos, actions, mime.get(), Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    const QRect outline = tree_->dropRectForTest();
+    QDragLeaveEvent leave;
+    QCoreApplication::sendEvent(tree_->viewport(), &leave);
+    for (const QString& path : {hover, owningLayerPath(hover)}) {
+        if (!outline.isEmpty() && tree_->visualRect(proxyIndexForPath(path)) == outline) {
+            return path;
+        }
+    }
+    return {};
+}
+
 QString LayersPanel::mouseDragEffectForTest(const QString& path, const QString& hover, bool alt,
                                             bool* dropped)
 {
@@ -391,7 +418,7 @@ QString LayersPanel::mouseDragEffectForTest(const QString& path, const QString& 
     return banner;
 }
 
-QStringList LayersPanel::effectDragBannerTextsForTest(const QString& path, QSize* largestCursor)
+QStringList LayersPanel::effectDragBannerTextsForTest(const QString& path, QSize* largestImage)
 {
     const QModelIndex index = proxyIndexForPath(path);
     if (!index.isValid() || !tree_ || !delegate_) {
@@ -414,8 +441,9 @@ QStringList LayersPanel::effectDragBannerTextsForTest(const QString& path, QSize
             texts.push_back(banner->accessibleName());
         }
         for (const Qt::DropAction action : {Qt::MoveAction, Qt::CopyAction, Qt::IgnoreAction}) {
-            *largestCursor = largestCursor->expandedTo(drag->dragCursor(action).size());
+            *largestImage = largestImage->expandedTo(drag->dragCursor(action).size());
         }
+        *largestImage = largestImage->expandedTo(drag->pixmap().size());
         return Qt::IgnoreAction;
     });
     const QPoint at = delegate_->nameRect(tree_->visualRect(index), index).center();

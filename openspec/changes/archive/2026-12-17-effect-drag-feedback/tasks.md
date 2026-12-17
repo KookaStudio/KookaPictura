@@ -11,4 +11,4 @@
 ## 3. Follow-up
 
 - [x] 3.1 Compile and run the affected tests and repository gates.
-- [ ] 3.2 Archive this change.
+- [x] 3.2 Archive this change.

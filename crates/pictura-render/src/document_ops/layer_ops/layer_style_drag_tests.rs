@@ -151,6 +151,29 @@ fn a_full_repeatable_type_refuses_another_instance() {
 }
 
 #[test]
+fn a_copy_that_changes_nothing_is_refused_on_hover_too() {
+    let mut d = doc();
+    set(layer_mut(&mut d, "1"), "outerGlow.on", 1.0);
+    for effect in ["outerGlow", ""] {
+        assert!(can_move_layer_effects(&d, "1", effect, "2", true));
+        assert!(move_layer_effects(&mut d, "1", effect, "2", true));
+        let before = layer(&d, "2").clone();
+        assert!(
+            !can_move_layer_effects(&d, "1", effect, "2", true),
+            "{effect:?}"
+        );
+        assert!(!move_layer_effects(&mut d, "1", effect, "2", true));
+        assert_eq!(layer(&d, "2"), &before);
+    }
+    assert!(can_move_layer_effects(&d, "1", "outerGlow", "2", false));
+    assert!(move_layer_effects(&mut d, "1", "outerGlow", "2", false));
+    assert!(
+        !has(&d, "1", "outerGlow"),
+        "a move still empties the source"
+    );
+}
+
+#[test]
 fn effects_bar_move_replaces_style_not_blending() {
     let mut d = doc();
     let b = layer_mut(&mut d, "2");

@@ -38,6 +38,8 @@ private slots:
     void mouseDragEffectRowShowsBanner();
     void altSwapsTheBannerText();
     void dragCursorStaysHardwareSized();
+    void dropOutlineFramesTheOwningLayer();
+    void copyThatChangesNothingIsRefused();
     void copyingAnEffectAgainNumbersTheInstances();
 
 private:
@@ -291,14 +293,43 @@ void LayersEffectDragTest::altSwapsTheBannerText()
     }
 }
 
+// Fails when the banner goes back into a drag cursor or the drag pixmap.
 void LayersEffectDragTest::dragCursorStaysHardwareSized()
 {
     setupLayers();
-    QSize cursor(0, 0);
-    QVERIFY(!panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &cursor)
+    QSize image(0, 0);
+    QVERIFY(!panel_->effectDragBannerTextsForTest(QStringLiteral("1/@fx/dropShadow"), &image)
                  .isEmpty());
-    QVERIFY2(cursor.width() <= 64 && cursor.height() <= 64,
-             qPrintable(QStringLiteral("%1x%2").arg(cursor.width()).arg(cursor.height())));
+    QVERIFY2(image.width() <= 64 && image.height() <= 64,
+             qPrintable(QStringLiteral("%1x%2").arg(image.width()).arg(image.height())));
+}
+
+void LayersEffectDragTest::dropOutlineFramesTheOwningLayer()
+{
+    setupLayers();
+    setEffect(QStringLiteral("2"), QStringLiteral("outerGlow.on"), 1.0);
+    pictura::layer_style_commit(*view_, QStringLiteral("Layer Style"));
+    panel_->refresh();
+    QCoreApplication::processEvents();
+    const QString dragged = QStringLiteral("1/@fx/dropShadow");
+    for (const QString& hover : {QStringLiteral("2"), QStringLiteral("2/@fx"),
+                                 QStringLiteral("2/@fx/outerGlow")}) {
+        QVERIFY2(panel_->rowExistsForTest(hover), qPrintable(hover));
+        QCOMPARE(panel_->effectDropOutlineForTest(dragged, hover, false), QStringLiteral("2"));
+    }
+    QCOMPARE(panel_->effectDropOutlineForTest(dragged, QStringLiteral("1/@fx"), false), QString());
+}
+
+void LayersEffectDragTest::copyThatChangesNothingIsRefused()
+{
+    setupLayers();
+    const QString bar = QStringLiteral("1/@fx");
+    QVERIFY(panel_->dropEffectForTest(bar, QStringLiteral("2"), true));
+    QCoreApplication::processEvents();
+    const int states = view_->history_count();
+    QCOMPARE(panel_->effectDropOutlineForTest(bar, QStringLiteral("2"), true), QString());
+    QVERIFY(!panel_->dropEffectForTest(bar, QStringLiteral("2"), true));
+    QCOMPARE(view_->history_count(), states);
 }
 
 void LayersEffectDragTest::copyingAnEffectAgainNumbersTheInstances()
