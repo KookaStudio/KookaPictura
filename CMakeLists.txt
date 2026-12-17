@@ -376,6 +376,8 @@ qt_add_lrelease(
     TS_FILES
         translations/pictura_de.ts
         translations/pictura_fi.ts
+        translations/pictura_ar.ts
+        translations/pictura_he.ts
     OPTIONS -nounfinished
     QM_FILES_OUTPUT_VARIABLE pictura_qm_files
 )

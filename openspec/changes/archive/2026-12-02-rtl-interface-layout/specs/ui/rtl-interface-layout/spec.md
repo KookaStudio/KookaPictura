@@ -8,14 +8,18 @@ Support right-to-left interface languages without changing document-space intera
 
 ### Requirement: Interface direction follows the active language
 
-The shell SHALL use the text direction of the successfully installed UI catalog at startup, independent of the system numeric locale. Source English and the existing bundled languages SHALL use left-to-right layout. An unavailable or invalid imported selection SHALL use the direction of the actual fallback language. Self-test SHALL retain left-to-right English behavior. Changes to a saved language SHALL apply after restart.
+The shell SHALL use the text direction of the successfully installed UI catalog at startup, independent of the system numeric locale. Source English, German, and Finnish SHALL use left-to-right layout; bundled and imported Arabic and Hebrew SHALL use right-to-left layout. An unavailable or invalid imported selection SHALL use the direction of the actual fallback language. Self-test SHALL retain left-to-right English behavior. Changes to a saved language SHALL apply after restart.
 
 #### Scenario: Imported RTL catalog applies after restart [rtl_import]
 - **WHEN** a valid imported Arabic or Hebrew catalog is selected and the application restarts
 - **THEN** the translated interface uses right-to-left direction and missing messages fall back to English
 
+#### Scenario: Bundled Arabic and Hebrew catalogs apply at startup [rtl_bundled]
+- **WHEN** the bundled Arabic or Hebrew catalog is selected explicitly or through the system UI language and the application starts
+- **THEN** the translated interface uses right-to-left direction with the selected bundled catalog
+
 #### Scenario: LTR and fallback reset direction [rtl_fallback]
-- **WHEN** an English, German, or Finnish interface is selected, or an imported RTL catalog becomes unavailable and the fallback is LTR
+- **WHEN** an English, German, or Finnish interface is selected, or an unavailable or invalid import falls back to an LTR language
 - **THEN** the shell uses left-to-right direction regardless of the system UI direction
 
 #### Scenario: Self-test is deterministic [rtl_selftest]

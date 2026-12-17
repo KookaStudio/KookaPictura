@@ -13,4 +13,8 @@
 ## 3. Integration
 
 - [x] 3.1 Run the planned Qt suites and project guards in the assigned build lane and perform the native RTL smoke checks.
-- [x] 3.2 Review ROADMAP and PARITY, retain #1488 as partial pending bundled catalog coverage, and archive this change after verification.
+- [x] 3.2 Review ROADMAP and PARITY, mark #1488 complete after bundled catalog coverage ships, and archive this change after verification.
+
+## 4. Bundled RTL catalogs
+
+- [x] 4.1 Ship `translations/pictura_ar.ts` and `translations/pictura_he.ts`, wire them into startup direction, Preferences, CMake, and the refresh script, and add Qt Test coverage.

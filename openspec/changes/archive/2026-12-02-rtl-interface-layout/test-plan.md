@@ -3,7 +3,8 @@
 | Scenario | Steps | Expected result | Coverage |
 | --- | --- | --- | --- |
 | rtl_import | Import a generated RTL TS, save selection, reload preferences and construct a frame through the production startup installer. | QApplication and frame are RTL, translation is active and untranslated text is English; native restart is covered below. | `tst_rtl_interface_layout::importedRtl` |
-| rtl_fallback | Select each LTR language and missing and invalid imported catalogs under an RTL system. | Actual fallback determines LTR direction. | `tst_rtl_interface_layout::fallbackDirection` |
+| rtl_fallback | Select each LTR language and missing and invalid imported catalogs under an RTL system, and switch from bundled RTL back to LTR. | Actual fallback determines LTR direction and unavailable imports follow the system RTL bundle. | `tst_rtl_interface_layout::fallbackDirection`, `tst_rtl_interface_layout::bundledLanguageFallback` |
+| rtl_bundled | Check bundled Arabic and Hebrew entries in available UI languages and select them explicitly and through system language preferences. | Bundled catalogs are present, translate UI text, and apply RTL from explicit and system selection. | `tst_rtl_interface_layout::bundledRtlCatalogs`, `tst_rtl_interface_layout::systemRtlSelection`, `tst_ui_localization::bundledRtlLanguagesApplyLive` |
 | rtl_selftest | Invoke the production startup helper in self-test mode under RTL and launch self-test with an RTL environment. | Startup selects LTR and self-test succeeds with English output. | `tst_rtl_interface_layout::selfTestDirection` |
 | rtl_chrome | Construct equivalent RTL/LTR frames. | Menu, toolbox and dock geometry mirror, identities remain. | `tst_rtl_interface_layout::chromeMirrors` |
 | rtl_canvas | Compare document and Blur Gallery canvases at equal geometry, zoom and offset in both directions; move their scrollbars. | Pointer mapping, rulers and pan direction match. | `tst_rtl_interface_layout::canvasInvariant` |

@@ -67,7 +67,7 @@ proposal, design, and test plan.
   `install-qt-action`) already ship them. Configuration fails naming the missing
   package when they are absent.
 - Qt 6 LinguistTools from the same Qt SDK. CMake uses its `lrelease` tool to
-  compile and embed the German and Finnish catalogs.
+  compile and embed the German, Finnish, Arabic, and Hebrew catalogs.
 - CMake >= 3.24, Ninja, and the `lld` linker (C++ links use `mold` instead when
   the compiler accepts `-fuse-ld=mold`).
 - Little CMS 2 development headers (`liblcms2-dev`). The C++ binary links
@@ -115,17 +115,18 @@ C++ cross-file references look fuzzy, reconfigure.
 
 ### Localizing the interface
 
-German and Finnish each have a Qt Linguist source file in `translations/`.
-To refresh their message lists, run the extraction script with the `lupdate`
-from your Qt SDK. It scans the Qt shell and includes labels from the Rust
-command and tool tables.
+German, Finnish, Arabic, and Hebrew each have a Qt Linguist source file in
+`translations/`. German and Finnish use left-to-right layout; Arabic and Hebrew
+use right-to-left layout. To refresh their message lists, run the extraction
+script with the `lupdate` from your Qt SDK. It scans the Qt shell and includes
+labels from the Rust command and tool tables.
 
 ```bash
 python3 scripts/update-translations.py --lupdate /path/to/qt/bin/lupdate
 ```
 
 Add `--check` to check coverage, placeholders, and file patterns without
-updating either catalog.
+updating any catalog.
 
 For a community translation, open a copy of a catalog in Qt Linguist and set
 its target language. Keep the Pictura contexts, English source strings, and
