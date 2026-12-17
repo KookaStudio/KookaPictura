@@ -22,6 +22,8 @@ class QToolButton;
 
 namespace pictura {
 
+QIcon shapePathMenuIcon(int glyph);
+
 class ToolController;
 class BrushPresetPicker;
 class NumericField;
@@ -167,7 +169,11 @@ private:
     // options_bar_eyedropper.cpp: the Eyedropper's Sample Size / Sample / ring.
     QWidget* buildEyedropperPage(ToolId id);
     void buildShapeAppearance(QWidget* page, QHBoxLayout* layout, const ShapeUpdate& update,
-                              ShapeSyncs& syncs);
+                              ShapeSyncs& syncs,
+                              const std::function<ShapeOptions()>& read = {},
+                              const std::function<bool()>& canEdit = {});
+    void buildPathShapeControls(ToolId id, QWidget* page, QHBoxLayout* layout);
+    void buildPenComponentCommands(ToolId id, QWidget* page, QHBoxLayout* layout);
     QToolButton* buildShapeGeometryButton(ToolId id, QWidget* page, const ShapeUpdate& update,
                                           ShapeSyncs& syncs);
     QToolButton* buildShapePicker(QWidget* page, const ShapeUpdate& update, ShapeSyncs& syncs);

@@ -556,6 +556,9 @@ void PanelHost::wireStaticPanels()
         if (characterStylesPanel_) {
             characterStylesPanel_->refresh();
         }
+        if (pathsPanel_) {
+            pathsPanel_->refresh();
+        }
         emit layerSelectionChanged();
     });
 }
