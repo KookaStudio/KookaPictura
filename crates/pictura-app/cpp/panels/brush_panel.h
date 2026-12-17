@@ -2,6 +2,7 @@
 
 #include <QtCore/QHash>
 #include <QtGui/QImage>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QWidget>
 
 #include "tool_options.h"
