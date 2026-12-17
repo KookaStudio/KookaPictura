@@ -861,14 +861,16 @@ void BrushPresetPicker::newBrushPreset()
     const QByteArray& sampled = paint_->sampledPreset();
     const ::rust::Slice<const std::uint8_t> sampleSlice{
         reinterpret_cast<const std::uint8_t*>(sampled.constData()), size_t(sampled.size())};
-    const QByteArray bytes = brush_preset_from_tip(
+    const ::rust::Vec<std::uint8_t> encoded = brush_preset_from_tip(
         name, tip, size, edge, dialog.includeToolSettings(), dialog.includeColor(), color,
         sampleSlice);
-    if (bytes.isEmpty()) {
+    if (encoded.empty()) {
         QMessageBox::warning(window(), tr("New Brush"),
                              tr("Could not create the brush preset."));
         return;
     }
+    const QByteArray bytes(reinterpret_cast<const char*>(encoded.data()),
+                           qsizetype(encoded.size()));
     const auto result = readPresetLibrary(PresetType::Brushes, QStringLiteral("kpset"), bytes);
     QString error;
     if (!result.ok || result.rows.isEmpty()
