@@ -21,7 +21,7 @@ mod patterns;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
-use brush_tip::intern_brush_tip;
+use brush_tip::{brush_preset_from_tip, intern_brush_tip};
 use clone_overlay::*;
 use imp::*;
 use patterns::*;
@@ -513,6 +513,20 @@ pub mod ffi {
         /// `edge`² transparent square, scaled down to fit, packed RGBA8888:
         /// the brush preset picker's thumbnails.
         fn brush_dab_preview(tip: &PaintTip, edge: i32) -> Vec<u8>;
+
+        /// Native Brushes library bytes for a new brush preset from `tip`, or
+        /// empty on refusal. Reuses `sampled` native bytes' coverage when set.
+        #[allow(clippy::too_many_arguments)]
+        fn brush_preset_from_tip(
+            name: &QString,
+            tip: &PaintTip,
+            size: i32,
+            edge: i32,
+            include_settings: bool,
+            include_color: bool,
+            color: &QString,
+            sampled: &[u8],
+        ) -> Vec<u8>;
 
         /// The number of built-in patterns.
         fn stamp_pattern_count() -> i32;

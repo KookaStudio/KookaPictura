@@ -1,6 +1,10 @@
 //! Sampled brush tips from Brushes library rows.
 
-use pictura_codec::preset_library::{decode, Format, Kind, Payload};
+use cxx_qt_lib::QString;
+use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
+use pictura_codec::preset_library::{
+    decode, encode_native, Brush, Format, Kind, Library, Payload, Preset,
+};
 use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip};
 use pictura_paint::stroke::SampledTip;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -27,6 +31,118 @@ pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
         })),
         _ => None,
     }
+}
+
+/// Native Brushes library bytes for a new preset from the current tip. A
+/// sampled selection reuses its stored coverage; otherwise one clean dab of
+/// `tip` is rasterised at `edge` px. `size` is the preset's applied diameter,
+/// and `color`/`tip` are stored only when their include flags are set.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn brush_preset_from_tip(
+    name: &QString,
+    tip: &PaintTip,
+    size: i32,
+    edge: i32,
+    include_settings: bool,
+    include_color: bool,
+    color: &QString,
+    sampled: &[u8],
+) -> Vec<u8> {
+    let name = name.to_string();
+    let name = name.trim();
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let size = size.clamp(1, 5000);
+    let (width, height, coverage) = if sampled.is_empty() {
+        let edge = edge.clamp(1, 2500);
+        let mut cfg = super::imp::tip_config(tip);
+        cfg.diameter = edge as u32;
+        cfg.spacing = pictura_paint::spacing::SpacingMode::Fixed(100);
+        cfg.scatter = 0;
+        cfg.count = 1;
+        cfg.size_jitter = 0;
+        cfg.angle_jitter = 0;
+        cfg.roundness_jitter = 0;
+        cfg.dynamics = Default::default();
+        cfg.media_tip = media_config(tip);
+        let centre = pictura_paint::StrokeSample {
+            x: edge as f32 / 2.0,
+            y: edge as f32 / 2.0,
+            pressure: 1.0,
+        };
+        let rgba = super::imp::white_preview(cfg, edge, edge, &[centre]);
+        let coverage = rgba.chunks_exact(4).map(|px| px[3]).collect();
+        (edge as u32, edge as u32, coverage)
+    } else {
+        let Ok(mut parsed) = decode(Kind::Brushes, Format::Native, sampled) else {
+            return Vec::new();
+        };
+        let Some(row) = parsed.library.entries.pop() else {
+            return Vec::new();
+        };
+        match row.payload {
+            Payload::Brush(brush) => (brush.width, brush.height, brush.coverage),
+            _ => return Vec::new(),
+        }
+    };
+    let mut tip_items = vec![(
+        ActionKey::Code(*b"Dmtr"),
+        ActionValue::Double(f64::from(size)),
+    )];
+    if include_settings {
+        tip_items.push((
+            ActionKey::Code(*b"Spcn"),
+            ActionValue::Double(f64::from(tip.spacing)),
+        ));
+        tip_items.push((
+            ActionKey::Code(*b"Angl"),
+            ActionValue::Double(f64::from(tip.angle)),
+        ));
+        tip_items.push((
+            ActionKey::Code(*b"Rndn"),
+            ActionValue::Double(f64::from(tip.roundness)),
+        ));
+    }
+    let mut settings_items = vec![(
+        ActionKey::Code(*b"Brsh"),
+        ActionValue::Descriptor(Box::new(ActionDescriptor {
+            name: String::new(),
+            class: ActionClass {
+                name: String::new(),
+                id: ActionKey::Code(*b"Brsh"),
+            },
+            items: tip_items,
+        })),
+    )];
+    if include_color {
+        settings_items.push((
+            ActionKey::Code(*b"Clr "),
+            ActionValue::Text(color.to_string()),
+        ));
+    }
+    let brush = Brush {
+        width,
+        height,
+        coverage,
+        settings: ActionDescriptor {
+            name: String::new(),
+            class: ActionClass {
+                name: String::new(),
+                id: ActionKey::Code(*b"Brsh"),
+            },
+            items: settings_items,
+        },
+    };
+    encode_native(&Library {
+        kind: Kind::Brushes,
+        entries: vec![Preset {
+            name: name.to_owned(),
+            payload: Payload::Brush(brush),
+            opaque: Vec::new(),
+        }],
+    })
+    .unwrap_or_default()
 }
 
 /// The sampled tip of one native Brushes library row, or `None` when the row

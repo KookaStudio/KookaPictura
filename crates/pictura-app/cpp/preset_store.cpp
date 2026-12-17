@@ -350,6 +350,29 @@ PresetImport readPresetFile(const QString& path, PresetType type)
     return readPresetLibrary(type, QFileInfo(path).suffix(), bytes);
 }
 
+namespace {
+
+// A Brushes row appended from a caller may carry only its native bytes; give
+// it the same preview and parsed values loading it from disk would produce.
+void fillMissingBrushPreviews(PresetRows& rows)
+{
+    for (auto& row : rows) {
+        if (!row.preview.isNull() || row.native.isEmpty()
+            || row.values.value(QStringLiteral("index")).toInt(-1) >= 0) {
+            continue;
+        }
+        const auto report = readPresetLibrary(PresetType::Brushes, QStringLiteral("kpset"), row.native);
+        if (report.ok && !report.rows.isEmpty()) {
+            row.preview = report.rows.first().preview;
+            if (row.values.isEmpty()) {
+                row.values = report.rows.first().values;
+            }
+        }
+    }
+}
+
+} // namespace
+
 bool savePresetFile(const QString& path, PresetType type, const PresetRows& rows, QString* error)
 {
     QByteArray bytes;
@@ -476,6 +499,9 @@ const PresetRows& PresetStore::rows(PresetType type) const { return lists_.at(in
 
 bool PresetStore::replace(PresetType type, PresetRows rows, QString* error)
 {
+    if (type == PresetType::Brushes) {
+        fillMissingBrushPreviews(rows);
+    }
     QByteArray bytes;
     if (!encode(type, QStringLiteral("kpset"), rows, &bytes, error) || !publish({{type, bytes}}, error)) {
         return false;

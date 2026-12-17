@@ -74,3 +74,15 @@ The Actions recorder SHALL refuse a stroke for an erodible or spray tip when the
 
 - **WHEN** Actions recording is enabled and an erodible or spray stroke paints
 - **THEN** the recorder reports that the stroke has no replay representation and does not append a round-brush step
+
+### Requirement: Saved sampled presets show their stored thumbnail
+
+A sampled brush preset saved through Define Brush Preset or New Brush SHALL
+show a thumbnail derived from its stored coverage in the Brushes library, the
+Brush Preset picker grid, and the Brush panel preview. The thumbnail and
+coverage SHALL survive saving and reopening the native preset library.
+
+#### Scenario: A saved sampled preset keeps its preview and paints
+
+- **WHEN** a dark asymmetric selection is defined as a brush and the saved preset is chosen in the picker, also after reloading the library
+- **THEN** the picker tile and Brush panel preview show the coverage thumbnail and painting stamps the stored asymmetric coverage
