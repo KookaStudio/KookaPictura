@@ -306,9 +306,10 @@ BrushPanel::BrushPanel(QWidget* parent)
     scroll->setWidget(content);
     outer->addWidget(scroll);
     auto* layout = new QVBoxLayout(content);
-    auto* presets = new QPushButton(tr("Brush Presets"), this);
-    presets->setEnabled(false);
-    presets->setToolTip(tr("Brush Presets: not implemented yet"));
+    presetsButton_ = new QPushButton(tr("Brush Presets"), this);
+    presetsButton_->setObjectName(QStringLiteral("brushPresetsButton"));
+    presetsButton_->setToolTip(tr("Open the Brush Preset picker"));
+    connect(presetsButton_, &QPushButton::clicked, this, &BrushPanel::brushPresetsRequested);
 
     auto* body = new QHBoxLayout();
     body->setObjectName(QStringLiteral("brushPanelBody"));
@@ -516,7 +517,7 @@ BrushPanel::BrushPanel(QWidget* parent)
     preview_->setAlignment(Qt::AlignCenter);
     preview_->setObjectName(QStringLiteral("brushTipPreview"));
 
-    layout->addWidget(presets, 0, Qt::AlignLeft);
+    layout->addWidget(presetsButton_, 0, Qt::AlignLeft);
     layout->addLayout(body, 1);
     layout->addWidget(preview_);
 
@@ -1050,8 +1051,9 @@ void BrushPanel::refreshPreview()
     const int w = std::max(preview_->width(), 120);
     const int h = preview_->height();
     if (!paint_->sampledPreview().isNull()) {
-        preview_->setPixmap(QPixmap::fromImage(paint_->sampledPreview()).scaled(
-            w, h - 8, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        preview_->setPixmap(
+            QPixmap::fromImage(brushPreviewInk(paint_->sampledPreview(), tipInk(*this)))
+                .scaled(w, h - 8, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         return;
     }
     const ::rust::Vec<std::uint8_t> rgba = brush_tip_preview(tip, w, h);

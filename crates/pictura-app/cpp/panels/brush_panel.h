@@ -34,8 +34,8 @@ class TipShapeView;
 // engine's stroke preview underneath. Each dynamics set has an enable checkbox
 // and a padlock. The Build-up row is the Brush's Airbrush flag, shared with the
 // options bar; Wet Edges is the presets' Wet Edges flag.
-// ponytail: no Brush Presets panel, and Spacing is always on (no velocity
-// spacing).
+// ponytail: no docked Brush Presets panel; its button opens the picker, and
+// Spacing is always on (no velocity spacing).
 class BrushPanel : public QWidget {
     Q_OBJECT
 
@@ -45,9 +45,14 @@ public:
     void setController(ToolController* controller);
     // Re-read the controller's tip into the fields and redraw the preview.
     void refresh();
+    // The Brush Presets button, so the frame can anchor the shared picker.
+    QWidget* presetsButton() const { return presetsButton_; }
 
     // Self-test hook: the preview's current pixels.
     QImage previewForTest() const;
+
+signals:
+    void brushPresetsRequested();
 
 protected:
     void changeEvent(QEvent* event) override;
@@ -95,6 +100,7 @@ private:
     TipShapeView* shape_ = nullptr;
     QLabel* preview_ = nullptr;
     QListWidgetItem* buildUp_ = nullptr;
+    QPushButton* presetsButton_ = nullptr;
     QListWidget* sets_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QToolButton* lockButton_ = nullptr;

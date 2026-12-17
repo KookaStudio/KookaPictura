@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QStringList>
 
 #include <QtCore/QPoint>
@@ -12,11 +13,14 @@
 class QLabel;
 class QComboBox;
 class QHideEvent;
+class QLineEdit;
 class QListWidget;
+class QMenu;
 class QShowEvent;
 class QSlider;
 class QPushButton;
 class QSpinBox;
+class QToolButton;
 
 namespace pictura {
 
@@ -38,9 +42,10 @@ int positionOf(int size);
 // count, jitters) — written into the controller every paint tool reads.
 // Thumbnails are painted by the engine (`brush_dab_preview`), so they cannot
 // drift from what the brush lays down.
-// ponytail: no cog menu (New Brush Preset, libraries), and
-// the sampled-image tips (chalk, charcoal, spatter, grass) are approximated
-// with scatter and jitter, as photorust does.
+// The cog menu offers New/Rename/Delete, display toggles, defaults, and
+// library import/export; the + button opens CS6's New Brush dialog.
+// ponytail: brush groups and the sampled-image approximations (chalk,
+// charcoal, spatter, grass are scatter/jitter presets) stay approximated.
 class BrushPresetPicker : public QWidget {
     Q_OBJECT
 
@@ -84,6 +89,12 @@ private:
     void applyPreset(int index);
     void buildGrid();
     void applyLibraryRow(int index);
+    void selectItemForIndex(int index);
+    int selectedRowIndex() const;
+    void newBrushPreset();
+    void renameBrush();
+    void deleteBrush();
+    void appendDefaultBrushes();
     // Place the overlay with its top-left at `globalTopLeft`, clamped to the
     // parent rect (the overlay is an in-window child, not a top-level window).
     void moveWithinParent(const QPoint& globalTopLeft);
@@ -105,6 +116,17 @@ private:
     QComboBox* eraserToleranceControl_ = nullptr;
     QLabel* current_ = nullptr;
     QListWidget* grid_ = nullptr;
+    QLineEdit* search_ = nullptr;
+    QToolButton* menuButton_ = nullptr;
+    QToolButton* addButton_ = nullptr;
+    QMenu* menu_ = nullptr;
+    bool showNames_ = false;
+    bool showStroke_ = false;
+    bool showTip_ = true;
+    bool showAdditionalInfo_ = false;
+    bool showRecent_ = false;
+    int currentIndex_ = -1;
+    QList<int> recentRows_;
 };
 
 } // namespace pictura

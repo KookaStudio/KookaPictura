@@ -1,7 +1,10 @@
 #include "brush_preset_picker.h"
 #include "preset_store.h"
 
+#include "../dialogs.h"
+#include "../new_brush_dialog.h"
 #include "../paint_tip.h"
+#include "../preset_manager.h"
 #include "../theme.h"
 #include "../tools.h"
 #include "jump_slider.h"
@@ -10,6 +13,8 @@
 
 #include <QtCore/QEvent>
 #include <QtCore/QString>
+#include <QtGui/QAction>
+#include <QtGui/QColor>
 #include <QtGui/QHideEvent>
 #include <QtGui/QImage>
 #include <QtGui/QKeyEvent>
@@ -19,16 +24,23 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QGridLayout>
+#include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 
 namespace pictura {
@@ -191,6 +203,87 @@ PaintTip tipOf(const Preset& p)
                     p.bristleStiffness, {}};
 }
 
+QColor pickerInk(const QWidget& widget)
+{
+    QColor ink = Theme::tokenColor(QStringLiteral("icon"));
+    if (!ink.isValid()) {
+        ink = widget.palette().color(QPalette::WindowText);
+    }
+    return ink;
+}
+
+QPixmap previewPixmap(const QImage& preview, int edge, const QColor& ink)
+{
+    if (preview.isNull()) {
+        return {};
+    }
+    return QPixmap::fromImage(brushPreviewInk(preview, ink)).scaled(
+        edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
+// Reset or set the shared dynamics for a chosen preset, honoring the padlocks.
+void applyPresetDynamics(PaintOptions& paint, int scatter, int count, int sizeJitter,
+                         int angleJitter, int roundnessJitter)
+{
+    BrushDynamics dynamics = paint.dynamics();
+    if (!dynamics.lockScatter) {
+        dynamics.scatter = scatter;
+        dynamics.count = count;
+        dynamics.scatterEnabled = scatter > 0 || count > 1;
+    }
+    if (!dynamics.lockShape) {
+        dynamics.sizeJitter = sizeJitter;
+        dynamics.angleJitter = angleJitter;
+        dynamics.roundnessJitter = roundnessJitter;
+        dynamics.shapeEnabled = sizeJitter > 0 || angleJitter > 0 || roundnessJitter > 0;
+    }
+    if (!dynamics.lockColor) {
+        dynamics.colorEnabled = false;
+        dynamics.applyPerTip = false;
+        dynamics.fgBgJitter = 0;
+        dynamics.fgBgControl = 0;
+        dynamics.hueJitter = 0;
+        dynamics.saturationJitter = 0;
+        dynamics.brightnessJitter = 0;
+        dynamics.purity = 0;
+    }
+    if (!dynamics.lockTransfer) {
+        dynamics.transferEnabled = false;
+        dynamics.opacityJitter = 0;
+        dynamics.opacityControl = 0;
+        dynamics.flowJitter = 0;
+        dynamics.flowControl = 0;
+    }
+    if (!dynamics.lockTexture) {
+        const BrushDynamics fresh;
+        const int pattern = dynamics.texturePattern;
+        const int scale = dynamics.textureScale;
+        dynamics.textureEnabled = false;
+        dynamics.textureInvert = fresh.textureInvert;
+        dynamics.textureEachTip = fresh.textureEachTip;
+        dynamics.textureMode = fresh.textureMode;
+        dynamics.textureDepth = fresh.textureDepth;
+        dynamics.textureMinDepth = fresh.textureMinDepth;
+        dynamics.textureDepthJitter = fresh.textureDepthJitter;
+        dynamics.textureDepthControl = fresh.textureDepthControl;
+        dynamics.textureBrightness = fresh.textureBrightness;
+        dynamics.textureContrast = fresh.textureContrast;
+        dynamics.texturePattern = dynamics.protectTexture ? pattern : fresh.texturePattern;
+        dynamics.textureScale = dynamics.protectTexture ? scale : fresh.textureScale;
+    }
+    if (!dynamics.lockDual) {
+        dynamics.dualEnabled = false;
+    }
+    if (!dynamics.lockPose) {
+        dynamics.poseEnabled = false;
+        dynamics.overrideTiltX = false;
+        dynamics.overrideTiltY = false;
+        dynamics.overrideRotation = false;
+        dynamics.overridePressure = false;
+    }
+    paint.setDynamics(dynamics);
+}
+
 } // namespace
 
 QPixmap BrushPresetPicker::tipIcon(const PaintTip& tip, int edge)
@@ -252,8 +345,124 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
            &hardness_, &hardnessSlider_);
     sizeSlider_->setRange(0, brush_size_scale::kSteps);
     hardnessSlider_->setRange(0, 100);
+    menuButton_ = new QToolButton(this);
+    menuButton_->setObjectName(QStringLiteral("brushPickerMenuButton"));
+    menuButton_->setText(QStringLiteral("\u2699"));
+    menuButton_->setToolTip(tr("Brush preset options"));
+    menuButton_->setAutoRaise(true);
+    menuButton_->setPopupMode(QToolButton::InstantPopup);
+    menu_ = new QMenu(menuButton_);
+    menu_->setObjectName(QStringLiteral("brushPickerMenu"));
+    menuButton_->setMenu(menu_);
+    top->addWidget(menuButton_, 0, 3, Qt::AlignTop);
+    addButton_ = new QToolButton(this);
+    addButton_->setObjectName(QStringLiteral("brushPickerAdd"));
+    addButton_->setText(QStringLiteral("+"));
+    addButton_->setToolTip(tr("New Brush Preset"));
+    addButton_->setAutoRaise(true);
+    top->addWidget(addButton_, 2, 3, Qt::AlignTop);
+    connect(addButton_, &QToolButton::clicked, this, [this] { newBrushPreset(); });
     top->setColumnStretch(1, 1);
     outer->addLayout(top);
+
+    search_ = new QLineEdit(this);
+    search_->setObjectName(QStringLiteral("brushPickerSearch"));
+    search_->setPlaceholderText(tr("Search Brushes"));
+    search_->setClearButtonEnabled(true);
+    search_->hide();
+    outer->addWidget(search_);
+    connect(search_, &QLineEdit::textChanged, this, [this](const QString&) { buildGrid(); });
+
+    const auto addMenuAction = [this](const QString& text, const char* name,
+                                      const std::function<void()>& handler) {
+        auto* action = menu_->addAction(text);
+        action->setObjectName(QString::fromLatin1(name));
+        if (handler) {
+            connect(action, &QAction::triggered, this, [handler] { handler(); });
+        }
+        return action;
+    };
+    addMenuAction(tr("New Brush Preset\u2026"), "brushPickerActionNew", [this] { newBrushPreset(); });
+    auto* newGroup = addMenuAction(tr("New Brush Group\u2026"), "brushPickerActionNewGroup", std::function<void()>{});
+    newGroup->setEnabled(false);
+    menu_->addSeparator();
+    auto* rename = addMenuAction(tr("Rename Brush\u2026"), "brushPickerActionRename",
+                                 [this] { renameBrush(); });
+    auto* remove = addMenuAction(tr("Delete Brush\u2026"), "brushPickerActionDelete",
+                                 [this] { deleteBrush(); });
+    connect(menu_, &QMenu::aboutToShow, this, [this, rename, remove] {
+        const bool selected = selectedRowIndex() >= 0;
+        rename->setEnabled(selected);
+        remove->setEnabled(selected);
+    });
+    menu_->addSeparator();
+    auto* names = addMenuAction(tr("Brush Name"), "brushPickerActionBrushName", std::function<void()>{});
+    names->setCheckable(true);
+    names->setChecked(showNames_);
+    connect(names, &QAction::triggered, this, [this](bool on) {
+        showNames_ = on;
+        buildGrid();
+    });
+    auto* stroke = addMenuAction(tr("Brush Stroke"), "brushPickerActionBrushStroke", std::function<void()>{});
+    stroke->setCheckable(true);
+    stroke->setChecked(showStroke_);
+    connect(stroke, &QAction::triggered, this, [this](bool on) {
+        showStroke_ = on;
+        buildGrid();
+    });
+    auto* tip = addMenuAction(tr("Brush Tip"), "brushPickerActionBrushTip", std::function<void()>{});
+    tip->setCheckable(true);
+    tip->setChecked(showTip_);
+    connect(tip, &QAction::triggered, this, [this](bool on) {
+        showTip_ = on;
+        buildGrid();
+    });
+    auto* info = addMenuAction(tr("Show Additional Preset Info"),
+                               "brushPickerActionAdditionalInfo", std::function<void()>{});
+    info->setCheckable(true);
+    info->setChecked(showAdditionalInfo_);
+    connect(info, &QAction::triggered, this, [this](bool on) {
+        showAdditionalInfo_ = on;
+        buildGrid();
+    });
+    auto* searchAction = addMenuAction(tr("Show Search Bar"), "brushPickerActionSearch", std::function<void()>{});
+    searchAction->setCheckable(true);
+    searchAction->setChecked(false);
+    connect(searchAction, &QAction::triggered, this, [this](bool on) {
+        search_->setVisible(on);
+        if (on) {
+            search_->setFocus();
+        } else {
+            search_->clear();
+        }
+        buildGrid();
+    });
+    auto* recent = addMenuAction(tr("Show Recent Brushes"), "brushPickerActionRecent", std::function<void()>{});
+    recent->setCheckable(true);
+    recent->setChecked(showRecent_);
+    connect(recent, &QAction::triggered, this, [this](bool on) {
+        showRecent_ = on;
+        buildGrid();
+    });
+    menu_->addSeparator();
+    addMenuAction(tr("Append Default Brushes\u2026"), "brushPickerActionAppendDefaults",
+                  [this] { appendDefaultBrushes(); });
+    addMenuAction(tr("Import Brushes\u2026"), "brushPickerActionImport", [this] {
+        hide();
+        openPresetManager(window(), PresetType::Brushes, QStringLiteral("brushes.load"));
+    });
+    addMenuAction(tr("Export Selected Brushes\u2026"), "brushPickerActionExport", [this] {
+        hide();
+        openPresetManager(window(), PresetType::Brushes, QStringLiteral("brushes.save"));
+    });
+    auto* getMore = addMenuAction(tr("Get More Brushes\u2026"), "brushPickerActionGetMore", std::function<void()>{});
+    getMore->setEnabled(false);
+    menu_->addSeparator();
+    auto* converted = addMenuAction(tr("Converted Legacy Tool Presets"),
+                                    "brushPickerActionConvertedLegacy", std::function<void()>{});
+    converted->setEnabled(false);
+    auto* legacy = addMenuAction(tr("Legacy Brushes"), "brushPickerActionLegacy", std::function<void()>{});
+    legacy->setEnabled(false);
     sampleSize_ = new QPushButton(tr("Use Sample Size"), this);
     sampleSize_->setObjectName(QStringLiteral("brushPickerSampleSize"));
     outer->addWidget(sampleSize_);
@@ -426,63 +635,153 @@ void BrushPresetPicker::buildGrid()
 {
     grid_->clear();
     const auto& rows = PresetStore::current().rows(PresetType::Brushes);
-    for (int i = 0; i < rows.size(); ++i) {
+    const QString needle = search_ ? search_->text().trimmed() : QString();
+    QList<int> order;
+    if (showRecent_ && needle.isEmpty()) {
+        for (const int index : recentRows_) {
+            if (index >= 0 && index < rows.size() && !order.contains(index)) {
+                order.push_back(index);
+            }
+        }
+        for (int i = 0; i < rows.size(); ++i) {
+            if (!order.contains(i)) {
+                order.push_back(i);
+            }
+        }
+    } else {
+        for (int i = 0; i < rows.size(); ++i) {
+            order.push_back(i);
+        }
+    }
+    const QColor ink = pickerInk(*this);
+    for (const int i : order) {
         const auto& row = rows.at(i);
-        const int index = row.values.value(QStringLiteral("index")).toInt(-1);
-        if (index < 0 || index >= kPresetCount) {
-            auto* item = new QListWidgetItem(QIcon(QPixmap::fromImage(row.preview)), QString(), grid_);
-            item->setData(Qt::UserRole, i);
-            item->setToolTip(row.name);
+        if (!needle.isEmpty() && !row.name.contains(needle, Qt::CaseInsensitive)) {
             continue;
         }
-        const Preset& preset = kPresets[index];
+        const int index = row.values.value(QStringLiteral("index")).toInt(-1);
         QPixmap cell(kCell, kCell);
         cell.fill(Qt::transparent);
-        {
-            QPainter painter(&cell);
-            painter.drawPixmap(4, 0, tipIcon(tipOf(preset), kCell - 8));
-            QFont small = painter.font();
-            small.setPixelSize(8);
-            painter.setFont(small);
-            QColor label = Theme::tokenColor(QStringLiteral("content"));
-            if (!label.isValid()) {
-                label = palette().color(QPalette::WindowText);
+        if (index < 0 || index >= kPresetCount) {
+            if (showTip_) {
+                QPainter painter(&cell);
+                const QPixmap thumb = previewPixmap(row.preview, kCell - 6, ink);
+                if (!thumb.isNull()) {
+                    if (showStroke_) {
+                        for (int x = 0; x + 2 < kCell; x += qMax(4, thumb.width() / 2)) {
+                            painter.drawPixmap(x, (kCell - thumb.height()) / 2, thumb);
+                        }
+                    } else {
+                        painter.drawPixmap((kCell - thumb.width()) / 2,
+                                           (kCell - thumb.height()) / 2, thumb);
+                    }
+                } else {
+                    painter.setPen(ink);
+                    painter.drawText(cell.rect(), Qt::AlignCenter, row.name.left(1));
+                }
             }
-            painter.setPen(label);
-            painter.drawText(QRect(0, kCell - 10, kCell, 10), Qt::AlignHCenter | Qt::AlignBottom,
-                             QString::number(preset.size));
+        } else {
+            const Preset& preset = kPresets[index];
+            if (showTip_) {
+                QPainter painter(&cell);
+                painter.drawPixmap(4, 0, tipIcon(tipOf(preset), kCell - 8));
+                QFont small = painter.font();
+                small.setPixelSize(8);
+                painter.setFont(small);
+                QColor label = Theme::tokenColor(QStringLiteral("content"));
+                if (!label.isValid()) {
+                    label = palette().color(QPalette::WindowText);
+                }
+                painter.setPen(label);
+                painter.drawText(QRect(0, kCell - 10, kCell, 10),
+                                 Qt::AlignHCenter | Qt::AlignBottom,
+                                 QString::number(preset.size));
+            }
         }
-        auto* item = new QListWidgetItem(QIcon(cell), QString(), grid_);
-        item->setToolTip(row.name);
+        auto* item = new QListWidgetItem(
+            QIcon(cell), showNames_ ? row.name : QString(), grid_);
         item->setData(Qt::UserRole, i);
+        item->setToolTip(showAdditionalInfo_
+                             ? tr("%1 (%2 px)").arg(row.name).arg(
+                                   qRound(row.values.value(QStringLiteral("size")).toDouble(25)))
+                             : row.name);
+        item->setSizeHint(QSize(kCell + 6, kCell + 6));
     }
+    selectItemForIndex(currentIndex_);
+}
+
+void BrushPresetPicker::selectItemForIndex(int index)
+{
+    if (index < 0) {
+        return;
+    }
+    for (int row = 0; row < grid_->count(); ++row) {
+        if (grid_->item(row)->data(Qt::UserRole).toInt() == index) {
+            grid_->setCurrentRow(row);
+            return;
+        }
+    }
+}
+
+int BrushPresetPicker::selectedRowIndex() const
+{
+    if (!grid_) {
+        return -1;
+    }
+    QListWidgetItem* item = grid_->currentItem();
+    if (!item && !grid_->selectedItems().isEmpty()) {
+        item = grid_->selectedItems().first();
+    }
+    return item ? item->data(Qt::UserRole).toInt() : -1;
 }
 
 void BrushPresetPicker::applyLibraryRow(int index)
 {
     const auto& rows = PresetStore::current().rows(PresetType::Brushes);
-    if (!paint_ || index < 0 || index >= rows.size()) { return; }
+    if (!paint_ || index < 0 || index >= rows.size()) {
+        return;
+    }
     const auto& row = rows.at(index);
     const auto values = row.values;
+    const auto numberValue = [&values](const char* key, double fallback) {
+        const auto value = values.value(QLatin1String(key));
+        return value.isDouble() ? value.toDouble() : fallback;
+    };
     const int builtIn = values.value(QStringLiteral("index")).toInt(-1);
     if (builtIn >= 0) {
         applyPreset(builtIn);
     } else {
-        paint_->setSize(qRound(values.value(QStringLiteral("size")).toDouble(25)));
+        paint_->setSize(qRound(numberValue("size", 25)));
         paint_->setHardness(100);
-        paint_->setRoundness(qRound(values.value(QStringLiteral("roundness")).toDouble(100)));
-        paint_->setTipAngle(qRound(values.value(QStringLiteral("angle")).toDouble()));
-        paint_->setSpacing(qRound(values.value(QStringLiteral("spacing")).toDouble(25)));
+        paint_->setRoundness(qRound(numberValue("roundness", 100)));
+        paint_->setTipAngle(qRound(numberValue("angle", 0)));
+        paint_->setSpacing(qRound(numberValue("spacing", 25)));
         paint_->setFlip(false, false);
         paint_->setGrain(0);
         paint_->setWetEdges(false);
+        paint_->setPenTip(false);
+        paint_->setAliased(false);
         paint_->setBristleEnabled(false);
+        applyPresetDynamics(*paint_, 0, 1, 0, 0, 0);
+        const QColor fg(values.value(QStringLiteral("fgColor")).toString());
+        if (controller_ && fg.isValid()) {
+            controller_->setForeground(fg);
+        }
         paint_->setSampledPreset(row.native,
-                                 values.value(QStringLiteral("sampleSize")).toInt(paint_->size()),
+                                 qRound(numberValue("sampleSize", paint_->size())),
                                  row.preview);
     }
     current_->setText(row.name);
-    grid_->setCurrentRow(index);
+    currentIndex_ = index;
+    recentRows_.removeAll(index);
+    recentRows_.prepend(index);
+    while (recentRows_.size() > 8) {
+        recentRows_.removeLast();
+    }
+    if (showRecent_) {
+        buildGrid();
+    }
+    selectItemForIndex(index);
     sync();
 }
 
@@ -502,66 +801,8 @@ void BrushPresetPicker::applyPreset(int index)
     paint_->setTipAngle(p.angle);
     paint_->setSpacing(p.spacing);
     paint_->setFlip(false, false);
-    BrushDynamics dynamics = paint_->dynamics();
-    if (!dynamics.lockScatter) {
-        dynamics.scatter = p.scatter;
-        dynamics.count = p.count;
-        dynamics.scatterEnabled = p.scatter > 0 || p.count > 1;
-    }
-    if (!dynamics.lockShape) {
-        dynamics.sizeJitter = p.sizeJitter;
-        dynamics.angleJitter = p.angleJitter;
-        dynamics.roundnessJitter = p.roundnessJitter;
-        dynamics.shapeEnabled =
-            p.sizeJitter > 0 || p.angleJitter > 0 || p.roundnessJitter > 0;
-    }
-    if (!dynamics.lockColor) {
-        dynamics.colorEnabled = false;
-        dynamics.applyPerTip = false;
-        dynamics.fgBgJitter = 0;
-        dynamics.fgBgControl = 0;
-        dynamics.hueJitter = 0;
-        dynamics.saturationJitter = 0;
-        dynamics.brightnessJitter = 0;
-        dynamics.purity = 0;
-    }
-    if (!dynamics.lockTransfer) {
-        dynamics.transferEnabled = false;
-        dynamics.opacityJitter = 0;
-        dynamics.opacityControl = 0;
-        dynamics.flowJitter = 0;
-        dynamics.flowControl = 0;
-    }
-    // A preset carries no texture or second tip. Protect Texture keeps the
-    // pattern and scale for the next textured brush.
-    if (!dynamics.lockTexture) {
-        const BrushDynamics fresh;
-        const int pattern = dynamics.texturePattern;
-        const int scale = dynamics.textureScale;
-        dynamics.textureEnabled = false;
-        dynamics.textureInvert = fresh.textureInvert;
-        dynamics.textureEachTip = fresh.textureEachTip;
-        dynamics.textureMode = fresh.textureMode;
-        dynamics.textureDepth = fresh.textureDepth;
-        dynamics.textureMinDepth = fresh.textureMinDepth;
-        dynamics.textureDepthJitter = fresh.textureDepthJitter;
-        dynamics.textureDepthControl = fresh.textureDepthControl;
-        dynamics.textureBrightness = fresh.textureBrightness;
-        dynamics.textureContrast = fresh.textureContrast;
-        dynamics.texturePattern = dynamics.protectTexture ? pattern : fresh.texturePattern;
-        dynamics.textureScale = dynamics.protectTexture ? scale : fresh.textureScale;
-    }
-    if (!dynamics.lockDual) {
-        dynamics.dualEnabled = false;
-    }
-    if (!dynamics.lockPose) {
-        dynamics.poseEnabled = false;
-        dynamics.overrideTiltX = false;
-        dynamics.overrideTiltY = false;
-        dynamics.overrideRotation = false;
-        dynamics.overridePressure = false;
-    }
-    paint_->setDynamics(dynamics);
+    applyPresetDynamics(*paint_, p.scatter, p.count, p.sizeJitter, p.angleJitter,
+                        p.roundnessJitter);
     paint_->setGrain(p.grain);
     paint_->setWetEdges(p.wetEdges);
     paint_->setPenTip(p.penTip);
@@ -586,6 +827,121 @@ void BrushPresetPicker::applyPreset(int index)
     }
     current_->setText(QString::fromLatin1(p.name));
     grid_->setCurrentRow(index);
+}
+
+void BrushPresetPicker::newBrushPreset()
+{
+    if (!paint_) {
+        return;
+    }
+    QPixmap preview(64, 64);
+    preview.fill(Qt::transparent);
+    {
+        QPainter painter(&preview);
+        if (!paint_->sampledPreview().isNull()) {
+            const QPixmap sample = previewPixmap(paint_->sampledPreview(), 60, pickerInk(*this));
+            painter.drawPixmap((64 - sample.width()) / 2, (64 - sample.height()) / 2, sample);
+        } else {
+            painter.drawPixmap(0, 0, tipIcon(paintTip(*paint_), 64));
+        }
+    }
+    NewBrushDialog dialog(preview, tr("Soft Round %1 1").arg(paint_->size()), window());
+    if (runDialog(dialog, window()) != QDialog::Accepted) {
+        return;
+    }
+    const QString name = dialog.name();
+    if (name.isEmpty()) {
+        return;
+    }
+    const int size = paint_->size();
+    const int edge = dialog.captureSize() ? std::min(size, 2500) : std::min(size, 64);
+    const QString color = controller_ ? controller_->foreground().name(QColor::HexRgb)
+                                      : QStringLiteral("#000000");
+    const PaintTip tip = paintTip(*paint_);
+    const QByteArray& sampled = paint_->sampledPreset();
+    const ::rust::Slice<const std::uint8_t> sampleSlice{
+        reinterpret_cast<const std::uint8_t*>(sampled.constData()), size_t(sampled.size())};
+    const QByteArray bytes = brush_preset_from_tip(
+        name, tip, size, edge, dialog.includeToolSettings(), dialog.includeColor(), color,
+        sampleSlice);
+    if (bytes.isEmpty()) {
+        QMessageBox::warning(window(), tr("New Brush"),
+                             tr("Could not create the brush preset."));
+        return;
+    }
+    const auto result = readPresetLibrary(PresetType::Brushes, QStringLiteral("kpset"), bytes);
+    QString error;
+    if (!result.ok || result.rows.isEmpty()
+        || !PresetStore::current().append(PresetType::Brushes, result.rows, &error)) {
+        QMessageBox::warning(window(), tr("New Brush"),
+                             error.isEmpty() ? tr("Could not save the brush preset.") : error);
+        return;
+    }
+    const int index = PresetStore::current().rows(PresetType::Brushes).size() - 1;
+    buildGrid();
+    applyLibraryRow(index);
+}
+
+void BrushPresetPicker::renameBrush()
+{
+    const int index = selectedRowIndex();
+    auto rows = PresetStore::current().rows(PresetType::Brushes);
+    if (index < 0 || index >= rows.size()) {
+        return;
+    }
+    QInputDialog dialog(window());
+    dialog.setObjectName(QStringLiteral("renameBrushDialog"));
+    dialog.setWindowTitle(tr("Rename Brush"));
+    dialog.setLabelText(tr("Name:"));
+    dialog.setTextValue(rows.at(index).name);
+    if (runDialog(dialog, window()) != QDialog::Accepted) {
+        return;
+    }
+    const QString name = dialog.textValue().trimmed();
+    if (name.isEmpty()) {
+        return;
+    }
+    rows[index].name = name;
+    QString error;
+    if (!PresetStore::current().replace(PresetType::Brushes, std::move(rows), &error)) {
+        QMessageBox::warning(window(), tr("Rename Brush"),
+                             error.isEmpty() ? tr("Could not rename the brush.") : error);
+    }
+}
+
+void BrushPresetPicker::deleteBrush()
+{
+    const int index = selectedRowIndex();
+    auto rows = PresetStore::current().rows(PresetType::Brushes);
+    if (index < 0 || index >= rows.size()) {
+        return;
+    }
+    rows.removeAt(index);
+    if (currentIndex_ == index) {
+        currentIndex_ = -1;
+    } else if (currentIndex_ > index) {
+        --currentIndex_;
+    }
+    recentRows_.removeAll(index);
+    for (int& recent : recentRows_) {
+        if (recent > index) {
+            --recent;
+        }
+    }
+    QString error;
+    if (!PresetStore::current().replace(PresetType::Brushes, std::move(rows), &error)) {
+        QMessageBox::warning(window(), tr("Delete Brush"),
+                             error.isEmpty() ? tr("Could not delete the brush.") : error);
+    }
+}
+
+void BrushPresetPicker::appendDefaultBrushes()
+{
+    QString error;
+    if (!PresetStore::current().reset(PresetType::Brushes, true, &error)) {
+        QMessageBox::warning(window(), tr("Append Default Brushes"),
+                             error.isEmpty() ? tr("Could not append the default brushes.") : error);
+    }
 }
 
 void BrushPresetPicker::sync()
@@ -627,8 +983,7 @@ void BrushPresetPicker::sync()
     {
         QPainter painter(&pm);
         if (sampled && !paint_->sampledPreview().isNull()) {
-            const QPixmap sample = QPixmap::fromImage(paint_->sampledPreview()).scaled(
-                edge - 4, edge - 4, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            const QPixmap sample = previewPixmap(paint_->sampledPreview(), edge - 4, pickerInk(*this));
             painter.drawPixmap((edge - sample.width()) / 2, (edge - sample.height()) / 2, sample);
         } else {
             painter.drawPixmap(0, 0, tipIcon(paintTip(*paint_), edge));

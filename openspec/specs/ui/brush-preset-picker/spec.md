@@ -225,3 +225,37 @@ labels SHALL use the theme's content colour.
   Brush Preset picker present
 - **THEN** the tip button, the picker preview, and the grid thumbnails paint in
   light ink
+
+### Requirement: Brush preset picker cog menu and New Brush dialog
+
+The Brush Preset picker SHALL show a cog button in its header that opens a
+CS6-style menu containing New Brush Preset…, New Brush Group…, Rename Brush…,
+Delete Brush…, the checkable display toggles Brush Name, Brush Stroke, Brush
+Tip, Show Additional Preset Info, Show Search Bar, and Show Recent Brushes,
+Append Default Brushes…, Import Brushes…, Export Selected Brushes…, Get More
+Brushes…, Converted Legacy Tool Presets, and Legacy Brushes. Unsupported
+external entries SHALL be disabled. New Brush Preset, Rename Brush, Delete
+Brush, Append Default Brushes, and Brushes library import/export SHALL act on
+the Brushes preset library, and display toggles SHALL refresh the grid.
+
+The header SHALL also show a `+` button that opens the New Brush dialog with a
+preview of the current tip, a Name field defaulting to `Soft Round <size> 1`,
+the checkboxes Capture Brush Size in Preset, Include Tool Settings, and Include
+Color, and OK/Cancel buttons. Accepting SHALL append a new Brushes preset with
+its thumbnail, show it in the picker grid, make it selectable, and let it
+paint; cancelling SHALL leave the library unchanged.
+
+#### Scenario: The cog menu and New Brush dialog create a preset
+
+- **WHEN** the `+` button or New Brush Preset… is used to name and accept a new preset
+- **THEN** the Brushes library, picker grid, and controller gain that preset, its thumbnail is visible, and painting with it changes the document
+
+#### Scenario: Rename, delete, and search update the grid
+
+- **WHEN** a saved preset is renamed, deleted, or filtered through the shown Search Brushes field
+- **THEN** the Brushes library and picker grid reflect the change immediately
+
+#### Scenario: Unsupported library entries are not enabled no-ops
+
+- **WHEN** the cog menu is opened
+- **THEN** entries the app does not support (New Brush Group…, Get More Brushes…, Converted Legacy Tool Presets, Legacy Brushes) are present and disabled

@@ -1,15 +1,22 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QTimer>
+#include <QtGui/QAction>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QMenu>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QToolButton>
 
 #include "api/paint_bridge.h"
 #include "commands.h"
+#include "new_brush_dialog.h"
 #include "options_bar.h"
 #include "panels/brush_panel.h"
 #include "panels/brush_preset_picker.h"
@@ -99,6 +106,95 @@ bool define(PicturaMainWindow& window, const QString& name, bool accept)
     return shown;
 }
 
+bool createNewBrush(PicturaMainWindow& window, const QString& name, bool accept,
+                    bool captureSize = true, bool includeToolSettings = true,
+                    bool includeColor = false, bool* defaultStatesSeen = nullptr)
+{
+    bool shown = false;
+    QTimer::singleShot(0, [&] {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<NewBrushDialog*>(widget);
+            if (!dialog || !dialog->isVisible()
+                || dialog->objectName() != QStringLiteral("newBrushDialog")) {
+                continue;
+            }
+            shown = true;
+            auto* nameEdit = dialog->findChild<QLineEdit*>(QStringLiteral("newBrushName"));
+            auto* capture = dialog->findChild<QCheckBox*>(QStringLiteral("newBrushCaptureSize"));
+            auto* settings = dialog->findChild<QCheckBox*>(QStringLiteral("newBrushIncludeToolSettings"));
+            auto* color = dialog->findChild<QCheckBox*>(QStringLiteral("newBrushIncludeColor"));
+            if (defaultStatesSeen && nameEdit && capture && settings && color) {
+                *defaultStatesSeen = !capture->isChecked() && settings->isChecked()
+                    && !color->isChecked();
+            }
+            if (!accept) {
+                dialog->reject();
+                continue;
+            }
+            if (nameEdit) {
+                nameEdit->setText(name);
+            }
+            if (capture) {
+                capture->setChecked(captureSize);
+            }
+            if (settings) {
+                settings->setChecked(includeToolSettings);
+            }
+            if (color) {
+                color->setChecked(includeColor);
+            }
+            dialog->accept();
+        }
+    });
+    if (auto* picker = window.findChild<BrushPresetPicker*>()) {
+        auto* add = picker->findChild<QToolButton*>(QStringLiteral("brushPickerAdd"));
+        if (add) {
+            add->click();
+        }
+    }
+    QCoreApplication::processEvents();
+    return shown;
+}
+
+bool renameBrush(PicturaMainWindow& window, BrushPresetPicker* picker, const QString& name)
+{
+    bool shown = false;
+    QTimer::singleShot(0, [&] {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<QInputDialog*>(widget);
+            if (!dialog || !dialog->isVisible()
+                || dialog->objectName() != QStringLiteral("renameBrushDialog")) {
+                continue;
+            }
+            shown = true;
+            dialog->setTextValue(name);
+            dialog->accept();
+        }
+    });
+    auto* menu = picker->findChild<QMenu*>(QStringLiteral("brushPickerMenu"));
+    auto* action = menu ? menu->findChild<QAction*>(QStringLiteral("brushPickerActionRename"))
+                        : nullptr;
+    if (action) {
+        action->trigger();
+    }
+    QCoreApplication::processEvents();
+    return shown;
+}
+
+int gridRowForName(BrushPresetPicker* picker, const QString& name)
+{
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    if (!grid) {
+        return -1;
+    }
+    for (int row = 0; row < grid->count(); ++row) {
+        if (grid->item(row)->toolTip() == name) {
+            return row;
+        }
+    }
+    return -1;
+}
+
 } // namespace
 
 class ExtendedBrushTipsTest : public QObject {
@@ -107,6 +203,11 @@ private slots:
     void defineBrushRegistersPreset();
     void invalidOrCancelledDefineDoesNotAddPreset();
     void sampleSizeAndHardnessFollowTheTip();
+    void savedSampledPresetPreviewsAndPaints();
+    void standardPresetsStillPaint();
+    void brushPresetsButtonOpensPicker();
+    void pickerMenuAndNewBrushDialog();
+    void pickerRenameDeleteAndSearch();
     void erodiblePreviewFollowsWearAndSharpen();
     void cancelledStrokeRestoresTipWear();
     void sprayControlsDoNotEnableBuildUp();
@@ -135,8 +236,27 @@ void ExtendedBrushTipsTest::defineBrushRegistersPreset()
     const auto& row = store.rows(PresetType::Brushes).last();
     QCOMPARE(row.name, QStringLiteral("Asymmetric Brush"));
     QCOMPARE(row.values.value(QStringLiteral("sampleSize")).toInt(), 8);
+    QVERIFY(!row.preview.isNull());
+    bool previewHasInk = false;
+    for (int y = 0; y < row.preview.height() && !previewHasInk; ++y) {
+        for (int x = 0; x < row.preview.width(); ++x) {
+            if (row.preview.pixelColor(x, y).alpha() > 0) {
+                previewHasInk = true;
+                break;
+            }
+        }
+    }
+    QVERIFY(previewHasInk);
     PresetStore reloaded;
     QCOMPARE(reloaded.rows(PresetType::Brushes).last().native, row.native);
+    QVERIFY(!reloaded.rows(PresetType::Brushes).last().preview.isNull());
+    auto* picker = fixture.options ? fixture.options->brushPicker() : nullptr;
+    QVERIFY(picker);
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid);
+    const int rowIndex = gridRowForName(picker, QStringLiteral("Asymmetric Brush"));
+    QVERIFY(rowIndex >= 0);
+    QVERIFY(!grid->item(rowIndex)->icon().isNull());
 }
 
 void ExtendedBrushTipsTest::invalidOrCancelledDefineDoesNotAddPreset()
@@ -175,6 +295,188 @@ void ExtendedBrushTipsTest::sampleSizeAndHardnessFollowTheTip()
     fixture.paint->setSize(36);
     fixture.panel->findChild<QPushButton*>(QStringLiteral("brushPanelSampleSize"))->click();
     QCOMPARE(fixture.paint->size(), 8);
+}
+
+void ExtendedBrushTipsTest::savedSampledPresetPreviewsAndPaints()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    QImage source(16, 10, QImage::Format_ARGB32);
+    source.fill(Qt::white);
+    for (int y = 1; y < 9; ++y) {
+        for (int x = 2; x < 7; ++x) {
+            source.setPixelColor(x, y, Qt::black);
+        }
+    }
+    paint_fixture::Fixture subject(*fixture.window, source, QStringLiteral("sampled_paint"));
+    QVERIFY(subject.ok());
+    QVERIFY(subject.view->select_rect(0, 0, 16, 10, QStringLiteral("new"), 0.0));
+    fixture.window->registry()->refresh();
+    QVERIFY(define(*fixture.window, QStringLiteral("Asymmetric Paint"), true));
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid);
+    const int row = gridRowForName(picker, QStringLiteral("Asymmetric Paint"));
+    QVERIFY(row >= 0);
+    QVERIFY(!grid->item(row)->icon().isNull());
+    picker->choosePresetForTest(PresetStore::current().rows(PresetType::Brushes).size() - 1);
+    QCOMPARE(fixture.paint->sampledSize(), 16);
+    QVERIFY(!fixture.paint->sampledPreview().isNull());
+    QVERIFY(!fixture.paint->sampledPreset().isEmpty());
+    fixture.window->setActiveTool(ToolId::Brush);
+    fixture.controller->setForeground(Qt::black);
+    const QImage before = subject.view->image();
+    auto* canvas = subject.canvas;
+    emit canvas->mousePressed(QPointF(6, 5), Qt::LeftButton, Qt::NoModifier);
+    emit canvas->mouseMoved(QPointF(10, 5));
+    emit canvas->mouseReleased(QPointF(10, 5));
+    QCoreApplication::processEvents();
+    QVERIFY(subject.view->image() != before);
+}
+
+void ExtendedBrushTipsTest::standardPresetsStillPaint()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid);
+    fixture.controller->setForeground(Qt::black);
+    const int hardRound9 = gridRowForName(picker, QStringLiteral("Hard Round 9"));
+    QVERIFY(hardRound9 >= 0);
+    picker->choosePresetForTest(hardRound9);
+    auto* view = fixture.window->activeView();
+    const QImage beforeHard = view->image();
+    fixture.draw(true);
+    QCoreApplication::processEvents();
+    QVERIFY(view->image() != beforeHard);
+    const int softRound21 = gridRowForName(picker, QStringLiteral("Soft Round 21"));
+    QVERIFY(softRound21 >= 0);
+    picker->choosePresetForTest(softRound21);
+    const QImage beforeSoft = view->image();
+    fixture.draw(true);
+    QCoreApplication::processEvents();
+    QVERIFY(view->image() != beforeSoft);
+}
+
+void ExtendedBrushTipsTest::brushPresetsButtonOpensPicker()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* button = fixture.panel->findChild<QPushButton*>(QStringLiteral("brushPresetsButton"));
+    QVERIFY(button);
+    QVERIFY(button->isEnabled());
+    QVERIFY(!button->toolTip().contains(QStringLiteral("not implemented")));
+    button->click();
+    QCoreApplication::processEvents();
+    auto* picker = fixture.window->findChild<BrushPresetPicker*>();
+    QVERIFY(picker);
+    QVERIFY(picker->isVisible());
+    QVERIFY(picker->presetCount() >= 50);
+    picker->hide();
+}
+
+void ExtendedBrushTipsTest::pickerMenuAndNewBrushDialog()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto* cog = picker->findChild<QToolButton*>(QStringLiteral("brushPickerMenuButton"));
+    QVERIFY(cog);
+    QMenu* menu = cog->menu();
+    QVERIFY(menu);
+    QStringList labels;
+    for (QAction* action : menu->actions()) {
+        if (!action->isSeparator()) {
+            labels << action->text();
+        }
+    }
+    QVERIFY(labels.contains(QStringLiteral("New Brush Preset\u2026")));
+    QVERIFY(labels.contains(QStringLiteral("Rename Brush\u2026")));
+    QVERIFY(labels.contains(QStringLiteral("Delete Brush\u2026")));
+    QVERIFY(labels.contains(QStringLiteral("Brush Name")));
+    QVERIFY(labels.contains(QStringLiteral("Show Additional Preset Info")));
+    QVERIFY(labels.contains(QStringLiteral("Show Search Bar")));
+    QVERIFY(labels.contains(QStringLiteral("Append Default Brushes\u2026")));
+    QVERIFY(labels.contains(QStringLiteral("Import Brushes\u2026")));
+    QVERIFY(labels.contains(QStringLiteral("Export Selected Brushes\u2026")));
+    auto* getMore = menu->findChild<QAction*>(QStringLiteral("brushPickerActionGetMore"));
+    QVERIFY(getMore && !getMore->isEnabled());
+    auto* group = menu->findChild<QAction*>(QStringLiteral("brushPickerActionNewGroup"));
+    QVERIFY(group && !group->isEnabled());
+
+    auto& store = PresetStore::current();
+    const int count = store.rows(PresetType::Brushes).size();
+    fixture.controller->setForeground(QColor(0x12, 0x34, 0x56));
+    bool defaultsSeen = false;
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("My New Brush"), true, true, true, true,
+                           &defaultsSeen));
+    QVERIFY(defaultsSeen);
+    QCOMPARE(store.rows(PresetType::Brushes).size(), count + 1);
+    const auto& row = store.rows(PresetType::Brushes).last();
+    QCOMPARE(row.name, QStringLiteral("My New Brush"));
+    QCOMPARE(row.values.value(QStringLiteral("sampleSize")).toInt(), fixture.paint->size());
+    QCOMPARE(row.values.value(QStringLiteral("fgColor")).toString(), QStringLiteral("#123456"));
+    QVERIFY(!row.preview.isNull());
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid);
+    QVERIFY(gridRowForName(picker, QStringLiteral("My New Brush")) >= 0);
+    QVERIFY(!fixture.paint->sampledPreset().isEmpty());
+    const QImage before = fixture.window->activeView()->image();
+    fixture.controller->setForeground(Qt::black);
+    fixture.draw(true);
+    QCoreApplication::processEvents();
+    QVERIFY(fixture.window->activeView()->image() != before);
+
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Cancelled Brush"), false));
+    QCOMPARE(store.rows(PresetType::Brushes).size(), count + 1);
+}
+
+void ExtendedBrushTipsTest::pickerRenameDeleteAndSearch()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
+    QVERIFY(grid);
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Temp Brush"), true));
+    auto& store = PresetStore::current();
+    const int count = store.rows(PresetType::Brushes).size();
+    int row = gridRowForName(picker, QStringLiteral("Temp Brush"));
+    QVERIFY(row >= 0);
+    grid->setCurrentRow(row);
+    QVERIFY(renameBrush(*fixture.window, picker, QStringLiteral("Renamed Brush")));
+    QCOMPARE(store.rows(PresetType::Brushes).last().name, QStringLiteral("Renamed Brush"));
+    QVERIFY(gridRowForName(picker, QStringLiteral("Renamed Brush")) >= 0);
+    QCOMPARE(gridRowForName(picker, QStringLiteral("Temp Brush")), -1);
+
+    auto* menu = picker->findChild<QMenu*>(QStringLiteral("brushPickerMenu"));
+    QVERIFY(menu);
+    auto* searchAction = menu->findChild<QAction*>(QStringLiteral("brushPickerActionSearch"));
+    QVERIFY(searchAction);
+    searchAction->trigger();
+    auto* search = picker->findChild<QLineEdit*>(QStringLiteral("brushPickerSearch"));
+    QVERIFY(search && !search->isHidden());
+    search->setText(QStringLiteral("Renamed"));
+    QCOMPARE(grid->count(), 1);
+    QCOMPARE(grid->item(0)->toolTip(), QStringLiteral("Renamed Brush"));
+    search->clear();
+    searchAction->trigger();
+    QVERIFY(search->isHidden());
+
+    row = gridRowForName(picker, QStringLiteral("Renamed Brush"));
+    QVERIFY(row >= 0);
+    grid->setCurrentRow(row);
+    auto* removeAction = menu->findChild<QAction*>(QStringLiteral("brushPickerActionDelete"));
+    QVERIFY(removeAction);
+    removeAction->trigger();
+    QCoreApplication::processEvents();
+    QCOMPARE(store.rows(PresetType::Brushes).size(), count - 1);
+    QCOMPARE(gridRowForName(picker, QStringLiteral("Renamed Brush")), -1);
 }
 
 void ExtendedBrushTipsTest::erodiblePreviewFollowsWearAndSharpen()
