@@ -256,7 +256,7 @@ Source list: the Image > Adjustments list (24 rows; 26 commands when Auto Tone/C
 
 | ID | Feature | S | E | CC | Status | Scope | Evidence | Check | Notes | Tracking |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P-IMG-01 | Brightness/Contrast | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src/tonal.rs | none | Auto ships | #578 |
+| P-IMG-01 | Brightness/Contrast | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src/bc_curve.rs; crates/pictura-codec/src/layer_content/brightness_contrast.rs | automated:pictura-adjust::legacy_matches_photoshop_points | Legacy exact against Photoshop; normal curve fitted to Photoshop probes (≤3 levels); Use Legacy in dialog and Properties; `brit`/`CgEd` interop | #1871 |
 | P-IMG-02 | Levels | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src; crates/pictura-app/cpp/levels_dialog.cpp | automated:tst_levels_canvas_controls::levelsAltDragClips | RGB and Grayscale eyedroppers and clipping preview ship; CS6 and native-depth behavior remain unverified | #560 |
 | P-IMG-03 | Curves | Y | Y | Y | Partial | in-scope | crates/pictura-adjust/src | none | Secondary controls implemented; CMYK/Lab and histogram display are approximations | #561 |
 | P-IMG-04 | Exposure | Y | Y | Y | Complete | in-scope | crates/pictura-adjust/src | none | — | — |

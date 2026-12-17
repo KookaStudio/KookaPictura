@@ -2,7 +2,9 @@
 
 ## Purpose
 Commands and dock controls to inspect the layer stack and add, toggle, or remove adjustment layers.
+
 ## Requirements
+
 ### Requirement: Layer stack introspection
 
 The `PictureView` QObject SHALL expose `layer_count`, `layer_name(i)`,
@@ -96,10 +98,11 @@ nor emits `changed`.
 `pictura-render` SHALL provide encoder functions that build the raw
 `AdjustmentData` for the adjustment subset it decodes, next to the decoder:
 Invert (`nvrt`), Posterize (`post`), Threshold (`thrs`), BrightnessContrast
-(`brit`), and HueSaturation (`hue2`). Each encoder's output MUST round-trip
-through `decode_adjustment`, and out-of-range inputs MUST be clamped to the
-decoder's accepted range. The encoders MUST NOT introduce a dependency on Qt or
-any GUI crate, so `pictura-core` remains dependency-free.
+(`CgEd` for the normal curve, and `brit` from the legacy encoder), and
+HueSaturation (`hue2`). Each encoder's output MUST round-trip through
+`decode_adjustment`, and out-of-range inputs MUST be clamped to the decoder's
+accepted range. The encoders MUST NOT introduce a dependency on Qt or any GUI
+crate, so `pictura-core` remains dependency-free.
 
 #### Scenario: Each encoder round-trips through the decoder
 
@@ -160,4 +163,3 @@ to change the output.
 - **WHEN** adding the adjustment or toggling visibility leaves the output
   unchanged
 - **THEN** the self-test reports the failure and exits with a non-zero code
-

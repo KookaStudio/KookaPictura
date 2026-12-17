@@ -1,6 +1,7 @@
 //! PSD content parameters and their lossless raw encodings.
 
 pub mod basic;
+pub mod brightness_contrast;
 pub mod channel_mixer;
 pub mod color_balance;
 pub mod color_lookup;
@@ -18,10 +19,13 @@ use crate::layer_content_budget::{self, ContentAlloc};
 use crate::{DescValue, PsdError};
 
 pub use basic::{
-    decode_solid_fill, encode_brightness_contrast, encode_hue_saturation,
-    encode_hue_saturation_params, encode_invert, encode_photo_filter, encode_posterize,
-    encode_solid_color_fill, encode_threshold, hue_saturation_band, set_hue_saturation_band,
-    HUE2_COLORIZE_MARKER, HUE_RANGE_BANDS,
+    decode_solid_fill, encode_hue_saturation, encode_hue_saturation_params, encode_invert,
+    encode_photo_filter, encode_posterize, encode_solid_color_fill, encode_threshold,
+    hue_saturation_band, set_hue_saturation_band, HUE2_COLORIZE_MARKER, HUE_RANGE_BANDS,
+};
+pub use brightness_contrast::{
+    encode_brightness_contrast, encode_brightness_contrast_legacy,
+    encode_brightness_contrast_params,
 };
 pub use channel_mixer::{encode_channel_mixer, encode_channel_mixer_ink};
 pub use color_balance::encode_color_balance;
@@ -47,7 +51,8 @@ pub fn decode_adjustment(data: &AdjustmentData) -> Option<Adjustment> {
         b"thrs" => basic::be_u16(d, 0)
             .filter(|v| (1..=255).contains(v))
             .map(|v| Adjustment::Threshold(v as u8)),
-        b"brit" => basic::decode_brightness_contrast(d),
+        b"brit" => brightness_contrast::decode_brit(d),
+        b"CgEd" => brightness_contrast::decode_cged(d),
         b"levl" => basic::decode_levels(d),
         b"hue2" | b"hue " => basic::decode_hue_saturation(d),
         b"expA" => basic::decode_exposure(d),
@@ -101,6 +106,7 @@ pub fn decode_adjustment_from_desc(key: &[u8; 4], obj: &DescValue) -> Option<Adj
         b"vibA" => basic::vibrance_from_desc(obj),
         b"blwh" => basic::black_white_from_desc(obj),
         b"clrL" => color_lookup::color_lookup_from_desc(obj),
+        b"CgEd" => brightness_contrast::cged_from_desc(obj),
         _ => None,
     }
 }
@@ -120,7 +126,7 @@ pub(crate) fn decode_adjustment_within(
 ) -> Result<Option<Adjustment>, PsdError> {
     let d = &data.data;
     match &data.key {
-        b"vibA" | b"blwh" | b"clrL" => {
+        b"vibA" | b"blwh" | b"clrL" | b"CgEd" => {
             let bytes: &[u8] = if data.key == *b"clrL" {
                 if basic::be_u16(d, 0) != Some(1) {
                     return Ok(None);
@@ -160,6 +166,7 @@ pub(crate) fn decode_adjustment_from_desc_within(
         b"vibA" => basic::vibrance_from_desc(obj),
         b"blwh" => basic::black_white_from_desc(obj),
         b"clrL" => color_lookup::color_lookup_from_desc_using(obj, &mut alloc),
+        b"CgEd" => brightness_contrast::cged_from_desc(obj),
         _ => None,
     };
     alloc.finish(value)

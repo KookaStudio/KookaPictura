@@ -666,3 +666,29 @@ fn gpu_declines_high_bit_light_document() {
         .expect("valid source depth");
     assert_eq!(reason(check_supported(&doc)), "UnsupportedDepth");
 }
+
+#[test]
+fn brightness_contrast_routes_through_the_lut() {
+    for block in [
+        crate::encode_brightness_contrast(75, 30),
+        crate::encode_brightness_contrast_legacy(-28, 75),
+    ] {
+        let adjustment = crate::decode_adjustment(&block).unwrap();
+        assert!(uses_lut(&adjustment) && dispatches_on_gpu(&adjustment));
+        assert!(inline_params(&adjustment).is_none());
+        let Some(pictura_adjust::AdjustmentLut::PerChannel(table)) =
+            pictura_adjust::adjustment_lut(&adjustment)
+        else {
+            panic!("a per-channel table");
+        };
+        let mut ramp = pictura_core::PixelBuffer::new(256, 1, 4);
+        // PixelBuffer is planar: channel c of level i sits at c * 256 + i.
+        for (at, v) in ramp.data.iter_mut().enumerate() {
+            *v = if at < 3 * 256 { (at % 256) as u8 } else { 255 };
+        }
+        pictura_adjust::apply(&adjustment, &mut ramp).unwrap();
+        for (c, row) in table.iter().enumerate() {
+            assert_eq!(row[..], ramp.data[c * 256..(c + 1) * 256]);
+        }
+    }
+}

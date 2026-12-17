@@ -499,13 +499,13 @@ pub(super) fn inline_params(adjustment: &Adjustment) -> Option<InlineAdjust> {
         Adjustment::Invert => (0, 0, 0),
         Adjustment::Posterize(levels) => (i32::from(*levels), 0, 0),
         Adjustment::Threshold(level) => (i32::from(*level), 0, 0),
-        Adjustment::BrightnessContrast(p) => (i32::from(p.brightness), i32::from(p.contrast), 0),
         Adjustment::HueSaturation(p) if p.ranges.is_empty() && !p.colorize => (
             i32::from(p.hue),
             i32::from(p.saturation),
             i32::from(p.lightness),
         ),
-        Adjustment::Levels(_)
+        Adjustment::BrightnessContrast(_)
+        | Adjustment::Levels(_)
         | Adjustment::Curves(_)
         | Adjustment::Exposure(_)
         | Adjustment::Vibrance(_)

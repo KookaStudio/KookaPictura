@@ -41,8 +41,9 @@ fn unrepresentable_source_free_content_is_refused_explicitly() {
         LayerContent::SmartObject(Arc::new(SmartObject::default())),
         LayerContent::Adjustment(Some(Arc::new(Adjustment::Auto(AutoKind::Tone)))),
         LayerContent::Adjustment(Some(Arc::new(Adjustment::BrightnessContrast(
+            // Legacy brightness stops at ±100; 150 has no `brit` form.
             BrightnessContrastParams {
-                brightness: 1,
+                brightness: 150,
                 contrast: 2,
                 use_legacy: true,
             },

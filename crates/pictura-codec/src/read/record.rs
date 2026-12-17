@@ -199,6 +199,23 @@ pub(super) fn read_layer_record(r: &mut Reader, is_psb: bool) -> Result<RawLayer
         }
     }
 
+    // A normal Brightness/Contrast layer keeps its values in `CgEd`; the
+    // zeroed `brit` in front of it is regenerated on save.
+    if adjustment.as_ref().is_some_and(|a| a.key == *b"brit") {
+        if let Some(at) = extra_blocks.iter().position(|b| b.key == *b"CgEd") {
+            let cged = extra_blocks.remove(at);
+            adjustment = Some(AdjustmentData {
+                key: cged.key,
+                data: cged.data,
+            });
+        }
+    }
+    // A writer that lists `CgEd` first leaves the zeroed `brit` behind; the
+    // writer regenerates it, so a kept copy would be written twice.
+    if adjustment.as_ref().is_some_and(|a| a.key == *b"CgEd") {
+        extra_blocks.retain(|b| b.key != *b"brit");
+    }
+
     // The reference's ≤5-era transparency-protected bit shares the transparency lock.
     if flags & 0x01 != 0 {
         lock = lock.with(LockFlags::TRANSPARENCY, true);

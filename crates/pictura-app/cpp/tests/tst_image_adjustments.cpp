@@ -138,6 +138,9 @@ private slots:
     void levelsAutoStretchesTheRamp();
     void curvesAutoStretchesTheChannel();
     void brightnessContrastAutoRaisesContrast();
+    void brightnessContrastUseLegacyToggles();
+    void brightnessContrastLabelsAligned();
+    void brightnessContrastLegacyPivotsOnImageMean();
     void autoIsANoOpOnAFlatImage();
     void levelsEditsEachChannelAndPresets();
     void exposureAndVibranceUseTheWideLayouts();
@@ -533,6 +536,7 @@ void ImageAdjustmentsTest::exposureAndVibranceUseTheWideLayouts()
 }
 
 #include "tst_image_adjustments_vibrance_cases.cpp"
+#include "tst_image_adjustments_brightness_contrast_cases.cpp"
 
 // Hue/Saturation: a colour range edits its own record (Reds lightness -100
 // blacks a red pixel and leaves a blue one), Master keeps its values, and a

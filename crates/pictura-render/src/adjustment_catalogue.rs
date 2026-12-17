@@ -154,7 +154,7 @@ pub const ADJUSTMENT_CATALOGUE: &[AdjustmentEntry] = &[
         "Brightness-Contrast",
         brightness_contrast_dialog,
         Some(brightness_contrast_layer),
-        inline(4),
+        GpuRoute::Lut,
     ),
     dialog(
         AdjustmentKind::Levels,

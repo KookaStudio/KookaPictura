@@ -67,6 +67,9 @@ private:
         QWidget* widget = nullptr;
         QWidget* control = nullptr;
         std::function<void(double)> load;
+        // A slider's range from its page row (Brightness/Contrast's Use Legacy
+        // changes it without changing the set of controls).
+        std::function<void(double, double)> range;
     };
 
     void build(const QStringList& page);

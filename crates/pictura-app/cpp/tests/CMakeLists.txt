@@ -17,6 +17,7 @@ set(PICTURA_QT_TEST_DRIVERS
 )
 set(PICTURA_QT_TEST_INCLUDED_SOURCES
     tst_actions_panel_cases.cpp
+    tst_image_adjustments_brightness_contrast_cases.cpp
     tst_image_adjustments_shadows_highlights_cases.cpp
     tst_image_adjustments_vibrance_cases.cpp
 )

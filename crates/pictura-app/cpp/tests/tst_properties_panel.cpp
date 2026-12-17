@@ -91,6 +91,7 @@ private slots:
     void curvesPencilIntegration();
     void levelsHandlesAndMenu();
     void channelMixerMonochrome();
+    void brightnessContrastUseLegacyInProperties();
     void channelMixerCmykGroups();
     void canvasSectionReadsAndResizes();
     void maskSectionAppearsForAMaskedLayer();
@@ -745,6 +746,38 @@ void PropertiesPanelTest::channelMixerMonochrome()
     group = panel_->findChild<QComboBox*>(QStringLiteral("adjustmentGroup"));
     QVERIFY(group);
     QCOMPARE(group->count(), 3);
+}
+
+// Use Legacy switches a Brightness/Contrast layer to the legacy curve (#1871):
+// the sliders take its ±100 ranges in place, the check reads the layer's flag,
+// and Undo brings the normal layer back.
+void PropertiesPanelTest::brightnessContrastUseLegacyInProperties()
+{
+    QVERIFY(setupAdjustment(QStringLiteral("brightness-contrast")));
+    auto* brightness = qobject_cast<QSlider*>(panel_->controlForTest(QStringLiteral("brightness")));
+    auto* legacy = panel_->findChild<QCheckBox*>(QStringLiteral("adjustmentCheck.useLegacy"));
+    QVERIFY(brightness && legacy);
+    QCOMPARE(brightness->maximum(), 150);
+    QVERIFY(!legacy->isChecked());
+    const int history = view_->history_count();
+    legacy->click();
+    panel_->commitForTest();
+    panel_->refresh();
+    QCOMPARE(view_->history_count(), history + 1);
+    brightness = qobject_cast<QSlider*>(panel_->controlForTest(QStringLiteral("brightness")));
+    legacy = panel_->findChild<QCheckBox*>(QStringLiteral("adjustmentCheck.useLegacy"));
+    QVERIFY(brightness && legacy);
+    QVERIFY(legacy->isChecked());
+    QCOMPARE(brightness->minimum(), -100);
+    QCOMPARE(brightness->maximum(), 100);
+
+    QVERIFY(view_->undo());
+    panel_->refresh();
+    brightness = qobject_cast<QSlider*>(panel_->controlForTest(QStringLiteral("brightness")));
+    legacy = panel_->findChild<QCheckBox*>(QStringLiteral("adjustmentCheck.useLegacy"));
+    QVERIFY(brightness && legacy);
+    QVERIFY(!legacy->isChecked());
+    QCOMPARE(brightness->maximum(), 150);
 }
 
 // A CMYK Channel Mixer page has the four ink groups and no Monochrome check.

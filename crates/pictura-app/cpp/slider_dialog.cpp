@@ -29,14 +29,29 @@ SliderDialog::SliderDialog(PictureView* view, const QByteArray& block, const QRe
     auto* grid = new QGridLayout;
     grid->setColumnStretch(1, 1);
     grid->setVerticalSpacing(6);
-    // Later rows indent their label a little, as CS6 does.
     for (int i = 0; i < rows.size(); ++i) {
-        addStackedRow(grid, i * 3, rows[i].label, rows[i].key, i == 0 ? 0 : 14);
+        addStackedRow(grid, i * 3, rows[i].label, rows[i].key);
         grid->setRowMinimumHeight(i * 3 + 2, 8);
     }
     left->addLayout(grid);
     left->addStretch(1);
-    left->addWidget(previewCheck(), 0, Qt::AlignRight);
+    // Photoshop's bottom row: Use Legacy at the left (Brightness/Contrast
+    // only), Preview at the right.
+    auto* bottom = new QHBoxLayout;
+    if (param(QStringLiteral("useLegacy"), -1.0) >= 0.0) {
+        legacy_ = new QCheckBox(tr("Use Legacy"), this);
+        legacy_->setObjectName(QStringLiteral("useLegacy"));
+        legacy_->setChecked(param(QStringLiteral("useLegacy")) != 0.0);
+        connect(legacy_, &QCheckBox::toggled, this, [this](bool on) {
+            if (setParam(QStringLiteral("useLegacy"), on ? 1.0 : 0.0)) {
+                reloadFromBlock();
+            }
+        });
+        bottom->addWidget(legacy_);
+    }
+    bottom->addStretch(1);
+    bottom->addWidget(previewCheck());
+    left->addLayout(bottom);
     outer->addLayout(left, 1);
 
     QVBoxLayout* buttons = buttonColumn(extraButtons);
@@ -67,17 +82,29 @@ void SliderDialog::applyAuto()
     if (!brightnessRow || !contrastRow || !autoEndpoints(0, lo, hi)) {
         return;
     }
-    // Behavioral approximation of CS6's closed fit: the modern gamma curve
-    // centres the occupied range, then the S-curve's central slope expands it.
-    const double mid = (lo + hi) / 510.0;
-    const double gamma = std::log(mid) / std::log(0.5);
-    const double brightness = std::clamp(150.0 * std::log2(gamma), -150.0, 150.0);
-    const double effective = std::pow(2.0, brightness / 150.0);
-    const double low = std::pow(lo / 255.0, 1.0 / effective);
-    const double high = std::pow(hi / 255.0, 1.0 / effective);
-    const double half = std::max(0.5 - low, high - 0.5);
-    const double slope = half > 0.0 ? 0.5 / half : 1.0;
-    const double contrast = std::clamp(100.0 * (slope - 1.0), -50.0, 100.0);
+    // Behavioral approximation of Photoshop's closed fit: brightness centres
+    // the occupied range, then contrast stretches it to fill 0..255.
+    double brightness = 0.0;
+    double contrast = 0.0;
+    if (param(QStringLiteral("useLegacy")) != 0.0) {
+        // Legacy shifts, then stretches about 128 by 100 / (100 − c).
+        // ponytail: the dialog really pivots at the image's rounded mean luma,
+        // not 128, so this fit drifts on images far from mid-grey.
+        brightness = std::clamp(128.0 - (lo + hi) / 2.0, -100.0, 100.0);
+        const double stretch = 127.5 / std::max((hi - lo) / 2.0, 1.0);
+        contrast = stretch >= 1.0 ? 100.0 - 100.0 / stretch : 100.0 * (stretch - 1.0);
+        contrast = std::clamp(contrast, -100.0, 99.0);
+    } else {
+        // The normal curve starts as a line of slope 2^(b/110), which carries
+        // the midpoint to 0.5; the contrast sine's mid slope is
+        // 1 + 2π·0.00098·c. Above mid-grey the lowered curve is not a line,
+        // so this undershoots there.
+        const double mid = std::max((lo + hi) / 510.0, 1e-3);
+        brightness = std::clamp(110.0 * std::log2(0.5 / mid), -150.0, 150.0);
+        const double half = std::pow(2.0, brightness / 110.0) * (hi - lo) / 510.0;
+        const double slope = half > 0.0 ? 0.5 / half : 1.0;
+        contrast = std::clamp((slope - 1.0) / (2.0 * M_PI * 0.00098), -50.0, 100.0);
+    }
     if (!setParams({{QStringLiteral("brightness"), std::round(brightness)},
                     {QStringLiteral("contrast"), std::round(contrast)}})) {
         return;
@@ -95,8 +122,17 @@ void SliderDialog::reloadFromBlock()
         }
         const QSignalBlocker blockSpin(spin);
         const QSignalBlocker blockSlider(slider);
+        // Use Legacy changes Brightness/Contrast's ranges.
+        if (const ParamSpec range = spec(paramKey(row.key)); range.valid) {
+            spin->setRange(qRound(range.min), qRound(range.max));
+            slider->setRange(qRound(range.min), qRound(range.max));
+        }
         spin->setValue(qRound(param(row.key)));
         slider->setValue(spin->value());
+    }
+    if (legacy_) {
+        const QSignalBlocker block(legacy_);
+        legacy_->setChecked(param(QStringLiteral("useLegacy")) != 0.0);
     }
 }
 

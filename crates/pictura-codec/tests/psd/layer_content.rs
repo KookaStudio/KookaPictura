@@ -75,7 +75,7 @@ fn adjustment_candidates_preserve_raw_bytes() {
     for key in [
         *b"levl", *b"curv", *b"brit", *b"expA", *b"vibA", *b"hue2", *b"hue ", *b"blwh", *b"phfl",
         *b"blnc", *b"mixr", *b"grdm", *b"gdrm", *b"invr", *b"nvrt", *b"post", *b"thrs", *b"selc",
-        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt",
+        *b"clrL", *b"SoCo", *b"GdFl", *b"PtFl", *b"shdH", *b"shd2", *b"PkLt", *b"CgEd",
     ] {
         let original = block(&key, vec![0, 0, 231, 19, 11, 0]);
         let doc = document(layer(Some(original.clone()), Vec::new()));

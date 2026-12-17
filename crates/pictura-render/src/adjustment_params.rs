@@ -6,7 +6,7 @@
 //! An edit patches only the bytes (or the descriptor item) that hold the
 //! parameter, then requires the block to still decode, so whatever the decoder
 //! does not model — a Hue/Saturation layer's Colorize and per-range settings,
-//! Brightness/Contrast's legacy flag, Black & White's tint — survives the edit
+//! Brightness/Contrast's `CgEd` extras, Black & White's tint — survives the edit
 //! and a later save. Curves alone is re-encoded from its decoded points.
 //!
 //! ponytail: Gradient Map and fill layers have no controls; Channel Mixer's
@@ -14,7 +14,7 @@
 //! are not editable here. Color Lookup edits only its preset (the embedded
 //! `.CUBE` is rebuilt, not patched).
 
-use pictura_adjust::{Adjustment, ChannelMixerParams};
+use pictura_adjust::{Adjustment, BrightnessContrastParams, ChannelMixerParams};
 use pictura_codec::DescValue;
 use pictura_core::AdjustmentData;
 
@@ -94,6 +94,9 @@ enum Field {
     /// [`crate::color_lookup_presets::COLOR_LOOKUP_PRESETS`]. Not written here;
     /// [`set_adjustment_param`] rebuilds the block instead.
     Preset,
+    /// Brightness/Contrast's Use Legacy: read from the decoded block, and
+    /// switched by rebuilding it in its other form (`brit` or `CgEd`).
+    BcLegacy,
 }
 
 struct Spec {
@@ -163,13 +166,24 @@ fn layout(data: &AdjustmentData, adjustment: &Adjustment, cmyk: bool) -> Option<
     use Field::*;
     let plain = |title, specs| Some((title, Vec::new(), specs, false, None));
     match adjustment {
-        Adjustment::BrightnessContrast(_) => plain(
-            "Brightness/Contrast",
-            vec![
-                slider("brightness", "Brightness", I16(0), (-150.0, 150.0), 0.0),
-                slider("contrast", "Contrast", I16(2), (-50.0, 100.0), 0.0),
-            ],
-        ),
+        Adjustment::BrightnessContrast(p) => {
+            // A normal layer's values live in `CgEd`; a legacy `brit` holds them.
+            let (brightness, contrast) = if data.key == *b"CgEd" {
+                (DescLong(b"Brgh"), DescLong(b"Cntr"))
+            } else {
+                (I16(0), I16(2))
+            };
+            let ((b0, b1), (c0, c1)) = BrightnessContrastParams::ranges(p.use_legacy);
+            let range = |lo: i16, hi: i16| (f64::from(lo), f64::from(hi));
+            plain(
+                "Brightness/Contrast",
+                vec![
+                    slider("brightness", "Brightness", brightness, range(b0, b1), 0.0),
+                    slider("contrast", "Contrast", contrast, range(c0, c1), 0.0),
+                    check("useLegacy", "Use Legacy", BcLegacy, false),
+                ],
+            )
+        }
         Adjustment::Levels(_) => {
             // `levl` record k (0 composite, 1–3 red/green/blue) starts at
             // 2 + 10k: input black, input white, output black, output white,
@@ -704,6 +718,10 @@ fn read(data: &AdjustmentData, field: Field) -> Option<f64> {
             }
         }
         Field::Preset => crate::color_lookup::color_lookup_preset_index(data)? as f64,
+        Field::BcLegacy => match decode_adjustment(data)? {
+            Adjustment::BrightnessContrast(p) => f64::from(u8::from(p.use_legacy)),
+            _ => return None,
+        },
     })
 }
 
@@ -790,7 +808,7 @@ fn write(data: &mut AdjustmentData, field: Field, value: f64) -> Option<()> {
             Some(())
         }
         // Rebuilt wholesale by `set_adjustment_param`, never patched in place.
-        Field::Preset => None,
+        Field::Preset | Field::BcLegacy => None,
     }
 }
 
@@ -866,6 +884,19 @@ pub fn set_adjustment_param_in_mode(
     if key == "preset" && matches!(adjustment, Adjustment::ColorLookup(_)) {
         let last = (crate::color_lookup_presets::COLOR_LOOKUP_PRESETS.len() - 1) as f64;
         return crate::set_color_lookup_preset(data, value.clamp(0.0, last).round() as usize);
+    }
+    // Use Legacy switches the block between `CgEd` and `brit`, clamping the
+    // values into the other mode's ranges.
+    if key == "useLegacy" {
+        if let Adjustment::BrightnessContrast(p) = &adjustment {
+            let use_legacy = value != 0.0;
+            if use_legacy == p.use_legacy {
+                return Some(data.clone());
+            }
+            return Some(crate::encode_brightness_contrast_params(
+                &BrightnessContrastParams { use_legacy, ..*p },
+            ));
+        }
     }
     let (_, _, specs, _, _) = layout(data, &adjustment, cmyk)?;
     let spec = specs.into_iter().find(|s| s.key == key)?;

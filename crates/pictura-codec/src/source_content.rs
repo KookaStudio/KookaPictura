@@ -21,9 +21,7 @@ pub(crate) fn adjustment(layer: &Layer) -> Result<Option<AdjustmentData>, PsdErr
         Adjustment::Invert => crate::encode_invert(),
         Adjustment::Posterize(levels) => crate::encode_posterize(*levels),
         Adjustment::Threshold(level) => crate::encode_threshold(*level),
-        Adjustment::BrightnessContrast(p) => {
-            crate::encode_brightness_contrast(p.brightness, p.contrast)
-        }
+        Adjustment::BrightnessContrast(p) => crate::encode_brightness_contrast_params(p),
         Adjustment::HueSaturation(p) => {
             crate::encode_hue_saturation_params(p).ok_or_else(unsupported)?
         }

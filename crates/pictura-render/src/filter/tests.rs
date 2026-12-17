@@ -1041,6 +1041,51 @@ fn auto_tone_uses_selection_histogram() {
     assert_eq!(&out[w / 2..], &right_before[..], "unselected ramp changed");
 }
 
+/// Legacy Brightness/Contrast pivots on the mean of the whole selected,
+/// visible target (#1871): the step layer's 40/200 halves average 120.
+#[test]
+fn legacy_brightness_contrast_pivots_on_the_target_mean() {
+    let w = 10;
+    let legacy = Adjustment::BrightnessContrast(pictura_adjust::BrightnessContrastParams {
+        brightness: 0,
+        contrast: 50,
+        use_legacy: true,
+    });
+    // A preview section of the right half still pivots at 120: 200 stretches
+    // to white, where the section's own mean (200) would leave it.
+    let mut layer = step_layer(w, 1, 255);
+    apply_adjustment_region(&mut layer, &legacy, None, rect(0, w / 2, 1, w)).unwrap();
+    assert_eq!(
+        chan(&layer, 0),
+        &[40, 40, 40, 40, 40, 255, 255, 255, 255, 255]
+    );
+
+    // A selection of the right half pivots on its own pixels.
+    let mut layer = step_layer(w, 1, 255);
+    let mask = LayerMask {
+        rect: rect(0, 0, 1, w),
+        default_color: 0,
+        data: Some(
+            (0..w)
+                .map(|x| if x < w / 2 { 0u8 } else { 255 })
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        ..Default::default()
+    };
+    let coverage = mask.edit_coverage().expect("valid mask geometry");
+    apply_adjustment_region(&mut layer, &legacy, Some(&coverage), rect(0, 0, 1, w)).unwrap();
+    assert_eq!(chan(&layer, 0)[w as usize - 1], 200);
+
+    // Fully transparent pixels do not count.
+    let mut layer = step_layer(w, 1, 255);
+    for ch in layer.channels_mut().iter_mut().filter(|c| c.id == -1) {
+        ch.data[..w as usize / 2].fill(0);
+    }
+    apply_adjustment_region(&mut layer, &legacy, None, rect(0, 0, 1, w)).unwrap();
+    assert_eq!(chan(&layer, 0)[w as usize - 1], 200);
+}
+
 #[test]
 fn configured_auto_uses_selection_histogram() {
     let mut layer = step_layer(5, 1, 255);

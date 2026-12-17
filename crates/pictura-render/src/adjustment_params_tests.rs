@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
-    encode_brightness_contrast, encode_channel_mixer, encode_color_balance, encode_curves,
-    encode_hue_saturation, encode_invert, encode_photo_filter, encode_posterize,
-    encode_selective_color,
+    encode_brightness_contrast, encode_brightness_contrast_legacy, encode_channel_mixer,
+    encode_color_balance, encode_curves, encode_hue_saturation, encode_invert, encode_photo_filter,
+    encode_posterize, encode_selective_color,
 };
 use pictura_adjust::{SelectiveColorMethod, SelectiveRange};
 
@@ -38,7 +38,7 @@ fn levels(input_black: u16, input_white: u16, gamma: u16) -> AdjustmentData {
 #[test]
 fn a_patch_keeps_what_the_model_does_not_carry() {
     // brit's mean (offset 4) and Lab flag (offset 6) are not modelled.
-    let mut brit = encode_brightness_contrast(20, 0);
+    let mut brit = encode_brightness_contrast_legacy(20, 0);
     brit.data[4..7].copy_from_slice(&[0, 9, 1]);
     let edited = set_adjustment_param(&brit, "brightness", 55.0).unwrap();
     assert_eq!(value(&edited, "brightness"), 55.0);
@@ -399,4 +399,86 @@ fn hue_saturation_band_edits_and_validates() {
     assert!(set_hue_saturation_band(&block, 0, [0, 30, 20, 45]).is_none());
     assert!(set_hue_saturation_band(&block, 0, [0, -1, 20, 45]).is_none());
     assert!(set_hue_saturation_band(&block, 6, [0, 30, 60, 90]).is_none());
+}
+
+fn slider_range(data: &AdjustmentData, key: &str) -> (f64, f64) {
+    let editor = adjustment_editor(data).unwrap();
+    match editor.params.iter().find(|p| p.key == key).unwrap().kind {
+        ParamKind::Slider { min, max, .. } => (min, max),
+        _ => panic!("{key} is a slider"),
+    }
+}
+
+fn bc(data: &AdjustmentData) -> pictura_adjust::BrightnessContrastParams {
+    match decode_adjustment(data) {
+        Some(Adjustment::BrightnessContrast(p)) => p,
+        other => panic!("not Brightness/Contrast: {other:?}"),
+    }
+}
+
+#[test]
+fn brightness_contrast_page_has_use_legacy() {
+    let normal = encode_brightness_contrast(40, 20);
+    let legacy = encode_brightness_contrast_legacy(-28, 75);
+    for (block, legacy_on) in [(&normal, false), (&legacy, true)] {
+        let keys: Vec<String> = adjustment_editor(block)
+            .unwrap()
+            .params
+            .into_iter()
+            .map(|p| p.key)
+            .collect();
+        assert_eq!(keys, ["brightness", "contrast", "useLegacy"]);
+        assert_eq!(value(block, "useLegacy"), f64::from(u8::from(legacy_on)));
+    }
+    assert_eq!(slider_range(&normal, "brightness"), (-150.0, 150.0));
+    assert_eq!(slider_range(&normal, "contrast"), (-50.0, 100.0));
+    assert_eq!(slider_range(&legacy, "brightness"), (-100.0, 100.0));
+    assert_eq!(slider_range(&legacy, "contrast"), (-100.0, 100.0));
+    assert_eq!(
+        (value(&normal, "brightness"), value(&normal, "contrast")),
+        (40.0, 20.0)
+    );
+
+    // A CgEd edit patches Brgh and keeps the items the model does not carry.
+    let edited = set_adjustment_param(&normal, "brightness", 90.0).unwrap();
+    assert_eq!(edited.key, *b"CgEd");
+    assert_eq!(bc(&edited).brightness, 90);
+    let obj = pictura_codec::read_descriptor(&edited.data).unwrap();
+    assert!(matches!(
+        desc_item(&obj, b"means"),
+        Some(DescValue::Long(127))
+    ));
+}
+
+#[test]
+fn use_legacy_toggle_switches_form_and_clamps() {
+    let normal = encode_brightness_contrast(150, -50);
+    let legacy = set_adjustment_param(&normal, "useLegacy", 1.0).unwrap();
+    assert_eq!(legacy.key, *b"brit");
+    assert_eq!(
+        bc(&legacy),
+        pictura_adjust::BrightnessContrastParams {
+            brightness: 100,
+            contrast: -50,
+            use_legacy: true,
+        }
+    );
+    let back = set_adjustment_param(&legacy, "useLegacy", 0.0).unwrap();
+    assert_eq!(back.key, *b"CgEd");
+    assert_eq!(
+        bc(&back),
+        pictura_adjust::BrightnessContrastParams {
+            brightness: 100,
+            contrast: -50,
+            use_legacy: false,
+        }
+    );
+    // Setting the flag it already has leaves the block alone.
+    assert_eq!(set_adjustment_param(&back, "useLegacy", 0.0).unwrap(), back);
+    // Legacy contrast below normal's −50 clamps on the way back.
+    let low = encode_brightness_contrast_legacy(0, -90);
+    assert_eq!(
+        bc(&set_adjustment_param(&low, "useLegacy", 0.0).unwrap()).contrast,
+        -50
+    );
 }

@@ -682,7 +682,14 @@ fn write_extra(
         .or(source_adjustment.as_ref())
         .or_else(|| layer.adjustment())
     {
-        write_tag(out, &adjustment.key, &adjustment.data, psb);
+        match crate::layer_content::brightness_contrast::write_blocks(adjustment) {
+            Some(blocks) => {
+                for block in blocks {
+                    write_tag(out, &block.key, &block.data, psb);
+                }
+            }
+            None => write_tag(out, &adjustment.key, &adjustment.data, psb),
+        }
     }
     if section != 0 {
         // Section-divider setting: kind + '8BIM' + blend key. The reference and

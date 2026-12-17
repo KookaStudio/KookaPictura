@@ -1,6 +1,7 @@
 pub use pictura_codec::{
-    decode_adjustment, encode_brightness_contrast, encode_hue_saturation, encode_invert,
-    encode_photo_filter, encode_posterize, encode_solid_color_fill, encode_threshold,
+    decode_adjustment, encode_brightness_contrast, encode_brightness_contrast_legacy,
+    encode_brightness_contrast_params, encode_hue_saturation, encode_invert, encode_photo_filter,
+    encode_posterize, encode_solid_color_fill, encode_threshold,
 };
 use pictura_core::{BlendIf, BlendMode, Document, Layer, LayerMask, PixelBuffer, PsdRect};
 

@@ -313,6 +313,16 @@ fn apply_op_region(
                 if !crate::channel_mixer_cmyk::apply_planes(&mut buf, params, mix) {
                     return Ok(());
                 }
+            } else if let Adjustment::BrightnessContrast(params) = adjustment {
+                // Legacy pivots on the whole target's mean, not this section's,
+                // so a preview of part of the layer matches the commit.
+                let pivot = if params.use_legacy {
+                    legacy_pivot(sources, lrect, mask, channel(layer, -1))
+                } else {
+                    128
+                };
+                pictura_adjust::apply_brightness_contrast_with_pivot(params, &mut buf, pivot)
+                    .map_err(|error| FilterError::InvalidParams(error.to_string()))?
             } else {
                 pictura_adjust::apply_with_coverage_in_mode(
                     adjustment,
@@ -444,6 +454,39 @@ fn channel_mut(layer: &mut Layer, id: i16) -> Option<&mut [u8]> {
 /// Coverage of an optional editing constraint at a document pixel.
 pub(crate) fn coverage(mask: Option<&Coverage>, x: i32, y: i32) -> u8 {
     mask.map_or(255, |mask| mask.sample(x, y))
+}
+
+/// Legacy Brightness/Contrast's pivot over the layer's selected pixels,
+/// skipping fully transparent ones. Summed by rows, so a live preview with a
+/// selection allocates one row of coverage per row, not a layer-sized plane.
+fn legacy_pivot(
+    planes: [&[u8]; 3],
+    lrect: PsdRect,
+    mask: Option<&Coverage>,
+    alpha: Option<&[u8]>,
+) -> u8 {
+    let lw = lrect.width() as usize;
+    let (sum, count) = (0..lrect.height() as usize)
+        .into_par_iter()
+        .map(|y| {
+            let row = y * lw..(y + 1) * lw;
+            let coverage = mask.map(|mask| {
+                let mut out = vec![0u8; lw];
+                coverage_row(Some(mask), lrect.left, lrect.top + y as i32, &mut out);
+                out
+            });
+            let alpha = alpha.map(|a| &a[row.clone()]);
+            // ponytail: Photoshop's weighting of transparent or partly selected
+            // pixels is unmeasured; any coverage and any alpha count the pixel whole.
+            pictura_adjust::luma_sum(
+                &planes[0][row.clone()],
+                &planes[1][row.clone()],
+                &planes[2][row],
+                |x| coverage.as_ref().is_none_or(|c| c[x] != 0) && alpha.is_none_or(|a| a[x] != 0),
+            )
+        })
+        .reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    pictura_adjust::pivot_from_luma_sum((sum, count))
 }
 
 pub(crate) fn coverage_row(mask: Option<&Coverage>, left: i32, y: i32, out: &mut [u8]) {

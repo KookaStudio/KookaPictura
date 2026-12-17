@@ -263,6 +263,7 @@ impl Layer {
                 | b"post"
                 | b"thrs"
                 | b"brit"
+                | b"CgEd"
                 | b"levl"
                 | b"hue2"
                 | b"hue "
