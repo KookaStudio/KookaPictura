@@ -107,8 +107,8 @@ private:
     void interpolate();
     void select(int index);
     void removeAt(int index);
-    // Removes the non-endpoint point whose square the cursor overlaps while
-    // dragging another; true when one went.
+    // Removes the dragged point's non-endpoint neighbours whose squares the
+    // cursor overlaps, repeatedly; true when any went.
     bool absorbUnder(QPointF cursor);
     void drawPencilTo(QPointF position);
     // The square the curve is drawn in, right of / above the ramps; under

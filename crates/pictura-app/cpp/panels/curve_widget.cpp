@@ -415,20 +415,31 @@ bool CurveWidget::absorbUnder(QPointF cursor)
         return false;
     }
     // Squares are drawn 6-8 px wide, so within 6 px on both axes they overlap.
+    // Only the neighbours can be reached: the clamp stops a drag at the next
+    // point, so one in between shields those beyond it.
     constexpr qreal kOverlap = 6.0;
-    for (int i = 1; i < points_.size() - 1; ++i) {
+    const auto overlapped = [&](int i) {
+        if (i <= 0 || i >= points_.size() - 1) {
+            return false;
+        }
         const QPointF delta = cursor - toWidget(points_[i]);
-        if (i == dragging_ || std::abs(delta.x()) > kOverlap || std::abs(delta.y()) > kOverlap) {
-            continue;
+        return std::abs(delta.x()) <= kOverlap && std::abs(delta.y()) <= kOverlap;
+    };
+    bool absorbed = false;
+    for (;;) {
+        if (overlapped(dragging_ - 1)) {
+            points_.removeAt(--dragging_);
+        } else if (overlapped(dragging_ + 1)) {
+            points_.removeAt(dragging_ + 1);
+        } else {
+            break;
         }
-        points_.removeAt(i);
-        if (i < dragging_) {
-            --dragging_;
-        }
-        select(dragging_);
-        return true;
+        absorbed = true;
     }
-    return false;
+    if (absorbed) {
+        select(dragging_);
+    }
+    return absorbed;
 }
 
 void CurveWidget::moveSelected(int input, int output)
