@@ -23,7 +23,7 @@ fn decode_adjustment_subset_and_unknown() {
         Some(Adjustment::BrightnessContrast(BrightnessContrastParams {
             brightness: 10,
             contrast: 20,
-            use_legacy: false,
+            use_legacy: true,
         }))
     );
 
@@ -295,9 +295,10 @@ fn encode_decode_round_trips() {
     assert!(encode_invert().data.is_empty());
     assert_eq!(encode_posterize(4).data, [0, 4, 0, 0]);
     assert_eq!(encode_threshold(128).data, [0, 128, 0, 0]);
+    assert_eq!(encode_brightness_contrast(10, 20).key, *b"CgEd");
     assert_eq!(
-        encode_brightness_contrast(10, 20).data,
-        [0, 10, 0, 20, 0, 0, 0, 0]
+        crate::encode_brightness_contrast_legacy(10, 20).data,
+        [0, 10, 0, 20, 0, 127, 0, 0]
     );
     assert_eq!(encode_hue_saturation(10, 20, 30).data.len(), 100);
     assert_eq!(encode_hue_saturation(10, 20, 30).data[0..2], [0, 2]);

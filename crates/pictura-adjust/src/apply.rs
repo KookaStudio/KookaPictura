@@ -129,7 +129,7 @@ pub fn gradient_luma_index(r: u8, g: u8, b: u8) -> u8 {
 #[allow(clippy::large_enum_variant)] // 1 KiB table; the plan carries it once per layer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AdjustmentLut {
-    /// One table per colour channel (Levels, Curves, Exposure).
+    /// One table per colour channel (Levels, Curves, Exposure, Brightness/Contrast).
     PerChannel([[u8; 256]; 3]),
     /// Luma-indexed `(r, g, b, alpha)` entries (Gradient Map).
     Luma([[u8; 4]; 256]),
@@ -144,7 +144,10 @@ pub enum AdjustmentLut {
 /// because `apply` discards it.
 pub fn adjustment_lut(adjustment: &Adjustment) -> Option<AdjustmentLut> {
     match adjustment {
-        Adjustment::Levels(_) | Adjustment::Curves(_) | Adjustment::Exposure(_) => {
+        Adjustment::Levels(_)
+        | Adjustment::Curves(_)
+        | Adjustment::Exposure(_)
+        | Adjustment::BrightnessContrast(_) => {
             let mut ramp = PixelBuffer::new(256, 1, 4);
             for i in 0..256usize {
                 let v = i as u8;

@@ -166,6 +166,9 @@ void AdjustmentControls::load(const QStringList& page)
     for (const QString& line : page) {
         const QStringList cells = line.split(QLatin1Char('\t'));
         for (Row& row : rows_) {
+            if (cells.size() > 7 && row.key == cells.at(1) && row.range) {
+                row.range(cells.at(6).toDouble(), cells.at(7).toDouble());
+            }
             if (cells.size() > 4 && row.key == cells.at(1) && row.load) {
                 row.load(cells.at(4).toDouble());
             }
@@ -236,7 +239,13 @@ void AdjustmentControls::addSlider(const QStringList& cells, bool threshold)
             emit valueChanged(key, v);
         }
     });
-    rows_.push_back({key, cells.value(3).toInt(), holder, slider, load});
+    const auto range = [slider, spin, factor](double min, double max) {
+        const QSignalBlocker a(slider);
+        const QSignalBlocker b(spin);
+        spin->setRange(min, max);
+        slider->setRange(qRound(min * factor), qRound(max * factor));
+    };
+    rows_.push_back({key, cells.value(3).toInt(), holder, slider, load, range});
 }
 
 void AdjustmentControls::addCheck(const QStringList& cells)

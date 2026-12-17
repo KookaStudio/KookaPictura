@@ -83,7 +83,8 @@ mod view_pyramid;
 pub(crate) use composite::mask_alpha;
 pub(crate) use composite::{channel, channel_plane, render_smart_source};
 pub use composite::{
-    composite_rgba, decode_adjustment, encode_brightness_contrast, encode_hue_saturation,
+    composite_rgba, decode_adjustment, encode_brightness_contrast,
+    encode_brightness_contrast_legacy, encode_brightness_contrast_params, encode_hue_saturation,
     encode_invert, encode_photo_filter, encode_posterize, encode_solid_color_fill,
     encode_threshold,
 };

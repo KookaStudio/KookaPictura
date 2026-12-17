@@ -260,22 +260,6 @@ fn adj_threshold(v: vec3<u32>, level: i32) -> u32 {
     return 0u;
 }
 
-fn adj_bc(v: u32, brightness: i32, contrast: i32) -> u32 {
-    let c = f32(contrast) / 100.0;
-    let b = f32(brightness) / 150.0;
-    let gamma = pow(2.0, b);
-    let y = pow(f32(v) / 255.0, 1.0 / gamma);
-    var res = 0.0;
-    if (y <= 0.5) {
-        let t = 2.0 * y;
-        res = 0.5 * t + 0.5 * c * (t * t * t - t * t);
-    } else {
-        let t = 2.0 * y - 1.0;
-        res = 0.5 * (1.0 + t) + 0.5 * c * (t * t * t - 2.0 * t * t + t);
-    }
-    return u32(round(clamp(res, 0.0, 1.0) * 255.0));
-}
-
 fn hue2rgb(p: f32, q: f32, t_in: f32) -> f32 {
     let t = rem_euclid(t_in, 1.0);
     if (t < 1.0 / 6.0) { return p + (q - p) * 6.0 * t; }
@@ -417,13 +401,6 @@ fn adjust(kind: u32, rgb: vec3<f32>, p0: i32, p1: i32, p2: i32) -> vec3<f32> {
     if (kind == 3u) {
         let v = adj_threshold(q, p0);
         return vec3<f32>(to_f(v));
-    }
-    if (kind == 4u) {
-        return vec3<f32>(
-            to_f(adj_bc(q.x, p0, p1)),
-            to_f(adj_bc(q.y, p0, p1)),
-            to_f(adj_bc(q.z, p0, p1)),
-        );
     }
     if (kind == 5u) {
         return adj_hs(vec3<f32>(to_f(q.x), to_f(q.y), to_f(q.z)), p0, p1, p2);

@@ -1,9 +1,9 @@
 use crate::layer_content_budget::ContentAlloc;
 use crate::DescValue;
 use pictura_core::{
-    Adjustment, BlackWhiteParams, BrightnessContrastParams, ExposureParams, HueRange,
-    HueSaturationParams, LevelsChannel, LevelsParams, PhotoFilterParams, ShadowsHighlightsOptions,
-    ShadowsHighlightsParams, VibranceParams,
+    Adjustment, BlackWhiteParams, ExposureParams, HueRange, HueSaturationParams, LevelsChannel,
+    LevelsParams, PhotoFilterParams, ShadowsHighlightsOptions, ShadowsHighlightsParams,
+    VibranceParams,
 };
 use pictura_core::{AdjustmentData, FillContent};
 
@@ -53,25 +53,6 @@ pub(crate) fn be_f32(d: &[u8], at: usize) -> Option<f32> {
 pub fn be_u32(d: &[u8], at: usize) -> Option<u32> {
     let s = d.get(at..at + 4)?;
     Some(u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
-}
-
-/// `brit`: brightness (i16), contrast (i16), mean (i16), lab_only (u8), pad.
-///
-/// The reference's `brit` block carries no explicit "Use Legacy" flag; CS6 defaults
-/// new adjustment layers to the modern curve, so decode with `use_legacy:false`.
-/// ponytail: legacy-vs-modern detection is not encoded here; revisit if a CS6
-/// baseline for legacy `brit` files appears.
-pub fn decode_brightness_contrast(d: &[u8]) -> Option<Adjustment> {
-    let brightness = be_i16(d, 0)?;
-    let contrast = be_i16(d, 2)?;
-    if !(-150..=150).contains(&brightness) || !(-50..=100).contains(&contrast) {
-        return None;
-    }
-    Some(Adjustment::BrightnessContrast(BrightnessContrastParams {
-        brightness,
-        contrast,
-        use_legacy: false,
-    }))
 }
 
 /// `levl`: `u16 version` (2) then 29 five-`u16` records (input black, input
@@ -532,25 +513,6 @@ pub fn encode_posterize(levels: u8) -> AdjustmentData {
 /// `thrs`: a `u16` level (1..=255) plus 2 pad bytes. Out-of-range input is clamped.
 pub fn encode_threshold(level: u8) -> AdjustmentData {
     encode_short(*b"thrs", level.clamp(1, 255) as u16)
-}
-
-/// `brit`: brightness (i16), contrast (i16), mean (i16), lab_only (u8), pad
-/// (psd-tools `3HBx`). Inputs are clamped to the decoder's accepted ranges
-/// (brightness -150..=150, contrast -50..=100); `use_legacy` is not representable
-/// and the decoder always uses the modern curve.
-pub fn encode_brightness_contrast(brightness: i16, contrast: i16) -> AdjustmentData {
-    let b = brightness.clamp(-150, 150);
-    let c = contrast.clamp(-50, 100);
-    let mut data = Vec::with_capacity(8);
-    data.extend_from_slice(&b.to_be_bytes());
-    data.extend_from_slice(&c.to_be_bytes());
-    data.extend_from_slice(&0i16.to_be_bytes());
-    data.push(0);
-    data.push(0);
-    AdjustmentData {
-        key: *b"brit",
-        data: data.into(),
-    }
 }
 
 /// `hue2`: version (2), Colorize flag (1), pad, colorization (3×i16), then the

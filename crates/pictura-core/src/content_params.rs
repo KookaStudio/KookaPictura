@@ -58,6 +58,18 @@ pub struct BrightnessContrastParams {
     pub use_legacy: bool,
 }
 
+impl BrightnessContrastParams {
+    /// The (brightness, contrast) slider ranges: −150…150 and −50…100 for the
+    /// normal curve, −100…100 for both in legacy mode.
+    pub fn ranges(use_legacy: bool) -> ((i16, i16), (i16, i16)) {
+        if use_legacy {
+            ((-100, 100), (-100, 100))
+        } else {
+            ((-150, 150), (-50, 100))
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExposureParams {
     /// Exposure in stops (EV).

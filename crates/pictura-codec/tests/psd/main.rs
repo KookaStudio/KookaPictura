@@ -1,4 +1,5 @@
 mod agpsd_oracle;
+mod brightness_contrast;
 mod channel_budget;
 mod channel_sense_oracle;
 mod color_mode_oracle;

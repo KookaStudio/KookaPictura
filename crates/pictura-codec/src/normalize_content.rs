@@ -141,6 +141,7 @@ pub fn retire_layer_content(layer: &mut Layer) {
                 | b"post"
                 | b"thrs"
                 | b"brit"
+                | b"CgEd"
                 | b"levl"
                 | b"hue2"
                 | b"hue "

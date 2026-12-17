@@ -95,36 +95,9 @@ pub(crate) fn brightness_contrast(
     buf: &mut PixelBuffer,
     n: usize,
 ) -> Result<(), AdjustError> {
-    if !(-150..=150).contains(&p.brightness) {
-        return Err(AdjustError::InvalidParams("brightness out of range".into()));
+    if let Some(curve) = crate::bc_curve::BcCurve::new(p)? {
+        map_lut(buf, n, &curve.lut8());
     }
-    if !(-50..=100).contains(&p.contrast) {
-        return Err(AdjustError::InvalidParams("contrast out of range".into()));
-    }
-    if p.brightness == 0 && p.contrast == 0 {
-        return Ok(());
-    }
-    let c = p.contrast as f64 / 100.0;
-    let mut lut = [0u8; 256];
-    for (i, slot) in lut.iter_mut().enumerate() {
-        let out = if p.use_legacy {
-            // Approximation: additive shift in levels, then linear contrast
-            // about mid-grey (the reference's legacy normalization is closed).
-            let v = i as f64 + p.brightness as f64;
-            ((v - 127.5) * (1.0 + c) + 127.5) / 255.0
-        } else {
-            let b = p.brightness as f64 / 150.0;
-            let gamma = 2f64.powf(b);
-            let y = (i as f64 / 255.0).powf(1.0 / gamma);
-            // Monotone S-curve through (0,0),(0.5,0.5),(1,1); central slope 1+c.
-            let xs = [0.0, 0.5, 1.0];
-            let ys = [0.0, 0.5, 1.0];
-            let ms = [1.0, 1.0 + c, 1.0];
-            hermite_eval(&xs, &ys, &ms, y)
-        };
-        *slot = (out.clamp(0.0, 1.0) * 255.0).round() as u8;
-    }
-    map_lut(buf, n, &lut);
     Ok(())
 }
 

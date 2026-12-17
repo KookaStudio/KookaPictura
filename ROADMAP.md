@@ -396,6 +396,8 @@ gaps are the CS6 Extended 3D object and camera tools.
       Vibrance (#576)
 - [x] The Selective Color composite-channel-only gate and preset whitelist (#577)
 - [x] Brightness/Contrast Auto, and the shared adjustment Auto buttons (#578)
+- [x] Brightness/Contrast curves measured against Photoshop, Use Legacy, and
+      the `CgEd` layer block (#1871)
 
 ## Filters
 

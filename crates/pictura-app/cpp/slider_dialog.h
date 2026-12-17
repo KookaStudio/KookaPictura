@@ -4,15 +4,16 @@
 
 #include <QtCore/QVector>
 
+class QCheckBox;
+
 namespace pictura {
 
 // An Image > Adjustments dialog of stacked value rows in CS6's layout: each
 // row a label with its number field above a full-width slider, Preview under
 // them, and OK / Cancel (plus any extra buttons) down the right. Brightness/
-// Contrast and Vibrance use it. Ported from photorust's
-// BrightnessContrastDialog / VibranceDialog.
-// ponytail: there is no Use Legacy check (the engine decodes the modern curve
-// only).
+// Contrast and Vibrance use it; a page with `useLegacy` (Brightness/Contrast)
+// also gets Photoshop's Use Legacy check beside Preview. Ported from
+// photorust's BrightnessContrastDialog / VibranceDialog.
 class SliderDialog : public AdjustmentDialog {
     Q_OBJECT
 
@@ -33,6 +34,7 @@ private:
     void applyAuto() override;
 
     QVector<Row> rows_;
+    QCheckBox* legacy_ = nullptr;
 };
 
 } // namespace pictura

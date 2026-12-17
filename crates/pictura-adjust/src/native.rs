@@ -20,7 +20,7 @@ use crate::color::{
     band_delta, band_weights, cmyk_unit_to_rgb, hue_saturation_is_identity, hue_saturation_rgb,
     rgb_unit_to_cmyk, skin_bump, validate_hue_saturation,
 };
-use crate::common::{hermite_eval, hsl_to_rgb, linear_to_srgb, luma, rgb_to_hsl, srgb_to_linear};
+use crate::common::{hsl_to_rgb, linear_to_srgb, luma, rgb_to_hsl, srgb_to_linear};
 use crate::lut::sample;
 use crate::tonal::gradient_lut;
 use crate::types::{
@@ -339,33 +339,24 @@ fn brightness_contrast_native(
     height: usize,
     channels: u8,
 ) -> Result<(), AdjustError> {
-    if !(-150..=150).contains(&p.brightness) {
-        return Err(AdjustError::InvalidParams("brightness out of range".into()));
-    }
-    if !(-50..=100).contains(&p.contrast) {
-        return Err(AdjustError::InvalidParams("contrast out of range".into()));
-    }
-    if p.brightness == 0 && p.contrast == 0 {
+    let Some(curve) = crate::bc_curve::BcCurve::new(p)? else {
+        return Ok(());
+    };
+    // 8-bit samples take the 8-bit table, which carries legacy's rounding.
+    if let Samples::U8(data) = samples {
+        let lut = curve.lut8();
+        let n = width * height;
+        for plane in data.as_mut_slice().chunks_mut(n).take(3) {
+            crate::common::map_lut_plane(plane, &lut);
+        }
         return Ok(());
     }
-    let brightness = p.brightness as f64;
-    let c = p.contrast as f64 / 100.0;
-    let legacy = p.use_legacy;
+    // A lowered normal curve inverts by bisection; sample it once.
+    let table = curve.table(4096);
     map(samples, width, height, channels, move |p| {
-        p.map(|u| brightness_contrast_pixel(u, brightness, c, legacy))
+        p.map(|u| crate::bc_curve::sample_table(&table, u))
     });
     Ok(())
-}
-
-fn brightness_contrast_pixel(u: f64, brightness: f64, c: f64, legacy: bool) -> f64 {
-    if legacy {
-        let v = u * 255.0 + brightness;
-        (((v - 127.5) * (1.0 + c) + 127.5) / 255.0).clamp(0.0, 1.0)
-    } else {
-        let gamma = 2f64.powf(brightness / 150.0);
-        let y = u.powf(1.0 / gamma);
-        hermite_eval(&[0.0, 0.5, 1.0], &[0.0, 0.5, 1.0], &[1.0, 1.0 + c, 1.0], y).clamp(0.0, 1.0)
-    }
 }
 
 fn gradient_map_native(

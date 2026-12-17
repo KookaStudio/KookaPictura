@@ -12,6 +12,7 @@
 mod apply;
 mod auto;
 mod auto_fit;
+mod bc_curve;
 pub use auto_fit::{AutoHistogram, AutoTransfer};
 mod color;
 mod common;
@@ -33,6 +34,9 @@ mod tests;
 pub use apply::{
     adjustment_lut, apply, apply_in_mode, apply_with_coverage, apply_with_coverage_in_mode,
     gradient_luma_index, AdjustmentLut,
+};
+pub use bc_curve::{
+    apply_brightness_contrast_with_pivot, brightness_contrast_pivot, luma_sum, pivot_from_luma_sum,
 };
 pub use color::{apply_channel_mixer_ink, hue_range_weight};
 pub use hdr_toning::{exposure_gamma, tone_map, ExposureGamma, HdrToneMap, LocalAdaptationParams};
