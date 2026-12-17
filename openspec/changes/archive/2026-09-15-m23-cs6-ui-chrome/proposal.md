@@ -4,8 +4,8 @@ The M16–M21 shell is functionally complete but visually generic: it uses the
 stock Fusion dark palette with no stylesheet, a single-column tool strip, and
 seven equal dock widgets. CS6's identity is its dark chrome — flat panel tabs and
 title bars, a compact two-column tool grid with the foreground/background
-control, tabbed panel groups, and a dark canvas. A reference screenshot of the
-target is stored at `docs/02-ui-ux/reference/cs6-workspace.png`.
+control, tabbed panel groups, and a dark canvas. The target is described by the
+CS6 UI/UX corpus under `docs/02-ui-ux/`.
 
 ## What Changes
 

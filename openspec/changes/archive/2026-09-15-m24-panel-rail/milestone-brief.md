@@ -6,8 +6,8 @@ Goal: finish the CS6 right side. Three tabbed groups —
 Color/Swatches/Gradients/Patterns, Properties/Adjustments/Libraries, and
 Layers/Channels/Paths — plus a narrow right icon rail whose buttons toggle
 collapsed panels (History, Actions, Info, Navigator, Histogram). Every panel is
-also toggled from `Window > Panels`. Reference:
-`docs/02-ui-ux/reference/cs6-workspace.png`. OpenSpec change `m24-panel-rail`
+also toggled from `Window > Panels`. Reference: the CS6 workspace described by
+the corpus under `docs/02-ui-ux/`. OpenSpec change `m24-panel-rail`
 (new capability `panel-rail`; MODIFIED `application-shell`).
 
 ## Scope

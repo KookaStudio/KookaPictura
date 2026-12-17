@@ -3,8 +3,7 @@
 > Historical milestone brief. See the [archived proposal](proposal.md) for the original change and the [current OpenSpec specs](../../../specs/) for maintained requirements.
 
 Goal: make the shell look and feel like Photoshop CS6 without changing
-behaviour. Reference: `docs/02-ui-ux/reference/cs6-workspace.png` (CS6
-workspace, saved from a user screenshot). Corpus:
+behaviour. Corpus:
 `docs/02-ui-ux/{application-frame,workspace-and-docks,toolbox-and-options-bar}.md`.
 OpenSpec change `m23-cs6-ui-chrome` (MODIFIED `application-shell`,
 `tool-framework`).

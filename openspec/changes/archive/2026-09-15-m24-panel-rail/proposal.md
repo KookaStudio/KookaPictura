@@ -1,7 +1,7 @@
 ## Why
 
 M23 grouped six panels but the right side is still not the CS6 workspace: the
-reference (`docs/02-ui-ux/reference/cs6-workspace.png`) shows three tabbed groups
+CS6 reference shows three tabbed groups
 (Color/Swatches/Gradients/Patterns, Properties/Adjustments/Libraries,
 Layers/Channels/Paths) plus a narrow right icon rail for panels that stay
 collapsed until clicked — History, Actions, Info, and more reachable from

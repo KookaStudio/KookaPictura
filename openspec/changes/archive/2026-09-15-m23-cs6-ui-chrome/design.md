@@ -5,8 +5,8 @@
 many surfaces unstyled: `QDockWidget` title bars and tabs, the tool strip,
 menu/tool/status bars, and scrollbars. The Tools panel is a single-column
 `QToolBar` of one action per tool (`toolbox.cpp`), and `frame.cpp` registers
-seven peer docks with no grouping. The reference target is
-`docs/02-ui-ux/reference/cs6-workspace.png` and the corpus is
+seven peer docks with no grouping. The reference target is described by the
+corpus at
 `docs/02-ui-ux/{application-frame,workspace-and-docks,toolbox-and-options-bar}.md`.
 
 ## Goals / Non-Goals

@@ -2,11 +2,11 @@
 
 M20 created seven real panels (Layers, History, Navigator, Color, Swatches, Info,
 Histogram). M23 tabified six of them into three groups and added the CS6
-stylesheet, toolbox grid, and canvas colour. The CS6 reference
-(`docs/02-ui-ux/reference/cs6-workspace.png`) shows three groups of four/three/
-three tabs plus a narrow right icon rail holding collapsed panels, with every
-panel also reachable from `Window > Panels` (the command tree already lists all
-of them; the ones we have not built are disabled leaves).
+stylesheet, toolbox grid, and canvas colour. The CS6 reference shows three
+groups of four/three/three tabs plus a narrow right icon rail holding collapsed
+panels, with every panel also reachable from `Window > Panels` (the command
+tree already lists all of them; the ones we have not built are disabled
+leaves).
 
 ## Goals / Non-Goals
 
