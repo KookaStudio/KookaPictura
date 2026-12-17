@@ -66,7 +66,7 @@ Source list: CS6 and CC supported-format lists plus named File-menu, metadata, p
 | P-FMT-28 | Print | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Print colour management, proofing, marks, and persisted defaults remain | #634 |
 | P-FMT-29 | EXIF, IPTC, and XMP metadata | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
 | P-FMT-30 | File Info tabs | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
-| P-FMT-31 | Save for Web | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Slice names, per-slice optimisation, Web Snap, and saved output settings remain | #1514 |
+| P-FMT-31 | Save for Web | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/save_for_web_slices.cpp; crates/pictura-codec/src/slice_resources.rs | automated:tst_save_for_web::outputSettingsRoundTrip | Selected Slices, per-slice optimisation and palette linking, PSD slice metadata, approximate Web Snap, ACO, and saved output settings ship (#1514); canvas Slice Options authoring is tracked separately | #543 |
 | P-FMT-32 | Export As | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
 | P-FMT-33 | Zoomify export | Y | Y | Y | Complete | in-scope | crates/pictura-codec/src | none | — | — |
 | P-FMT-34 | Paths to Illustrator | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | — |
