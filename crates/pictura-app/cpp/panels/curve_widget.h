@@ -21,8 +21,8 @@ namespace pictura {
 // The Curves editor on a dark face: a histogram, a 4x4 grid, a baseline
 // diagonal, and the monotone cubic-spline curve through its control points.
 // Clicking adds a point (up to the `curv` block's 14) and selects it; dragging
-// moves it; dragging a non-endpoint off the face, Ctrl-clicking it, or Delete
-// removes it. Optional ramps down the left and along the bottom show the
+// moves it, merging it into any non-endpoint point it is dropped over; dragging a
+// non-endpoint off the face, Ctrl-clicking it, or Delete removes it. Optional ramps down the left and along the bottom show the
 // output and input tones. Each change emits `curveChanged`.
 class CurveWidget : public QWidget {
     Q_OBJECT
@@ -83,6 +83,8 @@ public:
     int outputAt(int input) const;
 
     void useSquareLayout();
+    // Fill the whole widget, so the plot may be wider than it is tall.
+    void useStretchLayout() { stretch_ = true; }
     QMargins plotInsets() const;
     int heightForWidth(int width) const override;
     QSize sizeHint() const override;
@@ -105,8 +107,12 @@ private:
     void interpolate();
     void select(int index);
     void removeAt(int index);
+    // Removes the dragged point's non-endpoint neighbours whose squares the
+    // cursor overlaps, repeatedly; true when any went.
+    bool absorbUnder(QPointF cursor);
     void drawPencilTo(QPointF position);
-    // The square the curve is drawn in, right of / above the ramps.
+    // The square the curve is drawn in, right of / above the ramps; under
+    // `useStretchLayout` the whole rectangle there instead.
     QRectF plot() const;
     QPointF toWidget(QPointF p) const;
     QPointF fromWidget(QPointF p) const;
@@ -125,6 +131,7 @@ private:
     bool guides_ = false;
     bool reversed_ = false;
     bool pencil_ = false;
+    bool stretch_ = false;
     bool gesture_ = false;
     int pencilLast_ = -1;
     QVector<QPair<QColor, QVector<float>>> overlays_;

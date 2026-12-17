@@ -409,6 +409,39 @@ void CurveWidget::removeAt(int index)
     emit selectionChanged();
 }
 
+bool CurveWidget::absorbUnder(QPointF cursor)
+{
+    if (dragging_ < 0 || dragging_ >= points_.size()) {
+        return false;
+    }
+    // Squares are drawn 6-8 px wide, so within 6 px on both axes they overlap.
+    // Only the neighbours can be reached: the clamp stops a drag at the next
+    // point, so one in between shields those beyond it.
+    constexpr qreal kOverlap = 6.0;
+    const auto overlapped = [&](int i) {
+        if (i <= 0 || i >= points_.size() - 1) {
+            return false;
+        }
+        const QPointF delta = cursor - toWidget(points_[i]);
+        return std::abs(delta.x()) <= kOverlap && std::abs(delta.y()) <= kOverlap;
+    };
+    bool absorbed = false;
+    for (;;) {
+        if (overlapped(dragging_ - 1)) {
+            points_.removeAt(--dragging_);
+        } else if (overlapped(dragging_ + 1)) {
+            points_.removeAt(dragging_ + 1);
+        } else {
+            break;
+        }
+        absorbed = true;
+    }
+    if (absorbed) {
+        select(dragging_);
+    }
+    return absorbed;
+}
+
 void CurveWidget::moveSelected(int input, int output)
 {
     if (selected_ < 0 || selected_ >= points_.size()) {
@@ -450,8 +483,12 @@ QMargins CurveWidget::plotInsets() const
 QRectF CurveWidget::plot() const
 {
     const auto insets = plotInsets();
-    const int side = std::max(1, std::min(width() - insets.left() - insets.right(),
-                                          height() - insets.top() - insets.bottom()));
+    const int w = std::max(1, width() - insets.left() - insets.right());
+    const int h = std::max(1, height() - insets.top() - insets.bottom());
+    if (stretch_) {
+        return QRectF(insets.left(), insets.top(), w, h);
+    }
+    const int side = std::min(w, h);
     return QRectF(insets.left(), insets.top(), side, side);
 }
 
@@ -616,11 +653,19 @@ void CurveWidget::mouseMoveEvent(QMouseEvent* event)
     }
     QPointF pos = fromWidget(event->position());
     if (secondaryControls_) {
-        moveSelected(qBound(0, qRound(pos.x() * 255.0), 255),
-                     qBound(0, qRound(pos.y() * 255.0), 255));
+        const int input = qBound(0, qRound(pos.x() * 255.0), 255);
+        const bool absorbed = absorbUnder(event->position());
+        const QPointF before = points_[selected_];
+        moveSelected(input, qBound(0, qRound(pos.y() * 255.0), 255));
+        if (absorbed && points_[selected_] == before) {
+            interpolate();
+            update();
+            emit curveChanged();
+        }
         return;
     }
     pos = QPointF(qBound(0.0, pos.x(), 1.0), qBound(0.0, pos.y(), 1.0));
+    absorbUnder(event->position());
     if (dragging_ == 0) {
         pos.setX(points_.first().x());
     } else if (dragging_ == points_.size() - 1) {

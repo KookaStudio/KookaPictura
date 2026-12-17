@@ -30,7 +30,7 @@ CurvesDialog::CurvesDialog(PictureView* view, const QByteArray& block, const QRe
     }
     curves_->setContext(mode, histograms);
     curves_->reload();
-    layout->addWidget(curves_);
+    layout->addWidget(curves_, 1);
     layout->addWidget(previewCheck());
     layout->addLayout(bottomButtons({QStringLiteral("Auto")}));
     button(QStringLiteral("Auto"))->setEnabled(curves_->autoAvailable());

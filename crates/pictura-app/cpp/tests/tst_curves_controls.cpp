@@ -31,6 +31,7 @@
 #include <QtWidgets/QToolButton>
 
 #include <array>
+#include <cstdlib>
 
 class CurvesControlsTest : public QObject {
     Q_OBJECT
@@ -39,6 +40,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void curvesDisplayOnBothSurfaces();
+    void curvesDialogGraphFillsWindow();
     void curvesDisplayOptionsTransactions();
     void curvesPropertiesLayout();
     void curvesModeChannels();
@@ -176,6 +178,32 @@ void CurvesControlsTest::curvesDisplayOnBothSurfaces()
         window_->registry()->dispatch(QString::fromLatin1(pictura::command_ids::PanelPropertiesCurvesDisplay));
     });
     panel->flushPending();
+}
+
+void CurvesControlsTest::curvesDialogGraphFillsWindow()
+{
+    QVERIFY(openPatch());
+    auto dialog = makeDialog();
+    dialog->show();
+    QVERIFY(QTest::qWaitForWindowExposed(dialog.get()));
+    auto* curve = dialog->findChild<pictura::CurveWidget*>(QStringLiteral("curve"));
+    QVERIFY(curve);
+    const QSize initial = curve->size();
+    dialog->resize(dialog->size() + QSize(200, 120));
+    QTRY_COMPARE(curve->width(), initial.width() + 200);
+    QTRY_COMPARE(curve->height(), initial.height() + 120);
+
+    const QMargins insets = curve->plotInsets();
+    const int w = curve->width() - insets.left() - insets.right();
+    const int h = curve->height() - insets.top() - insets.bottom();
+    QVERIFY(w > h);
+    const QPoint at(insets.left() + qRound(w * 0.75), insets.top() + qRound(h * 0.5));
+    QTest::mousePress(curve, Qt::LeftButton, Qt::NoModifier, at);
+    QTest::mouseRelease(curve, Qt::LeftButton, Qt::NoModifier, at);
+    const QPointF point = curve->points().value(curve->selected());
+    QVERIFY2(std::abs(qRound(point.x() * 255) - 191) <= 2, "input spans the full plot width");
+    QVERIFY2(std::abs(qRound(point.y() * 255) - 128) <= 2, "output spans the full plot height");
+    dialog->reject();
 }
 
 void CurvesControlsTest::curvesDisplayOptionsTransactions()

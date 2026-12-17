@@ -26,6 +26,12 @@ private slots:
     void curveWidgetDefaultsAndLut();
     void curvesEndpointAndDisplay();
     void curvesPencilSmooth();
+    void curveDragMergesNeighbour();
+    void curveDragPastPointKeepsIt();
+    void curveDragKeepsShieldedPoint();
+    void curveDragMergesStackedNeighbours();
+    void curveDragMergesWithoutCurvesControls();
+    void curveMergeKeepsEndpointsAndNumericClamp();
     void jumpSliderJumpsToClickAndTracks();
     void grooveSeekingPreservesNativeHandleDrag();
     void grooveSeekingFollowsStyleDirection();
@@ -162,6 +168,89 @@ void SharedWidgetsTest::curvesPencilSmooth()
     QVERIFY(smoothed != drawn);
     curve.smoothPencil();
     QVERIFY(curve.pointsText() != smoothed);
+}
+
+namespace {
+
+// A 265 px square leaves a 255 px plot inset by 5, so a level maps to one pixel.
+QPoint curvePixel(int input, int output) { return {5 + input, 260 - output}; }
+
+void dragCurve(pictura::CurveWidget& curve, QPoint from, QPoint to)
+{
+    QTest::mousePress(&curve, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(&curve, to);
+    QTest::mouseRelease(&curve, Qt::LeftButton, Qt::NoModifier, to);
+}
+
+} // namespace
+
+void SharedWidgetsTest::curveDragMergesNeighbour()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
+    QSignalSpy edits(&curve, &pictura::CurveWidget::curveChanged);
+    dragCurve(curve, curvePixel(130, 180), curvePixel(102, 97));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 102,97 255,255"));
+    QCOMPARE(curve.selected(), 1);
+    QVERIFY(edits.count() >= 1);
+}
+
+void SharedWidgetsTest::curveDragPastPointKeepsIt()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 40,170 128,140 180,220 255,255"));
+    QTest::mousePress(&curve, Qt::LeftButton, Qt::NoModifier, curvePixel(128, 140));
+    QTest::mouseMove(&curve, curvePixel(200, 60));
+    QTest::mouseMove(&curve, curvePixel(150, 77));
+    QTest::mouseRelease(&curve, Qt::LeftButton, Qt::NoModifier, curvePixel(150, 77));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 40,170 150,77 180,220 255,255"));
+}
+
+void SharedWidgetsTest::curveDragKeepsShieldedPoint()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 150,150 200,200 255,255"));
+    dragCurve(curve, curvePixel(100, 100), curvePixel(200, 200));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 149,200 150,150 200,200 255,255"));
+}
+
+void SharedWidgetsTest::curveDragMergesStackedNeighbours()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 101,102 160,180 255,255"));
+    dragCurve(curve, curvePixel(160, 180), curvePixel(101, 101));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 101,101 255,255"));
+    QCOMPARE(curve.selected(), 1);
+}
+
+void SharedWidgetsTest::curveDragMergesWithoutCurvesControls()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.setPointsText(QStringLiteral("0,0 100,100 130,180 255,255"));
+    dragCurve(curve, curvePixel(130, 180), curvePixel(100, 100));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 255,255"));
+}
+
+void SharedWidgetsTest::curveMergeKeepsEndpointsAndNumericClamp()
+{
+    pictura::CurveWidget curve;
+    curve.resize(265, 265);
+    curve.enableCurvesControls();
+    curve.setPointsText(QStringLiteral("0,0 100,100 200,200 255,255"));
+    dragCurve(curve, curvePixel(200, 200), curvePixel(255, 255));
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 254,255 255,255"));
+    QCOMPARE(curve.selected(), 2);
+    curve.moveSelected(100, 120);
+    QCOMPARE(curve.pointsText(), QStringLiteral("0,0 100,100 101,120 255,255"));
 }
 
 void SharedWidgetsTest::jumpSliderJumpsToClickAndTracks()
