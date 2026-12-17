@@ -28,9 +28,10 @@ pub use imp::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint,
-    raw_dng_default_path, raw_preview, raw_save_dng_cancel, raw_save_dng_finish,
-    raw_save_dng_progress, raw_save_dng_running, raw_save_dng_start, raw_save_settings,
-    raw_seed_settings, raw_sniff_path,
+    raw_can_export_settings, raw_dng_default_path, raw_preview, raw_save_dng_cancel,
+    raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running, raw_save_dng_start,
+    raw_save_settings, raw_seed_settings, raw_sniff_path, raw_source_is_dng,
+    raw_start_settings_update,
 };
 
 #[cxx_qt::bridge]
@@ -155,7 +156,12 @@ pub mod ffi {
         /// settings record with `store` (0 database, 1 sidecar) read first.
         /// `open_finished` reports `"raw"` with the source kept on the view,
         /// or `"error:<reason>"`.
-        fn open_raw_start(view: Pin<&mut PictureView>, path: &QString, store: i32);
+        fn open_raw_start(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            store: i32,
+            ignore_dng_sidecar: bool,
+        );
 
         /// Start developing the kept source with `settings` (Pictura Raw text)
         /// on a worker; `open_finished` reports `"ok"` with the document
@@ -171,6 +177,16 @@ pub mod ffi {
         /// `"database"`, `"fallback:<reason>"` (the sidecar could not be
         /// written; the database holds it), or `"error:<reason>"`.
         fn raw_save_settings(view: &PictureView, settings: &QString, store: i32) -> QString;
+
+        fn raw_source_is_dng(view: &PictureView) -> bool;
+        fn raw_can_export_settings(view: &PictureView) -> bool;
+        /// Starts an update through the DNG save job. Action 0 saves settings,
+        /// 1 exports the database record, and 2 regenerates the DNG previews.
+        fn raw_start_settings_update(
+            view: Pin<&mut PictureView>,
+            settings: &QString,
+            action: i32,
+        ) -> bool;
 
         /// The kept source's as-shot temperature (kelvin) and tint, rounded;
         /// 0 without one.

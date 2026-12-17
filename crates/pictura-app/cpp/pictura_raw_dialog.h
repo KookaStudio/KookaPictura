@@ -22,6 +22,7 @@ class AcrPanel;
 class AcrPreviewPane;
 class AcrToneCurvePanel;
 class PictureView;
+enum class RawSettingsAction;
 
 // `Filter > Pictura Raw…`: the tabbed ACR dialog — a preview pane, a histogram,
 // an icon tab strip of the eight panels, a photo-information status bar, and
@@ -42,7 +43,8 @@ public:
 
     // A raw open's Done (#401): save the settings, open nothing. The dialog
     // is rejected with this set.
-    bool saveOnlyRequested() const { return saveOnly_; }
+    bool takeSaveOnlyRequest();
+    bool embedSettings();
 
     // How a raw open's Save Image (#402) runs its nested dialogs (Save
     // Options, the replace question): true when accepted. The coordinator
@@ -66,6 +68,7 @@ private:
     void refresh();
     void render();
     void saveImage();
+    bool updateSettingsFile(RawSettingsAction action);
 
     PictureView* view_ = nullptr;
     QString path_;

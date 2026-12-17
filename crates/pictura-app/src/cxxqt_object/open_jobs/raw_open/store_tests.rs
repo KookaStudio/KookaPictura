@@ -4,7 +4,7 @@
 
 use super::imp::save_settings;
 use super::store::{Saved, StoreKind};
-use super::tests::{crs_packet, fixture_dng, pending_with, stores, temp_dir, write};
+use super::tests::{crs_packet, fixture_orf, pending_with, stores, temp_dir, write};
 use std::path::Path;
 
 /// Whether the process can still create files in `dir` (true for root).
@@ -23,8 +23,8 @@ fn set_mode(dir: &Path, mode: u32) {
 #[test]
 fn database_record_follows_content() {
     let dir = temp_dir();
-    let bytes = fixture_dng(16, 12, true, None);
-    let path = write(&dir, "shot.dng", &bytes);
+    let bytes = fixture_orf();
+    let path = write(&dir, "shot.orf", &bytes);
     let db_stores = stores(&dir, StoreKind::Database);
     let pending = pending_with(&path, &db_stores);
     let mut settings = pending.seed.clone();
@@ -40,7 +40,7 @@ fn database_record_follows_content() {
 
     let other = dir.join("elsewhere");
     std::fs::create_dir_all(&other).unwrap();
-    let moved = write(&other, "moved.dng", &bytes);
+    let moved = write(&other, "moved.orf", &bytes);
     assert_eq!(
         pending_with(&moved, &db_stores).seed.basic.exposure,
         Some(0.75)
@@ -50,7 +50,7 @@ fn database_record_follows_content() {
 #[test]
 fn database_record_keeps_sidecar_keys() {
     let dir = temp_dir();
-    let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
+    let path = write(&dir, "shot.orf", &fixture_orf());
     let sidecar = crs_packet(r#"crs:Exposure2012="+1.00" crs:LensProfileName="Some Lens""#);
     write(&dir, "shot.xmp", sidecar.as_bytes());
     let db_stores = stores(&dir, StoreKind::Database);
@@ -74,7 +74,7 @@ fn database_record_keeps_sidecar_keys() {
 #[test]
 fn edited_white_balance_is_custom() {
     let dir = temp_dir();
-    let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
+    let path = write(&dir, "shot.orf", &fixture_orf());
     let sidecar_stores = stores(&dir, StoreKind::Sidecar);
     let pending = pending_with(&path, &sidecar_stores);
     let mut settings = pending.seed.clone();
@@ -100,7 +100,7 @@ fn read_only_folder_falls_back_to_database() {
     let dir = temp_dir();
     let raw_dir = dir.join("card");
     std::fs::create_dir_all(&raw_dir).unwrap();
-    let path = write(&raw_dir, "shot.dng", &fixture_dng(16, 12, true, None));
+    let path = write(&raw_dir, "shot.orf", &fixture_orf());
     let sidecar_stores = stores(&dir, StoreKind::Sidecar);
     let pending = pending_with(&path, &sidecar_stores);
     set_mode(&raw_dir, 0o555);

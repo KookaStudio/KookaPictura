@@ -11,6 +11,7 @@ mod store;
 mod store_tests;
 #[cfg(test)]
 mod tests;
+mod update;
 
 use super::super::qobject::PictureView;
 pub(in crate::cxxqt_object) use imp::PendingRaw;
@@ -22,3 +23,5 @@ pub use save_dng::{
     raw_dng_default_path, raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress,
     raw_save_dng_running, raw_save_dng_start,
 };
+
+pub use update::{raw_can_export_settings, raw_source_is_dng, raw_start_settings_update};
