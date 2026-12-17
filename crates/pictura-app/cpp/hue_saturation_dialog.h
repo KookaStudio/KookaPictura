@@ -42,6 +42,7 @@ private:
     enum class CanvasTool { None, Pick, OnImage };
 
     void loadRange();
+    void syncParamRow(const QString& key);
     void loadBand();
     void refreshRangeNames();
     void refreshControlsForMode();

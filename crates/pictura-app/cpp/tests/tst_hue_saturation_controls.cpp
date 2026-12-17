@@ -110,6 +110,7 @@ private slots:
     void colorizeSeedsForegroundHue();
     void propertiesColorizeToggleAndReset();
     void rangeBarEditsBand();
+    void rangeBarOuterHandleCollapsesWithoutWrap();
     void rangeBarRenamesMovedRange();
     void eyedroppersSetAddAndSubtract();
     void onImageDragsSaturation();
@@ -370,6 +371,30 @@ void HueSaturationControlsTest::rangeBarEditsBand()
     band = bandOf(*dialog, 0);
     QVERIFY2(circularDistance(bandMid(band), 240) <= 1,
              qPrintable(QStringLiteral("mid %1").arg(bandMid(band))));
+    dialog->reject();
+}
+
+void HueSaturationControlsTest::rangeBarOuterHandleCollapsesWithoutWrap()
+{
+    QVERIFY(openColor(QColor(200, 40, 40)));
+    const auto dialog = makeDialog();
+    auto* range = qobject_cast<QComboBox*>(dialog->controlForTest(QStringLiteral("range")));
+    auto* bar = dialog->findChild<pictura::ColorRangeBar*>(QStringLiteral("hueSaturationRangeBar"));
+    QVERIFY(range && bar);
+    range->setCurrentIndex(range->findText(QStringLiteral("Reds")));
+    QCoreApplication::processEvents();
+    const QVector<int> defaultReds{315, 345, 15, 45};
+    QCOMPARE(bandOf(*dialog, 0), defaultReds);
+
+    sendBarDrag(bar, 315, 350);
+    const QVector<int> leftCollapsed{345, 345, 15, 45};
+    QCOMPARE(bandOf(*dialog, 0), leftCollapsed);
+    QCOMPARE(bar->band(), leftCollapsed);
+
+    sendBarDrag(bar, 45, 10);
+    const QVector<int> rightCollapsed{345, 345, 15, 15};
+    QCOMPARE(bandOf(*dialog, 0), rightCollapsed);
+    QCOMPARE(bar->band(), rightCollapsed);
     dialog->reject();
 }
 

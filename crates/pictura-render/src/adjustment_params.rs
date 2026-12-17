@@ -77,8 +77,9 @@ enum Field {
     F32(usize),
     /// A byte, 0 or 1.
     Flag(usize),
-    /// Hue/Saturation's Colorize flag: byte 2, off when the colorization
-    /// triple is all zero (legacy Kooka files wrote flag 1 unconditionally).
+    /// Hue/Saturation's Colorize flag: byte 2, with Kooka's marker in byte 3
+    /// so an all-zero colorization triple stays on while legacy Kooka files
+    /// (flag 1 with no marker) remain relative.
     HueColorize,
     /// Three `u16` colour components (Photo Filter v2).
     Rgb16(usize),
@@ -671,10 +672,14 @@ fn read(data: &AdjustmentData, field: Field) -> Option<f64> {
         Field::Flag(at) => f64::from(u8::from(*d.get(at)? != 0)),
         Field::HueColorize => {
             let flag = *d.get(2)? != 0;
+            let marker = *d.get(3)?;
             let hue = i16::from_be_bytes(be_bytes(d, 4)?);
             let saturation = i16::from_be_bytes(be_bytes(d, 6)?);
             let lightness = i16::from_be_bytes(be_bytes(d, 8)?);
-            f64::from(u8::from(flag && (hue, saturation, lightness) != (0, 0, 0)))
+            let explicit = marker == pictura_codec::HUE2_COLORIZE_MARKER;
+            f64::from(u8::from(
+                flag && (explicit || (hue, saturation, lightness) != (0, 0, 0)),
+            ))
         }
         Field::Rgb16(at) => {
             let c = |i: usize| -> Option<u32> {
@@ -722,6 +727,15 @@ fn write(data: &mut AdjustmentData, field: Field, value: f64) -> Option<()> {
         Field::HueColorize => {
             let on = value != 0.0;
             put(d, 2, &[u8::from(on)])?;
+            put(
+                d,
+                3,
+                &[if on {
+                    pictura_codec::HUE2_COLORIZE_MARKER
+                } else {
+                    0
+                }],
+            )?;
             if on {
                 let hue = i16::from_be_bytes(be_bytes(d, 4)?);
                 let saturation = i16::from_be_bytes(be_bytes(d, 6)?);

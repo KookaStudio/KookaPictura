@@ -31,10 +31,12 @@ MUST be rejected.
 ### Requirement: Colorize and band PSD round-trip
 
 The `hue2` block SHALL round-trip the Colorize flag, the three colorization
-values, and each range's four band degrees plus H/S/L edits. A set Colorize
-flag with an all-zero colorization triple MUST decode as Colorize off so
-legacy Kooka files remain relative. Range-band edits MUST validate cyclic
-order and reject malformed geometry.
+values, and each range's four band degrees plus H/S/L edits, preserving each
+range's slot and a moved band that carries no edit. A set Colorize flag with an
+all-zero colorization triple and no Kooka marker MUST decode as Colorize off so
+legacy Kooka files remain relative; blocks written by the encoder MUST carry the
+marker so an all-zero triple stays Colorize on. Range-band edits MUST validate
+cyclic order, reject all-zero bands, and reject malformed geometry.
 
 #### Scenario: Colorize and custom bands survive hue2 [hue_colorize_psd]
 

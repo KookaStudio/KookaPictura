@@ -21,7 +21,7 @@ pub use basic::{
     decode_solid_fill, encode_brightness_contrast, encode_hue_saturation,
     encode_hue_saturation_params, encode_invert, encode_photo_filter, encode_posterize,
     encode_solid_color_fill, encode_threshold, hue_saturation_band, set_hue_saturation_band,
-    HUE_RANGE_BANDS,
+    HUE2_COLORIZE_MARKER, HUE_RANGE_BANDS,
 };
 pub use channel_mixer::{encode_channel_mixer, encode_channel_mixer_ink};
 pub use color_balance::encode_color_balance;

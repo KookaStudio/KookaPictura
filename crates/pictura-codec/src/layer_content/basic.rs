@@ -142,10 +142,14 @@ fn levels_record(d: &[u8], k: usize) -> Option<LevelsChannel> {
 /// `hue2` (and legacy `hue `): version `u16`, Colorize flag `u8`, pad,
 /// colorization (3×i16), the master Hue/Saturation/Lightness triplet (3×i16),
 /// then six 14-byte colour-range records (Reds … Magentas): the band's four hue
-/// points (4×i16) and its Hue/Saturation/Lightness (3×i16). Only ranges carrying
-/// an edit are kept; a band stored as all zeros reads as CS6's default band.
-/// A set Colorize flag with an all-zero triple reads as Colorize off, keeping
-/// older Kooka files (which wrote flag 1 unconditionally) relative.
+/// points (4×i16) and its Hue/Saturation/Lightness (3×i16). Ranges carrying an
+/// edit or a non-default band are kept; a band stored as all zeros reads as
+/// CS6's default band.
+///
+/// Kooka marks its own Colorize state in the pad byte with
+/// [`HUE2_COLORIZE_MARKER`], so an all-zero colorization triple stays Colorize
+/// on. Older Kooka files (which wrote flag 1 unconditionally without the marker)
+/// and Photoshop files with flag 1 and an all-zero triple still read as relative.
 pub fn decode_hue_saturation(d: &[u8]) -> Option<Adjustment> {
     decode_hue_saturation_using(d, &mut ContentAlloc::new(None))
 }
@@ -158,10 +162,13 @@ pub(crate) fn decode_hue_saturation_using(
         return None;
     }
     let flag = *d.get(2)? != 0;
+    let marker = *d.get(3)?;
     let colorize_hue = be_i16(d, 4)?;
     let colorize_saturation = be_i16(d, 6)?;
     let colorize_lightness = be_i16(d, 8)?;
-    let colorize = flag && [colorize_hue, colorize_saturation, colorize_lightness] != [0, 0, 0];
+    let colorize = flag
+        && (marker == HUE2_COLORIZE_MARKER
+            || [colorize_hue, colorize_saturation, colorize_lightness] != [0, 0, 0]);
     if colorize
         && (!(0..=360).contains(&colorize_hue)
             || !(0..=100).contains(&colorize_saturation)
@@ -187,7 +194,12 @@ pub(crate) fn decode_hue_saturation_using(
         };
         let v = |i: usize| i16::from_be_bytes([record[2 * i], record[2 * i + 1]]);
         let (hue, saturation, lightness) = (v(4), v(5), v(6));
-        if (hue, saturation, lightness) == (0, 0, 0) {
+        let band = if record[..8].iter().all(|&b| b == 0) {
+            *default
+        } else {
+            [v(0), v(1), v(2), v(3)]
+        };
+        if (hue, saturation, lightness) == (0, 0, 0) && band == *default {
             continue;
         }
         if !(-180..=180).contains(&hue)
@@ -196,14 +208,10 @@ pub(crate) fn decode_hue_saturation_using(
         {
             return None;
         }
-        let band = if record[..8].iter().all(|&b| b == 0) {
-            *default
-        } else {
-            [v(0), v(1), v(2), v(3)]
-        };
         alloc.push(
             &mut ranges,
             HueRange {
+                slot: k as u8,
                 begin_ramp: band[0],
                 begin_sustain: band[1],
                 end_sustain: band[2],
@@ -226,6 +234,11 @@ pub(crate) fn decode_hue_saturation_using(
         ranges,
     }))
 }
+
+/// Marks a Kooka-written `hue2` Colorize flag in the block's pad byte so an
+/// all-zero colorization triple is not mistaken for the legacy Kooka flag-1
+/// encoding. Photoshop and psd-tools ignore the pad byte.
+pub const HUE2_COLORIZE_MARKER: u8 = 0x4B;
 
 /// CS6's default colour-range bands, Reds through Magentas, as (begin ramp,
 /// begin sustain, end sustain, end ramp) in degrees.
@@ -253,8 +266,9 @@ pub fn hue_saturation_band(data: &AdjustmentData, range: usize) -> Option<[i16; 
 }
 
 /// Replace one `hue2` range record's band degrees. The band must be in
-/// `0..=360` and ordered cyclically (`begin_ramp -> begin_sustain ->
-/// end_sustain -> end_ramp`) within one turn.
+/// `0..=360`, not all zeros (an all-zero record reads as the default band), and
+/// ordered cyclically (`begin_ramp -> begin_sustain -> end_sustain ->
+/// end_ramp`) within one turn.
 pub fn set_hue_saturation_band(
     data: &AdjustmentData,
     range: usize,
@@ -265,7 +279,10 @@ pub fn set_hue_saturation_band(
     }
     decode_hue_saturation(&data.data)?;
     let at = 16 + 14 * range;
-    if data.data.len() < at + 8 || band.iter().any(|v| !(0..=360).contains(v)) {
+    if data.data.len() < at + 8
+        || band.iter().any(|v| !(0..=360).contains(v))
+        || band == [0, 0, 0, 0]
+    {
         return None;
     }
     let rel = |v: i16| (i32::from(v) - i32::from(band[0])).rem_euclid(360);
@@ -550,14 +567,27 @@ pub fn encode_hue_saturation(hue: i16, saturation: i16, lightness: i16) -> Adjus
         colorize_lightness: 0,
         ranges: Vec::new(),
     })
+    .expect("master-only Hue/Saturation always encodes")
 }
 
-/// As [`encode_hue_saturation`], carrying Colorize and the edited range bands.
-pub fn encode_hue_saturation_params(p: &HueSaturationParams) -> AdjustmentData {
+/// As [`encode_hue_saturation`], carrying Colorize and the range bands. Returns
+/// `None` when more than six ranges are present or two share a slot.
+pub fn encode_hue_saturation_params(p: &HueSaturationParams) -> Option<AdjustmentData> {
+    if p.ranges.len() > HUE_RANGE_BANDS.len() {
+        return None;
+    }
+    let mut by_slot: [Option<&HueRange>; 6] = [None; 6];
+    for r in &p.ranges {
+        let slot = usize::from(r.slot);
+        let target = by_slot.get_mut(slot)?;
+        if target.replace(r).is_some() {
+            return None;
+        }
+    }
     let mut data = Vec::with_capacity(100);
     data.extend_from_slice(&2u16.to_be_bytes());
     data.push(u8::from(p.colorize));
-    data.push(0);
+    data.push(if p.colorize { HUE2_COLORIZE_MARKER } else { 0 });
     for v in [
         p.colorize_hue.clamp(0, 360),
         p.colorize_saturation.clamp(0, 100),
@@ -572,57 +602,26 @@ pub fn encode_hue_saturation_params(p: &HueSaturationParams) -> AdjustmentData {
     ] {
         data.extend_from_slice(&v.to_be_bytes());
     }
-    let centers = [0.0f64, 60.0, 120.0, 180.0, 240.0, 300.0];
-    let mid = |r: &HueRange| {
-        let span = (i32::from(r.end_sustain) - i32::from(r.begin_sustain)).rem_euclid(360);
-        (f64::from(r.begin_sustain) + f64::from(span) / 2.0).rem_euclid(360.0)
-    };
-    let dist = |a: f64, b: f64| {
-        let d = (a - b).abs().rem_euclid(360.0);
-        d.min(360.0 - d)
-    };
-    let mut assigned: [Option<usize>; 6] = [None; 6];
-    for (i, r) in p.ranges.iter().enumerate() {
-        let m = mid(r);
-        let mut best = None;
-        let mut best_dist = f64::INFINITY;
-        for (slot, center) in centers.iter().enumerate() {
-            if assigned[slot].is_some() {
-                continue;
-            }
-            let d = dist(m, *center);
-            if d < best_dist {
-                best_dist = d;
-                best = Some(slot);
-            }
-        }
-        if let Some(slot) = best {
-            assigned[slot] = Some(i);
-        }
-    }
     for (slot, default_band) in HUE_RANGE_BANDS.iter().enumerate() {
-        let (band, edits) = match assigned[slot] {
-            Some(i) => {
-                let r = &p.ranges[i];
-                (
-                    [r.begin_ramp, r.begin_sustain, r.end_sustain, r.end_ramp],
-                    [
-                        r.hue.clamp(-180, 180),
-                        r.saturation.clamp(-100, 100),
-                        r.lightness.clamp(-100, 100),
-                    ],
-                )
-            }
+        let (band, edits) = match by_slot[slot] {
+            Some(r) => (
+                [r.begin_ramp, r.begin_sustain, r.end_sustain, r.end_ramp],
+                [
+                    r.hue.clamp(-180, 180),
+                    r.saturation.clamp(-100, 100),
+                    r.lightness.clamp(-100, 100),
+                ],
+            ),
             None => (*default_band, [0, 0, 0]),
         };
         for v in band.into_iter().chain(edits) {
             data.extend_from_slice(&v.to_be_bytes());
         }
     }
-    AdjustmentData {
+    Some(AdjustmentData {
         key: *b"hue2",
         data: data.into(),
-    }
+    })
 }
 
 /// `phfl`: the version-2 fixed struct the decoder reads. `density` clamps to
@@ -700,6 +699,7 @@ mod tests {
             colorize_saturation: 25,
             colorize_lightness: -10,
             ranges: vec![HueRange {
+                slot: 0,
                 begin_ramp: 300,
                 begin_sustain: 330,
                 end_sustain: 0,
@@ -709,7 +709,7 @@ mod tests {
                 lightness: 0,
             }],
         };
-        let block = encode_hue_saturation_params(&params);
+        let block = encode_hue_saturation_params(&params).unwrap();
         assert_eq!(
             crate::decode_adjustment(&block),
             Some(Adjustment::HueSaturation(params))
@@ -726,6 +726,24 @@ mod tests {
             (decoded.hue, decoded.saturation, decoded.lightness),
             (10, 20, 30)
         );
+
+        let gray = HueSaturationParams {
+            hue: 0,
+            saturation: 0,
+            lightness: 0,
+            colorize: true,
+            colorize_hue: 0,
+            colorize_saturation: 0,
+            colorize_lightness: 0,
+            ranges: Vec::new(),
+        };
+        let gray_block = encode_hue_saturation_params(&gray).unwrap();
+        assert_eq!(gray_block.data[3], HUE2_COLORIZE_MARKER);
+        assert_eq!(
+            crate::decode_adjustment(&gray_block),
+            Some(Adjustment::HueSaturation(gray)),
+            "Kooka marker keeps an all-zero colorize triple on"
+        );
     }
 
     #[test]
@@ -734,8 +752,67 @@ mod tests {
         assert_eq!(hue_saturation_band(&block, 0), Some([315, 345, 15, 45]));
         let edited = set_hue_saturation_band(&block, 0, [300, 330, 0, 30]).unwrap();
         assert_eq!(hue_saturation_band(&edited, 0), Some([300, 330, 0, 30]));
+        assert!(set_hue_saturation_band(&block, 0, [0, 0, 0, 0]).is_none());
         assert!(set_hue_saturation_band(&block, 0, [0, 30, 20, 45]).is_none());
         assert!(set_hue_saturation_band(&block, 0, [0, -1, 20, 45]).is_none());
         assert!(set_hue_saturation_band(&block, 6, [0, 30, 60, 90]).is_none());
+    }
+
+    #[test]
+    fn hue_saturation_moved_band_keeps_its_slot_without_an_edit() {
+        let block = encode_hue_saturation(0, 0, 0);
+        let moved = set_hue_saturation_band(&block, 1, [300, 330, 0, 30]).unwrap();
+        let Some(Adjustment::HueSaturation(params)) = crate::decode_adjustment(&moved) else {
+            panic!("moved band decodes");
+        };
+        assert_eq!(params.ranges.len(), 1);
+        assert_eq!(params.ranges[0].slot, 1);
+        assert_eq!(
+            (
+                params.ranges[0].begin_ramp,
+                params.ranges[0].begin_sustain,
+                params.ranges[0].end_sustain,
+                params.ranges[0].end_ramp
+            ),
+            (300, 330, 0, 30)
+        );
+        let reencoded = encode_hue_saturation_params(&params).unwrap();
+        assert_eq!(hue_saturation_band(&reencoded, 1), Some([300, 330, 0, 30]));
+        assert_eq!(hue_saturation_band(&reencoded, 0), Some([315, 345, 15, 45]));
+        assert_eq!(
+            crate::decode_adjustment(&reencoded),
+            Some(Adjustment::HueSaturation(params))
+        );
+    }
+
+    #[test]
+    fn hue_saturation_encode_refuses_extra_or_duplicate_slots() {
+        let range = HueRange {
+            slot: 0,
+            begin_ramp: 0,
+            begin_sustain: 10,
+            end_sustain: 20,
+            end_ramp: 30,
+            hue: 10,
+            saturation: 0,
+            lightness: 0,
+        };
+        let params = HueSaturationParams {
+            hue: 0,
+            saturation: 0,
+            lightness: 0,
+            colorize: false,
+            colorize_hue: 0,
+            colorize_saturation: 0,
+            colorize_lightness: 0,
+            ranges: vec![range],
+        };
+        let mut duplicate = params.clone();
+        duplicate.ranges.push(range);
+        assert!(encode_hue_saturation_params(&duplicate).is_none());
+
+        let mut too_many = params.clone();
+        too_many.ranges = (0u8..7).map(|slot| HueRange { slot, ..range }).collect();
+        assert!(encode_hue_saturation_params(&too_many).is_none());
     }
 }

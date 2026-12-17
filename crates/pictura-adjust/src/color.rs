@@ -31,6 +31,21 @@ pub(crate) fn validate_hue_saturation(p: &HueSaturationParams) -> Result<(), Adj
             ));
         }
     }
+    if p.ranges.len() > 6 {
+        return Err(AdjustError::InvalidParams(
+            "at most six colour ranges are supported".into(),
+        ));
+    }
+    let mut slots = [false; 6];
+    for range in &p.ranges {
+        let slot = usize::from(range.slot);
+        if slot >= slots.len() || slots[slot] {
+            return Err(AdjustError::InvalidParams(
+                "range slots must be unique in 0..=5".into(),
+            ));
+        }
+        slots[slot] = true;
+    }
     if p.colorize
         && (!(0..=360).contains(&p.colorize_hue)
             || !(0..=100).contains(&p.colorize_saturation)

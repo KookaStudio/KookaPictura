@@ -281,42 +281,47 @@ void HueSaturationDialog::loadRange()
         }
     }
     for (const QString& key : kKeys) {
-        auto* spin = findChild<QSpinBox*>(key);
-        auto* slider = findChild<QSlider*>(key + QStringLiteral("Slider"));
-        if (!spin) {
-            continue;
-        }
-        const ParamSpec range = spec(paramKey(key));
-        const QSignalBlocker spinBlock(spin);
-        if (slider) {
-            const QSignalBlocker sliderBlock(slider);
-            if (range.valid) {
-                slider->setRange(qRound(range.min), qRound(range.max));
-            }
-            if (range.valid) {
-                spin->setRange(qRound(range.min), qRound(range.max));
-            }
-            const int value = qRound(param(paramKey(key)));
-            spin->setValue(value);
-            slider->setValue(value);
-            if (key == kKeys[0] && bar_) {
-                bar_->setHueShift(value);
-            }
-        } else {
-            if (range.valid) {
-                spin->setRange(qRound(range.min), qRound(range.max));
-            }
-            const int value = qRound(param(paramKey(key)));
-            spin->setValue(value);
-            if (key == kKeys[0] && bar_) {
-                bar_->setHueShift(value);
-            }
-        }
+        syncParamRow(key);
     }
     loading_ = false;
     refreshRangeNames();
     refreshControlsForMode();
     loadBand();
+}
+
+void HueSaturationDialog::syncParamRow(const QString& key)
+{
+    auto* spin = findChild<QSpinBox*>(key);
+    auto* slider = findChild<QSlider*>(key + QStringLiteral("Slider"));
+    if (!spin) {
+        return;
+    }
+    const ParamSpec range = spec(paramKey(key));
+    const QSignalBlocker spinBlock(spin);
+    if (slider) {
+        const QSignalBlocker sliderBlock(slider);
+        if (range.valid) {
+            slider->setRange(qRound(range.min), qRound(range.max));
+        }
+        if (range.valid) {
+            spin->setRange(qRound(range.min), qRound(range.max));
+        }
+        const int value = qRound(param(paramKey(key)));
+        spin->setValue(value);
+        slider->setValue(value);
+        if (key == kKeys[0] && bar_) {
+            bar_->setHueShift(value);
+        }
+    } else {
+        if (range.valid) {
+            spin->setRange(qRound(range.min), qRound(range.max));
+        }
+        const int value = qRound(param(paramKey(key)));
+        spin->setValue(value);
+        if (key == kKeys[0] && bar_) {
+            bar_->setHueShift(value);
+        }
+    }
 }
 
 void HueSaturationDialog::reloadFromBlock() { loadRange(); }
@@ -473,7 +478,9 @@ void HueSaturationDialog::applyBand(const QVector<int>& band)
     if (loading_ || !range_ || range_->currentIndex() == 0) {
         return;
     }
-    editBand(range_->currentIndex() - 1, band);
+    if (!editBand(range_->currentIndex() - 1, band)) {
+        loadBand();
+    }
 }
 
 void HueSaturationDialog::applyPreset(int index)
@@ -739,14 +746,18 @@ void HueSaturationDialog::onImageDrag(const QPointF& pos)
     }
     if (setParam(key, value)) {
         markCustom();
-        loadRange();
+        syncParamRow(onImageHue_ ? kKeys[0] : kKeys[1]);
     }
 }
 
 void HueSaturationDialog::onImageRelease()
 {
+    const bool dragged = onImageDragging_;
     onImageDragging_ = false;
     onImageSlot_ = -1;
+    if (dragged) {
+        loadRange();
+    }
 }
 
 QWidget* HueSaturationDialog::controlForTest(const QString& key) const

@@ -5,6 +5,7 @@ use crate::{apply, hue_range_weight, Adjustment, HueRange, HueSaturationParams};
 
 fn reds(saturation: i16, lightness: i16) -> HueRange {
     HueRange {
+        slot: 0,
         begin_ramp: 315,
         begin_sustain: 345,
         end_sustain: 15,

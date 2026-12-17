@@ -204,6 +204,9 @@ void ColorRangeBar::applyDrag(int x)
     } else if (delta < -180) {
         delta += 360;
     }
+    // A band must leave at least one degree unclaimed: the codec rejects a
+    // full 360-degree span because its end point wraps onto the start.
+    constexpr int kMaxSpan = 359;
     QVector<int> next = pressBand_;
     switch (drag_) {
     case Drag::Move:
@@ -223,25 +226,27 @@ void ColorRangeBar::applyDrag(int x)
         break;
     }
     case Drag::OuterLeft: {
-        const int newLeft = std::clamp(rel(current, pressBand_[1]), 0,
-                                       360 - width - right);
+        const int maxLeft = std::max(0, kMaxSpan - width - right);
+        const int newLeft = std::clamp(left - delta, 0, maxLeft);
         next = fromSpans(pressBand_[1] - newLeft, newLeft, width, right);
         break;
     }
     case Drag::OuterRight: {
-        const int newRight = std::clamp(rel(pressBand_[2], current), 0,
-                                        360 - left - width);
+        const int maxRight = std::max(0, kMaxSpan - left - width);
+        const int newRight = std::clamp(right + delta, 0, maxRight);
         next = fromSpans(pressBand_[0], left, width, newRight);
         break;
     }
     case Drag::InnerLeft: {
-        const int newWidth = std::clamp(width + delta, 0, 360 - left - right);
+        const int maxWidth = std::max(0, kMaxSpan - left - right);
+        const int newWidth = std::clamp(width + delta, 0, maxWidth);
         const int b = wrap(pressBand_[2] - newWidth);
         next = fromSpans(b - left, left, newWidth, right);
         break;
     }
     case Drag::InnerRight: {
-        const int newWidth = std::clamp(width + delta, 0, 360 - left - right);
+        const int maxWidth = std::max(0, kMaxSpan - left - right);
+        const int newWidth = std::clamp(width + delta, 0, maxWidth);
         next = fromSpans(pressBand_[0], left, newWidth, right);
         break;
     }

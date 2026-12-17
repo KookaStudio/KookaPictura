@@ -354,13 +354,39 @@ fn hue_saturation_editor_colorize_and_reset() {
     assert!(params.colorize);
     assert_eq!((params.colorize_hue, params.colorize_saturation), (210, 40));
 
-    let reset = reset_adjustment(&sat).unwrap();
+    let zero_hue = set_adjustment_param(&sat, "colorizeHue", 0.0).unwrap();
+    let zero_sat = set_adjustment_param(&zero_hue, "colorizeSaturation", 0.0).unwrap();
+    let zero_light = set_adjustment_param(&zero_sat, "colorizeLightness", 0.0).unwrap();
+    let Some(pictura_adjust::Adjustment::HueSaturation(params)) =
+        crate::decode_adjustment(&zero_light)
+    else {
+        panic!("hue2 decode");
+    };
+    assert!(
+        params.colorize,
+        "all-zero colorize stays on through the editor"
+    );
+    assert_eq!(
+        (
+            params.colorize_hue,
+            params.colorize_saturation,
+            params.colorize_lightness
+        ),
+        (0, 0, 0)
+    );
+    assert_eq!(adjustment_editor(&zero_light).unwrap().groups, ["Colorize"]);
+
+    let banded = set_hue_saturation_band(&zero_light, 0, [300, 330, 0, 30]).unwrap();
+    assert_eq!(hue_saturation_band(&banded, 0), Some([300, 330, 0, 30]));
+    let reset = reset_adjustment(&banded).unwrap();
     let Some(pictura_adjust::Adjustment::HueSaturation(params)) = crate::decode_adjustment(&reset)
     else {
         panic!("hue2 decode");
     };
     assert!(!params.colorize);
     assert_eq!((params.hue, params.saturation, params.lightness), (0, 0, 0));
+    assert!(params.ranges.is_empty());
+    assert_eq!(hue_saturation_band(&reset, 0), Some([315, 345, 15, 45]));
 }
 
 #[test]
@@ -369,6 +395,7 @@ fn hue_saturation_band_edits_and_validates() {
     assert_eq!(hue_saturation_band(&block, 0), Some([315, 345, 15, 45]));
     let edited = set_hue_saturation_band(&block, 0, [300, 330, 0, 30]).unwrap();
     assert_eq!(hue_saturation_band(&edited, 0), Some([300, 330, 0, 30]));
+    assert!(set_hue_saturation_band(&block, 0, [0, 0, 0, 0]).is_none());
     assert!(set_hue_saturation_band(&block, 0, [0, 30, 20, 45]).is_none());
     assert!(set_hue_saturation_band(&block, 0, [0, -1, 20, 45]).is_none());
     assert!(set_hue_saturation_band(&block, 6, [0, 30, 60, 90]).is_none());
