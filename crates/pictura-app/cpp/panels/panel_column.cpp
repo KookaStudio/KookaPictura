@@ -425,7 +425,9 @@ void PanelColumn::cleanupEmptyGroup(PanelGroup* group)
         return;
     }
     if (group == flyoutGroup_) {
+        suppressColumnCleanup_ = true;
         closeIconFlyout();
+        suppressColumnCleanup_ = false;
     }
     wired_.remove(group);
     if (PanelFloat* floatWindow = floatForGroup(group)) {
