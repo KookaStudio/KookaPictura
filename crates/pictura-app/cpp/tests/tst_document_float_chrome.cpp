@@ -337,6 +337,8 @@ void DocumentFloatChromeTest::floatingDocumentHasFocus()
     QVERIFY(titleBold(floating->headerTitle()));
     QVERIFY(hasFocusStyle(floating->headerTitle()));
     QVERIFY(!hasFocusStyle(strip));
+    // The strip's current tab paints unselected, so it greys like the others.
+    QVERIFY(!paintTabAsSelected(strip, strip->currentIndex()));
 }
 
 void DocumentFloatChromeTest::cyclingMovesFocusEmphasis()
@@ -356,6 +358,9 @@ void DocumentFloatChromeTest::cyclingMovesFocusEmphasis()
         }
     }
     QVERIFY(next != nullptr);
+    // Focus changes must not repolish the strip: its font measures and elides
+    // the inactive tabs.
+    const QFont stripFont = strip->font();
 
     emit next->activated();
     QCOMPARE(window_->activeDocumentIndex(), 1);
@@ -366,6 +371,8 @@ void DocumentFloatChromeTest::cyclingMovesFocusEmphasis()
     QCOMPARE(window_->activeDocumentIndex(), 0);
     QVERIFY(!titleBold(floating->headerTitle()));
     QVERIFY(hasFocusStyle(strip));
+    QVERIFY(paintTabAsSelected(strip, strip->currentIndex()));
+    QCOMPARE(strip->font(), stripFont);
 }
 
 void DocumentFloatChromeTest::dockingKeepsFocusEmphasis()
@@ -404,15 +411,11 @@ void DocumentFloatChromeTest::tileHeadersFollowFocus()
 void DocumentFloatChromeTest::themeGreysUnfocusedLabels()
 {
     const QString sheet = qApp->styleSheet();
-    QVERIFY(sheet.contains(QStringLiteral(
-        "QTabBar#documentTabBar::tab:!selected, "
-        "QTabBar#documentTabBar[documentFocus=\"false\"]::tab:selected")));
+    QVERIFY(sheet.contains(QStringLiteral("QTabBar#documentTabBar::tab:!selected {")));
     QVERIFY(sheet.contains(QStringLiteral(
         "QLabel#documentFloatTitle[documentFocus=\"false\"], "
         "QLabel#documentTileTitle[documentFocus=\"false\"]")));
-    QVERIFY(sheet.contains(QStringLiteral(
-        "QTabWidget#documentFloatTabs QTabBar::tab:!selected, "
-        "QTabWidget#documentFloatTabs QTabBar[documentFocus=\"false\"]::tab:selected")));
+    QVERIFY(sheet.contains(QStringLiteral("QTabWidget#documentFloatTabs QTabBar::tab:!selected {")));
 }
 
 void DocumentFloatChromeTest::singleDocumentFloatHasNoTabs()

@@ -8,13 +8,16 @@ window's header title and tab strip (true for the float hosting the active
 window), and on each tile header (true for the active pane). Host moves call it
 too, because a window can change host while staying active.
 
-The theme does the drawing, so every theme gets it: unselected tabs, the
-selected tab of a strip without focus, and header titles without focus use
-weight 400 and `${content-disabled}`; the focused label keeps the existing bold
-`${content}`. A property change repolishes the widget and sends it a
-`StyleChange`, which is what makes a `QTabBar` lay its tabs out again with the
-new weight. The header title re-elides on `FontChange`, because the weight
-changes the width the label needs.
+The theme does the drawing, so every theme gets it: unselected tabs and header
+titles without focus use weight 400 and `${content-disabled}`; the focused
+label keeps the existing bold `${content}`. A header title is repolished when
+its property changes and re-elides on `FontChange`, because the weight changes
+the width it needs. A tab bar is never repolished: that resets the widget font
+the main strip measures and elides its inactive tabs with. Instead each
+document tab bar paints its current tab without `State_Selected` while it does
+not hold the focused document (`paintTabAsSelected`), so the `:!selected` rule
+greys it. Tab sizes stay those of a selected tab, so the bold label fits when
+focus comes back.
 
 The floating window's tab widget uses `setTabBarAutoHide(true)`: the strip
 hides with one tab and returns with a second. The header keeps docking,

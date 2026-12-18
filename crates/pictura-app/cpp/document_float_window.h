@@ -31,6 +31,9 @@ inline constexpr char kDocumentWindowMimeType[] = "application/x-pictura-documen
 // focused document or not, through its `documentFocus` property: the theme
 // sets the focused document's label bold and greys every other one.
 void setDocumentFocusStyle(QWidget* widget, bool focused);
+// Whether `bar` paints tab `index` selected: its current tab, unless the bar
+// does not hold the focused document, when it greys like the others.
+bool paintTabAsSelected(const QTabBar* bar, int index);
 
 // A document window header's title, shared by the floating window and the tile
 // pane: the label elided to the title's own width, then the modified marker,

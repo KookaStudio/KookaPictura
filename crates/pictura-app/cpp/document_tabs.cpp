@@ -1,4 +1,5 @@
 #include "document_tabs.h"
+#include "document_float_window.h"
 
 #include <QtCore/QEvent>
 #include <QtCore/QScopedValueRollback>
@@ -44,6 +45,9 @@ protected:
     {
         QTabBar::initStyleOption(option, index);
         if (!painting_) return;
+        if (!paintTabAsSelected(this, index)) {
+            option->state &= ~QStyle::State_Selected;
+        }
         QString label = accessibleTabName(index);
         if (index == currentIndex()) {
             label.replace(QLatin1Char('&'), QStringLiteral("&&"));

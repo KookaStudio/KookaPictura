@@ -10,6 +10,7 @@
 #include "theme.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QTimer>
 #include <QtGui/QContextMenuEvent>
@@ -29,6 +30,7 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QStyle>
+#include <QtWidgets/QStyleOptionTab>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolButton>
@@ -307,6 +309,41 @@ private:
     QRect startGeometry_;
 };
 
+// The float's tab strip: while the float does not hold the focused document,
+// its current tab paints like the others (sizes stay those of a selected tab,
+// so the bold label fits when focus returns).
+class DocumentFloatTabBar : public QTabBar {
+public:
+    using QTabBar::QTabBar;
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QScopedValueRollback<bool> guard(painting_, true);
+        QTabBar::paintEvent(event);
+    }
+
+    void initStyleOption(QStyleOptionTab* option, int index) const override
+    {
+        QTabBar::initStyleOption(option, index);
+        if (painting_ && !paintTabAsSelected(this, index)) {
+            option->state &= ~QStyle::State_Selected;
+        }
+    }
+
+private:
+    bool painting_ = false;
+};
+
+class DocumentFloatTabs : public QTabWidget {
+public:
+    explicit DocumentFloatTabs(QWidget* parent)
+        : QTabWidget(parent)
+    {
+        setTabBar(new DocumentFloatTabBar(this));
+    }
+};
+
 } // namespace
 
 void setDocumentFocusStyle(QWidget* widget, bool focused)
@@ -315,12 +352,18 @@ void setDocumentFocusStyle(QWidget* widget, bool focused)
         return;
     }
     widget->setProperty("documentFocus", focused);
-    widget->style()->unpolish(widget);
-    widget->style()->polish(widget);
-    // A tab bar lays its tabs out again only on a style change.
-    QEvent change(QEvent::StyleChange);
-    QCoreApplication::sendEvent(widget, &change);
+    // A tab bar reads the property when it paints (`paintTabAsSelected`):
+    // repolishing one resets the font its tabs are measured and elided with.
+    if (!qobject_cast<QTabBar*>(widget)) {
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+    }
     widget->update();
+}
+
+bool paintTabAsSelected(const QTabBar* bar, int index)
+{
+    return index == bar->currentIndex() && bar->property("documentFocus") != QVariant(false);
 }
 
 DocumentWindowTitle::DocumentWindowTitle(QWidget* parent)
@@ -416,7 +459,7 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     headerLayout->addWidget(close);
     layout->addWidget(header_);
 
-    tabs_ = new QTabWidget(this);
+    tabs_ = new DocumentFloatTabs(this);
     tabs_->setObjectName(QStringLiteral("documentFloatTabs"));
     tabs_->setDocumentMode(true);
     tabs_->setMovable(false);
