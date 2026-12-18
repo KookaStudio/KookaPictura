@@ -265,7 +265,7 @@ void HistogramPanel::rebuildChannels()
     if (mode == documentMode_ && extras == extraNames_ && channel_->count() > 0) {
         return;
     }
-    const QVariant kept = channel_->currentData();
+    const QVariant kept = mode == documentMode_ ? channel_->currentData() : QVariant();
     documentMode_ = mode;
     extraNames_ = extras;
     const QSignalBlocker blocker(channel_);
@@ -393,7 +393,7 @@ QColor HistogramPanel::channelHue(int plane) const
     if (cmyk()) {
         return plane >= 0 && plane < 4 ? kCmykHues[plane] : kNeutral;
     }
-    if (!grayscale() && plane >= 0 && plane < 3) {
+    if (!grayscale() && !lab() && plane >= 0 && plane < 3) {
         return kHues[plane];
     }
     return kNeutral;

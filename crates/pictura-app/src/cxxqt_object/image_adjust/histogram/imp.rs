@@ -164,19 +164,11 @@ fn premultiplied_rgb(rgba: &[u8]) -> Vec<u8> {
     rgb
 }
 
-fn source_channels(mode: ColorMode) -> usize {
-    match mode {
-        ColorMode::Cmyk => 4,
-        ColorMode::Lab => 3,
-        _ => 3,
-    }
-}
-
 /// Bin planar 8-bit source plates over a cached level's premultiplied RGBA.
 fn bin_cached_source(bins: &mut Bins, rgba: &[u8], rgb: &[u8], plates: &[u8], mode: ColorMode) {
     let n = rgba.len() / 4;
-    let colors = source_channels(mode);
-    let luma = mode == ColorMode::Cmyk;
+    let colors = plates::source_channels(mode);
+    let has_luma = mode == ColorMode::Cmyk;
     let unit = bins.unit();
     if plates.len() < colors * n || rgb.len() < 3 * n {
         return;
@@ -185,22 +177,24 @@ fn bin_cached_source(bins: &mut Bins, rgba: &[u8], rgb: &[u8], plates: &[u8], mo
         if px[3] == 0 {
             continue;
         }
-        let mut levels = [0usize; 5];
-        for (c, level) in levels.iter_mut().enumerate().take(colors) {
+        let mut plate_levels = [0usize; 4];
+        for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
             *level = usize::from(plates[c * n + i]) * unit;
         }
-        if luma {
-            levels[4] = usize::from(rec601_luma(rgb[i], rgb[n + i], rgb[2 * n + i])) * unit;
-        }
-        bins.add_levels(&levels[..colors + usize::from(luma)]);
+        let luma = if has_luma {
+            usize::from(rec601_luma(rgb[i], rgb[n + i], rgb[2 * n + i])) * unit
+        } else {
+            0
+        };
+        plates::add_source_pixel(bins, mode, plate_levels, luma);
     }
 }
 
 /// Bin planar 16-bit source plates with the working native composite's alpha
 /// and luminosity.
 fn bin_u16_source(bins: &mut Bins, work: &[u16], plates: &[&[u16]], mode: ColorMode, n: usize) {
-    let colors = source_channels(mode);
-    let luma = mode == ColorMode::Cmyk;
+    let colors = plates::source_channels(mode);
+    let has_luma = mode == ColorMode::Cmyk;
     if work.len() < 4 * n || plates.len() < colors {
         return;
     }
@@ -208,14 +202,16 @@ fn bin_u16_source(bins: &mut Bins, work: &[u16], plates: &[&[u16]], mode: ColorM
         if work[3 * n + i] == 0 {
             continue;
         }
-        let mut levels = [0usize; 5];
-        for c in 0..colors {
-            levels[c] = usize::from(plates[c][i]);
+        let mut plate_levels = [0usize; 4];
+        for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+            *level = usize::from(plates[c][i]);
         }
-        if luma {
-            levels[4] = usize::from(luma16(work[i], work[n + i], work[2 * n + i]));
-        }
-        bins.add_levels(&levels[..colors + usize::from(luma)]);
+        let luma = if has_luma {
+            usize::from(luma16(work[i], work[n + i], work[2 * n + i]))
+        } else {
+            0
+        };
+        plates::add_source_pixel(bins, mode, plate_levels, luma);
     }
 }
 
@@ -228,7 +224,6 @@ fn compute_source_mode(
     cancel: &AtomicBool,
 ) -> Option<Bins> {
     let (w, h) = (doc.width, doc.height);
-    let colors = source_channels(mode);
     let color_planes = plates::color_planes(mode);
     let retained = request.source == Source::EntireImage && plates::retained_current(doc, mode);
     if !request.uncached {
@@ -268,22 +263,23 @@ fn compute_source_mode(
                 let rgb = &chunk.data[..3 * count];
                 let base = offset as usize * w as usize;
                 let unit = bins.unit();
-                let luma = mode == ColorMode::Cmyk;
+                let colors = plates::source_channels(mode);
+                let has_luma = mode == ColorMode::Cmyk;
                 for i in 0..count {
                     if chunk.data[3 * count + i] == 0 {
                         continue;
                     }
                     let gi = base + i;
-                    let mut levels = [0usize; 5];
-                    for c in 0..colors {
-                        levels[c] = usize::from(src[c][gi]) * unit;
+                    let mut plate_levels = [0usize; 4];
+                    for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                        *level = usize::from(src[c][gi]) * unit;
                     }
-                    if luma {
-                        levels[4] =
-                            usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i]))
-                                * unit;
-                    }
-                    bins.add_levels(&levels[..colors + usize::from(luma)]);
+                    let luma = if has_luma {
+                        usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i])) * unit
+                    } else {
+                        0
+                    };
+                    plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
                 }
             });
             for (i, plane) in planes.iter().enumerate() {
@@ -311,19 +307,22 @@ fn compute_source_mode(
         if narrow.len() >= 4 * n {
             let encoded = plates::encode_rgb(mode, doc, &narrow[..3 * n]);
             let mut bins = Bins::with_color_planes(65536, color_planes, planes.len(), 1);
-            let luma = mode == ColorMode::Cmyk;
+            let colors = plates::source_channels(mode);
+            let has_luma = mode == ColorMode::Cmyk;
             for i in 0..n {
                 if work[3 * n + i] == 0 {
                     continue;
                 }
-                let mut levels = [0usize; 5];
-                for c in 0..colors {
-                    levels[c] = usize::from(encoded[c * n + i]) * 257;
+                let mut plate_levels = [0usize; 4];
+                for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                    *level = usize::from(encoded[c * n + i]) * 257;
                 }
-                if luma {
-                    levels[4] = usize::from(luma16(work[i], work[n + i], work[2 * n + i]));
-                }
-                bins.add_levels(&levels[..colors + usize::from(luma)]);
+                let luma = if has_luma {
+                    usize::from(luma16(work[i], work[n + i], work[2 * n + i]))
+                } else {
+                    0
+                };
+                plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
             }
             for (i, plane) in planes.iter().enumerate() {
                 bins.add_extra(i, plane);
@@ -344,20 +343,22 @@ fn compute_source_mode(
         let rgb = &chunk.data[..3 * count];
         let encoded = plates::encode_rgb(mode, doc, rgb);
         let unit = bins.unit();
-        let luma = mode == ColorMode::Cmyk;
+        let colors = plates::source_channels(mode);
+        let has_luma = mode == ColorMode::Cmyk;
         for i in 0..count {
             if chunk.data[3 * count + i] == 0 {
                 continue;
             }
-            let mut levels = [0usize; 5];
-            for c in 0..colors {
-                levels[c] = usize::from(encoded[c * count + i]) * unit;
+            let mut plate_levels = [0usize; 4];
+            for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                *level = usize::from(encoded[c * count + i]) * unit;
             }
-            if luma {
-                levels[4] =
-                    usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i])) * unit;
-            }
-            bins.add_levels(&levels[..colors + usize::from(luma)]);
+            let luma = if has_luma {
+                usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i])) * unit
+            } else {
+                0
+            };
+            plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
         }
     });
     for (i, plane) in planes.iter().enumerate() {

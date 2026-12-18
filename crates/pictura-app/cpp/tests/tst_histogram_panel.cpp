@@ -276,6 +276,8 @@ void HistogramPanelTest::grayChannelMenu()
 void HistogramPanelTest::cmykChannelMenu()
 {
     QVERIFY(openDocument());
+    panel_->setViewMode(Mode::Expanded);
+    selectChannel(QStringLiteral("Luminosity"));
     QVERIFY(pictura::convert_image_mode(*view_, QStringLiteral("cmyk")));
     QVERIFY(reread());
     panel_->setViewMode(Mode::Expanded);
@@ -312,6 +314,9 @@ void HistogramPanelTest::labChannelMenu()
                           QStringLiteral("b")}));
     QCOMPARE(panel_->channelLabelForTest(), QStringLiteral("Lightness"));
     QCOMPARE(panel_->seriesCountForTest(), 1);
+    panel_->setShowChannelsInColor(true);
+    QCOMPARE(panel_->seriesColorsForTest().value(0).name(), QStringLiteral("#dcdcdc"));
+    panel_->setShowChannelsInColor(false);
     QCOMPARE(panel_->statForTest(Field::Pixels), number(256.0, 0));
     QVERIFY(!panel_->statForTest(Field::Mean).isEmpty());
 
