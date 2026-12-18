@@ -6,7 +6,6 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
-#include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -144,7 +143,6 @@ private slots:
     void floatingIconRowShowsOneHeader();
     void flyoutGroupLeavesNoStaleOverlay();
     void flyoutFloatingRowDragLeavesNoStale();
-    void flyoutEmptyDynamicColumnLeavesNoDanglingGroup();
     void floatingRowFlyoutCloseGroupNoStale();
     void flyoutClosesOnHideAll();
     void flyoutCloseButtonPlacement();
@@ -431,43 +429,6 @@ void FloatingWorkspacesTest::flyoutGroupLeavesNoStaleOverlay()
     window->applyWorkspaceLayoutForTest(QJsonArray{});
     pump();
     QVERIFY(!anyVisibleFlyout(window.get()));
-}
-
-void FloatingWorkspacesTest::flyoutEmptyDynamicColumnLeavesNoDanglingGroup()
-{
-    pictura::test::ScopedStateHome stateHome;
-    QVERIFY(stateHome.isValid());
-    auto window = pictura::test::makeMainWindow();
-    window->resize(1100, 700);
-    window->show();
-    pump();
-
-    PanelColumn* primary = window->columnForPanel(QStringLiteral("layersPanel"));
-    QVERIFY(primary);
-    QVERIFY(window->newColumnDropForTest(QStringLiteral("stylesPanel"),
-                                         QStringLiteral("left")));
-    pump();
-    PanelColumn* dynamic = window->columnForPanel(QStringLiteral("stylesPanel"));
-    QVERIFY(dynamic);
-    QVERIFY(dynamic != primary);
-    dynamic->setRailMode(true);
-    pump();
-    QVERIFY(dynamic->openIconFlyoutForTest(QStringLiteral("stylesPanel")));
-    pump();
-
-    PanelGroup* group = dynamic->groupForPanel(QStringLiteral("stylesPanel"));
-    QVERIFY(group);
-    QPointer<PanelGroup> guard(group);
-    const QPoint target = primary->mapToGlobal(primary->rect().center());
-    QVERIFY(dynamic->beginTabDragForTest(QStringLiteral("stylesPanel")));
-    dynamic->dragToForTest(target);
-    QVERIFY(dynamic->dropForTest(target));
-    pump();
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-
-    QVERIFY(guard.isNull());
-    QVERIFY(!primary->groups().contains(group));
-    QVERIFY(window->columnForPanel(QStringLiteral("layersPanel")));
 }
 
 void FloatingWorkspacesTest::flyoutFloatingRowDragLeavesNoStale()

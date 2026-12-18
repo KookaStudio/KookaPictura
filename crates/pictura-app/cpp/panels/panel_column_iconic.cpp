@@ -777,9 +777,7 @@ void PanelColumn::restoreFlyoutGroup()
         wireGroup(group);
         restoringFlyout_ = false;
         setActiveIcon(QString());
-        if (!suppressColumnCleanup_) {
-            maybeRemoveSelf();
-        }
+        maybeRemoveSelf();
         return;
     }
     // The group stayed in `groups_` while popped; only its widget parent
@@ -802,9 +800,7 @@ void PanelColumn::restoreFlyoutGroup()
     if (autoCollapseIconic_ && !railMode_) {
         setRailMode(true);
     }
-    if (!suppressColumnCleanup_) {
-        maybeRemoveSelf();
-    }
+    maybeRemoveSelf();
 }
 
 QToolButton* PanelColumn::stripButtonFor(const QString& objectName) const

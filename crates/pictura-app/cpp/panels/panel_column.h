@@ -643,9 +643,6 @@ private:
     // close, so a compact icon opens the same content a docked strip icon does.
     bool flyoutWasCollapsed_ = false;
     bool restoringFlyout_ = false;
-    // An empty group cleanup restores the flyout only to remove the group; the
-    // restore must not rehome the group and tear down this column first.
-    bool suppressColumnCleanup_ = false;
 
     bool autoCollapseIconic_ = false;
     bool autoShowHidden_ = false;
