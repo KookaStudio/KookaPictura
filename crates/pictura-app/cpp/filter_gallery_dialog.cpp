@@ -985,7 +985,10 @@ void FilterGalleryDialog::scheduleThumbnail()
 
 void FilterGalleryDialog::prepareThumbnail()
 {
-    const QSize doc = documentSize();
+    if (!view_ || !view_->has_document()) {
+        return;
+    }
+    const QSize doc(view_->document_width(), view_->document_height());
     if (doc.isEmpty()) {
         return;
     }

@@ -29,8 +29,6 @@
 #include "filter_gallery_dialog.h"
 #include "panels/color_panel.h"
 #include <QtCore/QTemporaryDir>
-#include <QtWidgets/QDoubleSpinBox>
-#include <QtWidgets/QToolButton>
 #include "frame.h"
 #include "image_view.h"
 #include "panels/layers_panel.h"

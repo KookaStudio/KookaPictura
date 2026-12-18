@@ -5,7 +5,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QPair>
 #include <QtCore/QPoint>
-#include <QtCore/QPointer>
 #include <QtCore/QRect>
 #include <QtCore/QSize>
 #include <QtCore/QString>
