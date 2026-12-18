@@ -20,6 +20,7 @@ class PanelDragReleaseTest : public QObject {
 
 private slots:
     void releaseElsewhereEndsTheDrag();
+    void flyoutEmptyDynamicColumnLeavesNoDanglingGroup();
 };
 
 void PanelDragReleaseTest::releaseElsewhereEndsTheDrag()
@@ -68,6 +69,45 @@ void PanelDragReleaseTest::releaseElsewhereEndsTheDrag()
     QTRY_VERIFY(!column->dragActiveForTest());
     QVERIFY(guard && floatWindow->isVisible());
     QCOMPARE(floatWindow->dragOpacityForTest(), 1.0);
+}
+
+void PanelDragReleaseTest::flyoutEmptyDynamicColumnLeavesNoDanglingGroup()
+{
+    pictura::test::ScopedStateHome stateHome;
+    QVERIFY(stateHome.isValid());
+    auto window = pictura::test::makeMainWindow();
+    window->resize(1100, 700);
+    window->show();
+    QCoreApplication::processEvents();
+
+    PanelColumn* primary = window->columnForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(primary);
+    QVERIFY(window->newColumnDropForTest(QStringLiteral("stylesPanel"),
+                                         QStringLiteral("left")));
+    QCoreApplication::processEvents();
+    PanelColumn* dynamic = window->columnForPanel(QStringLiteral("stylesPanel"));
+    QVERIFY(dynamic);
+    QVERIFY(dynamic != primary);
+    dynamic->setRailMode(true);
+    QCoreApplication::processEvents();
+    QVERIFY(dynamic->openIconFlyoutForTest(QStringLiteral("stylesPanel")));
+    QCoreApplication::processEvents();
+
+    PanelGroup* group = dynamic->groupForPanel(QStringLiteral("stylesPanel"));
+    QVERIFY(group);
+    QPointer<PanelGroup> guard(group);
+    const QPoint target = primary->mapToGlobal(primary->rect().center());
+    QVERIFY(dynamic->beginTabDragForTest(QStringLiteral("stylesPanel")));
+    dynamic->dragToForTest(target);
+    QVERIFY(dynamic->dropForTest(target));
+    for (int i = 0; i < 4; ++i) {
+        QCoreApplication::processEvents();
+    }
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+    QVERIFY(guard.isNull());
+    QVERIFY(!primary->groups().contains(group));
+    QVERIFY(window->columnForPanel(QStringLiteral("layersPanel")));
 }
 
 PICTURA_QT_TEST_MAIN(PanelDragReleaseTest)

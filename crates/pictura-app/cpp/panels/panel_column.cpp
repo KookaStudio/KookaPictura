@@ -11,6 +11,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QMetaObject>
 #include <QtCore/QRect>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSize>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
@@ -425,6 +426,8 @@ void PanelColumn::cleanupEmptyGroup(PanelGroup* group)
         return;
     }
     if (group == flyoutGroup_) {
+        const auto restore = qScopeGuard([this] { suppressColumnCleanup_ = false; });
+        suppressColumnCleanup_ = true;
         closeIconFlyout();
     }
     wired_.remove(group);
