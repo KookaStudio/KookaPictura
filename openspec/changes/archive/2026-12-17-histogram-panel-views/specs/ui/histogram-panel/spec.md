@@ -108,6 +108,11 @@ SHALL be non-finite.
 - **WHEN** the user drags from level 220 to level 10
 - **THEN** Level reads 10…220, Count reads the pixels at levels 10 through 220, and Percentile reads their share of all pixels
 
+#### Scenario: A range outlives an edit but not the document [hist_range_document_scope]
+
+- **WHEN** a range is dragged, the document is edited, and then another document becomes active
+- **THEN** the range stays and its Count and Percentile follow the new bins after the edit, and Level, Count, and Percentile are blank for the other document
+
 #### Scenario: Toggling statistics [hist_stats_toggle]
 
 - **WHEN** the user unchecks Show Statistics in Expanded View
@@ -144,6 +149,16 @@ menu SHALL fall back to Entire Image.
 
 - **WHEN** an Invert adjustment layer is active over a white background beneath an unrelated top layer, and Adjustment Composite is chosen
 - **THEN** every counted pixel is at level 0, and the top layer does not contribute
+
+#### Scenario: The source follows the Layers panel selection [hist_source_follows_selection]
+
+- **WHEN** Selected Layer or Adjustment Composite is chosen and another layer is selected in the Layers panel, with no document edit
+- **THEN** Selected Layer re-reads the newly active layer, and Adjustment Composite on a pixel layer is disabled and the menu falls back to Entire Image
+
+#### Scenario: Compact View reads the Entire Image [hist_compact_entire_image]
+
+- **WHEN** Selected Layer is chosen in Expanded View and the panel switches to Compact View
+- **THEN** the plot is re-read from the Entire Image at once, and the Selected Layer choice returns with Expanded View
 
 ### Requirement: Histogram cache and uncached refresh
 

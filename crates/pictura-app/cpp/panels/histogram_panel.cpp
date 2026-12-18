@@ -126,6 +126,11 @@ HistogramPanel::~HistogramPanel() = default;
 
 void HistogramPanel::setView(PictureView* view)
 {
+    // A range kept across edits follows the new bins; another document's
+    // levels mean nothing here.
+    if (view != view_.data()) {
+        histogram_->resetPointer();
+    }
     view_ = view;
     refresh();
 }
@@ -142,6 +147,20 @@ void HistogramPanel::uncachedRefresh()
     start(true);
 }
 
+void HistogramPanel::activeLayerChanged()
+{
+    const bool followsLayer = effectiveSource() != 0;
+    updateSource();
+    if (followsLayer) {
+        start(false);
+    }
+}
+
+int HistogramPanel::effectiveSource() const
+{
+    return source_->isVisibleTo(this) ? source_->currentIndex() : 0;
+}
+
 void HistogramPanel::start(bool uncached)
 {
     if (!view_ || !view_->has_document()) {
@@ -149,8 +168,7 @@ void HistogramPanel::start(bool uncached)
         clearData();
         return;
     }
-    ticket_ = histogram_start(*view_, source_->isVisibleTo(this) ? source_->currentIndex() : 0,
-                              uncached);
+    ticket_ = histogram_start(*view_, effectiveSource(), uncached);
     poll_->start();
 }
 
@@ -270,10 +288,15 @@ void HistogramPanel::setViewMode(ViewMode mode)
     if (mode == mode_) {
         return;
     }
+    const int before = effectiveSource();
     mode_ = mode;
     layoutForView();
     updateSource();
     applyChannel();
+    // Compact View hides the Source menu and reads Entire Image.
+    if (effectiveSource() != before) {
+        start(false);
+    }
 }
 
 void HistogramPanel::setShowStatistics(bool show)

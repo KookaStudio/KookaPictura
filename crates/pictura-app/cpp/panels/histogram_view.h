@@ -22,6 +22,8 @@ public:
 
     void setSeries(const QVector<Series>& series, bool additive = true);
     void clear();
+    // Drop the hovered level or dragged range, as for a new document.
+    void resetPointer();
     void setInteractive(bool interactive);
 
     // Display level 0-255 under widget x.

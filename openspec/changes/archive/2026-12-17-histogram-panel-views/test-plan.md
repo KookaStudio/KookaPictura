@@ -19,11 +19,14 @@ otherwise.
 | hist_stats_values | Stats of a half-0 / half-200 histogram. | Mean 100, Std Dev 100, Median 0, Pixels = total. | `pictura-app::histogram_stats_whole_channel`, `tst_histogram_panel::statisticsShowWholeChannel` |
 | hist_hover_level | Hover level 200 on the plot. | Level 200, Count = pixels at 200, Percentile 100.00. | `pictura-app::histogram_stats_at_level`, `tst_histogram_panel::hoverShowsLevelStatistics` |
 | hist_range_drag | Drag 220 → 10. | Level "10…220", Count and Percentile of the range. | `pictura-app::histogram_stats_range_normalizes`, `tst_histogram_panel::rangeDragNormalizes` |
+| hist_range_document_scope | Drag a range, fill, then switch to a new document. | Range kept with Percentile 100 after the fill; blank on the new document. | `tst_histogram_panel::rangeClearsOnAnotherDocument` |
 | hist_stats_toggle | Uncheck, then recheck Show Statistics. | Block hidden then shown; controls stay. | `tst_histogram_panel::statisticsToggle` |
 | hist_stats_empty | Stats of empty bins; panel on a transparent layer source. | All zero and finite. | `pictura-app::histogram_stats_empty_is_zero` |
 | hist_source_hidden_single | Expanded View, one layer; add a layer. | Source menu hidden, then visible. | `tst_histogram_panel::sourceMenuHiddenForSingleLayer` |
 | hist_source_layer | Black top layer over white background; Selected Layer on the background. | Counts at 255; Entire Image counts at 0. | `pictura-app::histogram_selected_layer_source`, `tst_histogram_panel::selectedLayerSource` |
 | hist_source_adjustment | Invert adjustment over white with a top layer; Adjustment Composite. | Counts at 0; top layer excluded; entry disabled off an adjustment layer. | `pictura-app::histogram_adjustment_composite_source`, `tst_histogram_panel::adjustmentCompositeSource` |
+| hist_source_follows_selection | Selected Layer, then select the background row in the Layers panel; Adjustment Composite, then select a pixel layer. | Re-reads the new layer; entry disables and falls back to Entire Image. | `tst_histogram_panel::sourceFollowsLayerSelection` |
+| hist_compact_entire_image | Selected Layer in Expanded View, then Compact View, then Expanded View. | Compact re-reads the Entire Image; Expanded restores Selected Layer. | `tst_histogram_panel::compactViewReadsEntireImage` |
 | hist_cache_level_bound | Cache Levels 2, 1024×1024 document. | Cache Level 2, warning visible, pixels = 512². | `tst_histogram_panel::cacheLevelRespectsPreference` |
 | hist_cache_quarter | Cached bins at levels 1, 2, 3 of a 64×64 document. | 4096, 1024, 256 pixels. | `pictura-app::histogram_cache_levels_quarter_pixels` |
 | hist_uncached_paths | From a cached state, trigger each of the four refresh paths. | Each lands Cache Level 1, hides the warning, counts every pixel. | `tst_histogram_panel::uncachedRefreshPaths` |

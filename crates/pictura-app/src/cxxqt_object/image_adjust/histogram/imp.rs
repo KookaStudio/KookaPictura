@@ -73,6 +73,9 @@ pub(in crate::cxxqt_object) fn compute(
     request: &Request,
     cancel: &AtomicBool,
 ) -> Option<Bins> {
+    // Alpha and spot channels belong to the document, not a layer, so they
+    // are read whole whatever the Source; each plane's statistics count its
+    // own pixels.
     let planes = extras(doc);
     let source = scoped(doc, request.source, request.path.as_deref());
     let (w, h) = (doc.width, doc.height);
@@ -116,8 +119,12 @@ pub(in crate::cxxqt_object) fn compute(
     } else if let (Some(BitDepth::Sixteen), Some(Samples::U16(samples))) =
         (depth, native_composite_samples(&source).as_ref())
     {
-        // ponytail: the native composite is whole-document (8 bytes a pixel);
-        // stream it by band once pictura-render offers a native region read.
+        // ponytail: the native composite is whole-document (8 bytes a pixel)
+        // and cannot be cancelled midway; stream it by band once
+        // pictura-render offers a native region read.
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
         let mut bins = Bins::new(65536, planes.len(), 1);
         bins.add_planar_u16(samples.as_slice());
         bins
