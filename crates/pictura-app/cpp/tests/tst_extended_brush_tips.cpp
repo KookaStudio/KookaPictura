@@ -2,9 +2,11 @@
 
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
@@ -82,29 +84,69 @@ void typeInto(NumericField* field, const QString& text)
     QTest::keyClick(edit, Qt::Key_Return);
 }
 
-bool define(PicturaMainWindow& window, const QString& name, bool accept)
+struct DefineResult {
+    bool dialogShown = false;
+    bool warned = false;
+    QString warning;
+};
+
+DefineResult runDefine(PicturaMainWindow& window, const QString& name, bool accept)
 {
-    bool shown = false;
-    QTimer::singleShot(0, [&] {
+    DefineResult result;
+    bool answered = false;
+    int ticks = 0;
+    QTimer poll;
+    connect(&poll, &QTimer::timeout, &window, [&] {
+        const bool timedOut = ++ticks > 1000;
         for (auto* widget : QApplication::topLevelWidgets()) {
-            auto* dialog = qobject_cast<QInputDialog*>(widget);
-            if (!dialog || !dialog->isVisible()
-                || dialog->objectName() != QStringLiteral("defineBrushPresetDialog")) {
+            if (!widget->isVisible()) {
                 continue;
             }
-            shown = true;
-            if (accept) {
-                dialog->setTextValue(name);
-                dialog->accept();
-            } else {
-                dialog->reject();
+            if (timedOut) {
+                if (auto* dialog = qobject_cast<QDialog*>(widget)) {
+                    dialog->reject();
+                    return;
+                }
+                continue;
+            }
+            if (!answered) {
+                auto* dialog = qobject_cast<QInputDialog*>(widget);
+                if (dialog
+                    && dialog->objectName() == QStringLiteral("defineBrushPresetDialog")) {
+                    answered = true;
+                    result.dialogShown = true;
+                    if (accept) {
+                        dialog->setTextValue(name);
+                        dialog->accept();
+                    } else {
+                        dialog->reject();
+                    }
+                    return;
+                }
+            }
+            if (auto* box = qobject_cast<QMessageBox*>(widget)) {
+                result.warned = true;
+                result.warning = box->text();
+                if (auto* ok = box->button(QMessageBox::Ok)) {
+                    ok->click();
+                } else {
+                    box->accept();
+                }
+                return;
             }
         }
     });
+    poll.setTimerType(Qt::PreciseTimer);
+    poll.start(5);
     window.registry()->dispatch(kDefine);
-    // Let an already queued timer return before the references leave scope.
+    poll.stop();
     QCoreApplication::processEvents();
-    return shown;
+    return result;
+}
+
+bool define(PicturaMainWindow& window, const QString& name, bool accept)
+{
+    return runDefine(window, name, accept).dialogShown;
 }
 
 bool createNewBrush(PicturaMainWindow& window, const QString& name, bool accept,
@@ -210,39 +252,11 @@ bool hasInk(const QImage& image)
 
 bool defineWithWarning(PicturaMainWindow& window, const QString& name, QString* warning)
 {
-    bool warned = false;
-    const auto closeWarning = [&] {
-        for (auto* widget : QApplication::topLevelWidgets()) {
-            auto* box = qobject_cast<QMessageBox*>(widget);
-            if (!box || !box->isVisible()) {
-                continue;
-            }
-            warned = true;
-            if (warning) {
-                *warning = box->text();
-            }
-            box->done(QMessageBox::Ok);
-        }
-    };
-    QTimer poll;
-    QObject::connect(&poll, &QTimer::timeout, &window, closeWarning);
-    poll.start(10);
-    QTimer::singleShot(0, [&] {
-        for (auto* widget : QApplication::topLevelWidgets()) {
-            auto* dialog = qobject_cast<QInputDialog*>(widget);
-            if (!dialog || !dialog->isVisible()
-                || dialog->objectName() != QStringLiteral("defineBrushPresetDialog")) {
-                continue;
-            }
-            dialog->setTextValue(name);
-            dialog->accept();
-        }
-    });
-    window.registry()->dispatch(kDefine);
-    closeWarning();
-    poll.stop();
-    QCoreApplication::processEvents();
-    return warned;
+    const DefineResult result = runDefine(window, name, true);
+    if (warning) {
+        *warning = result.warning;
+    }
+    return result.warned;
 }
 
 } // namespace
