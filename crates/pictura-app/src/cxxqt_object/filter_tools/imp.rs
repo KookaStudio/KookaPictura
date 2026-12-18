@@ -3,7 +3,8 @@ use super::*;
 use super::super::filter_map::filter_from_kind_params;
 use super::super::helpers::{active_layer_visible, active_pixel_layer};
 use super::super::helpers_composite::{
-    buffer_to_image, buffer_to_rgba_bytes, layer_buffer, premultiplied_display_image,
+    buffer_to_image, buffer_to_rgba_bytes, layer_buffer, level_display_image,
+    premultiplied_display_image,
 };
 use super::super::impl_filters::{
     apply_filter_active, apply_filter_active_region, apply_op_active_region, cancel_filter_preview,
@@ -503,20 +504,51 @@ pub(super) fn filter_gallery_preview(
     h: i32,
     scale: f64,
 ) -> QImage {
-    let rust = view.rust();
-    let Some(doc) = rust.session.doc.as_ref() else {
-        return QImage::default();
-    };
-    if depth_refusal("cutout", Some(doc)).is_some() || native_target_refusal(rust).is_some() {
-        return QImage::default();
+    gallery_preview(view, kinds, params, x, y, w, h, scale, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn filter_gallery_preview_with_source(
+    view: Pin<&mut PictureView>,
+    kinds: &QStringList,
+    params: &QList<f64>,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    scale: f64,
+) -> QImage {
+    gallery_preview(view, kinds, params, x, y, w, h, scale, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn gallery_preview(
+    mut view: Pin<&mut PictureView>,
+    kinds: &QStringList,
+    params: &QList<f64>,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    scale: f64,
+    use_worker: bool,
+) -> QImage {
+    {
+        let rust = view.rust();
+        let Some(doc) = rust.session.doc.as_ref() else {
+            return QImage::default();
+        };
+        if depth_refusal("cutout", Some(doc)).is_some() || native_target_refusal(rust).is_some() {
+            return QImage::default();
+        }
     }
     let region = pictura_core::PsdRect {
         top: y,
         left: x,
-        bottom: y + h.max(0),
-        right: x + w.max(0),
+        bottom: y.saturating_add(h.max(0)),
+        right: x.saturating_add(w.max(0)),
     };
-    if smart_apply::on_smart_object(rust) {
+    if smart_apply::on_smart_object(view.rust()) {
         let names: Vec<String> = QList::<QString>::from(kinds)
             .iter()
             .map(ToString::to_string)
@@ -526,13 +558,33 @@ pub(super) fn filter_gallery_preview(
             Vec::new()
         } else {
             let Some(steps) = smart_apply::stack_steps(&names, &values) else {
+                if use_worker {
+                    filter_smart_preview_cancel(view);
+                }
                 return QImage::default();
             };
             steps
         };
-        return canvas_proxy::smart_proxy_buffer(rust, &steps, true, region, scale)
-            .map_or_else(QImage::default, |buffer| buffer_to_image(&buffer));
+        let output = if use_worker {
+            super::smart_proxy::smart_proxy_with_worker(
+                &mut view.as_mut().rust_mut(),
+                &steps,
+                true,
+                region,
+                scale,
+            )
+        } else {
+            canvas_proxy::smart_proxy_buffer(view.rust(), &steps, true, region, scale)
+        };
+        return output.map_or_else(QImage::default, |buffer| buffer_to_image(&buffer));
     }
+    if use_worker {
+        filter_smart_preview_cancel(view.as_mut());
+    }
+    let rust = view.rust();
+    let Some(doc) = rust.session.doc.as_ref() else {
+        return QImage::default();
+    };
     let selection = rust.session.selection.as_ref().map(|s| s.coverage());
     let Some(proxy) = pictura_render::FilterProxy::new(doc, selection.as_ref(), region, scale)
     else {
@@ -546,6 +598,42 @@ pub(super) fn filter_gallery_preview(
     filtered
         .or_else(|| proxy.render("", &[], false).ok())
         .map_or_else(QImage::default, |buffer| buffer_to_image(&buffer))
+}
+
+pub(super) fn filter_gallery_ready_display_crop(
+    view: &PictureView,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+) -> QImage {
+    let rust = view.rust();
+    if !smart_apply::on_smart_object(rust) {
+        return QImage::default();
+    }
+    let rect = PsdRect {
+        top: y,
+        left: x,
+        bottom: y.saturating_add(h.max(0)),
+        right: x.saturating_add(w.max(0)),
+    };
+    rust.ready_gallery_crop(rect)
+        .map_or_else(QImage::default, |(crop, _)| level_display_image(&crop))
+}
+
+pub(super) fn filter_smart_preview_pending(view: &PictureView) -> bool {
+    view.rust().filter_jobs.smart_source.pending()
+}
+
+pub(super) fn filter_smart_preview_cancel(mut view: Pin<&mut PictureView>) {
+    view.as_mut().rust_mut().filter_jobs.smart_source.discard();
+}
+
+pub(super) fn filter_smart_preview_force_cold(mut view: Pin<&mut PictureView>, enable: bool) {
+    let mut rust = view.as_mut().rust_mut();
+    let source = &mut rust.filter_jobs.smart_source;
+    source.discard();
+    source.force_cold = enable;
 }
 
 pub(super) fn filter_thumbnail(
@@ -748,9 +836,11 @@ pub(super) fn filter_proxy_composite(
     }
     if smart_apply::on_smart_object(view.rust()) {
         if view.rust().modal_transform_blocks_edit() || view.rust().document_job_pending() {
+            filter_smart_preview_cancel(view.as_mut());
             return QImage::default();
         }
     } else {
+        filter_smart_preview_cancel(view.as_mut());
         view.as_mut().settle_pending_composite();
     }
     let mut rust = view.as_mut().rust_mut();

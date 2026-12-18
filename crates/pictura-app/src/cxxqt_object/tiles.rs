@@ -21,6 +21,7 @@
 //! which drops it: every path that damages, repairs or invalidates composite
 //! tiles runs through [`PictureViewRust::drop_file_preview`] first.
 
+mod gallery_fallback;
 pub(super) mod quick_compare;
 mod rebuild;
 

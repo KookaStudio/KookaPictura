@@ -226,7 +226,7 @@ fn apply_op(base: &PixelBuffer, op: SmartFilterOp, mode: ColorBalanceMode) -> Op
                 .map(|()| out)
                 .ok()
         }
-        SmartFilterOp::Filters(filters) => apply_filters(base, &filters),
+        SmartFilterOp::Filters(filters) => apply_smart_filter_steps(base, &filters),
         SmartFilterOp::PuppetWarp(filter) => apply_puppet_warp(base, &filter),
         SmartFilterOp::Adjustment(adjustment) => on_scratch(base, |layer| {
             let rect = layer.rect;
@@ -312,7 +312,7 @@ fn apply_puppet_warp(base: &PixelBuffer, filter: &PuppetWarpFilter) -> Option<Pi
 /// `filters` applied in order to `base` through the destructive path on a
 /// scratch layer, so the alpha handling matches a destructive apply. CPU only:
 /// the composite is a golden oracle, and GPU is an accelerator.
-fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
+pub fn apply_smart_filter_steps(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> {
     on_scratch(base, |layer| {
         for filter in filters {
             crate::filter::apply_filter(layer, filter, None, false).ok()?;

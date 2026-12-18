@@ -210,13 +210,13 @@ mod shadow_highlight;
 mod smart_filter;
 pub use smart_filter::{
     adjustment_step, apply_smart_filter_chain, apply_smart_filter_chain_in_mode,
-    bake_smart_source_preview, decode_smart_filter, SmartFilterOp,
+    apply_smart_filter_steps, bake_smart_source_preview, decode_smart_filter, SmartFilterOp,
 };
 
 pub mod locks;
 
 mod filter_proxy;
-pub use filter_proxy::{FilterProxy, MaskExtremes};
+pub use filter_proxy::{ColdSmartSource, FilterProxy, MaskExtremes, PreparedSmartSource};
 
 #[cfg(feature = "gpu")]
 mod gpu_filter;

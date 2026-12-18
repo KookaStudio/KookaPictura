@@ -106,8 +106,13 @@ pub(in crate::cxxqt_object) fn pane_buffer(
             right: doc.width as i32,
         };
         let scale = f64::from(max_edge) / f64::from(doc.width.max(doc.height).max(1));
-        let steps = [super::smart_apply::step(kind, params)?];
-        let buffer = smart_proxy_buffer(rust, &steps, false, region, scale)?;
+        let Some(step) = super::smart_apply::step(kind, params) else {
+            rust.filter_jobs.smart_source.discard();
+            return None;
+        };
+        let buffer =
+            super::smart_proxy::smart_proxy_with_worker(rust, &[step], false, region, scale)?;
+        let doc = rust.session.doc.as_ref()?;
         return Some(pictura_codec::buffer_to_srgb(doc, &buffer).into_owned());
     }
     let (width, height) = {

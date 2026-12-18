@@ -22,6 +22,7 @@ pub(super) use depth_gate::document_supported;
 pub(super) use depth_gate::lens_supported;
 pub(super) use depth_gate::native_target_refusal;
 use depth_gate::{filter_document_takes, filter_params_allowed};
+pub(crate) use gallery_ready::filter_gallery_preview_ready;
 pub(crate) use imp::*;
 pub(super) use vanishing_point_file::saved_planes;
 pub(super) use vanishing_point_file::store_planes;
@@ -30,6 +31,7 @@ pub(super) mod adaptive_wide_angle;
 mod canvas_proxy;
 mod depth_gate;
 pub(super) mod displace_maps;
+mod gallery_ready;
 mod imp;
 pub(super) mod jobs;
 pub(super) mod lens_blur_depths;
@@ -38,6 +40,7 @@ mod lens_profiles;
 pub(super) mod liquify;
 pub(super) mod smart_apply;
 mod smart_proxy;
+mod smart_source_job;
 pub(super) mod vanishing_point;
 mod vanishing_point_file;
 mod vanishing_point_retouch;
@@ -242,6 +245,39 @@ pub mod ffi {
             h: i32,
             scale: f64,
         ) -> QImage;
+
+        /// Main Gallery preview, allowed to queue a bounded cold Smart Object source.
+        #[allow(clippy::too_many_arguments)]
+        fn filter_gallery_preview_with_source(
+            view: Pin<&mut PictureView>,
+            kinds: &QStringList,
+            params: &QList_f64,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+            scale: f64,
+        ) -> QImage;
+
+        /// Approximate the pending Gallery stack on a ready whole-image mip of a sole target.
+        fn filter_gallery_preview_ready(
+            view: &PictureView,
+            kinds: &QStringList,
+            params: &QList_f64,
+        ) -> QImage;
+
+        /// Copy current display pixels without synthesizing or queuing tiles.
+        fn filter_gallery_ready_display_crop(
+            view: &PictureView,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+        ) -> QImage;
+
+        fn filter_smart_preview_pending(view: &PictureView) -> bool;
+        fn filter_smart_preview_cancel(view: Pin<&mut PictureView>);
+        fn filter_smart_preview_force_cold(view: Pin<&mut PictureView>, enable: bool);
 
         /// `kind` with `params` applied to a `width`×`height` straight-alpha
         /// RGBA8888 image, for a gallery thumbnail. `scale` is the image's
