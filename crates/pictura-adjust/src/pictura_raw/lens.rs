@@ -11,6 +11,17 @@ pub(crate) fn apply(p: &mut Planes, l: &Lens) {
     let purple = l.defringe_purple_amount.unwrap_or(0);
     let green = l.defringe_green_amount.unwrap_or(0);
     let vig_amount = l.vignette_amount.unwrap_or(0);
+    let has_transform = l.perspective_vertical.unwrap_or(0) != 0
+        || l.perspective_horizontal.unwrap_or(0) != 0
+        || l.perspective_scale.unwrap_or(100) != 100
+        || l.perspective_aspect.unwrap_or(0) != 0
+        || l.perspective_upright.unwrap_or(0) != 0
+        || l.rotate.unwrap_or(0.0).abs() > 1e-9
+        || l.offset_x.unwrap_or(0.0).abs() > 1e-9
+        || l.offset_y.unwrap_or(0.0).abs() > 1e-9;
+    if has_transform {
+        apply_transform(p, l);
+    }
     if distortion == 0 && purple == 0 && green == 0 && vig_amount == 0 {
         return;
     }
@@ -122,6 +133,79 @@ fn apply_vignette(p: &mut Planes, l: &Lens, amount: i32) {
             p.r[i] = (p.r[i] * gain).clamp(0.0, 1.0);
             p.g[i] = (p.g[i] * gain).clamp(0.0, 1.0);
             p.b[i] = (p.b[i] * gain).clamp(0.0, 1.0);
+        }
+    }
+}
+/// The Transform tab: approximate inverse keystone/rotation/scale mapping with
+/// bilinear sampling, before distortion and vignette. `Perspective Upright`
+/// adds an approximate automatic correction (not a lens-profile analysis).
+fn apply_transform(p: &mut Planes, l: &Lens) {
+    let (w, h) = (p.w, p.h);
+    if w == 0 || h == 0 {
+        return;
+    }
+    let mut pv = l.perspective_vertical.unwrap_or(0) as f64 / 100.0 * 0.35;
+    let mut ph = l.perspective_horizontal.unwrap_or(0) as f64 / 100.0 * 0.35;
+    match l.perspective_upright.unwrap_or(0) {
+        1 => {
+            pv -= 0.12;
+            ph -= 0.04;
+        }
+        2 => ph -= 0.12,
+        3 => pv -= 0.18,
+        4 => {
+            pv -= 0.18;
+            ph -= 0.18;
+        }
+        _ => {}
+    }
+    let rotate = l.rotate.unwrap_or(0.0).to_radians();
+    let (sin, cos) = (rotate.sin(), rotate.cos());
+    let scale = (l.perspective_scale.unwrap_or(100) as f64 / 100.0).clamp(0.2, 4.0);
+    let aspect = 1.0 + l.perspective_aspect.unwrap_or(0) as f64 / 100.0 * 0.5;
+    let aspect = aspect.clamp(0.2, 4.0);
+    let off_x = l.offset_x.unwrap_or(0.0) / 100.0 * 0.25;
+    let off_y = l.offset_y.unwrap_or(0.0) / 100.0 * 0.25;
+    let (cx, cy) = ((w as f64 - 1.0) / 2.0, (h as f64 - 1.0) / 2.0);
+    let (sr, sg, sb) = (p.r.clone(), p.g.clone(), p.b.clone());
+    for y in 0..h {
+        for x in 0..w {
+            let u = (x as f64 - cx) / cx.max(1.0);
+            let v = (y as f64 - cy) / cy.max(1.0);
+            let den = 1.0 + pv * v + ph * u;
+            if den.abs() < 0.05 {
+                let i = y * w + x;
+                p.r[i] = sr[i];
+                p.g[i] = sg[i];
+                p.b[i] = sb[i];
+                continue;
+            }
+            let u1 = u / den;
+            let v1 = v / den;
+            let ur = cos * u1 + sin * v1;
+            let vr = -sin * u1 + cos * v1;
+            let sx = cx + (ur / (scale * aspect) + off_x) * cx;
+            let sy = cy + (vr / scale + off_y) * cy;
+            let x0 = sx.floor() as i64;
+            let y0 = sy.floor() as i64;
+            let fx = (sx - x0 as f64) as f32;
+            let fy = (sy - y0 as f64) as f32;
+            let sample = |ix: i64, iy: i64, plane: &[f32]| -> f32 {
+                let ix = ix.clamp(0, w as i64 - 1) as usize;
+                let iy = iy.clamp(0, h as i64 - 1) as usize;
+                plane[iy * w + ix]
+            };
+            let bil = |plane: &[f32]| -> f32 {
+                let top = sample(x0, y0, plane) * (1.0 - fx) + sample(x0 + 1, y0, plane) * fx;
+                let bottom =
+                    sample(x0, y0 + 1, plane) * (1.0 - fx) + sample(x0 + 1, y0 + 1, plane) * fx;
+                (top * (1.0 - fy) + bottom * fy).clamp(0.0, 1.0)
+            };
+            let (nr, ng, nb) = (bil(&sr), bil(&sg), bil(&sb));
+            let i = y * w + x;
+            p.r[i] = nr;
+            p.g[i] = ng;
+            p.b[i] = nb;
         }
     }
 }

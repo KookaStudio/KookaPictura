@@ -44,6 +44,7 @@ pub mod path;
 mod pixel_buffer;
 mod plane;
 mod raw_settings;
+mod raw_tools;
 mod samples;
 pub mod scratch;
 pub mod shape;
@@ -80,6 +81,10 @@ pub use plane::{fresh_stamp, materializations, reset_materializations, Plane};
 pub use raw_settings::{
     CameraCalibration, Detail, Effects, Hsl, Lens, PicturaRawSettings, RawMode, SplitToning,
     ToneCurve, HSL_RANGES,
+};
+pub use raw_tools::{
+    RawCrop, RawLocalAdjustment, RawLocalEffects, RawLocalKind, RawRedEye, RawSpot, RawSpotMode,
+    RawTools,
 };
 pub use samples::{Sample, SampleRow, Samples};
 pub use stack_mode::{reduce_stack, StackMode};

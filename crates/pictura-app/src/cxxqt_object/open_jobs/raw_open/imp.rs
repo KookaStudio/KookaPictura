@@ -260,13 +260,16 @@ pub(super) fn develop_pixels(
         _ => look,
     };
     let mut developed = pictura_codec::develop_raw(camera, look, white_balance).map_err(reason)?;
-    developed.rgb = pictura_render::render_pictura_raw_rgb16(
+    let (width, height, rgb) = pictura_render::render_pictura_raw_rgb16_sized(
         developed.width,
         developed.height,
         &developed.rgb,
         &rest,
     )
     .map_err(|error| error.to_string())?;
+    developed.width = width;
+    developed.height = height;
+    developed.rgb = rgb;
     Ok(developed)
 }
 

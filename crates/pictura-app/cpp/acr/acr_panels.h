@@ -1,6 +1,6 @@
 #pragma once
 
-// The nine ACR tab panels. One `.cpp` per tab; each exposes the controls the
+// The eleven ACR panels. One `.cpp` per tab or shared module; each exposes the controls the
 // reference screenshots list and writes them into the shared `AcrSettings`.
 
 #include "acr_controls.h"
@@ -77,6 +77,15 @@ class AcrLensPanel : public AcrPanel {
 
 public:
     explicit AcrLensPanel(AcrSettings* settings, QWidget* parent = nullptr);
+};
+
+class AcrTransformPanel : public AcrPanel {
+    Q_OBJECT
+
+public:
+    explicit AcrTransformPanel(AcrSettings* settings, QWidget* parent = nullptr);
+
+    void reloadFromSettings() override;
 };
 
 class AcrEffectsPanel : public AcrPanel {

@@ -28,6 +28,8 @@
 #include "acr/acr_panels.h"
 #include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
+#include "acr/acr_tool_options.h"
+#include "acr/acr_tool_state.h"
 #include "acr/acr_toolbar.h"
 #include "frame.h"
 #include "panels/curve_widget.h"
@@ -98,7 +100,10 @@ private slots:
     void pickerRestoresAverage();
     void initialSizeFollowsMainWindowAndFitsScreen();
     void headerNamesFilenameAndLayer();
-    void toolbarExposesToolsAndDisablesGaps();
+    void toolbarExposesAllCameraRawTools();
+    void remainingToolsStoreEditsAndGeometry();
+    void transformAndBeforeAfterControls();
+    void toolStateRoundTripsPkOp();
     void zoomHandSamplerAndWhiteBalanceToolsActOnPreview();
     void presetsApplyAndSnapshotsRestore();
 
@@ -149,14 +154,15 @@ void AcrDialogTest::dialogShowsEveryTab()
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
-    QCOMPARE(tabs->count(), 10);
+    QCOMPARE(tabs->count(), 11);
     QCOMPARE(tabs->currentIndex(), 0);
     QVERIFY2(tabs->tabText(0).isEmpty(), "tabs are icon-only");
     QCOMPARE(tabs->tabToolTip(0), QStringLiteral("Basic"));
-    QCOMPARE(tabs->tabToolTip(6), QStringLiteral("Effects"));
-    QCOMPARE(tabs->tabToolTip(7), QStringLiteral("Camera Calibration"));
-    QCOMPARE(tabs->tabToolTip(8), QStringLiteral("Presets"));
-    QCOMPARE(tabs->tabToolTip(9), QStringLiteral("Snapshots"));
+    QCOMPARE(tabs->tabToolTip(6), QStringLiteral("Transform"));
+    QCOMPARE(tabs->tabToolTip(7), QStringLiteral("Effects"));
+    QCOMPARE(tabs->tabToolTip(8), QStringLiteral("Camera Calibration"));
+    QCOMPARE(tabs->tabToolTip(9), QStringLiteral("Presets"));
+    QCOMPARE(tabs->tabToolTip(10), QStringLiteral("Snapshots"));
 }
 
 void AcrDialogTest::basicPanelWritesKeys()
@@ -453,7 +459,7 @@ void AcrDialogTest::tabStripIsEvenIconStrip()
     QVERIFY(!tabs->drawBase());
     QVERIFY(tabs->expanding());
     QCOMPARE(tabs->iconSize(), QSize(16, 16));
-    QCOMPARE(tabs->count(), 10);
+    QCOMPARE(tabs->count(), 11);
 }
 
 void AcrDialogTest::controlsClearPreview()
@@ -523,9 +529,9 @@ void AcrDialogTest::effectsTabUsesFxIcon()
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     QTabBar* tabs = dialog.tabBarForTest();
     QVERIFY(tabs);
-    QCOMPARE(tabs->count(), 10);
-    QCOMPARE(tabs->tabToolTip(6), QStringLiteral("Effects"));
-    QVERIFY(!tabs->tabIcon(6).isNull());
+    QCOMPARE(tabs->count(), 11);
+    QCOMPARE(tabs->tabToolTip(7), QStringLiteral("Effects"));
+    QVERIFY(!tabs->tabIcon(7).isNull());
     QVERIFY(!dialog.findChild<QToolButton*>(QStringLiteral("acrSettingsButton")));
 }
 
@@ -732,44 +738,175 @@ void AcrDialogTest::headerNamesFilenameAndLayer()
              qPrintable(derived.windowTitle()));
 }
 
-void AcrDialogTest::toolbarExposesToolsAndDisablesGaps()
+void AcrDialogTest::toolbarExposesAllCameraRawTools()
 {
     const QString path = makeRasterLayer();
     QVERIFY(!path.isEmpty());
     PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
     AcrToolbar* bar = dialog.toolbarForTest();
     QVERIFY(bar);
-    for (AcrTool tool : {AcrTool::Zoom, AcrTool::Hand, AcrTool::WhiteBalance,
-                         AcrTool::ColorSampler}) {
-        QToolButton* button = bar->buttonForTest(tool);
-        QVERIFY(button);
-        QVERIFY(button->isEnabled());
-        QVERIFY(!button->toolTip().isEmpty());
-        QVERIFY(!button->property("acrUnsupported").toBool());
-    }
     for (AcrTool tool :
-         {AcrTool::TargetedAdjustment, AcrTool::Crop, AcrTool::Straighten,
+         {AcrTool::Zoom, AcrTool::Hand, AcrTool::WhiteBalance, AcrTool::ColorSampler,
+          AcrTool::TargetedAdjustment, AcrTool::Crop, AcrTool::Straighten,
           AcrTool::AdjustmentBrush, AcrTool::GraduatedFilter, AcrTool::RadialFilter,
           AcrTool::SpotRemoval, AcrTool::RedEye}) {
         QToolButton* button = bar->buttonForTest(tool);
         QVERIFY(button);
-        QVERIFY2(!button->isEnabled(), qPrintable(button->objectName()));
-        QVERIFY(button->property("acrUnsupported").toBool());
-        QVERIFY2(button->toolTip().contains(QStringLiteral("not implemented")),
-                 qPrintable(button->toolTip()));
+        QVERIFY2(button->isEnabled(), qPrintable(button->objectName()));
+        QVERIFY(!button->toolTip().isEmpty());
+        QVERIFY(!button->toolTip().contains(QStringLiteral("not implemented")));
     }
     for (int direction : {-1, 1}) {
         QToolButton* rotate = bar->rotateButtonForTest(direction);
         QVERIFY(rotate);
-        QVERIFY(!rotate->isEnabled());
-        QVERIFY(rotate->property("acrUnsupported").toBool());
+        QVERIFY(rotate->isEnabled());
         QVERIFY(!rotate->toolTip().isEmpty());
     }
-    QTest::mouseClick(bar->buttonForTest(AcrTool::Hand), Qt::LeftButton);
-    QCOMPARE(bar->activeTool(), AcrTool::Hand);
-    QCOMPARE(dialog.previewPaneForTest()->activeToolForTest(), AcrTool::Hand);
-    QTest::mouseClick(bar->buttonForTest(AcrTool::Zoom), Qt::LeftButton);
+    QTest::mouseClick(bar->buttonForTest(AcrTool::Crop), Qt::LeftButton);
+    QCOMPARE(bar->activeTool(), AcrTool::Crop);
+    QCOMPARE(dialog.previewPaneForTest()->activeToolForTest(), AcrTool::Crop);
+    QToolButton* firstVisible = bar->buttonForTest(AcrTool::Zoom);
+    QTest::mouseClick(firstVisible, Qt::LeftButton);
     QCOMPARE(dialog.previewPaneForTest()->activeToolForTest(), AcrTool::Zoom);
+}
+
+void AcrDialogTest::remainingToolsStoreEditsAndGeometry()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(900, 640);
+    dialog.show();
+    QCoreApplication::processEvents();
+    AcrPreviewPane* pane = dialog.previewPaneForTest();
+    AcrToolbar* bar = dialog.toolbarForTest();
+    auto* options = dialog.findChild<AcrToolOptions*>();
+    QVERIFY(options);
+    QImage image(400, 300, QImage::Format_ARGB32);
+    image.fill(QColor(120, 120, 120));
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    QVERIFY(!pane->imageRectForTest().isEmpty());
+    auto imageRect = [pane]() { return pane->imageRectForTest(); };
+
+    // Rotate CW then CCW returns to the original orientation.
+    QTest::mouseClick(bar->rotateButtonForTest(1), Qt::LeftButton);
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("rot:1")),
+             qPrintable(dialog.settingsText()));
+    QTest::mouseClick(bar->rotateButtonForTest(-1), Qt::LeftButton);
+    QVERIFY2(!dialog.settingsText().contains(QStringLiteral("rot:")),
+             qPrintable(dialog.settingsText()));
+
+    const auto drag = [pane](const QPoint& from, const QPoint& to) {
+        QMouseEvent press(QEvent::MouseButtonPress, QPointF(from), QPointF(pane->mapToGlobal(from)),
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(pane, &press);
+        QMouseEvent move(QEvent::MouseMove, QPointF(to), QPointF(pane->mapToGlobal(to)),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(pane, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(to),
+                            QPointF(pane->mapToGlobal(to)), Qt::LeftButton, Qt::NoButton,
+                            Qt::NoModifier);
+        QApplication::sendEvent(pane, &release);
+    };
+
+    // Crop drag and straighten store geometry.
+    QTest::mouseClick(bar->buttonForTest(AcrTool::Crop), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(imageRect().topLeft() + QPoint(imageRect().width() / 4, imageRect().height() / 4),
+         imageRect().topLeft() + QPoint(imageRect().width() * 3 / 4, imageRect().height() * 3 / 4));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("crop:")),
+             qPrintable(dialog.settingsText()));
+    QTest::mouseClick(bar->buttonForTest(AcrTool::Straighten), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(imageRect().center() - QPoint(40, 0), imageRect().center() + QPoint(40, 0));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("crop:")),
+             qPrintable(dialog.settingsText()));
+
+    // Spot Removal click.
+    QTest::mouseClick(bar->buttonForTest(AcrTool::SpotRemoval), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    QTest::mouseClick(pane, Qt::LeftButton, Qt::NoModifier, pane->imageRectForTest().center());
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("spot:")),
+             qPrintable(dialog.settingsText()));
+
+    // Red Eye drag.
+    QTest::mouseClick(bar->buttonForTest(AcrTool::RedEye), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(imageRect().center() - QPoint(10, 8), imageRect().center() + QPoint(10, 8));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("redeye:")),
+             qPrintable(dialog.settingsText()));
+
+    // Brush, graduated, radial store local records with the options effects.
+    auto* exposure = options->spinForTest(QStringLiteral("acrLocalExposure"));
+    QVERIFY(exposure);
+    exposure->setValue(0.5);
+    QTest::mouseClick(bar->buttonForTest(AcrTool::AdjustmentBrush), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(pane->imageRectForTest().center() - QPoint(15, 0),
+         pane->imageRectForTest().center() + QPoint(15, 0));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("local:0,")),
+             qPrintable(dialog.settingsText()));
+    QTest::mouseClick(bar->buttonForTest(AcrTool::GraduatedFilter), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(pane->imageRectForTest().topLeft() + QPoint(30, 30),
+         pane->imageRectForTest().bottomRight() - QPoint(30, 30));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("local:1,")),
+             qPrintable(dialog.settingsText()));
+    QTest::mouseClick(bar->buttonForTest(AcrTool::RadialFilter), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    drag(pane->imageRectForTest().center(), pane->imageRectForTest().center() + QPoint(25, 18));
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("local:2,")),
+             qPrintable(dialog.settingsText()));
+
+    // Targeted Adjustment changes a Tone Curve slider from a preview drag.
+    QTest::mouseClick(bar->buttonForTest(AcrTool::Zoom), Qt::LeftButton);
+    dialog.tabBarForTest()->setCurrentIndex(1);
+    QTest::mouseClick(bar->buttonForTest(AcrTool::TargetedAdjustment), Qt::LeftButton);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    auto* param = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::ParamDarks));
+    QVERIFY(param);
+    const double beforeParam = param->value();
+    drag(pane->imageRectForTest().center() + QPoint(0, 20),
+         pane->imageRectForTest().center() - QPoint(0, 20));
+    QVERIFY2(param->value() > beforeParam,
+             qPrintable(QStringLiteral("%1 <= %2").arg(param->value()).arg(beforeParam)));
+    dialog.hide();
+}
+
+void AcrDialogTest::transformAndBeforeAfterControls()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    AcrPreviewPane* pane = dialog.previewPaneForTest();
+    QVERIFY(pane);
+    pane->setPreviewImageForTest(QImage(8, 8, QImage::Format_ARGB32));
+    pane->setBeforeImage(QImage(4, 4, QImage::Format_ARGB32));
+    QToolButton* toggle = pane->previewToggleForTest();
+    QVERIFY(toggle);
+    QVERIFY(toggle->isChecked());
+    QTest::mouseClick(toggle, Qt::LeftButton);
+    QVERIFY(!pane->previewEnabledForTest());
+    QCOMPARE(pane->displayedImageForTest().size(), QSize(4, 4));
+    QTest::mouseClick(toggle, Qt::LeftButton);
+    QCOMPARE(pane->displayedImageForTest().size(), QSize(8, 8));
+
+    auto* vertical = dialog.findChild<AcrSlider*>(QString::fromLatin1(acr::PerspectiveVertical));
+    QVERIFY(vertical);
+    vertical->setValue(30);
+    emit vertical->valueChanged();
+    QVERIFY2(dialog.settingsText().contains(QStringLiteral("PerV=30")),
+             qPrintable(dialog.settingsText()));
+    QCOMPARE(dialog.tabBarForTest()->count(), 11);
 }
 
 void AcrDialogTest::zoomHandSamplerAndWhiteBalanceToolsActOnPreview()
@@ -875,6 +1012,40 @@ void AcrDialogTest::presetsApplyAndSnapshotsRestore()
     QVERIFY2(dialog.settingsText().contains(QStringLiteral("Cr12=25")),
              qPrintable(dialog.settingsText()));
     QCOMPARE(contrast->value(), 25.0);
+}
+
+
+void AcrDialogTest::toolStateRoundTripsPkOp()
+{
+    AcrToolState state;
+    state.rotation = 3;
+    state.setCrop(0.1, 0.2, 0.7, 0.6);
+    state.cropAngle = -2.5;
+    state.spots.append(AcrRawSpot{0.25, 0.75, 0.04, 1});
+    state.redEyes.append(AcrRawRedEye{0.4, 0.3, 0.05, 0.04, 50.0, 60.0});
+    AcrRawLocal local;
+    local.kind = 1;
+    local.points = {QPointF(0.1, 0.2), QPointF(0.8, 0.7)};
+    local.radius = 0.02;
+    local.feather = 0.4;
+    local.effects.exposure = 0.5;
+    local.effects.contrast = 12.0;
+    state.locals.append(local);
+    const QString encoded = state.encode();
+    const AcrToolState again = AcrToolState::decode(encoded.toUtf8());
+    QCOMPARE(again.rotation, 3);
+    QVERIFY(again.hasCrop);
+    QCOMPARE(again.cropX, 0.1);
+    QCOMPARE(again.cropAngle, -2.5);
+    QCOMPARE(again.spots.size(), 1);
+    QCOMPARE(again.spots.at(0).mode, 1);
+    QCOMPARE(again.redEyes.size(), 1);
+    QCOMPARE(again.redEyes.at(0).darken, 60.0);
+    QCOMPARE(again.locals.size(), 1);
+    QCOMPARE(again.locals.at(0).kind, 1);
+    QCOMPARE(again.locals.at(0).points.size(), 2);
+    QCOMPARE(again.locals.at(0).effects.exposure, 0.5);
+    QCOMPARE(AcrToolState::decode(QByteArray()).isEmpty(), true);
 }
 
 PICTURA_QT_TEST_MAIN(AcrDialogTest)

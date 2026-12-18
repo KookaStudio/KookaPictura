@@ -93,7 +93,7 @@ fn parse_value(key: &[u8], raw: &str) -> DescValue {
             kind: key.to_vec(),
             value: unescape(raw),
         },
-        b"CMod" | b"CamP" | b"CP_D" => {
+        b"CMod" | b"CamP" | b"CP_D" | b"PkOp" => {
             DescValue::Text(String::from_utf8_lossy(&unescape(raw)).into_owned())
         }
         b"Crv " | b"CrvR" | b"CrvG" | b"CrvB" => DescValue::List(
@@ -335,6 +335,7 @@ mod tests {
                 blue_saturation: Some(4),
                 shadow_tint: Some(-6),
             },
+            tools: Default::default(),
         }
     }
 
@@ -399,6 +400,45 @@ mod tests {
         from_text.sort();
         from_codec.sort();
         assert_eq!(from_text, from_codec);
+    }
+
+    #[test]
+    fn tool_state_round_trips_through_text_and_fltr() {
+        use pictura_core::{RawCrop, RawLocalAdjustment, RawLocalEffects, RawLocalKind, RawTools};
+        let settings = PicturaRawSettings {
+            tools: RawTools {
+                rotation: Some(1),
+                crop: Some(RawCrop {
+                    x: 0.1,
+                    y: 0.2,
+                    width: 0.7,
+                    height: 0.6,
+                    angle_deg: -3.0,
+                }),
+                locals: vec![RawLocalAdjustment {
+                    kind: RawLocalKind::Radial,
+                    points: vec![[0.5, 0.5], [0.8, 0.7]],
+                    radius: 0.05,
+                    feather: 0.5,
+                    effects: RawLocalEffects {
+                        exposure: 0.3,
+                        ..Default::default()
+                    },
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let text = pictura_raw_to_text(&settings);
+        assert!(text.contains("PkOp="), "{text}");
+        assert_eq!(pictura_raw_from_text(&text), settings);
+        let bytes = crate::descriptor::write_descriptor(
+            &crate::pictura_raw::encode_pictura_raw_fltr(&settings),
+        );
+        assert_eq!(
+            crate::pictura_raw::decode_pictura_raw_settings(&bytes),
+            settings
+        );
     }
 
     // The same literal is committed in the C++ `tst_acr_settings` fixture; keep

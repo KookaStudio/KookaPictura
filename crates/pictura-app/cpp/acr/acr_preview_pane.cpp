@@ -6,11 +6,13 @@
 #include "theme.h"
 
 #include <QtCore/QRect>
+#include <QtCore/QSize>
 #include <QtCore/QRectF>
 #include <QtGui/QColor>
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtGui/QPen>
 #include <QtGui/QWheelEvent>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLineEdit>
@@ -53,6 +55,13 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     row->addWidget(zoomOut_);
     row->addWidget(zoomIn_);
     row->addWidget(zoomEdit_);
+    previewToggle_ = new QToolButton(this);
+    previewToggle_->setObjectName(QStringLiteral("acrPreviewToggle"));
+    previewToggle_->setCheckable(true);
+    previewToggle_->setChecked(true);
+    previewToggle_->setText(tr("Preview"));
+    previewToggle_->setToolTip(tr("Preview the edits; turn off to compare the starting image"));
+    row->addWidget(previewToggle_);
     row->addStretch(1);
 
     shadowToggle_ = new QToolButton(this);
@@ -69,6 +78,8 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
 
     connect(shadowToggle_, &QToolButton::toggled, this, [this](bool) { update(); });
     connect(highlightToggle_, &QToolButton::toggled, this, [this](bool) { update(); });
+    connect(previewToggle_, &QToolButton::toggled, this,
+            [this](bool on) { setPreviewEnabled(on); });
     connect(zoomOut_, &QToolButton::clicked, this, [this] { stepZoom(-1); });
     connect(zoomIn_, &QToolButton::clicked, this, [this] { stepZoom(1); });
     connect(zoomEdit_, &QLineEdit::editingFinished, this, &AcrPreviewPane::commitZoomEdit);
@@ -90,7 +101,21 @@ void AcrPreviewPane::setActiveTool(AcrTool tool)
 {
     tool_ = tool;
     panning_ = false;
+    gestureActive_ = false;
+    gesturePoints_.clear();
     setCursor(tool == AcrTool::Hand ? Qt::OpenHandCursor : Qt::CrossCursor);
+    update();
+}
+
+void AcrPreviewPane::setPreviewEnabled(bool enabled)
+{
+    previewEnabled_ = enabled;
+    update();
+}
+
+QImage AcrPreviewPane::displayedImageForTest() const
+{
+    return previewEnabled_ || beforeImage_.isNull() ? image_ : beforeImage_;
 }
 
 QColor AcrPreviewPane::colorSampleForTest(int index) const
@@ -234,6 +259,19 @@ bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) con
     return true;
 }
 
+bool AcrPreviewPane::normalizedAt(const QPoint& pos, QPointF* out) const
+{
+    if (image_.isNull() || imageRect_.isEmpty()) {
+        return false;
+    }
+    const double nx = double(qBound(0, pos.x() - imageRect_.x(), qMax(1, imageRect_.width())))
+        / qMax(1, imageRect_.width());
+    const double ny = double(qBound(0, pos.y() - imageRect_.y(), qMax(1, imageRect_.height())))
+        / qMax(1, imageRect_.height());
+    *out = QPointF(qBound(0.0, nx, 1.0), qBound(0.0, ny, 1.0));
+    return true;
+}
+
 void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() != Qt::LeftButton) {
@@ -275,6 +313,33 @@ void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
         event->accept();
         return;
     }
+    case AcrTool::TargetedAdjustment:
+    case AcrTool::Crop:
+    case AcrTool::Straighten:
+    case AcrTool::AdjustmentBrush:
+    case AcrTool::GraduatedFilter:
+    case AcrTool::RadialFilter:
+    case AcrTool::SpotRemoval:
+    case AcrTool::RedEye: {
+        QPointF start;
+        if (!normalizedAt(pos, &start)) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+        gestureActive_ = true;
+        gestureStartPos_ = pos;
+        gestureCurrentPos_ = pos;
+        gestureStart_ = start;
+        gestureCurrent_ = start;
+        gesturePoints_.clear();
+        gesturePoints_.append(start);
+        gestureR_ = r;
+        gestureG_ = g;
+        gestureB_ = b;
+        update();
+        event->accept();
+        return;
+    }
     default:
         break;
     }
@@ -283,7 +348,20 @@ void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
 
 void AcrPreviewPane::mouseMoveEvent(QMouseEvent* event)
 {
-    updatePicker(event->position().toPoint());
+    const QPoint pos = event->position().toPoint();
+    updatePicker(pos);
+    if (gestureActive_ && event->buttons().testFlag(Qt::LeftButton)) {
+        gestureCurrentPos_ = pos;
+        normalizedAt(pos, &gestureCurrent_);
+        if (tool_ == AcrTool::AdjustmentBrush) {
+            if (gesturePoints_.size() < 512) {
+                gesturePoints_.append(gestureCurrent_);
+            }
+        }
+        update();
+        event->accept();
+        return;
+    }
     if (panning_ && event->buttons().testFlag(Qt::LeftButton) && !image_.isNull()) {
         const QRect area = rect().adjusted(0, 0, 0, -kBottomRowHeight);
         QSize scaled;
@@ -307,6 +385,55 @@ void AcrPreviewPane::mouseMoveEvent(QMouseEvent* event)
 
 void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::LeftButton && gestureActive_) {
+        gestureActive_ = false;
+        int r = gestureR_, g = gestureG_, b = gestureB_;
+        if (tool_ == AcrTool::TargetedAdjustment) {
+            imageColorAt(gestureStartPos_, &r, &g, &b);
+        }
+        const QPointF a = gestureStart_;
+        const QPointF c = gestureCurrent_;
+        const double x0 = qMin(a.x(), c.x());
+        const double y0 = qMin(a.y(), c.y());
+        const double x1 = qMax(a.x(), c.x());
+        const double y1 = qMax(a.y(), c.y());
+        const QSize area = imageRect_.size();
+        const double dragPx = std::hypot((c.x() - a.x()) * area.width(),
+                                         (c.y() - a.y()) * area.height());
+        switch (tool_) {
+        case AcrTool::Crop:
+            emit cropPicked(x0, y0, x1 - x0, y1 - y0);
+            break;
+        case AcrTool::Straighten:
+            emit straightenPicked(qBound(-45.0, (c.x() - a.x()) * 90.0, 45.0));
+            break;
+        case AcrTool::SpotRemoval:
+            emit spotPicked(a.x(), a.y(), dragPx < 4.0 ? 0.0 : dragPx / qMax(1.0, double(qMin(area.width(), area.height()))));
+            break;
+        case AcrTool::RedEye:
+            emit redEyePicked(x0, y0, qMax(0.005, x1 - x0), qMax(0.005, y1 - y0));
+            break;
+        case AcrTool::AdjustmentBrush:
+            emit brushStrokePicked(gesturePoints_);
+            break;
+        case AcrTool::GraduatedFilter:
+            emit graduatedPicked(a.x(), a.y(), c.x(), c.y());
+            break;
+        case AcrTool::RadialFilter:
+            emit radialPicked(a.x(), a.y(), c.x(), c.y());
+            break;
+        case AcrTool::TargetedAdjustment:
+            emit targetedDragged((c.x() - a.x()) * qMax(1, area.width()),
+                                 (c.y() - a.y()) * qMax(1, area.height()), r, g, b);
+            break;
+        default:
+            break;
+        }
+        gesturePoints_.clear();
+        update();
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton && panning_) {
         panning_ = false;
         setCursor(tool_ == AcrTool::Hand ? Qt::OpenHandCursor : Qt::CrossCursor);
@@ -360,7 +487,8 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
         imageRect_ = QRect();
         return;
     }
-    const QImage shown = applyClipping(image_, shadowClipping(), highlightClipping());
+    const QImage& source = previewEnabled_ || beforeImage_.isNull() ? image_ : beforeImage_;
+    const QImage shown = applyClipping(source, shadowClipping(), highlightClipping());
     QSize scaled;
     if (fit_) {
         scaled = shown.size().scaled(area.size(), Qt::KeepAspectRatio);
@@ -373,6 +501,60 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
                        scaled.width(), scaled.height());
     imageRect_ = target;
     painter.drawImage(target, shown);
+
+    if (gestureActive_ && !target.isEmpty()) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPen pen(QColor(0x2f, 0x8f, 0xff), 1.5);
+        painter.setPen(pen);
+        painter.setBrush(Qt::NoBrush);
+        const auto pointAt = [target](const QPointF& n) {
+            return QPointF(target.left() + n.x() * target.width(),
+                           target.top() + n.y() * target.height());
+        };
+        const QPointF start = pointAt(gestureStart_);
+        const QPointF current = pointAt(gestureCurrent_);
+        const QRectF box(start, current);
+        switch (tool_) {
+        case AcrTool::Crop:
+            painter.drawRect(box.normalized());
+            break;
+        case AcrTool::Straighten:
+            painter.drawLine(start, current);
+            break;
+        case AcrTool::SpotRemoval: {
+            const double radius = qMax(4.0, gestureRadius_ * qMin(target.width(), target.height()));
+            painter.drawEllipse(start, radius, radius);
+            break;
+        }
+        case AcrTool::RedEye:
+            painter.drawRect(box.normalized());
+            break;
+        case AcrTool::AdjustmentBrush: {
+            const double radius = qMax(2.0, gestureRadius_ * qMin(target.width(), target.height()));
+            for (const QPointF& p : gesturePoints_) {
+                painter.drawEllipse(pointAt(p), radius, radius);
+            }
+            break;
+        }
+        case AcrTool::GraduatedFilter:
+            painter.drawLine(start, current);
+            painter.drawEllipse(start, 4.0, 4.0);
+            painter.drawEllipse(current, 4.0, 4.0);
+            break;
+        case AcrTool::RadialFilter: {
+            const double rx = qMax(2.0, std::abs(current.x() - start.x()));
+            const double ry = qMax(2.0, std::abs(current.y() - start.y()));
+            painter.drawEllipse(start, rx, ry);
+            break;
+        }
+        case AcrTool::TargetedAdjustment:
+            painter.drawLine(start, current);
+            painter.drawEllipse(start, 5.0, 5.0);
+            break;
+        default:
+            break;
+        }
+    }
 
     if (!samples_.isEmpty() && !target.isEmpty()) {
         painter.setRenderHint(QPainter::Antialiasing, true);

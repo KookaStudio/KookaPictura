@@ -97,13 +97,15 @@ mod composite_native;
 mod hdr_scene;
 pub use composite_native::{refresh_native_composite, restore_native_composite};
 pub use hdr_scene::{hdr_scene_region, supports_hdr_scene};
-pub use pictura_adjust::render_pictura_raw_rgb16;
 pub use pictura_adjust::{
     apply as apply_adjustment_buffer, match_color_stats, replace_color_mask, replace_color_result,
     replace_color_shift_for, Adjustment, AutoKind, ColorBalanceMode, ExposureGamma,
     GradientFillParams, GradientKind, GradientMapParams, GradientStop, HdrToneMap,
     LocalAdaptationParams, MatchColorAccumulator, MatchColorParams, MatchColorStats, OpacityStop,
     PatternFillParams, ReplaceColorParams, ReplaceColorSample, VariationsBand, VariationsParams,
+};
+pub use pictura_adjust::{
+    raw_geometry_size, render_pictura_raw_rgb16, render_pictura_raw_rgb16_sized,
 };
 pub use pictura_core::AdjustmentKind;
 
@@ -229,11 +231,11 @@ pub use document_ops::{
     add_layer_in, add_layer_mask, add_layer_mask_converting_background, add_raster_layer_from_rgba,
     add_shape_layer, add_slice, add_smart_filter, add_solid_fill, add_vector_mask, align_layers,
     any_effects_visible, apply_auto_align, apply_auto_blend, apply_layer_comp, apply_layer_mask,
-    apply_lens_correction, apply_pictura_raw, apply_pictura_raw_destructive, apply_visibility,
-    arrange_path, arrange_path_index, background_from_layer, builtin_pattern,
-    builtin_pattern_by_id, builtin_pattern_id, can_add_smart_filter, can_align,
-    can_apply_pictura_raw_destructive, can_arrange_path, can_auto_align, can_auto_blend,
-    can_background_from_layer, can_convert_depth, can_convert_mode,
+    apply_lens_correction, apply_pictura_raw, apply_pictura_raw_destructive,
+    apply_pictura_raw_geometry, apply_visibility, arrange_path, arrange_path_index,
+    background_from_layer, builtin_pattern, builtin_pattern_by_id, builtin_pattern_id,
+    can_add_smart_filter, can_align, can_apply_pictura_raw_destructive, can_arrange_path,
+    can_auto_align, can_auto_blend, can_background_from_layer, can_convert_depth, can_convert_mode,
     can_convert_smart_object_to_layers, can_convert_to_smart_object, can_create_clipping_mask,
     can_create_style_layers, can_delete_paths, can_distribute, can_edit_smart_object_contents,
     can_lift_selection, can_materialize_smart_source, can_merge_scope, can_merge_target,

@@ -2,9 +2,8 @@
 
 namespace pictura {
 
-// The Camera Raw dialog's toolbar tools. Zoom, Hand, White Balance, and Color
-// Sampler act on the preview; the remaining tools are listed for parity and
-// stay disabled until their adjustment models exist.
+// The Camera Raw dialog's toolbar tools, all acting on the preview and the
+// shared tool state.
 enum class AcrTool {
     Zoom,
     Hand,
@@ -20,10 +19,9 @@ enum class AcrTool {
     RedEye,
 };
 
-inline constexpr bool acrToolAvailable(AcrTool tool)
+inline constexpr bool acrToolAvailable(AcrTool)
 {
-    return tool == AcrTool::Zoom || tool == AcrTool::Hand || tool == AcrTool::WhiteBalance
-        || tool == AcrTool::ColorSampler;
+    return true;
 }
 
 } // namespace pictura

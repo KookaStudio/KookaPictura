@@ -11,7 +11,7 @@
 
 use pictura_core::{
     layer_pixel_locked, Channel, ColorMode, Document, Layer, PicturaRawSettings, PixelBuffer,
-    PsdRect, SmartObjectKind,
+    PsdRect, RawTools, SmartObjectKind,
 };
 
 use super::layer_ops::{resolve_path, resolve_path_mut};
@@ -43,7 +43,9 @@ pub fn apply_pictura_raw(doc: &mut Document, path: &str, settings: &PicturaRawSe
     let Some(src) = crate::composite::render_smart_source(so, rect, rect) else {
         return false;
     };
-    let Ok(filtered) = pictura_adjust::render_pictura_raw(&src, settings) else {
+    let mut pixel_settings = settings.clone();
+    pixel_settings.tools.clear_geometry();
+    let Ok(filtered) = pictura_adjust::render_pictura_raw(&src, &pixel_settings) else {
         return false;
     };
     let color_channels = doc.mode.color_channels() as usize;
@@ -53,6 +55,63 @@ pub fn apply_pictura_raw(doc: &mut Document, path: &str, settings: &PicturaRawSe
         return false;
     }
     write_proxy(layer, &filtered, color_channels);
+    if settings.tools.has_geometry() {
+        let _ = apply_pictura_raw_geometry(doc, &settings.tools);
+    }
+    true
+}
+
+/// Apply the tool state's rotate/crop/straighten geometry to the whole
+/// document, matching the pixel transform used by the dialog previews.
+/// Returns whether the document changed.
+pub fn apply_pictura_raw_geometry(doc: &mut Document, tools: &RawTools) -> bool {
+    if !tools.has_geometry() {
+        return false;
+    }
+    let turns = tools.rotation.unwrap_or(0).rem_euclid(4) as u8;
+    if turns != 0 && super::rotate_document(doc, turns).is_err() {
+        return false;
+    }
+    if let Some(crop) = &tools.crop {
+        if crop.angle_deg.abs() > 1e-6 && crop.angle_deg.abs() < 89.0 {
+            let w = doc.width;
+            let h = doc.height;
+            let rad = crop.angle_deg.to_radians();
+            let (sin, cos) = (rad.sin().abs(), rad.cos().abs());
+            let scale = (w as f64 / (w as f64 * cos + h as f64 * sin))
+                .min(h as f64 / (w as f64 * sin + h as f64 * cos));
+            let ow = ((w as f64 * scale).round() as u32).max(1);
+            let oh = ((h as f64 * scale).round() as u32).max(1);
+            if !super::rotate_document_in_with(
+                doc,
+                crop.angle_deg,
+                (w as f64 / 2.0, h as f64 / 2.0),
+                super::Interpolation::Bicubic,
+            ) {
+                return false;
+            }
+            let x = (doc.width as i32 - ow as i32) / 2;
+            let y = (doc.height as i32 - oh as i32) / 2;
+            if !super::crop_document(doc, x, y, ow, oh) {
+                return false;
+            }
+        }
+        let w = doc.width as f64;
+        let h = doc.height as f64;
+        let x0 = (crop.x.clamp(0.0, 1.0) * w)
+            .round()
+            .clamp(0.0, (doc.width.saturating_sub(1)) as f64) as i32;
+        let y0 = (crop.y.clamp(0.0, 1.0) * h)
+            .round()
+            .clamp(0.0, (doc.height.saturating_sub(1)) as f64) as i32;
+        let cw = (crop.width.clamp(0.01, 1.0) * w)
+            .round()
+            .clamp(1.0, (doc.width as i32 - x0) as f64) as u32;
+        let ch = (crop.height.clamp(0.01, 1.0) * h)
+            .round()
+            .clamp(1.0, (doc.height as i32 - y0) as f64) as u32;
+        let _ = super::crop_document(doc, x0, y0, cw, ch);
+    }
     true
 }
 
@@ -126,11 +185,16 @@ pub fn apply_pictura_raw_destructive(
     let Some(src) = raster_source(layer, color_channels) else {
         return false;
     };
-    let Ok(filtered) = pictura_adjust::render_pictura_raw(&src, settings) else {
+    let mut pixel_settings = settings.clone();
+    pixel_settings.tools.clear_geometry();
+    let Ok(filtered) = pictura_adjust::render_pictura_raw(&src, &pixel_settings) else {
         return false;
     };
     let layer = resolve_path_mut(doc, path).expect("resolved above");
     write_color_channels(layer, &filtered, color_channels);
+    if settings.tools.has_geometry() {
+        let _ = apply_pictura_raw_geometry(doc, &settings.tools);
+    }
     true
 }
 
@@ -586,5 +650,27 @@ mod tests {
             edited,
             "the save re-widens the edited plane, not the stale native"
         );
+    }
+
+    #[test]
+    fn geometry_transform_rotates_and_crops_document() {
+        let mut doc = Document::new(4, 2, ColorMode::Rgb, BitDepth::Eight);
+        doc.layers = pictura_core::LayerStack::from_layers(vec![raster_layer(None)]);
+        let mut tools = RawTools {
+            rotation: Some(1),
+            ..Default::default()
+        };
+        assert!(apply_pictura_raw_geometry(&mut doc, &tools));
+        assert_eq!((doc.width, doc.height), (2, 4));
+        tools.rotation = None;
+        tools.crop = Some(pictura_core::RawCrop {
+            x: 0.0,
+            y: 0.0,
+            width: 0.5,
+            height: 0.5,
+            angle_deg: 0.0,
+        });
+        assert!(apply_pictura_raw_geometry(&mut doc, &tools));
+        assert_eq!((doc.width, doc.height), (1, 2));
     }
 }

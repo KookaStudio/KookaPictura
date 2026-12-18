@@ -567,3 +567,53 @@ fn negative_exposure_recovers_clipped_highlights() {
         "{dim:?} {bright:?}"
     );
 }
+
+#[test]
+fn develop_applies_tool_geometry_and_local_tools() {
+    let dir = temp_dir();
+    let path = write(&dir, "shot.dng", &fixture_dng(16, 12, true, None));
+    let pending = pending(&path);
+    let source = &pending.source;
+    let seed = pending.seed.clone();
+    let develop = |settings: &pictura_core::PicturaRawSettings| {
+        develop_pixels(
+            source.camera.clone(),
+            &source.look,
+            source.as_shot,
+            settings,
+        )
+        .unwrap()
+    };
+    let base = develop(&seed);
+    assert_eq!((base.width, base.height), (16, 12));
+
+    let mut rotated = seed.clone();
+    rotated.tools.rotation = Some(1);
+    let turned = develop(&rotated);
+    assert_eq!((turned.width, turned.height), (12, 16));
+
+    let mut cropped = seed.clone();
+    cropped.tools.crop = Some(pictura_core::RawCrop {
+        x: 0.0,
+        y: 0.0,
+        width: 0.5,
+        height: 0.5,
+        angle_deg: 0.0,
+    });
+    let cut = develop(&cropped);
+    assert_eq!((cut.width, cut.height), (8, 6));
+
+    let mut local = seed.clone();
+    local.tools.locals.push(pictura_core::RawLocalAdjustment {
+        kind: pictura_core::RawLocalKind::Brush,
+        points: vec![[0.5, 0.5]],
+        radius: 0.4,
+        feather: 0.2,
+        effects: pictura_core::RawLocalEffects {
+            exposure: 1.0,
+            ..Default::default()
+        },
+    });
+    let edited = develop(&local);
+    assert_ne!(edited.rgb, base.rgb);
+}

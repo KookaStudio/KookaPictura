@@ -10,6 +10,7 @@
 //! set to its default; the codec emits only set controls.
 
 use crate::crs::CrsSettings;
+use crate::raw_tools::RawTools;
 
 /// The eight HSL / grayscale hue ranges, in on-disk key order.
 pub const HSL_RANGES: [u8; 8] = *b"ROYGABPM";
@@ -158,6 +159,7 @@ pub struct PicturaRawSettings {
     pub lens: Lens,
     pub effects: Effects,
     pub calibration: CameraCalibration,
+    pub tools: RawTools,
 }
 
 #[cfg(test)]

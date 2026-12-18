@@ -174,6 +174,7 @@ fn full_settings() -> PicturaRawSettings {
             blue_saturation: Some(-17),
             shadow_tint: Some(-7),
         },
+        tools: Default::default(),
     }
 }
 

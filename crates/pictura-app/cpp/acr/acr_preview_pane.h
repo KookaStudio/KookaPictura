@@ -36,6 +36,9 @@ public:
     // Render the view's pending camera raw source instead of the layer.
     void setRawSource(bool raw) { rawSource_ = raw; }
     void setActiveTool(AcrTool tool);
+    void setBeforeImage(const QImage& image) { beforeImage_ = image; }
+    void setPreviewEnabled(bool enabled);
+    void setGestureRadius(double fraction) { gestureRadius_ = fraction; }
 
     const QImage& image() const { return image_; }
     bool shadowClipping() const;
@@ -44,6 +47,8 @@ public:
     int colorSampleCountForTest() const { return samples_.size(); }
     QColor colorSampleForTest(int index) const;
     QPointF panForTest() const { return pan_; }
+    bool previewEnabledForTest() const { return previewEnabled_; }
+    QImage displayedImageForTest() const;
     void clearColorSamples();
 
     // Test seam: replace the rendered image without a bridge call.
@@ -51,6 +56,7 @@ public:
 
     QToolButton* shadowToggleForTest() const { return shadowToggle_; }
     QToolButton* highlightToggleForTest() const { return highlightToggle_; }
+    QToolButton* previewToggleForTest() const { return previewToggle_; }
     QLineEdit* zoomEditForTest() const { return zoomEdit_; }
     QRect imageRectForTest() const { return imageRect_; }
 
@@ -64,6 +70,14 @@ signals:
     void whiteBalancePicked(int r, int g, int b);
     // A Color Sampler tool click placed sample `index` with this colour.
     void colorSamplerPicked(int index, int r, int g, int b);
+    void cropPicked(double x, double y, double width, double height);
+    void straightenPicked(double angleDegrees);
+    void spotPicked(double x, double y, double radius);
+    void redEyePicked(double x, double y, double width, double height);
+    void brushStrokePicked(const QList<QPointF>& points);
+    void graduatedPicked(double x0, double y0, double x1, double y1);
+    void radialPicked(double cx, double cy, double ex, double ey);
+    void targetedDragged(double dx, double dy, int r, int g, int b);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -82,6 +96,7 @@ private:
     void setZoom(double zoom);
     void updatePicker(const QPoint& pos);
     bool imageColorAt(const QPoint& pos, int* r, int* g, int* b) const;
+    bool normalizedAt(const QPoint& pos, QPointF* out) const;
     void stepZoom(int direction);
     void commitZoomEdit();
     void refreshZoomEdit();
@@ -90,6 +105,8 @@ private:
     QString path_;
     bool rawSource_ = false;
     QImage image_;
+    QImage beforeImage_;
+    bool previewEnabled_ = true;
     QRect imageRect_;
     QPoint lastPickPos_;
     bool pickerActive_ = false;
@@ -100,10 +117,21 @@ private:
     QPoint panStartPos_;
     QPointF panStart_;
     QPointF pan_;
+    bool gestureActive_ = false;
+    QPoint gestureStartPos_;
+    QPoint gestureCurrentPos_;
+    QPointF gestureStart_;
+    QPointF gestureCurrent_;
+    QList<QPointF> gesturePoints_;
+    int gestureR_ = 0;
+    int gestureG_ = 0;
+    int gestureB_ = 0;
+    double gestureRadius_ = 0.05;
     QList<ColorSample> samples_;
     QToolButton* zoomOut_ = nullptr;
     QToolButton* zoomIn_ = nullptr;
     QLineEdit* zoomEdit_ = nullptr;
+    QToolButton* previewToggle_ = nullptr;
     QToolButton* shadowToggle_ = nullptr;
     QToolButton* highlightToggle_ = nullptr;
 };

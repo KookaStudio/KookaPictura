@@ -1,5 +1,8 @@
 use super::*;
-use pictura_core::{CrsSettings, PicturaRawSettings};
+use pictura_core::{
+    CrsSettings, PicturaRawSettings, RawCrop, RawLocalAdjustment, RawLocalEffects, RawLocalKind,
+    RawRedEye, RawSpot, RawSpotMode, RawTools,
+};
 
 fn gray(w: u32, h: u32, value: u8) -> PixelBuffer {
     PixelBuffer {
@@ -555,4 +558,144 @@ fn calibration_camera_profile() {
         s.mode.process_version = Some(20120000);
     });
     assert_eq!(render_pictura_raw(&input, &s).unwrap(), input);
+}
+fn gray_buffer(w: u32, h: u32, value: u8) -> PixelBuffer {
+    gray(w, h, value)
+}
+
+#[test]
+fn local_brush_edits_only_its_region() {
+    let input = gray_buffer(8, 8, 128);
+    let tools = RawTools {
+        locals: vec![RawLocalAdjustment {
+            kind: RawLocalKind::Brush,
+            points: vec![[0.1, 0.5], [0.25, 0.5]],
+            radius: 0.15,
+            feather: 0.1,
+            effects: RawLocalEffects {
+                exposure: 1.0,
+                ..Default::default()
+            },
+        }],
+        ..Default::default()
+    };
+    let out = render_pictura_raw(&input, &settings_with(|s| s.tools = tools)).unwrap();
+    let left = px2(&out, 1, 4)[0];
+    let right = px2(&out, 7, 4)[0];
+    assert!(left > 150, "left brush region brightened: {left}");
+    assert_eq!(right, 128, "right region untouched");
+}
+
+#[test]
+fn spots_and_red_eye_edit_their_targets() {
+    let mut input = gray_buffer(16, 1, 100);
+    let mut d = input.data.to_vec();
+    d[8] = 230;
+    d[16 + 8] = 30;
+    d[32 + 8] = 30;
+    input.data = d.into();
+    let spot_tools = RawTools {
+        spots: vec![RawSpot {
+            x: 8.0 / 15.0,
+            y: 0.0,
+            radius: 0.2,
+            mode: RawSpotMode::Clone,
+        }],
+        ..Default::default()
+    };
+    let spot_out = render_pictura_raw(&input, &settings_with(|s| s.tools = spot_tools)).unwrap();
+    assert!(px(&spot_out, 8)[0] < 230, "spot replaced the bright pixel");
+    let eye_tools = RawTools {
+        red_eyes: vec![RawRedEye {
+            x: 8.0 / 16.0,
+            y: 0.0,
+            width: 1.0 / 16.0,
+            height: 1.0,
+            pupil: 50.0,
+            darken: 50.0,
+        }],
+        ..Default::default()
+    };
+    let eye_out = render_pictura_raw(&input, &settings_with(|s| s.tools = eye_tools)).unwrap();
+    let red = px(&eye_out, 8);
+    assert!(red[0] < 100, "red eye neutralized: {red:?}");
+    assert_eq!(px(&eye_out, 0), [100, 100, 100]);
+}
+
+#[test]
+fn geometry_rotation_crop_and_straighten_resize() {
+    let input = gray_buffer(8, 4, 120);
+    let rotated =
+        render_pictura_raw(&input, &settings_with(|s| s.tools.rotation = Some(1))).unwrap();
+    assert_eq!((rotated.width, rotated.height), (4, 8));
+    let cropped = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.tools.crop = Some(RawCrop {
+                x: 0.25,
+                y: 0.25,
+                width: 0.5,
+                height: 0.5,
+                angle_deg: 0.0,
+            })
+        }),
+    )
+    .unwrap();
+    assert_eq!((cropped.width, cropped.height), (4, 2));
+    let straightened = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.tools.crop = Some(RawCrop {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+                angle_deg: 15.0,
+            })
+        }),
+    )
+    .unwrap();
+    assert!(straightened.width < 8 && straightened.height < 4);
+    assert_eq!(
+        raw_geometry_size(
+            8,
+            4,
+            &RawTools {
+                rotation: Some(1),
+                ..Default::default()
+            }
+        ),
+        (4, 8)
+    );
+}
+
+#[test]
+fn perspective_transform_changes_pixels_and_is_identity_at_zero() {
+    let mut input = gray_buffer(6, 6, 120);
+    let mut data = input.data.to_vec();
+    for y in 0..6 {
+        for x in 0..6 {
+            let v = (x * 20 + y * 10) as u8;
+            let i = y * 6 + x;
+            data[i] = v;
+            data[36 + i] = v;
+            data[72 + i] = v;
+        }
+    }
+    input.data = data.into();
+    let identity = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.lens.perspective_vertical = Some(0);
+            s.lens.perspective_scale = Some(100);
+        }),
+    )
+    .unwrap();
+    assert_eq!(identity, input);
+    let changed = render_pictura_raw(
+        &input,
+        &settings_with(|s| s.lens.perspective_vertical = Some(40)),
+    )
+    .unwrap();
+    assert_ne!(changed, input);
 }

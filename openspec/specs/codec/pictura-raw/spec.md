@@ -496,15 +496,16 @@ sliders SHALL stay grey.
 
 ### Requirement: Pictura Raw effects tab
 
-The tab strip SHALL expose eight tabs, with the Effects tab carrying the `fx`
-icon and its Grain and Post Crop Vignetting controls. The dialog SHALL NOT show
-a separate settings button or settings list at the right of the tab strip.
+The tab strip SHALL expose eleven tabs, with the Transform tab and the Effects
+tab carrying the `fx` icon and its Grain and Post Crop Vignetting controls. The
+dialog SHALL NOT show a separate settings button or settings list at the right
+of the tab strip.
 
 #### Scenario: The Effects tab is the fx tab [rp_effects_icon]
 
 - **WHEN** the dialog is shown
-- **THEN** the tab strip has eight tabs, the Effects tab is the sixth, it carries
-  the `fx` icon, and no settings button sits at its right
+- **THEN** the tab strip has eleven tabs, the Effects tab is the seventh, it
+  carries the `fx` icon, and no settings button sits at its right
 
 ### Requirement: Pictura Raw split toning
 
@@ -553,3 +554,14 @@ the Hue tracks SHALL show a full hue wheel.
 - **THEN** the highlight pixel's blue channel is more than 40 levels above its
   red channel, and the shadow pixel's red channel is more than 30 levels above
   its blue channel
+
+### Requirement: Raw tool state in settings
+
+`PicturaRawSettings` SHALL carry a `RawTools` value serialized as `PkOp` in the
+Fltr/text codec and as `crs:PicturaTools` in Camera Raw XMP, omitting the key
+when the state is empty.
+
+#### Scenario: Raw tools round-trip [raw_tools_pk_op_round_trip]
+
+- **WHEN** settings carry rotation, crop/straighten, spots, red-eye regions and local adjustments
+- **THEN** the text format and Fltr codec decode the same tool state and XMP reads/writes it

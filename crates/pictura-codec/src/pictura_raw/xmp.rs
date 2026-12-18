@@ -132,6 +132,7 @@ const CRS_KEYS: &[(&[u8; 4], &str, Form)] = &[
     (b"BHue", "BlueHue", SIGNED),
     (b"BSat", "BlueSaturation", SIGNED),
     (b"BlkB", "ShadowTint", SIGNED),
+    (b"PkOp", "PicturaTools", Form::Text),
 ];
 
 /// The HSL range prefixes and their `crs:` stems.
