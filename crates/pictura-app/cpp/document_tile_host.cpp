@@ -105,6 +105,16 @@ QWidget* DocumentTilePane::takePage()
     return page;
 }
 
+QWidget* DocumentTilePane::headerTitle() const
+{
+    return title_;
+}
+
+void DocumentTilePane::setDocumentFocus(bool focused)
+{
+    setDocumentFocusStyle(title_, focused);
+}
+
 void DocumentTilePane::setLabel(const QString& label, bool dirty)
 {
     title_->setFullText(label, dirty);

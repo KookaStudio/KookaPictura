@@ -195,6 +195,9 @@ private:
     void onTabCurrentChanged(int tab);
     void onTabBarClicked(int tab);
     void onActiveWindowChanged();
+    // Style every document label for the active window: its tab or header is
+    // bold, the rest are greyed. Runs on activation and after a host move.
+    void syncDocumentFocus();
     void requestCloseWindow(DocWindow* window);
     void cycleDocumentWindow(int step);
     void wireDocumentCycling();

@@ -28,6 +28,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolButton>
@@ -308,6 +309,20 @@ private:
 
 } // namespace
 
+void setDocumentFocusStyle(QWidget* widget, bool focused)
+{
+    if (!widget || widget->property("documentFocus") == QVariant(focused)) {
+        return;
+    }
+    widget->setProperty("documentFocus", focused);
+    widget->style()->unpolish(widget);
+    widget->style()->polish(widget);
+    // A tab bar lays its tabs out again only on a style change.
+    QEvent change(QEvent::StyleChange);
+    QCoreApplication::sendEvent(widget, &change);
+    widget->update();
+}
+
 DocumentWindowTitle::DocumentWindowTitle(QWidget* parent)
     : QLabel(parent)
 {
@@ -328,6 +343,15 @@ void DocumentWindowTitle::resizeEvent(QResizeEvent* event)
 {
     QLabel::resizeEvent(event);
     elide();
+}
+
+void DocumentWindowTitle::changeEvent(QEvent* event)
+{
+    QLabel::changeEvent(event);
+    // The focus style changes the weight, and so the width the label needs.
+    if (event->type() == QEvent::FontChange) {
+        elide();
+    }
 }
 
 void DocumentWindowTitle::elide()
@@ -397,6 +421,7 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     tabs_->setDocumentMode(true);
     tabs_->setMovable(false);
     tabs_->setTabsClosable(true);
+    tabs_->setTabBarAutoHide(true);
     layout->addWidget(tabs_, 1);
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int index) {
         if (DocWindow* window = windows_.value(index)) {
@@ -556,6 +581,22 @@ void DocumentFloatWindow::setLabel(const QString& label, bool dirty)
 {
     title_->setFullText(label, dirty);
     setWindowTitle(label + (dirty ? QStringLiteral(" *") : QString()));
+}
+
+void DocumentFloatWindow::setDocumentFocus(bool focused)
+{
+    setDocumentFocusStyle(title_, focused);
+    setDocumentFocusStyle(tabs_->tabBar(), focused);
+}
+
+QWidget* DocumentFloatWindow::headerTitle() const
+{
+    return title_;
+}
+
+QTabBar* DocumentFloatWindow::tabBar() const
+{
+    return tabs_->tabBar();
 }
 
 QString DocumentFloatWindow::headerText() const

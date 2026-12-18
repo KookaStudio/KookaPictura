@@ -12,6 +12,7 @@
 #include <optional>
 
 class QAbstractButton;
+class QTabBar;
 class QTabWidget;
 class QToolButton;
 class QVBoxLayout;
@@ -26,6 +27,11 @@ struct DocWindow;
 // strip.
 inline constexpr char kDocumentWindowMimeType[] = "application/x-pictura-document-window";
 
+// Mark `widget` (a document tab strip or a window header title) as showing the
+// focused document or not, through its `documentFocus` property: the theme
+// sets the focused document's label bold and greys every other one.
+void setDocumentFocusStyle(QWidget* widget, bool focused);
+
 // A document window header's title, shared by the floating window and the tile
 // pane: the label elided to the title's own width, then the modified marker,
 // which elision never drops. The tooltip holds the full label.
@@ -39,6 +45,7 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void elide();
@@ -85,7 +92,14 @@ public:
     void setLabel(const QString& label, bool dirty);
     // The unelided header text: the label and, while modified, the marker.
     QString headerText() const;
+    // Whether the focused document is this float's active page: its header
+    // title and tab strip are styled through `setDocumentFocusStyle`.
+    void setDocumentFocus(bool focused);
     QWidget* header() const { return header_; }
+    QWidget* headerTitle() const;
+    // The tab strip, hidden while the float hosts a single document: the
+    // header already names it.
+    QTabBar* tabBar() const;
     QAbstractButton* closeButton() const;
     QAbstractButton* minimizeButton() const;
     QAbstractButton* maximizeButton() const;

@@ -60,7 +60,9 @@ int DocumentRegistry::addTabWindow(DocWindow* window)
 {
     window->kind = DocWindow::Host::Tab;
     windows_.insert(tabs_->count(), window);
-    return tabs_->addTab(window->page, documentDisplayName(*window->doc));
+    const int tab = tabs_->addTab(window->page, documentDisplayName(*window->doc));
+    syncDocumentFocus();
+    return tab;
 }
 
 void DocumentRegistry::hostReadyWindow(DocWindow* window, bool activate,
@@ -102,6 +104,7 @@ bool DocumentRegistry::addWindowToFloat(DocumentFloatWindow* floating, DocWindow
     window->kind = DocWindow::Host::Float;
     window->floating = floating;
     floating->addPage(window, window->page, documentDisplayName(*window->doc));
+    syncDocumentFocus();
     if (activate) {
         floating->setActiveWindow(window);
         activateDocWindow(window);
@@ -205,8 +208,23 @@ void DocumentRegistry::requestCloseWindow(DocWindow* window)
     }
 }
 
+void DocumentRegistry::syncDocumentFocus()
+{
+    const DocWindow* active = activeWindow_;
+    setDocumentFocusStyle(tabs_->tabBar(), active && active->kind == DocWindow::Host::Tab);
+    for (const DocWindow* window : std::as_const(windows_)) {
+        if (window->kind == DocWindow::Host::Float && window->floating) {
+            window->floating->setDocumentFocus(active && active->floating == window->floating
+                                               && active->kind == DocWindow::Host::Float);
+        } else if (window->kind == DocWindow::Host::Tile && window->tile) {
+            window->tile->setDocumentFocus(window == active);
+        }
+    }
+}
+
 void DocumentRegistry::onActiveWindowChanged()
 {
+    syncDocumentFocus();
     if (activeWindow_) {
         activeWindow_->doc->lastActive = activeWindow_;
     }
@@ -330,6 +348,7 @@ bool DocumentRegistry::floatWindow(DocWindow* window, const QRect& globalGeometr
     window->kind = DocWindow::Host::Float;
     window->floating = floating;
     floating->addPage(window, window->page, documentDisplayName(*window->doc));
+    syncDocumentFocus();
     floating->onZoomCommitted = [this, floating](double percent) {
         DocWindow* active = floating->activeWindow();
         if (active && windows_.contains(active) && active->floating == floating && active->canvas) {
@@ -458,6 +477,7 @@ bool DocumentRegistry::dockWindow(DocWindow* window, int index)
         floating->deleteLater();
     }
     activateDocWindow(window);
+    syncDocumentFocus();
     updateTabTitle(indexOfDoc(window->doc));
     if (hooks_.fullScreen && hooks_.fullScreen()) {
         syncScreenModeWindows();
@@ -502,6 +522,7 @@ bool DocumentRegistry::tileWindow(DocWindow* window, bool activate)
     window->kind = DocWindow::Host::Tile;
     DocumentTilePane* pane = tileHost_->addPane(window->page);
     window->tile = pane;
+    syncDocumentFocus();
     pane->onActivated = [this, window, pane]() {
         if (windows_.contains(window) && window->tile == pane) {
             activateDocWindow(window);

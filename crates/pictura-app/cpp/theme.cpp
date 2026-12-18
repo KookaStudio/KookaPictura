@@ -358,12 +358,17 @@ QWidget#documentTabs QStackedWidget { background: ${surface-canvas}; }
 QTabBar#documentTabBar { border: 0; }
 QTabBar#documentTabBar { background: ${surface-header}; }
 QTabBar#documentTabBar::tab { font-size: ${font-size-tab}px; font-weight: 700; padding-right: 4px; border: 0; }
+/* The focused document reads bold; every other document label is greyed, so
+   the strip, the floating window headers and the tile headers show which
+   document the keys act on (`documentFocus`, set by the document registry). */
+QTabBar#documentTabBar::tab:!selected, QTabBar#documentTabBar[documentFocus="false"]::tab:selected { font-weight: 400; color: ${content-disabled}; }
 QToolButton#tabCloseButton { border: 0; background: transparent; }
 QToolButton#tabCloseButton:hover, QToolButton#tabCloseButton:pressed { background: ${surface-hover}; }
 /* Floating document windows and tile panes carry the document tab's header. */
 QWidget#documentFloatWindow { background: ${surface}; border: ${border-width-panel}px solid ${border}; }
 QWidget#documentFloatHeader, QWidget#documentTileHeader { background: ${surface-header}; border: 0; border-bottom: 1px solid ${border-header}; }
 QLabel#documentFloatTitle, QLabel#documentTileTitle { font-size: ${font-size-tab}px; font-weight: 700; padding-left: 6px; }
+QLabel#documentFloatTitle[documentFocus="false"], QLabel#documentTileTitle[documentFocus="false"] { font-weight: 400; color: ${content-disabled}; }
 QWidget#documentFloatBody, QWidget#documentTilePane { background: ${surface-canvas}; }
 QToolButton#documentFloatClose, QToolButton#documentTileClose { border: 0; background: transparent; }
 QToolButton#documentFloatClose:hover, QToolButton#documentFloatClose:pressed,
@@ -378,6 +383,7 @@ QTabWidget#documentFloatTabs QStackedWidget { background: ${surface-canvas}; }
 QTabWidget#documentFloatTabs QTabBar { background: ${surface-header}; }
 QTabWidget#documentFloatTabs QTabBar::tab { background: ${surface-header}; color: ${content}; border: 0; padding: 4px 8px; font-size: ${font-size-tab}px; font-weight: 700; }
 QTabWidget#documentFloatTabs QTabBar::tab:selected { background: ${surface}; }
+QTabWidget#documentFloatTabs QTabBar::tab:!selected, QTabWidget#documentFloatTabs QTabBar[documentFocus="false"]::tab:selected { font-weight: 400; color: ${content-disabled}; }
 QTabWidget#documentFloatTabs QTabBar::tab:hover { background: ${surface-hover}; }
 /* Columns keep their side rules only; the top and bottom edges are open, and
    the header carries no rule of its own. */
