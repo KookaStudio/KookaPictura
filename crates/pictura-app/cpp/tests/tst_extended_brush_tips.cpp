@@ -10,6 +10,7 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QToolButton>
@@ -195,6 +196,47 @@ int gridRowForName(BrushPresetPicker* picker, const QString& name)
     return -1;
 }
 
+bool hasInk(const QImage& image)
+{
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (image.pixelColor(x, y).alpha() > 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool defineWithWarning(PicturaMainWindow& window, const QString& name, QString* warning)
+{
+    bool warned = false;
+    QTimer::singleShot(0, [&] {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            auto* dialog = qobject_cast<QInputDialog*>(widget);
+            if (!dialog || !dialog->isVisible()
+                || dialog->objectName() != QStringLiteral("defineBrushPresetDialog")) {
+                continue;
+            }
+            dialog->setTextValue(name);
+            QTimer::singleShot(0, [&] {
+                auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                if (box) {
+                    warned = true;
+                    if (warning) {
+                        *warning = box->text();
+                    }
+                    box->accept();
+                }
+            });
+            dialog->accept();
+        }
+    });
+    window.registry()->dispatch(kDefine);
+    QCoreApplication::processEvents();
+    return warned;
+}
+
 } // namespace
 
 class ExtendedBrushTipsTest : public QObject {
@@ -202,6 +244,8 @@ class ExtendedBrushTipsTest : public QObject {
 private slots:
     void defineBrushRegistersPreset();
     void invalidOrCancelledDefineDoesNotAddPreset();
+    void offsetSelectionCapturesAndPaints();
+    void blankSelectionIsRefused();
     void sampleSizeAndHardnessFollowTheTip();
     void savedSampledPresetPreviewsAndPaints();
     void standardPresetsStillPaint();
@@ -274,6 +318,61 @@ void ExtendedBrushTipsTest::invalidOrCancelledDefineDoesNotAddPreset()
     QVERIFY(!define(*fixture.window, QStringLiteral("Too large"), false));
     QVERIFY(view->select_rect(0, 0, 20, 4, QStringLiteral("new"), 0.0));
     QVERIFY(define(*fixture.window, QStringLiteral("Cancelled"), false));
+    QCOMPARE(store.rows(PresetType::Brushes).size(), count);
+}
+
+void ExtendedBrushTipsTest::offsetSelectionCapturesAndPaints()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    QImage source(32, 24, QImage::Format_ARGB32);
+    source.fill(Qt::white);
+    for (int y = 8; y < 18; ++y) {
+        for (int x = 12; x < 22; ++x) {
+            source.setPixelColor(x, y, Qt::black);
+        }
+    }
+    paint_fixture::Fixture subject(*fixture.window, source, QStringLiteral("offset_sample"));
+    QVERIFY(subject.ok());
+    QVERIFY(subject.view->select_rect(8, 4, 18, 18, QStringLiteral("new"), 0.0));
+    fixture.window->registry()->refresh();
+    QVERIFY(fixture.window->registry()->action(kDefine)->isEnabled());
+    QVERIFY(define(*fixture.window, QStringLiteral("Offset Brush"), true));
+    auto& store = PresetStore::current();
+    const auto& row = store.rows(PresetType::Brushes).last();
+    QCOMPARE(row.name, QStringLiteral("Offset Brush"));
+    QCOMPARE(row.values.value(QStringLiteral("sampleSize")).toInt(), 18);
+    QVERIFY(hasInk(row.preview));
+    auto* picker = fixture.options ? fixture.options->brushPicker() : nullptr;
+    QVERIFY(picker);
+    picker->choosePresetForTest(store.rows(PresetType::Brushes).size() - 1);
+    QCOMPARE(fixture.paint->sampledSize(), 18);
+    QVERIFY(hasInk(fixture.paint->sampledPreview()));
+    fixture.window->setActiveTool(ToolId::Brush);
+    fixture.controller->setForeground(Qt::black);
+    const QImage before = subject.view->image();
+    auto* canvas = subject.canvas;
+    emit canvas->mousePressed(QPointF(5, 5), Qt::LeftButton, Qt::NoModifier);
+    emit canvas->mouseMoved(QPointF(8, 5));
+    emit canvas->mouseReleased(QPointF(8, 5));
+    QCoreApplication::processEvents();
+    QVERIFY(subject.view->image() != before);
+}
+
+void ExtendedBrushTipsTest::blankSelectionIsRefused()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* view = fixture.window->activeView();
+    QVERIFY(view);
+    QVERIFY(view->select_rect(4, 3, 24, 18, QStringLiteral("new"), 0.0));
+    fixture.window->registry()->refresh();
+    QVERIFY(fixture.window->registry()->action(kDefine)->isEnabled());
+    auto& store = PresetStore::current();
+    const auto count = store.rows(PresetType::Brushes).size();
+    QString warning;
+    QVERIFY(defineWithWarning(*fixture.window, QStringLiteral("Blank Brush"), &warning));
+    QVERIFY2(warning.contains(QStringLiteral("no dark pixels")), qPrintable(warning));
     QCOMPARE(store.rows(PresetType::Brushes).size(), count);
 }
 
@@ -421,10 +520,12 @@ void ExtendedBrushTipsTest::pickerMenuAndNewBrushDialog()
     QCOMPARE(row.values.value(QStringLiteral("sampleSize")).toInt(), fixture.paint->size());
     QCOMPARE(row.values.value(QStringLiteral("fgColor")).toString(), QStringLiteral("#123456"));
     QVERIFY(!row.preview.isNull());
+    QVERIFY(hasInk(row.preview));
     auto* grid = picker->findChild<QListWidget*>(QStringLiteral("brushPickerGrid"));
     QVERIFY(grid);
     QVERIFY(gridRowForName(picker, QStringLiteral("My New Brush")) >= 0);
     QVERIFY(!fixture.paint->sampledPreset().isEmpty());
+    QVERIFY(hasInk(fixture.paint->sampledPreview()));
     const QImage before = fixture.window->activeView()->image();
     fixture.controller->setForeground(Qt::black);
     fixture.draw(true);

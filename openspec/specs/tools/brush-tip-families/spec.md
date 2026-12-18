@@ -19,6 +19,11 @@ Edit > Define Brush Preset SHALL accept a nonempty selection no larger than 2,50
 - **WHEN** the naming dialog is cancelled or the selection exceeds either dimension limit
 - **THEN** the library remains unchanged
 
+#### Scenario: A blank or white selection is refused [btf_define_blank]
+
+- **WHEN** the selected area is transparent or contains only white opaque pixels
+- **THEN** defining a brush is refused with a warning that the selection has no dark pixels, and the library remains unchanged
+
 ### Requirement: Sampled brushes use their stored coverage
 
 A sampled preset SHALL stamp its stored coverage at the current size. Use Sample Size in the Brush panel and preset picker SHALL restore the sample's longer original dimension. Sampled brushes SHALL have fixed hardness. The preset SHALL retain its coverage when saved and loaded in the native library format.
