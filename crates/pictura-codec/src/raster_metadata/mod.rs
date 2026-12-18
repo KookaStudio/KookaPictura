@@ -17,6 +17,7 @@ use crate::image_resources::{
     vanishing_point_data, EXIF_DATA_1, EXIF_DATA_3, ICC_PROFILE, IPTC_NAA, VANISHING_POINT,
     VANISHING_POINT_NAME, XMP_METADATA,
 };
+use crate::metadata::precedence::{metadata_resource, MetadataKind};
 
 /// The raw metadata blocks gathered from a document's image resources.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -69,30 +70,30 @@ impl RasterMetadata {
     }
 }
 
-/// Gather the first EXIF (1058/1059), IPTC-IIM (1028), and XMP (1060) resource
-/// and the planes resource from `document`, in its preserved image-resource
-/// section.
+/// Gather the EXIF (1058/1059), IPTC-IIM (1028), and XMP (1060) blocks the
+/// metadata precedence rule picks, and the planes resource, from `document`'s
+/// preserved image-resource section. Empty data embeds nothing.
 pub fn raster_metadata(document: &Document) -> RasterMetadata {
     let mut metadata = RasterMetadata {
         vanishing_point: vanishing_point_data(document),
         path_resources: crate::path_resources::raster_resources(document),
         ..RasterMetadata::default()
     };
-    for resource in decode_image_resources(document) {
+    let resources = decode_image_resources(document);
+    let picked = |kind| {
+        metadata_resource(&resources, kind)
+            .map(|i| resources[i].data.clone())
+            .filter(|data| !data.is_empty())
+    };
+    metadata.exif = picked(MetadataKind::Exif);
+    metadata.iptc = picked(MetadataKind::Iptc);
+    metadata.xmp = picked(MetadataKind::Xmp);
+    for resource in resources {
         if crate::hdr_preview::is_preview(&resource) && metadata.hdr_preview.is_none() {
             metadata.hdr_preview = Some(resource);
             continue;
         }
         match resource.id {
-            EXIF_DATA_1 | EXIF_DATA_3 if metadata.exif.is_none() && !resource.data.is_empty() => {
-                metadata.exif = Some(resource.data);
-            }
-            IPTC_NAA if metadata.iptc.is_none() && !resource.data.is_empty() => {
-                metadata.iptc = Some(resource.data);
-            }
-            XMP_METADATA if metadata.xmp.is_none() && !resource.data.is_empty() => {
-                metadata.xmp = Some(resource.data);
-            }
             ICC_PROFILE | EXIF_DATA_1 | EXIF_DATA_3 | IPTC_NAA | XMP_METADATA | VANISHING_POINT => {
             }
             id if crate::path_resources::is_path_or_clipping(id) => {}

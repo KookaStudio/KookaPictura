@@ -14,13 +14,16 @@ use pictura_core::Document;
 use crate::exif::{parse_exif, Exif};
 use crate::image_resources::{
     decode_image_resources, decode_image_resources_with_len, encode_image_resources,
-    frame_image_resource, EXIF_DATA_1, EXIF_DATA_3, IPTC_NAA, XMP_METADATA,
+    frame_image_resource, ImageResource, IPTC_NAA, XMP_METADATA,
 };
 use crate::iptc::{encode_iptc, parse_iptc, Iptc};
 use crate::xmp::{parse_xmp, patch_xmp_values, XmpField, XmpProperties};
 
 pub mod iptc_extension;
+pub(crate) mod precedence;
 pub mod template;
+
+use precedence::{metadata_resource, MetadataKind};
 
 use crate::xmp::tree as xmp_tree;
 
@@ -41,24 +44,33 @@ impl DocumentMetadata {
     }
 }
 
-/// Gather the decoded metadata from a document's preserved image resources.
+/// Gather the decoded metadata from a document's preserved image resources,
+/// one block per kind as [`precedence`] picks it.
 pub fn read_metadata(document: &Document) -> DocumentMetadata {
-    let mut metadata = DocumentMetadata::default();
-    for resource in decode_image_resources(document) {
-        match resource.id {
-            EXIF_DATA_1 | EXIF_DATA_3 if metadata.exif.is_empty() => {
-                metadata.exif = parse_exif(&resource.data);
-            }
-            IPTC_NAA if metadata.iptc.is_empty() => {
-                metadata.iptc = parse_iptc(&resource.data);
-            }
-            XMP_METADATA if metadata.xmp.is_empty() => {
-                metadata.xmp = String::from_utf8_lossy(&resource.data).into_owned();
-            }
-            _ => {}
-        }
+    let resources = decode_image_resources(document);
+    let data = |kind| metadata_resource(&resources, kind).map(|i| resources[i].data.as_slice());
+    DocumentMetadata {
+        exif: data(MetadataKind::Exif).map(parse_exif).unwrap_or_default(),
+        iptc: data(MetadataKind::Iptc).map(parse_iptc).unwrap_or_default(),
+        xmp: data(MetadataKind::Xmp)
+            .map(|d| String::from_utf8_lossy(d).into_owned())
+            .unwrap_or_default(),
     }
-    metadata
+}
+
+/// The picked XMP packet's raw bytes, `None` without an XMP block.
+fn xmp_data(document: &Document) -> Option<Vec<u8>> {
+    let mut resources = decode_image_resources(document);
+    metadata_resource(&resources, MetadataKind::Xmp).map(|i| resources.swap_remove(i).data)
+}
+
+/// Replace the picked `kind` block with `block`, or append it when the section
+/// has none; other blocks of the kind stay as they are.
+fn put_resource(resources: &mut Vec<ImageResource>, kind: MetadataKind, block: ImageResource) {
+    match metadata_resource(resources, kind) {
+        Some(index) => resources[index] = block,
+        None => resources.push(block),
+    }
 }
 
 /// Apply IPTC-IIM edits to a document in place, re-framing resource 1028 and
@@ -71,10 +83,8 @@ pub fn set_iptc_fields(document: &mut Document, fields: &[(u8, u8, String)]) -> 
     if encode_image_resources(&resources) != document.image_resources[..consumed] {
         return false;
     }
-    let mut iptc = resources
-        .iter()
-        .find(|r| r.id == IPTC_NAA)
-        .map(|r| parse_iptc(&r.data))
+    let mut iptc = metadata_resource(&resources, MetadataKind::Iptc)
+        .map(|i| parse_iptc(&resources[i].data))
         .unwrap_or_default();
 
     let mut changed = false;
@@ -93,10 +103,7 @@ pub fn set_iptc_fields(document: &mut Document, fields: &[(u8, u8, String)]) -> 
     }
 
     let block = frame_image_resource(IPTC_NAA, "", &encode_iptc(&iptc));
-    match resources.iter_mut().find(|r| r.id == IPTC_NAA) {
-        Some(slot) => *slot = block,
-        None => resources.push(block),
-    }
+    put_resource(&mut resources, MetadataKind::Iptc, block);
     let mut section = encode_image_resources(&resources);
     section.extend_from_slice(&document.image_resources[consumed..]);
     document.image_resources = section.into();
@@ -110,10 +117,8 @@ pub fn set_iptc_values(document: &mut Document, fields: &[(u8, u8, Vec<String>)]
     if encode_image_resources(&resources) != document.image_resources[..consumed] {
         return false;
     }
-    let mut iptc = resources
-        .iter()
-        .find(|r| r.id == IPTC_NAA)
-        .map(|r| parse_iptc(&r.data))
+    let mut iptc = metadata_resource(&resources, MetadataKind::Iptc)
+        .map(|i| parse_iptc(&resources[i].data))
         .unwrap_or_default();
 
     let mut changed = false;
@@ -129,10 +134,7 @@ pub fn set_iptc_values(document: &mut Document, fields: &[(u8, u8, Vec<String>)]
     }
 
     let block = frame_image_resource(IPTC_NAA, "", &encode_iptc(&iptc));
-    match resources.iter_mut().find(|r| r.id == IPTC_NAA) {
-        Some(slot) => *slot = block,
-        None => resources.push(block),
-    }
+    put_resource(&mut resources, MetadataKind::Iptc, block);
     let mut section = encode_image_resources(&resources);
     section.extend_from_slice(&document.image_resources[consumed..]);
     document.image_resources = section.into();
@@ -156,17 +158,13 @@ pub fn set_xmp_packet(document: &mut Document, packet: &str) -> bool {
             return false;
         }
     } else {
-        if resources
-            .iter()
-            .any(|r| r.id == XMP_METADATA && r.data.as_slice() == packet.as_bytes())
+        if metadata_resource(&resources, MetadataKind::Xmp)
+            .is_some_and(|i| resources[i].data.as_slice() == packet.as_bytes())
         {
             return false;
         }
         let block = frame_image_resource(XMP_METADATA, "", packet.as_bytes());
-        match resources.iter_mut().find(|r| r.id == XMP_METADATA) {
-            Some(slot) => *slot = block,
-            None => resources.push(block),
-        }
+        put_resource(&mut resources, MetadataKind::Xmp, block);
     }
     let mut section = encode_image_resources(&resources);
     section.extend_from_slice(&document.image_resources[consumed..]);
@@ -176,13 +174,10 @@ pub fn set_xmp_packet(document: &mut Document, packet: &str) -> bool {
 
 /// Read-only Photoshop-family XMP properties for the File Info Photoshop tab.
 pub fn photoshop_rows(document: &Document) -> Vec<(String, String)> {
-    let Some(resource) = decode_image_resources(document)
-        .into_iter()
-        .find(|resource| resource.id == XMP_METADATA)
-    else {
+    let Some(data) = xmp_data(document) else {
         return Vec::new();
     };
-    let packet = String::from_utf8_lossy(&resource.data);
+    let packet = String::from_utf8_lossy(&data);
     let mut rows = Vec::new();
     for namespace in [
         "http://ns.adobe.com/photoshop/1.0/",
@@ -198,10 +193,8 @@ pub fn photoshop_rows(document: &Document) -> Vec<(String, String)> {
 
 /// The document's parsed XMP properties, or empty when it has no XMP resource.
 pub fn xmp_properties(document: &Document) -> XmpProperties {
-    decode_image_resources(document)
-        .into_iter()
-        .find(|r| r.id == XMP_METADATA)
-        .map(|r| parse_xmp(&String::from_utf8_lossy(&r.data)))
+    xmp_data(document)
+        .map(|data| parse_xmp(&String::from_utf8_lossy(&data)))
         .unwrap_or_default()
 }
 
@@ -229,9 +222,9 @@ pub fn set_xmp_values(document: &mut Document, updates: &[(XmpField, Vec<String>
         return false;
     }
 
-    let packet = match resources.iter().find(|r| r.id == XMP_METADATA) {
-        Some(resource) => {
-            let Ok(packet) = std::str::from_utf8(&resource.data) else {
+    let packet = match metadata_resource(&resources, MetadataKind::Xmp) {
+        Some(index) => {
+            let Ok(packet) = std::str::from_utf8(&resources[index].data) else {
                 return false;
             };
             match patch_xmp_values(packet, updates) {
@@ -249,10 +242,7 @@ pub fn set_xmp_values(document: &mut Document, updates: &[(XmpField, Vec<String>
     };
 
     let block = frame_image_resource(XMP_METADATA, "", &packet);
-    match resources.iter_mut().find(|r| r.id == XMP_METADATA) {
-        Some(slot) => *slot = block,
-        None => resources.push(block),
-    }
+    put_resource(&mut resources, MetadataKind::Xmp, block);
     let mut section = encode_image_resources(&resources);
     section.extend_from_slice(&document.image_resources[consumed..]);
     document.image_resources = section.into();
@@ -444,7 +434,7 @@ fn minimal_xmp_packet() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::image_resources::encode_image_resources;
+    use crate::image_resources::{encode_image_resources, EXIF_DATA_1, EXIF_DATA_3};
     use pictura_core::{BitDepth, ColorMode};
 
     fn resource(id: u16, name: &str, data: &[u8]) -> crate::image_resources::ImageResource {

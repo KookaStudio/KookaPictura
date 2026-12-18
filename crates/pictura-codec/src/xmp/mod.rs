@@ -177,6 +177,13 @@ pub(crate) fn is_well_formed(packet: &str) -> bool {
     !scan.malformed && !scan.over_limit
 }
 
+/// Whether a packet is well formed and carries an `rdf:Description`, the
+/// shape every XMP reader and patcher needs.
+pub(crate) fn is_packet(packet: &str) -> bool {
+    let scan = scan_packet(packet.as_bytes());
+    !scan.malformed && !scan.over_limit && scan.description.is_some()
+}
+
 mod patch;
 mod scan;
 mod serialize;
