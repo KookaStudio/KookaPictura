@@ -135,8 +135,8 @@ fn slice_spans(slices: Option<&[u64]>, unit: usize, raw_w: usize) -> Vec<(usize,
     let mut ecol = 0usize;
     for _ in 0..=n.min(raw_w) {
         let scol = ecol;
-        ecol = ecol.saturating_add(w * 2 / unit);
-        if n == 0 || ecol + 1 > raw_w {
+        ecol = ecol.saturating_add(w.saturating_mul(2) / unit);
+        if n == 0 || ecol >= raw_w {
             ecol = raw_w & !1;
         }
         if scol < ecol {
@@ -265,7 +265,11 @@ fn firmware(text: Option<&str>) -> u64 {
             break;
         }
     }
-    (parts[0] * 1000 + parts[1]) * 1000 + parts[2]
+    parts[0]
+        .saturating_mul(1000)
+        .saturating_add(parts[1])
+        .saturating_mul(1000)
+        .saturating_add(parts[2])
 }
 
 /// YCbCr to camera RGB as LibRaw converts it for `model_id`, scaled by `mul`
@@ -421,6 +425,7 @@ mod tests {
         assert_eq!(firmware(Some("Firmware 2.0.3")), 2_000_003);
         assert_eq!(firmware(Some("1.1")), 1_001_000);
         assert_eq!(firmware(None), 0);
+        assert_eq!(firmware(Some("18446744073709551615.0.0")), u64::MAX);
     }
 
     #[test]
@@ -431,6 +436,10 @@ mod tests {
         assert_eq!(spans[0], (0, 432));
         assert_eq!(spans[8], (3456, 3888));
         assert_eq!(slice_spans(None, 4, 2593), vec![(0, 2592)]);
+        assert_eq!(
+            slice_spans(Some(&[1, u64::MAX, 0]), 4, 2593),
+            vec![(0, 2592)]
+        );
     }
 
     #[test]
