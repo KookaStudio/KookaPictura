@@ -463,6 +463,12 @@ void LayerStyleDialog::onListChanged(QListWidgetItem* item)
     const QString key = enabledKey(keys_.value(list_->row(item)));
     if (!key.isEmpty() && (item->flags() & Qt::ItemIsUserCheckable)) {
         const bool on = item->checkState() == Qt::Checked;
+        // Switching on an effect the style lacks starts it at the stored
+        // default; the pages show it once the list signal has returned.
+        const QString row = keys_.value(list_->row(item));
+        if (on && seedNewEffect(row.startsWith(QLatin1Char('@')) ? QStringLiteral("bevel") : row)) {
+            QMetaObject::invokeMethod(this, [this] { rebuildPages(); }, Qt::QueuedConnection);
+        }
         setValue(key, on ? 1.0 : 0.0);
         if (key == QLatin1String("bevel.edgeContourOn") || key == QLatin1String("bevel.textureOn")) {
             if (auto* box = pages_->findChild<QCheckBox*>(key)) box->setChecked(on);

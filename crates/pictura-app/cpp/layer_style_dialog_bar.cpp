@@ -113,9 +113,13 @@ void LayerStyleDialog::editInstances(const QString& action)
     const QString key = keys_.value(list_->currentRow());
     const QString kind = effectKind(key);
     const int index = effectIndex(key);
+    const bool first = action == QLatin1String("add")
+        && value(instanceKey(kind, 0) + QStringLiteral(".exists")) < 0.5;
     if (!view_ || !layer_style_edit_instances(*view_, path_, kind, index, action)) return;
     dirty_ = true;
     const int count = layer_style_instance_count(*view_, path_, kind);
+    // The first instance starts at the stored default; later ones copy the selected.
+    if (first) applyDefaults(kind, false);
     int next = index;
     if (action == QLatin1String("add")) next = count - 1;
     if (action == QLatin1String("up")) --next;
@@ -194,16 +198,39 @@ void LayerStyleDialog::makeDefault()
 void LayerStyleDialog::resetToDefault()
 {
     const QString key = keys_.value(list_->currentRow());
+    // An effect the style does not carry yet keeps its absence: writing its
+    // fields would add it, hidden, for Show All Effects to turn on later.
+    if (value(key + QStringLiteral(".exists")) < 0.5) return;
+    applyDefaults(key, true);
+    rebuildPages();
+}
+
+bool LayerStyleDialog::applyDefaults(const QString& key, bool factory)
+{
     const QString kind = effectKind(key);
     QSettings settings;
     settings.beginGroup(defaultsGroup(kind));
+    bool any = false;
     for (const QString& field : layer_style_field_names(kind)) {
         bool stored = false;
         double v = settings.value(field).toDouble(&stored);
-        if (!stored || !std::isfinite(v)) v = layer_style_field_default(kind, field);
+        stored = stored && std::isfinite(v);
+        any |= stored;
+        if (!stored) {
+            if (!factory) continue;
+            v = layer_style_field_default(kind, field);
+        }
         if (std::isfinite(v)) setValue(key + QLatin1Char('.') + field, v);
     }
-    rebuildPages();
+    return any;
+}
+
+bool LayerStyleDialog::seedNewEffect(const QString& key)
+{
+    if (!effectKeys().contains(effectKind(key)) || value(key + QStringLiteral(".exists")) >= 0.5) {
+        return false;
+    }
+    return applyDefaults(key, false);
 }
 
 } // namespace pictura

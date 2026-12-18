@@ -42,7 +42,7 @@ The dialog SHALL show, under the effect list, an icon bar with an `fx` menu butt
 
 ### Requirement: Effect defaults
 
-Each effect page SHALL offer `Make Default` and `Reset to Default`; the other pages SHALL not. `Make Default` SHALL store the current instance's settings as the default for that effect type, kept across sessions. `Reset to Default` SHALL set the current instance's settings to the stored default, or to CS6's factory default when none is stored, as a staged edit that OK commits and Cancel drops. Contour shapes, inner gradient stops and the pattern are not part of a default.
+Each effect page SHALL offer `Make Default` and `Reset to Default`; the other pages SHALL not. `Make Default` SHALL store the current instance's settings as the default for that effect type, kept across sessions. An effect the style does not yet carry SHALL start at the stored default when it is switched on (its row checkbox, its Layer Style menu entry, or the fx menu) or when its first instance is added; a further instance SHALL copy the selected one. `Reset to Default` SHALL set the current instance's settings to the stored default, or to CS6's factory default when none is stored, as a staged edit that OK commits and Cancel drops; on the page of an effect the style does not carry it SHALL change nothing. Contour shapes, inner gradient stops and the pattern are not part of a default.
 
 #### Scenario: A stored default is restored [style-defaults-roundtrip]
 - **WHEN** a Drop Shadow's size is set to 40 and Make Default is pressed, then the size is set to 2 and Reset to Default is pressed
@@ -55,6 +55,14 @@ Each effect page SHALL offer `Make Default` and `Reset to Default`; the other pa
 #### Scenario: Defaults survive a new dialog [style-defaults-persist]
 - **WHEN** a default is made in one dialog, the dialog is closed, and Reset to Default is pressed in a new one
 - **THEN** the stored value is applied
+
+#### Scenario: New effects start at the stored default [style-defaults-seed]
+- **WHEN** defaults are stored for Drop Shadow, Color Overlay and Stroke, and the dialog opens on Drop Shadow from its menu entry, Color Overlay's checkbox is ticked, and Stroke's first instance is added
+- **THEN** each starts at its stored values, a second Stroke copies the selected one, and an existing effect switched off and on keeps its own values
+
+#### Scenario: Reset leaves an absent effect absent [style-defaults-absent-reset]
+- **WHEN** a Drop Shadow default is stored and Reset to Default is pressed on the Drop Shadow page of a layer without one
+- **THEN** the layer still has no Drop Shadow and no effects block
 
 #### Scenario: Only effect pages show the buttons [style-defaults-pages]
 - **WHEN** Blending Options, Styles, or the Bevel Contour subpage is current

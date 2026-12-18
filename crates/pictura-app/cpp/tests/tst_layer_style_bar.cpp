@@ -42,6 +42,8 @@ private slots:
     void defaultButtonsOnlyOnEffectPages();
     void fxMenuShowsAmpersandNames();
     void removedSelectionFallsBackToItsType();
+    void newEffectsStartAtTheStoredDefault();
+    void resetOnAnAbsentEffectChangesNothing();
 
 private:
     void setupSquare();
@@ -310,6 +312,60 @@ void LayerStyleBarTest::removedSelectionFallsBackToItsType()
     fxAction(dialog, QStringLiteral("layerStyleResetList"))->trigger();
     QCOMPARE(dialog.rowKeys().at(dialog.currentPage()), QStringLiteral("stroke"));
     QCOMPARE(dialog.effectList()->currentRow(), dialog.currentPage());
+    dialog.reject();
+}
+
+void LayerStyleBarTest::newEffectsStartAtTheStoredDefault()
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("layerStyle/defaults/dropShadow/size"), 40.0);
+    settings.setValue(QStringLiteral("layerStyle/defaults/colorOverlay/opacity"), 30.0);
+    settings.setValue(QStringLiteral("layerStyle/defaults/stroke/size"), 9.0);
+    {
+        // The menu entry's path: the dialog opens on the effect and switches it on.
+        LayerStyleDialog dialog(view_, path_, QStringLiteral("dropShadow"));
+        QCOMPARE(value(QStringLiteral("dropShadow.on")), 1.0);
+        QCOMPARE(value(QStringLiteral("dropShadow.size")), 40.0);
+        QCoreApplication::processEvents();
+        auto* spin = dialog.findChild<QSpinBox*>(QStringLiteral("dropShadow.size"));
+        QVERIFY(spin);
+        QCOMPARE(spin->value(), 40);
+        dialog.reject();
+    }
+    LayerStyleDialog dialog(view_, path_, QString());
+    const int overlay = dialog.rowKeys().indexOf(QStringLiteral("colorOverlay"));
+    dialog.effectList()->item(overlay)->setCheckState(Qt::Checked);
+    QCOMPARE(value(QStringLiteral("colorOverlay.opacity")), 30.0);
+    QCOMPARE(value(QStringLiteral("colorOverlay.color")), double(0xff0000));
+    // Switching an existing effect off and on keeps its own values.
+    set(QStringLiteral("colorOverlay.opacity"), 60.0);
+    QCoreApplication::processEvents();
+    const int again = dialog.rowKeys().indexOf(QStringLiteral("colorOverlay"));
+    dialog.effectList()->item(again)->setCheckState(Qt::Unchecked);
+    dialog.effectList()->item(again)->setCheckState(Qt::Checked);
+    QCOMPARE(value(QStringLiteral("colorOverlay.opacity")), 60.0);
+    selectRow(dialog, QStringLiteral("stroke"));
+    auto* add = button(dialog, QStringLiteral("layerStyleAddEffect"));
+    add->click();
+    QCOMPARE(pictura::layer_style_instance_count(*view_, path_, QStringLiteral("stroke")), 1);
+    QCOMPARE(value(QStringLiteral("stroke.size")), 9.0);
+    QCOMPARE(value(QStringLiteral("stroke.on")), 1.0);
+    set(QStringLiteral("stroke.size"), 2.0);
+    add->click();
+    QCOMPARE(value(QStringLiteral("stroke#1.size")), 2.0);
+    dialog.reject();
+}
+
+void LayerStyleBarTest::resetOnAnAbsentEffectChangesNothing()
+{
+    QSettings().setValue(QStringLiteral("layerStyle/defaults/dropShadow/size"), 40.0);
+    LayerStyleDialog dialog(view_, path_, QString());
+    selectRow(dialog, QStringLiteral("dropShadow"));
+    auto* reset = button(dialog, QStringLiteral("layerStyleResetDefault"));
+    QVERIFY(reset && !reset->isHidden());
+    reset->click();
+    QCOMPARE(value(QStringLiteral("dropShadow.exists")), 0.0);
+    QVERIFY(!pictura::layer_style_has(*view_, path_));
     dialog.reject();
 }
 

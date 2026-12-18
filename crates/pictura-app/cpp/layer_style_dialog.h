@@ -83,6 +83,11 @@ private:
     void editList(const QString& action);
     void makeDefault();
     void resetToDefault();
+    // Write `key`'s stored default (and, with `factory`, CS6's value for any
+    // field without one); true when a stored default existed.
+    bool applyDefaults(const QString& key, bool factory);
+    // Start an effect the style lacks at its stored default.
+    bool seedNewEffect(const QString& key);
     void saveStyle();
     QWidget* buildStylesPage();
     QWidget* buildContourPage();

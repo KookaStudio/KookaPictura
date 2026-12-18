@@ -17,7 +17,10 @@
   `layerStyle/defaults/<effect>/<field>`. Make Default writes every field of
   the current instance; Reset to Default writes the stored value, or the
   factory value, into each field of the current instance and rebuilds the
-  pages.
+  pages. An effect the style lacks is seeded with the stored values (no
+  factory fill) as it is switched on, or as its first instance is added;
+  Reset to Default on such a page does nothing, so it never adds a hidden
+  effect that Show All Effects would later switch on.
   ponytail: only the scalar fields are stored. Contour shapes, gradient stops
   between the first and last, and the pattern are not part of a default.
 - **Placement.** The two default buttons sit in one row under the page stack
