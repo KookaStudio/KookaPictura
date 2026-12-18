@@ -1,7 +1,10 @@
 # color/color-libraries Specification
 
 ## Purpose
-TBD - created by archiving change color-libraries. Update Purpose after archive.
+
+Decode Adobe Color Book (`.acb`) spot-color libraries, share them through the
+app's book registry, and let the Color Picker's Color Libraries dialog choose a
+book entry and apply its color.
 
 ## Requirements
 
