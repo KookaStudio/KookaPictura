@@ -3,13 +3,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use cxx_qt::CxxQtType;
 use pictura_codec::hdr_preview::PreviewOptions;
-use pictura_core::{BitDepth, Document, PsdRect, Samples};
+use pictura_core::{rec601_luma, BitDepth, ColorMode, Document, PsdRect, Samples};
 use pictura_render::{
     cache_levels, composite_region_level, hdr_scene_region, level_count, level_size,
     native_composite_samples, stream_composite, supports_hdr_scene, PyramidLevel,
 };
 
-use super::compute::{reduce_plane, Bins};
+use super::compute::{luma16, reduce_plane, Bins};
+use super::plates;
 use super::source::{scoped, Source};
 use super::stats::{stats, Pointer};
 use crate::cxxqt_object::prepared_job::{Landed, PreparedJob};
@@ -79,6 +80,9 @@ pub(in crate::cxxqt_object) fn compute(
     let planes = extras(doc);
     let source = scoped(doc, request.source, request.path.as_deref());
     let (w, h) = (doc.width, doc.height);
+    if let Some(mode) = plates::source_mode(doc) {
+        return compute_source_mode(doc, &source, mode, &planes, request, cancel);
+    }
     if !request.uncached {
         let level = request.level;
         let mut bins = Bins::new(256, planes.len(), (level + 1) as u8);
@@ -137,6 +141,226 @@ pub(in crate::cxxqt_object) fn compute(
         });
         bins
     };
+    for (i, plane) in planes.iter().enumerate() {
+        bins.add_extra(i, plane);
+    }
+    (!cancel.load(Ordering::Relaxed)).then_some(bins)
+}
+
+/// Straight planar RGB from premultiplied interleaved RGBA.
+fn premultiplied_rgb(rgba: &[u8]) -> Vec<u8> {
+    let n = rgba.len() / 4;
+    let mut rgb = vec![0u8; 3 * n];
+    for (i, px) in rgba.as_chunks::<4>().0.iter().enumerate() {
+        let a = u32::from(px[3]);
+        if a == 0 {
+            continue;
+        }
+        let straight = |c: u8| ((u32::from(c) * 255 + a / 2) / a).min(255) as u8;
+        rgb[i] = straight(px[0]);
+        rgb[n + i] = straight(px[1]);
+        rgb[2 * n + i] = straight(px[2]);
+    }
+    rgb
+}
+
+/// Bin planar 8-bit source plates over a cached level's premultiplied RGBA.
+fn bin_cached_source(bins: &mut Bins, rgba: &[u8], rgb: &[u8], plates: &[u8], mode: ColorMode) {
+    let n = rgba.len() / 4;
+    let colors = plates::source_channels(mode);
+    let has_luma = mode == ColorMode::Cmyk;
+    let unit = bins.unit();
+    if plates.len() < colors * n || rgb.len() < 3 * n {
+        return;
+    }
+    for (i, px) in rgba.as_chunks::<4>().0.iter().enumerate() {
+        if px[3] == 0 {
+            continue;
+        }
+        let mut plate_levels = [0usize; 4];
+        for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+            *level = usize::from(plates[c * n + i]) * unit;
+        }
+        let luma = if has_luma {
+            usize::from(rec601_luma(rgb[i], rgb[n + i], rgb[2 * n + i])) * unit
+        } else {
+            0
+        };
+        plates::add_source_pixel(bins, mode, plate_levels, luma);
+    }
+}
+
+/// Bin planar 16-bit source plates with the working native composite's alpha
+/// and luminosity.
+fn bin_u16_source(bins: &mut Bins, work: &[u16], plates: &[&[u16]], mode: ColorMode, n: usize) {
+    let colors = plates::source_channels(mode);
+    let has_luma = mode == ColorMode::Cmyk;
+    if work.len() < 4 * n || plates.len() < colors {
+        return;
+    }
+    for i in 0..n {
+        if work[3 * n + i] == 0 {
+            continue;
+        }
+        let mut plate_levels = [0usize; 4];
+        for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+            *level = usize::from(plates[c][i]);
+        }
+        let luma = if has_luma {
+            usize::from(luma16(work[i], work[n + i], work[2 * n + i]))
+        } else {
+            0
+        };
+        plates::add_source_pixel(bins, mode, plate_levels, luma);
+    }
+}
+
+fn compute_source_mode(
+    doc: &Document,
+    source: &Document,
+    mode: ColorMode,
+    planes: &[&[u8]],
+    request: &Request,
+    cancel: &AtomicBool,
+) -> Option<Bins> {
+    let (w, h) = (doc.width, doc.height);
+    let color_planes = plates::color_planes(mode);
+    let retained = request.source == Source::EntireImage && plates::retained_current(doc, mode);
+    if !request.uncached {
+        let level = request.level;
+        let mut bins = Bins::with_color_planes(256, color_planes, planes.len(), (level + 1) as u8);
+        let (lw, lh) = level_size(w, h, level);
+        let rgba = match &request.snapshot {
+            Some(snapshot) => snapshot.data().to_vec(),
+            None => composite_region_level(source, whole(lw, lh), level, &|b| b)
+                .data()
+                .to_vec(),
+        };
+        let rgb = premultiplied_rgb(&rgba);
+        let source_plates = retained
+            .then(|| plates::retained_u8(doc, mode, level))
+            .flatten()
+            .unwrap_or_else(|| plates::encode_rgb(mode, doc, &rgb));
+        bin_cached_source(&mut bins, &rgba, &rgb, &source_plates, mode);
+        for (i, plane) in planes.iter().enumerate() {
+            bins.add_extra(i, &reduce_plane(plane, w as usize, h as usize, level));
+        }
+        return (!cancel.load(Ordering::Relaxed)).then_some(bins);
+    }
+
+    let n = w as usize * h as usize;
+    if retained {
+        if let Some(src) = plates::retained_planes_u8(doc, mode) {
+            let mut bins = Bins::with_color_planes(256, color_planes, planes.len(), 1);
+            stream_composite(source, whole(w, h), ROWS, |offset, chunk| {
+                if cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                let count = chunk.width as usize * chunk.height as usize;
+                if chunk.data.len() < 4 * count {
+                    return;
+                }
+                let rgb = &chunk.data[..3 * count];
+                let base = offset as usize * w as usize;
+                let unit = bins.unit();
+                let colors = plates::source_channels(mode);
+                let has_luma = mode == ColorMode::Cmyk;
+                for i in 0..count {
+                    if chunk.data[3 * count + i] == 0 {
+                        continue;
+                    }
+                    let gi = base + i;
+                    let mut plate_levels = [0usize; 4];
+                    for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                        *level = usize::from(src[c][gi]) * unit;
+                    }
+                    let luma = if has_luma {
+                        usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i])) * unit
+                    } else {
+                        0
+                    };
+                    plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
+                }
+            });
+            for (i, plane) in planes.iter().enumerate() {
+                bins.add_extra(i, plane);
+            }
+            return (!cancel.load(Ordering::Relaxed)).then_some(bins);
+        }
+        if let Some(src) = plates::retained_planes_u16(doc, mode) {
+            if let Some(Samples::U16(work)) = native_composite_samples(source).as_ref() {
+                let mut bins = Bins::with_color_planes(65536, color_planes, planes.len(), 1);
+                bin_u16_source(&mut bins, work.as_slice(), &src, mode, n);
+                for (i, plane) in planes.iter().enumerate() {
+                    bins.add_extra(i, plane);
+                }
+                return (!cancel.load(Ordering::Relaxed)).then_some(bins);
+            }
+        }
+    }
+
+    if let (Some(BitDepth::Sixteen), Some(Samples::U16(work))) = (
+        doc.source.depth(),
+        native_composite_samples(source).as_ref(),
+    ) {
+        let narrow: Vec<u8> = work.iter().map(|&s| (s >> 8) as u8).collect();
+        if narrow.len() >= 4 * n {
+            let encoded = plates::encode_rgb(mode, doc, &narrow[..3 * n]);
+            let mut bins = Bins::with_color_planes(65536, color_planes, planes.len(), 1);
+            let colors = plates::source_channels(mode);
+            let has_luma = mode == ColorMode::Cmyk;
+            for i in 0..n {
+                if work[3 * n + i] == 0 {
+                    continue;
+                }
+                let mut plate_levels = [0usize; 4];
+                for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                    *level = usize::from(encoded[c * n + i]) * 257;
+                }
+                let luma = if has_luma {
+                    usize::from(luma16(work[i], work[n + i], work[2 * n + i]))
+                } else {
+                    0
+                };
+                plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
+            }
+            for (i, plane) in planes.iter().enumerate() {
+                bins.add_extra(i, plane);
+            }
+            return (!cancel.load(Ordering::Relaxed)).then_some(bins);
+        }
+    }
+
+    let mut bins = Bins::with_color_planes(256, color_planes, planes.len(), 1);
+    stream_composite(source, whole(w, h), ROWS, |_, chunk| {
+        if cancel.load(Ordering::Relaxed) {
+            return;
+        }
+        let count = chunk.width as usize * chunk.height as usize;
+        if chunk.data.len() < 4 * count {
+            return;
+        }
+        let rgb = &chunk.data[..3 * count];
+        let encoded = plates::encode_rgb(mode, doc, rgb);
+        let unit = bins.unit();
+        let colors = plates::source_channels(mode);
+        let has_luma = mode == ColorMode::Cmyk;
+        for i in 0..count {
+            if chunk.data[3 * count + i] == 0 {
+                continue;
+            }
+            let mut plate_levels = [0usize; 4];
+            for (c, level) in plate_levels.iter_mut().enumerate().take(colors) {
+                *level = usize::from(encoded[c * count + i]) * unit;
+            }
+            let luma = if has_luma {
+                usize::from(rec601_luma(rgb[i], rgb[count + i], rgb[2 * count + i])) * unit
+            } else {
+                0
+            };
+            plates::add_source_pixel(&mut bins, mode, plate_levels, luma);
+        }
+    });
     for (i, plane) in planes.iter().enumerate() {
         bins.add_extra(i, plane);
     }

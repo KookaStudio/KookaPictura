@@ -92,7 +92,7 @@ pub fn cmyk_to_rgb(cmyk: &[u8]) -> Vec<u8> {
 /// planar planes become `[R, G, B, 255]` (a full black plate, i.e. no black), so
 /// `cmyk_to_rgb(rgb_to_cmyk(rgb)) == rgb` byte for byte (`v * 255 / 255 == v`).
 /// This is stronger than the Lab inverse, which quantizes the 8-bit Lab bytes.
-pub(crate) fn rgb_to_cmyk(rgb: &[u8]) -> Vec<u8> {
+pub fn rgb_to_cmyk(rgb: &[u8]) -> Vec<u8> {
     let plane = rgb.len() / 3;
     let (r, rest) = rgb.split_at(plane);
     let (g, b) = rest.split_at(plane);

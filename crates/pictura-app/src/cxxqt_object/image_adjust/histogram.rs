@@ -4,6 +4,7 @@
 
 mod compute;
 mod imp;
+mod plates;
 mod source;
 mod stats;
 

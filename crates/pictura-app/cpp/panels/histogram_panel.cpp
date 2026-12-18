@@ -28,6 +28,8 @@ namespace {
 
 const QColor kNeutral(220, 220, 220);
 const QColor kHues[3] = {QColor(230, 90, 90), QColor(90, 220, 90), QColor(90, 130, 240)};
+const QColor kCmykHues[4] = {QColor(90, 220, 220), QColor(220, 90, 220),
+                             QColor(230, 220, 90), QColor(120, 120, 150)};
 
 QToolButton* toolButton(QWidget* parent, const QString& name, const QString& iconId,
                         const QString& tip)
@@ -81,7 +83,7 @@ HistogramPanel::HistogramPanel(QWidget* parent)
     auto* plots = new QVBoxLayout(channelHost_);
     plots->setContentsMargins(0, 0, 0, 0);
     plots->setSpacing(2);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         auto* plot = new HistogramView(channelHost_);
         plot->setObjectName(QStringLiteral("histogramChannelPlot%1").arg(i));
         plot->setMinimumHeight(40);
@@ -195,7 +197,7 @@ void HistogramPanel::poll()
 void HistogramPanel::land(const QVector<quint64>& data)
 {
     levels_ = int(data[0]);
-    const int planes = 4 + int(data[1]);
+    const int planes = colorPlaneCount() + int(data[1]);
     pixels_ = data[2];
     cacheLevel_ = int(data[3]);
     planes_.resize(planes);
@@ -227,12 +229,35 @@ bool HistogramPanel::grayscale() const
     return documentMode_ == QStringLiteral("grayscale");
 }
 
+bool HistogramPanel::cmyk() const
+{
+    return documentMode_ == QStringLiteral("cmyk");
+}
+
+bool HistogramPanel::lab() const
+{
+    return documentMode_ == QStringLiteral("lab");
+}
+
+int HistogramPanel::colorPlaneCount() const
+{
+    if (cmyk()) {
+        return 5;
+    }
+    return lab() ? 3 : 4;
+}
+
+int HistogramPanel::compositePlaneCount() const
+{
+    return cmyk() ? 4 : 3;
+}
+
 void HistogramPanel::rebuildChannels()
 {
     QString mode;
     QStringList extras;
     if (view_ && view_->has_document()) {
-        mode = document_api::documentMode(*view_);
+        mode = channels_mode(*view_);
         for (const QString& name : channels_alpha_names(*view_)) {
             extras.append(name);
         }
@@ -240,13 +265,25 @@ void HistogramPanel::rebuildChannels()
     if (mode == documentMode_ && extras == extraNames_ && channel_->count() > 0) {
         return;
     }
-    const QVariant kept = channel_->currentData();
+    const QVariant kept = mode == documentMode_ ? channel_->currentData() : QVariant();
     documentMode_ = mode;
     extraNames_ = extras;
     const QSignalBlocker blocker(channel_);
     channel_->clear();
     if (grayscale()) {
         channel_->addItem(tr("Gray"), 0);
+    } else if (cmyk()) {
+        channel_->addItem(tr("Composite"), RgbComposite);
+        channel_->addItem(tr("Cyan"), 0);
+        channel_->addItem(tr("Magenta"), 1);
+        channel_->addItem(tr("Yellow"), 2);
+        channel_->addItem(tr("Black"), 3);
+        channel_->addItem(tr("Luminosity"), 4);
+        channel_->addItem(tr("Colors"), Colors);
+    } else if (lab()) {
+        channel_->addItem(tr("Lightness"), 0);
+        channel_->addItem(tr("a"), 1);
+        channel_->addItem(tr("b"), 2);
     } else {
         channel_->addItem(tr("RGB"), RgbComposite);
         channel_->addItem(tr("Red"), 0);
@@ -256,10 +293,11 @@ void HistogramPanel::rebuildChannels()
         channel_->addItem(tr("Colors"), Colors);
     }
     for (int i = 0; i < extras.size(); ++i) {
-        channel_->addItem(extras.at(i), 4 + i);
+        channel_->addItem(extras.at(i), colorPlaneCount() + i);
     }
+    const int fallback = grayscale() ? 0 : lab() ? 0 : Colors;
     const int index = kept.isValid() ? channel_->findData(kept) : -1;
-    channel_->setCurrentIndex(index >= 0 ? index : channel_->findData(grayscale() ? 0 : Colors));
+    channel_->setCurrentIndex(index >= 0 ? index : channel_->findData(fallback));
 }
 
 void HistogramPanel::updateSource()
@@ -324,7 +362,7 @@ void HistogramPanel::layoutForView()
 int HistogramPanel::channelCode() const
 {
     const QVariant data = channel_->currentData();
-    return data.isValid() ? data.toInt() : (grayscale() ? 0 : Colors);
+    return data.isValid() ? data.toInt() : (grayscale() || lab() ? 0 : Colors);
 }
 
 QVector<quint32> HistogramPanel::display(const QVector<quint64>& bins) const
@@ -341,7 +379,8 @@ QVector<quint32> HistogramPanel::display(const QVector<quint64>& bins) const
 QVector<quint64> HistogramPanel::composite() const
 {
     QVector<quint64> sum(levels_, 0);
-    for (int plane = 0; plane < 3 && plane < planes_.size(); ++plane) {
+    const int count = std::min(compositePlaneCount(), int(planes_.size()));
+    for (int plane = 0; plane < count; ++plane) {
         for (int i = 0; i < levels_; ++i) {
             sum[i] += planes_[plane][i];
         }
@@ -349,14 +388,25 @@ QVector<quint64> HistogramPanel::composite() const
     return sum;
 }
 
+QColor HistogramPanel::channelHue(int plane) const
+{
+    if (cmyk()) {
+        return plane >= 0 && plane < 4 ? kCmykHues[plane] : kNeutral;
+    }
+    if (!grayscale() && !lab() && plane >= 0 && plane < 3) {
+        return kHues[plane];
+    }
+    return kNeutral;
+}
+
 QColor HistogramPanel::planeColor(int plane) const
 {
-    return showColor_ && !grayscale() && plane >= 0 && plane < 3 ? kHues[plane] : kNeutral;
+    return showColor_ ? channelHue(plane) : kNeutral;
 }
 
 void HistogramPanel::applyChannel()
 {
-    if (planes_.size() < 4) {
+    if (planes_.size() < colorPlaneCount()) {
         histogram_->clear();
         for (HistogramView* plot : channelPlots_) {
             plot->clear();
@@ -367,8 +417,9 @@ void HistogramPanel::applyChannel()
     const int code = channelCode();
     QVector<HistogramView::Series> top;
     if (code == Colors) {
-        for (int plane = 0; plane < 3; ++plane) {
-            top.append({display(planes_[plane]), kHues[plane]});
+        const int count = std::min(compositePlaneCount(), int(planes_.size()));
+        for (int plane = 0; plane < count; ++plane) {
+            top.append({display(planes_[plane]), channelHue(plane)});
         }
     } else if (code == RgbComposite) {
         top.append({display(composite()), kNeutral});
@@ -376,7 +427,7 @@ void HistogramPanel::applyChannel()
         top.append({display(planes_[code]), planeColor(code)});
     }
     histogram_->setSeries(top);
-    const int colorPlanes = grayscale() ? 1 : 3;
+    const int colorPlanes = grayscale() ? 1 : cmyk() ? 4 : 3;
     for (int plot = 0; plot < channelPlots_.size(); ++plot) {
         HistogramView* view = channelPlots_[plot];
         view->setVisible(plot < colorPlanes);
@@ -389,7 +440,7 @@ void HistogramPanel::applyChannel()
 
 void HistogramPanel::updateStats()
 {
-    if (planes_.size() < 4 || levels_ <= 0) {
+    if (planes_.size() < colorPlaneCount() || levels_ <= 0) {
         stats_->clear();
         return;
     }
@@ -402,7 +453,7 @@ void HistogramPanel::updateStats()
     }
     const auto values = histogram_stats(
         ::rust::Slice<const std::uint64_t>(reinterpret_cast<const std::uint64_t*>(bins.constData()),
-                                         size_t(bins.size())), summed ? 3.0 : 1.0,
+                                         size_t(bins.size())), summed ? double(compositePlaneCount()) : 1.0,
         first_, last_);
     stats_->setStats(QVector<double>(values.begin(), values.end()), first_, last_, cacheLevel_,
                      levels_ > 256);

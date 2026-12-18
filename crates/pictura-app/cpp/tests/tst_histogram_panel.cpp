@@ -11,6 +11,7 @@
 #include "localization.h"
 #include "panels/histogram_panel.h"
 #include "panels/layers_panel.h"
+#include "api/document_bridge.h"
 #include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
@@ -32,6 +33,8 @@ private slots:
     void compactViewKeepsChannel();
     void rgbChannelMenu();
     void grayChannelMenu();
+    void cmykChannelMenu();
+    void labChannelMenu();
     void alphaChannelSelectable();
     void allChannelsMenuDrivesTopmost();
     void channelColorPersistsInCompact();
@@ -268,6 +271,64 @@ void HistogramPanelTest::grayChannelMenu()
     QCOMPARE(panel_->channelLabelsForTest(), QStringList({QStringLiteral("Gray")}));
     QCOMPARE(panel_->channelLabelForTest(), QStringLiteral("Gray"));
     QCOMPARE(panel_->topBinForTest(255), 256u);
+}
+
+void HistogramPanelTest::cmykChannelMenu()
+{
+    QVERIFY(openDocument());
+    panel_->setViewMode(Mode::Expanded);
+    selectChannel(QStringLiteral("Luminosity"));
+    QVERIFY(pictura::convert_image_mode(*view_, QStringLiteral("cmyk")));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+
+    QCOMPARE(panel_->channelLabelsForTest(),
+             QStringList({QStringLiteral("Composite"), QStringLiteral("Cyan"),
+                          QStringLiteral("Magenta"), QStringLiteral("Yellow"),
+                          QStringLiteral("Black"), QStringLiteral("Luminosity"),
+                          QStringLiteral("Colors")}));
+    QCOMPARE(panel_->channelLabelForTest(), QStringLiteral("Colors"));
+    QCOMPARE(panel_->seriesCountForTest(), 4);
+
+    selectChannel(QStringLiteral("Cyan"));
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    quint64 total = 0;
+    for (int level = 0; level < 256; ++level) {
+        total += panel_->topBinForTest(level);
+    }
+    QCOMPARE(total, quint64(256));
+
+    panel_->setViewMode(Mode::AllChannels);
+    QCOMPARE(panel_->channelPlotCountForTest(), 4);
+}
+
+void HistogramPanelTest::labChannelMenu()
+{
+    QVERIFY(openDocument());
+    QVERIFY(pictura::convert_image_mode(*view_, QStringLiteral("lab")));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+
+    QCOMPARE(panel_->channelLabelsForTest(),
+             QStringList({QStringLiteral("Lightness"), QStringLiteral("a"),
+                          QStringLiteral("b")}));
+    QCOMPARE(panel_->channelLabelForTest(), QStringLiteral("Lightness"));
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    panel_->setShowChannelsInColor(true);
+    QCOMPARE(panel_->seriesColorsForTest().value(0).name(), QStringLiteral("#dcdcdc"));
+    panel_->setShowChannelsInColor(false);
+    QCOMPARE(panel_->statForTest(Field::Pixels), number(256.0, 0));
+    QVERIFY(!panel_->statForTest(Field::Mean).isEmpty());
+
+    selectChannel(QStringLiteral("a"));
+    quint64 total = 0;
+    for (int level = 0; level < 256; ++level) {
+        total += panel_->topBinForTest(level);
+    }
+    QCOMPARE(total, quint64(256));
+
+    panel_->setViewMode(Mode::AllChannels);
+    QCOMPARE(panel_->channelPlotCountForTest(), 3);
 }
 
 void HistogramPanelTest::alphaChannelSelectable()

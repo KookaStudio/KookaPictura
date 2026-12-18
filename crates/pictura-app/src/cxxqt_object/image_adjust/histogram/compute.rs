@@ -4,7 +4,7 @@
 use pictura_codec::hdr_preview::PreviewOptions;
 use pictura_core::{rec601_luma, PixelBuffer};
 
-/// Red, green, blue, and luminosity come first in every result.
+/// Red, green, blue, and luminosity come first in an RGB result.
 pub(in crate::cxxqt_object) const COLOR_PLANES: usize = 4;
 
 /// Counts per channel. `levels` is 256, or 65,536 for a native 16-bit read.
@@ -14,25 +14,41 @@ pub(in crate::cxxqt_object) struct Bins {
     pub(in crate::cxxqt_object) planes: Vec<Vec<u64>>,
     pub(in crate::cxxqt_object) pixels: u64,
     pub(in crate::cxxqt_object) cache_level: u8,
+    color_planes: usize,
 }
 
 impl Bins {
     pub(in crate::cxxqt_object) fn new(levels: usize, extras: usize, cache_level: u8) -> Self {
+        Self::with_color_planes(levels, COLOR_PLANES, extras, cache_level)
+    }
+
+    pub(in crate::cxxqt_object) fn with_color_planes(
+        levels: usize,
+        color_planes: usize,
+        extras: usize,
+        cache_level: u8,
+    ) -> Self {
         Self {
             levels,
-            planes: vec![vec![0; levels]; COLOR_PLANES + extras],
+            planes: vec![vec![0; levels]; color_planes + extras],
             pixels: 0,
             cache_level,
+            color_planes,
         }
     }
 
     /// The level an 8-bit value lands at: 1, or 257 so 255 reaches 65,535.
-    fn unit(&self) -> usize {
+    pub(in crate::cxxqt_object) fn unit(&self) -> usize {
         (self.levels - 1) / 255
     }
 
     fn add(&mut self, rgbl: [usize; 4]) {
-        for (plane, level) in self.planes.iter_mut().zip(rgbl) {
+        self.add_levels(&rgbl);
+    }
+
+    /// Count one pixel at `levels` for each color plane, in plane order.
+    pub(in crate::cxxqt_object) fn add_levels(&mut self, levels: &[usize]) {
+        for (plane, &level) in self.planes.iter_mut().zip(levels) {
             plane[level] += 1;
         }
         self.pixels += 1;
@@ -43,7 +59,7 @@ impl Bins {
         let mut out = Vec::with_capacity(4 + self.planes.len() * self.levels);
         out.extend([
             self.levels as u64,
-            (self.planes.len() - COLOR_PLANES) as u64,
+            (self.planes.len() - self.color_planes) as u64,
             self.pixels,
             u64::from(self.cache_level),
         ]);
@@ -129,7 +145,7 @@ impl Bins {
     /// Extra channel `index` (0-based after the color planes).
     pub(in crate::cxxqt_object) fn add_extra(&mut self, index: usize, plane: &[u8]) {
         let unit = self.unit();
-        if let Some(counts) = self.planes.get_mut(COLOR_PLANES + index) {
+        if let Some(counts) = self.planes.get_mut(self.color_planes + index) {
             for &v in plane {
                 counts[usize::from(v) * unit] += 1;
             }
@@ -138,7 +154,7 @@ impl Bins {
 }
 
 /// Rec. 601 luma on 16-bit samples, the 8-bit rule's weights.
-fn luma16(r: u16, g: u16, b: u16) -> u16 {
+pub(in crate::cxxqt_object) fn luma16(r: u16, g: u16, b: u16) -> u16 {
     (0.299 * f64::from(r) + 0.587 * f64::from(g) + 0.114 * f64::from(b))
         .round()
         .clamp(0.0, 65535.0) as u16
