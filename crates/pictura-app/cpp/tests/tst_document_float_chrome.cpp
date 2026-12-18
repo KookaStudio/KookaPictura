@@ -92,6 +92,7 @@ private slots:
     void floatingDocumentHasFocus();
     void cyclingMovesFocusEmphasis();
     void dockingKeepsFocusEmphasis();
+    void closingFloatFocusesRemainingTab();
     void tileHeadersFollowFocus();
     void themeGreysUnfocusedLabels();
     void singleDocumentFloatHasNoTabs();
@@ -388,6 +389,24 @@ void DocumentFloatChromeTest::dockingKeepsFocusEmphasis()
     QVERIFY(trigger(*window_, kConsolidate));
     QCOMPARE(window_->activeDocumentIndex(), 1);
     QVERIFY(hasFocusStyle(strip));
+}
+
+void DocumentFloatChromeTest::closingFloatFocusesRemainingTab()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    window_->setActiveDocumentIndex(1);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+    QVERIFY(!hasFocusStyle(strip));
+
+    window_->closeDocument(1, false);
+    QCoreApplication::processEvents();
+    QCOMPARE(window_->documentCount(), 1);
+    QCOMPARE(window_->activeDocumentIndex(), 0);
+    QVERIFY(hasFocusStyle(strip));
+    QVERIFY(paintTabAsSelected(strip, strip->currentIndex()));
 }
 
 void DocumentFloatChromeTest::tileHeadersFollowFocus()

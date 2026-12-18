@@ -7,8 +7,9 @@ SHALL be regular weight and greyed: the tab strip's tabs, each floating
 window's header and tabs, and each tile header. The focused document is the
 active document window. While a floating window or a tile holds it, the tab
 strip's selected tab SHALL be greyed as well. The emphasis SHALL follow every
-change of the active document, including `Ctrl+Tab` cycling and moving a
-window between the tab strip, a floating window and a tile.
+change of the active document, including `Ctrl+Tab` cycling, closing a
+window, and moving a window between the tab strip, a floating window and a
+tile.
 
 #### Scenario: A tabbed document has focus [dtw_focus_tab]
 - **WHEN** one document is tabbed and another floats, and the tabbed one is
@@ -28,6 +29,11 @@ window between the tab strip, a floating window and a tile.
 #### Scenario: Docking keeps the emphasis on the moved document [dtw_focus_dock]
 - **WHEN** the active floating document is docked into the tab strip
 - **THEN** the tab strip is marked focused
+
+#### Scenario: Closing the focused floating document [dtw_focus_close]
+- **WHEN** a document is tabbed and the focused document floats, and the
+  floating document is closed
+- **THEN** the tabbed document becomes active and its tab reads bold again
 
 #### Scenario: Tile headers [dtw_focus_tile]
 - **WHEN** documents are tiled and one pane is activated

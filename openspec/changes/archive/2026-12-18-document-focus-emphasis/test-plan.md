@@ -12,6 +12,7 @@ readable from a widget.
 | `dtw_focus_float` | Same setup; activate the floating document. | Float title weight Bold; strip `documentFocus` false; the strip's current tab paints unselected. | `tst_document_float_chrome::floatingDocumentHasFocus` |
 | `dtw_focus_cycle` | Tabbed + floating; send `Ctrl+Tab` from the active canvas. | The emphasis moves to the other document and back; the strip's font is unchanged (no repolish). | `tst_document_float_chrome::cyclingMovesFocusEmphasis` |
 | `dtw_focus_dock` | Float the active document, then Consolidate All to Tabs. | Strip `documentFocus` true. | `tst_document_float_chrome::dockingKeepsFocusEmphasis` |
+| `dtw_focus_close` | Tabbed + floating, float active; close the floating document. | Document 0 active; strip `documentFocus` true; its current tab paints selected. | `tst_document_float_chrome::closingFloatFocusesRemainingTab` |
 | `dtw_focus_tile` | Three documents, Tile; activate pane 2 by pressing its header. | Pane 2 title Bold; others Normal. | `tst_document_float_chrome::tileHeadersFollowFocus` |
 | `dtw_focus_theme` | Read the application style sheet. | It holds the `:!selected` rules of both tab bars and the unfocused-title rule. | `tst_document_float_chrome::themeGreysUnfocusedLabels` |
 | `dtw_float_single_no_tabs` | Float one document. | Float tab strip hidden; the header names the document (`Untitled-…`, same as the window title). | `tst_document_float_chrome::singleDocumentFloatHasNoTabs` |

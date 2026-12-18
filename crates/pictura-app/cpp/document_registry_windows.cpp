@@ -636,6 +636,7 @@ void DocumentRegistry::detachWindows(const QList<DocWindow*>& windows)
         DocWindow* current = windowAtTab(tabs_->currentIndex());
         activeWindow_ = current ? current : windows_.first();
     }
+    syncDocumentFocus();
     if (hooks_.fullScreen && hooks_.fullScreen()) {
         syncScreenModeWindows();
     }
