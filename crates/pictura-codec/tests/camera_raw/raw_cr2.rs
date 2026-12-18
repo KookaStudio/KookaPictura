@@ -4,8 +4,8 @@
 //! camera files.
 
 use pictura_codec::{
-    demosaic, raw_ifd0_offset, read_dng, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix,
-    DemosaicMethod, DngImage, ImageBudget, PsdError, RawFormat,
+    demosaic, is_cr2_sraw, raw_ifd0_offset, read_dng, read_raw, sniff_raw, sniff_raw_ifd0,
+    sniff_raw_prefix, DemosaicMethod, DngImage, ImageBudget, PsdError, RawFormat,
 };
 
 #[allow(dead_code)]
@@ -446,6 +446,10 @@ fn cr2_corpus_reads_when_present() {
             "{}",
             path.display()
         );
+        // Small raws have no plane; `raw_cr2_sraw` reads them.
+        if is_cr2_sraw(&bytes) {
+            continue;
+        }
         let image = read(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let first = image.samples[0];
         assert!(

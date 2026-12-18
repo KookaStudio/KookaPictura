@@ -6,7 +6,7 @@
 //! balance. CR3 (`cr3.rs`) shares the maker-note readers.
 
 use super::levels::{self, Area, Levels};
-use super::tiff::Tiff;
+use super::tiff::{Ifd, Tiff};
 use super::vendor::{camera_color, coord, maker_note_ifd, masked_black};
 use super::{
     ljpeg, to_usize, CfaPattern, DngCrop, DngImage, Tags, COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH,
@@ -15,10 +15,10 @@ use super::{
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
 
-const MODEL: u16 = 272;
+pub(super) const MODEL: u16 = 272;
 const SLICES: u16 = 0xC640;
 const SENSOR_INFO: u16 = 0x00E0;
-const COLOR_DATA: u16 = 0x4001;
+pub(super) const COLOR_DATA: u16 = 0x4001;
 const OLD_JPEG: u64 = 6;
 
 fn invalid(what: &str) -> PsdError {
@@ -202,27 +202,12 @@ pub(super) fn as_shot_neutral(note: Option<&Tags>) -> Result<Option<[f64; 3]>, P
     Ok(Some([g / r, 1.0, g / b]))
 }
 
-/// Reads a CR2's sensor plane, normalized and cropped to its active area.
-// White is the frame's precision ceiling: Canon files store clipped
-// photosites there, above the white levels ColorData records, which are
-// not read (#1587).
-// ponytail: the black is one mean per CFA position.
-pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError> {
-    if !is_cr2(bytes) {
-        return Err(invalid("not a CR2 header"));
-    }
-    let (tiff, first) = Tiff::parse(bytes)?;
-    let ifd0 = tiff.ifd(first)?;
-    let ifd0 = Tags {
-        tiff: &tiff,
-        ifd: &ifd0,
-    };
-    let raw_at = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]);
-    let raw = tiff.ifd(raw_at as u64)?;
-    let tags = Tags {
-        tiff: &tiff,
-        ifd: &raw,
-    };
+/// The raw IFD named at byte 12 and its lossless JPEG strip; any compression
+/// but 6 is refused as unsupported.
+pub(super) fn raw_strip<'a>(bytes: &'a [u8], tiff: &Tiff<'a>) -> Result<(Ifd, &'a [u8]), PsdError> {
+    let at = bytes.get(12..16).ok_or(PsdError::Truncated)?;
+    let raw = tiff.ifd(u32::from_le_bytes([at[0], at[1], at[2], at[3]]) as u64)?;
+    let tags = Tags { tiff, ifd: &raw };
     let compression = tags.uint(COMPRESSION)?.unwrap_or(1);
     if compression != OLD_JPEG {
         return Err(PsdError::Unsupported(format!(
@@ -241,6 +226,29 @@ pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, P
         .checked_add(len)
         .and_then(|end| bytes.get(start..end))
         .ok_or(PsdError::Truncated)?;
+    Ok((raw, data))
+}
+
+/// Reads a CR2's sensor plane, normalized and cropped to its active area.
+// White is the frame's precision ceiling: Canon files store clipped
+// photosites there, above the white levels ColorData records, which are
+// not read (#1587).
+// ponytail: the black is one mean per CFA position.
+pub(super) fn read_cr2(bytes: &[u8], budget: &ImageBudget) -> Result<DngImage, PsdError> {
+    if !is_cr2(bytes) {
+        return Err(invalid("not a CR2 header"));
+    }
+    let (tiff, first) = Tiff::parse(bytes)?;
+    let ifd0 = tiff.ifd(first)?;
+    let ifd0 = Tags {
+        tiff: &tiff,
+        ifd: &ifd0,
+    };
+    let (raw, data) = raw_strip(bytes, &tiff)?;
+    let tags = Tags {
+        tiff: &tiff,
+        ifd: &raw,
+    };
 
     let (precision, frame_w, frame_h, components) = ljpeg::frame(data)?;
     let note = maker_note_ifd(&ifd0)?;

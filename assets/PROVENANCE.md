@@ -386,6 +386,26 @@ The port was checked bit-exact against LibRaw 0.22.1's unpacked sensor data
 (through rawpy) on 52 sample files from 29 bodies (raw.pixls.us, not
 committed).
 
+## Canon sRAW / mRAW decode (`crates/pictura-codec/src/dng/cr2_sraw.rs`, subsampled scan in `ljpeg.rs`)
+
+**Ported code, not an independent implementation.** By owner decision
+(#1875) Canon's small-raw decode is ported openly from LibRaw 0.22.1
+(Source: https://github.com/LibRaw/LibRaw, tag `0.22.1`, commit
+b860248a89d9082b8e0a1e202e516f46af9adb29): the subsampled lossless JPEG
+row decode with its chained luma prediction (`ljpeg_start`, `ljpeg_row`) and
+`canon_sraw_load_raw` (unit placement by CR2 slice, chroma interpolation,
+the two YCbCr-to-RGB conversions and the hue rule) in
+`src/decoders/decoders_dcraw.cpp`, the `sRAW_WB` ColorData reader in
+`src/metadata/canon.cpp`, and the sRAW size rules in
+`src/metadata/identify.cpp` and `src/utils/open.cpp`. LibRaw is
+dual-licensed **LGPL-2.1** or **CDDL-1.0**; the port takes the LGPL-2.1 and
+is distributed under **GPL-3.0-or-later** as LGPL-2.1 section 3 permits. The
+files carry LibRaw's copyright notice (Copyright 2019-2025 LibRaw LLC;
+dcraw.c copyright 1997-2018 by Dave Coffin). The port was checked sample for sample against
+LibRaw 0.22.1's `raw_image_visible` (through rawpy) on 33 sRAW and mRAW
+files from 16 bodies, EOS 40D to EOS 80D (raw.pixls.us and the owner's
+EOS 7D samples, not committed).
+
 ## Canon CR3 container (`crates/pictura-codec/src/dng/cr3.rs`)
 
 The box walk follows ISO/IEC 14496-12 and public write-ups of the CR3
