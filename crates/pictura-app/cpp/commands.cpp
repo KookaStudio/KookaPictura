@@ -144,7 +144,7 @@ CommandRegistry::CommandRegistry(QObject* parent) : QObject(parent) {}
 void CommandRegistry::add(const CommandSpec& spec)
 {
     entries_.push_back(Entry{spec, nullptr, bindingList(spec.shortcut),
-                             bindingList(spec.shortcut), commandDisplayText(spec.label), {}});
+                             bindingList(spec.shortcut), commandDisplayText(spec.label), true, {}});
 }
 
 void CommandRegistry::add(const QString& id, const QStringList& path, const QString& label,
@@ -157,14 +157,14 @@ void CommandRegistry::add(const QString& id, const QStringList& path, const QStr
     spec.shortcut = shortcut;
     spec.implemented = implemented;
     entries_.push_back(Entry{spec, nullptr, bindingList(shortcut),
-                             bindingList(shortcut), commandDisplayText(spec.label), {}});
+                             bindingList(shortcut), commandDisplayText(spec.label), true, {}});
 }
 
 void CommandRegistry::addSeparator(const QStringList& path)
 {
     CommandSpec spec;
     spec.path = path;
-    entries_.push_back(Entry{spec, nullptr, {}, {}, {}, {}});
+    entries_.push_back(Entry{spec, nullptr, {}, {}, {}, true, {}});
 }
 
 void CommandRegistry::setHandler(const QString& id, std::function<void()> handler)
@@ -451,6 +451,7 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
 {
     menuBar_ = menuBar;
     menus_.clear();
+    menuPaths_.clear();
     if (!menuBar_) {
         return;
     }
@@ -498,6 +499,7 @@ void CommandRegistry::buildMenuBar(QMenuBar* menuBar)
                 const QString title = commandDisplayText(path.at(i));
                 menu = parent ? parent->addMenu(title) : menuBar->addMenu(title);
                 menus_.insert(key, menu);
+                menuPaths_.insert(key, path.mid(0, i + 1));
                 connect(menu, &QMenu::aboutToShow, this, &CommandRegistry::refresh);
             }
             parent = menu;
@@ -521,6 +523,7 @@ QAction* CommandRegistry::createMenuAction(Entry& entry, QMenu* menu, QAction* b
 {
     auto* item = new QAction(entry.displayLabel, menu);
     item->setData(entry.spec.id);
+    item->setProperty("picturaUserLabel", !entry.translatable);
     item->setShortcuts(entry.shortcuts);
     item->setCheckable(entry.spec.checkable);
     const QString id = entry.spec.id;
@@ -541,7 +544,7 @@ void CommandRegistry::insertAfter(const CommandSpec& spec, const QString& afterI
     const auto inserted = entries_.insert(
         entries_.begin() + static_cast<std::ptrdiff_t>(index),
         Entry{spec, nullptr, bindingList(spec.shortcut), bindingList(spec.shortcut),
-              commandDisplayText(spec.label), {}});
+              QString(spec.label).replace(QLatin1Char('&'), QStringLiteral("&&")), false, {}});
     Entry& entry = *inserted;
     const QStringList parentPath = spec.path.mid(0, spec.path.size() - 1);
     if (QMenu* parent = parentPath.isEmpty() ? nullptr : menu(parentPath)) {
@@ -595,11 +598,13 @@ void CommandRegistry::setLabel(const QString& id, const QString& label)
             continue;
         }
         entry.spec.label = label;
+        entry.translatable = false;
         if (!entry.spec.path.isEmpty()) {
             entry.spec.path.last() = label;
         }
         entry.displayLabel = QString(label).replace(QLatin1Char('&'), QStringLiteral("&&"));
         if (entry.action) {
+            entry.action->setProperty("picturaUserLabel", true);
             entry.action->setText(entry.displayLabel);
         }
         return;
@@ -702,6 +707,24 @@ bool recordsOutsideDispatch(const QString& id)
     return kExcluded.contains(id) || id.startsWith(QStringLiteral("edit.transform."));
 }
 } // namespace
+
+void CommandRegistry::retranslate()
+{
+    for (Entry& entry : entries_) {
+        if (entry.spec.id.isEmpty() || !entry.translatable || entry.separator) {
+            continue;
+        }
+        entry.displayLabel = commandDisplayText(entry.spec.label);
+    }
+    for (auto it = menuPaths_.cbegin(); it != menuPaths_.cend(); ++it) {
+        QMenu* menu = menus_.value(it.key());
+        if (!menu || it.value().isEmpty()) {
+            continue;
+        }
+        menu->setTitle(commandDisplayText(it.value().last()));
+    }
+    refresh();
+}
 
 bool CommandRegistry::dispatch(const QString& id)
 {
