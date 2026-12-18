@@ -910,6 +910,11 @@ mod drag;
 
 pub use drag::{can_move_layer_effects, move_layer_effects};
 
+#[path = "layer_style_bar.rs"]
+mod bar;
+
+pub use bar::{edit_layer_style_list, layer_style_field_default, layer_style_field_names};
+
 /// Scale every pixel-sized effect parameter (and the overlay scales) on the
 /// layers at `paths` by `percent`, each clamped to its range. Returns how
 /// many layers changed.

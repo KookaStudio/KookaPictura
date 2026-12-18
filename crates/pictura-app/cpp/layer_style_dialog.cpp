@@ -2,6 +2,7 @@
 
 #include "blend_modes.h"
 #include "layer_style_contour.h"
+#include "layer_style_dialog_keys.h"
 #include "api/layers_api.h"
 #include "color_picker_dialog.h"
 #include "image_view.h"
@@ -41,30 +42,9 @@
 
 namespace pictura {
 
+using namespace layer_style_keys;
+
 namespace {
-
-QString effectKind(const QString& key)
-{
-    return key.section(QLatin1Char('#'), 0, 0);
-}
-
-int effectIndex(const QString& key)
-{
-    return key.section(QLatin1Char('#'), 1, 1).toInt();
-}
-
-QString instanceKey(const QString& kind, int index)
-{
-    return index == 0 ? kind : kind + QLatin1Char('#') + QString::number(index);
-}
-
-QString enabledKey(const QString& row)
-{
-    if (row == QLatin1String("@contour")) return QStringLiteral("bevel.edgeContourOn");
-    if (row == QLatin1String("@texture")) return QStringLiteral("bevel.textureOn");
-    return row.isEmpty() || row.startsWith(QLatin1Char('@')) ? QString()
-                                                           : row + QStringLiteral(".on");
-}
 
 QColor unpack(double packed)
 {
@@ -174,7 +154,9 @@ LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const
     outer->addWidget(list_);
 
     pages_ = new QStackedWidget;
-    outer->addWidget(pages_, 1);
+    auto* pageColumn = new QVBoxLayout;
+    pageColumn->addWidget(pages_, 1);
+    outer->addLayout(pageColumn, 1);
 
     auto* buttons = new QVBoxLayout;
     auto* ok = new QPushButton(tr("OK"));
@@ -202,31 +184,7 @@ LayerStyleDialog::LayerStyleDialog(PictureView* view, const QString& path, const
     outer->addLayout(buttons);
 
     if (!blendingOnly_) {
-        auto* footer = new QHBoxLayout;
-        shell->addLayout(footer);
-        auto* visible = new QToolButton(this);
-        visible->setObjectName(QStringLiteral("layerStyleEffects"));
-        visible->setText(tr("Effects"));
-        visible->setPopupMode(QToolButton::InstantPopup);
-        auto* menu = new QMenu(visible);
-        visible->setMenu(menu);
-        connect(menu, &QMenu::aboutToShow, this, [this, menu] { populateVisibility(menu); });
-        footer->addWidget(visible);
-        footer->addStretch();
-        const auto action = [this, footer](const QString& label, const char* name, const char* command) {
-            auto* button = new QPushButton(label, this);
-            button->setAutoDefault(false);
-            button->setObjectName(QLatin1String(name));
-            footer->addWidget(button);
-            connect(button, &QPushButton::clicked, this, [this, command] {
-                editInstances(QLatin1String(command));
-            });
-            return button;
-        };
-        add_ = action(tr("+ Add effect"), "layerStyleAddEffect", "add");
-        earlier_ = action(tr("Move up"), "layerStyleMoveUp", "up");
-        later_ = action(tr("Move down"), "layerStyleMoveDown", "down");
-        remove_ = action(tr("Remove"), "layerStyleRemoveEffect", "delete");
+        buildControlBar(shell, pageColumn);
     }
 
     rebuildPages();
@@ -286,7 +244,10 @@ void LayerStyleDialog::rebuildPages()
     addEffect(QStringLiteral("outerGlow"), tr("Outer Glow"), buildGlowPage(QStringLiteral("outerGlow"), false));
     repeat(QStringLiteral("dropShadow"), [this](const QString& key) { return buildShadowPage(key, false); });
 
-    const int row = qMax(0, keys_.indexOf(selected));
+    // A removed instance falls back to its type's first row.
+    int row = keys_.indexOf(selected);
+    if (row < 0) row = keys_.indexOf(effectKind(selected));
+    row = qMax(0, row);
     list_->setCurrentRow(row);
     pages_->setCurrentIndex(row);
     refreshFooter();
@@ -347,62 +308,6 @@ void LayerStyleDialog::saveStyle()
     QString error;
     if (!PresetStore::current().append(PresetType::Styles, {row}, &error)) {
         QMessageBox::warning(this, tr("New Style"), error);
-    }
-}
-
-void LayerStyleDialog::refreshFooter()
-{
-    if (!add_) return;
-    const QString key = keys_.value(list_->currentRow());
-    const QString kind = effectKind(key);
-    const int index = effectIndex(key);
-    const bool repeat = kind == QLatin1String("stroke") || kind == QLatin1String("innerShadow")
-        || kind == QLatin1String("colorOverlay") || kind == QLatin1String("gradientOverlay")
-        || kind == QLatin1String("dropShadow");
-    const int count = repeat && view_ ? layer_style_instance_count(*view_, path_, kind) : -1;
-    add_->setEnabled(count >= 0 && count < 10);
-    add_->setToolTip(repeat && count < 0 ? tr("This layer has unsupported effect data") : QString());
-    earlier_->setEnabled(index > 0 && index < count);
-    later_->setEnabled(index + 1 < count);
-    remove_->setEnabled(index < count);
-}
-
-void LayerStyleDialog::editInstances(const QString& action)
-{
-    const QString key = keys_.value(list_->currentRow());
-    const QString kind = effectKind(key);
-    const int index = effectIndex(key);
-    if (!view_ || !layer_style_edit_instances(*view_, path_, kind, index, action)) return;
-    dirty_ = true;
-    const int count = layer_style_instance_count(*view_, path_, kind);
-    int next = index;
-    if (action == QLatin1String("add")) next = count - 1;
-    if (action == QLatin1String("up")) --next;
-    if (action == QLatin1String("down")) ++next;
-    next = qBound(0, next, qMax(0, count - 1));
-    rebuildPages();
-    list_->setCurrentRow(keys_.indexOf(instanceKey(kind, next)));
-}
-
-void LayerStyleDialog::populateVisibility(QMenu* menu)
-{
-    menu->clear();
-    auto* master = menu->addAction(tr("Show Effects"));
-    master->setCheckable(true);
-    master->setChecked(value(QStringLiteral("fx.visible")) >= 0.5);
-    master->setEnabled(view_ && layer_style_has(*view_, path_));
-    connect(master, &QAction::triggered, this, [this](bool visible) {
-        setValue(QStringLiteral("fx.visible"), visible ? 1.0 : 0.0);
-    });
-    menu->addSeparator();
-    for (int row = 0; row < keys_.size(); ++row) {
-        if (enabledKey(keys_.at(row)).isEmpty()) continue;
-        auto* action = menu->addAction(list_->item(row)->text().trimmed());
-        action->setCheckable(true);
-        action->setChecked(list_->item(row)->checkState() == Qt::Checked);
-        connect(action, &QAction::triggered, this, [this, row](bool visible) {
-            list_->item(row)->setCheckState(visible ? Qt::Checked : Qt::Unchecked);
-        });
     }
 }
 
@@ -558,6 +463,12 @@ void LayerStyleDialog::onListChanged(QListWidgetItem* item)
     const QString key = enabledKey(keys_.value(list_->row(item)));
     if (!key.isEmpty() && (item->flags() & Qt::ItemIsUserCheckable)) {
         const bool on = item->checkState() == Qt::Checked;
+        // Switching on an effect the style lacks starts it at the stored
+        // default; the pages show it once the list signal has returned.
+        const QString row = keys_.value(list_->row(item));
+        if (on && seedNewEffect(row.startsWith(QLatin1Char('@')) ? QStringLiteral("bevel") : row)) {
+            QMetaObject::invokeMethod(this, [this] { rebuildPages(); }, Qt::QueuedConnection);
+        }
         setValue(key, on ? 1.0 : 0.0);
         if (key == QLatin1String("bevel.edgeContourOn") || key == QLatin1String("bevel.textureOn")) {
             if (auto* box = pages_->findChild<QCheckBox*>(key)) box->setChecked(on);

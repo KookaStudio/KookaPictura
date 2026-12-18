@@ -57,7 +57,9 @@ pub(super) fn replace_instance(
     true
 }
 
-fn instances(layer: &Layer, kind: &str) -> Option<Vec<DescValue>> {
+/// A repeatable type's instances in order, or `None` when authoring them would
+/// alter data Pictura cannot read.
+pub(super) fn instances(layer: &Layer, kind: &str) -> Option<Vec<DescValue>> {
     let effect = effect_named(kind)?;
     let list = repeat_list_key(effect.key)?;
     if !styleable(layer) {
@@ -125,18 +127,29 @@ pub fn edit_layer_style_instances(
         _ => return false,
     }
     let mut top = style_items(layer);
-    // The type keeps its place among the other effects.
-    let at = top.iter().position(|(key, _)| key.as_slice() == effect.key);
-    top.retain(|(key, _)| key.as_slice() != effect.key && key.as_slice() != list);
+    put_instances(&mut top, effect.key, Some(list), values);
+    write_style(layer, top);
+    true
+}
+
+/// Replace a type's items in the effects object with `values`: the first as the
+/// type's own item, the rest in its `list` (repeatable types only). The type
+/// keeps its place among the other effects; no values removes it.
+pub(super) fn put_instances(
+    top: &mut Vec<(Vec<u8>, DescValue)>,
+    key: &[u8],
+    list: Option<&[u8]>,
+    values: Vec<DescValue>,
+) {
+    let at = top.iter().position(|(k, _)| k.as_slice() == key);
+    top.retain(|(k, _)| k.as_slice() != key && Some(k.as_slice()) != list);
     let mut values = values.into_iter();
     if let Some(first) = values.next() {
         let at = at.unwrap_or(top.len()).min(top.len());
-        top.insert(at, (effect.key.to_vec(), first));
+        top.insert(at, (key.to_vec(), first));
         let extra: Vec<_> = values.collect();
-        if !extra.is_empty() {
+        if let (Some(list), false) = (list, extra.is_empty()) {
             top.insert(at + 1, (list.to_vec(), DescValue::List(extra)));
         }
     }
-    write_style(layer, top);
-    true
 }

@@ -741,6 +741,30 @@ pub(super) fn layer_style_edit_instances(
     })
 }
 
+pub(super) fn layer_style_edit_list(
+    view: Pin<&mut PictureView>,
+    path: &QString,
+    action: &QString,
+) -> bool {
+    let action = action.to_string();
+    apply_style_edit(view, path, |layer| {
+        pictura_render::edit_layer_style_list(layer, &action)
+    })
+}
+
+pub(super) fn layer_style_field_names(kind: &QString) -> QStringList {
+    let mut names = QStringList::default();
+    for name in pictura_render::layer_style_field_names(&kind.to_string()) {
+        names.append(QString::from(name));
+    }
+    names
+}
+
+pub(super) fn layer_style_field_default(kind: &QString, field: &QString) -> f64 {
+    pictura_render::layer_style_field_default(&kind.to_string(), &field.to_string())
+        .unwrap_or(f64::NAN)
+}
+
 pub(super) fn layer_style_make_preset(
     view: &PictureView,
     path: &QString,
