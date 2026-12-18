@@ -7,7 +7,8 @@ that window claims SHALL fire the main window's window-context menu action or
 shortcut for that key, exactly as it fires while the main window is active. It
 SHALL fire it once. Application-context shortcuts SHALL keep firing through Qt
 alone. A key that a widget in the floating window claims (a text field, a
-canvas that owns the key) SHALL go to that widget and fire no shortcut. A key
+canvas that owns the key) SHALL go to that widget and fire no shortcut. When a
+shortcut fires, its key press SHALL NOT also reach the focused widget. A key
 held by more than one main-window shortcut SHALL fire none, as in the main
 window. Actions of dialogs and floating panels SHALL NOT be fired.
 
@@ -48,6 +49,12 @@ window. Actions of dialogs and floating panels SHALL NOT be fired.
   `ShortcutOverride`
 - **THEN** the floating window does not claim the key and no main-window
   shortcut fires
+
+#### Scenario: A key the focused widget would use for focus [dtw_float_route_focus_key]
+- **WHEN** a button in a top-level floating window has focus and the user
+  presses `Tab`
+- **THEN** the panels hide exactly as from the main window, and focus stays on
+  the button
 
 #### Scenario: Dialog actions are not fired [dtw_float_route_scope]
 - **WHEN** a dialog parented to the main window owns a window-context action

@@ -7,6 +7,7 @@
 // does not depend on which window the offscreen platform reports active.
 
 #include <QtTest/QtTest>
+#include <QtTest/qtestspontaneevent.h>
 
 #include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
@@ -46,14 +47,18 @@ bool overrideAccepted(QWidget* target, QKeyCombination combination)
 }
 
 // Deliver `combination` to `target` as an unclaimed key: the override, then
-// the press and release. True when the override was accepted.
+// the press and release, spontaneous as the platform's are and delivered as
+// QTest does (sendEvent clears the flag; a synthetic press makes Qt send a
+// second override). True when the override was accepted.
 bool sendUnclaimed(QWidget* target, QKeyCombination combination)
 {
     const bool accepted = overrideAccepted(target, combination);
     QKeyEvent press(QEvent::KeyPress, combination.key(), combination.keyboardModifiers());
-    QCoreApplication::sendEvent(target, &press);
+    QSpontaneKeyEvent::setSpontaneous(&press);
+    qApp->notify(target, &press);
     QKeyEvent release(QEvent::KeyRelease, combination.key(), combination.keyboardModifiers());
-    QCoreApplication::sendEvent(target, &release);
+    QSpontaneKeyEvent::setSpontaneous(&release);
+    qApp->notify(target, &release);
     return accepted;
 }
 
@@ -83,6 +88,7 @@ private slots:
     void claimedKeyStaysWithWidget();
     void dialogActionsAreNotFired();
     void ambiguousKeyFiresNothing();
+    void tabHidesPanelsFromFocusedButton();
 
 private:
     bool newDoc(const QString& name);
@@ -148,6 +154,7 @@ void DocumentFloatKeysTest::init()
 void DocumentFloatKeysTest::cleanup()
 {
     if (window_) {
+        window_->setPanelsHidden(false);
         window_->setActiveTool(ToolId::Move);
         while (window_->documentCount() > 0) {
             window_->closeDocument(0, false);
@@ -307,6 +314,28 @@ void DocumentFloatKeysTest::ambiguousKeyFiresNothing()
     QCOMPARE(secondFired.count(), 0);
     delete first;
     delete second;
+}
+
+void DocumentFloatKeysTest::tabHidesPanelsFromFocusedButton()
+{
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    DocumentFloatWindow* floating = floatTopLevel(0);
+    QVERIFY(floating != nullptr);
+    QWidget* button = floating->minimizeButton();
+    QVERIFY(button != nullptr);
+    button->setFocusPolicy(Qt::StrongFocus);
+    button->setFocus();
+    QTRY_COMPARE(QApplication::focusWidget(), button);
+    QVERIFY(!window_->panelsHidden());
+
+    // Tab is focus navigation inside a widget's own key handling, so it must
+    // fire from the override, before the press reaches the button.
+    QTest::keyClick(button, Qt::Key_Tab);
+    QVERIFY(window_->panelsHidden());
+    QCOMPARE(QApplication::focusWidget(), button);
+    QTest::keyClick(button, Qt::Key_Tab);
+    QVERIFY(!window_->panelsHidden());
+    QCOMPARE(QApplication::focusWidget(), button);
 }
 
 PICTURA_QT_TEST_MAIN(DocumentFloatKeysTest)

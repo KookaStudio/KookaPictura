@@ -165,12 +165,15 @@ public:
 
 protected:
     bool event(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     void updateWindowButtons();
+    // Forget the claimed key and stop watching the application's key presses.
+    void releaseClaimedKey();
 
     QWidget* header_ = nullptr;
     DocumentWindowTitle* title_ = nullptr;
@@ -190,8 +193,8 @@ private:
     QRect restoreGeometry_;
     QPoint dragStart_;
     QPoint grabOffset_;
-    // The key whose ShortcutOverride the float claimed for a frame shortcut;
-    // its key press fires that shortcut instead of reaching the frame.
+    // The key whose frame shortcut fired from its ShortcutOverride; its key
+    // press is swallowed (through an application event filter) when it comes.
     std::optional<QKeyCombination> claimedKey_;
 };
 

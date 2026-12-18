@@ -806,14 +806,20 @@ void DocumentFloatWindow::setWindowDragForTest(bool on)
 bool DocumentFloatWindow::event(QEvent* event)
 {
     // The frame's window shortcuts miss while this top-level window is active
-    // (#1900). An override no child claimed bubbles up here; claim it for a
-    // frame shortcut so the key press arrives and fires it.
+    // (#1900). An override no child claimed bubbles up here: fire the frame's
+    // shortcut now, as Qt's shortcut map would, and swallow the key press that
+    // follows, so a focused widget cannot also take it (Tab would move focus).
     if (event->type() == QEvent::ShortcutOverride && isWindow() && parentWidget()) {
         auto* key = static_cast<QKeyEvent*>(event);
-        claimedKey_.reset();
-        if (frameShortcutsFor(parentWidget(), key).count() > 0) {
+        releaseClaimedKey();
+        const FrameShortcuts found = frameShortcutsFor(parentWidget(), key);
+        if (found.count() > 0) {
             claimedKey_ = key->keyCombination();
+            qApp->installEventFilter(this);
             key->accept();
+            // The shortcut may close or dock this float: nothing after it
+            // touches `this`.
+            fireFrameShortcut(found, key->isAutoRepeat());
             return true;
         }
     }
@@ -845,20 +851,41 @@ void DocumentFloatWindow::keyPressEvent(QKeyEvent* event)
     // pan, Enter, the crop and nudge keys) then sees them as it does from a
     // tab. A child overlay's keys reach the frame by plain propagation.
     if (isWindow() && parentWidget()) {
-        const bool claimed = claimedKey_ == event->keyCombination();
-        claimedKey_.reset();
-        if (claimed) {
-            if (const FrameShortcuts found = frameShortcutsFor(parentWidget(), event);
-                found.count() > 0) {
-                fireFrameShortcut(found, event->isAutoRepeat());
-                event->accept();
-                return;
-            }
+        if (claimedKey_ == event->keyCombination()) {
+            releaseClaimedKey();
+            event->accept();
+            return;
         }
         QCoreApplication::sendEvent(parentWidget(), event);
         return;
     }
     QWidget::keyPressEvent(event);
+}
+
+bool DocumentFloatWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    // Installed on the application only while a claimed key's press is due:
+    // the press goes to the focused widget first, which must not see it.
+    if (claimedKey_ && event->type() == QEvent::KeyPress) {
+        auto* widget = qobject_cast<QWidget*>(watched);
+        if (widget && (widget == this || isAncestorOf(widget))) {
+            const bool claimed = static_cast<QKeyEvent*>(event)->keyCombination() == claimedKey_;
+            releaseClaimedKey();
+            if (claimed) {
+                event->accept();
+                return true;
+            }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void DocumentFloatWindow::releaseClaimedKey()
+{
+    if (claimedKey_) {
+        claimedKey_.reset();
+        qApp->removeEventFilter(this);
+    }
 }
 
 void DocumentFloatWindow::keyReleaseEvent(QKeyEvent* event)
