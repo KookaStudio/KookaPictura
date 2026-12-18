@@ -98,8 +98,13 @@ private:
     void placeWarning();
     int channelCode() const;
     bool grayscale() const;
+    bool cmyk() const;
+    bool lab() const;
+    int colorPlaneCount() const;
+    int compositePlaneCount() const;
     QVector<quint32> display(const QVector<quint64>& bins) const;
     QVector<quint64> composite() const;
+    QColor channelHue(int plane) const;
     QColor planeColor(int plane) const;
 
     QPointer<PictureView> view_;

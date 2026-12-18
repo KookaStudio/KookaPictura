@@ -2,7 +2,9 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use pictura_codec::hdr_preview::PreviewOptions;
-use pictura_core::{rec601_luma, BitDepth, Channel, ColorMode, Document, PixelBuffer};
+use pictura_core::{
+    rec601_luma, BitDepth, Channel, ColorMode, Document, PixelBuffer, Samples, SourcePlanes,
+};
 
 use super::compute::{Bins, COLOR_PLANES};
 use super::imp::{cached_level, compute, HistogramJob, Request};
@@ -32,6 +34,31 @@ fn run(doc: &Document, request: &Request) -> Bins {
 fn filled(w: u32, h: u32, rgb: (u8, u8, u8)) -> Document {
     let mut doc = Document::new(w, h, ColorMode::Rgb, BitDepth::Eight);
     doc.layers.push(pixel_layer("fill", w, h, rgb)).unwrap();
+    doc
+}
+
+fn source_mode_doc(mode: ColorMode, plates: Vec<u8>, rgb: Vec<u8>) -> Document {
+    let mut doc = Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight);
+    doc.composite
+        .replace(PixelBuffer {
+            width: 2,
+            height: 2,
+            channels: 3,
+            data: rgb.into(),
+        })
+        .unwrap();
+    doc.source.set_encoding(Some(mode), None).unwrap();
+    doc.source
+        .set_native(
+            None,
+            Some(SourcePlanes {
+                depth: BitDepth::Eight,
+                width: 2,
+                height: 2,
+                samples: Samples::U8(plates.into()),
+            }),
+        )
+        .unwrap();
     doc
 }
 
@@ -170,6 +197,128 @@ fn histogram_adjustment_composite_source() {
         vec![(90, 16)],
         "a pixel layer has no adjustment composite: the entire image"
     );
+}
+
+#[test]
+fn histogram_cmyk_source_plates() {
+    let plates = vec![
+        10, 20, 30, 40, // cyan
+        50, 60, 70, 80, // magenta
+        90, 100, 110, 120, // yellow
+        130, 140, 150, 160, // black
+    ];
+    let rgb = pictura_codec::cmyk_to_rgb(&plates);
+    let doc = source_mode_doc(ColorMode::Cmyk, plates, rgb.clone());
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    assert_eq!(bins.planes.len(), 5);
+    assert_eq!(occupied(&bins, 0), vec![(10, 1), (20, 1), (30, 1), (40, 1)]);
+    assert_eq!(occupied(&bins, 1), vec![(50, 1), (60, 1), (70, 1), (80, 1)]);
+    assert_eq!(
+        occupied(&bins, 2),
+        vec![(90, 1), (100, 1), (110, 1), (120, 1)]
+    );
+    assert_eq!(
+        occupied(&bins, 3),
+        vec![(130, 1), (140, 1), (150, 1), (160, 1)]
+    );
+    let expected_luma: Vec<(usize, u64)> = {
+        let mut counts = vec![0u64; 256];
+        for i in 0..4 {
+            let luma = usize::from(rec601_luma(rgb[i], rgb[4 + i], rgb[8 + i]));
+            counts[luma] += 1;
+        }
+        counts
+            .into_iter()
+            .enumerate()
+            .filter(|(_, c)| *c > 0)
+            .collect()
+    };
+    assert_eq!(occupied(&bins, 4), expected_luma);
+    assert_eq!(bins.pixels, 4);
+    let encoded = bins.encode();
+    assert_eq!(&encoded[..4], &[256, 0, 4, 1]);
+    assert_eq!(encoded.len(), 4 + 5 * 256);
+}
+
+#[test]
+fn histogram_lab_source_plates() {
+    let plates = vec![
+        100, 110, 120, 130, // lightness
+        128, 120, 140, 160, // a
+        130, 110, 90, 70, // b
+    ];
+    let rgb = pictura_codec::lab_to_rgb(&plates);
+    let doc = source_mode_doc(ColorMode::Lab, plates, rgb);
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    assert_eq!(bins.planes.len(), 3);
+    assert_eq!(
+        occupied(&bins, 0),
+        vec![(100, 1), (110, 1), (120, 1), (130, 1)]
+    );
+    assert_eq!(
+        occupied(&bins, 1),
+        vec![(120, 1), (128, 1), (140, 1), (160, 1)]
+    );
+    assert_eq!(
+        occupied(&bins, 2),
+        vec![(70, 1), (90, 1), (110, 1), (130, 1)]
+    );
+    assert_eq!(bins.pixels, 4);
+    let encoded = bins.encode();
+    assert_eq!(&encoded[..4], &[256, 0, 4, 1]);
+    assert_eq!(encoded.len(), 4 + 3 * 256);
+}
+
+#[test]
+fn histogram_cmyk_converted_document_uses_retained_plates() {
+    let mut doc = filled(4, 4, (30, 120, 220));
+    let profile = pictura_codec::Profile::coated_cmyk();
+    pictura_render::convert_mode_with_profiles(
+        &mut doc,
+        ColorMode::Cmyk,
+        Some(&profile),
+        None,
+        pictura_codec::ConversionOptions::default(),
+    )
+    .unwrap();
+    let Samples::U8(values) = &doc.source.planes().as_ref().unwrap().samples else {
+        panic!("expected an 8-bit CMYK store");
+    };
+    let planes = values.as_slice();
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    for c in 0..4 {
+        let mut counts = vec![0u64; 256];
+        for &v in &planes[c * 16..(c + 1) * 16] {
+            counts[usize::from(v)] += 1;
+        }
+        let expected: Vec<(usize, u64)> = counts
+            .into_iter()
+            .enumerate()
+            .filter(|(_, count)| *count > 0)
+            .collect();
+        assert_eq!(occupied(&bins, c), expected, "CMYK plate {c}");
+    }
+}
+
+#[test]
+fn histogram_cmyk_stale_plates_follow_working_rgb() {
+    let stale = vec![0u8; 4 * 4];
+    let rgb = pictura_codec::cmyk_to_rgb(&stale);
+    let mut doc = source_mode_doc(ColorMode::Cmyk, stale, rgb);
+    let working = [vec![10u8; 4], vec![20u8; 4], vec![30u8; 4]].concat();
+    doc.composite
+        .replace(PixelBuffer {
+            width: 2,
+            height: 2,
+            channels: 3,
+            data: working.into(),
+        })
+        .unwrap();
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    assert_eq!(occupied(&bins, 0), vec![(10, 4)]);
+    assert_eq!(occupied(&bins, 1), vec![(20, 4)]);
+    assert_eq!(occupied(&bins, 2), vec![(30, 4)]);
+    assert_eq!(occupied(&bins, 3), vec![(255, 4)]);
 }
 
 #[test]

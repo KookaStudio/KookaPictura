@@ -757,7 +757,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       the 16/32-bit bins (#515)
 - [ ] The Histogram original and adjusted preview while an adjustment previews
       (#1890)
-- [ ] The Histogram channel menu's CMYK and Lab plates for converted documents
+- [x] The Histogram channel menu's CMYK and Lab plates for converted documents
       (#1891)
 - [x] Individual Info readout cells and colour menus for Color Samplers (#536)
 - [ ] Info panel sampler persistence, the sample-size readout, marquee and
