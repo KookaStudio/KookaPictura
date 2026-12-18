@@ -211,6 +211,22 @@ bool hasInk(const QImage& image)
 bool defineWithWarning(PicturaMainWindow& window, const QString& name, QString* warning)
 {
     bool warned = false;
+    const auto closeWarning = [&] {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            auto* box = qobject_cast<QMessageBox*>(widget);
+            if (!box || !box->isVisible()) {
+                continue;
+            }
+            warned = true;
+            if (warning) {
+                *warning = box->text();
+            }
+            box->done(QMessageBox::Ok);
+        }
+    };
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, &window, closeWarning);
+    poll.start(10);
     QTimer::singleShot(0, [&] {
         for (auto* widget : QApplication::topLevelWidgets()) {
             auto* dialog = qobject_cast<QInputDialog*>(widget);
@@ -219,20 +235,12 @@ bool defineWithWarning(PicturaMainWindow& window, const QString& name, QString* 
                 continue;
             }
             dialog->setTextValue(name);
-            QTimer::singleShot(0, [&] {
-                auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
-                if (box) {
-                    warned = true;
-                    if (warning) {
-                        *warning = box->text();
-                    }
-                    box->accept();
-                }
-            });
             dialog->accept();
         }
     });
     window.registry()->dispatch(kDefine);
+    closeWarning();
+    poll.stop();
     QCoreApplication::processEvents();
     return warned;
 }
