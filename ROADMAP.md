@@ -752,8 +752,12 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Channel panel spot channels, Split and Merge, and Panel Options (#513)
 - [x] History Options, Clear History and purge, and New Document from state
       (#514)
-- [ ] Histogram view modes, statistics, the source menu, cache and refresh, and
+- [x] Histogram view modes, statistics, the source menu, cache and refresh, and
       the 16/32-bit bins (#515)
+- [ ] The Histogram original and adjusted preview while an adjustment previews
+      (#1890)
+- [ ] The Histogram channel menu's CMYK and Lab plates for converted documents
+      (#1891)
 - [x] Individual Info readout cells and colour menus for Color Samplers (#536)
 - [ ] Info panel sampler persistence, the sample-size readout, marquee and
       transform readouts, before/after, and the gamut exclamation (#516)

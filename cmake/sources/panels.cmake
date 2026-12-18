@@ -47,6 +47,10 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/glyphs_panel.cpp
     crates/pictura-app/cpp/panels/histogram_panel.cpp
     crates/pictura-app/cpp/panels/histogram_panel.h
+    crates/pictura-app/cpp/panels/histogram_stats_block.cpp
+    crates/pictura-app/cpp/panels/histogram_stats_block.h
+    crates/pictura-app/cpp/panels/histogram_view.cpp
+    crates/pictura-app/cpp/panels/histogram_view.h
     crates/pictura-app/cpp/panels/history_panel.cpp
     crates/pictura-app/cpp/panels/history_panel.h
     crates/pictura-app/cpp/panels/info_panel.cpp

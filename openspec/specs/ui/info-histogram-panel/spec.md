@@ -34,9 +34,9 @@ document changes. The document-dimensions row SHALL be removed.
 - **THEN** the readouts show placeholders and do not crash
 
 ### Requirement: Histogram view
-The system SHALL display a 256-bin histogram of the composite image with a
-selector for the red, green, blue, and luminance channels, and SHALL recompute it
-when the document changes.
+The system SHALL display a histogram of the active document in the Histogram
+panel, with the views, channel menu, and statistics that `ui/histogram-panel`
+specifies, and SHALL recompute it when the document changes.
 
 #### Scenario: Channel selection
 - **WHEN** the user selects a channel in the Histogram panel
@@ -328,21 +328,6 @@ beside its button and fully on screen, without clipping its items.
 - **WHEN** an icon menu button is opened for the first time
 - **THEN** the whole menu is shown, laid out and unclipped
 
-### Requirement: Histogram All Channels
-
-The Histogram panel SHALL offer an `All Channels` entry, selected by default,
-that draws the red, green, and blue channel curves as an overlaid composite.
-
-#### Scenario: All Channels is the default [uiih_histogram_all_channels]
-
-- **WHEN** the Histogram panel is shown
-- **THEN** `All Channels` is selected and the red, green, and blue curves are drawn together
-
-#### Scenario: A single channel can be chosen [uiih_histogram_single]
-
-- **WHEN** a single channel is chosen
-- **THEN** only that channel's curve is drawn
-
 ### Requirement: Cursor moves refresh only cursor readouts
 
 A pointer move over the canvas SHALL refresh only the readouts that depend on
@@ -354,44 +339,6 @@ or selection changes instead, and a pointer move MUST NOT stat the document file
 
 - **WHEN** a document opened from disk has its file removed and the pointer is then moved across the canvas
 - **THEN** the document-size line keeps the size it showed on open and the panel does not read the file again
-
-### Requirement: Tile-based panel sampling and bounded histogram binning
-
-The Info panel's pixel sampling SHALL read the requested current composite
-sample through a region or cached tile rather than building a full-resolution
-image or requiring a stored planar composite. The Histogram SHALL fetch the
-coarsest tile-pyramid level and, when either dimension exceeds 512, scale the
-fetched image to fit within 512×512 before binning. The source level itself
-need not fit that bound: a 4096×2 document has only level 0 and fetches that
-level before scaling. Binning is bounded by 512×512 pixels; source fetching and
-tile generation can depend on document dimensions and cache state. Histogram
-refresh MUST NOT call `PictureView::image()` or force a full-resolution image
-rebuild. Both panels SHALL retain their current visual results.
-
-#### Scenario: Sampling a large document performs no full composite
-
-- **WHEN** a pixel is sampled in the Info panel on a 4000×4000 document whose display tiles are already current
-- **THEN** the sample is read through the current composite region or tile and no full-document composite is run
-
-#### Scenario: Histogram bins a bounded image
-
-- **WHEN** the Histogram panel refreshes on a 4000×4000 document
-- **THEN** it bins an image of at most 512×512 and retains the current plotted distribution
-
-#### Scenario: Histogram refresh uses a tile level
-
-- **WHEN** the Histogram panel refreshes after a region refresh
-- **THEN** it reads the coarsest tile-pyramid level without calling `PictureView::image()` or rebuilding the full-resolution image
-
-#### Scenario: A thin document is scaled after fetching level 0
-
-- **WHEN** the Histogram panel refreshes on a 4096×2 document
-- **THEN** it fetches the 4096×2 level 0 and scales it to fit within 512×512 before binning
-
-#### Scenario: Histogram binning is bounded for larger documents
-
-- **WHEN** the Histogram panel refreshes on a document at least twice as large in each dimension
-- **THEN** the image it bins is at most 512×512, regardless of the dimensions of the fetched source level
 
 ### Requirement: Info numeric readouts use the system numeric locale
 
@@ -451,3 +398,35 @@ Each sampler cell SHALL independently offer a menu containing Actual Color, RGB,
 #### Scenario: Slot settings survive refresh and reindex [isr_settings]
 - **WHEN** a cell's mode and depth are changed, the document is refreshed or switched, and samplers are deleted or added
 - **THEN** each displayed number uses its own panel-session settings without changing the cursor blocks
+
+### Requirement: Tile-based panel sampling and cache-level histogram binning
+
+The Info panel's pixel sampling SHALL read the requested current composite
+sample through a region or cached tile rather than building a full-resolution
+image or requiring a stored planar composite. An automatic Histogram refresh of
+Entire Image SHALL read the tile-pyramid level chosen by the cache-level rule of
+`ui/histogram-panel` and SHALL bin that level without further rescaling. The
+binned pixel count is therefore bounded by the Cache Levels preference rather
+than by a fixed size. Histogram refresh MUST NOT call `PictureView::image()` or
+force a full-resolution image rebuild on the GUI thread. The Info panel SHALL
+retain its current visual results.
+
+#### Scenario: Sampling a large document performs no full composite
+
+- **WHEN** a pixel is sampled in the Info panel on a 4000×4000 document whose display tiles are already current
+- **THEN** the sample is read through the current composite region or tile and no full-document composite is run
+
+#### Scenario: Histogram bins a cache level [hist_bins_cache_level]
+
+- **WHEN** the Histogram panel refreshes on a 2048×1536 document with the default Cache Levels of 4
+- **THEN** it bins the coarsest held pyramid level without rescaling, counts that level's pixels, and reports the level plus one as Cache Level
+
+#### Scenario: Histogram refresh uses a tile level
+
+- **WHEN** the Histogram panel refreshes after a region refresh
+- **THEN** it reads a tile-pyramid level without calling `PictureView::image()` or rebuilding the full-resolution image
+
+#### Scenario: A thin document bins its only level [hist_thin_level0]
+
+- **WHEN** the Histogram panel refreshes on a 4096×2 document that has only level 0
+- **THEN** it bins the 4096×2 level 0, reports Cache Level 1, and shows no Cached Data Warning

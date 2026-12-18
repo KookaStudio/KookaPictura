@@ -1,100 +1,128 @@
 #include "histogram_panel.h"
 
-#include "theme.h"
+#include "icons.h"
 
 #include "api/document_api.h"
-#include "api/view_bridge.h"
+#include "api/filters_bridge.h"
+#include "api/layers_bridge.h"
 
-#include <QtCore/QRectF>
-#include <QtCore/QStringList>
-#include <QtGui/QImage>
-#include <QtGui/QPainter>
+#include <QtCore/QCoreApplication>
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QEvent>
+#include <QtCore/QTimer>
+#include <QtGui/QAction>
+#include <QtGui/QStandardItemModel>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
-#include <QtWidgets/QWidget>
 
 #include <algorithm>
+#include <cstdint>
 
 namespace pictura {
 
-HistogramView::HistogramView(QWidget* parent)
-    : QWidget(parent)
+namespace {
+
+const QColor kNeutral(220, 220, 220);
+const QColor kHues[3] = {QColor(230, 90, 90), QColor(90, 220, 90), QColor(90, 130, 240)};
+
+QToolButton* toolButton(QWidget* parent, const QString& name, const QString& iconId,
+                        const QString& tip)
 {
+    auto* button = new QToolButton(parent);
+    button->setObjectName(name);
+    button->setIcon(icon(iconId));
+    button->setIconSize(QSize(16, 16));
+    button->setAutoRaise(true);
+    button->setToolTip(tip);
+    button->setAccessibleName(tip);
+    button->setFocusPolicy(Qt::TabFocus);
+    return button;
 }
 
-void HistogramView::setSeries(const QVector<Series>& series, bool additive)
-{
-    series_ = series;
-    additive_ = additive;
-    update();
-}
-
-void HistogramView::clear()
-{
-    series_.clear();
-    update();
-}
-
-QColor HistogramView::seriesColorForTest(int index) const
-{
-    return index >= 0 && index < series_.size() ? series_.at(index).color : QColor();
-}
-
-void HistogramView::paintEvent(QPaintEvent*)
-{
-    QPainter painter(this);
-    painter.fillRect(rect(), Theme::tokenColor(QStringLiteral("surface-input")));
-    painter.setPen(Theme::tokenColor(QStringLiteral("border-input")));
-    painter.drawRect(rect().adjusted(0, 0, -1, -1));
-    if (series_.isEmpty()) {
-        return;
-    }
-    quint32 peak = 0;
-    for (const Series& series : series_) {
-        for (quint32 count : series.bins) {
-            peak = std::max(peak, count);
-        }
-    }
-    if (peak == 0) {
-        return;
-    }
-    const QRect area = rect().adjusted(1, 1, -1, -1);
-    painter.setPen(Qt::NoPen);
-    // Additive blend so overlapping channel curves brighten toward white, the
-    // way Photoshop's RGB overlay reads.
-    if (additive_) {
-        painter.setCompositionMode(QPainter::CompositionMode_Plus);
-    }
-    for (const Series& series : series_) {
-        if (series.bins.isEmpty()) {
-            continue;
-        }
-        const double barWidth = double(area.width()) / series.bins.size();
-        painter.setBrush(series.color);
-        for (int i = 0; i < series.bins.size(); ++i) {
-            const double barHeight = double(series.bins[i]) / peak * area.height();
-            painter.drawRect(QRectF(area.x() + i * barWidth, area.bottom() + 1 - barHeight,
-                                    std::max(1.0, barWidth), barHeight));
-        }
-    }
-}
+} // namespace
 
 HistogramPanel::HistogramPanel(QWidget* parent)
     : QWidget(parent)
 {
     auto* layout = new QVBoxLayout(this);
-    channel_ = new QComboBox(this);
-    channel_->addItem(tr("All Channels"));
-    channel_->addItem(tr("Red"));
-    channel_->addItem(tr("Green"));
-    channel_->addItem(tr("Blue"));
-    channel_->addItem(tr("Luminance"));
-    layout->addWidget(channel_);
+    layout->setContentsMargins(4, 4, 4, 4);
+    layout->setSpacing(4);
+
+    controls_ = new QWidget(this);
+    auto* row = new QHBoxLayout(controls_);
+    row->setContentsMargins(0, 0, 0, 0);
+    auto* channelLabel = new QLabel(tr("Channel:"), controls_);
+    channel_ = new QComboBox(controls_);
+    channel_->setObjectName(QStringLiteral("histogramChannel"));
+    channelLabel->setBuddy(channel_);
+    refreshButton_ = toolButton(controls_, QStringLiteral("histogramUncachedRefresh"),
+                                QStringLiteral("layers.reset"), tr("Uncached Refresh"));
+    row->addWidget(channelLabel);
+    row->addWidget(channel_, 1);
+    row->addWidget(refreshButton_);
+    layout->addWidget(controls_);
+
     histogram_ = new HistogramView(this);
+    histogram_->setObjectName(QStringLiteral("histogramPlot"));
+    histogram_->setInteractive(true);
+    histogram_->setMinimumHeight(80);
+    histogram_->installEventFilter(this);
+    warningButton_ = toolButton(histogram_, QStringLiteral("histogramCachedWarning"),
+                                QStringLiteral("layercomps.warning"),
+                                tr("Cached Data Warning: click for an uncached refresh"));
+    warningButton_->hide();
     layout->addWidget(histogram_, 1);
 
+    channelHost_ = new QWidget(this);
+    auto* plots = new QVBoxLayout(channelHost_);
+    plots->setContentsMargins(0, 0, 0, 0);
+    plots->setSpacing(2);
+    for (int i = 0; i < 3; ++i) {
+        auto* plot = new HistogramView(channelHost_);
+        plot->setObjectName(QStringLiteral("histogramChannelPlot%1").arg(i));
+        plot->setMinimumHeight(40);
+        plots->addWidget(plot);
+        channelPlots_.append(plot);
+    }
+    layout->addWidget(channelHost_, 1);
+
+    sourceRow_ = new QWidget(this);
+    auto* sourceLayout = new QHBoxLayout(sourceRow_);
+    sourceLayout->setContentsMargins(0, 0, 0, 0);
+    auto* sourceLabel = new QLabel(tr("Source:"), sourceRow_);
+    source_ = new QComboBox(sourceRow_);
+    source_->setObjectName(QStringLiteral("histogramSource"));
+    source_->addItems({tr("Entire Image"), tr("Selected Layer"), tr("Adjustment Composite")});
+    sourceLabel->setBuddy(source_);
+    sourceLayout->addWidget(sourceLabel);
+    sourceLayout->addWidget(source_, 1);
+    layout->addWidget(sourceRow_);
+
+    stats_ = new HistogramStatsBlock(this);
+    layout->addWidget(stats_);
+
+    poll_ = new QTimer(this);
+    poll_->setInterval(16);
+    connect(poll_, &QTimer::timeout, this, [this] { poll(); });
     connect(channel_, &QComboBox::currentIndexChanged, this, [this](int) { applyChannel(); });
+    connect(source_, &QComboBox::currentIndexChanged, this, [this](int) { refresh(); });
+    connect(refreshButton_, &QToolButton::clicked, this, [this] { uncachedRefresh(); });
+    connect(warningButton_, &QToolButton::clicked, this, [this] { uncachedRefresh(); });
+    connect(histogram_, &HistogramView::uncachedRefreshRequested, this,
+            [this] { uncachedRefresh(); });
+    connect(histogram_, &HistogramView::pointerChanged, this, [this](int first, int last) {
+        first_ = first;
+        last_ = last;
+        updateStats();
+    });
+    layoutForView();
 }
+
+HistogramPanel::~HistogramPanel() = default;
 
 void HistogramPanel::setView(PictureView* view)
 {
@@ -104,82 +132,342 @@ void HistogramPanel::setView(PictureView* view)
 
 void HistogramPanel::refresh()
 {
-    recompute();
+    rebuildChannels();
+    updateSource();
+    start(false);
+}
+
+void HistogramPanel::uncachedRefresh()
+{
+    start(true);
+}
+
+void HistogramPanel::start(bool uncached)
+{
+    if (!view_ || !view_->has_document()) {
+        poll_->stop();
+        clearData();
+        return;
+    }
+    ticket_ = histogram_start(*view_, source_->isVisibleTo(this) ? source_->currentIndex() : 0,
+                              uncached);
+    poll_->start();
+}
+
+void HistogramPanel::poll()
+{
+    if (!view_) {
+        poll_->stop();
+        clearData();
+        return;
+    }
+    const auto taken = histogram_take(*view_, ticket_);
+    if (taken.empty()) {
+        return;
+    }
+    poll_->stop();
+    // A superseded or stale read: the change that made it stale schedules the
+    // next refresh.
+    if (taken.size() < 4) {
+        return;
+    }
+    land(QVector<quint64>(taken.begin(), taken.end()));
+}
+
+void HistogramPanel::land(const QVector<quint64>& data)
+{
+    levels_ = int(data[0]);
+    const int planes = 4 + int(data[1]);
+    pixels_ = data[2];
+    cacheLevel_ = int(data[3]);
+    planes_.resize(planes);
+    for (int plane = 0; plane < planes; ++plane) {
+        const qsizetype offset = 4 + qsizetype(plane) * levels_;
+        planes_[plane] = data.mid(offset, levels_);
+    }
+    warningButton_->setVisible(cacheLevel_ > 1);
+    placeWarning();
     applyChannel();
 }
 
-void HistogramPanel::recompute()
+void HistogramPanel::clearData()
 {
-    bins_ = {};
-    sourceSize_ = {};
-    binnedSize_ = {};
-    if (!view_ || !view_->has_document()) {
-        return;
+    levels_ = 0;
+    pixels_ = 0;
+    cacheLevel_ = 0;
+    planes_.clear();
+    warningButton_->hide();
+    histogram_->clear();
+    for (HistogramView* plot : channelPlots_) {
+        plot->clear();
     }
-    // Thin documents may have only level 0; bound the binning image after
-    // fetching the coarsest tiles without forcing the whole-image accessor.
-    QImage image;
-    const QVector<document_api::CanvasSize> levels = document_api::pyramidSizes(*view_);
-    if (!levels.isEmpty()) {
-        const int level = levels.size() - 1;
-        const document_api::CanvasSize& size = levels.at(level);
-        image = view_->display_image(level, 0, 0, size.width, size.height);
-    }
-    if (image.isNull()) {
-        return;
-    }
-    sourceSize_ = image.size();
-    if (image.width() > 512 || image.height() > 512) {
-        image = image.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation);
-    }
-    image = image.convertToFormat(QImage::Format_RGB32);
-    binnedSize_ = image.size();
-    for (int y = 0; y < image.height(); ++y) {
-        const QRgb* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
-        for (int x = 0; x < image.width(); ++x) {
-            const QRgb pixel = line[x];
-            ++bins_[0][qRed(pixel)];
-            ++bins_[1][qGreen(pixel)];
-            ++bins_[2][qBlue(pixel)];
-            ++bins_[3][qGray(pixel)];
+    stats_->clear();
+}
+
+bool HistogramPanel::grayscale() const
+{
+    return documentMode_ == QStringLiteral("grayscale");
+}
+
+void HistogramPanel::rebuildChannels()
+{
+    QString mode;
+    QStringList extras;
+    if (view_ && view_->has_document()) {
+        mode = document_api::documentMode(*view_);
+        for (const QString& name : channels_alpha_names(*view_)) {
+            extras.append(name);
         }
     }
+    if (mode == documentMode_ && extras == extraNames_ && channel_->count() > 0) {
+        return;
+    }
+    const QVariant kept = channel_->currentData();
+    documentMode_ = mode;
+    extraNames_ = extras;
+    const QSignalBlocker blocker(channel_);
+    channel_->clear();
+    if (grayscale()) {
+        channel_->addItem(tr("Gray"), 0);
+    } else {
+        channel_->addItem(tr("RGB"), RgbComposite);
+        channel_->addItem(tr("Red"), 0);
+        channel_->addItem(tr("Green"), 1);
+        channel_->addItem(tr("Blue"), 2);
+        channel_->addItem(tr("Luminosity"), 3);
+        channel_->addItem(tr("Colors"), Colors);
+    }
+    for (int i = 0; i < extras.size(); ++i) {
+        channel_->addItem(extras.at(i), 4 + i);
+    }
+    const int index = kept.isValid() ? channel_->findData(kept) : -1;
+    channel_->setCurrentIndex(index >= 0 ? index : channel_->findData(grayscale() ? 0 : Colors));
+}
+
+void HistogramPanel::updateSource()
+{
+    const bool layered = view_ && view_->has_document() && view_->layer_count() > 1;
+    bool adjustment = false;
+    if (layered) {
+        const QString path = view_->active_layer_path();
+        adjustment = !path.isEmpty()
+                     && layer_kind_path(*view_, path) == QStringLiteral("adjustment");
+    }
+    if (auto* model = qobject_cast<QStandardItemModel*>(source_->model())) {
+        if (QStandardItem* item = model->item(2)) {
+            item->setEnabled(adjustment);
+        }
+    }
+    const QSignalBlocker blocker(source_);
+    if (!layered || (source_->currentIndex() == 2 && !adjustment)) {
+        source_->setCurrentIndex(0);
+    }
+    sourceRow_->setVisible(mode_ != ViewMode::Compact && layered);
+}
+
+void HistogramPanel::setViewMode(ViewMode mode)
+{
+    if (mode == mode_) {
+        return;
+    }
+    mode_ = mode;
+    layoutForView();
+    updateSource();
+    applyChannel();
+}
+
+void HistogramPanel::setShowStatistics(bool show)
+{
+    showStats_ = show;
+    layoutForView();
+}
+
+void HistogramPanel::setShowChannelsInColor(bool show)
+{
+    showColor_ = show;
+    applyChannel();
+}
+
+void HistogramPanel::layoutForView()
+{
+    const bool expanded = mode_ != ViewMode::Compact;
+    controls_->setVisible(expanded);
+    channelHost_->setVisible(mode_ == ViewMode::AllChannels);
+    stats_->setVisible(expanded && showStats_);
+    sourceRow_->setVisible(expanded && view_ && view_->has_document()
+                           && view_->layer_count() > 1);
+}
+
+int HistogramPanel::channelCode() const
+{
+    const QVariant data = channel_->currentData();
+    return data.isValid() ? data.toInt() : (grayscale() ? 0 : Colors);
+}
+
+QVector<quint32> HistogramPanel::display(const QVector<quint64>& bins) const
+{
+    QVector<quint32> out(256, 0);
+    const int per = std::max(1, int(bins.size()) / 256);
+    for (int i = 0; i < bins.size(); ++i) {
+        const int level = std::min(255, i / per);
+        out[level] = quint32(std::min<quint64>(quint64(out[level]) + bins[i], 0xFFFFFFFFu));
+    }
+    return out;
+}
+
+QVector<quint64> HistogramPanel::composite() const
+{
+    QVector<quint64> sum(levels_, 0);
+    for (int plane = 0; plane < 3 && plane < planes_.size(); ++plane) {
+        for (int i = 0; i < levels_; ++i) {
+            sum[i] += planes_[plane][i];
+        }
+    }
+    return sum;
+}
+
+QColor HistogramPanel::planeColor(int plane) const
+{
+    return showColor_ && !grayscale() && plane >= 0 && plane < 3 ? kHues[plane] : kNeutral;
 }
 
 void HistogramPanel::applyChannel()
 {
-    if (!view_) {
+    if (planes_.size() < 4) {
         histogram_->clear();
+        for (HistogramView* plot : channelPlots_) {
+            plot->clear();
+        }
+        stats_->clear();
         return;
     }
-    static const QColor colors[4] = {
-        QColor(230, 90, 90),
-        QColor(90, 220, 90),
-        QColor(90, 130, 240),
-        QColor(220, 220, 220),
-    };
-    const int index = std::clamp(channel_->currentIndex(), 0, 4);
-    QVector<HistogramView::Series> series;
-    const auto addChannel = [&](int channelIndex) {
-        QVector<quint32> bins(256);
-        for (int i = 0; i < 256; ++i) {
-            bins[i] = bins_[channelIndex][i];
+    const int code = channelCode();
+    QVector<HistogramView::Series> top;
+    if (code == Colors) {
+        for (int plane = 0; plane < 3; ++plane) {
+            top.append({display(planes_[plane]), kHues[plane]});
         }
-        series.append(HistogramView::Series{bins, colors[channelIndex]});
-    };
-    if (index == 0) {
-        addChannel(0);
-        addChannel(1);
-        addChannel(2);
-    } else {
-        addChannel(index - 1);
+    } else if (code == RgbComposite) {
+        top.append({display(composite()), kNeutral});
+    } else if (code >= 0 && code < planes_.size()) {
+        top.append({display(planes_[code]), planeColor(code)});
     }
-    histogram_->setSeries(series);
+    histogram_->setSeries(top);
+    const int colorPlanes = grayscale() ? 1 : 3;
+    for (int plot = 0; plot < channelPlots_.size(); ++plot) {
+        HistogramView* view = channelPlots_[plot];
+        view->setVisible(plot < colorPlanes);
+        if (plot < colorPlanes) {
+            view->setSeries({{display(planes_[plot]), planeColor(plot)}});
+        }
+    }
+    updateStats();
+}
+
+void HistogramPanel::updateStats()
+{
+    if (planes_.size() < 4 || levels_ <= 0) {
+        stats_->clear();
+        return;
+    }
+    const int code = channelCode();
+    const bool summed = code == RgbComposite || code == Colors;
+    const QVector<quint64> bins = summed ? composite() : planes_.value(code);
+    if (bins.size() != levels_) {
+        stats_->clear();
+        return;
+    }
+    const auto values = histogram_stats(
+        ::rust::Slice<const std::uint64_t>(reinterpret_cast<const std::uint64_t*>(bins.constData()),
+                                         size_t(bins.size())), summed ? 3.0 : 1.0,
+        first_, last_);
+    stats_->setStats(QVector<double>(values.begin(), values.end()), first_, last_, cacheLevel_,
+                     levels_ > 256);
+}
+
+void HistogramPanel::placeWarning()
+{
+    const QSize size = warningButton_->sizeHint();
+    warningButton_->move(histogram_->width() - size.width() - 2, 2);
+    warningButton_->raise();
+}
+
+bool HistogramPanel::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == histogram_ && event->type() == QEvent::Resize) {
+        placeWarning();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void HistogramPanel::updatePanelMenu(QMenu* menu)
+{
+    const auto label = [](const char* text) {
+        return QCoreApplication::translate("PicturaUi", text);
+    };
+    const QString compact = label("Compact View");
+    const QString expanded = label("Expanded View");
+    const QString all = label("All Channels View");
+    for (QAction* action : menu->actions()) {
+        const QString text = action->text();
+        const auto bind = [&](auto&& run) {
+            action->setEnabled(true);
+            action->setToolTip(QString());
+            if (!action->property("histogramBound").toBool()) {
+                action->setProperty("histogramBound", true);
+                connect(action, &QAction::triggered, this, run);
+            }
+        };
+        if (text == label("Uncached Refresh")) {
+            bind([this] { uncachedRefresh(); });
+        } else if (text == compact || text == expanded || text == all) {
+            const ViewMode mode = text == compact    ? ViewMode::Compact
+                                  : text == expanded ? ViewMode::Expanded
+                                                     : ViewMode::AllChannels;
+            action->setCheckable(true);
+            action->setChecked(mode_ == mode);
+            bind([this, mode] { setViewMode(mode); });
+        } else if (text == label("Show Channels In Color")) {
+            action->setCheckable(true);
+            action->setChecked(showColor_);
+            bind([this, action] { setShowChannelsInColor(action->isChecked()); });
+        } else if (text == label("Show Statistics")) {
+            action->setCheckable(true);
+            action->setChecked(showStats_);
+            bind([this, action] { setShowStatistics(action->isChecked()); });
+        }
+    }
+}
+
+void HistogramPanel::resetForTest()
+{
+    mode_ = ViewMode::Compact;
+    showStats_ = true;
+    showColor_ = false;
+    first_ = last_ = -1;
+    {
+        const QSignalBlocker channels(channel_);
+        const QSignalBlocker sources(source_);
+        channel_->clear();
+        source_->setCurrentIndex(0);
+    }
+    layoutForView();
 }
 
 int HistogramPanel::channelIndexForTest() const { return channel_->currentIndex(); }
 
 QString HistogramPanel::channelLabelForTest() const { return channel_->currentText(); }
+
+QStringList HistogramPanel::channelLabelsForTest() const
+{
+    QStringList labels;
+    for (int i = 0; i < channel_->count(); ++i) {
+        labels.append(channel_->itemText(i));
+    }
+    return labels;
+}
+
+void HistogramPanel::setChannelIndexForTest(int index) { channel_->setCurrentIndex(index); }
 
 int HistogramPanel::seriesCountForTest() const { return histogram_->seriesCountForTest(); }
 
@@ -192,7 +480,71 @@ QVector<QColor> HistogramPanel::seriesColorsForTest() const
     return colors;
 }
 
-void HistogramPanel::setChannelIndexForTest(int index) { channel_->setCurrentIndex(index); }
+int HistogramPanel::channelPlotCountForTest() const
+{
+    if (!channelHost_->isVisibleTo(this)) {
+        return 0;
+    }
+    return int(std::count_if(channelPlots_.begin(), channelPlots_.end(),
+                             [this](HistogramView* plot) { return plot->isVisibleTo(this); }));
+}
+
+QColor HistogramPanel::channelPlotColorForTest(int plot) const
+{
+    return channelPlots_.value(plot) ? channelPlots_[plot]->seriesColorForTest(0) : QColor();
+}
+
+quint32 HistogramPanel::channelPlotBinForTest(int plot, int level) const
+{
+    return channelPlots_.value(plot) ? channelPlots_[plot]->binForTest(level) : 0;
+}
+
+quint32 HistogramPanel::topBinForTest(int level) const { return histogram_->binForTest(level); }
+
+quint64 HistogramPanel::binForTest(int plane, int level) const
+{
+    if (plane < 0 || plane >= planes_.size() || level < 0 || level > 255) {
+        return 0;
+    }
+    return display(planes_[plane]).value(level);
+}
+
+bool HistogramPanel::controlsVisibleForTest() const { return controls_->isVisibleTo(this); }
+
+bool HistogramPanel::sourceVisibleForTest() const { return sourceRow_->isVisibleTo(this); }
+
+bool HistogramPanel::statisticsVisibleForTest() const { return stats_->isVisibleTo(this); }
+
+bool HistogramPanel::warningVisibleForTest() const { return warningButton_->isVisibleTo(this); }
+
+int HistogramPanel::sourceIndexForTest() const { return source_->currentIndex(); }
+
+void HistogramPanel::setSourceIndexForTest(int index) { source_->setCurrentIndex(index); }
+
+bool HistogramPanel::sourceEnabledForTest(int index) const
+{
+    const auto* model = qobject_cast<const QStandardItemModel*>(source_->model());
+    const QStandardItem* item = model ? model->item(index) : nullptr;
+    return item && item->isEnabled();
+}
+
+QString HistogramPanel::statForTest(HistogramStatsBlock::Field field) const
+{
+    return stats_->valueForTest(field);
+}
+
+bool HistogramPanel::waitForTest(int timeoutMs)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (poll_->isActive()) {
+        if (timer.elapsed() > timeoutMs) {
+            return false;
+        }
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    return true;
+}
 
 } // namespace pictura
 

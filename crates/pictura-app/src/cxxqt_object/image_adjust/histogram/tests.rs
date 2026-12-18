@@ -1,0 +1,288 @@
+use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
+
+use pictura_codec::hdr_preview::PreviewOptions;
+use pictura_core::{rec601_luma, BitDepth, Channel, ColorMode, Document, PixelBuffer};
+
+use super::compute::{Bins, COLOR_PLANES};
+use super::imp::{cached_level, compute, HistogramJob, Request};
+use super::source::Source;
+use super::stats::{stats, Pointer};
+use crate::cxxqt_object::helpers::adjustment_layer;
+use crate::cxxqt_object::tests::pixel_layer;
+
+const RED: usize = 0;
+const LUMA: usize = 3;
+
+fn request(source: Source, path: Option<&str>, uncached: bool, level: usize) -> Request {
+    Request {
+        source,
+        path: path.map(str::to_owned),
+        uncached,
+        level,
+        snapshot: None,
+        hdr: PreviewOptions::default(),
+    }
+}
+
+fn run(doc: &Document, request: &Request) -> Bins {
+    compute(doc, request, &AtomicBool::new(false)).expect("not cancelled")
+}
+
+fn filled(w: u32, h: u32, rgb: (u8, u8, u8)) -> Document {
+    let mut doc = Document::new(w, h, ColorMode::Rgb, BitDepth::Eight);
+    doc.layers.push(pixel_layer("fill", w, h, rgb)).unwrap();
+    doc
+}
+
+/// Counts of `plane` that are non-zero, as `(level, count)`.
+fn occupied(bins: &Bins, plane: usize) -> Vec<(usize, u64)> {
+    bins.planes[plane]
+        .iter()
+        .enumerate()
+        .filter(|(_, &c)| c > 0)
+        .map(|(i, &c)| (i, c))
+        .collect()
+}
+
+fn split(levels: usize, low: usize, high: usize, each: u64) -> Vec<u64> {
+    let mut bins = vec![0; levels];
+    bins[low] += each;
+    bins[high] += each;
+    bins
+}
+
+#[test]
+fn histogram_luminosity_uses_rec601_luma() {
+    let doc = filled(4, 4, (200, 100, 50));
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    let luma = usize::from(rec601_luma(200, 100, 50));
+    assert_eq!(occupied(&bins, LUMA), vec![(luma, 16)]);
+    assert_eq!(occupied(&bins, RED), vec![(200, 16)]);
+    assert_eq!(bins.pixels, 16);
+}
+
+#[test]
+fn histogram_bins_extra_channels() {
+    let mut doc = filled(2, 2, (10, 10, 10));
+    doc.channels.push(Channel {
+        id: 0,
+        data: vec![128; 4].into(),
+    });
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    assert_eq!(bins.planes.len(), COLOR_PLANES + 1);
+    assert_eq!(occupied(&bins, COLOR_PLANES), vec![(128, 4)]);
+    let encoded = bins.encode();
+    assert_eq!(&encoded[..4], &[256, 1, 4, 1]);
+    assert_eq!(encoded.len(), 4 + 5 * 256);
+}
+
+#[test]
+fn histogram_stats_whole_channel() {
+    let s = stats(&split(256, 0, 200, 50), 1.0, Pointer::None);
+    assert!((s.mean - 100.0).abs() < 1e-9);
+    assert!((s.std_dev - 100.0).abs() < 1e-9);
+    assert_eq!(s.median, 0.0);
+    assert_eq!(s.pixels, 100.0);
+    let rgb = stats(&split(256, 0, 200, 150), 3.0, Pointer::None);
+    assert_eq!(rgb.pixels, 100.0, "the RGB composite reports pixels");
+}
+
+#[test]
+fn histogram_stats_at_level() {
+    let s = stats(&split(256, 0, 200, 50), 1.0, Pointer::Level(200));
+    assert_eq!(s.count, 50.0);
+    assert!((s.percentile - 100.0).abs() < 1e-9);
+    let low = stats(&split(256, 0, 200, 50), 1.0, Pointer::Level(0));
+    assert!((low.percentile - 50.0).abs() < 1e-9);
+}
+
+#[test]
+fn histogram_stats_range_normalizes() {
+    let mut bins = vec![0; 256];
+    bins[5] = 10;
+    bins[10] = 20;
+    bins[220] = 30;
+    bins[230] = 40;
+    let pointer = Pointer::from_ends(220, 10);
+    assert_eq!(pointer, Pointer::Range(10, 220));
+    let s = stats(&bins, 1.0, pointer);
+    assert_eq!(s.count, 50.0);
+    assert!((s.percentile - 50.0).abs() < 1e-9);
+    assert_eq!(Pointer::from_ends(-1, 3), Pointer::None);
+    assert_eq!(Pointer::from_ends(7, 7), Pointer::Level(7));
+}
+
+#[test]
+fn histogram_stats_empty_is_zero() {
+    for pointer in [Pointer::None, Pointer::Level(4), Pointer::Range(0, 255)] {
+        let s = stats(&[0; 256], 3.0, pointer);
+        for value in [s.mean, s.std_dev, s.median, s.pixels, s.count, s.percentile] {
+            assert_eq!(value, 0.0);
+        }
+    }
+    let mut doc = Document::new(3, 3, ColorMode::Rgb, BitDepth::Eight);
+    let mut layer = pixel_layer("clear", 3, 3, (90, 90, 90));
+    for channel in layer.channels_mut() {
+        if channel.id == -1 {
+            channel.data = vec![0; 9].into();
+        }
+    }
+    doc.layers.push(layer).unwrap();
+    let bins = run(&doc, &request(Source::EntireImage, None, true, 0));
+    assert_eq!(bins.pixels, 0);
+}
+
+#[test]
+fn histogram_selected_layer_source() {
+    let mut doc = filled(4, 4, (255, 255, 255));
+    doc.layers
+        .push(pixel_layer("black", 4, 4, (0, 0, 0)))
+        .unwrap();
+    let layer = run(&doc, &request(Source::SelectedLayer, Some("0"), true, 0));
+    assert_eq!(occupied(&layer, RED), vec![(255, 16)]);
+    let entire = run(&doc, &request(Source::EntireImage, Some("0"), true, 0));
+    assert_eq!(occupied(&entire, RED), vec![(0, 16)]);
+}
+
+#[test]
+fn histogram_adjustment_composite_source() {
+    let mut doc = filled(4, 4, (255, 255, 255));
+    doc.layers
+        .push(adjustment_layer("invert", None).unwrap())
+        .unwrap();
+    doc.layers
+        .push(pixel_layer("top", 4, 4, (90, 90, 90)))
+        .unwrap();
+    let composite = run(
+        &doc,
+        &request(Source::AdjustmentComposite, Some("1"), true, 0),
+    );
+    assert_eq!(occupied(&composite, RED), vec![(0, 16)]);
+    let entire = run(&doc, &request(Source::EntireImage, Some("1"), true, 0));
+    assert_eq!(occupied(&entire, RED), vec![(90, 16)]);
+    let fallback = run(
+        &doc,
+        &request(Source::AdjustmentComposite, Some("2"), true, 0),
+    );
+    assert_eq!(
+        occupied(&fallback, RED),
+        vec![(90, 16)],
+        "a pixel layer has no adjustment composite: the entire image"
+    );
+}
+
+#[test]
+fn histogram_cache_levels_quarter_pixels() {
+    let doc = filled(64, 64, (30, 60, 90));
+    let totals: Vec<(u64, u8)> = (0..3)
+        .map(|level| {
+            let bins = run(
+                &doc,
+                &request(Source::SelectedLayer, Some("0"), false, level),
+            );
+            (bins.pixels, bins.cache_level)
+        })
+        .collect();
+    assert_eq!(totals, vec![(4096, 1), (1024, 2), (256, 3)]);
+    assert_eq!(cached_level(4096, 4096, 2), 1);
+    assert_eq!(cached_level(4096, 2, 4), 0);
+    assert_eq!(cached_level(4000, 4000, 4), 3);
+}
+
+#[test]
+fn histogram_sixteen_bit_keeps_precision() {
+    let n = 4;
+    let mut samples = vec![0u16; 4 * n];
+    for i in 0..n {
+        let v = if i % 2 == 0 { 32768 } else { 32769 };
+        samples[i] = v;
+        samples[n + i] = v;
+        samples[2 * n + i] = v;
+        samples[3 * n + i] = 65535;
+    }
+    let mut bins = Bins::new(65536, 0, 1);
+    bins.add_planar_u16(&samples);
+    assert_eq!(bins.planes[RED].len(), 65536);
+    assert_eq!(occupied(&bins, RED), vec![(32768, 2), (32769, 2)]);
+    let s = stats(&bins.planes[RED], 1.0, Pointer::Level(128));
+    assert!((s.mean - 32768.5 / 257.0).abs() < 1e-9);
+    assert_eq!(s.count, 4.0, "both samples share display level 128");
+    let mut widened = Bins::new(65536, 1, 1);
+    widened.add_extra(0, &[255]);
+    assert_eq!(occupied(&widened, COLOR_PLANES), vec![(65535, 1)]);
+}
+
+#[test]
+fn histogram_thirty_two_bit_follows_preview_mapping() {
+    let options = PreviewOptions::new(0, 1.0, 1.0).unwrap();
+    let mut bins = Bins::new(256, 0, 1);
+    bins.add_scene(&[[0.25, 0.25, 0.25, 1.0], [3.0, 3.0, 3.0, 1.0]], options);
+    let half = (0.5f32 * 255.0).round() as usize;
+    assert_eq!(occupied(&bins, RED), vec![(half, 1), (255, 1)]);
+}
+
+#[test]
+fn histogram_non_finite_scene_values_are_clipped() {
+    let mut bins = Bins::new(256, 0, 1);
+    bins.add_scene(
+        &[
+            [f32::NAN, f32::NAN, f32::NAN, 1.0],
+            [f32::INFINITY, f32::INFINITY, f32::INFINITY, 1.0],
+            [0.5, 0.5, 0.5, f32::NAN],
+        ],
+        PreviewOptions::default(),
+    );
+    assert_eq!(occupied(&bins, RED), vec![(0, 1), (255, 1)]);
+    let s = stats(&bins.planes[RED], 1.0, Pointer::Range(0, 255));
+    for value in [s.mean, s.std_dev, s.median, s.pixels, s.count, s.percentile] {
+        assert!(value.is_finite());
+    }
+}
+
+#[test]
+fn histogram_premultiplied_levels_are_unpremultiplied() {
+    let mut bins = Bins::new(256, 0, 2);
+    bins.add_premultiplied(&[100, 50, 0, 128, 9, 9, 9, 0]);
+    assert_eq!(occupied(&bins, RED), vec![(199, 1)]);
+    let mut planar = Bins::new(256, 0, 1);
+    let buffer = PixelBuffer {
+        width: 2,
+        height: 1,
+        channels: 4,
+        data: vec![7, 8, 0, 0, 0, 0, 255, 0].into(),
+    };
+    planar.add_planar(&buffer);
+    assert_eq!(occupied(&planar, RED), vec![(7, 1)]);
+}
+
+#[test]
+fn histogram_job_supersedes_older_ticket() {
+    let mut job = HistogramJob::default();
+    job.job.set_delay_for_test(200);
+    let doc = filled(8, 8, (1, 2, 3));
+    let first = request(Source::EntireImage, None, true, 0);
+    assert!(job.job.start(doc.clone(), 0, move |doc, cancel, _| compute(
+        doc, &first, cancel
+    )));
+    assert!(
+        job.job.running(),
+        "the first start returns while its worker is held"
+    );
+    job.job.stop();
+    job.job.discard();
+    job.job.set_delay_for_test(0);
+    let second = request(Source::EntireImage, None, true, 0);
+    assert!(job
+        .job
+        .start(doc, 0, move |doc, cancel, _| compute(doc, &second, cancel)));
+    let started = Instant::now();
+    while job.job.running() {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::yield_now();
+    }
+    match job.job.land(0) {
+        crate::cxxqt_object::prepared_job::Landed::Ready(bins) => assert_eq!(bins.pixels, 64),
+        other => panic!("the second run lands: {other:?}"),
+    }
+}

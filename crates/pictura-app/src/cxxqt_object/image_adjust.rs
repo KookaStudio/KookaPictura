@@ -10,6 +10,9 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod gradient_map;
+mod histogram;
+pub(in crate::cxxqt_object) use histogram::HistogramJob;
+use histogram::{histogram_set_delay_for_test, histogram_start, histogram_stats, histogram_take};
 mod image_mode;
 mod image_ops;
 mod image_size;
@@ -60,6 +63,25 @@ pub mod ffi {
 
         /// Threshold's opening edit target (empty path) or the source below its adjustment layer.
         fn image_adjustment_threshold_histogram(view: &PictureView, path: &QString) -> Vec<u32>;
+
+        /// Start a histogram read and return its ticket; a newer start
+        /// supersedes it. `source` is 0 Entire Image, 1 Selected Layer, 2
+        /// Adjustment Composite. `uncached` reads level 0 at native depth.
+        fn histogram_start(view: Pin<&mut PictureView>, source: i32, uncached: bool) -> u64;
+
+        /// Empty while `ticket` is computing; `[0]` when it was superseded,
+        /// cancelled, or went stale; otherwise `[levels, extras, pixels,
+        /// cache_level]` then red, green, blue, luminosity, and each extra
+        /// channel's `levels` counts.
+        fn histogram_take(view: Pin<&mut PictureView>, ticket: u64) -> Vec<u64>;
+
+        /// `[mean, std_dev, median, pixels, count, percentile]` of one
+        /// channel's bins on the 0–255 scale. Counts are divided by `scale`.
+        /// `first < 0` is no pointer, `first == last` a level, else a range.
+        fn histogram_stats(bins: &[u64], scale: f64, first: i32, last: i32) -> Vec<f64>;
+
+        /// Hold the worker for `ms` before it starts, so a test can act mid-run.
+        fn histogram_set_delay_for_test(view: Pin<&mut PictureView>, ms: i32);
 
         /// `block` with parameter `key` set to `value`, or empty when refused. `cmyk` reads the block as a CMYK document.
         fn image_adjustment_set(block: &[u8], key: &QString, value: f64, cmyk: bool) -> Vec<u8>;

@@ -395,6 +395,13 @@ fn sample_stride(samples: &Samples) -> Option<usize> {
     }
 }
 
+/// The document composite at its recorded 16/32-bit source depth, for a
+/// full-precision reader such as the Histogram panel's uncached refresh (#515).
+/// Same layout and gate as the composite a save re-emits.
+pub fn native_composite_samples(doc: &Document) -> Option<Samples> {
+    composite_native(doc)
+}
+
 /// Recompute a dirty high-depth document's composite at its source depth and
 /// splice the native color planes into the retained source planes, so a save
 /// re-emits native samples instead of widening the 8-bit working composite.
