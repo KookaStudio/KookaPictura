@@ -2,9 +2,12 @@
 
 #include "acr/acr_controls.h"
 #include "acr/acr_histogram.h"
+#include "acr/acr_library_panels.h"
 #include "acr/acr_panels.h"
 #include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
+#include "acr/acr_toolbar.h"
+#include "api/layers_bridge.h"
 #include "dialogs.h"
 #include "document_command.h"
 #include "icons.h"
@@ -21,11 +24,15 @@
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtGui/QGuiApplication>
+#include <QtGui/QScreen>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
@@ -33,28 +40,41 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <cmath>
+
 namespace pictura {
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
-                                   const QString& initialSettings, QWidget* parent)
-    : PicturaRawDialog(view, path, std::nullopt, initialSettings, parent)
+                                   const QString& initialSettings, QWidget* parent,
+                                   const QString& documentName, const QString& layerName)
+    : PicturaRawDialog(view, path, std::nullopt, initialSettings, parent, documentName, layerName)
 {
 }
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const AcrAsShot& asShot,
-                                   const QString& initialSettings, QWidget* parent)
-    : PicturaRawDialog(view, QString(), asShot, initialSettings, parent)
+                                   const QString& initialSettings, QWidget* parent,
+                                   const QString& documentName, const QString& layerName)
+    : PicturaRawDialog(view, QString(), asShot, initialSettings, parent, documentName, layerName)
 {
 }
 
 PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                    std::optional<AcrAsShot> asShot,
-                                   const QString& initialSettings, QWidget* parent)
-    : QDialog(parent), view_(view), path_(path),
+                                   const QString& initialSettings, QWidget* parent,
+                                   const QString& documentName, const QString& layerName)
+    : QDialog(parent), view_(view), path_(path), documentName_(documentName), layerName_(layerName),
       settings_(AcrSettings::decode(initialSettings)), asShot_(asShot)
 {
     setObjectName(QStringLiteral("picturaRawDialog"));
-    setWindowTitle(QStringLiteral("Pictura Raw"));
+    if (layerName_.isEmpty() && view_ && view_->has_document()) {
+        const QString anchor = layer_selection_anchor(*view_);
+        if (!anchor.isEmpty()) {
+            layerName_ = layer_name_for_path(*view_, anchor);
+        }
+        if (layerName_.isEmpty() && view_->layer_count() > 0) {
+            layerName_ = view_->layer_name(0);
+        }
+    }
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 4);
@@ -63,9 +83,22 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     auto* outer = new QHBoxLayout;
     outer->setSpacing(14);
 
+    auto* left = new QVBoxLayout;
+    left->setContentsMargins(0, 0, 0, 0);
+    left->setSpacing(4);
     preview_ = new AcrPreviewPane(view, path, this);
     preview_->setRawSource(asShot.has_value());
-    outer->addWidget(preview_, 1);
+    toolbar_ = new AcrToolbar(this);
+    left->addWidget(toolbar_);
+    left->addWidget(preview_, 1);
+    outer->addLayout(left, 1);
+    connect(toolbar_, &AcrToolbar::toolChanged, this, [this]() {
+        preview_->setActiveTool(toolbar_->activeTool());
+        if (toolHint_) {
+            toolHint_->clear();
+        }
+    });
+    preview_->setActiveTool(toolbar_->activeTool());
 
     auto* right = new QVBoxLayout;
     right->setContentsMargins(0, 0, 0, 0);
@@ -75,6 +108,18 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     connect(preview_, &AcrPreviewPane::picked, this, [this](int r, int g, int b) {
         histogram_->setPickerColor(r, g, b);
     });
+    connect(preview_, &AcrPreviewPane::whiteBalancePicked, this,
+            &PicturaRawDialog::applyWhiteBalanceSample);
+    connect(preview_, &AcrPreviewPane::colorSamplerPicked, this,
+            [this](int index, int r, int g, int b) {
+                if (toolHint_) {
+                    toolHint_->setText(tr("Sample %1: R: %2  G: %3  B: %4")
+                                           .arg(index + 1)
+                                           .arg(r)
+                                           .arg(g)
+                                           .arg(b));
+                }
+            });
 
     tabs_ = new QTabBar(this);
     tabs_->setObjectName(QStringLiteral("acrTabBar"));
@@ -97,6 +142,8 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         {tr("Lens Corrections"), QStringLiteral("window.panels.patterns")},
         {tr("Effects"), QStringLiteral("layers.fx")},
         {tr("Camera Calibration"), QStringLiteral("tool.colorsampler")},
+        {tr("Presets"), QStringLiteral("window.panels.tool.presets")},
+        {tr("Snapshots"), QStringLiteral("history.snapshot")},
     };
     for (const Tab& entry : tabDefs) {
         const int index = tabs_->addTab(pictura::icon(entry.iconId), QString());
@@ -107,7 +154,13 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     buildControlPanels();
 
     right->addWidget(tabs_);
-    right->addWidget(stack_, 1);
+    auto* panelScroll = new QScrollArea(this);
+    panelScroll->setObjectName(QStringLiteral("acrPanelScroll"));
+    panelScroll->setWidgetResizable(true);
+    panelScroll->setFrameShape(QFrame::NoFrame);
+    panelScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    panelScroll->setWidget(stack_);
+    right->addWidget(panelScroll, 1);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &PicturaRawDialog::accept);
@@ -168,7 +221,11 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     photoInfo_->setObjectName(QStringLiteral("rawPhotoInfo"));
     photoInfo_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     photoInfo_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    toolHint_ = new QLabel(this);
+    toolHint_->setObjectName(QStringLiteral("rawToolHint"));
+    toolHint_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     status->addWidget(photoName_);
+    status->addWidget(toolHint_);
     status->addStretch(1);
     status->addWidget(photoInfo_);
     auto* grip = new QSizeGrip(this);
@@ -187,9 +244,105 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         }
     });
 
-    resize(1100, 680);
-    render();
     updatePhotoInfo();
+    if (documentName_.isEmpty() && photoName_) {
+        documentName_ = photoName_->text();
+    }
+    if (documentName_.isEmpty()) {
+        documentName_ = tr("Untitled");
+    }
+    updateWindowTitle();
+    applyInitialGeometry();
+    render();
+}
+
+QSize PicturaRawDialog::initialSizeFor(const QSize& hostSize, const QRect& available)
+{
+    const int availW = qMax(320, available.width());
+    const int availH = qMax(240, available.height());
+    const int refH = hostSize.height() > 0 ? hostSize.height() : qRound(availH * 0.9);
+    const int refW = hostSize.width() > 0 ? hostSize.width() : qRound(availW * 0.9);
+    const int maxH = qMax(240, availH - 32);
+    const int maxW = qMax(320, availW - 32);
+    const int targetH = qBound(qMin(360, maxH), qRound(refH * 0.9), maxH);
+    const int proportionalW = qRound(targetH * 1.35);
+    const int targetW = qBound(qMin(640, maxW), qMin(proportionalW, qRound(refW * 0.9)), maxW);
+    return QSize(targetW, targetH);
+}
+
+void PicturaRawDialog::applyInitialGeometry()
+{
+    QWidget* host = parentWidget() ? parentWidget()->window() : nullptr;
+    QScreen* screen = host && host->screen() ? host->screen() : QGuiApplication::primaryScreen();
+    const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 800);
+    const QSize hostSize = host ? host->size() : QSize();
+    const QSize size = initialSizeFor(hostSize, available);
+    const QRect anchor = host && host->width() > 0 && host->height() > 0 ? host->geometry()
+                                                                       : available;
+    int x = anchor.center().x() - size.width() / 2;
+    int y = anchor.center().y() - size.height() / 2;
+    x = qBound(available.left(), x,
+               qMax(available.left(), available.right() - size.width() + 1));
+    y = qBound(available.top(), y,
+               qMax(available.top(), available.bottom() - size.height() + 1));
+    resize(size);
+    move(x, y);
+}
+
+void PicturaRawDialog::updateWindowTitle()
+{
+    const QString file = documentName_.trimmed();
+    const QString layer = layerName_.trimmed();
+    QString title;
+    if (!file.isEmpty() && !layer.isEmpty()) {
+        title = QStringLiteral("%1 - %2").arg(file, layer);
+    } else {
+        title = file.isEmpty() ? layer : file;
+    }
+    if (title.isEmpty()) {
+        title = tr("Pictura Raw");
+    }
+    setWindowTitle(title);
+}
+
+void PicturaRawDialog::syncPanels()
+{
+    for (AcrPanel* panel : controlPanels_) {
+        panel->reloadFromSettings();
+    }
+    render();
+}
+
+void PicturaRawDialog::applyWhiteBalanceSample(int r, int g, int b)
+{
+    auto* temperature = findChild<AcrSlider*>(QString::fromLatin1(acr::Temp));
+    auto* tint = findChild<AcrSlider*>(QString::fromLatin1(acr::Tint));
+    if (!temperature || !tint || r < 0 || g < 0 || b < 0) {
+        return;
+    }
+    const double redBlue = double(r + 1) / double(b + 1);
+    const double greenCast = (double(g) - (double(r) + double(b)) / 2.0) / 255.0;
+    if (qAbs(std::log2(redBlue)) < 0.01 && qAbs(greenCast) < 0.01) {
+        return;
+    }
+    const double tempSpan = temperature->maximum() - temperature->minimum();
+    const double tintSpan = tint->maximum() - tint->minimum();
+    const double tempDelta = -qBound(-0.08, 0.08, 0.2 * std::log2(redBlue)) * tempSpan;
+    const double tintDelta = qBound(-0.15, 0.15, 0.6 * greenCast) * tintSpan;
+    temperature->setValue(temperature->value() + tempDelta);
+    emit temperature->valueChanged();
+    tint->setValue(tint->value() + tintDelta);
+    emit tint->valueChanged();
+    if (auto* whiteBalance = findChild<AcrCombo*>(QString::fromLatin1(acr::WBal))) {
+        whiteBalance->setValue(tr("Custom"));
+        emit whiteBalance->valueChanged();
+    }
+    if (toolHint_) {
+        toolHint_->setText(tr("White balance sampled from R: %1  G: %2  B: %3")
+                               .arg(r)
+                               .arg(g)
+                               .arg(b));
+    }
 }
 
 void PicturaRawDialog::updatePhotoInfo()
@@ -262,6 +415,7 @@ void PicturaRawDialog::buildControlPanels()
         }
         stack_->insertWidget(controlPanels_.size(), panel);
         connect(panel, &AcrPanel::changed, this, &PicturaRawDialog::refresh);
+        connect(panel, &AcrPanel::settingsReplaced, this, &PicturaRawDialog::syncPanels);
         controlPanels_.append(panel);
     };
     add(new AcrBasicPanel(&settings_, this, asShot_));
@@ -274,6 +428,8 @@ void PicturaRawDialog::buildControlPanels()
     add(new AcrLensPanel(&settings_, this));
     add(new AcrEffectsPanel(&settings_, this));
     add(new AcrCalibrationPanel(&settings_, this));
+    add(new AcrPresetsPanel(&settings_, this));
+    add(new AcrSnapshotsPanel(&settings_, this));
 }
 
 void PicturaRawDialog::refresh()
@@ -351,9 +507,10 @@ QString PicturaRawDialog::settingsText() const
 }
 
 bool PicturaRawDialog::get(QWidget* parent, PictureView* view, const QString& path,
-                           const QString& initialSettings, QString* out)
+                           const QString& initialSettings, QString* out,
+                           const QString& documentName, const QString& layerName)
 {
-    PicturaRawDialog dialog(view, path, initialSettings, parent);
+    PicturaRawDialog dialog(view, path, initialSettings, parent, documentName, layerName);
     if (runDialog(dialog, parent) != QDialog::Accepted) {
         return false;
     }

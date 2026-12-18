@@ -44,4 +44,16 @@ AcrCalibrationPanel::AcrCalibrationPanel(AcrSettings* settings, QWidget* parent)
     column->addStretch(1);
 }
 
+void AcrCalibrationPanel::reloadFromSettings()
+{
+    AcrPanel::reloadFromSettings();
+    auto* process = findChild<QComboBox*>(QStringLiteral("acrProcess"));
+    if (process) {
+        const int version = settings_->intValue(acr::ProcessVersion, 2012);
+        process->blockSignals(true);
+        process->setCurrentIndex(version == 2010 ? 1 : version == 2003 ? 2 : 0);
+        process->blockSignals(false);
+    }
+}
+
 } // namespace pictura

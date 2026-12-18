@@ -41,6 +41,7 @@ public:
 
     // Feed the preview image so the parametric graph can draw its histogram.
     void setPreviewImage(const QImage& image);
+    void reloadFromSettings() override;
 
 private:
     AcrParamCurveGraph* graph_ = nullptr;
@@ -58,6 +59,10 @@ class AcrHslPanel : public AcrPanel {
 
 public:
     explicit AcrHslPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
+
+private:
+    QWidget* gray_ = nullptr;
 };
 
 class AcrSplitToningPanel : public AcrPanel {
@@ -79,6 +84,7 @@ class AcrEffectsPanel : public AcrPanel {
 
 public:
     explicit AcrEffectsPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
 };
 
 class AcrCalibrationPanel : public AcrPanel {
@@ -86,6 +92,7 @@ class AcrCalibrationPanel : public AcrPanel {
 
 public:
     explicit AcrCalibrationPanel(AcrSettings* settings, QWidget* parent = nullptr);
+    void reloadFromSettings() override;
 };
 
 } // namespace pictura

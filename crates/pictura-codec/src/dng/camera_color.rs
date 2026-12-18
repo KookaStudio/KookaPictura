@@ -237,9 +237,21 @@ pub fn white_balance_transform(
     interp.transform(white_balance, interp.neutral_at(white_balance)?)
 }
 
-/// Applies `transform` to `image` in place: white balance, highlights clipped
-/// to neutral, then the matrix.
+/// Applies `transform` to `image` in place: white balance, then the matrix and
+/// exposure, then highlights clipped to neutral. DNG `ProfileToneCurve` is
+/// applied later by `develop_raw` in linear ProPhoto.
 pub fn to_pro_photo(image: CameraRgb, transform: &CameraTransform) -> ProPhotoRgb {
+    to_pro_photo_exposed(image, transform, 0.0)
+}
+
+/// [`to_pro_photo`] with an exposure in EV stops (`BaselineExposure` plus the
+/// Basic Exposure control) applied in linear light before the clip, so a
+/// negative exposure recovers highlights the positive stop would have clipped.
+pub(super) fn to_pro_photo_exposed(
+    image: CameraRgb,
+    transform: &CameraTransform,
+    exposure_stops: f64,
+) -> ProPhotoRgb {
     let CameraRgb {
         width,
         height,
@@ -247,14 +259,17 @@ pub fn to_pro_photo(image: CameraRgb, transform: &CameraTransform) -> ProPhotoRg
     } = image;
     let gains = transform.gains.map(|g| (g / 65535.0) as f32);
     let m = transform.matrix.map(|row| row.map(|v| v as f32));
+    let exposure = if exposure_stops.is_finite() {
+        2f64.powf(exposure_stops) as f32
+    } else {
+        1.0
+    };
     let row_len = (width * 3).max(1);
     rgb.par_chunks_mut(row_len).for_each(|row| {
         for px in row.as_chunks_mut::<3>().0 {
-            // ponytail: clipped highlights go neutral; no highlight recovery.
-            let w: [f32; 3] = std::array::from_fn(|i| (px[i] as f32 * gains[i]).min(1.0));
+            let w: [f32; 3] = std::array::from_fn(|i| px[i] as f32 * gains[i]);
             for (out, r) in px.iter_mut().zip(&m) {
-                // ponytail: colours outside ProPhoto clip per channel.
-                let v = r[0] * w[0] + r[1] * w[1] + r[2] * w[2];
+                let v = (r[0] * w[0] + r[1] * w[1] + r[2] * w[2]) * exposure;
                 *out = (v.clamp(0.0, 1.0) * 65535.0).round() as u16;
             }
         }

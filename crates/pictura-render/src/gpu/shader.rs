@@ -374,11 +374,15 @@ fn adj_light(rgb_in: vec3<f32>) -> vec3<f32> {
     }
     if (params.f2 != 0.0 || params.f3 != 0.0 || params.f4 != 0.0 || params.f5 != 0.0) {
         let y = clamp((rgb.x + rgb.y + rgb.z) / 3.0, 0.0, 1.0);
-        let adj = params.f2 * 0.5 * y * y
-            + params.f3 * 0.5 * (1.0 - y) * (1.0 - y)
-            + params.f4 * 0.25 * y
-            + params.f5 * 0.25 * (1.0 - y);
-        rgb = clamp(rgb + vec3<f32>(adj), vec3<f32>(0.0), vec3<f32>(1.0));
+        let shadows_w = select(0.0, 8.0 * y * (1.0 - 2.0 * y), y < 0.5);
+        let highlights_w = smoothstep(0.45, 0.9, y);
+        let whites_w = smoothstep(0.5, 1.0, y);
+        let blacks_w = 1.0 - smoothstep(0.0, 0.5, y);
+        let whites_gain = 1.0 + params.f4 * 0.35 * whites_w;
+        let adj = params.f3 * 0.25 * shadows_w
+            + params.f2 * 0.25 * highlights_w
+            + params.f5 * 0.12 * blacks_w;
+        rgb = clamp(rgb * vec3<f32>(whites_gain) + vec3<f32>(adj), vec3<f32>(0.0), vec3<f32>(1.0));
     }
     return vec3<f32>(to_f(quant(rgb.x)), to_f(quant(rgb.y)), to_f(quant(rgb.z)));
 }

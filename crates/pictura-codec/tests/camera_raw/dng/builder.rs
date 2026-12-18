@@ -11,6 +11,7 @@ pub enum Val {
     Long(Vec<u32>),
     Rational(Vec<(u32, u32)>),
     SRational(Vec<(i32, i32)>),
+    Float(Vec<f32>),
     /// Type 7 bytes; only the CR2 builder writes colour data this way.
     #[allow(dead_code)]
     Undefined(Vec<u8>),
@@ -62,6 +63,12 @@ impl Val {
             Val::Undefined(v) => {
                 out.extend(v);
                 (7, v.len())
+            }
+            Val::Float(v) => {
+                for &x in v {
+                    out.extend(if be { x.to_be_bytes() } else { x.to_le_bytes() });
+                }
+                (11, v.len())
             }
             Val::At { .. } => unreachable!("written by write_ifd"),
         };

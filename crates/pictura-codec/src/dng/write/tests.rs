@@ -38,6 +38,7 @@ fn color() -> DngColor {
         as_shot_neutral: Some([0.5, 1.0, 0.75]),
         analog_balance: Some([1.0, 1.0, 1.0]),
         baseline_exposure: 0.5,
+        profile_tone_curve: None,
     }
 }
 

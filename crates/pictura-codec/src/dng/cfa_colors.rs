@@ -160,6 +160,7 @@ pub(super) fn reduce(ifd0: &Tags, planes: &[u8]) -> Result<(Vec<[f64; 3]>, DngCo
         as_shot_neutral,
         analog_balance: None,
         baseline_exposure: baseline_exposure(ifd0)?,
+        profile_tone_curve: None,
     };
     Ok((reduction, color))
 }

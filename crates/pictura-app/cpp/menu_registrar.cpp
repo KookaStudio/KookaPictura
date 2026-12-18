@@ -263,10 +263,8 @@ void MenuRegistrar::registerImageCommands()
     wireAdvancedSmartObjectActions();
     wireSmartFilterActions();
 
-    // Filter > Pictura Raw…: prefill the dialog from the layer's stored
-    // Pictura Raw settings (empty when none), then apply as a document job with
-    // one history state — destructively on a plain raster layer, as a retained
-    // camera-raw smart filter on an embedded smart object.
+    // Filter > Pictura Raw…: prefill from the layer's stored settings, then
+    // apply as one document job — destructive on raster, a smart filter on SO.
     commands_->setHandler(command_ids::FilterPicturaRaw, [this]() {
         PictureView* view = activeView();
         const QString path = layerAnchor();
@@ -275,9 +273,11 @@ void MenuRegistrar::registerImageCommands()
         }
         const QString initial = view->layer_pictura_raw_settings(path);
         QString settings;
-        if (!PicturaRawDialog::get(dialogParent(), view, path, initial, &settings)) {
+        const QString filePath = activeFilePath();
+        const QString document = filePath.isEmpty() ? activeDocumentName() : QFileInfo(filePath).fileName();
+        if (!PicturaRawDialog::get(dialogParent(), view, path, initial, &settings, document,
+                                   layer_name_for_path(*view, path)))
             return;
-        }
         if (applyPicturaRaw(dialogParent(), *view, path, settings)) {
             refresh();
         }

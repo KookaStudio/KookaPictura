@@ -6,7 +6,9 @@
 #include "theme.h"
 
 #include <QtCore/QRect>
+#include <QtCore/QRectF>
 #include <QtGui/QColor>
+#include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QWheelEvent>
@@ -84,6 +86,24 @@ bool AcrPreviewPane::highlightClipping() const
     return highlightToggle_ && highlightToggle_->isChecked();
 }
 
+void AcrPreviewPane::setActiveTool(AcrTool tool)
+{
+    tool_ = tool;
+    panning_ = false;
+    setCursor(tool == AcrTool::Hand ? Qt::OpenHandCursor : Qt::CrossCursor);
+}
+
+QColor AcrPreviewPane::colorSampleForTest(int index) const
+{
+    return index >= 0 && index < samples_.size() ? samples_.at(index).color : QColor();
+}
+
+void AcrPreviewPane::clearColorSamples()
+{
+    samples_.clear();
+    update();
+}
+
 void AcrPreviewPane::setSettingsText(const QString& text)
 {
     if (!view_) {
@@ -113,13 +133,20 @@ void AcrPreviewPane::setZoom(double zoom)
         fit_ = false;
         zoom_ = qBound(kZoomSteps[0], zoom, kZoomSteps[kZoomStepCount - 1]);
     }
+    pan_ = QPointF();
     refreshZoomEdit();
     update();
 }
 
 void AcrPreviewPane::stepZoom(int direction)
 {
-    const double current = fit_ ? 0.0 : zoom_;
+    if (fit_) {
+        if (direction > 0) {
+            setZoom(1.0);
+        }
+        return;
+    }
+    const double current = zoom_;
     if (direction > 0) {
         for (double step : kZoomSteps) {
             if (step > current + 1e-6) {
@@ -134,6 +161,7 @@ void AcrPreviewPane::stepZoom(int direction)
                 return;
             }
         }
+        setZoom(0.0);
     }
 }
 
@@ -184,10 +212,108 @@ QImage AcrPreviewPane::applyClipping(const QImage& image, bool shadow, bool high
     return out;
 }
 
+bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) const
+{
+    if (image_.isNull() || imageRect_.isEmpty() || !imageRect_.contains(pos)) {
+        return false;
+    }
+    const int x = qBound(0, (pos.x() - imageRect_.x()) * image_.width() / imageRect_.width(),
+                         image_.width() - 1);
+    const int y = qBound(0, (pos.y() - imageRect_.y()) * image_.height() / imageRect_.height(),
+                         image_.height() - 1);
+    const QColor color = image_.pixelColor(x, y);
+    if (r) {
+        *r = color.red();
+    }
+    if (g) {
+        *g = color.green();
+    }
+    if (b) {
+        *b = color.blue();
+    }
+    return true;
+}
+
+void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() != Qt::LeftButton) {
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    const QPoint pos = event->position().toPoint();
+    int r = 0, g = 0, b = 0;
+    if (!imageColorAt(pos, &r, &g, &b)) {
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    switch (tool_) {
+    case AcrTool::Zoom:
+        stepZoom(event->modifiers().testFlag(Qt::AltModifier) ? -1 : 1);
+        event->accept();
+        return;
+    case AcrTool::Hand:
+        panning_ = true;
+        panStartPos_ = pos;
+        panStart_ = pan_;
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    case AcrTool::WhiteBalance:
+        emit whiteBalancePicked(r, g, b);
+        event->accept();
+        return;
+    case AcrTool::ColorSampler: {
+        const double nx =
+            double(qBound(0, pos.x() - imageRect_.x(), qMax(1, imageRect_.width() - 1)))
+            / qMax(1, imageRect_.width() - 1);
+        const double ny =
+            double(qBound(0, pos.y() - imageRect_.y(), qMax(1, imageRect_.height() - 1)))
+            / qMax(1, imageRect_.height() - 1);
+        samples_.append({QPointF(nx, ny), QColor(r, g, b)});
+        emit colorSamplerPicked(samples_.size() - 1, r, g, b);
+        update();
+        event->accept();
+        return;
+    }
+    default:
+        break;
+    }
+    QWidget::mousePressEvent(event);
+}
+
 void AcrPreviewPane::mouseMoveEvent(QMouseEvent* event)
 {
     updatePicker(event->position().toPoint());
+    if (panning_ && event->buttons().testFlag(Qt::LeftButton) && !image_.isNull()) {
+        const QRect area = rect().adjusted(0, 0, 0, -kBottomRowHeight);
+        QSize scaled;
+        if (fit_) {
+            scaled = image_.size().scaled(area.size(), Qt::KeepAspectRatio);
+        } else {
+            scaled = QSize(qMax(1, qRound(image_.width() * zoom_)),
+                           qMax(1, qRound(image_.height() * zoom_)));
+        }
+        const double maxX = qMax(0.0, (scaled.width() - area.width()) / 2.0);
+        const double maxY = qMax(0.0, (scaled.height() - area.height()) / 2.0);
+        const QPoint delta = event->position().toPoint() - panStartPos_;
+        pan_ = QPointF(qBound(-maxX, maxX, panStart_.x() + delta.x()),
+                       qBound(-maxY, maxY, panStart_.y() + delta.y()));
+        update();
+        event->accept();
+        return;
+    }
     QWidget::mouseMoveEvent(event);
+}
+
+void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && panning_) {
+        panning_ = false;
+        setCursor(tool_ == AcrTool::Hand ? Qt::OpenHandCursor : Qt::CrossCursor);
+        event->accept();
+        return;
+    }
+    QWidget::mouseReleaseEvent(event);
 }
 
 void AcrPreviewPane::leaveEvent(QEvent* event)
@@ -201,21 +327,17 @@ void AcrPreviewPane::leaveEvent(QEvent* event)
 
 void AcrPreviewPane::updatePicker(const QPoint& pos)
 {
-    if (image_.isNull() || imageRect_.isEmpty() || !imageRect_.contains(pos)) {
+    int r = 0, g = 0, b = 0;
+    if (image_.isNull() || !imageColorAt(pos, &r, &g, &b)) {
         if (pickerActive_) {
             pickerActive_ = false;
             emit picked(-1, -1, -1);
         }
         return;
     }
-    const int x = qBound(0, (pos.x() - imageRect_.x()) * image_.width() / imageRect_.width(),
-                         image_.width() - 1);
-    const int y = qBound(0, (pos.y() - imageRect_.y()) * image_.height() / imageRect_.height(),
-                         image_.height() - 1);
-    const QColor color = image_.pixelColor(x, y);
     pickerActive_ = true;
     lastPickPos_ = pos;
-    emit picked(color.red(), color.green(), color.blue());
+    emit picked(r, g, b);
 }
 
 void AcrPreviewPane::wheelEvent(QWheelEvent* event)
@@ -246,10 +368,30 @@ void AcrPreviewPane::paintEvent(QPaintEvent*)
         scaled = QSize(qMax(1, qRound(shown.width() * zoom_)),
                        qMax(1, qRound(shown.height() * zoom_)));
     }
-    const QRect target(area.center().x() - scaled.width() / 2,
-                       area.center().y() - scaled.height() / 2, scaled.width(), scaled.height());
+    const QRect target(area.center().x() - scaled.width() / 2 + qRound(pan_.x()),
+                       area.center().y() - scaled.height() / 2 + qRound(pan_.y()),
+                       scaled.width(), scaled.height());
     imageRect_ = target;
     painter.drawImage(target, shown);
+
+    if (!samples_.isEmpty() && !target.isEmpty()) {
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QFont font = painter.font();
+        font.setBold(true);
+        font.setPointSize(8);
+        painter.setFont(font);
+        for (int i = 0; i < samples_.size(); ++i) {
+            const ColorSample& sample = samples_.at(i);
+            const QPointF at(target.left() + sample.normalized.x() * target.width(),
+                             target.top() + sample.normalized.y() * target.height());
+            painter.setPen(Qt::white);
+            painter.setBrush(sample.color);
+            painter.drawEllipse(at, 8.0, 8.0);
+            painter.setPen(Qt::black);
+            painter.drawText(QRectF(at.x() - 8.0, at.y() - 8.0, 16.0, 16.0), Qt::AlignCenter,
+                             QString::number(i + 1));
+        }
+    }
 }
 
 } // namespace pictura

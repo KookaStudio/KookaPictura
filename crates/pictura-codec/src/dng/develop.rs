@@ -10,11 +10,12 @@ use rayon::prelude::*;
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
 
+use super::camera_color::to_pro_photo_exposed;
 use super::linear::is_linear_dng;
 use super::tiff::Tiff;
 use super::{
-    as_shot_transform, demosaic, read_linear_dng, read_raw, to_pro_photo, white_balance_transform,
-    CameraRgb, DemosaicMethod, DngColor, DngCrop, WhiteBalance,
+    as_shot_transform, demosaic, read_linear_dng, read_raw, white_balance_transform, CameraRgb,
+    DemosaicMethod, DngColor, DngCrop, WhiteBalance,
 };
 
 const XMP: u16 = 700;
@@ -123,27 +124,48 @@ fn colour_refusal(make: &Option<String>, model: &Option<String>, error: PsdError
 }
 
 /// Develops `camera` at `white_balance`: white balance and matrix to linear
-/// ProPhoto, `BaselineExposure`, default crop, orientation, then 16-bit sRGB.
+/// ProPhoto with `BaselineExposure` in linear light, the DNG profile tone
+/// curve when the file carries one, default crop, orientation, then 16-bit
+/// sRGB.
 pub fn develop_raw(
     camera: CameraRgb,
     look: &RawLook,
     white_balance: WhiteBalance,
 ) -> Result<DevelopedRgb, PsdError> {
     let transform = white_balance_transform(&look.color, white_balance)?;
-    let mut linear = to_pro_photo(camera, &transform);
-    apply_baseline_exposure(&mut linear.rgb, look.color.baseline_exposure);
+    let mut linear = to_pro_photo_exposed(camera, &transform, look.color.baseline_exposure);
+    if let Some(curve) = &look.color.profile_tone_curve {
+        apply_profile_tone_curve(&mut linear.rgb, curve);
+    }
     let cropped = crop(linear.width, linear.height, &linear.rgb, &look.crop);
     let oriented = orient(cropped, look.orientation);
     to_srgb16(oriented)
 }
 
-fn apply_baseline_exposure(rgb: &mut [u16], stops: f64) {
-    if stops == 0.0 || !stops.is_finite() {
+fn apply_profile_tone_curve(rgb: &mut [u16], curve: &[[f64; 2]]) {
+    if curve.len() < 2 {
         return;
     }
-    let gain = 2f64.powf(stops) as f32;
-    rgb.par_iter_mut()
-        .for_each(|v| *v = (*v as f32 * gain).round().min(65535.0) as u16);
+    rgb.par_iter_mut().for_each(|v| {
+        let x = f64::from(*v) / 65535.0;
+        let y = if x <= curve[0][0] {
+            curve[0][1]
+        } else if x >= curve[curve.len() - 1][0] {
+            curve[curve.len() - 1][1]
+        } else {
+            let mut y = curve[curve.len() - 1][1];
+            for window in curve.windows(2) {
+                let (lo, hi) = (window[0], window[1]);
+                if x <= hi[0] {
+                    let t = (x - lo[0]) / (hi[0] - lo[0]);
+                    y = lo[1] + t * (hi[1] - lo[1]);
+                    break;
+                }
+            }
+            y
+        };
+        *v = (y.clamp(0.0, 1.0) * 65535.0).round() as u16;
+    });
 }
 
 fn crop(width: usize, height: usize, rgb: &[u16], crop: &DngCrop) -> DevelopedRgb {

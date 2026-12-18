@@ -288,6 +288,7 @@ fn color_tags_are_reported() {
                 (50964, Val::SRational(forward1.clone())),
                 (50728, Val::Rational(vec![(1, 2), (1, 1), (3, 4)])),
                 (50730, Val::SRational(vec![(-1, 2)])),
+                (50940, Val::Float(vec![0.0, 0.0, 0.5, 0.25, 1.0, 1.0])),
                 (50778, Val::Short(vec![17])),
                 (50779, Val::Short(vec![21])),
             ],
@@ -308,6 +309,10 @@ fn color_tags_are_reported() {
     assert_eq!(c.as_shot_neutral, Some([0.5, 1.0, 0.75]));
     assert_eq!(c.analog_balance, None);
     assert_eq!(c.baseline_exposure, -0.5);
+    assert_eq!(
+        c.profile_tone_curve,
+        Some(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]])
+    );
     assert_eq!(image.orientation, 6);
     assert_eq!(image.make.as_deref(), Some("Kooka"));
     assert_eq!(image.model.as_deref(), Some("Test Camera"));

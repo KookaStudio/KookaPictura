@@ -30,6 +30,7 @@ public:
     void setBool(const QByteArray& key, bool value);
     void setText(const QByteArray& key, const QString& value);
     void setCurve(const QByteArray& key, const QList<int>& value);
+    void clear() { values_.clear(); }
 
     QString encode() const;
     static AcrSettings decode(const QString& text);

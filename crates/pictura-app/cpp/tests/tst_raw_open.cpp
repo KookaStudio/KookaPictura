@@ -365,8 +365,10 @@ void RawOpenTest::rawDialogShowsPhotoInfo()
     const QString path = writeFile(dir, QStringLiteral("shot.dng"), test::rawDng(16, 12, true));
     QString name;
     QString info;
+    QString title;
     window_->setImportDialogDriverForTest([&](QDialog& dialog) {
         if (auto* raw = qobject_cast<PicturaRawDialog*>(&dialog)) {
+            title = raw->windowTitle();
             if (auto* label = raw->findChild<QLabel*>(QStringLiteral("rawPhotoName"))) {
                 name = label->text();
             }
@@ -380,6 +382,8 @@ void RawOpenTest::rawDialogShowsPhotoInfo()
     QVERIFY2(name.contains(QStringLiteral("shot.dng")), qPrintable(name));
     QVERIFY2(info.contains(QStringLiteral("16 by 12")), qPrintable(info));
     QVERIFY2(info.contains(QStringLiteral("16 bits")), qPrintable(info));
+    QVERIFY2(title.contains(QStringLiteral("shot.dng")), qPrintable(title));
+    QVERIFY2(title.contains(QStringLiteral("Background")), qPrintable(title));
 }
 
 // raw_open_reciprocal_slider
