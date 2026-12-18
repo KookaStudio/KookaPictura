@@ -107,6 +107,9 @@ FrameShortcuts frameShortcutsFor(const QWidget* frame, QKeyEvent* event)
                                           candidate.key());
         }
     }
+    // ponytail: single-chord sequences only. The shortcut editor records one
+    // key combination and no default binding has two, so a multi-chord frame
+    // binding would not fire from a float.
     const auto matches = [&candidates](const QList<QKeySequence>& keys) {
         for (const QKeySequence& key : keys) {
             if (key.count() == 1 && candidates.contains(key[0])) {
@@ -864,18 +867,25 @@ void DocumentFloatWindow::keyPressEvent(QKeyEvent* event)
 
 bool DocumentFloatWindow::eventFilter(QObject* watched, QEvent* event)
 {
-    // Installed on the application only while a claimed key's press is due:
-    // the press goes to the focused widget first, which must not see it.
+    // Installed on the application only while a claimed key's press is due.
+    // The press goes to whichever widget has focus when it is delivered, which
+    // may be outside this float when the shortcut moved focus, so it is
+    // swallowed wherever it goes. The claim ends with the key's release, or
+    // with another key pressed inside this float.
     if (claimedKey_ && event->type() == QEvent::KeyPress) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if (key->keyCombination() == claimedKey_) {
+            releaseClaimedKey();
+            event->accept();
+            return true;
+        }
         auto* widget = qobject_cast<QWidget*>(watched);
         if (widget && (widget == this || isAncestorOf(widget))) {
-            const bool claimed = static_cast<QKeyEvent*>(event)->keyCombination() == claimedKey_;
             releaseClaimedKey();
-            if (claimed) {
-                event->accept();
-                return true;
-            }
         }
+    } else if (claimedKey_ && event->type() == QEvent::KeyRelease
+               && static_cast<QKeyEvent*>(event)->key() == claimedKey_->key()) {
+        releaseClaimedKey();
     }
     return QWidget::eventFilter(watched, event);
 }

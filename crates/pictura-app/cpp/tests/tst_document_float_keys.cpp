@@ -12,6 +12,7 @@
 #include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QShortcut>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QLineEdit>
@@ -62,6 +63,21 @@ bool sendUnclaimed(QWidget* target, QKeyCombination combination)
     return accepted;
 }
 
+// Counts the key presses that reach the widget it watches.
+class KeyPressCounter : public QObject {
+public:
+    int presses = 0;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::KeyPress) {
+            ++presses;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
 QAction* invertAction(const PicturaMainWindow& window)
 {
     return window.registry()->action(commandIdForPath(
@@ -89,6 +105,7 @@ private slots:
     void dialogActionsAreNotFired();
     void ambiguousKeyFiresNothing();
     void tabHidesPanelsFromFocusedButton();
+    void pressFollowingFocusOutIsSwallowed();
 
 private:
     bool newDoc(const QString& name);
@@ -336,6 +353,44 @@ void DocumentFloatKeysTest::tabHidesPanelsFromFocusedButton()
     QTest::keyClick(button, Qt::Key_Tab);
     QVERIFY(!window_->panelsHidden());
     QCOMPARE(QApplication::focusWidget(), button);
+}
+
+void DocumentFloatKeysTest::pressFollowingFocusOutIsSwallowed()
+{
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(floatTopLevel(0) != nullptr);
+    auto* field = new QLineEdit(window_.get());
+    field->show();
+    KeyPressCounter counter;
+    field->installEventFilter(&counter);
+    auto* shortcut = new QShortcut(kUnboundKey, window_.get());
+    int fired = 0;
+    connect(shortcut, &QShortcut::activated, field, [&fired, field] {
+        ++fired;
+        field->setFocus();
+    });
+    const QKeyCombination combination = kUnboundKey[0];
+
+    // The shortcut moves focus out of the float, so the platform delivers the
+    // press to the field: it is still swallowed.
+    QVERIFY(overrideAccepted(window_->canvasAt(0), combination));
+    QCOMPARE(fired, 1);
+    QKeyEvent press(QEvent::KeyPress, combination.key(), combination.keyboardModifiers());
+    QSpontaneKeyEvent::setSpontaneous(&press);
+    qApp->notify(field, &press);
+    QCOMPARE(counter.presses, 0);
+
+    // The release ends the claim: a later press of the key reaches the field.
+    QKeyEvent release(QEvent::KeyRelease, combination.key(), combination.keyboardModifiers());
+    QSpontaneKeyEvent::setSpontaneous(&release);
+    qApp->notify(field, &release);
+    QKeyEvent again(QEvent::KeyPress, combination.key(), combination.keyboardModifiers());
+    QSpontaneKeyEvent::setSpontaneous(&again);
+    qApp->notify(field, &again);
+    QCOMPARE(counter.presses, 1);
+    QCOMPARE(fired, 1);
+    delete shortcut;
+    delete field;
 }
 
 PICTURA_QT_TEST_MAIN(DocumentFloatKeysTest)

@@ -56,6 +56,12 @@ window. Actions of dialogs and floating panels SHALL NOT be fired.
 - **THEN** the panels hide exactly as from the main window, and focus stays on
   the button
 
+#### Scenario: The press follows focus out of the float [dtw_float_route_focus_moved]
+- **WHEN** a main-window shortcut fired from a top-level floating window moves
+  focus to a widget outside it, and the key press is delivered there
+- **THEN** that widget does not receive the press, and after the key's release
+  a new press of the same key reaches it
+
 #### Scenario: Dialog actions are not fired [dtw_float_route_scope]
 - **WHEN** a dialog parented to the main window owns a window-context action
   for a key that no main-window shortcut holds, and that key reaches a
