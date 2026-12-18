@@ -184,6 +184,12 @@ free	clipboard_import	clipboard_import	api/engine_bridge.h	pictura_app/src/cxxqt
 free	clipboard_paste	clipboard_paste	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	clipboard_purge	clipboard_purge	api/engine_bridge.h	pictura_app/src/cxxqt_object/clipboard.cxxqt.h
 free	cmyk_policy	cmyk_policy	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_book_clear_for_test	color_book_clear_for_test	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_book_entries	color_book_entries	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_book_load	color_book_load	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_book_nearest	color_book_nearest	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_book_restore_for_test	color_book_restore_for_test	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
+free	color_books	color_books	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	color_profile_choices	color_profile_choices	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	color_profile_name	color_profile_name	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h
 free	color_settings_csf_load	color_settings_csf_load	api/engine_bridge.h	pictura_app/src/cxxqt_object/color_management.cxxqt.h

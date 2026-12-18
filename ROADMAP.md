@@ -505,7 +505,7 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [x] Define Pattern and Photoshop-capture-fitted Scripted Patterns (#599, #1806)
 - [x] Complete `.pat` library interchange (#1790)
 - [x] Color-picker gamut and web alerts, and the picker preference (#600)
-- [ ] Color Libraries (PANTONE) (#600)
+- [x] Color Libraries (PANTONE) (#600)
 - [x] The persistent HUD colour picker supports repeated left picks, an in-HUD
       Hue Strip/Hue Wheel switch, axis locking, and image sampling (#601).
 - [x] The HDR colour picker at 32 bpc (#602)

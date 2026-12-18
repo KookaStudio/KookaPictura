@@ -1,4 +1,5 @@
 #include "color_picker_dialog.h"
+#include "color_library_dialog.h"
 #include "color_picker_math.h"
 #include "api/engine_bridge.h"
 
@@ -768,6 +769,12 @@ void ColorPicker::setColor(const QColor& color)
     syncControls();
 }
 
+void ColorPicker::applyColor(const QColor& color)
+{
+    setColor(color);
+    notify();
+}
+
 void ColorPicker::setOriginalColor(const QColor& color)
 {
     m_original = color;
@@ -1022,10 +1029,18 @@ ColorPickerDialog::ColorPickerDialog(const QColor& initial, QWidget* parent, con
         addSwatch->setEnabled(false);
         addSwatch->setToolTip(tr("The Swatches panel is not available"));
     }
-    // ponytail: Color Libraries need the #489 preset codecs and PANTONE
-    // licensing; re-enable with the book loader.
-    libraries->setEnabled(false);
-    libraries->setToolTip(tr("Spot color libraries are not implemented yet"));
+    connect(libraries, &QPushButton::clicked, this, &ColorPickerDialog::openColorLibraries);
+    if (color_books().size() == 0) {
+        libraries->setEnabled(false);
+        libraries->setToolTip(tr("No color books are available"));
+    }
+    connect(m_picker, &ColorPicker::colorChanged, this, [this]() {
+        if (!m_applyingSpot) {
+            m_spotBook.clear();
+            m_spotInk.clear();
+            m_spotName.clear();
+        }
+    });
 
     for (QPushButton* b : {ok, cancel, addSwatch, libraries}) {
         b->setMinimumWidth(124);
@@ -1062,6 +1077,24 @@ void ColorPickerDialog::setDefaultSwatchGrid(SwatchGrid* grid)
 SwatchGrid* ColorPickerDialog::defaultSwatchGrid()
 {
     return g_swatchGrid;
+}
+
+void ColorPickerDialog::openColorLibraries()
+{
+    ColorLibraryDialog dialog(m_picker->color(), this);
+    if (runDialog(dialog, this) != QDialog::Accepted) {
+        return;
+    }
+    const SpotSelection picked = dialog.selection();
+    if (!picked.isValid()) {
+        return;
+    }
+    m_applyingSpot = true;
+    m_picker->applyColor(picked.color);
+    m_applyingSpot = false;
+    m_spotBook = picked.book;
+    m_spotInk = picked.inkNumber;
+    m_spotName = picked.name;
 }
 
 void ColorPickerDialog::addToSwatches()

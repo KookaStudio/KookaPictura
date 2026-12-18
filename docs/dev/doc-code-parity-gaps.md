@@ -220,7 +220,7 @@ Embed/Read Watermark (`#350`/`#351`) shipped as an in-tree approximation
 | ID | Spec | Gap | Status | Evidence | Issue |
 |---|---|---|---|---|---|
 | CLR-2 | `pattern-presets.md` | Define Pattern, `.pat` library, Scripted Patterns | MISSING | `crates/pictura-script/src/command_catalogue/entries.rs`; `codec/patterns.rs` | #599 |
-| CLR-3 | `color-picker.md` | Color Libraries (PANTONE) | MISSING | `color_picker_dialog.cpp` libraries disabled | #600 |
+| CLR-3 | `color-picker.md` | Color Libraries (PANTONE) | DONE | `crates/pictura-color/src/library.rs`; `crates/pictura-app/cpp/color_library_dialog.cpp`; `crates/pictura-app/src/cxxqt_object/color_management/books.rs`; `tst_color_library` | #600 |
 | CLR-4 | `color-picker.md` | HUD colour picker | MISSING | none found | #601 |
 | CLR-5 | `color-picker.md` | HDR colour picker (32-bpc) | MISSING | `color_picker_dialog.cpp` 8-bit only | #602 |
 | CLR-7 | `color-models.md` | Out-of-gamut triangle, 16/32-bit picker fields (CMYK now goes through the working profile in `pictura_color::model`) | PARTIAL | `color_picker_dialog.cpp:714` | #604 |
@@ -358,8 +358,10 @@ Pictura Raw · `#436`/`#437`/`#438` mask/channel click · `#448` slider recompos
   `IMG-17` is narrowed to applying the Gray policy and Gray/Spot working
   profiles on open and convert (#1868); `.csf` save/load, Gray/Spot working
   spaces, and installed-profile discovery ship (`color_settings_dialog.cpp`,
-  `color_management/`, `tst_color_settings`). `CLR-3` and `CLR-7` are narrowed
-  to the Color Libraries and 16/32-bit picker gaps.
+  `color_management/`, `tst_color_settings`). `CLR-3` ships with Adobe Color
+  Book (`.acb`) import and independently authored sample books (no third-party
+  catalog data is bundled, OVR-004); `CLR-7` is narrowed to the 16/32-bit
+  picker gap.
 - **Corrections from the lens-correction smart-filter bundle.** `FILT-10` is
   removed: Lens Correction on a Smart Object now attaches a Lens Correction
   smart filter (`crates/pictura-codec/src/lens_correction/`,
