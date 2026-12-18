@@ -553,7 +553,7 @@ void PresetManager::buildLibraryMenu()
 
 void PresetManager::runLibraryAction(const QString& action)
 {
-    if (action == QStringLiteral("swatches.load")) {
+    if (action == QStringLiteral("swatches.load") || action == QStringLiteral("brushes.load")) {
         pickImport(false);
     } else if (action == QStringLiteral("swatches.replace")) {
         pickImport(true);
@@ -563,6 +563,8 @@ void PresetManager::runLibraryAction(const QString& action)
         saveSet(QStringLiteral("ase"));
     } else if (action == QStringLiteral("swatches.reset")) {
         resetType();
+    } else if (action == QStringLiteral("brushes.save")) {
+        saveSet();
     } else if (action == QStringLiteral("toolPresets.load")) {
         pickImport(false);
     } else if (action == QStringLiteral("toolPresets.replace")) {

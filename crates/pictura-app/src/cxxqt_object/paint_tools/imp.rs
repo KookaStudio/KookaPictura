@@ -1,5 +1,7 @@
 use super::*;
 
+use super::brush_tip::media_config;
+
 use super::super::helpers::{
     active_layer_visible, active_mask_target, active_pixel_layer, mask_stroke_config,
     paint_mode_from, rgba_from_argb, stroke_selection_clip,
@@ -337,6 +339,9 @@ fn begin_brush_tip(
         return false;
     }
     let mut cfg = stamp_config(tip, opacity, flow, mode);
+    if !aliased && sampled.is_none() {
+        cfg.media_tip = media_config(tip);
+    }
     cfg.color = rgba_from_argb(foreground);
     cfg.background = rgba_from_argb(background);
     cfg.aliased = aliased;
@@ -367,7 +372,7 @@ fn begin_brush_tip(
         view,
         label,
         cfg,
-        tool_recording::brush_recording_kind(sampled.is_some()),
+        tool_recording::brush_recording_kind(sampled.is_some(), &cfg),
         |doc, path, _| {
             let mut stroke = Stroke::begin_at(doc, path, cfg).ok()?;
             if let Some(sampled) = sampled {
@@ -961,9 +966,24 @@ pub(super) fn stamp_config(
     }
 }
 
+pub(super) fn brush_erodible_wear(view: &PictureView) -> f64 {
+    let live = &view.rust().session.live;
+    live.stroke_session()
+        .and_then(|session| {
+            session
+                .stroke
+                .as_ref()
+                .or_else(|| session.mask_stroke.as_ref().map(|mask| &mask.stroke))
+                .or_else(|| session.quick_mask.as_ref().map(|mask| &mask.stroke))
+        })
+        .and_then(Stroke::erodible_wear)
+        .map_or(-1.0, f64::from)
+}
+
 pub(super) fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8> {
     let (w, h) = (width.clamp(1, 2048), height.clamp(1, 2048));
-    let cfg = tip_config(tip);
+    let mut cfg = tip_config(tip);
+    cfg.media_tip = media_config(tip);
     // One period of a sine across the middle, inset by the tip's radius.
     let inset = (cfg.diameter as f32 / 2.0).min(w as f32 / 4.0);
     let samples: Vec<StrokeSample> = (0..=64)
@@ -982,6 +1002,7 @@ pub(super) fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<
 pub(super) fn brush_dab_preview(tip: &PaintTip, edge: i32) -> Vec<u8> {
     let edge = edge.clamp(1, 512);
     let mut cfg = tip_config(tip);
+    cfg.media_tip = media_config(tip);
     // The whole cluster (the tip plus its scatter either side) fits the square.
     let span = cfg.diameter as f32 * (1.0 + 2.0 * cfg.scatter as f32 / 100.0);
     let fit = (edge as f32 - 2.0) / span;

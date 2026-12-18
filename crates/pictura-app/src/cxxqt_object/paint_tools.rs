@@ -21,7 +21,7 @@ mod patterns;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
-use brush_tip::intern_brush_tip;
+use brush_tip::{brush_preset_from_tip, intern_brush_tip};
 use clone_overlay::*;
 use imp::*;
 use patterns::*;
@@ -115,6 +115,18 @@ pub mod ffi {
         dual_tip: u64,
     }
 
+    #[namespace = "pictura"]
+    struct PaintMediaTip {
+        kind: i32,
+        shape: i32,
+        softness: i32,
+        wear: f64,
+        distortion: i32,
+        granularity: i32,
+        spatter_size: i32,
+        spatter_amount: i32,
+    }
+
     /// The brush tip every paint tool here shares: the Brush panel's Brush Tip
     /// Shape. `diameter` 1–5000 px, `hardness` and `roundness` 0–100 %,
     /// `angle` −180–180°, `spacing` a percentage of the diameter. The
@@ -145,6 +157,7 @@ pub mod ffi {
         bristle_stiffness: i32,
         noise: bool,
         smoothing: bool,
+        media: PaintMediaTip,
     }
 
     unsafe extern "C++" {
@@ -486,6 +499,8 @@ pub mod ffi {
 
         /// A white stroke with `tip` along an S-curve on transparency, packed
         /// RGBA8888 `width` × `height`: the Brush panel's stroke preview.
+        fn brush_erodible_wear(view: &PictureView) -> f64;
+
         fn brush_tip_preview(tip: &PaintTip, width: i32, height: i32) -> Vec<u8>;
 
         /// The Dual Brush key of native Brushes library row `preset`'s
@@ -498,6 +513,20 @@ pub mod ffi {
         /// `edge`² transparent square, scaled down to fit, packed RGBA8888:
         /// the brush preset picker's thumbnails.
         fn brush_dab_preview(tip: &PaintTip, edge: i32) -> Vec<u8>;
+
+        /// Native Brushes library bytes for a new brush preset from `tip`, or
+        /// empty on refusal. Reuses `sampled` native bytes' coverage when set.
+        #[allow(clippy::too_many_arguments)]
+        fn brush_preset_from_tip(
+            name: &QString,
+            tip: &PaintTip,
+            size: i32,
+            edge: i32,
+            include_settings: bool,
+            include_color: bool,
+            color: &QString,
+            sampled: &[u8],
+        ) -> Vec<u8>;
 
         /// The number of built-in patterns.
         fn stamp_pattern_count() -> i32;

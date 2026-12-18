@@ -306,9 +306,10 @@ BrushPanel::BrushPanel(QWidget* parent)
     scroll->setWidget(content);
     outer->addWidget(scroll);
     auto* layout = new QVBoxLayout(content);
-    auto* presets = new QPushButton(tr("Brush Presets"), this);
-    presets->setEnabled(false);
-    presets->setToolTip(tr("Brush Presets: not implemented yet"));
+    presetsButton_ = new QPushButton(tr("Brush Presets"), this);
+    presetsButton_->setObjectName(QStringLiteral("brushPresetsButton"));
+    presetsButton_->setToolTip(tr("Open the Brush Preset picker"));
+    connect(presetsButton_, &QPushButton::clicked, this, &BrushPanel::brushPresetsRequested);
 
     auto* body = new QHBoxLayout();
     body->setObjectName(QStringLiteral("brushPanelBody"));
@@ -394,6 +395,11 @@ BrushPanel::BrushPanel(QWidget* parent)
         grid->addWidget(button, int(i) / 6, int(i) % 6);
         connect(button, &QToolButton::clicked, this, [this, tip] {
             if (paint_) {
+                paint_->setSampledPreset({});
+                auto media = paint_->media();
+                media.kind = 0;
+                paint_->setMedia(media);
+                paint_->setBristleEnabled(false);
                 paint_->setSize(tip.size);
                 paint_->setHardness(tip.hardness);
                 paint_->setRoundness(100);
@@ -434,6 +440,7 @@ BrushPanel::BrushPanel(QWidget* parent)
         tr("Hardness"), field(0, 100, QStringLiteral("%"), QStringLiteral("brushPanelHardness")),
         page);
     pageLayout->addWidget(hardness_);
+    buildMediaTips(page, pageLayout);
 
     auto* bristleLine = new QFrame(page);
     bristleLine->setFrameShape(QFrame::HLine);
@@ -510,7 +517,7 @@ BrushPanel::BrushPanel(QWidget* parent)
     preview_->setAlignment(Qt::AlignCenter);
     preview_->setObjectName(QStringLiteral("brushTipPreview"));
 
-    layout->addWidget(presets, 0, Qt::AlignLeft);
+    layout->addWidget(presetsButton_, 0, Qt::AlignLeft);
     layout->addLayout(body, 1);
     layout->addWidget(preview_);
 
@@ -964,6 +971,7 @@ void BrushPanel::setController(ToolController* controller)
     controller_ = controller;
     paint_ = controller ? controller->optionsFor<PaintOptions>(ToolId::Brush) : nullptr;
     if (controller_) {
+        connect(controller_, &ToolController::activeToolChanged, this, [this] { refresh(); });
         connect(controller_, &ToolController::brushSizeChanged, this, [this] { refresh(); });
         connect(controller_, &ToolController::brushTipChanged, this, [this] { refresh(); });
         connect(controller_, &ToolController::paintSettingsChanged, this,
@@ -1018,7 +1026,8 @@ void BrushPanel::refresh()
     bristleLength_->setEnabled(bristle);
     bristleThickness_->setEnabled(bristle);
     bristleStiffness_->setEnabled(bristle);
-    hardness_->setEnabled(!bristle);
+    hardness_->setEnabled(!bristle && paint_->sampledSize() == 0 && paint_->media().kind != 1);
+    refreshMediaTips();
     roundness_->setEnabled(!bristle);
     {
         const QSignalBlocker bx(flipX_);
@@ -1041,6 +1050,12 @@ void BrushPanel::refreshPreview()
     tip.diameter = std::min(tip.diameter, preview_->height() - 12);
     const int w = std::max(preview_->width(), 120);
     const int h = preview_->height();
+    if (!paint_->sampledPreview().isNull()) {
+        preview_->setPixmap(
+            QPixmap::fromImage(brushPreviewInk(paint_->sampledPreview(), tipInk(*this)))
+                .scaled(w, h - 8, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        return;
+    }
     const ::rust::Vec<std::uint8_t> rgba = brush_tip_preview(tip, w, h);
     if (rgba.size() == static_cast<size_t>(w) * h * 4) {
         const QImage image(rgba.data(), w, h, w * 4, QImage::Format_RGBA8888);
