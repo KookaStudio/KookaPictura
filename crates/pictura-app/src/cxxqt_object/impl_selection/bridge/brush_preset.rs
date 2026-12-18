@@ -98,6 +98,9 @@ fn capture(
         let product = (255 - gray) * u32::from(alpha[i]) * u32::from(*sample);
         *sample = ((product + 32_512) / 65_025) as u8;
     }
+    if coverage.iter().all(|&value| value == 0) {
+        return Vec::new();
+    }
     let brush = Brush {
         width: pixels.width,
         height: pixels.height,

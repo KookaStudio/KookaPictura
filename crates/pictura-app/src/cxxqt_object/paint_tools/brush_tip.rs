@@ -54,7 +54,7 @@ pub(super) fn brush_preset_from_tip(
         return Vec::new();
     }
     let size = size.clamp(1, 5000);
-    let (width, height, coverage) = if sampled.is_empty() {
+    let render_tip = || {
         let edge = edge.clamp(1, 2500);
         let mut cfg = super::imp::tip_config(tip);
         cfg.diameter = edge as u32;
@@ -74,6 +74,9 @@ pub(super) fn brush_preset_from_tip(
         let rgba = super::imp::white_preview(cfg, edge, edge, &[centre]);
         let coverage = rgba.chunks_exact(4).map(|px| px[3]).collect();
         (edge as u32, edge as u32, coverage)
+    };
+    let sampled_tip = if sampled.is_empty() {
+        None
     } else {
         let Ok(mut parsed) = decode(Kind::Brushes, Format::Native, sampled) else {
             return Vec::new();
@@ -82,10 +85,19 @@ pub(super) fn brush_preset_from_tip(
             return Vec::new();
         };
         match row.payload {
-            Payload::Brush(brush) => (brush.width, brush.height, brush.coverage),
+            Payload::Brush(brush) => Some((brush.width, brush.height, brush.coverage)),
             _ => return Vec::new(),
         }
     };
+    let (width, height, coverage) = match sampled_tip {
+        Some((width, height, coverage)) if coverage.iter().any(|&value| value != 0) => {
+            (width, height, coverage)
+        }
+        _ => render_tip(),
+    };
+    if coverage.iter().all(|&value| value == 0) {
+        return Vec::new();
+    }
     let mut tip_items = vec![(
         ActionKey::Code(*b"Dmtr"),
         ActionValue::Double(f64::from(size)),

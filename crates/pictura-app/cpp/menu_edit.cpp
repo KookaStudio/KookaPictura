@@ -349,9 +349,18 @@ void MenuRegistrar::registerEditHandlers()
         }
         const auto encoded = selection_brush_preset(*view, dialog.textValue());
         if (encoded.empty()) {
-            QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
-                                 edit_refused_for_memory() ? tr("Not enough memory to create the brush.")
-                                                           : tr("Could not capture the brush sample."));
+            const QString name = dialog.textValue().trimmed();
+            if (edit_refused_for_memory()) {
+                QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                     tr("Not enough memory to create the brush."));
+            } else if (name.isEmpty()) {
+                QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                     tr("Enter a name for the brush preset."));
+            } else {
+                QMessageBox::warning(dialogParent(), tr("Define Brush Preset"),
+                                     tr("The selection contains no dark pixels. Select an area "
+                                        "with dark content to define a brush."));
+            }
             return;
         }
         const QByteArray bytes(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
