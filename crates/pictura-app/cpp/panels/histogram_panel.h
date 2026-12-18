@@ -38,6 +38,9 @@ public:
     // A cached read, as every document change triggers.
     void refresh();
     void uncachedRefresh();
+    // The active layer changed without a document change: re-read only when
+    // the source follows the active layer.
+    void activeLayerChanged();
     void updatePanelMenu(QMenu* menu);
 
     void setViewMode(ViewMode mode);
@@ -82,6 +85,8 @@ protected:
 
 private:
     void start(bool uncached);
+    // The Source menu index a read uses: Entire Image while the menu is hidden.
+    int effectiveSource() const;
     void poll();
     void land(const QVector<quint64>& data);
     void clearData();

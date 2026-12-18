@@ -10,6 +10,7 @@
 #include "frame.h"
 #include "localization.h"
 #include "panels/histogram_panel.h"
+#include "panels/layers_panel.h"
 #include "api/filters_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
@@ -37,10 +38,13 @@ private slots:
     void statisticsShowWholeChannel();
     void hoverShowsLevelStatistics();
     void rangeDragNormalizes();
+    void rangeClearsOnAnotherDocument();
     void statisticsToggle();
     void sourceMenuHiddenForSingleLayer();
     void selectedLayerSource();
+    void compactViewReadsEntireImage();
     void adjustmentCompositeSource();
+    void sourceFollowsLayerSelection();
     void cacheLevelRespectsPreference();
     void uncachedRefreshPaths();
     void refreshRunsOnWorker();
@@ -352,6 +356,30 @@ void HistogramPanelTest::rangeDragNormalizes()
     QCOMPARE(panel_->statForTest(Field::Percentile), number(50.0));
 }
 
+// A range follows new bins through an edit, and is dropped for another
+// document, whose levels it never described.
+void HistogramPanelTest::rangeClearsOnAnotherDocument()
+{
+    halfZeroHalfTwoHundred();
+    mouse(QEvent::MouseButtonPress, 220, Qt::LeftButton);
+    mouse(QEvent::MouseMove, 10, Qt::LeftButton);
+    mouse(QEvent::MouseButtonRelease, 10, Qt::NoButton);
+    const QString range = QStringLiteral("%1…%2").arg(number(10.0, 0), number(220.0, 0));
+    QCOMPARE(panel_->statForTest(Field::Level), range);
+
+    QVERIFY(fill(qRgba(200, 200, 200, 255)));
+    QVERIFY(reread());
+    QCOMPARE(panel_->statForTest(Field::Level), range);
+    QCOMPARE(panel_->statForTest(Field::Percentile), number(100.0));
+
+    QVERIFY(window_->newDocument(QStringLiteral("Other"), 16, 16, QStringLiteral("rgb"), 8,
+                                 QStringLiteral("white")));
+    panel_->setView(window_->activeView());
+    QVERIFY(panel_->waitForTest());
+    QVERIFY(panel_->statForTest(Field::Level).isEmpty());
+    QVERIFY(panel_->statForTest(Field::Count).isEmpty());
+}
+
 void HistogramPanelTest::statisticsToggle()
 {
     QVERIFY(openDocument());
@@ -397,6 +425,31 @@ void HistogramPanelTest::selectedLayerSource()
     QCOMPARE(panel_->binForTest(0, 0), quint64(0));
 }
 
+// Compact View hides the Source menu, so it reads Entire Image at once rather
+// than keep the hidden source's bins until the next edit.
+void HistogramPanelTest::compactViewReadsEntireImage()
+{
+    QVERIFY(openDocument());
+    QVERIFY(view_->add_layer(0) >= 0);
+    QVERIFY(fill(qRgba(0, 0, 0, 255)));
+    view_->set_active_layer(QStringLiteral("0"));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+    panel_->setSourceIndexForTest(1);
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->binForTest(0, 255), quint64(256));
+
+    panel_->setViewMode(Mode::Compact);
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->binForTest(0, 0), quint64(256));
+    QCOMPARE(panel_->binForTest(0, 255), quint64(0));
+
+    panel_->setViewMode(Mode::Expanded);
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->sourceIndexForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 255), quint64(256));
+}
+
 void HistogramPanelTest::adjustmentCompositeSource()
 {
     QVERIFY(openDocument());
@@ -417,6 +470,44 @@ void HistogramPanelTest::adjustmentCompositeSource()
     QVERIFY(reread());
     QVERIFY(!panel_->sourceEnabledForTest(2));
     QCOMPARE(panel_->sourceIndexForTest(), 0);
+    QCOMPARE(panel_->binForTest(0, 90), quint64(256));
+}
+
+// A layer picked in the Layers panel moves a layer-scoped source with no
+// document change: Selected Layer re-reads, Adjustment Composite falls back.
+void HistogramPanelTest::sourceFollowsLayerSelection()
+{
+    QVERIFY(openDocument());
+    QVERIFY(view_->add_adjustment(QStringLiteral("invert")));
+    QVERIFY(view_->add_layer(1) >= 0);
+    QVERIFY(fill(qRgba(90, 90, 90, 255)));
+    view_->set_active_layer(QStringLiteral("2"));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+    panel_->setSourceIndexForTest(1);
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->binForTest(0, 90), quint64(256));
+
+    auto* layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(layers);
+    // settle: the Layers panel rebuilds its rows on the host's 120 ms timer
+    QTest::qWait(250);
+    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QCOMPARE(view_->active_layer_path(), QStringLiteral("0"));
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->sourceIndexForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 255), quint64(256));
+
+    QVERIFY(layers->selectRowForTest(QStringLiteral("1")));
+    QVERIFY(panel_->sourceEnabledForTest(2));
+    panel_->setSourceIndexForTest(2);
+    QVERIFY(panel_->waitForTest());
+    QCOMPARE(panel_->binForTest(0, 0), quint64(256));
+
+    QVERIFY(layers->selectRowForTest(QStringLiteral("0")));
+    QVERIFY(!panel_->sourceEnabledForTest(2));
+    QCOMPARE(panel_->sourceIndexForTest(), 0);
+    QVERIFY(panel_->waitForTest());
     QCOMPARE(panel_->binForTest(0, 90), quint64(256));
 }
 

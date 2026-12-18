@@ -25,7 +25,15 @@ void HistogramView::setSeries(const QVector<Series>& series, bool additive)
 void HistogramView::clear()
 {
     series_.clear();
+    resetPointer();
     update();
+}
+
+void HistogramView::resetPointer()
+{
+    dragging_ = false;
+    ranged_ = false;
+    point(-1, -1);
 }
 
 void HistogramView::setInteractive(bool interactive)
