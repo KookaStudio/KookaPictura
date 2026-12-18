@@ -558,6 +558,9 @@ void PanelHost::wireStaticPanels()
         if (characterStylesPanel_) {
             characterStylesPanel_->refresh();
         }
+        if (histogramPanel_) {
+            histogramPanel_->activeLayerChanged();
+        }
         emit layerSelectionChanged();
     });
 }
