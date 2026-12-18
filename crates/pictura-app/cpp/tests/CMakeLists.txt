@@ -246,6 +246,7 @@ set(PICTURA_QT_TEST_DRIVER_layers
     tst_paths_panel
     tst_paths_panel_menu
     tst_layer_style
+    tst_layer_style_bar
     tst_blend_if
     tst_blend_mode_list
     tst_auto_align

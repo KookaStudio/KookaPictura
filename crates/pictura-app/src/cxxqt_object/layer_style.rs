@@ -157,6 +157,20 @@ pub mod ffi {
             action: &QString,
         ) -> bool;
 
+        /// Run the dialog fx menu's `showAll`, `deleteHidden` or `resetList`
+        /// on the layer at `path`. False when nothing changed.
+        fn layer_style_edit_list(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            action: &QString,
+        ) -> bool;
+
+        /// The field names of the effect `kind`, as dialog keys after `"<effect>."`.
+        fn layer_style_field_names(kind: &QString) -> QStringList;
+
+        /// CS6's factory value of `kind`'s `field`; NaN when unknown.
+        fn layer_style_field_default(kind: &QString, field: &QString) -> f64;
+
         fn layer_style_begin_preview(view: Pin<&mut PictureView>) -> bool;
         fn layer_style_show_preview(view: Pin<&mut PictureView>, show: bool);
         fn layer_style_end_preview(

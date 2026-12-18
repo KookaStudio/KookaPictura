@@ -802,8 +802,11 @@ free	layer_style_contour	layer_style_contour	api/layers_bridge.h	pictura_app/src
 free	layer_style_copy	layer_style_copy	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_create_layers	layer_style_create_layers	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_edit_instances	layer_style_edit_instances	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
+free	layer_style_edit_list	layer_style_edit_list	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_effect_names	layer_style_effect_names	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_end_preview	layer_style_end_preview	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
+free	layer_style_field_default	layer_style_field_default	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
+free	layer_style_field_names	layer_style_field_names	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_global_altitude	layer_style_global_altitude	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_global_angle	layer_style_global_angle	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h
 free	layer_style_gradient	layer_style_gradient	api/layers_bridge.h	pictura_app/src/cxxqt_object/layer_style.cxxqt.h

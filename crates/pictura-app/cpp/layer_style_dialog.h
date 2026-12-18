@@ -16,6 +16,7 @@ class QListWidgetItem;
 class QMenu;
 class QPushButton;
 class QStackedWidget;
+class QVBoxLayout;
 
 namespace pictura {
 
@@ -72,9 +73,16 @@ private:
     void addFixedPage(const QString& title, QWidget* page, const QString& key = {});
     void addEffect(const QString& key, const QString& title, QWidget* page);
     void onListChanged(QListWidgetItem* item);
+    // The control bar under the effect list (fx menu, add, up, down, trash)
+    // and the Make Default / Reset to Default row under the pages; in
+    // layer_style_dialog_bar.cpp.
+    void buildControlBar(QVBoxLayout* shell, QVBoxLayout* pageColumn);
     void refreshFooter();
     void populateVisibility(QMenu* menu);
     void editInstances(const QString& action);
+    void editList(const QString& action);
+    void makeDefault();
+    void resetToDefault();
     void saveStyle();
     QWidget* buildStylesPage();
     QWidget* buildContourPage();
@@ -134,6 +142,8 @@ private:
     QPushButton* earlier_ = nullptr;
     QPushButton* later_ = nullptr;
     QPushButton* remove_ = nullptr;
+    QPushButton* makeDefault_ = nullptr;
+    QPushButton* resetDefault_ = nullptr;
     bool previewSession_ = false;
     bool dirty_ = false;
     // A canvas drag in progress: the press point and the shadow's offset then.
