@@ -9,6 +9,7 @@
 #include <QtWidgets/QWidget>
 
 #include <functional>
+#include <optional>
 
 class QAbstractButton;
 class QTabWidget;
@@ -172,6 +173,9 @@ private:
     QRect restoreGeometry_;
     QPoint dragStart_;
     QPoint grabOffset_;
+    // The key whose ShortcutOverride the float claimed for a frame shortcut;
+    // its key press fires that shortcut instead of reaching the frame.
+    std::optional<QKeyCombination> claimedKey_;
 };
 
 } // namespace pictura

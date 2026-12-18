@@ -1227,12 +1227,6 @@ void DocumentFloatTest::menuShortcutInFloat()
     QVERIFY(newDoc(QStringLiteral("Floating"), 16, 16));
     DocumentFloatWindow* floating = floatTopLevel(1);
     QVERIFY2(floating != nullptr, "the top-level float becomes the active window");
-    // Offscreen, a parented top-level window reports active through its parent
-    // while QApplication keeps the frame active, so the shortcut map never sees
-    // the float as the active window; the reviewer checklist covers it.
-    if (QApplication::activeWindow() != floating) {
-        QSKIP("the offscreen platform does not activate a top-level float");
-    }
     QVERIFY(!window_->viewAt(0)->has_selection());
     QVERIFY(!window_->viewAt(1)->has_selection());
 

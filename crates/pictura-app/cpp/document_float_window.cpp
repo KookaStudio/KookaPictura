@@ -15,14 +15,19 @@
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QShortcut>
+#include <QtGui/private/qkeymapper_p.h>
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMenuBar>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolButton>
@@ -51,6 +56,98 @@ QRect floatBounds(const QWidget* floating)
         screen = QGuiApplication::primaryScreen();
     }
     return screen ? screen->availableGeometry() : QRect();
+}
+
+// Qt's rule for a window shortcut on an action: a widget showing it lives in
+// `frame`, or a menu showing it is itself shown there through its menu action.
+// A dialog's or a floating panel's widgets are their own windows.
+bool actionShownIn(const QAction* action, const QWidget* frame, int depth = 0)
+{
+    if (depth > 16) {
+        return false;
+    }
+    for (const QObject* object : action->associatedObjects()) {
+        if (const auto* menu = qobject_cast<const QMenu*>(object)) {
+            if (actionShownIn(menu->menuAction(), frame, depth + 1)) {
+                return true;
+            }
+            continue;
+        }
+        const auto* widget = qobject_cast<const QWidget*>(object);
+        if (!widget || widget->window() != frame || !widget->isEnabled()) {
+            continue;
+        }
+        const auto* bar = qobject_cast<const QMenuBar*>(widget);
+        if (widget->isVisible() || (bar && bar->isNativeMenuBar())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The frame's window shortcuts that `event` matches, as Qt's shortcut map
+// would match them were the frame the active window. Application shortcuts
+// are Qt's own to fire while a float has focus, so they are not listed.
+struct FrameShortcuts {
+    QList<QAction*> actions;
+    QList<QShortcut*> shortcuts;
+    qsizetype count() const { return actions.size() + shortcuts.size(); }
+};
+
+FrameShortcuts frameShortcutsFor(const QWidget* frame, QKeyEvent* event)
+{
+    FrameShortcuts found;
+    QList<QKeyCombination> candidates = QKeyMapper::possibleKeys(event);
+    for (const QKeyCombination candidate : QList<QKeyCombination>(candidates)) {
+        if (candidate.keyboardModifiers() & Qt::KeypadModifier) {
+            candidates << QKeyCombination(candidate.keyboardModifiers() & ~Qt::KeypadModifier,
+                                          candidate.key());
+        }
+    }
+    const auto matches = [&candidates](const QList<QKeySequence>& keys) {
+        for (const QKeySequence& key : keys) {
+            if (key.count() == 1 && candidates.contains(key[0])) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (QAction* action : frame->findChildren<QAction*>()) {
+        if (action->shortcutContext() == Qt::WindowShortcut && action->isEnabled()
+            && action->isVisible() && matches(action->shortcuts())
+            && actionShownIn(action, frame)) {
+            found.actions << action;
+        }
+    }
+    for (QShortcut* shortcut : frame->findChildren<QShortcut*>()) {
+        const auto* owner = qobject_cast<const QWidget*>(shortcut->parent());
+        if (owner && shortcut->context() == Qt::WindowShortcut && shortcut->isEnabled()
+            && owner->window() == frame && owner->isVisible() && owner->isEnabled()
+            && matches(shortcut->keys())) {
+            found.shortcuts << shortcut;
+        }
+    }
+    return found;
+}
+
+// Fire the one matched shortcut as the shortcut map would. An ambiguous key
+// fires nothing, and an auto-repeat press only a shortcut that repeats.
+void fireFrameShortcut(const FrameShortcuts& found, bool autoRepeat)
+{
+    if (found.count() != 1) {
+        return;
+    }
+    if (!found.actions.isEmpty()) {
+        QAction* action = found.actions.first();
+        if (!autoRepeat || action->autoRepeat()) {
+            action->activate(QAction::Trigger);
+        }
+        return;
+    }
+    QShortcut* shortcut = found.shortcuts.first();
+    if (!autoRepeat || shortcut->autoRepeat()) {
+        emit shortcut->activated();
+    }
 }
 
 // A 16 px header control drawn from `iconId`, like the tab close button.
@@ -624,6 +721,18 @@ void DocumentFloatWindow::setWindowDragForTest(bool on)
 
 bool DocumentFloatWindow::event(QEvent* event)
 {
+    // The frame's window shortcuts miss while this top-level window is active
+    // (#1900). An override no child claimed bubbles up here; claim it for a
+    // frame shortcut so the key press arrives and fires it.
+    if (event->type() == QEvent::ShortcutOverride && isWindow() && parentWidget()) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        claimedKey_.reset();
+        if (frameShortcutsFor(parentWidget(), key).count() > 0) {
+            claimedKey_ = key->keyCombination();
+            key->accept();
+            return true;
+        }
+    }
     if (event->type() == QEvent::WindowActivate && isWindow() && onActivated) {
         onActivated();
     }
@@ -652,6 +761,16 @@ void DocumentFloatWindow::keyPressEvent(QKeyEvent* event)
     // pan, Enter, the crop and nudge keys) then sees them as it does from a
     // tab. A child overlay's keys reach the frame by plain propagation.
     if (isWindow() && parentWidget()) {
+        const bool claimed = claimedKey_ == event->keyCombination();
+        claimedKey_.reset();
+        if (claimed) {
+            if (const FrameShortcuts found = frameShortcutsFor(parentWidget(), event);
+                found.count() > 0) {
+                fireFrameShortcut(found, event->isAutoRepeat());
+                event->accept();
+                return;
+            }
+        }
         QCoreApplication::sendEvent(parentWidget(), event);
         return;
     }
