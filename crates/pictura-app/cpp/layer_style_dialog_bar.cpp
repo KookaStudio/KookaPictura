@@ -150,7 +150,9 @@ void LayerStyleDialog::populateVisibility(QMenu* menu)
     for (int row = 0; row < keys_.size(); ++row) {
         const QString key = keys_.at(row);
         if (enabledKey(key).isEmpty()) continue;
-        auto* action = menu->addAction(list_->item(row)->text().trimmed());
+        // "Bevel & Emboss": a bare & would mark a mnemonic.
+        auto* action = menu->addAction(
+            list_->item(row)->text().trimmed().replace(QLatin1Char('&'), QLatin1String("&&")));
         action->setCheckable(true);
         action->setChecked(list_->item(row)->checkState() == Qt::Checked);
         connect(action, &QAction::triggered, this, [this, row](bool visible) {

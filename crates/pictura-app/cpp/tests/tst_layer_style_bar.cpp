@@ -40,6 +40,8 @@ private slots:
     void resetUsesFactoryDefaults();
     void defaultsPersistAcrossDialogs();
     void defaultButtonsOnlyOnEffectPages();
+    void fxMenuShowsAmpersandNames();
+    void removedSelectionFallsBackToItsType();
 
 private:
     void setupSquare();
@@ -281,6 +283,33 @@ void LayerStyleBarTest::defaultButtonsOnlyOnEffectPages()
     }
     selectRow(dialog, QStringLiteral("dropShadow"));
     QVERIFY(!make->isHidden() && !reset->isHidden());
+    dialog.reject();
+}
+
+void LayerStyleBarTest::fxMenuShowsAmpersandNames()
+{
+    LayerStyleDialog dialog(view_, path_, QString());
+    QVERIFY(fxAction(dialog, QStringLiteral("layerStyleShowAll")));
+    auto* fx = dialog.findChild<QToolButton*>(QStringLiteral("layerStyleEffects"));
+    bool found = false;
+    for (auto* action : fx->menu()->actions()) {
+        found |= action->iconText() == QStringLiteral("Bevel & Emboss");
+    }
+    QVERIFY(found);
+    dialog.reject();
+}
+
+void LayerStyleBarTest::removedSelectionFallsBackToItsType()
+{
+    LayerStyleDialog dialog(view_, path_, QStringLiteral("stroke"));
+    auto* add = button(dialog, QStringLiteral("layerStyleAddEffect"));
+    add->click();
+    add->click();
+    QCOMPARE(dialog.rowKeys().at(dialog.currentPage()), QStringLiteral("stroke#2"));
+    set(QStringLiteral("stroke#2.on"), 0.0);
+    fxAction(dialog, QStringLiteral("layerStyleResetList"))->trigger();
+    QCOMPARE(dialog.rowKeys().at(dialog.currentPage()), QStringLiteral("stroke"));
+    QCOMPARE(dialog.effectList()->currentRow(), dialog.currentPage());
     dialog.reject();
 }
 

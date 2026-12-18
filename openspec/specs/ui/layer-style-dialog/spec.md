@@ -366,6 +366,14 @@ The dialog SHALL show, under the effect list, an icon bar with an `fx` menu butt
 - **WHEN** the dialog opens on a pixel layer
 - **THEN** the fx, add, up, down and trash buttons carry an icon and a tooltip and no text
 
+#### Scenario: Effect names show as written [style-bar-menu-names]
+- **WHEN** the fx menu opens
+- **THEN** its Bevel & Emboss entry reads "Bevel & Emboss", with the ampersand shown and not taken as a mnemonic
+
+#### Scenario: A removed selection stays on its effect type [style-bar-selection-fallback]
+- **WHEN** the selected Stroke 3 is off and `Reset to Default List` removes it
+- **THEN** the first Stroke row becomes the selected row and page
+
 ### Requirement: Effect defaults
 
 Each effect page SHALL offer `Make Default` and `Reset to Default`; the other pages SHALL not. `Make Default` SHALL store the current instance's settings as the default for that effect type, kept across sessions. `Reset to Default` SHALL set the current instance's settings to the stored default, or to CS6's factory default when none is stored, as a staged edit that OK commits and Cancel drops. Contour shapes, inner gradient stops and the pattern are not part of a default.

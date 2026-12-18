@@ -244,7 +244,10 @@ void LayerStyleDialog::rebuildPages()
     addEffect(QStringLiteral("outerGlow"), tr("Outer Glow"), buildGlowPage(QStringLiteral("outerGlow"), false));
     repeat(QStringLiteral("dropShadow"), [this](const QString& key) { return buildShadowPage(key, false); });
 
-    const int row = qMax(0, keys_.indexOf(selected));
+    // A removed instance falls back to its type's first row.
+    int row = keys_.indexOf(selected);
+    if (row < 0) row = keys_.indexOf(effectKind(selected));
+    row = qMax(0, row);
     list_->setCurrentRow(row);
     pages_->setCurrentIndex(row);
     refreshFooter();

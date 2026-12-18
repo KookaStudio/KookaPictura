@@ -9,6 +9,8 @@
 | `style-bar-opaque` | Layer with only a legacy `lrFX` block; run each list action. | Each returns false; block bytes unchanged. | `pictura-render::list_commands_leave_legacy_blocks_untouched` |
 | `style-bar-reorder-guard` | Two Color Overlays; select the first, then the second; then select Satin. | Up disabled on the first; down disabled on the last; neither enabled on Satin; up on the second keeps the type. | `tst_layer_style_bar::moveButtonsStayInsideTheType` |
 | `style-bar-icons` | Open the dialog on a pixel layer. | fx, add, up, down and trash have a non-null icon, a tooltip and no text. | `tst_layer_style_bar::barButtonsAreIconsWithTooltips` |
+| `style-bar-menu-names` | Open the fx menu. | An entry whose shown text (`iconText`) is `Bevel & Emboss`. | `tst_layer_style_bar::fxMenuShowsAmpersandNames` |
+| `style-bar-selection-fallback` | Open on Stroke, add two, switch Stroke 3 off, Reset to Default List. | The current row and page are `stroke`. | `tst_layer_style_bar::removedSelectionFallsBackToItsType` |
 | `style-defaults-roundtrip` | Drop Shadow page: size 40, Make Default; size 2, Reset to Default. | `dropShadow.size` is 40 and the size spin box shows 40. | `tst_layer_style_bar::makeDefaultThenResetRestores` |
 | `style-defaults-factory` | No stored Color Overlay default; opacity 30; Reset to Default. | Opacity 100, colour 0xff0000. | `tst_layer_style_bar::resetUsesFactoryDefaults`, `pictura-render::field_defaults_are_the_new_effect_values` |
 | `style-defaults-persist` | Make Default in one dialog, accept it, open a new dialog, change the value, Reset to Default. | The stored value is applied. | `tst_layer_style_bar::defaultsPersistAcrossDialogs` |
