@@ -33,8 +33,9 @@ SHALL return a diagnostic without panicking or reading past the input.
 
 The application SHALL provide a shared spot-book registry seeded with
 independently authored sample books and no third-party catalog data. Importing
-an `.acb` file SHALL validate it, add it to the registry (replacing a book with
-the same title in place), and return its index, or return an error and leave the
+an `.acb` file SHALL validate it, add it to the registry (replacing an identical
+book with the same title in place, and giving a different book with an existing
+title a numeric suffix), and return its index, or return an error and leave the
 registry unchanged. The registry SHALL expose book entries with sRGB colors and
 a nearest-entry lookup by Lab distance.
 

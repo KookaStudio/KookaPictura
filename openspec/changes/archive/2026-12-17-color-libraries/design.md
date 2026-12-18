@@ -14,9 +14,9 @@
   records the optional trailing `spflspot`/`spflproc`.
 - Limits: 128 MiB input, 65,535 UTF-16 units per string, fixed component counts;
   every read is bounds-checked and returns `LibraryError` instead of panicking.
-- `bundled_books()` decodes `assets/color-books/pictura-studio.acb` (Lab spot
-  book) and `pictura-print.acb` (CMYK process book). Both are original project
-  assets; no third-party catalog data is bundled.
+- `bundled_books()` decodes `assets/color-books/pictura-studio.dat` (Lab spot
+  book) and `pictura-print.dat` (CMYK process book). Both are original project
+  assets stored in the `.acb` layout; no third-party catalog data is bundled.
 
 ## Registry and bridge
 
@@ -27,7 +27,7 @@ existing `color_management` bridge exposes:
 - `color_books() -> Vec<ColorBookRow>`
 - `color_book_entries(index) -> Vec<ColorBookEntry>` with sRGB `0x00RRGGBB`
 - `color_book_nearest(index, r, g, b) -> i32`
-- `color_book_load(path) -> ColorBookLoadResult` (same title replaces in place)
+- `color_book_load(path) -> ColorBookLoadResult` (identical same-title books replace in place; different books with the same title get a numeric suffix)
 - `color_book_clear_for_test()` / `color_book_restore_for_test()`
 
 ## Dialog

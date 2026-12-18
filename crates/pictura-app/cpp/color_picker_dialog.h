@@ -252,7 +252,8 @@ public:
 
     QColor selectedColor() const;
     /// The book, ink number, and entry name of the accepted Color Libraries
-    /// pick; empty after any manual colour edit.
+    /// pick; empty after any manual colour edit. Retained for Swatches (#605)
+    /// and spot-channel (#513) consumers; callers currently use the colour.
     QString spotBook() const { return m_spotBook; }
     QString spotInkNumber() const { return m_spotInk; }
     QString spotName() const { return m_spotName; }

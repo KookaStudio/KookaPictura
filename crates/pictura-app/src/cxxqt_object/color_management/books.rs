@@ -2,12 +2,17 @@
 
 use super::ffi::{ColorBookEntry, ColorBookLoadResult, ColorBookRow};
 use cxx_qt_lib::QString;
-use pictura_color::library::{bundled_books, decode_acb, SpotBook, SpotKind};
-use std::sync::{OnceLock, RwLock};
+use pictura_color::library::{bundled_books, decode_acb, SpotBook, SpotKind, MAX_BOOK_BYTES};
+use std::sync::{Mutex, OnceLock, RwLock};
 
 fn registry() -> &'static RwLock<Vec<SpotBook>> {
     static BOOKS: OnceLock<RwLock<Vec<SpotBook>>> = OnceLock::new();
     BOOKS.get_or_init(|| RwLock::new(bundled_books()))
+}
+
+fn test_backup() -> &'static Mutex<Option<Vec<SpotBook>>> {
+    static BACKUP: OnceLock<Mutex<Option<Vec<SpotBook>>>> = OnceLock::new();
+    BACKUP.get_or_init(|| Mutex::new(None))
 }
 
 fn packed(rgb: [u8; 3]) -> u32 {
@@ -74,6 +79,21 @@ pub fn color_book_nearest(index: i32, r: i32, g: i32, b: i32) -> i32 {
 
 pub fn color_book_load(path: &QString) -> ColorBookLoadResult {
     let path = path.to_string();
+    let metadata = match std::fs::metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            return ColorBookLoadResult {
+                index: -1,
+                error: QString::from(format!("Could not read {path}: {error}").as_str()),
+            };
+        }
+    };
+    if metadata.len() > MAX_BOOK_BYTES as u64 {
+        return ColorBookLoadResult {
+            index: -1,
+            error: QString::from(format!("{path}: color book exceeds the byte limit").as_str()),
+        };
+    }
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -105,10 +125,25 @@ pub fn color_book_load(path: &QString) -> ColorBookLoadResult {
             error: QString::from("Color book registry is unavailable"),
         };
     };
-    let index = if let Some(existing) = books.iter().position(|item| item.name == book.name) {
+    let index = if let Some(existing) = books
+        .iter()
+        .position(|item| item.name == book.name && item.entries == book.entries)
+    {
         books[existing] = book;
         existing
     } else {
+        if books.iter().any(|item| item.name == book.name) {
+            let base = book.name.clone();
+            let mut suffix = 2;
+            loop {
+                let candidate = format!("{base} ({suffix})");
+                if !books.iter().any(|item| item.name == candidate) {
+                    book.name = candidate;
+                    break;
+                }
+                suffix += 1;
+            }
+        }
         books.push(book);
         books.len() - 1
     };
@@ -119,13 +154,20 @@ pub fn color_book_load(path: &QString) -> ColorBookLoadResult {
 }
 
 pub fn color_book_clear_for_test() {
-    if let Ok(mut books) = registry().write() {
+    if let (Ok(mut books), Ok(mut backup)) = (registry().write(), test_backup().lock()) {
+        if backup.is_none() {
+            *backup = Some(books.clone());
+        }
         books.clear();
     }
 }
 
 pub fn color_book_restore_for_test() {
-    if let Ok(mut books) = registry().write() {
-        *books = bundled_books();
+    if let (Ok(mut books), Ok(mut backup)) = (registry().write(), test_backup().lock()) {
+        if let Some(saved) = backup.take() {
+            *books = saved;
+        } else {
+            *books = bundled_books();
+        }
     }
 }

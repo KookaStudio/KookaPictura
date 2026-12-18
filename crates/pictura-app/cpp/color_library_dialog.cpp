@@ -3,6 +3,7 @@
 #include "api/engine_bridge.h"
 #include "dialogs.h"
 #include "panels/color_swatch_widget.h"
+#include "theme.h"
 
 #include <QtCore/QString>
 #include <QtGui/QIcon>
@@ -36,7 +37,7 @@ QIcon patchIcon(const QColor& color)
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
     painter.fillRect(QRect(1, 1, 16, 16), color);
-    painter.setPen(QColor(0x2a, 0x2a, 0x2a));
+    painter.setPen(Theme::tokenColor(QStringLiteral("border")));
     painter.drawRect(QRect(1, 1, 15, 15));
     return QIcon(pixmap);
 }
@@ -223,8 +224,14 @@ void ColorLibraryDialog::onInkEdited(const QString& text)
         : prefixInk >= 0            ? prefixInk
         : prefixName;
     if (match < 0) {
+        m_updating = true;
+        m_patches->setCurrentRow(-1);
+        m_updating = false;
+        updatePreview(-1);
+        m_ok->setEnabled(false);
         return;
     }
+    m_ok->setEnabled(true);
     m_updating = true;
     m_patches->setCurrentRow(match);
     m_updating = false;

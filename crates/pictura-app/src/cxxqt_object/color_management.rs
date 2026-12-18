@@ -102,8 +102,9 @@ pub mod ffi {
         /// The entry in book `index` nearest to sRGB `(r, g, b)`, or -1.
         fn color_book_nearest(index: i32, r: i32, g: i32, b: i32) -> i32;
 
-        /// Import an Adobe Color Book `.acb` file into the registry. A book
-        /// with the same title replaces the existing one in place.
+        /// Import an Adobe Color Book `.acb` file into the registry. An
+        /// identical book with the same title replaces the existing one in
+        /// place; a different book with that title gets a numeric suffix.
         fn color_book_load(path: &QString) -> ColorBookLoadResult;
 
         /// Test seam: remove every color book from the registry.

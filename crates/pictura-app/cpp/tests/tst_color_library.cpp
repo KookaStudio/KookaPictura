@@ -133,6 +133,15 @@ pictura::ColorLibraryDialog* findLibraryDialog(pictura::ColorPickerDialog& picke
     return picker.findChild<pictura::ColorLibraryDialog*>();
 }
 
+QString bookNameAt(int index)
+{
+    const auto books = pictura::color_books();
+    if (index < 0 || index >= int(books.size())) {
+        return {};
+    }
+    return books[index].name;
+}
+
 } // namespace
 
 class ColorLibraryTest : public QObject {
@@ -147,6 +156,9 @@ private slots:
     void manualEditClearsSpotMetadata();
     void loadBookButtonImportsAcb();
     void invalidAcbIsRejected();
+    void duplicateBookTitlesKeepBothBooks();
+    void oversizedAcbIsRejected();
+    void unmatchedInkClearsSelectionAndDisablesOk();
     void emptyLibraryDisablesButton();
 };
 
@@ -342,6 +354,73 @@ void ColorLibraryTest::invalidAcbIsRejected()
     QVERIFY2(!result.error.isEmpty(), "invalid file reports an error");
     QCOMPARE(int(result.index), -1);
     QCOMPARE(int(pictura::color_books().size()), before);
+}
+
+void ColorLibraryTest::duplicateBookTitlesKeepBothBooks()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString firstPath = dir.filePath(QStringLiteral("first.acb"));
+    const QString secondPath = dir.filePath(QStringLiteral("second.acb"));
+    const auto writeBook = [](const QString& path, const std::vector<FixtureEntry>& entries) {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly)) {
+            return false;
+        }
+        file.write(fixtureBook(QStringLiteral("Duplicate Title"), entries));
+        file.close();
+        return true;
+    };
+    QVERIFY(writeBook(firstPath, {{"First", "DUP-01", 50, 10, 10}}));
+    QVERIFY(writeBook(secondPath, {{"Second", "DUP-02", 70, -10, -10}}));
+
+    const int before = int(pictura::color_books().size());
+    const pictura::ColorBookLoadResult first = pictura::color_book_load(firstPath);
+    QVERIFY2(first.error.isEmpty(), qPrintable(first.error));
+    const pictura::ColorBookLoadResult second = pictura::color_book_load(secondPath);
+    QVERIFY2(second.error.isEmpty(), qPrintable(second.error));
+    QVERIFY(first.index != second.index);
+    QCOMPARE(int(pictura::color_books().size()), before + 2);
+    QCOMPARE(bookNameAt(first.index), QStringLiteral("Duplicate Title"));
+    QCOMPARE(bookNameAt(second.index), QStringLiteral("Duplicate Title (2)"));
+
+    const pictura::ColorBookLoadResult again = pictura::color_book_load(firstPath);
+    QVERIFY2(again.error.isEmpty(), qPrintable(again.error));
+    QCOMPARE(int(again.index), int(first.index));
+    QCOMPARE(int(pictura::color_books().size()), before + 2);
+}
+
+void ColorLibraryTest::oversizedAcbIsRejected()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("huge.acb"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QVERIFY(file.resize(128LL * 1024 * 1024 + 1));
+    file.close();
+
+    const int before = int(pictura::color_books().size());
+    const pictura::ColorBookLoadResult result = pictura::color_book_load(path);
+    QVERIFY2(result.error.contains(QStringLiteral("exceeds")), qPrintable(result.error));
+    QCOMPARE(int(result.index), -1);
+    QCOMPARE(int(pictura::color_books().size()), before);
+}
+
+void ColorLibraryTest::unmatchedInkClearsSelectionAndDisablesOk()
+{
+    pictura::ColorLibraryDialog dialog(QColor(128, 128, 128));
+    auto* ok = dialog.findChild<QPushButton*>(QStringLiteral("colorLibraryOk"));
+    QVERIFY(ok);
+
+    chooseInk(&dialog, QStringLiteral("PS-99"));
+    QVERIFY2(dialog.selectedInkNumber().isEmpty(), "unmatched ink clears the selection");
+    QVERIFY(!dialog.selectedColor().isValid());
+    QVERIFY2(!ok->isEnabled(), "unmatched ink cannot be accepted");
+
+    chooseInk(&dialog, QStringLiteral("PS-05"));
+    QVERIFY(ok->isEnabled());
+    QCOMPARE(dialog.selectedInkNumber(), QStringLiteral("PS-05"));
 }
 
 void ColorLibraryTest::emptyLibraryDisablesButton()

@@ -12,12 +12,11 @@ use std::fmt;
 use crate::model;
 use crate::{Intent, Profile, SpaceTransform};
 
-const MAX_BOOK_BYTES: usize = 128 * 1024 * 1024;
-const MAX_BOOK_ENTRIES: usize = 100_000;
+pub const MAX_BOOK_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STRING_UNITS: usize = 65_535;
 
-const STUDIO_BOOK: &[u8] = include_bytes!("../../../assets/color-books/pictura-studio.acb");
-const PRINT_BOOK: &[u8] = include_bytes!("../../../assets/color-books/pictura-print.acb");
+const STUDIO_BOOK: &[u8] = include_bytes!("../../../assets/color-books/pictura-studio.dat");
+const PRINT_BOOK: &[u8] = include_bytes!("../../../assets/color-books/pictura-print.dat");
 
 /// The source color model of an Adobe color book.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,7 +108,6 @@ pub enum LibraryError {
     UnsupportedVersion(u16),
     UnsupportedColorModel(u16),
     InvalidString,
-    TooManyEntries,
     TrailingData,
 }
 
@@ -126,7 +124,6 @@ impl fmt::Display for LibraryError {
                 write!(f, "unsupported color book color model {model}")
             }
             Self::InvalidString => write!(f, "invalid color book string"),
-            Self::TooManyEntries => write!(f, "color book has too many entries"),
             Self::TrailingData => write!(f, "unexpected bytes after color book records"),
         }
     }
@@ -160,9 +157,6 @@ pub fn decode_acb(bytes: &[u8]) -> Result<SpotBook, LibraryError> {
     let model_id = reader.u16()?;
     let color_model =
         BookColorModel::from_id(model_id).ok_or(LibraryError::UnsupportedColorModel(model_id))?;
-    if usize::from(color_count) > MAX_BOOK_ENTRIES {
-        return Err(LibraryError::TooManyEntries);
-    }
 
     let cmyk = CmykToLab::new();
     let component_bytes = color_model.component_bytes();
@@ -328,7 +322,7 @@ impl<'a> Reader<'a> {
         for pair in bytes.as_chunks::<2>().0 {
             values.push(u16::from_be_bytes(*pair));
         }
-        String::from_utf16(&values).map_err(|_| LibraryError::InvalidString)
+        Ok(String::from_utf16_lossy(&values))
     }
 }
 
