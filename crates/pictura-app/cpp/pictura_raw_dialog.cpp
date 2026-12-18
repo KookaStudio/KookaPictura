@@ -6,6 +6,7 @@
 #include "acr/acr_panels.h"
 #include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
+#include "acr/acr_tool_options.h"
 #include "acr/acr_toolbar.h"
 #include "api/layers_bridge.h"
 #include "dialogs.h"
@@ -36,10 +37,12 @@
 #include <QtWidgets/QSizeGrip>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QTabBar>
+#include <QtWidgets/QTabWidget>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 
 namespace pictura {
@@ -93,19 +96,37 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
     auto* left = new QVBoxLayout;
     left->setContentsMargins(0, 0, 0, 0);
     left->setSpacing(4);
+    toolState_ = AcrToolState::decode(settings_.raw(acr::Tools));
     preview_ = new AcrPreviewPane(view, path, this);
     preview_->setRawSource(asShot.has_value());
     toolbar_ = new AcrToolbar(this);
+    toolOptions_ = new AcrToolOptions(this);
     left->addWidget(toolbar_);
+    left->addWidget(toolOptions_);
     left->addWidget(preview_, 1);
     outer->addLayout(left, 1);
     connect(toolbar_, &AcrToolbar::toolChanged, this, [this]() {
         preview_->setActiveTool(toolbar_->activeTool());
+        toolOptions_->setActiveTool(toolbar_->activeTool());
+        preview_->setGestureRadius(toolOptions_->size());
         if (toolHint_) {
-            toolHint_->clear();
+            toolHint_->setText(toolbar_->buttonForTest(toolbar_->activeTool())
+                                   ? toolbar_->buttonForTest(toolbar_->activeTool())->toolTip()
+                                   : QString());
         }
     });
+    connect(toolOptions_, &AcrToolOptions::optionsChanged, this, [this]() {
+        preview_->setGestureRadius(toolOptions_->size());
+    });
+    connect(toolbar_, &AcrToolbar::rotateRequested, this, [this](int turns) {
+        toolState_.rotation = ((toolState_.rotation + turns) % 4 + 4) % 4;
+        if (toolHint_) {
+            toolHint_->setText(tr("Rotated %1°").arg(toolState_.rotation * 90));
+        }
+        commitToolState();
+    });
     preview_->setActiveTool(toolbar_->activeTool());
+    toolOptions_->setActiveTool(toolbar_->activeTool());
 
     auto* right = new QVBoxLayout;
     right->setContentsMargins(0, 0, 0, 0);
@@ -127,6 +148,107 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                                            .arg(b));
                 }
             });
+    connect(preview_, &AcrPreviewPane::cropPicked, this,
+            [this](double x, double y, double width, double height) {
+                if (width * height < 4e-4) {
+                    toolState_.clearCrop();
+                    if (toolHint_) {
+                        toolHint_->setText(tr("Crop reset"));
+                    }
+                } else {
+                    toolState_.setCrop(x, y, width, height);
+                    if (toolHint_) {
+                        toolHint_->setText(tr("Crop %1% × %2%").arg(qRound(width * 100)).arg(qRound(height * 100)));
+                    }
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::straightenPicked, this, [this](double angle) {
+        if (!toolState_.hasCrop) {
+            toolState_.setCrop(0.0, 0.0, 1.0, 1.0);
+        }
+        toolState_.cropAngle = angle;
+        if (toolHint_) {
+            toolHint_->setText(tr("Straighten %1°").arg(angle, 0, 'f', 1));
+        }
+        commitToolState();
+    });
+    connect(preview_, &AcrPreviewPane::spotPicked, this,
+            [this](double x, double y, double radius) {
+                AcrRawSpot spot;
+                spot.x = x;
+                spot.y = y;
+                spot.radius = radius > 0.0 ? std::clamp(radius, 0.001, 0.5)
+                                           : std::clamp(toolOptions_->size(), 0.001, 0.5);
+                toolState_.spots.append(spot);
+                if (toolHint_) {
+                    toolHint_->setText(tr("Spot removal %1").arg(toolState_.spots.size()));
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::redEyePicked, this,
+            [this](double x, double y, double width, double height) {
+                AcrRawRedEye eye;
+                eye.x = x;
+                eye.y = y;
+                eye.width = width;
+                eye.height = height;
+                eye.pupil = toolOptions_->pupil();
+                eye.darken = toolOptions_->darken();
+                toolState_.redEyes.append(eye);
+                if (toolHint_) {
+                    toolHint_->setText(tr("Red eye removal %1").arg(toolState_.redEyes.size()));
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::brushStrokePicked, this,
+            [this](const QList<QPointF>& points) {
+                AcrRawLocal local;
+                local.kind = 0;
+                local.points = points;
+                local.radius = toolOptions_->size();
+                local.feather = toolOptions_->feather();
+                local.effects = toolOptions_->localEffects();
+                toolState_.locals.append(local);
+                if (toolHint_) {
+                    toolHint_->setText(tr("Adjustment Brush stroke %1").arg(toolState_.locals.size()));
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::graduatedPicked, this,
+            [this](double x0, double y0, double x1, double y1) {
+                if (std::hypot(x1 - x0, y1 - y0) < 0.01) {
+                    return;
+                }
+                AcrRawLocal local;
+                local.kind = 1;
+                local.points = {QPointF(x0, y0), QPointF(x1, y1)};
+                local.feather = toolOptions_->feather();
+                local.effects = toolOptions_->localEffects();
+                toolState_.locals.append(local);
+                if (toolHint_) {
+                    toolHint_->setText(tr("Graduated Filter %1").arg(toolState_.locals.size()));
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::radialPicked, this,
+            [this](double cx, double cy, double ex, double ey) {
+                if (std::hypot(ex - cx, ey - cy) < 0.01) {
+                    return;
+                }
+                AcrRawLocal local;
+                local.kind = 2;
+                local.points = {QPointF(cx, cy), QPointF(ex, ey)};
+                local.feather = toolOptions_->feather();
+                local.effects = toolOptions_->localEffects();
+                toolState_.locals.append(local);
+                if (toolHint_) {
+                    toolHint_->setText(tr("Radial Filter %1").arg(toolState_.locals.size()));
+                }
+                commitToolState();
+            });
+    connect(preview_, &AcrPreviewPane::targetedDragged, this,
+            &PicturaRawDialog::applyTargetedDrag);
 
     tabs_ = new QTabBar(this);
     tabs_->setObjectName(QStringLiteral("acrTabBar"));
@@ -147,6 +269,7 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
         {tr("HSL / Grayscale"), QStringLiteral("window.panels.color")},
         {tr("Split Toning"), QStringLiteral("window.panels.swatches")},
         {tr("Lens Corrections"), QStringLiteral("window.panels.patterns")},
+        {tr("Transform"), QStringLiteral("tool.perspectivecrop")},
         {tr("Effects"), QStringLiteral("layers.fx")},
         {tr("Camera Calibration"), QStringLiteral("tool.colorsampler")},
         {tr("Presets"), QStringLiteral("window.panels.tool.presets")},
@@ -314,6 +437,7 @@ void PicturaRawDialog::updateWindowTitle()
 
 void PicturaRawDialog::syncPanels()
 {
+    toolState_ = AcrToolState::decode(settings_.raw(acr::Tools));
     for (AcrPanel* panel : controlPanels_) {
         panel->reloadFromSettings();
     }
@@ -349,6 +473,108 @@ void PicturaRawDialog::applyWhiteBalanceSample(int r, int g, int b)
                                .arg(r)
                                .arg(g)
                                .arg(b));
+    }
+}
+
+void PicturaRawDialog::commitToolState(bool)
+{
+    if (toolState_.isEmpty()) {
+        settings_.remove(acr::Tools);
+    } else {
+        settings_.setRaw(acr::Tools, toolState_.encode().toUtf8());
+    }
+    render();
+    if (toolOptions_) {
+        preview_->setGestureRadius(toolOptions_->size());
+    }
+}
+
+void PicturaRawDialog::nudgeInt(const QByteArray& key, double delta)
+{
+    auto* slider = findChild<AcrSlider*>(QString::fromLatin1(key));
+    if (!slider) {
+        return;
+    }
+    const double next =
+        qBound(slider->minimum(), std::round(slider->value() + delta), slider->maximum());
+    slider->setValue(next);
+    emit slider->valueChanged();
+}
+
+void PicturaRawDialog::nudgeDouble(const QByteArray& key, double delta)
+{
+    auto* slider = findChild<AcrSlider*>(QString::fromLatin1(key));
+    if (!slider) {
+        return;
+    }
+    const double next = qBound(slider->minimum(), slider->value() + delta, slider->maximum());
+    slider->setValue(next);
+    emit slider->valueChanged();
+}
+
+void PicturaRawDialog::applyTargetedDrag(double dx, double dy, int r, int g, int b)
+{
+    Q_UNUSED(dx);
+    const double delta = std::clamp(-dy * 0.6, -30.0, 30.0);
+    const int tab = tabs_ ? tabs_->currentIndex() : 0;
+    if (tab == 1) {
+        const double luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+        const QByteArray key = luma < 0.25   ? acr::ParamShadows
+            : luma < 0.5                     ? acr::ParamDarks
+            : luma < 0.75                    ? acr::ParamLights
+                                             : acr::ParamHighlights;
+        nudgeInt(key, delta);
+        if (toolHint_) {
+            toolHint_->setText(tr("Targeted Adjustment: %1").arg(QString::fromLatin1(key.trimmed())));
+        }
+        return;
+    }
+    if (tab == 3) {
+        const double max = qMax(1, qMax(r, qMax(g, b)));
+        const double min = qMin(r, qMin(g, b));
+        double hue = 0.0;
+        if (max > min) {
+            if (r == max) {
+                hue = 60.0 * std::fmod((g - b) / (max - min), 6.0);
+            } else if (g == max) {
+                hue = 60.0 * ((b - r) / (max - min) + 2.0);
+            } else {
+                hue = 60.0 * ((r - g) / (max - min) + 4.0);
+            }
+        }
+        if (hue < 0.0) {
+            hue += 360.0;
+        }
+        static const double centers[8] = {0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 285.0, 320.0};
+        static const char codes[8] = {'R', 'O', 'Y', 'G', 'A', 'B', 'P', 'M'};
+        int best = 0;
+        double bestDist = 1e9;
+        for (int i = 0; i < 8; ++i) {
+            double d = std::abs(hue - centers[i]);
+            d = qMin(d, 360.0 - d);
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        }
+        QByteArray prefix("HA_");
+        if (settings_.boolValue(acr::GrayScale, false)) {
+            prefix = QByteArray("GM_");
+        } else if (auto* hslTabs = findChild<QTabWidget*>(QStringLiteral("acrHslTabs"))) {
+            const int index = hslTabs->currentIndex();
+            prefix = index == 1 ? QByteArray("SA_") : index == 2 ? QByteArray("LA_") : QByteArray("HA_");
+        }
+        QByteArray key = prefix;
+        key.append(codes[best]);
+        nudgeInt(key, delta);
+        if (toolHint_) {
+            toolHint_->setText(tr("Targeted Adjustment: %1").arg(QString::fromLatin1(key)));
+        }
+        return;
+    }
+    nudgeDouble(acr::Exposure, -dy * 0.02);
+    if (toolHint_) {
+        toolHint_->setText(tr("Targeted Adjustment: Exposure"));
     }
 }
 
@@ -440,6 +666,7 @@ void PicturaRawDialog::buildControlPanels()
     add(new AcrHslPanel(&settings_, this));
     add(new AcrSplitToningPanel(&settings_, this));
     add(new AcrLensPanel(&settings_, this));
+    add(new AcrTransformPanel(&settings_, this));
     add(new AcrEffectsPanel(&settings_, this));
     add(new AcrCalibrationPanel(&settings_, this));
     add(new AcrPresetsPanel(&settings_, this));
@@ -466,6 +693,10 @@ void PicturaRawDialog::render()
 {
     const QString text = settings_.encode();
     preview_->setSettingsText(text);
+    if (!beforeCaptured_ && !preview_->image().isNull()) {
+        beforeCaptured_ = true;
+        preview_->setBeforeImage(preview_->image());
+    }
     histogram_->setImage(preview_->image());
     if (toneCurve_) {
         toneCurve_->setPreviewImage(preview_->image());

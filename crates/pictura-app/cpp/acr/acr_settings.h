@@ -31,6 +31,7 @@ public:
     void setText(const QByteArray& key, const QString& value);
     void setCurve(const QByteArray& key, const QList<int>& value);
     void clear() { values_.clear(); }
+    void remove(const QByteArray& key) { values_.remove(key); }
 
     QString encode() const;
     static AcrSettings decode(const QString& text);
@@ -97,6 +98,15 @@ inline const QByteArray DefringeGreenHueLo = QByteArrayLiteral("DPGL");
 inline const QByteArray DefringeGreenHueHi = QByteArrayLiteral("DPGH");
 inline const QByteArray LensVignetteAmount = QByteArrayLiteral("VigA");
 inline const QByteArray LensVignetteMidpoint = QByteArrayLiteral("VigM");
+inline const QByteArray PerspectiveVertical = QByteArrayLiteral("PerV");
+inline const QByteArray PerspectiveHorizontal = QByteArrayLiteral("PerH");
+inline const QByteArray PerspectiveScale = QByteArrayLiteral("PerS");
+inline const QByteArray PerspectiveAspect = QByteArrayLiteral("PerA");
+inline const QByteArray PerspectiveUpright = QByteArrayLiteral("PerU");
+inline const QByteArray PerspectiveRotate = QByteArrayLiteral("PerR");
+inline const QByteArray PerspectiveOffsetX = QByteArrayLiteral("PerX");
+inline const QByteArray PerspectiveOffsetY = QByteArrayLiteral("PerY");
+inline const QByteArray Tools = QByteArrayLiteral("PkOp");
 
 inline const QByteArray Dehaze = QByteArrayLiteral("Dhze");
 inline const QByteArray GrainAmount = QByteArrayLiteral("GRNA");

@@ -219,7 +219,13 @@ fn to_u8(value: f32) -> u8 {
 
 fn apply_op(base: &PixelBuffer, op: SmartFilterOp, mode: ColorBalanceMode) -> Option<PixelBuffer> {
     match op {
-        SmartFilterOp::CameraRaw(settings) => render_pictura_raw(base, &settings).ok(),
+        SmartFilterOp::CameraRaw(mut settings) => {
+            // Geometry is applied to the document when the filter is committed;
+            // applying it again while compositing would desynchronize the
+            // filter output size from the layer rect.
+            settings.tools.clear_geometry();
+            render_pictura_raw(base, &settings).ok()
+        }
         SmartFilterOp::LensCorrection(params) => {
             let mut out = base.clone();
             pictura_filters::apply(&Filter::LensCorrection { params: *params }, &mut out)
@@ -579,14 +585,11 @@ mod tests {
     /// so the options bytes are the ones a commit would write.
     fn lens_filter(slots: &[f64]) -> SmartFilter {
         let mut layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
-            smart_object: Some(
-                {
-                    let mut so = SmartObject::default();
-                    so.kind = SmartObjectKind::Embedded;
-                    so
-                }
-                .with_payload(b"8BPS\x00\x01x".to_vec()),
-            ),
+            smart_object: Some({
+                let mut so = SmartObject::default();
+                so.kind = SmartObjectKind::Embedded;
+                so.with_payload(b"8BPS\x00\x01x".to_vec())
+            }),
             ..Default::default()
         });
         pictura_codec::attach_lens_correction_filter(&mut layer, slots, None).expect("attaches");
@@ -616,6 +619,30 @@ mod tests {
         pictura_filters::apply(&Filter::LensCorrection { params }, &mut expected).expect("applies");
         assert_eq!(chained.data.as_ref(), expected.data.as_ref());
         assert_ne!(chained.data.as_ref(), base.data.as_ref());
+    }
+
+    #[test]
+    fn camera_raw_geometry_filter_keeps_the_layer_buffer_size() {
+        let mut layer = pictura_codec::layer_from_parts(pictura_core::LayerParts {
+            smart_object: Some({
+                let mut so = SmartObject::default();
+                so.kind = SmartObjectKind::Embedded;
+                so.with_payload(b"8BPS\x00\x01x".to_vec())
+            }),
+            ..Default::default()
+        });
+        let settings = PicturaRawSettings {
+            tools: pictura_core::RawTools {
+                rotation: Some(1),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        pictura_codec::attach_pictura_raw_filter(&mut layer, &settings).expect("attaches");
+        let filter = layer.smart_object().expect("smart object").smart_filters[0].clone();
+        let base = translucent();
+        let out = apply_smart_filter_chain(&base, std::slice::from_ref(&filter), true);
+        assert_eq!((out.width, out.height), (base.width, base.height));
     }
 
     #[test]

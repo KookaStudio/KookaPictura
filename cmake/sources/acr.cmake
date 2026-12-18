@@ -20,7 +20,12 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/acr/acr_settings.h
     crates/pictura-app/cpp/acr/acr_split_toning_panel.cpp
     crates/pictura-app/cpp/acr/acr_tone_curve_panel.cpp
+    crates/pictura-app/cpp/acr/acr_transform_panel.cpp
     crates/pictura-app/cpp/acr/acr_tool.h
     crates/pictura-app/cpp/acr/acr_toolbar.cpp
+    crates/pictura-app/cpp/acr/acr_tool_options.cpp
+    crates/pictura-app/cpp/acr/acr_tool_options.h
+    crates/pictura-app/cpp/acr/acr_tool_state.cpp
+    crates/pictura-app/cpp/acr/acr_tool_state.h
     crates/pictura-app/cpp/acr/acr_toolbar.h
 )

@@ -112,8 +112,8 @@ pub use mode::{
 };
 pub use orient::{flip_document, oriented_plane_bytes, rotate_document};
 pub use pictura_raw::{
-    apply_pictura_raw, apply_pictura_raw_destructive, can_apply_pictura_raw_destructive,
-    preview_pictura_raw,
+    apply_pictura_raw, apply_pictura_raw_destructive, apply_pictura_raw_geometry,
+    can_apply_pictura_raw_destructive, preview_pictura_raw,
 };
 pub use resize::{resize_document, resize_document_with_styles, resized_plane_bytes};
 pub use rotate_in::{

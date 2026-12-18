@@ -145,6 +145,9 @@ fn every_tab() -> PicturaRawSettings {
     c.blue_hue = Some(15);
     c.blue_saturation = Some(-15);
     c.shadow_tint = Some(3);
+    s.tools = pictura_core::RawTools::from_text(
+        "rot:1|crop:0.100000,0.200000,0.700000,0.600000,-2.000000|spot:0.500000,0.500000,0.030000,0|local:1,0.500000,0.030000,0.500000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.200000:0.300000,0.400000:0.500000",
+    );
     s
 }
 

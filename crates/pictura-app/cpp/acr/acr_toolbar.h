@@ -1,8 +1,7 @@
 #pragma once
 
 // The Camera Raw toolbar: the preview tools along the top of the preview area
-// plus the rotate actions. Tools whose model is not implemented are present
-// and disabled with a tooltip naming the gap.
+// plus the rotate actions.
 
 #include "acr_tool.h"
 
@@ -27,6 +26,7 @@ public:
 
 signals:
     void toolChanged();
+    void rotateRequested(int turns);
 
 private:
     void addTool(AcrTool tool, const QString& iconId, const QString& name, const QString& tooltip);

@@ -6,6 +6,7 @@
 
 #include "acr/acr_panels.h"
 #include "acr/acr_settings.h"
+#include "acr/acr_tool_state.h"
 
 #include <QtCore/QRect>
 #include <QtCore/QSize>
@@ -22,13 +23,14 @@ namespace pictura {
 class AcrHistogram;
 class AcrPanel;
 class AcrPreviewPane;
+class AcrToolOptions;
 class AcrToneCurvePanel;
 class AcrToolbar;
 class PictureView;
 enum class RawSettingsAction;
 
 // `Filter > Pictura Raw…`: the tabbed ACR dialog — a preview pane, a histogram,
-// an icon tab strip of the ten panels, a photo-information status bar, and
+// an icon tab strip of the eleven panels, a photo-information status bar, and
 // OK / Cancel, over the shared settings map carried as text. The header names
 // the document filename and active layer.
 class PicturaRawDialog : public QDialog {
@@ -83,6 +85,10 @@ private:
     void updatePhotoInfo();
     void syncPanels();
     void applyWhiteBalanceSample(int r, int g, int b);
+    void commitToolState(bool captureBefore = false);
+    void nudgeInt(const QByteArray& key, double delta);
+    void nudgeDouble(const QByteArray& key, double delta);
+    void applyTargetedDrag(double dx, double dy, int r, int g, int b);
     void refresh();
     void render();
     void saveImage();
@@ -99,6 +105,7 @@ private:
     AcrPreviewPane* preview_ = nullptr;
     AcrHistogram* histogram_ = nullptr;
     AcrToolbar* toolbar_ = nullptr;
+    AcrToolOptions* toolOptions_ = nullptr;
     QList<AcrPanel*> controlPanels_;
     AcrToneCurvePanel* toneCurve_ = nullptr;
     QTimer* refreshTimer_ = nullptr;
@@ -107,15 +114,4 @@ private:
     QLabel* photoName_ = nullptr;
     QLabel* photoInfo_ = nullptr;
     QLabel* opcodeWarning_ = nullptr;
-    std::function<bool(QDialog&)> runner_;
-    bool renderPending_ = false;
-    bool saveOnly_ = false;
-};
-
-// Apply `settings` to `path` as a document job (#1204) with the progress
-// window: true when it landed one "Pictura Raw" state, false when refused or
-// cancelled, leaving the document and history unchanged.
-bool applyPicturaRaw(QWidget* parent, PictureView& view, const QString& path,
-                     const QString& settings);
-
-} // namespace pictura
+    AcrToolState toolState_;
