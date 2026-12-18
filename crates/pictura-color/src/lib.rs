@@ -17,6 +17,7 @@ mod builtin;
 pub use builtin::gray_lookup;
 pub mod chroma;
 mod cicp;
+pub mod library;
 pub mod model;
 pub mod ntsc;
 pub mod proof;

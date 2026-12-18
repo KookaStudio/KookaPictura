@@ -300,6 +300,7 @@ set(PICTURA_QT_TEST_DRIVER_ui
     tst_preset_manager
     tst_tool_presets_panel
     tst_color_picker
+    tst_color_library
     tst_eyedropper
     tst_color_settings
     tst_proof_setup

@@ -525,3 +525,12 @@ is not a legal conclusion.
 
 The X-Trans demosaic (`crates/pictura-codec/src/dng/demosaic/xtrans.rs`) is
 designed here; it does not follow a published or third-party method.
+
+## Sample color books (`assets/color-books`)
+
+- `pictura-studio.acb` and `pictura-print.acb` are independently authored
+  original project data released under **CC0-1.0 / MIT**. They contain a small
+  invented palette (`Pictura Studio` Lab spot entries and `Pictura Print` CMYK
+  process entries) written in the Adobe Color Book `8BCB` version-1 layout for
+  testing and demonstrating the picker's Color Libraries dialog. They contain
+  no Adobe, PANTONE, TOYO, DIC, or other third-party catalog data.

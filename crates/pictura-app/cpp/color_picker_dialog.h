@@ -155,6 +155,9 @@ public:
     /// (for reflecting external state without feeding a loop back).
     void setColor(const QColor& color);
 
+    /// Adopt `color` as a user-visible choice and emit `colorChanged`.
+    void applyColor(const QColor& color);
+
     /// The colour the compare's lower swatch restores.
     void setOriginalColor(const QColor& color);
 
@@ -237,8 +240,7 @@ private:
 /// Ported from photorust's `shell/src/dialogs/ColorPickerDialog.{h,cpp}`
 /// (<https://github.com/perfecto25/photorust>). Given a canvas, a click on the
 /// image takes its colour, as CS6's picker eyedropper does.
-/// ponytail: the eyedropper reaches only the canvas (not the screen), and
-/// Color Libraries are not wired.
+/// ponytail: the eyedropper reaches only the canvas (not the screen).
 class ColorPickerDialog : public QDialog
 {
     Q_OBJECT
@@ -249,6 +251,11 @@ public:
     ~ColorPickerDialog() override;
 
     QColor selectedColor() const;
+    /// The book, ink number, and entry name of the accepted Color Libraries
+    /// pick; empty after any manual colour edit.
+    QString spotBook() const { return m_spotBook; }
+    QString spotInkNumber() const { return m_spotInk; }
+    QString spotName() const { return m_spotName; }
 
     /// The grid Add to Swatches appends to. `PicturaMainWindow` registers its
     /// Swatches grid so every picker entry point can add to the panel; the
@@ -285,11 +292,16 @@ public:
 
 private slots:
     void addToSwatches();
+    void openColorLibraries();
 
 private:
     ColorPicker* m_picker = nullptr;
     QPointer<ToolController> m_tools;
     SwatchGrid* m_swatches = nullptr;
+    QString m_spotBook;
+    QString m_spotInk;
+    QString m_spotName;
+    bool m_applyingSpot = false;
 };
 
 } // namespace pictura

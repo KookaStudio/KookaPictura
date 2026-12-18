@@ -2,12 +2,14 @@
 //! (their own bridge) so the central qobject declaration list stays under its
 //! size cap.
 
+mod books;
 mod bridge;
 mod gray_profiles;
 mod imp;
 mod profiles;
 mod settings_file;
 
+pub use books::*;
 pub use bridge::*;
 pub use gray_profiles::*;
 
@@ -66,7 +68,50 @@ pub mod ffi {
     }
 
     #[namespace = "pictura"]
+    struct ColorBookRow {
+        id: i32,
+        name: QString,
+        description: QString,
+        entry_count: i32,
+        spot: bool,
+    }
+
+    #[namespace = "pictura"]
+    struct ColorBookEntry {
+        ink_number: QString,
+        name: QString,
+        /// 0x00RRGGBB after converting the book's Lab value to sRGB.
+        rgb: u32,
+    }
+
+    #[namespace = "pictura"]
+    struct ColorBookLoadResult {
+        index: i32,
+        error: QString,
+    }
+
+    #[namespace = "pictura"]
     extern "Rust" {
+        /// The loaded color books: the bundled independently authored samples
+        /// first, then imported `.acb` books.
+        fn color_books() -> Vec<ColorBookRow>;
+
+        /// The entries of book `index`, in file order; empty out of range.
+        fn color_book_entries(index: i32) -> Vec<ColorBookEntry>;
+
+        /// The entry in book `index` nearest to sRGB `(r, g, b)`, or -1.
+        fn color_book_nearest(index: i32, r: i32, g: i32, b: i32) -> i32;
+
+        /// Import an Adobe Color Book `.acb` file into the registry. A book
+        /// with the same title replaces the existing one in place.
+        fn color_book_load(path: &QString) -> ColorBookLoadResult;
+
+        /// Test seam: remove every color book from the registry.
+        fn color_book_clear_for_test();
+
+        /// Test seam: restore the bundled color books.
+        fn color_book_restore_for_test();
+
         /// The working-profile choices for a space: 0 RGB, 1 CMYK, 2 Gray,
         /// 3 Spot; `-1` returns every space. Installed profiles appear when
         /// `include_installed` is true.
