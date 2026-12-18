@@ -72,7 +72,7 @@ pub(super) fn brush_preset_from_tip(
             pressure: 1.0,
         };
         let rgba = super::imp::white_preview(cfg, edge, edge, &[centre]);
-        let coverage = rgba.chunks_exact(4).map(|px| px[3]).collect();
+        let coverage = rgba.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
         (edge as u32, edge as u32, coverage)
     };
     let sampled_tip = if sampled.is_empty() {
