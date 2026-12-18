@@ -25,6 +25,7 @@ fn request(source: Source, path: Option<&str>, uncached: bool, level: usize) -> 
         level,
         snapshot: None,
         hdr: PreviewOptions::default(),
+        allow_retained: true,
     }
 }
 
@@ -111,8 +112,8 @@ fn histogram_bins_extra_channels() {
     assert_eq!(bins.planes.len(), COLOR_PLANES + 1);
     assert_eq!(occupied(&bins, COLOR_PLANES), vec![(128, 4)]);
     let encoded = bins.encode();
-    assert_eq!(&encoded[..4], &[256, 1, 4, 1]);
-    assert_eq!(encoded.len(), 4 + 5 * 256);
+    assert_eq!(&encoded[..5], &[256, 1, 4, 1, 0]);
+    assert_eq!(encoded.len(), 5 + 5 * 256);
 }
 
 #[test]
@@ -247,8 +248,8 @@ fn histogram_cmyk_source_plates() {
     assert_eq!(occupied(&bins, 4), expected_luma);
     assert_eq!(bins.pixels, 4);
     let encoded = bins.encode();
-    assert_eq!(&encoded[..4], &[256, 0, 4, 1]);
-    assert_eq!(encoded.len(), 4 + 5 * 256);
+    assert_eq!(&encoded[..5], &[256, 0, 4, 1, 0]);
+    assert_eq!(encoded.len(), 5 + 5 * 256);
 }
 
 #[test]
@@ -276,8 +277,8 @@ fn histogram_lab_source_plates() {
     );
     assert_eq!(bins.pixels, 4);
     let encoded = bins.encode();
-    assert_eq!(&encoded[..4], &[256, 0, 4, 1]);
-    assert_eq!(encoded.len(), 4 + 3 * 256);
+    assert_eq!(&encoded[..5], &[256, 0, 4, 1, 0]);
+    assert_eq!(encoded.len(), 5 + 3 * 256);
 }
 
 #[test]
@@ -537,14 +538,43 @@ fn histogram_premultiplied_levels_are_unpremultiplied() {
 }
 
 #[test]
+fn histogram_read_encodes_original_planes() {
+    let original = run(
+        &filled(2, 2, (100, 100, 100)),
+        &request(Source::EntireImage, None, true, 0),
+    );
+    let adjusted = run(
+        &filled(2, 2, (200, 200, 200)),
+        &request(Source::EntireImage, None, true, 0),
+    );
+    let read = super::compute::Read {
+        adjusted,
+        original: Some(original),
+    };
+    let encoded = read.encode();
+    assert_eq!(&encoded[..5], &[256, 0, 4, 1, 1]);
+    let plane = 256;
+    let planes = 4;
+    assert_eq!(encoded.len(), 5 + planes * plane * 2);
+    assert_eq!(encoded[5 + 200], 4);
+    assert_eq!(encoded[5 + 100], 0);
+    let original_base = 5 + planes * plane;
+    assert_eq!(encoded[original_base + 100], 4);
+    assert_eq!(encoded[original_base + 200], 0);
+}
+
+#[test]
 fn histogram_job_supersedes_older_ticket() {
     let mut job = HistogramJob::default();
     job.job.set_delay_for_test(200);
     let doc = filled(8, 8, (1, 2, 3));
     let first = request(Source::EntireImage, None, true, 0);
-    assert!(job.job.start(doc.clone(), 0, move |doc, cancel, _| compute(
-        doc, &first, cancel
-    )));
+    assert!(job.job.start(doc.clone(), 0, move |doc, cancel, _| {
+        Some(super::compute::Read {
+            adjusted: compute(doc, &first, cancel)?,
+            original: None,
+        })
+    }));
     assert!(
         job.job.running(),
         "the first start returns while its worker is held"
@@ -553,16 +583,21 @@ fn histogram_job_supersedes_older_ticket() {
     job.job.discard();
     job.job.set_delay_for_test(0);
     let second = request(Source::EntireImage, None, true, 0);
-    assert!(job
-        .job
-        .start(doc, 0, move |doc, cancel, _| compute(doc, &second, cancel)));
+    assert!(job.job.start(doc, 0, move |doc, cancel, _| {
+        Some(super::compute::Read {
+            adjusted: compute(doc, &second, cancel)?,
+            original: None,
+        })
+    }));
     let started = Instant::now();
     while job.job.running() {
         assert!(started.elapsed() < Duration::from_secs(10));
         std::thread::yield_now();
     }
     match job.job.land(0) {
-        crate::cxxqt_object::prepared_job::Landed::Ready(bins) => assert_eq!(bins.pixels, 64),
+        crate::cxxqt_object::prepared_job::Landed::Ready(read) => {
+            assert_eq!(read.adjusted.pixels, 64)
+        }
         other => panic!("the second run lands: {other:?}"),
     }
 }

@@ -145,14 +145,9 @@ void HistogramView::paintEvent(QPaintEvent*)
         return;
     }
     painter.setPen(Qt::NoPen);
-    // Additive blend so overlapping channel curves brighten toward white, the
-    // way Photoshop's RGB overlay reads.
-    if (additive_) {
-        painter.setCompositionMode(QPainter::CompositionMode_Plus);
-    }
-    for (const Series& series : series_) {
+    const auto draw = [&](const Series& series) {
         if (series.bins.isEmpty()) {
-            continue;
+            return;
         }
         const double barWidth = double(area.width()) / series.bins.size();
         painter.setBrush(series.color);
@@ -160,6 +155,21 @@ void HistogramView::paintEvent(QPaintEvent*)
             const double barHeight = double(series.bins[i]) / peak * area.height();
             painter.drawRect(QRectF(area.x() + i * barWidth, area.bottom() + 1 - barHeight,
                                     std::max(1.0, barWidth), barHeight));
+        }
+    };
+    for (const Series& series : series_) {
+        if (series.background) {
+            draw(series);
+        }
+    }
+    // Additive blend so overlapping channel curves brighten toward white, the
+    // way Photoshop's RGB overlay reads.
+    if (additive_) {
+        painter.setCompositionMode(QPainter::CompositionMode_Plus);
+    }
+    for (const Series& series : series_) {
+        if (!series.background) {
+            draw(series);
         }
     }
 }

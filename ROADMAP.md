@@ -760,7 +760,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       (#514)
 - [x] Histogram view modes, statistics, the source menu, cache and refresh, and
       the 16/32-bit bins (#515)
-- [ ] The Histogram original and adjusted preview while an adjustment previews
+- [x] The Histogram original and adjusted preview while an adjustment previews
       (#1890)
 - [x] The Histogram channel menu's CMYK and Lab plates for converted documents
       (#1891)

@@ -71,8 +71,10 @@ pub mod ffi {
 
         /// Empty while `ticket` is computing; `[0]` when it was superseded,
         /// cancelled, or went stale; otherwise `[levels, extras, pixels,
-        /// cache_level]` then red, green, blue, luminosity, and each extra
-        /// channel's `levels` counts.
+        /// cache_level, has_original]` then red, green, blue, luminosity, and
+        /// each extra channel's `levels` counts. While an adjustment preview
+        /// is active, `has_original` is 1 and the original channel planes
+        /// follow the adjusted planes.
         fn histogram_take(view: Pin<&mut PictureView>, ticket: u64) -> Vec<u64>;
 
         /// `[mean, std_dev, median, pixels, count, percentile]` of one

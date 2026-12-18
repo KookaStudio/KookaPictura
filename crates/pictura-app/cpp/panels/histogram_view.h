@@ -16,6 +16,8 @@ public:
     struct Series {
         QVector<quint32> bins;
         QColor color;
+        // Drawn first with source-over blending, behind the active series.
+        bool background = false;
     };
 
     explicit HistogramView(QWidget* parent = nullptr);

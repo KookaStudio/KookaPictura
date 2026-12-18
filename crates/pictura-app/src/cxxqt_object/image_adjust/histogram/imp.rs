@@ -9,12 +9,14 @@ use pictura_render::{
     native_composite_samples, stream_composite, supports_hdr_scene, PyramidLevel,
 };
 
-use super::compute::{luma16, reduce_plane, Bins};
+use super::compute::{luma16, reduce_plane, Bins, Read};
 use super::plates;
 use super::source::{scoped, Source};
 use super::stats::{stats, Pointer};
+use crate::cxxqt_object::display_preview::PreviewKind;
 use crate::cxxqt_object::prepared_job::{Landed, PreparedJob};
 use crate::cxxqt_object::qobject::PictureView;
+use crate::cxxqt_object::PictureViewRust;
 
 /// Rows one streamed uncached chunk composites.
 const ROWS: u32 = 256;
@@ -23,11 +25,12 @@ const ROWS: u32 = 256;
 /// takes the next ticket, so only the newest result lands.
 #[derive(Default)]
 pub(in crate::cxxqt_object) struct HistogramJob {
-    pub(super) job: PreparedJob<Bins>,
+    pub(super) job: PreparedJob<Read>,
     pub(super) ticket: u64,
 }
 
 /// One histogram read, captured on the GUI thread.
+#[derive(Clone)]
 pub(in crate::cxxqt_object) struct Request {
     pub(in crate::cxxqt_object) source: Source,
     pub(in crate::cxxqt_object) path: Option<String>,
@@ -37,6 +40,7 @@ pub(in crate::cxxqt_object) struct Request {
     /// The Entire Image read of `level` from the display tiles.
     pub(in crate::cxxqt_object) snapshot: Option<PyramidLevel>,
     pub(in crate::cxxqt_object) hdr: PreviewOptions,
+    pub(in crate::cxxqt_object) allow_retained: bool,
 }
 
 /// The pyramid level a cached read uses for a `width`×`height` document: the
@@ -225,7 +229,9 @@ fn compute_source_mode(
 ) -> Option<Bins> {
     let (w, h) = (doc.width, doc.height);
     let color_planes = plates::color_planes(mode);
-    let retained = request.source == Source::EntireImage && plates::retained_current(doc, mode);
+    let retained = request.allow_retained
+        && request.source == Source::EntireImage
+        && plates::retained_current(doc, mode);
     if !request.uncached {
         let level = request.level;
         let mut bins = Bins::with_color_planes(256, color_planes, planes.len(), (level + 1) as u8);
@@ -367,6 +373,37 @@ fn compute_source_mode(
     (!cancel.load(Ordering::Relaxed)).then_some(bins)
 }
 
+/// The document as it was before an active adjustment preview, if any.
+fn preview_original(rust: &PictureViewRust) -> Option<Document> {
+    let doc = rust.session.doc.as_ref()?;
+    if let Some(preview) = rust
+        .display_preview
+        .as_ref()
+        .filter(|preview| preview.kind == PreviewKind::Adjustment)
+    {
+        let mut original = doc.clone();
+        for (path, before) in &preview.pre_layers {
+            if let Some(layer) = pictura_render::resolve_path_mut(&mut original, path) {
+                *layer = before.clone();
+            }
+        }
+        return Some(original);
+    }
+    if rust.adjust_jobs.preview_active() {
+        if let Some(preview) = rust.session.live.filter_preview() {
+            let mut original = doc.clone();
+            if let Some(layer) =
+                pictura_render::resolve_path_mut(&mut original, &preview.layer_path)
+            {
+                let restored = preview.baseline.original(layer).into_owned();
+                *layer = restored;
+            }
+            return Some(original);
+        }
+    }
+    None
+}
+
 pub(in crate::cxxqt_object) fn histogram_start(
     view: Pin<&mut PictureView>,
     source: i32,
@@ -382,7 +419,9 @@ pub(in crate::cxxqt_object) fn histogram_start(
     };
     let source = Source::from_index(source);
     let level = cached_level(doc.width, doc.height, cache_levels());
-    let snapshot = (!uncached && source == Source::EntireImage)
+    let original = preview_original(&rust);
+    let preview = original.is_some();
+    let snapshot = (!preview && !uncached && source == Source::EntireImage)
         .then(|| rust.level_snapshot(level as u32))
         .flatten();
     let request = Request {
@@ -392,13 +431,37 @@ pub(in crate::cxxqt_object) fn histogram_start(
         level,
         snapshot,
         hdr: rust.hdr_preview_options().unwrap_or_default(),
+        allow_retained: true,
     };
     let revision = rust.session.content_revision;
-    rust.histogram
-        .job
-        .start(doc, revision, move |doc, cancel, _| {
-            compute(doc, &request, cancel)
-        });
+    match original {
+        Some(original) => {
+            let adjusted_request = Request {
+                allow_retained: false,
+                ..request.clone()
+            };
+            rust.histogram
+                .job
+                .start(doc, revision, move |adjusted, cancel, _| {
+                    let adjusted = compute(adjusted, &adjusted_request, cancel)?;
+                    let original = compute(&original, &request, cancel)?;
+                    Some(Read {
+                        adjusted,
+                        original: Some(original),
+                    })
+                });
+        }
+        None => {
+            rust.histogram
+                .job
+                .start(doc, revision, move |doc, cancel, _| {
+                    Some(Read {
+                        adjusted: compute(doc, &request, cancel)?,
+                        original: None,
+                    })
+                });
+        }
+    }
     ticket
 }
 
@@ -415,7 +478,7 @@ pub(in crate::cxxqt_object) fn histogram_take(
     }
     let revision = rust.session.content_revision;
     match rust.histogram.job.land(revision) {
-        Landed::Ready(bins) => bins.encode(),
+        Landed::Ready(read) => read.encode(),
         _ => vec![0],
     }
 }
