@@ -748,7 +748,11 @@ impl qobject::PictureView {
             rust.select_only_layer(&path);
         }
         let anchor = rust.layer_target.anchor().map(str::to_string);
-        if rust.mask_edit_target.as_deref() != anchor.as_deref() {
+        let target_base = rust
+            .mask_edit_target
+            .as_deref()
+            .map(super::helpers::mask_target_base);
+        if target_base != anchor.as_deref() {
             rust.mask_edit_target = None;
         }
         let target = rust.layer_target.clone();

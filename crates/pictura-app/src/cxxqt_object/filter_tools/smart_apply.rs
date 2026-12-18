@@ -152,6 +152,13 @@ pub(in crate::cxxqt_object) fn selection_mask(rust: &PictureViewRust) -> Option<
     })
 }
 
+/// Match Deselect: clear the live selection and keep it for Reselect.
+pub(in crate::cxxqt_object) fn clear_selection_after_smart_filter(rust: &mut PictureViewRust) {
+    if let Some(previous) = rust.session.take_selection() {
+        rust.session.deselected_selection = Some(previous);
+    }
+}
+
 /// The target path, or `None` with `filter_error` set: a linked or legacy
 /// object, a pending transform, or a preview open elsewhere.
 fn target(rust: &mut PictureViewRust) -> Option<String> {
@@ -334,17 +341,21 @@ pub(in crate::cxxqt_object) fn smart_commit(
     let editing = edit_index(rust, &path);
     let mask = selection_mask(rust);
     restore_preview(rust, &path);
-    let Some(doc) = rust.session.doc.as_mut() else {
-        return false;
-    };
-    let applied = match (record, editing) {
-        (Some(record), Some(index)) => {
-            pictura_render::replace_smart_filter_at(doc, &path, index, record)
+    let applied = {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return false;
+        };
+        match (record, editing) {
+            (Some(record), Some(index)) => {
+                pictura_render::replace_smart_filter_at(doc, &path, index, record)
+            }
+            (Some(record), None) => pictura_render::apply_smart_filter(doc, &path, record, mask),
+            (None, _) => pictura_render::apply_lens_correction(doc, &path, &steps[0].slots, mask),
         }
-        (Some(record), None) => pictura_render::apply_smart_filter(doc, &path, record, mask),
-        (None, _) => pictura_render::apply_lens_correction(doc, &path, &steps[0].slots, mask),
     };
-    if !applied {
+    if applied {
+        clear_selection_after_smart_filter(rust);
+    } else {
         rust.filter_error = Some("the smart filter could not be applied".to_string());
     }
     applied

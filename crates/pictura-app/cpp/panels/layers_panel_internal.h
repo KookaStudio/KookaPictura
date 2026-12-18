@@ -439,6 +439,7 @@ public:
         if (kind == QLatin1String("group")) {
             return false;
         }
+        if (isSyntheticRow(index) && !index.data(ThumbnailRole).value<QImage>().isNull()) return false;
         return kind == QLatin1String("adjustment") || iconOnlyRow(index);
     }
 
@@ -468,15 +469,11 @@ public:
             return {};
         }
         if (isSyntheticRow(index)) {
-            const QImage mask = index.data(ThumbnailRole).value<QImage>();
-            if (mask.isNull()) {
+            if (index.data(ThumbnailRole).value<QImage>().isNull()) {
                 return {};
             }
-            const int side = qMin(thumbSize(), itemRect.height() - 2 * kThumbVerticalPad);
-            const QSize card = mask.size().scaled(side, side, Qt::KeepAspectRatio);
-            return QRect(eyeColumnRect(itemRect, index).right() + 1 + kNameGap / 2,
-                         itemRect.top() + (itemRect.height() - card.height()) / 2,
-                         card.width(), card.height());
+            const int left = eyeColumnRect(itemRect, index).right() + 1 + kNameGap / 2;
+            return letterboxedThumb(thumbSlot(itemRect, left), index);
         }
         return thumbnailCard(imageThumbBox(itemRect, index), index);
     }
@@ -536,9 +533,8 @@ public:
     QRect maskThumbRect(const QRect& itemRect, const QModelIndex& index) const
     {
         const int thumb = thumbSize();
-        if (thumb <= 0 || index.data(MaskThumbnailRole).value<QImage>().isNull()) {
-            return {};
-        }
+        if (isSyntheticRow(index)) return thumb > 0 ? thumbRect(itemRect, index) : QRect();
+        if (thumb <= 0 || index.data(MaskThumbnailRole).value<QImage>().isNull()) return {};
         const int side = linkSide(thumb);
         const int left = imageSlotRight(itemRect, index) + kThumbLinkGap + side + kThumbLinkGap;
         return letterboxedThumb(thumbSlot(itemRect, left), index);
@@ -587,8 +583,9 @@ public:
     int thumbsRight(const QRect& itemRect, const QModelIndex& index) const
     {
         if (isSyntheticRow(index)) {
-            const QRect thumbnail = thumbRect(itemRect, index);
-            return qMax(eyeColumnRect(itemRect, index).right(), thumbnail.right()) + 1;
+            const int right = eyeColumnRect(itemRect, index).right() + 1;
+            return thumbSize() > 0 && !index.data(ThumbnailRole).value<QImage>().isNull()
+                ? right + kNameGap / 2 + thumbSize() : right;
         }
         const int thumb = thumbSize();
         if (thumb > 0 && !index.data(VectorMaskThumbnailRole).value<QImage>().isNull()) {
@@ -651,6 +648,7 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         if (isSyntheticRow(index)) {
+            if (!index.data(ThumbnailRole).value<QImage>().isNull()) return QSize(200, rowHeight());
             const int fontHeight = QFontMetrics(nameFont(option.font, index)).height();
             return QSize(200, qMax(kSyntheticRowMin, fontHeight + 2 * kSyntheticRowPad));
         }
@@ -761,10 +759,13 @@ public:
         if (isSyntheticRow(index)) {
             const QRect thumbnail = thumbRect(rect, index);
             if (!thumbnail.isEmpty()) {
+                painter->drawTiledPixmap(thumbnail, checkerTile());
                 painter->drawImage(thumbnail, index.data(ThumbnailRole).value<QImage>());
-                painter->setPen(palette.color(QPalette::Base).darker(115));
+                painter->setPen(QPen(Qt::black, 1));
                 painter->setBrush(Qt::NoBrush);
                 painter->drawRect(thumbnail.adjusted(0, 0, -1, -1));
+                if (index.data(ActiveThumbRole).toInt() & ActiveThumbMask)
+                    paintBrackets(painter, thumbnail.adjusted(-1, -1, 1, 1));
             }
             QString nameText;
             const QRect nr = nameRect(rect, index, option.font, &nameText);

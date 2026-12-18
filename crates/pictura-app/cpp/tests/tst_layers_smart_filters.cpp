@@ -85,6 +85,8 @@ private slots:
     void closingTheListHidesTheGroup();
     void nestedRowsFormOneCell();
     void syntheticRowsHaveNoThumbnail();
+    void smartFilterMaskThumbMatchesLayerThumb();
+    void clickingSmartFilterMaskThumbActivatesMask();
     void nestedEyeAlignsWithImageThumb();
     void hiddenFilterShowsFadedEye();
     void oneToggleControlsBothLists();
@@ -754,6 +756,82 @@ void LayersSmartFiltersTest::syntheticRowsHaveNoThumbnail()
     const QColor surface = headerImage.pixelColor(headerImage.width() - 4, 1);
     QCOMPARE(headerImage.pixelColor(slot.center()), surface);
     QCOMPARE(childImage.pixelColor(slot.center()), surface);
+}
+
+void LayersSmartFiltersTest::smartFilterMaskThumbMatchesLayerThumb()
+{
+    const QList<QSize> sizes{QSize(400, 100), QSize(80, 160)};
+    for (const QSize& size : sizes) {
+        QVERIFY(window_->newDocument(QStringLiteral("MaskThumbAspect"), size.width(), size.height(),
+                                     QStringLiteral("rgb"), 8, QStringLiteral("white")));
+        auto* view = window_->activeView();
+        auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+        QVERIFY(view && panel);
+        const QString path = view->add_solid_fill(0xff808080u);
+        QVERIFY(!path.isEmpty());
+        QVERIFY(view->rasterize_fill_content(path));
+        QVERIFY(view->convert_to_smart_object(path));
+        QVERIFY(view->apply_pictura_raw_filter(path, QStringLiteral("Temp=20;Ex12=1.5")));
+        panel->setView(view);
+        panel->refresh();
+        QCoreApplication::processEvents();
+        panel->expandForTest(path);
+        panel->expandForTest(path + QStringLiteral("/@sf"));
+        QCoreApplication::processEvents();
+
+        auto* tree = panel->findChild<QTreeView*>();
+        auto* delegate = static_cast<pictura::LayerRowDelegate*>(panel->itemDelegateForTest());
+        QVERIFY(tree && delegate);
+        const QModelIndex layer = indexForPath(tree->model(), path);
+        const QModelIndex group = indexForPath(tree->model(), path + QStringLiteral("/@sf"));
+        QVERIFY(layer.isValid() && group.isValid());
+        const QRect layerCard =
+            delegate->thumbRect(tree->visualRect(layer), layer);
+        const QRect maskCard = delegate->thumbRect(tree->visualRect(group), group);
+        QVERIFY2(!layerCard.isEmpty() && !maskCard.isEmpty(), "both thumbnails draw");
+        QCOMPARE(tree->visualRect(group).height(), tree->visualRect(layer).height());
+        QCOMPARE(maskCard.size(), layerCard.size());
+        if (size.width() > size.height()) {
+            QCOMPARE(maskCard.width(), 3 * maskCard.height());
+        } else {
+            QCOMPARE(maskCard.height(), 2 * maskCard.width());
+        }
+        const QImage mask = pictura::layer_smart_filter_mask_thumbnail(*view, path, 24);
+        QVERIFY(!mask.isNull());
+        QCOMPARE(mask.width() * maskCard.height(), mask.height() * maskCard.width());
+        QVERIFY(window_->closeActiveDocument(false));
+    }
+}
+
+void LayersSmartFiltersTest::clickingSmartFilterMaskThumbActivatesMask()
+{
+    const QString path = filteredSmartObject();
+    QVERIFY(!path.isEmpty());
+    auto* view = window_->activeView();
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(view && panel);
+    panel->setView(view);
+    panel->refresh();
+    QCoreApplication::processEvents();
+    const QString group = path + QStringLiteral("/@sf");
+    QVERIFY(!panel->rowThumbRectForTest(group).isEmpty());
+    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    const QImage before = panel->rowImageForTest(group);
+    QVERIFY(panel->clickMaskThumbnailForTest(group));
+    QCoreApplication::processEvents();
+    QCOMPARE(pictura::mask_edit_target_get(*view), group);
+    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbMask);
+    QCOMPARE(panel->rowActiveThumbForTest(group), pictura::ActiveThumbMask);
+    QVERIFY(panel->rowMaskTargetForTest(group));
+    const QImage after = panel->rowImageForTest(group);
+    QVERIFY(!after.isNull() && after != before);
+
+    QVERIFY(panel->clickLayerThumbnailForTest(path));
+    QCoreApplication::processEvents();
+    QVERIFY(pictura::mask_edit_target_get(*view).isEmpty());
+    QCOMPARE(panel->rowActiveThumbForTest(path), pictura::ActiveThumbContent);
+    QCOMPARE(panel->rowActiveThumbForTest(group), 0);
+    QVERIFY(!panel->rowMaskTargetForTest(group));
 }
 
 void LayersSmartFiltersTest::nestedEyeAlignsWithImageThumb()

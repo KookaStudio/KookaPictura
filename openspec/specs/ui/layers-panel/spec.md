@@ -1332,7 +1332,9 @@ group's folder glyph keeps its square slot. A **type card, an adjustment-kind
 icon card, and a fill preview SHALL be drawn as a 1:1 square** instead of the
 letterboxed rect (see the thumbnail-layout requirement), so an icon is not
 stretched and a gradient ramp or pattern tile is not squashed. A synthetic
-effect or filter row draws no thumbnail card at all.
+effect row or individual filter row draws no thumbnail card at all; a Smart
+Filters group row carrying a filter mask draws the shared document-aspect mask
+card (`ui/smart-filter-context-menus`).
 
 #### Scenario: A non-square document is not stretched [lpr_thumb_aspect]
 

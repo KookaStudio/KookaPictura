@@ -33,9 +33,19 @@ Right-clicking the Smart Filters group row SHALL open a menu with exactly Disabl
 
 ### Requirement: The Smart Filters row previews its filter mask
 
-With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. The thumbnail SHALL sit between the eye and the name, with the nested-row name gap on each side. Deleting the mask SHALL remove the thumbnail and restore the direct eye-to-name gap. Individual filter rows SHALL continue to show no thumbnail.
+With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. The thumbnail SHALL use the owning layer's thumbnail card size, the document's clamped aspect-ratio geometry, and the shared transparency background and outline, sitting between the eye and the name with the nested-row name gap on each side. A plain click on the thumbnail SHALL select the owning layer, make the filter mask the active edit target, draw the mask thumbnail's white corner brackets, and clear the owning layer content thumbnail's active selection, so painting and targeting route to the filter mask rather than the layer pixels. Clicking the layer content thumbnail SHALL return the active selection to layer content and clear the filter mask target. Deleting the mask SHALL remove the thumbnail and restore the direct eye-to-name gap. Individual filter rows SHALL continue to show no thumbnail.
 
 #### Scenario: The group shows the shared mask [sfa_group_mask_thumbnail]
 
 - **WHEN** a Smart Filter is first applied without a selection and its mask is then deleted
 - **THEN** the group shows one white thumbnail between its eye and name after applying the filter, individual filter rows have no thumbnail, and deleting the mask restores the direct eye-to-name gap
+
+#### Scenario: The group mask thumbnail matches the layer thumbnail [sfa_group_mask_geometry]
+
+- **WHEN** the Smart Filters group mask thumbnail is shown on a non-square document
+- **THEN** its card matches the owning layer thumbnail's clamped document-aspect geometry and row height
+
+#### Scenario: The group mask thumbnail activates [sfa_group_mask_activation]
+
+- **WHEN** the user clicks the Smart Filters group's mask thumbnail
+- **THEN** the group mask thumbnail is active with white brackets, the owning layer's content thumbnail is inactive, and the filter mask is the edit target; clicking the layer content thumbnail clears the target

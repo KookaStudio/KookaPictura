@@ -203,3 +203,33 @@ fn set_selection_everywhere(rust: &mut PictureViewRust) {
         data: vec![255; 256].into(),
     });
 }
+
+#[test]
+fn selection_becomes_mask_and_clears_after_commit() {
+    let mut rust = smart_state();
+    let mut data = vec![0u8; 256];
+    data[..128].fill(255);
+    rust.session.selection = Some(pictura_select::Selection {
+        width: 16,
+        height: 16,
+        data: data.clone().into(),
+    });
+    assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[2.0]), Some(true));
+    let layer = &rust.session.doc.as_ref().unwrap().layers[0];
+    let so = layer.smart_object().unwrap();
+    assert!(so.filter_mask_enabled);
+    assert_eq!(so.filter_mask.as_ref().unwrap().data.to_vec(), data);
+    assert!(rust.session.selection.is_none(), "the commit deselects");
+    assert!(
+        rust.session.deselected_selection.is_some(),
+        "Reselect remembers the selection"
+    );
+}
+
+#[test]
+fn refused_smart_filter_keeps_selection() {
+    let mut rust = smart_state();
+    set_selection_everywhere(&mut rust);
+    assert_eq!(commit_kind(&mut rust, "liquify", &[]), Some(false));
+    assert!(rust.session.selection.is_some());
+}
