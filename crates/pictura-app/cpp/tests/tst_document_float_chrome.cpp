@@ -10,16 +10,19 @@
 #include <QtGui/QAction>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QScreen>
+#include <QtGui/QShortcut>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QTabBar>
 
 #include "api/document_api.h"
 #include "api/view_bridge.h"
 #include "commands.h"
 #include "document_float_window.h"
+#include "document_tile_host.h"
 #include "frame.h"
 #include "image_view.h"
 #include "panels/numeric_field.h"
@@ -32,6 +35,20 @@ namespace {
 
 const QString kNewWindow = QStringLiteral("window.arrange.new.window.for.file");
 const QString kFloatInWindow = QStringLiteral("window.arrange.float.in.window");
+const QString kConsolidate = QStringLiteral("window.arrange.consolidate.all.to.tabs");
+const QString kTile = QStringLiteral("window.arrange.tile");
+
+// The `documentFocus` style property of a document label (#1900).
+bool hasFocusStyle(const QWidget* widget)
+{
+    return widget && widget->property("documentFocus").toBool();
+}
+
+// A header title reads bold only while its document has focus.
+bool titleBold(const QWidget* title)
+{
+    return title && title->font().bold();
+}
 
 bool trigger(PicturaMainWindow& window, const QString& id)
 {
@@ -71,6 +88,15 @@ private slots:
     void statusShowsDocumentSizes();
     void newImageOpensAsTabInActiveFloat();
     void openedFileJoinsActiveFloat();
+    void tabbedDocumentHasFocus();
+    void floatingDocumentHasFocus();
+    void cyclingMovesFocusEmphasis();
+    void dockingKeepsFocusEmphasis();
+    void closingFloatFocusesRemainingTab();
+    void tileHeadersFollowFocus();
+    void themeGreysUnfocusedLabels();
+    void singleDocumentFloatHasNoTabs();
+    void secondDocumentShowsFloatTabs();
 
 private:
     bool newDoc(const QString& name);
@@ -276,6 +302,169 @@ void DocumentFloatChromeTest::openedFileJoinsActiveFloat()
     QVERIFY(floating->isAncestorOf(window_->canvasAt(1)));
     QVERIFY(floating->isAncestorOf(window_->canvasAt(0)));
     QCOMPARE(window_->tabOfDocumentForTest(1), -1);
+}
+
+void DocumentFloatChromeTest::tabbedDocumentHasFocus()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    DocumentFloatWindow* floating = window_->floatWindowForTest(1);
+    QVERIFY(floating != nullptr);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+
+    window_->setActiveDocumentIndex(0);
+    QCOMPARE(window_->activeDocumentIndex(), 0);
+    QVERIFY(hasFocusStyle(strip));
+    QVERIFY(!hasFocusStyle(floating->headerTitle()));
+    QVERIFY(!titleBold(floating->headerTitle()));
+}
+
+void DocumentFloatChromeTest::floatingDocumentHasFocus()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    DocumentFloatWindow* floating = window_->floatWindowForTest(1);
+    QVERIFY(floating != nullptr);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+    window_->setActiveDocumentIndex(0);
+    QVERIFY(!titleBold(floating->headerTitle()));
+
+    window_->setActiveDocumentIndex(1);
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+    QVERIFY(titleBold(floating->headerTitle()));
+    QVERIFY(hasFocusStyle(floating->headerTitle()));
+    QVERIFY(!hasFocusStyle(strip));
+    // The strip's current tab paints unselected, so it greys like the others.
+    QVERIFY(!paintTabAsSelected(strip, strip->currentIndex()));
+}
+
+void DocumentFloatChromeTest::cyclingMovesFocusEmphasis()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    DocumentFloatWindow* floating = window_->floatWindowForTest(1);
+    QVERIFY(floating != nullptr);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+    window_->setActiveDocumentIndex(0);
+    QShortcut* next = nullptr;
+    for (QShortcut* shortcut : window_->findChildren<QShortcut*>()) {
+        if (shortcut->key() == QKeySequence(Qt::CTRL | Qt::Key_Tab)) {
+            next = shortcut;
+        }
+    }
+    QVERIFY(next != nullptr);
+    // Focus changes must not repolish the strip: its font measures and elides
+    // the inactive tabs.
+    const QFont stripFont = strip->font();
+
+    emit next->activated();
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+    QVERIFY(titleBold(floating->headerTitle()));
+    QVERIFY(!hasFocusStyle(strip));
+
+    emit next->activated();
+    QCOMPARE(window_->activeDocumentIndex(), 0);
+    QVERIFY(!titleBold(floating->headerTitle()));
+    QVERIFY(hasFocusStyle(strip));
+    QVERIFY(paintTabAsSelected(strip, strip->currentIndex()));
+    QCOMPARE(strip->font(), stripFont);
+}
+
+void DocumentFloatChromeTest::dockingKeepsFocusEmphasis()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    window_->setActiveDocumentIndex(1);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+    QVERIFY(!hasFocusStyle(strip));
+
+    QVERIFY(trigger(*window_, kConsolidate));
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+    QVERIFY(hasFocusStyle(strip));
+}
+
+void DocumentFloatChromeTest::closingFloatFocusesRemainingTab()
+{
+    QVERIFY(newDoc(QStringLiteral("Tabbed")));
+    QVERIFY(newDoc(QStringLiteral("Floating")));
+    QVERIFY(window_->floatDocumentForTest(1));
+    window_->setActiveDocumentIndex(1);
+    auto* strip = window_->findChild<QTabBar*>(QStringLiteral("documentTabBar"));
+    QVERIFY(strip != nullptr);
+    QVERIFY(!hasFocusStyle(strip));
+
+    window_->closeDocument(1, false);
+    QCoreApplication::processEvents();
+    QCOMPARE(window_->documentCount(), 1);
+    QCOMPARE(window_->activeDocumentIndex(), 0);
+    QVERIFY(hasFocusStyle(strip));
+    QVERIFY(paintTabAsSelected(strip, strip->currentIndex()));
+}
+
+void DocumentFloatChromeTest::tileHeadersFollowFocus()
+{
+    QVERIFY(newDoc(QStringLiteral("One")));
+    QVERIFY(newDoc(QStringLiteral("Two")));
+    QVERIFY(newDoc(QStringLiteral("Three")));
+    QVERIFY(trigger(*window_, kTile));
+    DocumentTilePane* second = window_->tilePaneForTest(1);
+    QVERIFY(second != nullptr && second->onActivated);
+
+    second->onActivated();
+    QCOMPARE(window_->activeDocumentIndex(), 1);
+    for (int i = 0; i < 3; ++i) {
+        DocumentTilePane* pane = window_->tilePaneForTest(i);
+        QVERIFY(pane != nullptr);
+        QCOMPARE(titleBold(pane->headerTitle()), i == 1);
+    }
+}
+
+void DocumentFloatChromeTest::themeGreysUnfocusedLabels()
+{
+    const QString sheet = qApp->styleSheet();
+    QVERIFY(sheet.contains(QStringLiteral("QTabBar#documentTabBar::tab:!selected {")));
+    QVERIFY(sheet.contains(QStringLiteral(
+        "QLabel#documentFloatTitle[documentFocus=\"false\"], "
+        "QLabel#documentTileTitle[documentFocus=\"false\"]")));
+    QVERIFY(sheet.contains(QStringLiteral("QTabWidget#documentFloatTabs QTabBar::tab:!selected {")));
+}
+
+void DocumentFloatChromeTest::singleDocumentFloatHasNoTabs()
+{
+    QVERIFY(newDoc(QStringLiteral("Alone")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    QCOMPARE(floating->tabBar()->count(), 1);
+    QVERIFY(!floating->tabBar()->isVisible());
+    QVERIFY(floating->headerText().startsWith(QStringLiteral("Untitled-")));
+    QCOMPARE(floating->headerText(), floating->windowTitle());
+}
+
+void DocumentFloatChromeTest::secondDocumentShowsFloatTabs()
+{
+    QVERIFY(newDoc(QStringLiteral("First")));
+    DocumentFloatWindow* floating = floatFirstDocument();
+    QVERIFY(floating != nullptr);
+    QVERIFY(!floating->tabBar()->isVisible());
+    window_->setActiveDocumentIndex(0);
+
+    QVERIFY(newDoc(QStringLiteral("Second")));
+    QCoreApplication::processEvents();
+    QCOMPARE(floating->tabBar()->count(), 2);
+    QVERIFY(floating->tabBar()->isVisible());
+
+    window_->closeDocument(1, false);
+    QCoreApplication::processEvents();
+    QCOMPARE(floating->tabBar()->count(), 1);
+    QVERIFY(!floating->tabBar()->isVisible());
 }
 
 PICTURA_QT_TEST_MAIN(DocumentFloatChromeTest)

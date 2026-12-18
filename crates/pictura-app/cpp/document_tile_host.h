@@ -34,6 +34,9 @@ public:
     void setLabel(const QString& label, bool dirty);
     // The unelided header text: the label and, while modified, the marker.
     QString headerText() const;
+    // Whether this pane shows the focused document (`setDocumentFocusStyle`).
+    void setDocumentFocus(bool focused);
+    QWidget* headerTitle() const;
     QWidget* header() const { return header_; }
     QAbstractButton* closeButton() const;
     // A full-screen mode shows the active pane's page without its header.

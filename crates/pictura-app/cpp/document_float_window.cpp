@@ -10,19 +10,27 @@
 #include "theme.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QTimer>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QAction>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QShortcut>
+#include <QtGui/private/qkeymapper_p.h>
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QMenuBar>
+#include <QtWidgets/QStyle>
+#include <QtWidgets/QStyleOptionTab>
 #include <QtWidgets/QTabBar>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QToolButton>
@@ -51,6 +59,101 @@ QRect floatBounds(const QWidget* floating)
         screen = QGuiApplication::primaryScreen();
     }
     return screen ? screen->availableGeometry() : QRect();
+}
+
+// Qt's rule for a window shortcut on an action: a widget showing it lives in
+// `frame`, or a menu showing it is itself shown there through its menu action.
+// A dialog's or a floating panel's widgets are their own windows.
+bool actionShownIn(const QAction* action, const QWidget* frame, int depth = 0)
+{
+    if (depth > 16) {
+        return false;
+    }
+    for (const QObject* object : action->associatedObjects()) {
+        if (const auto* menu = qobject_cast<const QMenu*>(object)) {
+            if (actionShownIn(menu->menuAction(), frame, depth + 1)) {
+                return true;
+            }
+            continue;
+        }
+        const auto* widget = qobject_cast<const QWidget*>(object);
+        if (!widget || widget->window() != frame || !widget->isEnabled()) {
+            continue;
+        }
+        const auto* bar = qobject_cast<const QMenuBar*>(widget);
+        if (widget->isVisible() || (bar && bar->isNativeMenuBar())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The frame's window shortcuts that `event` matches, as Qt's shortcut map
+// would match them were the frame the active window. Application shortcuts
+// are Qt's own to fire while a float has focus, so they are not listed.
+struct FrameShortcuts {
+    QList<QAction*> actions;
+    QList<QShortcut*> shortcuts;
+    qsizetype count() const { return actions.size() + shortcuts.size(); }
+};
+
+FrameShortcuts frameShortcutsFor(const QWidget* frame, QKeyEvent* event)
+{
+    FrameShortcuts found;
+    QList<QKeyCombination> candidates = QKeyMapper::possibleKeys(event);
+    for (const QKeyCombination candidate : QList<QKeyCombination>(candidates)) {
+        if (candidate.keyboardModifiers() & Qt::KeypadModifier) {
+            candidates << QKeyCombination(candidate.keyboardModifiers() & ~Qt::KeypadModifier,
+                                          candidate.key());
+        }
+    }
+    // ponytail: single-chord sequences only. The shortcut editor records one
+    // key combination and no default binding has two, so a multi-chord frame
+    // binding would not fire from a float.
+    const auto matches = [&candidates](const QList<QKeySequence>& keys) {
+        for (const QKeySequence& key : keys) {
+            if (key.count() == 1 && candidates.contains(key[0])) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (QAction* action : frame->findChildren<QAction*>()) {
+        if (action->shortcutContext() == Qt::WindowShortcut && action->isEnabled()
+            && action->isVisible() && matches(action->shortcuts())
+            && actionShownIn(action, frame)) {
+            found.actions << action;
+        }
+    }
+    for (QShortcut* shortcut : frame->findChildren<QShortcut*>()) {
+        const auto* owner = qobject_cast<const QWidget*>(shortcut->parent());
+        if (owner && shortcut->context() == Qt::WindowShortcut && shortcut->isEnabled()
+            && owner->window() == frame && owner->isVisible() && owner->isEnabled()
+            && matches(shortcut->keys())) {
+            found.shortcuts << shortcut;
+        }
+    }
+    return found;
+}
+
+// Fire the one matched shortcut as the shortcut map would. An ambiguous key
+// fires nothing, and an auto-repeat press only a shortcut that repeats.
+void fireFrameShortcut(const FrameShortcuts& found, bool autoRepeat)
+{
+    if (found.count() != 1) {
+        return;
+    }
+    if (!found.actions.isEmpty()) {
+        QAction* action = found.actions.first();
+        if (!autoRepeat || action->autoRepeat()) {
+            action->activate(QAction::Trigger);
+        }
+        return;
+    }
+    QShortcut* shortcut = found.shortcuts.first();
+    if (!autoRepeat || shortcut->autoRepeat()) {
+        emit shortcut->activated();
+    }
 }
 
 // A 16 px header control drawn from `iconId`, like the tab close button.
@@ -209,7 +312,62 @@ private:
     QRect startGeometry_;
 };
 
+// The float's tab strip: while the float does not hold the focused document,
+// its current tab paints like the others (sizes stay those of a selected tab,
+// so the bold label fits when focus returns).
+class DocumentFloatTabBar : public QTabBar {
+public:
+    using QTabBar::QTabBar;
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QScopedValueRollback<bool> guard(painting_, true);
+        QTabBar::paintEvent(event);
+    }
+
+    void initStyleOption(QStyleOptionTab* option, int index) const override
+    {
+        QTabBar::initStyleOption(option, index);
+        if (painting_ && !paintTabAsSelected(this, index)) {
+            option->state &= ~QStyle::State_Selected;
+        }
+    }
+
+private:
+    bool painting_ = false;
+};
+
+class DocumentFloatTabs : public QTabWidget {
+public:
+    explicit DocumentFloatTabs(QWidget* parent)
+        : QTabWidget(parent)
+    {
+        setTabBar(new DocumentFloatTabBar(this));
+    }
+};
+
 } // namespace
+
+void setDocumentFocusStyle(QWidget* widget, bool focused)
+{
+    if (!widget || widget->property("documentFocus") == QVariant(focused)) {
+        return;
+    }
+    widget->setProperty("documentFocus", focused);
+    // A tab bar reads the property when it paints (`paintTabAsSelected`):
+    // repolishing one resets the font its tabs are measured and elided with.
+    if (!qobject_cast<QTabBar*>(widget)) {
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+    }
+    widget->update();
+}
+
+bool paintTabAsSelected(const QTabBar* bar, int index)
+{
+    return index == bar->currentIndex() && bar->property("documentFocus") != QVariant(false);
+}
 
 DocumentWindowTitle::DocumentWindowTitle(QWidget* parent)
     : QLabel(parent)
@@ -231,6 +389,15 @@ void DocumentWindowTitle::resizeEvent(QResizeEvent* event)
 {
     QLabel::resizeEvent(event);
     elide();
+}
+
+void DocumentWindowTitle::changeEvent(QEvent* event)
+{
+    QLabel::changeEvent(event);
+    // The focus style changes the weight, and so the width the label needs.
+    if (event->type() == QEvent::FontChange) {
+        elide();
+    }
 }
 
 void DocumentWindowTitle::elide()
@@ -295,11 +462,12 @@ DocumentFloatWindow::DocumentFloatWindow(QWidget* frame)
     headerLayout->addWidget(close);
     layout->addWidget(header_);
 
-    tabs_ = new QTabWidget(this);
+    tabs_ = new DocumentFloatTabs(this);
     tabs_->setObjectName(QStringLiteral("documentFloatTabs"));
     tabs_->setDocumentMode(true);
     tabs_->setMovable(false);
     tabs_->setTabsClosable(true);
+    tabs_->setTabBarAutoHide(true);
     layout->addWidget(tabs_, 1);
     connect(tabs_, &QTabWidget::currentChanged, this, [this](int index) {
         if (DocWindow* window = windows_.value(index)) {
@@ -459,6 +627,22 @@ void DocumentFloatWindow::setLabel(const QString& label, bool dirty)
 {
     title_->setFullText(label, dirty);
     setWindowTitle(label + (dirty ? QStringLiteral(" *") : QString()));
+}
+
+void DocumentFloatWindow::setDocumentFocus(bool focused)
+{
+    setDocumentFocusStyle(title_, focused);
+    setDocumentFocusStyle(tabs_->tabBar(), focused);
+}
+
+QWidget* DocumentFloatWindow::headerTitle() const
+{
+    return title_;
+}
+
+QTabBar* DocumentFloatWindow::tabBar() const
+{
+    return tabs_->tabBar();
 }
 
 QString DocumentFloatWindow::headerText() const
@@ -624,6 +808,24 @@ void DocumentFloatWindow::setWindowDragForTest(bool on)
 
 bool DocumentFloatWindow::event(QEvent* event)
 {
+    // The frame's window shortcuts miss while this top-level window is active
+    // (#1900). An override no child claimed bubbles up here: fire the frame's
+    // shortcut now, as Qt's shortcut map would, and swallow the key press that
+    // follows, so a focused widget cannot also take it (Tab would move focus).
+    if (event->type() == QEvent::ShortcutOverride && isWindow() && parentWidget()) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        releaseClaimedKey();
+        const FrameShortcuts found = frameShortcutsFor(parentWidget(), key);
+        if (found.count() > 0) {
+            claimedKey_ = key->keyCombination();
+            qApp->installEventFilter(this);
+            key->accept();
+            // The shortcut may close or dock this float: nothing after it
+            // touches `this`.
+            fireFrameShortcut(found, key->isAutoRepeat());
+            return true;
+        }
+    }
     if (event->type() == QEvent::WindowActivate && isWindow() && onActivated) {
         onActivated();
     }
@@ -652,10 +854,48 @@ void DocumentFloatWindow::keyPressEvent(QKeyEvent* event)
     // pan, Enter, the crop and nudge keys) then sees them as it does from a
     // tab. A child overlay's keys reach the frame by plain propagation.
     if (isWindow() && parentWidget()) {
+        if (claimedKey_ == event->keyCombination()) {
+            releaseClaimedKey();
+            event->accept();
+            return;
+        }
         QCoreApplication::sendEvent(parentWidget(), event);
         return;
     }
     QWidget::keyPressEvent(event);
+}
+
+bool DocumentFloatWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    // Installed on the application only while a claimed key's press is due.
+    // The press goes to whichever widget has focus when it is delivered, which
+    // may be outside this float when the shortcut moved focus, so it is
+    // swallowed wherever it goes. The claim ends with the key's release, or
+    // with another key pressed inside this float.
+    if (claimedKey_ && event->type() == QEvent::KeyPress) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if (key->keyCombination() == claimedKey_) {
+            releaseClaimedKey();
+            event->accept();
+            return true;
+        }
+        auto* widget = qobject_cast<QWidget*>(watched);
+        if (widget && (widget == this || isAncestorOf(widget))) {
+            releaseClaimedKey();
+        }
+    } else if (claimedKey_ && event->type() == QEvent::KeyRelease
+               && static_cast<QKeyEvent*>(event)->key() == claimedKey_->key()) {
+        releaseClaimedKey();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void DocumentFloatWindow::releaseClaimedKey()
+{
+    if (claimedKey_) {
+        claimedKey_.reset();
+        qApp->removeEventFilter(this);
+    }
 }
 
 void DocumentFloatWindow::keyReleaseEvent(QKeyEvent* event)

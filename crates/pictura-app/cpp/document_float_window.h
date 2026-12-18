@@ -9,8 +9,10 @@
 #include <QtWidgets/QWidget>
 
 #include <functional>
+#include <optional>
 
 class QAbstractButton;
+class QTabBar;
 class QTabWidget;
 class QToolButton;
 class QVBoxLayout;
@@ -25,6 +27,14 @@ struct DocWindow;
 // strip.
 inline constexpr char kDocumentWindowMimeType[] = "application/x-pictura-document-window";
 
+// Mark `widget` (a document tab strip or a window header title) as showing the
+// focused document or not, through its `documentFocus` property: the theme
+// sets the focused document's label bold and greys every other one.
+void setDocumentFocusStyle(QWidget* widget, bool focused);
+// Whether `bar` paints tab `index` selected: its current tab, unless the bar
+// does not hold the focused document, when it greys like the others.
+bool paintTabAsSelected(const QTabBar* bar, int index);
+
 // A document window header's title, shared by the floating window and the tile
 // pane: the label elided to the title's own width, then the modified marker,
 // which elision never drops. The tooltip holds the full label.
@@ -38,6 +48,7 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void elide();
@@ -84,7 +95,14 @@ public:
     void setLabel(const QString& label, bool dirty);
     // The unelided header text: the label and, while modified, the marker.
     QString headerText() const;
+    // Whether the focused document is this float's active page: its header
+    // title and tab strip are styled through `setDocumentFocusStyle`.
+    void setDocumentFocus(bool focused);
     QWidget* header() const { return header_; }
+    QWidget* headerTitle() const;
+    // The tab strip, hidden while the float hosts a single document: the
+    // header already names it.
+    QTabBar* tabBar() const;
     QAbstractButton* closeButton() const;
     QAbstractButton* minimizeButton() const;
     QAbstractButton* maximizeButton() const;
@@ -147,12 +165,15 @@ public:
 
 protected:
     bool event(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     void updateWindowButtons();
+    // Forget the claimed key and stop watching the application's key presses.
+    void releaseClaimedKey();
 
     QWidget* header_ = nullptr;
     DocumentWindowTitle* title_ = nullptr;
@@ -172,6 +193,9 @@ private:
     QRect restoreGeometry_;
     QPoint dragStart_;
     QPoint grabOffset_;
+    // The key whose frame shortcut fired from its ShortcutOverride; its key
+    // press is swallowed (through an application event filter) when it comes.
+    std::optional<QKeyCombination> claimedKey_;
 };
 
 } // namespace pictura
