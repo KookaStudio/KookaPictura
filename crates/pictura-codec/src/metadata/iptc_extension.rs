@@ -2,7 +2,6 @@
 
 use pictura_core::Document;
 
-use crate::image_resources::{decode_image_resources, XMP_METADATA};
 use crate::xmp::tree::{self, Shape, Update};
 
 const NS: &str = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/";
@@ -216,11 +215,8 @@ const FIELDS: &[Field] = &[
 /// The document's XMP packet as text. `Ok(None)` means there is no XMP
 /// resource; `Err(())` means the resource is not valid UTF-8.
 fn packet(document: &Document) -> Result<Option<String>, ()> {
-    match decode_image_resources(document)
-        .into_iter()
-        .find(|resource| resource.id == XMP_METADATA)
-    {
-        Some(resource) => std::str::from_utf8(&resource.data)
+    match super::xmp_data(document) {
+        Some(data) => std::str::from_utf8(&data)
             .map(|packet| Some(packet.to_string()))
             .map_err(|_| ()),
         None => Ok(None),
@@ -354,7 +350,7 @@ pub fn set_values_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::image_resources::{encode_image_resources, ImageResource};
+    use crate::image_resources::{encode_image_resources, ImageResource, XMP_METADATA};
     use pictura_core::{BitDepth, ColorMode};
 
     const HEAD: &str = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">";
