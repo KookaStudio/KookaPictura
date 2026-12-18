@@ -247,6 +247,8 @@ pub struct PictureViewRust {
     pub(super) auto_blend: super::auto_blend::AutoBlendJob,
     /// The Auto-Align Layers worker (`auto_align`).
     pub(super) auto_align: super::auto_align::AutoAlignJob,
+    /// The Histogram panel's worker (`image_adjust::histogram`).
+    pub(super) histogram: super::image_adjust::HistogramJob,
     /// The last committed filter's kind and slot values, for Last Filter and
     /// Last Filter Settings.
     pub(super) last_filter: Option<(String, Vec<f64>)>,
@@ -404,6 +406,7 @@ impl Default for PictureViewRust {
             clone_overlay_jobs: Default::default(),
             auto_blend: Default::default(),
             auto_align: Default::default(),
+            histogram: Default::default(),
             last_filter: None,
             smart_filter_edit: None,
             filter_error: None,

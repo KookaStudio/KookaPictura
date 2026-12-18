@@ -74,9 +74,9 @@ QString patternFixture()
     return fixture;
 }
 
-QVector<quint32> histogramBins(pictura::HistogramPanel* panel)
+QVector<quint64> histogramBins(pictura::HistogramPanel* panel)
 {
-    QVector<quint32> bins;
+    QVector<quint64> bins;
     if (!panel) {
         return bins;
     }
@@ -701,7 +701,7 @@ void EditRefreshTest::aStrokeCommitRefreshesPanels()
     QTest::qWait(250);
     const int layerBase = layers->refreshCountForTest();
     const int historyRows = historyList->count();
-    const QVector<quint32> bins = histogramBins(histogram);
+    const QVector<quint64> bins = histogramBins(histogram);
     const QImage navigatorBefore = navigator->thumbnailSourceImageForTest();
     const QImage channelBefore = channels->channelThumbnailForTest(0).toImage();
 
@@ -741,7 +741,7 @@ void EditRefreshTest::anUndoLeavesThePanelsToTheDebounce()
     // settle: drains the 120 ms panel refresh and dock retarget; no hook marks it
     QTest::qWait(250);
 
-    const QVector<quint32> painted = histogramBins(histogram);
+    const QVector<quint64> painted = histogramBins(histogram);
     QSignalSpy restored(view, &pictura::PictureView::historyRestored);
     QSignalSpy cancelled(view, &pictura::PictureView::sessionCancelled);
     pictura::CommandRegistry* registry = window_->registry();
@@ -778,7 +778,7 @@ void EditRefreshTest::anUndoThatCancelsAStrokeRefreshesPanelsAtOnce()
     // settle: drains the 120 ms panel refresh and dock retarget; no hook marks it
     QTest::qWait(250);
 
-    const QVector<quint32> painted = histogramBins(histogram);
+    const QVector<quint64> painted = histogramBins(histogram);
     QVERIFY(paint());
     QSignalSpy restored(view, &pictura::PictureView::historyRestored);
     QSignalSpy cancelled(view, &pictura::PictureView::sessionCancelled);
@@ -786,6 +786,9 @@ void EditRefreshTest::anUndoThatCancelsAStrokeRefreshesPanelsAtOnce()
 
     QCOMPARE(cancelled.count(), 1);
     QCOMPARE(restored.count(), 0);
+    // The undo starts the histogram read at once, not after the debounce; the
+    // bins land from its worker.
+    QVERIFY(histogram->waitForTest());
     QVERIFY(histogramBins(histogram) != painted);
 
     closeAll(*window_);

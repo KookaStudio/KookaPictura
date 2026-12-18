@@ -87,6 +87,8 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
 
     histogramPanel_ = new HistogramPanel(shell_);
     histogramPanel_->setObjectName(QStringLiteral("histogramPanel"));
+    setPanelMenuHook(QStringLiteral("histogramPanel"),
+                     [this](QMenu* menu) { histogramPanel_->updatePanelMenu(menu); });
 
     gradientsPanel_ = new PlaceholderPanel(QStringLiteral("Gradients"), QString(), shell_);
     gradientsPanel_->setObjectName(QStringLiteral("gradientsPanel"));

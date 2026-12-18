@@ -1032,19 +1032,19 @@ void PresentCacheTest::panelsUseTileCrops()
                                                      last.width, last.height);
         navigator->refresh();
         histogram->refresh();
+        QVERIFY(histogram->waitForTest());
         QCOMPARE(navigator->thumbnailSourceSizeForTest(), sourceSize);
         QVERIFY(samePixels(navigator->thumbnailSourceImageForTest(), expected));
-        QCOMPARE(histogram->sourceSizeForTest(), sourceSize);
-        QImage binned = expected;
-        if (sourceSize.width() > 512 || sourceSize.height() > 512) {
-            binned = expected.scaled(512, 512, Qt::KeepAspectRatio, Qt::FastTransformation);
-        }
-        QCOMPARE(histogram->binnedSizeForTest(), binned.size());
+        // The histogram bins the coarsest held level as is: its cache level is
+        // that pyramid level plus one, with no further rescale.
+        QCOMPARE(histogram->cacheLevelForTest(), int(levels.size()));
+        QCOMPARE(histogram->pixelsForTest(), quint64(last.width) * quint64(last.height));
         quint64 count = 0;
         for (int bin = 0; bin < 256; ++bin) {
             count += histogram->binForTest(0, bin);
         }
-        QCOMPARE(count, quint64(binned.width()) * quint64(binned.height()));
+        QCOMPARE(count, histogram->pixelsForTest());
+        QCOMPARE(histogram->warningVisibleForTest(), levels.size() > 1);
         QVERIFY(!canvas_->holdsImageForTest());
         if (size.height() == 2) {
             QCOMPARE(levels.size(), 1);

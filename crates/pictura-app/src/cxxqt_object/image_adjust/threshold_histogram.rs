@@ -1,6 +1,7 @@
+use super::histogram::stack_through;
 use crate::cxxqt_object::{helpers::active_mask_target, state::PictureViewRust};
-use pictura_core::{rec601_luma, Coverage, Document, Layer, LayerStack, PsdRect};
-use pictura_render::{composite_region, content_route, resolve_path, ContentRoute};
+use pictura_core::{rec601_luma, Coverage, Document, Layer, PsdRect};
+use pictura_render::{composite_region, resolve_path};
 use pictura_select::quick_mask::working_value;
 
 type Bins = [u32; 256];
@@ -183,45 +184,7 @@ fn below_threshold(doc: &Document, path: &str) -> Option<Document> {
     if !layer.has_adjustment_content() || layer.adjustment()?.key != *b"thrs" {
         return None;
     }
-    let indexes: Vec<usize> = path
-        .split('/')
-        .map(str::parse)
-        .collect::<Result<_, _>>()
-        .ok()?;
-    let (_, ancestors) = indexes.split_last()?;
-    let mut scope = doc.layers.as_slice();
-    let mut branch = scope;
-    let mut first_index = 0;
-    for (depth, &index) in ancestors.iter().enumerate() {
-        let group = branch.get(index)?;
-        branch = group.children();
-        if matches!(content_route(group), ContentRoute::IsolatedGroup) {
-            scope = branch;
-            first_index = depth + 1;
-        }
-    }
-    let layers = prefix(scope, &indexes[first_index..])?;
-    if layers.is_empty() {
-        return None;
-    }
-    let mut source = doc.clone();
-    source.layers = layers;
-    Some(source)
-}
-
-/// Keep lower siblings at each pass-through level, including the partial group.
-fn prefix(layers: &[Layer], indexes: &[usize]) -> Option<LayerStack> {
-    let (&index, children) = indexes.split_first()?;
-    let mut lower = layers.get(..index)?.to_vec();
-    if !children.is_empty() {
-        let mut group = layers.get(index)?.clone();
-        let below = prefix(group.children(), children)?;
-        if !below.is_empty() {
-            *group.children_mut()? = below;
-            lower.push(group);
-        }
-    }
-    Some(LayerStack::from_layers(lower))
+    stack_through(doc, path, false)
 }
 
 #[cfg(test)]
