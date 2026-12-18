@@ -3167,6 +3167,10 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Tiedosto ei ole yhteensopiva Qt Linguist -käännös.</translation>
     </message>
     <message>
+        <source>The selected language could not be loaded.</source>
+        <translation>Valittua kieltä ei voitu ladata.</translation>
+    </message>
+    <message>
         <source>The language selection could not be saved.</source>
         <translation>Kielivalintaa ei voitu tallentaa.</translation>
     </message>
@@ -3175,8 +3179,8 @@ Näytönohjaimen ajuri: %5</translation>
         <translation>Käännöstä ei voitu tallentaa.</translation>
     </message>
     <message>
-        <source>Translation imported. Select it to use it on the next launch.</source>
-        <translation>Käännös tuotu. Valitse se, niin se tulee käyttöön seuraavalla käynnistyskerralla.</translation>
+        <source>Translation imported. Select it to use it.</source>
+        <translation>Käännös tuotu. Valitse se käyttääksesi sitä.</translation>
     </message>
     <message>
         <source>WebP</source>

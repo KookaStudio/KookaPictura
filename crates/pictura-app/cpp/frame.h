@@ -466,6 +466,7 @@ Q_SIGNALS:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void changeEvent(QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -581,7 +582,6 @@ private:
     std::array<double, 3> otherForeground_{1.0, 1.0, 1.0};
     std::array<double, 3> otherBackground_{0.0, 0.0, 0.0};
     PreferencesDialog* preferencesDialog_ = nullptr;
-    QString startupUiLanguage_;
     HistoryLogSettings historyLog_;
     void restoreHistoryLog(const Preferences& prefs);
     QPointer<DesignSystemDialog> designSystemDialog_;

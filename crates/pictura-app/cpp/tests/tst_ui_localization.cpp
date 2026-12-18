@@ -5,12 +5,16 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QProcess>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QAction>
 #include <QtGui/QImage>
 #include <QtGui/QShortcutEvent>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
@@ -22,9 +26,11 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTabWidget>
+#include <QtWidgets/QWidget>
 
 #include "api/engine_bridge.h"
 #include "canvas_ruler.h"
+#include "canvas_scrollbars.h"
 #include "commands.h"
 #include "dialogs.h"
 #include "file_info_dialog.h"
@@ -32,7 +38,10 @@
 #include "frame_update.h"
 #include "localization.h"
 #include "new_document_dialog.h"
+#include "panels/actions_tree_model.h"
 #include "panels/numeric_field.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
 #include "preferences.h"
 #include "preferences_dialog.h"
 #include "frame.h"
@@ -102,6 +111,17 @@ QByteArray frenchCatalog()
 </context></TS>)";
 }
 
+QByteArray arabicCatalog()
+{
+    return QByteArrayLiteral(R"(<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ar">
+<context><name>PicturaCommands</name>
+<message><source>File</source><translation>ملف</translation></message>
+<message><source>Edit</source><translation>تحرير</translation></message>
+</context></TS>)");
+}
+
 QString firstMenu(const PicturaMainWindow& window)
 {
     return window.menuBar()->actions().constFirst()->text();
@@ -159,6 +179,32 @@ void importFromPreferences(PicturaMainWindow& window, const QString& path)
     }
 }
 
+bool setSavedLanguage(const QString& selection)
+{
+    const auto before = loadPreferences();
+    auto after = before;
+    after.uiLanguage = selection;
+    return savePreferences(before, after);
+}
+
+QString panelTabTitle(PanelGroup* group, const QString& panelName)
+{
+    if (!group) {
+        return {};
+    }
+    auto* tabs = group->findChild<QTabWidget*>(QStringLiteral("panelGroupTabs"));
+    if (!tabs) {
+        return {};
+    }
+    for (int i = 0; i < tabs->count(); ++i) {
+        const QWidget* panel = tabs->widget(i);
+        if (panel && panel->objectName() == panelName) {
+            return tabs->tabText(i);
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 class UiLocalizationTest : public QObject {
@@ -173,9 +219,9 @@ private slots:
     void standaloneDialogUsesLanguage();
     void unsupportedSystemLanguageUsesEnglish();
     void partialCatalogPreservesCommandIdentity();
-    void explicitSelectionAppliesOnRestart();
+    void explicitSelectionAppliesLive();
     void englishAndSystemCanBeSelected();
-    void restartButtonFollowsPendingChoice();
+    void liveSwitchPreservesSessionWithoutRestart();
     void dynamicMenusKeepIdentity();
     void languageSaveFailurePreservesChoice();
     void selfTestUsesDeterministicLocale();
@@ -187,6 +233,11 @@ private slots:
     void numericLocaleIsIndependent();
     void sharedFieldCommitsCommaDecimal();
     void sharedFieldAppliesLocaleToKeys();
+    void liveSwitchRetranslatesSurfaces();
+    void liveImportedPartialCatalogFallsBackToEnglish();
+    void liveFailureKeepsActiveLanguageAndSavedChoice();
+    void liveSwitchPreservesStateAndNumericLocale();
+    void liveDirectionTransitionPreservesCanvasAndLayout();
 
 private:
     std::unique_ptr<ScopedDataHome> dataHome_;
@@ -201,6 +252,7 @@ void UiLocalizationTest::init()
 void UiLocalizationTest::cleanup()
 {
     dataHome_.reset();
+    installUiTranslation(QStringLiteral("en"));
 }
 
 void UiLocalizationTest::bundledCatalogsTranslateUi()
@@ -457,27 +509,29 @@ void UiLocalizationTest::partialCatalogPreservesCommandIdentity()
     QCOMPARE(dispatched, 2);
 }
 
-void UiLocalizationTest::explicitSelectionAppliesOnRestart()
+void UiLocalizationTest::explicitSelectionAppliesLive()
 {
     test::ScopedStateHome state;
     QVERIFY(state.isValid());
-    {
-        auto translator = installUiTranslation(loadPreferences().uiLanguage, {QStringLiteral("de-DE")});
-        QVERIFY(translator);
-        auto window = test::makeMainWindow();
-        QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
-        openInterface(*window);
-        auto* picker = languagePicker(*window);
-        QVERIFY(picker && picker->findData(QStringLiteral("fi")) >= 0);
-        selectLanguage(*picker, QStringLiteral("fi"));
-        QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
-        QVERIFY(!languageStatus(*window).isEmpty());
-        QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
-    }
-    auto translator = installUiTranslation(loadPreferences().uiLanguage, {QStringLiteral("de-DE")});
+    auto translator = installUiTranslation(QStringLiteral("system"), {QStringLiteral("de-DE")});
     QVERIFY(translator);
     auto window = test::makeMainWindow();
+    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker && picker->findData(QStringLiteral("fi")) >= 0);
+    selectLanguage(*picker, QStringLiteral("fi"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
     QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+    QVERIFY(languageStatus(*window).isEmpty());
+    auto* preferences = window->findChild<PreferencesDialog*>();
+    QVERIFY(preferences);
+    QCOMPARE(preferences->windowTitle(), QStringLiteral("Asetukset"));
+    QCOMPARE(picker->currentData().toString(), QStringLiteral("fi"));
+    window.reset();
+
+    auto next = test::makeMainWindow();
+    QCOMPARE(firstMenu(*next), QStringLiteral("Tiedosto"));
 }
 
 void UiLocalizationTest::englishAndSystemCanBeSelected()
@@ -485,84 +539,61 @@ void UiLocalizationTest::englishAndSystemCanBeSelected()
     test::ScopedStateHome state;
     QVERIFY(state.isValid());
     const QStringList system{QStringLiteral("fi-FI")};
-    const QList<QPair<QString, QString>> choices{
-        {QStringLiteral("Tiedosto"), QStringLiteral("en")},
-        {QStringLiteral("File"), QStringLiteral("system")},
-        {QStringLiteral("Tiedosto"), QString()}};
-    for (const auto& [expected, next] : choices) {
-        auto translator = installUiTranslation(loadPreferences().uiLanguage, system);
-        auto window = test::makeMainWindow();
-        QCOMPARE(firstMenu(*window), expected);
-        if (!next.isEmpty()) {
-            openInterface(*window);
-            auto* picker = languagePicker(*window);
-            QVERIFY(picker);
-            selectLanguage(*picker, next);
-            QCOMPARE(loadPreferences().uiLanguage, next);
-        }
-    }
+    auto translator = installUiTranslation(QStringLiteral("system"), system);
+    QVERIFY(translator);
+    auto window = test::makeMainWindow();
+    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+
+    selectLanguage(*picker, QStringLiteral("en"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("en"));
+    QCOMPARE(firstMenu(*window), QStringLiteral("File"));
+    QVERIFY(languageStatus(*window).isEmpty());
+
+    selectLanguage(*picker, QStringLiteral("system"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("system"));
+    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
 }
 
-void UiLocalizationTest::restartButtonFollowsPendingChoice()
+void UiLocalizationTest::liveSwitchPreservesSessionWithoutRestart()
 {
     test::ScopedStateHome state;
     QVERIFY(state.isValid());
-    int launches = 0;
-    setAppRestartLauncherForTest([&launches](const QString&) {
-        ++launches;
-        return false;
-    });
-    const auto resetLauncher = qScopeGuard([] { setAppRestartLauncherForTest({}); });
-    {
-        auto window = test::makeMainWindow();
-        openInterface(*window);
-        auto* picker = languagePicker(*window);
-        auto* restart = window->findChild<QPushButton*>(QStringLiteral("preferencesRestartLanguage"));
-        QVERIFY(picker && restart);
-        QVERIFY(restart->isHidden());
-
-        selectLanguage(*picker, QStringLiteral("fi"));
-        QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
-        QVERIFY(!restart->isHidden());
-        selectLanguage(*picker, QStringLiteral("system"));
-        QVERIFY(restart->isHidden());
-        QVERIFY(languageStatus(*window).isEmpty());
-        selectLanguage(*picker, QStringLiteral("fi"));
-        QVERIFY(!restart->isHidden());
-
-        QVERIFY(window->newDocument(QStringLiteral("Scratch"), 16, 16,
-                                    QStringLiteral("rgb"), 8, QStringLiteral("white")));
-        auto* view = window->viewAt(0);
-        QVERIFY(view);
-        view->set_active_layer(QStringLiteral("0"));
-        QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
-                                  QStringLiteral("normal"), false, false));
-        QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
-        QVERIFY(view->end_paint());
-        QVERIFY(window->isDocumentDirty(0));
-
-        const UnsavedChoice cancel = UnsavedChoice::Cancel;
-        const UnsavedChoice discard = UnsavedChoice::Discard;
-        const auto resetPrompt = qScopeGuard([] { setRequestUnsavedChoice(nullptr); });
-        setRequestUnsavedChoice(&cancel);
-        restart->click();
-        QCOMPARE(launches, 0);
-        QVERIFY(!restart->isHidden());
-
-        setRequestUnsavedChoice(&discard);
-        restart->click();
-        QCOMPARE(launches, 1);
-        QCOMPARE(window->documentCount(), 1);
-        QVERIFY(!restart->isHidden());
-        QCOMPARE(languageStatus(*window), QStringLiteral("Pictura could not be restarted."));
-    }
-    auto translator = installUiTranslation(loadPreferences().uiLanguage);
-    QVERIFY(translator);
     auto window = test::makeMainWindow();
+    QVERIFY(window->newDocument(QStringLiteral("Scratch"), 16, 16,
+                                QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    auto* view = window->viewAt(0);
+    QVERIFY(view);
+    view->set_active_layer(QStringLiteral("0"));
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    QVERIFY(window->isDocumentDirty(0));
+    PanelColumn* column = window->panelColumn();
+    QVERIFY(column);
+    const QJsonArray layout = window->workspaceLayoutForTest();
+
     openInterface(*window);
+    auto* picker = languagePicker(*window);
     auto* restart = window->findChild<QPushButton*>(QStringLiteral("preferencesRestartLanguage"));
-    QVERIFY(restart && restart->isHidden());
+    QVERIFY(picker);
+    if (restart) {
+        QVERIFY(restart->isHidden());
+    }
+    selectLanguage(*picker, QStringLiteral("fi"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
     QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+    QCOMPARE(window->activeView(), view);
+    QVERIFY(window->isDocumentDirty(0));
+    QCOMPARE(window->panelColumn(), column);
+    QCOMPARE(window->workspaceLayoutForTest(), layout);
+    if (restart) {
+        QVERIFY(restart->isHidden());
+    }
+    QVERIFY(languageStatus(*window).isEmpty());
 }
 
 void UiLocalizationTest::dynamicMenusKeepIdentity()
@@ -616,16 +647,17 @@ void UiLocalizationTest::languageSaveFailurePreservesChoice()
     auto* picker = languagePicker(*window);
     QVERIFY(picker);
     selectLanguage(*picker, QStringLiteral("fi"));
-    const QString success = languageStatus(*window);
-    QVERIFY(!success.isEmpty());
+    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+    QVERIFY(languageStatus(*window).isEmpty());
     const auto backupPath = preferencesFilePath() + QStringLiteral(".bak");
     QVERIFY(QFile::remove(backupPath));
     QVERIFY(QDir().mkpath(backupPath));
     selectLanguage(*picker, QStringLiteral("en"));
     QCOMPARE(picker->currentData().toString(), QStringLiteral("fi"));
     QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("fi"));
-    QVERIFY(!languageStatus(*window).isEmpty() && languageStatus(*window) != success);
-    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+    QCOMPARE(languageStatus(*window),
+             QStringLiteral("The language selection could not be saved."));
+    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
 
     QVERIFY(QDir().rmdir(backupPath));
     const auto before = loadPreferences();
@@ -687,7 +719,8 @@ void UiLocalizationTest::importsAndActivatesLocalCatalog()
         QVERIFY(!imported.isEmpty());
         selectLanguage(*picker, imported);
         QCOMPARE(loadPreferences().uiLanguage, imported);
-        QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+        QCOMPARE(firstMenu(*window), QStringLiteral("Fichier"));
+        QVERIFY(languageStatus(*window).isEmpty());
     }
     auto translator = installUiTranslation(loadPreferences().uiLanguage, {QStringLiteral("de")});
     QVERIFY(translator);
@@ -897,6 +930,424 @@ void UiLocalizationTest::sharedFieldAppliesLocaleToKeys()
         QCOMPARE(edit->text(), QStringLiteral("10,0"));
     }
     QCOMPARE(commits.count(), 2);
+}
+
+void UiLocalizationTest::liveSwitchRetranslatesSurfaces()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    QVERIFY(setSavedLanguage(QStringLiteral("en")));
+    auto translator = installUiTranslation(QStringLiteral("en"));
+    QVERIFY(!translator);
+    auto window = test::makeMainWindow();
+    window->resize(1100, 700);
+    window->show();
+    QCoreApplication::processEvents();
+    QVERIFY(window->newDocument(QStringLiteral("Doc"), 24, 24, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    view->set_active_layer(QStringLiteral("0"));
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    QVERIFY(window->isDocumentDirty(0));
+    window->setDocumentNameForTest(0, QStringLiteral("My Document"));
+    window->setActiveTool(ToolId::Move);
+    QCoreApplication::processEvents();
+
+    PanelColumn* column = window->panelColumn();
+    QVERIFY(column);
+    PanelGroup* layersGroup = column->groupForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(layersGroup);
+    PanelGroup* colorGroup = column->groupForPanel(QStringLiteral("colorPanel"));
+    QVERIFY(colorGroup);
+    QVERIFY(column->tearOffForTest(colorGroup->objectName()));
+    QCoreApplication::processEvents();
+    QCOMPARE(column->floatCountForTest(), 1);
+    PanelFloat* floatingWindow = column->floatForTest(0);
+    QVERIFY(floatingWindow && floatingWindow->group());
+    PanelGroup* floatingGroup = floatingWindow->group();
+    QPointer<PanelFloat> floatGuard(floatingWindow);
+
+    auto* autoSelect = window->findChild<QCheckBox*>(QStringLiteral("optionsMoveAutoSelectOn"));
+    auto* autoCombo = window->findChild<QComboBox*>(QStringLiteral("optionsMoveAutoSelect"));
+    QVERIFY(autoSelect && autoCombo);
+    autoSelect->setChecked(true);
+    autoCombo->setCurrentIndex(autoCombo->findData(1));
+    QCOMPARE(autoCombo->currentData().toInt(), 1);
+
+    auto* layers = window->findChild<QWidget*>(QStringLiteral("layersPanel"));
+    QVERIFY(layers);
+    QPointer<QWidget> layersGuard(layers);
+    auto* opacityField = layers->findChild<QWidget*>(QStringLiteral("layersOpacityField"));
+    auto* filter = layers->findChild<QComboBox*>(QStringLiteral("layersFilterDimension"));
+    auto* blend = layers->findChild<QComboBox*>(QStringLiteral("layersBlendCombo"));
+    QVERIFY(opacityField && filter && blend);
+    QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")), QStringLiteral("Layers"));
+    QCOMPARE(panelTabTitle(floatingGroup, QStringLiteral("colorPanel")), QStringLiteral("Color"));
+    QCOMPARE(opacityField->toolTip(), QStringLiteral("Opacity"));
+    QCOMPARE(filter->currentText(), QStringLiteral("Kind"));
+    QCOMPARE(filter->currentData().toString(), QStringLiteral("kind"));
+    QCOMPARE(blend->itemText(0), QStringLiteral("Normal"));
+
+    auto* infoTool = window->findChild<QLabel*>(QStringLiteral("infoTool"));
+    QVERIFY(infoTool && infoTool->text().contains(QStringLiteral("Nudge 1 px")));
+
+    openInterface(*window);
+    auto* preferences = window->findChild<PreferencesDialog*>();
+    QVERIFY(preferences);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+    QCOMPARE(preferences->windowTitle(), QStringLiteral("Preferences"));
+    QCOMPARE(picker->currentData().toString(), QStringLiteral("en"));
+
+    FileInfoDialog dialog({QStringLiteral("Photoshop\tHistory\tFirst\nSecond")},
+                          {QStringLiteral("Description\tdc:title\tTitle\tMy Title")}, {});
+    QCOMPARE(dialog.windowTitle(), QStringLiteral("File Info"));
+    QCOMPARE(dialog.categoriesForTest().value(0), QStringLiteral("Description"));
+    auto* table = dialog.findChild<QTableWidget*>();
+    QVERIFY(table && table->horizontalHeaderItem(0));
+    QCOMPARE(table->horizontalHeaderItem(0)->text(), QStringLiteral("Field"));
+    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("History"));
+
+    ActionsTreeModel* actionsModel = window->findChild<ActionsTreeModel*>();
+    QVERIFY(actionsModel);
+    QCOMPARE(actionsModel->headerData(2, Qt::Horizontal, Qt::DisplayRole).toString(),
+             QStringLiteral("Name"));
+
+    auto* openAction = window->registry()->action(QString::fromLatin1(command_ids::FileOpen));
+    auto* newAction = window->registry()->action(QString::fromLatin1(command_ids::FileNew));
+    QVERIFY(openAction && newAction);
+    QCOMPARE(openAction->text(), QStringLiteral("Open..."));
+    QCOMPARE(newAction->shortcut(), QKeySequence(QStringLiteral("Ctrl+N")));
+    const QJsonArray layout = window->workspaceLayoutForTest();
+
+    struct Expected {
+        const char* language;
+        const char* menu;
+        const char* edit;
+        const char* open;
+        const char* newLabel;
+        const char* autoSelect;
+        const char* group;
+        const char* layer;
+        const char* nudge;
+        const char* layersTab;
+        const char* colorTab;
+        const char* opacity;
+        const char* kind;
+        const char* blend;
+        const char* prefsTitle;
+        const char* description;
+        const char* field;
+        const char* history;
+        const char* modelName;
+    };
+    const Expected expectations[] = {
+        {"de", "Datei", "Bearbeiten", "Öffnen...", "Neu…", "Automatisch auswählen", "Gruppe",
+         "Ebene", "Um 1 px verschieben", "Ebenen", "Farbe", "Deckkraft", "Art", "Normal",
+         "Voreinstellungen", "Beschreibung", "Feld", "Protokoll", "Name"},
+        {"fi", "Tiedosto", "Muokkaa", "Avaa...", "Uusi…", "Valitse automaattisesti", "Ryhmä",
+         "Taso", "Siirrä 1 px", "Tasot", "Väri", "Peittävyys", "Laji", "Normaali", "Asetukset",
+         "Tavaran kuvaus", "Kenttä", "Historia", "Nimi"},
+    };
+    for (const Expected& expected : expectations) {
+        selectLanguage(*picker, QString::fromLatin1(expected.language));
+        QCoreApplication::processEvents();
+        QCOMPARE(loadPreferences().uiLanguage, QString::fromLatin1(expected.language));
+        QCOMPARE(firstMenu(*window), QString::fromLatin1(expected.menu));
+        QCOMPARE(window->menuBar()->actions().at(1)->text(), QString::fromLatin1(expected.edit));
+        QCOMPARE(openAction->text(), QString::fromLatin1(expected.open));
+        QCOMPARE(newAction->text(), QString::fromLatin1(expected.newLabel));
+        QCOMPARE(newAction->shortcut(), QKeySequence(QStringLiteral("Ctrl+N")));
+        QCOMPARE(newAction->data().toString(), QString::fromLatin1(command_ids::FileNew));
+
+        QCOMPARE(autoSelect->text(), QString::fromLatin1(expected.autoSelect));
+        QVERIFY(autoSelect->isChecked());
+        QCOMPARE(autoCombo->itemText(0), QString::fromLatin1(expected.group));
+        QCOMPARE(autoCombo->itemText(1), QString::fromLatin1(expected.layer));
+        QCOMPARE(autoCombo->itemData(0).toInt(), 0);
+        QCOMPARE(autoCombo->itemData(1).toInt(), 1);
+        QCOMPARE(autoCombo->currentIndex(), 1);
+        QVERIFY(infoTool->text().contains(QString::fromUtf8(expected.nudge)));
+
+        QCOMPARE(layersGuard.data(), layers);
+        QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")),
+                 QString::fromLatin1(expected.layersTab));
+        QCOMPARE(opacityField->toolTip(), QString::fromLatin1(expected.opacity));
+        QCOMPARE(filter->currentText(), QString::fromLatin1(expected.kind));
+        QCOMPARE(filter->currentData().toString(), QStringLiteral("kind"));
+        QCOMPARE(blend->itemText(0), QString::fromLatin1(expected.blend));
+        QCOMPARE(panelTabTitle(floatingGroup, QStringLiteral("colorPanel")),
+                 QString::fromLatin1(expected.colorTab));
+        QVERIFY(!floatGuard.isNull() && floatGuard.data() == column->floatForTest(0));
+
+        QCOMPARE(preferences->windowTitle(), QString::fromLatin1(expected.prefsTitle));
+        QCOMPARE(picker->currentData().toString(), QString::fromLatin1(expected.language));
+        QVERIFY(dialog.windowTitle() != QStringLiteral("File Info"));
+        QCOMPARE(dialog.categoriesForTest().value(0),
+                 QString::fromUtf8(expected.description));
+        QCOMPARE(dialog.fieldForTest(QStringLiteral("dc:title")), QStringLiteral("My Title"));
+        QCOMPARE(table->horizontalHeaderItem(0)->text(), QString::fromUtf8(expected.field));
+        QCOMPARE(table->item(0, 0)->text(), QString::fromUtf8(expected.history));
+        QCOMPARE(actionsModel->headerData(2, Qt::Horizontal, Qt::DisplayRole).toString(),
+                 QString::fromLatin1(expected.modelName));
+
+        QCOMPARE(window->activeView(), view);
+        QVERIFY(window->isDocumentDirty(0));
+        QCOMPARE(window->documentName(0), QStringLiteral("My Document"));
+        QCOMPARE(window->panelColumn(), column);
+        QCOMPARE(window->workspaceLayoutForTest(), layout);
+    }
+
+    selectLanguage(*picker, QStringLiteral("en"));
+    QCoreApplication::processEvents();
+    QCOMPARE(firstMenu(*window), QStringLiteral("File"));
+    QCOMPARE(autoSelect->text(), QStringLiteral("Auto-Select"));
+    QCOMPARE(actionsModel->headerData(2, Qt::Horizontal, Qt::DisplayRole).toString(),
+             QStringLiteral("Name"));
+}
+
+void UiLocalizationTest::liveImportedPartialCatalogFallsBackToEnglish()
+{
+    test::ScopedStateHome state;
+    QTemporaryDir home;
+    QVERIFY(state.isValid() && home.isValid());
+    const QString source = home.filePath(QStringLiteral("French.ts"));
+    QVERIFY(writeFile(source, frenchCatalog()));
+    auto translator = installUiTranslation(QStringLiteral("en"));
+    QVERIFY(!translator);
+    auto window = test::makeMainWindow();
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+    const int before = picker->count();
+    importFromPreferences(*window, source);
+    QCOMPARE(picker->count(), before + 1);
+    const QString imported = picker->itemData(picker->count() - 1).toString();
+    QVERIFY(!imported.isEmpty());
+    QVERIFY(QFile::remove(source));
+
+    selectLanguage(*picker, imported);
+    QCoreApplication::processEvents();
+    QCOMPARE(loadPreferences().uiLanguage, imported);
+    QCOMPARE(firstMenu(*window), QStringLiteral("Fichier"));
+    QCOMPARE(window->menuBar()->actions().at(1)->text(), QStringLiteral("Edit"));
+    auto* newAction = window->registry()->action(QString::fromLatin1(command_ids::FileNew));
+    auto* openAction = window->registry()->action(QString::fromLatin1(command_ids::FileOpen));
+    QVERIFY(newAction && openAction);
+    QCOMPARE(newAction->text(), QStringLiteral("Nouveau…"));
+    QCOMPARE(newAction->data().toString(), QString::fromLatin1(command_ids::FileNew));
+    QCOMPARE(openAction->text(), QStringLiteral("Open..."));
+    window->setActiveTool(ToolId::Move);
+    auto* automatic = window->findChild<QCheckBox*>(QStringLiteral("optionsMoveAutoSelectOn"));
+    auto* transform = window->findChild<QCheckBox*>(QStringLiteral("optionsMoveTransform"));
+    QVERIFY(automatic && transform);
+    QCOMPARE(automatic->text(), QStringLiteral("Sélection automatique"));
+    QCOMPARE(transform->text(), QStringLiteral("Show Transform Controls"));
+    PanelColumn* column = window->panelColumn();
+    QVERIFY(column);
+    PanelGroup* layersGroup = column->groupForPanel(QStringLiteral("layersPanel"));
+    QVERIFY(layersGroup);
+    QCOMPARE(panelTabTitle(layersGroup, QStringLiteral("layersPanel")), QStringLiteral("Layers"));
+
+    selectLanguage(*picker, QStringLiteral("de"));
+    QCoreApplication::processEvents();
+    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+    QCOMPARE(automatic->text(), QStringLiteral("Automatisch auswählen"));
+    selectLanguage(*picker, imported);
+    QCoreApplication::processEvents();
+    QCOMPARE(firstMenu(*window), QStringLiteral("Fichier"));
+    QCOMPARE(automatic->text(), QStringLiteral("Sélection automatique"));
+    QCOMPARE(openAction->text(), QStringLiteral("Open..."));
+    QCOMPARE(picker->currentData().toString(), imported);
+}
+
+void UiLocalizationTest::liveFailureKeepsActiveLanguageAndSavedChoice()
+{
+    test::ScopedStateHome state;
+    QTemporaryDir home;
+    QVERIFY(state.isValid() && home.isValid());
+    QVERIFY(setSavedLanguage(QStringLiteral("de")));
+    auto english = prepareUiTranslation(QStringLiteral("en"));
+    QVERIFY(english.ok);
+    QVERIFY(!english.translator);
+    auto german = prepareUiTranslation(QStringLiteral("de"));
+    QVERIFY(german.ok);
+    QVERIFY(german.translator);
+    QCOMPARE(german.direction, Qt::LeftToRight);
+    auto missing = prepareUiTranslation(
+        QStringLiteral("import:00000000-0000-0000-0000-000000000001"));
+    QVERIFY(!missing.ok);
+    QVERIFY(!missing.error.isEmpty());
+
+    auto translator = installUiTranslation(QStringLiteral("de"), {});
+    QVERIFY(translator);
+    auto window = test::makeMainWindow();
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+
+    const auto backupPath = preferencesFilePath() + QStringLiteral(".bak");
+    QVERIFY(QFile::remove(backupPath));
+    QVERIFY(QDir().mkpath(backupPath));
+    selectLanguage(*picker, QStringLiteral("en"));
+    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("de"));
+    QCOMPARE(picker->currentData().toString(), QStringLiteral("de"));
+    QCOMPARE(languageStatus(*window),
+             QCoreApplication::translate("PicturaFiles",
+                                         "The language selection could not be saved."));
+    QVERIFY(QDir().rmdir(backupPath));
+
+    const QString source = home.filePath(QStringLiteral("French.ts"));
+    QVERIFY(writeFile(source, frenchCatalog()));
+    importFromPreferences(*window, source);
+    QCOMPARE(languageStatus(*window),
+             QCoreApplication::translate("PicturaFiles",
+                                         "Translation imported. Select it to use it."));
+    const QString imported = picker->itemData(picker->count() - 1).toString();
+    QVERIFY(imported.startsWith(QStringLiteral("import:")));
+    const QString installed =
+        QDir(uiTranslationsDirectory())
+            .filePath(imported.mid(QStringLiteral("import:").size()) + QStringLiteral(".ts"));
+    QVERIFY(QFile::remove(installed));
+    selectLanguage(*picker, imported);
+    QCoreApplication::processEvents();
+    QCOMPARE(firstMenu(*window), QStringLiteral("Datei"));
+    QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("de"));
+    QCOMPARE(picker->currentData().toString(), QStringLiteral("de"));
+    QVERIFY(!languageStatus(*window).isEmpty());
+    QVERIFY(languageStatus(*window)
+            != QCoreApplication::translate("PicturaFiles",
+                                           "Translation imported. Select it to use it."));
+}
+
+void UiLocalizationTest::liveSwitchPreservesStateAndNumericLocale()
+{
+    test::ScopedStateHome state;
+    QVERIFY(state.isValid());
+    const test::ScopedDefaultLocale numbers{QLocale(QLocale::German)};
+    auto translator = installUiTranslation(QStringLiteral("en"));
+    QVERIFY(!translator);
+    auto window = test::makeMainWindow();
+    QVERIFY(window->newDocument(QStringLiteral("Doc"), 20, 20, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    view->set_active_layer(QStringLiteral("0"));
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    QVERIFY(window->isDocumentDirty(0));
+    window->setDocumentNameForTest(0, QStringLiteral("Meine Datei"));
+
+    NumericFieldConfig config;
+    config.allowFractional = true;
+    config.decimals = 1;
+    NumericField field(QString(), config);
+    auto* edit = field.findChild<QLineEdit*>();
+    QVERIFY(edit);
+    field.setValue(1.5);
+    QCOMPARE(edit->text(), QStringLiteral("1,5"));
+
+    PanelColumn* column = window->panelColumn();
+    QVERIFY(column);
+    QPointer<QWidget> layersGuard(window->findChild<QWidget*>(QStringLiteral("layersPanel")));
+    QVERIFY(layersGuard);
+    const QJsonArray layout = window->workspaceLayoutForTest();
+    const QSet<QString> panelNames = window->panelObjectNames();
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+    for (const QString& language : {QStringLiteral("de"), QStringLiteral("fi"),
+                                    QStringLiteral("en")}) {
+        selectLanguage(*picker, language);
+        QCoreApplication::processEvents();
+        QCOMPARE(loadPreferences().uiLanguage, language);
+        QCOMPARE(window->activeView(), view);
+        QVERIFY(window->isDocumentDirty(0));
+        QCOMPARE(window->documentName(0), QStringLiteral("Meine Datei"));
+        QCOMPARE(window->panelColumn(), column);
+        QCOMPARE(window->workspaceLayoutForTest(), layout);
+        QVERIFY(window->panelObjectNames() == panelNames);
+        QCOMPARE(layersGuard.data()->objectName(), QStringLiteral("layersPanel"));
+        QCOMPARE(QLocale().decimalPoint(), QLatin1Char(','));
+        QCOMPARE(uiNumericLocale().decimalPoint(), QLatin1Char(','));
+        QCOMPARE(edit->text(), QStringLiteral("1,5"));
+    }
+}
+
+void UiLocalizationTest::liveDirectionTransitionPreservesCanvasAndLayout()
+{
+    test::ScopedStateHome state;
+    QTemporaryDir home;
+    QVERIFY(state.isValid() && home.isValid());
+    const test::ScopedDefaultLocale numbers{QLocale(QLocale::German)};
+    const QString source = home.filePath(QStringLiteral("Arabic.ts"));
+    QVERIFY(writeFile(source, arabicCatalog()));
+    const QString imported = importUiTranslation(source, nullptr);
+    QVERIFY(!imported.isEmpty());
+    auto translator = installUiTranslation(QStringLiteral("en"));
+    QVERIFY(!translator);
+    QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+    auto window = test::makeMainWindow();
+    QVERIFY(window->newDocument(QStringLiteral("Doc"), 20, 20, QStringLiteral("rgb"), 8,
+                                QStringLiteral("white")));
+    auto* view = window->activeView();
+    QVERIFY(view);
+    view->set_active_layer(QStringLiteral("0"));
+    QVERIFY(view->begin_paint(0xFFFF0000u, 0xFFFFFFFFu, 8, 100, 100, 0, 100, 100, 25,
+                              QStringLiteral("normal"), false, false));
+    QVERIFY(view->paint_dab(8.0, 8.0, 1.0));
+    QVERIFY(view->end_paint());
+    QVERIFY(window->isDocumentDirty(0));
+    window->setDocumentNameForTest(0, QStringLiteral("Mixed שלום Doc"));
+    CanvasScrollBars* canvas = window->findChild<CanvasScrollBars*>();
+    QVERIFY(canvas && canvas->horizontalBarForTest());
+    QCOMPARE(canvas->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(canvas->horizontalBarForTest()->layoutDirection(), Qt::LeftToRight);
+    PanelColumn* column = window->panelColumn();
+    QVERIFY(column);
+    const QJsonArray layout = window->workspaceLayoutForTest();
+    openInterface(*window);
+    auto* picker = languagePicker(*window);
+    QVERIFY(picker);
+
+    selectLanguage(*picker, imported);
+    QCoreApplication::processEvents();
+    QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+    QCOMPARE(window->layoutDirection(), Qt::RightToLeft);
+    QCOMPARE(firstMenu(*window), QStringLiteral("ملف"));
+    QCOMPARE(window->menuBar()->actions().at(1)->text(), QStringLiteral("تحرير"));
+    QCOMPARE(canvas->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(canvas->horizontalBarForTest()->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(window->activeView(), view);
+    QVERIFY(window->isDocumentDirty(0));
+    QCOMPARE(window->documentName(0), QStringLiteral("Mixed שלום Doc"));
+    QCOMPARE(window->panelColumn(), column);
+    QCOMPARE(window->workspaceLayoutForTest(), layout);
+    QCOMPARE(QLocale().decimalPoint(), QLatin1Char(','));
+
+    selectLanguage(*picker, QStringLiteral("en"));
+    QCoreApplication::processEvents();
+    QCOMPARE(qApp->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(window->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(firstMenu(*window), QStringLiteral("File"));
+    QCOMPARE(window->menuBar()->actions().at(1)->text(), QStringLiteral("Edit"));
+    QCOMPARE(canvas->layoutDirection(), Qt::LeftToRight);
+    QCOMPARE(window->activeView(), view);
+    QVERIFY(window->isDocumentDirty(0));
+    QCOMPARE(window->workspaceLayoutForTest(), layout);
+
+    selectLanguage(*picker, imported);
+    QCoreApplication::processEvents();
+    QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
+    QCOMPARE(firstMenu(*window), QStringLiteral("ملف"));
 }
 
 PICTURA_QT_TEST_MAIN(UiLocalizationTest)

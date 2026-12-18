@@ -3167,6 +3167,10 @@ GPU-Treiber: %5</translation>
         <translation>Die Datei ist keine kompatible Qt-Linguist-Übersetzung.</translation>
     </message>
     <message>
+        <source>The selected language could not be loaded.</source>
+        <translation>Die ausgewählte Sprache konnte nicht geladen werden.</translation>
+    </message>
+    <message>
         <source>The language selection could not be saved.</source>
         <translation>Die Sprachauswahl konnte nicht gespeichert werden.</translation>
     </message>
@@ -3175,8 +3179,8 @@ GPU-Treiber: %5</translation>
         <translation>Die Übersetzung konnte nicht gespeichert werden.</translation>
     </message>
     <message>
-        <source>Translation imported. Select it to use it on the next launch.</source>
-        <translation>Übersetzung importiert. Wählen Sie sie aus, um sie beim nächsten Start zu verwenden.</translation>
+        <source>Translation imported. Select it to use it.</source>
+        <translation>Übersetzung importiert. Wählen Sie sie aus, um sie zu verwenden.</translation>
     </message>
     <message>
         <source>WebP</source>

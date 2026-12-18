@@ -192,6 +192,9 @@ public:
 
     // Re-evaluate enabled/checked/label for every action.
     void refresh();
+    // Recompute translated command labels and menu titles after a live
+    // language switch, preserving ids, paths and shortcuts.
+    void retranslate();
 
     // Re-evaluate one action (a panel menu's detached action) from its command
     // id in `data()`. A menu built once at startup would otherwise keep the
@@ -238,6 +241,8 @@ private:
         QList<QKeySequence> shortcuts;
         QList<QKeySequence> defaults;
         QString displayLabel;
+        // User workspace labels are shown verbatim, never translated.
+        bool translatable = true;
         // A separator entry's menu action, so a runtime insert can anchor on it.
         QPointer<QAction> separator;
     };
@@ -257,6 +262,7 @@ private:
     QHash<QString, std::function<QString()>> labelProviders_;
     QMenuBar* menuBar_ = nullptr;
     QHash<QString, QPointer<QMenu>> menus_;
+    QHash<QString, QStringList> menuPaths_;
     // Commands with no menu path still need an action so their shortcut is
     // live; these are attached to the window, never to the menu bar.
     QList<QAction*> shortcutActions_;

@@ -228,6 +228,26 @@ PanelColumn::PanelColumn(QWidget* parent)
     updateMinimumWidth();
 }
 
+void PanelColumn::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange) {
+        if (header_) {
+            header_->setToolTip(tr("Drag to move this panel column"));
+        }
+        if (closeButton_) {
+            closeButton_->setToolTip(tr("Close the Tools panel"));
+        }
+        if (QWidget* grip = findChild<QWidget*>(QStringLiteral("toolsDragGrip"))) {
+            grip->setToolTip(QObject::tr("Drag to move the Tools panel"));
+        }
+        updateColumnToggle();
+        if (railMode_ && iconStrip_) {
+            buildIconStrip();
+        }
+    }
+}
+
 PanelColumn::~PanelColumn()
 {
     // It is parented to the frame (above the splitter) so a float cannot cover
@@ -253,12 +273,15 @@ PanelSide PanelColumn::side() const
     for (int i = 0; i < splitter->count(); ++i) {
         QWidget* pane = splitter->widget(i);
         if (pane && pane->objectName() == QStringLiteral("documentArea")) {
-            lastSide_ = self < i ? PanelSide::Left : PanelSide::Right;
+            const bool before = self < i;
+            const bool physicalLeft = before != (splitter->layoutDirection() == Qt::RightToLeft);
+            lastSide_ = physicalLeft ? PanelSide::Left : PanelSide::Right;
             return lastSide_;
         }
     }
     // The document area is the first pane when no left column exists.
-    lastSide_ = self == 0 ? PanelSide::Left : PanelSide::Right;
+    const bool physicalLeft = (self == 0) != (splitter->layoutDirection() == Qt::RightToLeft);
+    lastSide_ = physicalLeft ? PanelSide::Left : PanelSide::Right;
     return lastSide_;
 }
 

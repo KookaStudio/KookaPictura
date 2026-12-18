@@ -1097,6 +1097,34 @@ void Toolbox::refreshToolAvailability()
     }
 }
 
+void Toolbox::retranslateUi()
+{
+    refreshToolShortcuts();
+    if (paintMask_) {
+        paintMask_->setToolTip(paintMask_->isChecked() ? tr("Edit in Standard Mode (Q)")
+                                                       : tr("Edit in Quick Mask Mode (Q)"));
+        if (paintMask_->icon().isNull()) {
+            paintMask_->setText(QStringLiteral("Q"));
+        }
+    }
+    if (screenMode_) {
+        screenMode_->setToolTip(tr("Screen Mode"));
+        if (screenMode_->icon().isNull()) {
+            screenMode_->setText(QCoreApplication::translate("PicturaUi", "Screen Mode"));
+        }
+    }
+    if (quickCompare_) {
+        quickCompare_->setToolTip(tr("Quick Compare"));
+        if (quickCompare_->icon().isNull()) {
+            quickCompare_->setText(QCoreApplication::translate("PicturaUi", "Compare"));
+        }
+    }
+    if (fgbg_) {
+        fgbg_->setToolTip(
+            tr("Foreground / background colors — click a swatch to make it active"));
+    }
+}
+
 void Toolbox::refreshToolShortcuts()
 {
     // A single-tool group has no flyout; its entry is null.

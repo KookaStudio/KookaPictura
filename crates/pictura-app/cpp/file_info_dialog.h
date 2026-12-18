@@ -9,6 +9,7 @@
 #include <functional>
 
 class QComboBox;
+class QEvent;
 class QLineEdit;
 class QListWidget;
 class QPlainTextEdit;
@@ -56,7 +57,11 @@ public:
 public:
     void accept() override;
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
+    void retranslateUi();
     QWidget* buildEditablePage(const QString& section);
     QWidget* buildTablePage(const QString& section);
     QWidget* buildRawPage();
@@ -65,6 +70,7 @@ private:
 
     QStringList readOnlyRows_;
     QStringList editFields_;
+    QStringList categorySources_;
     QString xmp_;
     QHash<QString, QStringList> rowsBySection_;
     QHash<QString, QStringList> fieldsBySection_;

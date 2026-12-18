@@ -3,6 +3,7 @@
 #include "localization.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 #include "preset_store.h"
 #include <QtWidgets/QMessageBox>
 
@@ -445,7 +446,46 @@ void PreferencesDialog::showLanguageStatus(const QString& message)
 
 void PreferencesDialog::setLanguageRestartPending(bool pending)
 {
-    languageRestart_->setVisible(pending);
+    Q_UNUSED(pending);
+    languageRestart_->setVisible(false);
+}
+
+void PreferencesDialog::changeEvent(QEvent* event)
+{
+    QDialog::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateUi();
+    }
+}
+
+void PreferencesDialog::retranslateUi()
+{
+    setWindowTitle(tr("Preferences"));
+    if (uiScale_) {
+        for (int i = 0; i < uiScale_->count(); ++i) {
+            uiScale_->setItemText(i, tr("%1%").arg(uiScale_->itemData(i).toInt()));
+        }
+    }
+    if (autoSaveMinutes_) {
+        for (int i = 0; i < autoSaveMinutes_->count(); ++i) {
+            const int minutes = autoSaveMinutes_->itemData(i).toInt();
+            autoSaveMinutes_->setItemText(
+                i, minutes == 60 ? tr("1 Hour") : tr("%1 Minutes").arg(minutes));
+        }
+    }
+    if (pageList_) {
+        for (int row = 0; row < pageList_->count(); ++row) {
+            if (QListWidgetItem* item = pageList_->item(row)) {
+                const QString source = item->data(Qt::UserRole).toString();
+                item->setText(tr(source.toUtf8().constData()));
+            }
+        }
+    }
+    if (language_) {
+        const QString current = language_->currentData().toString();
+        setLanguageChoices(current.isEmpty() ? loadPreferences().uiLanguage : current);
+    }
+    setLanguageRestartPending(false);
 }
 
 void PreferencesDialog::addPage(const QString& name, QWidget* page)
