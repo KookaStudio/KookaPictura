@@ -438,7 +438,11 @@ impl PictureViewRust {
     pub(super) fn set_layer_target(&mut self, target: crate::layer_target::LayerTarget) {
         // The mask target follows its layer: keep it whenever the new anchor is
         // that layer, even when the previous anchor was stale.
-        if self.mask_edit_target.as_deref() != target.anchor() {
+        let target_base = self
+            .mask_edit_target
+            .as_deref()
+            .map(super::helpers::mask_target_base);
+        if target_base != target.anchor() {
             self.mask_edit_target = None;
         }
         // A vector-mask row stands for its layer: CS6 drops it with the layer.

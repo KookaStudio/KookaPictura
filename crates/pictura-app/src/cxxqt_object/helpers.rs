@@ -295,10 +295,16 @@ pub(super) fn paint_mode_from(mode: &str) -> PaintMode {
 pub(super) fn mask_editing(rust: &super::state::PictureViewRust) -> bool {
     rust.session.quick_mask.active || active_mask_target(rust).is_some()
 }
+pub(super) fn mask_target_base(path: &str) -> &str {
+    match path.find("/@sf") {
+        Some(index) => &path[..index],
+        None => path,
+    }
+}
 pub(super) fn active_mask_target(rust: &super::state::PictureViewRust) -> Option<String> {
     rust.mask_edit_target
         .clone()
-        .filter(|path| rust.layer_target.anchor() == Some(path.as_str()))
+        .filter(|path| rust.layer_target.anchor() == Some(mask_target_base(path)))
 }
 /// The Rec.601 luma a mask paints for a colour; Adobe's mask conversion is
 /// closed, so this is the approximation `pictura-adjust` uses.

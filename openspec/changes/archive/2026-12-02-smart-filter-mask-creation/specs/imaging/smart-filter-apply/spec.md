@@ -23,3 +23,14 @@ When a Smart Filter is applied with an active selection and the object has no fi
 
 - **WHEN** the filter mask is deleted and another filter is applied without a selection
 - **THEN** the stack grows and the mask stays absent
+
+## ADDED Requirements
+
+### Requirement: Applying a Smart Filter deselects
+
+When a Smart Filter commit succeeds, the live pixel selection SHALL be cleared as Deselect does: the selection marquee is removed and the previous selection is kept so Reselect can restore it. A refused apply or a cancelled preview SHALL leave the selection unchanged.
+
+#### Scenario: Commit deselects after using the selection [sfa_deselect_after_apply]
+
+- **WHEN** Gaussian Blur is applied with the left half selected
+- **THEN** the filter mask uses the selection coverage and the live selection is cleared, with Reselect able to restore it

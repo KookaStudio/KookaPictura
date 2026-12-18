@@ -570,6 +570,19 @@ public:
         }
     }
 
+    void setMaskTarget(const QString& path, bool target)
+    {
+        Node* node = byPath_.value(path, nullptr);
+        if (!node || node->row.maskTarget == target) {
+            return;
+        }
+        node->row.maskTarget = target;
+        const QModelIndex idx = indexForPath(path);
+        if (idx.isValid()) {
+            emit dataChanged(idx, idx, {MaskTargetRole});
+        }
+    }
+
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override
     {
         if (orientation != Qt::Horizontal || role != Qt::DisplayRole) {

@@ -144,7 +144,7 @@ void LayersPanel::showContextMenu(const QPoint& pos)
     // A right-click on a raster mask thumbnail opens the mask menu (not the
     // generic row menu), as CS6 does.
     const QRect maskThumb = delegate_->maskThumbRect(tree_->visualRect(index), index);
-    if (!maskThumb.isEmpty() && maskThumb.contains(pos)) {
+    if (!index.data(SyntheticRole).toBool() && !maskThumb.isEmpty() && maskThumb.contains(pos)) {
         showMaskThumbMenu(pos, index);
         return;
     }

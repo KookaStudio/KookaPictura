@@ -617,13 +617,14 @@ void LayersPanel::refresh()
             // The bridge target names the companion; the vector bit survives a
             // rebuild, and the panel keeps only the active row's selection.
             const int vector = activeThumbByPath_.value(row.path, 0) & ActiveThumbVector;
-            row.activeThumb = vector | (row.path == maskTargetPath ? ActiveThumbMask
-                                                                   : ActiveThumbContent);
+            const bool filterMaskTarget = maskTargetPath == row.path + QStringLiteral("/@sf");
+            const bool layerMaskTarget = maskTargetPath == row.path;
+            row.activeThumb = vector | ((filterMaskTarget || layerMaskTarget) ? ActiveThumbMask : ActiveThumbContent);
             row.thumbnail = source.thumbnail;
             row.maskThumbnail = source.maskThumbnail;
             row.maskLinked = source.maskLinked;
             row.maskDisabled = source.maskDisabled;
-            row.maskTarget = row.hasMask && row.path == maskTargetPath;
+            row.maskTarget = (row.hasMask && layerMaskTarget) || filterMaskTarget;
             row.hasVectorMask = source.hasVectorMask;
             row.vectorMaskThumbnail = source.vectorMaskThumbnail;
             row.vectorMaskLinked = source.vectorMaskLinked;
@@ -662,6 +663,8 @@ void LayersPanel::refresh()
             group.name = QStringLiteral("Smart Filters");
             group.kind = QStringLiteral("smart-filters");
             group.thumbnail = layer_smart_filter_mask_thumbnail(*view_, row.path, thumbSize);
+            group.documentWidth = snap.documentWidth; group.documentHeight = snap.documentHeight;
+            group.maskTarget = group.path == maskTargetPath; group.activeThumb = group.maskTarget ? ActiveThumbMask : 0;
             group.visible = layer_smart_filters_enabled(*view_, row.path);
             group.expandable = false;
             group.childCount = count;

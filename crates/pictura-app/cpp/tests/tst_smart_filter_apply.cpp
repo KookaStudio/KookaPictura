@@ -212,9 +212,22 @@ void SmartFilterApplyTest::selectionBecomesFilterMask()
     QVERIFY(!path.isEmpty());
     pictura::PictureView* view = window_->activeView();
     view->select_rect(0, 0, 8, 16, QStringLiteral("new"), 0.0);
+    QVERIFY(view->has_selection());
     QVERIFY(applyGaussianBlur(2.0));
     QCOMPARE(pictura::layer_smart_filter_count(*view, path), 1);
     QVERIFY(pictura::layer_has_smart_filter_mask(*view, path));
+    QVERIFY2(!view->has_selection(), "applying a Smart Filter clears the selection");
+    QCOMPARE(view->selection_count(), 0);
+    auto* panel = panelOn(view, path);
+    QVERIFY(panel);
+    const QString group = path + QStringLiteral("/@sf");
+    QVERIFY(!panel->rowThumbnailForTest(group).isNull());
+    const QImage thumbnail = pictura::layer_smart_filter_mask_thumbnail(*view, group, 24);
+    QVERIFY(!thumbnail.isNull());
+    QCOMPARE(thumbnail.pixelColor(6, 12), QColor(Qt::white));
+    QCOMPARE(thumbnail.pixelColor(18, 12), QColor(Qt::black));
+    QVERIFY2(view->reselect(), "Deselect's Reselect memory keeps the selection");
+    QVERIFY(view->has_selection());
 }
 
 void SmartFilterApplyTest::groupShowsSharedMaskThumbnail()

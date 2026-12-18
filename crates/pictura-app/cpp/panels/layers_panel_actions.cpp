@@ -74,7 +74,9 @@ void LayersPanel::syncEditTarget()
     // Mirrors the bridge's `active_mask_target`: a target only routes strokes
     // while its layer is the active one.
     const QString target = view_ ? mask_edit_target_get(*view_) : QString();
-    const bool mask = !target.isEmpty() && target == layer_selection_anchor(*view_);
+    const int at = target.indexOf(QStringLiteral("/@sf"));
+    const QString base = at >= 0 ? target.left(at) : target;
+    const bool mask = !target.isEmpty() && base == layer_selection_anchor(*view_);
     if (mask != maskEditing_) {
         maskEditing_ = mask;
         emit editTargetChanged(mask);
@@ -239,7 +241,13 @@ void LayersPanel::deleteActiveMask()
     }
     // No confirmation dialog: Delete removes the mask without applying it, as
     // the mask menu's Delete Layer Mask does.
-    layer_mask_delete_path(*view_, target);
+    if (target.endsWith(QStringLiteral("/@sf"))) {
+        if (delete_layer_smart_filter_mask(*view_, target)) {
+            refresh();
+        }
+    } else {
+        layer_mask_delete_path(*view_, target);
+    }
     syncEditTarget();
 }
 

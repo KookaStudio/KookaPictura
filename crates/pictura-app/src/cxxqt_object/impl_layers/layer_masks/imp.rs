@@ -206,6 +206,13 @@ pub(super) fn layer_mask_disabled_path(view: &PictureView, path: &QString) -> bo
         .is_some_and(|doc| pictura_render::layer_mask_disabled(doc, &path.to_string()))
 }
 
+fn mask_target_present(doc: &pictura_core::Document, path: &str) -> bool {
+    match path.strip_suffix("/@sf") {
+        Some(base) => pictura_render::has_smart_filter_mask(doc, base),
+        None => pictura_render::has_layer_mask(doc, path),
+    }
+}
+
 pub(super) fn mask_edit_target_set(mut view: Pin<&mut PictureView>, path: &QString) -> bool {
     let path = path.to_string();
     if path.is_empty() {
@@ -217,7 +224,7 @@ pub(super) fn mask_edit_target_set(mut view: Pin<&mut PictureView>, path: &QStri
         .session
         .doc
         .as_ref()
-        .is_some_and(|doc| pictura_render::has_layer_mask(doc, &path));
+        .is_some_and(|doc| mask_target_present(doc, &path));
     if !resolves {
         return false;
     }
@@ -234,7 +241,7 @@ pub(super) fn mask_edit_target_get(mut view: Pin<&mut PictureView>) -> QString {
         .session
         .doc
         .as_ref()
-        .is_some_and(|doc| pictura_render::has_layer_mask(doc, &path));
+        .is_some_and(|doc| mask_target_present(doc, &path));
     if !resolves {
         view.as_mut().rust_mut().mask_edit_target = None;
         return QString::default();
