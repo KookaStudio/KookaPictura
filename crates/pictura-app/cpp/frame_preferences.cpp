@@ -105,41 +105,37 @@ void PicturaMainWindow::showPreferences(const QString& page)
 
         const QString savedLanguage = loadPreferences().uiLanguage;
         preferencesDialog_->setLanguageChoices(savedLanguage);
-        preferencesDialog_->setLanguageRestartPending(savedLanguage != startupUiLanguage_);
+        preferencesDialog_->setLanguageRestartPending(false);
         connect(preferencesDialog_, &PreferencesDialog::languageSelected, this,
                 [this](const QString& selection) {
+            const auto restoreChoices = [this] {
+                preferencesDialog_->setLanguageChoices(loadPreferences().uiLanguage);
+                preferencesDialog_->setLanguageRestartPending(false);
+            };
+            PreparedUiTranslation prepared = prepareUiTranslation(selection);
             const auto before = loadPreferences();
+            if (!prepared.ok) {
+                restoreChoices();
+                preferencesDialog_->showLanguageStatus(prepared.error);
+                return;
+            }
             auto after = before;
             after.uiLanguage = selection;
             if (!savePreferences(before, after)) {
-                const QString saved = loadPreferences().uiLanguage;
-                preferencesDialog_->setLanguageChoices(saved);
-                preferencesDialog_->setLanguageRestartPending(saved != startupUiLanguage_);
+                restoreChoices();
                 preferencesDialog_->showLanguageStatus(QCoreApplication::translate(
                     "PicturaFiles", "The language selection could not be saved."));
                 return;
             }
-            const bool pending = selection != startupUiLanguage_;
-            preferencesDialog_->setLanguageRestartPending(pending);
-            preferencesDialog_->showLanguageStatus(pending ? QCoreApplication::translate(
-                "PicturaFiles", "Restart Kooka Pictura to apply the language change.") : QString());
-        });
-        connect(preferencesDialog_, &PreferencesDialog::languageRestartRequested, this, [this] {
-            if (loadPreferences().uiLanguage == startupUiLanguage_) {
-                preferencesDialog_->setLanguageRestartPending(false);
-                preferencesDialog_->showLanguageStatus({});
-                return;
-            }
-            if (!saveAllDocumentsForRestart()) {
-                return;
-            }
-            saveSession();
-            if (launchAppRestart()) {
-                QCoreApplication::quit();
-            } else {
+            if (!applyPreparedUiTranslation(std::move(prepared))) {
+                savePreferences(after, before);
+                restoreChoices();
                 preferencesDialog_->showLanguageStatus(QCoreApplication::translate(
-                    "PicturaFiles", "Pictura could not be restarted."));
+                    "PicturaFiles", "The selected language could not be loaded."));
+                return;
             }
+            preferencesDialog_->setLanguageRestartPending(false);
+            preferencesDialog_->showLanguageStatus({});
         });
         connect(preferencesDialog_, &PreferencesDialog::importTranslationRequested, this, [this] {
             const QString path = getOpenFileName(
@@ -158,7 +154,7 @@ void PicturaMainWindow::showPreferences(const QString& page)
             }
             preferencesDialog_->setLanguageChoices(loadPreferences().uiLanguage);
             preferencesDialog_->showLanguageStatus(QCoreApplication::translate(
-                "PicturaFiles", "Translation imported. Select it to use it on the next launch."));
+                "PicturaFiles", "Translation imported. Select it to use it."));
         });
         preferencesDialog_->setShiftKeyForToolSwitch(useShiftKeyForToolSwitch_);
         preferencesDialog_->setOpenDocumentsAsTabs(openDocumentsAsTabs_);

@@ -472,6 +472,20 @@ QVariant ActionsTreeModel::headerData(int section, Qt::Orientation orientation, 
     return QString();
 }
 
+void ActionsTreeModel::retranslate()
+{
+    for (const auto& node : nodes_) {
+        const QModelIndex first = indexForNode(node.get(), 0);
+        const QModelIndex last = indexForNode(node.get(), columnCount() - 1);
+        if (first.isValid()) {
+            emit dataChanged(first, last,
+                             {Qt::ToolTipRole, Qt::AccessibleTextRole,
+                              Qt::AccessibleDescriptionRole});
+        }
+    }
+    emit headerDataChanged(Qt::Horizontal, 0, columnCount() - 1);
+}
+
 Qt::ItemFlags ActionsTreeModel::flags(const QModelIndex& modelIndex) const
 {
     if (!modelIndex.isValid()) {

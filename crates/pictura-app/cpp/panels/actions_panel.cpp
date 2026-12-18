@@ -9,6 +9,7 @@
 
 #include <QtCore/QDataStream>
 #include <QtCore/QDir>
+#include <QtCore/QEvent>
 #include <QtCore/QFileInfo>
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QJsonValue>
@@ -84,6 +85,17 @@ ActionsPanel::ActionsPanel(QWidget* parent)
     newSetButton_->installEventFilter(this);
     newSetButton_->setAcceptDrops(true);
     updateToolbar();
+}
+
+void ActionsPanel::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange) {
+        if (model_) {
+            model_->retranslate();
+        }
+        updateToolbar();
+    }
 }
 
 ActionsPanel::~ActionsPanel()
