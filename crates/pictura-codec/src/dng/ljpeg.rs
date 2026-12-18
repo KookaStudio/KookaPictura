@@ -3,6 +3,13 @@
 //! Huffman-coded prediction differences, predictors 1–7, interleaved
 //! components, restart intervals and point transform. Difference category 16
 //! means 32768 with no extra bits (the DNG convention).
+//!
+//! Canon's small raws (sRAW, #1875) sample the first of three components 2 × 1
+//! or 2 × 2; `decode_subsampled` reads them with LibRaw 0.22.1's luma
+//! prediction (`ljpeg_row`, `src/decoders/decoders_dcraw.cpp`, Copyright
+//! 2019-2025 LibRaw LLC, from dcraw.c, copyright 1997-2018 by Dave Coffin;
+//! LGPL-2.1), which chains each luma sample to the previous one across the
+//! unit. `frame` and `decode` refuse those frames.
 
 use crate::error::PsdError;
 
@@ -190,6 +197,54 @@ struct Frame {
     width: usize,
     height: usize,
     components: Vec<u8>,
+    /// The first component's horizontal and vertical sampling factors.
+    luma: (usize, usize),
+}
+
+impl Frame {
+    fn header(&self) -> Header {
+        Header {
+            precision: self.precision,
+            width: self.width,
+            height: self.height,
+            components: self.components.len(),
+            luma: self.luma,
+        }
+    }
+}
+
+/// A frame header: the width and height count first-component samples.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Header {
+    pub precision: u32,
+    pub width: usize,
+    pub height: usize,
+    pub components: usize,
+    pub luma: (usize, usize),
+}
+
+impl Header {
+    pub(super) fn subsampled(&self) -> bool {
+        self.luma != (1, 1)
+    }
+
+    /// Samples per unit (MCU): the luma block, then one of each other
+    /// component.
+    pub(super) fn unit(&self) -> usize {
+        self.luma.0 * self.luma.1 + self.components - 1
+    }
+
+    pub(super) fn units_per_row(&self) -> usize {
+        self.width.div_ceil(self.luma.0)
+    }
+
+    pub(super) fn rows(&self) -> usize {
+        self.height.div_ceil(self.luma.1)
+    }
+}
+
+fn subsampled_refused() -> PsdError {
+    PsdError::Unsupported("subsampled lossless JPEG".into())
 }
 
 fn diff(bits: &mut Bits, h: &Huffman) -> Result<i32, PsdError> {
@@ -226,10 +281,14 @@ fn parse_frame(seg: &[u8]) -> Result<Frame, PsdError> {
         ));
     }
     let mut components = Vec::with_capacity(n);
+    let mut luma = (1, 1);
     for c in 0..n {
         let spec = seg.get(6 + 3 * c..9 + 3 * c).ok_or(PsdError::Truncated)?;
-        if spec[1] != 0x11 {
-            return Err(PsdError::Unsupported("subsampled lossless JPEG".into()));
+        match (c, spec[1]) {
+            (_, 0x11) => {}
+            // Canon sRAW: luma 2 × 1 or 2 × 2 before two chroma components.
+            (0, 0x21 | 0x22) if n == 3 => luma = (2, (spec[1] & 0x0F) as usize),
+            _ => return Err(subsampled_refused()),
         }
         components.push(spec[0]);
     }
@@ -238,12 +297,23 @@ fn parse_frame(seg: &[u8]) -> Result<Frame, PsdError> {
         width,
         height,
         components,
+        luma,
     })
 }
 
 /// The frame header of `data` without decoding it: `(precision, width,
-/// height, components)`, the width counted in samples per component.
+/// height, components)`, the width counted in samples per component. A
+/// subsampled frame is refused.
 pub(super) fn frame(data: &[u8]) -> Result<(u32, usize, usize, usize), PsdError> {
+    let h = header(data)?;
+    if h.subsampled() {
+        return Err(subsampled_refused());
+    }
+    Ok((h.precision, h.width, h.height, h.components))
+}
+
+/// The frame header of `data`, subsampled or not, without decoding it.
+pub(super) fn header(data: &[u8]) -> Result<Header, PsdError> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
         return Err(invalid("missing SOI"));
     }
@@ -259,10 +329,7 @@ pub(super) fn frame(data: &[u8]) -> Result<(u32, usize, usize, usize), PsdError>
         };
         at += 2;
         match marker {
-            0xC3 => {
-                let f = parse_frame(segment(data, at)?)?;
-                return Ok((f.precision, f.width, f.height, f.components.len()));
-            }
+            0xC3 => return Ok(parse_frame(segment(data, at)?)?.header()),
             0xC0..=0xCF if marker != 0xC4 && marker != 0xC8 && marker != 0xCC => {
                 return Err(PsdError::Unsupported(format!(
                     "JPEG process SOF{}",
@@ -288,10 +355,57 @@ fn segment(data: &[u8], at: usize) -> Result<&[u8], PsdError> {
 
 /// Decodes `data`, calling `row(first_sample_index, samples)` for every frame
 /// row in order; a row holds `width × components` interleaved samples. A frame
-/// of more than `limit` samples is refused before decoding.
+/// of more than `limit` samples, or a subsampled one, is refused before
+/// decoding.
 pub(super) fn decode(
     data: &[u8],
     limit: usize,
+    row: impl FnMut(usize, &[u16]),
+) -> Result<(), PsdError> {
+    decode_frame(
+        data,
+        |f| {
+            if f.subsampled() {
+                return Err(subsampled_refused());
+            }
+            if f.width * f.height * f.components > limit {
+                return Err(invalid("frame larger than its tile"));
+            }
+            Ok(f.height)
+        },
+        row,
+    )
+}
+
+/// Decodes the first `rows` unit rows of a subsampled frame, calling
+/// `row(first_sample_index, samples)` for each; a row holds
+/// `units_per_row × unit` samples, each unit its luma block in row order and
+/// then the other components. More rows than the frame holds are refused.
+pub(super) fn decode_subsampled(
+    data: &[u8],
+    rows: usize,
+    row: impl FnMut(usize, &[u16]),
+) -> Result<(), PsdError> {
+    decode_frame(
+        data,
+        |f| {
+            if !f.subsampled() {
+                return Err(invalid("frame is not subsampled"));
+            }
+            if rows > f.rows() {
+                return Err(invalid("frame holds fewer rows than the image"));
+            }
+            Ok(rows)
+        },
+        row,
+    )
+}
+
+/// The marker walk shared by `decode` and `decode_subsampled`: `rows` checks
+/// the frame header and names how many unit rows to decode.
+fn decode_frame(
+    data: &[u8],
+    rows: impl Fn(&Header) -> Result<usize, PsdError>,
     mut row: impl FnMut(usize, &[u16]),
 ) -> Result<(), PsdError> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
@@ -300,6 +414,7 @@ pub(super) fn decode(
     let mut tables: [Option<Huffman>; 4] = [None, None, None, None];
     let mut frame: Option<Frame> = None;
     let mut restart = 0usize;
+    let mut decode_rows = 0usize;
     let mut at = 2usize;
     loop {
         while data.get(at) == Some(&0xFF) && data.get(at + 1) == Some(&0xFF) {
@@ -338,9 +453,7 @@ pub(super) fn decode(
             0xC3 => {
                 let seg = segment(data, at)?;
                 let f = parse_frame(seg)?;
-                if f.width * f.height * f.components.len() > limit {
-                    return Err(invalid("frame larger than its tile"));
-                }
+                decode_rows = rows(&f.header())?;
                 frame = Some(f);
                 at += seg.len() + 2;
             }
@@ -373,12 +486,16 @@ pub(super) fn decode(
                         return Err(invalid("scan component order"));
                     }
                     let id = (seg[2 + 2 * c] >> 4) as usize;
-                    huff.push(
-                        tables
-                            .get(id)
-                            .and_then(Option::as_ref)
-                            .ok_or_else(|| invalid("missing Huffman table"))?,
-                    );
+                    let table = tables
+                        .get(id)
+                        .and_then(Option::as_ref)
+                        .ok_or_else(|| invalid("missing Huffman table"))?;
+                    let copies = if c == 0 {
+                        frame.luma.0 * frame.luma.1
+                    } else {
+                        1
+                    };
+                    huff.extend(std::iter::repeat_n(table, copies));
                 }
                 let predictor = seg[1 + 2 * n];
                 let pt = (seg[3 + 2 * n] & 0x0F) as u32;
@@ -386,7 +503,16 @@ pub(super) fn decode(
                     return Err(invalid("scan header"));
                 }
                 let bits = Bits::new(data, at + seg.len() + 2);
-                return scan(frame, &huff, predictor, pt, restart, bits, &mut row);
+                let shape = Shape {
+                    units: frame.header().units_per_row(),
+                    rows: decode_rows,
+                    chain: if frame.header().subsampled() {
+                        frame.luma.0 * frame.luma.1
+                    } else {
+                        0
+                    },
+                };
+                return scan(frame, shape, &huff, predictor, pt, restart, bits, &mut row);
             }
             0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => return Err(invalid("unexpected marker")),
             _ => at += segment(data, at)?.len() + 2,
@@ -394,8 +520,18 @@ pub(super) fn decode(
     }
 }
 
+/// What `scan` decodes: `rows` rows of `units` units, the first `chain`
+/// samples of each unit being chained luma (0 for a plain frame).
+struct Shape {
+    units: usize,
+    rows: usize,
+    chain: usize,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn scan(
     frame: &Frame,
+    shape: Shape,
     huff: &[&Huffman],
     predictor: u8,
     pt: u32,
@@ -403,8 +539,8 @@ fn scan(
     mut bits: Bits,
     row: &mut impl FnMut(usize, &[u16]),
 ) -> Result<(), PsdError> {
-    let n = frame.components.len();
-    let stride = frame.width * n;
+    let n = huff.len();
+    let stride = shape.units * n;
     let default = 1i32 << (frame.precision - pt - 1);
     let mut prev = vec![0u16; stride];
     let mut cur = vec![0u16; stride];
@@ -412,8 +548,10 @@ fn scan(
     let mut first_line = true;
     let mut use_default = true;
     let mut left_in_interval = restart;
-    for y in 0..frame.height {
-        for x in 0..frame.width {
+    // The last luma sample decoded, LibRaw's `spred`.
+    let mut chained = 0i32;
+    for y in 0..shape.rows {
+        for x in 0..shape.units {
             if restart > 0 {
                 if left_in_interval == 0 {
                     bits.restart()?;
@@ -425,14 +563,18 @@ fn scan(
             }
             for (c, table) in huff.iter().enumerate() {
                 let i = x * n + c;
-                let pred = if use_default {
+                let in_chain = c < shape.chain && (x > 0 || c > 0);
+                let pred = if in_chain && (first_line || x == 0) {
+                    chained
+                } else if use_default {
                     default
                 } else if first_line {
                     cur[i - n] as i32
                 } else if x == 0 {
                     prev[i] as i32
                 } else {
-                    let (ra, rb, rc) = (cur[i - n] as i32, prev[i] as i32, prev[i - n] as i32);
+                    let ra = if in_chain { chained } else { cur[i - n] as i32 };
+                    let (rb, rc) = (prev[i] as i32, prev[i - n] as i32);
                     match predictor {
                         1 => ra,
                         2 => rb,
@@ -444,6 +586,9 @@ fn scan(
                     }
                 };
                 let value = (pred + diff(&mut bits, table)?) as u16;
+                if c < shape.chain {
+                    chained = value as i32;
+                }
                 cur[i] = value;
                 out[i] = value << pt;
             }

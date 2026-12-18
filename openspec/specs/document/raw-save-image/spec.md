@@ -75,6 +75,8 @@ Linear Image says:
   `LossyJpeg` encoding.
 - A linear DNG source (a lossy DNG among them), which has no mosaic. Its
   camera RGB is written as read.
+- A Canon sRAW or mRAW CR2, which has no mosaic. Its camera RGB is written
+  as read.
 
 The file SHALL be written under a temporary name in the target folder and
 renamed into place.
@@ -118,6 +120,11 @@ renamed into place.
 
 - **WHEN** a DNG open's dialog clicks Save Image and Save Options is accepted with Use Lossy Compression checked
 - **THEN** the written file's image IFD has compression 34892
+
+#### Scenario: An sRAW saves linear [raw_save_sraw_linear]
+
+- **WHEN** a pending raw from a synthetic EOS 7D sRAW2 CR2 is saved without Convert to Linear Image
+- **THEN** `read_linear_dng` of the output equals the sRAW's camera RGB as `read_cr2_sraw` reads it
 
 ### Requirement: A save never overwrites the source or a file without asking
 

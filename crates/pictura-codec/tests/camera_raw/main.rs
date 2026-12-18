@@ -11,6 +11,7 @@ mod dng_writer_oracle;
 mod raw_arw;
 mod raw_camera_matrices;
 mod raw_cr2;
+mod raw_cr2_sraw;
 mod raw_cr3;
 mod raw_cr3_colour;
 mod raw_develop;

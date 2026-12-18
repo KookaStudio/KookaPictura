@@ -608,7 +608,12 @@ gaps are the CS6 Extended 3D object and camera tools.
       `scripts/gen-camera-matrices.py`,
       `crates/pictura-codec/src/dng/camera_matrices.rs`.
 - [ ] Colour for the Canon EOS 1100D (Rebel T3, Kiss X50) (#1874)
-- [ ] Decode Canon sRAW / mRAW CR2 files (#1875)
+- [x] **Canon sRAW / mRAW CR2 decode** — small raws (subsampled YCbCr
+      lossless JPEG) read as camera RGB without a demosaic, ported from
+      LibRaw and checked sample-exact against it on 33 files from 16 bodies;
+      they open in Pictura Raw with their body's colour (bodies without
+      colour stay refused) and Save Image writes them as linear DNGs (#1875).
+      `crates/pictura-codec/src/dng/cr2_sraw.rs`.
 - [x] **Sony ILCE-6300 colour** — approximate camera JPEG fit, checked against an
       independent CC0 RAW capture (#1525).
 - [ ] Colour for the remaining 89 Sony bodies (#1795)

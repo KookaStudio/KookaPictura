@@ -10,11 +10,11 @@ use rayon::prelude::*;
 use crate::error::PsdError;
 use crate::probe::ImageBudget;
 
-use super::linear::is_linear_dng;
+use super::linear::{is_linear_raw, read_linear_raw};
 use super::tiff::Tiff;
 use super::{
-    as_shot_transform, demosaic, read_linear_dng, read_raw, to_pro_photo, white_balance_transform,
-    CameraRgb, DemosaicMethod, DngColor, DngCrop, WhiteBalance,
+    as_shot_transform, demosaic, read_raw, to_pro_photo, white_balance_transform, CameraRgb,
+    DemosaicMethod, DngColor, DngCrop, WhiteBalance,
 };
 
 const XMP: u16 = 700;
@@ -66,10 +66,10 @@ pub struct DevelopedRgb {
 
 /// Reads any supported raw container, maps its colour before the (costly)
 /// demosaic so an unsupported camera fails early, then demosaics with AHD.
-/// A linear DNG is already camera RGB and skips the demosaic.
+/// A linear DNG or a Canon sRAW is already camera RGB and skips the demosaic.
 pub fn decode_raw_source(bytes: &[u8], budget: &ImageBudget) -> Result<RawSource, PsdError> {
-    if is_linear_dng(bytes) {
-        let linear = read_linear_dng(bytes, budget)?;
+    if is_linear_raw(bytes) {
+        let linear = read_linear_raw(bytes, budget)?;
         let as_shot = as_shot_transform(&linear.color)
             .map_err(|error| colour_refusal(&linear.make, &linear.model, error))?
             .white_balance;

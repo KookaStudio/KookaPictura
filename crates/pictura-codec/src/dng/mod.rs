@@ -25,6 +25,7 @@ mod camera_matrices;
 mod cfa_colors;
 mod codecs;
 mod cr2;
+mod cr2_sraw;
 mod cr3;
 mod crx;
 mod crx_lines;
@@ -57,12 +58,13 @@ pub use camera_color::{
     WhiteBalance,
 };
 use codecs::Format;
+pub use cr2_sraw::{is_cr2_sraw, read_cr2_sraw};
 pub use demosaic::{demosaic, CameraRgb, DemosaicMethod};
 pub use develop::{
     decode_raw_source, develop_raw, downscale_camera, raw_xmp, DevelopedRgb, RawLook, RawSource,
 };
 use levels::{Area, Levels};
-pub use linear::{is_linear_dng, read_linear_dng, LinearDng};
+pub use linear::{is_linear_dng, is_linear_raw, read_linear_dng, read_linear_raw, LinearDng};
 use tiff::{Ifd, Order, Tiff};
 pub use vendor::{
     raw_exif, raw_ifd0_offset, read_raw, sniff_raw, sniff_raw_ifd0, sniff_raw_prefix, RawFormat,

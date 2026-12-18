@@ -25,6 +25,10 @@ pub struct Cr2 {
     /// 4 (LONG, one word per value) or 1 (BYTE pairs and one stray byte, an
     /// odd count).
     pub color_data_type: u16,
+    /// Further maker note entries (model ID, firmware).
+    pub note_tags: Vec<(u16, Val)>,
+    /// A ready-made raw strip in place of the plane's lossless JPEG (an sRAW).
+    pub strip: Option<Vec<u8>>,
 }
 
 impl Cr2 {
@@ -40,6 +44,8 @@ impl Cr2 {
             ifd0_tags: Vec::new(),
             color_data: None,
             color_data_type: 3,
+            note_tags: Vec::new(),
+            strip: None,
         }
     }
 }
@@ -92,6 +98,8 @@ pub fn cr2(spec: &Cr2) -> Vec<u8> {
         };
         note_tags.push((0x4001, val));
     }
+    note_tags.extend(spec.note_tags.iter().cloned());
+    note_tags.sort_by_key(|(tag, _)| *tag);
     let mut exif_tags = Vec::new();
     if !note_tags.is_empty() {
         let count = (2 + 12 * note_tags.len() + 4) as u32;
@@ -115,16 +123,17 @@ pub fn cr2(spec: &Cr2) -> Vec<u8> {
     };
     let ifd0_at = write_ifd(&mut out, &ifd0, false, false) as u32;
 
-    let stream = sliced(plane, spec.slices);
-    let jpeg = ljpeg_encode::encode(
-        &stream,
-        plane.width * spec.rows_per_frame_row / spec.components,
-        plane.height / spec.rows_per_frame_row,
-        spec.components,
-        spec.precision,
-        1,
-        0,
-    );
+    let jpeg = spec.strip.clone().unwrap_or_else(|| {
+        ljpeg_encode::encode(
+            &sliced(plane, spec.slices),
+            plane.width * spec.rows_per_frame_row / spec.components,
+            plane.height / spec.rows_per_frame_row,
+            spec.components,
+            spec.precision,
+            1,
+            0,
+        )
+    });
     let mut raw_tags = vec![(259, Val::Short(vec![spec.compression]))];
     if spec.rows_per_frame_row > 1 {
         raw_tags.push((256, Val::Short(vec![plane.width as u16])));

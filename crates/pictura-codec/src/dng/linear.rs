@@ -4,6 +4,7 @@
 
 use rayon::prelude::*;
 
+use super::cr2_sraw::{is_cr2_sraw, read_cr2_sraw};
 use super::levels::{level, Area};
 use super::tiff::Tiff;
 use super::{
@@ -48,6 +49,21 @@ pub fn is_linear_dng(bytes: &[u8]) -> bool {
         };
         tags.uint(PHOTOMETRIC).ok().flatten() == Some(PHOTOMETRIC_LINEAR_RAW)
     })
+}
+
+/// Whether `bytes` is camera RGB without a mosaic: a linear DNG, or a Canon
+/// sRAW CR2 (#1875).
+pub fn is_linear_raw(bytes: &[u8]) -> bool {
+    is_linear_dng(bytes) || is_cr2_sraw(bytes)
+}
+
+/// Reads a linear DNG or a Canon sRAW CR2 as camera RGB.
+pub fn read_linear_raw(bytes: &[u8], budget: &ImageBudget) -> Result<LinearDng, PsdError> {
+    if is_cr2_sraw(bytes) {
+        read_cr2_sraw(bytes, budget)
+    } else {
+        read_linear_dng(bytes, budget)
+    }
 }
 
 /// One value, or one per sample.

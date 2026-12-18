@@ -1,7 +1,7 @@
 //! Save Image (`document/raw-save-image`, #402): the worker's output, its
 //! refusals and cancellation, and the default name, on the minimal DNG of
 //! `tests.rs`, a minimal SuperCCD RAF (#1621), and a CMYG and a lossy save,
-//! and a lossy source saved again (#1796).
+//! and a lossy source saved again (#1796), and a Canon sRAW (#1875).
 
 use super::imp::PendingRaw;
 use super::save_dng::{
@@ -376,4 +376,113 @@ fn cancelled_save_leaves_no_file() {
         Ok(DngOutcome::Cancelled)
     );
     assert_eq!(listing(&dir), before);
+}
+
+/// Little-endian IFD entries `(tag, type, count, value bytes)`; values over
+/// four bytes are appended after the IFD.
+fn ifd_at(out: &mut Vec<u8>, entries: &[(u16, u16, u32, Vec<u8>)]) -> u32 {
+    let at = out.len() as u32;
+    let mut extra_at = at + 2 + 12 * entries.len() as u32 + 4;
+    let mut extra: Vec<u8> = Vec::new();
+    out.extend((entries.len() as u16).to_le_bytes());
+    for (tag, typ, count, value) in entries {
+        out.extend(tag.to_le_bytes());
+        out.extend(typ.to_le_bytes());
+        out.extend(count.to_le_bytes());
+        if value.len() <= 4 {
+            let mut inline = value.clone();
+            inline.resize(4, 0);
+            out.extend(inline);
+        } else {
+            out.extend(extra_at.to_le_bytes());
+            extra.extend(value);
+            extra_at += value.len() as u32;
+        }
+    }
+    out.extend(0u32.to_le_bytes());
+    out.extend(extra);
+    at
+}
+
+/// A 16 × 4 EOS 7D sRAW2 CR2 (#1875) whose every lossless JPEG difference is
+/// zero under a one-code Huffman table: flat grey luma, zero chroma.
+fn sraw_cr2() -> Vec<u8> {
+    let mut out = b"II*\0\0\0\0\0CR\x02\0\0\0\0\0".to_vec();
+    let mut color = vec![0u16; 1337];
+    color[0] = 7;
+    color[63..67].copy_from_slice(&[2166, 1024, 1024, 1524]);
+    color[0x4E..0x52].copy_from_slice(&[512; 4]);
+    let note = ifd_at(
+        &mut out,
+        &[
+            (0x0010, 4, 1, 0x8000_0250u32.to_le_bytes().to_vec()),
+            (
+                0x4001,
+                3,
+                1337,
+                color.iter().flat_map(|w| w.to_le_bytes()).collect(),
+            ),
+        ],
+    );
+    let note_len = out.len() as u32 - note;
+    let exif = ifd_at(
+        &mut out,
+        &[(0x927C, 7, note_len, note.to_le_bytes().to_vec())],
+    );
+    let ifd0 = ifd_at(
+        &mut out,
+        &[
+            (271, 2, 6, b"Canon\0".to_vec()),
+            (272, 2, 13, b"Canon EOS 7D\0".to_vec()),
+            (34665, 4, 1, exif.to_le_bytes().to_vec()),
+        ],
+    );
+    let mut jpeg = vec![0xFF, 0xD8];
+    for id in [0u8, 1] {
+        jpeg.extend([0xFF, 0xC4, 0, 20, id, 1]);
+        jpeg.extend([0u8; 15]);
+        jpeg.push(0);
+    }
+    jpeg.extend([0xFF, 0xC3, 0, 17, 15, 0, 4, 0, 16, 3]);
+    jpeg.extend([1, 0x21, 0, 2, 0x11, 0, 3, 0x11, 0]);
+    jpeg.extend([0xFF, 0xDA, 0, 12, 3, 1, 0x00, 2, 0x10, 3, 0x10, 1, 0, 0]);
+    jpeg.extend([0u8; 16]);
+    jpeg.extend([0xFF, 0xD9]);
+    let strip = out.len() as u32;
+    out.extend(&jpeg);
+    let raw = ifd_at(
+        &mut out,
+        &[
+            (259, 3, 1, 6u16.to_le_bytes().to_vec()),
+            (273, 4, 1, strip.to_le_bytes().to_vec()),
+            (279, 4, 1, (jpeg.len() as u32).to_le_bytes().to_vec()),
+        ],
+    );
+    out[4..8].copy_from_slice(&ifd0.to_le_bytes());
+    out[12..16].copy_from_slice(&raw.to_le_bytes());
+    out
+}
+
+// raw_save_sraw_linear
+#[test]
+fn sraw_saves_linear() {
+    let dir = temp_dir();
+    let bytes = sraw_cr2();
+    let budget = ImageBudget::default();
+    let source = pictura_codec::read_cr2_sraw(&bytes, &budget).expect("the sRAW reads");
+    let path = write(&dir, "small.cr2", &bytes);
+    let pending = pending_with(&path, &stores(&dir, StoreKind::Database));
+    let target = dir.join("out.dng");
+    assert_eq!(
+        save(
+            &pending,
+            pending.seed.clone(),
+            options(target.clone(), PreviewSize::None, false, false),
+            false
+        ),
+        Ok(DngOutcome::Written)
+    );
+    let out = std::fs::read(&target).unwrap();
+    let written = pictura_codec::read_linear_dng(&out, &budget).expect("a linear DNG");
+    assert_eq!(written.camera, source.camera);
 }
