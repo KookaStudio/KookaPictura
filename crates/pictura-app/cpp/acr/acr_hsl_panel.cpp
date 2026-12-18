@@ -63,6 +63,7 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
     column->addWidget(subtabs);
 
     auto* gray = new QWidget(this);
+    gray_ = gray;
     auto* grayCol = new QVBoxLayout(gray);
     grayCol->setContentsMargins(0, 0, 0, 0);
     addSection(grayCol, tr("Grayscale Mix"));
@@ -95,6 +96,14 @@ AcrHslPanel::AcrHslPanel(AcrSettings* settings, QWidget* parent)
     column->addWidget(defaultButton);
 
     column->addStretch(1);
+}
+
+void AcrHslPanel::reloadFromSettings()
+{
+    AcrPanel::reloadFromSettings();
+    if (gray_) {
+        gray_->setVisible(settings_->boolValue(acr::GrayScale, false));
+    }
 }
 
 } // namespace pictura

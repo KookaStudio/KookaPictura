@@ -51,4 +51,19 @@ AcrEffectsPanel::AcrEffectsPanel(AcrSettings* settings, QWidget* parent)
     column->addStretch(1);
 }
 
+void AcrEffectsPanel::reloadFromSettings()
+{
+    AcrPanel::reloadFromSettings();
+    auto* style = findChild<QComboBox*>(QStringLiteral("acrPcvStyle"));
+    auto* amount = findChild<AcrSlider*>(QString::fromLatin1(acr::PcvAmount));
+    if (style) {
+        style->blockSignals(true);
+        style->setCurrentIndex(qBound(0, settings_->intValue(acr::PcvStyle, 0), 2));
+        style->blockSignals(false);
+        if (amount) {
+            style->setEnabled(amount->value() != 0.0);
+        }
+    }
+}
+
 } // namespace pictura

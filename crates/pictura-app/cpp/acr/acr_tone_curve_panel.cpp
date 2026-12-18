@@ -324,4 +324,30 @@ void AcrToneCurvePanel::setPreviewImage(const QImage& image)
     }
 }
 
+void AcrToneCurvePanel::reloadFromSettings()
+{
+    AcrPanel::reloadFromSettings();
+    if (graph_) {
+        const auto* splitShadow = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitShadow));
+        const auto* splitMid = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitMid));
+        const auto* splitHighlight = findChild<AcrSlider*>(QString::fromLatin1(acr::SplitHighlight));
+        if (splitShadow && splitMid && splitHighlight) {
+            graph_->setRegions(splitShadow->value() / 100.0, splitMid->value() / 100.0,
+                               splitHighlight->value() / 100.0);
+        }
+    }
+    auto* channel = findChild<QComboBox*>(QStringLiteral("acrChannel"));
+    auto* editor = findChild<CurveWidget*>(QStringLiteral("acrCurveWidget"));
+    auto* curve = findChild<QComboBox*>(QStringLiteral("acrCurve"));
+    if (curve) {
+        curve->blockSignals(true);
+        curve->setCurrentIndex(0);
+        curve->blockSignals(false);
+    }
+    if (channel && editor) {
+        const QList<int> stored = settings_->curveValue(curveKeyForChannel(channel->currentText()));
+        editor->setPointsText(curveText(stored.isEmpty() ? QList<int>({0, 0, 255, 255}) : stored));
+    }
+}
+
 } // namespace pictura

@@ -50,6 +50,8 @@ public:
     // so a wide kelvin range keeps daylight off the end of the track. Needs a
     // positive minimum.
     void setReciprocalScale(bool reciprocal);
+    void setDefaultValue(double value) { defaultValue_ = value; }
+    double defaultValue() const { return defaultValue_; }
     double minimum() const { return min_; }
     double maximum() const { return max_; }
 
@@ -76,6 +78,7 @@ private:
     double min_ = 0.0;
     double max_ = 100.0;
     double value_ = 0.0;
+    double defaultValue_ = 0.0;
     int decimals_ = 0;
     QList<QColor> ramp_;
     bool dragging_ = false;
@@ -100,6 +103,15 @@ public:
     double high() const;
     void setValues(double lo, double hi);
     void setRamp(const QList<QColor>& stops);
+    void setBinding(const QByteArray& highKey, double defaultLo, double defaultHi)
+    {
+        highKey_ = highKey;
+        defaultLo_ = defaultLo;
+        defaultHi_ = defaultHi;
+    }
+    QByteArray highKey() const { return highKey_; }
+    double defaultLow() const { return defaultLo_; }
+    double defaultHigh() const { return defaultHi_; }
 
 signals:
     void valueChanged();
@@ -120,6 +132,9 @@ private:
     double max_ = 360.0;
     double lo_ = 0.0;
     double hi_ = 360.0;
+    double defaultLo_ = 0.0;
+    double defaultHi_ = 360.0;
+    QByteArray highKey_;
     int decimals_ = 0;
     QList<QColor> ramp_;
     int dragging_ = -1;
@@ -137,12 +152,17 @@ public:
 
     QString value() const;
     void setValue(const QString& value);
+    void setDefaultValue(const QString& value) { defaultValue_ = value; }
+    void setEnumItems(const QList<AcrEnumItem>& items) { enumItems_ = items; }
+    void reloadFromStored(const QByteArray& raw);
 
 signals:
     void valueChanged();
 
 private:
     QComboBox* combo_ = nullptr;
+    QList<AcrEnumItem> enumItems_;
+    QString defaultValue_;
 };
 
 // A plain checkbox row.
@@ -153,12 +173,16 @@ public:
     explicit AcrCheck(const QString& label, bool checked, QWidget* parent = nullptr);
 
     void setChecked(bool checked);
+    void reloadChecked(bool checked);
+    void setDefaultChecked(bool checked) { defaultChecked_ = checked; }
+    bool defaultChecked() const { return defaultChecked_; }
 
 signals:
     void toggled(bool checked);
 
 private:
     QCheckBox* box_ = nullptr;
+    bool defaultChecked_ = false;
 };
 
 // A bold, centred section caption followed by a rule, drawn by `addSection`.
@@ -187,9 +211,11 @@ public:
                        bool defaultValue = false);
     void addSection(QVBoxLayout* column, const QString& text);
     void addSeparator(QVBoxLayout* column);
+    virtual void reloadFromSettings();
 
 signals:
     void changed();
+    void settingsReplaced();
 
 protected:
     AcrSettings* settings_ = nullptr;

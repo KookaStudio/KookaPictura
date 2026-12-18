@@ -449,6 +449,13 @@ void AcrCheck::setChecked(bool checked)
     box_->setChecked(checked);
 }
 
+void AcrCheck::reloadChecked(bool checked)
+{
+    const bool blocked = box_->blockSignals(true);
+    box_->setChecked(checked);
+    box_->blockSignals(blocked);
+}
+
 QLabel* acrSection(const QString& text, QWidget* parent)
 {
     auto* label = new QLabel(text, parent);
@@ -472,6 +479,7 @@ AcrSlider* AcrPanel::addSlider(QVBoxLayout* column, const QByteArray& key, const
     const double value = stored.isEmpty() ? defaultValue : stored.toDouble();
     auto* slider = new AcrSlider(label, minimum, maximum, value, decimals, this);
     slider->setObjectName(QString::fromLatin1(key));
+    slider->setDefaultValue(defaultValue);
     slider->setRamp(ramp);
     connect(slider, &AcrSlider::valueChanged, this, [this, key, slider, decimals]() {
         if (decimals == 0) {
@@ -497,6 +505,7 @@ AcrRangeSlider* AcrPanel::addRangeSlider(QVBoxLayout* column, const QByteArray& 
     const double hi = storedHi.isEmpty() ? defaultHi : storedHi.toDouble();
     auto* slider = new AcrRangeSlider(label, minimum, maximum, lo, hi, decimals, this);
     slider->setObjectName(QString::fromLatin1(keyLo));
+    slider->setBinding(keyHi, defaultLo, defaultHi);
     slider->setRamp(ramp);
     connect(slider, &AcrRangeSlider::valueChanged, this, [this, keyLo, keyHi, slider, decimals]() {
         if (decimals == 0) {
@@ -518,6 +527,7 @@ AcrCombo* AcrPanel::addCombo(QVBoxLayout* column, const QByteArray& key, const Q
     const QString value = settings_->textValue(key, defaultValue);
     auto* combo = new AcrCombo(label, items, value, this);
     combo->setObjectName(QString::fromLatin1(key));
+    combo->setDefaultValue(defaultValue);
     connect(combo, &AcrCombo::valueChanged, this, [this, key, combo]() {
         settings_->setText(key, combo->value());
         emit changed();
@@ -544,6 +554,10 @@ AcrCombo* AcrPanel::addEnumCombo(QVBoxLayout* column, const QByteArray& key, con
     }
     auto* combo = new AcrCombo(label, labels, value, this);
     combo->setObjectName(QString::fromLatin1(key));
+    combo->setEnumItems(items);
+    if (!items.isEmpty()) {
+        combo->setDefaultValue(items.first().label);
+    }
     connect(combo, &AcrCombo::valueChanged, this, [this, key, combo, items]() {
         for (const AcrEnumItem& item : items) {
             if (item.label == combo->value()) {
@@ -563,6 +577,7 @@ AcrCheck* AcrPanel::addCheck(QVBoxLayout* column, const QByteArray& key, const Q
     const bool checked = settings_->boolValue(key, defaultValue);
     auto* check = new AcrCheck(label, checked, this);
     check->setObjectName(QString::fromLatin1(key));
+    check->setDefaultChecked(defaultValue);
     connect(check, &AcrCheck::toggled, this, [this, key](bool on) {
         settings_->setBool(key, on);
         emit changed();
@@ -583,6 +598,68 @@ void AcrPanel::addSeparator(QVBoxLayout* column)
     line->setFrameShape(QFrame::HLine);
     line->setFrameShadow(QFrame::Plain);
     column->addWidget(line);
+}
+
+void AcrCombo::reloadFromStored(const QByteArray& raw)
+{
+    const auto assign = [this](const QString& text) {
+        const bool blocked = combo_->blockSignals(true);
+        setValue(text);
+        combo_->blockSignals(blocked);
+    };
+    if (!raw.isEmpty()) {
+        for (const AcrEnumItem& item : enumItems_) {
+            if (item.code == raw) {
+                assign(item.label);
+                return;
+            }
+        }
+        if (enumItems_.isEmpty()) {
+            assign(QString::fromUtf8(raw));
+            return;
+        }
+    }
+    if (!defaultValue_.isEmpty()) {
+        assign(defaultValue_);
+    } else if (combo_ && combo_->count() > 0) {
+        const bool blocked = combo_->blockSignals(true);
+        combo_->setCurrentIndex(0);
+        combo_->blockSignals(blocked);
+    }
+}
+
+void AcrPanel::reloadFromSettings()
+{
+    if (!settings_) {
+        return;
+    }
+    for (AcrSlider* slider : findChildren<AcrSlider*>()) {
+        const QByteArray key = slider->objectName().toLatin1();
+        const QByteArray raw = settings_->raw(key);
+        if (raw.isEmpty()) {
+            slider->setValue(slider->defaultValue());
+            continue;
+        }
+        bool ok = false;
+        const double value = raw.toDouble(&ok);
+        if (ok) {
+            slider->setValue(value);
+        }
+    }
+    for (AcrRangeSlider* slider : findChildren<AcrRangeSlider*>()) {
+        const QByteArray loRaw = settings_->raw(slider->objectName().toLatin1());
+        const QByteArray hiRaw = settings_->raw(slider->highKey());
+        const double lo = loRaw.isEmpty() ? slider->defaultLow() : loRaw.toDouble();
+        const double hi = hiRaw.isEmpty() ? slider->defaultHigh() : hiRaw.toDouble();
+        slider->setValues(lo, hi);
+    }
+    for (AcrCombo* combo : findChildren<AcrCombo*>()) {
+        combo->reloadFromStored(settings_->raw(combo->objectName().toLatin1()));
+    }
+    for (AcrCheck* check : findChildren<AcrCheck*>()) {
+        const QByteArray raw = settings_->raw(check->objectName().toLatin1());
+        check->reloadChecked(raw.isEmpty() ? check->defaultChecked() : raw.toInt() != 0);
+    }
 }
 
 } // namespace pictura

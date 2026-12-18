@@ -49,18 +49,31 @@ impl LightKernel {
             }
         }
         if let Some([hi, sh, wh, bl]) = self.bands {
-            // ponytail: weighted tone-band lifts, not PV2012's closed curves.
+            // ponytail: weighted tone-band gains, not PV2012's closed curves.
+            // Shadow and highlight weights vanish at the endpoints so a
+            // positive Shadows slider does not lift pure black into a wash.
             let y = ((rgb[0] + rgb[1] + rgb[2]) / 3.0).clamp(0.0, 1.0);
-            let adj = hi * 0.5 * y * y
-                + sh * 0.5 * (1.0 - y) * (1.0 - y)
-                + wh * 0.25 * y
-                + bl * 0.25 * (1.0 - y);
+            let shadows_w = if y < 0.5 {
+                8.0 * y * (1.0 - 2.0 * y)
+            } else {
+                0.0
+            };
+            let highlights_w = smoothstep(0.45, 0.9, y);
+            let whites_w = smoothstep(0.5, 1.0, y);
+            let blacks_w = 1.0 - smoothstep(0.0, 0.5, y);
+            let whites_gain = 1.0 + wh * 0.35 * whites_w;
+            let adj = sh * 0.25 * shadows_w + hi * 0.25 * highlights_w + bl * 0.12 * blacks_w;
             for x in &mut rgb {
-                *x = (*x + adj).clamp(0.0, 1.0);
+                *x = (*x * whites_gain + adj).clamp(0.0, 1.0);
             }
         }
         rgb
     }
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Refuse a non-finite or out-of-range control.

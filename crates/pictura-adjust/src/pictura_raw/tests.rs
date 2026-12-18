@@ -132,6 +132,43 @@ fn clarity_boosts_local_contrast() {
 }
 
 #[test]
+fn tone_bands_do_not_wash_black_or_highlights() {
+    let input = rgb_grid(&[
+        [0, 0, 0],
+        [64, 64, 64],
+        [128, 128, 128],
+        [224, 224, 224],
+        [255, 255, 255],
+    ]);
+    let out = render_pictura_raw(
+        &input,
+        &settings_with(|s| {
+            s.basic.highlights = Some(-33.0);
+            s.basic.shadows = Some(28.0);
+            s.basic.whites = Some(0.0);
+            s.basic.blacks = Some(-19.0);
+        }),
+    )
+    .unwrap();
+    assert_eq!(px(&out, 0), [0, 0, 0], "a shadow lift leaves pure black");
+    assert!(
+        px(&out, 1)[0] > 64,
+        "the shadow band still lifts lower midtones: {:?}",
+        px(&out, 1)
+    );
+    assert!(
+        px(&out, 3)[0] < 224,
+        "negative highlights pull the upper tones down: {:?}",
+        px(&out, 3)
+    );
+    assert!(
+        px(&out, 4)[0] < 255,
+        "the highlight band spares white no more than a real tone range: {:?}",
+        px(&out, 4)
+    );
+}
+
+#[test]
 fn vibrance_increases_saturation_and_is_deterministic() {
     let input = rgb_grid(&[[130, 150, 130], [130, 150, 130]]);
     let settings = settings_with(|s| s.basic.vibrance = Some(70.0));

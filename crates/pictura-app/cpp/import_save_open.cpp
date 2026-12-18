@@ -599,7 +599,7 @@ void ImportSaveCoordinator::developRawOpen(PictureView* view, bool interactive)
         const quint64 token = documents_.docAt(index)->token;
         PicturaRawDialog dialog(view,
                                 AcrAsShot{raw_as_shot_temperature(*view), raw_as_shot_tint(*view)},
-                                settings, dialogParent_);
+                                settings, dialogParent_, name, QStringLiteral("Background"));
         dialog.setDialogRunner([this](QDialog& nested) { return runImportDialog(nested); });
         const bool dng = raw_source_is_dng(*view);
         for (;;) {

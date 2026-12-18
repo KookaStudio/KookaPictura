@@ -115,6 +115,7 @@ const AS_SHOT_NEUTRAL: u16 = 50728;
 const BASELINE_EXPOSURE: u16 = 50730;
 const CALIBRATION_ILLUMINANT: [u16; 2] = [50778, 50779];
 const ACTIVE_AREA: u16 = 50829;
+const PROFILE_TONE_CURVE: u16 = 50940;
 const FORWARD_MATRIX: [u16; 2] = [50964, 50965];
 
 const PHOTOMETRIC_CFA: u64 = 32803;
@@ -153,6 +154,9 @@ pub struct DngColor {
     pub as_shot_neutral: Option<[f64; 3]>,
     pub analog_balance: Option<[f64; 3]>,
     pub baseline_exposure: f64,
+    /// The embedded camera profile's optional `ProfileToneCurve` (tag 50940),
+    /// as `(linear input, linear output)` pairs in 0..=1.
+    pub profile_tone_curve: Option<Vec<[f64; 2]>>,
 }
 
 /// A DNG's full-resolution CFA plane and the tags the later stages need.
@@ -629,6 +633,29 @@ fn baseline_exposure(ifd0: &Tags) -> Result<f64, PsdError> {
         .unwrap_or(0.0))
 }
 
+fn profile_tone_curve(ifd0: &Tags) -> Result<Option<Vec<[f64; 2]>>, PsdError> {
+    let Some(values) = ifd0.reals(PROFILE_TONE_CURVE)? else {
+        return Ok(None);
+    };
+    if values.len() < 4 || !values.len().is_multiple_of(2) {
+        return Ok(None);
+    }
+    let mut points = Vec::with_capacity(values.len() / 2);
+    for pair in values.as_chunks::<2>().0 {
+        let [x, y] = *pair;
+        if !(0.0..=1.0).contains(&x) || !y.is_finite() {
+            return Ok(None);
+        }
+        if let Some(previous) = points.last() {
+            if x <= previous[0] {
+                return Ok(None);
+            }
+        }
+        points.push([x, y.clamp(0.0, 1.0)]);
+    }
+    Ok((points.len() >= 2).then_some(points))
+}
+
 fn color(ifd0: &Tags) -> Result<DngColor, PsdError> {
     let pair = |tags: [u16; 2]| -> Result<[Option<[f64; 9]>; 2], PsdError> {
         Ok([ifd0.fixed(tags[0])?, ifd0.fixed(tags[1])?])
@@ -641,6 +668,7 @@ fn color(ifd0: &Tags) -> Result<DngColor, PsdError> {
         as_shot_neutral: ifd0.fixed(AS_SHOT_NEUTRAL)?,
         analog_balance: ifd0.fixed(ANALOG_BALANCE)?,
         baseline_exposure: baseline_exposure(ifd0)?,
+        profile_tone_curve: profile_tone_curve(ifd0)?,
     })
 }
 

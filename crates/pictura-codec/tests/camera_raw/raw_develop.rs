@@ -224,6 +224,22 @@ fn baseline_exposure_scales_linear_light() {
 }
 
 #[test]
+fn profile_tone_curve_maps_linear_pro_photo() {
+    let mut curved = look(4, 4);
+    curved.color.profile_tone_curve = Some(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]);
+    let out = develop_raw(uniform(4, 4, 0.5), &curved, as_shot()).unwrap();
+    let want = srgb_encode(0.25) * 65535.0;
+    for px in out.rgb.as_chunks::<3>().0.iter() {
+        for &channel in px {
+            assert!(
+                (f64::from(channel) - want).abs() <= 0.01 * 65535.0,
+                "{px:?} vs {want}"
+            );
+        }
+    }
+}
+
+#[test]
 fn default_crop_is_applied() {
     let mut camera = uniform(12, 10, 0.1);
     let marked = (12 + 2) * 3;
