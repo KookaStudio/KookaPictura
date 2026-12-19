@@ -41,7 +41,7 @@ pub(super) fn apply_shape_appearance(layer: &mut Layer, spec: &ShapeSpec, foregr
     stroke.width as i32
 }
 
-pub(super) fn shape_replace_active_outline_and_clear_work_path(
+pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
     mut view: Pin<&mut PictureView>,
     coords: &[f64],
 ) -> bool {
