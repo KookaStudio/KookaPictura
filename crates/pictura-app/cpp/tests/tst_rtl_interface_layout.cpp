@@ -11,6 +11,7 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSplitter>
+#include <QtWidgets/QTabBar>
 
 #include "blur_gallery_canvas.h"
 #include "canvas_scrollbars.h"
@@ -22,6 +23,7 @@
 #include "preferences.h"
 #include "panels/numeric_field.h"
 #include "panels/panel_column.h"
+#include "panels/panel_group.h"
 #include "qt_test_support.h"
 
 using namespace pictura;
@@ -36,10 +38,47 @@ private slots:
     void fallbackDirection();
     void selfTestDirection();
     void chromeMirrors();
+    void mirroredPanelTabDrop();
     void canvasInvariant();
     void mixedDirection();
     void numericLocale();
 };
+
+void RtlInterfaceLayoutTest::mirroredPanelTabDrop()
+{
+    PanelGroup group;
+    for (const auto& title : {QStringLiteral("First"), QStringLiteral("Second"),
+                              QStringLiteral("Third")}) {
+        group.addPanel(new QWidget(&group), title, QIcon());
+    }
+    group.setLayoutDirection(Qt::RightToLeft);
+    group.resize(320, 100);
+    group.show();
+    auto* bar = group.tabBar();
+    QVERIFY(bar);
+    QCOMPARE(bar->layoutDirection(), Qt::RightToLeft);
+    const QRect first = bar->tabRect(0);
+    const QRect second = bar->tabRect(1);
+    const QRect third = bar->tabRect(2);
+    QVERIFY(first.center().x() > second.center().x());
+    QVERIFY(second.center().x() > third.center().x());
+
+    for (int index = 0; index < bar->count(); ++index) {
+        const QRect tab = bar->tabRect(index);
+        const auto leading = bar->mapToGlobal(QPoint(tab.right(), tab.center().y()));
+        const auto trailing = bar->mapToGlobal(QPoint(tab.left(), tab.center().y()));
+        QCOMPARE(group.tabInsertionIndexAt(leading), index);
+        QCOMPARE(group.tabInsertionIndexAt(trailing), index + 1);
+        QCOMPARE(group.tabInsertionX(index), qMin(tab.right() + 1, bar->rect().right()));
+    }
+    QCOMPARE(group.tabInsertionX(bar->count()), third.left());
+
+    const int boundary = group.tabInsertionIndexAt(group.tabInsertionGlobalPointForTest(1));
+    QCOMPARE(boundary, 1);
+    group.insertPanel(new QWidget(&group), QStringLiteral("Dropped"), QIcon(), boundary);
+    QCOMPARE(group.titles(), (QStringList{QStringLiteral("First"), QStringLiteral("Dropped"),
+                                          QStringLiteral("Second"), QStringLiteral("Third")}));
+}
 
 void RtlInterfaceLayoutTest::importedRtl()
 {

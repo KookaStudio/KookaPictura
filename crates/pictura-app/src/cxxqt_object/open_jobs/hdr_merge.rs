@@ -30,6 +30,13 @@ pub struct HdrBracket(Result<Prepared, String>);
 
 pub struct HdrResult(Result<HdrMerge, String>);
 
+// The Qt preview worker reads these through shared ownership and may drop them.
+const _: fn() = || {
+    fn assert_shareable<T: Send + Sync>() {}
+    assert_shareable::<HdrBracket>();
+    assert_shareable::<HdrResult>();
+};
+
 fn prepare(paths: &[String]) -> Result<Prepared, String> {
     if !(3..=MAX_SOURCES).contains(&paths.len()) {
         return Err(format!("Select 3 to {MAX_SOURCES} exposure files."));

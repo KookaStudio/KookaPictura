@@ -48,3 +48,12 @@ The interface SHALL keep file paths and numeric measurements intelligible in tra
 #### Scenario: Numeric locale differs from UI language [rtl_numeric]
 - **WHEN** an RTL catalog is active under a comma-decimal numeric locale
 - **THEN** a numeric field accepts and displays the system decimal separator and preserves the same stored value
+
+### Requirement: Panel tab drops follow the mirrored order
+
+The shell SHALL resolve panel tab drops and show insertion indicators in the active interface direction.
+
+#### Scenario: Drop a panel at a mirrored tab boundary [rtl_panel_tab_drop]
+
+- **WHEN** a panel is dragged over a boundary between visible tabs in a right-to-left group
+- **THEN** the indicator SHALL mark that boundary and dropping SHALL place the panel there

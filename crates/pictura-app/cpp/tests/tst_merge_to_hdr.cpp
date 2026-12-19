@@ -18,7 +18,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QSemaphore>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QThreadPool>
 #include <QtCore/QTimer>
 #include <QtGui/QColor>
 #include <QtGui/QImage>
@@ -41,6 +43,7 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -82,6 +85,33 @@ bool writeUniformBracket(QTemporaryDir& dir, QStringList& paths, const QSize& si
     return true;
 }
 
+class PausedPreviewPool {
+public:
+    PausedPreviewPool()
+    {
+        pool_->setMaxThreadCount(1);
+        pool_->start([gate = gate_] { gate->acquire(); });
+    }
+
+    ~PausedPreviewPool()
+    {
+        resume();
+        pool_->setMaxThreadCount(previousThreads_);
+    }
+
+    void resume()
+    {
+        if (gate_) {
+            std::exchange(gate_, {})->release();
+        }
+    }
+
+private:
+    QThreadPool* const pool_ = QThreadPool::globalInstance();
+    const int previousThreads_ = pool_->maxThreadCount();
+    std::shared_ptr<QSemaphore> gate_ = std::make_shared<QSemaphore>();
+};
+
 void sendPreviewWheel(QWidget* target, const QPointF& pos, int delta)
 {
     QWheelEvent event(pos, target->mapToGlobal(pos.toPoint()), QPoint(), QPoint(0, delta),
@@ -101,7 +131,10 @@ private slots:
     void estimatesMissingExposure();
     void rtlExposureLabels();
     void wheelZoomStepsAndSyncsCombo();
+    void wheelZoomAnchorsAtCursor_data();
     void wheelZoomAnchorsAtCursor();
+    void coalescesPendingPreview();
+    void closesWithPendingPreview();
     void zoomLevelsFitAndResize();
     void sharpPreviewAtDisplayResolution();
     void addsCleanSavedDocuments();
@@ -434,8 +467,21 @@ void MergeToHdrTest::wheelZoomStepsAndSyncsCombo()
     QVERIFY(checked);
 }
 
+void MergeToHdrTest::wheelZoomAnchorsAtCursor_data()
+{
+    QTest::addColumn<bool>("rtl");
+    QTest::newRow("ltr") << false;
+    QTest::newRow("rtl") << true;
+}
+
 void MergeToHdrTest::wheelZoomAnchorsAtCursor()
 {
+    QFETCH(bool, rtl);
+    const auto previousDirection = qApp->layoutDirection();
+    const auto restore = qScopeGuard([previousDirection] {
+        qApp->setLayoutDirection(previousDirection);
+    });
+    qApp->setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
     QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(400, 400)));
     bool checked = false;
     QVERIFY(run([&](Stage stage, QDialog& dialog) {
@@ -485,6 +531,63 @@ void MergeToHdrTest::wheelZoomAnchorsAtCursor()
         dialog.reject();
     }));
     QVERIFY(checked);
+}
+
+void MergeToHdrTest::coalescesPendingPreview()
+{
+    QVERIFY(writeUniformBracket(fixtures_, paths_, QSize(1500, 100)));
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage != Stage::Preview) {
+            return;
+        }
+        seen = true;
+        auto* image = control<QLabel>(dialog, "hdrMergeImage");
+        auto* zoom = control<QComboBox>(dialog, "hdrMergeZoom");
+        auto* brightness = control<QDoubleSpinBox>(dialog, "hdrMergeBrightness");
+        QVERIFY(image && zoom && brightness);
+        zoom->setCurrentIndex(zoom->findData(100));
+        QTRY_COMPARE(image->pixmap().width(), 1500);
+        const QImage previous = image->pixmap().toImage();
+
+        PausedPreviewPool pause;
+        brightness->setValue(-2.0);
+        zoom->setCurrentIndex(zoom->findData(50));
+        brightness->setValue(1.0);
+        QCOMPARE(image->width(), 750);
+        QCOMPARE(image->pixmap().toImage(), previous);
+        pause.resume();
+
+        const int expected = qMin(255, previous.pixelColor(1, 1).red() * 2);
+        QTRY_VERIFY(qAbs(image->pixmap().toImage().pixelColor(1, 1).red() - expected) <= 1);
+        QVERIFY(image->pixmap().width() >= image->width());
+        if (dialog.devicePixelRatioF() <= 1.0) {
+            QCOMPARE(image->pixmap().width(), 750);
+        }
+        dialog.reject();
+    }));
+    QVERIFY(seen);
+}
+
+void MergeToHdrTest::closesWithPendingPreview()
+{
+    PausedPreviewPool pause;
+    bool seen = false;
+    QVERIFY(run([&](Stage stage, QDialog& dialog) {
+        if (stage == Stage::Preview) {
+            seen = true;
+            auto* image = control<QLabel>(dialog, "hdrMergeImage");
+            QVERIFY(image);
+            QVERIFY(image->pixmap().isNull());
+            dialog.reject();
+        }
+    }));
+    QVERIFY(seen);
+    QCOMPARE(frame_->documentCount(), 0);
+    pause.resume();
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QCOMPARE(frame_->documentCount(), 0);
 }
 
 void MergeToHdrTest::zoomLevelsFitAndResize()
@@ -569,6 +672,7 @@ void MergeToHdrTest::sharpPreviewAtDisplayResolution()
         zoom->setCurrentIndex(hundred);
         QCOMPARE(image->width(), 1500);
         QCOMPARE(image->height(), 100);
+        QTRY_COMPARE(image->pixmap().width(), 1500);
         const QImage full = image->pixmap().toImage();
         QCOMPARE(full.width(), 1500);
         QCOMPARE(full.height(), 100);
@@ -577,6 +681,7 @@ void MergeToHdrTest::sharpPreviewAtDisplayResolution()
         const int half = zoom->findData(50);
         QVERIFY(half >= 0);
         zoom->setCurrentIndex(half);
+        QTRY_VERIFY(image->pixmap().width() >= image->width());
         const QImage halfLevel = image->pixmap().toImage();
         QVERIFY2(halfLevel.width() >= image->width() && halfLevel.height() >= image->height(),
                  "the preview upscaled a fixed proxy at 50%");
@@ -584,6 +689,7 @@ void MergeToHdrTest::sharpPreviewAtDisplayResolution()
         QVERIFY(fit >= 0);
         zoom->setCurrentIndex(fit);
         QCoreApplication::processEvents();
+        QTRY_VERIFY(image->pixmap().width() >= image->width());
         const QImage fitLevel = image->pixmap().toImage();
         QVERIFY2(fitLevel.width() >= image->width() && fitLevel.height() >= image->height(),
                  "the fitted preview upscaled a fixed proxy");
@@ -696,10 +802,12 @@ void MergeToHdrTest::previewBrightness()
             auto* brightness = control<QDoubleSpinBox>(dialog, "hdrMergeBrightness");
             auto* image = control<QLabel>(dialog, "hdrMergeImage");
             QVERIFY(brightness && image);
+            QTRY_VERIFY(!image->pixmap().isNull());
             const QImage before = image->pixmap().toImage();
             previewMatches = before.pixelColor(1, 1).red() == qRed(baseline);
             brightness->setValue(1.0);
-            previewChanged = before != image->pixmap().toImage();
+            QTRY_VERIFY(before != image->pixmap().toImage());
+            previewChanged = true;
         }
     }));
     QVERIFY(previewChanged);
@@ -755,10 +863,12 @@ void MergeToHdrTest::adjustsFloatTone()
         auto* exposure = control<QDoubleSpinBox>(dialog, "hdrExposure");
         auto* method = control<QComboBox>(dialog, "hdrMergeToneMethod");
         QVERIFY(image && exposure && method);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage before = image->pixmap().toImage();
         method->setCurrentIndex(1);
         exposure->setValue(-1.0);
-        changed = before != image->pixmap().toImage();
+        QTRY_VERIFY(before != image->pixmap().toImage());
+        changed = true;
     }));
     QVERIFY(changed);
     QCOMPARE(frame_->activeView()->document_depth_bits(), 32);
@@ -797,10 +907,10 @@ void MergeToHdrTest::togglesSourcesAtTwo()
         QCOMPARE(base->currentIndex(), 0);
         QVERIFY(frame_->activeView()->layer_visible(1));
         ghost->setChecked(false);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage full = image->pixmap().toImage();
         second->click();
-        QVERIFY(!image->pixmap().isNull());
-        QVERIFY(full != image->pixmap().toImage());
+        QTRY_VERIFY(full != image->pixmap().toImage());
         QTest::keyClick(&dialog, Qt::Key_Escape);
     }));
     QVERIFY(previewSeen);
@@ -846,7 +956,9 @@ void MergeToHdrTest::editsToneCurve()
         QCOMPARE(curve->points().first(), QPointF(0, 0));
         QCOMPARE(curve->points().last(), QPointF(1, 1));
         QVERIFY(!input->isEnabled() && !output->isEnabled() && !corner->isEnabled());
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage identity = image->pixmap().toImage();
+        PausedPreviewPool pause;
         QTest::mousePress(curve, Qt::LeftButton, Qt::NoModifier, QPoint(65, 45));
         QCOMPARE(curve->points().size(), 3);
         const QPointF inserted = curve->points().at(1);
@@ -859,18 +971,20 @@ void MergeToHdrTest::editsToneCurve()
         QVERIFY(QMetaObject::invokeMethod(output, "editingFinished"));
         QVERIFY(qAbs(curve->points().at(1).x() - 0.4) < 0.005);
         QVERIFY(qAbs(curve->points().at(1).y() - 0.15) < 0.005);
+        pause.resume();
+        QTRY_VERIFY(identity != image->pixmap().toImage());
         const QImage smooth = image->pixmap().toImage();
         QVERIFY(corner->isEnabled());
         corner->click();
         QVERIFY(corner->isChecked());
         // Corner marks the selected point only, and makes the curve angular there.
         QVERIFY(curve->isCorner(1) && !curve->isCorner(0) && !curve->isCorner(2));
-        QVERIFY(image->pixmap().toImage() != smooth);
+        QTRY_VERIFY(image->pixmap().toImage() != smooth);
         QVERIFY(identity != image->pixmap().toImage());
         reset->click();
         QVERIFY(!corner->isChecked());
         QCOMPARE(curve->points().size(), 2);
-        QCOMPARE(image->pixmap().toImage(), identity);
+        QTRY_COMPARE(image->pixmap().toImage(), identity);
         QTest::mouseClick(curve, Qt::LeftButton, Qt::NoModifier, QPoint(65, 45));
         output->setValue(10);
         QVERIFY(QMetaObject::invokeMethod(output, "editingFinished"));
@@ -904,12 +1018,13 @@ void MergeToHdrTest::loadsLegacyTonePreset()
         QVERIFY(actualSize >= 0);
         // Full-screen layout can resize the Fit preview while the file picker is open.
         zoom->setCurrentIndex(actualSize);
+        QTRY_VERIFY(!image->pixmap().isNull());
         const QImage baseline = image->pixmap().toImage();
         QVERIFY(QMetaObject::invokeMethod(presets, "activated", Q_ARG(int, 1)));
         QCOMPARE(curve->points().size(), 2);
-        QVERIFY(image->pixmap().toImage() != baseline);
+        QTRY_VERIFY(image->pixmap().toImage() != baseline);
         reset->click();
-        QCOMPARE(image->pixmap().toImage(), baseline);
+        QTRY_COMPARE(image->pixmap().toImage(), baseline);
         dialog.reject();
     }));
     QVERIFY(previewSeen);

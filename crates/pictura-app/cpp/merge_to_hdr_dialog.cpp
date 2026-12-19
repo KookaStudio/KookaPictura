@@ -15,12 +15,16 @@
 #include <QtCore/QTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QFutureWatcher>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QPromise>
 #include <QtCore/QSaveFile>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QThreadPool>
 #include <QtGui/QColor>
+#include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPaintEvent>
 #include <QtGui/QPixmap>
@@ -44,7 +48,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -86,10 +89,20 @@ protected:
     }
 };
 
+using SharedHdrBracket = std::shared_ptr<const ::rust::Box<HdrBracket>>;
+
+struct HdrPreviewFrame {
+    quint64 revision;
+    int level;
+    QImage pixels;
+    std::array<int, 256> bins{};
+};
+
 class MergePreview final : public QDialog {
 public:
-    MergePreview(QWidget* parent, const HdrBracket& bracket, const QStringList& paths,
+    MergePreview(QWidget* parent, SharedHdrBracket bracket, const QStringList& paths,
                  const std::vector<double>& ev100, bool align, PictureView& target);
+    ~MergePreview() override { previewRender_.cancel(); }
     int depth() const { return depth_->currentData().toInt(); }
     bool install(PictureView& view);
 
@@ -102,7 +115,8 @@ private:
     QSize documentSize() const;
     double fitZoom() const;
     QSize displaySize() const;
-    QPixmap previewPixmap(int level, std::array<int, 256>* bins);
+    void startPreviewRender(int level, int edge);
+    void finishPreviewRender();
     void zoomTo(bool fit, double factor, const QPointF& anchor);
     void stepZoom(bool zoomIn, const QPointF& anchor);
     void syncZoomCombo();
@@ -112,21 +126,24 @@ private:
     void rebuild();
     void exchange(bool saving, bool curve);
 
-    const HdrBracket& bracket_;
+    const SharedHdrBracket bracket_;
     const QStringList& paths_;
     const std::vector<double>& ev100_;
     PictureView& target_;
     std::vector<QCheckBox*> sources_;
     std::vector<uint32_t> included_;
     int preferredBase_ = -1;
-    std::map<int, QPixmap> previewLevels_;
-    QSize shownSize_;
-    bool previewDirty_ = true;
+    QFutureWatcher<HdrPreviewFrame> previewRender_;
+    quint64 previewRevision_ = 0;
+    quint64 shownRevision_ = 0;
+    int requestedLevel_ = -1;
+    int shownLevel_ = -1;
+    bool previewRunning_ = false;
     bool histogramPending_ = false;
     bool fit_ = true;
     double zoomFactor_ = 1.0;
     QScrollArea* previewScroll_;
-    std::optional<::rust::Box<HdrResult>> merged_;
+    std::shared_ptr<const ::rust::Box<HdrResult>> merged_;
     std::vector<double> response_;
     QLabel* image_;
     QLabel* error_;
@@ -146,9 +163,9 @@ private:
     std::vector<double> toneValues() const;
 };
 
-MergePreview::MergePreview(QWidget* parent, const HdrBracket& bracket, const QStringList& paths,
+MergePreview::MergePreview(QWidget* parent, SharedHdrBracket bracket, const QStringList& paths,
                            const std::vector<double>& ev100, bool align, PictureView& target)
-    : QDialog(parent), bracket_(bracket), paths_(paths), ev100_(ev100), target_(target)
+    : QDialog(parent), bracket_(std::move(bracket)), paths_(paths), ev100_(ev100), target_(target)
 {
     setObjectName(QString::fromLatin1(kPreviewName));
     setWindowTitle(tr("HDR Merge Preview"));
@@ -161,6 +178,7 @@ MergePreview::MergePreview(QWidget* parent, const HdrBracket& bracket, const QSt
 
     previewScroll_ = new QScrollArea(this);
     previewScroll_->setObjectName(QStringLiteral("hdrMergePreviewScroll"));
+    previewScroll_->setLayoutDirection(Qt::LeftToRight);
     previewScroll_->setAlignment(Qt::AlignCenter);
     previewScroll_->setWidgetResizable(false);
     previewScroll_->viewport()->installEventFilter(this);
@@ -246,6 +264,8 @@ MergePreview::MergePreview(QWidget* parent, const HdrBracket& bracket, const QSt
     tabs->addTab(makeCurvePage(), tr("Curve"));
     settings->addWidget(tabs);
     settings->addStretch();
+    connect(&previewRender_, &QFutureWatcher<HdrPreviewFrame>::finished,
+            this, &MergePreview::finishPreviewRender);
     connect(toning_, &HdrToningControls::edited, this, &MergePreview::updatePreview);
     connect(method_, &QComboBox::currentIndexChanged, this, &MergePreview::updatePreview);
     connect(zoom_, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -312,7 +332,7 @@ QWidget* MergePreview::makeSourcesStrip()
         auto* thumbnail = new QLabel;
         thumbnail->setAlignment(Qt::AlignCenter);
         thumbnail->setFixedSize(116, 66);
-        const QImage source = hdr_bracket_thumbnail(bracket_, uint32_t(i));
+        const QImage source = hdr_bracket_thumbnail(**bracket_, uint32_t(i));
         thumbnail->setPixmap(QPixmap::fromImage(source.scaled(thumbnail->size(), Qt::KeepAspectRatio,
                                                               Qt::SmoothTransformation)));
         auto* include = new QCheckBox(tr("%1 EV100").arg(ev100_[size_t(i)], 0, 'f', 2));
@@ -404,29 +424,44 @@ QSize MergePreview::displaySize() const
                  qMax(1, qRound(doc.height() * zoomFactor_)));
 }
 
-QPixmap MergePreview::previewPixmap(int level, std::array<int, 256>* bins)
+void MergePreview::startPreviewRender(int level, int edge)
 {
-    if (const auto found = previewLevels_.find(level); found != previewLevels_.end()) {
-        return found->second;
+    auto promise = std::make_shared<QPromise<HdrPreviewFrame>>();
+    promise->start();
+    previewRunning_ = true;
+    previewRender_.setFuture(promise->future());
+    // Keep the bracket's memory reservation alive with the worker's inputs.
+    QThreadPool::globalInstance()->start(
+        [promise, bracket = bracket_, merged = merged_, values = toneValues(), lut = curve_->samples(),
+         ev = brightness_->value(), revision = previewRevision_, level, edge] {
+            if (!promise->isCanceled()) {
+                HdrPreviewFrame frame{revision, level, {}};
+                frame.pixels = hdr_result_preview(**bracket, **merged, asSlice(values), asSlice(lut),
+                                                  ev, edge, {frame.bins.data(), frame.bins.size()})
+                                   .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                promise->addResult(std::move(frame));
+            }
+            promise->finish();
+        });
+}
+
+void MergePreview::finishPreviewRender()
+{
+    auto future = previewRender_.future();
+    if (future.resultCount() > 0) {
+        auto frame = future.takeResult();
+        if (frame.revision == previewRevision_ && frame.level == requestedLevel_) {
+            shownRevision_ = frame.revision;
+            shownLevel_ = frame.level;
+            image_->setPixmap(QPixmap::fromImage(std::move(frame.pixels), Qt::NoOpaqueDetection));
+            if (histogramPending_) {
+                curve_->curve()->setBins(frame.bins);
+                histogramPending_ = false;
+            }
+        }
     }
-    if (!merged_) {
-        return {};
-    }
-    const QSize doc = documentSize();
-    const int edge = qMax(1, qMax(doc.width(), doc.height()) >> level);
-    const auto values = toneValues();
-    const auto lut = curve_->samples();
-    std::array<int, 256> scratch{};
-    auto* histogram = bins ? bins : &scratch;
-    const QImage image = hdr_result_preview(bracket_, **merged_, asSlice(values), asSlice(lut),
-                                            brightness_->value(), edge,
-                                            {histogram->data(), histogram->size()});
-    if (image.isNull()) {
-        return {};
-    }
-    const QPixmap pixmap = QPixmap::fromImage(image);
-    previewLevels_.emplace(level, pixmap);
-    return pixmap;
+    previewRunning_ = false;
+    displayPreview();
 }
 
 void MergePreview::syncZoomCombo()
@@ -443,7 +478,7 @@ void MergePreview::zoomTo(bool fit, double factor, const QPointF& anchor)
 {
     const QSize doc = documentSize();
     QPointF docPoint(doc.width() / 2.0, doc.height() / 2.0);
-    if (!image_->pixmap().isNull() && image_->width() > 0 && image_->height() > 0) {
+    if (requestedLevel_ >= 0 && image_->width() > 0 && image_->height() > 0) {
         const QPoint origin = image_->mapTo(previewScroll_->viewport(), QPoint(0, 0));
         docPoint = QPointF((anchor.x() - origin.x()) * doc.width() / image_->width(),
                            (anchor.y() - origin.y()) * doc.height() / image_->height());
@@ -452,7 +487,7 @@ void MergePreview::zoomTo(bool fit, double factor, const QPointF& anchor)
     zoomFactor_ = factor;
     displayPreview();
     syncZoomCombo();
-    if (image_->pixmap().isNull() || image_->width() <= 0 || image_->height() <= 0) {
+    if (requestedLevel_ < 0 || image_->width() <= 0 || image_->height() <= 0) {
         return;
     }
     const QPoint origin = image_->mapTo(previewScroll_->viewport(), QPoint(0, 0));
@@ -524,17 +559,14 @@ bool MergePreview::eventFilter(QObject* object, QEvent* event)
 void MergePreview::displayPreview()
 {
     if (!merged_ || !hdr_result_error(**merged_).isEmpty()) {
-        image_->clear();
-        shownSize_ = QSize();
-        previewDirty_ = false;
         return;
     }
     const QSize logical = displaySize();
     if (logical.isEmpty()) {
         return;
     }
-    if (!previewDirty_ && logical == shownSize_ && !image_->pixmap().isNull()) {
-        return;
+    if (image_->size() != logical) {
+        image_->setFixedSize(logical);
     }
     const QSize doc = documentSize();
     const int docLong = qMax(doc.width(), doc.height());
@@ -547,34 +579,20 @@ void MergePreview::displayPreview()
         edge >>= 1;
         ++level;
     }
-    std::array<int, 256> bins{};
-    const QPixmap source = previewPixmap(level, histogramPending_ ? &bins : nullptr);
-    if (histogramPending_) {
-        curve_->curve()->setBins(bins);
-        histogramPending_ = false;
+    requestedLevel_ = level;
+    if (!previewRunning_ && (shownRevision_ != previewRevision_ || shownLevel_ != level)) {
+        startPreviewRender(level, edge);
     }
-    if (source.isNull()) {
-        image_->clear();
-        shownSize_ = QSize();
-        previewDirty_ = false;
-        return;
-    }
-    image_->setPixmap(source);
-    image_->setFixedSize(logical);
-    shownSize_ = logical;
-    previewDirty_ = false;
 }
 
 void MergePreview::updatePreview()
 {
-    previewLevels_.clear();
-    previewDirty_ = true;
+    ++previewRevision_;
     if (!merged_ || !hdr_result_error(**merged_).isEmpty()) {
+        requestedLevel_ = -1;
         histogramPending_ = false;
         curve_->curve()->setBins(std::array<int, 256>{});
         image_->clear();
-        shownSize_ = QSize();
-        previewDirty_ = false;
         return;
     }
     histogramPending_ = true;
@@ -608,8 +626,9 @@ void MergePreview::rebuild()
     }
     const int base = ghost_->isChecked() ? selection : -1;
     merged_.reset();
-    merged_.emplace(hdr_bracket_merge(bracket_, asSlice(ev100_), {included_.data(), included_.size()},
-                                      align_->isChecked(), base, asSlice(response_)));
+    merged_ = std::make_shared<const ::rust::Box<HdrResult>>(
+        hdr_bracket_merge(**bracket_, asSlice(ev100_), {included_.data(), included_.size()},
+                          align_->isChecked(), base, asSlice(response_)));
     const QString error = hdr_result_error(**merged_);
     error_->setText(error);
     accept_->setEnabled(error.isEmpty());
@@ -620,10 +639,11 @@ void MergePreview::rebuild()
 bool MergePreview::install(PictureView& view)
 {
     if (!accept_->isEnabled() || !merged_) { return false; }
+    previewRender_.cancel();
     const auto values = toneValues();
     const auto lut = curve_->samples();
-    auto toned = hdr_result_tone(bracket_, **merged_, asSlice(values), asSlice(lut));
-    return hdr_result_install(view, bracket_, std::move(toned));
+    auto toned = hdr_result_tone(**bracket_, **merged_, asSlice(values), asSlice(lut));
+    return hdr_result_install(view, **bracket_, std::move(toned));
 }
 
 void MergePreview::exchange(bool saving, bool curve)
@@ -818,15 +838,15 @@ void showMergeToHdrDialog(PicturaMainWindow& frame)
         return;
     }
     const QStringList paths = picker.paths();
-    const auto bracket = hdr_bracket_open(paths);
-    if (const QString error = hdr_bracket_error(*bracket); !error.isEmpty()) {
+    const auto bracket = std::make_shared<const ::rust::Box<HdrBracket>>(hdr_bracket_open(paths));
+    if (const QString error = hdr_bracket_error(**bracket); !error.isEmpty()) {
         QMessageBox::warning(&frame, tr("Merge To HDR Pro"), error);
         return;
     }
-    const auto estimated = hdr_bracket_exposures(*bracket);
+    const auto estimated = hdr_bracket_exposures(**bracket);
     const std::vector<double> ev(estimated.begin(), estimated.end());
     auto result = std::make_unique<PictureView>(&frame);
-    if (!hdr_bracket_install_stack(*result, *bracket, paths)) {
+    if (!hdr_bracket_install_stack(*result, **bracket, paths)) {
         QMessageBox::warning(&frame, tr("Merge To HDR Pro"), tr("Could not create the HDR document."));
         return;
     }
@@ -836,7 +856,7 @@ void showMergeToHdrDialog(PicturaMainWindow& frame)
     bool accepted;
     bool installed;
     {
-        MergePreview preview(&frame, *bracket, paths, ev, picker.alignImages(), *target);
+        MergePreview preview(&frame, bracket, paths, ev, picker.alignImages(), *target);
         accepted = preview.exec() == QDialog::Accepted;
         installed = accepted && preview.install(*target);
     }

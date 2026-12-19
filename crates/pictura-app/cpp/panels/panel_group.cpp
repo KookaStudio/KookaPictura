@@ -507,13 +507,15 @@ int PanelGroup::tabInsertionIndexAt(const QPoint& globalPos) const
     if (!bar->rect().contains(pos)) {
         return -1;
     }
+    const bool rtl = bar->layoutDirection() == Qt::RightToLeft;
     // Skip hidden tabs (whose rects are empty), matching `tabInsertionX`, so the
     // drawn line and the committed insert agree for a group with hidden tabs.
     for (int i = 0; i < bar->count(); ++i) {
         if (!bar->isTabVisible(i)) {
             continue;
         }
-        if (pos.x() < bar->tabRect(i).center().x()) {
+        const int center = bar->tabRect(i).center().x();
+        if (rtl ? pos.x() > center : pos.x() < center) {
             return i;
         }
     }
@@ -532,21 +534,22 @@ int PanelGroup::tabInsertionX(int index) const
     // right edge, so clamp every candidate point inside the bar; otherwise a
     // drop at the end of a full tab bar resolves to the group body instead.
     const int maxX = qMax(0, bar->rect().right());
+    const bool rtl = bar->layoutDirection() == Qt::RightToLeft;
     // ponytail: hidden QTabBar tabs have empty rects, so scan for the first
     // visible tab instead of trusting tabRect(index).
     for (int i = index; i < count; ++i) {
         const QRect rect = bar->tabRect(i);
         if (rect.isValid() && !rect.isEmpty()) {
-            return qBound(0, rect.left(), maxX);
+            return qBound(0, rtl ? rect.right() + 1 : rect.left(), maxX);
         }
     }
     for (int i = qMin(index, count) - 1; i >= 0; --i) {
         const QRect rect = bar->tabRect(i);
         if (rect.isValid() && !rect.isEmpty()) {
-            return qBound(0, rect.right() + 1, maxX);
+            return qBound(0, rtl ? rect.left() : rect.right() + 1, maxX);
         }
     }
-    return maxX;
+    return rtl ? 0 : maxX;
 }
 
 void PanelGroup::setMinimized(bool minimized)
