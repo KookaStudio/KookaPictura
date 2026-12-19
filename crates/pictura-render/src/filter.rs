@@ -413,7 +413,16 @@ fn apply_op_region_inner(
                 // Legacy pivots on the whole target's mean, not this section's,
                 // so a preview of part of the layer matches the commit.
                 let pivot = if params.use_legacy {
-                    legacy_pivot(sources, lrect, mask, crate::channel(layer, -1))
+                    legacy_pivot(
+                        [
+                            sources[0].as_slice(),
+                            sources[1].as_slice(),
+                            sources[2].as_slice(),
+                        ],
+                        lrect,
+                        mask,
+                        channel_plane(layer, -1).map(|alpha| alpha.as_slice()),
+                    )
                 } else {
                     128
                 };
