@@ -753,12 +753,11 @@ impl qobject::PictureView {
             let Some(doc) = rust.session.doc.as_ref() else {
                 return false;
             };
-            let mask =
-                pictura_render::resolve_path(doc, &path).and_then(|layer| layer.mask.as_ref());
+            let mask = pictura_render::mask_coverage_layer(doc, &path);
             let Some(mask) = mask else {
                 return false;
             };
-            pictura_select::selection_from_mask(mask, doc.width, doc.height)
+            pictura_select::selection_from_mask(&mask, doc.width, doc.height)
         };
         let mode = combine_mode_from(&mode.to_string());
         self.as_mut()

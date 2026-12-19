@@ -72,7 +72,7 @@ pub(super) fn threshold_bins(rust: &PictureViewRust, path: &str) -> Bins {
             });
         }
     } else if let Some(path) = active_mask_target(rust) {
-        if let Some(mask) = resolve_path(doc, &path).and_then(|layer| layer.mask.as_ref()) {
+        if let Some(mask) = pictura_render::mask_coverage_layer(doc, &path) {
             // The filter's mask document presents a data-less mask as white.
             let coverage = match &mask.data {
                 None => Some(Coverage::constant(255)),

@@ -170,11 +170,11 @@ impl PictureViewRust {
         self.solo_mask().is_some()
     }
 
-    /// The soloed raster mask, while its layer still carries one.
-    pub(in crate::cxxqt_object) fn solo_mask(&self) -> Option<&LayerMask> {
+    /// The soloed mask coverage, for a layer mask or a Smart Filter mask.
+    pub(in crate::cxxqt_object) fn solo_mask(&self) -> Option<LayerMask> {
         let path = self.mask_solo.as_ref()?;
         let doc = self.session.doc.as_ref()?;
-        pictura_render::resolve_path(doc, path)?.mask.as_ref()
+        pictura_render::mask_coverage_layer(doc, path)
     }
 
     fn painting(&self) -> bool {
@@ -330,7 +330,7 @@ impl PictureViewRust {
         let mut hold = eviction::hot();
         let built = build_keys(
             doc,
-            self.solo_mask(),
+            self.solo_mask().as_ref(),
             self.painting(),
             self.tiles.preview.borrow().as_ref(),
             self.hdr_preview_options(),
@@ -464,7 +464,7 @@ impl PictureViewRust {
         if self.mask_solo.is_none() {
             return;
         }
-        let Some(mask) = self.solo_mask().cloned() else {
+        let Some(mask) = self.solo_mask() else {
             self.mask_solo = None;
             self.drop_mask_solo_source();
             return;
@@ -843,7 +843,7 @@ impl qobject::PictureView {
         let view_key = rust.tiles.view_key.get();
         let mut job = TileJob {
             doc: doc.clone(),
-            mask: rust.solo_mask().cloned(),
+            mask: rust.solo_mask(),
             painting: rust.painting(),
             preview: rust.tiles.preview.borrow().clone(),
             hdr: rust.hdr_preview_options(),
@@ -1102,7 +1102,7 @@ impl PictureViewRust {
             let below = keys.iter().map(|key| key.level as usize).max().unwrap_or(0);
             TileJob {
                 doc,
-                mask: self.solo_mask().cloned(),
+                mask: self.solo_mask(),
                 painting: self.painting(),
                 preview: self.tiles.preview.borrow().clone(),
                 hdr: self.hdr_preview_options(),

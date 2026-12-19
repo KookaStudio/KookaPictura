@@ -91,16 +91,20 @@ void LayersPanel::syncMaskSolo()
     if (!view_) {
         return;
     }
+    const auto basePath = [](const QString& path) {
+        const int at = path.indexOf(QStringLiteral("/@sf"));
+        return at >= 0 ? path.left(at) : path;
+    };
     const QString active = layer_selection_anchor(*view_);
     const QString soloed = mask_solo_get(*view_);
-    if (!soloed.isEmpty() && soloed != active) {
+    if (!soloed.isEmpty() && basePath(soloed) != active) {
         mask_solo_set(*view_, QString());
     }
     // The rubylith overlay follows the same rule; its path is positional, so
     // a structural edit that moves the layer ends it rather than letting it
     // land on another layer's mask.
     const QString overlay = mask_overlay_path(*view_);
-    if (!overlay.isEmpty() && overlay != active) {
+    if (!overlay.isEmpty() && basePath(overlay) != active) {
         mask_overlay_toggle(*view_, overlay);
         emit maskDisplayChanged();
     }

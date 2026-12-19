@@ -238,6 +238,51 @@ mod tests {
     }
 
     #[test]
+    fn editing_filter_mask_changes_composite_and_round_trips() {
+        let plain = smart_doc();
+        let unfiltered = crate::composite_rgba(&plain);
+        let mut doc = plain.clone();
+        assert!(apply_smart_filter(&mut doc, "0", blur(2.0), None));
+        let filtered = crate::composite_rgba(&doc);
+
+        let mut mask = crate::mask_document_coverage(&doc, "0/@sf").expect("filter mask doc");
+        let data: Vec<u8> = (0..64).map(|i| if i % 8 < 4 { 0 } else { 255 }).collect();
+        mask.document.layers[0]
+            .channels_mut()
+            .iter_mut()
+            .find(|c| c.id == 0)
+            .unwrap()
+            .data = data.clone().into();
+        assert!(crate::write_mask_back(
+            &mut doc,
+            "0/@sf",
+            &mask.document,
+            None
+        ));
+
+        let masked = crate::composite_rgba(&doc);
+        assert_ne!(masked.data, filtered.data);
+        assert_ne!(masked.data, unfiltered.data);
+        for i in 0..masked.data.len() {
+            let expected = if (i % 8) < 4 {
+                unfiltered.data[i]
+            } else {
+                filtered.data[i]
+            };
+            assert_eq!(masked.data[i], expected, "composite sample {i}");
+        }
+
+        for write in [pictura_codec::write_psd, pictura_codec::write_psb] {
+            let back = pictura_codec::read_psd(&write(&doc).expect("writes")).expect("reopens");
+            assert_eq!(
+                so(&back).filter_mask.as_ref().expect("mask").data.to_vec(),
+                data
+            );
+            assert_eq!(crate::composite_rgba(&back).data, masked.data);
+        }
+    }
+
+    #[test]
     fn existing_mask_kept() {
         let mut doc = smart_doc();
         assert!(apply_smart_filter(

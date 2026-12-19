@@ -383,7 +383,7 @@ fn soloed() -> PictureViewRust {
 fn assert_mask_matches(view: &PictureViewRust) {
     let doc = view.session.doc.as_ref().expect("document");
     let mask = view.solo_mask().expect("a soloed mask");
-    let plane = mask_display_plane(mask, doc.width, doc.height);
+    let plane = mask_display_plane(&mask, doc.width, doc.height);
     let planes = planes_of(&plane).expect("RGBA");
     let pyramid = ViewPyramid::rebuild(planes);
     for level in 0..pyramid.level_count() {

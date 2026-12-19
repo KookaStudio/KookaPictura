@@ -376,22 +376,45 @@ bool LayersPanel::eventFilter(QObject* watched, QEvent* event)
                 const QString maskRowKind = index.data(KindRole).toString();
                 if (maskRowKind == QLatin1String("smart-filters")) {
                     const QRect maskThumb = delegate_->maskThumbRect(vr, index);
+                    const Qt::KeyboardModifiers mods = mouse->modifiers();
                     if (!maskThumb.isEmpty() && maskThumb.contains(pos)
-                        && mouse->modifiers() == Qt::NoModifier) {
+                        && !(mods & Qt::ControlModifier)
+                        && !(mods & ~(Qt::AltModifier | Qt::ShiftModifier))) {
                         const QString groupPath = pathForProxyIndex(index);
                         const int at = groupPath.indexOf(QStringLiteral("/@sf"));
                         const QString base = at >= 0 ? groupPath.left(at) : groupPath;
-                        const QModelIndex owner = delegate_->owningLayer(index);
-                        if (owner.isValid()) {
-                            tree_->selectionModel()->select(
-                                owner, QItemSelectionModel::ClearAndSelect);
-                            tree_->setCurrentIndex(owner);
+                        const auto selectOwner = [&] {
+                            const QModelIndex owner = delegate_->owningLayer(index);
+                            if (owner.isValid()) {
+                                tree_->selectionModel()->select(
+                                    owner, QItemSelectionModel::ClearAndSelect);
+                                tree_->setCurrentIndex(owner);
+                            }
+                        };
+                        const bool alt = mods.testFlag(Qt::AltModifier);
+                        const bool shift = mods.testFlag(Qt::ShiftModifier);
+                        if (alt && shift) {
+                            selectOwner();
+                            mask_overlay_toggle(*view_, groupPath);
+                            emit maskDisplayChanged();
+                            return true;
                         }
+                        if (shift) {
+                            // Filter mask enable follows the Smart Filters
+                            // group eye; a bare Shift-click does nothing.
+                            return true;
+                        }
+                        selectOwner();
                         const int vector =
                             activeThumbByPath_.value(base, 0) & ActiveThumbVector;
                         setActiveThumb(base, vector | ActiveThumbMask);
                         mask_edit_target_set(*view_, groupPath);
-                        mask_solo_set(*view_, QString());
+                        if (alt) {
+                            const QString soloed = mask_solo_get(*view_);
+                            mask_solo_set(*view_, soloed == groupPath ? QString() : groupPath);
+                        } else {
+                            mask_solo_set(*view_, QString());
+                        }
                         syncEditTarget();
                         refresh();
                         return true;
