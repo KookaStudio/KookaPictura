@@ -118,6 +118,11 @@ private:
     QLabel* toleranceLabel_ = nullptr;
     QComboBox* toleranceControl_ = nullptr;
     QLabel* sizePressureWarning_ = nullptr;
+    QLabel* sizeControlLabel_ = nullptr;
+    QSlider* spacingSlider_ = nullptr;
+    QLabel* pressureControlLabel_ = nullptr;
+    QComboBox* pressureControl_ = nullptr;
+    QLabel* pressureWarning_ = nullptr;
     QLabel* current_ = nullptr;
     QListWidget* grid_ = nullptr;
     QLineEdit* search_ = nullptr;

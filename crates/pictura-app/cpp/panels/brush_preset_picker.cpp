@@ -2,6 +2,7 @@
 #include "preset_store.h"
 
 #include "../dialogs.h"
+#include "../icons.h"
 #include "../new_brush_dialog.h"
 #include "../icons.h"
 #include "../paint_tip.h"
@@ -13,6 +14,7 @@
 #include "api/paint_bridge.h"
 
 #include <QtCore/QEvent>
+#include <QtCore/QSignalBlocker>
 #include <QtCore/QString>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
@@ -76,6 +78,20 @@ int positionOf(int size)
 } // namespace brush_size_scale
 
 namespace {
+
+bool isEraserTool(const ToolController* controller)
+{
+    return controller && controller->activeTool() == ToolId::BackgroundEraser;
+}
+
+bool isHealingTool(const ToolController* controller)
+{
+    if (!controller) {
+        return false;
+    }
+    const ToolId id = controller->activeTool();
+    return id == ToolId::SpotHealingBrush || id == ToolId::HealingBrush;
+}
 
 constexpr int kCell = 32;
 
@@ -497,6 +513,16 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     };
     spacing_ = tipField(0, tr("Spacing:"), QStringLiteral("brushPickerEraserSpacing"),
                         1, 1000, QStringLiteral("%"), &PaintOptions::setSpacing);
+    spacingSlider_ = new JumpSlider(Qt::Horizontal, tipControls_);
+    spacingSlider_->setObjectName(QStringLiteral("brushPickerSpacingSlider"));
+    spacingSlider_->setRange(1, 1000);
+    spacingSlider_->setFixedWidth(90);
+    controls->addWidget(spacingSlider_, 0, 2);
+    connect(spacingSlider_, &QSlider::valueChanged, this, [this](int value) {
+        if (!updating_ && paint_) {
+            paint_->setSpacing(value);
+        }
+    });
     angle_ = tipField(1, tr("Angle:"), QStringLiteral("brushPickerEraserAngle"),
                       -180, 180, QStringLiteral("°"), &PaintOptions::setTipAngle);
     roundness_ = tipField(2, tr("Roundness:"), QStringLiteral("brushPickerEraserRoundness"),
@@ -509,11 +535,11 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     toleranceControl_ = new QComboBox(tipControls_);
     toleranceControl_->setObjectName(QStringLiteral("optionsBackgroundEraseToleranceControl"));
     toleranceControl_->addItems(choices);
-    auto* sizeControlLabel = new QLabel(tr("Size Control:"), tipControls_);
+    sizeControlLabel_ = new QLabel(tr("Size Control:"), tipControls_);
     toleranceLabel_ = new QLabel(tr("Tolerance Control:"), tipControls_);
-    sizeControlLabel->setBuddy(sizeControl_);
+    sizeControlLabel_->setBuddy(sizeControl_);
     toleranceLabel_->setBuddy(toleranceControl_);
-    controls->addWidget(sizeControlLabel, 3, 0);
+    controls->addWidget(sizeControlLabel_, 3, 0);
     controls->addWidget(sizeControl_, 3, 1);
     sizePressureWarning_ = new QLabel(tipControls_);
     sizePressureWarning_->setObjectName(QStringLiteral("brushPickerSizePressureWarning"));
@@ -524,6 +550,21 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     controls->addWidget(sizePressureWarning_, 3, 2);
     controls->addWidget(toleranceLabel_, 4, 0);
     controls->addWidget(toleranceControl_, 4, 1);
+    pressureControlLabel_ = new QLabel(tr("Size Control:"), tipControls_);
+    pressureControl_ = new QComboBox(tipControls_);
+    pressureControl_->setObjectName(QStringLiteral("brushPickerSizePressure"));
+    pressureControl_->addItem(tr("Off"), 0);
+    pressureControl_->addItem(tr("Pen Pressure"), 1);
+    pressureControl_->setToolTip(tr("Use pen pressure to control brush size"));
+    pressureControlLabel_->setBuddy(pressureControl_);
+    controls->addWidget(pressureControlLabel_, 5, 0);
+    controls->addWidget(pressureControl_, 5, 1);
+    pressureWarning_ = new QLabel(tipControls_);
+    pressureWarning_->setObjectName(QStringLiteral("brushPickerPressureWarning"));
+    pressureWarning_->setPixmap(icon(QStringLiteral("layercomps.warning")).pixmap(16, 16));
+    pressureWarning_->setToolTip(
+        tr("Tablet pressure is unavailable; Pen Pressure falls back to the full brush size."));
+    controls->addWidget(pressureWarning_, 5, 2);
     outer->addWidget(tipControls_);
     connect(sizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
         if (updating_) {
@@ -553,6 +594,15 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
             auto options = group->get();
             options.toleranceControl = value;
             group->set(options);
+        }
+    });
+    connect(pressureControl_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (!updating_ && paint_) {
+            paint_->setPressureSize(index == 1);
+        }
+        if (pressureWarning_) {
+            pressureWarning_->setVisible(isHealingTool(controller_) && index == 1
+                                         && controller_ && !controller_->hasTabletPressure());
         }
     });
 
@@ -998,16 +1048,24 @@ void BrushPresetPicker::sync()
         return;
     }
     updating_ = true;
-    const bool eraser = controller_ && controller_->activeTool() == ToolId::BackgroundEraser;
+    const bool eraser = isEraserTool(controller_);
     const bool mixer = controller_ && controller_->activeTool() == ToolId::MixerBrush;
-    tipControls_->setVisible(eraser || mixer);
+    const bool healing = isHealingTool(controller_);
+    tipControls_->setVisible(eraser || mixer || healing);
+    sizeControlLabel_->setVisible(eraser || mixer);
+    sizeControl_->setVisible(eraser || mixer);
+    pressureControlLabel_->setVisible(healing);
+    pressureControl_->setVisible(healing);
+    spacingSlider_->setVisible(eraser || healing);
     toleranceLabel_->setVisible(eraser);
     toleranceControl_->setVisible(eraser);
-    current_->setVisible(!mixer);
-    grid_->setVisible(!mixer);
+    current_->setVisible(!mixer && !healing);
+    grid_->setVisible(!mixer && !healing);
     grid_->setFixedHeight((eraser ? 3 : 8) * (kCell + 6) + 8);
-    if (eraser || mixer) {
+    if (eraser || mixer || healing) {
         spacing_->setValue(paint_->spacing());
+        const QSignalBlocker block(spacingSlider_);
+        spacingSlider_->setValue(paint_->spacing());
         angle_->setValue(paint_->tipAngle());
         roundness_->setValue(paint_->roundness());
     }
@@ -1018,6 +1076,17 @@ void BrushPresetPicker::sync()
     } else if (mixer) {
         const int control = paint_->dynamics().sizeControl;
         sizeControl_->setCurrentIndex(control == 2 ? 1 : control == 4 ? 2 : 0);
+    }
+    if (healing) {
+        const int pressure = paint_->pressureSize() ? 1 : 0;
+        if (pressureControl_->currentIndex() != pressure) {
+            const QSignalBlocker block(pressureControl_);
+            pressureControl_->setCurrentIndex(pressure);
+        }
+        pressureWarning_->setVisible(pressure == 1 && controller_
+                                     && !controller_->hasTabletPressure());
+    } else {
+        pressureWarning_->setVisible(false);
     }
     const int size = paint_->size();
     size_->setValue(size);
@@ -1050,6 +1119,20 @@ void BrushPresetPicker::sync()
         painter.setPen(QPen(QColor(0x80, 0x80, 0x80), 1));
         painter.drawLine(edge / 2, 2, edge / 2, edge - 2);
         painter.drawLine(2, edge / 2, edge - 2, edge / 2);
+        // The healing tip's angle / roundness handles around the preview.
+        if (healing) {
+            painter.save();
+            painter.translate(edge / 2.0, edge / 2.0);
+            painter.rotate(paint_->angle());
+            const double rx = edge * 0.30;
+            const double ry =
+                std::max(1.0, rx * std::clamp(paint_->roundness(), 0, 100) / 100.0);
+            painter.drawEllipse(QPointF(0.0, 0.0), rx, ry);
+            painter.setBrush(painter.pen().color());
+            painter.drawEllipse(QPointF(rx, 0.0), 2.0, 2.0);
+            painter.drawEllipse(QPointF(0.0, -ry), 2.0, 2.0);
+            painter.restore();
+        }
     }
     preview_->setPixmap(pm);
 }

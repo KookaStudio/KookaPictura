@@ -118,11 +118,23 @@ The Healing Brush SHALL require an Alt-click sample point before painting when S
 
 ### Requirement: Healing brush options
 
-The options bar SHALL expose Mode for both healing brushes, with Normal, Replace, Multiply, Screen, Darken, Lighten, Color and Luminosity. Healing Brush SHALL expose Sampled and Pattern sources, a pattern picker, Aligned, Sample (Current Layer, Current And Below, All Layers), and Ignore Adjustment Layers for All Layers. Spot Healing SHALL expose Sample All Layers. The chosen values SHALL affect subsequent strokes and remain independent of the other brush's options.
+The options bar SHALL expose Mode for both healing brushes, with Normal, Replace, Multiply, Screen, Darken, Lighten, Color and Luminosity. Healing Brush SHALL expose a Clone Source icon after the brush tip and a segmented Sampled / Pattern source, a pattern picker, Aligned, Use Legacy, Sample (Current Layer, Current And Below, All Layers), and Ignore Adjustment Layers for All Layers. Spot Healing SHALL expose Type (Proximity Match, Create Texture, Content-Aware), Use Legacy, and Sample All Layers. Both bars SHALL keep the tool preset, brush tip, Mode, then their tool-specific controls and sample controls in that order, with tooltips, and Use Legacy SHALL persist per tool. The chosen values SHALL affect subsequent strokes and remain independent of the other brush's options.
 
 #### Scenario: Controls and state [healing_controls]
 - **WHEN** the user changes each healing brush's options and switches between tools
-- **THEN** each bar shows its applicable controls and retains their selected values
+- **THEN** each bar shows its applicable controls in order and retains their selected values, with Sampled / Pattern rendered as a segmented control and Use Legacy persisted per tool
+
+### Requirement: Healing brush cursor and canvas brush popup
+
+Both healing brushes SHALL use the brush-size circle cursor sized to the current brush instead of the default pointer, matching the other brush tools. Right-clicking the canvas SHALL open the shared brush popup in a compact form with live Size, Hardness, Spacing, Angle, Roundness, and Size pressure controls, plus a warning indicator when Pen Pressure is selected and tablet pressure is unavailable. The popup SHALL dismiss on Escape or on a press outside it, without consuming that press. Use Legacy SHALL be a persisted compatibility toggle; the current healing solver is the legacy solver, so toggling it SHALL NOT change pixels.
+
+#### Scenario: Brush circle cursor [healing_cursor]
+- **WHEN** either healing brush is active and the pointer moves over the canvas
+- **THEN** the canvas hides the default pointer, draws the brush-size ring at the current size, and updates it when the brush size changes
+
+#### Scenario: Right-click brush popup [healing_brush_popup]
+- **WHEN** the user right-clicks the canvas with either healing brush and edits the popup's controls
+- **THEN** the shared brush popup opens with the compact healing controls bound live to the active brush, shows the pressure warning when unsupported, and closes on Escape or an outside press without consuming that press
 
 #### Scenario: Blend and Replace [healing_blend]
 - **WHEN** equivalent repairs use Normal, a non-Normal blend mode, and Replace on a soft brush

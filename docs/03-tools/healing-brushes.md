@@ -33,6 +33,8 @@ point, then paints over the defect. Options:
   brush returns to the initial sample point each time.
 - **Sample** — `Current Layer` / `Current And Below` / `All Layers`, with the
   `Ignore Adjustment Layers` icon when `All Layers` is selected.
+- **Use Legacy** — compatibility toggle; the current implementation uses the
+  legacy solver, so the toggle persists the choice without changing output.
 - Uses the same **Clone Source panel** as Clone Stamp: up to five sample sources,
   scale/rotate, and source overlay.
 - If there is strong contrast at the edge of the area to heal, the user makes a
@@ -72,8 +74,9 @@ solver (see below) while keeping the CS6 UI free of the slider.
 | Location | Type | Shortcut | Notes |
 |---|---|---|---|
 | Tools panel, Retouch group | Tool | `J` | Spot Healing Brush, Healing Brush, Patch, Red Eye share `J`; fly-out selects |
-| Options bar (Spot Healing) | Bar | — | Brush size/preset, Mode, Type (Proximity Match / Create Texture / Content-Aware), Sample All Layers |
-| Options bar (Healing) | Bar | — | Brush, Mode, Source (Sampled / Pattern) + pattern picker, Aligned, Sample (Current Layer / Current And Below / All Layers), Ignore Adjustment Layers |
+| Options bar (Spot Healing) | Bar | — | Brush size/preset, Mode, Type (Proximity Match / Create Texture / Content-Aware), Use Legacy, Sample All Layers |
+| Options bar (Healing) | Bar | — | Brush, Clone Source icon, Mode, Source (segmented Sampled / Pattern) + pattern picker, Aligned, Use Legacy, Sample (Current Layer / Current And Below / All Layers), Ignore Adjustment Layers |
+| Canvas brush popup (both healing tools) | Popup | Right-click | Compact shared brush popup: Size, Hardness, Spacing, Angle, Roundness (numeric/slider), preview with angle/roundness handles, Size pressure control with warning when tablet pressure is unavailable |
 | `Window > Clone Source` | Dock panel | — | Five sample sources, scale/rotate/flip, overlay (shared with Clone Stamp) |
 | Selection (any tool) | Canvas | — | A pre-made selection constrains/insulates healing near strong edges |
 | Brush Presets panel | Dock | `F5` | Tip shape and dynamics |
@@ -90,6 +93,7 @@ solver (see below) while keeping the CS6 UI free of the slider.
 | Aligned | bool | On (recommended) | on / off | Continuous vs. reset sample point |
 | Sample (Healing) | enum | Current Layer | Current Layer / Current And Below / All Layers | Interactive sample of the image |
 | Ignore Adjustment Layers | bool | Off | on / off | With `All Layers` |
+| Use Legacy (Healing/Spot) | bool | On | on / off | Compatibility toggle; current solver is the legacy solver |
 | Type (Spot Healing) | enum | Proximity Match | Proximity Match / Create Texture / Content-Aware | *(default unverified for CS6)* |
 | Sample All Layers (Spot) | bool | Off | on / off | All visible layers vs. active |
 | Diffusion | — | — | 1–7 (CC 2015.1) | **Not in CS6**; internal solver parameter here |

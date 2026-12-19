@@ -143,6 +143,13 @@ public:
         points_.clear();
     }
 
+    // The healing brushes share the canvas brush picker on right-click.
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        ctx.requestBrushPicker(globalPos);
+    }
+
 private:
     std::shared_ptr<PaintOptions> paint_;
     std::shared_ptr<HealingGroup> healing_;
@@ -302,6 +309,12 @@ public:
         }
         points_.clear();
         clone_->invalidateHealingSources();
+    }
+
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF&, const QPoint& globalPos) override
+    {
+        ctx.requestBrushPicker(globalPos);
     }
 
 private:

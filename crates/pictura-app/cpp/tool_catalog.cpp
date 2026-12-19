@@ -140,7 +140,7 @@ bool isBrushTool(ToolId id)
         || id == ToolId::HistoryBrush || id == ToolId::ArtHistoryBrush || id == ToolId::Eraser
         || id == ToolId::BackgroundEraser || id == ToolId::Blur || id == ToolId::Sharpen
         || id == ToolId::Smudge || id == ToolId::Dodge || id == ToolId::Burn
-        || id == ToolId::Sponge;
+        || id == ToolId::Sponge || id == ToolId::SpotHealingBrush || id == ToolId::HealingBrush;
 }
 
 QString toolIdName(ToolId id)

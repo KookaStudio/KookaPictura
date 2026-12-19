@@ -345,6 +345,9 @@ struct HealingOptions {
     int spotType = 0;
     int spotMode = 0;
     bool spotSampleAll = false;
+    // Kept for the bar's Use Legacy toggle. The current healing solver is the
+    // legacy solver, so these persist the user's choice without changing output.
+    bool spotUseLegacy = true;
     int mode = 0;
     int source = 0;
     int pattern = 0;
@@ -352,6 +355,7 @@ struct HealingOptions {
     int sample = 0;
     bool ignoreAdjustments = false;
     bool aligned = true;
+    bool useLegacy = true;
 };
 
 // The Patch tool: Content-Aware rebuilds the selection in place and ignores

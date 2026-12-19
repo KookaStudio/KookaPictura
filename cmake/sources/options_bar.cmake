@@ -7,6 +7,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/options_bar_erase.cpp
     crates/pictura-app/cpp/options_bar_eyedropper.cpp
     crates/pictura-app/cpp/options_bar_fill.cpp
+    crates/pictura-app/cpp/options_bar_heal.cpp
     crates/pictura-app/cpp/options_bar_move.cpp
     crates/pictura-app/cpp/options_bar_navigate.cpp
     crates/pictura-app/cpp/options_bar_paint.cpp
