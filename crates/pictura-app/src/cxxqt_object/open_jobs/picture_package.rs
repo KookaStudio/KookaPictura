@@ -37,8 +37,12 @@ fn layout_info(layout: Result<Layout, String>) -> PackageLayoutInfo {
             }
         }
         Err(error) => PackageLayoutInfo {
-            name: String::new(), text: String::new(), width: 0, height: 0,
-            regions: Vec::new(), error,
+            name: String::new(),
+            text: String::new(),
+            width: 0,
+            height: 0,
+            regions: Vec::new(),
+            error,
         },
     }
 }
@@ -70,11 +74,17 @@ struct Settings {
     font_size: f64,
     label_height: u32,
     cmyk: Vec<u8>,
+    gray: Vec<u8>,
     conversion: ConversionOptions,
 }
 
 impl Settings {
-    fn new(config: &PackageConfig, cmyk: Vec<u8>, conversion: ConversionOptions) -> Result<Self, String> {
+    fn new(
+        config: &PackageConfig,
+        cmyk: Vec<u8>,
+        gray: Vec<u8>,
+        conversion: ConversionOptions,
+    ) -> Result<Self, String> {
         let layout = Layout::parse(config.layout.as_bytes())?;
         let (width, height, slots) = layout.pixels(config.ppi)?;
         let mode = match config.mode {
@@ -84,46 +94,88 @@ impl Settings {
             3 => ColorMode::Lab,
             _ => return Err("Unsupported package color mode.".into()),
         };
-        if config.label_mode > 2 || config.label_text.chars().count() > 256
+        if config.label_mode > 2
+            || config.label_text.chars().count() > 256
             || !(6..=72).contains(&config.font_size)
         {
             return Err("Invalid picture label settings.".into());
         }
         let font_size = f64::from(config.font_size) * f64::from(config.ppi) / 72.0;
-        let label_height = if config.label_mode != 0 { (1.5 * font_size).ceil() as u32 } else { 0 };
+        let label_height = if config.label_mode != 0 {
+            (1.5 * font_size).ceil() as u32
+        } else {
+            0
+        };
         if slots.iter().any(|slot| slot.height <= label_height) {
             return Err("A photo region is too small for the selected label size.".into());
         }
         Ok(Self {
-            width, height, ppi: config.ppi, slots, mode, rotate: config.rotate, flatten: config.flatten,
-            label_mode: config.label_mode, label_text: config.label_text.clone(), font: config.font.clone(),
-            font_size, label_height, cmyk, conversion,
+            width,
+            height,
+            ppi: config.ppi,
+            slots,
+            mode,
+            rotate: config.rotate,
+            flatten: config.flatten,
+            label_mode: config.label_mode,
+            label_text: config.label_text.clone(),
+            font: config.font.clone(),
+            font_size,
+            label_height,
+            cmyk,
+            gray,
+            conversion,
         })
     }
 
     fn reservation(&self, pages: usize) -> Result<Reservation<'static>, String> {
-        let bytes = page_budget(self.width, self.height, self.slots.len(), pages, self.label_mode != 0)?;
-        governor().reserve(bytes, "Picture Package pages").map_err(|error| error.to_string())
+        let bytes = page_budget(
+            self.width,
+            self.height,
+            self.slots.len(),
+            pages,
+            self.label_mode != 0,
+        )?;
+        governor()
+            .reserve(bytes, "Picture Package pages")
+            .map_err(|error| error.to_string())
     }
 }
 
-fn page_budget(width: u32, height: u32, slots: usize, pages: usize, labels: bool) -> Result<u64, &'static str> {
-    let placements = slots.checked_mul(pages).ok_or("Picture Package count overflow.")?;
+fn page_budget(
+    width: u32,
+    height: u32,
+    slots: usize,
+    pages: usize,
+    labels: bool,
+) -> Result<u64, &'static str> {
+    let placements = slots
+        .checked_mul(pages)
+        .ok_or("Picture Package count overflow.")?;
     if pages == 0 || pages > MAX_PAGES {
         return Err("Picture Package accepts 1 to 48 pages.");
     }
     if placements == 0 || placements > MAX_PLACEMENTS {
         return Err("Picture Package accepts at most 256 placed photos.");
     }
-    let pixels = u64::from(width).checked_mul(u64::from(height))
+    let pixels = u64::from(width)
+        .checked_mul(u64::from(height))
         .filter(|&pixels| pixels > 0 && pixels <= 64_000_000)
         .ok_or("A package page exceeds 64 million pixels.")?;
-    let layers = placements.checked_mul(if labels { 2 } else { 1 })
-        .and_then(|count| count.checked_add(pages)).ok_or("Picture Package layer count overflow.")?;
-    let scratch = pixels.checked_mul(96).ok_or("Picture Package workspace overflow.")?;
-    let retained = pixels.checked_mul(40).and_then(|bytes| bytes.checked_mul(pages as u64))
+    let layers = placements
+        .checked_mul(if labels { 2 } else { 1 })
+        .and_then(|count| count.checked_add(pages))
+        .ok_or("Picture Package layer count overflow.")?;
+    let scratch = pixels
+        .checked_mul(96)
         .ok_or("Picture Package workspace overflow.")?;
-    retained.checked_add(scratch).and_then(|bytes| bytes.checked_add((layers as u64) * 2 * 1024 * 1024))
+    let retained = pixels
+        .checked_mul(40)
+        .and_then(|bytes| bytes.checked_mul(pages as u64))
+        .ok_or("Picture Package workspace overflow.")?;
+    retained
+        .checked_add(scratch)
+        .and_then(|bytes| bytes.checked_add((layers as u64) * 2 * 1024 * 1024))
         .ok_or("Picture Package workspace overflow.")
 }
 
@@ -142,13 +194,26 @@ pub struct PackageJob {
     issue: Option<String>,
 }
 
-pub fn package_start(view: &PictureView, config: &PackageConfig, assigned: &QStringList) -> Box<PackageJob> {
+pub fn package_start(
+    view: &PictureView,
+    config: &PackageConfig,
+    assigned: &QStringList,
+) -> Box<PackageJob> {
     let cancelled = Arc::new(AtomicBool::new(false));
     let progress = Arc::new(AtomicU32::new(0));
     let from_view = view.rust();
-    let settings = Settings::new(config, from_view.working_cmyk.clone(), from_view.conversion_options);
+    let settings = Settings::new(
+        config,
+        from_view.working_cmyk.clone(),
+        from_view.working_gray.clone(),
+        from_view.conversion_options,
+    );
     let mut job = PackageJob {
-        cancelled, progress, result: None, prepared: None, issue: None,
+        cancelled,
+        progress,
+        result: None,
+        prepared: None,
+        issue: None,
     };
     let settings = match settings {
         Ok(settings) => settings,
@@ -169,9 +234,10 @@ pub fn package_start(view: &PictureView, config: &PackageConfig, assigned: &QStr
             }
             Input::File {
                 base: PathBuf::from(source),
-                assignments: assigned.into_iter().map(|name| {
-                    (!name.is_empty()).then(|| PathBuf::from(name))
-                }).collect(),
+                assignments: assigned
+                    .into_iter()
+                    .map(|name| (!name.is_empty()).then(|| PathBuf::from(name)))
+                    .collect(),
             }
         } else {
             Input::Folder(photo_folder(Path::new(&folder), MAX_PAGES, &cancelled)?)
@@ -182,7 +248,9 @@ pub fn package_start(view: &PictureView, config: &PackageConfig, assigned: &QStr
 }
 
 pub fn package_running(job: &PackageJob) -> bool {
-    job.result.as_ref().is_some_and(|result| !result.is_finished())
+    job.result
+        .as_ref()
+        .is_some_and(|result| !result.is_finished())
 }
 
 pub fn package_cancel(job: &PackageJob) {
@@ -219,14 +287,18 @@ pub fn package_finish(job: &mut PackageJob) -> QString {
 }
 
 pub fn package_page_count(job: &PackageJob) -> u32 {
-    job.prepared.as_ref().map_or(0, |prepared| prepared.documents.len() as u32)
+    job.prepared
+        .as_ref()
+        .map_or(0, |prepared| prepared.documents.len() as u32)
 }
 
 pub fn package_install(job: &mut PackageJob, index: u32, view: Pin<&mut PictureView>) -> bool {
     if job.cancelled.load(Ordering::Acquire) {
         return false;
     }
-    let Some(document) = job.prepared.as_mut()
+    let Some(document) = job
+        .prepared
+        .as_mut()
         .and_then(|prepared| prepared.documents.get_mut(index as usize))
         .and_then(Option::take)
     else {
@@ -243,11 +315,19 @@ impl Drop for PackageJob {
 }
 
 enum Input {
-    File { base: PathBuf, assignments: Vec<Option<PathBuf>> },
+    File {
+        base: PathBuf,
+        assignments: Vec<Option<PathBuf>>,
+    },
     Folder(Vec<PathBuf>),
 }
 
-fn build_package(settings: &Settings, input: Input, cancelled: &AtomicBool, progress: &AtomicU32) -> PackageResult {
+fn build_package(
+    settings: &Settings,
+    input: Input,
+    cancelled: &AtomicBool,
+    progress: &AtomicU32,
+) -> PackageResult {
     build_package_with_admission(settings, input, cancelled, progress, |count| {
         settings.reservation(count)
     })
@@ -266,20 +346,34 @@ fn build_package_with_admission(
     };
     let reservation = reserve(count)?;
     let cmyk = Profile::from_icc(&settings.cmyk).ok();
+    let gray = Profile::from_icc(&settings.gray).ok();
     let mut documents = Vec::with_capacity(count);
     let mut completed = 0;
     let mut advance = || {
         completed += 1;
-        progress.store((completed * 1000 / (count * settings.slots.len())) as u32, Ordering::Release);
+        progress.store(
+            (completed * 1000 / (count * settings.slots.len())) as u32,
+            Ordering::Release,
+        );
     };
     let mut create = |sources: &[&Path]| {
-        let page = build_page(settings, sources, cmyk.as_ref(), cancelled, &mut advance)?;
+        let page = build_page(
+            settings,
+            sources,
+            cmyk.as_ref(),
+            gray.as_ref(),
+            cancelled,
+            &mut advance,
+        )?;
         documents.push(Some(page));
         Ok::<(), String>(())
     };
     match input {
         Input::File { base, assignments } => {
-            let paths: Vec<_> = assignments.iter().map(|path| path.as_deref().unwrap_or(&base)).collect();
+            let paths: Vec<_> = assignments
+                .iter()
+                .map(|path| path.as_deref().unwrap_or(&base))
+                .collect();
             create(&paths)?;
         }
         Input::Folder(paths) => {
@@ -289,28 +383,55 @@ fn build_package_with_admission(
         }
     }
     check_cancel(cancelled)?;
-    Ok(Prepared { documents, _reservation: reservation })
+    Ok(Prepared {
+        documents,
+        _reservation: reservation,
+    })
 }
 
 fn check_cancel(cancelled: &AtomicBool) -> Result<(), &'static str> {
-    if cancelled.load(Ordering::Acquire) { Err("Picture Package cancelled.") } else { Ok(()) }
+    if cancelled.load(Ordering::Acquire) {
+        Err("Picture Package cancelled.")
+    } else {
+        Ok(())
+    }
 }
 
 fn build_page(
     settings: &Settings,
     paths: &[&Path],
     cmyk: Option<&Profile>,
+    gray: Option<&Profile>,
     cancelled: &AtomicBool,
     advance: &mut impl FnMut(),
 ) -> Result<Document, String> {
     check_cancel(cancelled)?;
-    let mut document = Document::new(settings.width, settings.height, ColorMode::Rgb, BitDepth::Eight);
+    let mut document = Document::new(
+        settings.width,
+        settings.height,
+        ColorMode::Rgb,
+        BitDepth::Eight,
+    );
     let white = vec![255; settings.width as usize * settings.height as usize * 4];
-    if pictura_render::add_raster_layer_from_rgba(&mut document, "Background", settings.width, settings.height, &white).is_empty() {
+    if pictura_render::add_raster_layer_from_rgba(
+        &mut document,
+        "Background",
+        settings.width,
+        settings.height,
+        &white,
+    )
+    .is_empty()
+    {
         return Err("Could not create the Picture Package background.".into());
     }
     drop(white);
-    pictura_codec::set_document_resolution(&mut document, Resolution { ppi: f64::from(settings.ppi), per_cm: false });
+    pictura_codec::set_document_resolution(
+        &mut document,
+        Resolution {
+            ppi: f64::from(settings.ppi),
+            per_cm: false,
+        },
+    );
     pictura_codec::embed_document_icc(&mut document, &Profile::srgb().to_icc());
     for (index, path) in paths.iter().enumerate() {
         check_cancel(cancelled)?;
@@ -320,7 +441,9 @@ fn build_page(
         if !photo_extension(path) {
             return Err(format!("Unsupported photo format: {}", path.display()));
         }
-        let filename = path.file_name().and_then(|part| part.to_str())
+        let filename = path
+            .file_name()
+            .and_then(|part| part.to_str())
             .ok_or_else(|| format!("Invalid filename: {}", path.display()))?;
         let source = decode_srgb(path).map_err(|error| format!("{}: {error}", path.display()))?;
         for (candidate, slot) in paths.iter().zip(&settings.slots).skip(index) {
@@ -337,8 +460,14 @@ fn build_page(
         pictura_render::flatten(&mut document).map_err(|_| "Could not flatten Picture Package.")?;
     }
     if settings.mode != ColorMode::Rgb {
-        pictura_render::convert_mode_with_profiles(&mut document, settings.mode, cmyk, settings.conversion)
-            .map_err(|_| "Could not convert the Picture Package color mode.")?;
+        pictura_render::convert_mode_with_profiles(
+            &mut document,
+            settings.mode,
+            cmyk,
+            gray,
+            settings.conversion,
+        )
+        .map_err(|_| "Could not convert the Picture Package color mode.")?;
     }
     DocumentComposite::new(&mut document).refresh(CompositeScope::Full, false);
     Ok(document)
@@ -361,26 +490,37 @@ fn place(
         caption_height: f64::from(settings.label_height),
         down_first: false,
     };
-    let (fit, turned) = grid.thumbnail(0, source.width, source.height, settings.rotate)
+    let (fit, turned) = grid
+        .thumbnail(0, source.width, source.height, settings.rotate)
         .ok_or("A photo does not fit its region.")?;
     let width = (fit.width.round() as u32).clamp(1, slot.width);
     let height = (fit.height.round() as u32).clamp(1, slot.height - settings.label_height);
     let x = slot.x + (slot.width - width) / 2;
     let y = slot.y + (slot.height - settings.label_height - height) / 2;
     let (image_width, image_height) = (source.width as usize, source.height as usize);
-    let (fit_width, fit_height) = if turned { (image_height, image_width) } else { (image_width, image_height) };
+    let (fit_width, fit_height) = if turned {
+        (image_height, image_width)
+    } else {
+        (image_width, image_height)
+    };
     let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
     for row in 0..height as usize {
         for column in 0..width as usize {
             let px = column * fit_width / width as usize;
             let py = row * fit_height / height as usize;
-            let (sx, sy) = if turned { (py, image_height - 1 - px) } else { (px, py) };
+            let (sx, sy) = if turned {
+                (py, image_height - 1 - px)
+            } else {
+                (px, py)
+            };
             let at = (sy * image_width + sx) * 4;
             pixels.extend_from_slice(&source.rgba[at..at + 4]);
         }
     }
-    let path = pictura_render::add_raster_layer_from_rgba(document, filename, width, height, &pixels);
-    if path.is_empty() || !pictura_render::translate_layer_path(document, &path, x as i32, y as i32) {
+    let path =
+        pictura_render::add_raster_layer_from_rgba(document, filename, width, height, &pixels);
+    if path.is_empty() || !pictura_render::translate_layer_path(document, &path, x as i32, y as i32)
+    {
         return Err("Could not place a Picture Package photo.");
     }
     let label = match settings.label_mode {
@@ -390,8 +530,16 @@ fn place(
     };
     if !label.is_empty() {
         let mut type_spec = TypeSpec::new(label, &settings.font, settings.font_size);
-        type_spec.origin = (f64::from(slot.x), f64::from(slot.y + slot.height - settings.label_height));
-        type_spec.box_bounds = Some([0.0, 0.0, f64::from(slot.width), f64::from(settings.label_height)]);
+        type_spec.origin = (
+            f64::from(slot.x),
+            f64::from(slot.y + slot.height - settings.label_height),
+        );
+        type_spec.box_bounds = Some([
+            0.0,
+            0.0,
+            f64::from(slot.width),
+            f64::from(settings.label_height),
+        ]);
         if pictura_render::add_type_layer(document, &path, &type_spec).is_empty() {
             return Err("Could not create a Picture Package label.");
         }

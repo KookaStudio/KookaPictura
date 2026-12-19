@@ -18,7 +18,11 @@ impl Fixtures {
 
     fn red(&self) -> PathBuf {
         let path = self.0.join("red.png");
-        fs::write(&path, pictura_codec::encode_png_rgba(&[255, 0, 0, 255], 1, 1).unwrap()).unwrap();
+        fs::write(
+            &path,
+            pictura_codec::encode_png_rgba(&[255, 0, 0, 255], 1, 1).unwrap(),
+        )
+        .unwrap();
         path
     }
 }
@@ -43,7 +47,13 @@ fn settings() -> Settings {
         rotate: false,
         flatten: false,
     };
-    Settings::new(&config, Vec::new(), ConversionOptions::default()).unwrap()
+    Settings::new(
+        &config,
+        Vec::new(),
+        Vec::new(),
+        ConversionOptions::default(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -54,7 +64,9 @@ fn package_admits_source_and_retained_pages() {
     assert!(page_budget(800, 600, 1, 49, false).is_err());
     assert!(page_budget(800, 600, 1, 0, false).is_err());
     assert!(page_budget(800, 600, usize::MAX, usize::MAX, true).is_err());
-    assert!(page_budget(800, 600, 2, 2, true).unwrap() > page_budget(800, 600, 2, 1, true).unwrap());
+    assert!(
+        page_budget(800, 600, 2, 2, true).unwrap() > page_budget(800, 600, 2, 1, true).unwrap()
+    );
     let dir = Fixtures::new();
     let red = dir.red();
     let settings = settings();
@@ -67,8 +79,13 @@ fn package_admits_source_and_retained_pages() {
     });
     assert!(matches!(result, Err(error) if error == "refused package memory"));
     assert_eq!(progress.load(Ordering::Acquire), 0);
-    let mut prepared = build_package(&settings, Input::Folder(vec![red.clone(), red]), &cancel, &progress)
-        .unwrap_or_else(|error| panic!("{error}"));
+    let mut prepared = build_package(
+        &settings,
+        Input::Folder(vec![red.clone(), red]),
+        &cancel,
+        &progress,
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
     let expected = page_budget(settings.width, settings.height, 2, 2, false).unwrap();
     assert_eq!(prepared._reservation.bytes(), expected);
     assert!(prepared.documents[0].take().is_some());
@@ -86,7 +103,8 @@ fn package_rejects_unusable_metadata() {
     let second = dir.0.join("invalid.jpg");
     for extra in [
         b"\xff\xe2\0\x11ICC_PROFILE\0\x01\x01x".as_slice(),
-        b"\xff\xe1\0\x1eExif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x09\0\0\0".as_slice(),
+        b"\xff\xe1\0\x1eExif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x09\0\0\0"
+            .as_slice(),
     ] {
         let mut malformed = baseline[..2].to_vec();
         malformed.extend_from_slice(extra);
@@ -94,7 +112,10 @@ fn package_rejects_unusable_metadata() {
         fs::write(&second, &malformed).unwrap();
         let progress = AtomicU32::new(0);
         let result = build_package(
-            &settings(), Input::Folder(vec![first.clone(), second.clone()]), &AtomicBool::new(false), &progress,
+            &settings(),
+            Input::Folder(vec![first.clone(), second.clone()]),
+            &AtomicBool::new(false),
+            &progress,
         );
         assert!(matches!(result, Err(reason) if reason.contains("invalid.jpg")));
         assert_eq!(progress.load(Ordering::Acquire), 500);
@@ -106,17 +127,28 @@ fn package_rejects_unusable_metadata() {
 fn package_outputs_profiled_transparency_white_and_print_resolution() {
     let dir = Fixtures::new();
     let source = dir.0.join("clear.png");
-    fs::write(&source, pictura_codec::encode_png_rgba(&[255, 0, 0, 0], 1, 1).unwrap()).unwrap();
+    fs::write(
+        &source,
+        pictura_codec::encode_png_rgba(&[255, 0, 0, 0], 1, 1).unwrap(),
+    )
+    .unwrap();
     let mut settings = settings();
     settings.mode = ColorMode::Grayscale;
     settings.rotate = true;
     let prepared = build_package(
-        &settings, Input::Folder(vec![source]), &AtomicBool::new(false), &AtomicU32::new(0),
-    ).unwrap_or_else(|error| panic!("{error}"));
+        &settings,
+        Input::Folder(vec![source]),
+        &AtomicBool::new(false),
+        &AtomicU32::new(0),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
     let document = prepared.documents[0].as_ref().unwrap();
     assert_eq!((document.width, document.height), (71, 71));
     assert_eq!(document.mode, ColorMode::Grayscale);
-    assert_eq!(pictura_codec::document_resolution(document).unwrap().ppi, 72.0);
+    assert_eq!(
+        pictura_codec::document_resolution(document).unwrap().ppi,
+        72.0
+    );
     let current = crate::cxxqt_object::helpers_composite::current_buffer(document, false);
     let rgba = crate::cxxqt_object::helpers_composite::buffer_to_rgba_bytes(&current);
     assert!(rgba.chunks_exact(4).all(|pixel| pixel == [255; 4]));
