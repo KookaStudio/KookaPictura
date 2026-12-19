@@ -29,3 +29,17 @@ An approved collection path SHALL accept only documented event names and allowli
 #### Scenario: No remote destination is approved [telemetry_no_destination]
 - **WHEN** telemetry has no approved remote service
 - **THEN** the app makes no telemetry network request
+
+### Requirement: Remote upload requires consent for the purpose and destination
+
+Remote transmission SHALL require explicit opt-in for the disclosed purpose and approved destination. Local-only consent authorizes collection on the device. Changing the purpose or destination SHALL require fresh opt-in before transmitting under the new scope. An event SHALL be eligible for automatic upload only if it was collected under consent for the intended purpose and destination and that consent is still active.
+
+#### Scenario: An approved destination becomes available after local consent [telemetry_local_to_remote]
+- **WHEN** a user has enabled local-only diagnostics and an approved remote destination becomes available
+- **THEN** the app makes no telemetry network request until the user opts in to the disclosed purpose and destination
+- **AND** events collected under local-only consent remain ineligible for automatic upload after the remote opt-in
+
+#### Scenario: The purpose or destination changes [telemetry_remote_scope_changes]
+- **WHEN** the purpose or destination changes after a user opts in to remote telemetry
+- **THEN** the app makes no telemetry network request under the new scope until the user explicitly opts in to it
+- **AND** events collected under the prior scope remain ineligible for automatic upload under the new scope

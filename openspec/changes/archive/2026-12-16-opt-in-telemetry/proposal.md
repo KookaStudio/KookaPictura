@@ -10,6 +10,7 @@ This draft records proposed safeguards and the decisions needed before implement
 
 - Keep telemetry off by default and honor `KOOKA_PICTURA_NO_TELEMETRY=1` regardless of stored consent.
 - Use an explicit allowlist of content-free events and fields. Give users a way to inspect pending data and clear it by withdrawing consent.
+- Require separate opt-in for the disclosed remote purpose and approved destination. Keep previously queued events outside that consent scope ineligible for upload.
 - Decide who owns and operates any upload service, what its retention policy is, and what users see before consenting. Keep crash-report upload under a separate explicit choice.
 
 ## Capabilities

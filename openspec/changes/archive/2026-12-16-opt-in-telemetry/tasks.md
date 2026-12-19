@@ -5,12 +5,13 @@
 - [ ] 1.1 Choose local-only diagnostics, an approved remote service, or deferral.
 - [ ] 1.2 If proceeding, confirm the event allowlist, queue limits, retention, and consent and inspection experience. If remote submission is approved, document the operator and destination before enabling it.
 
-## 2. Regression coverage
+## 2. Regression coverage for the future runtime change
 
-- [ ] 2.1 Write `pictura-app::telemetry_requires_consent_and_honors_override` and `pictura-app::telemetry_withdrawal_purges_pending_events`.
-- [ ] 2.2 Write `pictura-app::telemetry_inspection_matches_allowlisted_payload` and `pictura-app::telemetry_without_approved_destination_never_sends`.
+- [ ] 2.1 Add automated coverage for missing consent, the process override, and withdrawal.
+- [ ] 2.2 Add automated coverage for inspecting the allowlisted payload and withholding transmission without an approved destination.
+- [ ] 2.3 Add automated coverage for enabling remote upload after local consent and changing the remote purpose or destination. Cover events already queued in both cases.
 
 ## 3. Implementation and delivery
 
 - [ ] 3.1 Implement only the approved scope and verify the consent, override, queue, and transport behavior.
-- [ ] 3.2 Run the approved verification, update the coverage trackers, and archive this change before merge.
+- [ ] 3.2 Run verification, update the coverage trackers, and archive the runtime change before it merges.
