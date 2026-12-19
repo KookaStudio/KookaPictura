@@ -82,8 +82,15 @@ pub(super) fn mask_rewrite_safe(layer: &Layer, width: u32, height: u32) -> bool 
     let Some(mask) = layer.vector_mask.as_ref() else {
         return false;
     };
-    let Some(first) = mask.subpaths.first() else {
+    let Some(block) = layer
+        .extra_block(b"vmsk")
+        .or_else(|| layer.extra_block(b"vsms"))
+    else {
         return false;
+    };
+    let Some(first) = mask.subpaths.first() else {
+        return mask.explicit_empty
+            && block.data.get(8..) == pictura_codec::encode_empty_vector_mask().get(8..);
     };
     let rule = first.fill_rule;
     if mask
@@ -94,12 +101,6 @@ pub(super) fn mask_rewrite_safe(layer: &Layer, width: u32, height: u32) -> bool 
         return false;
     }
     let Some(original) = pictura_render::vector_mask_paths(layer, width, height) else {
-        return false;
-    };
-    let Some(block) = layer
-        .extra_block(b"vmsk")
-        .or_else(|| layer.extra_block(b"vsms"))
-    else {
         return false;
     };
     let canonical = pictura_codec::encode_vector_mask_with_rule(&original, width, height, rule);

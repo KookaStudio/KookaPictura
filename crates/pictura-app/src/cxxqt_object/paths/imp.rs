@@ -2,6 +2,7 @@ use super::*;
 
 mod picking;
 mod selection_ops;
+pub(in crate::cxxqt_object) use picking::editable_shape_layer;
 pub(super) use picking::{
     path_editable_shape_layer, path_focus_shape_layer, path_pick_shape_layer, path_selection_hit,
     path_selection_target_editable,

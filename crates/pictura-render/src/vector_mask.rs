@@ -8,8 +8,8 @@
 use pictura_core::{PsdRect, VectorMask};
 
 /// Coverage at a canvas pixel: `255` where the layer shows, `0` where the mask
-/// hides it. An absent or disabled mask, or one with no closed subpath, is
-/// fully permissive. `clip` is the sampled region the row table is bounded to.
+/// hides it. An absent, disabled, or unmarked empty mask is fully permissive.
+/// `clip` is the sampled region the row table is bounded to.
 pub(crate) fn coverage(mask: Option<&VectorMask>, clip: PsdRect, x: i32, y: i32) -> u8 {
     let Some(mask) = mask else {
         return 255;
@@ -72,6 +72,17 @@ mod tests {
         let mut open = rect(0, 0, 2, 2);
         open.closed = false;
         assert_eq!(coverage(Some(&mask(vec![open])), CLIP, 0, 0), 255);
+    }
+
+    #[test]
+    fn explicit_empty_vector_mask_hides_but_legacy_empty_is_permissive() {
+        let legacy = pictura_codec::encode_vector_mask(&[], 4, 4);
+        let empty = pictura_codec::encode_empty_vector_mask();
+        let legacy = pictura_codec::decode_vector_mask(&legacy, 4, 4).unwrap();
+        let empty = pictura_codec::decode_vector_mask(&empty, 4, 4).unwrap();
+        assert_eq!(coverage(Some(&legacy), CLIP, 0, 0), 255);
+        assert_eq!(coverage(Some(&empty), CLIP, 0, 0), 0);
+        assert!(empty.subpaths.is_empty());
     }
 
     #[test]

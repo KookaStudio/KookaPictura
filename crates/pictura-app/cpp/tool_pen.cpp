@@ -741,12 +741,8 @@ private:
         setShapeSpecAppearance(spec, appearance);
         const int operation = appearance.pathOperation;
         if (operation != 0) {
-            const auto existing = shape_active_outline(view);
-            if (existing.empty()) {
-                if (operation != 1) {
-                    return false;
-                }
-            } else {
+            if (shape_is_shape(view, view.active_layer_path())) {
+                const auto existing = shape_active_outline(view);
                 const auto drawnCoords = path_target_outline(view);
                 if (drawnCoords.empty()) {
                     return false;
@@ -771,12 +767,13 @@ private:
                     result = before;
                     break;
                 }
-                const ::rust::Vec<double> coords = encodeOutlinePath(result);
-                if (coords.empty()) {
-                    return false;
-                }
+                const auto coords = result.isEmpty()
+                    ? ::rust::Vec<double>() : encodeOutlinePath(result);
                 return shape_replace_active_outline_and_clear_work_path(
                     view, {coords.data(), coords.size()});
+            }
+            if (operation != 1) {
+                return false;
             }
         }
         const QColor fill = appearance.fillColor.isValid() ? appearance.fillColor : ctx.foreground();

@@ -147,7 +147,11 @@ pub fn sync_vector_mask_block(layer: &mut Layer, width: u32, height: u32) -> boo
     let Some(view) = layer.vector_mask.as_ref() else {
         return false;
     };
-    let subpaths = view.subpaths.clone();
+    let mut data = if view.explicit_empty {
+        pictura_codec::encode_empty_vector_mask()
+    } else {
+        pictura_codec::encode_vector_mask_view(&view.subpaths, width, height)
+    };
     let mut view_flags = 0u32;
     if view.invert {
         view_flags |= VECTOR_MASK_FLAG_INVERT;
@@ -162,7 +166,6 @@ pub fn sync_vector_mask_block(layer: &mut Layer, width: u32, height: u32) -> boo
         .find(|b| &b.key == key)
         .map(|b| flags_of(&b.data))
         .unwrap_or(view_flags);
-    let mut data = pictura_codec::encode_vector_mask_view(&subpaths, width, height);
     write_flags(&mut data, flags);
     set_vector_mask_block(layer, key, Some(data))
 }

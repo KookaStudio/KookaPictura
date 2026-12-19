@@ -14,6 +14,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -180,6 +181,10 @@ private slots:
     void freeformShapeAppearanceOptions();
     void penPathOperationsMenu();
     void penPathOperationsSubtract();
+    void penShapeBooleanRejectsLockedTarget_data();
+    void penShapeBooleanRejectsLockedTarget();
+    void penShapeBooleanCommitsEmpty_data();
+    void penShapeBooleanCommitsEmpty();
     void penComponentHandoff();
     void penOtherTargetHandoffs();
     void penShapePatternFailure();
@@ -417,6 +422,125 @@ void PenDrawingOptionsTest::penPathOperationsSubtract()
     QCOMPARE(f.view->sample_argb(48, 48), QColor(Qt::white).rgba());
     QCOMPARE(f.view->sample_argb(72, 72), QColor(Qt::white).rgba());
     QVERIFY(!pictura::paths_has_work_path(*f.view));
+    QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
+}
+
+void PenDrawingOptionsTest::penShapeBooleanRejectsLockedTarget_data()
+{
+    QTest::addColumn<QString>("lock");
+    QTest::newRow("position") << QStringLiteral("position");
+    QTest::newRow("all") << QStringLiteral("all");
+}
+
+void PenDrawingOptionsTest::penShapeBooleanRejectsLockedTarget()
+{
+    QFETCH(QString, lock);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_shape_boolean_locked"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* mode = visible<QComboBox>(*window, "optionsPenMode");
+    QVERIFY(mode);
+    mode->setCurrentIndex(0);
+    auto* newLayer = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations0");
+    QVERIFY(newLayer);
+    newLayer->trigger();
+    drawSquare(f);
+
+    const QString target = f.view->active_layer_path();
+    const auto outline = pictura::shape_active_outline(*f.view);
+    QVERIFY(!outline.empty());
+    const int layers = f.view->layer_count();
+    QVERIFY(f.view->set_layers_lock({target}, lock, true) > 0);
+    auto* combine = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations1");
+    QVERIFY(combine);
+    combine->trigger();
+    for (const QPointF p : {QPointF(32, 32), QPointF(80, 32), QPointF(80, 80),
+                            QPointF(32, 80), QPointF(32, 32)}) {
+        click(f, p);
+    }
+    QCOMPARE(f.view->active_layer_path(), target);
+    QCOMPARE(f.view->layer_count(), layers);
+    QVERIFY(samePath(pictura::shape_active_outline(*f.view), outline));
+    QVERIFY(pictura::paths_has_work_path(*f.view));
+    QCOMPARE(pictura::path_editing_subpath(*f.view), -1);
+    QVERIFY(f.view->history_label(f.view->history_index()) != QStringLiteral("Path Operation"));
+}
+
+void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::newRow("disjoint-intersection") << 3;
+    QTest::newRow("covering-subtraction") << 2;
+}
+
+void PenDrawingOptionsTest::penShapeBooleanCommitsEmpty()
+{
+    QFETCH(int, operation);
+    auto window = pictura::test::makeMainWindow();
+    QVERIFY(window);
+    window->resize(1800, 900);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+    Fixture f(*window, seed(), QStringLiteral("pen_shape_boolean_empty"));
+    QVERIFY(f.ok());
+    window->setActiveTool(pictura::ToolId::Pen);
+    auto* mode = visible<QComboBox>(*window, "optionsPenMode");
+    QVERIFY(mode);
+    mode->setCurrentIndex(0);
+    auto* newLayer = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations0");
+    QVERIFY(newLayer);
+    newLayer->trigger();
+    drawSquare(f);
+
+    const QString target = f.view->active_layer_path();
+    const int layers = f.view->layer_count();
+    const QRgb white = QColor(Qt::white).rgba();
+    const QRgb inside = f.view->sample_argb(24, 24);
+    QVERIFY(inside != white);
+    const QByteArray actionName = QStringLiteral("optionsPenPathOperations%1").arg(operation).toLatin1();
+    auto* action = menuAction(*window, "optionsPenPathOperations", actionName.constData());
+    QVERIFY(action);
+    action->trigger();
+    const QRectF drawn = operation == 3 ? QRectF(80, 80, 32, 32) : QRectF(8, 8, 72, 72);
+    for (const QPointF p : {drawn.topLeft(), drawn.topRight(), drawn.bottomRight(), drawn.bottomLeft()}) {
+        click(f, p);
+    }
+    click(f, drawn.topLeft());
+
+    QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
+    QVERIFY(!pictura::paths_has_work_path(*f.view));
+    QVERIFY(pictura::shape_active_outline(*f.view).empty());
+    QCOMPARE(f.view->layer_count(), layers);
+    QCOMPARE(f.view->sample_argb(24, 24), white);
+    QCOMPARE(f.view->sample_argb(120, 120), white);
+    QVERIFY(f.view->undo());
+    QCOMPARE(f.view->sample_argb(24, 24), inside);
+    QVERIFY(f.view->redo());
+    QCOMPARE(f.view->sample_argb(24, 24), white);
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString psd = directory.filePath(QStringLiteral("empty-shape.psd"));
+    QVERIFY(f.view->save(psd));
+    QVERIFY(f.view->open(psd));
+    f.view->set_active_layer(target);
+    QCOMPARE(f.view->layer_count(), layers);
+    QVERIFY(pictura::shape_is_shape(*f.view, target));
+    QVERIFY(pictura::shape_active_outline(*f.view).empty());
+    QCOMPARE(f.view->sample_argb(24, 24), white);
+    QCOMPARE(f.view->sample_argb(120, 120), white);
+
+    auto* combine = menuAction(*window, "optionsPenPathOperations", "optionsPenPathOperations1");
+    QVERIFY(combine);
+    combine->trigger();
+    drawSquare(f);
+    QCOMPARE(f.view->layer_count(), layers);
+    QCOMPARE(f.view->sample_argb(24, 24), inside);
     QCOMPARE(f.view->history_label(f.view->history_index()), QStringLiteral("Path Operation"));
 }
 

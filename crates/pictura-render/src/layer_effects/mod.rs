@@ -302,7 +302,11 @@ pub(crate) use materialize::{style_passes, MaterializedPass};
 pub(crate) fn effects_reach(layer: &Layer) -> PsdRect {
     let rect = layer.rect;
     let pixels = !layer.channels().is_empty();
-    let (l, t, r, b) = match layer.vector_mask.as_ref().filter(|mask| mask.has_fill()) {
+    let (l, t, r, b) = match layer
+        .vector_mask
+        .as_ref()
+        .filter(|mask| mask.has_fill() && !mask.explicit_empty)
+    {
         Some(mask) if !mask.invert => {
             let points = mask
                 .subpaths

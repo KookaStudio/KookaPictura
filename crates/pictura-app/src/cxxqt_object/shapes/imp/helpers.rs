@@ -45,8 +45,13 @@ pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
     mut view: Pin<&mut PictureView>,
     coords: &[f64],
 ) -> bool {
-    let Some(paths) = super::super::super::shape_coords::decode(coords) else {
-        return false;
+    let paths = if coords.is_empty() {
+        Vec::new()
+    } else {
+        let Some(paths) = super::super::super::shape_coords::decode(coords) else {
+            return false;
+        };
+        paths
     };
     let edit = view.as_mut().edit("Path Operation", |rust| {
         let (Some(doc), Some(path)) = (rust.session.doc.as_mut(), rust.layer_target.single())
@@ -54,23 +59,35 @@ pub(in crate::cxxqt_object) fn shape_replace_active_outline_and_clear_work_path(
             return Edit::None;
         };
         let path = path.to_string();
-        let before = pictura_render::damage::influence(doc, &path);
-        let (width, height) = (doc.width, doc.height);
-        let changed = pictura_render::resolve_path_mut(doc, path.as_str())
-            .filter(|layer| pictura_render::is_shape_layer(layer))
-            .is_some_and(|layer| {
-                if pictura_render::layer_shape_paths(layer, width, height).as_deref()
-                    == Some(paths.as_slice())
-                {
-                    return false;
-                }
-                pictura_render::set_layer_shape_paths(layer, &paths, width, height);
-                pictura_render::set_layer_live_shape(layer, None);
-                true
-            });
-        if !changed {
+        let Some(layer) = pictura_render::resolve_path(doc, &path)
+            .filter(|layer| super::super::super::paths::editable_shape_layer(doc, &path, layer))
+        else {
+            return Edit::None;
+        };
+        let empty = paths.is_empty();
+        if empty
+            && layer.vector_mask.as_ref().is_some_and(|mask| {
+                mask.explicit_empty || mask.invert || mask.disabled || mask.density != 255
+            })
+        {
             return Edit::None;
         }
+        let (width, height) = (doc.width, doc.height);
+        if pictura_render::layer_shape_paths(layer, width, height).as_deref()
+            == Some(paths.as_slice())
+        {
+            return Edit::None;
+        }
+        let before = pictura_render::damage::influence(doc, &path);
+        let Some(layer) = pictura_render::resolve_path_mut(doc, &path) else {
+            return Edit::None;
+        };
+        if empty {
+            pictura_render::set_layer_empty_shape_paths(layer, width, height);
+        } else {
+            pictura_render::set_layer_shape_paths(layer, &paths, width, height);
+        }
+        pictura_render::set_layer_live_shape(layer, None);
         doc.work_path = VectorPath::default();
         let after = pictura_render::damage::influence(doc, &path);
         match pictura_render::damage::union(before, after) {

@@ -73,11 +73,18 @@ pub(in crate::cxxqt_object::paths) fn path_editable_shape_layer(view: &PictureVi
     let Some((doc, target)) = rust.session.doc.as_ref().zip(rust.layer_target.single()) else {
         return false;
     };
-    pictura_render::resolve_path(doc, target).is_some_and(|layer| {
-        pictura_render::is_shape_layer(layer)
-            && eligible(doc, target, layer)
-            && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
-    })
+    pictura_render::resolve_path(doc, target)
+        .is_some_and(|layer| editable_shape_layer(doc, target, layer))
+}
+
+pub(in crate::cxxqt_object) fn editable_shape_layer(
+    doc: &Document,
+    target: &str,
+    layer: &pictura_core::Layer,
+) -> bool {
+    pictura_render::is_shape_layer(layer)
+        && eligible(doc, target, layer)
+        && super::merge_components::mask_rewrite_safe(layer, doc.width, doc.height)
 }
 
 pub(in crate::cxxqt_object::paths) fn path_pick_shape_layer(
