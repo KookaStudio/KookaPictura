@@ -56,6 +56,9 @@ the stage and a relevant count where available. The merge record names the base
 and dirty patch byte counts, the allocated output byte count, and whether the
 copy completed, failed or was cancelled. These counts describe image buffers.
 Peak process RSS requires a separate measurement.
+The preview-presentation probe covers full frames and merged patches after
+their snapshot is accepted for display.
+
 Trace logging occurs after measuring the stage, and runs with tracing disabled
 remain suitable for cancellation timing. Trace timers do not pause, cancel or
 schedule work.
@@ -202,8 +205,11 @@ pixels before starting the replacement. Brush and Stamp with a restored float
 first stage the exact drop and then resume the existing stroke press. A
 plain drag on the float and setup with no float still use the ordinary path.
 The GUI admits a pending pointer gesture only once, buffers its movement and
-release in order, and resumes it after a successful install. Conflicting
-workspace commands wait while the editor is detached. Acceptance continues
+release in order, and resumes it after a successful install. The release
+ends input capture and replay. A temporary X zoom release is deferred until
+the accepted pointer coordinates have been replayed. Cancellation clears both
+the queued gesture and its temporary zoom state. Conflicting workspace
+commands wait while the editor is detached. Acceptance continues
 through the existing, separately cancellable finish path. Undo and redo retain
 the prior action semantics, including the drop Undo step and the separately
 recorded resumed gesture, where present. Cancel clears deferred input and no

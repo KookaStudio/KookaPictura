@@ -130,6 +130,7 @@ private slots:
     void previewWorkerKeepsEditsAndCoalesces();
     void previewCloseCancelsAndReaps();
     void previewRejectsStaleSnapshot();
+    void previewPublicationProfilesFullAndPartialFrames();
     void mergeRejectsCompletedThenCancelled();
     void mergeRetirementRetriesAfterClose();
     void lifecycleCancelsOpenAndFinish();
@@ -140,6 +141,7 @@ private slots:
     void stagedFloatToolSwitchKeepsUndo();
     void stagedFloatImplicitEdits_data();
     void stagedFloatImplicitEdits();
+    void stagedFloatInputResetsAtRelease();
     void stagedFloatCancelAndStaleResults();
 
 private:
@@ -474,6 +476,53 @@ void VanishingPointRetouchTest::previewRejectsStaleSnapshot()
     QTRY_VERIFY_WITH_TIMEOUT(!canvas->previewPending(), 10000);
     QCOMPARE(at(canvas->previewImage(), 150, 150), QColor(Qt::red));
     dialog->reject();
+    QVERIFY(window_->closeActiveDocument(false));
+}
+
+void VanishingPointRetouchTest::previewPublicationProfilesFullAndPartialFrames()
+{
+    {
+        auto* view = fresh(QStringLiteral("vp-full-frame"));
+        QVERIFY(view);
+        VanishingPointDialog dialog(view, QStringLiteral("vp-full-frame"));
+        pictura::FilterWorkspaceCancellation probe("vp-preview-publish", dialog);
+        dialog.show();
+        QTRY_VERIFY_WITH_TIMEOUT(probe.sample().dispatch >= 0, 10000);
+        QCOMPARE(probe.sample().work, qint64(1));
+        QVERIFY(!dialog.isVisible());
+        QVERIFY(window_->closeActiveDocument(false));
+        QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_lifecycle_reap() && pictura::VpPreviewMerge::reap(), 10000);
+    }
+
+    auto dialog = showDialog();
+    QVERIFY(dialog);
+    makePlane(dialog.get(), kSquare);
+    auto* canvas = dialog->canvas();
+    QTRY_VERIFY_WITH_TIMEOUT(!canvas->previewPending(), 10000);
+    dialog->selectTool(VanishingPointDialog::Brush);
+    dialog->options()->setColour(Qt::red);
+    pictura::FilterWorkspaceCancellation probe("vp-preview-publish", *dialog);
+    pictura::VpPreviewMerge::holdWorkerForTest();
+    pictura::test::WorkerWatchdog mergeWatchdog([] { pictura::VpPreviewMerge::releaseWorkerForTest(); });
+    click(canvas, QPointF(150, 150));
+    QTRY_VERIFY_WITH_TIMEOUT(pictura::VpPreviewMerge::workerHeldForTest(), 10000);
+    pictura::vp_set_brush_colour(20, 30, 40);
+    PreviewHold retry{pictura::vp_preview_hold_for_test()};
+    QVERIFY(retry.id != 0);
+
+    pictura::VpPreviewMerge::releaseWorkerForTest();
+    QTRY_VERIFY_WITH_TIMEOUT(pictura::vp_preview_hold_reached_for_test(retry.id), 10000);
+    QCOMPARE(probe.sample().elapsed, qint64(-1));
+    QCOMPARE(at(canvas->previewImage(), 150, 150), QColor(Qt::white));
+
+    pictura::vp_preview_hold_release_for_test(retry.id);
+    QTRY_VERIFY_WITH_TIMEOUT(probe.sample().dispatch >= 0, 10000);
+    QCOMPARE(probe.sample().work, qint64(1));
+    QVERIFY(!dialog->isVisible());
+    mergeWatchdog.stop();
+    QVERIFY(!mergeWatchdog.fired());
+    retry.watchdog.stop();
+    QVERIFY(!retry.watchdog.fired());
     QVERIFY(window_->closeActiveDocument(false));
 }
 
