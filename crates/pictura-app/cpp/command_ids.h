@@ -279,6 +279,7 @@ inline constexpr char WindowPanelsInfo[] = "window.panels.info";
 inline constexpr char WindowPanelsHistogram[] = "window.panels.histogram";
 inline constexpr char WindowPanelsGradients[] = "window.panels.gradients";
 inline constexpr char WindowPanelsPatterns[] = "window.panels.patterns";
+inline constexpr char WindowPanelsStyles[] = "window.panels.styles";
 inline constexpr char WindowPanelsProperties[] = "window.panels.properties";
 inline constexpr char WindowPanelsAdjustments[] = "window.panels.adjustments";
 inline constexpr char WindowPanelsChannels[] = "window.panels.channels";

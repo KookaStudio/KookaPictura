@@ -348,6 +348,7 @@ QScrollArea#adjustmentsScroll { background: ${surface}; border: 0; }
 QWidget#adjustmentsViewport, QWidget#adjustmentsGridHost { background: ${surface}; }
 QScrollArea#cloneSourceScroll { background: ${surface}; border: 0; }
 QWidget#cloneSourceViewport, QWidget#cloneSourceContent { background: ${surface}; }
+QListWidget#stylesList { background: ${surface}; border: 0; }
 
 QTabWidget::pane { border: ${border-width-panel}px solid ${border}; background: ${surface-canvas}; }
 QTabWidget#panelGroupTabs { border: ${border-width-panel}px solid ${border}; }

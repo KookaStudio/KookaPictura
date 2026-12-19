@@ -350,6 +350,25 @@ bool LayersPanel::dropEffectForTest(const QString& dragged, const QString& hover
     return move.isAccepted() && drop.isAccepted();
 }
 
+bool LayersPanel::dropMimeForTest(const QMimeData* mime, const QString& hover,
+                                  Qt::KeyboardModifiers modifiers)
+{
+    const QModelIndex index = proxyIndexForPath(hover);
+    if (!index.isValid() || !tree_) {
+        return false;
+    }
+    tree_->scrollTo(index);
+    const QPoint pos = tree_->visualRect(index).center();
+    const Qt::DropActions actions = Qt::CopyAction;
+    QDragEnterEvent enter(pos, actions, mime, Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &enter);
+    QDragMoveEvent move(pos, actions, mime, Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &move);
+    QDropEvent drop(pos, actions, mime, Qt::LeftButton, modifiers);
+    QCoreApplication::sendEvent(tree_->viewport(), &drop);
+    return move.isAccepted() && drop.isAccepted();
+}
+
 QString LayersPanel::effectDropOutlineForTest(const QString& dragged, const QString& hover,
                                               bool alt)
 {

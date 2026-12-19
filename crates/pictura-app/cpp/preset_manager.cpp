@@ -488,6 +488,8 @@ void PresetManager::saveSet(const QString& format)
             path += QStringLiteral(".ase");
         } else if (filter.contains(QStringLiteral("*.pat"))) {
             path += QStringLiteral(".pat");
+        } else if (filter.contains(QStringLiteral("*.asl"))) {
+            path += QStringLiteral(".asl");
         } else {
             path += QStringLiteral(".kpset");
         }
@@ -572,6 +574,16 @@ void PresetManager::runLibraryAction(const QString& action)
     } else if (action == QStringLiteral("toolPresets.reset")) {
         resetType();
     } else if (action == QStringLiteral("toolPresets.manager")) {
+        return;
+    } else if (action == QStringLiteral("styles.load")) {
+        pickImport(false);
+    } else if (action == QStringLiteral("styles.replace")) {
+        pickImport(true);
+    } else if (action == QStringLiteral("styles.save")) {
+        saveSet();
+    } else if (action == QStringLiteral("styles.reset")) {
+        resetType();
+    } else if (action == QStringLiteral("styles.manager")) {
         return;
     } else if (action.startsWith(QStringLiteral("append:"))) {
         importFile(action.mid(7), false);

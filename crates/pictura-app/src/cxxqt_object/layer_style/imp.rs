@@ -1,3 +1,4 @@
+use super::presets::StylePreset;
 use super::*;
 
 use crate::cxxqt_object::edit::{structural, Edit};
@@ -211,12 +212,12 @@ fn apply_document_style_edit(
     changed
 }
 
-fn native_preset(kind: Kind, data: &[u8]) -> Option<Preset> {
+pub(super) fn native_preset(kind: Kind, data: &[u8]) -> Option<Preset> {
     let mut import = preset_library::decode(kind, Format::Native, data).ok()?;
     (import.library.entries.len() == 1).then(|| import.library.entries.remove(0))
 }
 
-fn can_apply_preset(doc: &pictura_core::Document, path: &str) -> bool {
+pub(super) fn can_apply_preset(doc: &pictura_core::Document, path: &str) -> bool {
     pictura_render::resolve_path(doc, path)
         .is_some_and(|layer| !layer.is_group() && !layer.background)
 }
@@ -249,7 +250,11 @@ pub(super) fn layer_style_apply_pattern(
     })
 }
 
-fn rewrite_pattern_reference(desc: &mut ActionDescriptor, source: &str, id: Option<&str>) -> bool {
+pub(super) fn rewrite_pattern_reference(
+    desc: &mut ActionDescriptor,
+    source: &str,
+    id: Option<&str>,
+) -> bool {
     let mut found = false;
     for (key, value) in &mut desc.items {
         if matches!(&desc.class.id, ActionKey::Code(code) if code == b"Ptrn")
@@ -286,61 +291,10 @@ pub(super) fn layer_style_apply_preset(
     path: &QString,
     data: &[u8],
 ) -> bool {
-    let Some(Preset {
-        payload: Payload::Style(mut style),
-        opaque,
-        ..
-    }) = native_preset(Kind::Styles, data)
-    else {
+    let Some(preset) = StylePreset::decode(data) else {
         return false;
     };
-    let Ok(patterns) = preset_library::style_patterns(&opaque) else {
-        return false;
-    };
-    apply_document_style_edit(view, path, |doc, path| {
-        if !can_apply_preset(doc, path) {
-            return false;
-        }
-        let before = doc.layer_section_extra.clone();
-        for (name, pattern) in &patterns {
-            if !rewrite_pattern_reference(&mut style, &pattern.pattern_id, None) {
-                continue;
-            }
-            let Some(id) = preset_library::embed_document_pattern(doc, name, pattern) else {
-                doc.layer_section_extra = before;
-                return false;
-            };
-            rewrite_pattern_reference(&mut style, &pattern.pattern_id, Some(&id));
-        }
-        let Some(layer) = pictura_render::resolve_path_mut(doc, path) else {
-            return false;
-        };
-        // A style with repeated effects carries Photoshop CC's `*Multi`
-        // lists, which only `lmfx` holds.
-        let key = if style
-            .items
-            .iter()
-            .any(|(key, _)| matches!(key, ActionKey::String(name) if name.ends_with(b"Multi")))
-        {
-            *b"lmfx"
-        } else {
-            *b"lfx2"
-        };
-        let mut bytes = vec![0, 0, 0, 0, 0, 0, 0, 16];
-        bytes.extend(pictura_codec::action_descriptor::write_action_descriptor(
-            &style, true,
-        ));
-        pictura_codec::edit_layer(layer, |parts| {
-            parts
-                .extra_blocks
-                .retain(|block| !matches!(&block.key, b"lfx2" | b"lrFX" | b"lmfx"));
-            parts.extra_blocks.push(pictura_core::LayerBlock {
-                key,
-                data: bytes.into(),
-            });
-        });
-        true
-    })
+    apply_document_style_edit(view, path, |doc, path| preset.apply(doc, path, false))
 }
 
 pub(super) fn layer_style_contour(view: &PictureView, path: &QString, key: &QString) -> QString {

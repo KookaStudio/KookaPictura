@@ -33,7 +33,7 @@ The quantified comparison against Photoshop CS6 and CC 28.0 is in
 | Filters | Shipped — 110 filters across the classic families; the roadmap names the remaining gaps |
 | Colour and painting | Shipped — ICC profiles, Assign Profile, Convert to Profile, colour settings, the brush engine |
 | Camera raw files | DNG/CR2/NEF/ARW route ships with fitted per-camera matrices (approximate); smart-object open and the other vendor containers remain (#1466, #399) |
-| Panels | 19 of 22 populated; Gradients, Patterns and Styles are placeholders |
+| Panels | 20 of 22 populated; Gradients and Patterns are placeholders |
 | Automation | The control server, Rust command catalogue, Actions engine, command bus and Batch ship; droplets, scripting and plug-ins are open |
 | HDR tone mapping | Shipped — all four conversion methods and the Local Adaptation Toning Curve with per-point Corner |
 | Preset manager, Blend-If UI | Open |
@@ -758,7 +758,9 @@ gaps are the CS6 Extended 3D object and camera tools.
 - [ ] Fill-layer presets in the Adjustments panel (#1521)
 - [ ] The Measurement Log panel, Record Measurements, and its export workflow (#510)
 - [x] **The Tool Presets panel and `.tpl` libraries (#511)** — captures every tool and its options-bar snapshot, applies through the shared picker, filters by Current Tool Only, sorts by tool, supports the three display modes, and loads/replaces/saves `.tpl` and native `.kpset` libraries. `crates/pictura-app/cpp/panels/tool_presets_panel.cpp`.
-- [ ] The Styles panel and `.asl` presets (#512)
+- [x] **The Styles panel and `.asl` presets (#512)** — thumbnails in five display modes, click to apply and `Shift`-click to add effects on the selected layers, drag onto Layers rows or the canvas, create/clear/rename/delete, `.asl` load and save, and an original default style set. `crates/pictura-app/cpp/panels/styles_panel.cpp`.
+- [ ] The Styles picker on the Shape and Pen options bar (#1910)
+- [ ] Blending Options in layer style presets (#1911)
 - [ ] Channel panel spot channels, Split and Merge, and Panel Options (#513)
 - [x] History Options, Clear History and purge, and New Document from state
       (#514)

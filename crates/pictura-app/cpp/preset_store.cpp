@@ -176,6 +176,11 @@ PresetRows defaults(PresetType type)
     case PresetType::CustomShapes:
         for (int i = 0; i < shape_custom_count(); ++i) { names.push_back(shape_custom_name(i)); }
         break;
+    case PresetType::Styles:
+        for (int i = 0; i < style_builtin_count(); ++i) {
+            rows.push_back({0, style_builtin_name(i), {}, asBytes(style_builtin_preset(i)), {}});
+        }
+        return rows;
     default: break;
     }
     for (int index = 0; index < names.size(); ++index) {
@@ -278,6 +283,9 @@ QString presetFileFilter(PresetType type, bool save)
     QString filters = QObject::tr("Pictura Preset Sets (*.kpset)");
     if (type == PresetType::Swatches && save) {
         filters += QObject::tr(";;Adobe Color Swatches (*.aco);;Adobe Swatch Exchange (*.ase)");
+    } else if (type == PresetType::Styles && save) {
+        // Save Styles writes Photoshop's format first, as CS6 does.
+        return QObject::tr("Photoshop Styles (*.asl);;Pictura Preset Sets (*.kpset)");
     } else if (type == PresetType::Patterns && save) {
         filters += QObject::tr(";;Adobe Pattern Library (*.pat)");
     } else if (!save) {

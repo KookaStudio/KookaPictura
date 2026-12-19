@@ -2,8 +2,8 @@ use pictura_codec::action_descriptor::{
     write_action_descriptor, ActionClass, ActionDescriptor, ActionKey, ActionValue,
 };
 use pictura_codec::preset_library::{
-    decode, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library, Payload,
-    Preset, Swatch, SwatchRole,
+    decode, encode_asl, encode_native, encode_pat, encode_swatches, style_patterns, Color, Format,
+    Kind, Library, Payload, Preset, Swatch, SwatchRole,
 };
 use pictura_codec::PatternPixels;
 
@@ -865,4 +865,137 @@ fn pat_indexed_standalone_decodes_palette_and_transparency() {
         pattern.rgba,
         vec![0, 0, 0, 255, 3, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 255]
     );
+}
+
+/// A pattern record as a style retains it: length-prefixed and padded to four.
+fn retained_pattern(id: &str, rgba: &[u8; 8]) -> Vec<u8> {
+    let record = pictura_codec::encode_rgba_pattern(id, id, 2, 1, rgba).unwrap();
+    let mut out = (record.len() as u32).to_be_bytes().to_vec();
+    out.extend(record);
+    out.resize(out.len().next_multiple_of(4), 0);
+    out
+}
+
+fn style_entry(name: &str, distance: f64, opaque: Vec<u8>) -> Preset {
+    let shadow = object(
+        *b"DrSh",
+        vec![
+            (*b"enab", ActionValue::Boolean(true)),
+            (
+                *b"Dstn",
+                ActionValue::UnitFloat {
+                    unit: *b"#Pxl",
+                    value: distance,
+                },
+            ),
+        ],
+    );
+    let mut lefx = object(
+        *b"Lefx",
+        vec![(*b"DrSh", ActionValue::Descriptor(Box::new(shadow)))],
+    );
+    // The reader keeps the patterns block only for a style that can use it.
+    if !opaque.is_empty() {
+        let pattern = object(
+            *b"Ptrn",
+            vec![(*b"Idnt", ActionValue::Text("tile-id".into()))],
+        );
+        let overlay = object(
+            *b"patF",
+            vec![
+                (*b"enab", ActionValue::Boolean(true)),
+                (*b"Ptrn", ActionValue::Descriptor(Box::new(pattern))),
+            ],
+        );
+        lefx.items.push((
+            ActionKey::String(b"patternFill".to_vec()),
+            ActionValue::Descriptor(Box::new(overlay)),
+        ));
+    }
+    Preset {
+        name: name.into(),
+        payload: Payload::Style(lefx),
+        opaque,
+    }
+}
+
+/// The length of every style record, walking past the patterns block.
+fn asl_record_lengths(file: &[u8]) -> Vec<usize> {
+    let be = |at: usize| u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+    let mut at = 8;
+    at += 4 + be(at);
+    let count = be(at);
+    at += 4;
+    (0..count)
+        .map(|_| {
+            let length = be(at);
+            at += 4 + length;
+            length
+        })
+        .collect()
+}
+
+#[test]
+fn asl_export_round_trips() {
+    let tile = [15, 23, 37, 255, 48, 53, 75, 255];
+    let library = Library {
+        kind: Kind::Styles,
+        entries: vec![
+            style_entry("Pattern style", 7.0, retained_pattern("tile-id", &tile)),
+            style_entry("正 shadow", 12.0, Vec::new()),
+        ],
+    };
+    let file = encode_asl(&library).unwrap();
+    assert_eq!(&file[..8], b"\0\x028BSL\0\x03");
+    assert!(asl_record_lengths(&file).iter().all(|n| n % 4 == 0));
+    let decoded = decode(Kind::Styles, Format::Asl, &file).unwrap();
+    assert!(decoded.diagnostics.is_empty(), "{:?}", decoded.diagnostics);
+    let entries = &decoded.library.entries;
+    assert_eq!(entries.len(), 2);
+    for (got, want) in entries.iter().zip(&library.entries) {
+        assert_eq!(got.name, want.name);
+        assert_eq!(got.payload, want.payload);
+    }
+    let patterns = style_patterns(&entries[0].opaque).unwrap();
+    assert_eq!(patterns.len(), 1);
+    assert_eq!(patterns[0].1.pattern_id, "tile-id");
+    assert_eq!(patterns[0].1.rgba, tile);
+    assert_eq!(encode_asl(&library).unwrap(), file, "deterministic output");
+}
+
+#[test]
+fn asl_export_writes_shared_patterns_once() {
+    let tile = [1, 2, 3, 255, 4, 5, 6, 255];
+    let shared = retained_pattern("shared-id", &tile);
+    let file = encode_asl(&Library {
+        kind: Kind::Styles,
+        entries: vec![
+            style_entry("One", 3.0, shared.clone()),
+            style_entry("Two", 4.0, shared.clone()),
+        ],
+    })
+    .unwrap();
+    let block = u32::from_be_bytes(file[8..12].try_into().unwrap()) as usize;
+    assert_eq!(block, shared.len());
+    let patterns = style_patterns(&file[12..12 + block]).unwrap();
+    assert_eq!(patterns.len(), 1);
+}
+
+#[test]
+fn asl_export_reports_non_style_entries() {
+    let error = encode_asl(&Library {
+        kind: Kind::Styles,
+        entries: vec![
+            style_entry("Fine", 3.0, Vec::new()),
+            swatch("Red swatch", Color::Rgb([1.0, 0.0, 0.0])),
+        ],
+    })
+    .unwrap_err();
+    assert!(error.message.contains("Red swatch"), "{}", error.message);
+    let error = encode_asl(&Library {
+        kind: Kind::Styles,
+        entries: vec![style_entry("Broken", 3.0, vec![0, 0, 0, 99])],
+    })
+    .unwrap_err();
+    assert!(error.message.contains("Broken"), "{}", error.message);
 }

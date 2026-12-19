@@ -791,6 +791,7 @@ const QList<PanelToggle>& panelToggles()
         {command_ids::WindowPanelsHistogram, "histogramPanel"},
         {command_ids::WindowPanelsGradients, "gradientsPanel"},
         {command_ids::WindowPanelsPatterns, "patternsPanel"},
+        {command_ids::WindowPanelsStyles, "stylesPanel"},
         {command_ids::WindowPanelsNotes, "notesPanel"},
         {command_ids::WindowPanelsProperties, "propertiesPanel"},
         {command_ids::WindowPanelsAdjustments, "adjustmentsPanel"},

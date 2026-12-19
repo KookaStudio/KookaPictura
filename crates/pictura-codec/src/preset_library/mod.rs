@@ -1,6 +1,7 @@
 //! Versioned native preset sets and Photoshop preset interchange.
 
 mod adobe;
+mod asl;
 mod brush;
 pub mod csf;
 mod native;
@@ -11,6 +12,7 @@ use crate::common::Reader;
 use crate::{PatternPixels, PsdError};
 
 pub use adobe::{encode_pat, item, key_bytes, list, number, object};
+pub use asl::encode_asl;
 pub use native::encode_native;
 pub use swatches::encode_swatches;
 

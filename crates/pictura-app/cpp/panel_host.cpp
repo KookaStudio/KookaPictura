@@ -27,6 +27,7 @@
 #include "panels/paths_panel.h"
 #include "panels/placeholder_panel.h"
 #include "panels/properties_panel.h"
+#include "panels/styles_panel.h"
 #include "panels/swatches_panel.h"
 #include "panels/tool_presets_panel.h"
 #include "pictura_debug_timing.h"
@@ -872,6 +873,9 @@ void PanelHost::retargetDock()
         pictura::ScopedTimer t("cxx_histogramPanel_refresh");
         histogramPanel_->setView(view);
     }
+    if (stylesPanel_) {
+        stylesPanel_->setView(view);
+    }
 
     dockView_ = view;
     dockCanvas_ = canvas;
@@ -918,6 +922,7 @@ void PanelHost::refreshDock(bool includeSelfRefreshing, bool includeLayers)
     timed("cxx_pathsPanel_refresh", pathsPanel_);
     timed("cxx_layerCompsPanel_refresh", layerCompsPanel_);
     timed("cxx_histogramPanel_refresh", histogramPanel_);
+    timed("cxx_stylesPanel_refresh", stylesPanel_);
 }
 
 void PanelHost::refreshPanels()
