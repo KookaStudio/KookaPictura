@@ -51,7 +51,7 @@ pub mod ffi {
         fn pdf_presentation_start(
             path: &QString,
             paths: &QStringList,
-            protected: &QStringList,
+            protected_paths: &QStringList,
             context: &PictureView,
             config: &PdfPresentationConfig,
         ) -> Box<PdfPresentationBridge>;

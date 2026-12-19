@@ -51,7 +51,7 @@ fn presentation_options(config: &PdfPresentationConfig) -> Result<Option<PdfPres
 pub(super) fn pdf_presentation_start(
     path: &QString,
     paths: &QStringList,
-    protected: &QStringList,
+    protected_paths: &QStringList,
     context: &PictureView,
     config: &PdfPresentationConfig,
 ) -> Box<PdfPresentationBridge> {
@@ -67,7 +67,7 @@ pub(super) fn pdf_presentation_start(
         }
     };
     let sources = super::helpers::list_of_strings(paths);
-    let protected = super::helpers::list_of_strings(protected);
+    let protected = super::helpers::list_of_strings(protected_paths);
     let worker = PdfPresentationWorker::start_sources(
         path.to_string(), sources, protected, context.rust().color_policy, presentation,
     );
