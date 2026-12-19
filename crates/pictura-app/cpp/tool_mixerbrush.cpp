@@ -96,7 +96,8 @@ public:
         ctx.setDragCommitted(false);
         {
             pictura::ScopedTimer t("cxx_paint_dab (call)");
-            stroke_->dab(imagePos.x(), imagePos.y());
+            stroke_->dab(imagePos.x(), imagePos.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
+                         ctx.pointerRotation(), ctx.stylusWheel());
         }
         return true;
     }
@@ -107,7 +108,8 @@ public:
             return;
         }
         pictura::ScopedTimer t("cxx_paint_dab (call)");
-        stroke_->dab(imagePos.x(), imagePos.y());
+        stroke_->dab(imagePos.x(), imagePos.y(), ctx.pressure(), ctx.tiltX(), ctx.tiltY(),
+                     ctx.pointerRotation(), ctx.stylusWheel());
     }
 
     void onRelease(ToolServices& ctx, const QPointF&, Qt::KeyboardModifiers) override
@@ -140,6 +142,15 @@ public:
             options.sampledLoad = carriedLoad;
             mixer_->set(options);
         }
+    }
+
+    // The Mixer Brush shares the paint tools' brush popup on a canvas right-click.
+    bool hasCanvasContextMenu() const override { return true; }
+    void onContextMenu(ToolServices& ctx, const QPointF& imagePos,
+                       const QPoint& globalPos) override
+    {
+        (void)imagePos;
+        ctx.requestBrushPicker(globalPos);
     }
 
 private:
