@@ -82,7 +82,7 @@ Double-clicking a smart filter row SHALL do the same as `Edit Smart Filter…`.
 
 ### Requirement: The Smart Filters row previews its filter mask
 
-With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. The thumbnail SHALL use the owning layer's thumbnail card size, the document's clamped aspect-ratio geometry, and the shared transparency background and outline, sitting between the eye and the name with the nested-row name gap on each side. A plain click on the thumbnail SHALL select the owning layer, make the filter mask the active edit target, draw the mask thumbnail's white corner brackets, and clear the owning layer content thumbnail's active selection, so painting and targeting route to the filter mask rather than the layer pixels. Clicking the layer content thumbnail SHALL return the active selection to layer content and clear the filter mask target. Deleting the mask SHALL remove the thumbnail and restore the direct eye-to-name gap. Individual filter rows SHALL continue to show no thumbnail.
+With Layers thumbnails enabled, the Smart Filters group row SHALL show one grayscale thumbnail when the stack has a filter mask, reflecting the mask coverage. The thumbnail SHALL use the owning layer's thumbnail card size, the document's clamped aspect-ratio geometry, and the shared transparency background and outline, sitting between the eye and the name with the nested-row name gap on each side. A plain click on the thumbnail SHALL select the owning layer, make the filter mask the active edit target, draw the mask thumbnail's white corner brackets, and clear the owning layer content thumbnail's active selection, so painting and targeting route to the filter mask rather than the layer pixels. An Alt-click SHALL additionally toggle the filter mask's solo canvas view (selecting the row, keeping the mask edit target, and recording no history), and a second Alt-click SHALL restore the composite. Alt+Shift-click SHALL toggle the rubylith overlay on the filter mask without changing the edit target. Clicking the layer content thumbnail SHALL return the active selection to layer content and clear the filter mask target and solo. Painting the filter mask SHALL update the thumbnail to the new coverage. Deleting the mask SHALL remove the thumbnail and restore the direct eye-to-name gap. Individual filter rows SHALL continue to show no thumbnail.
 
 #### Scenario: The group shows the shared mask [sfa_group_mask_thumbnail]
 
@@ -98,3 +98,18 @@ With Layers thumbnails enabled, the Smart Filters group row SHALL show one grays
 
 - **WHEN** the user clicks the Smart Filters group's mask thumbnail
 - **THEN** the group mask thumbnail is active with white brackets, the owning layer's content thumbnail is inactive, and the filter mask is the edit target; clicking the layer content thumbnail clears the target
+
+#### Scenario: Alt-clicking the filter mask toggles solo [sfa_group_mask_alt_solo]
+
+- **WHEN** the user Alt-clicks the Smart Filters group mask thumbnail, then Alt-clicks it again
+- **THEN** the row is selected, the filter mask is the edit target with white brackets, and the canvas shows the mask coverage; the second click restores the composite and keeps the target, with no history recorded
+
+#### Scenario: Alt+Shift toggles the filter mask overlay [sfa_group_mask_alt_shift]
+
+- **WHEN** the user Alt+Shift-clicks the Smart Filters group mask thumbnail twice
+- **THEN** the rubylith overlay turns on for the filter mask target and then off, without changing the mask edit target
+
+#### Scenario: Painting updates the filter mask thumbnail [sfa_group_mask_thumbnail_updates]
+
+- **WHEN** a black Brush stroke paints the filter mask and the panel refreshes
+- **THEN** the Smart Filters group thumbnail shows the painted dark region, and undo restores its previous appearance

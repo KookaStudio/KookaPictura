@@ -459,7 +459,7 @@ gaps are the CS6 Extended 3D object and camera tools.
       `blendOptions` carry its blend mode and opacity, rendered with Fade
       semantics; Edit Smart Filter Blending Options… previews and commits it
 - [ ] Photoshop validation of authored filter masks (#999)
-- [x] White filter mask without a selection and Add Filter Mask (#1000)
+- [x] White filter mask without a selection and Add Filter Mask (#1000): the Smart Filter mask is also editable via its mask target (Brush/Eraser/Fill/filters, solo, undo/redo, save/reopen)
 - [ ] Lens Blur and Displace as Smart Filters (#1001)
 - [ ] Smart Filter chain rendered off the UI thread (#1002)
 - [ ] Filter Gallery canvas and Shear below-input previews over an existing Smart

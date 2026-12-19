@@ -528,6 +528,75 @@ fn a_filter_previews_and_commits_on_the_mask() {
     assert_eq!(red(&rust), layer_red, "the layer's pixels are untouched");
 }
 
+fn filter_mask_coverage(rust: &PictureViewRust) -> Vec<u8> {
+    let doc = rust.session.doc.as_ref().unwrap();
+    pictura_render::mask_document_coverage(doc, "0/@sf")
+        .unwrap()
+        .document
+        .layers[0]
+        .channels()[0]
+        .data
+        .to_vec()
+}
+
+fn step_filter_mask_state() -> PictureViewRust {
+    let mut rust = state();
+    let doc = rust.session.doc.as_mut().unwrap();
+    assert!(pictura_render::convert_to_smart_object(doc, "0"));
+    let layer = &mut doc.layers[0];
+    pictura_codec::edit_layer(layer, |parts| {
+        let so = parts.smart_object.as_mut().unwrap();
+        so.filter_mask_enabled = true;
+        so.filter_mask_extend_with_white = false;
+        so.filter_mask = Some(pictura_core::FilterMask {
+            rect: pictura_core::PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 16,
+                right: 16,
+            },
+            data: (0..16 * 16)
+                .map(|i| if i % 16 < 8 { 0u8 } else { 255 })
+                .collect::<Vec<_>>()
+                .into(),
+        });
+    });
+    rust.mask_edit_target = Some("0/@sf".to_string());
+    rust
+}
+
+#[test]
+fn a_filter_previews_and_commits_on_the_filter_mask() {
+    let mut rust = step_filter_mask_state();
+    let original = filter_mask_coverage(&rust);
+    let layer_red = red(&rust);
+
+    let preview = apply_filter_active(&mut rust, "gaussian-blur", &[2.0], false)
+        .expect("filter mask preview");
+    assert!(preview.is_some());
+    assert!(rust.session.live.mask_filter_preview().is_some());
+    let softened = filter_mask_coverage(&rust);
+    assert_ne!(softened, original, "the blur changed the edge");
+    assert!(
+        softened[7] > 0 && softened[7] < 255,
+        "the black/white edge is softened"
+    );
+    assert_eq!(red(&rust), layer_red, "the layer's pixels are untouched");
+
+    cancel_filter_preview(&mut rust).expect("cancel");
+    assert_eq!(filter_mask_coverage(&rust), original, "cancel restores");
+    assert!(rust.session.live.mask_filter_preview().is_none());
+
+    apply_filter_active(&mut rust, "gaussian-blur", &[2.0], true).expect("filter mask commit");
+    assert!(rust.session.live.mask_filter_preview().is_none());
+    assert_ne!(
+        filter_mask_coverage(&rust),
+        original,
+        "the commit keeps the blur"
+    );
+    assert_eq!(red(&rust), layer_red, "the layer's pixels are untouched");
+}
+
 #[test]
 fn a_mask_filter_needs_the_target() {
     let mut rust = step_mask_state();

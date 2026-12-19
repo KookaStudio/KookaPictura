@@ -444,7 +444,7 @@ pub(super) fn paint_pad_for(doc: &pictura_core::Document, path: &str) -> i32 {
 
 /// The paint-change reach plus the mask feather reach of the layer at `path`.
 pub(super) fn mask_paint_pad_for(doc: &pictura_core::Document, path: &str) -> i32 {
-    let Some(layer) = pictura_render::resolve_path(doc, path) else {
+    let Some(layer) = pictura_render::resolve_path(doc, mask_target_base(path)) else {
         return 0;
     };
     pictura_render::paint_reach(layer)

@@ -552,13 +552,14 @@ fn apply_mask_op(
         .mask_filter_preview()
         .filter(|(p, _)| p.as_str() == path)
         .map(|(_, coverage)| coverage.clone());
+    let base_path = super::helpers::mask_target_base(path);
     let (mut mask, selection, original) = {
         let current = rust.session.doc.as_ref()?;
         let original = baseline
             .clone()
-            .or_else(|| pictura_render::resolve_path(current, path).cloned())?;
+            .or_else(|| pictura_render::resolve_path(current, base_path).cloned())?;
         let mut source = current.clone();
-        *pictura_render::resolve_path_mut(&mut source, path)? = original.clone();
+        *pictura_render::resolve_path_mut(&mut source, base_path)? = original.clone();
         let Some(mask) = pictura_render::mask_document(&source, path) else {
             rust.filter_error = Some("the active layer has no mask to filter".to_string());
             return None;
@@ -606,14 +607,14 @@ fn apply_mask_op(
     }
     let doc = rust.session.doc.as_mut()?;
     let mut candidate = doc.clone();
-    *pictura_render::resolve_path_mut(&mut candidate, path)? = original.clone();
+    *pictura_render::resolve_path_mut(&mut candidate, base_path)? = original.clone();
     if !pictura_render::write_mask_back(&mut candidate, path, &mask.document, None) {
         let _ = cancel_filter_preview(rust);
         rust.filter_error = Some("could not allocate the mask edit".to_string());
         return None;
     }
-    *pictura_render::resolve_path_mut(doc, path)? =
-        pictura_render::resolve_path(&candidate, path)?.clone();
+    *pictura_render::resolve_path_mut(doc, base_path)? =
+        pictura_render::resolve_path(&candidate, base_path)?.clone();
     if commit {
         rust.session.live.clear_mask_filter_preview();
     } else {
@@ -654,7 +655,8 @@ pub(super) fn cancel_filter_preview_session(
                 right: doc.width as i32,
                 bottom: doc.height as i32,
             };
-            *pictura_render::resolve_path_mut(doc, &path)? = *original;
+            let base = super::helpers::mask_target_base(&path);
+            *pictura_render::resolve_path_mut(doc, base)? = *original;
             Some(Some(rect))
         }
         super::document_session::FilterPreviewSession::Layer(preview) => {

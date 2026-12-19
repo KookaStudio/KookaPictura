@@ -7,11 +7,99 @@
 //! single layer is transparency-locked so opacity stays 255 while its colour
 //! plane carries the coverage.
 
-use pictura_core::{BitDepth, Channel, ColorMode, Coverage, Document, LockFlags, PsdRect};
+use pictura_core::{
+    BitDepth, Channel, ColorMode, Coverage, Document, LayerMask, LockFlags, Plane, PsdRect,
+};
 
 use super::paths::{resolve_path, resolve_path_mut};
-#[cfg(test)]
-use pictura_core::Plane;
+
+/// The owning layer path behind a synthetic Smart Filter mask target.
+fn filter_mask_base(path: &str) -> Option<&str> {
+    path.strip_suffix("/@sf")
+}
+
+/// A layer mask or Smart Filter mask at `path` as a [`LayerMask`] for coverage
+/// reads and display. `None` when `path` carries neither mask.
+pub fn mask_coverage_layer(doc: &Document, path: &str) -> Option<LayerMask> {
+    if let Some(base) = filter_mask_base(path) {
+        let object = resolve_path(doc, base)?.smart_object()?;
+        let mask = object.filter_mask.as_ref()?;
+        return Some(LayerMask {
+            rect: mask.rect,
+            default_color: if object.filter_mask_extend_with_white {
+                255
+            } else {
+                0
+            },
+            data: Some(mask.data.clone()),
+            ..Default::default()
+        });
+    }
+    resolve_path(doc, path)?.mask.clone()
+}
+
+fn filter_mask_coverage(doc: &Document, base: &str, rect: PsdRect) -> Option<Plane<u8>> {
+    let object = resolve_path(doc, base)?.smart_object()?;
+    let mask = object.filter_mask.as_ref()?;
+    let (mw, mh) = super::mask_domain::dimensions(mask.rect)?;
+    let n = super::mask_domain::pixels(rect)?;
+    if mask.data.len() != mw.checked_mul(mh)? {
+        return None;
+    }
+    if mask.rect == rect && mask.data.len() == n {
+        return Some(mask.data.clone());
+    }
+    let _held = super::mask_domain::reserve(n.checked_mul(2)?)?;
+    let outside = if object.filter_mask_extend_with_white {
+        255
+    } else {
+        0
+    };
+    let mut out = super::mask_domain::allocate(n, outside)?;
+    if let Some(hit) = mask.rect.intersect(rect) {
+        let width = rect.width() as usize;
+        let x0 = (hit.left - rect.left) as usize;
+        let x1 = (hit.right - rect.left) as usize;
+        let sx0 = (hit.left - mask.rect.left) as usize;
+        let sx1 = (hit.right - mask.rect.left) as usize;
+        let flat = out.as_mut_slice();
+        for y in hit.top..hit.bottom {
+            let sy = (y - mask.rect.top) as usize;
+            let source_row = mask.data.row_span(sy, sx0..sx1, mw)?;
+            let dst_row = (y - rect.top) as usize;
+            let at = dst_row * width + x0;
+            flat.get_mut(at..at + (x1 - x0))?
+                .copy_from_slice(source_row.as_ref());
+        }
+    }
+    Some(out)
+}
+
+fn layer_mask_coverage(doc: &Document, path: &str, rect: PsdRect) -> Option<Plane<u8>> {
+    let mask = resolve_path(doc, path)?.mask.as_ref()?;
+    let n = super::mask_domain::pixels(rect)?;
+    if mask
+        .data
+        .as_ref()
+        .is_some_and(|data| Some(data.len()) != super::mask_domain::pixels(mask.rect))
+    {
+        return None;
+    }
+    if mask.rect == rect && mask.data.as_ref().is_some_and(|p| p.len() == n) {
+        return Some(mask.data.as_ref()?.clone());
+    }
+    let _held = super::mask_domain::reserve(n.checked_mul(2)?)?;
+    let mut out = super::mask_domain::allocate(n, 0)?;
+    let w = doc.width as usize;
+    let flat = out.as_mut_slice();
+    for y in 0..doc.height as usize {
+        let row = flat.get_mut(y * w..(y + 1) * w)?;
+        for (x, value) in row.iter_mut().enumerate() {
+            *value = super::mask_domain::stored(mask, x as i32, y as i32);
+        }
+    }
+    Some(out)
+}
 
 /// A layer's raster mask as a standalone document: `document` is a canvas-sized
 /// grayscale image whose one layer's colour plane is the coverage, and `rect`
@@ -32,29 +120,9 @@ pub fn mask_document(doc: &Document, path: &str) -> Option<MaskDocument> {
 /// Canvas-sized single-channel editing view, leaving retained storage untouched.
 pub fn mask_document_coverage(doc: &Document, path: &str) -> Option<MaskDocument> {
     let rect = super::mask_domain::canvas(doc)?;
-    let mask = resolve_path(doc, path)?.mask.as_ref()?;
-    let n = super::mask_domain::pixels(rect)?;
-    if mask
-        .data
-        .as_ref()
-        .is_some_and(|data| Some(data.len()) != super::mask_domain::pixels(mask.rect))
-    {
-        return None;
-    }
-    let coverage = if mask.rect == rect && mask.data.as_ref().is_some_and(|p| p.len() == n) {
-        mask.data.as_ref()?.clone()
-    } else {
-        let _held = super::mask_domain::reserve(n.checked_mul(2)?)?;
-        let mut out = super::mask_domain::allocate(n, 0)?;
-        let w = doc.width as usize;
-        let flat = out.as_mut_slice();
-        for y in 0..doc.height as usize {
-            let row = flat.get_mut(y * w..(y + 1) * w)?;
-            for (x, value) in row.iter_mut().enumerate() {
-                *value = super::mask_domain::stored(mask, x as i32, y as i32);
-            }
-        }
-        out
+    let coverage = match filter_mask_base(path) {
+        Some(base) => filter_mask_coverage(doc, base, rect)?,
+        None => layer_mask_coverage(doc, path, rect)?,
     };
     let mut document = Document::new(0, 0, ColorMode::Grayscale, BitDepth::Eight);
     document.width = doc.width;
@@ -100,6 +168,9 @@ pub fn write_mask_back(
     let Some(region) = region.unwrap_or(canvas).intersect(canvas) else {
         return false;
     };
+    if let Some(base) = filter_mask_base(path) {
+        return write_filter_mask_back(doc, base, canvas, &source.data, region);
+    }
     let Some(layer) = resolve_path_mut(doc, path) else {
         return false;
     };
@@ -119,6 +190,72 @@ pub fn write_mask_back(
     }
     pending.publish(layer);
     true
+}
+
+fn write_filter_mask_back(
+    doc: &mut Document,
+    base: &str,
+    canvas: PsdRect,
+    source: &Plane<u8>,
+    region: PsdRect,
+) -> bool {
+    let present = resolve_path(doc, base)
+        .and_then(|layer| layer.smart_object())
+        .is_some_and(|object| object.filter_mask.is_some());
+    if !present {
+        return false;
+    }
+    let Some(layer) = resolve_path_mut(doc, base) else {
+        return false;
+    };
+    let (w, h) = (canvas.width() as usize, canvas.height() as usize);
+    let n = w * h;
+    pictura_codec::edit_layer(layer, |parts| {
+        let Some(object) = parts.smart_object.as_mut() else {
+            return false;
+        };
+        let canvas_mask = object.filter_mask.as_ref().is_some_and(|mask| {
+            super::mask_domain::pixels(mask.rect) == Some(mask.data.len())
+                && mask.rect == canvas
+                && mask.data.len() == n
+        });
+        if !canvas_mask {
+            let Some(_held) = super::mask_domain::reserve(n.saturating_mul(2)) else {
+                return false;
+            };
+            let Some(mut data) = super::mask_domain::allocate(n, 0) else {
+                return false;
+            };
+            {
+                let flat = data.as_mut_slice();
+                for y in (canvas.top..canvas.bottom).map(|y| (y - canvas.top) as usize) {
+                    let Some(row) = source.row_span(y, 0..w, w) else {
+                        return false;
+                    };
+                    let at = y * w;
+                    flat[at..at + w].copy_from_slice(row.as_ref());
+                }
+            }
+            object.filter_mask = Some(pictura_core::FilterMask { rect: canvas, data });
+            return true;
+        }
+        let Some(mask) = object.filter_mask.as_mut() else {
+            return false;
+        };
+        if !mask.data.tile(w, h) {
+            return false;
+        }
+        let xs = (region.left - canvas.left) as usize..(region.right - canvas.left) as usize;
+        for y in region.top..region.bottom {
+            let sy = (y - canvas.top) as usize;
+            let Some(row) = source.row_span(sy, xs.clone(), w) else {
+                return false;
+            };
+            mask.data
+                .write_rect_from(xs.clone(), sy..sy + 1, w, row.as_ref());
+        }
+        true
+    })
 }
 
 /// Move document-sized selection coverage within a raster mask. Destinations
@@ -240,6 +377,105 @@ mod tests {
             .as_ref()
             .unwrap()
             .to_vec()
+    }
+
+    fn filter_masked_doc() -> Document {
+        let mut doc = doc_with(vec![pixel_layer("base", 4, 4, 40)]);
+        assert!(crate::convert_to_smart_object(&mut doc, "0"));
+        pictura_codec::edit_layer(resolve_path_mut(&mut doc, "0").unwrap(), |parts| {
+            let object = parts.smart_object.as_mut().unwrap();
+            object.filter_mask_enabled = true;
+            object.filter_mask_extend_with_white = true;
+            object.filter_mask = Some(pictura_core::FilterMask {
+                rect: PsdRect {
+                    top: 0,
+                    left: 0,
+                    bottom: 1,
+                    right: 1,
+                },
+                data: vec![255].into(),
+            });
+        });
+        doc
+    }
+
+    #[test]
+    fn filter_mask_coverage_edits_and_writes_back() {
+        let mut doc = filter_masked_doc();
+        let mask = mask_document_coverage(&doc, "0/@sf").unwrap();
+        assert_eq!(
+            mask.rect,
+            PsdRect {
+                top: 0,
+                left: 0,
+                bottom: 4,
+                right: 4
+            }
+        );
+        let coverage = mask.document.layers[0].channels()[0].data.to_vec();
+        assert!(
+            coverage.iter().all(|&v| v == 255),
+            "the 1×1 white mask extends everywhere"
+        );
+
+        let mut edited = mask.document;
+        let channel = edited.layers[0]
+            .channels_mut()
+            .iter_mut()
+            .find(|c| c.id == 0)
+            .unwrap();
+        let mut data = channel.data.to_vec();
+        data[5] = 0;
+        channel.data = data.into();
+        let region = PsdRect {
+            top: 1,
+            left: 1,
+            bottom: 2,
+            right: 2,
+        };
+        assert!(write_mask_back(&mut doc, "0/@sf", &edited, Some(region)));
+        let mask = resolve_path(&doc, "0")
+            .unwrap()
+            .smart_object()
+            .unwrap()
+            .filter_mask
+            .as_ref()
+            .unwrap();
+        assert_eq!(mask.rect.width(), 4);
+        assert_eq!(mask.rect.height(), 4);
+        assert_eq!(mask.data.to_vec()[5], 0);
+        assert_eq!(mask.data.to_vec()[0], 255);
+        assert_eq!(
+            mask_coverage_layer(&doc, "0/@sf").unwrap().data.unwrap()[5],
+            0
+        );
+        assert!(
+            mask_document_coverage(&doc, "0").is_none(),
+            "not a layer mask target"
+        );
+
+        // Once canvas-sized, a region write leaves samples outside it alone.
+        let mut edited = mask_document_coverage(&doc, "0/@sf").unwrap().document;
+        let channel = edited.layers[0]
+            .channels_mut()
+            .iter_mut()
+            .find(|c| c.id == 0)
+            .unwrap();
+        channel.data = vec![0u8; 16].into();
+        assert!(write_mask_back(&mut doc, "0/@sf", &edited, Some(region)));
+        let mask = resolve_path(&doc, "0")
+            .unwrap()
+            .smart_object()
+            .unwrap()
+            .filter_mask
+            .as_ref()
+            .unwrap();
+        assert_eq!(mask.data.to_vec()[5], 0);
+        assert_eq!(
+            mask.data.to_vec()[0],
+            255,
+            "outside the region is unchanged"
+        );
     }
 
     #[test]

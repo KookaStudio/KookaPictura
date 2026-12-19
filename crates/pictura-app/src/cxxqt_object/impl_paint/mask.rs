@@ -211,9 +211,10 @@ fn mask_plan_with_tip(
     if let Some(tip) = tip {
         stroke.set_sampled_tip(tip);
     }
+    let base = crate::cxxqt_object::helpers::mask_target_base(path);
     let mask_stroke = MaskStroke {
         path: path.to_string(),
-        baseline: pictura_render::resolve_path(doc, path).cloned(),
+        baseline: pictura_render::resolve_path(doc, base).cloned(),
         rect: mask.rect,
         document: mask.document,
         stroke,
@@ -439,7 +440,8 @@ impl qobject::PictureView {
             if let (Some(dirty), Some(doc)) = (ctx.stroke.dirty(), rust.session.doc.as_mut()) {
                 if !pictura_render::write_mask_back(doc, &ctx.path, &ctx.document, Some(dirty)) {
                     if let Some(original) = ctx.baseline.take() {
-                        if let Some(layer) = pictura_render::resolve_path_mut(doc, &ctx.path) {
+                        let base = crate::cxxqt_object::helpers::mask_target_base(&ctx.path);
+                        if let Some(layer) = pictura_render::resolve_path_mut(doc, base) {
                             *layer = original;
                         }
                     }

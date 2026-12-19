@@ -35,7 +35,7 @@ pub(in crate::cxxqt_object) fn overlay_rgba(
     (argb, opacity): (u32, u8),
     max_side: u32,
 ) -> Option<(u32, u32, Vec<u8>)> {
-    let mask = pictura_render::resolve_path(doc, path)?.mask.as_ref()?;
+    let mask = pictura_render::mask_coverage_layer(doc, path)?;
     let longer = doc.width.max(doc.height).max(1);
     let scale = (max_side.max(1) as f64 / longer as f64).min(1.0);
     let w = ((doc.width as f64 * scale).round() as u32).max(1);
@@ -49,7 +49,7 @@ pub(in crate::cxxqt_object) fn overlay_rgba(
     for (y, row) in rgba.chunks_mut(w as usize * 4).enumerate() {
         let dy = (y as u64 * doc.height as u64 / h as u64) as i32;
         for (&dx, px) in columns.iter().zip(row.chunks_mut(4)) {
-            let hidden = 255 - u32::from(coverage_at(mask, dx, dy));
+            let hidden = 255 - u32::from(coverage_at(&mask, dx, dy));
             px.copy_from_slice(&[r, g, b, ((hidden * opacity + 50) / 100) as u8]);
         }
     }
@@ -63,7 +63,7 @@ pub(super) fn mask_overlay_toggle(mut view: Pin<&mut PictureView>, path: &QStrin
         .session
         .doc
         .as_ref()
-        .is_some_and(|doc| pictura_render::has_layer_mask(doc, &path));
+        .is_some_and(|doc| pictura_render::mask_coverage_layer(doc, &path).is_some());
     let mut rust = view.as_mut().rust_mut();
     let shown = has_mask && rust.mask_overlay.as_deref() != Some(path.as_str());
     rust.mask_overlay = shown.then_some(path);

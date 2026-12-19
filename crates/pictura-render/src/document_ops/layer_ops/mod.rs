@@ -138,8 +138,8 @@ pub use layer_style::{
 pub(crate) use mask_domain::normalize_layer_mask;
 pub use mask_domain::translate_layer_mask;
 pub use mask_edit::{
-    mask_document, mask_document_coverage, move_mask_selection_content, write_mask_back,
-    MaskDocument,
+    mask_coverage_layer, mask_document, mask_document_coverage, move_mask_selection_content,
+    write_mask_back, MaskDocument,
 };
 pub use merge::{
     can_merge_scope, can_merge_target, flatten, is_visible_in_panel, merge_scope, stamp_scope,

@@ -260,7 +260,7 @@ pub(super) fn mask_solo_set(mut view: Pin<&mut PictureView>, path: &QString) -> 
             .session
             .doc
             .as_ref()
-            .is_some_and(|doc| pictura_render::has_layer_mask(doc, &path));
+            .is_some_and(|doc| mask_target_present(doc, &path));
         if !resolves {
             return false;
         }
@@ -285,7 +285,7 @@ pub(super) fn mask_solo_get(mut view: Pin<&mut PictureView>) -> QString {
         .session
         .doc
         .as_ref()
-        .is_some_and(|doc| pictura_render::has_layer_mask(doc, &path));
+        .is_some_and(|doc| mask_target_present(doc, &path));
     if !resolves {
         let mut rust = view.as_mut().rust_mut();
         rust.mask_solo = None;

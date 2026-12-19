@@ -263,7 +263,7 @@ pub use document_ops::{
     layer_mask_linked, layer_mask_refinement, layer_shape_paths, layer_style_contour,
     layer_style_effect_names, layer_style_gradient, layer_style_instance_count,
     layer_style_pattern_names, layer_style_value, layer_via_copy, layer_via_cut,
-    lens_correction_slots, lift_selection, lock_group_layers, mask_document,
+    lens_correction_slots, lift_selection, lock_group_layers, mask_coverage_layer, mask_document,
     mask_document_coverage, merge_lifted, merge_scope, move_is_content_neutral,
     move_mask_selection_content, move_path, move_path_to, move_path_to_result,
     move_selection_content, neutral_color, new_smart_object_via_copy, next_layer_name,
