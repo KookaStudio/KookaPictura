@@ -391,12 +391,16 @@ fn pdf_permissions_restrict() {
 
 #[test]
 fn streamed_pdf_has_valid_cross_references() {
-    if skip("qpdf") { return; }
+    if skip("qpdf") {
+        return;
+    }
     let first = rgb_doc(4, 3, 72.0, None);
     let second = rgb_doc(2, 5, 72.0, None);
     let mut writer = crate::pdf::PdfPagesStream::new(Vec::new(), &PdfOptions::default()).unwrap();
     for doc in [&second, &first, &second] {
-        writer.append(doc, doc.composite.buffer(), &super::env()).unwrap();
+        writer
+            .append(doc, doc.composite.buffer(), &super::env())
+            .unwrap();
     }
     let pdf = writer.finish().unwrap();
     let (code, output) = qpdf(&["--check"], &pdf);
@@ -405,16 +409,23 @@ fn streamed_pdf_has_valid_cross_references() {
 
 #[test]
 fn streamed_pdf_first_page_renders_like_its_source() {
-    if skip("pdftoppm") { return; }
+    if skip("pdftoppm") {
+        return;
+    }
     let first = rgb_doc(4, 3, 72.0, None);
     let second = rgb_doc(2, 5, 72.0, None);
     let mut writer = crate::pdf::PdfPagesStream::new(Vec::new(), &plain_options()).unwrap();
     for doc in [&second, &first] {
-        writer.append(doc, doc.composite.buffer(), &super::env()).unwrap();
+        writer
+            .append(doc, doc.composite.buffer(), &super::env())
+            .unwrap();
     }
     let pdf = writer.finish().unwrap();
     let (width, height, rgb) = render(&pdf, 72.0, "pdftoppm", None);
-    assert_eq!((width, height), (second.width as usize, second.height as usize));
+    assert_eq!(
+        (width, height),
+        (second.width as usize, second.height as usize)
+    );
     let (max, _) = difference(&rgb, &expected_rgb(&second));
     assert!(max <= 2, "streamed first page differs by up to {max}");
 }

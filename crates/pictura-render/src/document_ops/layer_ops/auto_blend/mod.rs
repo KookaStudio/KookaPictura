@@ -268,7 +268,14 @@ pub(super) fn photomerge_panorama_masks(
     control.check()?;
     let gains = vec![1.0f32; layers.len()];
     let labels = seams::label(doc, &layers, &grid, &gains, &control)?;
-    let result = masks(doc, &layers, &grid, &labels.ids, Some(&labels.conflict), &control)?;
+    let result = masks(
+        doc,
+        &layers,
+        &grid,
+        &labels.ids,
+        Some(&labels.conflict),
+        &control,
+    )?;
     Ok((result, (grid.w * grid.h) as u64))
 }
 

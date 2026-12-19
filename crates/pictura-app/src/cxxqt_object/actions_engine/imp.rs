@@ -13,7 +13,8 @@ pub struct ActionsEngineRust {
     pub(super) platform: Platform,
     pub(super) last_error: String,
     pub(super) image_processor_job: Option<super::image_processor_ops::ImageProcessorJob>,
-    pub(super) image_processor_open_sources: Vec<crate::cxxqt_object::helpers::image_processor_open_sources::OpenProcessorSource>,
+    pub(super) image_processor_open_sources:
+        Vec<crate::cxxqt_object::helpers::image_processor_open_sources::OpenProcessorSource>,
 }
 
 impl Default for ActionsEngineRust {

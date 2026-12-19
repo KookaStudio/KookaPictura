@@ -326,12 +326,21 @@ fn decode_kind(
     }
 }
 
-fn decode_conditional_mode(params: &CommandParams, descriptor: Option<&ActionDescriptor>) -> StepKind {
-    let source_modes = params.get("source_modes").cloned().and_then(|v| serde_json::from_value::<Vec<String>>(v).ok());
+fn decode_conditional_mode(
+    params: &CommandParams,
+    descriptor: Option<&ActionDescriptor>,
+) -> StepKind {
+    let source_modes = params
+        .get("source_modes")
+        .cloned()
+        .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok());
     let target_mode = params.get_str("target_mode");
     if params.get("v").and_then(Value::as_u64) == Some(1) {
         if let (Some(source_modes), Some(target_mode)) = (source_modes, target_mode) {
-            return StepKind::ConditionalModeChange { source_modes, target_mode: target_mode.to_owned() };
+            return StepKind::ConditionalModeChange {
+                source_modes,
+                target_mode: target_mode.to_owned(),
+            };
         }
     }
     unknown(&EventKey::text(EVENT_CONDITIONAL_MODE), descriptor)
@@ -478,11 +487,17 @@ fn encode_step_kind(step: &ActionStep) -> (RawEventId, Option<ActionDescriptor>)
                 }))],
             )),
         ),
-        StepKind::ConditionalModeChange { source_modes, target_mode } => (
+        StepKind::ConditionalModeChange {
+            source_modes,
+            target_mode,
+        } => (
             RawEventId::Text(EVENT_CONDITIONAL_MODE.as_bytes().to_vec()),
-            Some(descriptor(EVENT_CONDITIONAL_MODE, vec![json_item(&json!({
-                "v": 1, "source_modes": source_modes, "target_mode": target_mode,
-            }))])),
+            Some(descriptor(
+                EVENT_CONDITIONAL_MODE,
+                vec![json_item(&json!({
+                    "v": 1, "source_modes": source_modes, "target_mode": target_mode,
+                }))],
+            )),
         ),
         StepKind::ToolStroke { stroke } => {
             let payload = serde_json::to_value(stroke).unwrap_or(Value::Null);

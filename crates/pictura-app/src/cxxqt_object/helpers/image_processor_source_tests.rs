@@ -3,7 +3,8 @@ use std::path::Path;
 
 #[test]
 fn jpeg_source_uses_bounded_probe_and_decode() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../pictura-codec/tests/fixtures/one.jpg");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../pictura-codec/tests/fixtures/one.jpg");
     let source = decode_jpeg_source(&path).expect("valid JPEG fixture");
     assert!(source.document.width > 0);
     assert!(source.document.height > 0);
@@ -17,7 +18,9 @@ fn jpeg_source_refuses_missing_file() {
 
 #[test]
 fn jpeg_source_rejects_non_rgb_and_non_eight_bit_headers() {
-    let mut header = vec![0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0];
+    let mut header = vec![
+        0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0,
+    ];
     assert!(jpeg_is_rgb8(&header));
     header[11] = 4;
     assert!(!jpeg_is_rgb8(&header));
@@ -28,7 +31,9 @@ fn jpeg_source_rejects_non_rgb_and_non_eight_bit_headers() {
 }
 
 fn jpeg_fixture() -> Vec<u8> {
-    let rgb = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0, 0, 255, 255, 255, 0, 255];
+    let rgb = [
+        255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0, 0, 255, 255, 255, 0, 255,
+    ];
     super::super::super::pdf_export::ffi::encode_jpeg(&rgb, 3, 2, 3, 100)
 }
 
@@ -50,21 +55,48 @@ fn jpeg_source_applies_orientation_and_preserves_exif() {
     let original = jpeg_fixture();
     let normal_path = temp_jpeg(&original, "normal");
     let normal = decode_jpeg_source(&normal_path).unwrap();
-    let original_rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(normal.document.composite.buffer());
-    let (w, h) = (normal.document.width as usize, normal.document.height as usize);
+    let original_rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(
+        normal.document.composite.buffer(),
+    );
+    let (w, h) = (
+        normal.document.width as usize,
+        normal.document.height as usize,
+    );
     for (orientation, tag) in [(2, "mirror"), (6, "rotate")] {
-        let metadata = pictura_codec::RasterMetadata { exif: Some(exif_orientation(orientation)), ..Default::default() };
+        let metadata = pictura_codec::RasterMetadata {
+            exif: Some(exif_orientation(orientation)),
+            ..Default::default()
+        };
         let encoded = pictura_codec::embed_raster_metadata(&original, "jpeg", &metadata).unwrap();
         let path = temp_jpeg(&encoded, tag);
         let decoded = decode_jpeg_source(&path).unwrap();
-        let rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(decoded.document.composite.buffer());
+        let rgba = super::super::super::helpers_composite::buffer_to_rgba_bytes(
+            decoded.document.composite.buffer(),
+        );
         let (out_w, out_h) = if orientation == 6 { (h, w) } else { (w, h) };
-        assert_eq!((decoded.document.width as usize, decoded.document.height as usize), (out_w, out_h));
-        for y in 0..h { for x in 0..w {
-            let (dx, dy) = if orientation == 2 { (w - 1 - x, y) } else { (h - 1 - y, x) };
-            assert_eq!(&rgba[(dy * out_w + dx) * 4..][..4], &original_rgba[(y * w + x) * 4..][..4]);
-        }}
-        let exif = pictura_codec::raster_metadata(&decoded.document).exif.unwrap();
+        assert_eq!(
+            (
+                decoded.document.width as usize,
+                decoded.document.height as usize
+            ),
+            (out_w, out_h)
+        );
+        for y in 0..h {
+            for x in 0..w {
+                let (dx, dy) = if orientation == 2 {
+                    (w - 1 - x, y)
+                } else {
+                    (h - 1 - y, x)
+                };
+                assert_eq!(
+                    &rgba[(dy * out_w + dx) * 4..][..4],
+                    &original_rgba[(y * w + x) * 4..][..4]
+                );
+            }
+        }
+        let exif = pictura_codec::raster_metadata(&decoded.document)
+            .exif
+            .unwrap();
         assert_eq!(exif, exif_orientation(1));
         std::fs::remove_file(path).unwrap();
     }
@@ -98,7 +130,10 @@ fn jpeg_source_rejects_bad_icc_and_reassembles_reordered_segments() {
     reordered.extend(&jpeg[2..]);
     let path = temp_jpeg(&reordered, "reordered-icc");
     let decoded = decode_jpeg_source(&path).unwrap();
-    assert_eq!(decoded.document.source.working_profile().as_deref(), Some(profile.as_slice()));
+    assert_eq!(
+        decoded.document.source.working_profile().as_deref(),
+        Some(profile.as_slice())
+    );
     std::fs::remove_file(path).unwrap();
 }
 

@@ -12,7 +12,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use pictura_core::{Document, Layer};
 use pictura_filters::LensCorrectionParams;
 
-use super::estimate::{apply_h, invert_h, ransac_homography, ransac_similarity, ransac_translation, score_overlap, Pair};
+use super::estimate::{
+    apply_h, invert_h, ransac_homography, ransac_similarity, ransac_translation, score_overlap,
+    Pair,
+};
 use super::features::{detect, match_corners};
 use super::image::WorkImage;
 use super::projection::Kind;
@@ -34,9 +37,16 @@ pub enum Layout {
 
 impl Layout {
     pub fn from_index(index: i32) -> Option<Self> {
-        [Self::Auto, Self::Perspective, Self::Cylindrical, Self::Spherical, Self::Collage, Self::Reposition]
-            .get(usize::try_from(index).ok()?)
-            .copied()
+        [
+            Self::Auto,
+            Self::Perspective,
+            Self::Cylindrical,
+            Self::Spherical,
+            Self::Collage,
+            Self::Reposition,
+        ]
+        .get(usize::try_from(index).ok()?)
+        .copied()
     }
 
     fn curved(self) -> Option<Kind> {
@@ -60,8 +70,12 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cancelled => f.write_str("Photomerge cancelled."),
-            Self::Registration(name) => write!(f, "Could not register {name} with the overlapping images."),
-            Self::Projection => f.write_str("The selected projection cannot represent these images."),
+            Self::Registration(name) => {
+                write!(f, "Could not register {name} with the overlapping images.")
+            }
+            Self::Projection => {
+                f.write_str("The selected projection cannot represent these images.")
+            }
             Self::OutputLimit => f.write_str("The Photomerge output exceeds its supported size."),
         }
     }
@@ -123,7 +137,12 @@ fn check(cancel: &AtomicBool) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn plan(layers: &[Layer], layout: Layout, cancel: &AtomicBool, progress: &AtomicU32) -> Result<Plan, Error> {
+pub fn plan(
+    layers: &[Layer],
+    layout: Layout,
+    cancel: &AtomicBool,
+    progress: &AtomicU32,
+) -> Result<Plan, Error> {
     if !(2..=12).contains(&layers.len()) {
         return Err(Error::OutputLimit);
     }
@@ -138,7 +157,10 @@ pub fn plan(layers: &[Layer], layout: Layout, cancel: &AtomicBool, progress: &At
         corners.truncate(FEATURE_LIMIT);
         images.push(image);
         features.push(corners);
-        progress.store(200 + (100 * (index + 1) / layers.len()) as u32, Ordering::Relaxed);
+        progress.store(
+            200 + (100 * (index + 1) / layers.len()) as u32,
+            Ordering::Relaxed,
+        );
     }
 
     let mut matches = Vec::new();
@@ -166,7 +188,10 @@ pub fn plan(layers: &[Layer], layout: Layout, cancel: &AtomicBool, progress: &At
                 matches.push(MatchSet { left, right, pairs });
             }
         }
-        progress.store(300 + (150 * (left + 1) / layers.len()) as u32, Ordering::Relaxed);
+        progress.store(
+            300 + (150 * (left + 1) / layers.len()) as u32,
+            Ordering::Relaxed,
+        );
     }
 
     let make = |layout, score| choose_plan(layers, &images, &matches, layout, score, cancel);
@@ -177,7 +202,11 @@ pub fn plan(layers: &[Layer], layout: Layout, cancel: &AtomicBool, progress: &At
         check(cancel)?;
         let ps = perspective.as_ref().ok().map(|plan| plan.score);
         let cs = cylinder.as_ref().ok().map(|plan| plan.score);
-        if prefer_cylinder(ps, cs) { cylinder } else { perspective }
+        if prefer_cylinder(ps, cs) {
+            cylinder
+        } else {
+            perspective
+        }
     } else {
         make(layout, false)
     };
@@ -195,7 +224,8 @@ fn fit(layout: Layout, pairs: &[Pair], threshold: f64) -> Option<Matrix> {
         Layout::Reposition => ransac_translation(pairs, threshold),
         Layout::Collage => ransac_similarity(pairs, threshold),
         _ => ransac_homography(pairs, threshold),
-    }?.homography()
+    }?
+    .homography()
 }
 
 fn candidates(
@@ -210,45 +240,86 @@ fn candidates(
         check(cancel)?;
         let (a, b) = (&images[set.left], &images[set.right]);
         let (pa, pb) = (projections[set.left], projections[set.right]);
-        let pairs: Vec<Pair> = set.pairs.iter().filter_map(|p| Some(Pair {
-            a: geometry::project(pa, p.a.0, p.a.1)?,
-            b: geometry::project(pb, p.b.0, p.b.1)?,
-        })).collect();
+        let pairs: Vec<Pair> = set
+            .pairs
+            .iter()
+            .filter_map(|p| {
+                Some(Pair {
+                    a: geometry::project(pa, p.a.0, p.a.1)?,
+                    b: geometry::project(pb, p.b.0, p.b.1)?,
+                })
+            })
+            .collect();
         let threshold = 3.0 * a.scale.max(b.scale);
-        let Some(forward) = fit(layout, &pairs, threshold) else { continue };
-        let Some(inverse) = invert_h(&forward) else { continue };
+        let Some(forward) = fit(layout, &pairs, threshold) else {
+            continue;
+        };
+        let Some(inverse) = invert_h(&forward) else {
+            continue;
+        };
         let mut left = geometry::Extent::empty();
         let mut right = geometry::Extent::empty();
         let mut inliers = 0;
         for (pair, original) in pairs.iter().zip(&set.pairs) {
-            let Some((x, y)) = apply_h(&forward, pair.a.0, pair.a.1) else { continue };
+            let Some((x, y)) = apply_h(&forward, pair.a.0, pair.a.1) else {
+                continue;
+            };
             if (x - pair.b.0).hypot(y - pair.b.1) <= threshold {
                 left.include(original.a.0, original.a.1);
                 right.include(original.b.0, original.b.1);
                 inliers += 1;
             }
         }
-        if inliers < MIN_MATCHES || inliers * 4 < pairs.len()
-            || !left.spans(8.0 * a.scale) || !right.spans(8.0 * b.scale) {
+        if inliers < MIN_MATCHES
+            || inliers * 4 < pairs.len()
+            || !left.spans(8.0 * a.scale)
+            || !right.spans(8.0 * b.scale)
+        {
             continue;
         }
-        let Some(score) = score_pair(a, b, pa, pb, &forward, &inverse) else { continue };
-        edges.push(Edge { pair, score, inliers, forward, inverse });
+        let Some(score) = score_pair(a, b, pa, pb, &forward, &inverse) else {
+            continue;
+        };
+        edges.push(Edge {
+            pair,
+            score,
+            inliers,
+            forward,
+            inverse,
+        });
     }
-    edges.sort_by(|a, b| b.score.total_cmp(&a.score)
-        .then_with(|| b.inliers.cmp(&a.inliers)).then_with(|| a.pair.cmp(&b.pair)));
+    edges.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| b.inliers.cmp(&a.inliers))
+            .then_with(|| a.pair.cmp(&b.pair))
+    });
     Ok(edges)
 }
 
-fn score_pair(a: &WorkImage, b: &WorkImage, pa: Option<Curved>, pb: Option<Curved>, forward: &Matrix, inverse: &Matrix) -> Option<f64> {
-    fn one(reference: &WorkImage, moving: &WorkImage, from: Option<Curved>, to: Option<Curved>, matrix: &Matrix) -> Option<f64> {
+fn score_pair(
+    a: &WorkImage,
+    b: &WorkImage,
+    pa: Option<Curved>,
+    pb: Option<Curved>,
+    forward: &Matrix,
+    inverse: &Matrix,
+) -> Option<f64> {
+    fn one(
+        reference: &WorkImage,
+        moving: &WorkImage,
+        from: Option<Curved>,
+        to: Option<Curved>,
+        matrix: &Matrix,
+    ) -> Option<f64> {
         score_overlap(reference, moving, |x, y| {
             let (x, y) = reference.to_document(x, y);
             let (x, y) = geometry::project(from, x, y)?;
             let (x, y) = apply_h(matrix, x, y)?;
             let (x, y) = geometry::unproject(to, x, y)?;
             Some(moving.to_work(x, y))
-        }).filter(|score| *score > 0.0)
+        })
+        .filter(|score| *score > 0.0)
     }
     Some((one(a, b, pa, pb, forward)? + one(b, a, pb, pa, inverse)?) * 0.5)
 }
@@ -262,12 +333,25 @@ fn choose_plan(
     cancel: &AtomicBool,
 ) -> Result<Plan, Error> {
     let reference = layers.len() / 2;
-    let foc = f64::from(layers[reference].rect.width().max(layers[reference].rect.height())) * 0.75;
-    let projections: Vec<_> = layers.iter().map(|layer| layout.curved().map(|kind| Curved {
-        kind,
-        focal: foc,
-        centre: (f64::from(layer.rect.width()) * 0.5, f64::from(layer.rect.height()) * 0.5),
-    })).collect();
+    let foc = f64::from(
+        layers[reference]
+            .rect
+            .width()
+            .max(layers[reference].rect.height()),
+    ) * 0.75;
+    let projections: Vec<_> = layers
+        .iter()
+        .map(|layer| {
+            layout.curved().map(|kind| Curved {
+                kind,
+                focal: foc,
+                centre: (
+                    f64::from(layer.rect.width()) * 0.5,
+                    f64::from(layer.rect.height()) * 0.5,
+                ),
+            })
+        })
+        .collect();
 
     let edges = candidates(matches, images, &projections, layout, cancel)?;
     let mut trees = vec![None; layers.len()];
@@ -288,10 +372,14 @@ fn choose_plan(
         };
         trees[child] = Some(transform);
     }
-    let maps = trees.into_iter().zip(&projections)
+    let maps = trees
+        .into_iter()
+        .zip(&projections)
         .map(|(h, curved)| Map::new(h.unwrap_or(IDENTITY), *curved).ok_or(Error::Projection))
         .collect::<Result<Vec<_>, _>>()?;
-    let extents = maps.iter().zip(layers)
+    let extents = maps
+        .iter()
+        .zip(layers)
         .map(|(map, layer)| map.bounds(layer.rect.width(), layer.rect.height()))
         .collect::<Result<Vec<_>, _>>()?;
     if let Some(kind) = layout.curved() {
@@ -306,14 +394,33 @@ fn choose_plan(
             let (a, b) = (&maps[pair.left], &maps[pair.right]);
             let forward = multiply(&b.inv, &a.h);
             let inverse = multiply(&a.inv, &b.h);
-            quality += score_pair(&images[pair.left], &images[pair.right], a.curved, b.curved, &forward, &inverse).unwrap_or(0.0);
+            quality += score_pair(
+                &images[pair.left],
+                &images[pair.right],
+                a.curved,
+                b.curved,
+                &forward,
+                &inverse,
+            )
+            .unwrap_or(0.0);
         }
         quality /= matches.len().max(1) as f64;
     }
-    Ok(Plan { layout, maps, bounds, score: quality })
+    Ok(Plan {
+        layout,
+        maps,
+        bounds,
+        score: quality,
+    })
 }
 
 /// Render into a document after the caller admits the plan's output and work memory.
-pub fn render(layers: &[Layer], plan: &Plan, blend: bool, cancel: &AtomicBool, progress: &AtomicU32) -> Result<Document, Error> {
+pub fn render(
+    layers: &[Layer],
+    plan: &Plan,
+    blend: bool,
+    cancel: &AtomicBool,
+    progress: &AtomicU32,
+) -> Result<Document, Error> {
     output::render(layers, plan, blend, cancel, progress)
 }

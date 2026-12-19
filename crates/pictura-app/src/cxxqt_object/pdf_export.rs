@@ -11,8 +11,8 @@ mod imp;
 pub(super) mod import;
 pub(super) mod vector_geometry;
 
-use super::qobject::PictureView;
 use super::pdf_presentation_bridge::*;
+use super::qobject::PictureView;
 pub use imp::*;
 
 #[cxx_qt::bridge]
@@ -60,8 +60,14 @@ pub mod ffi {
         fn pdf_presentation_current(job: &PdfPresentationBridge) -> i32;
         fn pdf_presentation_source_request(job: &mut PdfPresentationBridge) -> i32;
         fn pdf_presentation_pending_index(job: &PdfPresentationBridge) -> i32;
-        fn pdf_presentation_estimate_open(job: &mut PdfPresentationBridge, view: &PictureView) -> bool;
-        fn pdf_presentation_answer_admission(job: &mut PdfPresentationBridge, admitted: bool) -> bool;
+        fn pdf_presentation_estimate_open(
+            job: &mut PdfPresentationBridge,
+            view: &PictureView,
+        ) -> bool;
+        fn pdf_presentation_answer_admission(
+            job: &mut PdfPresentationBridge,
+            admitted: bool,
+        ) -> bool;
         fn pdf_presentation_load_open(job: &mut PdfPresentationBridge, view: &PictureView) -> bool;
         fn pdf_presentation_refuse_source(job: &mut PdfPresentationBridge) -> bool;
         fn pdf_presentation_cancel(job: &PdfPresentationBridge);

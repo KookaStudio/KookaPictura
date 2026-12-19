@@ -6,16 +6,19 @@ impl Fixture {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("pictura-photomerge-{}-{id}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("pictura-photomerge-{}-{id}", std::process::id()));
         fs::create_dir(&path).unwrap();
         let fixture = Self(path);
-        let rgba: Vec<u8> = (0..160u32 * 128).flat_map(|i| {
-            let (x, y) = (i % 160, i / 160);
-            let area = (x / 8) * (y / 7);
-            let value = x * 17 + y * 31 + area * 11;
-            let intensity = (value % 251) as u8;
-            [intensity, intensity.wrapping_add(43), intensity, 255]
-        }).collect();
+        let rgba: Vec<u8> = (0..160u32 * 128)
+            .flat_map(|i| {
+                let (x, y) = (i % 160, i / 160);
+                let area = (x / 8) * (y / 7);
+                let value = x * 17 + y * 31 + area * 11;
+                let intensity = (value % 251) as u8;
+                [intensity, intensity.wrapping_add(43), intensity, 255]
+            })
+            .collect();
         let bytes = pictura_codec::encode_png_rgba(&rgba, 160, 128).unwrap();
         for name in ["alpha.png", "beta.png"] {
             fs::write(fixture.0.join(name), &bytes).unwrap();
@@ -25,7 +28,9 @@ impl Fixture {
 
     fn options(&self) -> JobOptions {
         JobOptions {
-            files: ["alpha.png", "beta.png"].map(|name| self.0.join(name).to_string_lossy().into_owned()).into(),
+            files: ["alpha.png", "beta.png"]
+                .map(|name| self.0.join(name).to_string_lossy().into_owned())
+                .into(),
             folder: String::new(),
             blend: true,
             layout: Layout::Reposition,
@@ -79,7 +84,10 @@ fn photomerge_applies_independent_lens_corrections() {
 fn photomerge_refuses_unadmitted_sources() {
     assert!(checked_source_pixels(0, (8193, 10)).is_err());
     assert!(checked_source_pixels(31_999_999, (1, 2)).is_err());
-    assert_eq!(checked_source_pixels(16_000_000, (4000, 4000)).unwrap(), 32_000_000);
+    assert_eq!(
+        checked_source_pixels(16_000_000, (4000, 4000)).unwrap(),
+        32_000_000
+    );
     assert!(checked_source_pixels(u64::MAX, (1, 1)).is_err());
     assert!(checked_source_pixels(0, (1, 0)).is_err());
     let invalid = b"not a PNG";
@@ -93,13 +101,22 @@ fn photomerge_refuses_unadmitted_sources() {
     let input = Fixture::new();
     let progress = AtomicU32::new(0);
     let cancel = AtomicBool::new(false);
-    let denied = run_with_admission(input.options(), &cancel, &progress, |held, bytes, phase| {
-        if phase == Phase::Source {
-            return Err("File predecode admission denied.".into());
-        }
-        hold(held, bytes, phase)
-    }, |_, _, _, _, _| panic!("denied source reached rendering"));
-    assert_eq!(denied.err().as_deref(), Some("alpha.png: File predecode admission denied."));
+    let denied = run_with_admission(
+        input.options(),
+        &cancel,
+        &progress,
+        |held, bytes, phase| {
+            if phase == Phase::Source {
+                return Err("File predecode admission denied.".into());
+            }
+            hold(held, bytes, phase)
+        },
+        |_, _, _, _, _| panic!("denied source reached rendering"),
+    );
+    assert_eq!(
+        denied.err().as_deref(),
+        Some("alpha.png: File predecode admission denied.")
+    );
     assert_eq!(progress.load(Ordering::Relaxed), 0);
     assert_eq!(input.source_count(), 2);
 
@@ -107,17 +124,28 @@ fn photomerge_refuses_unadmitted_sources() {
     let malformed = run(input.options(), &cancel, &progress);
     assert!(malformed.err().unwrap().starts_with("alpha.png: "));
     assert_eq!(input.source_count(), 2);
-
 }
 
 #[test]
 fn photomerge_refuses_unadmitted_output() {
     let mut called = false;
-    assert!(admit_phase(MAX_WORK_BYTES, 1, |_| { called = true; Some(()) }).is_err());
+    assert!(admit_phase(MAX_WORK_BYTES, 1, |_| {
+        called = true;
+        Some(())
+    })
+    .is_err());
     assert!(!called);
-    assert!(admit_phase(u64::MAX, 1, |_| { called = true; Some(()) }).is_err());
+    assert!(admit_phase(u64::MAX, 1, |_| {
+        called = true;
+        Some(())
+    })
+    .is_err());
     assert!(!called);
-    assert!(admit_phase(12, 8, |n| { assert_eq!(n, 8); None::<()> }).is_err());
+    assert!(admit_phase(12, 8, |n| {
+        assert_eq!(n, 8);
+        None::<()>
+    })
+    .is_err());
 
     let input = Fixture::new();
     let progress = AtomicU32::new(0);
@@ -133,12 +161,13 @@ fn photomerge_refuses_unadmitted_output() {
         },
         |_, _, _, _, _| panic!("output allocation followed reservation refusal"),
     );
-    assert_eq!(denied.err().as_deref(), Some("Fixture output memory refused."));
+    assert_eq!(
+        denied.err().as_deref(),
+        Some("Fixture output memory refused.")
+    );
     assert_eq!(progress.load(Ordering::Relaxed), 550);
     assert_eq!(input.source_count(), 2);
-
 }
-
 
 #[test]
 fn photomerge_cancels_mid_worker_and_releases_memory() {
@@ -164,14 +193,24 @@ fn photomerge_cancels_mid_worker_and_releases_memory() {
                 rss: Some(0),
                 ..HostReading::default()
             }));
-            run_with_admission(fixture.options(), cancel, progress, |held, bytes, phase| {
-                let lease = admit_phase(held, bytes, |bytes| accounting.reserve(bytes, phase.purpose()).ok())?;
-                if phase == Phase::Matching {
-                    checkpoint.send(()).map_err(|e| e.to_string())?;
-                    continue_worker.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())?;
-                }
-                Ok(lease)
-            }, |_, _, _, _, _| panic!("cancelled job reached rendering"))
+            run_with_admission(
+                fixture.options(),
+                cancel,
+                progress,
+                |held, bytes, phase| {
+                    let lease = admit_phase(held, bytes, |bytes| {
+                        accounting.reserve(bytes, phase.purpose()).ok()
+                    })?;
+                    if phase == Phase::Matching {
+                        checkpoint.send(()).map_err(|e| e.to_string())?;
+                        continue_worker
+                            .recv_timeout(Duration::from_secs(5))
+                            .map_err(|e| e.to_string())?;
+                    }
+                    Ok(lease)
+                },
+                |_, _, _, _, _| panic!("cancelled job reached rendering"),
+            )
         });
         at_checkpoint.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(progress.load(Ordering::Relaxed), 200);

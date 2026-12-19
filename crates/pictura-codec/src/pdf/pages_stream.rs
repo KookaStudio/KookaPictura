@@ -75,31 +75,56 @@ impl<W: Write> PdfPagesStream<W> {
         options: &PdfOptions,
         presentation: PdfPresentationOptions,
     ) -> io::Result<Self> {
-        if presentation.advance_seconds.is_some_and(|seconds| !(1..=300).contains(&seconds)) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput,
-                "PDF presentation advance interval must be between 1 and 300 seconds"));
+        if presentation
+            .advance_seconds
+            .is_some_and(|seconds| !(1..=300).contains(&seconds))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "PDF presentation advance interval must be between 1 and 300 seconds",
+            ));
         }
         Self::start(out, options, Some(presentation))
     }
 
-    fn start(mut out: W, options: &PdfOptions, presentation: Option<PdfPresentationOptions>) -> io::Result<Self> {
+    fn start(
+        mut out: W,
+        options: &PdfOptions,
+        presentation: Option<PdfPresentationOptions>,
+    ) -> io::Result<Self> {
         if options.security != super::Security::default() {
-            return Err(io::Error::new(io::ErrorKind::Unsupported,
-                "streaming PDF security options are not supported"));
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "streaming PDF security options are not supported",
+            ));
         }
-        if options.standard != super::Standard::None || options.fast_web_view || options.use_proof_setup {
-            return Err(io::Error::new(io::ErrorKind::Unsupported,
-                "streaming PDF standards, linearization and proof setup are not supported"));
+        if options.standard != super::Standard::None
+            || options.fast_web_view
+            || options.use_proof_setup
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "streaming PDF standards, linearization and proof setup are not supported",
+            ));
         }
         let mut options = options.clone();
         options.normalize();
         let bytes = header(options.compatibility.minor());
         out.write_all(&bytes)?;
-        Ok(Self { out, position: bytes.len(), offsets: vec![0, 0], pages: Vec::new(), options, presentation })
+        Ok(Self {
+            out,
+            position: bytes.len(),
+            offsets: vec![0, 0],
+            pages: Vec::new(),
+            options,
+            presentation,
+        })
     }
 
     fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
-        let next = self.position.checked_add(bytes.len())
+        let next = self
+            .position
+            .checked_add(bytes.len())
             .ok_or_else(|| io::Error::other("PDF offset overflow"))?;
         if u64::try_from(next).map_err(io::Error::other)? > 9_999_999_999 {
             return Err(io::Error::other("PDF cross-reference limit exceeded"));
@@ -111,14 +136,19 @@ impl<W: Write> PdfPagesStream<W> {
 
     fn object(&mut self, id: u32, body: &Body, map: &dyn Fn(u32) -> u32) -> io::Result<()> {
         let index = usize::try_from(id - 1).map_err(io::Error::other)?;
-        if self.offsets.len() <= index { self.offsets.resize(index + 1, 0); }
+        if self.offsets.len() <= index {
+            self.offsets.resize(index + 1, 0);
+        }
         self.offsets[index] = self.position;
         self.write(format!("{id} 0 obj\n").as_bytes())?;
         let (obj, data) = match body {
             Body::Obj(obj) => (remap(obj, map), None),
             Body::Stream(dict, data) => {
                 let mut dict = remap_dict(dict, map);
-                dict.set("Length", Obj::Int(i64::try_from(data.len()).map_err(io::Error::other)?));
+                dict.set(
+                    "Length",
+                    Obj::Int(i64::try_from(data.len()).map_err(io::Error::other)?),
+                );
                 (Obj::Dict(dict), Some(data.as_slice()))
             }
         };
@@ -134,8 +164,15 @@ impl<W: Write> PdfPagesStream<W> {
     }
 
     /// Appends a flattened page. Errors leave the stream unusable for publication.
-    pub fn append(&mut self, doc: &Document, composite: &PixelBuffer, env: &PdfEnv<'_>) -> io::Result<()> {
-        if self.pages.len() >= super::import::MAX_PAGES { return Err(io::Error::other("PDF page limit exceeded")); }
+    pub fn append(
+        &mut self,
+        doc: &Document,
+        composite: &PixelBuffer,
+        env: &PdfEnv<'_>,
+    ) -> io::Result<()> {
+        if self.pages.len() >= super::import::MAX_PAGES {
+            return Err(io::Error::other("PDF page limit exceeded"));
+        }
         let mut built = build_pages(&[(doc, composite)], &self.options, env)
             .map_err(|e| io::Error::other(e.to_string()))?;
         if let Some(presentation) = self.presentation {
@@ -156,9 +193,12 @@ impl<W: Write> PdfPagesStream<W> {
 
     /// Completes the PDF; callers should publish the destination only on success.
     pub fn finish(mut self) -> io::Result<W> {
-        if self.pages.is_empty() { return Err(io::Error::other("no PDF pages")); }
+        if self.pages.is_empty() {
+            return Err(io::Error::other("no PDF pages"));
+        }
         let kids = self.pages.iter().copied().map(Obj::Ref).collect();
-        let pages = Dict::typed("Pages").with("Kids", Obj::Array(kids))
+        let pages = Dict::typed("Pages")
+            .with("Kids", Obj::Array(kids))
             .with("Count", Obj::Int(self.pages.len() as i64));
         let mut catalog = Dict::typed("Catalog").with("Pages", Obj::Ref(2));
         if self.presentation.is_some() {
@@ -168,7 +208,8 @@ impl<W: Write> PdfPagesStream<W> {
         self.object(2, &Body::Obj(pages.into()), &|n| n)?;
         let xref = self.position;
         self.write(&object::xref_section(1, &self.offsets.clone()))?;
-        let trailer = Dict::new().with("Root", Obj::Ref(1))
+        let trailer = Dict::new()
+            .with("Root", Obj::Ref(1))
             .with("Size", Obj::Int(self.offsets.len() as i64 + 1));
         let mut bytes = b"trailer\n".to_vec();
         object::write_obj(&mut bytes, &trailer.into(), 0, None);
@@ -179,7 +220,12 @@ impl<W: Write> PdfPagesStream<W> {
 }
 
 fn remap_dict(dict: &Dict, map: &dyn Fn(u32) -> u32) -> Dict {
-    Dict(dict.0.iter().map(|(key, value)| (key.clone(), remap(value, map))).collect())
+    Dict(
+        dict.0
+            .iter()
+            .map(|(key, value)| (key.clone(), remap(value, map)))
+            .collect(),
+    )
 }
 
 fn remap(obj: &Obj, map: &dyn Fn(u32) -> u32) -> Obj {
@@ -201,22 +247,52 @@ mod tests {
         let options = crate::pdf::tests::plain_options();
         let env = crate::pdf::tests::env();
         for (transition, advance_seconds, expected) in [
-            (PdfPageTransition::None, None, "/Trans <</Type /Trans/S /R>>"),
-            (PdfPageTransition::Dissolve, Some(1), "/Trans <</Type /Trans/S /Dissolve/D 1>>"),
-            (PdfPageTransition::WipeLeftToRight, Some(7), "/Trans <</Type /Trans/S /Wipe/D 1/Di 0>>"),
-            (PdfPageTransition::VerticalBlinds, Some(300), "/Trans <</Type /Trans/S /Blinds/D 1/Dm /V>>"),
-            (PdfPageTransition::BoxIn, None, "/Trans <</Type /Trans/S /Box/D 1/M /I>>"),
+            (
+                PdfPageTransition::None,
+                None,
+                "/Trans <</Type /Trans/S /R>>",
+            ),
+            (
+                PdfPageTransition::Dissolve,
+                Some(1),
+                "/Trans <</Type /Trans/S /Dissolve/D 1>>",
+            ),
+            (
+                PdfPageTransition::WipeLeftToRight,
+                Some(7),
+                "/Trans <</Type /Trans/S /Wipe/D 1/Di 0>>",
+            ),
+            (
+                PdfPageTransition::VerticalBlinds,
+                Some(300),
+                "/Trans <</Type /Trans/S /Blinds/D 1/Dm /V>>",
+            ),
+            (
+                PdfPageTransition::BoxIn,
+                None,
+                "/Trans <</Type /Trans/S /Box/D 1/M /I>>",
+            ),
         ] {
-            let presentation = PdfPresentationOptions { advance_seconds, transition };
-            let mut writer = PdfPagesStream::new_presentation(Vec::new(), &options, presentation).unwrap();
+            let presentation = PdfPresentationOptions {
+                advance_seconds,
+                transition,
+            };
+            let mut writer =
+                PdfPagesStream::new_presentation(Vec::new(), &options, presentation).unwrap();
             for _ in 0..2 {
                 writer.append(&doc, doc.composite.buffer(), &env).unwrap();
             }
             let bytes = writer.finish().unwrap();
             let pdf = crate::pdf::tests::text(&bytes);
-            let catalog = pdf.split("endobj").find(|object| object.contains("/Type /Catalog")).unwrap();
+            let catalog = pdf
+                .split("endobj")
+                .find(|object| object.contains("/Type /Catalog"))
+                .unwrap();
             assert!(catalog.contains("/PageMode /FullScreen"));
-            let pages = pdf.split("endobj").filter(|object| object.contains("/Type /Page/")).collect::<Vec<_>>();
+            let pages = pdf
+                .split("endobj")
+                .filter(|object| object.contains("/Type /Page/"))
+                .collect::<Vec<_>>();
             assert_eq!(pages.len(), 2);
             for page in pages {
                 assert!(page.contains(expected), "{page}");
@@ -237,7 +313,12 @@ mod tests {
                 advance_seconds: Some(seconds),
                 ..PdfPresentationOptions::default()
             };
-            assert!(PdfPagesStream::new_presentation(&mut bytes, &PdfOptions::default(), presentation).is_err());
+            assert!(PdfPagesStream::new_presentation(
+                &mut bytes,
+                &PdfOptions::default(),
+                presentation
+            )
+            .is_err());
             assert!(bytes.is_empty());
         }
     }
@@ -245,11 +326,23 @@ mod tests {
     #[test]
     fn security_options_are_rejected_before_output() {
         for security in [
-            super::super::Security { open_password: "secret".into(), ..Default::default() },
-            super::super::Security { permissions_password: "secret".into(), ..Default::default() },
-            super::super::Security { copying: false, ..Default::default() },
+            super::super::Security {
+                open_password: "secret".into(),
+                ..Default::default()
+            },
+            super::super::Security {
+                permissions_password: "secret".into(),
+                ..Default::default()
+            },
+            super::super::Security {
+                copying: false,
+                ..Default::default()
+            },
         ] {
-            let options = PdfOptions { security, ..Default::default() };
+            let options = PdfOptions {
+                security,
+                ..Default::default()
+            };
             let mut out = Vec::new();
             assert!(PdfPagesStream::new(&mut out, &options).is_err());
             assert!(out.is_empty());
@@ -259,9 +352,18 @@ mod tests {
     #[test]
     fn standards_and_linearization_are_rejected_before_output() {
         let options = [
-            PdfOptions { standard: super::super::Standard::X42008, ..Default::default() },
-            PdfOptions { fast_web_view: true, ..Default::default() },
-            PdfOptions { use_proof_setup: true, ..Default::default() },
+            PdfOptions {
+                standard: super::super::Standard::X42008,
+                ..Default::default()
+            },
+            PdfOptions {
+                fast_web_view: true,
+                ..Default::default()
+            },
+            PdfOptions {
+                use_proof_setup: true,
+                ..Default::default()
+            },
         ];
         for option in options {
             let mut out = Vec::new();
@@ -272,20 +374,28 @@ mod tests {
 
     #[test]
     fn output_failure_propagates_from_page_write() {
-        struct FailingOutput { remaining: usize }
+        struct FailingOutput {
+            remaining: usize,
+        }
         impl std::io::Write for FailingOutput {
             fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-                if self.remaining == 0 { return Err(io::Error::other("injected write failure")); }
+                if self.remaining == 0 {
+                    return Err(io::Error::other("injected write failure"));
+                }
                 let written = data.len().min(self.remaining);
                 self.remaining -= written;
                 Ok(written)
             }
-            fn flush(&mut self) -> io::Result<()> { Ok(()) }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
         }
         let output = FailingOutput { remaining: 32 };
         let mut writer = PdfPagesStream::new(output, &PdfOptions::default()).unwrap();
         let doc = crate::pdf::tests::rgb_doc(2, 2, 72.0, None);
-        assert!(writer.append(&doc, doc.composite.buffer(), &crate::pdf::tests::env()).is_err());
+        assert!(writer
+            .append(&doc, doc.composite.buffer(), &crate::pdf::tests::env())
+            .is_err());
     }
 
     #[test]

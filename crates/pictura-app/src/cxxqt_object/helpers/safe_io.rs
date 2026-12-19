@@ -199,19 +199,28 @@ pub(in crate::cxxqt_object) fn read_regular_capped(
     let mut file = options.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.len() > limit {
-        return Err(Error::new(ErrorKind::InvalidData, "not a regular file or over the byte limit"));
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "not a regular file or over the byte limit",
+        ));
     }
     let expected = usize::try_from(metadata.len())
         .map_err(|_| Error::new(ErrorKind::InvalidData, "input size does not fit memory"))?;
     let mut bytes = Vec::new();
-    bytes.try_reserve_exact(expected)
+    bytes
+        .try_reserve_exact(expected)
         .map_err(|error| Error::new(ErrorKind::OutOfMemory, error))?;
     bytes.resize(expected, 0);
     file.read_exact(&mut bytes)?;
     match file.read_exact(&mut [0]) {
         Err(error) if error.kind() == ErrorKind::UnexpectedEof => {}
         Err(error) => return Err(error),
-        Ok(()) => return Err(Error::new(ErrorKind::InvalidData, "input grew while it was read")),
+        Ok(()) => {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "input grew while it was read",
+            ))
+        }
     }
     Ok(bytes)
 }
@@ -302,8 +311,17 @@ mod tests {
         let target = dir.join("doc.pdf");
         std::fs::write(&target, b"previous").unwrap();
         let path = target.to_string_lossy().into_owned();
-        let result = write_atomically_checked(&path, false, |out| out.write_all(b"replacement"),
-            || Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled")));
+        let result = write_atomically_checked(
+            &path,
+            false,
+            |out| out.write_all(b"replacement"),
+            || {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::Interrupted,
+                    "cancelled",
+                ))
+            },
+        );
         assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
         assert_eq!(std::fs::read(&target).unwrap(), b"previous");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);

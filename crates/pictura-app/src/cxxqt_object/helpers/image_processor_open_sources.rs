@@ -25,7 +25,10 @@ pub(in crate::cxxqt_object) fn snapshot(
     if source.compatibility.access.is_read_only() {
         return Err("Read-only documents are unavailable in Image Processor.".into());
     }
-    let doc = source.doc.as_ref().ok_or("The open document is no longer available.")?;
+    let doc = source
+        .doc
+        .as_ref()
+        .ok_or("The open document is no longer available.")?;
     let mut snapshot = snapshot_document(doc, name)?;
     snapshot.has_selection = source.selection.is_some();
     Ok(snapshot)
@@ -34,11 +37,17 @@ pub(in crate::cxxqt_object) fn snapshot(
 fn snapshot_document(doc: &Document, name: String) -> Result<OpenProcessorSource, String> {
     let pixels = u64::from(doc.width) * u64::from(doc.height);
     if pixels == 0 || pixels > 16_000_000 || doc.width > 8192 || doc.height > 8192 {
-        return Err("Open images are limited to 8192 pixels per side and 16 million pixels.".into());
+        return Err(
+            "Open images are limited to 8192 pixels per side and 16 million pixels.".into(),
+        );
     }
-    if !matches!(doc.document_color_mode(), ColorMode::Rgb | ColorMode::Grayscale)
-        || !matches!(doc.document_bit_depth(), BitDepth::Eight | BitDepth::Sixteen)
-        || doc.layers.len() > 128
+    if !matches!(
+        doc.document_color_mode(),
+        ColorMode::Rgb | ColorMode::Grayscale
+    ) || !matches!(
+        doc.document_bit_depth(),
+        BitDepth::Eight | BitDepth::Sixteen
+    ) || doc.layers.len() > 128
         || doc.channels.len() > 16
         || doc.image_resources.len() > 1024 * 1024
         || doc.guides.len() > 4096
@@ -70,7 +79,12 @@ fn snapshot_document(doc: &Document, name: String) -> Result<OpenProcessorSource
     let reservation = memory::governor()
         .reserve(clone_bytes, "an Image Processor open document")
         .map_err(|error| error.to_string())?;
-    Ok(OpenProcessorSource { name, document: doc.clone(), has_selection: false, _reservation: reservation })
+    Ok(OpenProcessorSource {
+        name,
+        document: doc.clone(),
+        has_selection: false,
+        _reservation: reservation,
+    })
 }
 
 #[cfg(test)]
@@ -92,11 +106,13 @@ mod tests {
 
     #[test]
     fn open_snapshot_writes_originally_unsaved_edited_pixels() {
-        use std::sync::atomic::AtomicBool;
         use pictura_script::image_processor::model::ImageProcessorSettings;
+        use std::sync::atomic::AtomicBool;
 
         let dir = std::env::temp_dir().join(format!(
-            "pictura-processor-open-{:016x}", u64::from_le_bytes(pictura_codec::os_random())));
+            "pictura-processor-open-{:016x}",
+            u64::from_le_bytes(pictura_codec::os_random())
+        ));
         std::fs::create_dir(&dir).unwrap();
         let pixels = [255, 0, 0, 255, 0, 255, 0, 255];
         let doc = Document::from_rgba("Edited", 2, 1, &pixels);
@@ -104,23 +120,34 @@ mod tests {
         let mut settings = ImageProcessorSettings::default();
         settings.psd.enabled = true;
         let result = super::super::image_processor_job::run_open_sources(
-            vec![source], &dir, &settings, &AtomicBool::new(false), None).unwrap();
+            vec![source],
+            &dir,
+            &settings,
+            &AtomicBool::new(false),
+            None,
+        )
+        .unwrap();
         assert_eq!(result.outputs, [dir.join("PSD/edited.psd")]);
         let written = std::fs::read(&result.outputs[0]).unwrap();
         let reopened = pictura_codec::read_psd(&written).unwrap();
         use crate::cxxqt_object::helpers_composite::{buffer_to_rgba_bytes, current_buffer};
-        assert_eq!(buffer_to_rgba_bytes(&current_buffer(&reopened, false)), pixels);
+        assert_eq!(
+            buffer_to_rgba_bytes(&current_buffer(&reopened, false)),
+            pixels
+        );
         assert_eq!(buffer_to_rgba_bytes(&current_buffer(&doc, false)), pixels);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn scratch_action_failure_names_document_and_publishes_nothing() {
+        use pictura_script::{image_processor::model::ImageProcessorSettings, ActionLibrary};
         use std::sync::atomic::AtomicBool;
-        use pictura_script::{ActionLibrary, image_processor::model::ImageProcessorSettings};
 
         let dir = std::env::temp_dir().join(format!(
-            "pictura-processor-action-error-{:016x}", u64::from_le_bytes(pictura_codec::os_random())));
+            "pictura-processor-action-error-{:016x}",
+            u64::from_le_bytes(pictura_codec::os_random())
+        ));
         std::fs::create_dir(&dir).unwrap();
         let pixels = [255, 0, 0, 255, 0, 255, 0, 255];
         let doc = Document::from_rgba("Edited", 2, 1, &pixels);
@@ -128,8 +155,12 @@ mod tests {
         let mut settings = ImageProcessorSettings::default();
         settings.psd.enabled = true;
         let result = super::super::image_processor_job::run_open_sources(
-            vec![source], &dir, &settings, &AtomicBool::new(false),
-            Some(&(ActionLibrary::empty(), 0)));
+            vec![source],
+            &dir,
+            &settings,
+            &AtomicBool::new(false),
+            Some(&(ActionLibrary::empty(), 0)),
+        );
         let failure = match result {
             Err(failure) => failure,
             Ok(_) => panic!("missing scratch action should fail"),

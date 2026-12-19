@@ -12,18 +12,22 @@ pub fn source_layer(name: &str, width: u32, height: u32, rgba: &[u8]) -> Layer {
     let mut layer = super::super::super::create::empty_pixel_layer(name);
     layer.rect.right = width as i32;
     layer.rect.bottom = height as i32;
-    let planes: [Vec<u8>; 4] = std::array::from_fn(|c| {
-        rgba.chunks_exact(4).map(|p| p[c]).collect()
-    });
+    let planes: [Vec<u8>; 4] =
+        std::array::from_fn(|c| rgba.chunks_exact(4).map(|p| p[c]).collect());
     write_planes(&mut layer, planes);
     layer
 }
 
 fn write_planes(layer: &mut Layer, planes: [Vec<u8>; 4]) {
-    layer.set_channels(IDS.into_iter().zip(planes).map(|(id, data)| Channel {
-        id,
-        data: data.into(),
-    }).collect());
+    layer.set_channels(
+        IDS.into_iter()
+            .zip(planes)
+            .map(|(id, data)| Channel {
+                id,
+                data: data.into(),
+            })
+            .collect(),
+    );
 }
 
 pub(super) fn output_document(width: u32, height: u32, layers: Vec<Layer>) -> Document {
@@ -43,7 +47,12 @@ pub(super) fn render(
         return Err(Error::Projection);
     }
     let mut output = Vec::with_capacity(layers.len());
-    for (index, ((layer, map), bounds)) in layers.iter().zip(&plan.maps).zip(&plan.bounds.layers).enumerate() {
+    for (index, ((layer, map), bounds)) in layers
+        .iter()
+        .zip(&plan.maps)
+        .zip(&plan.bounds.layers)
+        .enumerate()
+    {
         check(cancel)?;
         let mut warped = warp(layer, map, *bounds, cancel)?;
         let (dx, dy) = (plan.bounds.union.left, plan.bounds.union.top);
@@ -54,7 +63,10 @@ pub(super) fn render(
             bottom: bounds.bottom - dy,
         };
         output.push(warped);
-        progress.store(550 + (300 * (index + 1) / layers.len()) as u32, Ordering::Relaxed);
+        progress.store(
+            550 + (300 * (index + 1) / layers.len()) as u32,
+            Ordering::Relaxed,
+        );
     }
 
     let mut document = output_document(plan.bounds.width, plan.bounds.height, output);
@@ -73,16 +85,22 @@ fn warp(layer: &Layer, map: &Map, bounds: PsdRect, cancel: &AtomicBool) -> Resul
     let h = layer.rect.height() as usize;
     let channels = layer.channels();
     let source = IDS.map(|id| {
-        channels.iter().find(|c| c.id == id && c.data.len() == w * h).map(|c| c.data.as_slice())
+        channels
+            .iter()
+            .find(|c| c.id == id && c.data.len() == w * h)
+            .map(|c| c.data.as_slice())
     });
-    let [Some(r), Some(g), Some(b), Some(a)] = source else { return Err(Error::Projection); };
+    let [Some(r), Some(g), Some(b), Some(a)] = source else {
+        return Err(Error::Projection);
+    };
     let source = [r, g, b, a];
     let pixels = bounds.width() as usize * bounds.height() as usize;
     let mut planes: [Vec<u8>; 4] = std::array::from_fn(|_| Vec::with_capacity(pixels));
     for y in bounds.top..bounds.bottom {
         check(cancel)?;
         for x in bounds.left..bounds.right {
-            let rgba = map.inverse(f64::from(x) + 0.5, f64::from(y) + 0.5)
+            let rgba = map
+                .inverse(f64::from(x) + 0.5, f64::from(y) + 0.5)
                 .and_then(|(x, y)| sample_rgba(source, w, h, x, y))
                 .unwrap_or_default();
             for (p, value) in planes.iter_mut().zip(rgba) {
@@ -123,7 +141,11 @@ fn sample_rgba(planes: [&[u8]; 4], w: usize, h: usize, x: f64, y: f64) -> Option
         return Some([0; 4]);
     }
     Some(std::array::from_fn(|c| {
-        let value = if c == 3 { premul[3] } else { premul[c] / premul[3] };
+        let value = if c == 3 {
+            premul[3]
+        } else {
+            premul[c] / premul[3]
+        };
         value.round() as u8
     }))
 }
@@ -135,15 +157,16 @@ pub(super) fn seam_grid_cells(width: u32, height: u32) -> u64 {
 }
 
 fn seam_step(width: usize, height: usize) -> usize {
-    (1..=height.max(width)).find(|&step| {
-        width.div_ceil(step) * height.div_ceil(step) <= SEAM_CELLS
-    }).unwrap_or(1)
+    (1..=height.max(width))
+        .find(|&step| width.div_ceil(step) * height.div_ceil(step) <= SEAM_CELLS)
+        .unwrap_or(1)
 }
 
 pub(super) fn apply_masks(doc: &mut Document, cancel: &AtomicBool) -> Result<u64, Error> {
     let step = seam_step(doc.width as usize, doc.height as usize);
-    let (masks, count) = super::super::super::auto_blend::photomerge_panorama_masks(doc, step, cancel)
-        .map_err(|_| Error::Cancelled)?;
+    let (masks, count) =
+        super::super::super::auto_blend::photomerge_panorama_masks(doc, step, cancel)
+            .map_err(|_| Error::Cancelled)?;
     for (layer, mask) in doc.layers.iter_mut().zip(masks) {
         layer.mask = Some(mask);
     }
@@ -171,8 +194,12 @@ fn ensure_coverage(doc: &mut Document, cancel: &AtomicBool) -> Result<(), Error>
             let right = layer.rect.right as usize;
             let width = right - left;
             let row = (y - layer.rect.top) as usize * width;
-            let Some(alpha) = layer.channels().iter().find(|c| c.id == -1) else { continue; };
-            let Some(mask) = layer.mask.as_ref().and_then(|mask| mask.data.as_ref()) else { continue; };
+            let Some(alpha) = layer.channels().iter().find(|c| c.id == -1) else {
+                continue;
+            };
+            let Some(mask) = layer.mask.as_ref().and_then(|mask| mask.data.as_ref()) else {
+                continue;
+            };
             for (x, pixel) in coverage[left..right].iter_mut().enumerate() {
                 let a = alpha.data[row + x];
                 if a != 0 {
@@ -189,10 +216,14 @@ fn ensure_coverage(doc: &mut Document, cancel: &AtomicBool) -> Result<(), Error>
             let left = layer.rect.left as usize;
             let right = layer.rect.right as usize;
             let row = (y - layer.rect.top) as usize * (right - left);
-            let Some(mask) = layer.mask.as_mut().and_then(|mask| mask.data.as_mut()) else { continue; };
+            let Some(mask) = layer.mask.as_mut().and_then(|mask| mask.data.as_mut()) else {
+                continue;
+            };
             for (x, pixel) in coverage[left..right].iter().enumerate() {
-                if pixel.top == index && (pixel.count == 1 || (pixel.count > 1 && !pixel.visible))
-                    && mask[row + x] != 255 {
+                if pixel.top == index
+                    && (pixel.count == 1 || (pixel.count > 1 && !pixel.visible))
+                    && mask[row + x] != 255
+                {
                     mask[row + x] = 255;
                 }
             }

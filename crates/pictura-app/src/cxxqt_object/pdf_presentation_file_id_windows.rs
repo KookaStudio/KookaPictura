@@ -42,7 +42,10 @@ pub(super) fn file_id(path: &Path) -> io::Result<Option<FileId>> {
     // SAFETY: the live handle accepts FileIdInfo and the buffer has exactly its layout.
     let result = unsafe {
         GetFileInformationByHandleEx(
-            file.as_raw_handle(), FILE_ID_INFO, id.as_mut_ptr().cast(), size_of::<FileId>() as u32,
+            file.as_raw_handle(),
+            FILE_ID_INFO,
+            id.as_mut_ptr().cast(),
+            size_of::<FileId>() as u32,
         )
     };
     if result != 0 {
@@ -68,13 +71,19 @@ pub(super) fn file_id(path: &Path) -> io::Result<Option<FileId>> {
     // SAFETY: the successful call initialized all fields in the structure.
     let info = unsafe { info.assume_init() };
     let index = (u128::from(info.index_high) << 32 | u128::from(info.index_low)).to_le_bytes();
-    Ok(Some(FileId { volume: u64::from(info.volume), index }))
+    Ok(Some(FileId {
+        volume: u64::from(info.volume),
+        index,
+    }))
 }
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetFileInformationByHandleEx(
-        file: RawHandle, information_class: i32, information: *mut c_void, size: u32,
+        file: RawHandle,
+        information_class: i32,
+        information: *mut c_void,
+        size: u32,
     ) -> i32;
     fn GetFileInformationByHandle(file: RawHandle, information: *mut LegacyFileInfo) -> i32;
 }

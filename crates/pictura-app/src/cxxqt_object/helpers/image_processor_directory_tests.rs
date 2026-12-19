@@ -70,7 +70,12 @@ fn replaced_staging_file_is_refused() {
     let mut staged = pinned.stage().unwrap();
     staged.file().write_all(b"result").unwrap();
     let folder = root.0.join("JPEG");
-    let workspace = fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
+    let workspace = fs::read_dir(&folder)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
     let encoded = workspace.join("output");
     fs::remove_file(&encoded).unwrap();
     let replacement = root.0.join("replacement.jpg");
@@ -106,7 +111,12 @@ fn opened_staging_handle_blocks_replacement() {
     let mut temp = pinned.stage().unwrap();
     temp.file().write_all(b"result").unwrap();
     let folder = root.0.join("JPEG");
-    let encoded = fs::read_dir(&folder).unwrap().next().unwrap().unwrap().path();
+    let encoded = fs::read_dir(&folder)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
     assert!(fs::remove_file(encoded).is_err());
     let published = temp.publish(Path::new("output.jpg")).unwrap();
     drop(temp);

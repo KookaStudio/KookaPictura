@@ -34,14 +34,19 @@ impl PinnedDirectory {
             }
             handles.push(lock_directory(&path)?);
         }
-        Ok(Self { path, _handles: handles })
+        Ok(Self {
+            path,
+            _handles: handles,
+        })
     }
 
     pub(super) fn verify(&self, logical: &Path) -> io::Result<()> {
         if logical.canonicalize().is_ok_and(|path| path == self.path) {
             return Ok(());
         }
-        Err(io::Error::other("The Image Processor output folder changed during processing."))
+        Err(io::Error::other(
+            "The Image Processor output folder changed during processing.",
+        ))
     }
 
     pub(super) fn stage(&self, name: &Path) -> io::Result<Stage<'_>> {
@@ -51,7 +56,11 @@ impl PinnedDirectory {
             .share_mode(FILE_SHARE_READ)
             .create_new(true)
             .open(self.path.join(name))?;
-        Ok(Stage { root: self, file, published: false })
+        Ok(Stage {
+            root: self,
+            file,
+            published: false,
+        })
     }
 }
 
@@ -81,8 +90,10 @@ impl Drop for Stage<'_> {
             // SAFETY: FileDispositionInfo accepts one BOOLEAN, and the handle has DELETE access.
             unsafe {
                 SetFileInformationByHandle(
-                    self.file.as_raw_handle(), FILE_DISPOSITION_INFO,
-                    (&mut delete_file as *mut u8).cast(), 1,
+                    self.file.as_raw_handle(),
+                    FILE_DISPOSITION_INFO,
+                    (&mut delete_file as *mut u8).cast(),
+                    1,
                 )
             };
         }
@@ -102,7 +113,10 @@ fn lock_directory(path: &Path) -> io::Result<File> {
         .open(path)?;
     let metadata = handle.metadata()?;
     if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "unsafe output directory"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "unsafe output directory",
+        ));
     }
     Ok(handle)
 }
@@ -122,25 +136,40 @@ fn rename_without_replacement(file: &File, destination: &Path) -> io::Result<()>
     let name_bytes = size_of::<u16>() * name.len();
     let offset = offset_of!(FileRenameInfo, file_name);
     let length = (offset + name_bytes + size_of::<u16>()).max(size_of::<FileRenameInfo>());
-    let length_u32 = u32::try_from(length).map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+    let length_u32 = u32::try_from(length)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
     let mut buffer = vec![0_usize; length.div_ceil(size_of::<usize>())];
     let info = buffer.as_mut_ptr().cast::<FileRenameInfo>();
     // SAFETY: the aligned buffer holds the fixed header and the trailing NUL-terminated
     // file name. Zero flags disable replacement and a null root selects the absolute path.
     let result = unsafe {
         (*info).file_name_length = name_bytes as u32;
-        buffer.as_mut_ptr().cast::<u8>().add(offset).cast::<u16>()
+        buffer
+            .as_mut_ptr()
+            .cast::<u8>()
+            .add(offset)
+            .cast::<u16>()
             .copy_from_nonoverlapping(name.as_ptr(), name.len());
         SetFileInformationByHandle(
-            file.as_raw_handle(), FILE_RENAME_INFO, info.cast(), length_u32,
+            file.as_raw_handle(),
+            FILE_RENAME_INFO,
+            info.cast(),
+            length_u32,
         )
     };
-    if result == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+    if result == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
 }
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn SetFileInformationByHandle(
-        file: RawHandle, information_class: i32, information: *mut c_void, size: u32,
+        file: RawHandle,
+        information_class: i32,
+        information: *mut c_void,
+        size: u32,
     ) -> i32;
 }

@@ -246,13 +246,21 @@ impl Recorder {
     ) -> Result<bool, ActionError> {
         let target = self.checked_target(library)?;
         if command.as_str() == "file.automate.conditional.mode.change" {
-            let source_modes = params.get("source_modes").cloned()
+            let source_modes = params
+                .get("source_modes")
+                .cloned()
                 .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-                .ok_or_else(|| ActionError::Invalid("invalid conditional mode source set".into()))?;
-            let target_mode = params.get_str("target_mode")
+                .ok_or_else(|| {
+                    ActionError::Invalid("invalid conditional mode source set".into())
+                })?;
+            let target_mode = params
+                .get_str("target_mode")
                 .ok_or_else(|| ActionError::Invalid("missing conditional target mode".into()))?
                 .to_string();
-            let mut step = ActionStep::new(StepKind::ConditionalModeChange { source_modes, target_mode });
+            let mut step = ActionStep::new(StepKind::ConditionalModeChange {
+                source_modes,
+                target_mode,
+            });
             step.dialog_options = DialogOptions::NONE;
             step.display_name = "Conditional Mode Change".into();
             let anchor = anchor_of(&step);

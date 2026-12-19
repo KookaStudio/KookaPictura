@@ -36,7 +36,11 @@ impl ImageProcessorSettings {
             return Err("JPEG quality must be between 0 and 12");
         }
         for output in [&self.jpeg, &self.psd, &self.tiff] {
-            if output.enabled && output.resize.is_some_and(|size| size.width == 0 || size.height == 0) {
+            if output.enabled
+                && output
+                    .resize
+                    .is_some_and(|size| size.width == 0 || size.height == 0)
+            {
                 return Err("Resize bounds must be positive");
             }
         }
@@ -66,7 +70,8 @@ pub fn fit_dimensions(width: u32, height: u32, bounds: ResizeBounds) -> Option<(
     };
     let round = |value: u32| {
         ((u64::from(value) * u64::from(numerator) + u64::from(denominator) / 2)
-            / u64::from(denominator)).max(1) as u32
+            / u64::from(denominator))
+        .max(1) as u32
     };
     Some((round(width), round(height)))
 }

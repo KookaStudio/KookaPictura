@@ -1,6 +1,6 @@
 //! Versioned dialog settings exchanged through JSON.
-use serde::{Deserialize, Serialize};
 use super::model::{ImageProcessorSettings, OutputSettings, ResizeBounds};
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,8 +61,14 @@ impl DialogSettings {
         if value.version != 1 || value.source > 1 || value.quality > 12 {
             return Err("Unsupported version, source, or JPEG quality".into());
         }
-        for dimension in [value.jpeg_width, value.jpeg_height, value.psd_width,
-            value.psd_height, value.tiff_width, value.tiff_height] {
+        for dimension in [
+            value.jpeg_width,
+            value.jpeg_height,
+            value.psd_width,
+            value.psd_height,
+            value.tiff_width,
+            value.tiff_height,
+        ] {
             if !(1..=1_000_000).contains(&dimension) {
                 return Err("Resize bounds must be between 1 and 1000000".into());
             }
@@ -79,9 +85,19 @@ impl DialogSettings {
             resize: resize.then_some(ResizeBounds { width, height }),
         };
         let settings = ImageProcessorSettings {
-            jpeg: output(self.jpeg, self.jpeg_resize, self.jpeg_width, self.jpeg_height),
+            jpeg: output(
+                self.jpeg,
+                self.jpeg_resize,
+                self.jpeg_width,
+                self.jpeg_height,
+            ),
             psd: output(self.psd, self.psd_resize, self.psd_width, self.psd_height),
-            tiff: output(self.tiff, self.tiff_resize, self.tiff_width, self.tiff_height),
+            tiff: output(
+                self.tiff,
+                self.tiff_resize,
+                self.tiff_width,
+                self.tiff_height,
+            ),
             quality: self.quality,
             convert_srgb: self.srgb,
             maximize_compatibility: self.compatibility,

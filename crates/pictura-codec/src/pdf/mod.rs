@@ -36,10 +36,10 @@ pub use options::{
     Changes, ColorConversion, Compatibility, Compression, Destination, Downsample, Encryption,
     OutputIntent, PdfOptions, Printing, ProfileInclusion, Quality, Security, Standard, FIELDS,
 };
+pub use pages_stream::{PdfPageTransition, PdfPagesStream, PdfPresentationOptions};
 pub use pictura_color::Intent as PdfIntent;
 pub use pictura_color::Profile as PdfProfile;
 pub use presets::{builtin_preset, BUILTIN_PRESETS};
-pub use pages_stream::{PdfPageTransition, PdfPagesStream, PdfPresentationOptions};
 pub use print::{write_print_pdf, PrintImage, PrintPage};
 pub use read::{editing_psd, embedded_psd, photoshop_psd, EditingPsd};
 pub use text::{LiveText, PdfFont, PdfGlyph, PdfText, TextPolicy};

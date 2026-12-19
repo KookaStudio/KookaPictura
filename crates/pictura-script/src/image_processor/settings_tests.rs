@@ -31,12 +31,19 @@ fn dialog_json_round_trips_and_converts_to_engine_settings() {
 
 #[test]
 fn dialog_json_rejects_bad_schema_without_clamping() {
-    for (field, value) in [("version", json!(2)), ("source", json!(3)),
-        ("processorJpegWidth", json!(0)), ("processorQuality", json!(13)),
-        ("processorIcc", json!("yes"))] {
+    for (field, value) in [
+        ("version", json!(2)),
+        ("source", json!(3)),
+        ("processorJpegWidth", json!(0)),
+        ("processorQuality", json!(13)),
+        ("processorIcc", json!("yes")),
+    ] {
         let mut json = saved_settings();
         json[field] = value;
-        assert!(DialogSettings::from_json(&json.to_string()).is_err(), "{field}");
+        assert!(
+            DialogSettings::from_json(&json.to_string()).is_err(),
+            "{field}"
+        );
     }
 }
 

@@ -1013,9 +1013,17 @@ fn streamed_pdf_keeps_page_order_and_accepts_500() {
     let small = rgb_doc(1, 1, 72.0, None);
     let large = rgb_doc(2, 1, 72.0, None);
     let mut writer = PdfPagesStream::new(Vec::new(), &PdfOptions::default()).unwrap();
-    writer.append(&large, large.composite.buffer(), &env()).unwrap();
-    for _ in 1..500 { writer.append(&small, small.composite.buffer(), &env()).unwrap(); }
-    assert!(writer.append(&small, small.composite.buffer(), &env()).is_err());
+    writer
+        .append(&large, large.composite.buffer(), &env())
+        .unwrap();
+    for _ in 1..500 {
+        writer
+            .append(&small, small.composite.buffer(), &env())
+            .unwrap();
+    }
+    assert!(writer
+        .append(&small, small.composite.buffer(), &env())
+        .is_err());
     let pdf = writer.finish().unwrap();
     let text = text(&pdf);
     assert!(text.contains("/Count 500"));

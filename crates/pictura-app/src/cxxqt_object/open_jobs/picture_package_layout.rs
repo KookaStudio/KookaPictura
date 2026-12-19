@@ -34,9 +34,13 @@ impl Layout {
         if lines.next() != Some(HEADER) {
             return Err("Unrecognized Picture Package layout version.");
         }
-        let name = lines.next().and_then(|line| line.strip_prefix("name "))
+        let name = lines
+            .next()
+            .and_then(|line| line.strip_prefix("name "))
             .ok_or("The layout name is missing.")?;
-        if name.is_empty() || name.trim() != name || name.chars().count() > 80
+        if name.is_empty()
+            || name.trim() != name
+            || name.chars().count() > 80
             || name.chars().any(char::is_control)
         {
             return Err("Invalid layout name.");
@@ -69,7 +73,12 @@ impl Layout {
         if slots.is_empty() {
             return Err("The layout needs at least one slot.");
         }
-        Ok(Self { name: name.into(), width, height, slots })
+        Ok(Self {
+            name: name.into(),
+            width,
+            height,
+            slots,
+        })
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
@@ -81,7 +90,11 @@ impl Layout {
             options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_NOFOLLOW);
         }
         let file = options.open(path).map_err(|error| error.to_string())?;
-        if !file.metadata().map_err(|error| error.to_string())?.is_file() {
+        if !file
+            .metadata()
+            .map_err(|error| error.to_string())?
+            .is_file()
+        {
             return Err("The layout must be a regular file.".into());
         }
         let mut bytes = [0; MAX_LAYOUT_BYTES + 1];
@@ -122,24 +135,38 @@ impl Layout {
         if u64::from(width) * u64::from(height) > MAX_PAGE_PIXELS {
             return Err("A package page exceeds 64 million pixels.");
         }
-        let slots = self.slots.iter().map(|&[x, y, w, h]| {
-            let (left, top) = (px(x), px(y));
-            let (width, height) = (px(x + w) - left, px(y + h) - top);
-            if width == 0 || height == 0 {
-                return Err("A slot is too small at the selected resolution.");
-            }
-            Ok(PixelSlot { x: left, y: top, width, height })
-        }).collect::<Result<Vec<_>, _>>()?;
+        let slots = self
+            .slots
+            .iter()
+            .map(|&[x, y, w, h]| {
+                let (left, top) = (px(x), px(y));
+                let (width, height) = (px(x + w) - left, px(y + h) - top);
+                if width == 0 || height == 0 {
+                    return Err("A slot is too small at the selected resolution.");
+                }
+                Ok(PixelSlot {
+                    x: left,
+                    y: top,
+                    width,
+                    height,
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         Ok((width, height, slots))
     }
 }
 
 fn geometry<const N: usize>(line: Option<&str>, prefix: &str) -> Result<[u32; N], &'static str> {
-    let line = line.and_then(|value| value.strip_prefix(prefix)).ok_or("Missing layout geometry.")?;
+    let line = line
+        .and_then(|value| value.strip_prefix(prefix))
+        .ok_or("Missing layout geometry.")?;
     let mut fields = line.split(' ');
     let mut result = [0; N];
     for value in &mut result {
-        *value = fields.next().and_then(parse_mm).ok_or("Invalid layout geometry.")?;
+        *value = fields
+            .next()
+            .and_then(parse_mm)
+            .ok_or("Invalid layout geometry.")?;
     }
     if fields.next().is_some() {
         return Err("Unexpected field in layout geometry.");
@@ -155,9 +182,10 @@ fn parse_mm(input: &str) -> Option<u32> {
         text.parse::<u32>().ok()
     };
     let (whole, fraction) = match input.split_once('.') {
-        Some((whole, fraction)) if fraction.len() <= 3 => {
-            (whole, decimal(fraction)? * 10u32.pow(3 - fraction.len() as u32))
-        }
+        Some((whole, fraction)) if fraction.len() <= 3 => (
+            whole,
+            decimal(fraction)? * 10u32.pow(3 - fraction.len() as u32),
+        ),
         Some(_) => return None,
         None => (input, 0),
     };

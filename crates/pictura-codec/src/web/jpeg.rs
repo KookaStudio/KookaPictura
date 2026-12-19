@@ -10,12 +10,18 @@ pub fn write_jpeg_rgb(
     height: u32,
     quality: u8,
 ) -> io::Result<()> {
-    let length = u64::from(width).checked_mul(u64::from(height))
+    let length = u64::from(width)
+        .checked_mul(u64::from(height))
         .and_then(|size| size.checked_mul(3));
-    if width == 0 || height == 0 || length != u64::try_from(pixels.len()).ok()
+    if width == 0
+        || height == 0
+        || length != u64::try_from(pixels.len()).ok()
         || !(1..=100).contains(&quality)
     {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid RGB JPEG input"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid RGB JPEG input",
+        ));
     }
     image::codecs::jpeg::JpegEncoder::new_with_quality(out, quality)
         .encode(pixels, width, height, image::ExtendedColorType::Rgb8)

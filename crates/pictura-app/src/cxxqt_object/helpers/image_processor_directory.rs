@@ -20,7 +20,10 @@ pub(in crate::cxxqt_object) struct OutputDirectory {
 impl OutputDirectory {
     pub fn open(destination: &Path, name: &str) -> io::Result<Self> {
         if !matches!(name, "JPEG" | "PSD" | "TIFF") {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid output format folder"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid output format folder",
+            ));
         }
         Ok(Self {
             pinned: platform::PinnedDirectory::open(destination, Some(name))?,
@@ -38,11 +41,17 @@ impl OutputDirectory {
 
     pub(super) fn destination(&self, name: &Path) -> io::Result<PathBuf> {
         if name.file_name() != Some(name.as_os_str()) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid output name"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid output name",
+            ));
         }
         #[cfg(windows)]
         if name.as_os_str().as_encoded_bytes().contains(&b':') {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid output name"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid output name",
+            ));
         }
         let path = self.logical.join(name);
         super::safe_io::reject_protected_destination(&path)?;
@@ -75,9 +84,14 @@ impl StagedFile<'_> {
         let destination = self.directory.destination(name)?;
         self.directory.pinned.verify(&self.directory.logical)?;
         self.stage.publish(name)?;
-        self.directory.pinned.verify(&self.directory.logical).map_err(|error| {
-            io::Error::other(format!("{error} The finished output may be in the moved folder."))
-        })?;
+        self.directory
+            .pinned
+            .verify(&self.directory.logical)
+            .map_err(|error| {
+                io::Error::other(format!(
+                    "{error} The finished output may be in the moved folder."
+                ))
+            })?;
         Ok(destination)
     }
 }

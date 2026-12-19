@@ -69,10 +69,14 @@ fn unique_publication_preserves_intervening_files() {
     let destination = tree.0.join("photo.jpg");
     fs::write(&destination, b"original").unwrap();
     fs::write(tree.0.join("photo 2.jpg"), b"intervening").unwrap();
-    let written = publish_unique(&mut temp, Path::new("photo.jpg"), &AtomicBool::new(false)).unwrap();
+    let written =
+        publish_unique(&mut temp, Path::new("photo.jpg"), &AtomicBool::new(false)).unwrap();
     assert_eq!(written, tree.0.join("photo 3.jpg"));
     assert_eq!(fs::read(destination).unwrap(), b"original");
-    assert_eq!(fs::read(tree.0.join("photo 2.jpg")).unwrap(), b"intervening");
+    assert_eq!(
+        fs::read(tree.0.join("photo 2.jpg")).unwrap(),
+        b"intervening"
+    );
     drop(temp);
     assert_eq!(fs::read(written).unwrap(), b"complete");
     assert_eq!(fs::read_dir(&tree.0).unwrap().count(), 3);

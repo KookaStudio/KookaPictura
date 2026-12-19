@@ -196,7 +196,10 @@ fn step_path(step: &pictura_script::ActionStep) -> String {
 fn step_params(step: &pictura_script::ActionStep) -> String {
     match step.kind() {
         StepKind::Command { params, .. } | StepKind::MenuItem { params, .. } => params.to_json(),
-        StepKind::ConditionalModeChange { source_modes, target_mode } => {
+        StepKind::ConditionalModeChange {
+            source_modes,
+            target_mode,
+        } => {
             let mut params = pictura_script::CommandParams::new();
             params.set("source_modes", source_modes.clone());
             params.set("target_mode", target_mode.clone());

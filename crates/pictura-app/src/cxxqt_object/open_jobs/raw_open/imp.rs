@@ -84,7 +84,10 @@ pub(in crate::cxxqt_object) struct PendingRaw {
     pub(in crate::cxxqt_object) info: RawPhotoInfo,
     /// A Save Image running while the dialog is open (#402).
     pub(super) dng_job: Option<super::save_dng::DngJob>,
-    pub(super) processor_reservations: Option<(pictura_core::memory::Reservation<'static>, pictura_core::memory::Reservation<'static>)>,
+    pub(super) processor_reservations: Option<(
+        pictura_core::memory::Reservation<'static>,
+        pictura_core::memory::Reservation<'static>,
+    )>,
 }
 
 /// The size the develop produces: the default crop, turned by the

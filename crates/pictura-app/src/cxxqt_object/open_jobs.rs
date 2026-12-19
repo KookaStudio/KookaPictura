@@ -17,8 +17,8 @@ mod imp;
 mod picture_package;
 mod picture_package_layout;
 mod raw_open;
-pub(in crate::cxxqt_object) use raw_open::{load_bounded_processor_raw, BoundedRawSource};
 use raw_open::{image_processor_raw_preview_start, image_processor_raw_validate};
+pub(in crate::cxxqt_object) use raw_open::{load_bounded_processor_raw, BoundedRawSource};
 
 use super::contact_sheet_bridge::*;
 use super::pdf_export::import::ffi::ImportTarget;
@@ -109,8 +109,11 @@ pub mod ffi {
     #[namespace = "pictura"]
     extern "Rust" {
         type ContactSheetBridge;
-        fn contact_sheet_start(view: &PictureView, paths: &QStringList,
-                               config: &ContactSheetConfig) -> Box<ContactSheetBridge>;
+        fn contact_sheet_start(
+            view: &PictureView,
+            paths: &QStringList,
+            config: &ContactSheetConfig,
+        ) -> Box<ContactSheetBridge>;
         fn contact_sheet_running(job: &ContactSheetBridge) -> bool;
         fn contact_sheet_progress(job: &ContactSheetBridge) -> u32;
         fn contact_sheet_admission_request(job: &ContactSheetBridge) -> i32;
@@ -119,15 +122,21 @@ pub mod ffi {
         fn contact_sheet_finish(job: &mut ContactSheetBridge) -> bool;
         fn contact_sheet_error(job: &ContactSheetBridge) -> QString;
         fn contact_sheet_page_count(job: &ContactSheetBridge) -> u32;
-        fn contact_sheet_install(job: &mut ContactSheetBridge, index: u32,
-                                 view: Pin<&mut PictureView>) -> bool;
+        fn contact_sheet_install(
+            job: &mut ContactSheetBridge,
+            index: u32,
+            view: Pin<&mut PictureView>,
+        ) -> bool;
 
         type PackageJob;
         fn package_builtin_layout(index: u8) -> PackageLayoutInfo;
         fn package_check_layout(text: &QString) -> PackageLayoutInfo;
         fn package_load_layout(path: &QString) -> PackageLayoutInfo;
-        fn package_start(view: &PictureView, config: &PackageConfig,
-                         assigned: &QStringList) -> Box<PackageJob>;
+        fn package_start(
+            view: &PictureView,
+            config: &PackageConfig,
+            assigned: &QStringList,
+        ) -> Box<PackageJob>;
         fn package_running(job: &PackageJob) -> bool;
         fn package_cancel(job: &PackageJob);
         fn package_cancelled(job: &PackageJob) -> bool;
@@ -245,7 +254,11 @@ pub mod ffi {
         );
 
         /// Decode a bounded Camera Raw preview for transient Image Processor settings.
-        fn image_processor_raw_preview_start(view: Pin<&mut PictureView>, path: &QString, store: i32);
+        fn image_processor_raw_preview_start(
+            view: Pin<&mut PictureView>,
+            path: &QString,
+            store: i32,
+        );
         /// Validate settings accepted from the kept Image Processor Raw preview.
         fn image_processor_raw_validate(view: &PictureView, settings: &QString) -> QString;
 

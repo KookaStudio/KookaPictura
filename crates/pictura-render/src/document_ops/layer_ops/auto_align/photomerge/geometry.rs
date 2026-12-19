@@ -20,7 +20,9 @@ pub(super) fn project(curved: Option<Curved>, x: f64, y: f64) -> Option<(f64, f6
 }
 
 pub(super) fn unproject(curved: Option<Curved>, x: f64, y: f64) -> Option<(f64, f64)> {
-    let Some(c) = curved else { return Some((x, y)); };
+    let Some(c) = curved else {
+        return Some((x, y));
+    };
     let limit = c.focal * std::f64::consts::FRAC_PI_2;
     if x.abs() >= limit || (c.kind == Kind::Spherical && y.abs() >= limit) {
         return None;
@@ -36,9 +38,13 @@ pub(super) struct Map {
 
 impl Map {
     pub fn new(h: Matrix, curved: Option<Curved>) -> Option<Self> {
-        if h.iter().any(|v| !v.is_finite()) { return None; }
+        if h.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
         let inv = invert_h(&h)?;
-        inv.iter().all(|v| v.is_finite()).then_some(Self { h, inv, curved })
+        inv.iter()
+            .all(|v| v.is_finite())
+            .then_some(Self { h, inv, curved })
     }
 
     pub fn forward(&self, x: f64, y: f64) -> Option<(f64, f64)> {
@@ -69,13 +75,18 @@ impl Map {
         }
         for (x, y) in source.corners() {
             let den = self.h[6] * x + self.h[7] * y + self.h[8];
-            if !den.is_finite() || den.abs() < 1e-8 || sign.is_some_and(|previous| previous != den.is_sign_positive())
-                || det.is_sign_positive() != den.is_sign_positive() {
+            if !den.is_finite()
+                || den.abs() < 1e-8
+                || sign.is_some_and(|previous| previous != den.is_sign_positive())
+                || det.is_sign_positive() != den.is_sign_positive()
+            {
                 return Err(Error::Projection);
             }
             sign = Some(den.is_sign_positive());
             let (u, v) = apply_h(&self.h, x, y).ok_or(Error::Projection)?;
-            if !u.is_finite() || !v.is_finite() { return Err(Error::Projection); }
+            if !u.is_finite() || !v.is_finite() {
+                return Err(Error::Projection);
+            }
             output.include(u, v);
         }
         // Verify a forward evaluation independently of the projected enclosure.
@@ -85,8 +96,7 @@ impl Map {
 }
 
 fn determinant(h: &Matrix) -> f64 {
-    h[0] * (h[4] * h[8] - h[5] * h[7])
-        - h[1] * (h[3] * h[8] - h[5] * h[6])
+    h[0] * (h[4] * h[8] - h[5] * h[7]) - h[1] * (h[3] * h[8] - h[5] * h[6])
         + h[2] * (h[3] * h[7] - h[4] * h[6])
 }
 
@@ -101,7 +111,12 @@ pub(super) struct Extent([f64; 4]);
 
 impl Extent {
     pub fn empty() -> Self {
-        Self([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY])
+        Self([
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ])
     }
 
     pub fn include(&mut self, x: f64, y: f64) {
@@ -163,14 +178,23 @@ pub(super) fn checked_bounds(raw: &[[f64; 4]]) -> Result<OutputBounds, Error> {
     let mut layers = Vec::with_capacity(raw.len());
     let mut pixels = 0u64;
     for &[l, t, r, b] in raw {
-        let layer = PsdRect { left: integer(l.floor())?, top: integer(t.floor())?, right: integer(r.ceil())?, bottom: integer(b.ceil())? };
+        let layer = PsdRect {
+            left: integer(l.floor())?,
+            top: integer(t.floor())?,
+            right: integer(r.ceil())?,
+            bottom: integer(b.ceil())?,
+        };
         let (w, h) = size(layer)?;
-        pixels = pixels.checked_add(u64::from(w) * u64::from(h)).ok_or(Error::OutputLimit)?;
+        pixels = pixels
+            .checked_add(u64::from(w) * u64::from(h))
+            .ok_or(Error::OutputLimit)?;
         union = Some(match union {
             None => layer,
             Some(u) => PsdRect {
-                left: u.left.min(layer.left), top: u.top.min(layer.top),
-                right: u.right.max(layer.right), bottom: u.bottom.max(layer.bottom),
+                left: u.left.min(layer.left),
+                top: u.top.min(layer.top),
+                right: u.right.max(layer.right),
+                bottom: u.bottom.max(layer.bottom),
             },
         });
         layers.push(layer);
@@ -180,5 +204,11 @@ pub(super) fn checked_bounds(raw: &[[f64; 4]]) -> Result<OutputBounds, Error> {
     if pixels > 32_000_000 || u64::from(width) * u64::from(height) > 24_000_000 {
         return Err(Error::OutputLimit);
     }
-    Ok(OutputBounds { union, layers, width, height, layer_pixels: pixels })
+    Ok(OutputBounds {
+        union,
+        layers,
+        width,
+        height,
+        layer_pixels: pixels,
+    })
 }

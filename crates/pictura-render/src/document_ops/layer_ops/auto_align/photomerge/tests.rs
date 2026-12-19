@@ -6,7 +6,8 @@ fn texture(x: u32, y: u32) -> u8 {
     let a = ((x * 19 + y * 31 + (x / 7) * (y / 5)) % 83) as f64;
     let x = f64::from(x);
     let y = f64::from(y);
-    (120.0 + 43.0 * (x * 0.12 + y * 0.17).sin()
+    (120.0
+        + 43.0 * (x * 0.12 + y * 0.17).sin()
         + 39.0 * (x * 0.2 - y * 0.11).sin()
         + 27.0 * (x * 0.32 + y * 0.27).cos()
         + a * 0.4) as u8
@@ -38,8 +39,14 @@ fn landmarks() -> [(f64, f64); 12] {
 #[test]
 fn photomerge_planar_layouts() {
     for (layout, expected) in [
-        (Layout::Perspective, [1.01, 0.02, -10.0, 0.11, 0.92, 3.0, 0.002, 0.0, 1.0]),
-        (Layout::Collage, [0.97, -0.12, -9.0, 0.12, 0.97, 8.0, 0.0, 0.0, 1.0]),
+        (
+            Layout::Perspective,
+            [1.01, 0.02, -10.0, 0.11, 0.92, 3.0, 0.002, 0.0, 1.0],
+        ),
+        (
+            Layout::Collage,
+            [0.97, -0.12, -9.0, 0.12, 0.97, 8.0, 0.0, 0.0, 1.0],
+        ),
     ] {
         let pairs = landmarks().map(|point| Pair {
             a: point,
@@ -55,21 +62,32 @@ fn photomerge_planar_layouts() {
             assert_eq!(model[6..8], [0.0, 0.0]);
         }
     }
-    let inputs = [crop("before", 0, 192, 144), crop("middle", 24, 192, 144), crop("after", 48, 192, 144)];
+    let inputs = [
+        crop("before", 0, 192, 144),
+        crop("middle", 24, 192, 144),
+        crop("after", 48, 192, 144),
+    ];
     let plan = estimate(&inputs, Layout::Perspective).unwrap();
     assert_eq!(plan.maps[1].forward(52.0, 41.0), Some((52.0, 41.0)));
 }
 
 #[test]
 fn photomerge_matches_chain() {
-    let layers = [crop("left", 0, 192, 144), crop("middle", 110, 192, 144), crop("right", 220, 192, 144)];
+    let layers = [
+        crop("left", 0, 192, 144),
+        crop("middle", 110, 192, 144),
+        crop("right", 220, 192, 144),
+    ];
     let plan = estimate(&layers, Layout::Reposition).unwrap();
     assert_eq!(plan.maps.len(), 3);
     for (map, expected_x) in plan.maps.iter().zip([-110.0, 0.0, 110.0]) {
         let mapped = map.forward(0.0, 0.0).unwrap();
         assert!((mapped.0 - expected_x).abs() <= 1.0);
         assert!(mapped.1.abs() <= 1.0);
-        assert_eq!(map.forward(10.0, 20.0), Some((mapped.0 + 10.0, mapped.1 + 20.0)));
+        assert_eq!(
+            map.forward(10.0, 20.0),
+            Some((mapped.0 + 10.0, mapped.1 + 20.0))
+        );
     }
 }
 
@@ -107,7 +125,8 @@ fn photomerge_renders_projected_layouts() {
         let x = focal * theta - f64::from(panorama.bounds.layers[1].left);
         let y = height - f64::from(panorama.bounds.layers[1].top);
         let w = layer.rect.width() as usize;
-        let strongest = (0..layer.rect.height() as usize).flat_map(|row| (0..w).map(move |col| (col, row)))
+        let strongest = (0..layer.rect.height() as usize)
+            .flat_map(|row| (0..w).map(move |col| (col, row)))
             .filter(|&(col, row)| {
                 let at = row * w + col;
                 let [r, g, b, a] = std::array::from_fn(|c| layer.channels()[c].data[at]);
@@ -127,18 +146,31 @@ fn photomerge_auto_chooses_one_layout() {
     assert!(!prefer_cylinder(Some(0.4), Some(0.400_000_7)));
     assert!(prefer_cylinder(Some(0.4), Some(0.42)));
     assert!(prefer_cylinder(None, Some(0.42)));
-    let layers = [crop("a", 0, 192, 144), crop("b", 50, 192, 144), crop("c", 100, 192, 144)];
+    let layers = [
+        crop("a", 0, 192, 144),
+        crop("b", 50, 192, 144),
+        crop("c", 100, 192, 144),
+    ];
     let plan = estimate(&layers, Layout::Auto).unwrap();
-    assert!(matches!(plan.layout(), Layout::Perspective | Layout::Cylindrical));
+    assert!(matches!(
+        plan.layout(),
+        Layout::Perspective | Layout::Cylindrical
+    ));
     assert_eq!(plan.maps.len(), layers.len());
-    assert!(plan.maps.iter().all(|map| map.curved.is_some() == (plan.layout() == Layout::Cylindrical)));
+    assert!(plan
+        .maps
+        .iter()
+        .all(|map| map.curved.is_some() == (plan.layout() == Layout::Cylindrical)));
 }
 
 #[test]
 fn photomerge_rejects_bad_registration() {
     let blank = source_layer("blank", 96, 96, &vec![200; 96 * 96 * 4]);
     let unrelated = [crop("image", 0, 192, 144), blank];
-    assert!(matches!(estimate(&unrelated, Layout::Perspective), Err(Error::Registration(_))));
+    assert!(matches!(
+        estimate(&unrelated, Layout::Perspective),
+        Err(Error::Registration(_))
+    ));
     let singular = Map::new([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -0.02, 0.0, 1.0], None).unwrap();
     assert!(matches!(singular.bounds(100, 100), Err(Error::Projection)));
     let reflected = Map::new([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], None).unwrap();
@@ -149,8 +181,22 @@ fn photomerge_rejects_bad_registration() {
 fn photomerge_blend_masks_are_optional() {
     let layers = [crop("first", 0, 192, 144), crop("second", 60, 192, 144)];
     let progress = AtomicU32::new(0);
-    let plain = render(&layers, &estimate(&layers, Layout::Reposition).unwrap(), false, &cancelled(), &progress).unwrap();
-    let blend = render(&layers, &estimate(&layers, Layout::Reposition).unwrap(), true, &cancelled(), &progress).unwrap();
+    let plain = render(
+        &layers,
+        &estimate(&layers, Layout::Reposition).unwrap(),
+        false,
+        &cancelled(),
+        &progress,
+    )
+    .unwrap();
+    let blend = render(
+        &layers,
+        &estimate(&layers, Layout::Reposition).unwrap(),
+        true,
+        &cancelled(),
+        &progress,
+    )
+    .unwrap();
     assert_eq!(plain.layers.len(), layers.len());
     assert_eq!(blend.layers.len(), layers.len());
     for (index, (plain, masked)) in plain.layers.iter().zip(blend.layers.iter()).enumerate() {
@@ -158,12 +204,28 @@ fn photomerge_blend_masks_are_optional() {
         let mask = masked.mask.as_ref().unwrap();
         assert_eq!(mask.rect, masked.rect);
         let samples = mask.data.as_ref().unwrap();
-        let unique = if index == 0 { 0 } else { masked.rect.width() as usize - 1 };
+        let unique = if index == 0 {
+            0
+        } else {
+            masked.rect.width() as usize - 1
+        };
         assert_eq!(samples[unique], 255);
         assert_eq!(plain.rect, masked.rect);
-        assert!(plain.channels().iter().zip(masked.channels()).all(|(a, b)| a.data == b.data));
+        assert!(plain
+            .channels()
+            .iter()
+            .zip(masked.channels())
+            .all(|(a, b)| a.data == b.data));
     }
-    assert!(blend.layers[1].mask.as_ref().unwrap().data.as_ref().unwrap().iter().any(|&v| v > 0 && v < 255));
+    assert!(blend.layers[1]
+        .mask
+        .as_ref()
+        .unwrap()
+        .data
+        .as_ref()
+        .unwrap()
+        .iter()
+        .any(|&v| v > 0 && v < 255));
 }
 
 #[test]
@@ -179,7 +241,10 @@ fn photomerge_checks_output_bounds() {
     ] {
         assert!(matches!(checked_bounds(&[bounds]), Err(Error::OutputLimit)));
     }
-    assert!(matches!(checked_bounds(&[[0.0, 0.0, 5000.0, 4000.0]; 2]), Err(Error::OutputLimit)));
+    assert!(matches!(
+        checked_bounds(&[[0.0, 0.0, 5000.0, 4000.0]; 2]),
+        Err(Error::OutputLimit)
+    ));
 }
 
 #[test]
@@ -198,11 +263,20 @@ fn photomerge_caps_seam_grid() {
     let mut document = output_document(width as u32, height as u32, vec![first, second]);
     let cells = apply_masks(&mut document, &cancelled()).unwrap();
     assert!(cells <= 1_000_000);
-    let thin = document.layers[0].mask.as_ref().unwrap().data.as_ref().unwrap();
+    let thin = document.layers[0]
+        .mask
+        .as_ref()
+        .unwrap()
+        .data
+        .as_ref()
+        .unwrap();
     let at = 300 * width + width - 1;
     assert_eq!(thin[at], 255);
     assert_eq!(document.layers[0].channels()[3].data[at], 193);
-    assert_eq!(document.layers[0].channels()[3].data[301 * width + width - 2], 0);
+    assert_eq!(
+        document.layers[0].channels()[3].data[301 * width + width - 2],
+        0
+    );
     assert_eq!(thin.len(), width * height);
 
     let region = pictura_core::PsdRect {
@@ -211,10 +285,8 @@ fn photomerge_caps_seam_grid() {
         right: width as i32,
         bottom: 301,
     };
-    let (rendered, _, _) = crate::composite_with_blend_time(
-        crate::CompositeRequest::region(&document, region, false),
-    );
+    let (rendered, _, _) =
+        crate::composite_with_blend_time(crate::CompositeRequest::region(&document, region, false));
     assert_eq!(rendered.channels, 4);
     assert_eq!(&rendered.data.as_slice()[6..8], &[0, 193]);
-
 }

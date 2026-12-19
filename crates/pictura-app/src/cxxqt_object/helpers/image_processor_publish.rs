@@ -17,7 +17,10 @@ pub(super) fn publish_unique(
     let mut candidate = destination.to_path_buf();
     for number in 1_u32..=1_000_000 {
         if cancelled.load(Ordering::Acquire) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Image Processor cancelled."));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "Image Processor cancelled.",
+            ));
         }
         match temp.publish(&candidate) {
             Ok(path) => return Ok(path),
@@ -32,7 +35,10 @@ pub(super) fn publish_unique(
         }
         candidate = destination.with_file_name(name);
     }
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "too many output name collisions"))
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "too many output name collisions",
+    ))
 }
 
 #[cfg(test)]

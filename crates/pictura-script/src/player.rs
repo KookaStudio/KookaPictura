@@ -363,11 +363,17 @@ impl Player {
                         self.push(nested)?;
                     }
                 }
-                StepKind::ConditionalModeChange { source_modes, target_mode } => {
+                StepKind::ConditionalModeChange {
+                    source_modes,
+                    target_mode,
+                } => {
                     if !self.facts.present {
                         return Err(ActionError::NoDocument);
                     }
-                    if !source_modes.iter().any(|mode| mode.eq_ignore_ascii_case(&self.facts.mode)) {
+                    if !source_modes
+                        .iter()
+                        .any(|mode| mode.eq_ignore_ascii_case(&self.facts.mode))
+                    {
                         continue;
                     }
                     let id = match target_mode.to_ascii_lowercase().as_str() {
@@ -378,7 +384,12 @@ impl Player {
                         "cmyk" => "image.mode.cmyk.color",
                         "lab" => "image.mode.lab.color",
                         "multichannel" => "image.mode.multichannel",
-                        _ => return Err(ActionError::Playback { step: step_index, message: format!("unsupported target mode: {target_mode}") }),
+                        _ => {
+                            return Err(ActionError::Playback {
+                                step: step_index,
+                                message: format!("unsupported target mode: {target_mode}"),
+                            })
+                        }
                     };
                     if target_mode.eq_ignore_ascii_case(&self.facts.mode) {
                         continue;
@@ -388,8 +399,12 @@ impl Player {
                         params.set("conditional_mode_defaults", true);
                     }
                     return Ok(PlaybackCommand::Execute {
-                        set, action: action_index, step: step_index,
-                        command: CommandId::new(id), params, modal: false,
+                        set,
+                        action: action_index,
+                        step: step_index,
+                        command: CommandId::new(id),
+                        params,
+                        modal: false,
                     });
                 }
                 StepKind::Unknown { event, .. } => {

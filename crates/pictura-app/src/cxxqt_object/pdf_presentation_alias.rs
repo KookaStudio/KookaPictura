@@ -38,8 +38,13 @@ fn resolved(path: &Path) -> io::Result<PathBuf> {
     match std::fs::canonicalize(path) {
         Ok(path) => Ok(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            let name = path.file_name().ok_or_else(|| io::Error::other("invalid PDF destination"))?;
-            let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            let name = path
+                .file_name()
+                .ok_or_else(|| io::Error::other("invalid PDF destination"))?;
+            let parent = path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
             Ok(std::fs::canonicalize(parent)?.join(name))
         }
         Err(error) => Err(error),
@@ -54,11 +59,17 @@ pub(super) struct ProtectedInputs {
 
 impl ProtectedInputs {
     pub(super) fn new(paths: &[String]) -> io::Result<Self> {
-        let mut inputs = Self { paths: Vec::new(), initial_paths: Vec::new(), initial_ids: Vec::new() };
+        let mut inputs = Self {
+            paths: Vec::new(),
+            initial_paths: Vec::new(),
+            initial_ids: Vec::new(),
+        };
         for path in paths.iter().filter(|path| !path.is_empty()) {
             let path = PathBuf::from(path);
             inputs.initial_paths.push(resolved(&path)?);
-            if let Some(id) = file_id(&path)? { inputs.initial_ids.push(id); }
+            if let Some(id) = file_id(&path)? {
+                inputs.initial_ids.push(id);
+            }
             inputs.paths.push(path);
         }
         Ok(inputs)
@@ -66,22 +77,33 @@ impl ProtectedInputs {
 
     #[cfg(test)]
     pub(super) fn empty() -> Self {
-        Self { paths: Vec::new(), initial_paths: Vec::new(), initial_ids: Vec::new() }
+        Self {
+            paths: Vec::new(),
+            initial_paths: Vec::new(),
+            initial_ids: Vec::new(),
+        }
     }
 
     pub(super) fn check(&self, destination: &Path) -> io::Result<()> {
         let target_path = resolved(destination)?;
         let target_id = file_id(destination)?;
         if self.initial_paths.contains(&target_path)
-            || target_id.is_some_and(|id| self.initial_ids.contains(&id)) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "PDF destination aliases a source file"));
+            || target_id.is_some_and(|id| self.initial_ids.contains(&id))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "PDF destination aliases a source file",
+            ));
         }
         for source in &self.paths {
             let same_path = resolved(source)? == target_path;
             let source_id = file_id(source)?;
             let same_id = target_id.is_some_and(|id| source_id == Some(id));
             if same_path || same_id {
-                return Err(io::Error::new(io::ErrorKind::InvalidInput, "PDF destination aliases a source file"));
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "PDF destination aliases a source file",
+                ));
             }
         }
         Ok(())
@@ -94,8 +116,11 @@ mod tests {
 
     #[test]
     fn pdf_destination_aliases_source() {
-        let dir = std::env::temp_dir().join(format!("pictura-pdf-alias-{}-{:x}",
-            std::process::id(), u64::from_le_bytes(pictura_codec::os_random())));
+        let dir = std::env::temp_dir().join(format!(
+            "pictura-pdf-alias-{}-{:x}",
+            std::process::id(),
+            u64::from_le_bytes(pictura_codec::os_random())
+        ));
         std::fs::create_dir(&dir).unwrap();
         let source = dir.join("input.png");
         std::fs::write(&source, b"source bytes").unwrap();

@@ -36,7 +36,9 @@ impl PinnedDirectory {
         if current.is_some_and(|meta| meta.dev() == opened.dev() && meta.ino() == opened.ino()) {
             return Ok(());
         }
-        Err(io::Error::other("The Image Processor output folder changed during processing."))
+        Err(io::Error::other(
+            "The Image Processor output folder changed during processing.",
+        ))
     }
 
     pub(super) fn stage(&self, name: &Path) -> io::Result<Stage<'_>> {
@@ -54,15 +56,30 @@ impl PinnedDirectory {
         let metadata = directory.metadata()?;
         // SAFETY: geteuid has no input and simply reports the process identity.
         if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
-            return Err(io::Error::other("The Image Processor staging folder is not private."));
+            return Err(io::Error::other(
+                "The Image Processor staging folder is not private.",
+            ));
         }
-        let entry = ScratchDirectory { root: self, name, directory };
+        let entry = ScratchDirectory {
+            root: self,
+            name,
+            directory,
+        };
         let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC;
         // SAFETY: the directory stays open. openat requires a promoted mode with O_CREAT.
         let fd = unsafe {
-            libc::openat(entry.directory.as_raw_fd(), c"output".as_ptr(), flags, 0o666_i32)
+            libc::openat(
+                entry.directory.as_raw_fd(),
+                c"output".as_ptr(),
+                flags,
+                0o666_i32,
+            )
         };
-        Ok(Stage { entry, file: owned_file(fd)?, renamed: false })
+        Ok(Stage {
+            entry,
+            file: owned_file(fd)?,
+            renamed: false,
+        })
     }
 }
 
@@ -95,17 +112,22 @@ impl Stage<'_> {
     pub(super) fn publish(&mut self, destination: &Path) -> io::Result<()> {
         let source = self.entry.directory.as_raw_fd();
         if !same_entry(source, c"output", &self.file)? {
-            return Err(io::Error::other("The Image Processor staged file changed before publication."));
+            return Err(io::Error::other(
+                "The Image Processor staged file changed before publication.",
+            ));
         }
         let target = self.entry.root.0.as_raw_fd();
         let name = relative_name(destination)?;
         match exclusive_rename(source, target, &name) {
             Ok(()) => self.renamed = true,
             Err(error)
-                if [libc::ENOSYS, libc::EINVAL, libc::ENOTSUP].contains(&error.raw_os_error().unwrap_or(0)) =>
+                if [libc::ENOSYS, libc::EINVAL, libc::ENOTSUP]
+                    .contains(&error.raw_os_error().unwrap_or(0)) =>
             {
                 // SAFETY: both descriptors and both C strings stay live for the call.
-                status(unsafe { libc::linkat(source, c"output".as_ptr(), target, name.as_ptr(), 0) })?;
+                status(unsafe {
+                    libc::linkat(source, c"output".as_ptr(), target, name.as_ptr(), 0)
+                })?;
             }
             Err(error) => return Err(error),
         }
@@ -124,13 +146,29 @@ impl Drop for Stage<'_> {
 #[cfg(target_os = "linux")]
 fn exclusive_rename(source: RawFd, target: RawFd, name: &CStr) -> io::Result<()> {
     // SAFETY: both descriptors and both C strings stay live for the call.
-    status(unsafe { libc::renameat2(source, c"output".as_ptr(), target, name.as_ptr(), libc::RENAME_NOREPLACE) })
+    status(unsafe {
+        libc::renameat2(
+            source,
+            c"output".as_ptr(),
+            target,
+            name.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    })
 }
 
 #[cfg(target_os = "macos")]
 fn exclusive_rename(source: RawFd, target: RawFd, name: &CStr) -> io::Result<()> {
     // SAFETY: both descriptors and both C strings stay live for the call.
-    status(unsafe { libc::renameatx_np(source, c"output".as_ptr(), target, name.as_ptr(), libc::RENAME_EXCL) })
+    status(unsafe {
+        libc::renameatx_np(
+            source,
+            c"output".as_ptr(),
+            target,
+            name.as_ptr(),
+            libc::RENAME_EXCL,
+        )
+    })
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -142,7 +180,14 @@ fn same_entry(parent: RawFd, name: &CStr, expected: &File) -> io::Result<bool> {
     let mut actual_stat = MaybeUninit::<libc::stat>::uninit();
     let mut expected_stat = MaybeUninit::<libc::stat>::uninit();
     // SAFETY: both buffers are correctly sized for stat and the inputs stay live.
-    status(unsafe { libc::fstatat(parent, name.as_ptr(), actual_stat.as_mut_ptr(), libc::AT_SYMLINK_NOFOLLOW) })?;
+    status(unsafe {
+        libc::fstatat(
+            parent,
+            name.as_ptr(),
+            actual_stat.as_mut_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW,
+        )
+    })?;
     status(unsafe { libc::fstat(expected.as_raw_fd(), expected_stat.as_mut_ptr()) })?;
     // SAFETY: both calls succeeded and initialized their output buffers.
     let actual = unsafe { actual_stat.assume_init() };
@@ -167,7 +212,11 @@ fn relative_name(path: &Path) -> io::Result<CString> {
 }
 
 fn status(result: libc::c_int) -> io::Result<()> {
-    if result == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
 }
 
 fn owned_file(descriptor: RawFd) -> io::Result<File> {

@@ -42,35 +42,70 @@ pub fn processor_action_library(
         if bounds.remove(&candidate.name).is_none() {
             continue;
         }
-        total_steps += candidate.steps.iter().filter(|step| step.flags.enabled).count();
+        total_steps += candidate
+            .steps
+            .iter()
+            .filter(|step| step.flags.enabled)
+            .count();
         if total_steps > 4096 {
-            return Err(failure(action, 0, "reachable actions exceed the step limit"));
+            return Err(failure(
+                action,
+                0,
+                "reachable actions exceed the step limit",
+            ));
         }
         let mut compact = Action::new(candidate.name.as_str());
-        compact.steps = candidate.steps.iter().filter(|step| step.flags.enabled).map(|step| {
-            let kind = match step.kind() {
-                StepKind::Command { command, .. } => StepKind::Command {
-                    command: command.clone(),
-                    params: CommandParams::new(),
-                },
-                kind => kind.clone(),
-            };
-            ActionStep::new(kind)
-        }).collect();
+        compact.steps = candidate
+            .steps
+            .iter()
+            .filter(|step| step.flags.enabled)
+            .map(|step| {
+                let kind = match step.kind() {
+                    StepKind::Command { command, .. } => StepKind::Command {
+                        command: command.clone(),
+                        params: CommandParams::new(),
+                    },
+                    kind => kind.clone(),
+                };
+                ActionStep::new(kind)
+            })
+            .collect();
         result.actions.push(compact);
     }
-    let index = result.actions.iter().position(|candidate| candidate.name == action)
+    let index = result
+        .actions
+        .iter()
+        .position(|candidate| candidate.name == action)
         .ok_or_else(|| failure(action, 0, "action is not loaded"))?;
     Ok((ActionLibrary::from_sets(vec![result]), index))
 }
 
-fn loaded_set<'a>(library: &'a ActionLibrary, set: &str, action: &str) -> Result<&'a ActionSet, ActionPreflightError> {
-    library.sets().iter().find(|candidate| candidate.name == set && candidate.name.len() <= 1024 && candidate.actions.len() <= 1024)
-        .ok_or_else(|| failure(action, 0, "action set is not loaded or exceeds the size limit"))
+fn loaded_set<'a>(
+    library: &'a ActionLibrary,
+    set: &str,
+    action: &str,
+) -> Result<&'a ActionSet, ActionPreflightError> {
+    library
+        .sets()
+        .iter()
+        .find(|candidate| {
+            candidate.name == set && candidate.name.len() <= 1024 && candidate.actions.len() <= 1024
+        })
+        .ok_or_else(|| {
+            failure(
+                action,
+                0,
+                "action set is not loaded or exceeds the size limit",
+            )
+        })
 }
 
 fn failure(action: &str, step: usize, reason: impl Into<String>) -> ActionPreflightError {
-    ActionPreflightError { action: action.to_string(), step, reason: reason.into() }
+    ActionPreflightError {
+        action: action.to_string(),
+        step,
+        reason: reason.into(),
+    }
 }
 
 fn walk(
@@ -88,7 +123,9 @@ fn walk(
         }
         return Ok((depth, steps));
     }
-    let action = set.action(name).ok_or_else(|| failure(name, 0, "action is not loaded"))?;
+    let action = set
+        .action(name)
+        .ok_or_else(|| failure(name, 0, "action is not loaded"))?;
     const MAX_STEPS: usize = 4096;
     if action.steps.len() > MAX_STEPS {
         return Err(failure(name, 0, "action exceeds the step limit"));
@@ -102,13 +139,19 @@ fn walk(
         }
         steps += 1;
         match step.kind() {
-            StepKind::Command { command, .. } if !step.opens_dialog() && matches!(command.as_str(), "image.rotate90cw" | "image.rotate90ccw") => {},
+            StepKind::Command { command, .. }
+                if !step.opens_dialog()
+                    && matches!(command.as_str(), "image.rotate90cw" | "image.rotate90ccw") => {}
             StepKind::Play { action } => {
                 let (child_depth, child_steps) = walk(set, action, active, bounds)?;
                 depth = depth.max(1 + child_depth);
                 steps += child_steps;
             }
-            StepKind::Conditional { condition, then_action, else_action } => {
+            StepKind::Conditional {
+                condition,
+                then_action,
+                else_action,
+            } => {
                 if then_action.is_none() && else_action.is_none() {
                     return Err(failure(name, index + 1, "empty conditional"));
                 }
@@ -124,15 +167,27 @@ fn walk(
                 steps += branch_steps;
             }
             StepKind::Command { command, .. } | StepKind::MenuItem { command, .. } => {
-                return Err(failure(name, index + 1, format!("unsupported command {command}")));
+                return Err(failure(
+                    name,
+                    index + 1,
+                    format!("unsupported command {command}"),
+                ));
             }
             StepKind::Unknown { event, .. } => {
-                return Err(failure(name, index + 1, format!("unknown event {}", event.display())));
+                return Err(failure(
+                    name,
+                    index + 1,
+                    format!("unknown event {}", event.display()),
+                ));
             }
             _ => return Err(failure(name, index + 1, "unsupported action step")),
         }
         if steps > MAX_STEPS {
-            return Err(failure(name, index + 1, "expanded action exceeds the step limit"));
+            return Err(failure(
+                name,
+                index + 1,
+                "expanded action exceeds the step limit",
+            ));
         }
     }
     active.remove(name);

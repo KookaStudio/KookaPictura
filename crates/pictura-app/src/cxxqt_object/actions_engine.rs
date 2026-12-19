@@ -3,14 +3,14 @@
 //! structural change emits `changed`; the panel takes one snapshot per refresh.
 
 mod batch_ops;
-mod imp;
 mod image_processor_ops;
+mod imp;
 mod library_ops;
 mod session_ops;
 mod snapshot;
 
-use batch_ops::*;
 use super::qobject::PictureView;
+use batch_ops::*;
 pub use imp::*;
 
 #[cxx_qt::bridge]
@@ -395,14 +395,24 @@ pub mod ffi {
 
         /// Capture one open document; returns an empty string on success.
         #[qinvokable]
-        fn image_processor_add_open(self: Pin<&mut Self>, view: &PictureView, name: &QString) -> QString;
+        fn image_processor_add_open(
+            self: Pin<&mut Self>,
+            view: &PictureView,
+            name: &QString,
+        ) -> QString;
 
         #[qinvokable]
         fn image_processor_clear_open(self: Pin<&mut Self>);
 
         /// Start the currently supported Image Processor subset on a worker.
         #[qinvokable]
-        fn image_processor_start(self: Pin<&mut Self>, options_json: &QString, raw_store: i32, reuse_text: &QString, profile_id: &QString) -> bool;
+        fn image_processor_start(
+            self: Pin<&mut Self>,
+            options_json: &QString,
+            raw_store: i32,
+            reuse_text: &QString,
+            profile_id: &QString,
+        ) -> bool;
 
         #[qinvokable]
         fn image_processor_running(&self) -> bool;

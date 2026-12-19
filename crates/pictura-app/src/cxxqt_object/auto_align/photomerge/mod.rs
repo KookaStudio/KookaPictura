@@ -76,12 +76,19 @@ fn check_folder_entry_count(count: usize) -> Result<(), String> {
 }
 
 fn supported(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
-        ["png", "jpg", "jpeg", "jpe"].iter().any(|e| e.eq_ignore_ascii_case(ext))
-    })
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            ["png", "jpg", "jpeg", "jpe"]
+                .iter()
+                .any(|e| e.eq_ignore_ascii_case(ext))
+        })
 }
 
-fn resolve_sources(options: &JobOptions, cancel: &AtomicBool) -> Result<Vec<(PathBuf, String)>, String> {
+fn resolve_sources(
+    options: &JobOptions,
+    cancel: &AtomicBool,
+) -> Result<Vec<(PathBuf, String)>, String> {
     let enumerated = if options.folder.is_empty() {
         options.files.iter().map(PathBuf::from).collect()
     } else {
@@ -91,8 +98,11 @@ fn resolve_sources(options: &JobOptions, cancel: &AtomicBool) -> Result<Vec<(Pat
         for (index, entry) in directory.enumerate() {
             check(cancel)?;
             check_folder_entry_count(index + 1)?;
-            let entry = entry.map_err(|error| format!("Could not read {}: {error}", options.folder))?;
-            let ty = entry.file_type().map_err(|error| format!("Could not inspect {}: {error}", entry.path().display()))?;
+            let entry =
+                entry.map_err(|error| format!("Could not read {}: {error}", options.folder))?;
+            let ty = entry.file_type().map_err(|error| {
+                format!("Could not inspect {}: {error}", entry.path().display())
+            })?;
             if ty.is_file() && supported(&entry.path()) {
                 files.push(entry.path());
             }
@@ -108,12 +118,22 @@ fn resolve_sources(options: &JobOptions, cancel: &AtomicBool) -> Result<Vec<(Pat
     for path in enumerated {
         check(cancel)?;
         if !supported(&path) {
-            return Err(format!("Only JPEG and PNG photos are supported: {}", path.display()));
+            return Err(format!(
+                "Only JPEG and PNG photos are supported: {}",
+                path.display()
+            ));
         }
-        let canonical = path.canonicalize().map_err(|error| format!("Could not open {}: {error}", path.display()))?;
-        let meta = canonical.metadata().map_err(|error| format!("Could not inspect {}: {error}", path.display()))?;
+        let canonical = path
+            .canonicalize()
+            .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
+        let meta = canonical
+            .metadata()
+            .map_err(|error| format!("Could not inspect {}: {error}", path.display()))?;
         if !meta.is_file() {
-            return Err(format!("The source is not a regular file: {}", path.display()));
+            return Err(format!(
+                "The source is not a regular file: {}",
+                path.display()
+            ));
         }
         #[cfg(unix)]
         let identity = {
@@ -123,7 +143,11 @@ fn resolve_sources(options: &JobOptions, cancel: &AtomicBool) -> Result<Vec<(Pat
         #[cfg(not(unix))]
         let identity = canonical.clone();
         if ids.insert(identity) {
-            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
             sources.push((canonical, name));
             if sources.len() > 12 {
                 check_source_count(sources.len())?;
@@ -139,12 +163,21 @@ fn checked_source_pixels(previous: u64, (width, height): (u32, u32)) -> Result<u
     if width > 8192 || height > 8192 || pixels == 0 || pixels > automate_raster::MAX_SOURCE_PIXELS {
         return Err("The photo exceeds the Photomerge input size limit.".into());
     }
-    previous.checked_add(pixels).filter(|&n| n <= 32_000_000)
+    previous
+        .checked_add(pixels)
+        .filter(|&n| n <= 32_000_000)
         .ok_or_else(|| "Photomerge accepts at most 32 million total source pixels.".into())
 }
 
-fn admit_phase<T>(held: u64, additional: u64, reserve: impl FnOnce(u64) -> Option<T>) -> Result<T, String> {
-    if held.checked_add(additional).is_none_or(|peak| peak > MAX_WORK_BYTES) {
+fn admit_phase<T>(
+    held: u64,
+    additional: u64,
+    reserve: impl FnOnce(u64) -> Option<T>,
+) -> Result<T, String> {
+    if held
+        .checked_add(additional)
+        .is_none_or(|peak| peak > MAX_WORK_BYTES)
+    {
         return Err("Photomerge needs more than 512 MiB of working memory.".into());
     }
     reserve(additional).ok_or_else(|| "Not enough available memory for Photomerge.".into())
@@ -172,7 +205,9 @@ impl Phase {
 }
 
 fn hold(held: u64, additional: u64, phase: Phase) -> Result<Reservation<'static>, String> {
-    admit_phase(held, additional, |bytes| governor().reserve(bytes, phase.purpose()).ok())
+    admit_phase(held, additional, |bytes| {
+        governor().reserve(bytes, phase.purpose()).ok()
+    })
 }
 
 fn correct_source(
@@ -184,7 +219,12 @@ fn correct_source(
     if !vignette && !geometric {
         return None;
     }
-    let missing = |correction: &str| format!("{}: {correction} was skipped. No usable matching lens correction.", layer.name);
+    let missing = |correction: &str| {
+        format!(
+            "{}: {correction} was skipped. No usable matching lens correction.",
+            layer.name
+        )
+    };
     let Some(mut params) = params else {
         return Some(missing(match (vignette, geometric) {
             (true, true) => "Vignette removal and geometric distortion correction",
@@ -193,8 +233,12 @@ fn correct_source(
         }));
     };
     let mut profile = params.profile.unwrap_or(LensModel::NONE);
-    if !geometric { profile.distortion = LensModel::NONE.distortion; }
-    if !vignette { profile.vignette = LensModel::NONE.vignette; }
+    if !geometric {
+        profile.distortion = LensModel::NONE.distortion;
+    }
+    if !vignette {
+        profile.vignette = LensModel::NONE.vignette;
+    }
     let mut notices = Vec::new();
     if vignette && profile.vignette == LensModel::NONE.vignette {
         notices.push(missing("Vignette removal"));
@@ -205,7 +249,10 @@ fn correct_source(
     if profile != LensModel::NONE {
         params.profile = Some(profile);
         if !photomerge::apply_lens(layer, &params) {
-            notices.push(format!("{}: the lens correction could not be applied.", layer.name));
+            notices.push(format!(
+                "{}: the lens correction could not be applied.",
+                layer.name
+            ));
         }
     }
     (!notices.is_empty()).then(|| notices.join("\n"))
@@ -237,18 +284,22 @@ fn run_with_admission(
     let mut total_pixels = 0u64;
     for (index, (path, name)) in sources.iter().enumerate() {
         check(cancel)?;
-        let mut raster = automate_raster::decode_srgb_with_admission(path, |dimensions, encoded, decoder| {
-            check(cancel)?;
-            let next_pixels = checked_source_pixels(total_pixels, dimensions)?;
-            let raster_bytes = (next_pixels - total_pixels) * 4 + MIB;
-            let peak = encoded.checked_add(decoder).and_then(|n| n.checked_add(raster_bytes))
-                .ok_or("Input memory estimate overflowed.")?;
-            admit_phase(held, peak, |_| Some(()))?;
-            source_memory.push(reserve(held, raster_bytes, Phase::Source)?);
-            total_pixels = next_pixels;
-            held += raster_bytes;
-            Ok(())
-        }).map_err(|error| format!("{name}: {error}"))?;
+        let mut raster =
+            automate_raster::decode_srgb_with_admission(path, |dimensions, encoded, decoder| {
+                check(cancel)?;
+                let next_pixels = checked_source_pixels(total_pixels, dimensions)?;
+                let raster_bytes = (next_pixels - total_pixels) * 4 + MIB;
+                let peak = encoded
+                    .checked_add(decoder)
+                    .and_then(|n| n.checked_add(raster_bytes))
+                    .ok_or("Input memory estimate overflowed.")?;
+                admit_phase(held, peak, |_| Some(()))?;
+                source_memory.push(reserve(held, raster_bytes, Phase::Source)?);
+                total_pixels = next_pixels;
+                held += raster_bytes;
+                Ok(())
+            })
+            .map_err(|error| format!("{name}: {error}"))?;
         check(cancel)?;
         let mut layer = photomerge::source_layer(name, raster.width, raster.height, &raster.rgba);
         let dims = (raster.width, raster.height);
@@ -257,32 +308,50 @@ fn run_with_admission(
         if options.vignette || options.geometric {
             let lens_cost = 32 * MIB + u64::from(dims.0) * u64::from(dims.1) * 18;
             let _lens = reserve(held, lens_cost, Phase::Lens)?;
-            let params = exif.as_deref().map(pictura_codec::parse_exif).and_then(|exif| {
-                auto_params_from_exif(&exif, options.vignette, options.geometric)
-            });
-            if let Some(notice) = correct_source(&mut layer, params, options.vignette, options.geometric) {
+            let params = exif
+                .as_deref()
+                .map(pictura_codec::parse_exif)
+                .and_then(|exif| auto_params_from_exif(&exif, options.vignette, options.geometric));
+            if let Some(notice) =
+                correct_source(&mut layer, params, options.vignette, options.geometric)
+            {
                 notices.push(notice);
             }
         }
         layers.push(layer);
-        progress.store((200 * (index + 1) / sources.len()) as u32, Ordering::Relaxed);
+        progress.store(
+            (200 * (index + 1) / sources.len()) as u32,
+            Ordering::Relaxed,
+        );
     }
     // Corner detection keeps six f64 planes and candidates for one 640² image.
     // Charge retained work images, descriptors, and pair tables per source.
     let matching = reserve(held, (64 + 4 * layers.len() as u64) * MIB, Phase::Matching)?;
-    let plan = photomerge::plan(&layers, options.layout, cancel, progress).map_err(|e| e.to_string())?;
+    let plan =
+        photomerge::plan(&layers, options.layout, cancel, progress).map_err(|e| e.to_string())?;
     drop(matching);
 
     // Seam flooding queues each directed neighbor at most once. Charge spare
     // heap capacity, analysis planes, pyramids, masks, and row coverage scratch.
-    let seam_bytes = if options.blend { 192 * plan.seam_grid_cells() } else { 0 };
+    let seam_bytes = if options.blend {
+        192 * plan.seam_grid_cells()
+    } else {
+        0
+    };
     let output_bytes = 16 * MIB + 12 * plan.layer_pixels() + 24 * plan.canvas_pixels() + seam_bytes;
     let output_memory = reserve(held, output_bytes, Phase::Output)?;
-    let mut document = render(&layers, &plan, options.blend, cancel, progress).map_err(|e| e.to_string())?;
+    let mut document =
+        render(&layers, &plan, options.blend, cancel, progress).map_err(|e| e.to_string())?;
     check(cancel)?;
-    document.source.set_working_profile(Some(pictura_codec::Profile::srgb().to_icc().into()));
+    document
+        .source
+        .set_working_profile(Some(pictura_codec::Profile::srgb().to_icc().into()));
     progress.store(1000, Ordering::Relaxed);
-    Ok(Staged { document: Some(document), notices, _output_memory: output_memory })
+    Ok(Staged {
+        document: Some(document),
+        notices,
+        _output_memory: output_memory,
+    })
 }
 
 pub(super) fn photomerge_start(
@@ -308,10 +377,19 @@ pub(super) fn photomerge_start(
         job.message = "Too many Photomerge input selections.".into();
         return job;
     }
-    let options = JobOptions { files: list_of_strings(paths), folder: folder.to_string(),
-        layout, blend, vignette, geometric };
+    let options = JobOptions {
+        files: list_of_strings(paths),
+        folder: folder.to_string(),
+        layout,
+        blend,
+        vignette,
+        geometric,
+    };
     let (cancel, progress) = (job.cancel.clone(), job.progress.clone());
-    match thread::Builder::new().name("photomerge".into()).spawn(move || run(options, &cancel, &progress)) {
+    match thread::Builder::new()
+        .name("photomerge".into())
+        .spawn(move || run(options, &cancel, &progress))
+    {
         Ok(worker) => job.worker = Some(worker),
         Err(error) => job.message = format!("Could not start Photomerge: {error}"),
     }
@@ -319,7 +397,9 @@ pub(super) fn photomerge_start(
 }
 
 pub(super) fn photomerge_running(job: &PhotomergeJob) -> bool {
-    job.worker.as_ref().is_some_and(|worker| !worker.is_finished())
+    job.worker
+        .as_ref()
+        .is_some_and(|worker| !worker.is_finished())
 }
 
 pub(super) fn photomerge_progress(job: &PhotomergeJob) -> i32 {
@@ -334,8 +414,12 @@ pub(super) fn photomerge_finish(job: &mut PhotomergeJob) -> bool {
     if photomerge_running(job) {
         return false;
     }
-    let Some(worker) = job.worker.take() else { return false; };
-    let result = worker.join().unwrap_or_else(|_| Err("The Photomerge worker stopped unexpectedly.".into()));
+    let Some(worker) = job.worker.take() else {
+        return false;
+    };
+    let result = worker
+        .join()
+        .unwrap_or_else(|_| Err("The Photomerge worker stopped unexpectedly.".into()));
     match check(&job.cancel).and(result) {
         Ok(staged) => {
             job.message = staged.notices.join("\n");
@@ -361,7 +445,10 @@ pub(super) fn photomerge_install(job: &mut PhotomergeJob, mut view: Pin<&mut Pic
     let Some(mut document) = job.staged.as_mut().and_then(|stage| stage.document.take()) else {
         return false;
     };
-    let target = crate::layer_target::LayerTarget::for_opened(&document, Some((document.layers.len() - 1).to_string()));
+    let target = crate::layer_target::LayerTarget::for_opened(
+        &document,
+        Some((document.layers.len() - 1).to_string()),
+    );
     let mut history = crate::history::History::default();
     history.capture_live(&mut document, &None, &target, "Photomerge");
     let mut rust = view.as_mut().rust_mut();

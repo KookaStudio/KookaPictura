@@ -208,8 +208,9 @@ pub use pictura_filter::{
 };
 pub use pictura_raw::{
     attach_pictura_raw_filter, decode_pictura_raw_settings, encode_pictura_raw_fltr, merge_raw_xmp,
-    pictura_raw_from_text, pictura_raw_from_text_checked, pictura_raw_from_xmp, pictura_raw_to_text, pictura_raw_to_xmp,
-    raw_settings_key, raw_xmp_has_settings, validate_raw_settings, validate_raw_settings_xmp, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
+    pictura_raw_from_text, pictura_raw_from_text_checked, pictura_raw_from_xmp,
+    pictura_raw_to_text, pictura_raw_to_xmp, raw_settings_key, raw_xmp_has_settings,
+    validate_raw_settings, validate_raw_settings_xmp, CAMERA_RAW_FILTER_ID, CAMERA_RAW_FILTER_NAME,
 };
 pub use puppet_warp_filter::{
     decode_puppet_warp_filter, encode_puppet_warp_filter, PuppetWarpFilter, PuppetWarpPin,
