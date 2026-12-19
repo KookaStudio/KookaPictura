@@ -35,3 +35,4 @@ Both PDF output modes share the admitted streaming writer. Loop After Last Page 
 - [ ] Add source-byte binding, dimension mismatch, reservation refusal, cancellation and reservation-lifetime regression checks.
 
 - [ ] Wire and test full-screen PDF presentation controls and native metadata. Verify the standard fields automatically and include the manual PDF playback check.
+- [x] Resolve the PDF extension before overwrite confirmation and match both generators' disk-source selection to the supported PNG and JPEG suffixes. Add focused Qt Test coverage for the final PDF destination, source filter, and mixed contact-sheet folders.

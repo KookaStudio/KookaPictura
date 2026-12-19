@@ -15,6 +15,10 @@ The PDF Presentation dialog SHALL accept chosen files and open documents within 
 - **WHEN** the user arranges the list B, A, B and generates a PDF
 - **THEN** its three pages represent B, A, B in that order
 
+#### Scenario: PDF Browse lists supported formats [pdf_browse_supported_formats]
+- **WHEN** the user opens Browse in PDF Presentation
+- **THEN** the chooser offers PNG and JPEG files using the suffixes accepted by the PDF job
+
 #### Scenario: Open document source
 - **GIVEN** an open document with unsaved edits
 - **WHEN** it is added to a presentation and exported
@@ -42,6 +46,11 @@ The application SHALL accept PNG and JPEG files no larger than 32 MiB and RGB or
 - **GIVEN** an output path that is the same file as a selected source through a direct path, symbolic link or hard link
 - **WHEN** the job starts or the destination becomes an alias before publication
 - **THEN** the job refuses replacement and preserves the source bytes
+
+#### Scenario: Suffixless save confirms the final destination [pdf_confirm_final_suffix]
+- **GIVEN** a PDF already exists at the intended destination
+- **WHEN** the user enters its filename without the suffix in the Save dialog
+- **THEN** the dialog asks to replace the resolved `.pdf` path and declining preserves that file
 
 #### Scenario: PDF page reservation lifetime
 - **WHEN** an eligible page is admitted, loaded and encoded, or its job fails or is cancelled
@@ -129,6 +138,11 @@ Contact Sheet II SHALL provide rows, columns, across/down placement, automatic o
 - **GIVEN** a folder with supported files of distinguishable names or an unreadable supported file
 - **WHEN** the user starts a sheet job
 - **THEN** readable files follow the proposed deterministic filename order, while an unreadable input aborts with a diagnostic and no published sheets
+
+#### Scenario: Contact Sheet discovers supported filenames [sheet_folder_supported_formats]
+- **GIVEN** a folder contains eligible PNG or JPEG files alongside files with unsupported suffixes
+- **WHEN** the user generates a contact sheet from the folder
+- **THEN** the job includes the eligible PNG and JPEG files and ignores files with unsupported suffixes
 
 #### Scenario: Reject invalid sheet geometry
 - **WHEN** dimensions, resolution, grid counts or spacing cannot produce positive usable cells

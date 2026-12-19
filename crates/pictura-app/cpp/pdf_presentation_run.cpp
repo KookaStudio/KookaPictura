@@ -6,7 +6,6 @@
 #include "frame.h"
 
 #include <QtCore/QEventLoop>
-#include <QtCore/QFileInfo>
 #include <QtCore/QTimer>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QProgressDialog>
@@ -90,11 +89,9 @@ void PicturaMainWindow::showPdfPresentation()
     }
     PdfPresentationDialog dialog(openDocuments, rememberedFileDialogDirectory(), this);
     if (runDialog(dialog, this) != QDialog::Accepted) return;
-    QString selected;
-    QString destination = getSaveFileName(this, tr("Save PDF Presentation"),
-        rememberedFileDialogDirectory(), {tr("PDF (*.pdf)")}, &selected);
+    const QString destination = getSaveFileName(this, tr("Save PDF Presentation"),
+        rememberedFileDialogDirectory(), {tr("PDF (*.pdf)")}, nullptr, true, QStringLiteral("pdf"));
     if (destination.isEmpty()) return;
-    if (QFileInfo(destination).suffix().isEmpty()) destination += QStringLiteral(".pdf");
     PictureView scratch;
     applyColorSettings(&scratch);
     PictureView* context = activeView();

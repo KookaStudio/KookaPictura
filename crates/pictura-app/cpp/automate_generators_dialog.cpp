@@ -27,6 +27,16 @@
 #include <limits>
 
 namespace pictura {
+namespace {
+
+const QStringList& generatorSourceSuffixes()
+{
+    static const QStringList suffixes{QStringLiteral("png"), QStringLiteral("jpg"),
+                                      QStringLiteral("jpeg"), QStringLiteral("jpe")};
+    return suffixes;
+}
+
+} // namespace
 
 PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& openDocuments,
                                              const QString& startFolder, QWidget* parent)
@@ -90,7 +100,12 @@ PdfPresentationDialog::PdfPresentationDialog(const QList<PresentationSource>& op
     auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     layout->addWidget(actions);
     connect(browse, &QPushButton::clicked, this, [this] {
-        const auto paths = getOpenFileNames(this, tr("Choose Source Files"), startFolder_, stackSourceFilters());
+        QStringList patterns;
+        for (const QString& suffix : generatorSourceSuffixes()) {
+            patterns.append(QStringLiteral("*.") + suffix);
+        }
+        const auto paths = getOpenFileNames(this, tr("Choose Source Files"), startFolder_,
+            {tr("PNG and JPEG Images (%1)").arg(patterns.join(QLatin1Char(' ')))});
         if (!paths.isEmpty()) startFolder_ = QFileInfo(paths.first()).absolutePath();
         addFiles(paths);
     });
@@ -163,7 +178,6 @@ QStringList contactSheetFiles(const QString& folder, QString* error)
         return {};
     }
     const QDir dir(folder);
-    const auto suffixes = stackSourceSuffixes();
     QStringList names;
     QDirIterator entries(folder, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
     int scanned = 0;
@@ -174,7 +188,10 @@ QStringList contactSheetFiles(const QString& folder, QString* error)
             return {};
         }
         const QFileInfo entry = entries.fileInfo();
-        if (entry.isHidden() || !entry.isFile() || !suffixes.contains(entry.suffix(), Qt::CaseInsensitive)) continue;
+        if (entry.isHidden() || !entry.isFile()
+            || !generatorSourceSuffixes().contains(entry.suffix(), Qt::CaseInsensitive)) {
+            continue;
+        }
         if (names.size() == 100) {
             if (error) *error = QObject::tr("Contact sheets accept at most 100 images.");
             return {};

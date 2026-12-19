@@ -12,10 +12,13 @@
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QStandardPaths>
 #include <QtGui/QImage>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QProgressDialog>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QSpinBox>
 #include <QtCore/QTimer>
 
@@ -27,6 +30,7 @@ private slots:
     void presentationControls();
     void presentationSavesSelectedFields();
     void invalidPresentationSettingsPreserveDestination();
+    void suffixlessSaveConfirmsExistingPdf();
     void openDocument();
     void reopensPages();
     void resourceLimits();
@@ -63,15 +67,56 @@ void PdfPresentationTest::opensWithoutDocument()
     pictura::test::ScopedStateHome state;
     auto frame = pictura::test::makeMainWindow();
     bool opened = false;
-    QTimer::singleShot(0, frame.get(), [&] {
-        auto* dialog = qobject_cast<pictura::PdfPresentationDialog*>(QApplication::activeModalWidget());
-        if (!dialog) return;
+    pictura::test::driveNextDialog(pictura::PdfPresentationDialog::staticMetaObject, [&](QDialog* dialog) {
         opened = true;
         dialog->reject();
     });
     QVERIFY(frame->registry()->dispatch(QStringLiteral("file.automate.pdf.presentation")));
     QVERIFY(opened);
     QCOMPARE(frame->documentCount(), 0);
+}
+
+void PdfPresentationTest::suffixlessSaveConfirmsExistingPdf()
+{
+    pictura::test::ScopedStateHome state;
+    auto frame = pictura::test::makeMainWindow();
+    QTemporaryDir dir;
+    const auto source = imageFile(dir, QStringLiteral("slide.png"), QSize(2, 1), Qt::red);
+    QVERIFY(!source.isEmpty());
+    QFile destination(dir.filePath(QStringLiteral("slides.pdf")));
+    QVERIFY(destination.open(QIODevice::WriteOnly));
+    QCOMPARE(destination.write("existing"), qint64(8));
+    destination.close();
+
+    bool confirmed = false;
+    pictura::test::driveNextDialog(pictura::PdfPresentationDialog::staticMetaObject, [&](QDialog* base) {
+        auto* dialog = static_cast<pictura::PdfPresentationDialog*>(base);
+        dialog->addFiles({source});
+        pictura::test::driveNextDialog(QFileDialog::staticMetaObject, [&](QDialog* chooser) {
+            auto* picker = static_cast<QFileDialog*>(chooser);
+            picker->setDirectory(dir.path());
+            picker->selectFile(QStringLiteral("slides"));
+            QTimer::singleShot(0, chooser, [&, chooser] {
+                auto* box = chooser->findChild<QMessageBox*>();
+                if (!box) return;
+                auto* decline = box->button(QMessageBox::No);
+                confirmed = decline && box->text().contains(QStringLiteral("slides.pdf"));
+                if (decline) {
+                    decline->click();
+                } else {
+                    box->reject();
+                }
+            });
+            chooser->accept();
+            if (chooser->isVisible()) chooser->reject();
+        });
+        dialog->accept();
+    });
+
+    QVERIFY(frame->registry()->dispatch(QStringLiteral("file.automate.pdf.presentation")));
+    QVERIFY(confirmed);
+    QVERIFY(destination.open(QIODevice::ReadOnly));
+    QCOMPARE(destination.readAll(), QByteArray("existing"));
 }
 
 void PdfPresentationTest::reorderAndDuplicate()

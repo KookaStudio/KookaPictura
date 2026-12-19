@@ -13,6 +13,7 @@
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
@@ -35,6 +36,7 @@ private slots:
     void contactSheetMenuWithoutDocument();
     void presentationOrderAndDuplicates();
     void presentationIncludesLiveDocuments();
+    void presentationBrowseUsesSupportedFormats();
     void folderOrderAndEmpty();
     void oversizedFolderRefused();
     void contactSheetDefaults();
@@ -61,11 +63,17 @@ void AutomateGeneratorsTest::contactSheetMenuWithoutDocument()
     QTemporaryDir dir;
     QImage input(2, 2, QImage::Format_RGBA8888);
     input.fill(Qt::red);
-    QVERIFY(input.save(dir.filePath(QStringLiteral("first.png"))));
+    const QString png = dir.filePath(QStringLiteral("first.png"));
+    QVERIFY(input.save(png));
+    QFile unsupported(dir.filePath(QStringLiteral("ignored.PSD")));
+    QVERIFY(unsupported.open(QIODevice::WriteOnly));
+    unsupported.close();
+    QString error;
+    QCOMPARE(pictura::contactSheetFiles(dir.path(), &error), QStringList{png});
+    QVERIFY(error.isEmpty());
+
     bool opened = false;
-    QTimer::singleShot(0, frame.get(), [&] {
-        auto* dialog = qobject_cast<pictura::ContactSheetDialog*>(QApplication::activeModalWidget());
-        if (!dialog) return;
+    pictura::test::driveNextDialog(pictura::ContactSheetDialog::staticMetaObject, [&](QDialog* dialog) {
         opened = true;
         auto* folder = dialog->findChild<QLineEdit*>(QStringLiteral("contactSheetFolder"));
         auto* width = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("sheetWidth"));
@@ -119,6 +127,25 @@ void AutomateGeneratorsTest::presentationIncludesLiveDocuments()
     QCOMPARE(sources[1].view.data(), view);
     delete view;
     QVERIFY(dialog.sources()[0].view.isNull());
+}
+
+void AutomateGeneratorsTest::presentationBrowseUsesSupportedFormats()
+{
+    pictura::PdfPresentationDialog dialog({}, {});
+    QStringList filters;
+    pictura::setOpenFileNameProviderForTest(
+        [&](QWidget*, const QString&, const QString&, const QStringList& offered, QString*) {
+            filters = offered;
+            return QString{};
+        });
+    const auto reset = qScopeGuard([] { pictura::setOpenFileNameProviderForTest({}); });
+    auto* browse = dialog.findChild<QPushButton*>(QStringLiteral("presentationBrowse"));
+    QVERIFY(browse);
+    browse->click();
+    QCOMPARE(filters.size(), 1);
+    QCOMPARE(filters.first().section(QLatin1Char('('), -1).chopped(1).split(QLatin1Char(' ')),
+             (QStringList{QStringLiteral("*.png"), QStringLiteral("*.jpg"),
+                          QStringLiteral("*.jpeg"), QStringLiteral("*.jpe")}));
 }
 
 void AutomateGeneratorsTest::folderOrderAndEmpty()
