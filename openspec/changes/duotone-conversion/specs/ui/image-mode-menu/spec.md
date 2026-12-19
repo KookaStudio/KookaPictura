@@ -53,3 +53,7 @@ no history state.
 #### Scenario: Recorded Duotone options replay through the same conversion [duo_replay]
 - **WHEN** a recorded Duotone action with valid options is replayed on an eligible source and an invalid recorded payload is attempted
 - **THEN** the valid action applies those options in one history state and the invalid request leaves the document unchanged
+
+#### Scenario: An existing Duotone preset requires overwrite confirmation [duo_preset_overwrite]
+- **WHEN** a suffixless preset filename resolves to an existing .ADO file and the user declines replacement
+- **THEN** the existing file remains unchanged

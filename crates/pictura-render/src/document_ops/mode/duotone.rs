@@ -136,6 +136,7 @@ pub(super) fn split_plates(doc: &mut Document) -> Result<(), OpsError> {
         });
     }
     let mut staged = doc.clone();
+    pictura_codec::prepend_alpha_identifiers(&mut staged, count);
     multichannel::append_existing_plates(&mut staged, &mut plates, &mut names, &mut display);
     multichannel::install_plates(&mut staged, plates, &names, &display, None);
     *doc = staged;

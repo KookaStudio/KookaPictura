@@ -37,6 +37,10 @@ plate conversion without mutating the source.
 - **WHEN** one- through four-ink Duotones are converted to Multichannel
 - **THEN** each ink has its own correctly named, colored and curved plate, with no change from overprint settings
 
+#### Scenario: Existing extra-channel identifiers stay attached [duo_plate_identifiers]
+- **WHEN** a Duotone with extra channels is converted to Multichannel
+- **THEN** existing identifiers SHALL follow their channels, and new spot plates SHALL receive distinct identifiers
+
 #### Scenario: Spot conversion can be undone [duo_plates_undo]
 - **WHEN** a supported Duotone is converted to Multichannel and undone
 - **THEN** the original settings, gray data, mode and appearance return

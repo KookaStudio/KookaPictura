@@ -218,6 +218,7 @@ DuotoneOptionsDialog::DuotoneOptionsDialog(const QString& initialSettings, QWidg
     auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     auto* load = actions->addButton(tr("Load…"), QDialogButtonBox::ActionRole);
     auto* save = actions->addButton(tr("Save…"), QDialogButtonBox::ActionRole);
+    save->setObjectName(QStringLiteral("duotoneSavePreset"));
     layout->addWidget(actions);
     connect(actions, &QDialogButtonBox::accepted, this, &DuotoneOptionsDialog::accept);
     connect(actions, &QDialogButtonBox::rejected, this, &DuotoneOptionsDialog::reject);
@@ -230,9 +231,9 @@ DuotoneOptionsDialog::DuotoneOptionsDialog(const QString& initialSettings, QWidg
         }
     });
     connect(save, &QPushButton::clicked, this, [this] {
-        auto path = QFileDialog::getSaveFileName(this, tr("Save Duotone Options"), {}, adoFilter());
+        const auto path = getSaveFileName(this, tr("Save Duotone Options"), {},
+                                          {adoFilter()}, nullptr, true, QStringLiteral("ado"));
         if (!path.isEmpty()) {
-            if (QFileInfo(path).suffix().isEmpty()) path += QStringLiteral(".ado");
             const bool ok = savePreset(path);
             status_->setText(tr("Could not save the Duotone Options file. Check the names and path."));
             status_->setVisible(!ok);

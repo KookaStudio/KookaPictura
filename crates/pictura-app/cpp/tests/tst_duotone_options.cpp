@@ -9,6 +9,7 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
@@ -65,6 +66,7 @@ private slots:
     void duotoneAvailability();
     void duotoneOptionsAndInkControls();
     void duotonePresetRoundTripAndRefusal();
+    void duotonePresetSuffixConfirmsOverwrite();
     void duotonePreviewCancelRestoresDocument();
     void duotoneAcceptsAndReeditsInOneStep();
     void duotoneSeparationsUndo();
@@ -192,6 +194,41 @@ void DuotoneOptionsTest::duotonePresetRoundTripAndRefusal()
     badFile.close();
     QVERIFY(!dialog.loadPreset(bad));
     QCOMPARE(dialog.settings(), saved);
+}
+
+void DuotoneOptionsTest::duotonePresetSuffixConfirmsOverwrite()
+{
+    pictura::test::ScopedStateHome home;
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString path = directory.filePath(QStringLiteral("inks.ado"));
+    DuotoneOptionsDialog original(pictura::duotone_default_settings(1), nullptr);
+    QVERIFY(original.savePreset(path));
+
+    DuotoneOptionsDialog replacement(pictura::duotone_default_settings(2), nullptr);
+    auto* save = replacement.findChild<QPushButton*>(QStringLiteral("duotoneSavePreset"));
+    QVERIFY(save);
+    bool prompted = false;
+    QTimer::singleShot(0, &replacement, [&] {
+        auto* picker = replacement.findChild<QFileDialog*>();
+        if (!picker) return;
+        picker->setDirectory(directory.path());
+        picker->selectFile(QStringLiteral("inks"));
+        QTimer::singleShot(0, picker, [&] {
+            auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            prompted = prompt->text().contains(QStringLiteral("inks.ado"));
+            prompt->button(QMessageBox::No)->click();
+        });
+        QMetaObject::invokeMethod(picker, "accept");
+        if (picker->isVisible()) picker->reject();
+    });
+    save->click();
+
+    QVERIFY(prompted);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original.encodedSettings());
 }
 
 void DuotoneOptionsTest::duotonePreviewCancelRestoresDocument()

@@ -122,6 +122,67 @@ fn duotone_splits_named_spot_plates() {
 }
 
 #[test]
+fn duotone_separation_preserves_alpha_identifiers() {
+    const ALPHA_IDENTIFIERS: u16 = 1053;
+    let known: &[u32] = &[1, u32::MAX];
+    let partial: &[u32] = &[1];
+    let original_ids = [known, partial, &[]];
+    let expected_ids = [[2, 3, 1, u32::MAX], [3, 4, 1, 2], [3, 4, 1, 2]];
+    for (before, expected) in original_ids.into_iter().zip(expected_ids) {
+        let mut doc = gray_doc();
+        let other_resource = pictura_codec::frame_image_resource(1061, "", &[17; 16]);
+        let mut resources = vec![other_resource.clone()];
+        if !before.is_empty() {
+            let bytes: Vec<_> = before.iter().copied().flat_map(u32::to_be_bytes).collect();
+            resources.push(pictura_codec::frame_image_resource(
+                ALPHA_IDENTIFIERS,
+                "",
+                &bytes,
+            ));
+        }
+        doc.image_resources = pictura_codec::encode_image_resources(&resources).into();
+        doc.channels = vec![
+            Channel {
+                id: 0,
+                data: vec![11, 12, 13].into(),
+            },
+            Channel {
+                id: 1,
+                data: vec![21, 22, 23].into(),
+            },
+        ];
+        let names = ["Saved Selection".to_owned(), "Extra Spot".to_owned()];
+        let extra_display = [
+            pictura_codec::masked_display_info(),
+            ChannelDisplayInfo {
+                color_space: 0,
+                components: [257, 514, 771, 0],
+                opacity: 77,
+                mode: SPOT_CHANNEL_MODE,
+            },
+        ];
+        set_alpha_names(&mut doc, &names);
+        pictura_codec::set_display_info(&mut doc, &extra_display);
+
+        convert_to_duotone(&mut doc, &DuotoneSpec::defaults(2).unwrap()).unwrap();
+        super::super::convert_mode(&mut doc, ColorMode::Multichannel).unwrap();
+        let reopened = pictura_codec::read_psd(&pictura_codec::write_psd(&doc).unwrap()).unwrap();
+        let resources = pictura_codec::decode_image_resources(&reopened);
+        let identifiers = resources
+            .iter()
+            .find(|resource| resource.id == ALPHA_IDENTIFIERS)
+            .unwrap();
+        let expected_bytes: Vec<_> = expected.into_iter().flat_map(u32::to_be_bytes).collect();
+        assert_eq!(identifiers.data, expected_bytes);
+        assert!(resources.contains(&other_resource));
+        assert_eq!(&alpha_names(&reopened)[2..], &names);
+        assert_eq!(&display_info(&reopened)[2..], &extra_display);
+        assert_eq!(reopened.channels[2].data.to_vec(), [11, 12, 13]);
+        assert_eq!(reopened.channels[3].data.to_vec(), [21, 22, 23]);
+    }
+}
+
+#[test]
 fn duotone_exit_preserves_gray_or_tint() {
     let mut doc = gray_doc();
     let spec = DuotoneSpec::defaults(2).unwrap();
