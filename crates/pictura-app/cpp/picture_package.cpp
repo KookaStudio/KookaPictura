@@ -44,7 +44,7 @@ namespace {
 
 QString text(const char* label) { return QCoreApplication::translate("PicturePackage", label); }
 
-QString qstring(const rust::String& value)
+QString qstring(const ::rust::String& value)
 {
     return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
 }
@@ -381,13 +381,13 @@ public:
 
     PackageConfig config() const
     {
-        const auto path = rust::String(QFileInfo(source_->text()).absoluteFilePath().toStdString());
+        const auto path = ::rust::String(QFileInfo(source_->text()).absoluteFilePath().toStdString());
         PackageConfig out;
         out.layout = layout_.text;
         if (fileMode_->currentIndex() == 0) out.source = path;
         else out.folder = path;
-        out.label_text = rust::String(label_->text().toStdString());
-        out.font = rust::String(font_->currentFont().family().toStdString());
+        out.label_text = ::rust::String(label_->text().toStdString());
+        out.font = ::rust::String(font_->currentFont().family().toStdString());
         out.ppi = static_cast<quint32>(ppi_->value());
         out.font_size = static_cast<quint32>(fontSize_->value());
         out.label_mode = static_cast<quint8>(labelMode_->currentIndex());

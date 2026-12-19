@@ -211,6 +211,7 @@ private:
         }
     }
 
+    QStringList saved_;
     QComboBox* source_ = nullptr;
     QComboBox* layout_ = nullptr;
     QListWidget* files_ = nullptr;

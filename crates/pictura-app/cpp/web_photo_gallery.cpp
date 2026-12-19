@@ -163,10 +163,10 @@ public:
     GalleryConfig config() const
     {
         GalleryConfig out;
-        out.folder = rust::String((sourceMode_->currentIndex() == 0 ? QString{} : folder_->text()).toStdString());
-        out.destination = rust::String(QFileInfo(destination_->text()).absoluteFilePath().toStdString());
-        out.title = rust::String(title_->text().toStdString());
-        out.subtitle = rust::String(subtitle_->text().toStdString());
+        out.folder = ::rust::String((sourceMode_->currentIndex() == 0 ? QString{} : folder_->text()).toStdString());
+        out.destination = ::rust::String(QFileInfo(destination_->text()).absoluteFilePath().toStdString());
+        out.title = ::rust::String(title_->text().toStdString());
+        out.subtitle = ::rust::String(subtitle_->text().toStdString());
         out.list_style = style_->currentIndex() == 1;
         out.htm = extension_->currentIndex() == 1;
         out.dimensions = dimensions_->isChecked();

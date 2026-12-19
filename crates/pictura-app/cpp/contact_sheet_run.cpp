@@ -37,7 +37,7 @@ bool runContactSheet(PicturaMainWindow& frame, PictureView& colorContext,
     config.down_first = options.downFirst;
     config.rotate = options.rotate;
     config.captions = options.captions;
-    config.font = rust::String(options.font.toStdString());
+    config.font = ::rust::String(options.font.toStdString());
     config.font_size = options.fontSize * options.resolution / 72.0;
     config.mode = options.mode;
     config.flatten = options.flatten;
