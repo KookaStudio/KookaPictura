@@ -107,7 +107,7 @@ fn read_graph(tiff: &Tiff<'_>, first: u64) -> Result<BTreeMap<u64, Directory>, P
 }
 
 fn thumbnail_directory(graph: &BTreeMap<u64, Directory>, first: u64) -> Option<u64> {
-    if graph[&first].image.is_some() {
+    if graph[&first].image.is_some() && !graph[&first].jpeg {
         return Some(first);
     }
     graph
@@ -120,12 +120,12 @@ fn thumbnail_directory(graph: &BTreeMap<u64, Directory>, first: u64) -> Option<u
         .map(|(_, at)| at)
 }
 
-fn preview_directory(graph: &BTreeMap<u64, Directory>, thumb: Option<u64>) -> Option<u64> {
+fn preview_directory(graph: &BTreeMap<u64, Directory>) -> Option<u64> {
     graph
         .iter()
         .filter_map(|(&at, directory)| {
             let (edge, _) = directory.image?;
-            (directory.jpeg && Some(at) != thumb).then_some((edge, at))
+            directory.jpeg.then_some((edge, at))
         })
         .max()
         .map(|(_, at)| at)
@@ -137,7 +137,7 @@ pub fn dng_preview_update_edge(bytes: &[u8]) -> Result<usize, PsdError> {
     let (tiff, first) = Tiff::parse(bytes)?;
     let graph = read_graph(&tiff, first)?;
     let thumb = thumbnail_directory(&graph, first);
-    let jpeg = preview_directory(&graph, thumb);
+    let jpeg = preview_directory(&graph);
     let preview_edge = jpeg
         .and_then(|at| graph[&at].image)
         .map_or(MEDIUM_EDGE, |(edge, _)| edge);
@@ -349,7 +349,7 @@ struct Rewrite<'a, 'b> {
     graph: BTreeMap<u64, Directory>,
     first: u64,
     thumb: Option<u64>,
-    preview: Option<u64>,
+    has_jpeg: bool,
     has_color_space: bool,
     xmp: Option<&'b [u8]>,
     look: Option<&'b DngRgb8<'b>>,
@@ -379,9 +379,8 @@ impl Rewrite<'_, '_> {
         let update_image = self
             .look
             .zip(directory.image)
-            .filter(|_| self.thumb == Some(at) || self.preview == Some(at));
-        let add_images =
-            root && self.look.is_some() && (self.thumb.is_none() || self.preview.is_none());
+            .filter(|_| self.thumb == Some(at) || directory.jpeg);
+        let add_images = root && self.look.is_some() && (self.thumb.is_none() || !self.has_jpeg);
         if !update_packet
             && update_image.is_none()
             && !add_images
@@ -413,7 +412,7 @@ impl Rewrite<'_, '_> {
         if let Some(look) = self.look.filter(|_| add_images) {
             for (needed, edge, is_thumb) in [
                 (self.thumb.is_none(), THUMBNAIL_EDGE, true),
-                (self.preview.is_none(), MEDIUM_EDGE, false),
+                (!self.has_jpeg, MEDIUM_EDGE, false),
             ] {
                 if needed {
                     let mut image = BTreeMap::new();
@@ -470,7 +469,7 @@ pub fn rewrite_dng(
         return Ok(bytes);
     }
     let thumb = thumbnail_directory(&graph, first);
-    let preview = preview_directory(&graph, thumb);
+    let has_jpeg = preview_directory(&graph).is_some();
     let has_color_space = ifd0
         .get(DNG_VERSION)
         .is_some_and(|tag| tiff.raw(tag).get(..2) >= Some(&[1, 2][..]));
@@ -485,7 +484,7 @@ pub fn rewrite_dng(
         graph,
         first,
         thumb,
-        preview,
+        has_jpeg,
         has_color_space,
         xmp,
         look,

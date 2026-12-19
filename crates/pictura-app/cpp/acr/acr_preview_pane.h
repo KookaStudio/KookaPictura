@@ -14,10 +14,14 @@
 #include <QtGui/QImage>
 #include <QtWidgets/QWidget>
 
+#include <memory>
+#include <optional>
+
 class QEvent;
 class QLabel;
 class QLineEdit;
 class QMouseEvent;
+class QPainter;
 class QToolButton;
 class QWheelEvent;
 
@@ -30,25 +34,27 @@ class AcrPreviewPane : public QWidget {
 
 public:
     AcrPreviewPane(PictureView* view, const QString& path, QWidget* parent = nullptr);
+    ~AcrPreviewPane() override;
 
     // Re-render from the bridge with `text` as the settings.
     void setSettingsText(const QString& text);
     // Render the view's pending camera raw source instead of the layer.
     void setRawSource(bool raw) { rawSource_ = raw; }
     void setActiveTool(AcrTool tool);
-    void setBeforeImage(const QImage& image) { beforeImage_ = image; }
+    void setBeforeImage(const QImage& image);
     void setPreviewEnabled(bool enabled);
     void setGestureRadius(double fraction) { gestureRadius_ = fraction; }
 
     const QImage& image() const { return image_; }
+    bool previewEnabled() const { return previewEnabled_; }
     bool shadowClipping() const;
     bool highlightClipping() const;
     AcrTool activeToolForTest() const { return tool_; }
     int colorSampleCountForTest() const { return samples_.size(); }
     QColor colorSampleForTest(int index) const;
     QPointF panForTest() const { return pan_; }
-    bool previewEnabledForTest() const { return previewEnabled_; }
-    QImage displayedImageForTest() const;
+    QImage displayedImageForTest() const { return displayedImage(); }
+    QSize rawDetailSizeForTest() const;
     void clearColorSamples();
 
     // Test seam: replace the rendered image without a bridge call.
@@ -93,11 +99,19 @@ private:
         QColor color;
     };
 
-    void setZoom(double zoom);
+    struct RawDetail;
+
+    const QImage& displayedImage() const;
+    QSize photoSize() const;
+    QRect imageArea() const;
+    QSize scaledPhotoSize(const QRect& area) const;
+    QPointF boundedPan(const QPointF& pan) const;
+    void drawRawDetail(QPainter& painter, const QRect& area);
+    void setZoom(double zoom, std::optional<QPointF> anchor = std::nullopt);
     void updatePicker(const QPoint& pos);
     bool imageColorAt(const QPoint& pos, int* r, int* g, int* b) const;
     bool normalizedAt(const QPoint& pos, QPointF* out) const;
-    void stepZoom(int direction);
+    void stepZoom(int direction, std::optional<QPointF> anchor = std::nullopt);
     void commitZoomEdit();
     void refreshZoomEdit();
 
@@ -106,6 +120,7 @@ private:
     bool rawSource_ = false;
     QImage image_;
     QImage beforeImage_;
+    std::unique_ptr<RawDetail> rawDetail_;
     bool previewEnabled_ = true;
     QRect imageRect_;
     QPoint lastPickPos_;

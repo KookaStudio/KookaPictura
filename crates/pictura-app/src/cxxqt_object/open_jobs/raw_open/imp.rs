@@ -17,6 +17,7 @@ use pictura_core::{
 use pictura_render::DocumentComposite;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::Arc;
 
 /// The prefix read to recognise a raw container.
 const SNIFF_BYTES: u64 = 256 * 1024;
@@ -70,7 +71,7 @@ impl RawPhotoInfo {
 /// A decoded raw file waiting for the dialog's settings.
 pub(in crate::cxxqt_object) struct PendingRaw {
     pub(super) path: String,
-    pub(super) source: RawSource,
+    pub(super) source: Arc<RawSource>,
     pub(super) preview: CameraRgb,
     pub(super) preview_look: RawLook,
     pub(super) seed: PicturaRawSettings,
@@ -87,17 +88,19 @@ pub(in crate::cxxqt_object) struct PendingRaw {
 
 /// The size the develop produces: the default crop, turned by the
 /// orientation.
-fn developed_size(look: &RawLook, camera: &CameraRgb) -> (usize, usize) {
-    let side = |v: f64, max: usize| {
-        if v.is_finite() {
-            (v.round().max(1.0) as usize).min(max)
+pub(super) fn developed_size(look: &RawLook, camera: &CameraRgb) -> (usize, usize) {
+    let whole = |value: f64| {
+        if value.is_finite() {
+            value.round().max(0.0) as usize
         } else {
-            max
+            0
         }
     };
+    let x = whole(look.crop.x).min(camera.width.saturating_sub(1));
+    let y = whole(look.crop.y).min(camera.height.saturating_sub(1));
     let (w, h) = (
-        side(look.crop.width, camera.width),
-        side(look.crop.height, camera.height),
+        whole(look.crop.width).clamp(1, camera.width.saturating_sub(x).max(1)),
+        whole(look.crop.height).clamp(1, camera.height.saturating_sub(y).max(1)),
     );
     if (5..=8).contains(&look.orientation) {
         (h, w)
@@ -190,7 +193,7 @@ pub(super) fn decode_pending(
     };
     Ok(PendingRaw {
         path: path.to_string(),
-        source,
+        source: Arc::new(source),
         preview,
         preview_look,
         seed,
@@ -202,7 +205,7 @@ pub(super) fn decode_pending(
     })
 }
 
-fn scaled_look(look: &RawLook, full: &CameraRgb, copy: &CameraRgb) -> RawLook {
+pub(super) fn scaled_look(look: &RawLook, full: &CameraRgb, copy: &CameraRgb) -> RawLook {
     look.scaled(
         copy.width as f64 / full.width.max(1) as f64,
         copy.height as f64 / full.height.max(1) as f64,
@@ -387,6 +390,7 @@ pub(super) fn develop_document(
     progress(10, "Developing");
     let name = document_name(&pending.path);
     let PendingRaw { source, .. } = pending;
+    let source = Arc::unwrap_or_clone(source);
     let developed = develop_pixels(source.camera, &source.look, source.as_shot, settings)?;
     progress(75, "Preparing layers");
     let mut doc = raw_document(&name, &developed, gpu)

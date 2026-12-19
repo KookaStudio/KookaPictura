@@ -5,6 +5,7 @@ enum Previews {
     None,
     All,
     WithoutJpeg,
+    MultipleJpegs,
 }
 
 fn fixture(order: Order, big: bool, previews: Previews, bad_pointer: bool) -> Vec<u8> {
@@ -58,12 +59,23 @@ fn fixture(order: Order, big: bool, previews: Previews, bad_pointer: bool) -> Ve
         subs.push(tail.ifd(thumb, 0).unwrap());
         let mut jpeg = BTreeMap::new();
         preview_entries(&mut tail, &mut jpeg, &old, 8, 1, false, true).unwrap();
+        if matches!(previews, Previews::MultipleJpegs) {
+            let mut small_jpeg = BTreeMap::new();
+            preview_entries(&mut tail, &mut small_jpeg, &old, 5, 1, false, true).unwrap();
+            subs.push(tail.ifd(small_jpeg, 0).unwrap());
+        }
         let mut auxiliary = BTreeMap::new();
         let (edge, uncompressed) = match previews {
             Previews::WithoutJpeg => (6, true),
             _ => (3, false),
         };
         preview_entries(&mut tail, &mut auxiliary, &old, edge, 1, uncompressed, true).unwrap();
+        if !uncompressed {
+            auxiliary.insert(
+                NEW_SUBFILE_TYPE,
+                tail.scalar(NEW_SUBFILE_TYPE, 0x10001, 4).unwrap(),
+            );
+        }
         auxiliary.insert(65003, tail.entry(65003, 1, 4, b"aux!").unwrap());
         let auxiliary = tail.ifd(auxiliary, 0).unwrap();
         next = if uncompressed {
@@ -109,7 +121,7 @@ fn attached_previews(bytes: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let (tiff, first) = Tiff::parse(bytes).unwrap();
     let graph = read_graph(&tiff, first).unwrap();
     let primary = thumbnail_directory(&graph, first).unwrap();
-    let preview = preview_directory(&graph, Some(primary)).unwrap();
+    let preview = preview_directory(&graph).unwrap();
     (
         strips(&tiff, &graph[&primary].ifd).to_vec(),
         strips(&tiff, &graph[&preview].ifd).to_vec(),
@@ -183,11 +195,9 @@ fn rewrite_updates_and_adds_previews() {
             assert_ne!(attached_previews(&before).1, jpeg);
             let (old_tiff, old_first) = Tiff::parse(&before).unwrap();
             let old_graph = read_graph(&old_tiff, old_first).unwrap();
-            let old_preview =
-                preview_directory(&old_graph, thumbnail_directory(&old_graph, old_first)).unwrap();
+            let old_preview = preview_directory(&old_graph).unwrap();
             let auxiliary_at = old_graph[&old_preview].ifd.next;
-            let new_preview =
-                preview_directory(&graph, thumbnail_directory(&graph, first)).unwrap();
+            let new_preview = preview_directory(&graph).unwrap();
             assert_eq!(graph[&new_preview].ifd.next, auxiliary_at);
             let auxiliary = &graph[&auxiliary_at].ifd;
             assert_eq!(tiff.raw(auxiliary.get(65003).unwrap()), b"aux!");
@@ -197,6 +207,39 @@ fn rewrite_updates_and_adds_previews() {
             );
         }
     }
+}
+
+#[test]
+fn rewrite_refreshes_every_primary_jpeg() {
+    let before = fixture(Order::Little, false, Previews::MultipleJpegs, false);
+    let look = DngRgb8 {
+        width: 8,
+        height: 8,
+        rgb: &[95; 8 * 8 * 3],
+    };
+    let after = rewrite_dng(before.clone(), None, Some(&look)).unwrap();
+    let (old_tiff, old_first) = Tiff::parse(&before).unwrap();
+    let old_preview = old_tiff.ifd(old_first).unwrap().next;
+    let alternate = old_tiff.ifd(old_preview).unwrap().next;
+    let (tiff, first) = Tiff::parse(&after).unwrap();
+    let graph = read_graph(&tiff, first).unwrap();
+    assert_eq!(
+        strips(&tiff, &graph[&alternate].ifd),
+        strips(&old_tiff, &old_tiff.ifd(alternate).unwrap())
+    );
+    let mut sizes = Vec::new();
+    for dir in graph.values().filter(|dir| dir.jpeg && dir.image.is_some()) {
+        let decoded = image::load_from_memory(strips(&tiff, &dir.ifd))
+            .unwrap()
+            .to_rgb8();
+        sizes.push(decoded.width());
+        assert!(decoded
+            .as_raw()
+            .iter()
+            .all(|&sample| sample.abs_diff(95) < 3));
+    }
+    sizes.sort_unstable();
+    assert_eq!(sizes, [5, 8]);
 }
 
 #[test]
@@ -244,7 +287,7 @@ fn a_missing_jpeg_is_added_without_replacing_uncompressed_auxiliary() {
     let (old_tiff, old_first) = Tiff::parse(&before).unwrap();
     let old_graph = read_graph(&old_tiff, old_first).unwrap();
     let auxiliary_at = old_graph[&old_first].ifd.next;
-    assert!(preview_directory(&old_graph, thumbnail_directory(&old_graph, old_first)).is_none());
+    assert!(preview_directory(&old_graph).is_none());
 
     let look = DngRgb8 {
         width: 8,
@@ -259,5 +302,5 @@ fn a_missing_jpeg_is_added_without_replacing_uncompressed_auxiliary() {
         strips(&tiff, &graph[&auxiliary_at].ifd),
         strips(&old_tiff, &old_graph[&auxiliary_at].ifd)
     );
-    assert!(preview_directory(&graph, thumbnail_directory(&graph, first)).is_some());
+    assert!(preview_directory(&graph).is_some());
 }

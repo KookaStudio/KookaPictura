@@ -12,6 +12,7 @@
 
 #include "acr/acr_controls.h"
 #include "acr/acr_panels.h"
+#include "acr/acr_preview_pane.h"
 #include "acr/acr_settings.h"
 #include "dialogs.h"
 #include "frame.h"
@@ -128,6 +129,7 @@ private slots:
     void rawDialogShowsAbsoluteSliders();
     void rawDialogShowsPhotoInfo();
     void opcodeWarningNamesSkippedOpcodes();
+    void dngPreviewUsesNativeZoomAndDetail();
     void reciprocalSliderSpreadsDaylight();
 
     void settingsStorePreferencePersists();
@@ -415,6 +417,38 @@ void RawOpenTest::opcodeWarningNamesSkippedOpcodes()
     QVERIFY2(text.contains(QStringLiteral("WarpRectilinear2")), qPrintable(text));
     window_->openDocumentAtPathOutcome(plain, true);
     QVERIFY(hidden);
+}
+
+void RawOpenTest::dngPreviewUsesNativeZoomAndDetail()
+{
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("detail.dng"), test::rawDng(1152, 24, true));
+    bool loaded = false;
+    QString zoom;
+    QSize coarse;
+    QSize tile;
+    QRect photo;
+    window_->setImportDialogDriverForTest([&](QDialog& dialog) {
+        auto* raw = qobject_cast<PicturaRawDialog*>(&dialog);
+        if (!raw) return false;
+        raw->show();
+        auto* pane = raw->previewPaneForTest();
+        auto* edit = pane->zoomEditForTest();
+        coarse = pane->image().size();
+        edit->setText(QStringLiteral("4000%"));
+        QTest::keyClick(edit, Qt::Key_Return);
+        zoom = edit->text();
+        loaded = QTest::qWaitFor([&] { return !pane->rawDetailSizeForTest().isEmpty(); }, 5000);
+        tile = pane->rawDetailSizeForTest();
+        photo = pane->imageRectForTest();
+        return false;
+    });
+    window_->openDocumentAtPathOutcome(path, true);
+    QVERIFY(loaded);
+    QCOMPARE(zoom, QStringLiteral("3200%"));
+    QCOMPARE(photo.size(), QSize(1152 * 32, 24 * 32));
+    QVERIFY(coarse.width() < 1152);
+    QVERIFY(tile.width() < coarse.width());
 }
 
 // raw_open_reciprocal_slider

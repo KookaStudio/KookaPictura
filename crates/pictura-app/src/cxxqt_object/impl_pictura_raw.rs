@@ -103,7 +103,10 @@ impl qobject::PictureView {
             })
             .map(|filter| pictura_codec::decode_pictura_raw_settings(&filter.options));
         match settings {
-            Some(settings) => QString::from(pictura_codec::pictura_raw_to_text(&settings)),
+            Some(mut settings) => {
+                settings.tools.clear_geometry();
+                QString::from(pictura_codec::pictura_raw_to_text(&settings))
+            }
             None => QString::default(),
         }
     }

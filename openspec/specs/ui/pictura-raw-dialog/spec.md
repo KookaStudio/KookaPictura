@@ -115,3 +115,46 @@ Preview toggle that switches between the current and starting image.
 
 - **WHEN** Transform sliders are changed and the Preview toggle is turned off and on
 - **THEN** the perspective render changes and the displayed image switches between starting and current previews
+
+### Requirement: Raw gestures use the displayed geometry
+
+The dialog SHALL derive the Straighten correction from the drawn reference line and interpret a subsequent crop against the visible crop. Committed document adjustments SHALL keep local edits in register with the transformed preview. Reopening or confirming a Camera Raw Smart Filter SHALL retain the existing canvas geometry unless a new geometry edit is requested.
+
+#### Scenario: Straighten follows the reference line [raw_straighten_reference]
+
+- **WHEN** a horizontal or slanted reference line is dragged in the preview
+- **THEN** the horizontal line produces no rotation and the slanted line produces a correction that levels it
+
+#### Scenario: A second crop selects the displayed region [raw_crop_composition]
+
+- **WHEN** the user drags a second crop on a preview showing the first crop
+- **THEN** the result selects the traced subregion inside the first crop
+
+#### Scenario: Document apply preserves local edit placement [raw_local_geometry_alignment]
+
+- **WHEN** a local brush adjustment is made on a rotated and cropped preview and applied to a raster layer
+- **THEN** the committed document shows it in the same part of the image
+
+#### Scenario: Reopening a Smart Filter preserves committed canvas geometry [raw_filter_geometry_once]
+
+- **WHEN** a Camera Raw Smart Filter with committed canvas geometry is opened and confirmed again
+- **THEN** the canvas keeps the existing dimensions and orientation
+
+### Requirement: Raw import uses a native-pixel preview pyramid
+
+The Raw import dialog SHALL zoom and position the preview in developed photo coordinates. It SHALL retain the coarse image while finer detail is developed off the UI thread, sample the visible viewport at the appropriate resolution, and discard results from superseded settings. The Raw zoom control SHALL support fit, anchored zoom, and a maximum of 3200%.
+
+#### Scenario: Zoom reveals native Raw detail [raw_preview_native_detail]
+
+- **WHEN** a large DNG is opened and zoomed beyond 400%
+- **THEN** the selected zoom scales the developed photo's native dimensions and a viewport-sized fine sample replaces the coarse stand-in
+
+#### Scenario: A late preview result cannot replace current settings [raw_preview_generation]
+
+- **WHEN** a detail request is superseded by different settings before its result is accepted
+- **THEN** the pane retains the current settings and accepts detail only from the current request
+
+#### Scenario: Detail is read from the developed mip level [raw_preview_level_crops]
+
+- **WHEN** the worker prepares a native preview level and the pane requests a bounded crop
+- **THEN** the crop contains the corresponding native developed pixels

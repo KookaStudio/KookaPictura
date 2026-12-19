@@ -495,11 +495,23 @@ fn crop_buffer(source: &PixelBuffer, source_rect: PsdRect, rect: PsdRect) -> Opt
 fn filtered_source_key(layer: &Layer, doc: &Document) -> Option<(PsdRect, PsdRect, u64)> {
     let so = layer.smart_object()?;
     let rect = layer.rect.clip_to(doc.width, doc.height)?;
-    let puppet = so
-        .smart_filters
-        .iter()
-        .any(|filter| filter.enabled && filter.filter_id == PUPPET_WARP_FILTER_ID);
-    let source_rect = if puppet { layer.rect } else { rect };
+    let needs_full_source = rect != layer.rect
+        && so.smart_filters.iter().any(|filter| {
+            if !filter.enabled {
+                return false;
+            }
+            if filter.filter_id == PUPPET_WARP_FILTER_ID {
+                return true;
+            }
+            if filter.filter_id != pictura_codec::CAMERA_RAW_FILTER_ID {
+                return false;
+            }
+            let settings = pictura_codec::decode_pictura_raw_settings(&filter.options);
+            !settings.tools.spots.is_empty()
+                || !settings.tools.red_eyes.is_empty()
+                || !settings.tools.locals.is_empty()
+        });
+    let source_rect = if needs_full_source { layer.rect } else { rect };
     let mut hasher = DefaultHasher::new();
     so.payload_digest().hash(&mut hasher);
     rect_key(layer.rect).hash(&mut hasher);

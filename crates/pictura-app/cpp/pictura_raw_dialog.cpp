@@ -156,6 +156,12 @@ PicturaRawDialog::PicturaRawDialog(PictureView* view, const QString& path,
                         toolHint_->setText(tr("Crop reset"));
                     }
                 } else {
+                    if (toolState_.hasCrop && preview_->previewEnabled()) {
+                        x = toolState_.cropX + x * toolState_.cropWidth;
+                        y = toolState_.cropY + y * toolState_.cropHeight;
+                        width *= toolState_.cropWidth;
+                        height *= toolState_.cropHeight;
+                    }
                     toolState_.setCrop(x, y, width, height);
                     if (toolHint_) {
                         toolHint_->setText(tr("Crop %1% × %2%").arg(qRound(width * 100)).arg(qRound(height * 100)));

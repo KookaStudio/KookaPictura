@@ -28,10 +28,11 @@ pub use imp::*;
 pub(super) use raw_open::PendingRaw;
 pub use raw_open::{
     open_raw_develop_start, open_raw_start, raw_as_shot_temperature, raw_as_shot_tint,
-    raw_can_export_settings, raw_dng_default_path, raw_preview, raw_save_dng_cancel,
-    raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running, raw_save_dng_start,
-    raw_save_settings, raw_seed_settings, raw_sniff_path, raw_source_is_dng,
-    raw_start_settings_update,
+    raw_can_export_settings, raw_dng_default_path, raw_preview, raw_preview_detail_crop,
+    raw_preview_detail_new, raw_preview_detail_prepare, raw_preview_dimensions,
+    raw_save_dng_cancel, raw_save_dng_finish, raw_save_dng_progress, raw_save_dng_running,
+    raw_save_dng_start, raw_save_settings, raw_seed_settings, raw_sniff_path, raw_source_is_dng,
+    raw_start_settings_update, RawPreviewDetail,
 };
 
 #[cxx_qt::bridge]
@@ -59,6 +60,7 @@ pub mod ffi {
     extern "Rust" {
         type HdrBracket;
         type HdrResult;
+        type RawPreviewDetail;
 
         fn hdr_bracket_open(paths: &QStringList) -> Box<HdrBracket>;
         fn hdr_bracket_error(bracket: &HdrBracket) -> QString;
@@ -196,6 +198,21 @@ pub mod ffi {
         /// The kept source developed with `settings` with its long side at most
         /// `max_dim`; a null image without a source or when it cannot develop.
         fn raw_preview(view: &PictureView, settings: &QString, max_dim: i32) -> QImage;
+        fn raw_preview_dimensions(view: &PictureView, settings: &QString) -> Vec<i32>;
+        fn raw_preview_detail_new(view: &PictureView) -> Box<RawPreviewDetail>;
+        fn raw_preview_detail_prepare(
+            detail: &mut RawPreviewDetail,
+            settings: &QString,
+            generation: u64,
+            level: u32,
+        ) -> Vec<i32>;
+        fn raw_preview_detail_crop(
+            detail: &mut RawPreviewDetail,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+        ) -> QImage;
 
         // Save Image (#402), `raw_open/save_dng.rs`.
         /// The kept source's default DNG path: `<stem>.dng` beside it, or

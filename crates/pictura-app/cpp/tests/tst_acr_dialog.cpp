@@ -102,6 +102,8 @@ private slots:
     void headerNamesFilenameAndLayer();
     void toolbarExposesAllCameraRawTools();
     void remainingToolsStoreEditsAndGeometry();
+    void straightenFollowsReferenceLine();
+    void secondCropUsesVisibleFrame();
     void transformAndBeforeAfterControls();
     void toolStateRoundTripsPkOp();
     void zoomHandSamplerAndWhiteBalanceToolsActOnPreview();
@@ -770,6 +772,76 @@ void AcrDialogTest::toolbarExposesAllCameraRawTools()
     QCOMPARE(dialog.previewPaneForTest()->activeToolForTest(), AcrTool::Zoom);
 }
 
+namespace {
+
+void dragRawPreview(AcrPreviewPane* pane, const QPoint& from, const QPoint& to)
+{
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(from), QPointF(pane->mapToGlobal(from)),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(pane, &press);
+    QMouseEvent move(QEvent::MouseMove, QPointF(to), QPointF(pane->mapToGlobal(to)),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(pane, &move);
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(to),
+                        QPointF(pane->mapToGlobal(to)), Qt::LeftButton, Qt::NoButton,
+                        Qt::NoModifier);
+    QApplication::sendEvent(pane, &release);
+}
+
+} // namespace
+
+void AcrDialogTest::straightenFollowsReferenceLine()
+{
+    AcrPreviewPane pane(nullptr, QString());
+    pane.resize(400, 300);
+    QImage image(400, 200, QImage::Format_ARGB32);
+    image.fill(Qt::gray);
+    pane.setPreviewImageForTest(image);
+    pane.setActiveTool(AcrTool::Straighten);
+    pane.show();
+    QCoreApplication::processEvents();
+
+    QSignalSpy angles(&pane, &AcrPreviewPane::straightenPicked);
+    const QPoint start = pane.imageRectForTest().center();
+    dragRawPreview(&pane, start, start + QPoint(40, 0));
+    dragRawPreview(&pane, start, start + QPoint(40, 20));
+    QCOMPARE(angles.size(), 2);
+    QVERIFY(qAbs(angles.at(0).at(0).toDouble()) < 0.01);
+    QVERIFY(qAbs(angles.at(1).at(0).toDouble() + 26.565) < 0.01);
+}
+
+void AcrDialogTest::secondCropUsesVisibleFrame()
+{
+    const QString path = makeRasterLayer();
+    QVERIFY(!path.isEmpty());
+    PicturaRawDialog dialog(window_->activeView(), path, QString(), nullptr);
+    dialog.resize(900, 640);
+    dialog.show();
+    QCoreApplication::processEvents();
+
+    AcrPreviewPane* pane = dialog.previewPaneForTest();
+    QTest::mouseClick(dialog.toolbarForTest()->buttonForTest(AcrTool::Crop), Qt::LeftButton);
+    QImage image(400, 300, QImage::Format_ARGB32);
+    image.fill(Qt::gray);
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    QRect frame = pane->imageRectForTest();
+    QVERIFY(!frame.isEmpty());
+    dragRawPreview(pane, frame.topLeft(),
+                   frame.topLeft() + QPoint(frame.width() / 2, frame.height()));
+
+    pane->setPreviewImageForTest(image);
+    QCoreApplication::processEvents();
+    frame = pane->imageRectForTest();
+    dragRawPreview(pane, frame.topLeft() + QPoint(frame.width() / 2, 0),
+                   frame.topLeft() + QPoint(frame.width(), frame.height()));
+    const auto crop =
+        AcrToolState::decode(AcrSettings::decode(dialog.settingsText()).raw(acr::Tools));
+    QVERIFY(crop.hasCrop);
+    QVERIFY(qAbs(crop.cropX - 0.25) < 0.01);
+    QVERIFY(qAbs(crop.cropWidth - 0.25) < 0.01);
+}
+
 void AcrDialogTest::remainingToolsStoreEditsAndGeometry()
 {
     const QString path = makeRasterLayer();
@@ -798,16 +870,7 @@ void AcrDialogTest::remainingToolsStoreEditsAndGeometry()
              qPrintable(dialog.settingsText()));
 
     const auto drag = [pane](const QPoint& from, const QPoint& to) {
-        QMouseEvent press(QEvent::MouseButtonPress, QPointF(from), QPointF(pane->mapToGlobal(from)),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QApplication::sendEvent(pane, &press);
-        QMouseEvent move(QEvent::MouseMove, QPointF(to), QPointF(pane->mapToGlobal(to)),
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-        QApplication::sendEvent(pane, &move);
-        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(to),
-                            QPointF(pane->mapToGlobal(to)), Qt::LeftButton, Qt::NoButton,
-                            Qt::NoModifier);
-        QApplication::sendEvent(pane, &release);
+        dragRawPreview(pane, from, to);
     };
 
     // Crop drag and straighten store geometry.
@@ -895,7 +958,7 @@ void AcrDialogTest::transformAndBeforeAfterControls()
     QVERIFY(toggle);
     QVERIFY(toggle->isChecked());
     QTest::mouseClick(toggle, Qt::LeftButton);
-    QVERIFY(!pane->previewEnabledForTest());
+    QVERIFY(!pane->previewEnabled());
     QCOMPARE(pane->displayedImageForTest().size(), QSize(4, 4));
     QTest::mouseClick(toggle, Qt::LeftButton);
     QCOMPARE(pane->displayedImageForTest().size(), QSize(8, 8));

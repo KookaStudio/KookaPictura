@@ -8,6 +8,8 @@
 #include <QtCore/QRect>
 #include <QtCore/QSize>
 #include <QtCore/QRectF>
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QTimer>
 #include <QtGui/QColor>
 #include <QtGui/QFont>
 #include <QtGui/QMouseEvent>
@@ -26,9 +28,40 @@ namespace pictura {
 namespace {
 const int kBottomRowHeight = 28;
 const int kPreviewEdge = 512;
-const double kZoomSteps[] = {0.0625, 0.125, 0.25, 0.333, 0.5, 0.667, 1.0, 2.0, 4.0};
-const int kZoomStepCount = 9;
+const double kZoomSteps[] = {
+    0.0625, 0.125, 0.25, 0.333, 0.5, 0.667, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0
+};
+constexpr int kLayerZoomStepCount = 9;
+constexpr int kRawZoomStepCount = sizeof(kZoomSteps) / sizeof(kZoomSteps[0]);
+constexpr int kDetailCropEdge = 2048;
+constexpr int kDetailEditDelayMs = 100;
+constexpr int kDetailPollMs = 30;
+
+QSize nativePreviewSize(PictureView& view, const QString& settings)
+{
+    const auto size = raw_preview_dimensions(view, settings);
+    return size.size() == 2 ? QSize(size[0], size[1]) : QSize();
+}
 } // namespace
+
+struct AcrPreviewPane::RawDetail {
+    explicit RawDetail(PictureView& view) : source(raw_preview_detail_new(view)) {}
+
+    struct Tile {
+        QRectF target;
+        QImage image;
+    };
+
+    ::rust::Box<RawPreviewDetail> source;
+    QTimer poll;
+    QElapsedTimer lastEdit;
+    QString currentSettings;
+    QString beforeSettings;
+    QSize currentSize;
+    QSize beforeSize;
+    quint64 generation = 0;
+    QList<Tile> tiles;
+};
 
 AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* parent)
     : QWidget(parent), view_(view), path_(path)
@@ -87,6 +120,8 @@ AcrPreviewPane::AcrPreviewPane(PictureView* view, const QString& path, QWidget* 
     refreshZoomEdit();
 }
 
+AcrPreviewPane::~AcrPreviewPane() = default;
+
 bool AcrPreviewPane::shadowClipping() const
 {
     return shadowToggle_ && shadowToggle_->isChecked();
@@ -109,13 +144,65 @@ void AcrPreviewPane::setActiveTool(AcrTool tool)
 
 void AcrPreviewPane::setPreviewEnabled(bool enabled)
 {
+    if (previewEnabled_ != enabled && rawDetail_) {
+        ++rawDetail_->generation;
+        rawDetail_->tiles.clear();
+    }
     previewEnabled_ = enabled;
+    pan_ = boundedPan(pan_);
     update();
 }
 
-QImage AcrPreviewPane::displayedImageForTest() const
+void AcrPreviewPane::setBeforeImage(const QImage& image)
+{
+    beforeImage_ = image;
+    if (rawDetail_) {
+        rawDetail_->beforeSettings = rawDetail_->currentSettings;
+        rawDetail_->beforeSize = rawDetail_->currentSize;
+    }
+}
+
+const QImage& AcrPreviewPane::displayedImage() const
 {
     return previewEnabled_ || beforeImage_.isNull() ? image_ : beforeImage_;
+}
+
+QSize AcrPreviewPane::rawDetailSizeForTest() const
+{
+    return rawDetail_ && !rawDetail_->tiles.isEmpty() ? rawDetail_->tiles.front().image.size()
+                                                    : QSize();
+}
+
+QSize AcrPreviewPane::photoSize() const
+{
+    if (rawDetail_) {
+        const QSize native = previewEnabled_ || beforeImage_.isNull() ? rawDetail_->currentSize
+                                                                     : rawDetail_->beforeSize;
+        if (!native.isEmpty()) return native;
+    }
+    return displayedImage().size();
+}
+
+QRect AcrPreviewPane::imageArea() const
+{
+    return rect().adjusted(0, 0, 0, -kBottomRowHeight);
+}
+
+QSize AcrPreviewPane::scaledPhotoSize(const QRect& area) const
+{
+    const QSize source = photoSize();
+    if (source.isEmpty()) return {};
+    if (fit_) return source.scaled(area.size(), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    return {qMax(1, qRound(source.width() * zoom_)), qMax(1, qRound(source.height() * zoom_))};
+}
+
+QPointF AcrPreviewPane::boundedPan(const QPointF& pan) const
+{
+    const QRect area = imageArea();
+    const QSize scaled = scaledPhotoSize(area);
+    const double maxX = qMax(0.0, (scaled.width() - area.width()) / 2.0);
+    const double maxY = qMax(0.0, (scaled.height() - area.height()) / 2.0);
+    return {qBound(-maxX, pan.x(), maxX), qBound(-maxY, pan.y(), maxY)};
 }
 
 QColor AcrPreviewPane::colorSampleForTest(int index) const
@@ -134,7 +221,22 @@ void AcrPreviewPane::setSettingsText(const QString& text)
     if (!view_) {
         image_ = QImage();
     } else if (rawSource_) {
+        if (!rawDetail_) {
+            rawDetail_ = std::make_unique<RawDetail>(*view_);
+            rawDetail_->poll.setSingleShot(true);
+            connect(&rawDetail_->poll, &QTimer::timeout, this, [this] { update(); });
+        }
+        if (rawDetail_->currentSize.isEmpty() || rawDetail_->currentSettings != text) {
+            rawDetail_->currentSettings = text;
+            rawDetail_->currentSize = nativePreviewSize(*view_, text);
+            if (previewEnabled_) {
+                ++rawDetail_->generation;
+                rawDetail_->tiles.clear();
+                rawDetail_->lastEdit.start();
+            }
+        }
         image_ = raw_preview(*view_, text, kPreviewEdge);
+        pan_ = boundedPan(pan_);
     } else {
         image_ = view_->pictura_raw_preview(path_, text, kPreviewEdge);
     }
@@ -150,43 +252,56 @@ void AcrPreviewPane::setPreviewImageForTest(const QImage& image)
     update();
 }
 
-void AcrPreviewPane::setZoom(double zoom)
+void AcrPreviewPane::setZoom(double zoom, std::optional<QPointF> anchor)
 {
-    if (zoom <= 0.0) {
-        fit_ = true;
-    } else {
-        fit_ = false;
-        zoom_ = qBound(kZoomSteps[0], zoom, kZoomSteps[kZoomStepCount - 1]);
+    const QRect area = imageArea();
+    const QPointF focus = anchor.value_or(QPointF(area.center()));
+    const int steps = rawSource_ ? kRawZoomStepCount : kLayerZoomStepCount;
+    fit_ = zoom <= 0.0;
+    if (!fit_) {
+        zoom_ = qBound(kZoomSteps[0], zoom, kZoomSteps[steps - 1]);
     }
     pan_ = QPointF();
+    if (!fit_ && rawDetail_ && !imageRect_.isEmpty()) {
+        const QSize scaled = scaledPhotoSize(area);
+        const QPointF offset = focus - imageRect_.topLeft();
+        const QPointF photoPoint(qBound(0.0, offset.x() / imageRect_.width(), 1.0),
+                                 qBound(0.0, offset.y() / imageRect_.height(), 1.0));
+        const QPointF origin(area.center().x() - scaled.width() / 2.0,
+                             area.center().y() - scaled.height() / 2.0);
+        pan_ = boundedPan(focus - origin - QPointF(photoPoint.x() * scaled.width(),
+                                                  photoPoint.y() * scaled.height()));
+    }
     refreshZoomEdit();
     update();
 }
 
-void AcrPreviewPane::stepZoom(int direction)
+void AcrPreviewPane::stepZoom(int direction, std::optional<QPointF> anchor)
 {
-    if (fit_) {
-        if (direction > 0) {
-            setZoom(1.0);
-        }
+    const QSize source = photoSize();
+    if (fit_ && (!rawDetail_ || source.isEmpty())) {
+        if (direction > 0) setZoom(1.0, anchor);
         return;
     }
-    const double current = zoom_;
+    const int steps = rawSource_ ? kRawZoomStepCount : kLayerZoomStepCount;
+    const QRect area = imageArea();
+    const double current = fit_ ? qMin(double(area.width()) / source.width(),
+                                       double(area.height()) / source.height()) : zoom_;
     if (direction > 0) {
-        for (double step : kZoomSteps) {
-            if (step > current + 1e-6) {
-                setZoom(step);
+        for (int i = 0; i < steps; ++i) {
+            if (kZoomSteps[i] > current + 1e-6) {
+                setZoom(kZoomSteps[i], anchor);
                 return;
             }
         }
     } else {
-        for (int i = kZoomStepCount - 1; i >= 0; --i) {
+        for (int i = steps - 1; i >= 0; --i) {
             if (kZoomSteps[i] < current - 1e-6) {
-                setZoom(kZoomSteps[i]);
+                setZoom(kZoomSteps[i], anchor);
                 return;
             }
         }
-        setZoom(0.0);
+        setZoom(0.0, anchor);
     }
 }
 
@@ -239,14 +354,26 @@ QImage AcrPreviewPane::applyClipping(const QImage& image, bool shadow, bool high
 
 bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) const
 {
-    if (image_.isNull() || imageRect_.isEmpty() || !imageRect_.contains(pos)) {
+    const QImage& coarse = displayedImage();
+    if (coarse.isNull() || imageRect_.isEmpty() || !imageRect_.contains(pos)) {
         return false;
     }
-    const int x = qBound(0, (pos.x() - imageRect_.x()) * image_.width() / imageRect_.width(),
-                         image_.width() - 1);
-    const int y = qBound(0, (pos.y() - imageRect_.y()) * image_.height() / imageRect_.height(),
-                         image_.height() - 1);
-    const QColor color = image_.pixelColor(x, y);
+    const QPointF point = QPointF(pos) + QPointF(0.5, 0.5);
+    const auto sample = [point](const QImage& image, const QRectF& rect) {
+        const int x = qBound(0, int((point.x() - rect.x()) * image.width() / rect.width()),
+                             image.width() - 1);
+        const int y = qBound(0, int((point.y() - rect.y()) * image.height() / rect.height()),
+                             image.height() - 1);
+        return image.pixelColor(x, y);
+    };
+    QColor color = sample(coarse, imageRect_);
+    if (rawDetail_) {
+        for (const auto& tile : rawDetail_->tiles) {
+            if (!tile.target.contains(point)) continue;
+            color = sample(tile.image, tile.target);
+            break;
+        }
+    }
     if (r) {
         *r = color.red();
     }
@@ -261,7 +388,7 @@ bool AcrPreviewPane::imageColorAt(const QPoint& pos, int* r, int* g, int* b) con
 
 bool AcrPreviewPane::normalizedAt(const QPoint& pos, QPointF* out) const
 {
-    if (image_.isNull() || imageRect_.isEmpty()) {
+    if (displayedImage().isNull() || imageRect_.isEmpty()) {
         return false;
     }
     const double nx = double(qBound(0, pos.x() - imageRect_.x(), qMax(1, imageRect_.width())))
@@ -286,7 +413,7 @@ void AcrPreviewPane::mousePressEvent(QMouseEvent* event)
     }
     switch (tool_) {
     case AcrTool::Zoom:
-        stepZoom(event->modifiers().testFlag(Qt::AltModifier) ? -1 : 1);
+        stepZoom(event->modifiers().testFlag(Qt::AltModifier) ? -1 : 1, event->position());
         event->accept();
         return;
     case AcrTool::Hand:
@@ -362,20 +489,8 @@ void AcrPreviewPane::mouseMoveEvent(QMouseEvent* event)
         event->accept();
         return;
     }
-    if (panning_ && event->buttons().testFlag(Qt::LeftButton) && !image_.isNull()) {
-        const QRect area = rect().adjusted(0, 0, 0, -kBottomRowHeight);
-        QSize scaled;
-        if (fit_) {
-            scaled = image_.size().scaled(area.size(), Qt::KeepAspectRatio);
-        } else {
-            scaled = QSize(qMax(1, qRound(image_.width() * zoom_)),
-                           qMax(1, qRound(image_.height() * zoom_)));
-        }
-        const double maxX = qMax(0.0, (scaled.width() - area.width()) / 2.0);
-        const double maxY = qMax(0.0, (scaled.height() - area.height()) / 2.0);
-        const QPoint delta = event->position().toPoint() - panStartPos_;
-        pan_ = QPointF(qBound(-maxX, maxX, panStart_.x() + delta.x()),
-                       qBound(-maxY, maxY, panStart_.y() + delta.y()));
+    if (panning_ && event->buttons().testFlag(Qt::LeftButton) && !displayedImage().isNull()) {
+        pan_ = boundedPan(panStart_ + (event->position() - panStartPos_));
         update();
         event->accept();
         return;
@@ -391,6 +506,7 @@ void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
         if (tool_ == AcrTool::TargetedAdjustment) {
             imageColorAt(gestureStartPos_, &r, &g, &b);
         }
+        normalizedAt(event->position().toPoint(), &gestureCurrent_);
         const QPointF a = gestureStart_;
         const QPointF c = gestureCurrent_;
         const double x0 = qMin(a.x(), c.x());
@@ -398,14 +514,18 @@ void AcrPreviewPane::mouseReleaseEvent(QMouseEvent* event)
         const double x1 = qMax(a.x(), c.x());
         const double y1 = qMax(a.y(), c.y());
         const QSize area = imageRect_.size();
-        const double dragPx = std::hypot((c.x() - a.x()) * area.width(),
-                                         (c.y() - a.y()) * area.height());
+        const double dx = (c.x() - a.x()) * area.width();
+        const double dy = (c.y() - a.y()) * area.height();
+        const double dragPx = std::hypot(dx, dy);
         switch (tool_) {
         case AcrTool::Crop:
             emit cropPicked(x0, y0, x1 - x0, y1 - y0);
             break;
         case AcrTool::Straighten:
-            emit straightenPicked(qBound(-45.0, (c.x() - a.x()) * 90.0, 45.0));
+            if (dragPx >= 1.0) {
+                const double angle = std::atan2(dy, dx) * (180.0 / std::acos(-1.0));
+                emit straightenPicked(-std::remainder(angle, 90.0));
+            }
             break;
         case AcrTool::SpotRemoval:
             emit spotPicked(a.x(), a.y(), dragPx < 4.0 ? 0.0 : dragPx / qMax(1.0, double(qMin(area.width(), area.height()))));
@@ -455,7 +575,7 @@ void AcrPreviewPane::leaveEvent(QEvent* event)
 void AcrPreviewPane::updatePicker(const QPoint& pos)
 {
     int r = 0, g = 0, b = 0;
-    if (image_.isNull() || !imageColorAt(pos, &r, &g, &b)) {
+    if (!imageColorAt(pos, &r, &g, &b)) {
         if (pickerActive_) {
             pickerActive_ = false;
             emit picked(-1, -1, -1);
@@ -469,38 +589,97 @@ void AcrPreviewPane::updatePicker(const QPoint& pos)
 
 void AcrPreviewPane::wheelEvent(QWheelEvent* event)
 {
-    const int delta = event->angleDelta().y();
+    const int delta = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y();
     if (delta == 0) {
         event->ignore();
         return;
     }
-    stepZoom(delta > 0 ? 1 : -1);
+    stepZoom(delta > 0 ? 1 : -1, event->position());
     event->accept();
+}
+
+void AcrPreviewPane::drawRawDetail(QPainter& painter, const QRect& area)
+{
+    if (!rawDetail_) return;
+    auto& detail = *rawDetail_;
+    detail.tiles.clear();
+    const QSize native = photoSize();
+    const QRectF target = imageRect_;
+    const QRectF visible = target.intersected(QRectF(area));
+    if (native.isEmpty() || visible.isEmpty()) return;
+
+    const double zoom = qMax(target.width() / native.width(), target.height() / native.height());
+    const int level = qMax(0, int(std::floor(-std::log2(zoom * devicePixelRatioF()))));
+    const double stride = std::ldexp(1.0, level);
+    const auto& coarse = displayedImage();
+    if (native.width() / stride <= coarse.width() && native.height() / stride <= coarse.height()) {
+        return;
+    }
+    if (detail.lastEdit.isValid() && detail.lastEdit.elapsed() < kDetailEditDelayMs) {
+        if (!detail.poll.isActive()) detail.poll.start(kDetailEditDelayMs);
+        return;
+    }
+
+    const QString& settings = previewEnabled_ || beforeImage_.isNull() ? detail.currentSettings
+                                                                      : detail.beforeSettings;
+    const auto size = raw_preview_detail_prepare(*detail.source, settings, detail.generation, level);
+    if (size.size() != 2) return;
+    if (!size[0] || !size[1]) {
+        if (!detail.poll.isActive()) detail.poll.start(kDetailPollMs);
+        return;
+    }
+
+    const double sx = target.width() / size[0];
+    const double sy = target.height() / size[1];
+    const QPointF start = visible.topLeft() - target.topLeft();
+    const QRect crop = QRectF(start.x() / sx, start.y() / sy,
+                              visible.width() / sx, visible.height() / sy)
+                           .toAlignedRect().intersected(QRect(0, 0, size[0], size[1]));
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, qMax(sx, sy) < 1.0);
+    for (int y = crop.top(); y <= crop.bottom(); y += kDetailCropEdge) {
+        const int height = qMin(kDetailCropEdge, crop.bottom() - y + 1);
+        for (int x = crop.left(); x <= crop.right(); x += kDetailCropEdge) {
+            const int width = qMin(kDetailCropEdge, crop.right() - x + 1);
+            const QImage image = raw_preview_detail_crop(*detail.source, x, y, width, height);
+            if (image.isNull()) continue;
+            const QRectF placement(target.topLeft() + QPointF(x * sx, y * sy),
+                                   QSizeF(width * sx, height * sy));
+            detail.tiles.append(RawDetail::Tile{placement, image});
+            painter.drawImage(placement, applyClipping(image, shadowClipping(), highlightClipping()));
+        }
+    }
 }
 
 void AcrPreviewPane::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
-    const QRect area = rect().adjusted(0, 0, 0, -kBottomRowHeight);
+    const QRect area = imageArea();
     painter.fillRect(area, Theme::workspaceColor());
-    if (image_.isNull() || area.isEmpty()) {
+    const QImage& source = displayedImage();
+    if (source.isNull() || area.isEmpty()) {
         imageRect_ = QRect();
+        if (rawDetail_) rawDetail_->tiles.clear();
         return;
     }
-    const QImage& source = previewEnabled_ || beforeImage_.isNull() ? image_ : beforeImage_;
     const QImage shown = applyClipping(source, shadowClipping(), highlightClipping());
-    QSize scaled;
-    if (fit_) {
-        scaled = shown.size().scaled(area.size(), Qt::KeepAspectRatio);
-    } else {
-        scaled = QSize(qMax(1, qRound(shown.width() * zoom_)),
-                       qMax(1, qRound(shown.height() * zoom_)));
-    }
+    const QSize scaled = scaledPhotoSize(area);
+    pan_ = boundedPan(pan_);
     const QRect target(area.center().x() - scaled.width() / 2 + qRound(pan_.x()),
                        area.center().y() - scaled.height() / 2 + qRound(pan_.y()),
                        scaled.width(), scaled.height());
     imageRect_ = target;
-    painter.drawImage(target, shown);
+    painter.setClipRect(area);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform,
+                          rawDetail_ && target.width() < shown.width());
+    const QRectF visible = QRectF(target).intersected(QRectF(area));
+    if (!visible.isEmpty()) {
+        const double sx = double(shown.width()) / target.width();
+        const double sy = double(shown.height()) / target.height();
+        const QPointF offset = visible.topLeft() - target.topLeft();
+        painter.drawImage(visible, shown, QRectF(offset.x() * sx, offset.y() * sy,
+                                                visible.width() * sx, visible.height() * sy));
+    }
+    drawRawDetail(painter, area);
 
     if (gestureActive_ && !target.isEmpty()) {
         painter.setRenderHint(QPainter::Antialiasing, true);

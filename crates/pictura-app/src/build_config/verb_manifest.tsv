@@ -118,6 +118,10 @@ free	raw_as_shot_tint	raw_as_shot_tint	api/document_bridge.h	pictura_app/src/cxx
 free	raw_can_export_settings	raw_can_export_settings	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_dng_default_path	raw_dng_default_path	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_preview	raw_preview	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_crop	raw_preview_detail_crop	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_new	raw_preview_detail_new	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_detail_prepare	raw_preview_detail_prepare	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
+free	raw_preview_dimensions	raw_preview_dimensions	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_cancel	raw_save_dng_cancel	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_finish	raw_save_dng_finish	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
 free	raw_save_dng_progress	raw_save_dng_progress	api/document_bridge.h	pictura_app/src/cxxqt_object/open_jobs.cxxqt.h
