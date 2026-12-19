@@ -107,18 +107,7 @@ pub(super) fn local_adaptation(
             target += hw * highlight_amt * 0.15;
         }
 
-        if target > 1.0 {
-            target = 1.0 - (-(target - 1.0) * 2.0).exp() * 0.15;
-        } else if target > 0.85 {
-            let t = (target - 0.85) / 0.15;
-            target = 0.85 + 0.15 * (1.0 - (1.0 - t).powi(2));
-        }
-        if target < 0.0 {
-            target = (-(-target) * 2.0).exp() * 0.05;
-        } else if target < 0.10 {
-            let t = target / 0.10;
-            target = 0.10 * t * t;
-        }
+        target = pictura_core::local_adaptation_rolloff(target);
         target
     };
 

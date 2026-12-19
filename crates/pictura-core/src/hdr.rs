@@ -143,6 +143,26 @@ pub fn toning_gain(curve: &ToningCurve, axis: ToningAxis, lum: f64) -> f64 {
     (axis.min_ev + t * axis.span()).exp2() / lum.max(FLOOR_EV.exp2())
 }
 
+/// Local Adaptation's filmic roll-off on a tone target: a quadratic shoulder
+/// from 0.85 and toe below 0.10. Both reach their bound with zero slope, so
+/// targets past white or black saturate there and the curve stays continuous
+/// and monotone (a target just past 1.0 used to fold back to 0.85).
+pub fn local_adaptation_rolloff(target: f64) -> f64 {
+    if target >= 1.0 {
+        1.0
+    } else if target > 0.85 {
+        let t = (target - 0.85) / 0.15;
+        0.85 + 0.15 * (1.0 - (1.0 - t).powi(2))
+    } else if target <= 0.0 {
+        0.0
+    } else if target < 0.10 {
+        let t = target / 0.10;
+        0.10 * t * t
+    } else {
+        target
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,5 +239,20 @@ mod tests {
             ..Default::default()
         };
         assert!(validate_hdr_toning_params(&ok).is_ok());
+    }
+
+    #[test]
+    fn rolloff_is_continuous_and_monotone() {
+        let mut prev = local_adaptation_rolloff(-2.0);
+        assert_eq!(prev, 0.0);
+        for k in -2000..=4000 {
+            let v = local_adaptation_rolloff(k as f64 / 1000.0);
+            assert!(v >= prev, "not monotone at {k}");
+            assert!(v - prev < 0.002, "jump {} at {k}", v - prev);
+            assert!((0.0..=1.0).contains(&v));
+            prev = v;
+        }
+        assert_eq!(local_adaptation_rolloff(3.0), 1.0);
+        assert_eq!(local_adaptation_rolloff(0.5), 0.5);
     }
 }

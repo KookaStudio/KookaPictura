@@ -123,20 +123,8 @@ pub fn hdr_toning(buf: &mut PixelBuffer, p: &HdrToningParams) -> Result<(), Filt
             target += hw * highlight_amt * 0.15;
         }
 
-        // 4. Filmic S-curve: soft shoulder + toe simulate 32-bit headroom, so
-        //    out-of-range values compress smoothly instead of hard-clipping.
-        if target > 1.0 {
-            target = 1.0 - (-(target - 1.0) * 2.0).exp() * 0.15;
-        } else if target > 0.85 {
-            let t = (target - 0.85) / 0.15;
-            target = 0.85 + 0.15 * (1.0 - (1.0 - t).powi(2));
-        }
-        if target < 0.0 {
-            target = (-(-target) * 2.0).exp() * 0.05;
-        } else if target < 0.10 {
-            let t = target / 0.10;
-            target = 0.10 * t * t;
-        }
+        // 4. Filmic S-curve: soft shoulder + toe, saturating past white/black.
+        target = pictura_core::local_adaptation_rolloff(target);
 
         // Additive delta preserves chrominance exactly.
         let delta = target - lum;
@@ -392,6 +380,37 @@ mod tests {
             plain.data[6]
         );
         assert_eq!(&curved.data[48..], &plain.data[48..], "alpha is untouched");
+    }
+
+    #[test]
+    fn highlights_roll_off_without_a_step() {
+        let n = 256usize;
+        let mut data = vec![255u8; n * 4];
+        for i in 0..n {
+            data[i] = i as u8;
+            data[n + i] = i as u8;
+            data[2 * n + i] = i as u8;
+        }
+        let mut buf = PixelBuffer {
+            width: n as u32,
+            height: 1,
+            channels: 4,
+            data: data.into(),
+        };
+        hdr_toning(
+            &mut buf,
+            &HdrToningParams {
+                radius: 1.0,
+                exposure: 1.5,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(buf.data[n - 1], 255);
+        for w in buf.data[..n].windows(2) {
+            let step = i32::from(w[1]) - i32::from(w[0]);
+            assert!((-1..13).contains(&step), "{} -> {}", w[0], w[1]);
+        }
     }
 
     #[test]

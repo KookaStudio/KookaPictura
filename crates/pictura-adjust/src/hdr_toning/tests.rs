@@ -198,3 +198,23 @@ fn local_adaptation_applies_toning_curve() {
     );
     assert!(curved.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn local_adaptation_highlights_roll_off_without_a_step() {
+    let n = 256;
+    let plane: Vec<f32> = (0..n)
+        .map(|i| 0.05 * (8.0f32 / 0.05).powf(i as f32 / (n - 1) as f32))
+        .collect();
+    let src = plane.repeat(3);
+    let method = HdrToneMap::LocalAdaptation(LocalAdaptationParams {
+        radius: 1.0,
+        exposure: 1.5,
+        ..Default::default()
+    });
+    let out = tone_map(&src, n, 1, 3, method).unwrap();
+    assert!(out[n - 1] > 0.99, "white end {}", out[n - 1]);
+    for w in out[..n].windows(2) {
+        assert!(w[1] >= w[0] - 1e-4, "steps down {} -> {}", w[0], w[1]);
+        assert!(w[1] - w[0] < 0.05, "jumps {} -> {}", w[0], w[1]);
+    }
+}

@@ -101,3 +101,24 @@ result SHALL include the curve.
 - **WHEN** the HDR Toning dialog is accepted with an edited curve, and the
   same image is accepted with the identity curve
 - **THEN** both record one `HDR Toning` state and the results differ
+
+## MODIFIED Requirements
+
+### Requirement: Local Adaptation HDR Toning operator
+
+The system SHALL provide a deterministic Local Adaptation tone-mapping operator over a planar 8-bit RGB(A) buffer, parameterised by edge-glow radius (`1..=500`), strength (`0.01..=4.0`), gamma (`0.01..=9.99`), exposure (`-5.0..=5.0`), detail (`-100..=300`), and shadow, highlight, vibrance, and saturation (each `-100..=100`). It SHALL blur a copy of the colour planes to a local base, split log-luminance into a magnitude-gated detail term, compress the base about the mean log-luminance pivot using the gamma, apply exposure, recover shadows and highlights, roll off the shoulder and toe, add the luminance delta to all colour channels, and gate the vibrance/saturation adjustment by the original saturation. Alpha SHALL be preserved, and an out-of-range parameter SHALL be rejected with a filter error and no mutation. The shoulder and toe roll-off SHALL be continuous and monotone in the tone target, saturating at white above `1.0` and at black below `0.0`, so a smooth input ramp never steps down or jumps where it crosses either bound; the HDR Conversion Local Adaptation method SHALL share the same roll-off.
+
+#### Scenario: A non-uniform image is tone-mapped and alpha preserved
+
+- **WHEN** the operator runs on a non-uniform RGBA buffer with default parameters
+- **THEN** the colour planes change and the alpha plane is bit-identical
+
+#### Scenario: Out-of-range parameters are rejected
+
+- **WHEN** any parameter lies outside its documented range
+- **THEN** the operator returns an error and leaves the buffer unchanged
+
+#### Scenario: The shoulder and toe roll off without a step [rolloff_continuous]
+
+- **WHEN** the roll-off is sampled across tone targets from `-2` to `4`, and the 8-bit operator and the f32 Local Adaptation method run on a smooth ramp whose exposed highlights cross white
+- **THEN** every output is in `0..=1`, never decreases along the ramp, and no neighbouring step exceeds the ramp's own step (the old shoulder dropped by `0.15` just past white), and the ramp's bright end reaches white
