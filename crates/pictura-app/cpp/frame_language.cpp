@@ -4,6 +4,7 @@
 #include "frame.h"
 
 #include "commands.h"
+#include "document_registry.h"
 #include "frame_includes.h"
 #include "frame_update.h"
 #include "localization.h"
@@ -28,6 +29,7 @@ void PicturaMainWindow::changeEvent(QEvent* event)
         menu_->updateUiSizeMenu();
     }
     if (panels_) {
+        panels_->refreshWorkspaceMenu(panels_->workspaceMenu());
         panels_->refreshPanels();
     }
     if (optionsBar_) {
@@ -36,6 +38,9 @@ void PicturaMainWindow::changeEvent(QEvent* event)
     }
     if (toolbox_) {
         toolbox_->retranslateUi();
+    }
+    if (documents_) {
+        documents_->updateAllTabTitles();
     }
     updateToolHint();
     updateStatus();

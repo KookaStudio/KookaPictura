@@ -44,6 +44,12 @@ The UI language SHALL be independent of the system numeric locale.
 - **THEN** the first selection changes the running interface to source English
   and the second changes it back to Finnish immediately
 
+#### Scenario: System continues past an unavailable preferred catalog [loc_system_installed]
+
+- **WHEN** a preferred operating-system UI language has no loadable bundled
+  catalog and a later preferred language has one
+- **THEN** System selects that later language at startup and on a live switch
+
 #### Scenario: Numeric locale is independent of UI language [loc_independent]
 
 - **WHEN** the interface language changes while the system numeric locale is
@@ -99,6 +105,19 @@ text.
   during a live switch
 - **THEN** the previous active language and saved selection remain in effect
   and the user is shown an error
+
+#### Scenario: Background translation stays independent of live UI labels [live_background_text]
+
+- **WHEN** a worker translates text while the application can switch interface languages
+- **THEN** the worker SHALL be able to use Qt translation safely and its lookup
+  SHALL NOT add an entry to the live GUI translation index
+
+#### Scenario: User labels match an application label [live_user_labels]
+
+- **WHEN** a user-authored name equals an application label and the user
+  switches interface languages
+- **THEN** the application label translates and the user-authored name stays
+  verbatim in workspace controls, document titles and tabs, and Count groups
 
 ### Requirement: Live interface direction transition
 

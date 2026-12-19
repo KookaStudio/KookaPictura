@@ -1,6 +1,8 @@
 #include <QtTest/QtTest>
 
+#include <algorithm>
 #include <memory>
+#include <thread>
 #include <tuple>
 
 #include <QtCore/QDir>
@@ -26,13 +28,16 @@
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTabWidget>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QWidget>
 
 #include "api/engine_bridge.h"
+#include "api/paint_bridge.h"
 #include "canvas_ruler.h"
 #include "canvas_scrollbars.h"
 #include "commands.h"
 #include "dialogs.h"
+#include "document_float_window.h"
 #include "file_info_dialog.h"
 #include "fill_dialog.h"
 #include "frame_update.h"
@@ -221,6 +226,8 @@ private slots:
     void partialCatalogPreservesCommandIdentity();
     void explicitSelectionAppliesLive();
     void englishAndSystemCanBeSelected();
+    void backgroundLookupDoesNotTrackUiText();
+    void liveUserLabelsStayVerbatim();
     void liveSwitchPreservesSessionWithoutRestart();
     void dynamicMenusKeepIdentity();
     void languageSaveFailurePreservesChoice();
@@ -538,7 +545,11 @@ void UiLocalizationTest::englishAndSystemCanBeSelected()
 {
     test::ScopedStateHome state;
     QVERIFY(state.isValid());
-    const QStringList system{QStringLiteral("fi-FI")};
+    const auto choices = availableUiLanguages();
+    const bool hasArabic = std::any_of(choices.cbegin(), choices.cend(),
+        [](const UiLanguageOption& choice) { return choice.selection == QStringLiteral("ar"); });
+    const QString unavailable = hasArabic ? QStringLiteral("fr-FR") : QStringLiteral("ar");
+    const QStringList system{unavailable, QStringLiteral("fi-FI"), QStringLiteral("en")};
     auto translator = installUiTranslation(QStringLiteral("system"), system);
     QVERIFY(translator);
     auto window = test::makeMainWindow();
@@ -552,9 +563,17 @@ void UiLocalizationTest::englishAndSystemCanBeSelected()
     QCOMPARE(firstMenu(*window), QStringLiteral("File"));
     QVERIFY(languageStatus(*window).isEmpty());
 
+    auto systemCandidate = prepareUiTranslation(QStringLiteral("system"), system);
+    QCOMPARE(systemCandidate.resolvedLanguage, QStringLiteral("fi"));
+    QVERIFY(applyPreparedUiTranslation(std::move(systemCandidate)));
+    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+
+    const auto hostSystem = prepareUiTranslation(QStringLiteral("system"));
+    const QString hostFileMenu = hostSystem.translator
+        ? hostSystem.translator->translate("PicturaCommands", "File") : QString();
     selectLanguage(*picker, QStringLiteral("system"));
     QCOMPARE(loadPreferences().uiLanguage, QStringLiteral("system"));
-    QCOMPARE(firstMenu(*window), QStringLiteral("Tiedosto"));
+    QCOMPARE(firstMenu(*window), hostFileMenu.isEmpty() ? QStringLiteral("File") : hostFileMenu);
 }
 
 void UiLocalizationTest::liveSwitchPreservesSessionWithoutRestart()
@@ -1349,6 +1368,8 @@ void UiLocalizationTest::liveDirectionTransitionPreservesCanvasAndLayout()
     QCOMPARE(qApp->layoutDirection(), Qt::RightToLeft);
     QCOMPARE(firstMenu(*window), QStringLiteral("ملف"));
 }
+
+#include "tst_ui_localization_label_cases.inc"
 
 PICTURA_QT_TEST_MAIN(UiLocalizationTest)
 #include "tst_ui_localization.moc"

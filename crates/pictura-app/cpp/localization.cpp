@@ -14,6 +14,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QThread>
 #include <QtCore/QUuid>
 #include <QtCore/QXmlStreamReader>
 #include <QtGui/QAction>
@@ -319,7 +320,10 @@ bool g_runtimeReady = false;
 void recordTranslation(const char* context, const char* source, const char* disambiguation,
                        const QString& result)
 {
-    if (!context || !source || result.isEmpty()) {
+    const auto* app = QCoreApplication::instance();
+    // Only GUI-thread lookups can populate the in-place widget text index.
+    if (!app || QThread::currentThread() != app->thread()
+        || !context || !source || result.isEmpty()) {
         return;
     }
     const QString keyContext = QString::fromUtf8(context);
@@ -628,7 +632,7 @@ QString mapActionText(const QString& text, const TextIndex& oldIndex,
 void retranslateWidget(QWidget* widget, const TextIndex& oldIndex,
                        const QList<TemplateEntry>& templates)
 {
-    if (!widget) {
+    if (!widget || widget->property("picturaUserLabel").toBool()) {
         return;
     }
     const QSignalBlocker blocker(widget);
@@ -831,22 +835,6 @@ std::unique_ptr<QTranslator> loadBundledTranslator(const QString& code)
     return std::make_unique<RecordingTranslator>(std::move(translator));
 }
 
-QString systemLanguage(const QStringList& preferred)
-{
-    for (const auto& tag : preferred) {
-        const auto language = QLocale(tag).language();
-        switch (language) {
-        case QLocale::English: return QStringLiteral("en");
-        case QLocale::German: return QStringLiteral("de");
-        case QLocale::Finnish: return QStringLiteral("fi");
-        case QLocale::Arabic: return QStringLiteral("ar");
-        case QLocale::Hebrew: return QStringLiteral("he");
-        default: break;
-        }
-    }
-    return QStringLiteral("en");
-}
-
 PreparedUiTranslation prepareImpl(const QString& selection, const QStringList& systemLanguages,
                                   bool strict)
 {
@@ -897,14 +885,18 @@ PreparedUiTranslation prepareImpl(const QString& selection, const QStringList& s
         return fail();
     }
 
-    const QString system = systemLanguage(systemLanguages);
-    if (system == QLatin1String("en")) {
-        return succeedWith(system, {}, Qt::LeftToRight);
+    for (const auto& tag : systemLanguages) {
+        const QString code = QLocale(tag).name().section(QLatin1Char('_'), 0, 0);
+        if (!bundledLanguageCode(code)) {
+            continue;
+        }
+        if (code == QLatin1String("en")) {
+            return succeedWith(code, {}, Qt::LeftToRight);
+        }
+        if (auto translator = loadBundledTranslator(code)) {
+            return succeedWith(code, std::move(translator), directionForBundledLanguage(code));
+        }
     }
-    if (auto translator = loadBundledTranslator(system)) {
-        return succeedWith(system, std::move(translator), directionForBundledLanguage(system));
-    }
-    // An unsupported or absent system catalog falls back to source English.
     return succeedWith(QStringLiteral("en"), {}, Qt::LeftToRight);
 }
 

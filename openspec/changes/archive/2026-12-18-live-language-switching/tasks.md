@@ -18,3 +18,9 @@
 - [x] 3.1 Add Qt Test coverage for live menus/options/panels/dialogs/models, partial imported catalogs and English fallback, repeated switches, save/catalog failures, state/layout/numeric locale preservation, and live direction round trips.
 - [x] 3.2 Run repository formatting and guard checks, validate OpenSpec strictly, and confirm the test plan covers every scenario.
 - [x] 3.3 Update roadmap/parity tracking and archive the completed change.
+
+## 4. Review corrections
+
+- [x] 4.1 Add regression coverage for ordered System fallback, worker translation, and colliding user labels.
+- [x] 4.2 Keep translation indexing on the GUI thread and continue to the next System preference when a catalog is unavailable.
+- [x] 4.3 Preserve user-owned labels and refresh canonical workspace and document chrome.

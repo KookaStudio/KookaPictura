@@ -316,6 +316,7 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
 
     current_ = new QLabel(this);
     current_->setObjectName(QStringLiteral("brushPickerCurrent"));
+    current_->setProperty("picturaUserLabel", true);
     outer->addWidget(current_);
 
     grid_ = new QListWidget(this);
