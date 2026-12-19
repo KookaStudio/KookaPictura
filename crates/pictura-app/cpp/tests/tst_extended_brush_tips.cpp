@@ -97,7 +97,7 @@ DefineResult runDefine(PicturaMainWindow& window, const QString& name, bool acce
     bool answered = false;
     int ticks = 0;
     QTimer poll;
-    connect(&poll, &QTimer::timeout, &window, [&] {
+    QObject::connect(&poll, &QTimer::timeout, &window, [&] {
         const bool timedOut = ++ticks > 1000;
         for (auto* widget : QApplication::topLevelWidgets()) {
             if (!widget->isVisible()) {
