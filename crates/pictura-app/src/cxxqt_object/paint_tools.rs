@@ -164,6 +164,16 @@ pub mod ffi {
         media: PaintMediaTip,
     }
 
+    #[namespace = "pictura"]
+    struct BrushPresetOptions {
+        capture_size: bool,
+        include_tool_settings: bool,
+        opacity: i32,
+        flow: i32,
+        mode: QString,
+        color: QString,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
@@ -520,15 +530,10 @@ pub mod ffi {
 
         /// Native Brushes library bytes for a new brush preset from `tip`, or
         /// empty on refusal. Reuses `sampled` native bytes' coverage when set.
-        #[allow(clippy::too_many_arguments)]
         fn brush_preset_from_tip(
             name: &QString,
             tip: &PaintTip,
-            size: i32,
-            edge: i32,
-            include_settings: bool,
-            include_color: bool,
-            color: &QString,
+            options: &BrushPresetOptions,
             sampled: &[u8],
         ) -> Vec<u8>;
 

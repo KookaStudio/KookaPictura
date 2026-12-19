@@ -9,7 +9,7 @@ use pictura_paint::media_tip::{AirbrushTip, ErodibleShape, ErodibleTip, MediaTip
 use pictura_paint::stroke::SampledTip;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use super::ffi::PaintTip;
+use super::ffi::{BrushPresetOptions, PaintTip};
 
 pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
     let percent = |value: i32| value.clamp(0, 100) as u8;
@@ -34,18 +34,12 @@ pub(super) fn media_config(tip: &PaintTip) -> Option<MediaTip> {
 }
 
 /// Native Brushes library bytes for a new preset from the current tip. A
-/// sampled selection reuses its stored coverage; otherwise one clean dab of
-/// `tip` is rasterised at `edge` px. `size` is the preset's applied diameter,
-/// and `color`/`tip` are stored only when their include flags are set.
-#[allow(clippy::too_many_arguments)]
+/// sampled selection reuses its stored coverage. A generated tip is rendered
+/// before angle and roundness so those settings can be applied on selection.
 pub(super) fn brush_preset_from_tip(
     name: &QString,
     tip: &PaintTip,
-    size: i32,
-    edge: i32,
-    include_settings: bool,
-    include_color: bool,
-    color: &QString,
+    options: &BrushPresetOptions,
     sampled: &[u8],
 ) -> Vec<u8> {
     let name = name.to_string();
@@ -53,11 +47,13 @@ pub(super) fn brush_preset_from_tip(
     if name.is_empty() {
         return Vec::new();
     }
-    let size = size.clamp(1, 5000);
+    let size = tip.diameter.clamp(1, 5000);
     let render_tip = || {
-        let edge = edge.clamp(1, 2500);
+        let edge = size.min(2500);
         let mut cfg = super::imp::tip_config(tip);
         cfg.diameter = edge as u32;
+        cfg.angle_deg = 0;
+        cfg.roundness = 100;
         cfg.spacing = pictura_paint::spacing::SpacingMode::Fixed(100);
         cfg.scatter = 0;
         cfg.count = 1;
@@ -98,23 +94,16 @@ pub(super) fn brush_preset_from_tip(
     if coverage.iter().all(|&value| value == 0) {
         return Vec::new();
     }
-    let mut tip_items = vec![(
-        ActionKey::Code(*b"Dmtr"),
-        ActionValue::Double(f64::from(size)),
-    )];
-    if include_settings {
-        tip_items.push((
-            ActionKey::Code(*b"Spcn"),
-            ActionValue::Double(f64::from(tip.spacing)),
-        ));
-        tip_items.push((
-            ActionKey::Code(*b"Angl"),
-            ActionValue::Double(f64::from(tip.angle)),
-        ));
-        tip_items.push((
+    let mut tip_items = vec![
+        (ActionKey::Code(*b"Spcn"), ActionValue::Integer(tip.spacing)),
+        (ActionKey::Code(*b"Angl"), ActionValue::Integer(tip.angle)),
+        (
             ActionKey::Code(*b"Rndn"),
-            ActionValue::Double(f64::from(tip.roundness)),
-        ));
+            ActionValue::Integer(tip.roundness),
+        ),
+    ];
+    if options.capture_size {
+        tip_items.push((ActionKey::Code(*b"Dmtr"), ActionValue::Integer(size)));
     }
     let mut settings_items = vec![(
         ActionKey::Code(*b"Brsh"),
@@ -127,11 +116,40 @@ pub(super) fn brush_preset_from_tip(
             items: tip_items,
         })),
     )];
-    if include_color {
+    if !options.capture_size {
+        // Presets without this native marker historically use their sample
+        // width or height when the diameter field is absent.
+        settings_items.push((ActionKey::Code(*b"PszK"), ActionValue::Boolean(true)));
+    }
+    if options.include_tool_settings {
         settings_items.push((
-            ActionKey::Code(*b"Clr "),
-            ActionValue::Text(color.to_string()),
+            ActionKey::Code(*b"POpt"),
+            ActionValue::Descriptor(Box::new(ActionDescriptor {
+                name: String::new(),
+                class: ActionClass {
+                    name: String::new(),
+                    id: ActionKey::Code(*b"POpt"),
+                },
+                items: vec![
+                    (
+                        ActionKey::Code(*b"Opct"),
+                        ActionValue::Integer(options.opacity),
+                    ),
+                    (
+                        ActionKey::Code(*b"Flw "),
+                        ActionValue::Integer(options.flow),
+                    ),
+                    (
+                        ActionKey::Code(*b"Md  "),
+                        ActionValue::Text(options.mode.to_string()),
+                    ),
+                ],
+            })),
         ));
+    }
+    let color = options.color.to_string();
+    if !color.is_empty() {
+        settings_items.push((ActionKey::Code(*b"Clr "), ActionValue::Text(color)));
     }
     let brush = Brush {
         width,

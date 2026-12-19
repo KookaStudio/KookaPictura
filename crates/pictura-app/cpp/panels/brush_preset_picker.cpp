@@ -751,7 +751,9 @@ void BrushPresetPicker::applyLibraryRow(int index)
     if (builtIn >= 0) {
         applyPreset(builtIn);
     } else {
-        paint_->setSize(qRound(numberValue("size", 25)));
+        if (!values.value(QStringLiteral("keepSize")).toBool()) {
+            paint_->setSize(qRound(numberValue("size", 25)));
+        }
         paint_->setHardness(100);
         paint_->setRoundness(qRound(numberValue("roundness", 100)));
         paint_->setTipAngle(qRound(numberValue("angle", 0)));
@@ -770,6 +772,10 @@ void BrushPresetPicker::applyLibraryRow(int index)
         paint_->setSampledPreset(row.native,
                                  qRound(numberValue("sampleSize", paint_->size())),
                                  row.preview);
+        const auto toolSettings = values.value(QStringLiteral("toolSettings")).toObject();
+        paint_->setOpacity(toolSettings.value(QStringLiteral("opacity")).toInt(paint_->opacity()));
+        paint_->setFlow(toolSettings.value(QStringLiteral("flow")).toInt(paint_->flow()));
+        paint_->setMode(toolSettings.value(QStringLiteral("mode")).toString(paint_->mode()));
     }
     current_->setText(row.name);
     currentIndex_ = index;
@@ -853,17 +859,18 @@ void BrushPresetPicker::newBrushPreset()
     if (name.isEmpty()) {
         return;
     }
-    const int size = paint_->size();
-    const int edge = dialog.captureSize() ? std::min(size, 2500) : std::min(size, 64);
     const QString color = controller_ ? controller_->foreground().name(QColor::HexRgb)
                                       : QStringLiteral("#000000");
     const PaintTip tip = paintTip(*paint_);
+    const BrushPresetOptions options{
+        dialog.captureSize(), dialog.includeToolSettings(), paint_->opacity(), paint_->flow(),
+        paint_->mode(), dialog.includeColor() ? color : QString(),
+    };
     const QByteArray& sampled = paint_->sampledPreset();
     const ::rust::Slice<const std::uint8_t> sampleSlice{
         reinterpret_cast<const std::uint8_t*>(sampled.constData()), size_t(sampled.size())};
     const ::rust::Vec<std::uint8_t> encoded = brush_preset_from_tip(
-        name, tip, size, edge, dialog.includeToolSettings(), dialog.includeColor(), color,
-        sampleSlice);
+        name, tip, options, sampleSlice);
     if (encoded.empty()) {
         QMessageBox::warning(window(), tr("New Brush"),
                              tr("Could not create the brush preset."));

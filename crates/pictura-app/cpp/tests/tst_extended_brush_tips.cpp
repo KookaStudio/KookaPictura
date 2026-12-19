@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtWidgets/QAbstractButton>
@@ -273,6 +274,8 @@ private slots:
     void standardPresetsStillPaint();
     void brushPresetsButtonOpensPicker();
     void pickerMenuAndNewBrushDialog();
+    void newBrushKeepsDabGeometry();
+    void newBrushOptionsRoundTrip();
     void pickerRenameDeleteAndSearch();
     void erodiblePreviewFollowsWearAndSharpen();
     void cancelledStrokeRestoresTipWear();
@@ -406,7 +409,9 @@ void ExtendedBrushTipsTest::sampleSizeAndHardnessFollowTheTip()
     QVERIFY(view->select_rect(0, 0, 8, 5, QStringLiteral("new"), 0.0));
     QVERIFY(define(*fixture.window, QStringLiteral("Size fixture"), true));
     BrushPresetPicker picker(fixture.controller, fixture.window.get());
+    fixture.paint->setSize(31);
     picker.choosePresetForTest(PresetStore::current().rows(PresetType::Brushes).size() - 1);
+    QCOMPARE(fixture.paint->size(), 8);
     QCOMPARE(fixture.paint->sampledSize(), 8);
     QVERIFY(!picker.findChild<QSpinBox*>(QStringLiteral("brushPickerHardness"))->isEnabled());
     QVERIFY(!fixture.panel->findChild<NumericField*>(QStringLiteral("brushPanelHardness"))->isEnabled());
@@ -556,6 +561,98 @@ void ExtendedBrushTipsTest::pickerMenuAndNewBrushDialog()
 
     QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Cancelled Brush"), false));
     QCOMPARE(store.rows(PresetType::Brushes).size(), count + 1);
+}
+
+void ExtendedBrushTipsTest::newBrushKeepsDabGeometry()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* view = fixture.window->activeView();
+    auto* canvas = fixture.window->imageView();
+    fixture.controller->setForeground(Qt::black);
+    fixture.paint->setSize(32);
+    fixture.paint->setHardness(100);
+    fixture.paint->setRoundness(50);
+    fixture.paint->setTipAngle(90);
+
+    const QImage original = view->image();
+    const auto dabBounds = [&] {
+        const QPointF center(32, 24);
+        emit canvas->mousePressed(center, Qt::LeftButton, Qt::NoModifier);
+        emit canvas->mouseReleased(center);
+        QCoreApplication::processEvents();
+        const QImage painted = view->image();
+        QRect bounds;
+        for (int y = 0; y < painted.height(); ++y) {
+            for (int x = 0; x < painted.width(); ++x) {
+                if (painted.pixel(x, y) != original.pixel(x, y)) {
+                    bounds |= QRect(x, y, 1, 1);
+                }
+            }
+        }
+        return bounds;
+    };
+    const QRect before = dabBounds();
+    QVERIFY(before.height() > before.width());
+    QVERIFY(view->undo());
+
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Rotated Ellipse"), true));
+    const QRect restored = dabBounds();
+    QVERIFY(restored.height() > restored.width());
+    QVERIFY(qAbs(restored.width() - before.width()) <= 2);
+    QVERIFY(qAbs(restored.height() - before.height()) <= 2);
+}
+
+void ExtendedBrushTipsTest::newBrushOptionsRoundTrip()
+{
+    Fixture fixture;
+    QVERIFY(fixture.open());
+    auto* picker = fixture.options->brushPicker();
+    QVERIFY(picker);
+    auto& store = PresetStore::current();
+    const int first = store.rows(PresetType::Brushes).size();
+
+    fixture.paint->setSize(72);
+    fixture.paint->setOpacity(54);
+    fixture.paint->setFlow(28);
+    fixture.paint->setMode(QStringLiteral("multiply"));
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("Tip Only"), true, false, false));
+
+    fixture.paint->setSize(94);
+    QVERIFY(createNewBrush(*fixture.window, QStringLiteral("With Tool Settings"), true));
+    QCOMPARE(store.rows(PresetType::Brushes).size(), first + 2);
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString file = directory.filePath(QStringLiteral("brushes.kpset"));
+    const auto& rows = store.rows(PresetType::Brushes);
+    QVERIFY(savePresetFile(file, PresetType::Brushes, {rows.at(first), rows.at(first + 1)}));
+    const auto loaded = readPresetFile(file, PresetType::Brushes);
+    QVERIFY(loaded.ok);
+    QCOMPARE(loaded.rows.size(), 2);
+    QVERIFY(store.replace(PresetType::Brushes, loaded.rows));
+
+    fixture.paint->setSize(20);
+    fixture.paint->setOpacity(93);
+    fixture.paint->setFlow(81);
+    fixture.paint->setMode(QStringLiteral("normal"));
+    picker->choosePresetForTest(0);
+    QCOMPARE(fixture.paint->size(), 20);
+    QCOMPARE(fixture.paint->opacity(), 93);
+    QCOMPARE(fixture.paint->flow(), 81);
+    QCOMPARE(fixture.paint->mode(), QStringLiteral("normal"));
+    QCOMPARE(fixture.paint->sampledSize(), 72);
+    auto* sampleSize = picker->findChild<QPushButton*>(QStringLiteral("brushPickerSampleSize"));
+    QVERIFY(sampleSize);
+    sampleSize->click();
+    QCOMPARE(fixture.paint->size(), 72);
+
+    picker->choosePresetForTest(1);
+    QCOMPARE(fixture.paint->size(), 94);
+    QCOMPARE(fixture.paint->sampledSize(), 72);
+    QCOMPARE(fixture.paint->opacity(), 54);
+    QCOMPARE(fixture.paint->flow(), 28);
+    QCOMPARE(fixture.paint->mode(), QStringLiteral("multiply"));
 }
 
 void ExtendedBrushTipsTest::pickerRenameDeleteAndSearch()

@@ -130,6 +130,23 @@ pub(super) fn preset_row_values(set: &ReadPresetSet, index: i32) -> QString {
                 "angle": number(tip, b"Angl").unwrap_or(0.0),
                 "roundness": number(tip, b"Rndn").unwrap_or(100.0),
             });
+            if matches!(
+                item(&brush.settings, b"PszK"),
+                Some(ActionValue::Boolean(true))
+            ) {
+                values["keepSize"] = json!(true);
+            }
+            if let Some(options) = item(&brush.settings, b"POpt").and_then(object) {
+                let mode = match item(options, b"Md  ") {
+                    Some(ActionValue::Text(mode)) => Some(mode),
+                    _ => None,
+                };
+                values["toolSettings"] = json!({
+                    "opacity": number(options, b"Opct"),
+                    "flow": number(options, b"Flw "),
+                    "mode": mode,
+                });
+            }
             if let Some(ActionValue::Text(color)) = item(&brush.settings, b"Clr ") {
                 values["fgColor"] = json!(color);
             }
