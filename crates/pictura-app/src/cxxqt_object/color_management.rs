@@ -284,6 +284,9 @@ pub mod ffi {
 
         fn pcx_requires_white_matte(view: Pin<&mut PictureView>) -> bool;
 
+        /// Whether an RGB document has more than 256 colors for IFF output.
+        fn iff_requires_quantization(view: Pin<&mut PictureView>) -> bool;
+
         /// A built-in profile's ICC bytes: 0 sRGB, 1 Adobe RGB, 2 ProPhoto RGB.
         fn builtin_profile_icc(index: i32) -> Vec<u8>;
 

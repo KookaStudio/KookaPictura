@@ -75,6 +75,9 @@ const QVector<SaveFormatRow>& saveFormatRows()
         {18, SaveFormatKind::Avif, QStringLiteral("avif"),
          QT_TRANSLATE_NOOP("PicturaFiles", "AVIF"), QStringLiteral(" (*.AVIF)"),
          QStringLiteral(".avif")},
+        {19, SaveFormatKind::Iff, QStringLiteral("iff"),
+         QT_TRANSLATE_NOOP("PicturaFiles", "IFF"),
+         QStringLiteral(" (*.IFF *.LBM *.ILBM)"), QStringLiteral(".iff")},
     };
     return rows;
 }

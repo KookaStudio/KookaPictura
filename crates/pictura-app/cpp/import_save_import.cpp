@@ -54,6 +54,7 @@ const QVector<OpenAsFormat>& openAsFormats()
         {"PICT (*.PCT *.PIC *.PICT)", "pict", {}},
         {"PCX (*.PCX)", "image", {QByteArray("\x0a", 1)}},
         {"AVIF (*.AVIF)", "avif", {}},
+        {"IFF (*.IFF *.LBM *.ILBM)", "image", {QByteArray("FORM")}},
     };
     return formats;
 }

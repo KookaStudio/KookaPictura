@@ -281,36 +281,63 @@ pub(in crate::cxxqt_object) fn decode_image_with_options(
     } else if pictura_codec::is_avif(&bytes) {
         jpeg2000::open_avif(&bytes, &name, options)?
     } else {
-        let pcx = match pictura_codec::probe_image(&bytes, pictura_codec::ImageBudget::default()) {
-            Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => Some(
-                pictura_codec::decode_pcx(&bytes, pictura_codec::ImageBudget::default()).ok()?,
-            ),
-            _ => None,
-        };
-        let (rgba, width, height, native) = if let Some(image) = pcx {
-            (image.rgba, image.width, image.height, image.native)
-        } else {
-            let (rgba, width, height) = decode_import(&bytes)?;
-            (rgba, width, height, None)
+        enum NativePixels {
+            Pcx(pictura_codec::PcxNative),
+            Iff(pictura_codec::IffNative),
+        }
+        let budget = pictura_codec::ImageBudget::default();
+        let (rgba, width, height, native) = match pictura_codec::probe_image(&bytes, budget) {
+            Ok(probe) if probe.format == pictura_codec::ImageFormat::Pcx => {
+                let image = pictura_codec::decode_pcx(&bytes, budget).ok()?;
+                (
+                    image.rgba,
+                    image.width,
+                    image.height,
+                    image.native.map(NativePixels::Pcx),
+                )
+            }
+            Ok(probe) if probe.format == pictura_codec::ImageFormat::Iff => {
+                let image = pictura_codec::decode_iff(&bytes, budget).ok()?;
+                (
+                    image.rgba,
+                    image.width,
+                    image.height,
+                    image.native.map(NativePixels::Iff),
+                )
+            }
+            _ => {
+                let (rgba, width, height) = decode_import(&bytes)?;
+                (rgba, width, height, None)
+            }
         };
         let mut doc = Document::from_rgba(&name, width, height, &rgba);
         apply_raster_policy(&mut doc, &bytes, options);
         finalize_import(&mut doc, &rgba);
         if let Some(native) = native {
             let (mode, palette, samples, color_count) = match native {
-                pictura_codec::PcxNative::Indexed {
+                NativePixels::Pcx(pictura_codec::PcxNative::Indexed {
                     indices,
                     palette,
                     color_count,
-                } => (
+                }) => (
                     ColorMode::Indexed,
                     Some(*palette),
                     indices,
                     Some(color_count),
                 ),
-                pictura_codec::PcxNative::Grayscale { samples } => {
+                NativePixels::Pcx(pictura_codec::PcxNative::Grayscale { samples }) => {
                     (ColorMode::Grayscale, None, samples, None)
                 }
+                NativePixels::Iff(pictura_codec::IffNative::Indexed {
+                    indices,
+                    palette,
+                    color_count,
+                }) => (
+                    ColorMode::Indexed,
+                    Some(*palette),
+                    indices,
+                    Some(color_count),
+                ),
             };
             let samples = Samples::U8(samples.into());
             let rect = PsdRect {

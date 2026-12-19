@@ -45,6 +45,7 @@ mod guide_resources;
 pub mod hdr_preview;
 mod icc;
 mod icc_convert;
+mod iff;
 pub mod illustrator;
 mod image_resources;
 mod indexed_metadata;
@@ -166,6 +167,7 @@ pub use icc::{
     convert_document_with, display_to_srgb, document_cmyk_profile, embed_document_icc,
     profile_description, remove_document_profile, strip_document_icc,
 };
+pub use iff::{decode_iff, IffError, IffImage, IffNative};
 pub use image_resources::{
     alpha_names, append_channel_display_info, channel_selected_areas, decode_image_resources,
     display_info, document_pixel_aspect_ratio, document_resolution, encode_image_resources,

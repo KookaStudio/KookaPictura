@@ -26,6 +26,7 @@ enum class SaveFormatKind {
     Jp2 = 13,
     J2k = 14,
     Avif = 15,
+    Iff = 16,
 };
 
 // The options kind for a path suffix (without the dot, any case); None for a

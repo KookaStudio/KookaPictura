@@ -3,6 +3,9 @@
 
 mod eps;
 mod format;
+mod iff;
+#[cfg(test)]
+mod iff_tests;
 mod pcx;
 #[cfg(test)]
 mod pcx_tests;
@@ -48,6 +51,7 @@ pub enum SaveKind {
     Jp2,
     J2k,
     Avif,
+    Iff,
 }
 
 impl SaveKind {
@@ -68,6 +72,7 @@ impl SaveKind {
             13 => Self::Jp2,
             14 => Self::J2k,
             15 => Self::Avif,
+            16 => Self::Iff,
             _ => return None,
         })
     }
@@ -89,6 +94,7 @@ impl SaveKind {
             Self::Jp2 => 13,
             Self::J2k => 14,
             Self::Avif => 15,
+            Self::Iff => 16,
         }
     }
 }
@@ -477,6 +483,13 @@ pub fn save_document_with_jpeg_guarded(
                 .as_ref()
                 .map(|_| crate::indexed_metadata(doc).0),
         )?,
+        SaveKind::Iff => iff::write(
+            &raster,
+            raster
+                .palette
+                .as_ref()
+                .map(|_| crate::indexed_metadata(doc).0),
+        )?,
         SaveKind::Jp2 | SaveKind::J2k => crate::jpeg2000::encode_document(
             doc,
             &raster,
@@ -520,6 +533,7 @@ pub fn streams(kind: SaveKind, doc: &Document, options: &SaveOptions) -> bool {
         | SaveKind::Jpeg
         | SaveKind::Pict
         | SaveKind::Pcx
+        | SaveKind::Iff
         | SaveKind::Jp2
         | SaveKind::J2k
         | SaveKind::Avif => false,

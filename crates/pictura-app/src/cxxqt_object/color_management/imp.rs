@@ -442,6 +442,15 @@ pub fn pcx_requires_white_matte(mut view: Pin<&mut PictureView>) -> bool {
         .is_some_and(super::super::impl_core::save::pcx_has_transparency)
 }
 
+pub fn iff_requires_quantization(mut view: Pin<&mut PictureView>) -> bool {
+    view.as_mut().settle_pending_composite();
+    view.rust()
+        .session
+        .doc
+        .as_ref()
+        .is_some_and(super::super::impl_core::save::iff_has_too_many_colors)
+}
+
 pub(in crate::cxxqt_object) fn save_embed_default(rust: &PictureViewRust, native: bool) -> bool {
     let Some(doc) = rust.session.doc.as_ref() else {
         return false;

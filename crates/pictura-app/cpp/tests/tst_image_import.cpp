@@ -111,6 +111,8 @@ private slots:
     void pcxOpensAndPlaces();
     void pcxIndexedOpenSave();
     void pcxFourthPlaneRefused();
+    void iffOpensAndPlaces();
+    void iffIndexedOpenSave();
     void unprobedFormatOpens();
     void badImageRefused();
     void firstFrameOnly();
@@ -360,6 +362,48 @@ void ImageImportTest::pcxFourthPlaneRefused()
     QCOMPARE(file.write(bytes), qint64(bytes.size()));
     file.close();
     QVERIFY(!window_->openImagePath(path));
+}
+
+void ImageImportTest::iffOpensAndPlaces()
+{
+    const QString path =
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/iff_indexed.iff");
+    QVERIFY(!path.isEmpty());
+    QVERIFY(window_->openImagePath(path));
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(view);
+    QCOMPARE(view->document_width(), 4);
+    QCOMPARE(view->document_height(), 2);
+    QCOMPARE(view->sample_argb(1, 0) & 0xFFFFFFu, 0x112535u);
+    closeActive();
+
+    QVERIFY(newFilled(Qt::white, false));
+    auto* host = window_->activeView();
+    QVERIFY(!host->place_image(path).isEmpty());
+    QCOMPARE(host->sample_argb(1, 0) & 0xFFFFFFu, 0x112535u);
+    closeActive();
+}
+
+void ImageImportTest::iffIndexedOpenSave()
+{
+    const QString source =
+        QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/iff_indexed.iff");
+    QVERIFY(!source.isEmpty());
+    QVERIFY(window_->openImagePath(source));
+    const QString output = dir_.filePath(QStringLiteral("indexed-roundtrip.iff"));
+    QVERIFY(window_->saveActiveAsWithOptions(output));
+    QFile file(output);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray bytes = file.readAll();
+    QVERIFY(bytes.size() >= 12);
+    QCOMPARE(bytes.left(4), QByteArrayLiteral("FORM"));
+    QCOMPARE(bytes.mid(8, 4), QByteArrayLiteral("ILBM"));
+    closeActive();
+    QVERIFY(window_->openImagePath(output));
+    QCOMPARE(window_->activeView()->document_width(), 4);
+    QCOMPARE(window_->activeView()->document_height(), 2);
+    QCOMPARE(window_->activeView()->sample_argb(1, 0) & 0xFFFFFFu, 0x112535u);
+    closeActive();
 }
 
 void ImageImportTest::unprobedFormatOpens()

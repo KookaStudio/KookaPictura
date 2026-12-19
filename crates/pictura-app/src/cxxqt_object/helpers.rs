@@ -663,6 +663,10 @@ pub(super) fn decode_import(bytes: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
             let image = pictura_codec::decode_pcx(bytes, budget).ok()?;
             return Some((image.rgba, image.width, image.height));
         }
+        Ok(probe) if probe.format == pictura_codec::ImageFormat::Iff => {
+            let image = pictura_codec::decode_iff(bytes, budget).ok()?;
+            return Some((image.rgba, image.width, image.height));
+        }
         Ok(probe) if probe.format == pictura_codec::ImageFormat::WebP => {
             pictura_codec::decode_webp(bytes, budget)
         }

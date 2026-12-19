@@ -297,6 +297,7 @@ private slots:
     void openAsForcesFormat();
     void openAsPict();
     void openAsPcx();
+    void openAsIff();
     void openAsReportsMismatch();
     void openAsReportsCorruptDecode();
     void openFiltersListPdfEps();
@@ -1197,6 +1198,25 @@ void ImportPdfTest::openAsPcx()
     QCOMPARE(window_->activeView()->document_width(), 2);
     QCOMPARE(window_->activeView()->document_height(), 2);
     QVERIFY(openFileFilters().first().contains(QStringLiteral("*.PCX")));
+}
+
+void ImportPdfTest::openAsIff()
+{
+    const QString fixture = QFINDTESTDATA("../../../../crates/pictura-codec/tests/fixtures/iff_indexed.iff");
+    QVERIFY(!fixture.isEmpty());
+    const int filter = int(openAsFileFilters().indexOf(QStringLiteral("IFF (*.IFF *.LBM *.ILBM)")));
+    QVERIFY(filter >= 0);
+    QVERIFY(window_->openAsPath(fixture, filter));
+    QCOMPARE(window_->activeView()->document_width(), 4);
+    QCOMPARE(window_->activeView()->document_height(), 2);
+    QVERIFY(openFileFilters().first().contains(QStringLiteral("*.IFF")));
+
+    QTemporaryDir dir;
+    QImage image(4, 4, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    const QString notIff = dir.filePath(QStringLiteral("photo.png"));
+    QVERIFY(image.save(notIff));
+    QVERIFY(!window_->openAsPath(notIff, filter));
 }
 
 // open_as_mismatch
