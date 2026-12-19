@@ -434,7 +434,7 @@ pub(super) fn begin_history_brush(
     })
 }
 
-fn restricted_depth(view: &PictureView, sixteen: bool) -> bool {
+pub(super) fn restricted_depth(view: &PictureView, sixteen: bool) -> bool {
     view.rust().session.doc.as_ref().is_some_and(|doc| {
         let depth = super::super::helpers::effective_document_depth(doc);
         depth == pictura_core::BitDepth::ThirtyTwo

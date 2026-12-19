@@ -3,7 +3,7 @@ use super::super::helpers::{
 };
 use super::super::impl_paint::tool_recording;
 use super::brush_tip::sampled_tip;
-use super::imp::{sampled_surface, unlocked_background};
+use super::imp::{restricted_depth, sampled_surface, unlocked_background};
 use super::PictureView;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -40,6 +40,14 @@ pub(super) fn replay_tool_stroke(mut view: Pin<&mut PictureView>, payload: &QStr
         return false;
     }
     let native = settings.get_str("native_tool").unwrap_or("");
+    let depth_gate = match native {
+        "focus" | "smudge" | "art_history_brush" => Some(true),
+        "tone" | "background_eraser" => Some(false),
+        _ => None,
+    };
+    if depth_gate.is_some_and(|sixteen| restricted_depth(&view, sixteen)) {
+        return false;
+    }
     let integer = |key: &str, default: i64| {
         settings
             .get(key)

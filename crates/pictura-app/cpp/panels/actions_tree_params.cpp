@@ -5,6 +5,7 @@
 #include <QtCore/QJsonDocument>
 
 #include <algorithm>
+#include <cmath>
 
 #include "blend_modes.h"
 
@@ -34,7 +35,12 @@ QString actionValueText(const QJsonValue& value)
         return value.toBool() ? QStringLiteral("true") : QStringLiteral("false");
     }
     if (value.isDouble()) {
-        return QString::number(value.toDouble());
+        const double number = value.toDouble();
+        if (std::isfinite(number) && number == std::trunc(number)
+            && std::fabs(number) <= 9007199254740992.0) {
+            return QString::number(static_cast<qint64>(number));
+        }
+        return QString::number(number, 'g', 15);
     }
     if (value.isNull()) {
         return QStringLiteral("null");

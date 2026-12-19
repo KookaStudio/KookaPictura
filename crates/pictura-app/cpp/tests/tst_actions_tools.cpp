@@ -3,6 +3,7 @@
 
 #include <QtTest/QtTest>
 
+#include "api/document_bridge.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/view_bridge.h"
@@ -472,6 +473,26 @@ void ActionsToolsTest::backgroundEraserRecordsAndReplays()
         playAction(actionId);
         QCOMPARE(f.view->sample_argb(15, 10), recorded);
     }
+    while (window_->activeDocumentIndex() >= 0) {
+        window_->closeDocument(window_->activeDocumentIndex(), false);
+    }
+    QVERIFY(window_->newDocument(QStringLiteral("actions_background_eraser_32"), 60, 20,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    pictura::PictureView* view = window_->activeView();
+    QVERIFY(view != nullptr);
+    QVERIFY(pictura::create_document(*view, 60, 20, QStringLiteral("rgb"), 32, 0xffffffu, false,
+                                     72.0, false));
+    QCOMPARE(view->document_depth_bits(), 32);
+    window_->setActiveTool(pictura::ToolId::Move);
+    window_->actionsPanel()->refresh();
+    QVERIFY(window_->actionsPanel()->playActionForTest(actionId));
+    int guard = 0;
+    while (window_->actionsPanel()->isPlaying() && guard++ < 100) {
+        window_->actionsPanel()->advancePlaybackForTest();
+    }
+    QVERIFY(!window_->actionsPanel()->isPlaying());
+    QVERIFY2(!window_->actionsPanel()->lastErrorForTest().isEmpty(),
+             "a Background Eraser stroke is refused on a 32-bit document");
 }
 
 void ActionsToolsTest::magicEraserRecordsAndReplays()

@@ -23,6 +23,7 @@
 #include "type_fonts.h"
 #include "warp_text_dialog.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QTimer>
 #include <QtGui/QAction>
 #include <QtWidgets/QCheckBox>
@@ -151,6 +152,7 @@ private slots:
     void warpTextRecordsAndReplays();
     void findReplaceRecordsAndReplays();
     void styleOperationsRecordAndReplay();
+    void truncatedDefaultsLeaveOutputsAlone();
 
 private:
     QString startRecordingAction(const QString& setName, const QString& actionName);
@@ -238,6 +240,31 @@ void ActionsTypeTest::playAction(const QString& actionId)
     QVERIFY2(!window_->actionsPanel()->isPlaying(), "playback should finish");
     QVERIFY2(window_->actionsPanel()->lastErrorForTest().isEmpty(),
              qPrintable(window_->actionsPanel()->lastErrorForTest()));
+}
+
+void ActionsTypeTest::truncatedDefaultsLeaveOutputsAlone()
+{
+    pictura::type_api::TypeSpec spec{};
+    spec.font = QStringLiteral("Liberation Sans");
+    spec.character = pictura::type_api::defaultCharacterSetting();
+    spec.paragraph = pictura::type_api::defaultParagraphSetting();
+    QByteArray bytes =
+        QByteArray::fromBase64(pictura::type_action::encodeDefaults(spec).toLatin1());
+    QVERIFY(bytes.size() > 8);
+    bytes.chop(8);
+    const QString truncated = QString::fromLatin1(bytes.toBase64());
+
+    QString font = QStringLiteral("Keep Font");
+    pictura::CharacterSetting character = pictura::type_api::defaultCharacterSetting();
+    character.size = 123.0;
+    character.color = 0xff112233u;
+    pictura::ParagraphSetting paragraph = pictura::type_api::defaultParagraphSetting();
+    paragraph.justify = 2;
+    QVERIFY(!pictura::type_action::decodeDefaults(truncated, font, character, paragraph));
+    QCOMPARE(font, QStringLiteral("Keep Font"));
+    QCOMPARE(character.size, 123.0);
+    QCOMPARE(character.color, 0xff112233u);
+    QCOMPARE(paragraph.justify, 2);
 }
 
 void ActionsTypeTest::newTypeLayerRecordsAndReplays()

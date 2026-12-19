@@ -4,6 +4,7 @@
 #include "tool_services.h"
 
 #include <QtCore/QDataStream>
+#include <QtCore/QIODevice>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonValue>
 
@@ -370,8 +371,9 @@ bool decodeDefaults(const QString& encoded, QString& font, CharacterSetting& cha
     if (version != 1) {
         return false;
     }
-    character = type_api::defaultCharacterSetting();
-    paragraph = type_api::defaultParagraphSetting();
+    QString decodedFont;
+    CharacterSetting decodedCharacter = type_api::defaultCharacterSetting();
+    ParagraphSetting decodedParagraph = type_api::defaultParagraphSetting();
     qint32 leadingMode = 0;
     qint32 kerningMode = 0;
     qint32 kerningValue = 0;
@@ -384,41 +386,49 @@ bool decodeDefaults(const QString& encoded, QString& font, CharacterSetting& cha
     qint32 hyphenPre = 0;
     qint32 hyphenPost = 0;
     qint32 hyphenLimit = 0;
-    in >> font >> character.font_style >> character.size >> leadingMode
-        >> character.leading_value >> kerningMode >> kerningValue >> character.tracking
-        >> character.horizontal_scale >> character.vertical_scale >> character.baseline_shift
-        >> character.tsume >> antiAlias >> color >> character.all_caps >> character.small_caps
-        >> character.superscript >> character.subscript >> character.underline
-        >> character.strikethrough >> character.fractional_widths >> character.faux_bold
-        >> character.faux_italic >> character.standard_ligatures
-        >> character.contextual_alternates >> character.discretionary_ligatures
-        >> character.swash >> character.oldstyle >> character.stylistic_alternates
-        >> character.titling_alternates >> character.ornaments >> character.ordinals
-        >> character.fractions >> character.language >> character.vertical_roman_alignment;
-    in >> justify >> paragraph.word_spacing_min >> paragraph.word_spacing_desired
-        >> paragraph.word_spacing_max >> paragraph.letter_spacing_min
-        >> paragraph.letter_spacing_desired >> paragraph.letter_spacing_max
-        >> paragraph.glyph_spacing_min >> paragraph.glyph_spacing_desired
-        >> paragraph.glyph_spacing_max >> paragraph.start_indent >> paragraph.end_indent
-        >> paragraph.first_line_indent >> paragraph.space_before >> paragraph.space_after
-        >> paragraph.hanging >> paragraph.hyphenate >> direction >> composer
-        >> paragraph.auto_leading >> hyphenWordSize >> hyphenPre >> hyphenPost
-        >> hyphenLimit >> paragraph.hyphenation_zone >> paragraph.hyphenate_caps;
+    in >> decodedFont >> decodedCharacter.font_style >> decodedCharacter.size >> leadingMode
+        >> decodedCharacter.leading_value >> kerningMode >> kerningValue
+        >> decodedCharacter.tracking >> decodedCharacter.horizontal_scale
+        >> decodedCharacter.vertical_scale >> decodedCharacter.baseline_shift
+        >> decodedCharacter.tsume >> antiAlias >> color >> decodedCharacter.all_caps
+        >> decodedCharacter.small_caps >> decodedCharacter.superscript
+        >> decodedCharacter.subscript >> decodedCharacter.underline
+        >> decodedCharacter.strikethrough >> decodedCharacter.fractional_widths
+        >> decodedCharacter.faux_bold >> decodedCharacter.faux_italic
+        >> decodedCharacter.standard_ligatures >> decodedCharacter.contextual_alternates
+        >> decodedCharacter.discretionary_ligatures >> decodedCharacter.swash
+        >> decodedCharacter.oldstyle >> decodedCharacter.stylistic_alternates
+        >> decodedCharacter.titling_alternates >> decodedCharacter.ornaments
+        >> decodedCharacter.ordinals >> decodedCharacter.fractions >> decodedCharacter.language
+        >> decodedCharacter.vertical_roman_alignment;
+    in >> justify >> decodedParagraph.word_spacing_min >> decodedParagraph.word_spacing_desired
+        >> decodedParagraph.word_spacing_max >> decodedParagraph.letter_spacing_min
+        >> decodedParagraph.letter_spacing_desired >> decodedParagraph.letter_spacing_max
+        >> decodedParagraph.glyph_spacing_min >> decodedParagraph.glyph_spacing_desired
+        >> decodedParagraph.glyph_spacing_max >> decodedParagraph.start_indent
+        >> decodedParagraph.end_indent >> decodedParagraph.first_line_indent
+        >> decodedParagraph.space_before >> decodedParagraph.space_after
+        >> decodedParagraph.hanging >> decodedParagraph.hyphenate >> direction >> composer
+        >> decodedParagraph.auto_leading >> hyphenWordSize >> hyphenPre >> hyphenPost
+        >> hyphenLimit >> decodedParagraph.hyphenation_zone >> decodedParagraph.hyphenate_caps;
     if (in.status() != QDataStream::Ok) {
         return false;
     }
-    character.leading_mode = leadingMode;
-    character.kerning_mode = kerningMode;
-    character.kerning_value = kerningValue;
-    character.anti_alias = antiAlias;
-    character.color = color;
-    paragraph.justify = justify;
-    paragraph.direction = direction;
-    paragraph.composer = composer;
-    paragraph.hyphenate_word_size = hyphenWordSize;
-    paragraph.hyphenate_pre = hyphenPre;
-    paragraph.hyphenate_post = hyphenPost;
-    paragraph.hyphen_limit = hyphenLimit;
+    decodedCharacter.leading_mode = leadingMode;
+    decodedCharacter.kerning_mode = kerningMode;
+    decodedCharacter.kerning_value = kerningValue;
+    decodedCharacter.anti_alias = antiAlias;
+    decodedCharacter.color = color;
+    decodedParagraph.justify = justify;
+    decodedParagraph.direction = direction;
+    decodedParagraph.composer = composer;
+    decodedParagraph.hyphenate_word_size = hyphenWordSize;
+    decodedParagraph.hyphenate_pre = hyphenPre;
+    decodedParagraph.hyphenate_post = hyphenPost;
+    decodedParagraph.hyphen_limit = hyphenLimit;
+    font = decodedFont;
+    character = decodedCharacter;
+    paragraph = decodedParagraph;
     return true;
 }
 

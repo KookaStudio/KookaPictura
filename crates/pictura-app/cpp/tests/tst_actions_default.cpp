@@ -28,6 +28,7 @@
 #include "tool_options.h"
 #include "tools.h"
 
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "api/history_api.h"
 #include "api/layers_api.h"
@@ -1220,6 +1221,23 @@ void ActionsDefaultTest::blurToolRecordsAndReplays()
     playAction(actionId);
     QVERIFY2(panel->lastErrorForTest().isEmpty(), qPrintable(panel->lastErrorForTest()));
     QCOMPARE(view->sample_argb(18, 32), recordedPixel);
+
+    while (frame.activeDocumentIndex() >= 0) {
+        frame.closeDocument(frame.activeDocumentIndex(), false);
+    }
+    QVERIFY(frame.newDocument(QStringLiteral("ReplayBlur16"), 64, 64, QStringLiteral("rgb"), 8,
+                              QStringLiteral("white")));
+    view = frame.activeView();
+    QVERIFY(view != nullptr);
+    QVERIFY(pictura::create_document(*view, 64, 64, QStringLiteral("rgb"), 16, 0xffffffu, false,
+                                     72.0, false));
+    QCOMPARE(view->document_depth_bits(), 16);
+    frame.setActiveTool(pictura::ToolId::Move);
+    QCoreApplication::processEvents();
+    panel->refresh();
+    playAction(actionId);
+    QVERIFY2(!panel->lastErrorForTest().isEmpty(),
+             "a Focus stroke recorded on 8-bit is refused on a 16-bit document");
 }
 
 void ActionsDefaultTest::gradientRecordsAndReplays()
