@@ -30,7 +30,7 @@ public:
     void sortBy(int sort);
 
 signals:
-    void colorsEdited(const QVector<QRgb>& colors);
+    void colorEdited(int index, QRgb color);
     void addRequested(QRgb color);
     void deleteRequested(int index);
     void sortRequested(int sort);

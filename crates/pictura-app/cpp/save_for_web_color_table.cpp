@@ -131,7 +131,7 @@ void ColorTableWidget::editSelected(const QColor& color)
     colors_[index] = qRgba(color.red(), color.green(), color.blue(), qAlpha(previous));
     rebuild();
     selectIndex(index);
-    emit colorsEdited(colors_);
+    emit colorEdited(index, colors_[index]);
 }
 
 void ColorTableWidget::deleteSelected()

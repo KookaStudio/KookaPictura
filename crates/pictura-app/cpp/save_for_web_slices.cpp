@@ -10,11 +10,13 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QSet>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 #include <QtGui/QColor>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -155,14 +157,28 @@ QString templateName(const QString& pattern, const QString& document, const QStr
 
 bool safeOutputPath(const QString& path)
 {
-    return !QFileInfo(path).isSymLink() && !output_path_protected(path);
+    const QFileInfo target(path);
+    return !target.isSymLink() && (!target.exists() || target.isFile())
+        && !output_path_protected(path);
 }
 
-bool writeOutput(const QString& path, const QByteArray& data)
+bool writeOutput(const QString& path, const QByteArray& data, bool replace)
 {
-    ProtectedOutput file(path);
-    return !data.isEmpty() && safeOutputPath(path) && file.open(QIODevice::WriteOnly)
-        && file.write(data) == data.size() && file.commit();
+    if (data.isEmpty() || !safeOutputPath(path)) {
+        return false;
+    }
+    if (replace) {
+        ProtectedOutput file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size()
+            && file.commit();
+    }
+    QTemporaryFile file(QFileInfo(path).absoluteDir().filePath(QStringLiteral(".pictura-export-XXXXXX")));
+    if (!file.open() || file.write(data) != data.size() || !file.flush()
+        || !safeOutputPath(path) || !file.rename(path)) {
+        return false;
+    }
+    file.setAutoRemove(false);
+    return true;
 }
 
 QString percentPath(const QString& path)
@@ -312,20 +328,31 @@ const WebSettings& SaveForWebDialog::currentSettings(int pane) const
     return effectiveSettings(pane, selectedKey());
 }
 
-WebSettings& SaveForWebDialog::editSettings(int pane)
+void SaveForWebDialog::editSelectedSettings(
+    int pane, const std::function<void(WebSettings&, const ExportSlice*)>& edit)
 {
-    const int key = settingsKey(selectedKey());
-    if (key == noSelection) {
-        return panes_[pane];
+    const auto rows = selectedRows();
+    if (rows.isEmpty()) {
+        edit(panes_[pane], nullptr);
+        return;
     }
+    QSet<int> edited;
     auto& options = slicePanes_[pane];
-    auto found = options.find(key);
-    if (found == options.end()) {
-        WebSettings settings = panes_[pane];
-        settings.packed.clear();
-        found = options.insert(key, settings);
+    for (int row : rows) {
+        const auto& slice = exportSlices_.at(row);
+        const int key = settingsKey(slice.userIndex);
+        if (edited.contains(key)) {
+            continue;
+        }
+        edited.insert(key);
+        auto found = options.find(key);
+        if (found == options.end()) {
+            WebSettings fallback = panes_[pane];
+            fallback.packed.clear();
+            found = options.insert(key, fallback);
+        }
+        edit(found.value(), key < 0 ? nullptr : &slice);
     }
-    return found.value();
 }
 
 void SaveForWebDialog::copySettingsToSelection(int pane, const WebSettings& settings)
@@ -467,22 +494,9 @@ QVector<SlicePlacement> SaveForWebDialog::buildSliceCells(
 bool SaveForWebDialog::exportSlices(const QString& path, int format, bool selectedOnly,
                                     const QString& title) const
 {
-    QVector<ExportSlice> slices;
-    if (selectedOnly) {
-        for (int row : selectedRows()) {
-            slices.append(exportSlices_.at(row));
-        }
-    } else {
-        slices = exportSlices_;
-    }
-    if (slices.isEmpty()) {
-        return false;
-    }
     const QString base = QFileInfo(path).completeBaseName();
-    auto cells = buildSliceCells(slices, original_.size(), sized().size(), base, suffix());
-    if (cells.isEmpty()) {
-        return false;
-    }
+    auto cells = buildSliceCells(exportSlices_, original_.size(), sized().size(),
+                                 base, suffix());
     QSet<QString> used{QStringLiteral("spacer.gif")};
     const QString date = QDate::currentDate().toString(Qt::ISODate);
     for (SlicePlacement& cell : cells) {
@@ -497,6 +511,18 @@ bool SaveForWebDialog::exportSlices(const QString& path, int format, bool select
             name.chop(dotExtension.size());
         }
         cell.name = uniqueName(safeComponent(name, outputSettings_) + dotExtension, used);
+    }
+    if (selectedOnly) {
+        QSet<int> numbers;
+        for (int row : selectedRows()) {
+            numbers.insert(exportSlices_.at(row).number);
+        }
+        cells.erase(std::remove_if(cells.begin(), cells.end(), [&](const SlicePlacement& cell) {
+            return !numbers.contains(cell.number);
+        }), cells.end());
+    }
+    if (cells.isEmpty()) {
+        return false;
     }
     return writeSliceOutput(path, format, cells, title, outputSettings_);
 }
@@ -524,19 +550,28 @@ bool SaveForWebDialog::writeSliceOutput(const QString& path, int format,
     }
     const bool wantImages = format != SaveOptimizedDialog::HtmlOnly;
     const bool wantHtml = format != SaveOptimizedDialog::ImagesOnly;
+    QStringList destinations;
     if (wantHtml && !safeOutputPath(path)) {
         return false;
+    }
+    if (wantHtml) {
+        destinations.append(QFileInfo(path).absoluteFilePath());
     }
     auto allowedImage = [&](const QString& name) {
         return !name.isEmpty() && !name.contains(u'/') && !name.contains(u'\\')
             && QFileInfo(images.filePath(name)).absoluteFilePath() != QFileInfo(path).absoluteFilePath()
             && safeOutputPath(images.filePath(name));
     };
-    if (wantImages && (!wantHtml || !output.tileBackground)
-        && std::any_of(cells.cbegin(), cells.cend(), [&](const SlicePlacement& cell) {
-            return !cell.noImage && !allowedImage(cell.name);
-        })) {
-        return false;
+    if (wantImages && (!wantHtml || !output.tileBackground)) {
+        for (const SlicePlacement& cell : cells) {
+            if (cell.noImage) {
+                continue;
+            }
+            if (!allowedImage(cell.name)) {
+                return false;
+            }
+            destinations.append(images.absoluteFilePath(cell.name));
+        }
     }
 
     QSet<QString> used{QStringLiteral("spacer.gif")};
@@ -574,8 +609,11 @@ bool SaveForWebDialog::writeSliceOutput(const QString& path, int format,
         }
     }
     if (!backgroundName.isEmpty()) {
-        if (wantImages && !allowedImage(backgroundName)) {
-            return false;
+        if (wantImages) {
+            if (!allowedImage(backgroundName)) {
+                return false;
+            }
+            destinations.append(images.absoluteFilePath(backgroundName));
         }
         backgroundPath = percentPath(folder.isEmpty() ? backgroundName : folder + u'/' + backgroundName);
     }
@@ -600,10 +638,36 @@ bool SaveForWebDialog::writeSliceOutput(const QString& path, int format,
         }
         markup = web_slice_html(std::move(rustCells), image.width(), image.height(), title, folder,
                                 markupSettings(output, backgroundPath), rawMetadata_);
-        if (wantImages && markup.needs_spacer && !allowedImage(QStringLiteral("spacer.gif"))) {
+        if (wantImages && markup.needs_spacer) {
+            const QString spacer = QStringLiteral("spacer.gif");
+            if (!allowedImage(spacer)) {
+                return false;
+            }
+            destinations.append(images.absoluteFilePath(spacer));
+        }
+    }
+
+    QStringList existing;
+    for (const QString& destinationPath : destinations) {
+        if (QFileInfo::exists(destinationPath)) {
+            existing.append(destinationPath);
+        }
+    }
+    if (!existing.isEmpty()) {
+        QMessageBox confirm(QMessageBox::Question, tr("Replace Existing Export Files"),
+                            tr("Replace %n existing output file(s)?", nullptr, existing.size()),
+                            QMessageBox::Yes | QMessageBox::Cancel,
+                            parentWidget());
+        confirm.setTextFormat(Qt::PlainText);
+        confirm.setDetailedText(existing.join(u'\n'));
+        confirm.setDefaultButton(QMessageBox::Cancel);
+        if (confirm.exec() != QMessageBox::Yes) {
             return false;
         }
     }
+    const auto write = [&](const QString& target, const QByteArray& data) {
+        return writeOutput(target, data, existing.contains(QFileInfo(target).absoluteFilePath()));
+    };
 
     if (wantImages && !QDir().mkpath(images.absolutePath())) {
         return false;
@@ -637,22 +701,22 @@ bool SaveForWebDialog::writeSliceOutput(const QString& path, int format,
                 data = encodeWebImage(image.copy(bounds), options);
             }
             data = embedWebMetadata(data, webSuffix(settings), rawMetadata_, metadataLevel_);
-            if (!writeOutput(images.filePath(cell.name), data)) {
+            if (!write(images.filePath(cell.name), data)) {
                 return false;
             }
         }
     }
-    if (wantImages && !backgroundData.isEmpty() && !writeOutput(images.filePath(backgroundName), backgroundData)) {
+    if (wantImages && !backgroundData.isEmpty() && !write(images.filePath(backgroundName), backgroundData)) {
         return false;
     }
-    if (wantImages && markup.needs_spacer && !writeOutput(images.filePath(QStringLiteral("spacer.gif")), spacerGif())) {
+    if (wantImages && markup.needs_spacer && !write(images.filePath(QStringLiteral("spacer.gif")), spacerGif())) {
         return false;
     }
     if (!wantHtml) {
         return true;
     }
     const QByteArray html(markup.html.data(), qsizetype(markup.html.size()));
-    return writeOutput(path, html);
+    return write(path, html);
 }
 
 bool saveForWebFromView(QWidget* parent, PictureView* view, const QString& documentName,

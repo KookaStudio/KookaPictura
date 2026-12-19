@@ -13,11 +13,14 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtGui/QAction>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTabBar>
@@ -150,6 +153,10 @@ private slots:
     void unslicedSave();
     void perSliceOptimization();
     void selectedSlicesOnly();
+    void multiSliceControlPreservesOtherOptions();
+    void paletteEditsApplyToSelectedSlices();
+    void selectedExportsKeepStableNames();
+    void declinedOverwriteKeepsFiles();
     void linkedSlicesShareIndexedPass();
     void autoSlicesShareOptimization();
     void webSnapChangesPalette();
@@ -803,6 +810,115 @@ void SaveForWebTest::selectedSlicesOnly()
     const QByteArray html = fileBytes(path);
     QVERIFY(html.contains("left:32px"));
     QVERIFY(!html.contains("subset_01"));
+}
+
+void SaveForWebTest::multiSliceControlPreservesOtherOptions()
+{
+    pictura::SaveForWebDialog dialog(picture());
+    dialog.setExportSlices(twoSlices());
+    auto* slices = child<QListWidget>(dialog, "saveForWebSlices");
+    auto* format = child<QComboBox>(dialog, "saveForWebFormat");
+    auto* quality = child<QSpinBox>(dialog, "saveForWebQuality");
+    QVERIFY(slices && format && quality);
+
+    slices->setCurrentRow(0);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Jpeg);
+    slices->setCurrentRow(1);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Png24);
+    slices->setCurrentRow(0);
+    slices->selectAll();
+    quality->setValue(17);
+
+    slices->setCurrentRow(1);
+    QCOMPARE(format->currentIndex(), int(pictura::SaveForWebDialog::Png24));
+    slices->setCurrentRow(0);
+    QCOMPARE(quality->value(), 17);
+}
+
+void SaveForWebTest::paletteEditsApplyToSelectedSlices()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    pictura::SaveForWebDialog dialog(picture());
+    auto* format = child<QComboBox>(dialog, "saveForWebFormat");
+    auto* slices = child<QListWidget>(dialog, "saveForWebSlices");
+    QVERIFY(slices && format);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Png8);
+    child<QCheckBox>(dialog, "saveForWebTransparency")->setChecked(false);
+    const QString palette = dir.filePath(QStringLiteral("table.act"));
+    QVERIFY(dialog.saveColorTableForTest(palette));
+    dialog.setExportSlices(twoSlices());
+    slices->selectAll();
+    QVERIFY(dialog.loadColorTableForTest(palette));
+    dialog.editSwatchForTest(0, QColor(1, 2, 3));
+
+    const QString path = dir.filePath(QStringLiteral("palettes.html"));
+    QVERIFY(dialog.exportSlices(path, 1, false, QStringLiteral("palettes")));
+    const QImage left(dir.filePath(QStringLiteral("images/palettes_01.png")));
+    const QImage right(dir.filePath(QStringLiteral("images/palettes_02.png")));
+    QVERIFY(!left.isNull() && !right.isNull());
+    QCOMPARE(left.color(0), qRgb(1, 2, 3));
+    QCOMPARE(right.color(0), qRgb(1, 2, 3));
+    QVERIFY(left != right);
+}
+
+void SaveForWebTest::selectedExportsKeepStableNames()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    pictura::SaveForWebDialog dialog(picture());
+    auto* format = child<QComboBox>(dialog, "saveForWebFormat");
+    auto* slices = child<QListWidget>(dialog, "saveForWebSlices");
+    QVERIFY(slices && format);
+    format->setCurrentIndex(pictura::SaveForWebDialog::Png24);
+    auto cells = twoSlices();
+    cells[0].name = cells[1].name = QStringLiteral("product");
+    dialog.setExportSlices(cells);
+    const QString firstPage = dir.filePath(QStringLiteral("first.html"));
+    const QString secondPage = dir.filePath(QStringLiteral("second.html"));
+    const QString firstImage = dir.filePath(QStringLiteral("images/product.png"));
+
+    slices->setCurrentRow(0);
+    QVERIFY(dialog.exportSlices(firstPage, 0, true, QStringLiteral("first")));
+    const QByteArray firstBytes = fileBytes(firstImage);
+    QVERIFY(!firstBytes.isEmpty());
+
+    slices->setCurrentRow(1);
+    QVERIFY(dialog.exportSlices(secondPage, 0, true, QStringLiteral("second")));
+    QCOMPARE(fileBytes(firstImage), firstBytes);
+    QVERIFY(QFile::exists(dir.filePath(QStringLiteral("images/product_2.png"))));
+    QVERIFY(fileBytes(firstPage).contains("images/product.png"));
+    QVERIFY(fileBytes(secondPage).contains("images/product_2.png"));
+}
+
+void SaveForWebTest::declinedOverwriteKeepsFiles()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    pictura::SaveForWebDialog dialog(picture());
+    child<QComboBox>(dialog, "saveForWebFormat")
+        ->setCurrentIndex(pictura::SaveForWebDialog::Png24);
+    dialog.setExportSlices(twoSlices());
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("images")));
+    const QString path = dir.filePath(QStringLiteral("replace.html"));
+    const QString second = dir.filePath(QStringLiteral("images/replace_02.png"));
+    QFile existing(second);
+    QVERIFY(existing.open(QIODevice::WriteOnly));
+    QCOMPARE(existing.write("existing"), qint64(8));
+    existing.close();
+
+    bool asked = false;
+    QTimer::singleShot(0, &dialog, [&] {
+        if (auto* message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            asked = true;
+            message->reject();
+        }
+    });
+    QVERIFY(!dialog.exportSlices(path, 0, false, QStringLiteral("replace")));
+    QVERIFY(asked);
+    QCOMPARE(fileBytes(second), QByteArray("existing"));
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("images/replace_01.png"))));
+    QVERIFY(!QFile::exists(path));
 }
 
 void SaveForWebTest::linkedSlicesShareIndexedPass()

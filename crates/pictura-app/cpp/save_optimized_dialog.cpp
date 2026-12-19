@@ -71,7 +71,8 @@ SaveOptimizedDialog::SaveOptimizedDialog(const QString& defaultPath, QWidget* pa
     connect(browse, &QPushButton::clicked, this, [this] {
         const QString chosen = QFileDialog::getSaveFileName(
             this, QStringLiteral("Save Optimized As"), path_->text(),
-            QStringLiteral("HTML (*.html);;Images (*.gif *.jpg *.png *.wbmp)"));
+            QStringLiteral("HTML (*.html);;Images (*.gif *.jpg *.png *.wbmp)"),
+            nullptr, QFileDialog::DontConfirmOverwrite);
         if (!chosen.isEmpty()) {
             path_->setText(chosen);
         }

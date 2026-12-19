@@ -30,6 +30,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <type_traits>
 #include <utility>
 
 namespace pictura {
@@ -340,43 +341,57 @@ void SaveForWebDialog::buildUi()
     right->addWidget(buttons);
     root->addLayout(right);
 
-    const auto changedEncoding = [this]() {
-        {
+    enum class PaletteUpdate { Keep, Requantize, Reset };
+    const auto bindSetting = [this](auto* widget, auto signal, auto field,
+                                    PaletteUpdate palette = PaletteUpdate::Keep) {
+        using Value = std::decay_t<decltype(WebSettings{}.*field)>;
+        connect(widget, signal, this, [this, field, palette](Value value) {
+            editSelectedSettings(activePane_, [=](WebSettings& settings, const ExportSlice*) {
+                settings.*field = value;
+                if (palette != PaletteUpdate::Keep) {
+                    settings.packed.clear();
+                }
+                if (palette == PaletteUpdate::Reset) {
+                    settings.custom.clear();
+                    settings.mappedTransparency = false;
+                }
+            });
             const QSignalBlocker block(preset_);
             preset_->setCurrentIndex(0);
+            remember();
+            refresh();
+        });
+    };
+    bindSetting(format_, &QComboBox::currentIndexChanged, &WebSettings::format);
+    bindSetting(reduction_, &QComboBox::currentIndexChanged, &WebSettings::reduction,
+                PaletteUpdate::Reset);
+    bindSetting(dither_, &QComboBox::currentIndexChanged, &WebSettings::dither,
+                PaletteUpdate::Reset);
+    bindSetting(colors_, &QSpinBox::valueChanged, &WebSettings::colors, PaletteUpdate::Reset);
+    bindSetting(ditherAmount_, &QSpinBox::valueChanged, &WebSettings::ditherAmount,
+                PaletteUpdate::Reset);
+    bindSetting(webSnap_, &QSpinBox::valueChanged, &WebSettings::webSnap, PaletteUpdate::Requantize);
+    bindSetting(transparency_, &QCheckBox::toggled, &WebSettings::transparency, PaletteUpdate::Reset);
+    bindSetting(interlaced_, &QCheckBox::toggled, &WebSettings::interlaced);
+    bindSetting(matte_, &QComboBox::currentIndexChanged, &WebSettings::matte,
+                PaletteUpdate::Requantize);
+    bindSetting(quality_, &QSpinBox::valueChanged, &WebSettings::quality);
+    bindSetting(progressive_, &QCheckBox::toggled, &WebSettings::progressive);
+    bindSetting(optimized_, &QCheckBox::toggled, &WebSettings::optimizedJpeg);
+    bindSetting(pngTransparency_, &QCheckBox::toggled, &WebSettings::pngTransparency);
+    bindSetting(wbmpDither_, &QComboBox::currentIndexChanged, &WebSettings::wbmpDither);
+    bindSetting(wbmpAmount_, &QSpinBox::valueChanged, &WebSettings::wbmpAmount);
+    connect(resample_, &QComboBox::currentIndexChanged, this, [this] {
+        for (auto& pane : panes_) {
+            pane.packed.clear();
         }
-        storeActive();
-        remember();
+        for (auto& options : slicePanes_) {
+            for (auto& settings : options) {
+                settings.packed.clear();
+            }
+        }
         refresh();
-    };
-    const auto changed = [this, changedEncoding]() {
-        editSettings(activePane_).packed.clear();
-        editSettings(activePane_).packedWidth = 0;
-        editSettings(activePane_).packedHeight = 0;
-        changedEncoding();
-    };
-    const auto changedReduction = [this, changed]() {
-        editSettings(activePane_).custom.clear();
-        editSettings(activePane_).mappedTransparency = false;
-        changed();
-    };
-    connect(format_, &QComboBox::currentIndexChanged, this, changedEncoding);
-    for (QComboBox* combo : {matte_, resample_}) {
-        connect(combo, &QComboBox::currentIndexChanged, this, changed);
-    }
-    connect(wbmpDither_, &QComboBox::currentIndexChanged, this, changedEncoding);
-    connect(reduction_, &QComboBox::currentIndexChanged, this, changedReduction);
-    connect(dither_, &QComboBox::currentIndexChanged, this, changedReduction);
-    for (QSpinBox* box : {quality_, wbmpAmount_}) {
-        connect(box, &QSpinBox::valueChanged, this, changedEncoding);
-    }
-    connect(colors_, &QSpinBox::valueChanged, this, changedReduction);
-    connect(ditherAmount_, &QSpinBox::valueChanged, this, changedReduction);
-    connect(webSnap_, &QSpinBox::valueChanged, this, changed);
-    for (QCheckBox* box : {interlaced_, progressive_, optimized_, pngTransparency_}) {
-        connect(box, &QCheckBox::toggled, this, changedEncoding);
-    }
-    connect(transparency_, &QCheckBox::toggled, this, changedReduction);
+    });
     connect(tabs_, &QTabBar::currentChanged, this, [this]() {
         if (tabs_->currentIndex() != 3 && activePane_ != 1) {
             activePane_ = 1;
@@ -419,8 +434,7 @@ void SaveForWebDialog::buildUi()
         height_->setValue(qMax(1, qRound(original_.height() * p / 100.0)));
         refresh();
     });
-    connect(colorTable_, &ColorTableWidget::colorsEdited, this,
-            [this](const QVector<QRgb>& colors) { onColorsEdited(colors); });
+    connect(colorTable_, &ColorTableWidget::colorEdited, this, &SaveForWebDialog::onColorEdited);
     connect(colorTable_, &ColorTableWidget::addRequested, this,
             [this](QRgb color) { onAddColor(color); });
     connect(colorTable_, &ColorTableWidget::deleteRequested, this,
@@ -456,35 +470,21 @@ void SaveForWebDialog::applyPreset(int index)
     for (QWidget* w : fields) {
         w->blockSignals(false);
     }
-    editSettings(activePane_).custom.clear();
-    editSettings(activePane_).packed.clear();
-    editSettings(activePane_).packedWidth = 0;
-    editSettings(activePane_).packedHeight = 0;
-    editSettings(activePane_).mappedTransparency = false;
-    storeActive();
+    WebSettings settings = currentSettings(activePane_);
+    settings.format = p.format;
+    if (p.colors > 0) {
+        settings.colors = p.colors;
+        settings.dither = p.dither;
+    }
+    if (p.quality > 0) {
+        settings.quality = p.quality;
+    }
+    settings.custom.clear();
+    settings.packed.clear();
+    settings.mappedTransparency = false;
+    copySettingsToSelection(activePane_, settings);
     remember();
     refresh();
-}
-
-void SaveForWebDialog::storeActive()
-{
-    WebSettings s = currentSettings(activePane_);
-    s.format = format_->currentIndex();
-    s.reduction = reduction_->currentIndex();
-    s.colors = colors_->value();
-    s.dither = dither_->currentIndex();
-    s.ditherAmount = ditherAmount_->value();
-    s.webSnap = webSnap_->value();
-    s.transparency = transparency_->isChecked();
-    s.interlaced = interlaced_->isChecked();
-    s.matte = matte_->currentIndex();
-    s.quality = quality_->value();
-    s.progressive = progressive_->isChecked();
-    s.optimizedJpeg = optimized_->isChecked();
-    s.pngTransparency = pngTransparency_->isChecked();
-    s.wbmpDither = wbmpDither_->currentIndex();
-    s.wbmpAmount = wbmpAmount_->value();
-    copySettingsToSelection(activePane_, s);
 }
 
 void SaveForWebDialog::storeMetadataLevel()
@@ -581,10 +581,19 @@ QImage SaveForWebDialog::sized() const
         .convertToFormat(QImage::Format_RGBA8888);
 }
 
+WebSettings SaveForWebDialog::previewSettings(int pane) const
+{
+    WebSettings options = currentSettings(pane);
+    if (options.packedSource != optimizationBounds(QSize(width_->value(), height_->value()))) {
+        options.packed.clear();
+    }
+    return options;
+}
+
 QByteArray SaveForWebDialog::encodedForPane(int pane) const
 {
     const QImage image = optimizationImage();
-    const WebSettings& options = currentSettings(pane);
+    const WebSettings options = previewSettings(pane);
     return embedWebMetadata(encodeWebImage(image, options), webSuffix(options),
                             rawMetadata_, metadataLevel_);
 }
@@ -675,7 +684,7 @@ void SaveForWebDialog::refresh()
 
 void SaveForWebDialog::syncColorTable()
 {
-    const QByteArray packed = quantizeWebImage(optimizationImage(), currentSettings(activePane_));
+    const QByteArray packed = quantizeWebImage(optimizationImage(), previewSettings(activePane_));
     colorTable_->setColors(paletteFromPacked(packed));
 }
 
@@ -704,7 +713,6 @@ bool SaveForWebDialog::eventFilter(QObject* watched, QEvent* event)
 
 void SaveForWebDialog::repopulate()
 {
-    storeActive();
     const int active = activePane_ == 0 ? 1 : activePane_;
     const WebSettings base = currentSettings(active);
     for (int pane = 1; pane < 4; ++pane) {
@@ -714,106 +722,101 @@ void SaveForWebDialog::repopulate()
     refresh();
 }
 
-void SaveForWebDialog::onColorsEdited(const QVector<QRgb>& colors)
+void SaveForWebDialog::editPalettes(
+    const std::function<bool(QByteArray&, WebSettings&, QSize)>& edit)
 {
-    WebSettings& settings = editSettings(activePane_);
-    const QImage image = optimizationImage();
-    QByteArray packed = quantizeWebImage(image, settings);
-    if (packed.size() < 2) {
-        return;
-    }
-    const int n = (int(quint8(packed[0])) << 8) | int(quint8(packed[1]));
-    if (n < 1 || packed.size() < 2 + n * 4 || colors.size() < n) {
-        return;
-    }
-    for (int i = 0; i < n; ++i) {
-        const QRgb color = colors[i];
-        const int at = 2 + i * 4;
+    const QImage full = sized();
+    editSelectedSettings(activePane_, [&](WebSettings& settings, const ExportSlice* slice) {
+        if (settings.format != Gif && settings.format != Png8) {
+            return;
+        }
+        QRect bounds = slice ? scaledSlice(*slice, full.size()) : full.rect();
+        if (bounds.isEmpty()) {
+            bounds = full.rect();
+        }
+        const QImage image = bounds == full.rect() ? full : full.copy(bounds);
+        WebSettings source = settings;
+        if (source.packedSource != bounds) {
+            source.packed.clear();
+        }
+        QByteArray packed = quantizeWebImage(image, source);
+        if (packed.isEmpty() || !edit(packed, settings, image.size())) {
+            return;
+        }
+        settings.custom = paletteFromPacked(packed);
+        settings.locked.clear();
+        settings.packed = std::move(packed);
+        settings.packedWidth = image.width();
+        settings.packedHeight = image.height();
+        settings.packedSource = bounds;
+    });
+    refresh();
+}
+
+void SaveForWebDialog::onColorEdited(int index, QRgb color)
+{
+    editPalettes([=](QByteArray& packed, WebSettings&, QSize) {
+        const auto palette = paletteFromPacked(packed);
+        if (index < 0 || index >= palette.size()) {
+            return false;
+        }
+        const int at = 2 + index * 4;
         packed[at] = char(qRed(color));
         packed[at + 1] = char(qGreen(color));
         packed[at + 2] = char(qBlue(color));
-        packed[at + 3] = char(qAlpha(color));
-    }
-    settings.packed = packed;
-    settings.packedWidth = image.width();
-    settings.packedHeight = image.height();
-    settings.packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
-    settings.custom = colors;
-    settings.locked.clear();
-    refresh();
+        return true;
+    });
 }
 
 void SaveForWebDialog::onAddColor(QRgb color)
 {
-    if (editSettings(activePane_).locked.size() >= 256) {
-        return;
-    }
-    editSettings(activePane_).locked.append(color);
-    editSettings(activePane_).custom.clear();
-    editSettings(activePane_).packed.clear();
-    editSettings(activePane_).packedWidth = 0;
-    editSettings(activePane_).packedHeight = 0;
-    editSettings(activePane_).mappedTransparency = false;
+    editSelectedSettings(activePane_, [=](WebSettings& settings, const ExportSlice*) {
+        if ((settings.format == Gif || settings.format == Png8) && settings.locked.size() < 256) {
+            settings.locked.append(color);
+            settings.custom.clear();
+            settings.packed.clear();
+            settings.mappedTransparency = false;
+        }
+    });
     refresh();
 }
 
 void SaveForWebDialog::onDeleteColor(int index)
 {
-    const QVector<QRgb> colors = colorTable_->colors();
-    if (index < 0 || index >= colors.size()) {
+    if (index < 0 || index >= colorTable_->colors().size()) {
         return;
     }
-    const QImage image = optimizationImage();
-    const QByteArray packed = quantizeWebImage(image, currentSettings(activePane_));
-    const QByteArray deleted = fromRust(
-        web_palette_delete(bytesOf(packed), image.width(), image.height(), index));
-    if (deleted.isEmpty()) {
-        return;
-    }
-    editSettings(activePane_).packed = deleted;
-    editSettings(activePane_).packedWidth = image.width();
-    editSettings(activePane_).packedHeight = image.height();
-    editSettings(activePane_).packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
-    editSettings(activePane_).custom = paletteFromPacked(deleted);
-    editSettings(activePane_).locked.clear();
-    refresh();
+    editPalettes([=](QByteArray& packed, WebSettings&, QSize size) {
+        packed = fromRust(web_palette_delete(bytesOf(packed), size.width(), size.height(), index));
+        return !packed.isEmpty();
+    });
 }
 
 void SaveForWebDialog::onSortColors(int sort)
 {
-    const QImage image = optimizationImage();
-    const QByteArray packed = quantizeWebImage(image, currentSettings(activePane_));
-    const QByteArray sorted = fromRust(
-        web_palette_sort(bytesOf(packed), image.width(), image.height(), sort));
-    if (sorted.isEmpty()) {
-        return;
-    }
-    editSettings(activePane_).packed = sorted;
-    editSettings(activePane_).packedWidth = image.width();
-    editSettings(activePane_).packedHeight = image.height();
-    editSettings(activePane_).packedSource = optimizationBounds(QSize(width_->value(), height_->value()));
-    editSettings(activePane_).custom = paletteFromPacked(sorted);
-    editSettings(activePane_).locked.clear();
-    refresh();
+    editPalettes([=](QByteArray& packed, WebSettings&, QSize size) {
+        packed = fromRust(web_palette_sort(bytesOf(packed), size.width(), size.height(), sort));
+        return !packed.isEmpty();
+    });
 }
 
 void SaveForWebDialog::onTransparency(int index, bool transparent)
 {
-    QVector<QRgb> colors = colorTable_->colors();
-    if (index < 0 || index >= colors.size()) {
-        return;
-    }
-    for (int i = 0; i < colors.size(); ++i) {
-        const QRgb color = colors[i];
-        if (transparent) {
-            colors[i] = qRgba(qRed(color), qGreen(color), qBlue(color),
-                              i == index ? 0 : 255);
-        } else if (i == index) {
-            colors[i] = qRgba(qRed(color), qGreen(color), qBlue(color), 255);
+    editPalettes([=](QByteArray& packed, WebSettings& settings, QSize) {
+        const auto palette = paletteFromPacked(packed);
+        if (index < 0 || index >= palette.size()) {
+            return false;
         }
-    }
-    editSettings(activePane_).mappedTransparency = transparent;
-    onColorsEdited(colors);
+        if (transparent) {
+            for (int i = 0; i < palette.size(); ++i) {
+                packed[2 + i * 4 + 3] = char(i == index ? 0 : 255);
+            }
+        } else {
+            packed[2 + index * 4 + 3] = char(255);
+        }
+        settings.mappedTransparency = transparent;
+        return true;
+    });
 }
 
 void SaveForWebDialog::onLoadColorTable()
@@ -947,12 +950,14 @@ bool SaveForWebDialog::loadColorTableForTest(const QString& path)
         }
         colors = paletteFromPacked(packed);
     }
-    editSettings(activePane_).custom = colors;
-    editSettings(activePane_).locked.clear();
-    editSettings(activePane_).packed.clear();
-    editSettings(activePane_).packedWidth = 0;
-    editSettings(activePane_).packedHeight = 0;
-    editSettings(activePane_).mappedTransparency = true;
+    editSelectedSettings(activePane_, [&](WebSettings& settings, const ExportSlice*) {
+        if (settings.format == Gif || settings.format == Png8) {
+            settings.custom = colors;
+            settings.locked.clear();
+            settings.packed.clear();
+            settings.mappedTransparency = true;
+        }
+    });
     refresh();
     return true;
 }

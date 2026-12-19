@@ -13,6 +13,8 @@
 #include <QtCore/QList>
 #include <QtCore/QRect>
 
+#include <functional>
+
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -93,13 +95,13 @@ private:
     void refresh();
     void remember() const;
     void restore();
-    void storeActive();
     void applySettingsToWidgets(const WebSettings& settings);
     void setActivePane(int pane);
     void repopulate();
     QByteArray encodedForPane(int pane) const;
     void syncColorTable();
-    void onColorsEdited(const QVector<QRgb>& colors);
+    void onColorEdited(int index, QRgb color);
+    void editPalettes(const std::function<bool(QByteArray&, WebSettings&, QSize)>& edit);
     void onAddColor(QRgb color);
     void onDeleteColor(int index);
     void onSortColors(int sort);
@@ -114,12 +116,14 @@ private:
     int settingsKey(int key) const;
     const WebSettings& effectiveSettings(int pane, int key) const;
     const WebSettings& currentSettings(int pane) const;
-    WebSettings& editSettings(int pane);
+    void editSelectedSettings(
+        int pane, const std::function<void(WebSettings&, const ExportSlice*)>& edit);
     void copySettingsToSelection(int pane, const WebSettings& settings);
     void linkSelectedSlices();
     void unlinkSlices(bool all);
     QRect scaledSlice(const ExportSlice& slice, const QSize& target) const;
     QImage optimizationImage() const;
+    WebSettings previewSettings(int pane) const;
     QRect optimizationBounds(const QSize& size) const;
     bool writeSliceOutput(const QString& path, int format, const QVector<SlicePlacement>& cells,
                           const QString& title, const WebOutputSettings& output) const;
