@@ -1,6 +1,7 @@
 #include "brush_preset_picker.h"
 #include "preset_store.h"
 
+#include "../icons.h"
 #include "../paint_tip.h"
 #include "../theme.h"
 #include "../tools.h"
@@ -254,13 +255,13 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
     top->setColumnStretch(1, 1);
     outer->addLayout(top);
 
-    eraserControls_ = new QWidget(this);
-    auto* controls = new QGridLayout(eraserControls_);
+    tipControls_ = new QWidget(this);
+    auto* controls = new QGridLayout(tipControls_);
     controls->setContentsMargins(0, 0, 0, 0);
     const auto tipField = [&](int row, const QString& text, const QString& name, int min,
                               int max, const QString& suffix, void (PaintOptions::*setter)(int)) {
-        auto* label = new QLabel(text, eraserControls_);
-        auto* field = new QSpinBox(eraserControls_);
+        auto* label = new QLabel(text, tipControls_);
+        auto* field = new QSpinBox(tipControls_);
         field->setObjectName(name);
         field->setRange(min, max);
         field->setSuffix(suffix);
@@ -274,38 +275,59 @@ BrushPresetPicker::BrushPresetPicker(ToolController* controller, QWidget* parent
         });
         return field;
     };
-    eraserSpacing_ = tipField(0, tr("Spacing:"), QStringLiteral("brushPickerEraserSpacing"),
-                              1, 1000, QStringLiteral("%"), &PaintOptions::setSpacing);
-    eraserAngle_ = tipField(1, tr("Angle:"), QStringLiteral("brushPickerEraserAngle"),
-                            -180, 180, QStringLiteral("°"), &PaintOptions::setTipAngle);
-    eraserRoundness_ = tipField(2, tr("Roundness:"), QStringLiteral("brushPickerEraserRoundness"),
-                                0, 100, QStringLiteral("%"), &PaintOptions::setRoundness);
+    spacing_ = tipField(0, tr("Spacing:"), QStringLiteral("brushPickerEraserSpacing"),
+                        1, 1000, QStringLiteral("%"), &PaintOptions::setSpacing);
+    angle_ = tipField(1, tr("Angle:"), QStringLiteral("brushPickerEraserAngle"),
+                      -180, 180, QStringLiteral("°"), &PaintOptions::setTipAngle);
+    roundness_ = tipField(2, tr("Roundness:"), QStringLiteral("brushPickerEraserRoundness"),
+                          0, 100, QStringLiteral("%"), &PaintOptions::setRoundness);
 
     const QStringList choices{tr("Off"), tr("Pen Pressure"), tr("Stylus Wheel")};
-    eraserSizeControl_ = new QComboBox(eraserControls_);
-    eraserSizeControl_->setObjectName(QStringLiteral("optionsBackgroundEraseSizeControl"));
-    eraserSizeControl_->addItems(choices);
-    eraserToleranceControl_ = new QComboBox(eraserControls_);
-    eraserToleranceControl_->setObjectName(QStringLiteral("optionsBackgroundEraseToleranceControl"));
-    eraserToleranceControl_->addItems(choices);
-    auto* sizeControlLabel = new QLabel(tr("Size Control:"), eraserControls_);
-    auto* toleranceControlLabel = new QLabel(tr("Tolerance Control:"), eraserControls_);
-    sizeControlLabel->setBuddy(eraserSizeControl_);
-    toleranceControlLabel->setBuddy(eraserToleranceControl_);
+    sizeControl_ = new QComboBox(tipControls_);
+    sizeControl_->setObjectName(QStringLiteral("optionsBackgroundEraseSizeControl"));
+    sizeControl_->addItems(choices);
+    toleranceControl_ = new QComboBox(tipControls_);
+    toleranceControl_->setObjectName(QStringLiteral("optionsBackgroundEraseToleranceControl"));
+    toleranceControl_->addItems(choices);
+    auto* sizeControlLabel = new QLabel(tr("Size Control:"), tipControls_);
+    toleranceLabel_ = new QLabel(tr("Tolerance Control:"), tipControls_);
+    sizeControlLabel->setBuddy(sizeControl_);
+    toleranceLabel_->setBuddy(toleranceControl_);
     controls->addWidget(sizeControlLabel, 3, 0);
-    controls->addWidget(eraserSizeControl_, 3, 1);
-    controls->addWidget(toleranceControlLabel, 4, 0);
-    controls->addWidget(eraserToleranceControl_, 4, 1);
-    outer->addWidget(eraserControls_);
-    connect(eraserSizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
-        if (!updating_ && controller_) {
+    controls->addWidget(sizeControl_, 3, 1);
+    sizePressureWarning_ = new QLabel(tipControls_);
+    sizePressureWarning_->setObjectName(QStringLiteral("brushPickerSizePressureWarning"));
+    sizePressureWarning_->setToolTip(tr("Pen pressure is not available on this device"));
+    sizePressureWarning_->setAccessibleName(sizePressureWarning_->toolTip());
+    sizePressureWarning_->setAlignment(Qt::AlignCenter);
+    sizePressureWarning_->hide();
+    controls->addWidget(sizePressureWarning_, 3, 2);
+    controls->addWidget(toleranceLabel_, 4, 0);
+    controls->addWidget(toleranceControl_, 4, 1);
+    outer->addWidget(tipControls_);
+    connect(sizeControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
+        if (updating_) {
+            return;
+        }
+        updateSizePressureWarning();
+        if (!controller_) {
+            return;
+        }
+        if (controller_->activeTool() == ToolId::MixerBrush && paint_) {
+            BrushDynamics d = paint_->dynamics();
+            d.sizeControl = value == 1 ? 2 : value == 2 ? 4 : 0;
+            if (d.sizeControl != 0) {
+                d.shapeEnabled = true;
+            }
+            paint_->setDynamics(d);
+        } else {
             auto* group = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser);
             auto options = group->get();
             options.sizeControl = value;
             group->set(options);
         }
     });
-    connect(eraserToleranceControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
+    connect(toleranceControl_, &QComboBox::currentIndexChanged, this, [this](int value) {
         if (!updating_ && controller_) {
             auto* group = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser);
             auto options = group->get();
@@ -571,6 +593,22 @@ void BrushPresetPicker::applyPreset(int index)
     grid_->setCurrentRow(index);
 }
 
+void BrushPresetPicker::updateSizePressureWarning()
+{
+    if (!sizePressureWarning_) {
+        return;
+    }
+    const bool pressureMode = sizeControl_ && sizeControl_->currentIndex() != 0;
+    const bool unsupported = pressureMode && controller_ && !controller_->hasTabletPressure();
+    const QPixmap warning = icon(QStringLiteral("layercomps.warning")).pixmap(QSize(16, 16));
+    if (!warning.isNull()) {
+        sizePressureWarning_->setPixmap(warning);
+    } else {
+        sizePressureWarning_->setText(QStringLiteral("!"));
+    }
+    sizePressureWarning_->setVisible(unsupported);
+}
+
 void BrushPresetPicker::sync()
 {
     if (!paint_) {
@@ -578,15 +616,25 @@ void BrushPresetPicker::sync()
     }
     updating_ = true;
     const bool eraser = controller_ && controller_->activeTool() == ToolId::BackgroundEraser;
-    eraserControls_->setVisible(eraser);
+    const bool mixer = controller_ && controller_->activeTool() == ToolId::MixerBrush;
+    tipControls_->setVisible(eraser || mixer);
+    toleranceLabel_->setVisible(eraser);
+    toleranceControl_->setVisible(eraser);
+    current_->setVisible(!mixer);
+    grid_->setVisible(!mixer);
     grid_->setFixedHeight((eraser ? 3 : 8) * (kCell + 6) + 8);
+    if (eraser || mixer) {
+        spacing_->setValue(paint_->spacing());
+        angle_->setValue(paint_->tipAngle());
+        roundness_->setValue(paint_->roundness());
+    }
     if (eraser) {
-        eraserSpacing_->setValue(paint_->spacing());
-        eraserAngle_->setValue(paint_->tipAngle());
-        eraserRoundness_->setValue(paint_->roundness());
         const auto options = controller_->optionsFor<BackgroundEraseGroup>(ToolId::BackgroundEraser)->get();
-        eraserSizeControl_->setCurrentIndex(options.sizeControl);
-        eraserToleranceControl_->setCurrentIndex(options.toleranceControl);
+        sizeControl_->setCurrentIndex(options.sizeControl);
+        toleranceControl_->setCurrentIndex(options.toleranceControl);
+    } else if (mixer) {
+        const int control = paint_->dynamics().sizeControl;
+        sizeControl_->setCurrentIndex(control == 2 ? 1 : control == 4 ? 2 : 0);
     }
     const int size = paint_->size();
     size_->setValue(size);
@@ -597,6 +645,7 @@ void BrushPresetPicker::sync()
     hardness_->setValue(paint_->hardness());
     hardnessSlider_->setValue(paint_->hardness());
     updating_ = false;
+    updateSizePressureWarning();
 
     // The tip at a size that fits the preview, crossed at its centre as CS6's is.
     const int edge = preview_->width();

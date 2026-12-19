@@ -17,6 +17,7 @@ mod brush_tip;
 pub(super) mod clone_overlay;
 pub(super) mod fills;
 mod imp;
+mod mixer;
 mod patterns;
 
 use super::eyedropper_sample::sample_argb_scoped;
@@ -24,6 +25,7 @@ use super::qobject::PictureView;
 use brush_tip::intern_brush_tip;
 use clone_overlay::*;
 use imp::*;
+use mixer::*;
 use patterns::*;
 
 #[cxx_qt::bridge]
@@ -223,6 +225,7 @@ pub mod ffi {
         fn begin_mixer_brush(
             view: Pin<&mut PictureView>,
             reservoir: u32,
+            sampled_load: &QImage,
             tip: &PaintTip,
             wet: i32,
             load: i32,
@@ -237,6 +240,8 @@ pub mod ffi {
         /// (`0xAARRGGBB`), or 0 without one. Read before `end_paint` to carry
         /// the brush into the next stroke.
         fn mixer_reservoir(view: &PictureView) -> u32;
+        fn mixer_sampled_load(view: &PictureView) -> QImage;
+        fn sample_mixer_load(view: Pin<&mut PictureView>, x: i32, y: i32, size: i32) -> QImage;
 
         /// Begin a Clone Stamp stroke painting what lies at `(offset_x,
         /// offset_y)` from each pixel, snapshotted now, through the Clone

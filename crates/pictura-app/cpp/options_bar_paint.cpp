@@ -291,11 +291,11 @@ void OptionsBar::refreshDocumentFacts()
     }
 }
 
-// CS6's Mixer Brush bar: the brush tip, the Current Brush Load swatch (Load /
-// Clean), the after-stroke Load and Clean toggles, the Wet/Load/Mix preset
-// menu, Wet, Load, Mix, Flow, and Sample All Layers.
-// ponytail: Load Solid Colors Only is not wired (#540); the CC bar's icon
-// toggles, 0% field and brush angle are not modelled.
+// CS6's Mixer Brush bar: the tool picker, brush tip, brush settings, Current
+// Brush Load swatch (Load / Clean), after-stroke Load/Clean toggles, the
+// Wet/Load/Mix preset menu, Wet, Load, Mix, Flow, more options, panel settings,
+// Angle, Roundness, Sample All Layers, and the target toggle.
+// ponytail: the CC bar's 0% field and exact wet/clean icon glyphs are not modelled.
 QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
 {
     auto* page = new QWidget(stack_);
@@ -304,18 +304,36 @@ QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
     layout->addWidget(toolButton(id, page));
     addBrushTipFields(layout, page);
 
+    auto* brushSettings = new QToolButton(page);
+    brushSettings->setObjectName(QStringLiteral("optionsMixerBrushSettings"));
+    brushSettings->setIcon(icon(QStringLiteral("window.panels.brushes")));
+    brushSettings->setIconSize(QSize(20, 20));
+    brushSettings->setToolTip(QCoreApplication::translate("PicturaUi", "Brush settings"));
+    brushSettings->setAccessibleName(brushSettings->toolTip());
+    brushSettings->setAutoRaise(true);
+    layout->addWidget(brushSettings);
+    connect(brushSettings, &QToolButton::clicked, this,
+            [this, brushSettings] { brushPicker()->popUpUnder(brushSettings); });
+
     auto* load = new QToolButton(page);
     load->setObjectName(QStringLiteral("optionsMixerLoad"));
     load->setPopupMode(QToolButton::InstantPopup);
     load->setIconSize(QSize(20, 20));
     load->setToolTip(QCoreApplication::translate("PicturaUi", "Current brush load"));
+    load->setAccessibleName(load->toolTip());
     auto* loadMenu = new QMenu(load);
     QAction* loadBrush = loadMenu->addAction(QCoreApplication::translate("PicturaUi", "Load Brush"));
+    loadBrush->setObjectName(QStringLiteral("optionsMixerLoadBrush"));
     QAction* cleanBrush = loadMenu->addAction(QCoreApplication::translate("PicturaUi", "Clean Brush"));
+    cleanBrush->setObjectName(QStringLiteral("optionsMixerCleanBrush"));
+    QAction* solidLoad = loadMenu->addAction(QCoreApplication::translate("PicturaUi", "Load Solid Colors Only"));
+    solidLoad->setObjectName(QStringLiteral("optionsMixerSolidLoad"));
+    solidLoad->setCheckable(true);
     load->setMenu(loadMenu);
     layout->addWidget(load);
 
     const MixerOptions initial = controller_ ? mixer_->get() : MixerOptions{};
+    solidLoad->setChecked(initial.solidLoad);
     const auto update = [this](auto edit) {
         if (controller_) {
             MixerOptions o = mixer_->get();
@@ -323,10 +341,13 @@ QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
             mixer_->set(o);
         }
     };
-    // The reservoir lives in the Mixer options; this replaces just that field.
+    connect(solidLoad, &QAction::toggled, this,
+            [update](bool on) { update([on](MixerOptions& o) { o.solidLoad = on; }); });
+    // Foreground and menu loads replace the sampled texture.
     const auto setReservoir = [this](const QColor& color) {
         MixerOptions o = mixer_->get();
         o.reservoir = color;
+        o.sampledLoad = QImage();
         mixer_->set(o);
     };
 
@@ -336,6 +357,7 @@ QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
         button->setObjectName(name);
         button->setText(text);
         button->setToolTip(tip);
+        button->setAccessibleName(tip);
         button->setCheckable(true);
         button->setAutoRaise(true);
         button->setChecked(on);
@@ -384,13 +406,88 @@ QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
         layout->addWidget(spins[i]);
     }
 
+    auto* more = new QToolButton(page);
+    more->setObjectName(QStringLiteral("optionsMixerMore"));
+    more->setIcon(icon(QStringLiteral("ellipsis")));
+    more->setIconSize(QSize(20, 20));
+    more->setPopupMode(QToolButton::InstantPopup);
+    more->setAutoRaise(true);
+    more->setToolTip(QCoreApplication::translate("PicturaUi", "More brush load options"));
+    more->setAccessibleName(more->toolTip());
+    more->setMenu(loadMenu);
+    layout->addWidget(more);
+
+    auto* settings = new QToolButton(page);
+    settings->setObjectName(QStringLiteral("optionsMixerSettings"));
+    settings->setIcon(icon(QStringLiteral("crop.cog")));
+    settings->setIconSize(QSize(20, 20));
+    settings->setAutoRaise(true);
+    settings->setToolTip(QCoreApplication::translate("PicturaUi", "Brush panel settings"));
+    settings->setAccessibleName(settings->toolTip());
+    layout->addWidget(settings);
+    connect(settings, &QToolButton::clicked, this,
+            [this] { emit panelToggleRequested(QStringLiteral("brushPanel")); });
+
+    auto* angleField = new NumericField(
+        QCoreApplication::translate("PicturaUi", "Angle:"),
+        numericConfig(-180, 180, 1, 0, QStringLiteral("°"), true,
+                      QStringLiteral("optionsMixerAngle")),
+        page);
+    angleField->setValue(controller_ ? paint_->tipAngle() : 0);
+    layout->addWidget(angleField);
+    auto* roundnessField = new NumericField(
+        QCoreApplication::translate("PicturaUi", "Roundness:"),
+        numericConfig(0, 100, 1, 0, QStringLiteral("%"), true,
+                      QStringLiteral("optionsMixerRoundness")),
+        page);
+    roundnessField->setValue(controller_ ? paint_->roundness() : 100);
+    layout->addWidget(roundnessField);
+    if (controller_) {
+        connect(angleField, &NumericField::valueChanged, this,
+                [this](double v) { paint_->setTipAngle(qRound(v)); });
+        connect(roundnessField, &NumericField::valueChanged, this,
+                [this](double v) { paint_->setRoundness(qRound(v)); });
+        const auto syncTip = [this, angleField, roundnessField] {
+            const QSignalBlocker blockAngle(angleField);
+            const QSignalBlocker blockRoundness(roundnessField);
+            angleField->setValue(paint_->tipAngle());
+            roundnessField->setValue(paint_->roundness());
+        };
+        connect(controller_, &ToolController::brushTipChanged, page, syncTip);
+    }
+
     auto* sampleAll = new QCheckBox(QCoreApplication::translate("PicturaUi", "Sample All Layers"), page);
     sampleAll->setObjectName(QStringLiteral("optionsMixerSampleAll"));
     sampleAll->setToolTip(QCoreApplication::translate("PicturaUi", "Pick up colour from all visible layers"));
     sampleAll->setChecked(initial.sampleAllLayers);
     layout->addWidget(sampleAll);
-    connect(sampleAll, &QCheckBox::toggled, this,
-            [update](bool on) { update([on](MixerOptions& o) { o.sampleAllLayers = on; }); });
+
+    auto* target = new QToolButton(page);
+    target->setObjectName(QStringLiteral("optionsMixerTarget"));
+    target->setIcon(icon(QStringLiteral("curves.target")));
+    target->setIconSize(QSize(20, 20));
+    target->setCheckable(true);
+    target->setAutoRaise(true);
+    target->setChecked(initial.sampleAllLayers);
+    target->setToolTip(QCoreApplication::translate("PicturaUi", "Sample All Layers"));
+    target->setAccessibleName(target->toolTip());
+    layout->addWidget(target);
+
+    const auto applySampleAll = [this, sampleAll, target](bool on) {
+        if (controller_) {
+            MixerOptions o = mixer_->get();
+            if (o.sampleAllLayers != on) {
+                o.sampleAllLayers = on;
+                mixer_->set(o);
+            }
+        }
+        const QSignalBlocker blockBox(sampleAll);
+        const QSignalBlocker blockTarget(target);
+        sampleAll->setChecked(on);
+        target->setChecked(on);
+    };
+    connect(sampleAll, &QCheckBox::toggled, this, applySampleAll);
+    connect(target, &QToolButton::toggled, this, applySampleAll);
 
     // Load and Mix do nothing on a dry canvas: a dry brush neither runs out nor
     // mixes, so they grey out rather than look effective.
@@ -442,6 +539,17 @@ QWidget* OptionsBar::buildMixerBrushPage(ToolId id)
     });
 
     if (controller_) {
+        connect(controller_, &ToolController::mixerReservoirChanged, page,
+                [this, spins, followWet, syncPreset](const QColor&) {
+            const MixerOptions o = mixer_->get();
+            const std::array<int, 4> values = {o.wet, o.load, o.mix, o.flow};
+            for (size_t i = 0; i < spins.size(); ++i) {
+                const QSignalBlocker blocker(spins[i]);
+                spins[i]->setValue(values[i]);
+            }
+            followWet(o.wet);
+            syncPreset(o);
+        });
         load->setIcon(reservoirIcon(mixer_->get().reservoir));
         connect(controller_, &ToolController::mixerReservoirChanged, load,
                 [load](const QColor& paint) { load->setIcon(reservoirIcon(paint)); });

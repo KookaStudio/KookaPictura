@@ -10,7 +10,7 @@ use crate::cxxqt_object::impl_core::{JobBar, Outcome};
 use crate::history::BrushSource;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::QString;
+use cxx_qt_lib::{QImage, QString};
 use ffi::{PaintDynamics, PaintTip};
 use pictura_core::{BitDepth, Channel, ColorMode, Document, PsdRect};
 use pictura_paint::art_history::{ArtHistoryOptions, ArtStyle, STYLE_NAMES};
@@ -91,6 +91,7 @@ pub(super) fn color_replacement_available(mode: &QString) -> bool {
 pub(super) fn begin_mixer_brush(
     view: Pin<&mut PictureView>,
     reservoir: u32,
+    sampled_load: &QImage,
     tip: &PaintTip,
     wet: i32,
     load: i32,
@@ -113,11 +114,28 @@ pub(super) fn begin_mixer_brush(
         mode: paint_mode_from(&mode.to_string()),
         ..tip_config(tip)
     };
+    let load_image = super::mixer::sampled_load_image(sampled_load);
     begin(view, "Mixer Brush Tool", cfg, |doc, path, view| {
-        let sampled = sample_all
-            .then(|| sampled_surface(doc, path, view))
-            .flatten();
-        Stroke::begin_mixer(doc, path, cfg, options, reservoir, sampled).ok()
+        let mut stroke = Stroke::begin_mixer(doc, path, cfg, options, reservoir, None).ok()?;
+        if sample_all && options.wet > 0.0 {
+            if super::super::picture::stored_is_current(doc, view) {
+                let snapshot = doc.composite.buffer().clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    surface_from_composite_rect(&snapshot, rect)
+                });
+            } else {
+                let snapshot = doc.clone();
+                stroke.set_mixer_canvas_source(move |rect| {
+                    pictura_paint::stamp::surface_from_composite(&pictura_render::composite_region(
+                        &snapshot, rect,
+                    ))
+                });
+            }
+        }
+        if let Some(load) = load_image {
+            stroke.set_mixer_sampled_load(load, false);
+        }
+        Some(stroke)
     })
 }
 

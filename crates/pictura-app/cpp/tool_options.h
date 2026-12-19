@@ -6,6 +6,7 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
+#include <QtGui/QImage>
 
 #include <algorithm>
 #include <array>
@@ -50,6 +51,8 @@ struct MixerOptions {
     int mix = 0;
     int flow = 100;
     bool sampleAllLayers = false;
+    bool solidLoad = false;
+    QImage sampledLoad;
     bool loadAfterStroke = false;
     bool cleanAfterStroke = false;
     QColor reservoir = Qt::black;
