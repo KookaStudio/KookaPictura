@@ -54,17 +54,30 @@ impl Bins {
         self.pixels += 1;
     }
 
-    /// `[levels, extras, pixels, cache_level]` and then each plane's counts.
+    /// `[levels, extras, pixels, cache_level, has_original]` and then each
+    /// plane's counts.
+    #[cfg(test)]
     pub(in crate::cxxqt_object) fn encode(&self) -> Vec<u64> {
-        let mut out = Vec::with_capacity(4 + self.planes.len() * self.levels);
+        self.encode_with(None)
+    }
+
+    fn encode_with(&self, original: Option<&Bins>) -> Vec<u64> {
+        let original_planes = original.map_or(0, |bins| bins.planes.len());
+        let mut out = Vec::with_capacity(5 + (self.planes.len() + original_planes) * self.levels);
         out.extend([
             self.levels as u64,
             (self.planes.len() - self.color_planes) as u64,
             self.pixels,
             u64::from(self.cache_level),
+            u64::from(original.is_some()),
         ]);
         for plane in &self.planes {
             out.extend_from_slice(plane);
+        }
+        if let Some(original) = original {
+            for plane in &original.planes {
+                out.extend_from_slice(plane);
+            }
         }
         out
     }
@@ -150,6 +163,19 @@ impl Bins {
                 counts[usize::from(v) * unit] += 1;
             }
         }
+    }
+}
+
+/// The adjusted bins and, while a preview is active, the original bins.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::cxxqt_object) struct Read {
+    pub(in crate::cxxqt_object) adjusted: Bins,
+    pub(in crate::cxxqt_object) original: Option<Bins>,
+}
+
+impl Read {
+    pub(in crate::cxxqt_object) fn encode(&self) -> Vec<u64> {
+        self.adjusted.encode_with(self.original.as_ref())
     }
 }
 

@@ -27,6 +27,7 @@ namespace pictura {
 namespace {
 
 const QColor kNeutral(220, 220, 220);
+const QColor kOriginal(150, 150, 150, 140);
 const QColor kHues[3] = {QColor(230, 90, 90), QColor(90, 220, 90), QColor(90, 130, 240)};
 const QColor kCmykHues[4] = {QColor(90, 220, 220), QColor(220, 90, 220),
                              QColor(230, 220, 90), QColor(120, 120, 150)};
@@ -196,14 +197,30 @@ void HistogramPanel::poll()
 
 void HistogramPanel::land(const QVector<quint64>& data)
 {
+    if (data.size() < 5) {
+        return;
+    }
     levels_ = int(data[0]);
     const int planes = colorPlaneCount() + int(data[1]);
     pixels_ = data[2];
     cacheLevel_ = int(data[3]);
+    previewActive_ = data[4] != 0;
     planes_.resize(planes);
     for (int plane = 0; plane < planes; ++plane) {
-        const qsizetype offset = 4 + qsizetype(plane) * levels_;
+        const qsizetype offset = 5 + qsizetype(plane) * levels_;
         planes_[plane] = data.mid(offset, levels_);
+    }
+    originalPlanes_.clear();
+    if (previewActive_) {
+        const qsizetype base = 5 + qsizetype(planes) * levels_;
+        if (data.size() >= base + qsizetype(planes) * levels_) {
+            originalPlanes_.resize(planes);
+            for (int plane = 0; plane < planes; ++plane) {
+                originalPlanes_[plane] = data.mid(base + qsizetype(plane) * levels_, levels_);
+            }
+        } else {
+            previewActive_ = false;
+        }
     }
     warningButton_->setVisible(cacheLevel_ > 1);
     placeWarning();
@@ -216,6 +233,8 @@ void HistogramPanel::clearData()
     pixels_ = 0;
     cacheLevel_ = 0;
     planes_.clear();
+    originalPlanes_.clear();
+    previewActive_ = false;
     warningButton_->hide();
     histogram_->clear();
     for (HistogramView* plot : channelPlots_) {
@@ -388,6 +407,24 @@ QVector<quint64> HistogramPanel::composite() const
     return sum;
 }
 
+QVector<quint64> HistogramPanel::originalComposite() const
+{
+    QVector<quint64> sum(levels_, 0);
+    const int count = std::min(compositePlaneCount(), int(originalPlanes_.size()));
+    for (int plane = 0; plane < count; ++plane) {
+        for (int i = 0; i < levels_; ++i) {
+            sum[i] += originalPlanes_[plane][i];
+        }
+    }
+    return sum;
+}
+
+bool HistogramPanel::hasPreview() const
+{
+    return previewActive_ && originalPlanes_.size() == planes_.size()
+           && originalPlanes_.size() >= colorPlaneCount();
+}
+
 QColor HistogramPanel::channelHue(int plane) const
 {
     if (cmyk()) {
@@ -415,16 +452,30 @@ void HistogramPanel::applyChannel()
         return;
     }
     const int code = channelCode();
+    const bool preview = hasPreview();
     QVector<HistogramView::Series> top;
     if (code == Colors) {
         const int count = std::min(compositePlaneCount(), int(planes_.size()));
         for (int plane = 0; plane < count; ++plane) {
             top.append({display(planes_[plane]), channelHue(plane)});
         }
+        if (preview) {
+            for (int plane = 0; plane < count && plane < originalPlanes_.size(); ++plane) {
+                QColor dim = channelHue(plane);
+                dim.setAlpha(130);
+                top.append({display(originalPlanes_[plane]), dim, true});
+            }
+        }
     } else if (code == RgbComposite) {
         top.append({display(composite()), kNeutral});
+        if (preview) {
+            top.append({display(originalComposite()), kOriginal, true});
+        }
     } else if (code >= 0 && code < planes_.size()) {
         top.append({display(planes_[code]), planeColor(code)});
+        if (preview && code < originalPlanes_.size()) {
+            top.append({display(originalPlanes_[code]), kOriginal, true});
+        }
     }
     histogram_->setSeries(top);
     const int colorPlanes = grayscale() ? 1 : cmyk() ? 4 : 3;
@@ -432,7 +483,12 @@ void HistogramPanel::applyChannel()
         HistogramView* view = channelPlots_[plot];
         view->setVisible(plot < colorPlanes);
         if (plot < colorPlanes) {
-            view->setSeries({{display(planes_[plot]), planeColor(plot)}});
+            QVector<HistogramView::Series> series{
+                {display(planes_[plot]), planeColor(plot)}};
+            if (preview && plot < originalPlanes_.size()) {
+                series.append({display(originalPlanes_[plot]), kOriginal, true});
+            }
+            view->setSeries(series);
         }
     }
     updateStats();
@@ -581,6 +637,15 @@ quint64 HistogramPanel::binForTest(int plane, int level) const
         return 0;
     }
     return display(planes_[plane]).value(level);
+}
+
+quint64 HistogramPanel::originalBinForTest(int plane, int level) const
+{
+    if (!hasPreview() || plane < 0 || plane >= originalPlanes_.size() || level < 0
+        || level > 255) {
+        return 0;
+    }
+    return display(originalPlanes_[plane]).value(level);
 }
 
 bool HistogramPanel::controlsVisibleForTest() const { return controls_->isVisibleTo(this); }

@@ -63,6 +63,8 @@ public:
     quint32 topBinForTest(int level) const;
     // Display-level count of `plane` (red 0 … luminosity 3, extras 4+).
     quint64 binForTest(int plane, int level) const;
+    quint64 originalBinForTest(int plane, int level) const;
+    bool previewActiveForTest() const { return hasPreview(); }
     bool controlsVisibleForTest() const;
     bool sourceVisibleForTest() const;
     bool statisticsVisibleForTest() const;
@@ -104,6 +106,8 @@ private:
     int compositePlaneCount() const;
     QVector<quint32> display(const QVector<quint64>& bins) const;
     QVector<quint64> composite() const;
+    QVector<quint64> originalComposite() const;
+    bool hasPreview() const;
     QColor channelHue(int plane) const;
     QColor planeColor(int plane) const;
 
@@ -131,6 +135,8 @@ private:
     quint64 pixels_ = 0;
     int cacheLevel_ = 0;
     QVector<QVector<quint64>> planes_;
+    QVector<QVector<quint64>> originalPlanes_;
+    bool previewActive_ = false;
     int first_ = -1;
     int last_ = -1;
 };

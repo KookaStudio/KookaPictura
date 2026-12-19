@@ -1,18 +1,24 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QElapsedTimer>
 #include <QtGui/QAction>
 #include <QtGui/QColor>
 #include <QtGui/QMouseEvent>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QMenu>
+#include <QtWidgets/QSlider>
 #include <QtWidgets/QToolButton>
 
+#include "adjustment_dialog.h"
 #include "frame.h"
 #include "localization.h"
 #include "panels/histogram_panel.h"
 #include "panels/layers_panel.h"
+#include "panels/properties_panel.h"
 #include "api/document_bridge.h"
 #include "api/filters_bridge.h"
+#include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 
@@ -52,6 +58,10 @@ private slots:
     void uncachedRefreshPaths();
     void refreshRunsOnWorker();
     void editReturnsToCache();
+    void adjustmentDialogPreviewsBothHistograms();
+    void adjustmentDialogCancelRestoresOriginal();
+    void propertiesEditPreviewsBothHistograms();
+    void propertiesEditCommitAndCancelEndPreview();
 
 private:
     bool openDocument(int size = 16, const QString& mode = QStringLiteral("rgb"));
@@ -63,6 +73,9 @@ private:
     void populateMenu(QMenu& menu);
     void mouse(QEvent::Type type, int level, Qt::MouseButtons buttons);
     QString number(double value, int decimals = 2) const;
+    void waitForPreview();
+    bool setupPropertiesAdjustment(pictura::PropertiesPanel*& properties,
+                                  pictura::LayersPanel*& layers);
 
     pictura::test::ScopedStateHome stateHome_;
     std::unique_ptr<pictura::PicturaMainWindow> window_;
@@ -180,6 +193,51 @@ void HistogramPanelTest::mouse(QEvent::Type type, int level, Qt::MouseButtons bu
 QString HistogramPanelTest::number(double value, int decimals) const
 {
     return pictura::uiNumericLocale().toString(value, 'f', decimals);
+}
+
+void HistogramPanelTest::waitForPreview()
+{
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    QElapsedTimer elapsed;
+    elapsed.start();
+    while (pictura::image_adjust_preview_busy(*view_) && elapsed.elapsed() < 5000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    pictura::image_adjust_preview_poll(*view_);
+    QCoreApplication::processEvents();
+}
+
+bool HistogramPanelTest::setupPropertiesAdjustment(pictura::PropertiesPanel*& properties,
+                                                   pictura::LayersPanel*& layers)
+{
+    if (!openDocument() || !view_->add_adjustment(QStringLiteral("hue-saturation"))) {
+        return false;
+    }
+    properties = window_->findChild<pictura::PropertiesPanel*>(QStringLiteral("propertiesPanel"));
+    layers = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    if (!properties || !layers) {
+        return false;
+    }
+    QString path;
+    for (int i = 0; i < pictura::layers_api::rowCount(*view_); ++i) {
+        const auto row = pictura::layers_api::rowAt(*view_, i);
+        if (row.hasAdjustment) {
+            path = row.path;
+        }
+    }
+    if (path.isEmpty()) {
+        return false;
+    }
+    properties->setView(view_);
+    layers->setView(view_);
+    if (!layers->selectRowForTest(path)) {
+        return false;
+    }
+    view_->set_presented_view(0, 0, 0, 16, 16);
+    properties->refresh();
+    panel_->setViewMode(Mode::Expanded);
+    selectChannel(QStringLiteral("Red"));
+    return properties->pathForTest() == path && reread();
 }
 
 void HistogramPanelTest::compactViewIsDefault()
@@ -632,6 +690,127 @@ void HistogramPanelTest::editReturnsToCache()
     QTRY_COMPARE_WITH_TIMEOUT(panel_->cacheLevelForTest(), 3, 5000);
     QVERIFY(panel_->warningVisibleForTest());
     QCOMPARE(panel_->binForTest(0, 40), panel_->pixelsForTest());
+}
+
+void HistogramPanelTest::adjustmentDialogPreviewsBothHistograms()
+{
+    QVERIFY(openDocument());
+    QVERIFY(fill(qRgba(100, 100, 100, 255)));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+    selectChannel(QStringLiteral("Red"));
+    QCOMPARE(panel_->binForTest(0, 100), quint64(256));
+
+    const auto defaultBlock = pictura::image_adjustment_default(
+        QStringLiteral("hue-saturation"), 0, 0xffffff, false);
+    const QByteArray block(reinterpret_cast<const char*>(defaultBlock.data()),
+                           qsizetype(defaultBlock.size()));
+    auto dialog = pictura::makeAdjustmentDialog(QStringLiteral("hue-saturation"), view_, block,
+                                                QRect(), window_.get());
+    auto* lightness = dialog->findChild<QSlider*>(QStringLiteral("lightnessSlider"));
+    QVERIFY(lightness);
+    lightness->setValue(-100);
+    waitForPreview();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 0), quint64(256), 5000);
+    QCOMPARE(panel_->originalBinForTest(0, 100), quint64(256));
+    QCOMPARE(panel_->originalBinForTest(0, 0), quint64(0));
+    QCOMPARE(panel_->seriesCountForTest(), 2);
+    QCOMPARE(panel_->statForTest(Field::Mean), number(0.0));
+    dialog->reject();
+    QTRY_VERIFY_WITH_TIMEOUT(!panel_->previewActiveForTest(), 5000);
+}
+
+void HistogramPanelTest::adjustmentDialogCancelRestoresOriginal()
+{
+    QVERIFY(openDocument());
+    QVERIFY(fill(qRgba(100, 100, 100, 255)));
+    QVERIFY(reread());
+    panel_->setViewMode(Mode::Expanded);
+    selectChannel(QStringLiteral("Red"));
+
+    const auto defaultBlock = pictura::image_adjustment_default(
+        QStringLiteral("hue-saturation"), 0, 0xffffff, false);
+    const QByteArray block(reinterpret_cast<const char*>(defaultBlock.data()),
+                           qsizetype(defaultBlock.size()));
+    auto dialog = pictura::makeAdjustmentDialog(QStringLiteral("hue-saturation"), view_, block,
+                                                QRect(), window_.get());
+    auto* lightness = dialog->findChild<QSlider*>(QStringLiteral("lightnessSlider"));
+    auto* preview = dialog->findChild<QCheckBox*>(QStringLiteral("adjustmentPreview"));
+    QVERIFY(lightness && preview && preview->isChecked());
+    lightness->setValue(-100);
+    waitForPreview();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 0), quint64(256), 5000);
+
+    preview->setChecked(false);
+    QTRY_VERIFY_WITH_TIMEOUT(!panel_->previewActiveForTest(), 5000);
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 100), quint64(256));
+    QCOMPARE(panel_->binForTest(0, 0), quint64(0));
+
+    preview->setChecked(true);
+    waitForPreview();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 0), quint64(256), 5000);
+
+    dialog->reject();
+    QTRY_VERIFY_WITH_TIMEOUT(!panel_->previewActiveForTest(), 5000);
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 100), quint64(256));
+    QCOMPARE(panel_->binForTest(0, 0), quint64(0));
+}
+
+void HistogramPanelTest::propertiesEditPreviewsBothHistograms()
+{
+    pictura::PropertiesPanel* properties = nullptr;
+    pictura::LayersPanel* layers = nullptr;
+    QVERIFY(setupPropertiesAdjustment(properties, layers));
+    auto* lightness =
+        qobject_cast<QSlider*>(properties->controlForTest(QStringLiteral("lightness")));
+    QVERIFY(lightness);
+    QCOMPARE(panel_->binForTest(0, 255), quint64(256));
+
+    lightness->setValue(-100);
+    QCoreApplication::processEvents();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 0), quint64(256), 5000);
+    QCOMPARE(panel_->originalBinForTest(0, 255), quint64(256));
+    QCOMPARE(panel_->originalBinForTest(0, 0), quint64(0));
+    QCOMPARE(panel_->seriesCountForTest(), 2);
+}
+
+void HistogramPanelTest::propertiesEditCommitAndCancelEndPreview()
+{
+    pictura::PropertiesPanel* properties = nullptr;
+    pictura::LayersPanel* layers = nullptr;
+    QVERIFY(setupPropertiesAdjustment(properties, layers));
+    auto* lightness =
+        qobject_cast<QSlider*>(properties->controlForTest(QStringLiteral("lightness")));
+    QVERIFY(lightness);
+
+    lightness->setValue(-100);
+    QCoreApplication::processEvents();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 0), quint64(256), 5000);
+
+    properties->commitForTest();
+    QTRY_VERIFY_WITH_TIMEOUT(!panel_->previewActiveForTest(), 5000);
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 0), quint64(256));
+    QCOMPARE(panel_->binForTest(0, 255), quint64(0));
+
+    lightness->setValue(100);
+    QCoreApplication::processEvents();
+    QTRY_VERIFY_WITH_TIMEOUT(panel_->previewActiveForTest(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(panel_->binForTest(0, 255), quint64(256), 5000);
+    QCOMPARE(panel_->originalBinForTest(0, 0), quint64(256));
+
+    pictura::adjustment_cancel(*view_);
+    QTRY_VERIFY_WITH_TIMEOUT(!panel_->previewActiveForTest(), 5000);
+    QCOMPARE(panel_->seriesCountForTest(), 1);
+    QCOMPARE(panel_->binForTest(0, 0), quint64(256));
+    QCOMPARE(panel_->binForTest(0, 255), quint64(0));
 }
 
 PICTURA_QT_TEST_MAIN(HistogramPanelTest)

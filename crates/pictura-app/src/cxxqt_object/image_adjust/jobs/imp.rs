@@ -30,6 +30,11 @@ impl AdjustJobs {
     pub(in crate::cxxqt_object) fn cancel(&mut self) {
         self.preview = None;
     }
+
+    /// Whether an adjustment dialog preview is in flight or delivered.
+    pub(in crate::cxxqt_object) fn preview_active(&self) -> bool {
+        self.preview.is_some()
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -376,7 +381,11 @@ pub(super) fn image_adjust_preview_busy(mut view: Pin<&mut PictureView>) -> bool
 pub(super) fn image_adjust_preview_cancel(mut view: Pin<&mut PictureView>) {
     let region = {
         let mut rust = view.as_mut().rust_mut();
-        preview_cancel(&mut rust)
+        let region = preview_cancel(&mut rust);
+        if region.is_some() {
+            rust.session.content_revision = rust.session.content_revision.wrapping_add(1);
+        }
+        region
     };
     let Some(region) = region else {
         return;
