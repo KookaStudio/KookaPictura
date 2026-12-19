@@ -243,14 +243,14 @@ pub fn validate_raw_settings_xmp(packet: &[u8]) -> Result<(), String> {
                 let element_name = element.name();
                 let (namespace, local) = reader.resolver().resolve_element(element_name);
                 if matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == CRS) {
-                    let name = String::from_utf8_lossy(local.as_ref());
+                    let name = String::from_utf8_lossy(local.as_ref().as_bytes());
                     return Err(format!("Raw setting {name} has an unsupported element form"));
                 }
                 for attribute in element.attributes().with_checks(true) {
                     let attribute = attribute.map_err(|_| "Malformed Raw settings attribute".to_string())?;
                     let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
                     if matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == CRS) {
-                        validate_raw_attribute(packet, attribute.key.as_ref(), local.as_ref(), attribute.value.as_ref(), &known, &mut seen)?;
+                        validate_raw_attribute(packet, attribute.key.as_ref().as_bytes(), local.as_ref().as_bytes(), attribute.value.as_ref().as_bytes(), &known, &mut seen)?;
                     }
                 }
             }
