@@ -1,10 +1,12 @@
 #include <QtTest/QtTest>
 
 #include <QtCore/QDateTime>
+#include <QtCore/QFileInfo>
 #include <QtCore/QProcess>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
+#include <QtGui/QAction>
 #include <QtWidgets/QAbstractButton>
 #include <QtGui/QImage>
 #include <QtWidgets/QApplication>
@@ -16,6 +18,7 @@
 #include "api/layers_bridge.h"
 #include "api/transform_api.h"
 #include "api/transform_bridge.h"
+#include "commands.h"
 #include "frame.h"
 #include "dialogs.h"
 #include "multi_file_test_support.h"
@@ -135,6 +138,8 @@ private slots:
     void convertsSharedSource();
     void refusesFailedConversion();
     void conversionTargetsClickedRow();
+    void revealLinkedSourceFolder();
+    void layerMenuLinkedStates();
 
 private:
     test::ScopedStateHome stateHome_;
@@ -716,6 +721,80 @@ void SmartObjectRelinkTest::conversionTargetsClickedRow()
     QCOMPARE(pathFor(view, sharedPath), fileUrl(dest));
     QCOMPARE(pathFor(view, secondPath), fileUrl(dest));
     QVERIFY(pathFor(view, independentPath) != fileUrl(dest));
+}
+
+void SmartObjectRelinkTest::revealLinkedSourceFolder()
+{
+    QTemporaryDir dir;
+    const QString source = dir.filePath(QStringLiteral("source.png"));
+    QVERIFY(saveSolid(source, Qt::blue));
+    auto window = test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(openFixture(*window, dir.filePath(QStringLiteral("host.psd")), source));
+    window->selectLayerPath(sharedPath);
+    pictura::CommandRegistry* registry = window->registry();
+    registry->refresh();
+    QUrl opened;
+    window->setUrlOpenerForTest([&opened](const QUrl& url) { opened = url; });
+    QVERIFY(registry->dispatch(QString::fromLatin1(
+        pictura::command_ids::LayerSmartObjectRevealInFileManager)));
+    window->setUrlOpenerForTest({});
+    QCOMPARE(opened, QUrl::fromLocalFile(QFileInfo(source).absolutePath()));
+}
+
+void SmartObjectRelinkTest::layerMenuLinkedStates()
+{
+    QTemporaryDir dir;
+    const QString source = dir.filePath(QStringLiteral("source.png"));
+    QVERIFY(saveSolid(source, Qt::blue));
+    {
+        auto window = test::makeMainWindow();
+        QVERIFY(window);
+        QVERIFY(openFixture(*window, dir.filePath(QStringLiteral("host.psd")), source));
+        window->selectLayerPath(sharedPath);
+        pictura::CommandRegistry* registry = window->registry();
+        registry->refresh();
+        const auto enabled = [&](const char* command) {
+            QAction* action = registry->action(QString::fromLatin1(command));
+            return action && action->isEnabled();
+        };
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectRevealInFileManager));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectUpdateModified));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectUpdateAllModified));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectInspectLink));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectRelinkToFile));
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectEditContents),
+                 "an external link has no embedded source to edit");
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectConvertToLinked),
+                 "an external link is already linked");
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectConvertToLayers),
+                 "an external link has no embedded source to expand");
+    }
+    {
+        auto window = test::makeMainWindow();
+        QVERIFY(window);
+        QVERIFY(openFixture(*window, dir.filePath(QStringLiteral("embedded.psd")), QString(),
+                            true, 2));
+        window->selectLayerPath(sharedPath);
+        pictura::CommandRegistry* registry = window->registry();
+        registry->refresh();
+        const auto enabled = [&](const char* command) {
+            QAction* action = registry->action(QString::fromLatin1(command));
+            return action && action->isEnabled();
+        };
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectEditContents));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectResetTransform));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectReplaceContents));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectExportContents));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectConvertToLinked));
+        QVERIFY(enabled(pictura::command_ids::LayerSmartObjectConvertToLayers));
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectRevealInFileManager),
+                 "an embedded object has no recorded source folder");
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectUpdateModified),
+                 "an embedded object has no linked source to update");
+        QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectRelinkToFile),
+                 "an embedded object has no external link to relink");
+    }
 }
 
 PICTURA_QT_TEST_MAIN(SmartObjectRelinkTest)

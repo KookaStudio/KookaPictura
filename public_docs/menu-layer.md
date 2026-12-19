@@ -161,13 +161,21 @@ mode.
 |---|---|---|---|
 | Convert to Smart Object | `—` | Converts the selected layer to a smart object. | [Guide](layers.md) |
 | New Smart Object via Copy | `—` | Makes a new smart object from a copy of the layer. | [Guide](layers.md) |
-| Edit Contents | `—` | Opens the smart object's source for editing. | [Guide](layers.md) |
-| Export Contents… | `—` | Writes the smart object's source to a file. | [Guide](layers.md) |
-| Convert to Linked… | `—` | Exports a supported embedded PSD or PSB to a new file and links its shared instances. | [Guide](layers.md) |
+| Reveal in File Manager | `—` | Opens the folder containing a linked smart object's recorded local source. | [Guide](layers.md) |
+| Update Modified Content | `—` | Asks before inspecting the current linked source and offers to update the saved previews. | [Guide](layers.md) |
+| Update All Modified Content | `—` | Repeats the explicit linked-source inspection and update for every linked smart object. | [Guide](layers.md) |
 | Inspect Linked Source… | `—` | Asks before checking the recorded local path and offers to update the saved previews. | [Guide](layers.md) |
-| Replace Contents… | `—` | Replaces the smart object's source. | [Guide](layers.md) |
+| Edit Contents | `—` | Opens the smart object's source for editing. | [Guide](layers.md) |
 | Reset Transform | `—` | Resets the smart object's transform. | [Guide](layers.md) |
+| Relink to File… | `—` | Repairs a supported linked smart object from a chosen compatible file. | [Guide](layers.md) |
+| Relink to Library Graphic… | `—` | Replaces a linked graphic from a library; unavailable outside a library graphic. | [Guide](layers.md) |
+| Replace Contents… | `—` | Replaces the smart object's source. | [Guide](layers.md) |
+| Export Contents… | `—` | Writes the smart object's source to a file. | [Guide](layers.md) |
+| Embed Linked | `—` | Embeds a linked smart object's source in the document. | [Guide](layers.md) |
+| Embed All Linked | `—` | Embeds every linked smart object's source in the document. | [Guide](layers.md) |
+| Convert to Linked… | `—` | Exports a supported embedded PSD or PSB to a new file and links its shared instances. | [Guide](layers.md) |
 | Convert to Layers | `—` | Converts the smart object back to ordinary layers. | [Guide](layers.md) |
+| Rasterize | `—` | Flattens the smart object to pixels. | [Guide](layers.md) |
 
 ## Smart Objects > Stack Mode
 
@@ -301,7 +309,9 @@ These commands appear in the menu but are greyed out for now. They are listed he
 
 - **Layer ▸ Smart Filter ▸ Disable Filter Mask**
 - **Layer ▸ Smart Filter ▸ Delete Filter Mask**
-- **Layer ▸ Smart Objects ▸ Rasterize**
+- **Layer ▸ Smart Objects ▸ Relink to Library Graphic…**
+- **Layer ▸ Smart Objects ▸ Embed Linked**
+- **Layer ▸ Smart Objects ▸ Embed All Linked**
 - **Layer ▸ Video Layers ▸ New Blank Video Layer**
 - **Layer ▸ Video Layers ▸ New Video Layer From File**
 - **Layer ▸ Video Layers ▸ Replace Footage**
@@ -387,12 +397,19 @@ layer.create.clipping.mask
 layer.release.clipping.mask
 layer.smartObject.convertTo
 layer.smartObject.newViaCopy
-layer.smartObject.editContents
-layer.smartObject.exportContents
-layer.smartObject.convertToLinked
+layer.smartObject.revealInFileManager
+layer.smartObject.updateModified
+layer.smartObject.updateAllModified
 layer.smartObject.inspectLink
-layer.smartObject.replaceContents
+layer.smartObject.editContents
 layer.smartObject.resetTransform
+layer.smartObject.relinkToFile
+layer.smartObject.relinkToLibrary
+layer.smartObject.replaceContents
+layer.smartObject.exportContents
+layer.smartObject.embedLinked
+layer.smartObject.embedAllLinked
+layer.smartObject.convertToLinked
 layer.smartObject.convertToLayers
 layer.smart.objects.rasterize
 layer.smart.objects.stack.mode.none

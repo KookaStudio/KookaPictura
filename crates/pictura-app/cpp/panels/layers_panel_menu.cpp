@@ -592,6 +592,7 @@ void LayersPanel::populateRowMenu(QMenu& menu, const QString& path, int color,
         for (const ResolvedRowAction& action : *it) {
             if (action.id == QLatin1String("relinkToFile")) {
                 QAction* relink = menu.addAction(tr("Relink to File…"));
+                relink->setData(QString::fromLatin1(command_ids::LayerSmartObjectRelinkToFile));
                 relink->setEnabled(action.enabled);
                 connect(relink, &QAction::triggered, this, [this, path] {
                     makeRowAnchor(path);
@@ -640,7 +641,9 @@ void LayersPanel::populateRowMenu(QMenu& menu, const QString& path, int color,
             if (!qaction) {
                 continue;
             }
-            if (action.id == QLatin1String("rasterizeType")
+            if (action.id == QLatin1String("newLayer")
+                || action.id == QLatin1String("newGroup")
+                || action.id == QLatin1String("rasterizeType")
                 || action.id == QLatin1String("rasterizeShape")
                 || action.id == QLatin1String("rasterizeLayer")
                 || action.id == QLatin1String("rasterizeStyle")

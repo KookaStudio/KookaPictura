@@ -201,6 +201,13 @@ LayerSmartObjectInspectLink	layer.smartObject.inspectLink
 LayerSmartObjectResetTransform	layer.smartObject.resetTransform
 LayerSmartObjectConvertToLayers	layer.smartObject.convertToLayers
 LayerSmartObjectNewViaCopy	layer.smartObject.newViaCopy
+LayerSmartObjectRevealInFileManager	layer.smartObject.revealInFileManager
+LayerSmartObjectUpdateModified	layer.smartObject.updateModified
+LayerSmartObjectUpdateAllModified	layer.smartObject.updateAllModified
+LayerSmartObjectRelinkToFile	layer.smartObject.relinkToFile
+LayerSmartObjectRelinkToLibrary	layer.smartObject.relinkToLibrary
+LayerSmartObjectEmbedLinked	layer.smartObject.embedLinked
+LayerSmartObjectEmbedAllLinked	layer.smartObject.embedAllLinked
 LayerSmartObjectsStackModeNone	layer.smart.objects.stack.mode.none
 LayerSmartObjectsStackModeEntropy	layer.smart.objects.stack.mode.entropy
 LayerSmartObjectsStackModeKurtosis	layer.smart.objects.stack.mode.kurtosis
@@ -393,6 +400,7 @@ LayerStyleHideAllEffects	layer.layer.style.hide.all.effects
 LayerStyleShowAllEffects	layer.layer.style.show.all.effects
 PanelLayersNewLayer	panel.layers.newLayer
 PanelLayersNewGroup	panel.layers.newGroup
+PanelLayersNewGroupFromLayers	panel.layers.newGroupFromLayers
 PanelLayersMoveUp	panel.layers.moveUp
 PanelLayersMoveDown	panel.layers.moveDown
 PanelLayersEditAdjustment	panel.layers.editAdjustment

@@ -27,16 +27,21 @@ fn unicode(out: &mut Vec<u8>, value: &str) {
 }
 
 fn link_record(
-    data: &mut Vec<u8>, id: &str, vector: bool, version: u32,
-    recorded: Option<&str>, embedded: Option<&[u8]>,
+    data: &mut Vec<u8>,
+    id: &str,
+    vector: bool,
+    version: u32,
+    recorded: Option<&str>,
+    embedded: Option<&[u8]>,
 ) {
-    let (name, filetype) = if embedded.is_some() || recorded.is_some_and(|url| url.ends_with(".psd")) {
-        ("source.psd", b"8BPS")
-    } else if vector {
-        ("missing.pdf", b"PDF ")
-    } else {
-        ("missing.png", b"PNG ")
-    };
+    let (name, filetype) =
+        if embedded.is_some() || recorded.is_some_and(|url| url.ends_with(".psd")) {
+            ("source.psd", b"8BPS")
+        } else if vector {
+            ("missing.pdf", b"PDF ")
+        } else {
+            ("missing.png", b"PNG ")
+        };
     let mut record = if embedded.is_some() { b"liFD" } else { b"liFE" }.to_vec();
     record.extend_from_slice(&version.to_be_bytes());
     record.push(id.len() as u8);
@@ -68,14 +73,22 @@ fn link_record(
 }
 
 pub fn linked_source_fixture_for_test(
-    path: &QString, recorded: &QString, embedded: bool, version: u32, missing_preview: bool,
+    path: &QString,
+    recorded: &QString,
+    embedded: bool,
+    version: u32,
+    missing_preview: bool,
 ) -> bool {
     if !matches!(version, 2..=4) {
         return false;
     }
     let source = if embedded {
         let mut doc = Document::new(4, 4, ColorMode::Rgb, BitDepth::Eight);
-        if doc.composite.edit_data(|data| data[32..48].fill(255)).is_err() {
+        if doc
+            .composite
+            .edit_data(|data| data[32..48].fill(255))
+            .is_err()
+        {
             return false;
         }
         let Ok(bytes) = pictura_codec::write_psd(&doc) else {
@@ -86,7 +99,15 @@ pub fn linked_source_fixture_for_test(
         None
     };
     let recorded = recorded.to_string();
-    fixture(path, false, false, version, Some(&recorded), source.as_deref(), missing_preview)
+    fixture(
+        path,
+        false,
+        false,
+        version,
+        Some(&recorded),
+        source.as_deref(),
+        missing_preview,
+    )
 }
 
 pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bool {
@@ -94,8 +115,13 @@ pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bo
 }
 
 fn fixture(
-    path: &QString, vector: bool, filter: bool, version: u32,
-    recorded: Option<&str>, embedded: Option<&[u8]>, missing_preview: bool,
+    path: &QString,
+    vector: bool,
+    filter: bool,
+    version: u32,
+    recorded: Option<&str>,
+    embedded: Option<&[u8]>,
+    missing_preview: bool,
 ) -> bool {
     const SHARED: &str = "11111111-1111-4111-8111-111111111111";
     const SINGLE: &str = "22222222-2222-4222-8222-222222222222";
@@ -153,7 +179,11 @@ fn fixture(
                     rect,
                     name: format!("Link {}", index + 1),
                     visible: true,
-                    channels: if missing_preview && index == 1 { Vec::new() } else { channels },
+                    channels: if missing_preview && index == 1 {
+                        Vec::new()
+                    } else {
+                        channels
+                    },
                     extra_blocks: vec![LayerBlock {
                         key: *b"SoLd",
                         data: config.into(),

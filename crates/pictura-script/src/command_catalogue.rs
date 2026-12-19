@@ -214,6 +214,9 @@ pub fn modal_ids() -> &'static [&'static str] {
         "layer.smartObject.exportContents",
         "layer.smartObject.convertToLinked",
         "layer.smartObject.inspectLink",
+        "layer.smartObject.relinkToFile",
+        "layer.smartObject.updateModified",
+        "layer.smartObject.updateAllModified",
         "layer.layer.style.blending.options",
         "layer.layer.style.drop.shadow",
         "layer.layer.style.inner.shadow",
@@ -307,8 +310,15 @@ mod tests {
 
     #[test]
     fn linked_source_commands_are_modal() {
-        assert!(modal_ids().contains(&"layer.smartObject.convertToLinked"));
-        assert!(modal_ids().contains(&"layer.smartObject.inspectLink"));
+        for id in [
+            "layer.smartObject.convertToLinked",
+            "layer.smartObject.inspectLink",
+            "layer.smartObject.relinkToFile",
+            "layer.smartObject.updateModified",
+            "layer.smartObject.updateAllModified",
+        ] {
+            assert!(modal_ids().contains(&id), "{id}");
+        }
     }
 
     #[test]

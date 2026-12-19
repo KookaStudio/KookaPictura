@@ -1,15 +1,21 @@
 #include <QtTest/QtTest>
 #include "api/layers_api.h"
 
+#include <QtCore/QPoint>
 #include <QtCore/QStringList>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QAction>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QToolButton>
 
 #include "api/engine_bridge.h"
 #include "commands.h"
 #include "frame.h"
 #include "import_save_coordinator.h"
 #include "panels/layers_panel.h"
+#include "panels/panel_column.h"
+#include "panels/panel_group.h"
 #include "api/layers_bridge.h"
 
 #include "qt_test_support.h"
@@ -46,6 +52,10 @@ private slots:
     void stackModeStateFollowsTheLayer();
     void stackModeRecordsOneState();
     void stackModeRefusalRecordsNothing();
+    void layerSmartObjectsMenuOrder();
+    void smartObjectsMenuStatesAndRasterize();
+    void rowMenuSmartObjectOrder();
+    void panelMenuOffersFullLayersMenu();
 
 private:
     QString makeSmartLayer(pictura::PictureView* view, pictura::LayersPanel* panel);
@@ -103,7 +113,12 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
     QVERIFY2(smart.contains(QStringLiteral("Replace Contents…")), "Replace Contents row");
     QVERIFY2(smart.contains(QStringLiteral("Export Contents…")), "Export Contents row");
     QVERIFY2(smart.contains(QStringLiteral("Relink to File…")), "Relink to File row");
+    QVERIFY2(smart.contains(QStringLiteral("Relink to Library Graphic…")),
+             "Relink to Library Graphic row");
     QVERIFY2(smart.contains(QStringLiteral("Convert to Linked…")), "Convert to Linked row");
+    QVERIFY2(!panel->rowMenuEnabledForTest(QStringLiteral("pixel"),
+                                           QStringLiteral("Relink to Library Graphic…")),
+             "Relink to Library Graphic is a disabled placeholder");
 
     const QStringList pixel = panel->rowMenuTextsForTest(QStringLiteral("pixel"));
     QVERIFY2(!pixel.contains(QStringLiteral("Reset Transform")), "plain pixel omits Reset");
@@ -116,6 +131,8 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
     QVERIFY2(!pixel.contains(QStringLiteral("Export Contents…")),
              "plain pixel omits Export Contents");
     QVERIFY2(!pixel.contains(QStringLiteral("Relink to File…")), "plain pixel omits Relink");
+    QVERIFY2(!pixel.contains(QStringLiteral("Relink to Library Graphic…")),
+             "plain pixel omits Relink to Library Graphic");
     QVERIFY2(!pixel.contains(QStringLiteral("Convert to Linked…")),
              "plain pixel omits Convert to Linked");
     QVERIFY2(pixel.contains(QStringLiteral("Convert to Smart Object")),
@@ -144,6 +161,12 @@ void SmartObjectActionsTest::rowMenuOffersSmartRows()
              "a smart layer enables New Smart Object via Copy");
     QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "an existing smart object disables Convert to Smart Object");
+    QVERIFY2(!panel->rowMenuEnabledForPathForTest(path,
+                                                  QStringLiteral("Relink to Library Graphic…")),
+             "Relink to Library Graphic is a disabled placeholder");
+    QVERIFY(panel->rowMenuToolTipForPathForTest(path,
+                                                 QStringLiteral("Relink to Library Graphic…"))
+                .contains(QStringLiteral("not implemented yet")));
 }
 
 // The contents rows: Convert to Smart Object acts on the row directly, the
@@ -393,6 +416,217 @@ void SmartObjectActionsTest::backgroundRowConvertsToSmartObject()
     panel->refresh();
     QVERIFY2(!panel->rowMenuEnabledForPathForTest(path, QStringLiteral("Convert to Smart Object")),
              "an existing smart object disables Convert to Smart Object");
+}
+
+void SmartObjectActionsTest::layerSmartObjectsMenuOrder()
+{
+    QMenu* menu = window_->registry()->menu(
+        {QStringLiteral("Layer"), QStringLiteral("Smart Objects")});
+    QVERIFY(menu != nullptr);
+    QStringList rows;
+    bool hasStackMode = false;
+    for (QAction* action : menu->actions()) {
+        if (action->isSeparator()) {
+            rows << QStringLiteral("---");
+        } else if (action->menu()) {
+            rows << action->text();
+            if (action->text() == QStringLiteral("Stack Mode")) {
+                hasStackMode = true;
+            }
+        } else {
+            rows << action->text();
+        }
+    }
+    QStringList expected = {
+        QStringLiteral("Convert to Smart Object"),
+        QStringLiteral("New Smart Object via Copy"),
+        QStringLiteral("---"),
+        QStringLiteral("Reveal in File Manager"),
+        QStringLiteral("Update Modified Content"),
+        QStringLiteral("Update All Modified Content"),
+        QStringLiteral("Inspect Linked Source…"),
+        QStringLiteral("Edit Contents"),
+        QStringLiteral("Reset Transform"),
+        QStringLiteral("Relink to File…"),
+        QStringLiteral("Relink to Library Graphic…"),
+        QStringLiteral("Replace Contents…"),
+        QStringLiteral("Export Contents…"),
+        QStringLiteral("---"),
+        QStringLiteral("Embed Linked"),
+        QStringLiteral("Embed All Linked"),
+        QStringLiteral("Convert to Linked…"),
+        QStringLiteral("Convert to Layers"),
+    };
+    if (hasStackMode) {
+        expected << QStringLiteral("---") << QStringLiteral("Stack Mode");
+    }
+    expected << QStringLiteral("Rasterize");
+    QCOMPARE(rows, expected);
+}
+
+void SmartObjectActionsTest::smartObjectsMenuStatesAndRasterize()
+{
+    QVERIFY(window_->newDocument(QStringLiteral("SmartMenuState"), 16, 16,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    pictura::PictureView* view = window_->activeView();
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    pictura::CommandRegistry* registry = window_->registry();
+    QVERIFY(view && panel && registry);
+    const QString path = makeSmartLayer(view, panel);
+    QVERIFY(!path.isEmpty());
+    panel->selectPaths({path}, path);
+    registry->refresh();
+
+    const auto enabled = [&](const char* command) {
+        QAction* action = registry->action(id(command));
+        return action && action->isEnabled();
+    };
+    QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectConvertTo),
+             "an existing smart object cannot convert again");
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectNewViaCopy));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectEditContents));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectResetTransform));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectReplaceContents));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectExportContents));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectConvertToLayers));
+    QVERIFY(enabled(pictura::command_ids::LayerSmartObjectsRasterize));
+    QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectRevealInFileManager),
+             "embedded objects have no recorded source path");
+    QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectUpdateModified),
+             "embedded objects have no linked source to update");
+    QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectUpdateAllModified),
+             "embedded objects have no linked source to update");
+    QVERIFY2(!enabled(pictura::command_ids::LayerSmartObjectRelinkToFile),
+             "embedded objects have no external link to relink");
+    QVERIFY(!enabled(pictura::command_ids::LayerSmartObjectRelinkToLibrary));
+    QVERIFY(!enabled(pictura::command_ids::LayerSmartObjectEmbedLinked));
+    QVERIFY(!enabled(pictura::command_ids::LayerSmartObjectEmbedAllLinked));
+
+    const int before = view->history_count();
+    QVERIFY(registry->dispatch(id(pictura::command_ids::LayerSmartObjectsRasterize)));
+    QCOMPARE(view->history_count(), before + 1);
+    QVERIFY2(view->layer_smart_object_state(path).isEmpty(), "Rasterize consumes the object");
+}
+
+void SmartObjectActionsTest::rowMenuSmartObjectOrder()
+{
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    QVERIFY(panel != nullptr);
+    const QStringList rows = panel->smartRowMenuTextsForTest();
+    const QStringList expectedOrder = {
+        QStringLiteral("Convert to Smart Object"),
+        QStringLiteral("New Smart Object via Copy"),
+        QStringLiteral("Edit Contents"),
+        QStringLiteral("Reset Transform"),
+        QStringLiteral("Relink to File…"),
+        QStringLiteral("Relink to Library Graphic…"),
+        QStringLiteral("Replace Contents…"),
+        QStringLiteral("Export Contents…"),
+        QStringLiteral("Inspect Linked Source…"),
+        QStringLiteral("Convert to Linked…"),
+        QStringLiteral("Convert to Layers"),
+    };
+    int previous = -1;
+    for (const QString& text : expectedOrder) {
+        const int index = rows.indexOf(text);
+        QVERIFY2(index >= 0, qPrintable(text));
+        QVERIFY2(index > previous, qPrintable(text));
+        previous = index;
+    }
+}
+
+void SmartObjectActionsTest::panelMenuOffersFullLayersMenu()
+{
+    const QStringList expected = {
+        QStringLiteral("New Layer…"),
+        QStringLiteral("Copy CSS"),
+        QStringLiteral("Copy SVG"),
+        QStringLiteral("Duplicate Layer…"),
+        QStringLiteral("Delete Layer"),
+        QStringLiteral("Delete Hidden Layers"),
+        QStringLiteral("Quick Export as PNG"),
+        QStringLiteral("Export As…"),
+        QStringLiteral("New Group…"),
+        QStringLiteral("New Group from Layers…"),
+        QStringLiteral("Collapse All Groups"),
+        QStringLiteral("New Artboard…"),
+        QStringLiteral("Artboard from Group…"),
+        QStringLiteral("Artboard from Layers…"),
+        QStringLiteral("Frame from Layers…"),
+        QStringLiteral("Convert to Frame"),
+        QStringLiteral("Lock Layers…"),
+        QStringLiteral("Convert to Smart Object"),
+        QStringLiteral("Edit Contents"),
+        QStringLiteral("Reset Transform"),
+        QStringLiteral("Convert to Layers"),
+        QStringLiteral("Blending Options…"),
+        QStringLiteral("Edit Adjustment…"),
+        QStringLiteral("Create Clipping Mask"),
+        QStringLiteral("Link Layers"),
+        QStringLiteral("Select Linked Layers"),
+        QStringLiteral("Merge Down"),
+        QStringLiteral("Merge Visible"),
+        QStringLiteral("Flatten Image"),
+        QStringLiteral("Animation Options"),
+        QStringLiteral("Panel Options…"),
+    };
+    QCOMPARE(pictura::PanelGroup::menuTextsForPanel(QStringLiteral("layersPanel")), expected);
+
+    QVERIFY(window_->newDocument(QStringLiteral("SmartPanelMenu"), 16, 16,
+                                 QStringLiteral("rgb"), 8, QStringLiteral("white")));
+    pictura::PictureView* view = window_->activeView();
+    auto* panel = window_->findChild<pictura::LayersPanel*>(QStringLiteral("layersPanel"));
+    pictura::CommandRegistry* registry = window_->registry();
+    pictura::PanelColumn* column = window_->columnForPanel(QStringLiteral("layersPanel"));
+    pictura::PanelGroup* group = column ? column->groupForPanel(QStringLiteral("layersPanel"))
+                                        : nullptr;
+    QVERIFY(view && panel && registry && group);
+    column->showPanel(QStringLiteral("layersPanel"), true);
+    QCoreApplication::processEvents();
+    const QString smart = makeSmartLayer(view, panel);
+    QVERIFY(!smart.isEmpty());
+    panel->selectPaths({smart}, smart);
+    panel->refresh();
+    registry->refresh();
+
+    QToolButton* header = group->headerMenuButtonForTest();
+    QVERIFY(header && header->menu());
+    QMenu* menu = header->menu();
+    menu->popup(QPoint(0, 0));
+    QCoreApplication::processEvents();
+    const QStringList live = group->panelMenuTextsForTest();
+    QVERIFY(live.contains(QStringLiteral("Close")));
+    QVERIFY(live.contains(QStringLiteral("Close Tab Group")));
+    QVERIFY2(!group->panelMenuEnabledForTest(QStringLiteral("Convert to Smart Object")),
+             "an existing smart object disables Convert to Smart Object");
+    QVERIFY2(group->panelMenuEnabledForTest(QStringLiteral("Edit Contents")),
+             "a smart object enables Edit Contents");
+    QVERIFY2(group->panelMenuEnabledForTest(QStringLiteral("Reset Transform")),
+             "a smart object enables Reset Transform");
+    QVERIFY2(group->panelMenuEnabledForTest(QStringLiteral("Convert to Layers")),
+             "a smart object enables Convert to Layers");
+    QVERIFY2(group->panelMenuEnabledForTest(QStringLiteral("Blending Options…")),
+             "a smart object enables Blending Options");
+    QVERIFY2(!group->panelMenuEnabledForTest(QStringLiteral("Edit Adjustment…")),
+             "a smart object is not an adjustment layer");
+    QVERIFY2(!group->panelMenuEnabledForTest(QStringLiteral("Copy SVG")),
+             "Copy SVG remains an unimplemented placeholder");
+    QVERIFY(group->panelMenuToolTipForTest(QStringLiteral("Copy SVG"))
+                .contains(QStringLiteral("not implemented yet")));
+    menu->close();
+
+    view->add_layer(-1);
+    panel->refresh();
+    const QString plain = pictura::layers_api::rowAt(*view, 0).path;
+    panel->selectPaths({plain}, plain);
+    registry->refresh();
+    menu->popup(QPoint(0, 0));
+    QCoreApplication::processEvents();
+    QVERIFY2(group->panelMenuEnabledForTest(QStringLiteral("Convert to Smart Object")),
+             "a plain layer enables Convert to Smart Object");
+    QVERIFY2(!group->panelMenuEnabledForTest(QStringLiteral("Edit Contents")),
+             "a plain layer disables Edit Contents");
+    menu->close();
 }
 
 QString SmartObjectActionsTest::makeStackLayer(pictura::LayersPanel* panel,

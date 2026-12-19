@@ -11,6 +11,7 @@
 - [x] 2.2 Stage same-path refresh through existing compatibility and projection checks, update matching instances in one history step per source, and preserve explicit Relink.
 - [x] 2.3 Enforce conservative source and per-instance eligibility; stage usable previews and a locally round-trippable version-4 external record, then export via temporary file and atomic no-replace publication before publishing the document state.
 - [x] 2.4 Wire row eligibility, conversion, inspection, and refresh through the application. Cover unsupported and read-only documents with their existing fallback.
+- [x] 2.5 Expose the full Layer > Smart Objects submenu, the smart-object row block, and the Layers panel flyout with registry-backed states, labels, and enablement.
 
 ## 3. Verification and shipment
 

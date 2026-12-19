@@ -38,8 +38,14 @@ fn local_path(recorded: &str) -> Option<PathBuf> {
 
 fn timestamp(metadata: &Metadata) -> Option<[u8; 16]> {
     let millis = i64::try_from(
-        metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis(),
-    ).ok()?;
+        metadata
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_millis(),
+    )
+    .ok()?;
     let utc = QTimeZone::utc();
     let utc = QDateTime::from_msecs_since_epoch(millis, utc.as_ref()?);
     let date = utc.date();
@@ -47,7 +53,10 @@ fn timestamp(metadata: &Metadata) -> Option<[u8; 16]> {
     let mut result = [0; 16];
     result[..4].copy_from_slice(&u32::try_from(date.year()).ok()?.to_be_bytes());
     result[4..8].copy_from_slice(&[
-        date.month() as u8, date.day() as u8, time.hour() as u8, time.minute() as u8,
+        date.month() as u8,
+        date.day() as u8,
+        time.hour() as u8,
+        time.minute() as u8,
     ]);
     let seconds = f64::from(time.second()) + f64::from(time.msec()) / 1000.0;
     result[8..].copy_from_slice(&seconds.to_be_bytes());
@@ -80,7 +89,9 @@ fn source_file(path: &Path) -> io::Result<(File, Metadata)> {
     let file = opts.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.len() > safe_io::import_file_limit() {
-        return Err(io::Error::other("the source is not a supported regular file"));
+        return Err(io::Error::other(
+            "the source is not a supported regular file",
+        ));
     }
     Ok((file, metadata))
 }
@@ -134,8 +145,13 @@ pub fn refresh_linked_source(
     }
     let id = id.to_string();
     let recorded = recorded.to_string();
-    if view.rust().session.doc.as_ref()
-        .and_then(|doc| recorded_source(doc, &id, &recorded)).is_none()
+    if view
+        .rust()
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| recorded_source(doc, &id, &recorded))
+        .is_none()
     {
         return false;
     }
@@ -147,10 +163,15 @@ pub fn refresh_linked_source(
         let time = timestamp(&metadata);
         let mut bytes = Vec::new();
         let limit = safe_io::import_file_limit();
-        (&file).take(limit.saturating_add(1)).read_to_end(&mut bytes).ok()?;
+        (&file)
+            .take(limit.saturating_add(1))
+            .read_to_end(&mut bytes)
+            .ok()?;
         let after = file.metadata().ok()?;
-        if bytes.len() as u64 > limit || bytes.len() as u64 != metadata.len()
-            || after.len() != metadata.len() || after.modified().ok()? != modified
+        if bytes.len() as u64 > limit
+            || bytes.len() as u64 != metadata.len()
+            || after.len() != metadata.len()
+            || after.modified().ok()? != modified
         {
             return None;
         }
@@ -167,7 +188,8 @@ pub fn can_inspect_linked_source(view: &PictureView, path: &QString) -> bool {
     rust.session.doc.as_ref().is_some_and(|doc| {
         !id.is_empty()
             && external_link_location(&doc.layer_section_extra, &id, doc.is_psb)
-                .and_then(|location| local_path(&location)).is_some()
+                .and_then(|location| local_path(&location))
+                .is_some()
     })
 }
 
@@ -176,14 +198,17 @@ pub(crate) fn has_inspectable_links(view: &PictureView) -> bool {
     if rust.session.read_only() {
         return false;
     }
-    let Some(doc) = rust.session.doc.as_ref() else { return false; };
+    let Some(doc) = rust.session.doc.as_ref() else {
+        return false;
+    };
     fn visit(doc: &Document, layers: &[pictura_core::Layer]) -> bool {
         layers.iter().any(|layer| {
             layer.smart_object().is_some_and(|object| {
                 object.kind == SmartObjectKind::External
                     && super::relink::supports_source(doc, &object.uuid)
                     && external_link_location(&doc.layer_section_extra, &object.uuid, doc.is_psb)
-                        .and_then(|location| local_path(&location)).is_some()
+                        .and_then(|location| local_path(&location))
+                        .is_some()
             }) || visit(doc, layer.children())
         })
     }
@@ -215,7 +240,8 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
     let id = object.uuid.as_str();
     let payload = object.payload()?;
     let dimensions = supported_psd_dimensions(payload)?;
-    if !pictura_codec::can_convert_embedded_link(&doc.layer_section_extra, id, doc.is_psb, payload) {
+    if !pictura_codec::can_convert_embedded_link(&doc.layer_section_extra, id, doc.is_psb, payload)
+    {
         return None;
     }
     let instances = vector_geometry::source_instances(&doc.layers, id);
@@ -235,7 +261,10 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
             || placed.transform.as_ref().is_some_and(|step| {
                 step.warp.is_some() || step.quad != vector_geometry::corners(instance.rect)
             })
-            || !matches!(pictura_render::content_route(instance), pictura_render::ContentRoute::Pixels)
+            || !matches!(
+                pictura_render::content_route(instance),
+                pictura_render::ContentRoute::Pixels
+            )
         {
             return true;
         }
@@ -250,7 +279,10 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
             || !instance.raw_channels().is_empty()
             || instance.source_channels.is_some()
             || ![0, 1, 2].iter().all(|id| {
-                instance.channels().iter().any(|ch| ch.id == *id && ch.data.len() as u64 == required)
+                instance
+                    .channels()
+                    .iter()
+                    .any(|ch| ch.id == *id && ch.data.len() as u64 == required)
             })
     }) {
         return None;
@@ -261,7 +293,12 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
 pub fn can_convert_linked_source(view: &PictureView, path: &QString) -> bool {
     let rust = view.rust();
     !rust.session.read_only()
-        && rust.session.doc.as_ref().and_then(|doc| conversion_id(doc, &path.to_string())).is_some()
+        && rust
+            .session
+            .doc
+            .as_ref()
+            .and_then(|doc| conversion_id(doc, &path.to_string()))
+            .is_some()
 }
 
 fn stage_conversion(
@@ -272,14 +309,21 @@ fn stage_conversion(
     relative_path: &str,
 ) -> Option<Document> {
     let id = conversion_id(&doc, path)?.to_owned();
-    let payload = pictura_render::resolve_path(&doc, path)?.smart_object()?.payload()?.to_vec();
+    let payload = pictura_render::resolve_path(&doc, path)?
+        .smart_object()?
+        .payload()?
+        .to_vec();
     let embedded = pictura_codec::read_psd(&payload).ok()?;
     if embedded.mode != ColorMode::Rgb || embedded.depth != BitDepth::Eight {
         return None;
     }
     let filetype = if embedded.is_psb { *b"8BPB" } else { *b"8BPS" };
     let suffix = if embedded.is_psb { "psb" } else { "psd" };
-    if !destination.extension()?.to_str()?.eq_ignore_ascii_case(suffix) {
+    if !destination
+        .extension()?
+        .to_str()?
+        .eq_ignore_ascii_case(suffix)
+    {
         return None;
     }
     let filename = destination.file_name()?.to_str()?;
@@ -287,7 +331,8 @@ fn stage_conversion(
     vector_geometry::update_source_instances(&mut doc.layers, &id, &mut |layer| {
         let object = layer.smart_object()?;
         let placed = pictura_codec::read_placed_source(&object.config_descriptor)?;
-        if (placed.width, placed.height) != expected_size || placed.page != 1
+        if (placed.width, placed.height) != expected_size
+            || placed.page != 1
             || placed.transform.as_ref().is_some_and(|step| {
                 step.warp.is_some() || step.quad != vector_geometry::corners(layer.rect)
             })
@@ -320,13 +365,17 @@ fn stage_conversion(
                 bytes: &payload,
                 timestamp: Some(time),
             },
-        ).ok_or_else(|| io::Error::other("unsupported embedded source record"))?;
+        )
+        .ok_or_else(|| io::Error::other("unsupported embedded source record"))?;
         doc.layer_section_extra = extra.into();
         if pictura_codec::unsupported_document_feature(&doc).is_some() {
-            return Err(io::Error::other("the converted document would be read-only"));
+            return Err(io::Error::other(
+                "the converted document would be read-only",
+            ));
         }
         Ok(())
-    }).ok()?;
+    })
+    .ok()?;
     Some(doc)
 }
 
@@ -345,15 +394,24 @@ pub fn convert_linked_source(
     if local_path(&full_path).as_ref() != Some(&destination) {
         return false;
     }
-    !matches!(view.edit("Convert to Linked", |rust| {
-        let staged = rust.session.doc.snapshot().and_then(|doc| {
-            stage_conversion(doc, &path.to_string(), &destination, &full_path, &relative_path.to_string())
-        });
-        if let Some(doc) = staged {
-            rust.session.doc.set(Some(doc));
-            Edit::Full
-        } else {
-            Edit::None
-        }
-    }), Edit::None)
+    !matches!(
+        view.edit("Convert to Linked", |rust| {
+            let staged = rust.session.doc.snapshot().and_then(|doc| {
+                stage_conversion(
+                    doc,
+                    &path.to_string(),
+                    &destination,
+                    &full_path,
+                    &relative_path.to_string(),
+                )
+            });
+            if let Some(doc) = staged {
+                rust.session.doc.set(Some(doc));
+                Edit::Full
+            } else {
+                Edit::None
+            }
+        }),
+        Edit::None
+    )
 }

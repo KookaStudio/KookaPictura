@@ -7,6 +7,7 @@
 # actions, never for a menu command the user can reach.
 panel.layers.newLayer Layer panel row action
 panel.layers.newGroup Layer panel row action
+panel.layers.newGroupFromLayers Layer panel menu action
 panel.layers.moveUp Layer panel row action
 panel.layers.moveDown Layer panel row action
 panel.layers.editAdjustment Layer panel row action

@@ -4,11 +4,23 @@
 
 ### Requirement: Panel and row menus
 
-The system SHALL provide a panel menu and a row context menu. The panel menu
-SHALL offer `Panel Options…`, New Layer, New Group, Duplicate Layer(s), Delete
-Layer(s), Group Layers, Ungroup Layers, Move Layer Up, and Move Layer Down;
-commands the system does not yet implement SHALL appear disabled with a
-`— not implemented yet` tooltip rather than being hidden.
+The system SHALL provide a Layers panel flyout menu and a row context menu. The
+Layers panel flyout SHALL offer, in this order and with one separator between
+each semicolon-delimited group: `New Layer…`, `Copy CSS`, `Copy SVG`;
+`Duplicate Layer…`, `Delete Layer`, `Delete Hidden Layers`; `Quick Export as
+PNG`, `Export As…`; `New Group…`, `New Group from Layers…`, `Collapse All
+Groups`; `New Artboard…`, `Artboard from Group…`, `Artboard from Layers…`,
+`Frame from Layers…`, `Convert to Frame`; `Lock Layers…`; `Convert to Smart
+Object`, `Edit Contents`, `Reset Transform`, `Convert to Layers`; `Blending
+Options…`, `Edit Adjustment…`, `Create Clipping Mask`; `Link Layers`, `Select
+Linked Layers`; `Merge Down`, `Merge Visible`, `Flatten Image`; `Animation
+Options` (a submenu); `Panel Options…`; then `Close` and `Close Tab Group`.
+Implemented flyout commands SHALL map to their registry commands so their
+enabled, checked, and label state agrees with the Layer menu and row menu; with
+a smart object selected, `Edit Contents`, `Reset Transform`, and `Convert to
+Layers` SHALL follow their eligibility and `Convert to Smart Object` SHALL be
+disabled. Commands the system does not yet implement SHALL appear disabled with
+a `— not implemented yet` tooltip rather than being hidden.
 
 The row context menu SHALL be assembled **per layer kind** and SHALL emit one
 separator between adjacent non-empty command blocks, in this order:
@@ -62,20 +74,25 @@ A pixel row SHALL offer **Convert to Smart Object**, wired to the convert bridge
 and acting on that row; it SHALL be enabled only when the row is a convertible
 raster pixel layer, and a successful conversion SHALL select the new smart
 object. A smart-object row SHALL, in addition to the common and pixel commands,
-offer **Reset Transform**, **Convert to Layers**, **New Smart Object via Copy**,
-**Edit Contents**, **Replace Contents…**, **Export Contents…**, and
-**Relink to File…**, each wired to the action for that row.
-**Convert to Linked…** SHALL act on the clicked row and SHALL be enabled only for an eligible embedded object in an editable document as described in `interop/linked-smart-object-refresh`. Reset Transform and Convert to Layers SHALL be
-enabled only when the row's embedded source parses as a PSD/PSB document; New
-Smart Object via Copy SHALL be enabled for a non-group, non-adjustment
-`Embedded` smart object with a payload. Edit Contents SHALL follow the
-eligibility in `compositing/smart-object-layer-actions`. Replace Contents SHALL
-be enabled only for a replaceable `Embedded` object with a payload. Export
-Contents SHALL be enabled only for a smart object with a non-empty payload.
-Relink to File SHALL be enabled only for an external record eligible under
-`interop/smart-object-link-repair`. Inspect Linked Source… SHALL be enabled for supported direct local links in editable documents under `interop/linked-smart-object-refresh`. A
-non-smart row SHALL NOT offer the smart-object-only rows. Each applied action
-SHALL be one undoable step.
+offer its smart-object actions in this order: **New Smart Object via Copy**,
+**Edit Contents**, **Reset Transform**, **Relink to File…**, **Relink to
+Library Graphic…**, **Replace Contents…**, **Export Contents…**, **Inspect
+Linked Source…**, **Convert to Linked…**, and **Convert to Layers**.
+**Relink to Library Graphic…** SHALL appear disabled with its `— not
+implemented yet` tooltip. **Convert to Linked…** SHALL act on the clicked row
+and SHALL be enabled only for an eligible embedded object in an editable
+document as described in `interop/linked-smart-object-refresh`. Reset Transform
+and Convert to Layers SHALL be enabled only when the row's embedded source
+parses as a PSD/PSB document; New Smart Object via Copy SHALL be enabled for a
+non-group, non-adjustment `Embedded` smart object with a payload. Edit Contents
+SHALL follow the eligibility in `compositing/smart-object-layer-actions`.
+Replace Contents SHALL be enabled only for a replaceable `Embedded` object with
+a payload. Export Contents SHALL be enabled only for a smart object with a
+non-empty payload. Relink to File SHALL be enabled only for an external record
+eligible under `interop/smart-object-link-repair`. Inspect Linked Source… SHALL
+be enabled for supported direct local links in editable documents under
+`interop/linked-smart-object-refresh`. A non-smart row SHALL NOT offer the
+smart-object-only rows. Each applied action SHALL be one undoable step.
 
 For a pixel, group, or adjustment/fill row the menu SHALL offer the **Add Layer
 Mask** submenu, **Delete Layer Mask**, **Enable Layer Mask**, and **Disable
@@ -193,12 +210,22 @@ buttons, so Move Up/Down SHALL NOT appear in the strip.
 - **WHEN** the user opens the row menu for an eligible embedded PSD/PSB smart-object layer
 - **THEN** it contains Reset Transform, Convert to Layers, New Smart Object via
   Copy, Edit Contents, Replace Contents…, and Export Contents…, enabled and wired
-  to their bridges
+  to their bridges, and Relink to Library Graphic… disabled with its not
+  implemented tooltip
 
-#### Scenario: An eligible embedded row can be converted [lpr_smart_linked]
+#### Scenario: The row menu orders the smart-object block [lpr_smart_row_order]
+
+- **WHEN** the user opens the row menu for a smart-object layer
+- **THEN** the smart-object rows appear in the order New Smart Object via Copy,
+  Edit Contents, Reset Transform, Relink to File…, Relink to Library Graphic…,
+  Replace Contents…, Export Contents…, Inspect Linked Source…, Convert to
+  Linked…, and Convert to Layers
+
+#### Scenario: A smart-object row offers the linked rows disabled [lpr_smart_linked]
 
 - **WHEN** the user opens the row menu for an eligible embedded Smart Object
-- **THEN** Convert to Linked… targets that row and Relink to File… is disabled
+- **THEN** Convert to Linked… targets that row, Relink to File… is disabled, and
+  Relink to Library Graphic… is disabled as a placeholder
 
 #### Scenario: An eligible external row can be relinked [external_link_row]
 
@@ -311,3 +338,47 @@ buttons, so Move Up/Down SHALL NOT appear in the strip.
 
 - **WHEN** the row menu is opened for a pixel layer
 - **THEN** every implemented row action that maps to a document command carries the registry command identifier, and its enabled, checked, and label state equals the registry's
+
+## ADDED Requirements
+
+### Requirement: Full Smart Objects menu, row block, and panel flyout
+
+`Layer ▸ Smart Objects` SHALL offer, in order and separated into the listed
+groups: Convert to Smart Object, New Smart Object via Copy; Reveal in File
+Manager, Update Modified Content, Update All Modified Content, Inspect Linked
+Source…, Edit Contents, Reset Transform, Relink to File…, Relink to Library
+Graphic…, Replace Contents…, Export Contents…; Embed Linked, Embed All Linked,
+Convert to Linked…, Convert to Layers; Stack Mode; Rasterize. Reveal in File
+Manager SHALL open the containing folder of a supported linked source's
+recorded local path and SHALL be disabled for embedded, non-local, or absent
+links. Update Modified Content and Update All Modified Content SHALL run the
+consent-gated link inspection for the current linked source or each distinct
+supported linked source and SHALL be disabled with no eligible linked source.
+Relink to File… SHALL be enabled for a supported external record; Relink to
+Library Graphic…, Embed Linked, and Embed All Linked SHALL remain disabled
+unimplemented placeholders; Convert to Linked…, Replace Contents…, Export
+Contents…, Edit Contents, Reset Transform, Convert to Layers, Stack Mode, and
+Rasterize SHALL follow their existing eligibility and SHALL dispatch their real
+commands. The Layers panel flyout and smart-object row block SHALL match the
+order and states above.
+
+#### Scenario: The Layer Smart Objects submenu lists every action in order [lpr_smart_layer_menu]
+
+- **WHEN** the Layer menu's Smart Objects submenu is opened
+- **THEN** it contains every listed row in the stated order with its separators,
+  and each row's enabled state follows the selected smart object
+- **AND** on an embedded fixture Edit Contents, Reset Transform, Replace
+  Contents…, Export Contents…, Convert to Linked…, and Convert to Layers are
+  enabled while Reveal in File Manager, Update Modified Content, Relink to File…,
+  and Relink to Library Graphic… are disabled
+- **AND** on an external fixture Reveal in File Manager, Update Modified
+  Content, Update All Modified Content, Inspect Linked Source…, and Relink to
+  File… are enabled while Edit Contents and Convert to Linked… are disabled;
+  Reveal in File Manager opens the recorded source's containing folder
+
+#### Scenario: The Layers panel flyout lists the full ordered menu [lpr_smart_panel_menu]
+
+- **WHEN** the Layers panel flyout is opened with a smart object selected
+- **THEN** the static rows appear in the stated order with Close and Close Tab
+  Group appended, and the smart-object rows enabled on a plain layer or
+  smart-object layer follow their registry command eligibility and label state

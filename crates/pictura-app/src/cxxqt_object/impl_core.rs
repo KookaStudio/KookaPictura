@@ -335,7 +335,9 @@ impl qobject::PictureView {
             if !out.is_empty() {
                 out.push_str("; ");
             }
-            out.push_str("Linked source status unknown. Use Inspect Linked Source in the Layers row menu.");
+            out.push_str(
+                "Linked source status unknown. Use Inspect Linked Source in the Layers row menu.",
+            );
         }
         QString::from(out)
     }

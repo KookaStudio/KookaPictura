@@ -19,7 +19,9 @@ mod external_link;
 pub(crate) use external_link::validate_external_link_records;
 mod placed_source;
 pub use external_link::{
-    can_convert_embedded_link, convert_embedded_link, external_link_location, external_link_revision, refresh_external_link, repair_external_link, repairable_external_link, ExternalLinkReplacement,
+    can_convert_embedded_link, convert_embedded_link, external_link_location,
+    external_link_revision, refresh_external_link, repair_external_link, repairable_external_link,
+    ExternalLinkReplacement,
 };
 pub use placed_source::{read_placed_source, PlacedSource};
 

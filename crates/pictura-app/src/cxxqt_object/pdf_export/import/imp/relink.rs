@@ -113,7 +113,9 @@ pub fn start_relink_source(
         let bytes = safe_io::read_capped(&file, safe_io::import_file_limit())?;
         let filename = Path::new(&file).file_name()?.to_str()?;
         let full_path = format!("file://{file}");
-        apply_relink(doc, &id, &full_path, &relative, filename, timestamp, &bytes, false)
+        apply_relink(
+            doc, &id, &full_path, &relative, filename, timestamp, &bytes, false,
+        )
     })
 }
 

@@ -118,7 +118,7 @@ Source list: named Layer-menu and Layers-panel capabilities.
 | P-LAY-26 | Ctrl+J duplicate-group semantics | Y | Y | Y | Complete | in-scope | crates/pictura-app/cpp | none | — | #590 |
 | P-LAY-27 | Smart-object stack modes | Y | Y | Y | Complete | in-scope | crates/pictura-core/src | none | — | #591 |
 | P-LAY-28 | Pattern fill layers | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #262 |
-| P-LAY-29 | Linked smart-object relink and convert | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels/layers_row_actions.cpp | none | Relink to File repairs supported external links; broader relink and convert-to-linked remain | #113 |
+| P-LAY-29 | Linked smart-object relink and convert | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/panels/layers_row_actions.cpp; crates/pictura-app/cpp/menu_smart_object.cpp | none | Relink to File repairs supported external links; linked inspection, refresh, and embedded-to-linked conversion ship, and the Layer, row, and Layers flyout menus expose the full Smart Objects command set; embed-linked and library relink remain placeholders, with Photoshop specimen verification still open | #113 |
 | P-LAY-30 | Blend-If editor | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp/blend_if_slider.cpp | none | RGB and grayscale ranges supported; pass-through groups and other color modes remain | #264 |
 | P-LAY-31 | Export Layers To Files | Y | Y | Y | Partial | in-scope | crates/pictura-app/cpp | none | Shared Save As options and Targa remain | LAY-9 |
 | P-LAY-32 | Layer-style Global Light, Create Layers, Rasterize | Y | Y | Y | Complete | in-scope | crates/pictura-render/src | none | — | #580 |

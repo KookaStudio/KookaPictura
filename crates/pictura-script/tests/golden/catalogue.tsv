@@ -251,14 +251,20 @@ layer.create.clipping.mask	Layer/Create Clipping Mask	Create Clipping Mask	Ctrl+
 layer.release.clipping.mask	Layer/Release Clipping Mask	Release Clipping Mask		1	0
 layer.smartObject.convertTo	Layer/Smart Objects/Convert to Smart Object	Convert to Smart Object		1	0
 layer.smartObject.newViaCopy	Layer/Smart Objects/New Smart Object via Copy	New Smart Object via Copy		1	0
-layer.smartObject.editContents	Layer/Smart Objects/Edit Contents	Edit Contents		1	0
-layer.smartObject.exportContents	Layer/Smart Objects/Export Contents…	Export Contents…		1	0
-layer.smartObject.convertToLinked	Layer/Smart Objects/Convert to Linked…	Convert to Linked…		1	0
+layer.smartObject.revealInFileManager	Layer/Smart Objects/Reveal in File Manager	Reveal in File Manager		1	0
+layer.smartObject.updateModified	Layer/Smart Objects/Update Modified Content	Update Modified Content		1	0
+layer.smartObject.updateAllModified	Layer/Smart Objects/Update All Modified Content	Update All Modified Content		1	0
 layer.smartObject.inspectLink	Layer/Smart Objects/Inspect Linked Source…	Inspect Linked Source…		1	0
-layer.smartObject.replaceContents	Layer/Smart Objects/Replace Contents…	Replace Contents…		1	0
+layer.smartObject.editContents	Layer/Smart Objects/Edit Contents	Edit Contents		1	0
 layer.smartObject.resetTransform	Layer/Smart Objects/Reset Transform	Reset Transform		1	0
+layer.smartObject.relinkToFile	Layer/Smart Objects/Relink to File…	Relink to File…		1	0
+layer.smartObject.relinkToLibrary	Layer/Smart Objects/Relink to Library Graphic…	Relink to Library Graphic…		0	0
+layer.smartObject.replaceContents	Layer/Smart Objects/Replace Contents…	Replace Contents…		1	0
+layer.smartObject.exportContents	Layer/Smart Objects/Export Contents…	Export Contents…		1	0
+layer.smartObject.embedLinked	Layer/Smart Objects/Embed Linked	Embed Linked		0	0
+layer.smartObject.embedAllLinked	Layer/Smart Objects/Embed All Linked	Embed All Linked		0	0
+layer.smartObject.convertToLinked	Layer/Smart Objects/Convert to Linked…	Convert to Linked…		1	0
 layer.smartObject.convertToLayers	Layer/Smart Objects/Convert to Layers	Convert to Layers		1	0
-layer.smart.objects.rasterize	Layer/Smart Objects/Rasterize	Rasterize		0	0
 layer.smart.objects.stack.mode.none	Layer/Smart Objects/Stack Mode/None	None		1	1
 layer.smart.objects.stack.mode.entropy	Layer/Smart Objects/Stack Mode/Entropy	Entropy		1	1
 layer.smart.objects.stack.mode.kurtosis	Layer/Smart Objects/Stack Mode/Kurtosis	Kurtosis		1	1
@@ -271,6 +277,7 @@ layer.smart.objects.stack.mode.skewness	Layer/Smart Objects/Stack Mode/Skewness	
 layer.smart.objects.stack.mode.standard.deviation	Layer/Smart Objects/Stack Mode/Standard Deviation	Standard Deviation		1	1
 layer.smart.objects.stack.mode.summation	Layer/Smart Objects/Stack Mode/Summation	Summation		1	1
 layer.smart.objects.stack.mode.variance	Layer/Smart Objects/Stack Mode/Variance	Variance		1	1
+layer.smart.objects.rasterize	Layer/Smart Objects/Rasterize	Rasterize		1	0
 layer.video.layers.new.blank.video.layer	Layer/Video Layers/New Blank Video Layer	New Blank Video Layer		0	0
 layer.video.layers.new.video.layer.from.file	Layer/Video Layers/New Video Layer From File	New Video Layer From File		0	0
 layer.video.layers.replace.footage	Layer/Video Layers/Replace Footage	Replace Footage		0	0
@@ -651,8 +658,9 @@ help.submit.issue	Help/Submit Issue	Submit Issue		1	0
 help.about	Help/About Kooka Pictura	About Kooka Pictura		1	0
 help.developer.designSystem	Help/Developer/Design System...	Design System...		1	0
 help.developer.debugToolset	Help/Developer/Pictura Metrics	Pictura Metrics		1	1
-panel.layers.newLayer		New Layer		1	0
-panel.layers.newGroup		New Group		1	0
+panel.layers.newLayer		New Layer…		1	0
+panel.layers.newGroup		New Group…		1	0
+panel.layers.newGroupFromLayers		New Group from Layers…		1	0
 panel.layers.moveUp		Move Layer Up		1	0
 panel.layers.moveDown		Move Layer Down		1	0
 panel.layers.editAdjustment		Edit Adjustment…		1	0

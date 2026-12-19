@@ -15,6 +15,7 @@
 #include "tools.h"
 
 #include "api/engine_bridge.h"
+#include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "dialogs.h"
 #include "document_command.h"
@@ -23,8 +24,12 @@
 #include <QtCore/QDataStream>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
+#include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
+#include <QtCore/QStringList>
 #include <QtCore/QUrl>
+#include <QtGui/QDesktopServices>
 #include <QtWidgets/QPushButton>
 
 namespace pictura {
@@ -115,6 +120,128 @@ void MenuRegistrar::wireAdvancedSmartObjectActions()
                                   [currentCopyableSmartPath]() {
                                       return !currentCopyableSmartPath().isEmpty();
                                   });
+
+    const auto linkedSourceFolder = [this]() -> QUrl {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        if (!view || path.isEmpty()) {
+            return {};
+        }
+        const QString id = relink_source_id(*view, path);
+        if (id.isEmpty()) {
+            return {};
+        }
+        const QString location = relink_source_location(*view, id);
+        if (!location.startsWith(QStringLiteral("file:///"))) {
+            return {};
+        }
+        const QUrl url = QUrl::fromEncoded(location.toUtf8(), QUrl::StrictMode);
+        if (!url.isValid() || !url.isLocalFile()) {
+            return {};
+        }
+        const QString file = url.toLocalFile();
+        return file.isEmpty() ? QUrl() : QUrl::fromLocalFile(QFileInfo(file).absolutePath());
+    };
+    commands_->setHandler(command_ids::LayerSmartObjectRevealInFileManager,
+                          [this, linkedSourceFolder]() {
+                              const QUrl folder = linkedSourceFolder();
+                              if (!folder.isValid()) {
+                                  return;
+                              }
+                              if (runtime_.openUrl) {
+                                  runtime_.openUrl(folder);
+                              } else {
+                                  QDesktopServices::openUrl(folder);
+                              }
+                          });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectRevealInFileManager,
+                                  [linkedSourceFolder]() {
+                                      return linkedSourceFolder().isValid();
+                                  });
+
+    // Freshness needs the consent-gated inspection, so any supported link can be checked.
+    const auto currentInspectableLinkedPath = [this]() -> QString {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        if (!view || path.isEmpty() || !can_inspect_linked_source(*view, path)) {
+            return {};
+        }
+        return path;
+    };
+    commands_->setHandler(command_ids::LayerSmartObjectUpdateModified,
+                          [this, currentInspectableLinkedPath]() {
+                              const QString path = currentInspectableLinkedPath();
+                              if (!path.isEmpty()) {
+                                  inspectSmartObjectLink(path);
+                              }
+                          });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectUpdateModified,
+                                  [currentInspectableLinkedPath]() {
+                                      return !currentInspectableLinkedPath().isEmpty();
+                                  });
+
+    const auto inspectableLinkedPaths = [this]() -> QStringList {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return {};
+        }
+        QStringList paths;
+        QSet<QString> seenIds;
+        for (const auto& row : layers_api::rows(*view)) {
+            if (!row.smartObject || !can_inspect_linked_source(*view, row.path)) {
+                continue;
+            }
+            const QString id = relink_source_id(*view, row.path);
+            if (id.isEmpty() || seenIds.contains(id)) {
+                continue;
+            }
+            seenIds.insert(id);
+            paths.push_back(row.path);
+        }
+        return paths;
+    };
+    commands_->setHandler(command_ids::LayerSmartObjectUpdateAllModified,
+                          [this, inspectableLinkedPaths]() {
+                              for (const QString& path : inspectableLinkedPaths()) {
+                                  if (!inspectSmartObjectLink(path)) {
+                                      break;
+                                  }
+                              }
+                          });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectUpdateAllModified,
+                                  [inspectableLinkedPaths]() {
+                                      return !inspectableLinkedPaths().isEmpty();
+                                  });
+
+    const auto currentRelinkableSmartPath = [this]() -> QString {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        if (!view || !view->has_document() || path.isEmpty()
+            || relink_source_id(*view, path).isEmpty()) {
+            return {};
+        }
+        return path;
+    };
+    commands_->setHandler(command_ids::LayerSmartObjectRelinkToFile,
+                          [this, currentRelinkableSmartPath]() {
+                              const QString path = currentRelinkableSmartPath();
+                              if (!path.isEmpty()) {
+                                  relinkSmartObjectContents(path);
+                              }
+                          });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectRelinkToFile,
+                                  [currentRelinkableSmartPath]() {
+                                      return !currentRelinkableSmartPath().isEmpty();
+                                  });
+
+    commands_->setHandler(command_ids::LayerSmartObjectsRasterize, [this]() {
+        commands_->dispatch(command_ids::LayerRasterizeSmartObject);
+    });
+    commands_->setEnabledProvider(command_ids::LayerSmartObjectsRasterize, [this]() {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        return view && !path.isEmpty() && view->layer_can_rasterize_smart_object(path);
+    });
 
     // Layer > Smart Objects > Stack Mode: 12 checkable leaves. None clears the
     // mode; the other leaves reduce the embedded stack. A mode needs an

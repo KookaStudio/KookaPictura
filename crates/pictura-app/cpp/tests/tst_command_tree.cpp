@@ -603,11 +603,13 @@ void CommandTreeTest::widgetmenuButton()
     QVERIFY2(follows && firstsDiffer && options, "per-panel widget menu");
 
     const bool copyDisabled = !layerGroup->panelMenuEnabledForTest(QStringLiteral("Copy CSS"));
-    const bool blendDisabled =
-        !layerGroup->panelMenuEnabledForTest(QStringLiteral("Blending Options…"));
+    const bool copySvgDisabled =
+        !layerGroup->panelMenuEnabledForTest(QStringLiteral("Copy SVG"));
+    const bool blendWired = !layerGroup->panelMenuToolTipForTest(QStringLiteral("Blending Options…"))
+                                 .contains(QStringLiteral("not implemented yet"));
     const bool triggerBlocked = !column->triggerWidgetMenuForTest(
         QStringLiteral("layersPanel"), QStringLiteral("Copy CSS"));
-    QVERIFY2(copyDisabled && blendDisabled && triggerBlocked
+    QVERIFY2(copyDisabled && copySvgDisabled && blendWired && triggerBlocked
                  && layerGroup->panelMenuToolTipForTest(QStringLiteral("Copy CSS"))
                         == QStringLiteral("Copy CSS — not implemented yet"),
              "disabled entries");
