@@ -295,10 +295,16 @@ pub(super) fn paint_mode_from(mode: &str) -> PaintMode {
 pub(super) fn mask_editing(rust: &super::state::PictureViewRust) -> bool {
     rust.session.quick_mask.active || active_mask_target(rust).is_some()
 }
+pub(super) fn mask_target_base(path: &str) -> &str {
+    match path.find("/@sf") {
+        Some(index) => &path[..index],
+        None => path,
+    }
+}
 pub(super) fn active_mask_target(rust: &super::state::PictureViewRust) -> Option<String> {
     rust.mask_edit_target
         .clone()
-        .filter(|path| rust.layer_target.anchor() == Some(path.as_str()))
+        .filter(|path| rust.layer_target.anchor() == Some(mask_target_base(path)))
 }
 /// The Rec.601 luma a mask paints for a colour; Adobe's mask conversion is
 /// closed, so this is the approximation `pictura-adjust` uses.
@@ -438,7 +444,7 @@ pub(super) fn paint_pad_for(doc: &pictura_core::Document, path: &str) -> i32 {
 
 /// The paint-change reach plus the mask feather reach of the layer at `path`.
 pub(super) fn mask_paint_pad_for(doc: &pictura_core::Document, path: &str) -> i32 {
-    let Some(layer) = pictura_render::resolve_path(doc, path) else {
+    let Some(layer) = pictura_render::resolve_path(doc, mask_target_base(path)) else {
         return 0;
     };
     pictura_render::paint_reach(layer)

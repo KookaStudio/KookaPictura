@@ -176,6 +176,10 @@ fn edit_preview_hides_filters_above() {
 #[test]
 fn edit_commit_replaces_in_place() {
     let mut rust = two_filter_state();
+    assert!(pictura_render::delete_smart_filter_mask(
+        rust.session.doc.as_mut().unwrap(),
+        "0"
+    ));
     let before = filters(&rust);
     set_selection_everywhere(&mut rust);
     assert!(edit_begin(&mut rust, "0", 0));
@@ -372,6 +376,26 @@ fn smart_chain_crop_preview() {
 #[test]
 fn reduced_smart_chain_preview() {
     let rust = two_filter_state();
+    let doc = rust.session.doc.as_ref().unwrap();
+    let object = doc.layers[0].smart_object().unwrap();
+    assert!(object.filter_mask_enabled && object.filter_mask_extend_with_white);
+    assert_eq!(
+        object.filter_mask.as_ref().unwrap().data.to_vec(),
+        vec![255]
+    );
+    let cached = pictura_render::FilterProxy::render_cached_smart(
+        doc,
+        "0",
+        preview_rect(),
+        0.5,
+        &[pictura_filters::Filter::GaussianBlur { radius: 2.0 }],
+        false,
+        usize::MAX,
+    );
+    assert!(
+        cached.is_some(),
+        "the white mask keeps the warm chain eligible"
+    );
     let steps = preview_steps("gaussian-blur", &[4.0]);
     let shown =
         super::super::canvas_proxy::smart_proxy_buffer(&rust, &steps, true, preview_rect(), 0.5)
@@ -713,4 +737,34 @@ fn smart_shear_reedit_hides_later_filters() {
         live_reference(&mut reference, &steps, false).data
     );
     assert_eq!(filters(&rust).len(), 4);
+}
+
+#[test]
+fn selection_becomes_mask_and_clears_after_commit() {
+    let mut rust = smart_state();
+    let mut data = vec![0u8; 256];
+    data[..128].fill(255);
+    rust.session.selection = Some(pictura_select::Selection {
+        width: 16,
+        height: 16,
+        data: data.clone().into(),
+    });
+    assert_eq!(commit_kind(&mut rust, "gaussian-blur", &[2.0]), Some(true));
+    let layer = &rust.session.doc.as_ref().unwrap().layers[0];
+    let so = layer.smart_object().unwrap();
+    assert!(so.filter_mask_enabled);
+    assert_eq!(so.filter_mask.as_ref().unwrap().data.to_vec(), data);
+    assert!(rust.session.selection.is_none(), "the commit deselects");
+    assert!(
+        rust.session.deselected_selection.is_some(),
+        "Reselect remembers the selection"
+    );
+}
+
+#[test]
+fn refused_smart_filter_keeps_selection() {
+    let mut rust = smart_state();
+    set_selection_everywhere(&mut rust);
+    assert_eq!(commit_kind(&mut rust, "liquify", &[]), Some(false));
+    assert!(rust.session.selection.is_some());
 }

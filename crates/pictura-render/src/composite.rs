@@ -389,7 +389,6 @@ fn composite_layer_dispatch(
         Body::UndecodedAdjustment => {}
         Body::SmartFiltered {
             filtered,
-            filter_base,
             source,
             type_raster,
             has_proxy,
@@ -401,7 +400,7 @@ fn composite_layer_dispatch(
                     layer,
                     doc,
                     filtered,
-                    filter_base.as_deref(),
+                    source.as_deref(),
                     &ctx,
                     over,
                 );

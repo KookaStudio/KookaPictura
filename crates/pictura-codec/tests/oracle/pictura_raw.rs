@@ -90,7 +90,7 @@ fn psd_tools_reads_the_authored_pictura_raw_filter() {
         },
         ..Default::default()
     };
-    assert!(attach_pictura_raw_filter(&mut doc.layers[0], &settings).is_ok());
+    assert!(attach_pictura_raw_filter(&mut doc.layers[0], &settings, None).is_ok());
 
     let bytes = write_psd(&doc).unwrap();
     let stdout = psd_tools_filter_values("authored-pictura-raw-filter", &bytes);

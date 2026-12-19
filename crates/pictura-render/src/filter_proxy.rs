@@ -183,8 +183,8 @@ impl FilterProxy {
         render_staged_with_source(doc, path, &source, unfiltered_prefix)
     }
 
-    /// Filter a reduced copy of an already-rendered, unmasked Smart Filter
-    /// chain. A cold cache is a refusal; this path never builds the full chain.
+    /// Filter a reduced copy of an already-rendered Smart Filter chain whose
+    /// mask allows full coverage. A cold cache is a refusal.
     pub fn render_cached_smart(
         doc: &Document,
         path: &str,
@@ -201,10 +201,7 @@ impl FilterProxy {
         let object = layer.smart_object()?;
         if !object.smart_filters_enabled
             || object.stack_mode.is_some()
-            || object
-                .filter_mask
-                .as_ref()
-                .is_some_and(|_| object.filter_mask_enabled)
+            || crate::smart_filter::filter_mask_limits_coverage(object)
             || object
                 .smart_filters
                 .iter()
@@ -315,7 +312,8 @@ impl FilterProxy {
     /// mask. `None` without such a mask.
     pub fn mask_extremes(&self, layer: &str) -> Option<MaskExtremes> {
         let (w, h) = (self.doc.width, self.doc.height);
-        let mask = crate::resolve_path(&self.doc, layer)?.mask.as_ref()?;
+        let filter_base = layer.strip_suffix("/@sf");
+        let mask = crate::mask_coverage_layer(&self.doc, layer)?;
         let (mw, mh) = (mask.rect.width().max(0), mask.rect.height().max(0));
         let data = mask
             .data
@@ -338,15 +336,25 @@ impl FilterProxy {
         }
         let flat = |value: u8| {
             let mut doc = self.doc.clone();
-            if let Some(mask) =
+            let canvas = PsdRect {
+                top: 0,
+                left: 0,
+                bottom: h as i32,
+                right: w as i32,
+            };
+            if let Some(base) = filter_base {
+                if let Some(target) = crate::resolve_path_mut(&mut doc, base) {
+                    let data = vec![value; w as usize * h as usize].into();
+                    pictura_codec::edit_layer(target, |parts| {
+                        if let Some(so) = parts.smart_object.as_mut() {
+                            so.filter_mask = Some(pictura_core::FilterMask { rect: canvas, data });
+                        }
+                    });
+                }
+            } else if let Some(mask) =
                 crate::resolve_path_mut(&mut doc, layer).and_then(|l| l.mask.as_mut())
             {
-                mask.rect = PsdRect {
-                    top: 0,
-                    left: 0,
-                    bottom: h as i32,
-                    right: w as i32,
-                };
+                mask.rect = canvas;
                 mask.default_color = value;
                 mask.data = Some(vec![value; w as usize * h as usize].into());
             }

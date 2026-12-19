@@ -36,7 +36,6 @@ pub(crate) enum Body {
     UndecodedAdjustment,
     SmartFiltered {
         filtered: Option<CachedBuffer>,
-        filter_base: Option<Arc<PixelBuffer>>,
         source: Option<Arc<PixelBuffer>>,
         type_raster: Option<Arc<PixelBuffer>>,
         has_proxy: bool,
@@ -202,26 +201,12 @@ fn plan_node<'a>(
         ContentRoute::UndecodedAdjustment => Body::UndecodedAdjustment,
         ContentRoute::SmartFiltered => {
             let filtered = crate::layer_source::filtered_source(layer, doc);
-            let filter_base = match (&filtered, layer.smart_object()) {
-                (Some(cached), Some(so)) => {
-                    let has_mask = so
-                        .filter_mask
-                        .as_ref()
-                        .is_some_and(|_| so.filter_mask_enabled);
-                    has_mask
-                        .then(|| crate::render_smart_source(so, layer.rect, cached.rect))
-                        .flatten()
-                        .map(Arc::new)
-                }
-                _ => None,
-            };
             let source = layer
                 .smart_object()
                 .and_then(crate::layer_source::embedded_source);
             let type_raster = crate::layer_source::text_raster(layer);
             Body::SmartFiltered {
                 filtered,
-                filter_base,
                 source,
                 type_raster,
                 has_proxy: crate::channel_plane(layer, 0).is_some(),

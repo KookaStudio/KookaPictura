@@ -24,6 +24,7 @@ fn smart_preview_cache_budget() {
         &[
             1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 25.0, 0.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 100.0,
         ],
+        None,
     )
     .unwrap();
     let document = doc(4, 4, vec![layer]);
@@ -74,7 +75,7 @@ fn smart_staged_preview_uses_pinned_source_after_eviction() {
         false,
     )
     .unwrap();
-    pictura_codec::append_smart_filter(&mut layer, filter).unwrap();
+    pictura_codec::append_smart_filter(&mut layer, filter, None).unwrap();
     let mut document = doc(4, 4, vec![layer]);
     let mut source = PixelBuffer::new(4, 4, 4);
     source.data[0..16].fill(200);

@@ -72,6 +72,7 @@ list(APPEND PICTURA_SHELL_SOURCES
     crates/pictura-app/cpp/panels/layers_panel_mask_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_menu.cpp
     crates/pictura-app/cpp/panels/layers_panel_model.h
+    crates/pictura-app/cpp/panels/layers_panel_paint.cpp
     crates/pictura-app/cpp/panels/layers_panel_preview.cpp
     crates/pictura-app/cpp/panels/layers_panel_target.cpp
     crates/pictura-app/cpp/panels/layers_panel_test.cpp

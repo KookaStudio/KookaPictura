@@ -1,10 +1,11 @@
 //! Smart Object previews built from a cached chain or a bounded staged copy.
 
 use pictura_codec::FilterStep;
-use pictura_core::{Document, FilterMask, PixelBuffer, PsdRect};
+use pictura_core::{Document, PixelBuffer, PsdRect};
 
 use super::super::state::PictureViewRust;
 use super::canvas_proxy::pre_preview_sources;
+use super::smart_apply::selection_mask;
 
 pub(super) fn smart_proxy_buffer(
     rust: &PictureViewRust,
@@ -110,15 +111,7 @@ pub(super) fn smart_proxy_with_budget(
     }
     let mut staged = source;
     let selection = if editing.is_none() {
-        rust.session.selection.as_ref().map(|s| FilterMask {
-            rect: PsdRect {
-                top: 0,
-                left: 0,
-                bottom: s.height as i32,
-                right: s.width as i32,
-            },
-            data: s.data.clone(),
-        })
+        selection_mask(rust)
     } else {
         None
     };
@@ -133,6 +126,7 @@ pub(super) fn smart_proxy_with_budget(
             if so.filter_mask.is_none() && selection.is_some() {
                 so.filter_mask = selection;
                 so.filter_mask_enabled = true;
+                so.filter_mask_extend_with_white = false;
             }
         }
     });

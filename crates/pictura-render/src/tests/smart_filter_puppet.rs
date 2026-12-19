@@ -101,7 +101,7 @@ fn puppet_filter_renders_the_unclipped_source() {
         ..Default::default()
     };
     let mut layer = layer;
-    assert!(pictura_codec::append_smart_filter(&mut layer, filter).is_ok());
+    assert!(pictura_codec::append_smart_filter(&mut layer, filter, None).is_ok());
     let mut doc = Document::new(2, 2, ColorMode::Rgb, BitDepth::Eight);
     doc.layers = LayerStack::from_layers(vec![layer.clone()]);
 

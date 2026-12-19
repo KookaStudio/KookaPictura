@@ -17,13 +17,18 @@ use crate::cxxqt_object::edit::{structural, Edit};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QImage, QString};
-use pictura_core::{Document, PicturaRawSettings};
+use pictura_core::{Document, FilterMask, PicturaRawSettings};
 
 /// The retained smart filter on an embedded smart object, else the destructive
 /// filter; false when the engine refuses `path`.
-fn apply_raw(doc: &mut Document, path: &str, settings: &PicturaRawSettings) -> bool {
+fn apply_raw(
+    doc: &mut Document,
+    path: &str,
+    settings: &PicturaRawSettings,
+    selection: Option<FilterMask>,
+) -> bool {
     if pictura_render::can_replace_smart_object_contents(doc, path) {
-        pictura_render::apply_pictura_raw(doc, path, settings)
+        pictura_render::apply_pictura_raw(doc, path, settings, selection)
     } else {
         pictura_render::apply_pictura_raw_destructive(doc, path, settings)
     }
@@ -48,19 +53,28 @@ pub(in crate::cxxqt_object) fn start_pictura_raw_job(
     }
     let settings = pictura_codec::pictura_raw_from_text(&settings_text.to_string());
     let path = path.to_string();
+    let smart = rust
+        .session
+        .doc
+        .as_ref()
+        .is_some_and(|doc| pictura_render::can_replace_smart_object_contents(doc, &path));
     let landed_path = path.clone();
+    let selection = super::filter_tools::smart_apply::selection_mask(rust);
     // ponytail: the engine has no cancel checkpoints; a cancelled job's worker
     // runs to the end and its result is dropped.
     view.start_job(
         "Pictura Raw",
         move |doc| {
             let before = pictura_render::damage::influence(doc, &path);
-            apply_raw(doc, &path, &settings).then_some(Outcome {
+            apply_raw(doc, &path, &settings, selection).then_some(Outcome {
                 rect: before,
                 ..Outcome::default()
             })
         },
         move |rust, outcome| {
+            if smart {
+                super::filter_tools::smart_apply::clear_selection_after_smart_filter(rust);
+            }
             let after = rust
                 .session
                 .doc
@@ -125,14 +139,25 @@ impl qobject::PictureView {
         }
         let settings = pictura_codec::pictura_raw_from_text(&settings_text.to_string());
         let path = path.to_string();
+        let smart = self
+            .rust()
+            .session
+            .doc
+            .as_ref()
+            .is_some_and(|doc| pictura_render::can_replace_smart_object_contents(doc, &path));
         let applied = {
             let mut rust = self.as_mut().rust_mut();
+            let mask = super::filter_tools::smart_apply::selection_mask(&rust);
             let Some(doc) = rust.session.doc.as_mut() else {
                 return false;
             };
-            apply_raw(doc, &path, &settings)
+            apply_raw(doc, &path, &settings, mask)
         };
         if applied {
+            if smart {
+                let mut rust = self.as_mut().rust_mut();
+                super::filter_tools::smart_apply::clear_selection_after_smart_filter(&mut rust);
+            }
             self.as_mut()
                 .edit("Pictura Raw", |_| Edit::Structural { damage: None });
         }
