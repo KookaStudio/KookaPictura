@@ -14,8 +14,8 @@ use super::camera_color::to_pro_photo_exposed;
 use super::linear::{is_linear_raw, read_linear_raw};
 use super::tiff::Tiff;
 use super::{
-    as_shot_transform, demosaic, read_raw, white_balance_transform, CameraRgb,
-    DemosaicMethod, DngColor, DngCrop, WhiteBalance,
+    as_shot_transform, demosaic, read_raw, white_balance_transform, CameraRgb, DemosaicMethod,
+    DngColor, DngCrop, WhiteBalance,
 };
 
 const XMP: u16 = 700;

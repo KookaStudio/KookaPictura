@@ -1,3 +1,5 @@
+use pictura_core::BitDepth;
+
 use super::tests::{channel_of, raster_layer, rgb_settings};
 use super::*;
 
