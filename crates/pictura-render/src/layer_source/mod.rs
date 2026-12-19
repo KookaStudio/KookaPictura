@@ -750,7 +750,9 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         let job = pictura_core::job::current();
         let cancelled = || job.as_ref().is_some_and(|job| job.cancelled());
         let (offset, base) = if source_rect != rect {
-            if cancelled() { return None; }
+            if cancelled() {
+                return None;
+            }
             (
                 0,
                 Arc::new(crate::smart_source::render_smart_source(
@@ -763,7 +765,9 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
         } else {
             let mut prefix = None;
             for count in (1..so.smart_filters.len()).rev() {
-                if cancelled() { return None; }
+                if cancelled() {
+                    return None;
+                }
                 let hash = filtered_hash(so, layer.rect, doc, count);
                 if let Some(buffer) = cached_buffer_if_ready(Kind::Filtered, hash) {
                     #[cfg(test)]
@@ -777,10 +781,7 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
                 None => (
                     0,
                     Arc::new(crate::smart_source::render_smart_source(
-                        so,
-                        doc,
-                        layer.rect,
-                        rect,
+                        so, doc, layer.rect, rect,
                     )?),
                 ),
             }
@@ -793,7 +794,9 @@ pub(crate) fn filtered_source(layer: &Layer, doc: &Document) -> Option<CachedBuf
             so.smart_filters_enabled,
             doc.document_color_mode().into(),
         );
-        if cancelled() { return None; }
+        if cancelled() {
+            return None;
+        }
         if source_rect == rect {
             Some(filtered)
         } else {

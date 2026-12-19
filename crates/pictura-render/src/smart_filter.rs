@@ -150,8 +150,7 @@ pub fn apply_smart_filter_chain_in_mode(
         if pictura_core::job::current().is_some_and(|job| job.cancelled()) {
             break;
         }
-        if let Some(filtered) =
-            decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
+        if let Some(filtered) = decode_smart_filter(filter).and_then(|op| apply_op(&out, op, mode))
         {
             out = blend_filter_output(&out, filtered, filter.blend_mode, filter.opacity);
         }
@@ -326,7 +325,9 @@ fn apply_filters(base: &PixelBuffer, filters: &[Filter]) -> Option<PixelBuffer> 
     let job = pictura_core::job::current();
     on_scratch(base, move |layer| {
         for filter in filters {
-            if job.as_ref().is_some_and(|job| job.cancelled()) { return None; }
+            if job.as_ref().is_some_and(|job| job.cancelled()) {
+                return None;
+            }
             crate::filter::apply_filter(layer, filter, None, false).ok()?;
         }
         Some(())
