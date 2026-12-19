@@ -1,6 +1,7 @@
 #include "tool_handler.h"
 #include "tool_sessions.h"
 
+#include "command_ids.h"
 #include "crop_grip.h"
 #include "icons.h"
 #include "image_view.h"
@@ -10,6 +11,7 @@
 #include "api/transform_bridge.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonObject>
 #include <QtCore/QPointF>
 #include <QtCore/QRect>
 #include <QtGui/QAction>
@@ -480,6 +482,28 @@ public:
                           crop_->deletePixels(), fill, label);
         }
         if (ok) {
+            QJsonObject params;
+            params.insert(QStringLiteral("tool"), true);
+            params.insert(QStringLiteral("x"), rect.x());
+            params.insert(QStringLiteral("y"), rect.y());
+            params.insert(QStringLiteral("width"), rect.width());
+            params.insert(QStringLiteral("height"), rect.height());
+            params.insert(QStringLiteral("deletePixels"), crop_->deletePixels());
+            params.insert(QStringLiteral("fill"), fill);
+            params.insert(QStringLiteral("label"), label);
+            if (crop_->angle() != 0.0) {
+                params.insert(QStringLiteral("angle"), crop_->angle());
+                params.insert(QStringLiteral("pivotX"), crop_->pivot().x());
+                params.insert(QStringLiteral("pivotY"), crop_->pivot().y());
+            }
+            if (resample) {
+                params.insert(QStringLiteral("resample"), true);
+                params.insert(QStringLiteral("outWidth"), target.width);
+                params.insert(QStringLiteral("outHeight"), target.height);
+                params.insert(QStringLiteral("ppi"), target.ppi);
+                params.insert(QStringLiteral("perCm"), target.perCm);
+            }
+            ctx_->recordActionCommand(QString::fromLatin1(command_ids::ImageCrop), params);
             ctx_->emitSelectionCommitted();
             clearSession(*ctx_);
         }

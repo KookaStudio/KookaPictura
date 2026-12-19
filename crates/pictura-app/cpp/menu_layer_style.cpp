@@ -80,6 +80,67 @@ void MenuRegistrar::wireLayerStyleMenu()
             canEdit);
     }
 
+    commands_->setExecutor(QStringLiteral("layer.style.set"),
+                           [this, current](const CommandParams& params) {
+        PictureView* view = activeView();
+        const QString path = current();
+        if (!view || !view->has_document() || path.isEmpty()
+            || !layer_style_can_edit(*view, path)) {
+            commands_->refuseReplay(tr("Set Layer Styles needs an editable layer"));
+            return false;
+        }
+        if (params.values.contains(QStringLiteral("globalAngle"))) {
+            const double angle =
+                params.values.value(QStringLiteral("globalAngle")).toDouble();
+            const double altitude = layer_style_global_altitude(*view);
+            const int alt = std::isfinite(altitude) ? int(std::lround(altitude)) : 30;
+            layer_style_set_global_light(*view, int(std::lround(angle)), alt);
+        }
+        bool styleChanged = false;
+        const auto setField = [&](const QString& key, double value) {
+            styleChanged |= layer_style_set(*view, path, key, value);
+        };
+        if (params.values.value(QStringLiteral("bevel")).toBool(false)) {
+            setField(QStringLiteral("bevel.on"), 1.0);
+            if (params.values.contains(QStringLiteral("bevelStyle"))) {
+                const QString style = params.values.value(QStringLiteral("bevelStyle")).toString();
+                setField(QStringLiteral("bevel.style"),
+                         style == QLatin1String("innerBevel") ? 1.0 : 0.0);
+            }
+            if (params.values.contains(QStringLiteral("bevelDepth"))) {
+                setField(QStringLiteral("bevel.depth"),
+                         params.values.value(QStringLiteral("bevelDepth")).toDouble());
+            }
+            if (params.values.contains(QStringLiteral("bevelSize"))) {
+                setField(QStringLiteral("bevel.size"),
+                         params.values.value(QStringLiteral("bevelSize")).toDouble());
+            }
+            if (params.values.contains(QStringLiteral("bevelHighlightOpacity"))) {
+                setField(QStringLiteral("bevel.highlightOpacity"),
+                         params.values.value(QStringLiteral("bevelHighlightOpacity")).toDouble());
+            }
+            if (params.values.contains(QStringLiteral("bevelShadowOpacity"))) {
+                setField(QStringLiteral("bevel.shadowOpacity"),
+                         params.values.value(QStringLiteral("bevelShadowOpacity")).toDouble());
+            }
+        }
+        if (params.values.value(QStringLiteral("innerShadow")).toBool(false)) {
+            setField(QStringLiteral("innerShadow.on"), 1.0);
+            if (params.values.contains(QStringLiteral("innerShadowDistance"))) {
+                setField(QStringLiteral("innerShadow.distance"),
+                         params.values.value(QStringLiteral("innerShadowDistance")).toDouble());
+            }
+            if (params.values.contains(QStringLiteral("innerShadowSize"))) {
+                setField(QStringLiteral("innerShadow.size"),
+                         params.values.value(QStringLiteral("innerShadowSize")).toDouble());
+            }
+        }
+        if (styleChanged) {
+            layer_style_commit(*view, tr("Layer Style"));
+            refresh();
+        }
+        return true;
+    });
     wire(
         QString::fromLatin1(command_ids::LayerStyleGlobalLight),
         [this]() {

@@ -203,7 +203,15 @@ SessionState loadSession()
     }
     state.actionsButtonMode = obj.value(QStringLiteral("actionsButtonMode")).toBool(false);
     state.actionsAllowToolRecording =
-        obj.value(QStringLiteral("actionsAllowToolRecording")).toBool(false);
+        obj.value(QStringLiteral("actionsAllowToolRecording")).toBool(true);
+    state.actionsToolRecordingRevision =
+        obj.value(QStringLiteral("actionsToolRecordingRevision")).toInt(0);
+    if (state.actionsToolRecordingRevision < 1) {
+        // Older sessions saved the old off-by-default choice; tool strokes are
+        // part of recording now, so reset that default once.
+        state.actionsAllowToolRecording = true;
+        state.actionsToolRecordingRevision = 1;
+    }
     const QJsonArray actionsExpanded = obj.value(QStringLiteral("actionsExpanded")).toArray();
     for (const QJsonValue& entry : actionsExpanded) {
         if (entry.isString()) {
@@ -223,6 +231,8 @@ SessionState loadSession()
                                     : 0;
     state.actionsPlaybackPause =
         qMax(0.0, obj.value(QStringLiteral("actionsPlaybackPause")).toDouble(0.0));
+    state.actionsDefaultRevision =
+        obj.value(QStringLiteral("actionsDefaultRevision")).toInt(0);
     state.panelRailMode = obj.value(QStringLiteral("panelRailMode")).toString(
         QStringLiteral("normal"));
     if (state.panelRailMode != QStringLiteral("iconic")) {
@@ -354,12 +364,14 @@ bool saveSession(const SessionState& state)
     obj.insert(QStringLiteral("toolOptions"), state.toolOptions);
     obj.insert(QStringLiteral("actionsButtonMode"), state.actionsButtonMode);
     obj.insert(QStringLiteral("actionsAllowToolRecording"), state.actionsAllowToolRecording);
+    obj.insert(QStringLiteral("actionsToolRecordingRevision"), state.actionsToolRecordingRevision);
     obj.insert(QStringLiteral("actionsExpanded"),
                QJsonArray::fromStringList(state.actionsExpanded));
     obj.insert(QStringLiteral("actionsSelection"),
                QJsonArray::fromStringList(state.actionsSelection));
     obj.insert(QStringLiteral("actionsPlaybackMode"), state.actionsPlaybackMode);
     obj.insert(QStringLiteral("actionsPlaybackPause"), state.actionsPlaybackPause);
+    obj.insert(QStringLiteral("actionsDefaultRevision"), state.actionsDefaultRevision);
     if (state.swatchesLoaded) {
         obj.insert(QStringLiteral("swatches"), state.swatches);
     }

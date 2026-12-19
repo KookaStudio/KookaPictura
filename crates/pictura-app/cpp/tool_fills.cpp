@@ -14,6 +14,7 @@
 
 #include "api/paint_bridge.h"
 
+#include <QtCore/QJsonObject>
 #include <QtCore/QLineF>
 #include <QtCore/QObject>
 #include <QtCore/QtMath>
@@ -102,6 +103,23 @@ public:
         });
         if (!drawn) {
             reportRefusal(ctx, v);
+        } else {
+            QJsonObject params;
+            params.insert(QStringLiteral("preset"), o.preset);
+            params.insert(QStringLiteral("stops"), stops);
+            params.insert(QStringLiteral("foreground"), static_cast<double>(foreground));
+            params.insert(QStringLiteral("background"), static_cast<double>(background));
+            params.insert(QStringLiteral("style"), o.style);
+            params.insert(QStringLiteral("mode"), o.mode);
+            params.insert(QStringLiteral("opacity"), o.opacity);
+            params.insert(QStringLiteral("reverse"), o.reverse);
+            params.insert(QStringLiteral("dither"), o.dither);
+            params.insert(QStringLiteral("transparency"), o.transparency);
+            params.insert(QStringLiteral("x0"), start_.x());
+            params.insert(QStringLiteral("y0"), start_.y());
+            params.insert(QStringLiteral("x1"), end.x());
+            params.insert(QStringLiteral("y1"), end.y());
+            ctx.recordActionCommand(QStringLiteral("tool.gradient"), params);
         }
     }
 
@@ -177,6 +195,24 @@ public:
         });
         if (!filled) {
             reportRefusal(ctx, v);
+        } else {
+            QJsonObject params;
+            params.insert(QStringLiteral("x"), qFloor(imagePos.x()));
+            params.insert(QStringLiteral("y"), qFloor(imagePos.y()));
+            params.insert(QStringLiteral("fill"), o.fill);
+            params.insert(QStringLiteral("pattern"), o.pattern);
+            if (!o.patternPreset.isEmpty()) {
+                params.insert(QStringLiteral("patternPreset"),
+                              QString::fromLatin1(o.patternPreset.toBase64()));
+            }
+            params.insert(QStringLiteral("foreground"), static_cast<double>(foreground));
+            params.insert(QStringLiteral("mode"), o.mode);
+            params.insert(QStringLiteral("opacity"), o.opacity);
+            params.insert(QStringLiteral("tolerance"), o.tolerance);
+            params.insert(QStringLiteral("antialias"), o.antialias);
+            params.insert(QStringLiteral("contiguous"), o.contiguous);
+            params.insert(QStringLiteral("allLayers"), o.allLayers);
+            ctx.recordActionCommand(QStringLiteral("tool.paintBucket"), params);
         }
         return true;
     }

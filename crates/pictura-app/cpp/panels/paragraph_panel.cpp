@@ -3,6 +3,7 @@
 #include "dialogs.h"
 #include "justification_dialog.h"
 #include "tool_sessions.h"
+#include "type_action_record.h"
 #include "type_fonts.h"
 
 #include "api/layers_bridge.h"
@@ -254,7 +255,7 @@ void ParagraphPanel::apply()
 
     const QString family = familyForFontName(layer.spec.font);
     registerTypeFont(family, layer.spec.character.font_style);
-    pictura::type_api::updateLayer(*view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, p});
+    type_action::updateLayer(registry_, *view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, p});
 }
 
 void ParagraphPanel::updatePanelMenu(QMenu* menu)
@@ -328,7 +329,7 @@ void ParagraphPanel::resetParagraph()
     const ParagraphSetting defaults = pictura::type_api::defaultParagraphSetting();
     const QString family = familyForFontName(layer.spec.font);
     registerTypeFont(family, layer.spec.character.font_style);
-    pictura::type_api::updateLayer(*view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, defaults});
+    type_action::updateLayer(registry_, *view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, defaults});
     refresh();
 }
 
@@ -356,7 +357,7 @@ void ParagraphPanel::openJustification()
     const ParagraphSetting p = dialog.setting();
     const QString family = familyForFontName(layer.spec.font);
     registerTypeFont(family, layer.spec.character.font_style);
-    pictura::type_api::updateLayer(*view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, p});
+    type_action::updateLayer(registry_, *view_, path, {layer.spec.text, family, layer.spec.setting, layer.spec.character, p});
 }
 
 bool ParagraphPanel::directionVisibleForTest() const

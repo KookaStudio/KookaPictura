@@ -15,6 +15,7 @@ class QToolButton;
 
 namespace pictura {
 
+class CommandRegistry;
 class PictureView;
 class TextSession;
 struct ParagraphSetting;
@@ -30,6 +31,7 @@ public:
     explicit ParagraphPanel(QWidget* parent = nullptr);
 
     void setView(PictureView* view);
+    void setCommandRegistry(CommandRegistry* registry) { registry_ = registry; }
     // The open type session, if any: while one is open the panel edits that
     // session instead of the selected layer.
     void setTextSession(std::function<TextSession*()> session);
@@ -60,6 +62,7 @@ private:
     void readFields(ParagraphSetting& p) const;
 
     PictureView* view_ = nullptr;
+    CommandRegistry* registry_ = nullptr;
     std::function<TextSession*()> session_;
     bool middleEastern_ = false;
     QFormLayout* form_ = nullptr;

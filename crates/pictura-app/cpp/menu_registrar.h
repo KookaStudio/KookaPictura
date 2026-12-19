@@ -85,6 +85,7 @@ public:
     void registerHandlers();
     void buildMenus(QMenuBar* menuBar);
     void wireDocumentMenus();
+    void wireToolCommands();
     void wireWindowArrange();
     void wireSmartObjectRowMenu();
     void wireWorkspaceCommands();
@@ -158,6 +159,7 @@ private:
     void wireLayerAdjustments();
     void wireLayerContentOptions();
     void wireLayerArrangeStamp();
+    void wireFillLayerCommands();
     void wireShapeLayerActions();
     void wireVectorMaskActions();
     void wireLayerStyleMenu();
@@ -166,6 +168,7 @@ private:
     void wireSmartFilterActions();
     void wireTransformMenu();
     void wireTypeMenu();
+    void wireTypeActionCommands();
     void wireOutlineCommands();
     void wireTypeOptions();
     void wireTypeDefaults();

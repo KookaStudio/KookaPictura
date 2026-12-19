@@ -55,7 +55,7 @@ name is not available yet. See [Showing and hiding panels](panels-menu.md).
 
 | Command | Shortcut | What it does | More |
 |---|---|---|---|
-| Actions | `F9` | Shows or hides the Actions panel. | [Guide](panels-menu.md) |
+| Actions | `F9` | Shows or hides the Actions panel. | [Guide](actions.md) |
 | Adjustments | `—` | Shows or hides the Adjustments panel. | [Guide](panels-menu.md) |
 | Brush | `F5` | Shows or hides the Brush panel. | [Guide](panels-menu.md) |
 | Channels | `—` | Shows or hides the Channels panel. | [Guide](panels-menu.md) |

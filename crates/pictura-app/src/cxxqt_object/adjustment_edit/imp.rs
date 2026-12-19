@@ -448,7 +448,23 @@ pub(super) fn add_adjustment_layer(
     blend_key: &QString,
     opacity: i32,
     clipping: bool,
+    block: &[u8],
 ) -> bool {
+    let kind = kind.to_string();
+    let data = if block.is_empty() {
+        None
+    } else {
+        let Some(data) = block_data(block) else {
+            return false;
+        };
+        let Some(expected) = pictura_render::AdjustmentKind::from_name(&kind) else {
+            return false;
+        };
+        if pictura_render::preset_kind(&data) != Some(expected) {
+            return false;
+        }
+        Some(data)
+    };
     let options = super::super::impl_filters::NewLayerOptions {
         name: name.to_string(),
         color,
@@ -456,7 +472,7 @@ pub(super) fn add_adjustment_layer(
         opacity,
         clipping,
     };
-    view.add_adjustment_with(&kind.to_string(), Some(&options))
+    view.add_adjustment_with_data(&kind, Some(&options), data)
 }
 
 #[cfg(test)]

@@ -129,6 +129,172 @@ pub(super) fn channels_new_alpha(mut view: Pin<&mut PictureView>) -> i32 {
     index
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(super) fn channels_new_alpha_with_options(
+    mut view: Pin<&mut PictureView>,
+    name: &QString,
+    selected_areas: bool,
+    red: i32,
+    green: i32,
+    blue: i32,
+    opacity: i32,
+) -> i32 {
+    let name = name.to_string();
+    let mut index = -1;
+    view.as_mut().edit("New Channel", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        let Some(i) = new_alpha(doc) else {
+            return Edit::None;
+        };
+        let mut names = pictura_codec::alpha_names(doc);
+        names.resize(doc.channels.len(), String::new());
+        let trimmed = name.trim();
+        names[i] = if trimmed.is_empty() {
+            format!("Alpha {}", i + 1)
+        } else {
+            trimmed.to_string()
+        };
+        pictura_codec::set_alpha_names(doc, &names);
+        let mut infos = pictura_codec::display_info(doc);
+        infos.resize(doc.channels.len(), pictura_codec::masked_display_info());
+        let component = |value: i32| (value.clamp(0, 255) as u16) * 257;
+        infos[i] = pictura_codec::ChannelDisplayInfo {
+            color_space: 0,
+            components: [component(red), component(green), component(blue), 0],
+            opacity: opacity.clamp(0, 100) as u16,
+            mode: if selected_areas {
+                pictura_codec::SELECTED_AREAS_MODE
+            } else {
+                pictura_codec::MASKED_AREAS_MODE
+            },
+        };
+        pictura_codec::set_display_info(doc, &infos);
+        index = i as i32;
+        Edit::Meta
+    });
+    if index >= 0 {
+        view.as_mut().rust_mut().active_channel = Some(index as usize);
+    }
+    index
+}
+
+pub(super) fn channels_active_index(view: &PictureView) -> i32 {
+    let Some(index) = view.rust().active_channel else {
+        return -1;
+    };
+    let valid = view
+        .rust()
+        .session
+        .doc
+        .as_ref()
+        .is_some_and(|doc| index < doc.channels.len());
+    if valid {
+        index as i32
+    } else {
+        -1
+    }
+}
+
+pub(super) fn channels_select(mut view: Pin<&mut PictureView>, name: &QString) -> bool {
+    let name = name.to_string();
+    let index = if matches!(name.as_str(), "rgb" | "RGB" | "composite" | "") {
+        None
+    } else {
+        let Some(doc) = view.rust().session.doc.as_ref() else {
+            return false;
+        };
+        let Some(index) = alpha_display_names(doc)
+            .iter()
+            .position(|existing| existing == &name)
+        else {
+            return false;
+        };
+        Some(index)
+    };
+    if view.rust().session.doc.is_none() {
+        return false;
+    }
+    view.as_mut().rust_mut().active_channel = index;
+    true
+}
+
+pub(super) fn channels_duplicate_active(mut view: Pin<&mut PictureView>, name: &QString) -> bool {
+    let Some(index) = view.rust().active_channel else {
+        return false;
+    };
+    let Some(doc) = view.rust().session.doc.as_ref() else {
+        return false;
+    };
+    if index >= doc.channels.len() || !doc.can_add_channel() || view.rust().session.read_only() {
+        return false;
+    }
+    let Some(shape) = view.rust().transfer_source(&format!("alpha:{index}"), 0) else {
+        return false;
+    };
+    let name = name.to_string();
+    let outcome = view.as_mut().edit("Duplicate Channel", |rust| {
+        rust.transfer_channel(shape, &name, false)
+    });
+    let changed = !matches!(outcome, Edit::None);
+    if changed {
+        let new_index = view
+            .rust()
+            .session
+            .doc
+            .as_ref()
+            .map(|doc| doc.channels.len().saturating_sub(1));
+        view.as_mut().rust_mut().active_channel = new_index;
+    }
+    changed
+}
+
+pub(super) fn channels_translate_active(mut view: Pin<&mut PictureView>, dx: i32, dy: i32) -> bool {
+    let Some(index) = view.rust().active_channel else {
+        return false;
+    };
+    let outcome = view.as_mut().edit("Transform Channel", |rust| {
+        let Some(doc) = rust.session.doc.as_mut() else {
+            return Edit::None;
+        };
+        let (width, height) = (doc.width as i32, doc.height as i32);
+        if width <= 0 || height <= 0 {
+            return Edit::None;
+        }
+        let Some(channel) = doc.channels.get_mut(index) else {
+            return Edit::None;
+        };
+        let len = (width as usize).saturating_mul(height as usize);
+        if channel.data.len() != len {
+            return Edit::None;
+        }
+        let mut old = vec![0u8; len];
+        channel.data.read_into(0, &mut old);
+        let mut shifted = vec![0u8; len];
+        for y in 0..height {
+            let source_y = y - dy;
+            if source_y < 0 || source_y >= height {
+                continue;
+            }
+            for x in 0..width {
+                let source_x = x - dx;
+                if source_x < 0 || source_x >= width {
+                    continue;
+                }
+                let value = old[(source_y as usize) * (width as usize) + source_x as usize];
+                shifted[(y as usize) * (width as usize) + x as usize] = value;
+            }
+        }
+        if shifted == old {
+            return Edit::None;
+        }
+        channel.data = pictura_core::Plane::from(shifted);
+        Edit::Meta
+    });
+    !matches!(outcome, Edit::None)
+}
+
 pub(super) fn channels_delete_alpha(mut view: Pin<&mut PictureView>, index: i32) -> bool {
     let mut removed = false;
     view.as_mut().edit("Delete Channel", |rust| {

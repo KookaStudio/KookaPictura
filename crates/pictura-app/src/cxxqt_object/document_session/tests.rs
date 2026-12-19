@@ -1179,6 +1179,7 @@ fn one_constructor_installs_a_layer_stroke() {
         "Brush",
         &cfg,
         ToolStrokeKind::Paint,
+        Default::default(),
         |rust| {
             let doc = rust.session.doc.as_ref()?;
             let stroke = pictura_paint::Stroke::begin_at(doc, "0", cfg).ok()?;
@@ -1217,6 +1218,7 @@ fn one_constructor_installs_a_mask_stroke() {
         "Eraser",
         &cfg,
         ToolStrokeKind::Mask,
+        Default::default(),
         |_| {
             let stroke = pictura_paint::Stroke::begin_at(&mask_doc, "0", cfg).ok()?;
             Some(StrokePlan::mask(MaskStroke {
@@ -1255,6 +1257,7 @@ fn a_refused_stroke_begin_leaves_the_live_state_untouched() {
         "Brush",
         &cfg,
         ToolStrokeKind::Paint,
+        Default::default(),
         |_| panic!("a refused begin must not build a stroke"),
     );
     assert!(!began);

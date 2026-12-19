@@ -8,6 +8,8 @@
 #include "api/layers_bridge.h"
 
 #include "api/type_api.h"
+#include "commands.h"
+#include "type_action_record.h"
 
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QHBoxLayout>
@@ -130,7 +132,12 @@ void CharacterStylesPanel::applyRow(int row)
     if (path.isEmpty() || !pictura::type_api::readLayer(*view_, path).isType) {
         return;
     }
-    pictura::type_api::applyStyle(*view_, path, item->text(), false);
+    if (pictura::type_api::applyStyle(*view_, path, item->text(), false) && registry_) {
+        registry_->recordCommand(
+            QStringLiteral("type.apply.style"),
+            CommandParams{QJsonObject{{QStringLiteral("name"), item->text()},
+                                      {QStringLiteral("paragraph"), false}}});
+    }
 }
 
 bool CharacterStylesPanel::createStyle()
@@ -152,6 +159,17 @@ bool CharacterStylesPanel::createStyle()
     const bool created = pictura::type_api::createCharacterStyle(
         *view_, dialog.styleName(), family, dialog.characterSetting());
     if (created) {
+        if (registry_) {
+            TypeSetting setting{};
+            setting.xx = 1.0;
+            setting.yy = 1.0;
+            registry_->recordCommand(
+                QStringLiteral("type.create.character.style"),
+                CommandParams{type_action::specParams(
+                    {QString(), family, setting, dialog.characterSetting(),
+                     pictura::type_api::defaultParagraphSetting()},
+                    QJsonObject{{QStringLiteral("name"), dialog.styleName()}})});
+        }
         refresh();
         list_->setCurrentRow(list_->count() - 1);
         remove_->setEnabled(true);
@@ -202,6 +220,18 @@ bool CharacterStylesPanel::editStyle(int row)
         }
         return false;
     }
+    if (registry_) {
+        TypeSetting setting{};
+        setting.xx = 1.0;
+        setting.yy = 1.0;
+        registry_->recordCommand(
+            QStringLiteral("type.edit.character.style"),
+            CommandParams{type_action::specParams(
+                {QString(), newFamily, setting, dialog.characterSetting(),
+                 pictura::type_api::defaultParagraphSetting()},
+                QJsonObject{{QStringLiteral("name"), name},
+                            {QStringLiteral("newName"), dialog.styleName()}})});
+    }
     refresh();
     return true;
 }
@@ -218,6 +248,11 @@ bool CharacterStylesPanel::deleteSelectedStyle()
     const QString name = list_->item(row)->text();
     const bool deleted = pictura::type_api::deleteCharacterStyle(*view_, name);
     if (deleted) {
+        if (registry_) {
+            registry_->recordCommand(
+                QStringLiteral("type.delete.character.style"),
+                CommandParams{QJsonObject{{QStringLiteral("name"), name}}});
+        }
         refresh();
         list_->setCurrentRow(qMin(row, list_->count() - 1));
     }

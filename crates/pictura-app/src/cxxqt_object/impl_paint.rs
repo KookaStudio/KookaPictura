@@ -426,6 +426,7 @@ impl PictureViewRust {
                 label,
                 &cfg,
                 tool_recording::ToolStrokeKind::Mask,
+                Default::default(),
                 |rust| mask::mask_plan(rust, &path, cfg),
             );
         }
@@ -434,6 +435,7 @@ impl PictureViewRust {
             label,
             &cfg,
             tool_recording::ToolStrokeKind::Paint,
+            Default::default(),
             |rust| layer_paint_plan(rust, &path, cfg),
         )
     }

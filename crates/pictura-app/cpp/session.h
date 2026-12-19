@@ -106,11 +106,13 @@ struct SessionState {
     // (set/action name plus ordinal, then step index); unknown identities are
     // ignored on restore.
     bool actionsButtonMode = false;
-    bool actionsAllowToolRecording = false;
+    bool actionsAllowToolRecording = true;
+    int actionsToolRecordingRevision = 1;  // default-tool-recording migration applied
     QStringList actionsExpanded;
     QStringList actionsSelection;
     int actionsPlaybackMode = 0;     // 0 Accelerated / 1 Step By Step / 2 Pause
     double actionsPlaybackPause = 0.0;
+    int actionsDefaultRevision = 0;  // compiled-in Default Actions revision applied
     // v5-v8 panel-column state. `panelGroups` is the legacy flat JSON array of
     // {name, order, visible, minimized, collapsed} for the primary column;
     // `panelColumns` is the ordered array of

@@ -26,6 +26,7 @@
 #include "api/layers_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/filters_bridge.h"
+#include "api/transform_bridge.h"
 
 #include "image_size_dialog.h"
 
@@ -89,7 +90,71 @@ void MenuRegistrar::wireImageMenu()
         if (!bounds.valid) {
             return;
         }
-        view->crop(bounds.x, bounds.y, bounds.width, bounds.height);
+        if (view->crop(bounds.x, bounds.y, bounds.width, bounds.height)) {
+            CommandParams command;
+            command.values.insert(QStringLiteral("x"), bounds.x);
+            command.values.insert(QStringLiteral("y"), bounds.y);
+            command.values.insert(QStringLiteral("width"), bounds.width);
+            command.values.insert(QStringLiteral("height"), bounds.height);
+            commands_->recordCommand(command_ids::ImageCrop, command);
+            refresh();
+        }
+    });
+    commands_->setExecutor(command_ids::ImageCrop, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            return false;
+        }
+        int x = params.values.value(QStringLiteral("x")).toInt();
+        int y = params.values.value(QStringLiteral("y")).toInt();
+        int width = params.values.value(QStringLiteral("width")).toInt();
+        int height = params.values.value(QStringLiteral("height")).toInt();
+        if (width <= 0 || height <= 0) {
+            const selection_api::SelectionBounds bounds = selection_api::bounds(*view);
+            if (!bounds.valid) {
+                commands_->refuseReplay(tr("Crop needs a selection"));
+                return false;
+            }
+            x = bounds.x;
+            y = bounds.y;
+            width = bounds.width;
+            height = bounds.height;
+        }
+        bool applied = false;
+        if (!params.values.value(QStringLiteral("tool")).toBool()) {
+            applied = view->crop(x, y, width, height);
+        } else {
+            const bool deletePixels =
+                params.values.value(QStringLiteral("deletePixels")).toBool();
+            const int fill = params.values.value(QStringLiteral("fill")).toInt(-1);
+            const QString label = params.values.value(QStringLiteral("label")).toString();
+            const double angle = params.values.value(QStringLiteral("angle")).toDouble(0.0);
+            const bool resample =
+                params.values.value(QStringLiteral("resample")).toBool();
+            const int outWidth = params.values.value(QStringLiteral("outWidth")).toInt();
+            const int outHeight = params.values.value(QStringLiteral("outHeight")).toInt();
+            const double ppi = params.values.value(QStringLiteral("ppi")).toDouble(72.0);
+            const bool perCm = params.values.value(QStringLiteral("perCm")).toBool();
+            if (angle != 0.0) {
+                const double pivotX = params.values.value(QStringLiteral("pivotX")).toDouble();
+                const double pivotY = params.values.value(QStringLiteral("pivotY")).toDouble();
+                applied = resample
+                    ? straighten_crop_resampled(*view, x, y, width, height, angle, pivotX,
+                                                pivotY, deletePixels, fill, outWidth, outHeight,
+                                                ppi, perCm, label)
+                    : straighten_crop(*view, x, y, width, height, angle, pivotX, pivotY,
+                                      deletePixels, fill, label);
+            } else {
+                applied = resample
+                    ? crop_to_resampled(*view, x, y, width, height, deletePixels, fill, outWidth,
+                                        outHeight, ppi, perCm, label)
+                    : crop_to(*view, x, y, width, height, deletePixels, fill, label);
+            }
+        }
+        if (applied) {
+            refresh();
+        }
+        return applied;
     });
     commands_->setEnabledProvider(command_ids::ImageCrop,
                                   [this]() { return activeView() && activeView()->has_document(); });
@@ -339,13 +404,40 @@ void MenuRegistrar::wireImageMenu()
         if (!view || !view->has_document()) {
             return false;
         }
-        const bool applied =
-            canvas_size_apply(*view,
-                              params.values.value(QStringLiteral("anchor"))
-                                  .toString(QStringLiteral("center")),
-                              params.values.value(QStringLiteral("width")).toInt(),
-                              params.values.value(QStringLiteral("height")).toInt(),
-                              uint32_t(params.values.value(QStringLiteral("color")).toDouble()));
+        const QJsonObject& values = params.values;
+        int width = values.value(QStringLiteral("width")).toInt();
+        int height = values.value(QStringLiteral("height")).toInt();
+        if (values.contains(QStringLiteral("widthPercent"))
+            || values.contains(QStringLiteral("heightPercent"))) {
+            const double widthPercent =
+                values.value(QStringLiteral("widthPercent")).toDouble(100.0);
+            const double heightPercent =
+                values.value(QStringLiteral("heightPercent")).toDouble(100.0);
+            width = qMax(1, qRound(double(view->document_width()) * widthPercent / 100.0));
+            height = qMax(1, qRound(double(view->document_height()) * heightPercent / 100.0));
+        }
+        QString anchor = values.value(QStringLiteral("anchor")).toString();
+        if (anchor.isEmpty()) {
+            const QString horizontal =
+                values.value(QStringLiteral("horizontal")).toString(QStringLiteral("center"));
+            const QString vertical =
+                values.value(QStringLiteral("vertical")).toString(QStringLiteral("center"));
+            if (horizontal == QLatin1String("center")
+                && vertical == QLatin1String("center")) {
+                anchor = QStringLiteral("center");
+            } else {
+                const QString row = vertical == QLatin1String("top")     ? QStringLiteral("top")
+                                    : vertical == QLatin1String("bottom") ? QStringLiteral("bottom")
+                                                                          : QStringLiteral("center");
+                const QString column = horizontal == QLatin1String("left")  ? QStringLiteral("left")
+                                       : horizontal == QLatin1String("right") ? QStringLiteral("right")
+                                                                              : QStringLiteral("center");
+                anchor = row + QLatin1Char('-') + column;
+            }
+        }
+        const bool applied = canvas_size_apply(
+            *view, anchor, width, height,
+            uint32_t(values.value(QStringLiteral("color")).toDouble()));
         if (applied) {
             refresh();
         }

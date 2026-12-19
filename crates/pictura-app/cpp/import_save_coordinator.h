@@ -110,7 +110,11 @@ public:
     // recorded Save As step's `stepOptions` overlay the remembered options for
     // this save without being remembered.
     bool saveActiveAtPath(const QString& path, const QJsonObject& stepOptions = {});
-    bool saveAsWithDialog(bool backgroundAllowed = false);
+    bool saveAsWithDialog(bool backgroundAllowed = false, int preferredFilter = -1,
+                          const QJsonObject& stepOptions = {});
+    // Open the Save As dialog with the Photoshop PDF filter selected and seed
+    // the Save Adobe PDF dialog with `stepOptions` (a default action's step).
+    bool saveAsPhotoshopPdfWithDialog(const QJsonObject& stepOptions = {});
     bool saveActiveAsWithOptions(const QString& path,
                                  SaveFormatKind hint = SaveFormatKind::None,
                                  bool backgroundAllowed = false);
@@ -141,7 +145,8 @@ public:
     bool editSmartObjectContents(const QString& layerPath);
 
     // PDF.
-    bool savePdfWithDialog(const QString& path, bool copy = false);
+    bool savePdfWithDialog(const QString& path, bool copy = false,
+                           const QJsonObject& stepOptions = {});
     quint64 startOpenPdfPath(const QString& path, bool interactive = true);
     void showPdfPresets();
 

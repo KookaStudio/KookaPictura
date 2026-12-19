@@ -6,7 +6,6 @@
 #include "commands.h"
 #include "document_registry.h"
 #include "document_command.h"
-#include "fill_layer_editor.h"
 #include "icons.h"
 #include "import_save_coordinator.h"
 #include "memory_refusal.h"
@@ -249,6 +248,7 @@ void MenuRegistrar::registerEditCommands()
 {
     wireEditHistory();
     registerEditHandlers();
+    wireToolCommands();
 }
 
 void MenuRegistrar::registerImageCommands()
@@ -257,6 +257,7 @@ void MenuRegistrar::registerImageCommands()
     wireLayerAdjustments();
     wireLayerContentOptions();
     wireLayerArrangeStamp();
+    wireFillLayerCommands();
     wireShapeLayerActions();
     wireVectorMaskActions();
     wireMattingActions();
@@ -318,15 +319,10 @@ void MenuRegistrar::registerLayerCommands()
         }
     });
     commands_->setHandler(command_ids::LayerDuplicateLayer, [this]() {
-        PictureView* view = activeView();
-        if (!panels_ || !panels_->layersPanel() || !view) {
+        if (!panels_ || !panels_->layersPanel() || !activeView()) {
             return;
         }
-        const int before = view->layer_count();
         panels_->layersPanel()->duplicateSelection();
-        if (view->layer_count() > before) {
-            commands_->recordCommand(command_ids::LayerDuplicateLayer, CommandParams{});
-        }
     });
     commands_->setHandler(command_ids::LayerGroupLayers, [this]() {
         if (panels_ && panels_->layersPanel()) {
@@ -406,6 +402,34 @@ void MenuRegistrar::registerLayerCommands()
         }
         const auto row = pictura::layers_api::rowForPath(*view, path);
         return row.path == path && row.visible;
+    });
+    commands_->setExecutor(command_ids::LayerMergeVisible, [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        if (!view || !view->has_document() || path.isEmpty()) {
+            commands_->refuseReplay(tr("Merge Visible needs a current layer"));
+            return false;
+        }
+        const auto row = pictura::layers_api::rowForPath(*view, path);
+        if (row.path != path || !row.visible) {
+            commands_->refuseReplay(tr("Merge Visible needs a visible current layer"));
+            return false;
+        }
+        const bool duplicate = params.values.value(QStringLiteral("duplicate")).toBool(false);
+        const bool applied =
+            duplicate
+                ? !stamp_visible_run(*view, path, QStringLiteral("Merge Visible")).isEmpty()
+                : runDocumentCommand(dialogParent(), *view, tr("Merge Visible"),
+                                     [view, &path] { view->merge_visible(path); });
+        if (!applied) {
+            commands_->refuseReplay(tr("Merge Visible could not be applied"));
+            return false;
+        }
+        if (panels_ && panels_->layersPanel()) {
+            panels_->layersPanel()->refresh();
+        }
+        refresh();
+        return true;
     });
 
     // Create / Release Clipping Mask act on every selected layer.
@@ -685,36 +709,6 @@ void MenuRegistrar::registerLayerCommands()
     commands_->setEnabledProvider(command_ids::LayerHideLayers, [this]() {
         return activeView() && activeView()->has_document() && panels_ && panels_->layersPanel()
             && !selectedLayerPaths().isEmpty();
-    });
-
-    // Fill creation: New Layer dialog -> the type editor -> one creation.
-    commands_->setHandler(command_ids::LayerNewFillSolidColor, [this]() {
-        if (PictureView* view = activeView()) {
-            createFillLayerFromDialog(*view, QStringLiteral("solid-color"), foregroundColor(),
-                                      dialogParent(), true);
-        }
-    });
-    commands_->setEnabledProvider(command_ids::LayerNewFillSolidColor,
-                                  [this]() { return activeView() && activeView()->has_document(); });
-
-    commands_->setHandler(command_ids::LayerNewFillGradient, [this]() {
-        if (PictureView* view = activeView()) {
-            createFillLayerFromDialog(*view, QStringLiteral("gradient"), foregroundColor(),
-                                      dialogParent(), true);
-        }
-    });
-    commands_->setEnabledProvider(command_ids::LayerNewFillGradient,
-                                  [this]() { return activeView() && activeView()->has_document(); });
-
-    commands_->setHandler(command_ids::LayerNewFillPattern, [this]() {
-        if (PictureView* view = activeView()) {
-            createFillLayerFromDialog(*view, QStringLiteral("pattern"), foregroundColor(),
-                                      dialogParent(), true);
-        }
-    });
-    commands_->setEnabledProvider(command_ids::LayerNewFillPattern, [this]() {
-        PictureView* view = activeView();
-        return view && view->has_document();
     });
 
     // Rasterize. Fill Content and Type each need a current layer of that kind;

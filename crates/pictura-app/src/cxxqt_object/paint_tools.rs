@@ -17,14 +17,18 @@ mod brush_tip;
 pub(super) mod clone_overlay;
 pub(super) mod fills;
 mod imp;
+mod native;
 mod patterns;
+mod replay;
 
 use super::eyedropper_sample::sample_argb_scoped;
 use super::qobject::PictureView;
 use brush_tip::intern_brush_tip;
 use clone_overlay::*;
 use imp::*;
+use native::*;
 use patterns::*;
+use replay::*;
 
 #[cxx_qt::bridge]
 pub mod ffi {

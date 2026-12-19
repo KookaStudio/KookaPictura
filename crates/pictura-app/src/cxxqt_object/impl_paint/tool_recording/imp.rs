@@ -39,6 +39,7 @@ pub(crate) struct ToolStrokeStep {
     pub tool: String,
     pub kind: ToolStrokeKind,
     pub settings: StrokeConfig,
+    pub extra: CommandParams,
     pub samples: Vec<StrokeSample>,
 }
 
@@ -131,6 +132,7 @@ impl ToolStrokeStep {
             tool: stroke.tool.clone(),
             kind,
             settings,
+            extra: CommandParams::new(),
             samples: stroke
                 .samples
                 .iter()
@@ -189,6 +191,11 @@ impl ToolStrokeStep {
             }
             SpacingMode::VelocityDriven => settings.set("spacing_mode", "velocity"),
         }
+        if let Some(extra) = self.extra.object() {
+            for (key, value) in extra {
+                settings.set(key, value.clone());
+            }
+        }
         settings.set(
             "replay_kind",
             match self.kind {
@@ -236,6 +243,26 @@ pub(super) fn paint_mode_name(mode: PaintMode) -> &'static str {
         PaintMode::Clear => "clear",
         PaintMode::Multiply => "multiply",
     }
+}
+
+pub(crate) fn encode_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+pub(crate) fn decode_hex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|index| u8::from_str_radix(text.get(index..index + 2)?, 16).ok())
+        .collect()
 }
 
 pub(super) fn paint_mode_from_name(name: &str) -> PaintMode {
@@ -352,6 +379,18 @@ pub(crate) fn brush_recording_kind(sampled: bool) -> ToolStrokeKind {
 
 /// Open a capture after a stroke began. Does nothing while recording is off.
 pub(crate) fn begin(tool: &str, settings: &StrokeConfig, kind: ToolStrokeKind) {
+    begin_with_extra(tool, settings, kind, CommandParams::new());
+}
+
+/// As [`begin`], with tool-specific begin options recorded beside the shared
+/// stroke settings. Native captures without options stay refused until their
+/// replay path exists.
+pub(crate) fn begin_with_extra(
+    tool: &str,
+    settings: &StrokeConfig,
+    kind: ToolStrokeKind,
+    extra: CommandParams,
+) {
     let refused = STATE.with(|cell| {
         let mut state = cell.borrow_mut();
         state.capture = None;
@@ -363,7 +402,7 @@ pub(crate) fn begin(tool: &str, settings: &StrokeConfig, kind: ToolStrokeKind) {
         if !active {
             return false;
         }
-        if matches!(kind, ToolStrokeKind::Native | ToolStrokeKind::Mask) {
+        if kind == ToolStrokeKind::Mask || (kind == ToolStrokeKind::Native && extra.is_empty()) {
             return true;
         }
         state.capture = Some(Capture {
@@ -372,6 +411,7 @@ pub(crate) fn begin(tool: &str, settings: &StrokeConfig, kind: ToolStrokeKind) {
                 tool: tool.to_string(),
                 kind,
                 settings: *settings,
+                extra,
                 samples: Vec::new(),
             },
         });
@@ -521,36 +561,46 @@ pub(crate) fn replay_tool_stroke(
         });
     }
     cancel();
+    finish_replayed_stroke(view, &step.tool, &step.samples)
+}
+
+/// Sample and commit a stroke begun by the replay path.
+pub(crate) fn finish_replayed_stroke(
+    view: &mut PictureViewRust,
+    tool: &str,
+    samples: &[StrokeSample],
+) -> Result<(), ToolStrokeError> {
+    cancel();
     let Some(mut session) = view.session.live.take_stroke_session() else {
         return Err(ToolStrokeError::ReplayRefused {
-            tool: step.tool.clone(),
+            tool: tool.to_string(),
         });
     };
     let Some(mut stroke) = session.stroke.take() else {
         view.cancel_stroke_session(session);
         return Err(ToolStrokeError::ReplayRefused {
-            tool: step.tool.clone(),
+            tool: tool.to_string(),
         });
     };
     let finished = {
         let Some(doc) = view.session.doc.as_mut() else {
             return Err(ToolStrokeError::ReplayRefused {
-                tool: step.tool.clone(),
+                tool: tool.to_string(),
             });
         };
-        for sample in &step.samples {
+        for sample in samples {
             stroke.sample(doc, *sample);
         }
         stroke.finish()
     };
     match finished {
         Some(rect) => {
-            let presentation = view.apply_edit(&step.tool, Edit::regions(vec![rect], false));
+            let presentation = view.apply_edit(tool, Edit::regions(vec![rect], false));
             present_core(view, &presentation);
             Ok(())
         }
         None => Err(ToolStrokeError::NothingPainted {
-            tool: step.tool.clone(),
+            tool: tool.to_string(),
         }),
     }
 }

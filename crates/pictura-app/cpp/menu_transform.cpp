@@ -16,12 +16,16 @@
 
 #include "transform_commit.h"
 
+#include "api/document_bridge.h"
 #include "api/paint_bridge.h"
 #include "api/transform_bridge.h"
 
 #include <QtCore/QEventLoop>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QtMath>
 #include <QtWidgets/QMenu>
+
+#include <cmath>
 
 namespace pictura {
 
@@ -157,6 +161,87 @@ void MenuRegistrar::wireTransformMenu()
         }
         refresh();
         return true;
+    });
+
+    commands_->setExecutor(QStringLiteral("edit.transform.current"),
+                           [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        const QString path = layerAnchor();
+        if (!view || !view->has_document() || path.isEmpty()
+            || view->transform_session_active()) {
+            commands_->refuseReplay(tr("Transform needs a current layer"));
+            return false;
+        }
+        if (!view->begin_free_transform(path)) {
+            commands_->refuseReplay(tr("The current layer could not be transformed"));
+            return false;
+        }
+        const QString center =
+            params.values.value(QStringLiteral("center")).toString(QStringLiteral("center"));
+        bool ok = transform_set_pivot_preset(*view, center == QLatin1String("side") ? 7 : 4);
+        const double width =
+            params.values.value(QStringLiteral("widthPercent")).toDouble(100.0);
+        const double height =
+            params.values.value(QStringLiteral("heightPercent")).toDouble(100.0);
+        if (ok && width != 100.0) {
+            ok = transform_set_width(*view, width, false);
+        }
+        if (ok && height != 100.0) {
+            ok = transform_set_height(*view, height, false);
+        }
+        const double distortX = params.values.value(QStringLiteral("distortX")).toDouble(0.0);
+        const double distortY = params.values.value(QStringLiteral("distortY")).toDouble(0.0);
+        if (ok && (distortX != 0.0 || distortY != 0.0)) {
+            ok = transform_set_skew(
+                *view, qRadiansToDegrees(std::atan(distortX / 100.0)),
+                qRadiansToDegrees(std::atan(distortY / 100.0)));
+        }
+        const double translateX =
+            params.values.value(QStringLiteral("translateInchesX")).toDouble(0.0);
+        const double translateY =
+            params.values.value(QStringLiteral("translateInchesY")).toDouble(0.0);
+        if (ok && (translateX != 0.0 || translateY != 0.0)) {
+            const double ppi = document_ppi(*view);
+            const double scale = ppi > 0.0 ? ppi : 72.0;
+            ok = transform_set_position(*view, transform_pivot_x(*view) + translateX * scale,
+                                        transform_pivot_y(*view) + translateY * scale);
+        }
+        if (!ok) {
+            view->cancel_transform();
+            commands_->refuseReplay(tr("The current layer could not be transformed"));
+            return false;
+        }
+        transform_set_history_label(*view, tr("Transform current layer"));
+        const bool applied = runTransformCommit(dialogParent(), *view);
+        if (!applied && view->transform_session_active()) {
+            view->cancel_transform();
+        }
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("The current layer could not be transformed"));
+        }
+        return applied;
+    });
+
+    commands_->setExecutor(QStringLiteral("edit.transform.translate"),
+                           [this](const CommandParams& params) {
+        PictureView* view = activeView();
+        if (!view || !view->has_document()) {
+            commands_->refuseReplay(tr("Transform needs an active document"));
+            return false;
+        }
+        const int dx = params.values.value(QStringLiteral("x")).toInt();
+        const int dy = params.values.value(QStringLiteral("y")).toInt();
+        const bool applied = channels_active_index(*view) >= 0
+            ? channels_translate_active(*view, dx, dy)
+            : view->translate_layer(dx, dy);
+        if (applied) {
+            refresh();
+        } else {
+            commands_->refuseReplay(tr("The current target could not be transformed"));
+        }
+        return applied;
     });
 
     const struct {

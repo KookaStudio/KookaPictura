@@ -435,6 +435,17 @@ fn ae_default_provenance() {
     assert_eq!(
         names,
         vec![
+            "Vignette (selection)",
+            "Frame Channel - 50 pixel",
+            "Wood Frame - 50 pixel",
+            "Cast Shadow (type)",
+            "Water Reflection (type)",
+            "Custom RGB to Grayscale",
+            "Molten Lead",
+            "Sepia Toning (layer)",
+            "Quadrant Colors",
+            "Save as Photoshop PDF",
+            "Gradient Map",
             "Duplicate Layer",
             "Flatten Image",
             "Grayscale",
@@ -444,8 +455,12 @@ fn ae_default_provenance() {
     assert!(names.iter().all(|name| !name.contains("Adobe")));
     let colors: std::collections::HashSet<u16> =
         set.actions.iter().map(|action| action.color.0).collect();
-    assert_eq!(colors.len(), 4, "each default action needs its own color");
-    let resize = &set.actions[3].steps[0];
+    assert_eq!(
+        colors.len(),
+        8,
+        "the eight action palette colors stay represented"
+    );
+    let resize = &set.actions[14].steps[0];
     assert!(matches!(
         resize.kind(),
         StepKind::Command { command, params }
@@ -457,6 +472,74 @@ fn ae_default_provenance() {
                     == Some(true)
                 && params.get_str("resample") == Some("bicubic")
     ));
+}
+
+#[test]
+fn upgrade_default_actions_adds_missing_vignette_first() {
+    let mut set = ActionLibrary::default_set();
+    set.actions.remove(0);
+    let mut library = library(set);
+    assert!(library.upgrade_default_actions(0));
+    assert_eq!(library.sets()[0].actions[0].name, "Vignette (selection)");
+    assert_eq!(library.sets()[0].actions.len(), 15);
+    assert!(!library.upgrade_default_actions(2));
+}
+
+#[test]
+fn ae_vignette_default_steps() {
+    let set = ActionLibrary::default_set();
+    let action = &set.actions[0];
+    assert_eq!(action.name, "Vignette (selection)");
+    let expected = [
+        ("Make snapshot", "panel.history.newSnapshot"),
+        ("Feather", "select.modify.feather"),
+        ("Layer Via Copy", "layer.new.layerViaCopy"),
+        ("Show current layer", "layer.show.layers"),
+        ("Make layer", "layer.new.layer"),
+        ("Fill", "edit.fill"),
+        ("Move current layer", "layer.arrange.backward"),
+    ];
+    assert_eq!(action.steps.len(), expected.len());
+    for (step, (name, command)) in action.steps.iter().zip(expected) {
+        assert_eq!(step.display_name, name);
+        assert!(step.flags.enabled);
+        assert!(!step.opens_dialog());
+        match step.kind() {
+            StepKind::Command {
+                command: actual, ..
+            } => assert_eq!(actual.as_str(), command),
+            other => panic!("unexpected step kind: {other:?}"),
+        }
+    }
+    let params = |index: usize| match action.steps[index].kind() {
+        StepKind::Command { params, .. } => params,
+        _ => panic!("command step"),
+    };
+    assert_eq!(params(0).get_str("from"), Some("currentHistoryState"));
+    assert_eq!(params(0).get_str("using"), Some("fullDocument"));
+    assert_eq!(
+        params(1).get("radius").and_then(serde_json::Value::as_i64),
+        Some(5)
+    );
+    assert_eq!(
+        params(3)
+            .get("toggleOthers")
+            .and_then(serde_json::Value::as_bool),
+        Some(true)
+    );
+    assert_eq!(params(5).get_str("contents"), Some("white"));
+    assert_eq!(
+        params(5).get("opacity").and_then(serde_json::Value::as_i64),
+        Some(100)
+    );
+    assert_eq!(params(5).get_str("mode"), Some("normal"));
+    assert_eq!(
+        params(5)
+            .get("wholeLayer")
+            .and_then(serde_json::Value::as_bool),
+        Some(true)
+    );
+    assert_eq!(params(6).get_str("to"), Some("previousLayer"));
 }
 
 fn conditional_step(

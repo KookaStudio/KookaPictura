@@ -4,6 +4,7 @@
 #include "panels/actions_button_view.h"
 #include "panels/actions_dialogs.h"
 #include "panels/actions_panel.h"
+#include "panels/actions_tree_params.h"
 #include "commands.h"
 #include "actions_test_engine.h"
 #include "panels/actions_tree_model.h"
@@ -73,6 +74,7 @@ private slots:
     void ap_modal_required();
     void ap_modal_menu_item();
     void ap_modal_parent();
+    void ap_param_value_formatting();
     void ap_select();
     void ap_refresh_current();
     void ap_rename();
@@ -862,6 +864,16 @@ void ActionsPanelTest::ap_modal_parent()
              static_cast<int>(Qt::PartiallyChecked));
     QCOMPARE(actionIndex.data(Qt::ForegroundRole).value<QColor>(),
              QColor(QStringLiteral("#e74c3c")));
+}
+
+void ActionsPanelTest::ap_param_value_formatting()
+{
+    QCOMPARE(pictura::actionValueText(QJsonValue(4294967295.0)),
+             QStringLiteral("4294967295"));
+    QCOMPARE(pictura::actionValueText(QJsonValue(9007199254740992.0)),
+             QStringLiteral("9007199254740992"));
+    QCOMPARE(pictura::actionValueText(QJsonValue(1.1)), QStringLiteral("1.1"));
+    QCOMPARE(pictura::actionValueText(QJsonValue(-59.1)), QStringLiteral("-59.1"));
 }
 
 #include "tst_actions_panel_cases.cpp"
