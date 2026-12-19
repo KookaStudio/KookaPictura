@@ -93,7 +93,7 @@ crates/pictura-app/cpp/lens_correction_canvas.cpp  QColor(0xcc, 0xcc, 0xcc)  # d
 crates/pictura-app/cpp/lens_correction_canvas.h  QColor(128, 128, 128)  # data: CS6 default grid colour
 crates/pictura-app/cpp/options_bar_shape.cpp  QColor(0x40, 0x40, 0x40)  # pending conversion (theme-family)
 crates/pictura-app/cpp/panels/layers_panel.cpp  QColor(153, 153, 153)  # pending conversion (theme-family)
-crates/pictura-app/cpp/panels/layers_panel_internal.h  QColor(0x20, 0x20, 0x20)  # pending conversion (theme-family)
+crates/pictura-app/cpp/panels/layers_panel_paint.cpp  QColor(0x20, 0x20, 0x20)  # pending conversion (theme-family)
 crates/pictura-app/cpp/panels/layers_panel_internal.h  QColor(0xC8, 0xC8, 0xC8)  # pending conversion (theme-family)
 crates/pictura-app/cpp/panels/layers_panel_internal.h  QColor(0xFF, 0xFF, 0xFF)  # pending conversion (theme-family)
 crates/pictura-app/cpp/vp_canvas.cpp  QColor(0xa8, 0xa8, 0xa8)  # data: CS6 workspace ground
