@@ -129,6 +129,7 @@ private slots:
     void rowActionTargetsClickedSource();
     void reopenDoesNotInspectWithoutConsent();
     void inspectRequiresSupportedLocalPath();
+    void updateAllContinuesAfterSourceFailure();
     void updatesSharedSourceOnReopen();
     void keepsPreviewForFailedSource();
     void consentIsScopedAndNeverFollowsNestedLinks();
@@ -138,6 +139,7 @@ private slots:
     void convertsSharedSource();
     void refusesFailedConversion();
     void conversionTargetsClickedRow();
+    void conversionUsesEmbeddedSourceSuffix();
     void revealLinkedSourceFolder();
     void layerMenuLinkedStates();
 
@@ -377,7 +379,8 @@ struct Inspection {
     bool update = false;
     QStringList messages;
 
-    bool run(PicturaMainWindow& window, const std::function<void()>& beforeUpdate = {})
+    bool run(PicturaMainWindow& window, const std::function<void()>& beforeUpdate = {},
+             bool all = false)
     {
         QTimer timer;
         QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
@@ -413,6 +416,9 @@ struct Inspection {
             dialog->accept();
         });
         timer.start(5);
+        if (all) {
+            return window.registry()->dispatch(command_ids::LayerSmartObjectUpdateAllModified);
+        }
         return panel(window)->performRowActionForTest(QStringLiteral("inspectLinkedSource"), sharedPath);
     }
 };
@@ -420,7 +426,7 @@ struct Inspection {
 bool openFixture(PicturaMainWindow& window, const QString& host, const QString& source,
                  bool embedded = false, unsigned version = 4)
 {
-    return linked_source_fixture_for_test(host, fileUrl(source), embedded, version, false)
+    return linked_source_fixture_for_test(host, fileUrl(source), QString(), embedded, version, false)
         && window.openPath(host);
 }
 
@@ -466,13 +472,69 @@ void SmartObjectRelinkTest::inspectRequiresSupportedLocalPath()
     QVERIFY(window);
     const QString host = dir.filePath(QStringLiteral("host.psd"));
     QVERIFY(linked_source_fixture_for_test(host, QStringLiteral("https://example.invalid/source.png"),
-                                           false, 4, false));
+                                           QString(), false, 4, false));
     const auto reads = linked_source_access_count_for_test();
     QVERIFY(window->openPath(host));
     QVERIFY(!can_inspect_linked_source(*window->activeView(), sharedPath));
     QVERIFY(!panel(*window)->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Inspect Linked Source…")));
     QVERIFY(panel(*window)->rowMenuEnabledForPathForTest(sharedPath, QStringLiteral("Relink to File…")));
     QCOMPARE(linked_source_access_count_for_test(), reads);
+
+    const QString replacement = dir.filePath(QStringLiteral("café #?%20.png"));
+    QVERIFY(saveSolid(replacement, Qt::blue));
+    RelinkDriver driver;
+    QVERIFY(driver.run(*window, sharedPath, replacement));
+    QVERIFY(driver.picker);
+    QVERIFY(!driver.warning);
+    QCOMPARE(linked_source_access_count_for_test(), reads);
+    QCOMPARE(pathFor(*window->activeView(), sharedPath), fileUrl(replacement));
+
+    const QString saved = dir.filePath(QStringLiteral("relinked.psd"));
+    QVERIFY(window->saveActiveAs(saved));
+    QVERIFY(window->closeDocument(window->activeDocumentIndex(), false));
+    QVERIFY(window->openPath(saved));
+    auto& view = *window->activeView();
+    QCOMPARE(pathFor(view, sharedPath), fileUrl(replacement));
+    QVERIFY(can_inspect_linked_source(view, sharedPath));
+    QVERIFY(saveSolid(replacement, Qt::green));
+    Inspection update;
+    update.update = true;
+    QVERIFY(update.run(*window));
+    QCOMPARE(linked_source_access_count_for_test(), reads + 2);
+    QCOMPARE(QColor::fromRgba(view.sample_argb(1, 1)), QColor(Qt::green));
+}
+
+void SmartObjectRelinkTest::updateAllContinuesAfterSourceFailure()
+{
+    QTemporaryDir dir;
+    const QString source = dir.filePath(QStringLiteral("source.png"));
+    const QString missing = dir.filePath(QStringLiteral("missing.png"));
+    const QString host = dir.filePath(QStringLiteral("host.psd"));
+    QVERIFY(saveSolid(source, Qt::blue));
+    auto window = test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(linked_source_fixture_for_test(host, fileUrl(source), fileUrl(missing), false, 4, false));
+    QVERIFY(window->openPath(host));
+    auto& view = *window->activeView();
+    const auto history = view.history_count();
+    const auto reads = linked_source_access_count_for_test();
+
+    Inspection cancelled;
+    cancelled.inspect = false;
+    QVERIFY(cancelled.run(*window, {}, true));
+    QCOMPARE(cancelled.messages.size(), qsizetype(1));
+    QCOMPARE(linked_source_access_count_for_test(), reads);
+    QCOMPARE(view.history_count(), history);
+
+    Inspection update;
+    update.update = true;
+    QVERIFY(update.run(*window, {}, true));
+    QCOMPARE(update.messages.size(), qsizetype(4));
+    QVERIFY(update.messages.at(1).contains(QStringLiteral("missing")));
+    QCOMPARE(linked_source_access_count_for_test(), reads + 3);
+    QCOMPARE(view.history_count(), history + 1);
+    QCOMPARE(QColor::fromRgba(view.sample_argb(1, 1)), QColor(Qt::blue));
+    QCOMPARE(QColor::fromRgba(view.sample_argb(9, 1)), QColor(Qt::red));
 }
 
 void SmartObjectRelinkTest::updatesSharedSourceOnReopen()
@@ -535,7 +597,7 @@ void SmartObjectRelinkTest::consentIsScopedAndNeverFollowsNestedLinks()
     const QString source = dir.filePath(QStringLiteral("nested.psd"));
     const QString host = dir.filePath(QStringLiteral("host.psd"));
     QVERIFY(linked_source_fixture_for_test(source, fileUrl(dir.filePath(QStringLiteral("nested.png"))),
-                                           false, 4, false));
+                                           QString(), false, 4, false));
     auto window = test::makeMainWindow();
     QVERIFY(window);
     QVERIFY(openFixture(*window, host, source));
@@ -645,7 +707,7 @@ void SmartObjectRelinkTest::rejectsUnsupportedConversion()
     QVERIFY(!QFile::exists(destination));
     QCOMPARE(view.history_count(), history);
     const QString host = dir.filePath(QStringLiteral("missingPreview.psd"));
-    QVERIFY(linked_source_fixture_for_test(host, QString(), true, 2, true));
+    QVERIFY(linked_source_fixture_for_test(host, QString(), QString(), true, 2, true));
     QVERIFY(window->openPath(host));
     auto& incomplete = *window->activeView();
     QVERIFY(incomplete.layer_can_export_smart_object_contents(sharedPath));
@@ -721,6 +783,40 @@ void SmartObjectRelinkTest::conversionTargetsClickedRow()
     QCOMPARE(pathFor(view, sharedPath), fileUrl(dest));
     QCOMPARE(pathFor(view, secondPath), fileUrl(dest));
     QVERIFY(pathFor(view, independentPath) != fileUrl(dest));
+}
+
+void SmartObjectRelinkTest::conversionUsesEmbeddedSourceSuffix()
+{
+    QTemporaryDir dir;
+    auto window = test::makeMainWindow();
+    QVERIFY(window);
+    QVERIFY(openFixture(*window, dir.filePath(QStringLiteral("host.psb")), QString(), true, 2));
+    const QString dest = dir.filePath(QStringLiteral("converted"));
+    QStringList filters;
+    setSaveFileNameProviderForTest([&](QWidget*, const QString&, const QString&,
+                                     const QStringList& offered, QString*) {
+        filters = offered;
+        return dest;
+    });
+    QTimer closeWarning;
+    QObject::connect(&closeWarning, &QTimer::timeout, &closeWarning, [] {
+        auto* warning = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        if (warning && warning->windowTitle() == QStringLiteral("Convert to Linked")) {
+            warning->accept();
+        }
+    });
+    closeWarning.start(10);
+    const bool dispatched = panel(*window)->performRowActionForTest(QStringLiteral("convertToLinked"),
+                                                                    sharedPath);
+    closeWarning.stop();
+    setSaveFileNameProviderForTest({});
+
+    QVERIFY(dispatched);
+    QCOMPARE(filters.size(), qsizetype(1));
+    QVERIFY(filters.first().contains(QStringLiteral("*.psb")));
+    const QString exported = dest + QStringLiteral(".psb");
+    QCOMPARE(pathFor(*window->activeView(), sharedPath), fileUrl(exported));
+    QVERIFY(test::fixtureBytes(exported).startsWith(QByteArray("8BPS\0\x02", 6)));
 }
 
 void SmartObjectRelinkTest::revealLinkedSourceFolder()

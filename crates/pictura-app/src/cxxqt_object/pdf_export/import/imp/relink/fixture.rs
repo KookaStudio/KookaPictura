@@ -34,14 +34,15 @@ fn link_record(
     recorded: Option<&str>,
     embedded: Option<&[u8]>,
 ) {
-    let (name, filetype) =
-        if embedded.is_some() || recorded.is_some_and(|url| url.ends_with(".psd")) {
-            ("source.psd", b"8BPS")
-        } else if vector {
-            ("missing.pdf", b"PDF ")
-        } else {
-            ("missing.png", b"PNG ")
-        };
+    let (name, filetype) = if embedded.is_some_and(|bytes| bytes.starts_with(b"8BPS\0\x02")) {
+        ("source.psb", b"8BPB")
+    } else if embedded.is_some() || recorded.is_some_and(|url| url.ends_with(".psd")) {
+        ("source.psd", b"8BPS")
+    } else if vector {
+        ("missing.pdf", b"PDF ")
+    } else {
+        ("missing.png", b"PNG ")
+    };
     let mut record = if embedded.is_some() { b"liFD" } else { b"liFE" }.to_vec();
     record.extend_from_slice(&version.to_be_bytes());
     record.push(id.len() as u8);
@@ -75,6 +76,7 @@ fn link_record(
 pub fn linked_source_fixture_for_test(
     path: &QString,
     recorded: &QString,
+    independent: &QString,
     embedded: bool,
     version: u32,
     missing_preview: bool,
@@ -91,7 +93,12 @@ pub fn linked_source_fixture_for_test(
         {
             return false;
         }
-        let Ok(bytes) = pictura_codec::write_psd(&doc) else {
+        let bytes = if path.to_string().ends_with(".psb") {
+            pictura_codec::write_psb(&doc)
+        } else {
+            pictura_codec::write_psd(&doc)
+        };
+        let Ok(bytes) = bytes else {
             return false;
         };
         Some(bytes)
@@ -99,19 +106,23 @@ pub fn linked_source_fixture_for_test(
         None
     };
     let recorded = recorded.to_string();
+    let independent = independent.to_string();
     fixture(
         path,
         false,
         false,
         version,
-        Some(&recorded),
+        (
+            Some(&recorded),
+            (!independent.is_empty()).then_some(independent.as_str()),
+        ),
         source.as_deref(),
         missing_preview,
     )
 }
 
 pub fn relink_fixture_for_test(path: &QString, vector: bool, filter: bool) -> bool {
-    fixture(path, vector, filter, 3, None, None, false)
+    fixture(path, vector, filter, 3, (None, None), None, false)
 }
 
 fn fixture(
@@ -119,7 +130,7 @@ fn fixture(
     vector: bool,
     filter: bool,
     version: u32,
-    recorded: Option<&str>,
+    recorded: (Option<&str>, Option<&str>),
     embedded: Option<&[u8]>,
     missing_preview: bool,
 ) -> bool {
@@ -130,8 +141,8 @@ fn fixture(
     let psb = path.ends_with(".psb");
     doc.is_psb = psb;
     let mut links = Vec::new();
-    link_record(&mut links, SHARED, vector, version, recorded, embedded);
-    link_record(&mut links, SINGLE, vector, 3, None, None);
+    link_record(&mut links, SHARED, vector, version, recorded.0, embedded);
+    link_record(&mut links, SINGLE, vector, 3, recorded.1, None);
     let mut extra = b"8BIMlnk2".to_vec();
     if psb {
         extra.extend_from_slice(&(links.len() as u64).to_be_bytes());

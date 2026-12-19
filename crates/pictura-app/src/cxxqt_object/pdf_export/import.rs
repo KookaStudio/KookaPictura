@@ -108,6 +108,7 @@ pub mod ffi {
             view: Pin<&mut PictureView>,
             id: &QString,
             file: &QString,
+            full_path: &QString,
             relative: &QString,
             timestamp: &[u8],
         ) -> bool;
@@ -124,6 +125,7 @@ pub mod ffi {
             generation: u64,
         ) -> bool;
         fn can_convert_linked_source(view: &PictureView, path: &QString) -> bool;
+        fn linked_conversion_suffix(view: &PictureView, path: &QString) -> QString;
         fn can_inspect_linked_source(view: &PictureView, path: &QString) -> bool;
         fn convert_linked_source(
             view: Pin<&mut PictureView>,
@@ -135,6 +137,7 @@ pub mod ffi {
         fn linked_source_fixture_for_test(
             path: &QString,
             recorded: &QString,
+            independent: &QString,
             embedded: bool,
             version: u32,
             missing_preview: bool,

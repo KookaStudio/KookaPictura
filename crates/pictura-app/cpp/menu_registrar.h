@@ -103,7 +103,6 @@ public:
     bool replaceSmartObjectContents(const QString& layerPath);
     bool relinkSmartObjectContents(const QString& layerPath);
     bool convertSmartObjectToLinked(const QString& layerPath);
-    bool inspectSmartObjectLink(const QString& layerPath);
     bool exportSmartObjectContents(const QString& layerPath);
     void alignSelectedLayers(int edge, bool toSelection, int alignTo = 0);
     void distributeSelectedLayers(int edge);
@@ -121,6 +120,8 @@ public:
     QMenu* documentMenu() const;
 
 private:
+    enum class LinkInspection { Continue, Stop };
+    LinkInspection inspectSmartObjectLink(const QString& layerPath);
     QWidget* dialogParent() const;
     QColor foregroundColor() const;
     OptionsBar* optionsBar() const;

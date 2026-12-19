@@ -20,7 +20,7 @@ const CHANGED: u8 = 1;
 const MISSING: u8 = 2;
 const UNREADABLE: u8 = 3;
 
-fn local_path(recorded: &str) -> Option<PathBuf> {
+pub(super) fn local_path(recorded: &str) -> Option<PathBuf> {
     if !recorded.starts_with("file:///") {
         return None;
     }
@@ -215,7 +215,7 @@ pub(crate) fn has_inspectable_links(view: &PictureView) -> bool {
     visit(doc, &doc.layers)
 }
 
-fn supported_psd_dimensions(payload: &[u8]) -> Option<(f64, f64)> {
+fn supported_psd_info(payload: &[u8]) -> Option<(f64, f64, &'static str)> {
     let header = payload.get(..26)?;
     if &header[..4] != b"8BPS"
         || !matches!(&header[4..6], [0, 1] | [0, 2])
@@ -225,10 +225,11 @@ fn supported_psd_dimensions(payload: &[u8]) -> Option<(f64, f64)> {
     }
     let height = u32::from_be_bytes(header[14..18].try_into().ok()?);
     let width = u32::from_be_bytes(header[18..22].try_into().ok()?);
-    (width != 0 && height != 0).then_some((f64::from(width), f64::from(height)))
+    let suffix = if header[5] == 2 { "psb" } else { "psd" };
+    (width != 0 && height != 0).then_some((f64::from(width), f64::from(height), suffix))
 }
 
-fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
+fn conversion_source<'a>(doc: &'a Document, path: &str) -> Option<(&'a str, &'static str)> {
     if doc.mode != ColorMode::Rgb || doc.depth != BitDepth::Eight {
         return None;
     }
@@ -239,7 +240,7 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
     }
     let id = object.uuid.as_str();
     let payload = object.payload()?;
-    let dimensions = supported_psd_dimensions(payload)?;
+    let (source_width, source_height, suffix) = supported_psd_info(payload)?;
     if !pictura_codec::can_convert_embedded_link(&doc.layer_section_extra, id, doc.is_psb, payload)
     {
         return None;
@@ -256,7 +257,7 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
         let Some(placed) = pictura_codec::read_placed_source(&candidate.config_descriptor) else {
             return true;
         };
-        if (placed.width, placed.height) != dimensions
+        if (placed.width, placed.height) != (source_width, source_height)
             || placed.page != 1
             || placed.transform.as_ref().is_some_and(|step| {
                 step.warp.is_some() || step.quad != vector_geometry::corners(instance.rect)
@@ -287,18 +288,25 @@ fn conversion_id<'a>(doc: &'a Document, path: &str) -> Option<&'a str> {
     }) {
         return None;
     }
-    Some(id)
+    Some((id, suffix))
 }
 
 pub fn can_convert_linked_source(view: &PictureView, path: &QString) -> bool {
+    !linked_conversion_suffix(view, path).is_empty()
+}
+
+pub fn linked_conversion_suffix(view: &PictureView, path: &QString) -> QString {
     let rust = view.rust();
-    !rust.session.read_only()
-        && rust
-            .session
-            .doc
-            .as_ref()
-            .and_then(|doc| conversion_id(doc, &path.to_string()))
-            .is_some()
+    if rust.session.read_only() {
+        return QString::default();
+    }
+    let suffix = rust
+        .session
+        .doc
+        .as_ref()
+        .and_then(|doc| conversion_source(doc, &path.to_string()))
+        .map_or("", |(_, suffix)| suffix);
+    QString::from(suffix)
 }
 
 fn stage_conversion(
@@ -308,7 +316,8 @@ fn stage_conversion(
     full_path: &str,
     relative_path: &str,
 ) -> Option<Document> {
-    let id = conversion_id(&doc, path)?.to_owned();
+    let (id, suffix) = conversion_source(&doc, path)?;
+    let id = id.to_owned();
     let payload = pictura_render::resolve_path(&doc, path)?
         .smart_object()?
         .payload()?
@@ -318,7 +327,6 @@ fn stage_conversion(
         return None;
     }
     let filetype = if embedded.is_psb { *b"8BPB" } else { *b"8BPS" };
-    let suffix = if embedded.is_psb { "psb" } else { "psd" };
     if !destination
         .extension()?
         .to_str()?

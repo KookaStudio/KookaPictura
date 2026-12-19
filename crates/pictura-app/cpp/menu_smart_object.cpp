@@ -14,11 +14,13 @@
 #include "panel_host.h"
 #include "tools.h"
 
+#include "api/document_bridge.h"
 #include "api/engine_bridge.h"
 #include "api/layers_api.h"
 #include "api/layers_bridge.h"
 #include "dialogs.h"
 #include "document_command.h"
+#include "document_window.h"
 #include "panels/layers_panel.h"
 
 #include <QtCore/QDataStream>
@@ -31,6 +33,8 @@
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QPushButton>
+
+#include <optional>
 
 namespace pictura {
 
@@ -180,8 +184,7 @@ void MenuRegistrar::wireAdvancedSmartObjectActions()
                                       return !currentInspectableLinkedPath().isEmpty();
                                   });
 
-    const auto inspectableLinkedPaths = [this]() -> QStringList {
-        PictureView* view = activeView();
+    const auto inspectableLinkedPaths = [](PictureView* view) -> QStringList {
         if (!view || !view->has_document()) {
             return {};
         }
@@ -202,15 +205,22 @@ void MenuRegistrar::wireAdvancedSmartObjectActions()
     };
     commands_->setHandler(command_ids::LayerSmartObjectUpdateAllModified,
                           [this, inspectableLinkedPaths]() {
-                              for (const QString& path : inspectableLinkedPaths()) {
-                                  if (!inspectSmartObjectLink(path)) {
+                              const QPointer<PictureView> view(activeView());
+                              if (!view) {
+                                  return;
+                              }
+                              const auto generation = view->document_generation();
+                              for (const QString& path : inspectableLinkedPaths(view.data())) {
+                                  if (!view || view.data() != activeView()
+                                      || view->document_generation() != generation
+                                      || inspectSmartObjectLink(path) == LinkInspection::Stop) {
                                       break;
                                   }
                               }
                           });
     commands_->setEnabledProvider(command_ids::LayerSmartObjectUpdateAllModified,
-                                  [inspectableLinkedPaths]() {
-                                      return !inspectableLinkedPaths().isEmpty();
+                                  [this, inspectableLinkedPaths]() {
+                                      return !inspectableLinkedPaths(activeView()).isEmpty();
                                   });
 
     const auto currentRelinkableSmartPath = [this]() -> QString {
@@ -343,7 +353,7 @@ bool MenuRegistrar::exportSmartObjectContents(const QString& layerPath)
 bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
 {
     const QPointer<PictureView> view(activeView());
-    if (!view || view->transform_session_active() || !can_inspect_linked_source(*view, layerPath)) {
+    if (!view || view->transform_session_active()) {
         return false;
     }
     const QString id = relink_source_id(*view, layerPath);
@@ -369,6 +379,11 @@ bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
     }
     const QFileInfo info(source);
     const QString absolute = info.absoluteFilePath();
+    const QUrl url = QUrl::fromLocalFile(absolute);
+    if (url.toLocalFile() != absolute) {
+        return false;
+    }
+    const QString fullPath = QString::fromUtf8(url.toEncoded());
     const QString relative = directory.isEmpty() ? QString() : QDir(directory).relativeFilePath(absolute);
     const QDateTime modified = info.lastModified().toUTC();
     QByteArray timestamp;
@@ -383,7 +398,7 @@ bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
     const bool repaired = runSourceCommand(dialogParent(), *view, tr("Relink to File"),
                                             [&](PictureView& target) {
         const auto* data = reinterpret_cast<const std::uint8_t*>(timestamp.constData());
-        return start_relink_source(target, id, absolute, relative,
+        return start_relink_source(target, id, absolute, fullPath, relative,
                                    {data, static_cast<std::size_t>(timestamp.size())});
     });
     if (!view) {
@@ -402,20 +417,22 @@ bool MenuRegistrar::relinkSmartObjectContents(const QString& layerPath)
 bool MenuRegistrar::convertSmartObjectToLinked(const QString& layerPath)
 {
     const QPointer<PictureView> view(activeView());
-    if (!view || !can_convert_linked_source(*view, layerPath)) {
+    const QString suffix = view ? linked_conversion_suffix(*view, layerPath) : QString();
+    if (suffix.isEmpty()) {
         return false;
     }
     const auto generation = view->document_generation();
     const auto history = view->history_index();
+    const QString filter = suffix == QLatin1String("psb")
+        ? tr("Photoshop Source (*.psb)") : tr("Photoshop Source (*.psd)");
     QString destination = getSaveFileName(dialogParent(), tr("Export Source and Link"),
-        documentDirectory(activeFilePath()), {tr("Photoshop Source (*.psd *.psb)")},
-        nullptr, false);
+        documentDirectory(activeFilePath()), {filter}, nullptr, false);
     if (destination.isEmpty() || !view || view.data() != activeView()
         || view->document_generation() != generation || view->history_index() != history) {
         return false;
     }
     if (QFileInfo(destination).suffix().isEmpty()) {
-        destination += QStringLiteral(".psd");
+        destination += QLatin1Char('.') + suffix;
     }
     const QString absolute = QFileInfo(destination).absoluteFilePath();
     const QString directory = documentDirectory(activeFilePath());
@@ -433,16 +450,16 @@ bool MenuRegistrar::convertSmartObjectToLinked(const QString& layerPath)
     return true;
 }
 
-bool MenuRegistrar::inspectSmartObjectLink(const QString& layerPath)
+MenuRegistrar::LinkInspection MenuRegistrar::inspectSmartObjectLink(const QString& layerPath)
 {
     const QPointer<PictureView> view(activeView());
     if (!view || view->transform_session_active()) {
-        return false;
+        return LinkInspection::Stop;
     }
     const QString id = relink_source_id(*view, layerPath);
     const QString recorded = relink_source_location(*view, id);
     if (id.isEmpty() || recorded.isEmpty()) {
-        return false;
+        return LinkInspection::Stop;
     }
     const auto generation = view->document_generation();
     const auto history = view->history_index();
@@ -465,31 +482,40 @@ bool MenuRegistrar::inspectSmartObjectLink(const QString& layerPath)
     };
     if (!confirm(tr("Status unknown. Allow Pictura to inspect this source for this open document?"),
                  tr("Inspect Source")) || !current()) {
-        return false;
+        return LinkInspection::Stop;
     }
     const auto status = inspect_linked_source(*view, id, recorded, generation);
     if (status >= 2) {
         QMessageBox::warning(dialogParent(), tr("Linked Source"), status == 2
             ? tr("The source is missing. The saved preview is still available.")
             : tr("The source could not be read. The saved preview is still available."));
-        return false;
+        return current() ? LinkInspection::Continue : LinkInspection::Stop;
     }
     const QString description = status == 1
         ? tr("The saved source revision has changed. Update the linked previews?")
         : tr("The source revision is unknown. Update the linked previews anyway?");
     if (!confirm(description, tr("Update Source")) || !current()) {
-        return false;
+        return LinkInspection::Stop;
     }
+    std::optional<quint64> attempt;
     if (!runSourceCommand(dialogParent(), *view, tr("Update Linked Source"),
                           [&](PictureView& target) {
-                              return refresh_linked_source(target, id, recorded, generation);
+                              if (!refresh_linked_source(target, id, recorded, generation)) {
+                                  return false;
+                              }
+                              attempt = document_job_attempt(target);
+                              return true;
                           })) {
+        if (!current() || (attempt && (*attempt != document_job_attempt(*view)
+                || document_job_status(*view) == quint32(OperationStatus::Cancelled)))) {
+            return LinkInspection::Stop;
+        }
         QMessageBox::warning(dialogParent(), tr("Linked Source"),
                              tr("The source could not be updated. The saved preview is still available."));
-        return false;
+        return current() ? LinkInspection::Continue : LinkInspection::Stop;
     }
     refresh();
-    return true;
+    return LinkInspection::Continue;
 }
 
 void MenuRegistrar::wireSmartObjectRowMenu()

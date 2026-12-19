@@ -78,6 +78,9 @@ pub(super) fn supports_source(doc: &Document, id: &str) -> bool {
 }
 
 pub fn relink_source_id(view: &PictureView, path: &QString) -> QString {
+    if view.rust().session.read_only() {
+        return QString::default();
+    }
     let id = (|| {
         let doc = view.rust().session.doc.as_ref()?;
         let layer = pictura_render::resolve_path(doc, &path.to_string())?;
@@ -102,17 +105,24 @@ pub fn start_relink_source(
     view: Pin<&mut PictureView>,
     id: &QString,
     file: &QString,
+    full_path: &QString,
     relative: &QString,
     timestamp: &[u8],
 ) -> bool {
+    if view.rust().session.read_only() {
+        return false;
+    }
     let id = id.to_string();
     let file = file.to_string();
+    let full_path = full_path.to_string();
+    if super::linked_refresh::local_path(&full_path).as_deref() != Some(Path::new(&file)) {
+        return false;
+    }
     let relative = relative.to_string();
     let timestamp = timestamp.try_into().ok();
     view.start_source_job("Relink to File", move |doc| {
         let bytes = safe_io::read_capped(&file, safe_io::import_file_limit())?;
         let filename = Path::new(&file).file_name()?.to_str()?;
-        let full_path = format!("file://{file}");
         apply_relink(
             doc, &id, &full_path, &relative, filename, timestamp, &bytes, false,
         )
