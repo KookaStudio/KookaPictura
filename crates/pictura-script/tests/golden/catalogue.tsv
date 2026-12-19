@@ -624,7 +624,7 @@ window.panels.paragraphStyles	Window/Panels/Paragraph Styles	Paragraph Styles		1
 window.panels.paths	Window/Panels/Paths	Paths		1	1
 window.panels.patterns	Window/Panels/Patterns	Patterns		1	1
 window.panels.properties	Window/Panels/Properties	Properties		1	1
-window.panels.styles	Window/Panels/Styles	Styles		0	0
+window.panels.styles	Window/Panels/Styles	Styles		1	1
 window.panels.swatches	Window/Panels/Swatches	Swatches		1	1
 window.panels.timeline	Window/Panels/Timeline	Timeline		0	0
 window.panels.tool.presets	Window/Panels/Tool Presets	Tool Presets		1	1

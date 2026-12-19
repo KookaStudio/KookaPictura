@@ -9,6 +9,7 @@
 #include "move_drag.h"
 #include "selection_drag.h"
 #include "panels/layers_panel_internal.h"
+#include "panels/styles_panel.h"
 
 #include "api/layers_bridge.h"
 #include "api/selection_bridge.h"
@@ -256,6 +257,38 @@ bool FileDropRouter::routeEffectDrag(QObject* watched, QEvent* event)
     return true;
 }
 
+bool FileDropRouter::routeStyleDrag(QObject* watched, QEvent* event)
+{
+    auto* drag = static_cast<QDropEvent*>(event);
+    const QMimeData* mime = drag->mimeData();
+    if (!mime->hasFormat(kStylePresetMimeType)) {
+        return false;
+    }
+    auto* canvas = qobject_cast<ImageView*>(watched);
+    PictureView* view = canvas ? frame_->viewForCanvas(canvas) : nullptr;
+    if (!view || !view->has_document()) {
+        drag->ignore();
+        return true;
+    }
+    if (event->type() == QEvent::DragEnter) {
+        drag->acceptProposedAction();
+        return true;
+    }
+    const QPointF image = canvas->widgetToImage(drag->position());
+    const QString target = auto_select_layer(*view, qFloor(image.x()), qFloor(image.y()), false);
+    if (target.isEmpty() || !style_preset_can_apply(*view, target)
+        || (event->type() == QEvent::Drop
+            && applyStylePreset(*view, {target}, mime->data(kStylePresetMimeType),
+                                drag->modifiers().testFlag(Qt::ShiftModifier))
+                   == 0)) {
+        drag->ignore();
+        return true;
+    }
+    drag->setDropAction(Qt::CopyAction);
+    drag->accept();
+    return true;
+}
+
 bool FileDropRouter::routeMovePixelsDrag(QObject* watched, QEvent* event)
 {
     auto* drag = static_cast<QDropEvent*>(event);
@@ -419,7 +452,7 @@ bool FileDropRouter::eventFilter(QObject* watched, QEvent* event)
         || event->type() == QEvent::DragMove || event->type() == QEvent::Drop;
     if (dragEvent
         && (routeLayerDrag(watched, event) || routeEffectDrag(watched, event)
-            || routeMovePixelsDrag(watched, event)
+            || routeStyleDrag(watched, event) || routeMovePixelsDrag(watched, event)
             || routeChannelDrag(watched, event) || routeSelectionDrag(watched, event))) {
         return true;
     }

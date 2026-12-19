@@ -1,8 +1,8 @@
 use cxx_qt_lib::{QImage, QString};
 use pictura_codec::action_descriptor::{ActionClass, ActionDescriptor, ActionKey, ActionValue};
 use pictura_codec::preset_library::{
-    decode, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library, Payload,
-    Preset, Swatch, SwatchRole,
+    decode, encode_asl, encode_native, encode_pat, encode_swatches, Color, Format, Kind, Library,
+    Payload, Preset, Swatch, SwatchRole,
 };
 use serde_json::{json, Value};
 
@@ -260,6 +260,7 @@ pub(super) fn preset_encode_set(
             Format::Native => encode_native(&library),
             Format::Aco | Format::Ase => encode_swatches(format, &library),
             Format::Pat => encode_pat(&library),
+            Format::Asl => encode_asl(&library),
             _ => return Err(format!("{extension} export is not supported")),
         };
         encoded.map_err(|e| e.to_string())

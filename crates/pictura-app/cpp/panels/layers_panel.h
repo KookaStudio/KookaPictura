@@ -25,6 +25,7 @@ class QEvent;
 class QImage;
 class QLineEdit;
 class QMenu;
+class QMimeData;
 class QModelIndex;
 class QRect;
 class QTimer;
@@ -65,6 +66,9 @@ public:
     explicit LayersPanel(ColorState* colors = nullptr, QWidget* parent = nullptr);
 
     void setView(PictureView* view);
+    // Styles-panel drags (#512): a style dropped on a row that can carry one
+    // is applied to that layer; `Shift` at the drop adds its effects.
+    void installStyleDrops();
     void setChannelsPanel(ChannelsPanel* channels);
     void updateSelectiveColorAvailability();
     void refresh();
@@ -220,6 +224,10 @@ public:
     // Drop the effect drag of `dragged` (a `/@fx` path) on the centre of the
     // row at `hover`, `Alt` held when `alt`. True when the tree accepted it.
     bool dropEffectForTest(const QString& dragged, const QString& hover, bool alt);
+    // Deliver `mime` as a drag dropped on the centre of the row at `hover`
+    // with `modifiers` held. True when the tree accepted the drop.
+    bool dropMimeForTest(const QMimeData* mime, const QString& hover,
+                         Qt::KeyboardModifiers modifiers);
     // Press on the row at `path` and move the mouse past the drag distance, as
     // a user does; the drag that starts is dropped on the row at `hover` (`Alt`
     // when `alt`). Returns the drag's banner text (empty when no effect drag

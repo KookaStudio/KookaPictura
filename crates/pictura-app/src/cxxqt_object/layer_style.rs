@@ -10,9 +10,14 @@
 //! [`PictureView`]: super::qobject::PictureView
 
 mod imp;
+mod presets;
 
 use super::qobject::PictureView;
 pub(super) use imp::*;
+use presets::{
+    style_builtin_count, style_builtin_name, style_builtin_preset, style_preset_apply,
+    style_preset_can_apply, style_preset_thumbnail,
+};
 
 #[cxx_qt::bridge]
 pub mod ffi {
@@ -229,5 +234,30 @@ pub mod ffi {
 
         /// Show or hide every layer's effects. Returns how many layers changed.
         fn layer_style_set_all_visible(view: Pin<&mut PictureView>, visible: bool) -> i32;
+
+        /// Apply the native style preset `data` to every layer in `paths` that can
+        /// carry a style, as one "Apply Style" history state; `append` adds its
+        /// effects to each layer's style. Returns how many changed.
+        fn style_preset_apply(
+            view: Pin<&mut PictureView>,
+            paths: &QStringList,
+            data: &[u8],
+            append: bool,
+        ) -> i32;
+
+        /// Whether the layer at `path` can take a style preset.
+        fn style_preset_can_apply(view: &PictureView, path: &QString) -> bool;
+
+        /// A `size`-square RGBA8 thumbnail of the style preset `data`, or empty.
+        fn style_preset_thumbnail(data: &[u8], size: i32) -> Vec<u8>;
+
+        /// The number of default styles.
+        fn style_builtin_count() -> i32;
+
+        /// Default style `index`'s name, or empty.
+        fn style_builtin_name(index: i32) -> QString;
+
+        /// Default style `index` as a native preset, or empty.
+        fn style_builtin_preset(index: i32) -> Vec<u8>;
     }
 }

@@ -55,6 +55,7 @@ class ParagraphStylesPanel;
 class PathsPanel;
 class PictureView;
 class PlaceholderPanel;
+class StylesPanel;
 class PropertiesPanel;
 class SwatchesPanel;
 class ToolPresetsPanel;
@@ -140,7 +141,7 @@ public:
     ColorPanel* colorPanel() const { return colorPanel_; }
     SwatchesPanel* swatchesPanel() const { return swatchesPanel_; }
     ToolPresetsPanel* toolPresetsPanel() const { return toolPresetsPanel_; }
-    PlaceholderPanel* stylesPanel() const { return stylesPanel_; }
+    StylesPanel* stylesPanel() const { return stylesPanel_; }
     InfoPanel* infoPanel() const { return infoPanel_; }
     HistogramPanel* histogramPanel() const { return histogramPanel_; }
     PlaceholderPanel* gradientsPanel() const { return gradientsPanel_; }
@@ -338,7 +339,7 @@ private:
     PathsPanel* pathsPanel_ = nullptr;
     LayerCompsPanel* layerCompsPanel_ = nullptr;
     ActionsPanel* actionsPanel_ = nullptr;
-    PlaceholderPanel* stylesPanel_ = nullptr;
+    StylesPanel* stylesPanel_ = nullptr;
     BrushPanel* brushPanel_ = nullptr;
     CloneSourcePanel* cloneSourcePanel_ = nullptr;
     CharacterPanel* characterPanel_ = nullptr;

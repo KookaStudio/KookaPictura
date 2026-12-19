@@ -279,6 +279,7 @@ pub(super) static CONST_NAMES: &[(&str, &str)] = &[
     ("WindowPanelsHistogram", "window.panels.histogram"),
     ("WindowPanelsGradients", "window.panels.gradients"),
     ("WindowPanelsPatterns", "window.panels.patterns"),
+    ("WindowPanelsStyles", "window.panels.styles"),
     ("WindowPanelsProperties", "window.panels.properties"),
     ("WindowPanelsAdjustments", "window.panels.adjustments"),
     ("WindowPanelsChannels", "window.panels.channels"),

@@ -60,6 +60,9 @@ private:
     bool routeMovePixelsDrag(QObject* watched, QEvent* event);
     // A Layers-panel effect drag over its own document's canvas (#692).
     bool routeEffectDrag(QObject* watched, QEvent* event);
+    // A Styles-panel style dropped on a canvas: applied to the layer with
+    // pixels under the pointer (#512).
+    bool routeStyleDrag(QObject* watched, QEvent* event);
     // The Channels-panel and selection-outline drag branches.
     bool routeChannelDrag(QObject* watched, QEvent* event);
     bool routeSelectionDrag(QObject* watched, QEvent* event);

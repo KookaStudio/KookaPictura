@@ -21,6 +21,7 @@
 #include <QtWidgets/QToolButton>
 
 #include <functional>
+#include "styles_panel.h"
 #include "swatches_panel.h"
 #include "tool_presets_panel.h"
 #include "preset_store.h"
@@ -201,18 +202,18 @@ const QHash<QString, QList<MenuRow>>& panelMenuTable()
          }},
         {QStringLiteral("stylesPanel"),
          {
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "New Style…"))),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "New Style…")), QStringLiteral("styles.new")),
              sub(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Display")), true),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Text Only"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small Thumbnail"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large Thumbnail"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small List"))),
-             kid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large List"))),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Preset Manager…")), true),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Load Styles…"))),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Save Styles…"))),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Replace Styles…"))),
-             dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Reset Styles"))),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Text Only")), QStringLiteral("styles.display.text")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small Thumbnail")), QStringLiteral("styles.display.smallThumbnail")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large Thumbnail")), QStringLiteral("styles.display.largeThumbnail")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Small List")), QStringLiteral("styles.display.smallList")),
+             chkKid(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Large List")), QStringLiteral("styles.display.largeList")),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Preset Manager…")), QStringLiteral("styles.manager"), true),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Load Styles…")), QStringLiteral("styles.load")),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Save Styles…")), QStringLiteral("styles.save")),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Replace Styles…")), QStringLiteral("styles.replace")),
+             imp(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "Reset Styles")), QStringLiteral("styles.reset")),
              dis(QString::fromUtf8(QT_TRANSLATE_NOOP("PicturaUi", "(libraries list)")), true),
          }},
         {QStringLiteral("navigatorPanel"),
@@ -677,6 +678,12 @@ void PanelGroup::runPanelPreference(const QString& actionId)
     }
     if (actionId.startsWith(QStringLiteral("toolPresets."))) {
         if (auto* panel = qobject_cast<ToolPresetsPanel*>(tabs_->currentWidget())) {
+            panel->runPresetCommand(actionId);
+        }
+        return;
+    }
+    if (actionId.startsWith(QStringLiteral("styles."))) {
+        if (auto* panel = qobject_cast<StylesPanel*>(tabs_->currentWidget())) {
             panel->runPresetCommand(actionId);
         }
         return;

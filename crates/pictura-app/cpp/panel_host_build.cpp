@@ -37,6 +37,7 @@
 #include "panels/paths_panel.h"
 #include "panels/placeholder_panel.h"
 #include "panels/properties_panel.h"
+#include "panels/styles_panel.h"
 #include "panels/swatches_panel.h"
 #include "panels/tool_presets_panel.h"
 #include "preset_store.h"
@@ -211,8 +212,12 @@ QList<PanelGroup*> PanelHost::buildPanels(const SessionState& state, const Prefe
     wireActionsPanel(state);
 
     // `Styles` takes the former Gradients/Patterns tab slot in the default set.
-    stylesPanel_ = new PlaceholderPanel(QStringLiteral("Styles"), QString(), shell_);
+    stylesPanel_ = new StylesPanel(shell_);
     stylesPanel_->setObjectName(QStringLiteral("stylesPanel"));
+    stylesPanel_->attachPresetStore(PresetStore::current());
+    setPanelMenuHook(QStringLiteral("stylesPanel"),
+                     [this](QMenu* menu) { stylesPanel_->updatePanelMenu(menu); });
+    layersPanel_->installStyleDrops();
 
     brushPanel_ = new BrushPanel(shell_);
     brushPanel_->setObjectName(QStringLiteral("brushPanel"));
