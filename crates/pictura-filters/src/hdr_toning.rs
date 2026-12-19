@@ -360,7 +360,7 @@ mod tests {
             &mut buf,
             &HdrToningParams {
                 radius: 1.0,
-                curve,
+                curve: curve.map(Into::into),
                 ..Default::default()
             },
         )
@@ -427,11 +427,11 @@ mod tests {
                 ..Default::default()
             },
             HdrToningParams {
-                curve: Some([-0.1; 256]),
+                curve: Some([-0.1; 256].into()),
                 ..Default::default()
             },
             HdrToningParams {
-                curve: Some([f32::NAN; 256]),
+                curve: Some([f32::NAN; 256].into()),
                 ..Default::default()
             },
         ];

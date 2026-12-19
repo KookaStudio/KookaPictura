@@ -99,7 +99,7 @@ fn each_method_changes_samples() {
         }),
     ];
     for method in methods {
-        let out = tone_map(&src, 4, 1, 3, method).unwrap();
+        let out = tone_map(&src, 4, 1, 3, method.clone()).unwrap();
         assert_ne!(out, src, "{method:?} must change the samples");
         assert!(
             out.iter().all(|v| v.is_finite()),
@@ -135,11 +135,11 @@ fn bad_local_adaptation_parameters_are_refused() {
             ..Default::default()
         },
         LocalAdaptationParams {
-            curve: Some([1.5; 256]),
+            curve: Some([1.5; 256].into()),
             ..Default::default()
         },
         LocalAdaptationParams {
-            curve: Some([f32::NAN; 256]),
+            curve: Some([f32::NAN; 256].into()),
             ..Default::default()
         },
     ];
@@ -169,7 +169,7 @@ fn raised_curve() -> [f32; 256] {
 fn local(curve: Option<[f32; 256]>) -> HdrToneMap {
     HdrToneMap::LocalAdaptation(LocalAdaptationParams {
         radius: 1.0,
-        curve,
+        curve: curve.map(Into::into),
         ..Default::default()
     })
 }

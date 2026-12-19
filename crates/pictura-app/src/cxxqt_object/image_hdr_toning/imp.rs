@@ -7,6 +7,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use pictura_core::{PsdRect, ToningCurve};
 use pictura_filters::{Filter, HdrToningParams};
+use std::sync::Arc;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn params(
@@ -19,7 +20,7 @@ pub(crate) fn params(
     highlight: f64,
     vibrance: f64,
     saturation: f64,
-    curve: Option<ToningCurve>,
+    curve: Option<Arc<ToningCurve>>,
 ) -> HdrToningParams {
     HdrToningParams {
         radius,
@@ -37,10 +38,10 @@ pub(crate) fn params(
 
 /// A Toning Curve from the bridge: empty is none; anything but 256 samples is
 /// refused.
-pub(crate) fn toning_curve(samples: &[f64]) -> Result<Option<ToningCurve>, ()> {
+pub(crate) fn toning_curve(samples: &[f64]) -> Result<Option<Arc<ToningCurve>>, ()> {
     match samples.len() {
         0 => Ok(None),
-        256 => Ok(Some(std::array::from_fn(|i| samples[i] as f32))),
+        256 => Ok(Some(Arc::new(std::array::from_fn(|i| samples[i] as f32)))),
         _ => Err(()),
     }
 }

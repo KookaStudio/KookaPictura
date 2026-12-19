@@ -37,7 +37,7 @@ impl Default for ExposureGamma {
 }
 
 /// The four HDR Conversion tone-mapping methods.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum HdrToneMap {
     ExposureGamma(ExposureGamma),
     EqualizeHistogram,

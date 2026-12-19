@@ -526,14 +526,14 @@ fn hdr_conversion_methods_convert() {
     ];
     for method in methods {
         let mut d = non_uniform_hdr();
-        crate::convert_depth(&mut d, BitDepth::Eight, method).unwrap();
+        crate::convert_depth(&mut d, BitDepth::Eight, method.clone()).unwrap();
         assert_eq!(d.depth, BitDepth::Eight);
         assert_eq!(d.source.depth(), None, "{method:?}");
         assert!(d.source.planes().is_none(), "{method:?}");
 
         // At 16 bits the converted store must not be the identity result.
         let mut converted = non_uniform_hdr();
-        crate::convert_depth(&mut converted, BitDepth::Sixteen, method).unwrap();
+        crate::convert_depth(&mut converted, BitDepth::Sixteen, method.clone()).unwrap();
         let Samples::U16(toned) = &converted.source.planes().as_ref().unwrap().samples else {
             panic!("expected a u16 store");
         };
@@ -592,7 +592,7 @@ fn hdr_conversion_copies_extra_planes() {
             panic!("expected an f32 store");
         };
         let expected = Samples::F32(source[12..16].to_vec().into()).to_u16();
-        crate::convert_depth(&mut d, BitDepth::Sixteen, method).unwrap();
+        crate::convert_depth(&mut d, BitDepth::Sixteen, method.clone()).unwrap();
         let Samples::U16(v) = &d.source.planes().as_ref().unwrap().samples else {
             panic!("expected a u16 store");
         };
@@ -636,8 +636,11 @@ fn hdr_conversion_refuses_bad_parameters() {
     ] {
         let mut d = non_uniform_hdr();
         let before = d.clone();
-        let result =
-            crate::convert_depth(&mut d, BitDepth::Eight, HdrToneMap::LocalAdaptation(params));
+        let result = crate::convert_depth(
+            &mut d,
+            BitDepth::Eight,
+            HdrToneMap::LocalAdaptation(params.clone()),
+        );
         assert!(result.is_err(), "{params:?} must be refused");
         assert_eq!(
             d, before,
@@ -674,11 +677,11 @@ fn local_adaptation_conversion_applies_toning_curve() {
         let t = i as f32 / 255.0;
         t + 0.25 * (std::f32::consts::PI * t).sin()
     });
-    let convert = |curve| {
+    let convert = |curve: Option<[f32; 256]>| {
         let mut d = non_uniform_hdr();
         let method = HdrToneMap::LocalAdaptation(LocalAdaptationParams {
             radius: 2.0,
-            curve,
+            curve: curve.map(std::sync::Arc::new),
             ..Default::default()
         });
         crate::convert_depth(&mut d, BitDepth::Sixteen, method).unwrap();

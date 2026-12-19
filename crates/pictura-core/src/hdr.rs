@@ -10,7 +10,7 @@
 
 /// Local Adaptation controls, in dialog order. `Default` is the `Default`
 /// preset the HDR Toning dialog opens with.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct HdrToningParams {
     pub radius: f64,
     pub strength: f64,
@@ -22,8 +22,8 @@ pub struct HdrToningParams {
     pub vibrance: f64,
     pub saturation: f64,
     /// The Toning Curve's 256 output samples over the normalised EV axis;
-    /// `None` is the identity.
-    pub curve: Option<ToningCurve>,
+    /// `None` is the identity. Shared, so a `Filter` carrying it stays small.
+    pub curve: Option<std::sync::Arc<ToningCurve>>,
 }
 
 /// Toning Curve samples: output `0..=1` at input `i / 255` of the EV axis.
@@ -209,13 +209,13 @@ mod tests {
             let mut curve = identity();
             curve[100] = bad;
             let params = HdrToningParams {
-                curve: Some(curve),
+                curve: Some(curve.into()),
                 ..Default::default()
             };
             assert!(validate_hdr_toning_params(&params).is_err(), "{bad}");
         }
         let ok = HdrToningParams {
-            curve: Some(identity()),
+            curve: Some(identity().into()),
             ..Default::default()
         };
         assert!(validate_hdr_toning_params(&ok).is_ok());
